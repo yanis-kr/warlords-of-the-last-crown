@@ -1,5 +1,6 @@
  . "$PSScriptRoot/common.ps1"
 New-Item -ItemType Directory -Force -Path "$repo/build/web" | Out-Null
+New-Item -ItemType File -Force -Path "$repo/build/.gdignore" | Out-Null
 $commit = git rev-parse --short HEAD 2>$null
 if ($LASTEXITCODE -ne 0) { $commit = 'uncommitted' }
 Set-Content -LiteralPath "$repo/build_commit.txt" -Value $commit -Encoding ascii
