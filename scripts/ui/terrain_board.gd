@@ -1,0 +1,136 @@
+extends Control
+
+signal tile_pressed(tile: Vector2i)
+
+const Movement = preload("res://scripts/core/movement.gd")
+const Visibility = preload("res://scripts/core/game_state.gd").Visibility
+const TERRAIN_COLORS := [
+    Color("607844"), Color("ab8c62"), Color("315640"), Color("8a6b50"),
+    Color("5b6250"), Color("b8c8c7"), Color("484e5b"), Color("324f72"),
+]
+const FACTION_COLORS := [Color("a2ceff"), Color("ffab85")]
+
+var state
+var selected := false
+var reachable: Dictionary
+var preview: Dictionary
+
+func _ready() -> void:
+    resized.connect(queue_redraw)
+
+func _cell_size() -> float:
+    return minf(size.x / state.map_size.x, size.y / state.map_size.y)
+
+func _origin(cell_size: float) -> Vector2:
+    return (size - Vector2(state.map_size) * cell_size) / 2.0
+
+func _gui_input(event: InputEvent) -> void:
+    if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+        var cell_size := _cell_size()
+        if cell_size <= 0:
+            return
+        var tile := Vector2i(((event.position - _origin(cell_size)) / cell_size).floor())
+        if state.terrain.has(tile):
+            accept_event()
+            tile_pressed.emit(tile)
+
+func _draw() -> void:
+    if state == null:
+        return
+    var cell_size := _cell_size()
+    if cell_size < 2.0:
+        return
+    var origin := _origin(cell_size)
+    for tile: Vector2i in state.terrain:
+        var cell := Rect2(origin + Vector2(tile) * cell_size, Vector2.ONE * cell_size)
+        var visibility: int = state.tile_visibility(state.player, tile)
+        if visibility == Visibility.UNEXPLORED:
+            draw_rect(cell, Color("253347"))
+            continue
+        var color: Color = TERRAIN_COLORS[state.terrain[tile]]
+        draw_rect(cell, color.darkened(0.5) if visibility == Visibility.EXPLORED else color)
+        if reachable.has(tile):
+            _draw_reachable(cell, reachable[tile])
+    _draw_grid(origin, cell_size)
+    _draw_locations(origin, cell_size)
+    if not preview.is_empty():
+        _draw_route(origin, cell_size)
+    for player: int in state.factions:
+        _draw_faction(state.factions[player], FACTION_COLORS[player - 1], origin, cell_size,
+            selected and player == state.player)
+
+func _draw_locations(origin: Vector2, cell_size: float) -> void:
+    for tile: Vector2i in state.locations:
+        var visibility: int = state.tile_visibility(state.player, tile)
+        if visibility == Visibility.UNEXPLORED:
+            continue
+        var center := _tile_center(tile, origin, cell_size)
+        var radius := cell_size * 0.22
+        var color := Color("dd895e") if state.locations[tile].guarded else Color("edca73")
+        if visibility == Visibility.EXPLORED:
+            color = color.darkened(0.45)
+        draw_colored_polygon(PackedVector2Array([
+            center + Vector2(0, -radius), center + Vector2(radius, 0),
+            center + Vector2(0, radius), center + Vector2(-radius, 0),
+        ]), color)
+
+func _draw_grid(origin: Vector2, cell_size: float) -> void:
+    var line_color := Color("1b252b")
+    for x in range(state.map_size.x + 1):
+        var top := origin + Vector2(x * cell_size, 0)
+        draw_line(top, top + Vector2(0, state.map_size.y * cell_size), line_color, 1.0, true)
+    for y in range(state.map_size.y + 1):
+        var left := origin + Vector2(0, y * cell_size)
+        draw_line(left, left + Vector2(state.map_size.x * cell_size, 0), line_color, 1.0, true)
+
+func _draw_reachable(cell: Rect2, cost: int) -> void:
+    draw_rect(cell.grow(-1.0), Color("202c22c0"))
+    draw_rect(cell.grow(-1.0), Color("dbd69a"), false, 1.0)
+    var font_size := floori(cell.size.x * 0.38)
+    if font_size < 9:
+        return
+    var label := str(cost / float(Movement.UNITS_PER_POINT))
+    _draw_label(label, cell.get_center(), font_size)
+
+func _draw_route(origin: Vector2, cell_size: float) -> void:
+    var color := Color("fff4c2")
+    var start: Vector2i = state.factions[state.player].hero.tile
+    var previous := _tile_center(start, origin, cell_size)
+    for tile: Vector2i in preview.path:
+        var next := _tile_center(tile, origin, cell_size)
+        draw_line(previous, next, color, 2.0, true)
+        previous = next
+    for stop: Dictionary in preview.stops:
+        if stop.tile == start:
+            continue
+        var center := _tile_center(stop.tile, origin, cell_size)
+        draw_circle(center, cell_size * 0.47, Color("25313b"), true, -1, true)
+        draw_arc(center, cell_size * 0.45, 0, TAU, 24, color, 1.0, true)
+        _draw_label(str(stop.day), center, maxi(8, floori(cell_size * 0.48)))
+
+func _draw_label(label: String, center: Vector2, font_size: int) -> void:
+    var font := get_theme_default_font()
+    var label_width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+    var baseline := (font.get_ascent(font_size) - font.get_descent(font_size)) / 2.0
+    draw_string(font, center + Vector2(-label_width / 2.0, baseline), label,
+        HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("fff4c2"))
+
+func _tile_center(tile: Vector2i, origin: Vector2, cell_size: float) -> Vector2:
+    return origin + (Vector2(tile) + Vector2(0.5, 0.5)) * cell_size
+
+func _draw_faction(faction: Dictionary, color: Color, origin: Vector2, cell_size: float,
+        is_selected: bool) -> void:
+    var capital_visibility: int = state.tile_visibility(state.player, faction.capital.tile)
+    if capital_visibility != Visibility.UNEXPLORED:
+        var capital := _tile_center(faction.capital.tile, origin, cell_size)
+        var half_square := Vector2.ONE * cell_size * 0.38
+        var outline := color.darkened(0.5) if capital_visibility == Visibility.EXPLORED else color
+        draw_rect(Rect2(capital - half_square, half_square * 2.0), Color("25313b"))
+        draw_rect(Rect2(capital - half_square, half_square * 2.0), outline, false, 2.0)
+    if state.tile_visibility(state.player, faction.hero.tile) != Visibility.VISIBLE:
+        return
+    var hero := _tile_center(faction.hero.tile, origin, cell_size)
+    draw_circle(hero, cell_size * 0.43, Color("25313b"))
+    draw_circle(hero, cell_size * 0.28, color)
+    if is_selected:
+        draw_arc(hero, cell_size * 0.42, 0, TAU, 24, Color("fff4c2"), 2.0, true)

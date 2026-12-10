@@ -4,8 +4,8 @@ config/name="Turn-Based Strategy — POC"
 run/main_scene="res://scenes/main.tscn"
 config/version="0.1.0"
 [display]
-window/size/viewport_width=720
-window/size/viewport_height=960
+window/size/viewport_width=640
+window/size/viewport_height=480
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 [rendering]
