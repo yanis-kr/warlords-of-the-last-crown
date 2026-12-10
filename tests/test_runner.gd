@@ -11,6 +11,9 @@ func check(condition: bool, message: String) -> void:
         printerr("FAIL: ", message)
 
 func _initialize() -> void:
+    call_deferred("_run_tests")
+
+func _run_tests() -> void:
     var game = GameState.new()
     check(game.player == 1 and game.round_number == 1, "initial state")
     game.end_turn()
@@ -31,5 +34,16 @@ func _initialize() -> void:
         var instance = scene.instantiate()
         check(instance != null, "main scene instantiates")
         if instance:
+            root.add_child(instance)
+            check(instance.player_label.text == "Current player: Player 1", "UI starts on player 1")
+            var buttons = instance.find_children("*", "Button", true, false)
+            check(buttons.size() == 2, "both controls exist")
+            if buttons.size() == 2:
+                buttons[0].pressed.emit()
+                check(instance.player_label.text == "Current player: Player 2", "end turn updates UI")
+                buttons[0].pressed.emit()
+                check(instance.round_label.text == "Round 2", "UI displays next round")
+                buttons[1].pressed.emit()
+                check(instance.player_label.text == "Current player: Player 1" and instance.round_label.text == "Round 1", "reset updates UI")
             instance.free()
     quit(1 if failures else 0)
