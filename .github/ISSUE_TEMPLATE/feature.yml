@@ -1,0 +1,16 @@
+name: Feature or improvement
+description: Define a focused change
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and scope
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      placeholder: "- [ ] Observable result"
+    validations:
+      required: true

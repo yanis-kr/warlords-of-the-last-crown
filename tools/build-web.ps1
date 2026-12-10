@@ -1,0 +1,11 @@
+ . "$PSScriptRoot/common.ps1"
+New-Item -ItemType Directory -Force -Path "$repo/build/web" | Out-Null
+$commit = git rev-parse --short HEAD 2>$null
+if ($LASTEXITCODE -ne 0) { $commit = 'uncommitted' }
+Set-Content -LiteralPath "$repo/build_commit.txt" -Value $commit -Encoding ascii
+try {
+    & $godot --headless --path $repo --editor --import
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    & $godot --headless --path $repo --export-release Web "$repo/build/web/index.html"
+    exit $LASTEXITCODE
+} finally { Remove-Item -LiteralPath "$repo/build_commit.txt" -ErrorAction SilentlyContinue }

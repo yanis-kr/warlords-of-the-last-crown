@@ -1,0 +1,9 @@
+# Deployment and device checks
+
+GitHub Pages uses GitHub Actions as its source. A successful main validation exports and deploys the same artifact; manual redeployment is available from Actions > Validate and deploy > Run workflow on main. Pull requests validate without deploying. The intended URL is https://yanis-kr.github.io/warlords-of-the-last-crown/ . The displayed commit identifies the source built, not an independently verified deployment state.
+
+On an iPhone and iPad, open the URL in Safari, wait for it to load, tap End Turn twice (Player 2, then Player 1 and Round 2), tap Reset Game (Player 1, Round 1), and repeat in portrait and landscape. Use Share > Add to Home Screen, launch from the icon and repeat. After a later deployment compare the displayed commit to the deployed commit, close and reopen the home-screen app and reload Safari if needed; if still stale, remove and re-add the home-screen app and clear site data in Safari settings. Record actual device and OS results; PWA service-worker updates can take another navigation or restart.
+
+For optional local Wi-Fi testing, build first, then run `python -m http.server 8000 --bind 0.0.0.0 --directory build/web` and visit `http://<Windows-LAN-IP>:8000/` on the same network. Allow Windows firewall access only on a trusted private network. Stop the server with Ctrl+C. Plain LAN HTTP is not a secure context, so service workers and installed PWA behavior cannot be validated this way; use Pages HTTPS for those checks.
+
+Future native iOS exports need macOS, Xcode, signing and an appropriate Apple account; Android builds need the Android SDK and signing. Neither is part of Phase 0. Pages is free for public repositories on GitHub Free, subject to GitHub usage limits; private repositories require an eligible paid plan for Pages. No paid service is configured by this project.

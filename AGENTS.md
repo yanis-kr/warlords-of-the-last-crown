@@ -1,0 +1,3 @@
+# Development instructions
+
+Work from GitHub issues with clear acceptance criteria; keep changes small and focused. Keep deterministic game state and rules separate from rendering and UI. Test gameplay rules automatically, never bypass failures, and provide implementation and validation evidence in pull requests. Do not claim mobile validation without actual device testing. Maintain web and mobile compatibility. Prefer data-driven definitions for future units, buildings, maps and factions, and reproducible simulations. Avoid unnecessary dependencies and premature optimization. Never publish to commercial stores automatically. Obtain owner approval for paid services and significant architectural changes. See docs/architecture.md and docs/development.md.

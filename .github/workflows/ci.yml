@@ -1,0 +1,67 @@
+name: Validate and deploy
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: validation-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot and matching templates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download 4.7.2-stable --repo godotengine/godot --pattern 'Godot_v4.7.2-stable_linux.x86_64.zip' --pattern 'Godot_v4.7.2-stable_export_templates.tpz' --dir /tmp/godot
+          unzip -q /tmp/godot/Godot_v4.7.2-stable_linux.x86_64.zip -d /tmp/godot
+          mkdir -p ~/.local/share/godot/export_templates/4.7.2.stable
+          unzip -q /tmp/godot/Godot_v4.7.2-stable_export_templates.tpz -d /tmp/godot/templates
+          cp -a /tmp/godot/templates/templates/. ~/.local/share/godot/export_templates/4.7.2.stable/
+          echo /tmp/godot >> "$GITHUB_PATH"
+      - name: Import and test
+        run: |
+          set -o pipefail
+          GODOT=Godot_v4.7.2-stable_linux.x86_64
+          $GODOT --headless --editor --import 2>&1 | tee import.log
+          $GODOT --headless --script res://tests/test_runner.gd 2>&1 | tee tests.log
+      - name: Export web build
+        run: |
+          set -o pipefail
+          mkdir -p build/web
+          git rev-parse --short HEAD > build_commit.txt
+          Godot_v4.7.2-stable_linux.x86_64 --headless --export-release Web build/web/index.html 2>&1 | tee export.log
+          test -s build/web/index.html
+          test -s build/web/index.wasm
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: validation-logs
+          path: '*.log'
+      - name: Upload Pages artifact
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+  deploy:
+    needs: validate
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
