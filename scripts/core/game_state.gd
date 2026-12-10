@@ -1,15 +1,27 @@
 extends RefCounted
 
-var player: int = 1
-var round_number: int = 1
+const Scenario = preload("res://scripts/core/extra_small_scenario.gd")
 
-func end_turn() -> void:
-    if player == 1:
-        player = 2
-    else:
-        player = 1
-        round_number += 1
+var map_size := Scenario.MAP_SIZE
+var factions: Dictionary
+var player: int
+var day: int
+var _first_player: int
 
-func reset() -> void:
-    player = 1
-    round_number = 1
+func _init(first_player: int = 1) -> void:
+    reset(first_player)
+
+func end_turn(acting_player: int) -> bool:
+    if acting_player != player:
+        return false
+
+    player = 3 - player
+    if player == _first_player:
+        day += 1
+    return true
+
+func reset(first_player: int) -> void:
+    factions = Scenario.create_factions()
+    _first_player = first_player if factions.has(first_player) else 1
+    player = _first_player
+    day = 1
