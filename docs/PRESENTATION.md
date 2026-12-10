@@ -1,0 +1,43 @@
+# Presentation
+
+These screens are future plans, not functionality present in the POC. [LORE.md](LORE.md) is authoritative for mythology; the [TAD](TAD.md) governs gameplay rules. Store player-facing strings so that future localization is possible. Start with static artwork and simple transitions; defer cinematic animation, music, voice narration and advanced effects.
+
+## Main menu
+
+Show the primary fantasy landscape, the title, “Many kingdoms. One throne.”, New Game, Continue, The Legend, Settings and a discreet application version. Continue is enabled only when a compatible saved game exists. Do not show the full legend automatically on every launch.
+
+## The Legend
+
+Show the [official legend](LORE.md#the-legend) over the main artwork or another appropriate background, with a simple way back to the main menu.
+
+## New campaign introduction
+
+After campaign configuration and before the first playable turn, show this short introduction with **Begin Campaign** and **Skip Introduction** controls:
+
+> The First King is dead. His kingdom is divided, and the power of his Crown lies scattered among ancient relics.
+>
+> Whoever reunites them will awaken a power no army can withstand.
+>
+> Conquer your rivals or reclaim the Crown.
+
+No animation, music or voice narration is required.
+
+## Military victory
+
+**Victory of Steel**
+
+> Every rival kingdom has fallen. Through courage, strategy and military strength, you have united the land.
+>
+> You have earned the throne.
+
+## Artifact victory
+
+**Victory of the Crown**
+
+> Across the land, ancient monuments awaken. Forgotten guardians rise, and the power of the First Kingdom returns.
+>
+> The Last Crown has awakened beneath your banner.
+>
+> The Age of Warlords is over.
+
+Both victory screens should eventually provide access to campaign statistics and the main menu. Their visuals do not add rules or an additional victory phase.
