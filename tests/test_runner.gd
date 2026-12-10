@@ -26,6 +26,7 @@ func _run_tests() -> void:
     _test_visibility_and_routes()
     _test_flying()
     _test_interactive_stops()
+    _test_capital_transfers()
     await _test_main_scene()
     quit(1 if failures else 0)
 
@@ -122,9 +123,9 @@ func _test_movement_turns(first: int) -> void:
     var enemy: Dictionary = game.factions[3 - first]
     var original_tile: Vector2i = hero.tile
     var road := original_tile + Vector2i(1 if first == 1 else -1, 0)
-    check(hero.movement_left == 32, "starting army has 8 MP")
+    check(game.movement_left(first) == 32, "starting army has 8 MP")
     check(not game.move_hero(3 - first, road) and not game.move_hero(first, Vector2i(-1, 0))
-        and hero.tile == original_tile and hero.movement_left == 32,
+        and hero.tile == original_tile and game.movement_left(first) == 32,
         "inactive and off-map moves leave position and movement intact")
     enemy.hero.tile = road
     var next_road := road + (road - original_tile)
@@ -132,14 +133,14 @@ func _test_movement_turns(first: int) -> void:
     check(not game.move_hero(first, road) and not game.move_hero(first, next_road),
         "enemy hero and capital block movement")
     enemy.hero.tile = Vector2i(10, 10)
-    check(game.move_hero(first, road) and hero.tile == road and hero.movement_left == 30,
+    check(game.move_hero(first, road) and hero.tile == road and game.movement_left(first) == 30,
         "road travel moves the hero and spends half a movement point")
     game.end_turn(first)
-    check(hero.movement_left == 30, "ending the turn preserves spent movement until the next turn")
+    check(game.movement_left(first) == 30, "ending the turn preserves spent movement until the next turn")
     game.end_turn(3 - first)
-    check(hero.tile == road and hero.movement_left == 32, "next turn restores movement at the new tile")
+    check(hero.tile == road and game.movement_left(first) == 32, "next turn restores movement at the new tile")
     game.reset(first)
-    check(game.factions[first].hero.tile == original_tile and game.factions[first].hero.movement_left == 32,
+    check(game.factions[first].hero.tile == original_tile and game.movement_left(first) == 32,
         "game reset restores the opening hero position and movement")
 
 func _test_visibility_and_routes() -> void:
@@ -154,27 +155,27 @@ func _test_visibility_and_routes() -> void:
     check(game.preview_route(1, Vector2i(10, 4)).is_empty(), "unexplored routes are hidden")
     for i in range(7):
         game.move_direction(1, road)
-    check(hero.tile == Vector2i(11, 4) and hero.movement_left == 18,
+    check(hero.tile == Vector2i(11, 4) and game.movement_left(1) == 18,
         "direction travel follows one road tile and charges its cost per command")
     check(game.tile_visibility(1, Vector2i(1, 1)) == Visibility.EXPLORED
         and game.tile_visibility(1, Vector2i(14, 4)) == Visibility.VISIBLE
         and game.tile_visibility(2, Vector2i(14, 4)) == Visibility.UNEXPLORED,
         "moving updates current visibility and retains the departing faction's exploration")
-    hero.movement_left = 4
+    hero.movement_spent = Vector2i(7, 8)
     var goal := Vector2i(14, 4)
     var planned := game.preview_route(1, goal)
     check(planned.get("stops") == [{"tile": Vector2i(13, 4), "day": 1}, {"tile": goal, "day": 2}],
         "route previews stop at the last affordable step and resume the next day")
-    check(hero.tile == Vector2i(11, 4) and hero.movement_left == 4,
+    check(hero.tile == Vector2i(11, 4) and game.movement_left(1) == 4,
         "preview leaves position and allowance intact")
-    check(game.follow_route(1, goal) == Vector2i(13, 4) and hero.movement_left == 0,
+    check(game.follow_route(1, goal) == Vector2i(13, 4) and game.movement_left(1) == 0,
         "following a multi-day route moves only through the current-day stop")
     check(game.preview_route(1, goal).stops.front() == {"tile": Vector2i(13, 4), "day": 1},
         "an exhausted army previews waiting on its current tile")
     game.end_turn(1)
     check(game.preview_route(1, goal).is_empty(), "inactive player cannot inspect routes")
     game.end_turn(2)
-    check(game.follow_route(1, goal) == goal and hero.movement_left == 30,
+    check(game.follow_route(1, goal) == goal and game.movement_left(1) == 30,
         "replotting on the next day resumes travel with the renewed allowance")
     for i in range(10):
         game.move_direction(1, -road)
@@ -184,7 +185,7 @@ func _test_visibility_and_routes() -> void:
     check(game.tile_visibility(1, Vector2i(9, 4)) == Visibility.EXPLORED
         and game.preview_route(1, Vector2i(10, 4)).path.has(Vector2i(9, 4)),
         "preview does not expose an unseen enemy on explored terrain")
-    check(game.follow_route(1, Vector2i(10, 4)) == Vector2i(8, 4) and hero.movement_left == 24,
+    check(game.follow_route(1, Vector2i(10, 4)) == Vector2i(8, 4) and game.movement_left(1) == 24,
         "travel stops before the unseen enemy and spends movement on completed steps only")
     check(game.tile_visibility(1, Vector2i(9, 4)) == Visibility.VISIBLE,
         "the enemy enters scouting range during travel")
@@ -216,18 +217,18 @@ func _test_flying() -> void:
     hero.army = {"giant_eagles": 1, "dragons": 1, "archers": 0}
     game.end_turn(1)
     game.end_turn(2)
-    check(hero.movement_left == 80 and game.reachable_tiles(1).get(mountain) == 6,
+    check(game.movement_left(1) == 80 and game.reachable_tiles(1).get(mountain) == 6,
         "all-flying army receives 20 MP and can reach mountains")
     check(game.preview_route(1, mountain).path == [mountain] and game.move_hero(1, mountain)
-        and hero.movement_left == 74, "flying preview and destination commands agree")
+        and game.movement_left(1) == 74, "flying preview and destination commands agree")
     game.end_turn(1)
     game.end_turn(2)
-    check(hero.tile == mountain and hero.movement_left == 80, "flyers can end a turn over mountains")
-    check(game.move_direction(1, Vector2i.UP) and hero.tile == water and hero.movement_left == 76,
+    check(hero.tile == mountain and game.movement_left(1) == 80, "flyers can end a turn over mountains")
+    check(game.move_direction(1, Vector2i.UP) and hero.tile == water and game.movement_left(1) == 76,
         "direction dial can fly from a mountain onto water")
     game.end_turn(1)
     game.end_turn(2)
-    check(hero.tile == water and hero.movement_left == 80, "flyers can end a turn over water")
+    check(hero.tile == water and game.movement_left(1) == 80, "flyers can end a turn over water")
     game.locations[mountain] = {"name": "Eagle Nest", "guarded": true}
     check(not game.move_direction(1, Vector2i.DOWN) and game.preview_route(1, mountain).is_empty()
         and not game.reachable_tiles(1).has(mountain), "guarded sites block flyers in all movement controls")
@@ -249,6 +250,61 @@ func _test_interactive_stops() -> void:
     check(game.preview_route(1, chest).get("path", []).back() == chest
         and game.follow_route(1, chest) == chest, "an explored chest is a legal route endpoint")
 
+func _test_capital_transfers() -> void:
+    var game = GameState.new()
+    var faction: Dictionary = game.factions[1]
+    var hero: Dictionary = faction.hero
+    var capital: Dictionary = faction.capital
+    check(Movement.leadership_used(hero.army) == 24 and Movement.leadership_used(capital.garrison) == 10,
+        "opening containers use 24 and 10 leadership")
+    var opening := faction.duplicate(true)
+    check(not game.transfer_at_capital(2, "spearmen", 1, true)
+        and not game.transfer_at_capital(1, "spearmen", 0, true)
+        and not game.transfer_at_capital(1, "spearmen", 11, true)
+        and not game.transfer_at_capital(1, "unknown", 1, true)
+        and faction == opening, "invalid and inactive transfers are atomic")
+    check(game.transfer_at_capital(1, "spearmen", 10, true) and capital.garrison.is_empty()
+        and Movement.leadership_used(hero.army) == 34, "withdrawing the entire garrison is legal")
+    check(faction.gold == opening.gold and capital.barracks == opening.capital.barracks,
+        "transfers leave gold and recruitment reserves untouched")
+    check(game.transfer_at_capital(1, "archers", 8, false)
+        and not game.transfer_at_capital(1, "spearmen", 18, false)
+        and hero.army.spearmen == 18 and capital.garrison == {"archers": 8},
+        "a garrison capacity failure leaves the requested troops in the army")
+    var calibrated := {"spearmen": 30, "archers": 8}
+    check(Movement.leadership_used(calibrated) == 46, "maximum opening army uses 46 leadership")
+    hero.army = {"spearmen": 59}
+    check(not game.transfer_at_capital(1, "archers", 1, true) and hero.army.spearmen == 59
+        and capital.garrison.archers == 8, "army refuses transfers above its leadership limit")
+    hero.army = {"spearmen": 8}
+    capital.garrison = {}
+    game.move_direction(1, Vector2i.RIGHT)
+    check(not game.transfer_at_capital(1, "spearmen", 8, false) and capital.garrison.is_empty(),
+        "troops cannot be sent to the garrison remotely")
+    game.move_direction(1, Vector2i.LEFT)
+    check(game.movement_left(1) == 28, "moving out and back consumes 1 MP")
+    check(game.transfer_at_capital(1, "spearmen", 8, false) and hero.army.is_empty()
+        and game.movement_left(1) == 42, "lone Warlord retains the spent fraction with its 12 MP allowance")
+    check(game.transfer_at_capital(1, "spearmen", 8, true) and capital.garrison.is_empty()
+        and game.movement_left(1) == 28, "reattaching troops restores zero movement")
+    game.move_direction(1, Vector2i.UP)
+    game.move_direction(1, Vector2i.DOWN)
+    check(game.movement_left(1) == 22 and game.transfer_at_capital(1, "spearmen", 8, false)
+        and game.movement_left(1) == 33, "spent fraction is preserved after further ground travel")
+    check(game.move_direction(1, Vector2i.RIGHT) and game.movement_left(1) == 31,
+        "hero can travel without ordinary troops")
+    game.end_turn(1)
+    game.end_turn(2)
+    check(game.movement_left(1) == 48, "independent hero receives a fresh allowance only on its new turn")
+    game.reset(1)
+    game.factions[1].hero.army = {"spearmen": 8}
+    game.factions[1].capital.garrison = {}
+    game.move_direction(1, Vector2i.ONE)
+    game.move_direction(1, -Vector2i.ONE)
+    check(game.movement_left(1) == 23 and game.transfer_at_capital(1, "spearmen", 8, false)
+        and game.movement_left(1) == 34 and game.transfer_at_capital(1, "spearmen", 8, true)
+        and game.movement_left(1) == 23, "rounded display does not change exact movement carryover")
+
 func _test_main_scene() -> void:
     var scene = load("res://scenes/main.tscn")
     check(scene is PackedScene, "main scene loads")
@@ -261,6 +317,18 @@ func _test_main_scene() -> void:
     var reset_button: Button = instance.find_child("ResetGame", true, false)
     check(instance.player_label.text == "Player 1 · Human" and instance.day_label.text == "Day 1",
         "UI starts with the Human faction on Day 1")
+    instance.capital_button.pressed.emit()
+    check(instance.capital_panel.visible and not instance.board.is_visible_in_tree(),
+        "capital controls open in place of the map")
+    instance.capital_panel.troop_option.select(1)
+    instance.capital_panel.quantity.value = 10
+    instance.capital_panel.find_child("ToArmy", true, false).pressed.emit()
+    check(instance.capital_panel.summary.text.contains("Garrison 0 / 30")
+        and instance.state.factions[1].hero.army.spearmen == 18,
+        "capital controls can empty the garrison and display the updated leadership")
+    instance.capital_panel.find_child("CapitalDone", true, false).pressed.emit()
+    check(instance.board.is_visible_in_tree() and not instance.capital_panel.visible,
+        "Done returns to the board")
     var board = instance.board
     _click_tile(board, Vector2i(4, 4))
     check(board.selected and board.reachable.has(Vector2i(5, 4)),
@@ -277,7 +345,7 @@ func _test_main_scene() -> void:
     instance.direction_buttons[Vector2i.LEFT].pressed.emit()
     check(instance.state.factions[2].hero.tile == Vector2i(18, 19),
         "the selected Warlord moves one step using the direction dial")
-    instance.state.factions[2].hero.movement_left = 2
+    instance.state.factions[2].hero.movement_spent = Vector2i(15, 16)
     instance._refresh()
     _click_tile(board, Vector2i(16, 19))
     check(instance.follow_button.visible and board.preview.get("stops", []).size() == 2,

@@ -24,7 +24,7 @@ func end_turn(acting_player: int) -> bool:
         return false
 
     player = 3 - player
-    factions[player].hero.movement_left = Movement.allowance(factions[player].hero.army)
+    factions[player].hero.movement_spent = Vector2i(0, 1)
     if player == _first_player:
         day += 1
     return true
@@ -41,11 +41,43 @@ func reset(first_player: int) -> void:
     for faction_id: int in factions:
         _update_scouting(faction_id)
 
+func movement_left(faction_id: int) -> int:
+    var hero: Dictionary = factions[faction_id].hero
+    return Movement.remaining(hero.army, hero.movement_spent)
+
+func can_manage_capital(acting_player: int) -> bool:
+    if acting_player != player:
+        return false
+    var faction: Dictionary = factions[player]
+    return faction.hero.tile == faction.capital.tile
+
+func transfer_at_capital(acting_player: int, troop: String, quantity: int,
+        to_army: bool) -> bool:
+    if not can_manage_capital(acting_player) or quantity <= 0:
+        return false
+    var faction: Dictionary = factions[player]
+    var army: Dictionary = faction.hero.army
+    var garrison: Dictionary = faction.capital.garrison
+    var source := garrison if to_army else army
+    var destination := army if to_army else garrison
+    var stock: int = source.get(troop, 0)
+    var capacity: int = faction.hero.leadership if to_army else faction.capital.garrison_capacity
+    var used := Movement.leadership_used(destination)
+    var cost: int = Movement.TROOPS.get(troop, {}).get("leadership", 0)
+    if stock < quantity or used < 0 or cost <= 0 or used + quantity * cost > capacity:
+        return false
+    if stock == quantity:
+        source.erase(troop)
+    else:
+        source[troop] = stock - quantity
+    destination[troop] = destination.get(troop, 0) + quantity
+    return true
+
 func reachable_tiles(acting_player: int) -> Dictionary:
     if acting_player != player:
         return {}
     var hero: Dictionary = factions[player].hero
-    return Movement.reachable(_known_terrain(player), hero.tile, hero.movement_left,
+    return Movement.reachable(_known_terrain(player), hero.tile, movement_left(player),
         _known_access(), Movement.can_fly(hero.army))
 
 func move_hero(acting_player: int, destination: Vector2i) -> bool:
@@ -60,7 +92,7 @@ func direction_cost(acting_player: int, direction: Vector2i) -> int:
         return 0
     var hero: Dictionary = factions[player].hero
     var next: Vector2i = hero.tile + direction
-    return _legal_step(hero.tile, next, hero.movement_left, Movement.can_fly(hero.army))
+    return _legal_step(hero.tile, next, movement_left(player), Movement.can_fly(hero.army))
 
 func move_direction(acting_player: int, direction: Vector2i) -> bool:
     var cost := direction_cost(acting_player, direction)
@@ -81,7 +113,7 @@ func preview_route(acting_player: int, destination: Vector2i) -> Dictionary:
         return {}
     var stops: Array[Dictionary] = []
     var previous: Vector2i = hero.tile
-    var remaining: int = hero.movement_left
+    var remaining := movement_left(player)
     var travel_day := day
     for tile in path:
         var cost := Movement.step_cost(known, previous, tile, flies)
@@ -101,7 +133,7 @@ func follow_route(acting_player: int, destination: Vector2i) -> Vector2i:
     var flies := Movement.can_fly(hero.army)
     var preview := preview_route(acting_player, destination)
     for tile: Vector2i in preview.get("path", []):
-        var cost := _legal_step(hero.tile, tile, hero.movement_left, flies)
+        var cost := _legal_step(hero.tile, tile, movement_left(player), flies)
         if cost == 0:
             break
         _take_step(tile, cost)
@@ -119,7 +151,7 @@ func tile_visibility(faction_id: int, tile: Vector2i) -> int:
 func _take_step(tile: Vector2i, cost: int) -> void:
     var hero: Dictionary = factions[player].hero
     hero.tile = tile
-    hero.movement_left -= cost
+    hero.movement_spent = Movement.spend(hero.army, hero.movement_spent, cost)
     _update_scouting(player)
 
 func _legal_step(from: Vector2i, to: Vector2i, remaining: int, flies: bool) -> int:
