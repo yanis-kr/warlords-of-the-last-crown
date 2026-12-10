@@ -1,7 +1,40 @@
 extends RefCounted
 
+const Movement = preload("res://scripts/core/movement.gd")
+const Terrain = Movement.Terrain
+
 const MAP_SIZE := Vector2i(24, 24)
 const STARTING_HERO_CLASS := "Warlord"
+const STARTING_SCOUTING_RADIUS := 3
+
+static func create_terrain() -> Dictionary:
+    var terrain := {}
+    # Rotate the northwest half around the center for equal opening terrain.
+    for y in range(MAP_SIZE.y / 2):
+        for x in range(MAP_SIZE.x):
+            var tile := Vector2i(x, y)
+            var kind := _north_terrain(tile)
+            terrain[tile] = kind
+            terrain[MAP_SIZE - Vector2i.ONE - tile] = kind
+    return terrain
+
+static func _north_terrain(tile: Vector2i) -> int:
+    if tile.y == 11:
+        return Terrain.ROAD if tile.x in [6, 17] else Terrain.WATER
+    if (tile.y == 4 and tile.x in range(4, 18)) \
+            or (tile.x in [6, 17] and tile.y in range(5, 11)):
+        return Terrain.ROAD
+    if Rect2i(7, 5, 4, 3).has_point(tile) or Rect2i(2, 7, 3, 4).has_point(tile):
+        return Terrain.FOREST
+    if Rect2i(12, 6, 3, 3).has_point(tile):
+        return Terrain.HILLS
+    if Rect2i(18, 7, 4, 4).has_point(tile):
+        return Terrain.SWAMP
+    if Rect2i(14, 0, 7, 3).has_point(tile):
+        return Terrain.SNOW
+    if Rect2i(15, 5, 2, 5).has_point(tile) or Rect2i(10, 1, 4, 2).has_point(tile):
+        return Terrain.MOUNTAINS
+    return Terrain.GRASSLAND
 
 static func create_factions() -> Dictionary:
     return {
@@ -9,7 +42,14 @@ static func create_factions() -> Dictionary:
         2: _create_faction("Orc", Vector2i(19, 19)),
     }
 
+static func create_locations() -> Dictionary:
+    return {
+        Vector2i(8, 7): {"name": "Treasure Chest", "guarded": false},
+        Vector2i(15, 16): {"name": "Treasure Chest", "guarded": false},
+    }
+
 static func _create_faction(civilization: String, capital_tile: Vector2i) -> Dictionary:
+    var army := {"spearmen": 8, "archers": 8}
     return {
         "civilization": civilization,
         "gold": 400,
@@ -17,7 +57,8 @@ static func _create_faction(civilization: String, capital_tile: Vector2i) -> Dic
             "class": STARTING_HERO_CLASS,
             "level": 1,
             "tile": capital_tile,
-            "army": {"spearmen": 8, "archers": 8},
+            "army": army,
+            "movement_left": Movement.allowance(army),
         },
         "capital": {
             "tile": capital_tile,
