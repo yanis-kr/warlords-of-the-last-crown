@@ -52,9 +52,33 @@ static func resolve(attacker: Dictionary, defender: Dictionary, battle_seed: int
     return {
         "outcome": outcome,
         "rounds": rounds,
+        "initial": [_force_counts(attacker), _force_counts(defender)],
         "attacker": _survivors(attacking),
         "defender": _survivors(defending),
     }
+
+static func _force_counts(army: Dictionary) -> Dictionary:
+    return {"troops": army.troops.duplicate(), "heroes": army.heroes.size()}
+
+static func estimate(attacker: Dictionary, defender: Dictionary, wall_defense := 0) -> String:
+    if not _supported(attacker) or not _supported(defender):
+        return ""
+    var attacking := _power(_combatants(attacker), 0)
+    var defending := _power(_combatants(defender), wall_defense)
+    if defending == 0.0:
+        return "Undefended"
+    if attacking >= defending * 1.25:
+        return "Favorable"
+    if defending >= attacking * 1.25:
+        return "Risky"
+    return "Even"
+
+static func _power(units: Array[Dictionary], wall_defense: int) -> float:
+    var bonus := _bonus(units, "defense_bonus")
+    var durability := 0.0
+    for unit: Dictionary in units:
+        durability += unit.hp * _durability_factor(unit, bonus, wall_defense)
+    return _attack(units) * sqrt(durability)
 
 static func _supported(army: Dictionary) -> bool:
     for troop: String in army.troops:
@@ -117,8 +141,7 @@ static func _damage(units: Array[Dictionary], raw: float, wall_defense: int) -> 
     var loss := {"hp": 0.0, "troops": {}, "hero_ids": []}
     while raw > 0.0 and not units.is_empty():
         var unit: Dictionary = units.front()
-        var ordinary_bonus := 1.0 if unit.has("hero") else 1.0 + defense_bonus
-        var durability_factor: float = 1.0 + (unit.defense * ordinary_bonus + wall_defense) / 20.0
+        var durability_factor := _durability_factor(unit, defense_bonus, wall_defense)
         var required: float = unit.hp * durability_factor
         if raw < required:
             var injury := raw / durability_factor
@@ -133,6 +156,10 @@ static func _damage(units: Array[Dictionary], raw: float, wall_defense: int) -> 
             loss.troops[unit.troop] = loss.troops.get(unit.troop, 0) + 1
         units.pop_front()
     return loss
+
+static func _durability_factor(unit: Dictionary, defense_bonus: float, wall_defense: int) -> float:
+    var ordinary_bonus := 1.0 if unit.has("hero") else 1.0 + defense_bonus
+    return 1.0 + (unit.defense * ordinary_bonus + wall_defense) / 20.0
 
 static func _survivors(units: Array[Dictionary]) -> Dictionary:
     var result := {"troops": {}, "heroes": []}
