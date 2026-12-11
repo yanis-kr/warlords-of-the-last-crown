@@ -53,6 +53,10 @@ func _draw() -> void:
             _draw_reachable(cell, reachable[tile])
     _draw_grid(origin, cell_size)
     _draw_locations(origin, cell_size)
+    for tile: Vector2i in state.artifact_bags:
+        if state.tile_visibility(state.player, tile) == Visibility.VISIBLE:
+            var center := _tile_center(tile, origin, cell_size)
+            draw_circle(center, cell_size * 0.28, Color("dcc4ff"), false, 2.0, true)
     var burial: Vector2i = state.revealed_burial_tile(state.player)
     if state.terrain.has(burial):
         var offset := Vector2.ONE * cell_size * 0.36

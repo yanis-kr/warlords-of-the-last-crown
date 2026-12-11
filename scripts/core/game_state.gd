@@ -27,6 +27,7 @@ var player: int
 var day: int
 var battle_count: int
 var buried_relic_recovered: bool
+var artifact_bags: Dictionary
 var excavation_result := ExcavationResult.NONE
 var match_seed: int
 var _first_player: int
@@ -82,6 +83,7 @@ func reset(first_player: int) -> void:
     day = 1
     battle_count = 0
     buried_relic_recovered = false
+    artifact_bags = {}
     excavation_result = ExcavationResult.NONE
     _visible = {}
     _explored = {1: {}, 2: {}}
@@ -198,6 +200,8 @@ func _complete_hero_recruitment(capital: Dictionary) -> void:
         if selected_army(player).is_empty():
             _selected_armies[player] = army_id_at(player, capital.tile)
     capital.erase("pending_recruits")
+    var stationed: Dictionary = factions[player].armies[army_id_at(player, capital.tile)]
+    _explore_arrival(player, stationed)
     _update_scouting(player)
 
 func selected_army(faction_id: int) -> Dictionary:
@@ -336,11 +340,29 @@ func _resolve_battle(tile: Vector2i, defender: Dictionary, walls := 0) -> Dictio
             result.outcome = Battle.Outcome.MUTUAL_ELIMINATION
     if not _can_stop_at(tile, result.defender.troops):
         _strand_heroes(result.defender)
+    _recover_battle_artifacts(tile, attacker.heroes, defender.heroes, result)
     _apply_survivors(player, _selected_armies[player], result.attacker)
     if not result.attacker.heroes.is_empty():
         attacker.tile = tile
-        _discover_fragment(player, attacker)
+        _explore_arrival(player, attacker)
     return result
+
+func _recover_battle_artifacts(tile: Vector2i, attackers: Array, defenders: Array, result: Dictionary) -> void:
+    var fallen := Artifacts.fallen_items(attackers, result.attacker.heroes)
+    fallen.append_array(Artifacts.fallen_items(defenders, result.defender.heroes))
+    if fallen.is_empty():
+        return
+    var winners: Array = []
+    match result.outcome:
+        Battle.Outcome.ATTACKER_WINS:
+            winners = result.attacker.heroes
+        Battle.Outcome.DEFENDER_WINS:
+            winners = result.defender.heroes
+    if winners.is_empty():
+        var bag: Array = artifact_bags.get_or_add(tile, [])
+        bag.append_array(fallen)
+    else:
+        Artifacts.receive_all(winners, fallen)
 
 func _strand_heroes(army: Dictionary) -> void:
     var stranded: Array[int] = []
@@ -453,7 +475,7 @@ func split_army(acting_player: int, hero_id: int, troops: Dictionary, destinatio
     source.heroes = remaining_heroes
     source.troops = retained
     _store_army(player, detached)
-    _discover_fragment(player, detached)
+    _explore_arrival(player, detached)
     _update_scouting(player)
     return true
 
@@ -757,7 +779,7 @@ func _take_step(tile: Vector2i, cost: int) -> void:
     var army := selected_army(player)
     army.tile = tile
     army.movement_spent = Movement.spend(army, cost)
-    _discover_fragment(player, army)
+    _explore_arrival(player, army)
     _update_scouting(player)
 
 func fragment_count(faction_id: int) -> int:
@@ -808,6 +830,12 @@ func _resolve_excavations() -> void:
 func has_fragment(faction_id: int, tile: Vector2i) -> bool:
     return factions[faction_id].fragments.has(tile)
 
+func _explore_arrival(faction_id: int, army: Dictionary) -> void:
+    _discover_fragment(faction_id, army)
+    if artifact_bags.has(army.tile) and _can_stop_at(army.tile, army.troops):
+        Artifacts.receive_all(army.heroes, artifact_bags[army.tile])
+        artifact_bags.erase(army.tile)
+
 func _discover_fragment(faction_id: int, army: Dictionary) -> void:
     var tile: Vector2i = army.tile
     var site: Dictionary = locations.get(tile, {})
@@ -822,7 +850,7 @@ func _discover_fragment(faction_id: int, army: Dictionary) -> void:
     recipient.experience = recipient.get("experience", 0) + FRAGMENT_XP
 
 func _is_location_stop(faction_id: int, tile: Vector2i) -> bool:
-    return locations.has(tile) and not has_fragment(faction_id, tile)
+    return artifact_bags.has(tile) or (locations.has(tile) and not has_fragment(faction_id, tile))
 
 func _legal_step(from: Vector2i, to: Vector2i, remaining: int, flies: bool) -> int:
     if _is_hostile_capital(player, to) or army_id_at(3 - player, to) != 0 or army_id_at(player, to) != 0:
@@ -841,6 +869,9 @@ func _known_access() -> Dictionary:
         if locations[tile].guarded:
             access[tile] = TileAccess.BLOCKED
         elif _is_location_stop(player, tile):
+            access[tile] = TileAccess.STOP
+    for tile: Vector2i in artifact_bags:
+        if tile_visibility(player, tile) == Visibility.VISIBLE and not access.has(tile):
             access[tile] = TileAccess.STOP
     for faction: Dictionary in factions.values():
         var capital: Dictionary = faction.capital
