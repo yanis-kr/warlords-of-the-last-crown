@@ -6,6 +6,8 @@ const TileAccess = Movement.TileAccess
 
 enum Visibility { UNEXPLORED, EXPLORED, VISIBLE }
 
+const MAX_HEROES := 3
+
 var map_size := Scenario.MAP_SIZE
 var terrain: Dictionary
 var locations: Dictionary
@@ -15,6 +17,8 @@ var day: int
 var _first_player: int
 var _visible: Dictionary
 var _explored: Dictionary
+var _selected_armies: Dictionary
+var _next_army_id: int
 
 func _init(first_player: int = 1) -> void:
     reset(first_player)
@@ -24,7 +28,9 @@ func end_turn(acting_player: int) -> bool:
         return false
 
     player = 3 - player
-    factions[player].hero.movement_spent = Vector2i(0, 1)
+    for army: Dictionary in factions[player].armies.values():
+        army.movement_spent = Vector2i(0, 1)
+    factions[player].capital.garrison_fatigue.clear()
     if player == _first_player:
         day += 1
     return true
@@ -38,51 +44,198 @@ func reset(first_player: int) -> void:
     day = 1
     _visible = {}
     _explored = {1: {}, 2: {}}
+    _selected_armies = {1: 1, 2: 2}
+    _next_army_id = 3
     for faction_id: int in factions:
         _update_scouting(faction_id)
 
+func selected_army(faction_id: int) -> Dictionary:
+    return factions[faction_id].armies[_selected_armies[faction_id]]
+
+func army_id_at(faction_id: int, tile: Vector2i) -> int:
+    var armies: Dictionary = factions[faction_id].armies
+    for army_id: int in armies:
+        if armies[army_id].tile == tile:
+            return army_id
+    return 0
+
+func select_army(acting_player: int, army_id: int) -> bool:
+    if acting_player != player or not factions[player].armies.has(army_id):
+        return false
+    _selected_armies[acting_player] = army_id
+    return true
+
+func leadership(army: Dictionary) -> int:
+    var capacity := 0
+    for member: Dictionary in army.heroes:
+        capacity += member.leadership
+    return capacity
+
+func add_scenario_army(faction_id: int, army: Dictionary) -> bool:
+    if not factions.has(faction_id) or army.heroes.is_empty():
+        return false
+    var count: int = army.heroes.size()
+    var hero_ids := {}
+    for new_hero: Dictionary in army.heroes:
+        if hero_ids.has(new_hero.id):
+            return false
+        hero_ids[new_hero.id] = true
+    for owner: int in factions:
+        for existing: Dictionary in factions[owner].armies.values():
+            if owner == faction_id:
+                count += existing.heroes.size()
+            for member: Dictionary in existing.heroes:
+                if hero_ids.has(member.id):
+                    return false
+    var used := Movement.leadership_used(army.troops)
+    if count > MAX_HEROES or used < 0 or used > leadership(army):
+        return false
+    if not _is_free_army_tile(faction_id, army.tile, army.troops):
+        return false
+    _store_army(faction_id, army.duplicate(true))
+    _update_scouting(faction_id)
+    return true
+
+func merge_with_army(acting_player: int, target_id: int) -> bool:
+    if acting_player != player or target_id == _selected_armies[player]:
+        return false
+    var armies: Dictionary = factions[player].armies
+    if not armies.has(target_id):
+        return false
+    var source := selected_army(player)
+    var target: Dictionary = armies[target_id]
+    var cost := Movement.step_cost(terrain, source.tile, target.tile, Movement.can_fly(source.troops))
+    if cost == 0 or cost > movement_left(player) or locations.get(target.tile, {}).get("guarded", false):
+        return false
+    var combined: Dictionary = target.troops.duplicate()
+    for troop: String in source.troops:
+        combined[troop] = combined.get(troop, 0) + source.troops[troop]
+    var used := Movement.leadership_used(combined)
+    if source.heroes.size() + target.heroes.size() > MAX_HEROES or used < 0 \
+            or used > leadership(source) + leadership(target) or not _can_stop_at(target.tile, combined):
+        return false
+    var arrival := Movement.spend(source.troops, source.movement_spent, cost)
+    target.movement_spent = Movement.greater_spent(target.movement_spent, arrival)
+    target.troops = combined
+    target.heroes.append_array(source.heroes)
+    armies.erase(_selected_armies[player])
+    _selected_armies[player] = target_id
+    _update_scouting(player)
+    return true
+
+func split_army(acting_player: int, hero_id: int, troops: Dictionary, destination: Vector2i) -> bool:
+    if acting_player != player:
+        return false
+    var source := selected_army(player)
+    if source.heroes.size() < 2:
+        return false
+    var remaining_heroes: Array = source.heroes.duplicate()
+    var hero_index := remaining_heroes.find_custom(func(member: Dictionary) -> bool: return member.id == hero_id)
+    if hero_index == -1:
+        return false
+    var departing: Dictionary = remaining_heroes.pop_at(hero_index)
+    var retained: Dictionary = source.troops.duplicate()
+    for troop: String in troops:
+        if typeof(troops[troop]) != TYPE_INT or troops[troop] <= 0 or troops[troop] > retained.get(troop, 0):
+            return false
+        _remove_troops(retained, troop, troops[troop])
+    var detached := {"tile": destination, "heroes": [departing], "troops": troops.duplicate()}
+    var used := Movement.leadership_used(troops)
+    var remaining_used := Movement.leadership_used(retained)
+    if used < 0 or used > leadership(detached) or remaining_used < 0 \
+            or remaining_used > leadership({"heroes": remaining_heroes}):
+        return false
+    if not _can_stop_at(source.tile, retained) or not _is_free_army_tile(player, destination, troops):
+        return false
+    var cost := Movement.step_cost(terrain, source.tile, destination, Movement.can_fly(troops))
+    if cost == 0 or cost > Movement.remaining(troops, source.movement_spent):
+        return false
+    detached.movement_spent = Movement.spend(troops, source.movement_spent, cost)
+    source.heroes = remaining_heroes
+    source.troops = retained
+    _store_army(player, detached)
+    _update_scouting(player)
+    return true
+
+func _store_army(faction_id: int, army: Dictionary) -> void:
+    factions[faction_id].armies[_next_army_id] = army
+    _next_army_id += 1
+
+func _can_stop_at(tile: Vector2i, troops: Dictionary) -> bool:
+    return terrain.has(tile) and (Movement.is_ground_passable(terrain, tile) or Movement.can_fly(troops))
+
+func _is_free_army_tile(faction_id: int, tile: Vector2i, troops: Dictionary) -> bool:
+    return _can_stop_at(tile, troops) and tile != factions[3 - faction_id].capital.tile \
+        and army_id_at(1, tile) == 0 and army_id_at(2, tile) == 0 \
+        and not locations.get(tile, {}).get("guarded", false)
+
 func movement_left(faction_id: int) -> int:
-    var hero: Dictionary = factions[faction_id].hero
-    return Movement.remaining(hero.army, hero.movement_spent)
+    var army := selected_army(faction_id)
+    return Movement.remaining(army.troops, army.movement_spent)
 
 func can_manage_capital(acting_player: int) -> bool:
     if acting_player != player:
         return false
     var faction: Dictionary = factions[player]
-    return faction.hero.tile == faction.capital.tile
+    return selected_army(player).tile == faction.capital.tile
 
 func transfer_at_capital(acting_player: int, troop: String, quantity: int,
         to_army: bool) -> bool:
     if not can_manage_capital(acting_player) or quantity <= 0:
         return false
     var faction: Dictionary = factions[player]
-    var army: Dictionary = faction.hero.army
+    var army := selected_army(player)
+    var troops: Dictionary = army.troops
     var garrison: Dictionary = faction.capital.garrison
-    var source := garrison if to_army else army
-    var destination := army if to_army else garrison
+    var source := garrison if to_army else troops
+    var destination := troops if to_army else garrison
     var stock: int = source.get(troop, 0)
-    var capacity: int = faction.hero.leadership if to_army else faction.capital.garrison_capacity
+    var capacity: int = leadership(army) if to_army else faction.capital.garrison_capacity
     var used := Movement.leadership_used(destination)
     var cost: int = Movement.TROOPS.get(troop, {}).get("leadership", 0)
     if stock < quantity or used < 0 or cost <= 0 or used + quantity * cost > capacity:
         return false
+    var fatigue: Dictionary = faction.capital.garrison_fatigue
+    if to_army:
+        _withdraw_fatigue(army, fatigue, troop, quantity, stock)
+    elif army.movement_spent.x > 0:
+        if not fatigue.has(troop):
+            fatigue[troop] = []
+        fatigue[troop].append({"quantity": quantity, "spent": army.movement_spent})
     _remove_troops(source, troop, quantity)
     destination[troop] = destination.get(troop, 0) + quantity
     return true
 
+func _withdraw_fatigue(army: Dictionary, fatigue: Dictionary, troop: String, quantity: int, stock: int) -> void:
+    var deposits: Array = fatigue.get(troop, [])
+    var fresh := stock
+    for batch: Dictionary in deposits:
+        fresh -= batch.quantity
+    var taking := quantity - fresh
+    while taking > 0 and not deposits.is_empty():
+        var batch: Dictionary = deposits.front()
+        var withdrawn := mini(taking, batch.quantity)
+        army.movement_spent = Movement.greater_spent(army.movement_spent, batch.spent)
+        batch.quantity -= withdrawn
+        taking -= withdrawn
+        if batch.quantity == 0:
+            deposits.pop_front()
+    if deposits.is_empty():
+        fatigue.erase(troop)
+
 func disband_troops(acting_player: int, troop: String, quantity: int) -> bool:
     if acting_player != player or quantity <= 0:
         return false
-    var hero: Dictionary = factions[player].hero
-    var army: Dictionary = hero.army
-    if quantity > army.get(troop, 0):
+    var army := selected_army(player)
+    var troops: Dictionary = army.troops
+    if quantity > troops.get(troop, 0):
         return false
-    if not Movement.is_ground_passable(terrain, hero.tile):
-        var reduced := army.duplicate()
+    if not Movement.is_ground_passable(terrain, army.tile):
+        var reduced := troops.duplicate()
         _remove_troops(reduced, troop, quantity)
         if not Movement.can_fly(reduced):
             return false
-    _remove_troops(army, troop, quantity)
+    _remove_troops(troops, troop, quantity)
     return true
 
 func _remove_troops(troops: Dictionary, troop: String, quantity: int) -> void:
@@ -95,43 +248,43 @@ func _remove_troops(troops: Dictionary, troop: String, quantity: int) -> void:
 func reachable_tiles(acting_player: int) -> Dictionary:
     if acting_player != player:
         return {}
-    var hero: Dictionary = factions[player].hero
-    return Movement.reachable(_known_terrain(player), hero.tile, movement_left(player),
-        _known_access(), Movement.can_fly(hero.army))
+    var army := selected_army(player)
+    return Movement.reachable(_known_terrain(player), army.tile, movement_left(player),
+        _known_access(), Movement.can_fly(army.troops))
 
 func move_hero(acting_player: int, destination: Vector2i) -> bool:
     var costs := reachable_tiles(acting_player)
     if not costs.has(destination):
         return false
-    var start: Vector2i = factions[player].hero.tile
+    var start: Vector2i = selected_army(player).tile
     return follow_route(acting_player, destination) != start
 
 func direction_cost(acting_player: int, direction: Vector2i) -> int:
     if acting_player != player:
         return 0
-    var hero: Dictionary = factions[player].hero
-    var next: Vector2i = hero.tile + direction
-    return _legal_step(hero.tile, next, movement_left(player), Movement.can_fly(hero.army))
+    var army := selected_army(player)
+    var next: Vector2i = army.tile + direction
+    return _legal_step(army.tile, next, movement_left(player), Movement.can_fly(army.troops))
 
 func move_direction(acting_player: int, direction: Vector2i) -> bool:
     var cost := direction_cost(acting_player, direction)
     if cost == 0:
         return false
-    var tile: Vector2i = factions[player].hero.tile + direction
+    var tile: Vector2i = selected_army(player).tile + direction
     _take_step(tile, cost)
     return true
 
 func preview_route(acting_player: int, destination: Vector2i) -> Dictionary:
     if acting_player != player:
         return {}
-    var hero: Dictionary = factions[player].hero
+    var army := selected_army(player)
     var known := _known_terrain(player)
-    var flies := Movement.can_fly(hero.army)
-    var path := Movement.route(known, hero.tile, destination, _known_access(), flies)
+    var flies := Movement.can_fly(army.troops)
+    var path := Movement.route(known, army.tile, destination, _known_access(), flies)
     if path.is_empty():
         return {}
     var stops: Array[Dictionary] = []
-    var previous: Vector2i = hero.tile
+    var previous: Vector2i = army.tile
     var remaining := movement_left(player)
     var travel_day := day
     for tile in path:
@@ -139,7 +292,7 @@ func preview_route(acting_player: int, destination: Vector2i) -> Dictionary:
         if cost > remaining:
             stops.append({"tile": previous, "day": travel_day})
             travel_day += 1
-            remaining = Movement.allowance(hero.army)
+            remaining = Movement.allowance(army.troops)
         remaining -= cost
         previous = tile
     stops.append({"tile": destination, "day": travel_day})
@@ -148,17 +301,17 @@ func preview_route(acting_player: int, destination: Vector2i) -> Dictionary:
 func follow_route(acting_player: int, destination: Vector2i) -> Vector2i:
     if acting_player != player:
         return Vector2i(-1, -1)
-    var hero: Dictionary = factions[player].hero
-    var flies := Movement.can_fly(hero.army)
+    var army := selected_army(player)
+    var flies := Movement.can_fly(army.troops)
     var preview := preview_route(acting_player, destination)
     for tile: Vector2i in preview.get("path", []):
-        var cost := _legal_step(hero.tile, tile, movement_left(player), flies)
+        var cost := _legal_step(army.tile, tile, movement_left(player), flies)
         if cost == 0:
             break
         _take_step(tile, cost)
         if locations.has(tile):
             break
-    return hero.tile
+    return army.tile
 
 func tile_visibility(faction_id: int, tile: Vector2i) -> int:
     if _visible.get(faction_id, {}).has(tile):
@@ -168,14 +321,14 @@ func tile_visibility(faction_id: int, tile: Vector2i) -> int:
     return Visibility.UNEXPLORED
 
 func _take_step(tile: Vector2i, cost: int) -> void:
-    var hero: Dictionary = factions[player].hero
-    hero.tile = tile
-    hero.movement_spent = Movement.spend(hero.army, hero.movement_spent, cost)
+    var army := selected_army(player)
+    army.tile = tile
+    army.movement_spent = Movement.spend(army.troops, army.movement_spent, cost)
     _update_scouting(player)
 
 func _legal_step(from: Vector2i, to: Vector2i, remaining: int, flies: bool) -> int:
     var enemy: Dictionary = factions[3 - player]
-    if to == enemy.hero.tile or to == enemy.capital.tile:
+    if to == enemy.capital.tile or army_id_at(3 - player, to) != 0 or army_id_at(player, to) != 0:
         return 0
     if locations.get(to, {}).get("guarded", false):
         return 0
@@ -190,8 +343,13 @@ func _known_access() -> Dictionary:
             access[tile] = TileAccess.BLOCKED if locations[tile].guarded else TileAccess.STOP
     if tile_visibility(player, enemy.capital.tile) != Visibility.UNEXPLORED:
         access[enemy.capital.tile] = TileAccess.BLOCKED
-    if tile_visibility(player, enemy.hero.tile) == Visibility.VISIBLE:
-        access[enemy.hero.tile] = TileAccess.BLOCKED
+    for army: Dictionary in enemy.armies.values():
+        if tile_visibility(player, army.tile) == Visibility.VISIBLE:
+            access[army.tile] = TileAccess.BLOCKED
+    var selected := selected_army(player)
+    for friendly: Dictionary in factions[player].armies.values():
+        if friendly != selected:
+            access[friendly.tile] = TileAccess.BLOCKED
     return access
 
 func _known_terrain(faction_id: int) -> Dictionary:
@@ -202,13 +360,14 @@ func _known_terrain(faction_id: int) -> Dictionary:
 
 func _update_scouting(faction_id: int) -> void:
     var faction: Dictionary = factions[faction_id]
-    var center: Vector2i = faction.hero.tile
     var radius := Scenario.STARTING_SCOUTING_RADIUS
     var visible := {faction.capital.tile: true}
-    for y in range(center.y - radius, center.y + radius + 1):
-        for x in range(center.x - radius, center.x + radius + 1):
-            var tile := Vector2i(x, y)
-            if terrain.has(tile):
-                visible[tile] = true
+    for army: Dictionary in faction.armies.values():
+        var center: Vector2i = army.tile
+        for y in range(center.y - radius, center.y + radius + 1):
+            for x in range(center.x - radius, center.x + radius + 1):
+                var tile := Vector2i(x, y)
+                if terrain.has(tile):
+                    visible[tile] = true
     _visible[faction_id] = visible
     _explored[faction_id].merge(visible, true)

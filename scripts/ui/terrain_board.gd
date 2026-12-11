@@ -56,8 +56,7 @@ func _draw() -> void:
     if not preview.is_empty():
         _draw_route(origin, cell_size)
     for player: int in state.factions:
-        _draw_faction(state.factions[player], FACTION_COLORS[player - 1], origin, cell_size,
-            selected and player == state.player)
+        _draw_faction(state.factions[player], FACTION_COLORS[player - 1], origin, cell_size)
 
 func _draw_locations(origin: Vector2, cell_size: float) -> void:
     for tile: Vector2i in state.locations:
@@ -94,7 +93,7 @@ func _draw_reachable(cell: Rect2, cost: int) -> void:
 
 func _draw_route(origin: Vector2, cell_size: float) -> void:
     var color := Color("fff4c2")
-    var start: Vector2i = state.factions[state.player].hero.tile
+    var start: Vector2i = state.selected_army(state.player).tile
     var previous := _tile_center(start, origin, cell_size)
     for tile: Vector2i in preview.path:
         var next := _tile_center(tile, origin, cell_size)
@@ -118,8 +117,7 @@ func _draw_label(label: String, center: Vector2, font_size: int) -> void:
 func _tile_center(tile: Vector2i, origin: Vector2, cell_size: float) -> Vector2:
     return origin + (Vector2(tile) + Vector2(0.5, 0.5)) * cell_size
 
-func _draw_faction(faction: Dictionary, color: Color, origin: Vector2, cell_size: float,
-        is_selected: bool) -> void:
+func _draw_faction(faction: Dictionary, color: Color, origin: Vector2, cell_size: float) -> void:
     var capital_visibility: int = state.tile_visibility(state.player, faction.capital.tile)
     if capital_visibility != Visibility.UNEXPLORED:
         var capital := _tile_center(faction.capital.tile, origin, cell_size)
@@ -127,10 +125,12 @@ func _draw_faction(faction: Dictionary, color: Color, origin: Vector2, cell_size
         var outline := color.darkened(0.5) if capital_visibility == Visibility.EXPLORED else color
         draw_rect(Rect2(capital - half_square, half_square * 2.0), Color("25313b"))
         draw_rect(Rect2(capital - half_square, half_square * 2.0), outline, false, 2.0)
-    if state.tile_visibility(state.player, faction.hero.tile) != Visibility.VISIBLE:
-        return
-    var hero := _tile_center(faction.hero.tile, origin, cell_size)
-    draw_circle(hero, cell_size * 0.43, Color("25313b"))
-    draw_circle(hero, cell_size * 0.28, color)
-    if is_selected:
-        draw_arc(hero, cell_size * 0.42, 0, TAU, 24, Color("fff4c2"), 2.0, true)
+    var active: Dictionary = state.selected_army(state.player)
+    for army: Dictionary in faction.armies.values():
+        if state.tile_visibility(state.player, army.tile) != Visibility.VISIBLE:
+            continue
+        var marker := _tile_center(army.tile, origin, cell_size)
+        draw_circle(marker, cell_size * 0.43, Color("25313b"))
+        draw_circle(marker, cell_size * 0.28, color)
+        if selected and army == active:
+            draw_arc(marker, cell_size * 0.42, 0, TAU, 24, Color("fff4c2"), 2.0, true)
