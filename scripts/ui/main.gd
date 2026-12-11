@@ -755,6 +755,9 @@ func _show_finished_campaign() -> void:
             if state.campaign_outcome == GameState.CampaignOutcome.STEEL_AND_CROWN:
                 heading = "Victory of the Crown and Steel"
             narrative = "Ancient monuments awaken. The Last Crown has awakened beneath your banner. The Age of Warlords is over."
+        GameState.CampaignOutcome.DRAW:
+            heading = "Campaign Draw"
+            narrative = "The last rival kingdoms fell together."
     _show_reward(heading)
     if state.winner != 0:
         var victor := Label.new()
