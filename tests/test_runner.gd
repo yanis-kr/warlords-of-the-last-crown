@@ -96,6 +96,7 @@ func _run_tests() -> void:
     await _test_level_up_scene()
     await _test_resurrection_scene()
     await _test_campaign_victory_scene()
+    await _test_forge_scene()
     await _test_campaign_draw_scene()
     await _test_save_resume_scene()
     await _test_small_start_scene()
@@ -380,7 +381,9 @@ func _test_map_fragments() -> void:
     var burial := Scenario.BURIAL_TILE
     var human: Dictionary = game.selected_army(1)
     var orc: Dictionary = game.selected_army(2)
+    var starting_hero: Dictionary = human.heroes.front()
     var companion := GameState.Heroes.create(3, "Ranger", "Lysa")
+    var third_hero := GameState.Heroes.create(4, "Ranger", "Mira")
     human.heroes.push_front(companion)
     check(Movement.is_ground_passable(game.terrain, burial) and not game.locations.has(burial)
         and game.revealed_burial_tile(1) == hidden, "the burial tile is accessible and initially unmarked")
@@ -396,22 +399,34 @@ func _test_map_fragments() -> void:
         human.movement_spent = Vector2i(0, 1)
         check(game.move_direction(1, approach) and game.has_fragment(1, tile),
             "entering %s grants the faction its fragment" % tile)
+        if tile == sites.front():
+            check(starting_hero.experience == 50 and companion.experience == 50,
+                "two heroes split the first fragment's 100 XP equally")
+            human.heroes.push_front(third_hero)
         if tile != sites.back():
             check(game.revealed_burial_tile(1) == hidden, "partial maps do not reveal the exact burial tile")
     check(game.fragment_count(1) == 4 and game.revealed_burial_tile(1) == burial
         and game.fragment_count(2) == 0 and game.revealed_burial_tile(2) == hidden,
         "all four fragments reveal the exact tile only to the discovering faction")
-    check(human.heroes[1].experience == 400 and companion.experience == 0,
-        "each fragment pays 100 XP once to the lowest-ID hero in the discovering army")
-    var discoveries: Array = human.heroes[1].history
+    check(starting_hero.experience == 152 and companion.experience == 149 and third_hero.experience == 99,
+        "three heroes split each later fragment 34/33/33 by ID regardless of army order")
+    var resumed := GameState.new()
+    check(resumed.restore_snapshot(game.snapshot()) and resumed.fragment_count(1) == 4
+        and resumed.selected_army(1).heroes.map(func(hero: Dictionary) -> int: return hero.experience)
+            == [99, 149, 152],
+        "restoring a campaign preserves discovery credit and the XP already awarded to each hero")
+    var discoveries: Array = starting_hero.history
     check(discoveries.size() == 4 and discoveries[0] == {
         "event": "Map fragment discovered", "day": 1, "tile": sites.front(),
-    } and not companion.has("history"), "fragment history follows the discoverer and does not credit companions")
+    } and not companion.has("history") and not third_hero.has("history"),
+        "the discovery event credits the lowest-ID hero without changing shared XP")
+    check(resumed.selected_army(1).heroes.back().history == discoveries,
+        "resuming preserves the discoverer's history alongside the shared XP")
     human.heroes.pop_back()
     var first: Vector2i = sites.front()
     human.tile = first + Vector2i.DOWN
     human.movement_spent = Vector2i(0, 1)
-    check(game.move_direction(1, Vector2i.UP) and companion.experience == 0
+    check(game.move_direction(1, Vector2i.UP) and companion.experience == 149 and third_hero.experience == 99
         and game.revealed_burial_tile(1) == burial, "losing the discovering hero preserves knowledge without repeat XP")
     human.tile = game.factions[1].capital.tile
     orc.tile = first + Vector2i.DOWN
@@ -1081,7 +1096,7 @@ func _test_excavation_scene() -> void:
     check(not instance.move_hint.text.contains("Excavation"), "the handoff hides the other faction's dig")
     instance._end_turn()
     instance._accept_handoff()
-    check(instance.move_hint.text == "Crown Relic recovered.", "the dig outcome appears only on the owner's turn")
+    check(instance.move_hint.text == "Crown Relic recovered. Ancient Forge uncovered.", "the dig outcome appears only on the owner's turn")
     instance._open_kingdom()
     instance.kingdom_overview.tabs.current_tab = instance.kingdom_overview.Tab.HEROES
     check(instance.kingdom_overview.details.text.contains("Lysa")
@@ -1190,11 +1205,23 @@ func _test_main_scene() -> void:
     check(instance.board.is_visible_in_tree() and not instance.troop_panel.visible,
         "Done returns to the board")
     var board = instance.board
+    var overview_cell: float = board._cell_size()
     _click_tile(board, Vector2i(4, 4))
     check(board.selected and board.reachable.has(Vector2i(5, 4)),
         "tapping the Human marker selects it and highlights destinations")
+    var focused_cell: float = board._cell_size()
+    var hero_center: Vector2 = board._origin(focused_cell) + Vector2(4.5, 4.5) * focused_cell
+    check(focused_cell > overview_cell and instance.movement_meter.visible
+        and instance.movement_meter.value == instance.movement_meter.max_value
+        and hero_center.is_equal_approx(board.size / 2.0),
+        "selecting a hero centers and zooms the terrain and displays the full movement meter")
+    instance.map_view_button.pressed.emit()
+    check(board.selected and board._cell_size() == overview_cell and instance.dial.visible,
+        "players can see the whole map and plan routes while keeping the hero selected")
+    instance.map_view_button.pressed.emit()
     _click_tile(board, Vector2i(5, 4))
-    check(instance.state.selected_army(1).tile == Vector2i(5, 4) and instance.movement_label.text == "7.5 / 8 MP",
+    check(instance.state.selected_army(1).tile == Vector2i(5, 4) and instance.movement_label.text == "7.5 / 8 MP"
+        and instance.movement_meter.value < instance.movement_meter.max_value,
         "tapping a reachable tile moves the marker and updates the displayed allowance")
     _click_tile(board, Vector2i(5, 4))
     check(instance.troop_button.text == "Manage Army", "traveling army can open troop management")
@@ -1798,9 +1825,31 @@ func _test_campaign_victories() -> void:
     army.tile = Scenario.BURIAL_TILE
     army.movement_spent = Vector2i(0, 1)
     check(game.start_excavation(1, 1) and game.end_turn(1) and game.end_turn(2)
-        and game.campaign_outcome == outcomes.CROWN and game.winner == 1
-        and game.victory_progress(1).relics == 3 and game.victory_progress(1).rivals == 1,
-        "the buried relic ends the campaign on the turn it is recovered alongside both surface relics")
+        and game.campaign_outcome == outcomes.ONGOING
+        and game.victory_progress(1).relics == 3 and game.victory_progress(1).rivals == 1
+        and game.known_forge_tile(1) == Scenario.BURIAL_TILE
+        and not game.can_forge_crown(1, 1, relics.HELM),
+        "excavation uncovers the forge, but distributed relics cannot win")
+    check(game.exchange_artifact(1, 3, 1, relics.RING) and game.can_forge_crown(1, 1, relics.SWORD)
+        and game.campaign_outcome == outcomes.ONGOING,
+        "transferring the missing relic enables forging, counting equipment and backpack")
+    army.tile += Vector2i.LEFT
+    var path := "user://ancient_forge_test.save"
+    check(CampaignSave.write(game, false, path) == OK, "the assembled relics can be saved away from the forge")
+    var loaded := CampaignSave.read(path)
+    DirAccess.remove_absolute(path)
+    check(loaded.error == OK, "the Ancient Forge campaign can be resumed")
+    if loaded.error != OK:
+        return
+    var resumed: GameState = loaded.state
+    check(resumed.known_forge_tile(1) == Scenario.BURIAL_TILE
+        and not resumed.forge_crown(1, 1, relics.SWORD),
+        "the known forge survives resume and cannot be used from an adjacent tile")
+    resumed.selected_army(1).tile = Scenario.BURIAL_TILE
+    check(not resumed.forge_crown(2, 1, relics.SWORD)
+        and resumed.forge_crown(1, 1, relics.SWORD) and resumed.campaign_outcome == outcomes.CROWN
+        and resumed.winner == 1 and not resumed.forge_crown(1, 1, relics.SWORD),
+        "only active hero confirmation at the forge awards Crown victory once")
     game.reset(1)
     check(game.campaign_outcome == outcomes.ONGOING and game.winner == 0
         and game.victory_progress(1) == {"relics": 0, "total_relics": 3, "rivals": 1},
@@ -1812,16 +1861,44 @@ func _test_campaign_victories() -> void:
     relics.receive(game.selected_army(2).heroes[0], relics.RING)
     game.factions[2].capital.owner = 1
     game.attack_army(1, tile)
-    check(game.campaign_outcome == outcomes.STEEL_AND_CROWN and game.winner == 1,
-        "recovering the last relic from the last enemy hero earns both victory conditions")
+    check(game.campaign_outcome == outcomes.STEEL and game.winner == 1,
+        "defeating the last rival awards Steel even when it yields the final relic")
 
     game = GameState.new()
     relics.receive(game.selected_army(1).heroes[0], relics.HELM)
     relics.receive(game.selected_army(1).heroes[0], relics.SWORD)
     game.artifact_bags[tile] = [relics.RING]
     check(game.victory_progress(1).relics == 2 and game.move_direction(1, Vector2i.RIGHT)
-        and game.campaign_outcome == outcomes.CROWN,
-        "recovering the final relic from a loot bag awards Crown victory at arrival")
+        and game.campaign_outcome == outcomes.ONGOING,
+        "recovering the final relic from a loot bag leaves the campaign in progress")
+
+func _test_forge_scene() -> void:
+    var instance = _new_main_scene()
+    var army: Dictionary = instance.state.selected_army(1)
+    army.tile = Scenario.BURIAL_TILE
+    var hero: Dictionary = army.heroes[0]
+    for relic: String in Scenario.crown_relics():
+        GameState.Artifacts.receive(hero, relic)
+    instance.state.buried_relic_recovered = true
+    root.add_child(instance)
+    await process_frame
+    instance._open_artifacts()
+    var panel = instance.artifact_panel
+    check(panel.forge_button.visible, "selecting a required relic at the forge offers to forge")
+    panel.forge_button.pressed.emit()
+    check(panel.forge_confirmation.visible, "forging opens an explicit confirmation")
+    panel.forge_confirmation.get_cancel_button().pressed.emit()
+    await process_frame
+    check(not panel.forge_confirmation.visible and instance.state.campaign_outcome == GameState.CampaignOutcome.ONGOING,
+        "canceling the forge keeps the inventory open and the campaign ongoing")
+    panel.forge_button.pressed.emit()
+    panel.forge_confirmation.get_ok_button().pressed.emit()
+    await process_frame
+    check(not panel.visible and instance.reward_panel.visible
+        and instance.reward_choices.get_child(0).text == "Victory of the Crown",
+        "confirming forging closes inventory and presents the Crown ending")
+    instance.queue_free()
+    await process_frame
 
 func _test_campaign_victory_scene() -> void:
     var instance = _new_main_scene()
@@ -2163,8 +2240,15 @@ func _test_computer_opponent() -> void:
     game.locations[army.tile].guarded = false
     GameState.Artifacts.receive(army.heroes[0], GameState.Artifacts.SWORD)
     GameState.Artifacts.receive(army.heroes[0], GameState.Artifacts.HELM)
+    check(ComputerOpponent.play_turn(game) and game.victory_progress(1).relics == 3
+        and game.campaign_outcome == GameState.CampaignOutcome.ONGOING,
+        "a computer collecting the last relic still needs the Ancient Forge")
+    check(game.end_turn(2), "the campaign continues after the computer has collected every relic")
+    army.tile = game.burial_tile
+    game.buried_relic_recovered = true
+    game._update_scouting(1)
     check(ComputerOpponent.play_turn(game) and game.campaign_outcome == GameState.CampaignOutcome.CROWN
-        and game.winner == 1, "a computer wins Crown by collecting the last relic under the shared rules")
+        and game.winner == 1, "a computer wins Crown by explicitly forging under the shared rules")
 
 func _test_computer_handoff_scene() -> void:
     var instance = _new_main_scene()
