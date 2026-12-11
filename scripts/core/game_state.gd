@@ -340,7 +340,7 @@ func attack_army(acting_player: int, tile: Vector2i) -> Dictionary:
     var enemy_id := 3 - player
     var defender_id := army_id_at(enemy_id, tile)
     var defender: Dictionary = factions[enemy_id].armies[defender_id]
-    var result := _resolve_battle(tile, defender)
+    var result := _resolve_battle(tile, defender, enemy_id)
     if result.is_empty():
         return {}
     _apply_survivors(enemy_id, defender_id, result.defender)
@@ -361,7 +361,7 @@ func attack_capital(acting_player: int, tile: Vector2i) -> Dictionary:
     var owner: int = capital.owner
     var defender_id := army_id_at(owner, tile)
     var defense := _capital_defense(capital, defender_id)
-    var result := _resolve_battle(tile, defense.force, defense.walls)
+    var result := _resolve_battle(tile, defense.force, owner, defense.walls)
     if result.is_empty():
         return {}
     var surviving_garrison := {}
@@ -405,7 +405,7 @@ func _capital_defense(capital: Dictionary, defender_id: int) -> Dictionary:
         "walls": 5 if capital.buildings.has("City Walls") else 0,
     }
 
-func _resolve_battle(tile: Vector2i, defender: Dictionary, walls := 0) -> Dictionary:
+func _resolve_battle(tile: Vector2i, defender: Dictionary, defender_faction := 0, walls := 0) -> Dictionary:
     var attacker := selected_army(player)
     var result := Battle.resolve(attacker, defender, match_seed + battle_count, walls)
     if result.is_empty():
@@ -420,12 +420,56 @@ func _resolve_battle(tile: Vector2i, defender: Dictionary, walls := 0) -> Dictio
             result.outcome = Battle.Outcome.MUTUAL_ELIMINATION
     if not _can_stop_at(tile, result.defender.troops):
         _strand_heroes(result.defender)
+    _award_battle_rewards(attacker, defender, defender_faction, result)
     _recover_battle_artifacts(tile, attacker.heroes, defender.heroes, result)
     _apply_survivors(player, _selected_armies[player], result.attacker)
     if not result.attacker.heroes.is_empty():
         attacker.tile = tile
         _explore_arrival(player, attacker)
     return result
+
+func _award_battle_rewards(attacker: Dictionary, defender: Dictionary,
+        defender_faction: int, result: Dictionary) -> void:
+    match result.outcome:
+        Battle.Outcome.ATTACKER_WINS:
+            _reward_victor(player, result.attacker.heroes, defender, result.defender, result)
+        Battle.Outcome.DEFENDER_WINS:
+            if defender_faction != 0:
+                _reward_victor(defender_faction, result.defender.heroes, attacker, result.attacker, result)
+
+func _reward_victor(faction_id: int, heroes: Array, defeated: Dictionary,
+        survivors: Dictionary, result: Dictionary) -> void:
+    var troop_value := 0
+    var experience := 0
+    for troop: String in defeated.troops:
+        var lost: int = defeated.troops[troop] - survivors.troops.get(troop, 0)
+        if lost == 0:
+            continue
+        var line: Dictionary = Production.LINES.get(troop, Production.NEUTRAL_LINES.get(troop, {}))
+        troop_value += lost * int(line.get("price", 0))
+        experience += lost * Movement.TROOPS[troop].leadership * 10
+    @warning_ignore("integer_division")
+    var gold := troop_value / 5
+    for hero: Dictionary in defeated.heroes:
+        if not survivors.heroes.any(func(survivor: Dictionary) -> bool: return survivor.id == hero.id):
+            gold += 50
+            experience += 100 + 25 * int(hero.get("level", 1))
+    if heroes.is_empty():
+        experience = 0
+    if gold == 0 and experience == 0:
+        return
+    factions[faction_id].gold += gold
+    result.rewards = {"gold": gold, "experience": experience}
+    if experience == 0:
+        return
+    var recipients := heroes.duplicate()
+    recipients.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.id < b.id)
+    @warning_ignore("integer_division")
+    var share := experience / recipients.size()
+    var remainder := experience % recipients.size()
+    for index in recipients.size():
+        var hero: Dictionary = recipients[index]
+        hero.experience = hero.get("experience", 0) + share + int(index < remainder)
 
 func _recover_battle_artifacts(tile: Vector2i, attackers: Array, defenders: Array, result: Dictionary) -> void:
     var fallen := Artifacts.fallen_items(attackers, result.attacker.heroes)
