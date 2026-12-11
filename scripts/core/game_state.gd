@@ -24,13 +24,14 @@ enum Visibility { UNEXPLORED, EXPLORED, VISIBLE }
 enum Landmark { OTHER, FRAGMENT, IMPROVEMENT, ARTIFACT, CHEST }
 enum ChestReward { GOLD, EXPERIENCE }
 enum CampaignOutcome { ONGOING, STEEL, CROWN, STEEL_AND_CROWN, DRAW }
+enum AiDifficulty { EASY, NORMAL, HARD }
 
 const ARMY_HERO_LIMIT := 3
 const FRAGMENT_XP := 100
 const CROWN_RELIC_XP := 300
 const FIRST_CAPTURE_XP := 200
 const SNAPSHOT_FIELDS := [
-    "scenario_id", "map_size", "terrain", "locations", "factions", "hamlets", "player", "computer_faction", "day", "battle_count",
+    "scenario_id", "map_size", "terrain", "locations", "factions", "hamlets", "player", "ai_difficulties", "day", "battle_count",
     "campaign_outcome", "winner", "_scenario_relics", "burial_tile", "buried_relic_recovered", "artifact_bags",
     "fallen_heroes", "excavation_result", "match_seed", "_first_player", "_visible", "_explored",
     "_selected_armies", "_next_army_id", "_next_hero_id",
@@ -45,7 +46,15 @@ var locations: Dictionary
 var factions: Dictionary
 var hamlets: Dictionary
 var player: int
-var computer_faction := 0
+var ai_difficulties: Dictionary = {}
+# The two-seat campaign menu selects at most one computer opponent.
+var computer_faction: int:
+    get:
+        return ai_difficulties.keys().front() if ai_difficulties.size() == 1 else 0
+    set(faction_id):
+        ai_difficulties.clear()
+        if faction_id != 0:
+            ai_difficulties[faction_id] = AiDifficulty.NORMAL
 var day: int
 var battle_count: int
 var campaign_outcome := CampaignOutcome.ONGOING
@@ -87,8 +96,13 @@ func restore_snapshot(data: Dictionary) -> bool:
             or data.winner not in [0, 1, 2] \
             or (data.campaign_outcome in [CampaignOutcome.ONGOING, CampaignOutcome.DRAW]) != (data.winner == 0):
         return false
-    if data.player not in [1, 2] or data._first_player not in [1, 2] or data.computer_faction not in [0, 1, 2]:
+    if data.player not in [1, 2] or data._first_player not in [1, 2]:
         return false
+    for seat: Variant in data.ai_difficulties:
+        var difficulty: Variant = data.ai_difficulties[seat]
+        if not seat is int or not data.factions.has(seat) or seat <= 0 \
+                or not difficulty is int or difficulty not in AiDifficulty.values():
+            return false
     if not Movement.is_ground_passable(data.terrain, data.burial_tile) or data.locations.has(data.burial_tile):
         return false
     for faction_id in [1, 2]:
@@ -105,7 +119,7 @@ func first_player() -> int:
     return _first_player
 
 func is_computer_turn() -> bool:
-    return _can_act(computer_faction)
+    return campaign_outcome == CampaignOutcome.ONGOING and ai_difficulties.has(player)
 
 func _can_act(acting_player: int) -> bool:
     return acting_player == player and campaign_outcome == CampaignOutcome.ONGOING

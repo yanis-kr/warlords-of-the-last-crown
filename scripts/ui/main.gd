@@ -767,7 +767,7 @@ func _run_computer_turn() -> void:
         return
     ComputerOpponent.play_turn(state)
     if state.campaign_outcome == GameState.CampaignOutcome.ONGOING:
-        _show_handoff()
+        _begin_handoff()
     else:
         handoff.hide()
         _show_finished_campaign()

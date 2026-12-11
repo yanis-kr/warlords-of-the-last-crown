@@ -118,7 +118,7 @@ static func _test_limits_and_save(game: GameState, check: Callable) -> void:
         "Small resumes its map identity, rules and handoff")
     var legacy := game.snapshot()
     legacy.erase("burial_tile")
-    legacy.erase("computer_faction")
+    legacy.erase("ai_difficulties")
     var payload := var_to_bytes({"campaign": legacy, "awaiting_handoff": true})
     var file := FileAccess.open(path, FileAccess.WRITE)
     file.store_32(CampaignSave.MAGIC)

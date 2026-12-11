@@ -73,6 +73,7 @@ func _run_tests() -> void:
     _test_military_completion_days()
     _test_saved_combat()
     _test_computer_opponent()
+    _test_saved_controllers()
     _test_save_errors()
     CampaignAcceptance.run(check)
     SmallCampaignAcceptance.run(check)
@@ -111,6 +112,7 @@ func _run_tests() -> void:
     await _test_save_resume_scene()
     await _test_small_start_scene()
     await _test_computer_handoff_scene()
+    await _test_consecutive_computer_turns()
     await _test_improvement_scene()
     await _test_neutral_battle_scene()
     await _test_neutral_recruitment_scene()
@@ -2461,7 +2463,7 @@ func _test_save_errors() -> void:
     legacy.erase("hamlets")
     legacy.erase("scenario_id")
     legacy.erase("burial_tile")
-    legacy.erase("computer_faction")
+    legacy.erase("ai_difficulties")
     var payload := var_to_bytes({"campaign": legacy, "awaiting_handoff": true})
     file = FileAccess.open(path, FileAccess.WRITE)
     file.store_32(CampaignSave.MAGIC)
@@ -2628,6 +2630,38 @@ func _test_computer_opponent() -> void:
     check(ComputerOpponent.play_turn(game) and game.campaign_outcome == GameState.CampaignOutcome.CROWN
         and game.winner == 1, "a computer wins Crown by explicitly forging under the shared rules")
 
+func _test_saved_controllers() -> void:
+    var path := "user://test-ai-settings-%d.save" % Time.get_ticks_usec()
+    var game := GameState.new(2, 456, GameState.SMALL)
+    var difficulties := GameState.AiDifficulty
+    game.ai_difficulties = {1: difficulties.HARD, 2: difficulties.EASY}
+    check(CampaignSave.write(game, true, path) == OK, "independent AI difficulties can be saved during a handoff")
+    var restored := CampaignSave.read(path)
+    check(restored.error == OK and restored.awaiting_handoff and restored.state.snapshot() == game.snapshot()
+        and restored.state.is_computer_turn(), "resuming preserves both controllers, difficulties and the active seat")
+    var invalid := game.snapshot()
+    invalid.ai_difficulties[42] = difficulties.NORMAL
+    check(not game.restore_snapshot(invalid), "controller settings for an absent faction are rejected")
+    invalid = game.snapshot()
+    invalid.ai_difficulties[2] = 42
+    check(not game.restore_snapshot(invalid), "an unsupported AI difficulty is rejected")
+
+    var legacy := game.snapshot()
+    legacy.erase("ai_difficulties")
+    legacy.computer_faction = 2
+    var payload := var_to_bytes({"campaign": legacy, "awaiting_handoff": true})
+    var file := FileAccess.open(path, FileAccess.WRITE)
+    file.store_32(CampaignSave.MAGIC)
+    file.store_32(5)
+    file.store_buffer(CampaignSave._digest(payload))
+    file.store_buffer(payload)
+    file.close()
+    restored = CampaignSave.read(path)
+    game.ai_difficulties = {2: difficulties.NORMAL}
+    check(restored.error == OK and restored.awaiting_handoff and restored.state.snapshot() == game.snapshot()
+        and restored.state.is_computer_turn(), "a version-five computer seat resumes at Normal with the same progress")
+    DirAccess.remove_absolute(path)
+
 func _test_computer_handoff_scene() -> void:
     var instance = _new_main_scene()
     _mount_campaign_fixture(instance)
@@ -2670,6 +2704,39 @@ func _test_computer_handoff_scene() -> void:
     check(instance.state.day == 2 and instance.state.player == 1 and instance.ready_button.visible,
         "loading a pending computer turn runs it exactly once")
     DirAccess.remove_absolute(path)
+    instance.queue_free()
+    await process_frame
+
+func _test_consecutive_computer_turns() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game: GameState = instance.state
+    game.factions[3] = Scenario.create_faction("Human", Vector2i(7, 10), 3)
+    game.factions[3].tavern = {"generation": 0, "last_recruit_day": 0, "previously_recruited": false}
+    game.factions[3].excavations = {}
+    game.factions[3].fragments = {}
+    game.factions[3].recovered_relics = {}
+    game.factions[3].captured_settlements = {}
+    game._selected_armies[3] = 3
+    game._explored[3] = {}
+    game._refresh_candidates(3)
+    game._update_scouting(3)
+    game.ai_difficulties = {2: GameState.AiDifficulty.EASY, 3: GameState.AiDifficulty.HARD}
+    instance._end_turn()
+    check(game.player == 2 and not instance.board.is_visible_in_tree() and not instance.ready_button.visible
+        and not instance.handoff_save.visible, "ending the human turn conceals the first computer seat")
+    var saw_second_ai := false
+    for frame in range(10):
+        if game.player == 3:
+            saw_second_ai = not instance.board.is_visible_in_tree() and not instance.ready_button.visible \
+                and not instance.handoff_save.visible
+        if game.player == 1:
+            break
+        await process_frame
+    check(saw_second_ai and game.player == 1 and game.day == 2 and instance.handoff.visible
+        and not instance.board.is_visible_in_tree() and instance.ready_button.visible,
+        "consecutive computer turns are concealed and stop at the next human handoff")
     instance.queue_free()
     await process_frame
 
