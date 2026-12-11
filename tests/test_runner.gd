@@ -33,6 +33,7 @@ func _run_tests() -> void:
     _test_visibility_and_routes()
     _test_flying()
     _test_interactive_stops()
+    _test_scouted_landmark_memory()
     _test_treasure_chests()
     _test_map_fragments()
     _test_excavation(1)
@@ -327,6 +328,66 @@ func _test_interactive_stops() -> void:
     game.move_direction(1, Vector2i.RIGHT)
     check(game.preview_route(1, chest).get("path", []).back() == chest
         and game.follow_route(1, chest) == chest, "an explored chest is a legal route endpoint")
+
+func _test_scouted_landmark_memory() -> void:
+    var game := GameState.new()
+    var human := game.selected_army(1)
+    var chest := Vector2i(8, 4)
+    var hamlet_tile := Vector2i(7, 5)
+    var hamlet := preload("res://scripts/core/settlement.gd").create(hamlet_tile, "Orc", 0, {})
+    game.hamlets[hamlet_tile] = hamlet
+    game.locations[chest] = {"name": "Roadside Chest", "guarded": false, "chest": {"gold": 150, "xp": 100}}
+    human.tile = Vector2i(6, 4)
+    game._update_scouting(1)
+    check(game.scouted_landmarks(1)[chest].kind == GameState.Landmark.CHEST
+        and not game.scouted_landmarks(2).has(chest) and game.scouted_settlement_owner(1, hamlet) == 0,
+        "scouting reports only the faction's observed chest and neutral ownership")
+    human.tile = Vector2i(2, 4)
+    game._update_scouting(1)
+    var preview := game.preview_route(1, chest)
+    check(not preview.is_empty() and game.tile_visibility(1, chest) == Visibility.EXPLORED,
+        "a previously scouted chest stays a legal destination beyond current sight")
+
+    game.end_turn(1)
+    var orc := game.selected_army(2)
+    orc.tile = chest
+    game._update_scouting(2)
+    check(game.claim_chest(2, GameState.ChestReward.GOLD), "the other faction can collect the out-of-sight chest")
+    orc.tile = Vector2i(7, 4)
+    game._update_scouting(2)
+    check(game.attack_settlement(2, hamlet_tile).get("captured", false)
+        and game.end_turn(2), "the other faction can capture the out-of-sight hamlet")
+    check(game.scouted_landmarks(1).has(chest) and not game.scouted_landmarks(2).has(chest)
+        and game.scouted_settlement_owner(1, hamlet) == 0 and game.scouted_settlement_owner(2, hamlet) == 2
+        and preview.path == game.preview_route(1, chest).path,
+        "hidden loot and capture do not update a rival's map markers or route preview")
+    check(ComputerOpponent._scouted_goals(game).any(func(goal: Dictionary) -> bool: return goal.tile == chest),
+        "the computer can plan toward a chest it has seen without learning about a hidden collection")
+    var save_path := "user://scouting-%d.save" % Time.get_ticks_usec()
+    check(CampaignSave.write(game, false, save_path) == OK, "a campaign with landmark observations can be saved")
+    var save := CampaignSave.read(save_path)
+    DirAccess.remove_absolute(save_path)
+    if save.error != OK:
+        check(false, "landmark observations can be read back")
+        return
+    var restored: GameState = save.state
+    check(restored.scouted_landmarks(1) == game.scouted_landmarks(1)
+        and restored.scouted_settlement_owner(1, restored.hamlets[hamlet_tile]) == 0,
+        "save/resume restores each faction's last-seen landmarks and owners")
+    var restored_human := restored.selected_army(1)
+    restored_human.tile = Vector2i(6, 4)
+    restored._update_scouting(1)
+    check(not restored.scouted_landmarks(1).has(chest)
+        and restored.scouted_settlement_owner(1, restored.hamlets[hamlet_tile]) == 2,
+        "re-scouting removes the collected landmark and updates the settlement owner")
+    check(not ComputerOpponent._scouted_goals(restored).any(func(goal: Dictionary) -> bool: return goal.tile == chest),
+        "the computer drops the old chest target once it can see the tile is empty")
+    var legacy := game.snapshot()
+    legacy.factions[1].erase("scouted_landmarks")
+    legacy.factions[1].erase("scouted_owners")
+    check(restored.restore_snapshot(legacy) and not restored.scouted_landmarks(1).has(chest)
+        and restored.scouted_settlement_owner(1, restored.hamlets[hamlet_tile]) == -1,
+        "a legacy save leaves historical observations unspecified until tiles are re-scouted")
 
 func _test_treasure_chests() -> void:
     var game = GameState.new()

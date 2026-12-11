@@ -18,6 +18,7 @@ const Artifacts = preload("res://scripts/core/artifacts.gd")
 const TileAccess = Movement.TileAccess
 
 enum Visibility { UNEXPLORED, EXPLORED, VISIBLE }
+enum Landmark { OTHER, FRAGMENT, IMPROVEMENT, ARTIFACT, CHEST }
 enum ChestReward { GOLD, EXPERIENCE }
 enum CampaignOutcome { ONGOING, STEEL, CROWN, STEEL_AND_CROWN, DRAW }
 
@@ -165,6 +166,7 @@ func end_turn(acting_player: int) -> bool:
     _resolve_excavations()
     if day >= factions[player].tavern.refresh_day:
         _refresh_candidates(player)
+    _update_scouting(player)
     _evaluate_victory()
     return true
 
@@ -548,6 +550,9 @@ func attack_settlement(acting_player: int, tile: Vector2i) -> Dictionary:
         capital.erase("pending_recruits")
         capital.erase("turn_updates")
     if owner != 0:
+        if result.captured:
+            var observed_owners: Dictionary = factions[owner].get_or_add("scouted_owners", {})
+            observed_owners[tile] = capital.owner
         _update_scouting(owner)
     _update_scouting(player)
     _evaluate_victory()
@@ -1352,6 +1357,38 @@ func tile_visibility(faction_id: int, tile: Vector2i) -> int:
         return Visibility.EXPLORED
     return Visibility.UNEXPLORED
 
+func scouted_landmarks(faction_id: int) -> Dictionary:
+    var memory: Dictionary = factions[faction_id].get("scouted_landmarks", {}).duplicate()
+    _observe_landmarks(memory, _visible[faction_id])
+    return memory
+
+func scouted_settlement_owner(faction_id: int, settlement: Dictionary) -> int:
+    if tile_visibility(faction_id, settlement.tile) == Visibility.VISIBLE:
+        return settlement.owner
+    return factions[faction_id].get("scouted_owners", {}).get(settlement.tile, -1)
+
+func _observe_landmarks(memory: Dictionary, visible: Dictionary) -> void:
+    for tile: Vector2i in memory.keys():
+        if visible.has(tile) and not locations.has(tile):
+            memory.erase(tile)
+    for tile: Vector2i in locations:
+        if visible.has(tile):
+            var site: Dictionary = locations[tile]
+            var kind := Landmark.OTHER
+            if site.get("fragment", false):
+                kind = Landmark.FRAGMENT
+            elif site.has("improvement"):
+                kind = Landmark.IMPROVEMENT
+            elif site.has("artifact"):
+                kind = Landmark.ARTIFACT
+            elif site.has("chest"):
+                kind = Landmark.CHEST
+            memory[tile] = {
+                "kind": kind,
+                "guarded": site.get("guarded", false),
+                "ultimate": kind == Landmark.ARTIFACT and Artifacts.ITEMS[site.artifact].ultimate,
+            }
+
 func _take_step(tile: Vector2i, cost: int) -> void:
     var army := selected_army(player)
     army.tile = tile
@@ -1460,12 +1497,11 @@ func _legal_step(army: Dictionary, to: Vector2i) -> int:
 func _known_access() -> Dictionary:
     var enemy: Dictionary = factions[3 - player]
     var access := {}
-    for tile: Vector2i in locations:
-        if tile_visibility(player, tile) == Visibility.UNEXPLORED:
-            continue
-        if locations[tile].guarded:
+    var landmarks := scouted_landmarks(player)
+    for tile: Vector2i in landmarks:
+        if landmarks[tile].guarded:
             access[tile] = TileAccess.BLOCKED
-        elif _is_location_stop(player, tile):
+        elif not has_fragment(player, tile):
             access[tile] = TileAccess.STOP
     for tile: Vector2i in artifact_bags:
         if tile_visibility(player, tile) == Visibility.VISIBLE and not access.has(tile):
@@ -1475,7 +1511,8 @@ func _known_access() -> Dictionary:
                 and not access.has(marker.tile):
             access[marker.tile] = TileAccess.STOP
     for settlement in settlements():
-        if settlement.owner != player and tile_visibility(player, settlement.tile) != Visibility.UNEXPLORED:
+        if tile_visibility(player, settlement.tile) != Visibility.UNEXPLORED \
+                and scouted_settlement_owner(player, settlement) != player:
             access[settlement.tile] = TileAccess.BLOCKED
     for army: Dictionary in enemy.armies.values():
         if tile_visibility(player, army.tile) == Visibility.VISIBLE:
@@ -1508,5 +1545,10 @@ func _update_scouting(faction_id: int) -> void:
                     visible[tile] = true
     _visible[faction_id] = visible
     _explored[faction_id].merge(visible, true)
+    _observe_landmarks(faction.get_or_add("scouted_landmarks", {}), visible)
+    var observed_owners: Dictionary = faction.get_or_add("scouted_owners", {})
+    for settlement in settlements():
+        if visible.has(settlement.tile):
+            observed_owners[settlement.tile] = settlement.owner
     if buried_relic_recovered and visible.has(burial_tile):
         faction.forge_seen = true
