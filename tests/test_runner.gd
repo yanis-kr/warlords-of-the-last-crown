@@ -3,6 +3,7 @@ extends SceneTree
 const GameState = preload("res://scripts/core/game_state.gd")
 const Scenario = GameState.Scenario
 const Movement = preload("res://scripts/core/movement.gd")
+const Battle = preload("res://scripts/core/battle.gd")
 const Terrain = Movement.Terrain
 const TileAccess = Movement.TileAccess
 const Visibility = GameState.Visibility
@@ -31,6 +32,7 @@ func _run_tests() -> void:
     _test_disbanding()
     _test_multiple_armies()
     _test_garrison_relay()
+    _test_combat_resolver()
     await _test_main_scene()
     await _test_formation_scene()
     quit(1 if failures else 0)
@@ -513,6 +515,62 @@ func _test_formation_scene() -> void:
         and game.factions[1].armies[new_id].heroes[0].id == 1,
         "split controls place the chosen hero and troops on the chosen adjacent tile")
     instance.free()
+
+func _test_combat_resolver() -> void:
+    var attacker := Scenario.create_warlord_army(1, Vector2i.ZERO, {"spearmen": 8, "archers": 8})
+    var defender := Scenario.create_warlord_army(2, Vector2i.ONE, {"spearmen": 8, "archers": 8})
+    var original := attacker.duplicate(true)
+    var result := Battle.resolve(attacker, defender, 42)
+    check(result == Battle.resolve(attacker, defender, 42) and result != Battle.resolve(attacker, defender, 43),
+        "combat replays the same rounds and result for the same seed")
+    var first: Dictionary = result.rounds[0]
+    check(first.attacker_multiplier >= 0.8 and first.attacker_multiplier <= 1.2
+        and first.defender_multiplier >= 0.8 and first.defender_multiplier <= 1.2
+        and first.attacker_multiplier != first.defender_multiplier,
+        "opponents receive independent multipliers in the TAD range")
+    check(is_equal_approx(first.attacker_raw / first.attacker_multiplier, 54.0),
+        "Warlord bonuses apply to ordinary attacks and preserve personal attack")
+    check(attacker == original, "combat calculation leaves input armies unchanged")
+    var dragon := {"troops": {"dragons": 1}, "heroes": []}
+    var infantry := {"troops": {"spearmen": 1, "archers": 1}, "heroes": []}
+    var overflow := Battle.resolve(dragon, infantry, 42)
+    var round: Dictionary = overflow.rounds[0]
+    check(overflow.rounds.size() == 1 and round.defender_loss.troops == {"spearmen": 1, "archers": 1}
+        and is_equal_approx(round.defender_loss.hp, 18.0),
+        "raw damage consumes a Spearman's effective durability and carries into Archers")
+    check(is_equal_approx(round.defender_raw / round.defender_multiplier, 5.0)
+        and round.attacker_loss.hp > 0.0 and overflow.outcome == Battle.Outcome.ATTACKER_WINS,
+        "defeated troops deal their full simultaneous-round attack")
+    var ranged := {"troops": {"archers": 1}, "heroes": []}
+    var fortified := Battle.resolve(ranged, ranged, 42, 5)
+    var defended_round: Dictionary = fortified.rounds[0]
+    check(is_equal_approx(defended_round.defender_loss.hp, defended_round.attacker_raw / 1.3),
+        "walls add five effective defense to defending units")
+    var ongoing := Battle.resolve(dragon, dragon, 42)
+    check(ongoing.rounds.size() > 1 and ongoing.rounds[0].defender_loss.troops.is_empty()
+        and ongoing.rounds[0].defender_loss.hp > 0.0
+        and (ongoing.attacker.troops.is_empty() or ongoing.defender.troops.is_empty()),
+        "partial damage accumulates between rounds until combatants are eliminated")
+    var champion_group := {"troops": {}, "heroes": [
+        {"id": 14, "class": "Warlord", "level": 1}, {"id": 2, "class": "Warden", "level": 1},
+    ]}
+    var hero_loss := Battle.resolve({"troops": {"dragons": 20}, "heroes": []}, champion_group, 42)
+    check(hero_loss.rounds[0].defender_loss.hero_ids == [2, 14],
+        "equally durable heroes resolve casualty priority by persistent ID")
+    champion_group.heroes[0].defense = 8
+    hero_loss = Battle.resolve({"troops": {"dragons": 20}, "heroes": []}, champion_group, 42)
+    check(hero_loss.rounds[0].defender_loss.hero_ids == [14, 2],
+        "effective defense takes precedence over hero identity in casualty order")
+    var vulnerable := {"troops": {}, "heroes": [{"id": 3, "class": "Ranger", "hp": 1}]}
+    var mutual := Battle.resolve(vulnerable, vulnerable, 42)
+    check(mutual.outcome == Battle.Outcome.MUTUAL_ELIMINATION and mutual.rounds.size() == 1
+        and mutual.attacker.heroes.is_empty() and mutual.defender.heroes.is_empty(),
+        "simultaneous lethal attacks can mutually eliminate both armies")
+    var empty := {"troops": {}, "heroes": []}
+    var undefended := Battle.resolve(attacker, empty, 42)
+    check(undefended.outcome == Battle.Outcome.ATTACKER_WINS and undefended.rounds.is_empty()
+        and undefended.attacker.heroes == attacker.heroes,
+        "undefended combat completes immediately with full surviving army")
 
 func _click_tile(board: Control, tile: Vector2i) -> void:
     var cell_size: float = board._cell_size()
