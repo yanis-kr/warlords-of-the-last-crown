@@ -1,0 +1,144 @@
+extends RefCounted
+
+enum Outcome { ATTACKER_WINS, DEFENDER_WINS, MUTUAL_ELIMINATION }
+
+# In TAD casualty order. Faction equivalents share a troop key.
+const TROOPS := {
+    "spearmen": {"attack": 1, "defense": 8, "hp": 10},
+    "archers": {"attack": 4, "defense": 1, "hp": 8},
+    "cavalry": {"attack": 6, "defense": 5, "hp": 15},
+    "giant_eagles": {"attack": 8, "defense": 6, "hp": 20},
+    "dragons": {"attack": 30, "defense": 25, "hp": 100},
+    "heavy_shooters": {"attack": 20, "defense": 12, "hp": 40},
+}
+const COMMANDERS := {
+    "Warlord": {"attack_bonus": 0.10, "defense_bonus": 0.0},
+    "Warden": {"attack_bonus": 0.0, "defense_bonus": 0.10},
+    "Ranger": {"attack_bonus": 0.0, "defense_bonus": 0.0},
+}
+const HERO_ATTACK := 10
+const HERO_DEFENSE := 10
+const HERO_HP := 55
+
+static func resolve(attacker: Dictionary, defender: Dictionary, battle_seed: int,
+        wall_defense := 0) -> Dictionary:
+    if not _supported(attacker) or not _supported(defender):
+        return {}
+    var rng := RandomNumberGenerator.new()
+    rng.seed = battle_seed
+    var attacking := _combatants(attacker)
+    var defending := _combatants(defender)
+    var rounds: Array[Dictionary] = []
+    while not attacking.is_empty() and not defending.is_empty():
+        var attacker_multiplier := rng.randf_range(0.8, 1.2)
+        var defender_multiplier := rng.randf_range(0.8, 1.2)
+        var attack_raw := _attack(attacking) * attacker_multiplier
+        var defense_raw := _attack(defending) * defender_multiplier
+        var attacker_loss := _damage(attacking, defense_raw, 0)
+        var defender_loss := _damage(defending, attack_raw, wall_defense)
+        rounds.append({
+            "attacker_raw": attack_raw,
+            "defender_raw": defense_raw,
+            "attacker_multiplier": attacker_multiplier,
+            "defender_multiplier": defender_multiplier,
+            "attacker_loss": attacker_loss,
+            "defender_loss": defender_loss,
+        })
+    var outcome := Outcome.MUTUAL_ELIMINATION
+    if not attacking.is_empty():
+        outcome = Outcome.ATTACKER_WINS
+    elif not defending.is_empty():
+        outcome = Outcome.DEFENDER_WINS
+    return {
+        "outcome": outcome,
+        "rounds": rounds,
+        "attacker": _survivors(attacking),
+        "defender": _survivors(defending),
+    }
+
+static func _supported(army: Dictionary) -> bool:
+    for troop: String in army.troops:
+        var quantity = army.troops[troop]
+        if typeof(quantity) != TYPE_INT or quantity < 0 or (quantity > 0 and not TROOPS.has(troop)):
+            return false
+    for hero: Dictionary in army.heroes:
+        if not COMMANDERS.has(hero.class) or hero.get("attack", HERO_ATTACK) <= 0 \
+                or hero.get("defense", HERO_DEFENSE) < 0 or hero.get("hp", HERO_HP) <= 0:
+            return false
+    return true
+
+static func _combatants(army: Dictionary) -> Array[Dictionary]:
+    var units: Array[Dictionary] = []
+    for troop: String in TROOPS:
+        var stats: Dictionary = TROOPS[troop]
+        for i in range(army.troops.get(troop, 0)):
+            units.append({"troop": troop, "attack": stats.attack, "defense": stats.defense, "hp": float(stats.hp)})
+    var heroes: Array = army.heroes.duplicate()
+    heroes.sort_custom(_weaker_hero)
+    for hero: Dictionary in heroes:
+        units.append({
+            "hero": hero,
+            "attack": hero.get("attack", HERO_ATTACK),
+            "defense": hero.get("defense", HERO_DEFENSE),
+            "hp": float(hero.get("hp", HERO_HP)),
+        })
+    return units
+
+static func _weaker_hero(first: Dictionary, second: Dictionary) -> bool:
+    var first_defense: int = first.get("defense", HERO_DEFENSE)
+    var second_defense: int = second.get("defense", HERO_DEFENSE)
+    if first_defense != second_defense:
+        return first_defense < second_defense
+    var first_attack: int = first.get("attack", HERO_ATTACK)
+    var second_attack: int = second.get("attack", HERO_ATTACK)
+    if first_attack != second_attack:
+        return first_attack < second_attack
+    return first.id < second.id
+
+static func _attack(units: Array[Dictionary]) -> float:
+    var ordinary := 0
+    var personal := 0
+    for unit: Dictionary in units:
+        if unit.has("hero"):
+            personal += unit.attack
+        else:
+            ordinary += unit.attack
+    return ordinary * (1.0 + _bonus(units, "attack_bonus")) + personal
+
+static func _bonus(units: Array[Dictionary], stat: String) -> float:
+    var highest := 0.0
+    for unit: Dictionary in units:
+        if unit.has("hero"):
+            highest = maxf(highest, COMMANDERS[unit.hero.class][stat])
+    return highest
+
+static func _damage(units: Array[Dictionary], raw: float, wall_defense: int) -> Dictionary:
+    var defense_bonus := _bonus(units, "defense_bonus")
+    var loss := {"hp": 0.0, "troops": {}, "hero_ids": []}
+    while raw > 0.0 and not units.is_empty():
+        var unit: Dictionary = units.front()
+        var ordinary_bonus := 1.0 if unit.has("hero") else 1.0 + defense_bonus
+        var durability_factor: float = 1.0 + (unit.defense * ordinary_bonus + wall_defense) / 20.0
+        var required: float = unit.hp * durability_factor
+        if raw < required:
+            var injury := raw / durability_factor
+            unit.hp -= injury
+            loss.hp += injury
+            break
+        raw -= required
+        loss.hp += unit.hp
+        if unit.has("hero"):
+            loss.hero_ids.append(unit.hero.id)
+        else:
+            loss.troops[unit.troop] = loss.troops.get(unit.troop, 0) + 1
+        units.pop_front()
+    return loss
+
+static func _survivors(units: Array[Dictionary]) -> Dictionary:
+    var result := {"troops": {}, "heroes": []}
+    for unit: Dictionary in units:
+        if unit.has("hero"):
+            result.heroes.append(unit.hero.duplicate(true))
+        else:
+            result.troops[unit.troop] = result.troops.get(unit.troop, 0) + 1
+    return result
