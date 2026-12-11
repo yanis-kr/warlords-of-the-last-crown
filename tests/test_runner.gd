@@ -48,6 +48,7 @@ func _run_tests() -> void:
     _test_neutral_recruitment(1)
     _test_neutral_recruitment(2)
     _test_small_camp_recruitment()
+    _test_troop_origins()
     _test_neutral_offers()
     _test_capital_transfers()
     _test_disbanding()
@@ -1099,8 +1100,92 @@ func _test_small_camp_recruitment() -> void:
     army.troops.clear()
     game.factions[1].gold = 200
     check(game.recruit_troops(1, roost, "giant_eagles", 1, true) and game.factions[1].gold == 0
+        and game.army_origins(army).giant_eagles == {"Orc": 1}
         and Movement.can_fly(army.troops) and game.locations[roost].production.giant_eagles.reserve == 3,
         "a Wyvern costs 200 gold and flies under the same movement rules as a Giant Eagle")
+
+func _test_troop_origins() -> void:
+    var game := GameState.new(1, 42, GameState.SMALL)
+    var army := game.selected_army(1)
+    var annex: Dictionary = game.factions[2].capital
+    check(game.army_origins(army).spearmen == {"Human": 8}
+        and game.garrison_origins(annex).spearmen == {"Orc": 10},
+        "scenario forces start with the actual civilization of their troops")
+    annex.owner = 1
+    army.tile = annex.tile
+    check(game.recruit_troops(1, annex.tile, "spearmen", 4, true)
+        and game.army_origins(army).spearmen == {"Human": 8, "Orc": 4},
+        "a visiting army recruits the captured settlement's original civilization")
+    army.movement_spent = Vector2i(1, 2)
+    check(game.transfer_at_capital(1, "spearmen", 6, false)
+        and game.garrison_origins(annex).spearmen == {"Human": 4, "Orc": 12}
+        and game.army_origins(army).spearmen == {"Human": 4, "Orc": 2},
+        "depositing mixed troops carries proportional origin counts into the garrison")
+    check(game.transfer_at_capital(1, "spearmen", 6, true)
+        and game.garrison_origins(annex).spearmen == {"Human": 2, "Orc": 8}
+        and game.army_origins(army).spearmen == {"Human": 6, "Orc": 6}
+        and army.movement_spent == Vector2i(1, 2),
+        "withdrawing troops preserves both provenance and movement already spent")
+    var legacy := game.snapshot()
+    legacy.factions[1].armies[1].erase("troop_origins")
+    legacy.factions[2].capital.erase("garrison_origins")
+    var restored := GameState.new()
+    check(restored.restore_snapshot(legacy)
+        and restored.army_origins(restored.selected_army(1)).spearmen == {"Unknown": 12}
+        and restored.garrison_origins(restored.factions[2].capital).spearmen == {"Unknown": 10},
+        "legacy saves preserve unit counts without inferring origin from an owner")
+    var path := "user://troop-roster-%d.save" % Time.get_ticks_usec()
+    check(CampaignSave.write(game, false, path) == OK, "mixed army and garrison can be saved")
+    var saved := CampaignSave.read(path)
+    DirAccess.remove_absolute(path)
+    check(saved.error == OK and saved.state.snapshot() == game.snapshot(),
+        "a binary save preserves mixed rosters and fatigue")
+
+    var contest := GameState.new(1, 94)
+    var attackers := contest.selected_army(1)
+    var defenders := contest.selected_army(2)
+    defenders.tile = Vector2i(5, 4)
+    attackers.troops = {"spearmen": 24, "archers": 14}
+    attackers.troop_origins = {"spearmen": {"Human": 16, "Orc": 8}, "archers": {"Human": 14}}
+    contest._update_scouting(1)
+    var before_battle := contest.snapshot()
+    var battle := contest.attack_army(1, defenders.tile)
+    var surviving: int = battle.attacker.troops.get("spearmen", 0)
+    var cohorts: Dictionary = battle.attacker.troop_origins.get("spearmen", {})
+    check(surviving > 0 and surviving < 24 and cohorts.get("Human", 0) + cohorts.get("Orc", 0) == surviving
+        and absi(cohorts.get("Human", 0) * 3 - surviving * 2) <= 1,
+        "ordinary battle losses are apportioned to same-tier cohorts without changing total survivors")
+    check(restored.restore_snapshot(before_battle)
+        and restored.attack_army(1, Vector2i(5, 4)) == battle and restored.snapshot() == contest.snapshot(),
+        "restoring a battle preserves mixed casualties and the resulting roster deterministically")
+    var playback := preload("res://scripts/ui/battle_report.gd").new()
+    root.add_child(playback)
+    playback.open(battle, "Human", "Orc")
+    playback._set_speed(3)
+    check(playback.columns[0].text.contains("Spearmen · %d of 16" % cohorts.get("Human", 0))
+        and playback.columns[0].text.contains("Orc Spearmen · %d of 8" % cohorts.get("Orc", 0)),
+        "the final combat report shows remaining troops separately by original civilization")
+    playback.free()
+    var roster = GameState.TroopRoster
+    check(roster.stationed_survivors({"Orc": 1}, {"Human": 1}, {"Orc": 1}, 1).is_empty()
+        and roster.stationed_survivors({"Human": 2, "Orc": 1}, {"Human": 2}, {"Human": 2, "Orc": 2}, 1) == {"Human": 1},
+        "settlement defense keeps survivors in their original garrison or visiting army")
+
+    var formation_game := GameState.new()
+    var formation_army := formation_game.selected_army(1)
+    formation_army.heroes.append(GameState.Heroes.create(3, "Ranger", "Scout"))
+    formation_army.troops = {"spearmen": 12}
+    formation_army.troop_origins = {"spearmen": {"Human": 8, "Orc": 4}}
+    var destination := Vector2i(5, 4)
+    check(formation_game.split_army(1, 3, {"spearmen": 6}, destination)
+        and formation_game.army_origins(formation_army).spearmen == {"Human": 4, "Orc": 2},
+        "splitting a mixed army partitions its existing origin counts")
+    var split_id := formation_game.army_id_at(1, destination)
+    check(formation_game.merge_with_army(1, split_id)
+        and formation_game.army_origins(formation_game.selected_army(1)).spearmen == {"Human": 8, "Orc": 4}
+        and formation_game.disband_troops(1, "spearmen", 3)
+        and formation_game.army_origins(formation_game.selected_army(1)).spearmen == {"Human": 6, "Orc": 3},
+        "merging restores exact origin counts and disbanding removes the selected proportion without duplication")
 
 func _test_neutral_recruitment_scene() -> void:
     var instance = _new_main_scene()
@@ -1782,6 +1867,7 @@ func _test_grand_guardian() -> void:
     attacker.heroes[0].class = "Warden"
     attacker.heroes[0].level = 20
     attacker.troops = {"spearmen": 16, "archers": 16}
+    attacker.troop_origins = {"spearmen": {"Human": 8, "Orc": 8}, "archers": {"Human": 8, "Orc": 8}}
     defender.troops = {"spearmen": 14, "archers": 8}
     var expected := Battle.resolve(attacker, defender, 42)
     var lost := 0
@@ -1798,6 +1884,13 @@ func _test_grand_guardian() -> void:
     check(lost >= 5 and actual.outcome == Battle.Outcome.ATTACKER_WINS and saved == lost / 5
         and actual.rounds == expected.rounds,
         "Grand Guardian saves one ordinary troop per five losses after the original battle rounds")
+    var proportional := true
+    for troop: String in actual.attacker.troops:
+        var cohort: Dictionary = actual.attacker.troop_origins[troop]
+        var human: int = cohort.get("Human", 0)
+        var orc: int = cohort.get("Orc", 0)
+        proportional = proportional and human + orc == actual.attacker.troops[troop] and absi(human - orc) <= 1
+    check(proportional, "Warden recovery preserves the proportion and total of each surviving same-tier roster")
     check(Battle.save_casualties({"troops": {"spearmen": 4, "archers": 1}}, {"troops": {}, "heroes": []}).is_empty(),
         "a fallen Warden cannot save troops for a surviving garrison")
     var victor := {"troops": {}, "heroes": [GameState.Heroes.create(4, "Warden", "Iona")]}

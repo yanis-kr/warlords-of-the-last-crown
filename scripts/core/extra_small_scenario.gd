@@ -5,6 +5,7 @@ const Production = preload("res://scripts/core/production.gd")
 const Settlement = preload("res://scripts/core/settlement.gd")
 const Heroes = preload("res://scripts/core/heroes.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
+const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const Terrain = Movement.Terrain
 
 const MAP_SIZE := Vector2i(24, 24)
@@ -152,9 +153,11 @@ static func create_faction(civilization: String, capital_tile: Vector2i, hero_id
     capital.garrison_capacity = 30
     capital.production = {"spearmen": {"reserve": 12, "days_remaining": Production.CYCLE_DAYS}}
     capital.military_completion_days = {"Barracks": 1}
+    var army := create_warlord_army(hero_id, capital_tile, {"spearmen": 8, "archers": 8})
+    army.troop_origins = TroopRoster.from_counts(army.troops, civilization)
     return {
         "civilization": civilization,
         "gold": 400,
-        "armies": {hero_id: create_warlord_army(hero_id, capital_tile, {"spearmen": 8, "archers": 8})},
+        "armies": {hero_id: army},
         "capital": capital,
     }
