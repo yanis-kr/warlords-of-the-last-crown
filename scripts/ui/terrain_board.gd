@@ -5,34 +5,41 @@ signal tile_pressed(tile: Vector2i)
 const Movement = preload("res://scripts/core/movement.gd")
 const Visibility = preload("res://scripts/core/game_state.gd").Visibility
 const Terrain = Movement.Terrain
-const TERRAIN_ATLAS = preload("res://assets/terrain/extra-small.webp")
+const TERRAIN_ATLAS = preload("res://assets/terrain/painterly-v2.png")
 const ATLAS_CELL := 64
 const CARDINAL_DIRECTIONS := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const BRIDGE_AXES := [Vector2i.RIGHT, Vector2i.DOWN]
 const FACTION_COLORS := [Color("a2ceff"), Color("ffab85")]
-const FOCUS_SPAN := 13.0
+const FOCUS_SPAN := 11.0
+const NO_FOCUS := Vector2i(-1, -1)
 
 var state
 var selected := false
-var focus_army := true
+var focus_tile := NO_FOCUS
 var reachable: Dictionary
 var preview: Dictionary
 
 func _ready() -> void:
     resized.connect(queue_redraw)
 
+func focus_region(tile := NO_FOCUS) -> void:
+    focus_tile = tile
+    queue_redraw()
+
+func is_centered() -> bool:
+    return focus_tile != NO_FOCUS
+
 func _cell_size() -> float:
     var overview := minf(size.x / state.map_size.x, size.y / state.map_size.y)
-    if not selected or not focus_army or state.selected_army(state.player).is_empty():
+    if not is_centered():
         return overview
     return maxf(overview, floorf(minf(size.x, size.y) / FOCUS_SPAN))
 
 func _origin(cell_size: float) -> Vector2:
     var free_space := size - Vector2(state.map_size) * cell_size
-    var army: Dictionary = state.selected_army(state.player) if selected and focus_army else {}
-    if army.is_empty():
+    if not is_centered():
         return free_space / 2.0
-    var centered := size / 2.0 - (Vector2(army.tile) + Vector2(0.5, 0.5)) * cell_size
+    var centered := size / 2.0 - (Vector2(focus_tile) + Vector2(0.5, 0.5)) * cell_size
     return Vector2(
         free_space.x / 2.0 if free_space.x >= 0.0 else clampf(centered.x, free_space.x, 0.0),
         free_space.y / 2.0 if free_space.y >= 0.0 else clampf(centered.y, free_space.y, 0.0),

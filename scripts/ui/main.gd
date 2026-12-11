@@ -18,7 +18,7 @@ const DIRECTIONS := [
     Vector2i(-1, 0), Vector2i.ZERO, Vector2i(1, 0),
     Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1),
 ]
-const DIRECTION_LABELS := ["↖", "↑", "↗", "←", "Done", "→", "↙", "↓", "↘"]
+const DIRECTION_LABELS := ["NW", "N", "NE", "W", "Done", "E", "SW", "S", "SE"]
 const DIRECTION_NAMES := ["Northwest", "North", "Northeast", "West", "Done", "East", "Southwest", "South", "Southeast"]
 const CampaignSave = preload("res://scripts/core/campaign_save.gd")
 
@@ -32,6 +32,7 @@ var board: TerrainBoard
 var movement_label: Label
 var movement_meter: ProgressBar
 var map_view_button: Button
+var focus_selected_army := true
 var move_hint: Label
 var board_and_controls: BoxContainer
 var dial: GridContainer
@@ -155,7 +156,8 @@ func _ready() -> void:
         var direction_button := Button.new()
         direction_button.text = DIRECTION_LABELS[index]
         if direction != Vector2i.ZERO:
-            direction_button.add_theme_font_size_override("font_size", 20)
+            direction_button.add_theme_font_size_override("font_size", 18)
+            direction_button.add_theme_color_override("font_color", Color("e5d2a8"))
             direction_button.add_theme_color_override("font_disabled_color", Color("728295"))
         direction_button.custom_minimum_size.y = 36
         direction_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -498,7 +500,10 @@ func _add_handoff(layout: VBoxContainer) -> void:
     handoff.hide()
 
 func _resize_board() -> void:
-    board_and_controls.vertical = size.x < size.y
+    var portrait := size.x < size.y
+    board_and_controls.vertical = portrait
+    for direction_button: Button in direction_buttons.values():
+        direction_button.custom_minimum_size.y = 68 if portrait else 36
 
 func _open_troops() -> void:
     if not handoff.visible:
@@ -929,7 +934,7 @@ func _movement_result(blocked := false) -> String:
     return ""
 
 func _toggle_map_view() -> void:
-    board.focus_army = not board.focus_army
+    focus_selected_army = not focus_selected_army
     _refresh()
 
 func _refresh(hint: String = "") -> void:
@@ -953,9 +958,13 @@ func _refresh(hint: String = "") -> void:
         ]
     var ordinary_move := board.selected and formation == Formation.NONE
     if not board.selected:
-        board.focus_army = true
+        focus_selected_army = true
+    if board.selected and focus_selected_army and not army.is_empty():
+        board.focus_region(army.tile)
+    else:
+        board.focus_region()
     map_view_button.visible = ordinary_move
-    map_view_button.text = "Map Overview" if board.focus_army else "Focus Hero"
+    map_view_button.text = "Map Overview" if focus_selected_army else "Focus Hero"
     movement_meter.visible = ordinary_move
     board.reachable = state.reachable_tiles(state.player) if ordinary_move else {}
     board.preview = state.preview_route(state.player, preview_destination) if ordinary_move else {}
