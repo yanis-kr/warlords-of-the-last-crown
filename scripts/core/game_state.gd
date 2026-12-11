@@ -13,6 +13,7 @@ const TileAccess = Movement.TileAccess
 
 enum Visibility { UNEXPLORED, EXPLORED, VISIBLE }
 enum ChestReward { GOLD, EXPERIENCE }
+enum CampaignOutcome { ONGOING, STEEL, CROWN, STEEL_AND_CROWN }
 
 const MAX_HEROES := 3
 const FRAGMENT_XP := 100
@@ -27,6 +28,9 @@ var factions: Dictionary
 var player: int
 var day: int
 var battle_count: int
+var campaign_outcome := CampaignOutcome.ONGOING
+var winner := 0
+var _scenario_relics := Scenario.crown_relics()
 var buried_relic_recovered: bool
 var artifact_bags: Dictionary
 var fallen_heroes: Dictionary
@@ -43,8 +47,50 @@ func _init(first_player: int = 1, initial_seed: int = 1) -> void:
     match_seed = initial_seed
     reset(first_player)
 
+func _can_act(acting_player: int) -> bool:
+    return acting_player == player and campaign_outcome == CampaignOutcome.ONGOING
+
+func victory_progress(faction_id: int) -> Dictionary:
+    var relics := {}
+    for army: Dictionary in factions[faction_id].armies.values():
+        for hero: Dictionary in army.heroes:
+            var equipped: Dictionary = hero.get("equipment", {})
+            for item: String in equipped.values() + hero.get("backpack", []):
+                if _scenario_relics.has(item):
+                    relics[item] = true
+    var rivals := 0
+    for other: int in factions:
+        if other != faction_id and _faction_survives(other):
+            rivals += 1
+    return {"relics": relics.size(), "total_relics": _scenario_relics.size(), "rivals": rivals}
+
+func _faction_survives(faction_id: int) -> bool:
+    if active_hero_count(faction_id) > 0:
+        return true
+    for faction: Dictionary in factions.values():
+        if faction.capital.owner == faction_id:
+            return true
+    return false
+
+func _evaluate_victory() -> void:
+    if campaign_outcome != CampaignOutcome.ONGOING:
+        return
+    var living: Array[int] = []
+    for faction_id: int in factions:
+        if _faction_survives(faction_id):
+            living.append(faction_id)
+    for faction_id in living:
+        var progress := victory_progress(faction_id)
+        if progress.relics == progress.total_relics:
+            winner = faction_id
+            campaign_outcome = CampaignOutcome.STEEL_AND_CROWN if living.size() == 1 else CampaignOutcome.CROWN
+            return
+    if living.size() == 1:
+        winner = living.front()
+        campaign_outcome = CampaignOutcome.STEEL
+
 func end_turn(acting_player: int) -> bool:
-    if acting_player != player:
+    if not _can_act(acting_player):
         return false
 
     player = 3 - player
@@ -61,6 +107,7 @@ func end_turn(acting_player: int) -> bool:
     _resolve_excavations()
     if day >= factions[player].tavern.refresh_day:
         _refresh_candidates(player)
+    _evaluate_victory()
     return true
 
 func _process_settlement_turns(capitals: Array[Dictionary]) -> void:
@@ -91,6 +138,8 @@ func reset(first_player: int) -> void:
     player = _first_player
     day = 1
     battle_count = 0
+    campaign_outcome = CampaignOutcome.ONGOING
+    winner = 0
     buried_relic_recovered = false
     artifact_bags = {}
     fallen_heroes = {}
@@ -139,7 +188,7 @@ func active_hero_count(faction_id: int) -> int:
 
 func tavern_status(acting_player: int, tile: Vector2i) -> Dictionary:
     var capital := _capital_at(tile)
-    if acting_player != player or capital.get("owner") != player or not capital.buildings.has("Tavern"):
+    if not _can_act(acting_player) or capital.get("owner") != player or not capital.buildings.has("Tavern"):
         return {}
     var faction: Dictionary = factions[player]
     var count := active_hero_count(player) + _pending_heroes(player).size()
@@ -227,7 +276,7 @@ func army_id_at(faction_id: int, tile: Vector2i) -> int:
     return 0
 
 func select_army(acting_player: int, army_id: int) -> bool:
-    if acting_player != player or not factions[player].armies.has(army_id):
+    if not _can_act(acting_player) or not factions[player].armies.has(army_id):
         return false
     _selected_armies[acting_player] = army_id
     return true
@@ -268,7 +317,7 @@ func attack_estimate(acting_player: int, tile: Vector2i) -> String:
     return ""
 
 func _can_attack_tile(acting_player: int, tile: Vector2i) -> bool:
-    if acting_player != player or tile_visibility(player, tile) != Visibility.VISIBLE:
+    if not _can_act(acting_player) or tile_visibility(player, tile) != Visibility.VISIBLE:
         return false
     var army := selected_army(player)
     if army.is_empty():
@@ -299,6 +348,7 @@ func attack_neutral(acting_player: int, tile: Vector2i) -> Dictionary:
     else:
         site.guardians = result.defender.troops.duplicate()
     _update_scouting(player)
+    _evaluate_victory()
     return result
 
 func neutral_offer(acting_player: int, tile: Vector2i) -> Dictionary:
@@ -339,6 +389,7 @@ func accept_neutral_offer(acting_player: int, tile: Vector2i) -> bool:
     locations.erase(tile)
     _explore_arrival(player, army)
     _update_scouting(player)
+    _evaluate_victory()
     return true
 
 func attack_army(acting_player: int, tile: Vector2i) -> Dictionary:
@@ -359,6 +410,7 @@ func attack_army(acting_player: int, tile: Vector2i) -> Dictionary:
         result.outcome = Battle.Outcome.DEFENDER_WINS
     _update_scouting(player)
     _update_scouting(enemy_id)
+    _evaluate_victory()
     return result
 
 func attack_capital(acting_player: int, tile: Vector2i) -> Dictionary:
@@ -405,6 +457,7 @@ func attack_capital(acting_player: int, tile: Vector2i) -> Dictionary:
         capital.erase("pending_recruits")
     _update_scouting(owner)
     _update_scouting(player)
+    _evaluate_victory()
     return result
 
 func _capital_defense(capital: Dictionary, defender_id: int) -> Dictionary:
@@ -533,7 +586,7 @@ func _record_hero_event(hero: Dictionary, event: String, tile: Vector2i) -> void
 
 func resurrection_options(acting_player: int) -> Array[Dictionary]:
     var options: Array[Dictionary] = []
-    if acting_player != player:
+    if not _can_act(acting_player):
         return options
     var army := selected_army(player)
     if army.is_empty():
@@ -596,7 +649,7 @@ func _apply_survivors(faction_id: int, army_id: int, survivors: Dictionary) -> v
     armies[army_id].troops = survivors.troops.duplicate()
 
 func add_scenario_army(faction_id: int, army: Dictionary) -> bool:
-    if not factions.has(faction_id) or army.heroes.is_empty():
+    if campaign_outcome != CampaignOutcome.ONGOING or not factions.has(faction_id) or army.heroes.is_empty():
         return false
     var count: int = army.heroes.size() + _pending_heroes(faction_id).size()
     var hero_ids := {}
@@ -626,7 +679,7 @@ func add_scenario_army(faction_id: int, army: Dictionary) -> bool:
     return true
 
 func merge_with_army(acting_player: int, target_id: int) -> bool:
-    if acting_player != player or target_id == _selected_armies[player]:
+    if not _can_act(acting_player) or target_id == _selected_armies[player]:
         return false
     var armies: Dictionary = factions[player].armies
     if not armies.has(target_id):
@@ -655,7 +708,7 @@ func merge_with_army(acting_player: int, target_id: int) -> bool:
     return true
 
 func split_army(acting_player: int, hero_id: int, troops: Dictionary, destination: Vector2i) -> bool:
-    if acting_player != player:
+    if not _can_act(acting_player):
         return false
     var source := selected_army(player)
     if source.is_empty() or source.heroes.size() < 2:
@@ -690,6 +743,7 @@ func split_army(acting_player: int, hero_id: int, troops: Dictionary, destinatio
     _store_army(player, detached)
     _explore_arrival(player, detached)
     _update_scouting(player)
+    _evaluate_victory()
     return true
 
 func _store_army(faction_id: int, army: Dictionary) -> void:
@@ -712,7 +766,7 @@ func can_manage_capital(acting_player: int) -> bool:
     return not managed_capital(acting_player).is_empty()
 
 func managed_capital(acting_player: int) -> Dictionary:
-    if acting_player != player:
+    if not _can_act(acting_player):
         return {}
     var army := selected_army(player)
     if army.is_empty():
@@ -745,7 +799,7 @@ func _is_hostile_capital(faction_id: int, tile: Vector2i) -> bool:
     return not capital.is_empty() and capital.owner != faction_id
 
 func recruitment_limit(acting_player: int, tile: Vector2i, troop: String, into_army: bool) -> int:
-    if acting_player != player:
+    if not _can_act(acting_player):
         return 0
     var site := neutral_recruitment_site(acting_player)
     if not site.is_empty() and selected_army(player).tile == tile and site.production.has(troop):
@@ -814,7 +868,7 @@ func recruitment_stock(acting_player: int, tile: Vector2i) -> Dictionary:
 
 func construction_restriction(acting_player: int, tile: Vector2i, building: String) -> String:
     var capital := _capital_at(tile)
-    if acting_player != player or capital.get("owner") != player:
+    if not _can_act(acting_player) or capital.get("owner") != player:
         return "Construction unavailable."
     return Construction.restriction(capital, building, factions[player].gold)
 
@@ -877,7 +931,7 @@ func _take_garrison_batches(fatigue: Dictionary, troop: String, quantity: int, s
     return spent
 
 func disband_troops(acting_player: int, troop: String, quantity: int) -> bool:
-    if acting_player != player or quantity <= 0:
+    if not _can_act(acting_player) or quantity <= 0:
         return false
     var army := selected_army(player)
     if army.is_empty():
@@ -901,7 +955,7 @@ func _remove_troops(troops: Dictionary, troop: String, quantity: int) -> void:
         troops[troop] = remaining
 
 func _selected_hero(acting_player: int, hero_id: int) -> Dictionary:
-    if acting_player == player:
+    if _can_act(acting_player):
         for hero: Dictionary in selected_army(player).get("heroes", []):
             if hero.id == hero_id:
                 return hero
@@ -909,7 +963,7 @@ func _selected_hero(acting_player: int, hero_id: int) -> Dictionary:
 
 func level_up_heroes(acting_player: int) -> Array[Dictionary]:
     var ready: Array[Dictionary] = []
-    if acting_player == player:
+    if _can_act(acting_player):
         for hero: Dictionary in selected_army(player).get("heroes", []):
             if not hero.get("level_options", []).is_empty():
                 ready.append(hero)
@@ -964,7 +1018,7 @@ func _apply_equipment(hero: Dictionary, updated: Dictionary) -> void:
     hero.backpack = updated.backpack
 
 func available_artifact(acting_player: int) -> String:
-    if acting_player != player:
+    if not _can_act(acting_player):
         return ""
     var army := selected_army(player)
     var site: Dictionary = locations.get(army.get("tile"), {})
@@ -979,10 +1033,11 @@ func collect_artifact(acting_player: int, hero_id: int) -> bool:
     _recover_artifact(player, hero, artifact_id, army.heroes)
     locations.erase(army.tile)
     _update_scouting(player)
+    _evaluate_victory()
     return true
 
 func improvement_visit(acting_player: int) -> Dictionary:
-    if acting_player != player:
+    if not _can_act(acting_player):
         return {}
     var army := selected_army(player)
     if army.is_empty():
@@ -1017,7 +1072,7 @@ func visit_improvement(acting_player: int, hero_id: int) -> bool:
     return true
 
 func chest_rewards(acting_player: int) -> Dictionary:
-    if acting_player != player:
+    if not _can_act(acting_player):
         return {}
     var army := selected_army(player)
     if army.is_empty():
@@ -1048,7 +1103,7 @@ func claim_chest(acting_player: int, reward: ChestReward, hero_id: int = 0) -> b
     return true
 
 func reachable_tiles(acting_player: int) -> Dictionary:
-    if acting_player != player:
+    if not _can_act(acting_player):
         return {}
     var army := selected_army(player)
     if army.is_empty():
@@ -1064,7 +1119,7 @@ func move_hero(acting_player: int, destination: Vector2i) -> bool:
     return follow_route(acting_player, destination) != start
 
 func direction_cost(acting_player: int, direction: Vector2i) -> int:
-    if acting_player != player:
+    if not _can_act(acting_player):
         return 0
     var army := selected_army(player)
     if army.is_empty():
@@ -1081,7 +1136,7 @@ func move_direction(acting_player: int, direction: Vector2i) -> bool:
     return true
 
 func preview_route(acting_player: int, destination: Vector2i) -> Dictionary:
-    if acting_player != player:
+    if not _can_act(acting_player):
         return {}
     var army := selected_army(player)
     if army.is_empty():
@@ -1108,7 +1163,7 @@ func preview_route(acting_player: int, destination: Vector2i) -> Dictionary:
     return {"path": path, "stops": stops}
 
 func follow_route(acting_player: int, destination: Vector2i) -> Vector2i:
-    if acting_player != player:
+    if not _can_act(acting_player):
         return Vector2i(-1, -1)
     var army := selected_army(player)
     if army.is_empty():
@@ -1120,7 +1175,7 @@ func follow_route(acting_player: int, destination: Vector2i) -> Vector2i:
             break
         var stop := _is_location_stop(player, tile)
         _take_step(tile, cost)
-        if stop:
+        if stop or campaign_outcome != CampaignOutcome.ONGOING:
             break
     return army.tile
 
@@ -1137,6 +1192,7 @@ func _take_step(tile: Vector2i, cost: int) -> void:
     army.movement_spent = Movement.spend(army, cost)
     _explore_arrival(player, army)
     _update_scouting(player)
+    _evaluate_victory()
 
 func fragment_count(faction_id: int) -> int:
     return factions[faction_id].fragments.size()
@@ -1147,7 +1203,7 @@ func revealed_burial_tile(faction_id: int) -> Vector2i:
     return Vector2i(-1, -1)
 
 func can_excavate(acting_player: int) -> bool:
-    if acting_player != player:
+    if not _can_act(acting_player):
         return false
     var army := selected_army(player)
     return not army.is_empty() and army.movement_spent.x == 0 \
@@ -1177,7 +1233,7 @@ func _resolve_excavations() -> void:
             excavation_result = maxi(excavation_result, ExcavationResult.EMPTY)
         else:
             var hero: Dictionary = heroes[hero_index]
-            _recover_artifact(player, hero, Artifacts.HELM, [hero])
+            _recover_artifact(player, hero, Scenario.BURIED_RELIC, [hero])
             buried_relic_recovered = true
             excavation_result = ExcavationResult.RECOVERED
     faction.excavations.clear()

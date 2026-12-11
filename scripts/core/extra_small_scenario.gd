@@ -9,6 +9,8 @@ const Terrain = Movement.Terrain
 const MAP_SIZE := Vector2i(24, 24)
 const STARTING_HERO_CLASS := "Warlord"
 const BURIAL_TILE := Vector2i(10, 13)
+const BURIED_RELIC := Artifacts.HELM
+const GUARDED_RELICS := {Vector2i(8, 10): Artifacts.SWORD, Vector2i(15, 13): Artifacts.RING}
 const FRAGMENT_SITES := [Vector2i(10, 5), Vector2i(13, 18), Vector2i(16, 10), Vector2i(7, 13)]
 const CHEST_REWARDS := {
     "Small": {"gold": 150, "experience": 100},
@@ -51,6 +53,11 @@ static func create_factions() -> Dictionary:
         2: _create_faction("Orc", Vector2i(19, 19), 2),
     }
 
+static func crown_relics() -> Array:
+    var relics := GUARDED_RELICS.values()
+    relics.append(BURIED_RELIC)
+    return relics
+
 static func create_locations() -> Dictionary:
     var sites := {
         Vector2i(2, 2): _artifact(Artifacts.IRON_HELM),
@@ -59,8 +66,6 @@ static func create_locations() -> Dictionary:
         Vector2i(16, 20): _artifact("marching_boots"),
         Vector2i(5, 7): _artifact("scout_amulet"),
         Vector2i(18, 16): _artifact("merchant_ring"),
-        Vector2i(8, 10): _artifact(Artifacts.SWORD, {"spearmen": 10, "archers": 8}),
-        Vector2i(15, 13): _artifact(Artifacts.RING, {"spearmen": 10, "archers": 8}),
         Vector2i(8, 7): _chest("Small"),
         Vector2i(15, 16): _chest("Small"),
         Vector2i(3, 8): _chest("Small"),
@@ -76,6 +81,8 @@ static func create_locations() -> Dictionary:
         Vector2i(17, 6): _neutral_recruitment("Eagle Nest", "giant_eagles", 2, 2, Production.CYCLE_DAYS),
         Vector2i(6, 17): _neutral_recruitment("Dragon Lair", "dragons", 1, 1, Production.DRAGON_CYCLE_DAYS),
     }
+    for tile: Vector2i in GUARDED_RELICS:
+        sites[tile] = _artifact(GUARDED_RELICS[tile], {"spearmen": 10, "archers": 8})
     for tile: Vector2i in FRAGMENT_SITES:
         sites[tile] = {"name": "Map Fragment Site", "guarded": false, "fragment": true}
     var neutral_forces := {
