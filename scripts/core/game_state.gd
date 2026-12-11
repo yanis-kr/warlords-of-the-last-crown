@@ -339,7 +339,7 @@ func recruit_hero(acting_player: int, tile: Vector2i, candidate_id: int) -> bool
     return true
 
 func _can_host_recruit(tile: Vector2i) -> bool:
-    if not Movement.is_ground_passable(terrain, tile) or army_id_at(3 - player, tile) != 0:
+    if not Movement.is_ground_passable(terrain, tile) or _army_faction_at(tile, player) != 0:
         return false
     var visitor := army_id_at(player, tile)
     return visitor == 0 or factions[player].armies[visitor].heroes.size() < ARMY_HERO_LIMIT
@@ -379,6 +379,12 @@ func army_id_at(faction_id: int, tile: Vector2i) -> int:
             return army_id
     return 0
 
+func _army_faction_at(tile: Vector2i, except_faction := 0) -> int:
+    for faction_id: int in factions:
+        if faction_id != except_faction and army_id_at(faction_id, tile) != 0:
+            return faction_id
+    return 0
+
 func select_army(acting_player: int, army_id: int) -> bool:
     if not _can_act(acting_player) or not factions[player].armies.has(army_id):
         return false
@@ -395,8 +401,8 @@ func leadership(army: Dictionary) -> int:
     return capacity
 
 func can_attack_army(acting_player: int, tile: Vector2i) -> bool:
-    return not _is_hostile_settlement(acting_player, tile) and army_id_at(3 - player, tile) != 0 \
-        and not locations.get(tile, {}).get("guarded", false) and _can_attack_tile(acting_player, tile)
+    return _can_attack_tile(acting_player, tile) and not _is_hostile_settlement(acting_player, tile) \
+        and _army_faction_at(tile, acting_player) != 0 and not locations.get(tile, {}).get("guarded", false)
 
 func can_attack_settlement(acting_player: int, tile: Vector2i) -> bool:
     return _is_hostile_settlement(acting_player, tile) \
@@ -414,8 +420,9 @@ func attack_estimate(acting_player: int, tile: Vector2i) -> String:
         var defense := _settlement_defense(capital, defender_id)
         return Battle.estimate(selected_army(player), defense.force, defense.walls, true)
     if can_attack_army(acting_player, tile):
-        var defender_id := army_id_at(3 - player, tile)
-        return Battle.estimate(selected_army(player), factions[3 - player].armies[defender_id])
+        var defender_faction := _army_faction_at(tile, acting_player)
+        var defender_id := army_id_at(defender_faction, tile)
+        return Battle.estimate(selected_army(acting_player), factions[defender_faction].armies[defender_id])
     if can_attack_neutral(acting_player, tile):
         return Battle.estimate(selected_army(player), _neutral_defense(tile))
     return ""
@@ -504,7 +511,7 @@ func accept_neutral_offer(acting_player: int, tile: Vector2i) -> bool:
 func attack_army(acting_player: int, tile: Vector2i) -> Dictionary:
     if not can_attack_army(acting_player, tile):
         return {}
-    var enemy_id := 3 - player
+    var enemy_id := _army_faction_at(tile, acting_player)
     var defender_id := army_id_at(enemy_id, tile)
     var defender: Dictionary = factions[enemy_id].armies[defender_id]
     var result := _resolve_battle(tile, defender, enemy_id)
@@ -612,6 +619,7 @@ func _resolve_battle(tile: Vector2i, defender: Dictionary, defender_faction := 0
     var result := Battle.resolve(attacker, defender, match_seed + battle_count, walls, at_settlement)
     if result.is_empty():
         return {}
+    result.defender_faction = defender_faction
     if not result.rounds.is_empty():
         battle_count += 1
     var cost := Movement.army_step_cost(terrain, attacker.tile, tile, attacker)
@@ -717,7 +725,7 @@ func _recover_battle_artifacts(tile: Vector2i, attackers: Array, defenders: Arra
         var bag: Array = artifact_bags.get_or_add(tile, [])
         bag.append_array(fallen)
     else:
-        var faction_id := player if result.outcome == Battle.Outcome.ATTACKER_WINS else 3 - player
+        var faction_id: int = player if result.outcome == Battle.Outcome.ATTACKER_WINS else result.defender_faction
         var recipient := Artifacts.first_hero(winners)
         for artifact_id: String in fallen:
             _recover_artifact(faction_id, recipient, artifact_id, winners, tile)
@@ -756,7 +764,7 @@ func resurrection_options(acting_player: int) -> Array[Dictionary]:
     return options
 
 func _resurrection_restriction(army: Dictionary, cost: int) -> String:
-    if army_id_at(3 - player, army.tile) != 0 or _is_hostile_settlement(player, army.tile) \
+    if _army_faction_at(army.tile, player) != 0 or _is_hostile_settlement(player, army.tile) \
             or locations.get(army.tile, {}).get("guarded", false):
         return "Hostile forces occupy this tile"
     if not _can_stop_at(army.tile, army.troops):
@@ -925,7 +933,7 @@ func _can_stop_at(tile: Vector2i, troops: Dictionary) -> bool:
 
 func _is_free_army_tile(faction_id: int, tile: Vector2i, troops: Dictionary) -> bool:
     return _can_stop_at(tile, troops) and not _is_hostile_settlement(faction_id, tile) \
-        and army_id_at(1, tile) == 0 and army_id_at(2, tile) == 0 \
+        and _army_faction_at(tile) == 0 \
         and not locations.get(tile, {}).get("guarded", false)
 
 func movement_left(faction_id: int) -> int:
@@ -1570,7 +1578,7 @@ func _has_fallen_hero(faction_id: int, tile: Vector2i) -> bool:
     return false
 
 func _legal_step(army: Dictionary, to: Vector2i) -> int:
-    if _is_hostile_settlement(player, to) or army_id_at(3 - player, to) != 0 or army_id_at(player, to) != 0:
+    if _is_hostile_settlement(player, to) or _army_faction_at(to) != 0:
         return 0
     if locations.get(to, {}).get("guarded", false):
         return 0
@@ -1578,7 +1586,6 @@ func _legal_step(army: Dictionary, to: Vector2i) -> int:
     return cost if cost <= Movement.army_remaining(army) else 0
 
 func _known_access() -> Dictionary:
-    var enemy: Dictionary = factions[3 - player]
     var access := {}
     var landmarks := scouted_landmarks(player)
     for tile: Vector2i in landmarks:
@@ -1597,9 +1604,12 @@ func _known_access() -> Dictionary:
         if tile_visibility(player, settlement.tile) != Visibility.UNEXPLORED \
                 and scouted_settlement_owner(player, settlement) != player:
             access[settlement.tile] = TileAccess.BLOCKED
-    for army: Dictionary in enemy.armies.values():
-        if tile_visibility(player, army.tile) == Visibility.VISIBLE:
-            access[army.tile] = TileAccess.BLOCKED
+    for faction_id: int in factions:
+        if faction_id == player:
+            continue
+        for army: Dictionary in factions[faction_id].armies.values():
+            if tile_visibility(player, army.tile) == Visibility.VISIBLE:
+                access[army.tile] = TileAccess.BLOCKED
     var selected := selected_army(player)
     for friendly: Dictionary in factions[player].armies.values():
         if friendly != selected:

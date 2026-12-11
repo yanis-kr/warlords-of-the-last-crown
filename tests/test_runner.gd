@@ -59,6 +59,7 @@ func _run_tests() -> void:
     _test_garrison_relay()
     _test_combat_resolver()
     _test_field_battle()
+    _test_multi_faction_battles()
     _test_battle_rewards()
     _test_hero_achievements()
     _test_level_ups()
@@ -1763,6 +1764,55 @@ func _test_field_battle() -> void:
     check(stranded.outcome == Battle.Outcome.MUTUAL_ELIMINATION
         and stranded.attacker.stranded_hero_ids == [1] and game.selected_army(1).is_empty(),
         "a winning hero is lost if their last flyer dies above impassable terrain")
+
+func _test_multi_faction_battles() -> void:
+    var first_target := Vector2i(5, 4)
+    var second_target := Vector2i(6, 4)
+    var game := GameState.new(1, 42)
+    for seat in [3, 4]:
+        game.factions[seat] = Scenario.create_faction("Human", Vector2i(seat, 10), seat)
+        game.factions[seat].recovered_relics = {}
+        game._selected_armies[seat] = seat
+        game._explored[seat] = {}
+    var observer: Dictionary = game.factions[2].duplicate(true)
+    var first_defender := game.selected_army(3)
+    first_defender.tile = first_target
+    first_defender.troops = {}
+    first_defender.heroes[0].hp = 1
+    var second_defender := game.selected_army(4)
+    second_defender.tile = second_target
+    second_defender.troops = {"dragons": 6}
+    game.terrain[first_target] = Terrain.GRASSLAND
+    game.terrain[second_target] = Terrain.GRASSLAND
+    game._update_scouting(1)
+    check(game.attack_estimate(1, first_target) == "Favorable" and game.preview_route(1, first_target).is_empty()
+        and not game.move_direction(1, Vector2i.RIGHT), "a visible third faction is attackable and blocks movement")
+    check(not game._can_host_recruit(first_target) and not game._is_free_army_tile(1, first_target, {})
+        and game._resurrection_restriction(first_defender, 0) == "Hostile forces occupy this tile",
+        "any rival army blocks recruitment, army placement and resurrection")
+    game._visible[1].erase(first_target)
+    check(game.attack_estimate(1, first_target).is_empty() and not game.preview_route(1, first_target).is_empty()
+        and not game.move_direction(1, Vector2i.RIGHT), "a concealed rival remains private and blocks actual movement")
+    game._update_scouting(1)
+    var first := game.attack_army(1, first_target)
+    check(first.get("defender_faction") == 3 and first.get("outcome") == Battle.Outcome.ATTACKER_WINS
+        and game.selected_army(3).is_empty() and game.fallen_heroes[3].faction == 3
+        and game.selected_army(1).tile == first_target and game.factions[1].gold > 400,
+        "victory removes the actual defending army and rewards the attacker")
+
+    var attacker := game.selected_army(1)
+    attacker.troops = {}
+    attacker.heroes[0].hp = 1
+    var relic: String = Scenario.crown_relics().front()
+    attacker.heroes[0].backpack.append(relic)
+    var second := game.attack_army(1, second_target)
+    check(second.get("defender_faction") == 4 and second.get("outcome") == Battle.Outcome.DEFENDER_WINS
+        and game.factions[4].gold > 400 and second_defender.heroes[0].experience > 0,
+        "a victorious fourth faction receives its gold and hero XP")
+    check(relic in second_defender.heroes[0].equipment.values() and game.factions[4].recovered_relics.has(relic),
+        "the actual defender equips the recovered relic and gets discovery credit")
+    check(game.factions[2] == observer and game.factions[3].gold == 400,
+        "uninvolved factions gain no rewards and take no losses")
 
 func _test_battle_rewards() -> void:
     var target := Vector2i(5, 4)

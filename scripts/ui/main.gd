@@ -1172,8 +1172,9 @@ func _attack_army() -> void:
                 _refresh("Both armies defeated.")
     if not result.rounds.is_empty():
         board_and_controls.hide()
+        var defending_faction: Dictionary = state.factions.get(result.defender_faction, {})
         battle_report.open(result, state.factions[state.player].civilization,
-            result.get("neutral_name", state.factions[3 - state.player].civilization))
+            result.get("neutral_name", defending_faction.get("civilization", "")))
 
 func _clear_selection() -> void:
     kingdom_focus_tile = TerrainBoard.NO_FOCUS
