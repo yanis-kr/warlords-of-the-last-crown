@@ -33,6 +33,7 @@ func _run_tests() -> void:
     _test_excavation(1)
     _test_excavation(2)
     _test_interrupted_excavation()
+    _test_artifact_recovery()
     _test_capital_transfers()
     _test_disbanding()
     _test_multiple_armies()
@@ -477,6 +478,69 @@ func _test_interrupted_excavation() -> void:
     game.end_turn(1)
     check(game.buried_relic_recovered and game.selected_army(2).heroes[0].experience == 300,
         "the opponent can recover the single relic after an interrupted dig")
+
+func _test_artifact_recovery() -> void:
+    var tile := Vector2i(5, 4)
+    var relic := GameState.Artifacts.HELM
+    var game := _field_battle_fixture(42, tile)
+    GameState.Artifacts.receive(game.selected_army(2).heroes[0], relic)
+    var result := game.attack_army(1, tile)
+    check(result.outcome == Battle.Outcome.ATTACKER_WINS
+        and game.selected_army(1).heroes[0].equipment == {"helmet": relic}
+        and game.selected_army(2).is_empty() and game.artifact_bags.is_empty(),
+        "a winning attacker recovers the fallen defender's artifact")
+    check(game.selected_army(1).heroes[0].experience == 0,
+        "changing artifact owners in combat does not repeat the excavation XP")
+
+    game = _field_battle_fixture(42, tile)
+    var attacker := game.selected_army(1)
+    var defender := game.selected_army(2)
+    attacker.troops.clear()
+    attacker.heroes[0].hp = 1
+    defender.troops = {"archers": 30}
+    GameState.Artifacts.receive(attacker.heroes[0], relic)
+    result = game.attack_army(1, tile)
+    check(result.outcome == Battle.Outcome.DEFENDER_WINS
+        and game.selected_army(2).heroes[0].equipment == {"helmet": relic}
+        and game.selected_army(1).is_empty() and game.artifact_bags.is_empty(),
+        "a winning defender recovers the fallen attacker's artifact")
+
+    game = _field_battle_fixture(42, tile)
+    game.factions[2].capital.tile = tile
+    game.factions[2].armies.clear()
+    game.factions[2].capital.garrison = {"archers": 10}
+    attacker = game.selected_army(1)
+    attacker.troops.clear()
+    attacker.heroes[0].hp = 1
+    GameState.Artifacts.receive(attacker.heroes[0], relic)
+    result = game.attack_capital(1, tile)
+    check(result.outcome == Battle.Outcome.DEFENDER_WINS and game.artifact_bags.get(tile) == [relic],
+        "a victorious garrison without a hero leaves the artifact in a bag")
+
+    game = _field_battle_fixture(42, tile)
+    game.terrain[tile] = Terrain.WATER
+    attacker = game.selected_army(1)
+    defender = game.selected_army(2)
+    attacker.troops = {"giant_eagles": 1}
+    defender.troops = {"giant_eagles": 1}
+    attacker.heroes[0].attack = 100
+    defender.heroes[0].attack = 50
+    GameState.Artifacts.receive(attacker.heroes[0], relic)
+    result = game.attack_army(1, tile)
+    check(result.outcome == Battle.Outcome.MUTUAL_ELIMINATION and game.artifact_bags.get(tile) == [relic],
+        "an artifact from a stranded flying hero stays on the battle tile")
+    var rescuer := Scenario.create_warlord_army(3, Vector2i(4, 4), {"spearmen": 1})
+    check(game.add_scenario_army(1, rescuer), "the artifact recovery fixture accepts a new hero")
+    game.select_army(1, game.army_id_at(1, rescuer.tile))
+    check(not game.move_direction(1, Vector2i.RIGHT) and game.artifact_bags.get(tile) == [relic],
+        "a ground army cannot recover an artifact stranded above water")
+    game.selected_army(1).troops = {"giant_eagles": 1}
+    check(game.move_direction(1, Vector2i.RIGHT) and not game.artifact_bags.has(tile)
+        and game.selected_army(1).heroes[0].equipment == {"helmet": relic},
+        "a legal flying arrival claims the bag once and equips the artifact")
+    game.reset(1)
+    check(game.artifact_bags.is_empty() and game.selected_army(1).heroes[0].equipment.is_empty(),
+        "reset clears old bags and artifact ownership")
 
 func _test_excavation_scene() -> void:
     var instance = load("res://scenes/main.tscn").instantiate()
