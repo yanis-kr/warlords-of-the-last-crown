@@ -9,6 +9,7 @@ static func run(check: Callable) -> void:
     for faction_id in [1, 2]:
         _play_steel(faction_id, check)
         _play_crown(faction_id, check)
+    _compare_active_rushes(check)
 
 static func _audit_map(check: Callable) -> void:
     var game := GameState.new()
@@ -87,6 +88,71 @@ static func _play_crown(faction_id: int, check: Callable) -> void:
         "faction %d wins Crown from the normal opening after recovering all three relics" % faction_id)
     _report("Crown", faction_id, game, turns, clock)
 
+static func _compare_active_rushes(check: Callable) -> void:
+    for starter in [1, 2]:
+        var results := {"first": 0, "second": 0, "unfinished": 0, "with_battle": 0}
+        for battle_seed in range(1, 13):
+            var rush := _active_rush(starter, battle_seed)
+            var place := "unfinished" if rush.winner == 0 else ("first" if rush.winner == starter else "second")
+            results[place] += 1
+            results.with_battle += int(rush.battles > 0)
+        var replay := _active_rush(starter, 42)
+        check.call(replay == _active_rush(starter, 42), "active rushes replay for starter %d" % starter)
+        print("M10: Active rushes, starter %d: %s" % [starter, results])
+        check.call(results.with_battle > 0,
+            "the contested-bridge rushes exercise combat for starter %d" % starter)
+
+static func _active_rush(starter: int, battle_seed: int) -> Dictionary:
+    var game := GameState.new(starter, battle_seed)
+    for turn in 16:
+        var faction_id := game.player
+        var army := game.selected_army(faction_id)
+        if not army.is_empty():
+            if game.day == 1:
+                _reinforce_opening(game, game.factions[faction_id].capital.tile)
+            var goal := _rush_target(game, faction_id, army.tile)
+            if game.terrain.has(goal):
+                var other_bridge := 6 if battle_seed % 2 == 0 else 17
+                _rush_toward(game, faction_id, goal, other_bridge)
+        if game.campaign_outcome != GameState.CampaignOutcome.ONGOING:
+            break
+        game.end_turn(faction_id)
+    return {"winner": game.winner, "battles": game.battle_count, "day": game.day}
+
+static func _rush_target(game: GameState, faction_id: int, from: Vector2i) -> Vector2i:
+    var rival := 3 - faction_id
+    var target := Vector2i(-1, -1)
+    for faction: Dictionary in game.factions.values():
+        var capital: Dictionary = faction.capital
+        if capital.owner == rival and (not game.terrain.has(target)
+                or from.distance_squared_to(capital.tile) < from.distance_squared_to(target)):
+            target = capital.tile
+    if not game.terrain.has(target):
+        target = game.selected_army(rival).get("tile", target)
+    return target
+
+static func _rush_toward(game: GameState, faction_id: int, goal: Vector2i, other_bridge: int) -> void:
+    for step in 16:
+        var army := game.selected_army(faction_id)
+        if army.is_empty() or game.movement_left(faction_id) == 0:
+            return
+        if game.can_attack_capital(faction_id, goal):
+            game.attack_capital(faction_id, goal)
+            return
+        var enemy := game.selected_army(3 - faction_id)
+        if not enemy.is_empty() and game.can_attack_army(faction_id, enemy.tile):
+            game.attack_army(faction_id, enemy.tile)
+            continue
+        var access := _guarded_tiles(game, goal)
+        # Both scripts commit to the same crossing, alternating bridges by seed.
+        access[Vector2i(other_bridge, 11)] = Movement.TileAccess.BLOCKED
+        access[Vector2i(other_bridge, 12)] = Movement.TileAccess.BLOCKED
+        if not enemy.is_empty() and enemy.tile != goal:
+            access[enemy.tile] = Movement.TileAccess.BLOCKED
+        var route := Movement.route(game.terrain, army.tile, goal, access)
+        if route.is_empty() or not game.move_direction(faction_id, route.front() - army.tile):
+            return
+
 static func _reinforce_opening(game: GameState, capital: Vector2i) -> bool:
     return game.recruit_troops(game.player, capital, "spearmen", 12, true) \
         and game.transfer_at_capital(game.player, "spearmen", 10, true)
@@ -98,10 +164,7 @@ static func _travel(game: GameState, goal: Vector2i, attack_goal: bool, turns: A
         return false
     if army.tile == goal:
         return not attack_goal
-    var access := {}
-    for tile: Vector2i in game.locations:
-        if tile != goal and game.locations[tile].guarded:
-            access[tile] = Movement.TileAccess.BLOCKED
+    var access := _guarded_tiles(game, goal)
     var rival_capital: Vector2i = game.factions[3 - faction_id].capital.tile
     if rival_capital != goal:
         access[rival_capital] = Movement.TileAccess.BLOCKED
@@ -116,6 +179,13 @@ static func _travel(game: GameState, goal: Vector2i, attack_goal: bool, turns: A
             if not _next_turn(game, faction_id, turns) or not game.move_direction(faction_id, direction):
                 return false
     return true
+
+static func _guarded_tiles(game: GameState, goal: Vector2i) -> Dictionary:
+    var access := {}
+    for tile: Vector2i in game.locations:
+        if tile != goal and game.locations[tile].guarded:
+            access[tile] = Movement.TileAccess.BLOCKED
+    return access
 
 static func _attack(game: GameState, faction_id: int, tile: Vector2i, turns: Array) -> bool:
     if not game.can_attack_capital(faction_id, tile) and not game.can_attack_neutral(faction_id, tile):
