@@ -107,6 +107,9 @@ async function readHandoffHeading(page) {
 test('browser-confirmed saves survive immediate reload and keep the handoff private', async ({ page, request }) => {
   await request.get('/deploy');
   const frame = await openGame(page);
+  const newCampaign = { x: 325, y: 161, width: 196, height: 22 };
+  await expect.poll(() => screenText(page, newCampaign)).toBeGreaterThan(160);
+  await page.mouse.click(423, 172);
   await endTurn(page);
   const orcHandoff = await readHandoffHeading(page);
   await page.mouse.click(470, 222);

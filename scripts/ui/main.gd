@@ -1,5 +1,6 @@
 extends Control
 
+const Tutorial = preload("res://scripts/ui/tutorial.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
 const ComputerOpponent = preload("res://scripts/core/computer_opponent.gd")
 const Movement = preload("res://scripts/core/movement.gd")
@@ -24,6 +25,11 @@ const DIRECTION_NAMES := ["Northwest", "North", "Northeast", "West", "Done", "Ea
 const CampaignSave = preload("res://scripts/core/campaign_save.gd")
 
 var state = GameState.new()
+var tutorial: Tutorial
+var tutorial_bar: HBoxContainer
+var tutorial_hint: Label
+var game_title: Label
+var game_version: Label
 var campaign_path := CampaignSave.PATH
 var player_label: Label
 var day_label: Label
@@ -95,6 +101,19 @@ func _ready() -> void:
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     title.add_theme_font_size_override("font_size", 28)
     layout.add_child(title)
+    game_title = title
+    tutorial_bar = HBoxContainer.new()
+    tutorial_bar.hide()
+    layout.add_child(tutorial_bar)
+    tutorial_hint = Label.new()
+    tutorial_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    tutorial_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    tutorial_bar.add_child(tutorial_hint)
+    var tutorial_options := Button.new()
+    tutorial_options.text = tr("Tutorial Options")
+    tutorial_options.custom_minimum_size.y = 44
+    tutorial_options.pressed.connect(_open_tutorial_options)
+    tutorial_bar.add_child(tutorial_options)
     board_and_controls = BoxContainer.new()
     board_and_controls.size_flags_vertical = Control.SIZE_EXPAND_FILL
     board_and_controls.add_theme_constant_override("separation", 16)
@@ -321,13 +340,17 @@ func _ready() -> void:
     version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     version.text = "Version 0.1.0 · " + _build_commit()
     layout.add_child(version)
+    game_version = version
     resized.connect(_resize_board)
     _resize_board()
+    for panel: Control in [troop_panel, tavern_panel, battle_report, kingdom_overview, reward_panel,
+            artifact_panel, artifact_panel.forge_button]:
+        panel.visibility_changed.connect(_refresh_tutorial)
     _refresh()
-    if FileAccess.file_exists(campaign_path):
-        _open_campaign_menu(true)
-    elif state.is_computer_turn():
+    if state.is_computer_turn():
         _begin_handoff()
+    else:
+        _open_campaign_menu(true)
 
 func _add_excavation(layout: VBoxContainer) -> void:
     excavation_panel = CenterContainer.new()
@@ -467,7 +490,11 @@ func _add_reward_choice(label: String, action: Callable) -> Button:
     return button
 
 func _claim_chest(reward: GameState.ChestReward, hero_id: int = 0) -> void:
+    var tile: Vector2i = state.selected_army(state.player).get("tile", TerrainBoard.NO_FOCUS)
     if state.claim_chest(state.player, reward, hero_id):
+        if tutorial and ((tile == Tutorial.Map.EXPERIENCE and reward != GameState.ChestReward.EXPERIENCE) \
+                or (tile == Tutorial.Map.GOLD and reward != GameState.ChestReward.GOLD)):
+            tutorial.wrong_reward = true
         _close_reward("Treasure claimed.")
 
 func _close_reward(hint := "") -> void:
@@ -717,6 +744,13 @@ func _end_turn() -> void:
         return
     if not state.end_turn(state.player):
         return
+    if tutorial:
+        var before: int = state.factions[1].gold
+        state.end_turn(2)
+        _clear_selection()
+        _accept_handoff()
+        move_hint.text = tr("Your turn begins. Income: %d gold.") % (state.factions[1].gold - before)
+        return
     _begin_handoff()
 
 func _begin_handoff() -> void:
@@ -769,6 +803,9 @@ func _save_label() -> String:
     return "Replace Save" if FileAccess.file_exists(campaign_path) else "Save Campaign"
 
 func _open_campaign_menu(startup := false, feedback := "") -> void:
+    if tutorial:
+        _open_tutorial_options()
+        return
     var heading := "Campaign"
     if state.scenario_id == GameState.SEEDED_SMALL:
         heading = "Campaign · Map seed %d" % state.match_seed
@@ -803,7 +840,9 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
     _add_reward_choice("New Generated Small Map", func() -> void:
         _open_seed_menu(startup, starter.get_selected_id(), opponent.get_selected_id())
     ).name = "NewSeededCampaign"
-    if not startup:
+    if startup:
+        _add_reward_choice(tr("Start Tutorial"), _start_tutorial).name = "StartTutorial"
+    else:
         _add_reward_choice("Back", _close_reward)
     if not feedback.is_empty():
         _add_save_feedback(feedback)
@@ -847,6 +886,9 @@ func _add_save_feedback(message: String) -> void:
     reward_choices.add_child(label)
 
 func _save_campaign(awaiting_handoff: bool, show_feedback: Callable) -> void:
+    if tutorial:
+        show_feedback.call(tr("Tutorial progress is separate from campaign saves."))
+        return
     if saving_campaign:
         return
     var browser: JavaScriptObject
@@ -919,7 +961,10 @@ func _resume_campaign(startup: bool) -> void:
         _refresh("Campaign resumed.")
 
 func _close_battle_report() -> void:
+    if tutorial and state.hamlets[Tutorial.Map.HAMLET].owner == 1:
+        tutorial.siege_reviewed = true
     board_and_controls.show()
+    _refresh_tutorial()
     _show_finished_campaign()
 
 func _show_finished_campaign() -> void:
@@ -951,6 +996,9 @@ func _show_finished_campaign() -> void:
     story.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     story.text = narrative
     reward_choices.add_child(story)
+    if tutorial:
+        _add_reward_choice(tr("Return to Main Menu"), _leave_tutorial)
+        return
     _add_reward_choice("New Campaign", _restart_campaign)
     _add_reward_choice(_save_label(), _save_finished_campaign)
     if state.winner != 0:
@@ -968,6 +1016,60 @@ func _show_finished_save_feedback(message: String) -> void:
     _show_finished_campaign()
     _add_save_feedback(message)
     _lock_save_choices()
+
+func _start_tutorial() -> void:
+    _hide_tutorial_panels()
+    tutorial = Tutorial.new()
+    state = GameState.new(1, 1, GameState.TUTORIAL)
+    board.state = state
+    board.focus_region(Vector2i(11, 11))
+    _clear_selection()
+    game_title.hide()
+    game_version.hide()
+    tutorial_bar.show()
+    _close_reward()
+
+func _open_tutorial_options() -> void:
+    _hide_tutorial_panels()
+    _show_reward(tr("Tutorial Options"))
+    _add_reward_choice(tr("Back to Map"), _close_reward)
+    if state.fragment_count(1) == Tutorial.Map.FRAGMENT_COUNT:
+        _add_reward_choice(tr("Pursue Crown Victory"), _choose_tutorial_route.bind("Crown"))
+        _add_reward_choice(tr("Pursue Steel Victory"), _choose_tutorial_route.bind("Steel"))
+    _add_reward_choice(tr("Restart Tutorial"), _start_tutorial)
+    _add_reward_choice(tr("Return to Main Menu"), _leave_tutorial)
+
+func _choose_tutorial_route(route: String) -> void:
+    tutorial.victory_route = route
+    _close_reward()
+
+func _hide_tutorial_panels() -> void:
+    for panel: Control in [troop_panel, split_panel, battle_report, recruitment_panel, construction_panel,
+            kingdom_overview, tavern_panel, artifact_panel, excavation_panel, handoff]:
+        panel.hide()
+    recruiting_at_neutral = false
+    kingdom_detail = false
+
+func _leave_tutorial() -> void:
+    _hide_tutorial_panels()
+    tutorial = null
+    tutorial_bar.hide()
+    game_title.show()
+    game_version.show()
+    state = GameState.new(first_player_option.get_selected_id())
+    board.state = state
+    board.focus_region()
+    _clear_selection()
+    _refresh()
+    _open_campaign_menu(true)
+
+func _refresh_tutorial() -> void:
+    if tutorial:
+        tutorial_hint.text = tutorial.instruction(self)
+        board.tutorial_target = tutorial.target
+    else:
+        board.tutorial_target = TerrainBoard.NO_FOCUS
+    board.queue_redraw()
 
 func _restart_campaign(next_scenario := "") -> void:
     reward_panel.hide()
@@ -1147,8 +1249,8 @@ func _refresh(hint: String = "") -> void:
     dial.visible = ordinary_move
     chest_button.visible = formation == Formation.NONE and not state.chest_rewards(state.player).is_empty()
     formation_cancel.visible = formation != Formation.NONE
-    first_player_option.visible = not board.selected
-    campaign_button.visible = not board.selected
+    first_player_option.visible = not tutorial and not board.selected
+    campaign_button.visible = not tutorial and not board.selected
     troop_button.visible = not board.selected and not army.is_empty()
     kingdom_button.visible = not board.selected
     full_map_button.visible = kingdom_focus_tile != TerrainBoard.NO_FOCUS
@@ -1196,4 +1298,4 @@ func _refresh(hint: String = "") -> void:
     if hint.is_empty() and army.get("tile") == forge:
         hint = "Ancient Forge · Bring all Crown Relics here on one hero."
     move_hint.text = hint
-    board.queue_redraw()
+    _refresh_tutorial()

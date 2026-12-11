@@ -25,6 +25,7 @@ func _initialize() -> void:
     call_deferred("_run_tests")
 
 func _run_tests() -> void:
+    preload("res://tests/tutorial_acceptance.gd").run(check)
     _test_turn_order(1)
     _test_turn_order(2)
     _test_ground_routing()
@@ -81,6 +82,8 @@ func _run_tests() -> void:
     _test_daily_income_and_occupation()
     _test_tavern_recruitment()
     await _test_main_scene()
+    await _test_tutorial_menu()
+    await _test_tutorial_forge_scene()
     await _test_formation_scene()
     await _test_field_battle_scene()
     await _test_capital_capture_scene()
@@ -504,7 +507,7 @@ func _test_map_fragments() -> void:
 
 func _test_treasure_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     instance._on_tile_pressed(Vector2i(4, 4))
     instance._step_direction(Vector2i.RIGHT)
@@ -526,7 +529,7 @@ func _test_treasure_scene() -> void:
 
 func _test_fragment_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var tile: Vector2i = Scenario.FRAGMENT_SITES.front()
     var human: Dictionary = instance.state.selected_army(1)
@@ -714,7 +717,7 @@ func _test_artifact_equipment() -> void:
 
 func _test_artifact_equipment_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var army: Dictionary = instance.state.selected_army(1)
     var companion := GameState.Heroes.create(3, "Ranger", "Lysa")
@@ -839,7 +842,7 @@ func _test_artifact_bonuses() -> void:
 
 func _test_artifact_collection_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var army: Dictionary = instance.state.selected_army(1)
     army.tile = Vector2i(2, 3)
@@ -906,7 +909,7 @@ func _test_improvement_sites() -> void:
 
 func _test_improvement_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var army: Dictionary = instance.state.selected_army(1)
     army.tile = Vector2i(10, 3)
@@ -969,7 +972,7 @@ func _test_neutral_encounters() -> void:
 
 func _test_neutral_battle_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var tile := Vector2i(5, 4)
     instance.state.locations[tile] = {"name": "Road Guardians", "guarded": true,
@@ -1189,7 +1192,7 @@ func _test_troop_origins() -> void:
 
 func _test_neutral_recruitment_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var tile := Vector2i(17, 6)
     var army: Dictionary = instance.state.selected_army(1)
@@ -1280,7 +1283,7 @@ func _test_neutral_offers() -> void:
 
 func _test_neutral_offer_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var tile := Vector2i(20, 5)
     var army: Dictionary = instance.state.selected_army(1)
@@ -1304,7 +1307,7 @@ func _test_neutral_offer_scene() -> void:
 
 func _test_excavation_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var army: Dictionary = instance.state.selected_army(1)
     army.tile = Scenario.BURIAL_TILE
@@ -1387,6 +1390,11 @@ func _test_capital_transfers() -> void:
         and game.movement_left(1) == 34 and game.transfer_at_capital(1, "spearmen", 8, true)
         and game.movement_left(1) == 23, "rounded display does not change exact movement carryover")
 
+func _mount_campaign_fixture(instance) -> void:
+    root.add_child(instance)
+    if instance.reward_panel.visible:
+        instance._close_reward()
+
 func _new_main_scene():
     var instance = load("res://scenes/main.tscn").instantiate()
     instance.campaign_path = "user://test-main-%d.save" % Time.get_ticks_usec()
@@ -1399,7 +1407,7 @@ func _test_main_scene() -> void:
         return
     var instance = scene.instantiate()
     instance.campaign_path = "user://test-main-%d.save" % Time.get_ticks_usec()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var end_button: Button = instance.find_child("EndTurn", true, false)
     check(instance.player_label.text == "Player 1 · Human" and instance.day_label.text == "Day 1",
@@ -1584,7 +1592,7 @@ func _test_garrison_relay() -> void:
 
 func _test_formation_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var game = instance.state
     var ally_tile := Vector2i(5, 4)
@@ -1983,7 +1991,7 @@ func _test_repeat_resurrection_rewards() -> void:
 
 func _test_resurrection_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var game: GameState = instance.state
     var army := game.selected_army(1)
@@ -2140,7 +2148,7 @@ func _test_campaign_victory_scene() -> void:
     var tile := Vector2i(5, 4)
     instance.state = _field_battle_fixture(42, tile)
     instance.state.factions[2].capital.owner = 1
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     check(instance.victory_progress_label.text.contains("0 / 3")
         and instance.victory_progress_label.text.contains("Rivals 1"),
@@ -2193,7 +2201,7 @@ func _test_campaign_draw() -> void:
 func _test_campaign_draw_scene() -> void:
     var instance = _new_main_scene()
     instance.state = _mutual_campaign_fixture()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     instance._on_tile_pressed(Vector2i(4, 4))
     instance._on_tile_pressed(Vector2i(5, 4))
@@ -2375,7 +2383,7 @@ func _test_save_errors() -> void:
 func _test_save_resume_scene() -> void:
     var first = _new_main_scene()
     var path: String = first.campaign_path
-    root.add_child(first)
+    _mount_campaign_fixture(first)
     await process_frame
     check(first.state.move_direction(1, Vector2i.RIGHT), "save fixture moves a hero before saving")
     first.campaign_button.pressed.emit()
@@ -2427,7 +2435,7 @@ func _test_save_resume_scene() -> void:
 
 func _test_small_start_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     instance.first_player_option.select(1)
     instance.campaign_button.pressed.emit()
@@ -2522,7 +2530,7 @@ func _test_computer_opponent() -> void:
 
 func _test_computer_handoff_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     instance.campaign_button.pressed.emit()
     var starter: OptionButton = instance.reward_choices.find_child("CampaignFirst", true, false)
@@ -2552,7 +2560,7 @@ func _test_computer_handoff_scene() -> void:
     await process_frame
     instance = _new_main_scene()
     instance.campaign_path = path
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     instance.reward_choices.find_child("ResumeCampaign", false, false).pressed.emit()
     check(instance.handoff.visible and not instance.board.is_visible_in_tree(),
@@ -2587,7 +2595,7 @@ func _test_first_capture_experience() -> void:
 
 func _test_level_up_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var hero: Dictionary = instance.state.selected_army(1).heroes[0]
     GameState.Heroes.add_experience(hero, 100, instance.state.match_seed)
@@ -2613,7 +2621,7 @@ func _field_battle_fixture(battle_seed: int, target: Vector2i) -> GameState:
 func _test_field_battle_scene() -> void:
     var instance = _new_main_scene()
     instance.state = _field_battle_fixture(42, Vector2i(5, 4))
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     _click_tile(instance.board, Vector2i(4, 4))
     _click_tile(instance.board, Vector2i(5, 4))
@@ -2766,7 +2774,7 @@ func _test_capital_capture_scene() -> void:
     var capital: Dictionary = instance.state.factions[2].capital
     capital.tile = Vector2i(5, 4)
     capital.garrison.clear()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     _click_tile(instance.board, Vector2i(4, 4))
     _click_tile(instance.board, Vector2i(5, 4))
@@ -2833,7 +2841,7 @@ func _advance_to_day(game: GameState, target_day: int) -> void:
 
 func _test_recruitment_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     instance.troop_button.pressed.emit()
     instance.troop_panel.recruit_button.pressed.emit()
@@ -2857,7 +2865,7 @@ func _test_recruitment_scene() -> void:
 
 func _test_recruitment_capacity_warnings() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var game: GameState = instance.state
     var settlement: Dictionary = game.factions[1].capital
@@ -2898,7 +2906,7 @@ func _test_recruitment_capacity_warnings() -> void:
 
 func _test_local_settlement_details() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var game: GameState = instance.state
     var settlement: Dictionary = game.factions[1].capital
@@ -2974,7 +2982,7 @@ func _test_construction() -> void:
 
 func _test_construction_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     instance.troop_button.pressed.emit()
     instance.troop_panel.build_button.pressed.emit()
@@ -2996,7 +3004,7 @@ func _test_construction_scene() -> void:
 
 func _test_kingdom_overview() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var game = instance.state
     instance.kingdom_button.pressed.emit()
@@ -3059,7 +3067,7 @@ func _test_kingdom_overview() -> void:
 func _test_kingdom_recruitment_filters() -> void:
     var instance = _new_main_scene()
     instance.state = GameState.new(1, 42, GameState.SMALL)
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var game = instance.state
     var overview = instance.kingdom_overview
@@ -3124,7 +3132,7 @@ func _test_kingdom_recruitment_filters() -> void:
 func _test_kingdom_world_actions() -> void:
     var instance = _new_main_scene()
     instance.state = GameState.new(1, 42, GameState.SMALL)
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var game = instance.state
     var overview = instance.kingdom_overview
@@ -3319,7 +3327,7 @@ func _test_tavern_recruitment() -> void:
 
 func _test_tavern_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var game = instance.state
     _advance_to_day(game, 2)
@@ -3349,3 +3357,91 @@ func _click_tile(board: Control, tile: Vector2i) -> void:
     event.pressed = true
     event.position = board._origin(cell_size) + (Vector2(tile) + Vector2(0.5, 0.5)) * cell_size
     board._gui_input(event)
+
+func _test_tutorial_menu() -> void:
+    var instance = _new_main_scene()
+    var path: String = instance.campaign_path
+    var campaign := GameState.new(2, 289)
+    check(CampaignSave.write(campaign, false, path) == OK, "tutorial menu test creates a campaign save")
+    var saved := FileAccess.get_file_as_bytes(path)
+    root.add_child(instance)
+    await process_frame
+    var start: Button = instance.reward_choices.find_child("StartTutorial", false, false)
+    check(start != null and instance.reward_choices.find_child("ResumeCampaign", false, false) != null,
+        "the opening menu offers tutorial and campaign resume together")
+    if start == null:
+        instance.free()
+        DirAccess.remove_absolute(path)
+        return
+    start.pressed.emit()
+    await process_frame
+    check(instance.state.scenario_id == GameState.TUTORIAL and instance.tutorial_bar.visible
+        and instance.board.tutorial_target == GameState.TutorialScenario.CAPITAL,
+        "the tutorial opens on its map with an instruction and highlighted Warlord")
+    var board = instance.board
+    _click_tile(board, GameState.TutorialScenario.CAPITAL)
+    _click_tile(board, Vector2i(8, 12))
+    _click_tile(board, GameState.TutorialScenario.MONSTERS)
+    instance.attack_button.pressed.emit()
+    check(instance.battle_report.visible and instance.tutorial_hint.text.contains("battle results"),
+        "the battle report displays the tutorial prompt")
+    instance.battle_report.done.pressed.emit()
+    instance.find_child("EndTurn", true, false).pressed.emit()
+    check(instance.state.player == 1 and instance.state.day == 2 and not instance.handoff.visible
+        and instance.move_hint.text.contains("Income"),
+        "End Turn reports income and advances past the passive rival without a handoff")
+    instance._save_campaign(false, func(_message: String) -> void: pass)
+    instance._start_tutorial()
+    instance._leave_tutorial()
+    check(FileAccess.get_file_as_bytes(path) == saved
+        and instance.reward_choices.find_child("ResumeCampaign", false, false) != null,
+        "tutorial play, restart and exit preserve the existing campaign save")
+    instance.free()
+    DirAccess.remove_absolute(path)
+
+
+func _test_tutorial_forge_scene() -> void:
+    var instance = _new_main_scene()
+    root.add_child(instance)
+    await process_frame
+    instance._start_tutorial()
+    var game: GameState = instance.state
+    var map := GameState.TutorialScenario
+    var warlord := game.selected_army(1)
+    warlord.tile = map.BURIAL_TILE + Vector2i.DOWN
+    var ranger := GameState.Heroes.create(3, "Ranger", "Lysa")
+    ranger.visited_improvements[map.LODGE] = true
+    GameState.Artifacts.receive(ranger, map.BURIED_RELIC)
+    GameState.Artifacts.receive(warlord.heroes[0], GameState.Artifacts.SWORD)
+    GameState.Artifacts.receive(warlord.heroes[0], GameState.Artifacts.RING)
+    var army := Scenario.create_warlord_army(3, map.BURIAL_TILE, {})
+    army.heroes = [ranger]
+    check(game.add_scenario_army(1, army), "the forge lesson fixture has two adjacent friendly armies")
+    game.hamlets[map.HAMLET].owner = 1
+    for tile: Vector2i in [map.MONSTERS, map.RIDERS, map.INFANTRY, map.EXPERIENCE, map.GOLD,
+            map.SWORD_SITE, map.RING_SITE]:
+        game.locations.erase(tile)
+    for tile: Vector2i in map.FRAGMENT_SITES:
+        game.factions[1].fragments[tile] = true
+    game.buried_relic_recovered = true
+    instance._choose_tutorial_route("Crown")
+    instance._open_troops()
+    check(instance.tutorial_hint.text.contains("Press Merge"), "the lesson prompts for Merge beside the forge")
+    instance.troop_panel.merge_button.pressed.emit()
+    check(instance.tutorial_hint.text.contains("Tap the Ranger"), "the Merge prompt identifies the Ranger")
+    instance._on_tile_pressed(map.BURIAL_TILE)
+    instance._open_troops()
+    instance.troop_panel.artifacts_button.pressed.emit()
+    check(instance.tutorial_hint.text.contains("transfer the Crown Relics"),
+        "opening Artifacts prompts for relic transfer")
+    var panel = instance.artifact_panel
+    panel.hero_picker.select(panel.hero_picker.get_item_index(3))
+    panel.hero_picker.item_selected.emit(panel.hero_picker.selected)
+    panel.transfer_button.pressed.emit()
+    check(instance.tutorial_hint.text.contains("then confirm to win"), "the lesson updates after relic transfer")
+    panel.forge_button.pressed.emit()
+    panel.forge_confirmation.get_ok_button().pressed.emit()
+    await process_frame
+    check(instance.reward_choices.get_child(0).text == "Victory of the Crown"
+        and instance.tutorial_hint.text.is_empty(), "the tutorial prompts end when the player forges the Crown")
+    instance.free()
