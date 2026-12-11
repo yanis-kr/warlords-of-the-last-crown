@@ -18,6 +18,7 @@ All numerical balancing parameters must be configurable. Established gameplay de
 | v0.2 | Predecessor identified in the supplied v0.3 document. |
 | v0.3 | Consolidated game design and working balance baseline. |
 | v0.4 | Adopted the WTLC identity, linked the authoritative lore, and named the artifact category and both victory paths. Added the Awakening of the Crown as the narrative conclusion of artifact victory. Gameplay rules, balance values and implementation decisions carry forward from v0.3. |
+| v0.4 clarifications | Recorded owner decisions for simultaneous elimination, Grand Guardian casualty recovery, and the opening Small hamlet defender baseline. |
 
 ---
 
@@ -111,9 +112,7 @@ The **Awakening of the Crown** is the narrative conclusion shown after artifact 
 
 ## 2.3 Mutual elimination
 
-If the last surviving competing factions are simultaneously eliminated, the campaign ends in a draw.
-
-This is a proposed edge-case rule.
+If a single action eliminates every remaining competing faction, the campaign ends in a draw. No faction wins. A faction is eliminated only after losing both its controlled settlements and its living heroes.
 
 ---
 
@@ -762,9 +761,9 @@ Base personal attack, defense and HP do not automatically increase with levels.
 | 5 | Guardian | +15% army defense |
 | 10 | Sentinel | +15% leadership |
 | 15 | Protector | +30% army defense in settlements |
-| 20 | Grand Guardian | 20% fewer casualties in victorious battles |
+| 20 | Grand Guardian | Saves one ordinary troop per five lost in a victorious battle |
 
-The level-20 casualty ability requires additional implementation and balancing review.
+After a victory, if a Grand Guardian survives in the winning force, count the winning side's ordinary troop losses together in the normal casualty order. Save every fifth casualty. The ability leaves hero losses as recorded, and multiple Grand Guardians give the same benefit as one.
 
 ## 10.3 Ranger milestones
 
@@ -2787,7 +2786,15 @@ They remain adjustable through balance testing.
 
 ## 36.3 Remaining provisional decisions
 
-- Exact starting hero assignment policy.
+## 36.3.1 Approved working baselines
+
+- Extra Small starts with the same hero class for both factions and a configurable first player. The shipped fixture uses a Warlord in each faction.
+- Small starts with the four neutral-hamlet defender configurations in section 31.2. Use game-engine results to tune them if equivalent positions prove materially different.
+- Simultaneous elimination ends in a draw under section 2.3. Grand Guardian casualty recovery follows section 10.2.
+
+## 36.3.2 Decisions still provisional
+
+- Exact starting hero assignment policy for later scenarios.
 - Exact Tavern candidate selection and refresh rules.
 - Replacement hero recruitment cost.
 - Hero recruitment cancellation consequences.
@@ -2811,7 +2818,6 @@ They remain adjustable through balance testing.
 - Neutral hamlet defender configurations.
 - Higher-tier troop combat statistics.
 - Campaign duration targets.
-- Mutual elimination handling.
 
 These are working defaults, not immutable gameplay requirements.
 
