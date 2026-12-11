@@ -63,6 +63,7 @@ func _run_tests() -> void:
     _test_campaign_victories()
     _test_campaign_draw()
     _test_saved_turns()
+    _test_military_completion_days()
     _test_saved_combat()
     _test_computer_opponent()
     _test_save_errors()
@@ -1941,12 +1942,47 @@ func _test_saved_turns() -> void:
         and resumed.active_hero_count(2) == 2
         and completed.production.spearmen == {"reserve": 19, "days_remaining": 5},
         "occupation lifts and saved construction, recruitment, production and excavation each process once")
+    check(resumed.military_completion_day(completed, "Archery Range") == 3,
+        "the recorded completion day reflects the actual turn after occupation")
     _advance_to_day(game, 8)
     _advance_to_day(resumed, 8)
     check(resumed.snapshot() == game.snapshot()
         and resumed.factions[2].tavern.generation > previous.factions[2].tavern.generation,
         "future Tavern refreshes and production remain identical after resuming")
     DirAccess.remove_absolute(path)
+
+func _test_military_completion_days() -> void:
+    var game := _field_battle_fixture(42, Vector2i(5, 4))
+    var captured: Dictionary = game.factions[2].capital
+    captured.tile = Vector2i(5, 4)
+    captured.garrison.clear()
+    game.end_turn(1)
+    check(game.start_construction(2, captured.tile, "Archery Range") and game.end_turn(2)
+        and game.end_turn(1), "military building fixture completes an enemy Archery Range")
+    check(game.military_completion_day(captured, "Barracks") == 1
+        and game.military_completion_day(captured, "Archery Range") == 2,
+        "starting Barracks and newly completed Archery Range record their own completion days")
+    game.end_turn(2)
+    var result := game.attack_settlement(1, captured.tile)
+    check(result.get("captured", false) and game.military_completion_day(captured, "Archery Range") == 2
+        and captured.production.archers == {"reserve": 0, "days_remaining": 5},
+        "capture retains the completion date and countdown while clearing the reserve")
+    var path := "user://military-completion-%d.save" % Time.get_ticks_usec()
+    check(CampaignSave.write(game, false, path) == OK, "completed military building can be saved")
+    var save := CampaignSave.read(path)
+    DirAccess.remove_absolute(path)
+    if save.error != OK:
+        check(false, "completed military building save can be read")
+        return
+    var loaded: GameState = save.state
+    var restored: Dictionary = loaded.factions[2].capital
+    check(loaded.military_completion_day(restored, "Archery Range") == 2
+        and restored.production.archers == captured.production.archers, "save/resume preserves completion day and production state")
+    var earlier := game.snapshot()
+    earlier.factions[2].capital.erase("military_completion_days")
+    check(loaded.restore_snapshot(earlier) and loaded.military_completion_day(loaded.factions[2].capital, "Barracks") == 1
+        and loaded.military_completion_day(loaded.factions[2].capital, "Archery Range") == 0,
+        "legacy save recognizes the original Barracks and leaves later dates unspecified")
 
 func _test_saved_combat() -> void:
     var path := "user://m9-combat-test-%d.save" % Time.get_ticks_usec()

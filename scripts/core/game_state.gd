@@ -906,6 +906,15 @@ func owned_settlements(acting_player: int) -> Array[Dictionary]:
 func settlement_name(settlement: Dictionary) -> String:
     return settlement.get("name", "%s Capital" % settlement.civilization)
 
+func military_completion_day(settlement: Dictionary, building: String) -> int:
+    var dates: Dictionary = settlement.get("military_completion_days", {})
+    if dates.has(building):
+        return dates[building]
+    # A capital in a legacy save always started with its Barracks.
+    if building == "Barracks" and not hamlets.has(settlement.tile) and building in settlement.buildings:
+        return 1
+    return 0
+
 func settlement_notices(settlement: Dictionary) -> PackedStringArray:
     var notices := PackedStringArray()
     if settlement.owner != player:

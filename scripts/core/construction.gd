@@ -46,6 +46,8 @@ static func complete_due(capital: Dictionary, day: int) -> String:
     for troop: String in Production.LINES:
         if Production.LINES[troop].building == building:
             capital.production[troop] = {"reserve": Production.LINES[troop].batch, "days_remaining": Production.CYCLE_DAYS}
+            var completion_days: Dictionary = capital.get_or_add("military_completion_days", {})
+            completion_days[building] = day
             return troop
     return ""
 
