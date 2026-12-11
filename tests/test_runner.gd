@@ -367,7 +367,9 @@ func _test_map_fragments() -> void:
     var burial := Scenario.BURIAL_TILE
     var human: Dictionary = game.selected_army(1)
     var orc: Dictionary = game.selected_army(2)
+    var starting_hero: Dictionary = human.heroes.front()
     var companion := GameState.Heroes.create(3, "Ranger", "Lysa")
+    var third_hero := GameState.Heroes.create(4, "Ranger", "Mira")
     human.heroes.push_front(companion)
     check(Movement.is_ground_passable(game.terrain, burial) and not game.locations.has(burial)
         and game.revealed_burial_tile(1) == hidden, "the burial tile is accessible and initially unmarked")
@@ -383,22 +385,34 @@ func _test_map_fragments() -> void:
         human.movement_spent = Vector2i(0, 1)
         check(game.move_direction(1, approach) and game.has_fragment(1, tile),
             "entering %s grants the faction its fragment" % tile)
+        if tile == sites.front():
+            check(starting_hero.experience == 50 and companion.experience == 50,
+                "two heroes split the first fragment's 100 XP equally")
+            human.heroes.push_front(third_hero)
         if tile != sites.back():
             check(game.revealed_burial_tile(1) == hidden, "partial maps do not reveal the exact burial tile")
     check(game.fragment_count(1) == 4 and game.revealed_burial_tile(1) == burial
         and game.fragment_count(2) == 0 and game.revealed_burial_tile(2) == hidden,
         "all four fragments reveal the exact tile only to the discovering faction")
-    check(human.heroes[1].experience == 400 and companion.experience == 0,
-        "each fragment pays 100 XP once to the lowest-ID hero in the discovering army")
-    var discoveries: Array = human.heroes[1].history
+    check(starting_hero.experience == 152 and companion.experience == 149 and third_hero.experience == 99,
+        "three heroes split each later fragment 34/33/33 by ID regardless of army order")
+    var resumed := GameState.new()
+    check(resumed.restore_snapshot(game.snapshot()) and resumed.fragment_count(1) == 4
+        and resumed.selected_army(1).heroes.map(func(hero: Dictionary) -> int: return hero.experience)
+            == [99, 149, 152],
+        "restoring a campaign preserves discovery credit and the XP already awarded to each hero")
+    var discoveries: Array = starting_hero.history
     check(discoveries.size() == 4 and discoveries[0] == {
         "event": "Map fragment discovered", "day": 1, "tile": sites.front(),
-    } and not companion.has("history"), "fragment history follows the discoverer and does not credit companions")
+    } and not companion.has("history") and not third_hero.has("history"),
+        "the discovery event credits the lowest-ID hero without changing shared XP")
+    check(resumed.selected_army(1).heroes.back().history == discoveries,
+        "resuming preserves the discoverer's history alongside the shared XP")
     human.heroes.pop_back()
     var first: Vector2i = sites.front()
     human.tile = first + Vector2i.DOWN
     human.movement_spent = Vector2i(0, 1)
-    check(game.move_direction(1, Vector2i.UP) and companion.experience == 0
+    check(game.move_direction(1, Vector2i.UP) and companion.experience == 149 and third_hero.experience == 99
         and game.revealed_burial_tile(1) == burial, "losing the discovering hero preserves knowledge without repeat XP")
     human.tile = game.factions[1].capital.tile
     orc.tile = first + Vector2i.DOWN
@@ -1177,11 +1191,23 @@ func _test_main_scene() -> void:
     check(instance.board.is_visible_in_tree() and not instance.troop_panel.visible,
         "Done returns to the board")
     var board = instance.board
+    var overview_cell: float = board._cell_size()
     _click_tile(board, Vector2i(4, 4))
     check(board.selected and board.reachable.has(Vector2i(5, 4)),
         "tapping the Human marker selects it and highlights destinations")
+    var focused_cell: float = board._cell_size()
+    var hero_center: Vector2 = board._origin(focused_cell) + Vector2(4.5, 4.5) * focused_cell
+    check(focused_cell > overview_cell and instance.movement_meter.visible
+        and instance.movement_meter.value == instance.movement_meter.max_value
+        and hero_center.is_equal_approx(board.size / 2.0),
+        "selecting a hero centers and zooms the terrain and displays the full movement meter")
+    instance.map_view_button.pressed.emit()
+    check(board.selected and board._cell_size() == overview_cell and instance.dial.visible,
+        "players can see the whole map and plan routes while keeping the hero selected")
+    instance.map_view_button.pressed.emit()
     _click_tile(board, Vector2i(5, 4))
-    check(instance.state.selected_army(1).tile == Vector2i(5, 4) and instance.movement_label.text == "7.5 / 8 MP",
+    check(instance.state.selected_army(1).tile == Vector2i(5, 4) and instance.movement_label.text == "7.5 / 8 MP"
+        and instance.movement_meter.value < instance.movement_meter.max_value,
         "tapping a reachable tile moves the marker and updates the displayed allowance")
     _click_tile(board, Vector2i(5, 4))
     check(instance.troop_button.text == "Manage Army", "traveling army can open troop management")
