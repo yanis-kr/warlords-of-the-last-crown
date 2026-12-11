@@ -81,6 +81,7 @@ func _run_tests() -> void:
     await _test_level_up_scene()
     await _test_resurrection_scene()
     await _test_campaign_victory_scene()
+    await _test_save_resume_scene()
     await _test_improvement_scene()
     await _test_neutral_battle_scene()
     await _test_neutral_recruitment_scene()
@@ -401,7 +402,7 @@ func _test_map_fragments() -> void:
         and game.revealed_burial_tile(1) == hidden, "new matches reset the map knowledge of both factions")
 
 func _test_treasure_scene() -> void:
-    var instance = load("res://scenes/main.tscn").instantiate()
+    var instance = _new_main_scene()
     root.add_child(instance)
     await process_frame
     instance._on_tile_pressed(Vector2i(4, 4))
@@ -423,7 +424,7 @@ func _test_treasure_scene() -> void:
     await process_frame
 
 func _test_fragment_scene() -> void:
-    var instance = load("res://scenes/main.tscn").instantiate()
+    var instance = _new_main_scene()
     root.add_child(instance)
     await process_frame
     var tile: Vector2i = Scenario.FRAGMENT_SITES.front()
@@ -611,7 +612,7 @@ func _test_artifact_equipment() -> void:
         "equipment changes and exchanges preserve gold and movement")
 
 func _test_artifact_equipment_scene() -> void:
-    var instance = load("res://scenes/main.tscn").instantiate()
+    var instance = _new_main_scene()
     root.add_child(instance)
     await process_frame
     var army: Dictionary = instance.state.selected_army(1)
@@ -736,7 +737,7 @@ func _test_artifact_bonuses() -> void:
         and game.factions[1].gold == 450, "putting an income artifact in a backpack stops future payouts")
 
 func _test_artifact_collection_scene() -> void:
-    var instance = load("res://scenes/main.tscn").instantiate()
+    var instance = _new_main_scene()
     root.add_child(instance)
     await process_frame
     var army: Dictionary = instance.state.selected_army(1)
@@ -803,7 +804,7 @@ func _test_improvement_sites() -> void:
         and game.selected_army(1).heroes[0].leadership == 60, "a fresh match resets eligibility and bonuses")
 
 func _test_improvement_scene() -> void:
-    var instance = load("res://scenes/main.tscn").instantiate()
+    var instance = _new_main_scene()
     root.add_child(instance)
     await process_frame
     var army: Dictionary = instance.state.selected_army(1)
@@ -866,7 +867,7 @@ func _test_neutral_encounters() -> void:
         "defeating site guards opens the protected interaction without removing the site")
 
 func _test_neutral_battle_scene() -> void:
-    var instance = load("res://scenes/main.tscn").instantiate()
+    var instance = _new_main_scene()
     root.add_child(instance)
     await process_frame
     var tile := Vector2i(5, 4)
@@ -948,7 +949,7 @@ func _test_neutral_recruitment(first: int) -> void:
         "both shared reserves stop accumulating at their own caps")
 
 func _test_neutral_recruitment_scene() -> void:
-    var instance = load("res://scenes/main.tscn").instantiate()
+    var instance = _new_main_scene()
     root.add_child(instance)
     await process_frame
     var tile := Vector2i(17, 6)
@@ -1014,7 +1015,7 @@ func _test_neutral_offers() -> void:
         "rare creature guardians never offer to join")
 
 func _test_neutral_offer_scene() -> void:
-    var instance = load("res://scenes/main.tscn").instantiate()
+    var instance = _new_main_scene()
     root.add_child(instance)
     await process_frame
     var tile := Vector2i(20, 5)
@@ -1038,7 +1039,7 @@ func _test_neutral_offer_scene() -> void:
     await process_frame
 
 func _test_excavation_scene() -> void:
-    var instance = load("res://scenes/main.tscn").instantiate()
+    var instance = _new_main_scene()
     root.add_child(instance)
     await process_frame
     var army: Dictionary = instance.state.selected_army(1)
@@ -1122,16 +1123,21 @@ func _test_capital_transfers() -> void:
         and game.movement_left(1) == 34 and game.transfer_at_capital(1, "spearmen", 8, true)
         and game.movement_left(1) == 23, "rounded display does not change exact movement carryover")
 
+func _new_main_scene():
+    var instance = load("res://scenes/main.tscn").instantiate()
+    instance.campaign_path = "user://test-main-%d.save" % Time.get_ticks_usec()
+    return instance
+
 func _test_main_scene() -> void:
     var scene = load("res://scenes/main.tscn")
     check(scene is PackedScene, "main scene loads")
     if not scene is PackedScene:
         return
     var instance = scene.instantiate()
+    instance.campaign_path = "user://test-main-%d.save" % Time.get_ticks_usec()
     root.add_child(instance)
     await process_frame
     var end_button: Button = instance.find_child("EndTurn", true, false)
-    var reset_button: Button = instance.find_child("ResetGame", true, false)
     check(instance.player_label.text == "Player 1 · Human" and instance.day_label.text == "Day 1",
         "UI starts with the Human faction on Day 1")
     instance.troop_button.pressed.emit()
@@ -1175,7 +1181,8 @@ func _test_main_scene() -> void:
         "traveling army has no remote garrison transfers")
     instance.troop_panel.find_child("TroopDone", true, false).pressed.emit()
     instance.first_player_option.select(1)
-    reset_button.pressed.emit()
+    instance.campaign_button.pressed.emit()
+    instance.reward_choices.find_child("NewCampaign", false, false).pressed.emit()
     check(instance.player_label.text == "Player 2 · Orc" and instance.day_label.text == "Day 1",
         "UI can start the Orc faction first on reset")
     check(not board.selected and board.reachable.is_empty(), "reset clears selection and destinations")
@@ -1300,7 +1307,7 @@ func _test_garrison_relay() -> void:
         and capital.garrison.is_empty(), "garrison relay carries the donor's spent fraction")
 
 func _test_formation_scene() -> void:
-    var instance = load("res://scenes/main.tscn").instantiate()
+    var instance = _new_main_scene()
     root.add_child(instance)
     await process_frame
     var game = instance.state
@@ -1664,7 +1671,7 @@ func _test_repeat_resurrection_rewards() -> void:
         "repeat defeat pays another 50 gold and 125 XP per level-one hero while resurrection consumes 550 gold")
 
 func _test_resurrection_scene() -> void:
-    var instance = load("res://scenes/main.tscn").instantiate()
+    var instance = _new_main_scene()
     root.add_child(instance)
     await process_frame
     var game: GameState = instance.state
@@ -1761,7 +1768,7 @@ func _test_campaign_victories() -> void:
         "recovering the final relic from a loot bag awards Crown victory at arrival")
 
 func _test_campaign_victory_scene() -> void:
-    var instance = load("res://scenes/main.tscn").instantiate()
+    var instance = _new_main_scene()
     var tile := Vector2i(5, 4)
     instance.state = _field_battle_fixture(42, tile)
     instance.state.factions[2].capital.owner = 1
@@ -1902,6 +1909,59 @@ func _test_save_errors() -> void:
     check(not game.restore_snapshot(invalid) and game.snapshot() == unchanged,
         "malformed campaign state is rejected without partially changing the game")
 
+func _test_save_resume_scene() -> void:
+    var first = _new_main_scene()
+    var path: String = first.campaign_path
+    root.add_child(first)
+    await process_frame
+    check(first.state.move_direction(1, Vector2i.RIGHT), "save fixture moves a hero before saving")
+    first.campaign_button.pressed.emit()
+    first.reward_choices.find_child("SaveCampaign", false, false).pressed.emit()
+    var active_save := CampaignSave.read(path)
+    check(active_save.error == OK and not active_save.awaiting_handoff
+        and active_save.state.selected_army(1).tile == Vector2i(5, 4)
+        and first.reward_choices.get_child(-1).text.contains("Campaign saved"),
+        "the map menu saves the active campaign and shows confirmation")
+    first._close_reward()
+    first.find_child("EndTurn", true, false).pressed.emit()
+    first.handoff_save.pressed.emit()
+    var handoff_save := CampaignSave.read(path)
+    check(first.handoff.visible and first.handoff_feedback.text.contains("Campaign saved")
+        and handoff_save.error == OK and handoff_save.awaiting_handoff and handoff_save.state.player == 2,
+        "the private handoff replaces the slot without revealing the incoming map")
+    first.free()
+
+    var resumed = _new_main_scene()
+    resumed.campaign_path = path
+    root.add_child(resumed)
+    await process_frame
+    check(resumed.reward_panel.visible and not resumed.board.is_visible_in_tree()
+        and resumed.reward_choices.find_child("SaveCampaign", false, false) == null,
+        "a reopened game offers resume before showing a board or overwriting the save")
+    resumed.reward_choices.find_child("ResumeCampaign", false, false).pressed.emit()
+    check(resumed.state.player == 2 and resumed.handoff.visible and not resumed.board.is_visible_in_tree()
+        and resumed.handoff_label.text.contains("Pass to Orc"),
+        "resuming a saved handoff waits before revealing the correct player's board")
+    resumed.ready_button.pressed.emit()
+    check(resumed.board.is_visible_in_tree() and resumed.player_label.text.contains("Player 2")
+        and resumed.state.selected_army(1).tile == Vector2i(5, 4)
+        and not resumed.state.end_turn(1), "accepting the restored handoff preserves movement and turn ownership")
+    resumed.campaign_button.pressed.emit()
+    resumed.reward_choices.find_child("NewCampaign", false, false).pressed.emit()
+    check(resumed.state.player == 1 and resumed.state.selected_army(1).tile == Vector2i(4, 4)
+        and CampaignSave.read(path).awaiting_handoff, "starting a new campaign leaves the saved slot intact")
+
+    var broken := FileAccess.open(path, FileAccess.WRITE)
+    broken.store_32(0)
+    broken.close()
+    var active: Dictionary = resumed.state.snapshot()
+    resumed.campaign_button.pressed.emit()
+    resumed.reward_choices.find_child("ResumeCampaign", false, false).pressed.emit()
+    check(resumed.reward_panel.visible and resumed.reward_choices.get_child(-1).text.contains("Could not read")
+        and resumed.state.snapshot() == active, "an unusable save reports the problem and preserves the running game")
+    resumed.free()
+    DirAccess.remove_absolute(path)
+
 func _test_first_capture_experience() -> void:
     var game := GameState.new(1, 42)
     var tile := Vector2i(5, 4)
@@ -1923,7 +1983,7 @@ func _test_first_capture_experience() -> void:
         "recapturing the same settlement grants no additional first-capture XP")
 
 func _test_level_up_scene() -> void:
-    var instance = load("res://scenes/main.tscn").instantiate()
+    var instance = _new_main_scene()
     root.add_child(instance)
     await process_frame
     var hero: Dictionary = instance.state.selected_army(1).heroes[0]
@@ -1948,7 +2008,7 @@ func _field_battle_fixture(battle_seed: int, target: Vector2i) -> GameState:
     return game
 
 func _test_field_battle_scene() -> void:
-    var instance = load("res://scenes/main.tscn").instantiate()
+    var instance = _new_main_scene()
     instance.state = _field_battle_fixture(42, Vector2i(5, 4))
     root.add_child(instance)
     await process_frame
@@ -2050,7 +2110,7 @@ func _test_capital_capture() -> void:
         "mutual elimination leaves the capital with its prior owner")
 
 func _test_capital_capture_scene() -> void:
-    var instance = load("res://scenes/main.tscn").instantiate()
+    var instance = _new_main_scene()
     var capital: Dictionary = instance.state.factions[2].capital
     capital.tile = Vector2i(5, 4)
     capital.garrison.clear()
@@ -2120,7 +2180,7 @@ func _advance_to_day(game: GameState, target_day: int) -> void:
         game.end_turn(game.player)
 
 func _test_recruitment_scene() -> void:
-    var instance = load("res://scenes/main.tscn").instantiate()
+    var instance = _new_main_scene()
     root.add_child(instance)
     await process_frame
     instance.troop_button.pressed.emit()
@@ -2186,7 +2246,7 @@ func _test_construction() -> void:
         "City Hall satisfies the workshop's Town Hall prerequisite")
 
 func _test_construction_scene() -> void:
-    var instance = load("res://scenes/main.tscn").instantiate()
+    var instance = _new_main_scene()
     root.add_child(instance)
     await process_frame
     instance.troop_button.pressed.emit()
@@ -2205,7 +2265,7 @@ func _test_construction_scene() -> void:
     instance.free()
 
 func _test_kingdom_overview() -> void:
-    var instance = load("res://scenes/main.tscn").instantiate()
+    var instance = _new_main_scene()
     root.add_child(instance)
     await process_frame
     var game = instance.state
@@ -2390,7 +2450,7 @@ func _test_tavern_recruitment() -> void:
     check(game.active_hero_count(2) == 1, "canceled recruitment never creates a hero later")
 
 func _test_tavern_scene() -> void:
-    var instance = load("res://scenes/main.tscn").instantiate()
+    var instance = _new_main_scene()
     root.add_child(instance)
     await process_frame
     var game = instance.state
