@@ -228,10 +228,16 @@ func leadership(army: Dictionary) -> int:
 
 func can_attack_army(acting_player: int, tile: Vector2i) -> bool:
     return not _is_hostile_capital(acting_player, tile) and army_id_at(3 - player, tile) != 0 \
-        and _can_attack_tile(acting_player, tile)
+        and not locations.get(tile, {}).get("guarded", false) and _can_attack_tile(acting_player, tile)
 
 func can_attack_capital(acting_player: int, tile: Vector2i) -> bool:
-    return _is_hostile_capital(acting_player, tile) and _can_attack_tile(acting_player, tile)
+    return _is_hostile_capital(acting_player, tile) \
+        and not locations.get(tile, {}).get("guarded", false) and _can_attack_tile(acting_player, tile)
+
+func can_attack_neutral(acting_player: int, tile: Vector2i) -> bool:
+    var site: Dictionary = locations.get(tile, {})
+    return site.get("guarded", false) and not site.get("guardians", {}).is_empty() \
+        and _can_attack_tile(acting_player, tile)
 
 func attack_estimate(acting_player: int, tile: Vector2i) -> String:
     if can_attack_capital(acting_player, tile):
@@ -242,17 +248,43 @@ func attack_estimate(acting_player: int, tile: Vector2i) -> String:
     if can_attack_army(acting_player, tile):
         var defender_id := army_id_at(3 - player, tile)
         return Battle.estimate(selected_army(player), factions[3 - player].armies[defender_id])
+    if can_attack_neutral(acting_player, tile):
+        return Battle.estimate(selected_army(player), _neutral_defense(tile))
     return ""
 
 func _can_attack_tile(acting_player: int, tile: Vector2i) -> bool:
-    if acting_player != player or tile_visibility(player, tile) != Visibility.VISIBLE \
-            or locations.get(tile, {}).get("guarded", false):
+    if acting_player != player or tile_visibility(player, tile) != Visibility.VISIBLE:
         return false
     var army := selected_army(player)
     if army.is_empty():
         return false
     var cost := Movement.step_cost(terrain, army.tile, tile, Movement.can_fly(army.troops))
     return cost > 0 and cost <= movement_left(player)
+
+func _neutral_defense(tile: Vector2i) -> Dictionary:
+    return {"troops": locations[tile].guardians, "heroes": []}
+
+func attack_neutral(acting_player: int, tile: Vector2i) -> Dictionary:
+    if not can_attack_neutral(acting_player, tile):
+        return {}
+    var site: Dictionary = locations[tile]
+    var result := _resolve_battle(tile, _neutral_defense(tile))
+    if result.is_empty():
+        return {}
+    result.neutral_name = site.name
+    if result.defender.troops.is_empty():
+        if site.get("neutral_encounter", false):
+            locations.erase(tile)
+        else:
+            site.erase("guardians")
+            site.guarded = false
+        var army := selected_army(player)
+        if not result.attacker.heroes.is_empty():
+            _explore_arrival(player, army)
+    else:
+        site.guardians = result.defender.troops.duplicate()
+    _update_scouting(player)
+    return result
 
 func attack_army(acting_player: int, tile: Vector2i) -> Dictionary:
     if not can_attack_army(acting_player, tile):

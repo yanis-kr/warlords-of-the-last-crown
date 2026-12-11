@@ -67,6 +67,18 @@ static func create_locations() -> Dictionary:
     }
     for tile: Vector2i in FRAGMENT_SITES:
         sites[tile] = {"name": "Map Fragment Site", "guarded": false, "fragment": true}
+    var neutral_forces := {
+        Vector2i(11, 3): {"spearmen": 8},
+        Vector2i(7, 9): {"spearmen": 6, "archers": 3},
+        Vector2i(1, 6): {"archers": 7},
+        Vector2i(14, 5): {"spearmen": 6, "cavalry": 2},
+        Vector2i(20, 5): {"spearmen": 4, "archers": 5},
+    }
+    for tile: Vector2i in neutral_forces:
+        var mirrored := MAP_SIZE - Vector2i.ONE - tile
+        for position: Vector2i in [tile, mirrored]:
+            sites[position] = {"name": "Neutral Army", "guarded": true, "neutral_encounter": true,
+                "guardians": neutral_forces[tile].duplicate()}
     return sites
 
 static func _improvement(display_name: String, attribute: String, bonus: int, description: String) -> Dictionary:
