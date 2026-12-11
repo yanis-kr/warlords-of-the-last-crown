@@ -16,6 +16,7 @@ const Heroes = preload("res://scripts/core/heroes.gd")
 enum Tab { RECRUITMENT, SETTLEMENTS, HEROES }
 
 var state
+var history_faction := 0
 var tabs: TabBar
 var heading: Label
 var details: Label
@@ -56,8 +57,10 @@ func _ready() -> void:
     tabs.tab_changed.connect(func(_tab: int) -> void: _refresh())
     targets.item_selected.connect(func(_index: int) -> void: _update_tavern_action())
 
-func open(game_state) -> void:
+func open(game_state, finished_faction := 0) -> void:
     state = game_state
+    history_faction = finished_faction
+    tabs.visible = history_faction == 0
     _refresh()
     show()
 
@@ -73,6 +76,17 @@ func _button(parent: Container, label: String, callback: Callable) -> Button:
 func _refresh() -> void:
     if state == null:
         return
+    if history_faction != 0:
+        var victor: Dictionary = state.factions[history_faction]
+        heading.text = "%s hero histories" % victor.civilization
+        targets.clear()
+        _show_heroes(victor.armies, history_faction)
+        targets.hide()
+        action.hide()
+        next_army.hide()
+        tavern.hide()
+        return
+    action.show()
     var capitals: Array = state.owned_capitals(state.player)
     var faction: Dictionary = state.factions[state.player]
     var army_count := 0
@@ -90,7 +104,7 @@ func _refresh() -> void:
         heading.text += "  |  Burial site: %d, %d" % [burial.x + 1, burial.y + 1]
     targets.clear()
     if tabs.current_tab == Tab.HEROES:
-        _show_heroes(faction.armies)
+        _show_heroes(faction.armies, state.player)
     else:
         _show_capitals(capitals)
     action.disabled = targets.item_count == 0
@@ -155,7 +169,7 @@ func _show_capitals(capitals: Array) -> void:
         lines.append("Total available · %s" % ", ".join(available))
     details.text = "No controlled settlements" if lines.is_empty() else "\n".join(lines)
 
-func _show_heroes(armies: Dictionary) -> void:
+func _show_heroes(armies: Dictionary, faction_id: int) -> void:
     var lines := PackedStringArray()
     action.text = "Select Army"
     var mobile := false
@@ -180,10 +194,34 @@ func _show_heroes(armies: Dictionary) -> void:
                 lines.append("  Equipped: %s" % Artifacts.ITEMS[artifact_id].name)
             for artifact_id: String in hero.get("backpack", []):
                 lines.append("  Backpack: %s" % Artifacts.ITEMS[artifact_id].name)
+            lines.append_array(_hero_history_lines(hero))
         lines.append("")
         mobile = mobile or state.army_can_move(state.player, army_id)
+    if lines.is_empty():
+        lines.append("No living heroes")
+    var fallen := PackedStringArray()
+    for marker: Dictionary in state.fallen_heroes.values():
+        if marker.faction == faction_id:
+            fallen.append("%s · %s · Level %d · Hero %d" % [
+                marker.hero.name, marker.hero.class, marker.hero.level, marker.hero.id,
+            ])
+            fallen.append_array(_hero_history_lines(marker.hero))
+    if not fallen.is_empty():
+        lines.append("Fallen heroes")
+        lines.append_array(fallen)
     next_army.disabled = not mobile
-    details.text = "No living heroes" if lines.is_empty() else "\n".join(lines)
+    details.text = "\n".join(lines)
+
+func _hero_history_lines(hero: Dictionary) -> PackedStringArray:
+    var lines := PackedStringArray()
+    for entry: Dictionary in hero.get("history", []):
+        var label: String = entry.event
+        if entry.has("day"):
+            label = "Day %d · %s" % [entry.day, label]
+        if entry.has("detail"):
+            label += " · " + entry.detail
+        lines.append("  " + label)
+    return lines
 
 func _perform_action() -> void:
     if targets.selected < 0:
