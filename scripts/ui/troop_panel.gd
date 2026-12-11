@@ -84,8 +84,9 @@ func _refresh() -> void:
     var faction: Dictionary = state.factions[state.player]
     var army: Dictionary = state.selected_army(state.player)
     var troops_in_army: Dictionary = army.troops
-    var at_capital: bool = state.can_manage_capital(state.player)
-    var garrison: Dictionary = faction.capital.garrison if at_capital else {}
+    var capital: Dictionary = state.managed_capital(state.player)
+    var at_capital := not capital.is_empty()
+    var garrison: Dictionary = capital.get("garrison", {})
     to_army.visible = at_capital
     to_garrison.visible = at_capital
     disband_button.disabled = troops_in_army.is_empty()
@@ -99,7 +100,7 @@ func _refresh() -> void:
         "Army %d / %d leadership" % [Movement.leadership_used(troops_in_army), state.leadership(army)],
     ])
     if at_capital:
-        lines.append("Garrison %d / %d leadership" % [Movement.leadership_used(garrison), faction.capital.garrison_capacity])
+        lines.append("Garrison %d / %d leadership" % [Movement.leadership_used(garrison), capital.garrison_capacity])
     lines.append("")
     for troop: String in troops:
         var label := troop.capitalize()

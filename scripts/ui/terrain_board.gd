@@ -122,7 +122,8 @@ func _draw_faction(faction: Dictionary, color: Color, origin: Vector2, cell_size
     if capital_visibility != Visibility.UNEXPLORED:
         var capital := _tile_center(faction.capital.tile, origin, cell_size)
         var half_square := Vector2.ONE * cell_size * 0.38
-        var outline := color.darkened(0.5) if capital_visibility == Visibility.EXPLORED else color
+        var owner_color: Color = FACTION_COLORS[faction.capital.owner - 1]
+        var outline := owner_color.darkened(0.5) if capital_visibility == Visibility.EXPLORED else owner_color
         draw_rect(Rect2(capital - half_square, half_square * 2.0), Color("25313b"))
         draw_rect(Rect2(capital - half_square, half_square * 2.0), outline, false, 2.0)
     var active: Dictionary = state.selected_army(state.player)

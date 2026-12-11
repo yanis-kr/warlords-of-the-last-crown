@@ -34,9 +34,11 @@ func _run_tests() -> void:
     _test_garrison_relay()
     _test_combat_resolver()
     _test_field_battle()
+    _test_capital_capture()
     await _test_main_scene()
     await _test_formation_scene()
     await _test_field_battle_scene()
+    await _test_capital_capture_scene()
     quit(1 if failures else 0)
 
 func _check_opening(game) -> void:
@@ -637,6 +639,80 @@ func _test_field_battle_scene() -> void:
     instance.ready_button.pressed.emit()
     check(instance.movement_label.text == "No field armies" and not instance.troop_button.visible,
         "handoff allows the defeated player to continue with their capital")
+    instance.free()
+
+func _test_capital_capture() -> void:
+    var tile := Vector2i(5, 4)
+    var game := GameState.new(1, 42)
+    var capital: Dictionary = game.factions[2].capital
+    capital.tile = tile
+    capital.garrison.clear()
+    capital.buildings.append("City Walls")
+    capital.barracks.days_remaining = 3
+    capital.pending_construction = {"building": "Town Hall"}
+    capital.pending_recruits = [{"class": "Warden"}]
+    game.factions[2].gold = 720
+    var undefended := game.attack_capital(1, tile)
+    check(undefended.captured and undefended.rounds.is_empty() and game.battle_count == 0
+        and capital.owner == 1 and game.selected_army(1).tile == tile,
+        "an undefended capital is captured immediately without consuming a combat seed")
+    check(capital.civilization == "Orc" and capital.buildings == ["Tavern", "Barracks", "City Walls"]
+        and capital.barracks == {"spearmen_reserve": 0, "days_remaining": 3}
+        and capital.occupation_turns == 1 and game.factions[2].gold == 720
+        and not capital.has("pending_construction") and not capital.has("pending_recruits"),
+        "capture preserves infrastructure, countdown and treasury while removing jobs and reserves")
+    check(game.managed_capital(1) == capital and game.transfer_at_capital(1, "spearmen", 3, false)
+        and capital.garrison.spearmen == 3 and game.factions[1].capital.garrison.spearmen == 10,
+        "new owner can manage the captured garrison from that capital")
+    check(not game.can_attack_capital(1, tile), "the occupying army cannot attack its own capital")
+
+    game = _field_battle_fixture(42, tile)
+    capital = game.factions[2].capital
+    capital.tile = tile
+    game.selected_army(1).heroes[0].attack = 100
+    var defended := game.attack_capital(1, tile)
+    var first: Dictionary = defended.rounds[0]
+    check(defended.captured and is_equal_approx(first.defender_raw / first.defender_multiplier, 21.0)
+        and capital.garrison.is_empty() and game.selected_army(2).is_empty(),
+        "defending garrison and visiting army both attack before conquest")
+
+    game = _field_battle_fixture(42, tile)
+    capital = game.factions[2].capital
+    capital.tile = tile
+    capital.buildings.append("City Walls")
+    game.selected_army(1).troops = {}
+    game.selected_army(1).heroes[0].hp = 1
+    var hold := game.attack_capital(1, tile)
+    var defended_round: Dictionary = hold.rounds[0]
+    check(not hold.captured and hold.outcome == Battle.Outcome.DEFENDER_WINS and capital.owner == 2
+        and is_equal_approx(defended_round.defender_loss.hp, defended_round.attacker_raw / 1.65),
+        "City Walls defend the capital and a defeated assault leaves ownership intact")
+
+    game = _field_battle_fixture(42, tile)
+    capital = game.factions[2].capital
+    capital.tile = tile
+    capital.garrison.clear()
+    game.selected_army(1).troops = {}
+    game.selected_army(1).heroes[0].hp = 1
+    var mutual := game.attack_capital(1, tile)
+    check(mutual.outcome == Battle.Outcome.MUTUAL_ELIMINATION and not mutual.captured and capital.owner == 2,
+        "mutual elimination leaves the capital with its prior owner")
+
+func _test_capital_capture_scene() -> void:
+    var instance = load("res://scenes/main.tscn").instantiate()
+    var capital: Dictionary = instance.state.factions[2].capital
+    capital.tile = Vector2i(5, 4)
+    capital.garrison.clear()
+    root.add_child(instance)
+    await process_frame
+    _click_tile(instance.board, Vector2i(4, 4))
+    _click_tile(instance.board, Vector2i(5, 4))
+    check(instance.attack_button.visible and instance.attack_button.text == "Attack Capital",
+        "enemy capital offers the siege action on the map")
+    instance.attack_button.pressed.emit()
+    check(capital.owner == 1 and instance.move_hint.text == "Capital captured."
+        and instance.troop_button.text == "Manage Capital",
+        "capturing from the scene unlocks the garrison at the new capital")
     instance.free()
 
 func _click_tile(board: Control, tile: Vector2i) -> void:
