@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Scenario = preload("res://scripts/core/extra_small_scenario.gd")
+const TutorialScenario = preload("res://scripts/core/tutorial_scenario.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const Battle = preload("res://scripts/core/battle.gd")
 const Production = preload("res://scripts/core/production.gd")
@@ -49,9 +50,9 @@ var _selected_armies: Dictionary
 var _next_army_id: int
 var _next_hero_id: int
 
-func _init(first_player: int = 1, initial_seed: int = 1) -> void:
+func _init(first_player: int = 1, initial_seed: int = 1, tutorial := false) -> void:
     match_seed = initial_seed
-    reset(first_player)
+    reset(first_player, tutorial)
 
 func snapshot() -> Dictionary:
     var data := {}
@@ -169,10 +170,11 @@ func daily_income(acting_player: int) -> int:
             income += int(Artifacts.bonus(hero, "income"))
     return income
 
-func reset(first_player: int) -> void:
-    terrain = Scenario.create_terrain()
-    locations = Scenario.create_locations()
-    factions = Scenario.create_factions()
+func reset(first_player: int, tutorial := false) -> void:
+    var scenario = TutorialScenario if tutorial else Scenario
+    terrain = scenario.create_terrain()
+    locations = scenario.create_locations()
+    factions = scenario.create_factions()
     _first_player = first_player if factions.has(first_player) else 1
     player = _first_player
     day = 1
@@ -186,8 +188,8 @@ func reset(first_player: int) -> void:
     _visible = {}
     _explored = {1: {}, 2: {}}
     _selected_armies = {1: 1, 2: 2}
-    _next_army_id = 3
-    _next_hero_id = 3
+    _next_army_id = 4 if tutorial else 3
+    _next_hero_id = _next_army_id
     for faction_id: int in factions:
         factions[faction_id].fragments = {}
         factions[faction_id].recovered_relics = {}

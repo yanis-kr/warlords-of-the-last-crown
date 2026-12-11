@@ -11,17 +11,24 @@ const TERRAIN_COLORS := [
 const FACTION_COLORS := [Color("a2ceff"), Color("ffab85")]
 
 var state
+var tutorial_view := false
+var tutorial_target := Vector2i(-1, -1)
 var selected := false
 var reachable: Dictionary
 var preview: Dictionary
 
 func _ready() -> void:
+    clip_contents = true
     resized.connect(queue_redraw)
 
 func _cell_size() -> float:
+    if tutorial_view:
+        return minf(size.x / 14.0, size.y / 11.0)
     return minf(size.x / state.map_size.x, size.y / state.map_size.y)
 
 func _origin(cell_size: float) -> Vector2:
+    if tutorial_view:
+        return size / 2.0 - Vector2(10.5, 12.5) * cell_size
     return (size - Vector2(state.map_size) * cell_size) / 2.0
 
 func _gui_input(event: InputEvent) -> void:
@@ -73,6 +80,10 @@ func _draw() -> void:
         _draw_route(origin, cell_size)
     for player: int in state.factions:
         _draw_faction(state.factions[player], FACTION_COLORS[player - 1], origin, cell_size)
+
+    if state.terrain.has(tutorial_target):
+        var target := Rect2(origin + Vector2(tutorial_target) * cell_size, Vector2.ONE * cell_size)
+        draw_rect(target.grow(1.0), Color("fff5b5"), false, 2.0)
 
 func _draw_locations(origin: Vector2, cell_size: float) -> void:
     for tile: Vector2i in state.locations:

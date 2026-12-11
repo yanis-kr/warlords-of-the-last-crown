@@ -1,6 +1,7 @@
 extends CenterContainer
 
 signal finished
+signal construction_started
 
 const Construction = preload("res://scripts/core/construction.gd")
 
@@ -64,5 +65,6 @@ func _refresh() -> void:
     start_button.disabled = not restriction.is_empty()
 
 func _start_construction() -> void:
-    state.start_construction(state.player, capital.tile, building_option.get_item_text(building_option.selected))
+    if state.start_construction(state.player, capital.tile, building_option.get_item_text(building_option.selected)):
+        construction_started.emit()
     _refresh()
