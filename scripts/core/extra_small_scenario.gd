@@ -58,12 +58,14 @@ static func _create_faction(civilization: String, capital_tile: Vector2i) -> Dic
             "level": 1,
             "tile": capital_tile,
             "army": army,
-            "movement_left": Movement.allowance(army),
+            "leadership": 60,
+            "movement_spent": Vector2i(0, 1),
         },
         "capital": {
             "tile": capital_tile,
             "buildings": ["Tavern", "Barracks"],
             "garrison": {"spearmen": 10},
+            "garrison_capacity": 30,
             "barracks": {"spearmen_reserve": 12, "days_remaining": 5},
         },
     }

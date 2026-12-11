@@ -3,6 +3,7 @@ extends Control
 const GameState = preload("res://scripts/core/game_state.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const TerrainBoard = preload("res://scripts/ui/terrain_board.gd")
+const CapitalPanel = preload("res://scripts/ui/capital_panel.gd")
 const DIRECTIONS := [
     Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1),
     Vector2i(-1, 0), Vector2i.ZERO, Vector2i(1, 0),
@@ -25,6 +26,8 @@ var handoff: CenterContainer
 var handoff_label: Label
 var ready_button: Button
 var preview_destination := Vector2i(-1, -1)
+var capital_button: Button
+var capital_panel: CapitalPanel
 
 func _ready() -> void:
     var background = ColorRect.new()
@@ -110,7 +113,18 @@ func _ready() -> void:
     reset_button.custom_minimum_size.y = 56
     reset_button.pressed.connect(_reset)
     box.add_child(reset_button)
+    capital_button = Button.new()
+    capital_button.name = "ManageCapital"
+    capital_button.text = "Manage Capital"
+    capital_button.custom_minimum_size.y = 44
+    capital_button.pressed.connect(_open_capital)
+    box.add_child(capital_button)
     _add_handoff(layout)
+    capital_panel = CapitalPanel.new()
+    capital_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    capital_panel.finished.connect(_close_capital)
+    layout.add_child(capital_panel)
+    capital_panel.hide()
     var version = Label.new()
     version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     version.text = "Version 0.1.0 · " + _build_commit()
@@ -140,6 +154,17 @@ func _add_handoff(layout: VBoxContainer) -> void:
 
 func _resize_board() -> void:
     board_and_controls.vertical = size.x < size.y
+
+func _open_capital() -> void:
+    if not handoff.visible and state.can_manage_capital(state.player):
+        _clear_selection()
+        board_and_controls.hide()
+        capital_panel.open(state)
+
+func _close_capital() -> void:
+    capital_panel.hide()
+    _refresh()
+    board_and_controls.show()
 
 func _build_commit() -> String:
     if FileAccess.file_exists("res://build_commit.txt"):
@@ -178,7 +203,7 @@ func _on_tile_pressed(tile: Vector2i) -> void:
         _refresh()
     elif board.selected:
         preview_destination = Vector2i(-1, -1)
-        var previous: int = hero.movement_left
+        var previous: int = state.movement_left(state.player)
         if board.reachable.has(tile):
             state.move_hero(state.player, tile)
             _refresh(_movement_result(previous, hero.tile != tile))
@@ -193,7 +218,7 @@ func _step_direction(direction: Vector2i) -> void:
         _clear_selection()
         _refresh()
         return
-    var previous: int = state.factions[state.player].hero.movement_left
+    var previous: int = state.movement_left(state.player)
     if state.move_direction(state.player, direction):
         preview_destination = Vector2i(-1, -1)
         _refresh(_movement_result(previous))
@@ -201,7 +226,7 @@ func _step_direction(direction: Vector2i) -> void:
 func _follow_preview() -> void:
     if handoff.visible or board.preview.is_empty():
         return
-    var previous: int = state.factions[state.player].hero.movement_left
+    var previous: int = state.movement_left(state.player)
     var today_stop: Vector2i = board.preview.stops.front().tile
     var reached: Vector2i = state.follow_route(state.player, preview_destination)
     preview_destination = Vector2i(-1, -1)
@@ -219,7 +244,7 @@ func _movement_result(previous: int, blocked := false) -> String:
         return "Route blocked."
     if state.locations.has(hero.tile):
         return "%s · stopped" % state.locations[hero.tile].name
-    var spent: int = previous - hero.movement_left
+    var spent: int = previous - state.movement_left(state.player)
     return "Moved · %s MP spent" % (spent / float(Movement.UNITS_PER_POINT))
 
 func _refresh(hint: String = "") -> void:
@@ -227,7 +252,7 @@ func _refresh(hint: String = "") -> void:
     player_label.text = "Player %d · %s" % [state.player, faction.civilization]
     day_label.text = "Day %d" % state.day
     movement_label.text = "%s / %d MP" % [
-        faction.hero.movement_left / float(Movement.UNITS_PER_POINT),
+        state.movement_left(state.player) / float(Movement.UNITS_PER_POINT),
         Movement.allowance(faction.hero.army) / float(Movement.UNITS_PER_POINT),
     ]
     board.reachable = state.reachable_tiles(state.player) if board.selected else {}
@@ -235,6 +260,7 @@ func _refresh(hint: String = "") -> void:
     dial.visible = board.selected
     first_player_option.visible = not board.selected
     reset_button.visible = not board.selected
+    capital_button.visible = not board.selected and state.can_manage_capital(state.player)
     if board.selected:
         for direction: Vector2i in direction_buttons:
             if direction != Vector2i.ZERO:

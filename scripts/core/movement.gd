@@ -8,13 +8,13 @@ const INDEPENDENT_HERO_POINTS := 12
 const MAX_STEP_COST := 18
 const GROUND_COSTS := [4, 2, 8, 8, 12, 8, 0, 0]
 const TROOPS := {
-    "spearmen": {"points": 8, "flies": false},
-    "archers": {"points": 8, "flies": false},
-    "cavalry": {"points": 16, "flies": false},
-    "heavy_shooters": {"points": 6, "flies": false},
-    "giant_eagles": {"points": 20, "flies": true},
+    "spearmen": {"points": 8, "flies": false, "leadership": 1},
+    "archers": {"points": 8, "flies": false, "leadership": 2},
+    "cavalry": {"points": 16, "flies": false, "leadership": 4},
+    "heavy_shooters": {"points": 6, "flies": false, "leadership": 12},
+    "giant_eagles": {"points": 20, "flies": true, "leadership": 6},
     "wyverns": {"points": 20, "flies": true},
-    "dragons": {"points": 20, "flies": true},
+    "dragons": {"points": 20, "flies": true, "leadership": 20},
 }
 const DIRECTIONS := [
     Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1),
@@ -29,6 +29,35 @@ static func allowance(army: Dictionary) -> int:
             var points: int = TROOPS[troop].points
             slowest = points if slowest == 0 else mini(slowest, points)
     return (slowest if slowest > 0 else INDEPENDENT_HERO_POINTS) * UNITS_PER_POINT
+
+static func remaining(army: Dictionary, spent_fraction: Vector2i) -> int:
+    @warning_ignore("integer_division")
+    return allowance(army) * (spent_fraction.y - spent_fraction.x) / spent_fraction.y
+
+static func spend(army: Dictionary, spent_fraction: Vector2i, cost: int) -> Vector2i:
+    # Store the fraction exactly so composition swaps never compound rounding.
+    var budget := allowance(army)
+    var numerator := spent_fraction.x * budget + cost * spent_fraction.y
+    var denominator := spent_fraction.y * budget
+    var divisor := _greatest_common_divisor(numerator, denominator)
+    @warning_ignore("integer_division")
+    return Vector2i(numerator / divisor, denominator / divisor)
+
+static func _greatest_common_divisor(a: int, b: int) -> int:
+    while b != 0:
+        var remainder := a % b
+        a = b
+        b = remainder
+    return a
+
+static func leadership_used(troops: Dictionary) -> int:
+    var used := 0
+    for troop: String in troops:
+        var leadership: int = TROOPS.get(troop, {}).get("leadership", 0)
+        if troops[troop] > 0 and leadership == 0:
+            return -1
+        used += troops[troop] * leadership
+    return used
 
 static func can_fly(army: Dictionary) -> bool:
     var has_flyer := false
