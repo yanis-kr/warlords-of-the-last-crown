@@ -4,16 +4,16 @@ const Heroes = preload("res://scripts/core/heroes.gd")
 const REFRESH_DAYS := 3
 const BASE_PRICE := 500
 const NAMES := {
-    1: ["Alden", "Mara", "Rowan", "Elin", "Corin", "Lysa", "Gareth", "Tessa"],
-    2: ["Brakka", "Dorga", "Rokan", "Vesh", "Dren", "Korga", "Nesh", "Grath"],
+    "Human": ["Alden", "Mara", "Rowan", "Elin", "Corin", "Lysa", "Gareth", "Tessa"],
+    "Orc": ["Brakka", "Dorga", "Rokan", "Vesh", "Dren", "Korga", "Nesh", "Grath"],
 }
 
-static func candidates(match_seed: int, faction_id: int, generation: int, starting_class: String,
+static func candidates(match_seed: int, faction_id: int, civilization: String, generation: int, starting_class: String,
         previously_recruited: bool, used_names: Array[String]) -> Array[Dictionary]:
     var rng := RandomNumberGenerator.new()
     rng.seed = match_seed + faction_id * 1013 + generation * 7919
     var classes := Heroes.CLASSES.keys()
-    var names: Array = NAMES[faction_id].duplicate()
+    var names: Array = NAMES[civilization].duplicate()
     for hero_name: String in used_names:
         names.erase(hero_name)
     if not previously_recruited:
