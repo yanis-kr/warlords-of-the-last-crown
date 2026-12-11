@@ -19,6 +19,12 @@ const MAX_HEROES := 3
 const FRAGMENT_XP := 100
 const CROWN_RELIC_XP := 300
 const FIRST_CAPTURE_XP := 200
+const SNAPSHOT_FIELDS := [
+    "map_size", "terrain", "locations", "factions", "player", "day", "battle_count",
+    "campaign_outcome", "winner", "_scenario_relics", "buried_relic_recovered", "artifact_bags",
+    "fallen_heroes", "excavation_result", "match_seed", "_first_player", "_visible", "_explored",
+    "_selected_armies", "_next_army_id", "_next_hero_id",
+]
 enum ExcavationResult { NONE, EMPTY, INTERRUPTED, RECOVERED }
 
 var map_size := Scenario.MAP_SIZE
@@ -46,6 +52,37 @@ var _next_hero_id: int
 func _init(first_player: int = 1, initial_seed: int = 1) -> void:
     match_seed = initial_seed
     reset(first_player)
+
+func snapshot() -> Dictionary:
+    var data := {}
+    for field: String in SNAPSHOT_FIELDS:
+        data[field] = get(field)
+    return data.duplicate(true)
+
+func restore_snapshot(data: Dictionary) -> bool:
+    for field: String in SNAPSHOT_FIELDS:
+        if not data.has(field) or typeof(data[field]) != typeof(get(field)):
+            return false
+    if data.map_size != Scenario.MAP_SIZE or data.day < 1 or data.battle_count < 0 \
+            or data.excavation_result not in ExcavationResult.values():
+        return false
+    if data.campaign_outcome not in CampaignOutcome.values() \
+            or data.winner not in [0, 1, 2] \
+            or (data.campaign_outcome == CampaignOutcome.ONGOING) != (data.winner == 0):
+        return false
+    if data.player not in [1, 2] or data._first_player not in [1, 2]:
+        return false
+    for faction_id in [1, 2]:
+        if not data.factions.has(faction_id) or not data._selected_armies.has(faction_id) \
+                or not data._visible.has(faction_id) or not data._explored.has(faction_id):
+            return false
+    var restored := data.duplicate(true)
+    for field: String in SNAPSHOT_FIELDS:
+        set(field, restored[field])
+    return true
+
+func first_player() -> int:
+    return _first_player
 
 func _can_act(acting_player: int) -> bool:
     return acting_player == player and campaign_outcome == CampaignOutcome.ONGOING
