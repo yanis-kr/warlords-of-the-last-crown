@@ -1302,9 +1302,7 @@ func _discover_fragment(faction_id: int, army: Dictionary) -> void:
     if not site.get("fragment", false) or site.get("guarded", false) or has_fragment(faction_id, tile):
         return
     factions[faction_id].fragments[tile] = true
-    # Use the lowest persistent hero ID for a shared army's one-time discovery XP.
-    var recipient := Artifacts.first_hero(army.heroes)
-    Heroes.add_experience(recipient, FRAGMENT_XP, match_seed)
+    _share_experience(army.heroes, FRAGMENT_XP)
 
 func _is_location_stop(faction_id: int, tile: Vector2i) -> bool:
     return artifact_bags.has(tile) or _has_fallen_hero(faction_id, tile) \

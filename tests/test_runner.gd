@@ -366,7 +366,9 @@ func _test_map_fragments() -> void:
     var burial := Scenario.BURIAL_TILE
     var human: Dictionary = game.selected_army(1)
     var orc: Dictionary = game.selected_army(2)
+    var starting_hero: Dictionary = human.heroes.front()
     var companion := GameState.Heroes.create(3, "Ranger", "Lysa")
+    var third_hero := GameState.Heroes.create(4, "Ranger", "Mira")
     human.heroes.push_front(companion)
     check(Movement.is_ground_passable(game.terrain, burial) and not game.locations.has(burial)
         and game.revealed_burial_tile(1) == hidden, "the burial tile is accessible and initially unmarked")
@@ -382,18 +384,27 @@ func _test_map_fragments() -> void:
         human.movement_spent = Vector2i(0, 1)
         check(game.move_direction(1, approach) and game.has_fragment(1, tile),
             "entering %s grants the faction its fragment" % tile)
+        if tile == sites.front():
+            check(starting_hero.experience == 50 and companion.experience == 50,
+                "two heroes split the first fragment's 100 XP equally")
+            human.heroes.push_front(third_hero)
         if tile != sites.back():
             check(game.revealed_burial_tile(1) == hidden, "partial maps do not reveal the exact burial tile")
     check(game.fragment_count(1) == 4 and game.revealed_burial_tile(1) == burial
         and game.fragment_count(2) == 0 and game.revealed_burial_tile(2) == hidden,
         "all four fragments reveal the exact tile only to the discovering faction")
-    check(human.heroes[1].experience == 400 and companion.experience == 0,
-        "each fragment pays 100 XP once to the lowest-ID hero in the discovering army")
+    check(starting_hero.experience == 152 and companion.experience == 149 and third_hero.experience == 99,
+        "three heroes split each later fragment 34/33/33 by ID regardless of army order")
+    var resumed := GameState.new()
+    check(resumed.restore_snapshot(game.snapshot()) and resumed.fragment_count(1) == 4
+        and resumed.selected_army(1).heroes.map(func(hero: Dictionary) -> int: return hero.experience)
+            == [99, 149, 152],
+        "restoring a campaign preserves discovery credit and the XP already awarded to each hero")
     human.heroes.pop_back()
     var first: Vector2i = sites.front()
     human.tile = first + Vector2i.DOWN
     human.movement_spent = Vector2i(0, 1)
-    check(game.move_direction(1, Vector2i.UP) and companion.experience == 0
+    check(game.move_direction(1, Vector2i.UP) and companion.experience == 149 and third_hero.experience == 99
         and game.revealed_burial_tile(1) == burial, "losing the discovering hero preserves knowledge without repeat XP")
     human.tile = game.factions[1].capital.tile
     orc.tile = first + Vector2i.DOWN
