@@ -10,6 +10,7 @@ signal finished
 const Construction = preload("res://scripts/core/construction.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const Economy = preload("res://scripts/core/economy.gd")
+const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const Production = preload("res://scripts/core/production.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
 const Heroes = preload("res://scripts/core/heroes.gd")
@@ -229,9 +230,9 @@ func _show_settlements(settlements: Array, selected_tile: Vector2i) -> void:
         for notice: String in state.settlement_notices(settlement):
             lines.append(notice)
         if recruiting:
-            lines.append_array(_describe_stock(settlement))
+            lines.append_array(SettlementSummary.stock(settlement))
         else:
-            lines.append_array(_describe_development(settlement))
+            lines.append_array(SettlementSummary.development(settlement, state.day))
         lines.append("")
     if rows.is_empty():
         lines.append("No settlements match this filter")
@@ -295,31 +296,6 @@ func _compare_rows(a: Dictionary, b: Dictionary) -> bool:
                     return a.value > b.value
     var name_order: int = a.name.naturalnocasecmp_to(b.name)
     return name_order < 0 if name_order != 0 else a.settlement.tile < b.settlement.tile
-
-func _describe_stock(settlement: Dictionary) -> PackedStringArray:
-    var lines := PackedStringArray()
-    if settlement.production.is_empty():
-        lines.append("No recruitment buildings")
-    for troop: String in settlement.production:
-        var stock: Dictionary = settlement.production[troop]
-        var cycle := "paused" if Economy.is_occupied(settlement) else "%dd" % stock.days_remaining
-        lines.append("%s · %d / %d available · %s" % [
-            troop.capitalize(), stock.reserve, Production.LINES[troop].cap, cycle,
-        ])
-    return lines
-
-func _describe_development(settlement: Dictionary) -> PackedStringArray:
-    var lines := PackedStringArray(["Income · %d gold/day" % Economy.settlement_income(settlement)])
-    lines.append("No completed buildings" if settlement.buildings.is_empty() else ", ".join(settlement.buildings))
-    if settlement.has("pending_construction"):
-        var project: Dictionary = settlement.pending_construction
-        var days: int = maxi(0, project.completes_day - state.day)
-        lines.append("%s · %dd left" % [project.building, days])
-    else:
-        lines.append("No construction underway")
-    for job in settlement.get("pending_recruits", []):
-        lines.append("%s arrives on Day %d" % [job.hero.name, job.completes_day])
-    return lines
 
 func _show_heroes(armies: Dictionary, faction_id: int) -> void:
     var lines := PackedStringArray()
