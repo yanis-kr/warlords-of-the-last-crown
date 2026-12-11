@@ -19,6 +19,7 @@ const DIRECTIONS := [
     Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1),
 ]
 const DIRECTION_LABELS := ["NW", "N", "NE", "W", "Done", "E", "SW", "S", "SE"]
+const DIRECTION_NAMES := ["Northwest", "North", "Northeast", "West", "Done", "East", "Southwest", "South", "Southeast"]
 const CampaignSave = preload("res://scripts/core/campaign_save.gd")
 
 var state = GameState.new()
@@ -29,6 +30,9 @@ var victory_progress_label: Label
 var first_player_option: OptionButton
 var board: TerrainBoard
 var movement_label: Label
+var movement_meter: ProgressBar
+var map_view_button: Button
+var focus_selected_army := true
 var move_hint: Label
 var board_and_controls: BoxContainer
 var dial: GridContainer
@@ -92,12 +96,17 @@ func _ready() -> void:
     board_and_controls.size_flags_vertical = Control.SIZE_EXPAND_FILL
     board_and_controls.add_theme_constant_override("separation", 16)
     layout.add_child(board_and_controls)
+    var map_window := MarginContainer.new()
+    map_window.clip_contents = true
+    map_window.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    map_window.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    board_and_controls.add_child(map_window)
     board = TerrainBoard.new()
     board.state = state
     board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     board.size_flags_vertical = Control.SIZE_EXPAND_FILL
     board.tile_pressed.connect(_on_tile_pressed)
-    board_and_controls.add_child(board)
+    map_window.add_child(board)
     var box := VBoxContainer.new()
     box.custom_minimum_size.x = 260
     box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -117,13 +126,29 @@ func _ready() -> void:
     victory_progress_label = Label.new()
     victory_progress_label.add_theme_font_size_override("font_size", 15)
     campaign_status.add_child(victory_progress_label)
-    movement_label = Label.new()
-    movement_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    box.add_child(movement_label)
     move_hint = Label.new()
     move_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     move_hint.clip_text = true
     box.add_child(move_hint)
+    var movement_status := HBoxContainer.new()
+    movement_status.alignment = BoxContainer.ALIGNMENT_CENTER
+    movement_status.add_theme_constant_override("separation", 12)
+    box.add_child(movement_status)
+    movement_label = Label.new()
+    movement_label.add_theme_color_override("font_color", Color("f1d8a1"))
+    movement_status.add_child(movement_label)
+    map_view_button = Button.new()
+    map_view_button.custom_minimum_size.y = 30
+    map_view_button.pressed.connect(_toggle_map_view)
+    movement_status.add_child(map_view_button)
+    movement_meter = ProgressBar.new()
+    movement_meter.show_percentage = false
+    movement_meter.custom_minimum_size.y = 4
+    for style_name: String in ["background", "fill"]:
+        var meter_style := StyleBoxFlat.new()
+        meter_style.bg_color = Color("dab978") if style_name == "fill" else Color("293a4b")
+        movement_meter.add_theme_stylebox_override(style_name, meter_style)
+    box.add_child(movement_meter)
     dial = GridContainer.new()
     dial.columns = 3
     box.add_child(dial)
@@ -131,6 +156,10 @@ func _ready() -> void:
         var direction: Vector2i = DIRECTIONS[index]
         var direction_button := Button.new()
         direction_button.text = DIRECTION_LABELS[index]
+        if direction != Vector2i.ZERO:
+            direction_button.add_theme_font_size_override("font_size", 18)
+            direction_button.add_theme_color_override("font_color", Color("e5d2a8"))
+            direction_button.add_theme_color_override("font_disabled_color", Color("728295"))
         direction_button.custom_minimum_size.y = 36
         direction_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         direction_button.pressed.connect(_step_direction.bind(direction))
@@ -472,7 +501,10 @@ func _add_handoff(layout: VBoxContainer) -> void:
     handoff.hide()
 
 func _resize_board() -> void:
-    board_and_controls.vertical = size.x < size.y
+    var portrait := size.x < size.y
+    board_and_controls.vertical = portrait
+    for direction_button: Button in direction_buttons.values():
+        direction_button.custom_minimum_size.y = 68 if portrait else 36
 
 func _open_troops() -> void:
     if not handoff.visible:
@@ -941,7 +973,11 @@ func _movement_result(blocked := false) -> String:
         ]
     if state.locations.has(army.tile):
         return "%s · stopped" % state.locations[army.tile].name
-    return "Moved · %s MP left" % (state.movement_left(state.player) / float(Movement.UNITS_PER_POINT))
+    return ""
+
+func _toggle_map_view() -> void:
+    focus_selected_army = not focus_selected_army
+    _refresh()
 
 func _refresh(hint: String = "") -> void:
     var faction: Dictionary = state.factions[state.player]
@@ -956,11 +992,22 @@ func _refresh(hint: String = "") -> void:
         _show_finished_campaign.call_deferred()
     movement_label.text = "No field armies"
     if not army.is_empty():
+        movement_meter.max_value = Movement.army_allowance(army)
+        movement_meter.value = state.movement_left(state.player)
         movement_label.text = "%s / %d MP" % [
-            state.movement_left(state.player) / float(Movement.UNITS_PER_POINT),
-            Movement.army_allowance(army) / float(Movement.UNITS_PER_POINT),
+            movement_meter.value / Movement.UNITS_PER_POINT,
+            movement_meter.max_value / Movement.UNITS_PER_POINT,
         ]
     var ordinary_move := board.selected and formation == Formation.NONE
+    if not board.selected:
+        focus_selected_army = true
+    if board.selected and focus_selected_army and not army.is_empty():
+        board.focus_region(army.tile)
+    else:
+        board.focus_region()
+    map_view_button.visible = ordinary_move
+    map_view_button.text = "Map Overview" if focus_selected_army else "Focus Hero"
+    movement_meter.visible = ordinary_move
     board.reachable = state.reachable_tiles(state.player) if ordinary_move else {}
     board.preview = state.preview_route(state.player, preview_destination) if ordinary_move else {}
     var visit: Dictionary = state.improvement_visit(state.player)
@@ -981,12 +1028,15 @@ func _refresh(hint: String = "") -> void:
     kingdom_button.visible = not board.selected
     troop_button.text = "Manage Capital" if state.can_manage_capital(state.player) else "Manage Army"
     if ordinary_move:
-        for direction: Vector2i in direction_buttons:
+        for index in DIRECTIONS.size():
+            var direction: Vector2i = DIRECTIONS[index]
             if direction != Vector2i.ZERO:
                 var cost: int = state.direction_cost(state.player, direction)
                 var button: Button = direction_buttons[direction]
                 button.disabled = cost == 0
-                button.tooltip_text = "%s MP" % (cost / float(Movement.UNITS_PER_POINT)) if cost else ""
+                button.tooltip_text = "%s · %s MP" % [
+                    DIRECTION_NAMES[index], cost / float(Movement.UNITS_PER_POINT),
+                ] if cost else DIRECTION_NAMES[index]
     follow_button.visible = not board.preview.is_empty()
     var siege: bool = state.can_attack_capital(state.player, attack_tile)
     var neutral: bool = state.can_attack_neutral(state.player, attack_tile)
