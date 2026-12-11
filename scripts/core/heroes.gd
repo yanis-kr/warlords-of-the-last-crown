@@ -62,6 +62,9 @@ static func highest(heroes: Array, attribute: String) -> int:
         value = maxi(value, hero[attribute] + int(Artifacts.bonus(hero, attribute) + milestone_bonus(hero, attribute)))
     return value
 
+static func resurrection_price(hero: Dictionary) -> int:
+    return 500 + 50 * int(hero.level)
+
 static func unlocked_milestones(hero: Dictionary) -> Array[Dictionary]:
     var unlocked: Array[Dictionary] = []
     var milestones: Dictionary = MILESTONES.get(hero.class, {})

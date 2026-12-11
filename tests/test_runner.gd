@@ -80,6 +80,7 @@ func _run_tests() -> void:
     await _test_construction_scene()
     await _test_kingdom_overview()
     await _test_kingdom_recruitment_filters()
+    await _test_kingdom_world_actions()
     await _test_tavern_scene()
     await _test_treasure_scene()
     await _test_fragment_scene()
@@ -2579,6 +2580,62 @@ func _test_kingdom_recruitment_filters() -> void:
     overview.open(game)
     check(overview.recruitment_filter.selected == overview.Filter.ALL and overview.recruitment_sort.selected == overview.SortOrder.NAME
         and not overview.details.text.contains("Eastford"), "the overview resets filters and keeps settlement details private between players")
+    instance.free()
+
+func _test_kingdom_world_actions() -> void:
+    var instance = _new_main_scene()
+    instance.state = GameState.new(1, 42, GameState.SMALL)
+    root.add_child(instance)
+    await process_frame
+    var game = instance.state
+    var overview = instance.kingdom_overview
+    var home: Dictionary = game.factions[1].capital
+    var hero: Dictionary = game.selected_army(1).heroes[0]
+    GameState.Heroes.add_experience(hero, 100, game.match_seed)
+    game.factions[1].gold = 900
+    var candidate: Dictionary = game.tavern_status(1, home.tile).candidates[0]
+    check(game.start_construction(1, home.tile, "Archery Range") and game.recruit_hero(1, home.tile, candidate.id),
+        "turn notification fixture schedules recruitment and construction through normal commands")
+    _advance_to_day(game, 2)
+    var updates: PackedStringArray = game.settlement_notices(home)
+    check(updates.has("Archery Range completed") and updates.has("Archers replenished")
+        and updates.has(candidate.name + " recruited") and game.settlement_notices(game.factions[2].capital).is_empty(),
+        "notifications report only the active faction's completed turn events")
+    var hamlet: Dictionary = game.hamlets[Vector2i(9, 5)]
+    hamlet.owner = 1
+    hamlet.garrison.clear()
+    check(game.settlement_notices(hamlet) == PackedStringArray(["Undefended"]), "an empty settlement has a defense warning")
+    instance.kingdom_button.pressed.emit()
+    check(overview.details.text.contains("Archers replenished")
+        and overview.details.text.contains("Undefended"), "settlement notices appear in the kingdom view")
+    overview.targets.select(0)
+    var target: Dictionary = overview.targets.get_selected_metadata()
+    overview.map_button.pressed.emit()
+    await process_frame
+    var cell: float = instance.board._cell_size()
+    check(instance.board.focus_tile == target.tile and instance.full_map_button.visible
+        and instance.board._tile_center(target.tile, instance.board._origin(cell), cell).is_equal_approx(instance.board.size / 2.0),
+        "Show on Map centers the viewport on the selected settlement")
+    instance.full_map_button.pressed.emit()
+    check(not instance.board.is_centered(), "Full Map restores the fit-to-board view")
+    instance.kingdom_button.pressed.emit()
+    var marker_tile := Vector2i(4, 5)
+    game.fallen_heroes[99] = {"hero": GameState.Heroes.create(99, "Warden", "Fallen Warden"),
+        "tile": marker_tile, "faction": 1}
+    overview.tabs.current_tab = overview.Tab.HEROES
+    check(overview.details.text.contains("Level-up decision pending") and overview.details.text.contains("Resurrection 550 gold")
+        and overview.selected_portrait.visible and overview.selected_portrait.texture is AtlasTexture,
+        "hero overview displays portraits, progression choices and fallen resurrection prices")
+    overview.targets.select(overview.targets.get_item_index(99))
+    overview.targets.item_selected.emit(overview.targets.selected)
+    overview.action.pressed.emit()
+    check(instance.board.focus_tile == marker_tile and game.selected_army(1).heroes.has(hero),
+        "a fallen hero can be centered without changing the living army selection")
+    instance._end_turn()
+    check(instance.handoff.visible and not instance.board.is_centered()
+        and not instance.board.is_visible_in_tree(), "handoff clears focused map coordinates and conceals the map")
+    game.end_turn(2)
+    check(game.settlement_notices(home).is_empty(), "a later turn clears earlier production and completion notices")
     instance.free()
 
 func _test_daily_income_and_occupation() -> void:

@@ -700,7 +700,7 @@ func resurrection_options(acting_player: int) -> Array[Dictionary]:
         var marker: Dictionary = fallen_heroes[hero_id]
         if marker.faction != player or marker.tile != army.tile:
             continue
-        var cost: int = 500 + 50 * marker.hero.level
+        var cost := Heroes.resurrection_price(marker.hero)
         options.append({"id": hero_id, "name": marker.hero.name, "cost": cost,
             "restriction": _resurrection_restriction(army, cost)})
     return options
@@ -894,6 +894,21 @@ func owned_settlements(acting_player: int) -> Array[Dictionary]:
 
 func settlement_name(settlement: Dictionary) -> String:
     return settlement.get("name", "%s Capital" % settlement.civilization)
+
+func settlement_notices(settlement: Dictionary) -> PackedStringArray:
+    var notices := PackedStringArray()
+    if settlement.owner != player:
+        return notices
+    var updates: Dictionary = settlement.get("turn_updates", {})
+    for troop: String in updates.get("restocked", []):
+        notices.append(troop.capitalize() + " replenished")
+    if updates.has("building"):
+        notices.append(updates.building + " completed")
+    if updates.has("recruit"):
+        notices.append(updates.recruit + " recruited")
+    if settlement.garrison.is_empty() and army_id_at(player, settlement.tile) == 0:
+        notices.append("Undefended")
+    return notices
 
 func army_can_move(acting_player: int, army_id: int) -> bool:
     if acting_player != player:

@@ -19,6 +19,7 @@ const MARKER_REGIONS := [
 const FACTION_COLORS := [Color("a2ceff"), Color("ffab85")]
 const FOCUS_SPAN := 11.0
 const NO_FOCUS := Vector2i(-1, -1)
+const NOTICE_COLOR := Color("ffe3a6")
 
 var state
 var selected := false
@@ -27,6 +28,7 @@ var reachable: Dictionary
 var preview: Dictionary
 
 func _ready() -> void:
+    clip_contents = true
     resized.connect(queue_redraw)
 
 func focus_region(tile := NO_FOCUS) -> void:
@@ -231,6 +233,13 @@ func _draw_settlement(settlement: Dictionary, origin: Vector2, cell_size: float)
     if not state.hamlets.has(settlement.tile):
         _draw_marker(Marker.CAPITAL, center, cell_size * 0.76, visibility == Visibility.EXPLORED)
     draw_rect(Rect2(center - half_square, half_square * 2.0), outline, false, 2.0)
+    if not state.settlement_notices(settlement).is_empty():
+        _draw_notice(center + Vector2(-0.35, -0.35) * cell_size, cell_size)
+
+func _draw_notice(center: Vector2, cell_size: float) -> void:
+    var radius := maxf(2.0, cell_size * 0.18)
+    draw_circle(center, radius + 1.0, Color("25313b"))
+    draw_circle(center, radius, NOTICE_COLOR)
 
 func _draw_faction(faction: Dictionary, color: Color, origin: Vector2, cell_size: float) -> void:
     var active: Dictionary = state.selected_army(state.player)
@@ -248,3 +257,6 @@ func _draw_faction(faction: Dictionary, color: Color, origin: Vector2, cell_size
         _draw_marker(Marker.ARMY, badge, radius * 2.0)
         if selected and army == active:
             draw_arc(marker, cell_size * 0.42, 0, TAU, 24, Color("fff4c2"), 2.0, true)
+        if faction == state.factions[state.player] and army.heroes.any(func(hero: Dictionary) -> bool:
+                return not hero.get("level_options", []).is_empty()):
+            _draw_notice(marker + Vector2(0.35, -0.35) * cell_size, cell_size)

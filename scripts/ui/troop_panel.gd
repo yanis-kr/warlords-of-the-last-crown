@@ -128,6 +128,8 @@ func _refresh() -> void:
     ])
     if at_capital:
         lines.append("Garrison %d / %d leadership" % [Movement.leadership_used(garrison), capital.garrison_capacity])
+        if garrison.is_empty():
+            lines.append("No garrison will remain when this army leaves.")
     lines.append("")
     for troop: String in troops:
         var label := troop.capitalize()
