@@ -97,7 +97,7 @@ static func _engage_neighbor(game: GameState, from: Vector2i) -> bool:
 
 static func _movement_destination(game: GameState, army: Dictionary, visited: Dictionary) -> Vector2i:
     var destinations := game.reachable_tiles(game.player)
-    var goals := _visible_goals(game)
+    var goals := _scouted_goals(game)
     var from: Vector2i = army.tile
     var scout_radius := GameState.Heroes.highest(army.heroes, "scouting")
     var best := NO_TARGET
@@ -116,7 +116,7 @@ static func _movement_destination(game: GameState, army: Dictionary, visited: Di
             best = tile
     return best
 
-static func _visible_goals(game: GameState) -> Array[Dictionary]:
+static func _scouted_goals(game: GameState) -> Array[Dictionary]:
     var goals: Array[Dictionary] = []
     var faction_id := game.player
     var burial := game.revealed_burial_tile(faction_id)
@@ -131,16 +131,17 @@ static func _visible_goals(game: GameState) -> Array[Dictionary]:
         for enemy: Dictionary in game.factions[rival_id].armies.values():
             if game.tile_visibility(faction_id, enemy.tile) == Visibility.VISIBLE:
                 goals.append({"tile": enemy.tile, "priority": 11})
-    for tile: Vector2i in game.locations:
-        if game.tile_visibility(faction_id, tile) == Visibility.UNEXPLORED:
-            continue
-        var site: Dictionary = game.locations[tile]
-        if site.has("artifact"):
-            goals.append({"tile": tile, "priority": 14 if GameState.Artifacts.ITEMS[site.artifact].ultimate else 7})
-        elif site.get("fragment", false) and not game.has_fragment(faction_id, tile):
-            goals.append({"tile": tile, "priority": 10})
-        elif site.has("chest"):
-            goals.append({"tile": tile, "priority": 8})
+    var landmarks := game.scouted_landmarks(faction_id)
+    for tile: Vector2i in landmarks:
+        var marker: Dictionary = landmarks[tile]
+        match marker.kind:
+            GameState.Landmark.ARTIFACT:
+                goals.append({"tile": tile, "priority": 14 if marker.ultimate else 7})
+            GameState.Landmark.FRAGMENT:
+                if not game.has_fragment(faction_id, tile):
+                    goals.append({"tile": tile, "priority": 10})
+            GameState.Landmark.CHEST:
+                goals.append({"tile": tile, "priority": 8})
     return goals
 
 static func _scouting_value(game: GameState, tile: Vector2i, radius: int) -> int:

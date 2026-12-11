@@ -3,7 +3,9 @@ extends Control
 signal tile_pressed(tile: Vector2i)
 
 const Movement = preload("res://scripts/core/movement.gd")
-const Visibility = preload("res://scripts/core/game_state.gd").Visibility
+const GameState = preload("res://scripts/core/game_state.gd")
+const Visibility = GameState.Visibility
+const Landmark = GameState.Landmark
 const TERRAIN_COLORS := [
     Color("607844"), Color("ab8c62"), Color("315640"), Color("8a6b50"),
     Color("5b6250"), Color("b8c8c7"), Color("484e5b"), Color("324f72"),
@@ -91,19 +93,20 @@ func _draw() -> void:
         _draw_faction(state.factions[player], FACTION_COLORS[player - 1], origin, cell_size)
 
 func _draw_locations(origin: Vector2, cell_size: float) -> void:
-    for tile: Vector2i in state.locations:
+    var landmarks: Dictionary = state.scouted_landmarks(state.player)
+    for tile: Vector2i in landmarks:
         var visibility: int = state.tile_visibility(state.player, tile)
-        if visibility == Visibility.UNEXPLORED:
-            continue
+        var marker: Dictionary = landmarks[tile]
         var center := _tile_center(tile, origin, cell_size)
         var radius := cell_size * 0.22
-        var color := Color("dd895e") if state.locations[tile].guarded else Color("edca73")
-        if state.locations[tile].get("fragment", false):
-            color = Color("869c9c") if state.has_fragment(state.player, tile) else Color("88e5e4")
-        if state.locations[tile].has("improvement"):
-            color = Color("a4e984")
-        if state.locations[tile].has("artifact"):
-            color = Color("e6a5ec") if state.locations[tile].guarded else Color("dcc4ff")
+        var color := Color("dd895e") if marker.guarded else Color("edca73")
+        match marker.kind:
+            Landmark.FRAGMENT:
+                color = Color("869c9c") if state.has_fragment(state.player, tile) else Color("88e5e4")
+            Landmark.IMPROVEMENT:
+                color = Color("a4e984")
+            Landmark.ARTIFACT:
+                color = Color("e6a5ec") if marker.guarded else Color("dcc4ff")
         if visibility == Visibility.EXPLORED:
             color = color.darkened(0.45)
         draw_colored_polygon(PackedVector2Array([
@@ -161,11 +164,14 @@ func _draw_settlement(settlement: Dictionary, origin: Vector2, cell_size: float)
         return
     var center := _tile_center(settlement.tile, origin, cell_size)
     var half_square := Vector2.ONE * cell_size * 0.38
-    var owner_color: Color = Color("edca73") if settlement.owner == 0 else FACTION_COLORS[settlement.owner - 1]
+    var owner: int = state.scouted_settlement_owner(state.player, settlement)
+    var owner_color := Color("81909c")
+    if owner >= 0:
+        owner_color = Color("edca73") if owner == 0 else FACTION_COLORS[owner - 1]
     var outline := owner_color.darkened(0.5) if visibility == Visibility.EXPLORED else owner_color
     draw_rect(Rect2(center - half_square, half_square * 2.0), Color("25313b"))
     draw_rect(Rect2(center - half_square, half_square * 2.0), outline, false, 2.0)
-    if not state.settlement_notices(settlement).is_empty():
+    if visibility == Visibility.VISIBLE and not state.settlement_notices(settlement).is_empty():
         _draw_notice(center + Vector2(-0.35, -0.35) * cell_size, cell_size)
 
 func _draw_notice(center: Vector2, cell_size: float) -> void:
