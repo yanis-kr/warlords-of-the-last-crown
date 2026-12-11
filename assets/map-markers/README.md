@@ -1,0 +1,5 @@
+# Extra Small map markers
+
+The 128 × 128 transparent WebP contains four 64-pixel cells ordered army, capital, chest and Obelisk. OpenAI ImageGen produced the source artwork for [issue #119](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/119) with no references or third-party assets. The source is `exec-f6a194b9-c117-40ea-a039-b810dd5af5ea.png`. Each sprite was cropped, resampled and packed into the atlas. Faction frames and selection rings are drawn by the game.
+
+The prompt requested an original painterly medieval fantasy map sprite atlas with four isolated subjects on transparency. The subjects were two steel-helmeted soldiers behind a blue standard, an ivory three-tower castle keep, a closed amber wooden chest with iron bands and a gray-green Obelisk with a bright aqua glyph. It specified clear silhouettes at 20 pixels, a slight isometric angle and no labels or ground patches.
