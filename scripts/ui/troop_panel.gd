@@ -36,7 +36,7 @@ var level_up_button: Button
 func _ready() -> void:
     var box := VBoxContainer.new()
     box.custom_minimum_size.x = 300
-    box.add_theme_constant_override("separation", 8)
+    box.add_theme_constant_override("separation", 5)
     add_child(box)
     var heading := HBoxContainer.new()
     box.add_child(heading)
@@ -135,7 +135,7 @@ func _refresh() -> void:
     var selected: String = troop_option.get_selected_metadata() if troop_option.selected >= 0 else ""
     troop_option.clear()
     var lines := PackedStringArray()
-    summary_scroll.custom_minimum_size.y = 168 if at_capital else 96
+    summary_scroll.custom_minimum_size.y = 156 if at_capital else 96
     if at_capital:
         var occupation := " · Occupied" if Economy.is_occupied(capital) else ""
         lines.append("%s · %s · %s%s" % [
