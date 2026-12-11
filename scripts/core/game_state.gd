@@ -1151,15 +1151,15 @@ func _apply_equipment(hero: Dictionary, updated: Dictionary) -> void:
 
 func known_forge_tile(faction_id: int) -> Vector2i:
     var seen: bool = factions[faction_id].get("forge_seen", false)
-    if buried_relic_recovered and (seen or tile_visibility(faction_id, _scenario.BURIAL_TILE) == Visibility.VISIBLE):
-        return _scenario.BURIAL_TILE
+    if buried_relic_recovered and (seen or tile_visibility(faction_id, burial_tile) == Visibility.VISIBLE):
+        return burial_tile
     return Vector2i(-1, -1)
 
 func can_forge_crown(acting_player: int, hero_id: int, artifact_id: String) -> bool:
     if not buried_relic_recovered or not _scenario_relics.has(artifact_id):
         return false
     var hero := _selected_hero(acting_player, hero_id)
-    if hero.is_empty() or selected_army(acting_player).tile != _scenario.BURIAL_TILE:
+    if hero.is_empty() or selected_army(acting_player).tile != burial_tile:
         return false
     var carried: Array = hero.equipment.values() + hero.backpack
     return _scenario_relics.all(func(relic: String) -> bool: return carried.has(relic))
@@ -1495,5 +1495,5 @@ func _update_scouting(faction_id: int) -> void:
                     visible[tile] = true
     _visible[faction_id] = visible
     _explored[faction_id].merge(visible, true)
-    if buried_relic_recovered and visible.has(_scenario.BURIAL_TILE):
+    if buried_relic_recovered and visible.has(burial_tile):
         faction.forge_seen = true
