@@ -3,6 +3,7 @@ extends RefCounted
 const Movement = preload("res://scripts/core/movement.gd")
 const Production = preload("res://scripts/core/production.gd")
 const Heroes = preload("res://scripts/core/heroes.gd")
+const Artifacts = preload("res://scripts/core/artifacts.gd")
 const Terrain = Movement.Terrain
 
 const MAP_SIZE := Vector2i(24, 24)
@@ -52,6 +53,14 @@ static func create_factions() -> Dictionary:
 
 static func create_locations() -> Dictionary:
     var sites := {
+        Vector2i(2, 2): _artifact(Artifacts.IRON_HELM),
+        Vector2i(21, 21): _artifact("steel_blade"),
+        Vector2i(7, 3): _artifact("guard_shield"),
+        Vector2i(16, 20): _artifact("marching_boots"),
+        Vector2i(5, 7): _artifact("scout_amulet"),
+        Vector2i(18, 16): _artifact("merchant_ring"),
+        Vector2i(8, 10): _artifact(Artifacts.SWORD, {"spearmen": 10, "archers": 8}),
+        Vector2i(15, 13): _artifact(Artifacts.RING, {"spearmen": 10, "archers": 8}),
         Vector2i(8, 7): _chest("Small"),
         Vector2i(15, 16): _chest("Small"),
         Vector2i(3, 8): _chest("Small"),
@@ -87,6 +96,10 @@ static func create_locations() -> Dictionary:
                 encounter.join_offer = "paid"
             sites[position] = encounter
     return sites
+
+static func _artifact(artifact_id: String, guards := {}) -> Dictionary:
+    return {"name": Artifacts.ITEMS[artifact_id].name, "artifact": artifact_id,
+        "guarded": not guards.is_empty(), "guardians": guards}
 
 static func _neutral_recruitment(display_name: String, troop: String, guards: int,
         initial_stock: int, cycle_days: int) -> Dictionary:

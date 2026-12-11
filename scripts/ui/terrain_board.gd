@@ -79,6 +79,8 @@ func _draw_locations(origin: Vector2, cell_size: float) -> void:
             color = Color("869c9c") if state.has_fragment(state.player, tile) else Color("88e5e4")
         if state.locations[tile].has("improvement"):
             color = Color("a4e984")
+        if state.locations[tile].has("artifact"):
+            color = Color("e6a5ec") if state.locations[tile].guarded else Color("dcc4ff")
         if visibility == Visibility.EXPLORED:
             color = color.darkened(0.45)
         draw_colored_polygon(PackedVector2Array([
