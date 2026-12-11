@@ -8,6 +8,7 @@ const Construction = preload("res://scripts/core/construction.gd")
 const Economy = preload("res://scripts/core/economy.gd")
 const Heroes = preload("res://scripts/core/heroes.gd")
 const Tavern = preload("res://scripts/core/tavern.gd")
+const Artifacts = preload("res://scripts/core/artifacts.gd")
 const TileAccess = Movement.TileAccess
 
 enum Visibility { UNEXPLORED, EXPLORED, VISIBLE }
@@ -15,6 +16,8 @@ enum ChestReward { GOLD, EXPERIENCE }
 
 const MAX_HEROES := 3
 const FRAGMENT_XP := 100
+const BURIED_RELIC_XP := 300
+enum ExcavationResult { NONE, EMPTY, INTERRUPTED, RECOVERED }
 
 var map_size := Scenario.MAP_SIZE
 var terrain: Dictionary
@@ -23,6 +26,8 @@ var factions: Dictionary
 var player: int
 var day: int
 var battle_count: int
+var buried_relic_recovered: bool
+var excavation_result := ExcavationResult.NONE
 var match_seed: int
 var _first_player: int
 var _visible: Dictionary
@@ -49,6 +54,7 @@ func end_turn(acting_player: int) -> bool:
         army.movement_spent = Vector2i(0, 1)
     for capital in capitals:
         capital.garrison_fatigue.clear()
+    _resolve_excavations()
     if day >= factions[player].tavern.refresh_day:
         _refresh_candidates(player)
     return true
@@ -75,6 +81,8 @@ func reset(first_player: int) -> void:
     player = _first_player
     day = 1
     battle_count = 0
+    buried_relic_recovered = false
+    excavation_result = ExcavationResult.NONE
     _visible = {}
     _explored = {1: {}, 2: {}}
     _selected_armies = {1: 1, 2: 2}
@@ -82,6 +90,7 @@ func reset(first_player: int) -> void:
     _next_hero_id = 3
     for faction_id: int in factions:
         factions[faction_id].fragments = {}
+        factions[faction_id].excavations = {}
         factions[faction_id].tavern = {"generation": 0, "last_recruit_day": 0, "previously_recruited": false}
         _refresh_candidates(faction_id)
         _update_scouting(faction_id)
@@ -755,9 +764,46 @@ func fragment_count(faction_id: int) -> int:
     return factions[faction_id].fragments.size()
 
 func revealed_burial_tile(faction_id: int) -> Vector2i:
-    if fragment_count(faction_id) == Scenario.FRAGMENT_SITES.size():
+    if not buried_relic_recovered and fragment_count(faction_id) == Scenario.FRAGMENT_SITES.size():
         return Scenario.BURIAL_TILE
     return Vector2i(-1, -1)
+
+func can_excavate(acting_player: int) -> bool:
+    if acting_player != player:
+        return false
+    var army := selected_army(player)
+    return not army.is_empty() and army.movement_spent.x == 0 \
+        and Movement.is_ground_passable(terrain, army.tile)
+
+func start_excavation(acting_player: int, hero_id: int) -> bool:
+    if not can_excavate(acting_player):
+        return false
+    var army := selected_army(player)
+    if not army.heroes.any(func(hero: Dictionary) -> bool: return hero.id == hero_id):
+        return false
+    factions[player].excavations[_selected_armies[player]] = {"hero": hero_id, "tile": army.tile}
+    army.movement_spent = Vector2i(1, 1)
+    return true
+
+func _resolve_excavations() -> void:
+    excavation_result = ExcavationResult.NONE
+    var faction: Dictionary = factions[player]
+    for army_id: int in faction.excavations:
+        var dig: Dictionary = faction.excavations[army_id]
+        var army: Dictionary = faction.armies.get(army_id, {})
+        var heroes: Array = army.get("heroes", [])
+        var hero_index := heroes.find_custom(func(hero: Dictionary) -> bool: return hero.id == dig.hero)
+        if hero_index == -1 or army.tile != dig.tile:
+            excavation_result = maxi(excavation_result, ExcavationResult.INTERRUPTED)
+        elif buried_relic_recovered or dig.tile != Scenario.BURIAL_TILE:
+            excavation_result = maxi(excavation_result, ExcavationResult.EMPTY)
+        else:
+            var hero: Dictionary = heroes[hero_index]
+            Artifacts.receive(hero, Artifacts.HELM)
+            hero.experience = hero.get("experience", 0) + BURIED_RELIC_XP
+            buried_relic_recovered = true
+            excavation_result = ExcavationResult.RECOVERED
+    faction.excavations.clear()
 
 func has_fragment(faction_id: int, tile: Vector2i) -> bool:
     return factions[faction_id].fragments.has(tile)

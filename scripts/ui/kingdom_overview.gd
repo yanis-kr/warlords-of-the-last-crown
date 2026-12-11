@@ -10,6 +10,7 @@ const Construction = preload("res://scripts/core/construction.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const Economy = preload("res://scripts/core/economy.gd")
 const Production = preload("res://scripts/core/production.gd")
+const Artifacts = preload("res://scripts/core/artifacts.gd")
 
 enum Tab { RECRUITMENT, SETTLEMENTS, HEROES }
 
@@ -172,6 +173,10 @@ func _show_heroes(armies: Dictionary) -> void:
             lines.append("%s · %s · Level %d · Hero %d · %d XP" % [
                 hero.name, hero.class, hero.level, hero.id, hero.get("experience", 0),
             ])
+            for artifact_id: String in hero.get("equipment", {}).values():
+                lines.append("  Equipped: %s" % Artifacts.ITEMS[artifact_id].name)
+            for artifact_id: String in hero.get("backpack", []):
+                lines.append("  Backpack: %s" % Artifacts.ITEMS[artifact_id].name)
         lines.append("")
         mobile = mobile or state.army_can_move(state.player, army_id)
     next_army.disabled = not mobile
