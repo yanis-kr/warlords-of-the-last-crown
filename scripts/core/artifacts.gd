@@ -1,9 +1,11 @@
 extends RefCounted
 
 const HELM := "helm_of_sovereignty"
+const IRON_HELM := "iron_helm"
 
 const ITEMS := {
     HELM: {"name": "Helm of Sovereignty", "slot": "helmet", "ultimate": true},
+    IRON_HELM: {"name": "Iron Helm", "slot": "helmet", "ultimate": false},
 }
 
 static func receive(hero: Dictionary, artifact_id: String) -> void:
@@ -17,6 +19,36 @@ static func receive(hero: Dictionary, artifact_id: String) -> void:
         equipped[item.slot] = artifact_id
     else:
         hero.backpack.append(artifact_id)
+
+static func equip(hero: Dictionary, artifact_id: String) -> bool:
+    var index: int = hero.backpack.find(artifact_id)
+    if index == -1:
+        return false
+    hero.backpack.remove_at(index)
+    var slot: String = ITEMS[artifact_id].slot
+    if hero.equipment.has(slot):
+        hero.backpack.append(hero.equipment[slot])
+    hero.equipment[slot] = artifact_id
+    return true
+
+static func unequip(hero: Dictionary, artifact_id: String) -> bool:
+    var slot: String = ITEMS[artifact_id].slot
+    if hero.equipment.get(slot) != artifact_id:
+        return false
+    hero.equipment.erase(slot)
+    hero.backpack.append(artifact_id)
+    return true
+
+static func transfer(source: Dictionary, recipient: Dictionary, artifact_id: String) -> bool:
+    var slot: String = ITEMS[artifact_id].slot
+    if source.equipment.get(slot) == artifact_id:
+        source.equipment.erase(slot)
+    elif source.backpack.has(artifact_id):
+        source.backpack.erase(artifact_id)
+    else:
+        return false
+    receive(recipient, artifact_id)
+    return true
 
 static func fallen_items(before: Array, survivors: Array) -> Array[String]:
     var living_ids := {}

@@ -11,6 +11,7 @@ const RecruitmentPanel = preload("res://scripts/ui/recruitment_panel.gd")
 const ConstructionPanel = preload("res://scripts/ui/construction_panel.gd")
 const KingdomOverview = preload("res://scripts/ui/kingdom_overview.gd")
 const TavernPanel = preload("res://scripts/ui/tavern_panel.gd")
+const ArtifactPanel = preload("res://scripts/ui/artifact_panel.gd")
 enum Formation { NONE, MERGE, SPLIT }
 const DIRECTIONS := [
     Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1),
@@ -48,6 +49,7 @@ var battle_report: BattleReport
 var recruitment_panel: RecruitmentPanel
 var construction_panel: ConstructionPanel
 var tavern_panel: TavernPanel
+var artifact_panel: ArtifactPanel
 var kingdom_overview: KingdomOverview
 var kingdom_button: Button
 var kingdom_detail := false
@@ -197,6 +199,7 @@ func _ready() -> void:
     troop_panel.recruitment_requested.connect(_open_recruitment)
     troop_panel.construction_requested.connect(_open_construction)
     troop_panel.tavern_requested.connect(_open_tavern)
+    troop_panel.artifacts_requested.connect(_open_artifacts)
     layout.add_child(troop_panel)
     troop_panel.hide()
     split_panel = ArmySplitPanel.new()
@@ -234,6 +237,11 @@ func _ready() -> void:
     tavern_panel.finished.connect(_close_tavern)
     layout.add_child(tavern_panel)
     tavern_panel.hide()
+    artifact_panel = ArtifactPanel.new()
+    artifact_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    artifact_panel.finished.connect(_close_artifacts)
+    layout.add_child(artifact_panel)
+    artifact_panel.hide()
     var version = Label.new()
     version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     version.text = "Version 0.1.0 · " + _build_commit()
@@ -381,6 +389,14 @@ func _close_construction() -> void:
     construction_panel.hide()
     _return_from_settlement()
 
+func _open_artifacts() -> void:
+    troop_panel.hide()
+    artifact_panel.open(state)
+
+func _close_artifacts() -> void:
+    artifact_panel.hide()
+    troop_panel.open(state)
+
 func _open_tavern() -> void:
     var capital: Dictionary = state.managed_capital(state.player)
     if capital.is_empty():
@@ -475,7 +491,8 @@ func _build_commit() -> String:
     return "local build"
 
 func _end_turn() -> void:
-    if handoff.visible or battle_report.visible or chest_panel.visible or excavation_panel.visible:
+    if handoff.visible or battle_report.visible or chest_panel.visible or excavation_panel.visible \
+            or artifact_panel.visible:
         return
     state.end_turn(state.player)
     board_and_controls.hide()

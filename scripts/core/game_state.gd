@@ -660,6 +660,31 @@ func _remove_troops(troops: Dictionary, troop: String, quantity: int) -> void:
     else:
         troops[troop] = remaining
 
+func _selected_hero(acting_player: int, hero_id: int) -> Dictionary:
+    if acting_player == player:
+        for hero: Dictionary in selected_army(player).get("heroes", []):
+            if hero.id == hero_id:
+                return hero
+    return {}
+
+func equip_artifact(acting_player: int, hero_id: int, artifact_id: String, equipped: bool) -> bool:
+    if not Artifacts.ITEMS.has(artifact_id):
+        return false
+    var hero := _selected_hero(acting_player, hero_id)
+    if hero.is_empty():
+        return false
+    if equipped:
+        return Artifacts.equip(hero, artifact_id)
+    return Artifacts.unequip(hero, artifact_id)
+
+func exchange_artifact(acting_player: int, from_id: int, to_id: int, artifact_id: String) -> bool:
+    if from_id == to_id or not Artifacts.ITEMS.has(artifact_id):
+        return false
+    var source := _selected_hero(acting_player, from_id)
+    var recipient := _selected_hero(acting_player, to_id)
+    return not source.is_empty() and not recipient.is_empty() \
+        and Artifacts.transfer(source, recipient, artifact_id)
+
 func chest_rewards(acting_player: int) -> Dictionary:
     if acting_player != player:
         return {}
