@@ -25,6 +25,7 @@ func _initialize() -> void:
     call_deferred("_run_tests")
 
 func _run_tests() -> void:
+    preload("res://tests/tutorial_acceptance.gd").run(check)
     _test_turn_order(1)
     _test_turn_order(2)
     _test_ground_routing()
@@ -33,6 +34,7 @@ func _run_tests() -> void:
     _test_visibility_and_routes()
     _test_flying()
     _test_interactive_stops()
+    _test_scouted_landmark_memory()
     _test_treasure_chests()
     _test_map_fragments()
     _test_excavation(1)
@@ -46,6 +48,8 @@ func _run_tests() -> void:
     _test_neutral_encounters()
     _test_neutral_recruitment(1)
     _test_neutral_recruitment(2)
+    _test_small_camp_recruitment()
+    _test_troop_origins()
     _test_neutral_offers()
     _test_capital_transfers()
     _test_disbanding()
@@ -63,6 +67,7 @@ func _run_tests() -> void:
     _test_campaign_victories()
     _test_campaign_draw()
     _test_saved_turns()
+    _test_military_completion_days()
     _test_saved_combat()
     _test_computer_opponent()
     _test_save_errors()
@@ -77,10 +82,14 @@ func _run_tests() -> void:
     _test_daily_income_and_occupation()
     _test_tavern_recruitment()
     await _test_main_scene()
+    await _test_tutorial_menu()
+    await _test_tutorial_forge_scene()
     await _test_formation_scene()
     await _test_field_battle_scene()
     await _test_capital_capture_scene()
     await _test_recruitment_scene()
+    await _test_recruitment_capacity_warnings()
+    await _test_local_settlement_details()
     await _test_construction_scene()
     await _test_kingdom_overview()
     await _test_kingdom_recruitment_filters()
@@ -325,6 +334,66 @@ func _test_interactive_stops() -> void:
     check(game.preview_route(1, chest).get("path", []).back() == chest
         and game.follow_route(1, chest) == chest, "an explored chest is a legal route endpoint")
 
+func _test_scouted_landmark_memory() -> void:
+    var game := GameState.new()
+    var human := game.selected_army(1)
+    var chest := Vector2i(8, 4)
+    var hamlet_tile := Vector2i(7, 5)
+    var hamlet := preload("res://scripts/core/settlement.gd").create(hamlet_tile, "Orc", 0, {})
+    game.hamlets[hamlet_tile] = hamlet
+    game.locations[chest] = {"name": "Roadside Chest", "guarded": false, "chest": {"gold": 150, "xp": 100}}
+    human.tile = Vector2i(6, 4)
+    game._update_scouting(1)
+    check(game.scouted_landmarks(1)[chest].kind == GameState.Landmark.CHEST
+        and not game.scouted_landmarks(2).has(chest) and game.scouted_settlement_owner(1, hamlet) == 0,
+        "scouting reports only the faction's observed chest and neutral ownership")
+    human.tile = Vector2i(2, 4)
+    game._update_scouting(1)
+    var preview := game.preview_route(1, chest)
+    check(not preview.is_empty() and game.tile_visibility(1, chest) == Visibility.EXPLORED,
+        "a previously scouted chest stays a legal destination beyond current sight")
+
+    game.end_turn(1)
+    var orc := game.selected_army(2)
+    orc.tile = chest
+    game._update_scouting(2)
+    check(game.claim_chest(2, GameState.ChestReward.GOLD), "the other faction can collect the out-of-sight chest")
+    orc.tile = Vector2i(7, 4)
+    game._update_scouting(2)
+    check(game.attack_settlement(2, hamlet_tile).get("captured", false)
+        and game.end_turn(2), "the other faction can capture the out-of-sight hamlet")
+    check(game.scouted_landmarks(1).has(chest) and not game.scouted_landmarks(2).has(chest)
+        and game.scouted_settlement_owner(1, hamlet) == 0 and game.scouted_settlement_owner(2, hamlet) == 2
+        and preview.path == game.preview_route(1, chest).path,
+        "hidden loot and capture do not update a rival's map markers or route preview")
+    check(ComputerOpponent._scouted_goals(game).any(func(goal: Dictionary) -> bool: return goal.tile == chest),
+        "the computer can plan toward a chest it has seen without learning about a hidden collection")
+    var save_path := "user://scouting-%d.save" % Time.get_ticks_usec()
+    check(CampaignSave.write(game, false, save_path) == OK, "a campaign with landmark observations can be saved")
+    var save := CampaignSave.read(save_path)
+    DirAccess.remove_absolute(save_path)
+    if save.error != OK:
+        check(false, "landmark observations can be read back")
+        return
+    var restored: GameState = save.state
+    check(restored.scouted_landmarks(1) == game.scouted_landmarks(1)
+        and restored.scouted_settlement_owner(1, restored.hamlets[hamlet_tile]) == 0,
+        "save/resume restores each faction's last-seen landmarks and owners")
+    var restored_human := restored.selected_army(1)
+    restored_human.tile = Vector2i(6, 4)
+    restored._update_scouting(1)
+    check(not restored.scouted_landmarks(1).has(chest)
+        and restored.scouted_settlement_owner(1, restored.hamlets[hamlet_tile]) == 2,
+        "re-scouting removes the collected landmark and updates the settlement owner")
+    check(not ComputerOpponent._scouted_goals(restored).any(func(goal: Dictionary) -> bool: return goal.tile == chest),
+        "the computer drops the old chest target once it can see the tile is empty")
+    var legacy := game.snapshot()
+    legacy.factions[1].erase("scouted_landmarks")
+    legacy.factions[1].erase("scouted_owners")
+    check(restored.restore_snapshot(legacy) and not restored.scouted_landmarks(1).has(chest)
+        and restored.scouted_settlement_owner(1, restored.hamlets[hamlet_tile]) == -1,
+        "a legacy save leaves historical observations unspecified until tiles are re-scouted")
+
 func _test_treasure_chests() -> void:
     var game = GameState.new()
     var counts := {}
@@ -438,7 +507,7 @@ func _test_map_fragments() -> void:
 
 func _test_treasure_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     instance._on_tile_pressed(Vector2i(4, 4))
     instance._step_direction(Vector2i.RIGHT)
@@ -460,7 +529,7 @@ func _test_treasure_scene() -> void:
 
 func _test_fragment_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var tile: Vector2i = Scenario.FRAGMENT_SITES.front()
     var human: Dictionary = instance.state.selected_army(1)
@@ -648,7 +717,7 @@ func _test_artifact_equipment() -> void:
 
 func _test_artifact_equipment_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var army: Dictionary = instance.state.selected_army(1)
     var companion := GameState.Heroes.create(3, "Ranger", "Lysa")
@@ -773,7 +842,7 @@ func _test_artifact_bonuses() -> void:
 
 func _test_artifact_collection_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var army: Dictionary = instance.state.selected_army(1)
     army.tile = Vector2i(2, 3)
@@ -840,7 +909,7 @@ func _test_improvement_sites() -> void:
 
 func _test_improvement_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var army: Dictionary = instance.state.selected_army(1)
     army.tile = Vector2i(10, 3)
@@ -903,7 +972,7 @@ func _test_neutral_encounters() -> void:
 
 func _test_neutral_battle_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var tile := Vector2i(5, 4)
     instance.state.locations[tile] = {"name": "Road Guardians", "guarded": true,
@@ -983,9 +1052,147 @@ func _test_neutral_recruitment(first: int) -> void:
     check(eagle_stock.reserve == 4 and dragon_stock.reserve == 1,
         "both shared reserves stop accumulating at their own caps")
 
+func _test_small_camp_recruitment() -> void:
+    var game := GameState.new(1, 42, GameState.SMALL)
+    var camp := Vector2i(8, 14)
+    var forest := game.map_size - Vector2i.ONE - camp
+    var stock: Dictionary = game.locations[camp].production
+    var army := game.selected_army(1)
+    army.tile = camp
+    check(game.recruitment_stock(1, camp).is_empty() and not game.recruit_troops(1, camp, "archers", 1, true),
+        "camp guardians prevent purchases from all advertised troop reserves")
+    army.tile = camp + Vector2i.LEFT
+    army.heroes[0].attack = 100
+    game._update_scouting(1)
+    check(game.neutral_offer(1, camp).is_empty()
+        and game.attack_neutral(1, camp).get("outcome", -1) == Battle.Outcome.ATTACKER_WINS
+        and game.recruitment_stock(1, camp) == stock,
+        "defeating the Mercenary Camp unlocks all three troop types without a surrender offer")
+    army.troops.clear()
+    var before: int = game.factions[1].gold
+    check(game.recruit_troops(1, camp, "spearmen", 1, true)
+        and game.recruit_troops(1, camp, "archers", 1, true)
+        and game.recruit_troops(1, camp, "cavalry", 1, true)
+        and game.factions[1].gold == before - 95 and army.troops == {"spearmen": 1, "archers": 1, "cavalry": 1},
+        "the camp charges standard tier prices and applies the same army recruitment rules")
+    army.tile = game.factions[1].capital.tile
+    game.selected_army(2).tile = camp
+    check(game.end_turn(1) and game.recruitment_stock(2, camp).archers.reserve == 7
+        and game.recruit_troops(2, camp, "archers", 1, true)
+        and stock.archers == {"reserve": 6, "days_remaining": 5}
+        and game.locations[forest].production.archers.reserve == 8,
+        "both factions draw from the same camp while the other camp has separate stock")
+    var path := "user://neutral-camp-%d.save" % Time.get_ticks_usec()
+    check(CampaignSave.write(game, false, path) == OK, "a partially depleted camp can be saved")
+    var save := CampaignSave.read(path)
+    DirAccess.remove_absolute(path)
+    check(save.error == OK and save.state.locations[camp] == game.locations[camp],
+        "a cleared camp resumes with its shared reserves and current countdowns")
+    _advance_to_day(game, 6)
+    check(stock.archers == {"reserve": 14, "days_remaining": 5}
+        and stock.spearmen.reserve == 31 and stock.cavalry.reserve == 7
+        and game.locations[forest].production.archers.reserve == 16,
+        "one five-day cycle refills all lines using individual caps and each camp's own reserves")
+    var roost := Vector2i(12, 26)
+    army.tile = roost + Vector2i.LEFT
+    army.troops = {"archers": 20}
+    game._update_scouting(1)
+    check(game.neutral_offer(1, roost).is_empty()
+        and game.attack_neutral(1, roost).get("outcome", -1) == Battle.Outcome.ATTACKER_WINS,
+        "Wyvern guardians must be defeated and never offer to join")
+    army.troops.clear()
+    game.factions[1].gold = 200
+    check(game.recruit_troops(1, roost, "giant_eagles", 1, true) and game.factions[1].gold == 0
+        and game.army_origins(army).giant_eagles == {"Orc": 1}
+        and Movement.can_fly(army.troops) and game.locations[roost].production.giant_eagles.reserve == 3,
+        "a Wyvern costs 200 gold and flies under the same movement rules as a Giant Eagle")
+
+func _test_troop_origins() -> void:
+    var game := GameState.new(1, 42, GameState.SMALL)
+    var army := game.selected_army(1)
+    var annex: Dictionary = game.factions[2].capital
+    check(game.army_origins(army).spearmen == {"Human": 8}
+        and game.garrison_origins(annex).spearmen == {"Orc": 10},
+        "scenario forces start with the actual civilization of their troops")
+    annex.owner = 1
+    army.tile = annex.tile
+    check(game.recruit_troops(1, annex.tile, "spearmen", 4, true)
+        and game.army_origins(army).spearmen == {"Human": 8, "Orc": 4},
+        "a visiting army recruits the captured settlement's original civilization")
+    army.movement_spent = Vector2i(1, 2)
+    check(game.transfer_at_capital(1, "spearmen", 6, false)
+        and game.garrison_origins(annex).spearmen == {"Human": 4, "Orc": 12}
+        and game.army_origins(army).spearmen == {"Human": 4, "Orc": 2},
+        "depositing mixed troops carries proportional origin counts into the garrison")
+    check(game.transfer_at_capital(1, "spearmen", 6, true)
+        and game.garrison_origins(annex).spearmen == {"Human": 2, "Orc": 8}
+        and game.army_origins(army).spearmen == {"Human": 6, "Orc": 6}
+        and army.movement_spent == Vector2i(1, 2),
+        "withdrawing troops preserves both provenance and movement already spent")
+    var legacy := game.snapshot()
+    legacy.factions[1].armies[1].erase("troop_origins")
+    legacy.factions[2].capital.erase("garrison_origins")
+    var restored := GameState.new()
+    check(restored.restore_snapshot(legacy)
+        and restored.army_origins(restored.selected_army(1)).spearmen == {"Unknown": 12}
+        and restored.garrison_origins(restored.factions[2].capital).spearmen == {"Unknown": 10},
+        "legacy saves preserve unit counts without inferring origin from an owner")
+    var path := "user://troop-roster-%d.save" % Time.get_ticks_usec()
+    check(CampaignSave.write(game, false, path) == OK, "mixed army and garrison can be saved")
+    var saved := CampaignSave.read(path)
+    DirAccess.remove_absolute(path)
+    check(saved.error == OK and saved.state.snapshot() == game.snapshot(),
+        "a binary save preserves mixed rosters and fatigue")
+
+    var contest := GameState.new(1, 94)
+    var attackers := contest.selected_army(1)
+    var defenders := contest.selected_army(2)
+    defenders.tile = Vector2i(5, 4)
+    attackers.troops = {"spearmen": 24, "archers": 14}
+    attackers.troop_origins = {"spearmen": {"Human": 16, "Orc": 8}, "archers": {"Human": 14}}
+    contest._update_scouting(1)
+    var before_battle := contest.snapshot()
+    var battle := contest.attack_army(1, defenders.tile)
+    var surviving: int = battle.attacker.troops.get("spearmen", 0)
+    var cohorts: Dictionary = battle.attacker.troop_origins.get("spearmen", {})
+    check(surviving > 0 and surviving < 24 and cohorts.get("Human", 0) + cohorts.get("Orc", 0) == surviving
+        and absi(cohorts.get("Human", 0) * 3 - surviving * 2) <= 1,
+        "ordinary battle losses are apportioned to same-tier cohorts without changing total survivors")
+    check(restored.restore_snapshot(before_battle)
+        and restored.attack_army(1, Vector2i(5, 4)) == battle and restored.snapshot() == contest.snapshot(),
+        "restoring a battle preserves mixed casualties and the resulting roster deterministically")
+    var playback := preload("res://scripts/ui/battle_report.gd").new()
+    root.add_child(playback)
+    playback.open(battle, "Human", "Orc")
+    playback._set_speed(3)
+    check(playback.columns[0].text.contains("Spearmen · %d of 16" % cohorts.get("Human", 0))
+        and playback.columns[0].text.contains("Orc Spearmen · %d of 8" % cohorts.get("Orc", 0)),
+        "the final combat report shows remaining troops separately by original civilization")
+    playback.free()
+    var roster = GameState.TroopRoster
+    check(roster.stationed_survivors({"Orc": 1}, {"Human": 1}, {"Orc": 1}, 1).is_empty()
+        and roster.stationed_survivors({"Human": 2, "Orc": 1}, {"Human": 2}, {"Human": 2, "Orc": 2}, 1) == {"Human": 1},
+        "settlement defense keeps survivors in their original garrison or visiting army")
+
+    var formation_game := GameState.new()
+    var formation_army := formation_game.selected_army(1)
+    formation_army.heroes.append(GameState.Heroes.create(3, "Ranger", "Scout"))
+    formation_army.troops = {"spearmen": 12}
+    formation_army.troop_origins = {"spearmen": {"Human": 8, "Orc": 4}}
+    var destination := Vector2i(5, 4)
+    check(formation_game.split_army(1, 3, {"spearmen": 6}, destination)
+        and formation_game.army_origins(formation_army).spearmen == {"Human": 4, "Orc": 2},
+        "splitting a mixed army partitions its existing origin counts")
+    var split_id := formation_game.army_id_at(1, destination)
+    check(formation_game.merge_with_army(1, split_id)
+        and formation_game.army_origins(formation_game.selected_army(1)).spearmen == {"Human": 8, "Orc": 4}
+        and formation_game.disband_troops(1, "spearmen", 3)
+        and formation_game.army_origins(formation_game.selected_army(1)).spearmen == {"Human": 6, "Orc": 3},
+        "merging restores exact origin counts and disbanding removes the selected proportion without duplication")
+
 func _test_neutral_recruitment_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var tile := Vector2i(17, 6)
     var army: Dictionary = instance.state.selected_army(1)
@@ -1006,6 +1213,31 @@ func _test_neutral_recruitment_scene() -> void:
         and panel.to_army.disabled, "Max buys the shared stock and disables further recruitment")
     panel.finished.emit()
     check(instance.board_and_controls.visible and not panel.visible, "exiting neutral recruitment returns to the map")
+    instance.state.reset(1, GameState.SMALL)
+    var forest: Vector2i = instance.state.map_size - Vector2i.ONE - Vector2i(8, 14)
+    instance.state.locations[forest].guarded = false
+    instance.state.selected_army(1).tile = forest
+    instance._refresh()
+    instance.neutral_recruit_button.pressed.emit()
+    check(panel.visible and panel.troop_option.get_item_text(0) == "Orc Spearmen"
+        and panel.troop_option.get_item_text(1) == "Goblin Archers" and panel.troop_option.get_item_text(2) == "Wolf Riders",
+        "the Forest Encampment displays its Orc troop names in the recruitment panel")
+    panel.troop_option.select(1)
+    panel.troop_option.item_selected.emit(1)
+    var goblin: AtlasTexture = panel.troop_portrait.texture
+    check(goblin.region.position == goblin.region.size * Vector2(2, 1)
+        and panel.capacity.visible and not panel.capacity.text.contains("Garrison"),
+        "selecting Goblin Archers shows their portrait and only the legal army destination")
+    panel.finished.emit()
+    var roost := Vector2i(12, 26)
+    instance.state.locations[roost].guarded = false
+    instance.state.selected_army(1).tile = roost
+    instance._refresh()
+    instance.neutral_recruit_button.pressed.emit()
+    var wyvern: AtlasTexture = panel.troop_portrait.texture
+    check(panel.visible and panel.troop_option.get_item_text(0) == "Wyverns"
+        and wyvern.region.position == wyvern.region.size * Vector2(0, 2),
+        "the Wyvern Roost displays the Orc flying troop name and portrait")
     instance.queue_free()
     await process_frame
 
@@ -1051,7 +1283,7 @@ func _test_neutral_offers() -> void:
 
 func _test_neutral_offer_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var tile := Vector2i(20, 5)
     var army: Dictionary = instance.state.selected_army(1)
@@ -1075,7 +1307,7 @@ func _test_neutral_offer_scene() -> void:
 
 func _test_excavation_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var army: Dictionary = instance.state.selected_army(1)
     army.tile = Scenario.BURIAL_TILE
@@ -1158,6 +1390,11 @@ func _test_capital_transfers() -> void:
         and game.movement_left(1) == 34 and game.transfer_at_capital(1, "spearmen", 8, true)
         and game.movement_left(1) == 23, "rounded display does not change exact movement carryover")
 
+func _mount_campaign_fixture(instance) -> void:
+    root.add_child(instance)
+    if instance.reward_panel.visible:
+        instance._close_reward()
+
 func _new_main_scene():
     var instance = load("res://scenes/main.tscn").instantiate()
     instance.campaign_path = "user://test-main-%d.save" % Time.get_ticks_usec()
@@ -1170,7 +1407,7 @@ func _test_main_scene() -> void:
         return
     var instance = scene.instantiate()
     instance.campaign_path = "user://test-main-%d.save" % Time.get_ticks_usec()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var end_button: Button = instance.find_child("EndTurn", true, false)
     check(instance.player_label.text == "Player 1 · Human" and instance.day_label.text == "Day 1",
@@ -1355,7 +1592,7 @@ func _test_garrison_relay() -> void:
 
 func _test_formation_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var game = instance.state
     var ally_tile := Vector2i(5, 4)
@@ -1646,6 +1883,7 @@ func _test_grand_guardian() -> void:
     attacker.heroes[0].class = "Warden"
     attacker.heroes[0].level = 20
     attacker.troops = {"spearmen": 16, "archers": 16}
+    attacker.troop_origins = {"spearmen": {"Human": 8, "Orc": 8}, "archers": {"Human": 8, "Orc": 8}}
     defender.troops = {"spearmen": 14, "archers": 8}
     var expected := Battle.resolve(attacker, defender, 42)
     var lost := 0
@@ -1662,6 +1900,13 @@ func _test_grand_guardian() -> void:
     check(lost >= 5 and actual.outcome == Battle.Outcome.ATTACKER_WINS and saved == lost / 5
         and actual.rounds == expected.rounds,
         "Grand Guardian saves one ordinary troop per five losses after the original battle rounds")
+    var proportional := true
+    for troop: String in actual.attacker.troops:
+        var cohort: Dictionary = actual.attacker.troop_origins[troop]
+        var human: int = cohort.get("Human", 0)
+        var orc: int = cohort.get("Orc", 0)
+        proportional = proportional and human + orc == actual.attacker.troops[troop] and absi(human - orc) <= 1
+    check(proportional, "Warden recovery preserves the proportion and total of each surviving same-tier roster")
     check(Battle.save_casualties({"troops": {"spearmen": 4, "archers": 1}}, {"troops": {}, "heroes": []}).is_empty(),
         "a fallen Warden cannot save troops for a surviving garrison")
     var victor := {"troops": {}, "heroes": [GameState.Heroes.create(4, "Warden", "Iona")]}
@@ -1746,7 +1991,7 @@ func _test_repeat_resurrection_rewards() -> void:
 
 func _test_resurrection_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var game: GameState = instance.state
     var army := game.selected_army(1)
@@ -1903,7 +2148,7 @@ func _test_campaign_victory_scene() -> void:
     var tile := Vector2i(5, 4)
     instance.state = _field_battle_fixture(42, tile)
     instance.state.factions[2].capital.owner = 1
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     check(instance.victory_progress_label.text.contains("0 / 3")
         and instance.victory_progress_label.text.contains("Rivals 1"),
@@ -1956,7 +2201,7 @@ func _test_campaign_draw() -> void:
 func _test_campaign_draw_scene() -> void:
     var instance = _new_main_scene()
     instance.state = _mutual_campaign_fixture()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     instance._on_tile_pressed(Vector2i(4, 4))
     instance._on_tile_pressed(Vector2i(5, 4))
@@ -2016,12 +2261,47 @@ func _test_saved_turns() -> void:
         and resumed.active_hero_count(2) == 2
         and completed.production.spearmen == {"reserve": 19, "days_remaining": 5},
         "occupation lifts and saved construction, recruitment, production and excavation each process once")
+    check(resumed.military_completion_day(completed, "Archery Range") == 3,
+        "the recorded completion day reflects the actual turn after occupation")
     _advance_to_day(game, 8)
     _advance_to_day(resumed, 8)
     check(resumed.snapshot() == game.snapshot()
         and resumed.factions[2].tavern.generation > previous.factions[2].tavern.generation,
         "future Tavern refreshes and production remain identical after resuming")
     DirAccess.remove_absolute(path)
+
+func _test_military_completion_days() -> void:
+    var game := _field_battle_fixture(42, Vector2i(5, 4))
+    var captured: Dictionary = game.factions[2].capital
+    captured.tile = Vector2i(5, 4)
+    captured.garrison.clear()
+    game.end_turn(1)
+    check(game.start_construction(2, captured.tile, "Archery Range") and game.end_turn(2)
+        and game.end_turn(1), "military building fixture completes an enemy Archery Range")
+    check(game.military_completion_day(captured, "Barracks") == 1
+        and game.military_completion_day(captured, "Archery Range") == 2,
+        "starting Barracks and newly completed Archery Range record their own completion days")
+    game.end_turn(2)
+    var result := game.attack_settlement(1, captured.tile)
+    check(result.get("captured", false) and game.military_completion_day(captured, "Archery Range") == 2
+        and captured.production.archers == {"reserve": 0, "days_remaining": 5},
+        "capture retains the completion date and countdown while clearing the reserve")
+    var path := "user://military-completion-%d.save" % Time.get_ticks_usec()
+    check(CampaignSave.write(game, false, path) == OK, "completed military building can be saved")
+    var save := CampaignSave.read(path)
+    DirAccess.remove_absolute(path)
+    if save.error != OK:
+        check(false, "completed military building save can be read")
+        return
+    var loaded: GameState = save.state
+    var restored: Dictionary = loaded.factions[2].capital
+    check(loaded.military_completion_day(restored, "Archery Range") == 2
+        and restored.production.archers == captured.production.archers, "save/resume preserves completion day and production state")
+    var earlier := game.snapshot()
+    earlier.factions[2].capital.erase("military_completion_days")
+    check(loaded.restore_snapshot(earlier) and loaded.military_completion_day(loaded.factions[2].capital, "Barracks") == 1
+        and loaded.military_completion_day(loaded.factions[2].capital, "Archery Range") == 0,
+        "legacy save recognizes the original Barracks and leaves later dates unspecified")
 
 func _test_saved_combat() -> void:
     var path := "user://m9-combat-test-%d.save" % Time.get_ticks_usec()
@@ -2103,7 +2383,7 @@ func _test_save_errors() -> void:
 func _test_save_resume_scene() -> void:
     var first = _new_main_scene()
     var path: String = first.campaign_path
-    root.add_child(first)
+    _mount_campaign_fixture(first)
     await process_frame
     check(first.state.move_direction(1, Vector2i.RIGHT), "save fixture moves a hero before saving")
     first.campaign_button.pressed.emit()
@@ -2155,7 +2435,7 @@ func _test_save_resume_scene() -> void:
 
 func _test_small_start_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     instance.first_player_option.select(1)
     instance.campaign_button.pressed.emit()
@@ -2250,7 +2530,7 @@ func _test_computer_opponent() -> void:
 
 func _test_computer_handoff_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     instance.campaign_button.pressed.emit()
     var starter: OptionButton = instance.reward_choices.find_child("CampaignFirst", true, false)
@@ -2280,7 +2560,7 @@ func _test_computer_handoff_scene() -> void:
     await process_frame
     instance = _new_main_scene()
     instance.campaign_path = path
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     instance.reward_choices.find_child("ResumeCampaign", false, false).pressed.emit()
     check(instance.handoff.visible and not instance.board.is_visible_in_tree(),
@@ -2315,7 +2595,7 @@ func _test_first_capture_experience() -> void:
 
 func _test_level_up_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var hero: Dictionary = instance.state.selected_army(1).heroes[0]
     GameState.Heroes.add_experience(hero, 100, instance.state.match_seed)
@@ -2341,7 +2621,7 @@ func _field_battle_fixture(battle_seed: int, target: Vector2i) -> GameState:
 func _test_field_battle_scene() -> void:
     var instance = _new_main_scene()
     instance.state = _field_battle_fixture(42, Vector2i(5, 4))
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     _click_tile(instance.board, Vector2i(4, 4))
     _click_tile(instance.board, Vector2i(5, 4))
@@ -2494,7 +2774,7 @@ func _test_capital_capture_scene() -> void:
     var capital: Dictionary = instance.state.factions[2].capital
     capital.tile = Vector2i(5, 4)
     capital.garrison.clear()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     _click_tile(instance.board, Vector2i(4, 4))
     _click_tile(instance.board, Vector2i(5, 4))
@@ -2561,13 +2841,17 @@ func _advance_to_day(game: GameState, target_day: int) -> void:
 
 func _test_recruitment_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     instance.troop_button.pressed.emit()
     instance.troop_panel.recruit_button.pressed.emit()
     var panel = instance.recruitment_panel
     check(panel.visible and panel.summary.text.contains("Available · 12 / 32"),
         "capital recruitment displays the available opening batch")
+    var spearman: AtlasTexture = panel.troop_portrait.texture
+    check(panel.troop_portrait.visible and spearman.region.position == Vector2.ZERO
+        and panel.capacity.text == "Army room 36 · Garrison room 20",
+        "Human recruitment shows the source portrait and both receiving capacities before purchase")
     panel.quantity.value = 12
     check(panel.summary.text.contains("120 gold total"),
         "recruitment shows the selected quantity's total price")
@@ -2577,6 +2861,77 @@ func _test_recruitment_scene() -> void:
         "purchase updates the treasury, army and available reserve together")
     panel.find_child("RecruitmentDone", true, false).pressed.emit()
     check(instance.troop_panel.visible and not panel.visible, "Done returns to capital management")
+    instance.free()
+
+func _test_recruitment_capacity_warnings() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game: GameState = instance.state
+    var settlement: Dictionary = game.factions[1].capital
+    var army := game.selected_army(1)
+    army.troops = {"spearmen": 59}
+    settlement.garrison.spearmen = 28
+    instance.troop_button.pressed.emit()
+    instance.troop_panel.recruit_button.pressed.emit()
+    var panel = instance.recruitment_panel
+    panel.quantity.value = 3
+    check(panel.to_army.disabled and panel.to_garrison.disabled and panel.restrictions.visible
+        and panel.restrictions.text.contains("Army leadership allows 1 more.")
+        and panel.restrictions.text.contains("Garrison capacity allows 2 more."),
+        "recruitment explains army leadership and garrison capacity separately")
+    panel.to_army.pressed.emit()
+    check(game.factions[1].gold == 400 and settlement.production.spearmen.reserve == 12
+        and army.troops.spearmen == 59, "an over-capacity purchase leaves the treasury, reserve and army intact")
+    panel.quantity.value = 2
+    check(panel.to_army.disabled and not panel.to_garrison.disabled, "a legal garrison remains available")
+    panel.to_garrison.pressed.emit()
+    check(settlement.garrison.spearmen == 30 and game.factions[1].gold == 380
+        and settlement.production.spearmen.reserve == 10, "the alternative purchase uses the normal command")
+    army.tile += Vector2i.RIGHT
+    panel._refresh()
+    check(panel.restrictions.text.contains("Bring the selected army")
+        and panel.restrictions.text.contains("Garrison capacity allows 0"), "remote army and full garrison give distinct reasons")
+    settlement.occupied_this_turn = true
+    panel._refresh()
+    check(panel.restrictions.text == "Recruitment paused during occupation."
+        and panel.summary.text.contains("Production paused · 16 per batch"),
+        "occupation reports paused production and the shared recruitment restriction")
+    settlement.occupied_this_turn = false
+    settlement.garrison.spearmen = 10
+    game.factions[1].gold = 5
+    panel._refresh()
+    check(panel.restrictions.text.contains("Treasury can afford 0"), "insufficient gold gives a price restriction")
+    instance.free()
+
+func _test_local_settlement_details() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game: GameState = instance.state
+    var settlement: Dictionary = game.factions[1].capital
+    check(game.start_construction(1, settlement.tile, "Archery Range"),
+        "local settlement fixture starts an ordinary construction project")
+    instance.troop_button.pressed.emit()
+    var panel = instance.troop_panel
+    var details: String = panel.summary.text
+    var visitor: String = game.selected_army(1).heroes[0].name
+    var candidates: Array = game.tavern_status(1, settlement.tile).candidates
+    check(panel.visible and details.contains("Human Capital") and details.contains("Hamlet")
+        and details.contains("Income · 75 gold/day") and details.contains("Visiting heroes · " + visitor)
+        and details.contains("Tavern candidates · " + candidates[0].name),
+        "local management identifies the settlement, income, visiting heroes and Tavern candidates")
+    check(details.contains("Barracks") and details.contains("Archery Range · 1d left")
+        and details.contains("Recruitment reserves") and details.contains("12 / 32 available · 5d")
+        and details.contains("Garrison 10 / 30") and details.contains("Spearmen · Army 8 · Garrison 10"),
+        "local management distinguishes progress, reserves, garrison and troops in the visiting army")
+    settlement.occupied_this_turn = true
+    panel.open(game)
+    details = panel.summary.text
+    check(details.contains("Occupied") and details.contains("Income · 0 gold/day")
+        and details.contains("available · paused"), "occupied settlements show interrupted income and production")
+    panel.build_button.pressed.emit()
+    check(instance.construction_panel.visible, "the local action still opens construction details")
     instance.free()
 
 func _test_construction() -> void:
@@ -2627,7 +2982,7 @@ func _test_construction() -> void:
 
 func _test_construction_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     instance.troop_button.pressed.emit()
     instance.troop_panel.build_button.pressed.emit()
@@ -2636,6 +2991,9 @@ func _test_construction_scene() -> void:
     panel.building_option.item_selected.emit(1)
     check(panel.visible and panel.summary.text.contains("Cost · 200 gold")
         and panel.summary.text.contains("Requires · Barracks"), "Build panel displays cost and prerequisite")
+    check(panel.illustration.building == "Archery Range" and panel.illustration.civilization == "Human"
+        and panel.illustration.PLANS.size() == GameState.Construction.BUILDINGS.size(),
+        "the construction panel displays the Human building and covers every shared building definition")
     panel.start_button.pressed.emit()
     check(panel.summary.text.contains("Archery Range completes on Day 2.")
         and panel.start_button.disabled and instance.state.factions[1].gold == 200,
@@ -2646,7 +3004,7 @@ func _test_construction_scene() -> void:
 
 func _test_kingdom_overview() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var game = instance.state
     instance.kingdom_button.pressed.emit()
@@ -2664,8 +3022,11 @@ func _test_kingdom_overview() -> void:
     overview.action.pressed.emit()
     var recruitment = instance.recruitment_panel
     recruitment.maximum.button_pressed = true
+    var orc_spearman: AtlasTexture = recruitment.troop_portrait.texture
     check(recruitment.visible and recruitment.to_army.disabled and not recruitment.to_garrison.disabled
-        and recruitment.summary.text.contains("Max garrison 12"),
+        and recruitment.summary.text.contains("Max garrison 12 · 120 gold")
+        and recruitment.capacity.text == "Garrison room 20"
+        and orc_spearman.region.position == orc_spearman.region.size * Vector2(1, 1),
         "central recruitment offers a legal maximum and disables remote army recruitment")
     recruitment.to_garrison.pressed.emit()
     check(annex.garrison.spearmen == 22 and annex.production.spearmen.reserve == 0
@@ -2677,6 +3038,10 @@ func _test_kingdom_overview() -> void:
     overview.action.pressed.emit()
     var construction = instance.construction_panel
     construction.building_option.select(1)
+    construction.building_option.item_selected.emit(1)
+    check(construction.illustration.civilization == "Orc" and construction.illustration.building == "Archery Range"
+        and construction.summary.text.contains("Orc Capital") and construction.summary.text.contains("Cost · 200 gold"),
+        "an Orc settlement keeps its architectural style and shared construction price under Human ownership")
     construction.start_button.pressed.emit()
     check(annex.pending_construction.building == "Archery Range" and game.factions[1].gold == 80,
         "overview can initiate construction remotely at the selected owned capital")
@@ -2702,7 +3067,7 @@ func _test_kingdom_overview() -> void:
 func _test_kingdom_recruitment_filters() -> void:
     var instance = _new_main_scene()
     instance.state = GameState.new(1, 42, GameState.SMALL)
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var game = instance.state
     var overview = instance.kingdom_overview
@@ -2767,7 +3132,7 @@ func _test_kingdom_recruitment_filters() -> void:
 func _test_kingdom_world_actions() -> void:
     var instance = _new_main_scene()
     instance.state = GameState.new(1, 42, GameState.SMALL)
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var game = instance.state
     var overview = instance.kingdom_overview
@@ -2962,7 +3327,7 @@ func _test_tavern_recruitment() -> void:
 
 func _test_tavern_scene() -> void:
     var instance = _new_main_scene()
-    root.add_child(instance)
+    _mount_campaign_fixture(instance)
     await process_frame
     var game = instance.state
     _advance_to_day(game, 2)
@@ -2992,3 +3357,91 @@ func _click_tile(board: Control, tile: Vector2i) -> void:
     event.pressed = true
     event.position = board._origin(cell_size) + (Vector2(tile) + Vector2(0.5, 0.5)) * cell_size
     board._gui_input(event)
+
+func _test_tutorial_menu() -> void:
+    var instance = _new_main_scene()
+    var path: String = instance.campaign_path
+    var campaign := GameState.new(2, 289)
+    check(CampaignSave.write(campaign, false, path) == OK, "tutorial menu test creates a campaign save")
+    var saved := FileAccess.get_file_as_bytes(path)
+    root.add_child(instance)
+    await process_frame
+    var start: Button = instance.reward_choices.find_child("StartTutorial", false, false)
+    check(start != null and instance.reward_choices.find_child("ResumeCampaign", false, false) != null,
+        "the opening menu offers tutorial and campaign resume together")
+    if start == null:
+        instance.free()
+        DirAccess.remove_absolute(path)
+        return
+    start.pressed.emit()
+    await process_frame
+    check(instance.state.scenario_id == GameState.TUTORIAL and instance.tutorial_bar.visible
+        and instance.board.tutorial_target == GameState.TutorialScenario.CAPITAL,
+        "the tutorial opens on its map with an instruction and highlighted Warlord")
+    var board = instance.board
+    _click_tile(board, GameState.TutorialScenario.CAPITAL)
+    _click_tile(board, Vector2i(8, 12))
+    _click_tile(board, GameState.TutorialScenario.MONSTERS)
+    instance.attack_button.pressed.emit()
+    check(instance.battle_report.visible and instance.tutorial_hint.text.contains("battle results"),
+        "the battle report displays the tutorial prompt")
+    instance.battle_report.done.pressed.emit()
+    instance.find_child("EndTurn", true, false).pressed.emit()
+    check(instance.state.player == 1 and instance.state.day == 2 and not instance.handoff.visible
+        and instance.move_hint.text.contains("Income"),
+        "End Turn reports income and advances past the passive rival without a handoff")
+    instance._save_campaign(false, func(_message: String) -> void: pass)
+    instance._start_tutorial()
+    instance._leave_tutorial()
+    check(FileAccess.get_file_as_bytes(path) == saved
+        and instance.reward_choices.find_child("ResumeCampaign", false, false) != null,
+        "tutorial play, restart and exit preserve the existing campaign save")
+    instance.free()
+    DirAccess.remove_absolute(path)
+
+
+func _test_tutorial_forge_scene() -> void:
+    var instance = _new_main_scene()
+    root.add_child(instance)
+    await process_frame
+    instance._start_tutorial()
+    var game: GameState = instance.state
+    var map := GameState.TutorialScenario
+    var warlord := game.selected_army(1)
+    warlord.tile = map.BURIAL_TILE + Vector2i.DOWN
+    var ranger := GameState.Heroes.create(3, "Ranger", "Lysa")
+    ranger.visited_improvements[map.LODGE] = true
+    GameState.Artifacts.receive(ranger, map.BURIED_RELIC)
+    GameState.Artifacts.receive(warlord.heroes[0], GameState.Artifacts.SWORD)
+    GameState.Artifacts.receive(warlord.heroes[0], GameState.Artifacts.RING)
+    var army := Scenario.create_warlord_army(3, map.BURIAL_TILE, {})
+    army.heroes = [ranger]
+    check(game.add_scenario_army(1, army), "the forge lesson fixture has two adjacent friendly armies")
+    game.hamlets[map.HAMLET].owner = 1
+    for tile: Vector2i in [map.MONSTERS, map.RIDERS, map.INFANTRY, map.EXPERIENCE, map.GOLD,
+            map.SWORD_SITE, map.RING_SITE]:
+        game.locations.erase(tile)
+    for tile: Vector2i in map.FRAGMENT_SITES:
+        game.factions[1].fragments[tile] = true
+    game.buried_relic_recovered = true
+    instance._choose_tutorial_route("Crown")
+    instance._open_troops()
+    check(instance.tutorial_hint.text.contains("Press Merge"), "the lesson prompts for Merge beside the forge")
+    instance.troop_panel.merge_button.pressed.emit()
+    check(instance.tutorial_hint.text.contains("Tap the Ranger"), "the Merge prompt identifies the Ranger")
+    instance._on_tile_pressed(map.BURIAL_TILE)
+    instance._open_troops()
+    instance.troop_panel.artifacts_button.pressed.emit()
+    check(instance.tutorial_hint.text.contains("transfer the Crown Relics"),
+        "opening Artifacts prompts for relic transfer")
+    var panel = instance.artifact_panel
+    panel.hero_picker.select(panel.hero_picker.get_item_index(3))
+    panel.hero_picker.item_selected.emit(panel.hero_picker.selected)
+    panel.transfer_button.pressed.emit()
+    check(instance.tutorial_hint.text.contains("then confirm to win"), "the lesson updates after relic transfer")
+    panel.forge_button.pressed.emit()
+    panel.forge_confirmation.get_ok_button().pressed.emit()
+    await process_frame
+    check(instance.reward_choices.get_child(0).text == "Victory of the Crown"
+        and instance.tutorial_hint.text.is_empty(), "the tutorial prompts end when the player forges the Crown")
+    instance.free()

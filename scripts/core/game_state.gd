@@ -6,7 +6,9 @@ const SeededSmallScenario = preload("res://scripts/core/seeded_small_scenario.gd
 const EXTRA_SMALL := "extra_small"
 const SMALL := "small"
 const SEEDED_SMALL := "seeded_small"
-const SCENARIOS := {EXTRA_SMALL: Scenario, SMALL: SmallScenario, SEEDED_SMALL: SeededSmallScenario}
+const TutorialScenario = preload("res://scripts/core/tutorial_scenario.gd")
+const TUTORIAL := "tutorial"
+const SCENARIOS := {EXTRA_SMALL: Scenario, SMALL: SmallScenario, SEEDED_SMALL: SeededSmallScenario, TUTORIAL: TutorialScenario}
 const Movement = preload("res://scripts/core/movement.gd")
 const Battle = preload("res://scripts/core/battle.gd")
 const Production = preload("res://scripts/core/production.gd")
@@ -15,9 +17,11 @@ const Economy = preload("res://scripts/core/economy.gd")
 const Heroes = preload("res://scripts/core/heroes.gd")
 const Tavern = preload("res://scripts/core/tavern.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
+const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const TileAccess = Movement.TileAccess
 
 enum Visibility { UNEXPLORED, EXPLORED, VISIBLE }
+enum Landmark { OTHER, FRAGMENT, IMPROVEMENT, ARTIFACT, CHEST }
 enum ChestReward { GOLD, EXPERIENCE }
 enum CampaignOutcome { ONGOING, STEEL, CROWN, STEEL_AND_CROWN, DRAW }
 
@@ -165,6 +169,7 @@ func end_turn(acting_player: int) -> bool:
     _resolve_excavations()
     if day >= factions[player].tavern.refresh_day:
         _refresh_candidates(player)
+    _update_scouting(player)
     _evaluate_victory()
     return true
 
@@ -412,7 +417,9 @@ func _can_attack_tile(acting_player: int, tile: Vector2i) -> bool:
     return cost > 0 and cost <= movement_left(player)
 
 func _neutral_defense(tile: Vector2i) -> Dictionary:
-    return {"troops": locations[tile].guardians, "heroes": []}
+    var site: Dictionary = locations[tile]
+    return {"troops": site.guardians, "heroes": [], "troop_origins": TroopRoster.from_pool(
+        site.guardians, site.get("guardian_origins", TroopRoster.from_counts(site.guardians, _site_origin(site))))}
 
 func attack_neutral(acting_player: int, tile: Vector2i) -> Dictionary:
     if not can_attack_neutral(acting_player, tile):
@@ -433,6 +440,7 @@ func attack_neutral(acting_player: int, tile: Vector2i) -> Dictionary:
             _explore_arrival(player, army)
     else:
         site.guardians = result.defender.troops.duplicate()
+        site.guardian_origins = result.defender.troop_origins
     _update_scouting(player)
     _evaluate_victory()
     return result
@@ -469,6 +477,8 @@ func accept_neutral_offer(acting_player: int, tile: Vector2i) -> bool:
     var army := selected_army(player)
     var cost := Movement.army_step_cost(terrain, army.tile, tile, army)
     army.movement_spent = Movement.spend(army, cost)
+    army.troop_origins = TroopRoster.combine(army_origins(army),
+        TroopRoster.from_counts(offer.joining, _site_origin(locations[tile])))
     army.troops = offer.troops
     army.tile = tile
     factions[player].gold -= offer.price
@@ -514,22 +524,36 @@ func attack_settlement(acting_player: int, tile: Vector2i) -> Dictionary:
         result.neutral_name = settlement_name(capital)
     var surviving_garrison := {}
     var surviving_army := {}
+    var stationed_origins := {}
+    var visiting_origins: Dictionary = result.defender.troop_origins.duplicate(true)
+    var original_garrison := garrison_origins(capital)
+    var original_visitors := army_origins(factions[owner].armies[defender_id]) if defender_id != 0 else {}
     for troop: String in result.defender.troops:
         var survivors: int = result.defender.troops[troop]
         var total: int = defense.force.troops[troop]
-        # Divide survivors proportionally, giving a tied remainder to the garrison.
+        # Prefer the earlier proportional split with ties toward the garrison.
+        # Keep each survivor with a troop pool that contained their origin.
         @warning_ignore("integer_division")
         var stationed: int = (2 * survivors * capital.garrison.get(troop, 0) + total) / (2 * total)
+        var cohort := TroopRoster.stationed_survivors(visiting_origins[troop],
+            original_garrison.get(troop, {}), original_visitors.get(troop, {}), stationed)
+        stationed = 0
+        for quantity: int in cohort.values():
+            stationed += quantity
         if stationed > 0:
+            stationed_origins[troop] = cohort
             surviving_garrison[troop] = stationed
         if survivors > stationed:
             surviving_army[troop] = survivors - stationed
     for troop: String in capital.garrison:
         var lost: int = capital.garrison[troop] - surviving_garrison.get(troop, 0)
         _take_garrison_batches(capital.garrison_fatigue, troop, lost, capital.garrison[troop])
+    TroopRoster.remove(visiting_origins, stationed_origins)
     capital.garrison = surviving_garrison
+    capital.garrison_origins = stationed_origins
     if defender_id != 0:
-        _apply_survivors(owner, defender_id, {"heroes": result.defender.heroes, "troops": surviving_army})
+        _apply_survivors(owner, defender_id, {"heroes": result.defender.heroes, "troops": surviving_army,
+            "troop_origins": visiting_origins})
     result.captured = result.outcome == Battle.Outcome.ATTACKER_WINS and not result.attacker.heroes.is_empty()
     if result.captured:
         for hero: Dictionary in selected_army(player).heroes:
@@ -548,6 +572,9 @@ func attack_settlement(acting_player: int, tile: Vector2i) -> Dictionary:
         capital.erase("pending_recruits")
         capital.erase("turn_updates")
     if owner != 0:
+        if result.captured:
+            var observed_owners: Dictionary = factions[owner].get_or_add("scouted_owners", {})
+            observed_owners[tile] = capital.owner
         _update_scouting(owner)
     _update_scouting(player)
     _evaluate_victory()
@@ -561,7 +588,8 @@ func _settlement_defense(capital: Dictionary, defender_id: int) -> Dictionary:
     for troop: String in capital.garrison:
         combined[troop] = combined.get(troop, 0) + capital.garrison[troop]
     return {
-        "force": {"troops": combined, "heroes": defender.heroes},
+        "force": {"troops": combined, "heroes": defender.heroes,
+            "troop_origins": TroopRoster.combine(army_origins(defender), garrison_origins(capital))},
         "walls": 5 if capital.buildings.has("City Walls") else 0,
     }
 
@@ -589,6 +617,10 @@ func _resolve_battle(tile: Vector2i, defender: Dictionary, defender_faction := 0
             saved = Battle.save_casualties(defender, result.defender)
     if not saved.is_empty():
         result.saved_troops = saved
+    result.initial[0].troop_origins = army_origins(attacker)
+    result.initial[1].troop_origins = army_origins(defender)
+    _assign_surviving_origins(attacker, result.attacker)
+    _assign_surviving_origins(defender, result.defender)
     _award_battle_rewards(attacker, defender, defender_faction, result, tile)
     _recover_battle_artifacts(tile, attacker.heroes, defender.heroes, result)
     _record_fallen(player, tile, attacker.heroes, result.attacker.heroes)
@@ -757,6 +789,15 @@ func _apply_survivors(faction_id: int, army_id: int, survivors: Dictionary) -> v
         return
     armies[army_id].heroes = survivors.heroes.duplicate(true)
     armies[army_id].troops = survivors.troops.duplicate()
+    armies[army_id].troop_origins = survivors.troop_origins
+
+func _assign_surviving_origins(original: Dictionary, survivors: Dictionary) -> void:
+    var roster := army_origins(original)
+    var losses := {}
+    for troop: String in original.troops:
+        losses[troop] = original.troops[troop] - survivors.troops.get(troop, 0)
+    TroopRoster.remove(roster, TroopRoster.select_counts(roster, losses))
+    survivors.troop_origins = roster
 
 func add_scenario_army(faction_id: int, army: Dictionary) -> bool:
     if campaign_outcome != CampaignOutcome.ONGOING or not factions.has(faction_id) or army.heroes.is_empty():
@@ -811,6 +852,7 @@ func merge_with_army(acting_player: int, target_id: int) -> bool:
         return false
     var arrival := Movement.spend(source, cost)
     target.movement_spent = Movement.greater_spent(target.movement_spent, arrival)
+    target.troop_origins = TroopRoster.combine(army_origins(target), army_origins(source))
     target.troops = combined
     target.heroes.append_array(source.heroes)
     armies.erase(_selected_armies[player])
@@ -849,6 +891,10 @@ func split_army(acting_player: int, hero_id: int, troops: Dictionary, destinatio
     if cost == 0 or cost > Movement.army_remaining(detached):
         return false
     detached.movement_spent = Movement.spend(detached, cost)
+    var retained_origins := army_origins(source)
+    detached.troop_origins = TroopRoster.select_counts(retained_origins, troops)
+    TroopRoster.remove(retained_origins, detached.troop_origins)
+    source.troop_origins = retained_origins
     source.heroes = remaining_heroes
     source.troops = retained
     _store_army(player, detached)
@@ -900,6 +946,15 @@ func owned_settlements(acting_player: int) -> Array[Dictionary]:
 func settlement_name(settlement: Dictionary) -> String:
     return settlement.get("name", "%s Capital" % settlement.civilization)
 
+func military_completion_day(settlement: Dictionary, building: String) -> int:
+    var dates: Dictionary = settlement.get("military_completion_days", {})
+    if dates.has(building):
+        return dates[building]
+    # A capital in a legacy save always started with its Barracks.
+    if building == "Barracks" and not hamlets.has(settlement.tile) and building in settlement.buildings:
+        return 1
+    return 0
+
 func settlement_notices(settlement: Dictionary) -> PackedStringArray:
     var notices := PackedStringArray()
     if settlement.owner != player:
@@ -932,41 +987,50 @@ func _is_hostile_settlement(faction_id: int, tile: Vector2i) -> bool:
     return not capital.is_empty() and capital.owner != faction_id
 
 func recruitment_limit(acting_player: int, tile: Vector2i, troop: String, into_army: bool) -> int:
+    return recruitment_quote(acting_player, tile, troop, into_army).get("maximum", 0)
+
+func army_origins(army: Dictionary) -> Dictionary:
+    return TroopRoster.from_pool(army.troops, army.get("troop_origins", {}))
+
+func garrison_origins(settlement: Dictionary) -> Dictionary:
+    return TroopRoster.from_pool(settlement.garrison, settlement.get("garrison_origins", {}))
+
+func _site_origin(site: Dictionary) -> String:
+    return site.get("civilization", "Human" if site.name == "Eagle Nest" else TroopRoster.NEUTRAL)
+
+func recruitment_quote(acting_player: int, tile: Vector2i, troop: String, into_army: bool) -> Dictionary:
     if not _can_act(acting_player):
-        return 0
+        return {"restriction": "Recruitment unavailable."}
+    var army := selected_army(player)
     var site := neutral_recruitment_site(acting_player)
-    if not site.is_empty() and selected_army(player).tile == tile and site.production.has(troop):
+    if not site.is_empty() and army.tile == tile and site.production.has(troop):
         if not into_army:
-            return 0
-        var army := selected_army(player)
+            return {"restriction": "This site recruits to armies."}
         return _recruitment_capacity(troop, army.troops, leadership(army), site.production[troop].reserve,
             Production.NEUTRAL_LINES[troop].price)
-    if not Production.LINES.has(troop):
-        return 0
-    var capital := settlement_at(tile)
-    var line: Dictionary = Production.LINES[troop]
-    if capital.is_empty() or capital.owner != player or Economy.is_occupied(capital) \
-            or not capital.production.has(troop) or not capital.buildings.has(line.building):
-        return 0
-    var pool: Dictionary = capital.garrison
-    var capacity: int = capital.garrison_capacity
-    if into_army:
-        var army := selected_army(player)
-        if army.is_empty() or army.tile != tile:
-            return 0
-        pool = army.troops
-        capacity = leadership(army)
-    return _recruitment_capacity(troop, pool, capacity, capital.production[troop].reserve, line.price)
 
-func _recruitment_capacity(troop: String, pool: Dictionary, capacity: int, reserve: int, price: int) -> int:
+    var settlement := settlement_at(tile)
+    var line: Dictionary = Production.LINES.get(troop, {})
+    if settlement.get("owner") != player or line.is_empty() \
+            or not settlement.production.has(troop) or not settlement.buildings.has(line.building):
+        return {"restriction": "Recruitment unavailable."}
+    if Economy.is_occupied(settlement):
+        return {"restriction": "Recruitment paused during occupation."}
+    if into_army:
+        if army.is_empty() or army.tile != tile:
+            return {"restriction": "Bring the selected army to this settlement."}
+        return _recruitment_capacity(troop, army.troops, leadership(army), settlement.production[troop].reserve, line.price)
+    return _recruitment_capacity(troop, settlement.garrison, settlement.garrison_capacity,
+        settlement.production[troop].reserve, line.price)
+
+func _recruitment_capacity(troop: String, pool: Dictionary, capacity: int, reserve: int, price: int) -> Dictionary:
     var used := Movement.leadership_used(pool)
-    if used < 0 or used >= capacity:
-        return 0
     @warning_ignore("integer_division")
-    var space: int = (capacity - used) / Movement.TROOPS[troop].leadership
+    var space: int = maxi(0, capacity - used) / Movement.TROOPS[troop].leadership if used >= 0 else 0
     @warning_ignore("integer_division")
     var affordable: int = factions[player].gold / price
-    return mini(reserve, mini(space, affordable))
+    return {"capacity": space, "affordable": affordable, "reserve": reserve,
+        "maximum": mini(reserve, mini(space, affordable))}
 
 func recruit_troops(acting_player: int, tile: Vector2i, troop: String, quantity: int, into_army: bool) -> bool:
     if quantity <= 0 or quantity > recruitment_limit(acting_player, tile, troop, into_army):
@@ -975,7 +1039,14 @@ func recruit_troops(acting_player: int, tile: Vector2i, troop: String, quantity:
     var at_neutral: bool = not site.is_empty() and selected_army(player).tile == tile
     var source := site if at_neutral else settlement_at(tile)
     var line: Dictionary = Production.NEUTRAL_LINES[troop] if at_neutral else Production.LINES[troop]
-    var pool: Dictionary = selected_army(player).troops if into_army else source.garrison
+    var army := selected_army(player)
+    var pool: Dictionary = army.troops if into_army else source.garrison
+    var roster := army_origins(army) if into_army else garrison_origins(source)
+    TroopRoster.add(roster, troop, _site_origin(site) if at_neutral else source.civilization, quantity)
+    if into_army:
+        army.troop_origins = roster
+    else:
+        source.garrison_origins = roster
     pool[troop] = pool.get(troop, 0) + quantity
     source.production[troop].reserve -= quantity
     factions[player].gold -= quantity * line.price
@@ -1040,6 +1111,16 @@ func transfer_at_capital(acting_player: int, troop: String, quantity: int,
         if not fatigue.has(troop):
             fatigue[troop] = []
         fatigue[troop].append({"quantity": quantity, "spent": army.movement_spent})
+    var army_roster := army_origins(army)
+    var garrison_roster := garrison_origins(capital)
+    var source_roster := garrison_roster if to_army else army_roster
+    var destination_roster := army_roster if to_army else garrison_roster
+    var moved := TroopRoster.select_counts(source_roster, {troop: quantity})
+    TroopRoster.remove(source_roster, moved)
+    for origin: String in moved[troop]:
+        TroopRoster.add(destination_roster, troop, origin, moved[troop][origin])
+    army.troop_origins = army_roster
+    capital.garrison_origins = garrison_roster
     _remove_troops(source, troop, quantity)
     destination[troop] = destination.get(troop, 0) + quantity
     return true
@@ -1077,6 +1158,9 @@ func disband_troops(acting_player: int, troop: String, quantity: int) -> bool:
         _remove_troops(reduced, troop, quantity)
         if not Movement.can_fly(reduced):
             return false
+    var roster := army_origins(army)
+    TroopRoster.remove(roster, TroopRoster.select_counts(roster, {troop: quantity}))
+    army.troop_origins = roster
     _remove_troops(troops, troop, quantity)
     return true
 
@@ -1343,6 +1427,38 @@ func tile_visibility(faction_id: int, tile: Vector2i) -> int:
         return Visibility.EXPLORED
     return Visibility.UNEXPLORED
 
+func scouted_landmarks(faction_id: int) -> Dictionary:
+    var memory: Dictionary = factions[faction_id].get("scouted_landmarks", {}).duplicate()
+    _observe_landmarks(memory, _visible[faction_id])
+    return memory
+
+func scouted_settlement_owner(faction_id: int, settlement: Dictionary) -> int:
+    if tile_visibility(faction_id, settlement.tile) == Visibility.VISIBLE:
+        return settlement.owner
+    return factions[faction_id].get("scouted_owners", {}).get(settlement.tile, -1)
+
+func _observe_landmarks(memory: Dictionary, visible: Dictionary) -> void:
+    for tile: Vector2i in memory.keys():
+        if visible.has(tile) and not locations.has(tile):
+            memory.erase(tile)
+    for tile: Vector2i in locations:
+        if visible.has(tile):
+            var site: Dictionary = locations[tile]
+            var kind := Landmark.OTHER
+            if site.get("fragment", false):
+                kind = Landmark.FRAGMENT
+            elif site.has("improvement"):
+                kind = Landmark.IMPROVEMENT
+            elif site.has("artifact"):
+                kind = Landmark.ARTIFACT
+            elif site.has("chest"):
+                kind = Landmark.CHEST
+            memory[tile] = {
+                "kind": kind,
+                "guarded": site.get("guarded", false),
+                "ultimate": kind == Landmark.ARTIFACT and Artifacts.ITEMS[site.artifact].ultimate,
+            }
+
 func _take_step(tile: Vector2i, cost: int) -> void:
     var army := selected_army(player)
     army.tile = tile
@@ -1451,12 +1567,11 @@ func _legal_step(army: Dictionary, to: Vector2i) -> int:
 func _known_access() -> Dictionary:
     var enemy: Dictionary = factions[3 - player]
     var access := {}
-    for tile: Vector2i in locations:
-        if tile_visibility(player, tile) == Visibility.UNEXPLORED:
-            continue
-        if locations[tile].guarded:
+    var landmarks := scouted_landmarks(player)
+    for tile: Vector2i in landmarks:
+        if landmarks[tile].guarded:
             access[tile] = TileAccess.BLOCKED
-        elif _is_location_stop(player, tile):
+        elif not has_fragment(player, tile):
             access[tile] = TileAccess.STOP
     for tile: Vector2i in artifact_bags:
         if tile_visibility(player, tile) == Visibility.VISIBLE and not access.has(tile):
@@ -1466,7 +1581,8 @@ func _known_access() -> Dictionary:
                 and not access.has(marker.tile):
             access[marker.tile] = TileAccess.STOP
     for settlement in settlements():
-        if settlement.owner != player and tile_visibility(player, settlement.tile) != Visibility.UNEXPLORED:
+        if tile_visibility(player, settlement.tile) != Visibility.UNEXPLORED \
+                and scouted_settlement_owner(player, settlement) != player:
             access[settlement.tile] = TileAccess.BLOCKED
     for army: Dictionary in enemy.armies.values():
         if tile_visibility(player, army.tile) == Visibility.VISIBLE:
@@ -1499,5 +1615,10 @@ func _update_scouting(faction_id: int) -> void:
                     visible[tile] = true
     _visible[faction_id] = visible
     _explored[faction_id].merge(visible, true)
+    _observe_landmarks(faction.get_or_add("scouted_landmarks", {}), visible)
+    var observed_owners: Dictionary = faction.get_or_add("scouted_owners", {})
+    for settlement in settlements():
+        if visible.has(settlement.tile):
+            observed_owners[settlement.tile] = settlement.owner
     if buried_relic_recovered and visible.has(burial_tile):
         faction.forge_seen = true

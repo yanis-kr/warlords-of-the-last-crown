@@ -9,10 +9,15 @@ signal tavern_requested
 signal artifacts_requested
 signal level_up_requested
 
+const Construction = preload("res://scripts/core/construction.gd")
+const Economy = preload("res://scripts/core/economy.gd")
+const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const Movement = preload("res://scripts/core/movement.gd")
+const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 
 var state
 var summary: Label
+var summary_scroll: ScrollContainer
 var troop_option: OptionButton
 var quantity: SpinBox
 var feedback: Label
@@ -32,13 +37,19 @@ var level_up_button: Button
 func _ready() -> void:
     var box := VBoxContainer.new()
     box.custom_minimum_size.x = 300
-    box.add_theme_constant_override("separation", 8)
+    box.add_theme_constant_override("separation", 5)
     add_child(box)
     var heading := HBoxContainer.new()
     box.add_child(heading)
+    summary_scroll = ScrollContainer.new()
+    summary_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    summary_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    heading.add_child(summary_scroll)
     summary = Label.new()
+    summary.custom_minimum_size.x = 290
     summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    heading.add_child(summary)
+    summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    summary_scroll.add_child(summary)
     artifacts_button = _add_button(heading, "OpenArtifacts", "Artifacts",
         func() -> void: artifacts_requested.emit())
     artifacts_button.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -89,6 +100,7 @@ func open(game_state) -> void:
     quantity.value = 1
     feedback.text = " "
     _refresh()
+    summary_scroll.scroll_vertical = 0
     show()
 
 func _add_button(parent: Container, node_name: String, label: String, action: Callable) -> Button:
@@ -108,6 +120,8 @@ func _refresh() -> void:
     var capital: Dictionary = state.managed_settlement(state.player)
     var at_capital := not capital.is_empty()
     var garrison: Dictionary = capital.get("garrison", {})
+    var army_origins: Dictionary = state.army_origins(army)
+    var garrison_origins: Dictionary = state.garrison_origins(capital) if at_capital else {}
     to_army.visible = at_capital
     to_garrison.visible = at_capital
     disband_button.disabled = troops_in_army.is_empty()
@@ -123,9 +137,14 @@ func _refresh() -> void:
     troops.sort()
     var selected: String = troop_option.get_selected_metadata() if troop_option.selected >= 0 else ""
     troop_option.clear()
-    var lines := PackedStringArray([
-        "Army %d / %d leadership" % [Movement.leadership_used(troops_in_army), state.leadership(army)],
-    ])
+    var lines := PackedStringArray()
+    summary_scroll.custom_minimum_size.y = 156 if at_capital else 96
+    if at_capital:
+        var occupation := " · Occupied" if Economy.is_occupied(capital) else ""
+        lines.append("%s · %s · %s%s" % [
+            state.settlement_name(capital), capital.civilization, Construction.classification(capital.buildings), occupation,
+        ])
+    lines.append("Army %d / %d leadership" % [Movement.leadership_used(troops_in_army), state.leadership(army)])
     if at_capital:
         lines.append("Garrison %d / %d leadership" % [Movement.leadership_used(garrison), capital.garrison_capacity])
         if garrison.is_empty():
@@ -137,11 +156,41 @@ func _refresh() -> void:
         if at_capital:
             entry += " · Garrison %d" % garrison.get(troop, 0)
         lines.append(entry)
+        var army_cohort: Dictionary = army_origins.get(troop, {})
+        var garrison_cohort: Dictionary = garrison_origins.get(troop, {})
+        if _has_distinct_origin(army_cohort) or _has_distinct_origin(garrison_cohort):
+            for origin: String in TroopRoster.ORIGINS:
+                if army_cohort.has(origin) or garrison_cohort.has(origin):
+                    var detail := "  %s · %d" % [SettlementSummary.cohort_name(troop, origin), army_cohort.get(origin, 0)]
+                    if at_capital:
+                        detail += " / %d" % garrison_cohort.get(origin, 0)
+                    lines.append(detail)
         troop_option.add_item(label)
         troop_option.set_item_metadata(troop_option.item_count - 1, troop)
         if troop == selected:
             troop_option.select(troop_option.item_count - 1)
+    if at_capital:
+        lines.append_array(_settlement_details(capital, army.heroes))
     summary.text = "\n".join(lines)
+
+func _has_distinct_origin(cohort: Dictionary) -> bool:
+    return not cohort.is_empty() and not (cohort.size() == 1 and cohort.has("Human"))
+
+func _settlement_details(settlement: Dictionary, visitors: Array) -> PackedStringArray:
+    var names := PackedStringArray()
+    for hero: Dictionary in visitors:
+        names.append(hero.name)
+    var lines := PackedStringArray(["", "Visiting heroes · " + ", ".join(names), "", "Recruitment reserves"])
+    lines.append_array(SettlementSummary.stock(settlement))
+    lines.append("")
+    lines.append_array(SettlementSummary.development(settlement, state.day))
+    var tavern: Dictionary = state.tavern_status(state.player, settlement.tile)
+    var candidates := PackedStringArray()
+    for candidate: Dictionary in tavern.get("candidates", []):
+        candidates.append("%s (%s)" % [candidate.name, candidate.class])
+    if not candidates.is_empty():
+        lines.append("Tavern candidates · " + ", ".join(candidates))
+    return lines
 
 func _transfer(to_army: bool) -> void:
     if troop_option.selected < 0:

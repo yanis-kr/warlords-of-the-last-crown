@@ -4,7 +4,6 @@ const Small = preload("res://scripts/core/small_scenario.gd")
 const Opening = preload("res://scripts/core/extra_small_scenario.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
 const Movement = preload("res://scripts/core/movement.gd")
-const Production = preload("res://scripts/core/production.gd")
 const Terrain = Movement.Terrain
 
 const MAP_SIZE := Small.MAP_SIZE
@@ -122,6 +121,7 @@ static func _locations(tiles: Array[Vector2i]) -> Dictionary:
         sites[tile] = Opening.chest_site("Medium")
         sites[_opposite(tile)] = Opening.chest_site("Medium")
     var eagles: Vector2i = tiles.pop_back()
-    sites[eagles] = Opening.neutral_recruitment_site("Eagle Nest", "giant_eagles", 2, 2, Production.CYCLE_DAYS)
-    sites[_opposite(eagles)] = Opening.neutral_recruitment_site("Dragon Lair", "dragons", 1, 1, Production.DRAGON_CYCLE_DAYS)
+    var mercenaries: Vector2i = tiles.pop_back()
+    var dragons: Vector2i = tiles.pop_back()
+    sites.merge(Small.recruitment_sites(mercenaries, eagles, _opposite(dragons)))
     return sites

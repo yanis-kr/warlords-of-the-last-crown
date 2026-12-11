@@ -5,6 +5,7 @@ const Production = preload("res://scripts/core/production.gd")
 const Settlement = preload("res://scripts/core/settlement.gd")
 const Heroes = preload("res://scripts/core/heroes.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
+const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const Terrain = Movement.Terrain
 
 const MAP_SIZE := Vector2i(24, 24)
@@ -88,8 +89,9 @@ static func create_locations() -> Dictionary:
         Vector2i(14, 14): _improvement("Ranger's Lodge", "scouting", 1, "+1 scouting"),
         Vector2i(10, 3): _improvement("Library", "experience", 200, "+200 XP"),
         Vector2i(13, 20): _improvement("Fountain of Endurance", "hp", 5, "+5 hero HP"),
-        Vector2i(17, 6): neutral_recruitment_site("Eagle Nest", "giant_eagles", 2, 2, Production.CYCLE_DAYS),
-        Vector2i(6, 17): neutral_recruitment_site("Dragon Lair", "dragons", 1, 1, Production.DRAGON_CYCLE_DAYS),
+        Vector2i(17, 6): neutral_recruitment_site("Eagle Nest", {"giant_eagles": 2}, {"giant_eagles": 2}),
+        Vector2i(6, 17): neutral_recruitment_site("Dragon Lair", {"dragons": 1}, {"dragons": 1},
+            Production.DRAGON_CYCLE_DAYS),
     }
     for tile: Vector2i in GUARDED_RELICS:
         sites[tile] = artifact_site(GUARDED_RELICS[tile], {"spearmen": 10, "archers": 8})
@@ -118,11 +120,16 @@ static func artifact_site(artifact_id: String, guards := {}) -> Dictionary:
     return {"name": Artifacts.ITEMS[artifact_id].name, "artifact": artifact_id,
         "guarded": not guards.is_empty(), "guardians": guards}
 
-static func neutral_recruitment_site(display_name: String, troop: String, guards: int,
-        initial_stock: int, cycle_days: int) -> Dictionary:
-    return {"name": display_name, "guarded": true, "guardians": {troop: guards},
-        "production": {troop: {"reserve": initial_stock, "days_remaining": cycle_days}},
+static func neutral_recruitment_site(display_name: String, guards: Dictionary, reserves: Dictionary,
+        cycle_days := Production.CYCLE_DAYS, civilization := "") -> Dictionary:
+    var stocks := {}
+    for troop: String in reserves:
+        stocks[troop] = {"reserve": reserves[troop], "days_remaining": cycle_days}
+    var site := {"name": display_name, "guarded": true, "guardians": guards, "production": stocks,
         "cycle_days": cycle_days}
+    if not civilization.is_empty():
+        site.civilization = civilization
+    return site
 
 static func _improvement(display_name: String, attribute: String, bonus: int, description: String) -> Dictionary:
     return {"name": display_name, "guarded": false,
@@ -145,9 +152,12 @@ static func create_faction(civilization: String, capital_tile: Vector2i, hero_id
     capital.buildings = ["Tavern", "Barracks"]
     capital.garrison_capacity = 30
     capital.production = {"spearmen": {"reserve": 12, "days_remaining": Production.CYCLE_DAYS}}
+    capital.military_completion_days = {"Barracks": 1}
+    var army := create_warlord_army(hero_id, capital_tile, {"spearmen": 8, "archers": 8})
+    army.troop_origins = TroopRoster.from_counts(army.troops, civilization)
     return {
         "civilization": civilization,
         "gold": 400,
-        "armies": {hero_id: create_warlord_army(hero_id, capital_tile, {"spearmen": 8, "archers": 8})},
+        "armies": {hero_id: army},
         "capital": capital,
     }

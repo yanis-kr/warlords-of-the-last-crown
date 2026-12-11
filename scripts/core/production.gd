@@ -12,6 +12,9 @@ const LINES := {
 }
 
 const NEUTRAL_LINES := {
+    "spearmen": LINES.spearmen,
+    "archers": LINES.archers,
+    "cavalry": LINES.cavalry,
     "giant_eagles": LINES.giant_eagles,
     "dragons": {"price": 1000, "batch": 1, "cap": 1},
 }
