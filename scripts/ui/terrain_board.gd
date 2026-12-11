@@ -43,14 +43,9 @@ func _cell_size() -> float:
     return maxf(overview, floorf(minf(size.x, size.y) / FOCUS_SPAN))
 
 func _origin(cell_size: float) -> Vector2:
-    var free_space := size - Vector2(state.map_size) * cell_size
-    if not is_centered():
-        return free_space / 2.0
-    var centered := size / 2.0 - (Vector2(focus_tile) + Vector2(0.5, 0.5)) * cell_size
-    return Vector2(
-        free_space.x / 2.0 if free_space.x >= 0.0 else clampf(centered.x, free_space.x, 0.0),
-        free_space.y / 2.0 if free_space.y >= 0.0 else clampf(centered.y, free_space.y, 0.0),
-    )
+    if is_centered():
+        return size / 2.0 - (Vector2(focus_tile) + Vector2(0.5, 0.5)) * cell_size
+    return (size - Vector2(state.map_size) * cell_size) / 2.0
 
 func _gui_input(event: InputEvent) -> void:
     if state != null and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
@@ -70,8 +65,9 @@ func _draw() -> void:
         return
     var origin := _origin(cell_size)
     var viewport := Rect2(Vector2.ZERO, size)
-    draw_rect(viewport, Color("101b29"))
-    draw_rect(Rect2(origin, Vector2(state.map_size) * cell_size), Color("1b2939"))
+    draw_rect(viewport, Color("1b2939") if is_centered() else Color("101b29"))
+    if not is_centered():
+        draw_rect(Rect2(origin, Vector2(state.map_size) * cell_size), Color("1b2939"))
     for tile: Vector2i in state.terrain:
         var cell := Rect2(origin + Vector2(tile) * cell_size, Vector2.ONE * cell_size)
         if not viewport.intersects(cell):

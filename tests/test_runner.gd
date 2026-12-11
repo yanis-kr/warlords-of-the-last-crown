@@ -1176,9 +1176,12 @@ func _test_main_scene() -> void:
     _click_tile(board, Vector2i(4, 4))
     check(board.selected and board.reachable.has(Vector2i(5, 4)),
         "tapping the Human marker selects it and highlights destinations")
-    check(board._cell_size() > overview_cell and instance.movement_meter.visible
-        and instance.movement_meter.value == instance.movement_meter.max_value,
-        "selecting a hero zooms into local terrain and displays the full movement meter")
+    var focused_cell: float = board._cell_size()
+    var hero_center: Vector2 = board._origin(focused_cell) + Vector2(4.5, 4.5) * focused_cell
+    check(focused_cell > overview_cell and instance.movement_meter.visible
+        and instance.movement_meter.value == instance.movement_meter.max_value
+        and hero_center.is_equal_approx(board.size / 2.0),
+        "selecting a hero centers and zooms the terrain and displays the full movement meter")
     instance.map_view_button.pressed.emit()
     check(board.selected and board._cell_size() == overview_cell and instance.dial.visible,
         "players can see the whole map and plan routes while keeping the hero selected")
