@@ -1,6 +1,7 @@
 extends SceneTree
 
 const GameState = preload("res://scripts/core/game_state.gd")
+const CampaignSave = preload("res://scripts/core/campaign_save.gd")
 const Scenario = GameState.Scenario
 const Movement = preload("res://scripts/core/movement.gd")
 const Battle = preload("res://scripts/core/battle.gd")
@@ -55,6 +56,9 @@ func _run_tests() -> void:
     _test_resurrection()
     _test_repeat_resurrection_rewards()
     _test_campaign_victories()
+    _test_saved_turns()
+    _test_saved_combat()
+    _test_save_errors()
     _test_first_capture_experience()
     _test_capital_capture()
     _test_recruitment_and_production()
@@ -1782,6 +1786,121 @@ func _test_campaign_victory_scene() -> void:
         "the final screen starts a clean campaign")
     instance.queue_free()
     await process_frame
+
+func _test_saved_turns() -> void:
+    var path := "user://m9-turn-test-%d.save" % Time.get_ticks_usec()
+    var game := GameState.new(2, 472)
+    var focus: Dictionary = game.factions[2]
+    var capital: Dictionary = focus.capital
+    var tile: Vector2i = capital.tile
+    focus.gold = 1200
+    capital.production.spearmen = {"reserve": 3, "days_remaining": 2}
+    var candidate: Dictionary = game.tavern_status(2, tile).candidates.front()
+    check(game.start_construction(2, tile, "Archery Range") and game.recruit_hero(2, tile, candidate.id),
+        "the saved turn has paid construction and recruitment jobs pending")
+    capital.occupation_turns = 1
+    capital.occupied_this_turn = true
+    var army := game.selected_army(2)
+    var hero: Dictionary = army.heroes[0]
+    GameState.Heroes.add_experience(hero, 100, game.match_seed)
+    army.tile = Scenario.BURIAL_TILE
+    game._update_scouting(2)
+    check(game.start_excavation(2, hero.id) and game.end_turn(2), "the saved turn starts an excavation before handing off")
+    var previous := game.snapshot()
+    check(CampaignSave.write(game, true, path) == OK, "a campaign snapshot is written locally")
+    var save := CampaignSave.read(path)
+    if save.error != OK:
+        check(false, "the written campaign can be read back")
+        DirAccess.remove_absolute(path)
+        return
+    var resumed: GameState = save.state
+    check(save.awaiting_handoff and resumed.player == 1 and resumed.first_player() == 2
+        and resumed.snapshot() == previous, "round trip preserves the active player, handoff, exact state and private fog")
+    check(resumed.factions[2].capital.production.spearmen == {"reserve": 3, "days_remaining": 2}
+        and resumed.factions[2].capital.occupied_this_turn and resumed.factions[2].capital.occupation_turns == 1
+        and resumed.selected_army(2).movement_spent == Vector2i(1, 1)
+        and resumed.selected_army(2).heroes[0].level_options == hero.level_options,
+        "stock, occupation, movement fraction and rolled level-up choices are carried through load")
+    check(resumed.end_turn(1) and game.end_turn(1) and resumed.snapshot() == game.snapshot()
+        and resumed.buried_relic_recovered and resumed.selected_army(2).heroes[0].experience == 400
+        and resumed.active_hero_count(2) == 1, "resumed excavation resolves identically while occupation pauses jobs")
+    for step in 4:
+        var acting_player := game.player
+        resumed.end_turn(acting_player)
+        game.end_turn(acting_player)
+    var completed: Dictionary = resumed.factions[2].capital
+    check(resumed.snapshot() == game.snapshot() and resumed.selected_army(2).heroes[0].experience == 400
+        and completed.buildings.count("Archery Range") == 1
+        and not completed.has("pending_construction") and not completed.has("pending_recruits")
+        and resumed.active_hero_count(2) == 2
+        and completed.production.spearmen == {"reserve": 19, "days_remaining": 5},
+        "occupation lifts and saved construction, recruitment, production and excavation each process once")
+    _advance_to_day(game, 8)
+    _advance_to_day(resumed, 8)
+    check(resumed.snapshot() == game.snapshot()
+        and resumed.factions[2].tavern.generation > previous.factions[2].tavern.generation,
+        "future Tavern refreshes and production remain identical after resuming")
+    DirAccess.remove_absolute(path)
+
+func _test_saved_combat() -> void:
+    var path := "user://m9-combat-test-%d.save" % Time.get_ticks_usec()
+    var target := Vector2i(5, 4)
+    var game := _field_battle_fixture(155, target)
+    game.battle_count = 9
+    game.factions[2].capital.owner = 1
+    GameState.Artifacts.receive(game.selected_army(2).heroes[0], GameState.Artifacts.HELM)
+    check(CampaignSave.write(game, false, path) == OK, "a save can be made immediately before battle")
+    var save := CampaignSave.read(path)
+    if save.error != OK:
+        check(false, "the pre-battle campaign can be reloaded")
+        DirAccess.remove_absolute(path)
+        return
+    var resumed: GameState = save.state
+    check(not save.awaiting_handoff and resumed.battle_count == 9 and resumed.match_seed == 155,
+        "the saved battle stream and active turn resume")
+    var first := game.attack_army(1, target)
+    var replay := resumed.attack_army(1, target)
+    check(first == replay and resumed.snapshot() == game.snapshot() and resumed.battle_count == 10
+        and resumed.campaign_outcome == GameState.CampaignOutcome.STEEL
+        and resumed.fallen_heroes.has(2) and resumed.victory_progress(1).relics == 1,
+        "load cannot reroll combat and preserves its casualties, recovery and campaign result")
+    check(CampaignSave.write(resumed, false, path) == OK
+        and CampaignSave.read(path).state.snapshot() == resumed.snapshot(),
+        "overwriting the slot restores the completed campaign on the next read")
+    DirAccess.remove_absolute(path)
+
+func _test_save_errors() -> void:
+    var path := "user://m9-error-test-%d.save" % Time.get_ticks_usec()
+    var game := GameState.new()
+    var initial := game.snapshot()
+    check(CampaignSave.read(path).error == ERR_FILE_NOT_FOUND, "a missing save is reported without creating one")
+    check(CampaignSave.write(game, false, path) == OK, "a valid save exists before testing a failed write")
+    DirAccess.make_dir_absolute(path + ".tmp")
+    game.end_turn(1)
+    check(CampaignSave.write(game, true, path) != OK and CampaignSave.read(path).state.snapshot() == initial,
+        "a failed replacement keeps the previous complete save")
+    DirAccess.remove_absolute(path + ".tmp")
+
+    var file := FileAccess.open(path, FileAccess.READ_WRITE)
+    file.seek(4)
+    file.store_32(CampaignSave.VERSION + 1)
+    file.close()
+    check(CampaignSave.read(path).error == ERR_UNAVAILABLE, "unknown save versions are rejected separately")
+    check(CampaignSave.write(game, true, path) == OK, "a new valid save replaces the incompatible fixture")
+    file = FileAccess.open(path, FileAccess.READ_WRITE)
+    file.seek_end(-1)
+    var last := file.get_8()
+    file.seek_end(-1)
+    file.store_8(last ^ 1)
+    file.close()
+    check(CampaignSave.read(path).error == ERR_FILE_CORRUPT, "a damaged save is rejected before restoring fields")
+    DirAccess.remove_absolute(path)
+
+    var invalid := initial.duplicate(true)
+    invalid.erase("day")
+    var unchanged := game.snapshot()
+    check(not game.restore_snapshot(invalid) and game.snapshot() == unchanged,
+        "malformed campaign state is rejected without partially changing the game")
 
 func _test_first_capture_experience() -> void:
     var game := GameState.new(1, 42)

@@ -1,0 +1,59 @@
+extends RefCounted
+
+const GameState = preload("res://scripts/core/game_state.gd")
+
+const PATH := "user://campaign.save"
+const MAGIC := 0x574c5443
+const VERSION := 1
+const HASH_BYTES := 32
+const HEADER_BYTES := 8 + HASH_BYTES
+const MAX_BYTES := 2 * 1024 * 1024
+
+static func write(state: GameState, awaiting_handoff: bool, path := PATH) -> Error:
+    var payload := var_to_bytes({"campaign": state.snapshot(), "awaiting_handoff": awaiting_handoff})
+    if payload.size() > MAX_BYTES - HEADER_BYTES:
+        return ERR_OUT_OF_MEMORY
+    var temporary := path + ".tmp"
+    var file := FileAccess.open(temporary, FileAccess.WRITE)
+    if file == null:
+        return FileAccess.get_open_error()
+    file.store_32(MAGIC)
+    file.store_32(VERSION)
+    file.store_buffer(_digest(payload))
+    file.store_buffer(payload)
+    file.flush()
+    var error := file.get_error()
+    file.close()
+    if error == OK:
+        error = DirAccess.rename_absolute(temporary, path)
+    if error != OK:
+        DirAccess.remove_absolute(temporary)
+    return error
+
+static func read(path := PATH) -> Dictionary:
+    var file := FileAccess.open(path, FileAccess.READ)
+    if file == null:
+        return {"error": FileAccess.get_open_error()}
+    var size := file.get_length()
+    if size <= HEADER_BYTES or size > MAX_BYTES or file.get_32() != MAGIC:
+        return {"error": ERR_FILE_CORRUPT}
+    if file.get_32() != VERSION:
+        return {"error": ERR_UNAVAILABLE}
+    var digest := file.get_buffer(HASH_BYTES)
+    var payload := file.get_buffer(size - HEADER_BYTES)
+    if payload.size() != size - HEADER_BYTES or _digest(payload) != digest:
+        return {"error": ERR_FILE_CORRUPT}
+    var data: Variant = bytes_to_var(payload)
+    if not data is Dictionary or not data.get("campaign") is Dictionary \
+            or not data.get("awaiting_handoff") is bool:
+        return {"error": ERR_FILE_CORRUPT}
+    var restored := GameState.new()
+    if not restored.restore_snapshot(data.campaign):
+        return {"error": ERR_FILE_CORRUPT}
+    return {"error": OK, "state": restored, "awaiting_handoff": data.awaiting_handoff}
+
+static func _digest(payload: PackedByteArray) -> PackedByteArray:
+    var context := HashingContext.new()
+    context.start(HashingContext.HASH_SHA256)
+    context.update(payload)
+    return context.finish()
