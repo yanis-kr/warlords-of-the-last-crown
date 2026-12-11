@@ -138,6 +138,12 @@ func _describe_force(side: int) -> String:
     lines.append("Troops lost · %d" % (initial_total - left_total))
     lines.append("Damage inflicted · %.1f" % remaining.damage)
     lines.append("Exposed · %s" % exposed)
+    var winning_side := 0 if report.outcome == Battle.Outcome.ATTACKER_WINS else 1
+    if side == winning_side and round_index == report.rounds.size() and report.has("rewards"):
+        if report.rewards.gold > 0:
+            lines.append("Battle reward · %d gold" % report.rewards.gold)
+        if report.rewards.experience > 0:
+            lines.append("Hero XP shared · %d" % report.rewards.experience)
     return "\n".join(lines)
 
 func _finish() -> void:

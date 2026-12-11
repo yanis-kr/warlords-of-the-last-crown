@@ -48,6 +48,7 @@ func _run_tests() -> void:
     _test_garrison_relay()
     _test_combat_resolver()
     _test_field_battle()
+    _test_battle_rewards()
     _test_capital_capture()
     _test_recruitment_and_production()
     _test_construction()
@@ -490,7 +491,7 @@ func _test_interrupted_excavation() -> void:
     check(game.start_excavation(2, 2), "the opponent can excavate the surviving burial site")
     game.end_turn(2)
     game.end_turn(1)
-    check(game.buried_relic_recovered and game.selected_army(2).heroes[0].experience == 300,
+    check(game.buried_relic_recovered and game.selected_army(2).heroes[0].experience == battle.rewards.experience + 300,
         "the opponent can recover the single relic after an interrupted dig")
 
 func _test_artifact_recovery() -> void:
@@ -503,7 +504,8 @@ func _test_artifact_recovery() -> void:
         and game.selected_army(1).heroes[0].equipment == {"helmet": relic}
         and game.selected_army(2).is_empty() and game.artifact_bags.is_empty(),
         "a winning attacker recovers the fallen defender's artifact")
-    check(game.selected_army(1).heroes[0].experience == 300 and game.factions[2].recovered_relics.has(relic),
+    check(game.selected_army(1).heroes[0].experience == result.rewards.experience + 300
+        and game.factions[2].recovered_relics.has(relic),
         "combat grants first recovery XP to a different faction even after the original recovery")
 
     game = _field_battle_fixture(42, tile)
@@ -521,7 +523,8 @@ func _test_artifact_recovery() -> void:
         and game.selected_army(2).heroes[0].equipment == {"helmet": relic}
         and game.selected_army(1).is_empty() and game.artifact_bags.is_empty(),
         "a winning defender recovers the fallen attacker's artifact")
-    check(game.selected_army(2).heroes[0].experience == 300, "recapturing the same relic grants no additional XP")
+    check(game.selected_army(2).heroes[0].experience == result.rewards.experience + 300,
+        "recapturing the same relic adds battle XP alone")
 
     game = _field_battle_fixture(42, tile)
     game.factions[2].capital.tile = tile
@@ -652,7 +655,7 @@ func _test_artifact_sites() -> void:
         and not game.collect_artifact(1, 1), "the selected hero collects the unique relic once")
     var heroes: Array = game.selected_army(1).heroes
     var total_experience: int = heroes[0].experience + heroes[1].experience
-    check(heroes[0].experience == 150 and total_experience == 300
+    check(heroes[0].experience == 280 and total_experience == 560
         and game._selected_hero(1, 3).equipment.weapon == artifacts.SWORD,
         "Crown Relic recovery equips the chosen hero and splits 300 XP between both heroes")
     game.reset(1)
@@ -834,6 +837,7 @@ func _test_neutral_encounters() -> void:
     army.heroes[0].attack = 20
     result = game.attack_neutral(1, tile)
     check(result.outcome == Battle.Outcome.DEFENDER_WINS and game.locations[tile].guarded
+        and not result.has("rewards") and game.factions[2].gold == 400
         and game.locations[tile].guardians.spearmen < 6 and game.locations[tile].guardians.spearmen > 0,
         "guards hold the site and retain casualties when the attacker loses")
     check(game.add_scenario_army(1, Scenario.create_warlord_army(3, Vector2i(4, 4), {"archers": 20})),
@@ -887,7 +891,7 @@ func _test_neutral_recruitment(first: int) -> void:
     check(not game.recruit_troops(first, eagle_tile, "giant_eagles", 1, false)
         and game.recruit_troops(first, eagle_tile, "giant_eagles", 2, true)
         and army.troops.giant_eagles == 2 and army.movement_spent == spent
-        and game.factions[first].gold == 0 and eagle_stock.reserve == 0,
+        and game.factions[first].gold == 80 and eagle_stock.reserve == 0,
         "neutral recruitment charges the army owner and preserves spent movement without a garrison option")
     army.tile = game.factions[first].capital.tile
     game.selected_army(other).tile = eagle_tile
@@ -907,7 +911,8 @@ func _test_neutral_recruitment(first: int) -> void:
     game._update_scouting(first)
     battle = game.attack_neutral(first, dragon_tile)
     check(not battle.is_empty() and battle.outcome == Battle.Outcome.ATTACKER_WINS
-        and game.neutral_recruitment_site(first).name == "Dragon Lair",
+        and game.neutral_recruitment_site(first).name == "Dragon Lair"
+        and battle.rewards == {"gold": 200, "experience": 200},
         "the Dragon Lair only unlocks after a battle with its guardian")
     game.factions[first].gold = 999
     check(not game.recruit_troops(first, dragon_tile, "dragons", 1, true), "a Dragon costs 1000 gold")
@@ -944,7 +949,7 @@ func _test_neutral_recruitment_scene() -> void:
         and not panel.to_garrison.visible, "the neutral panel offers the advertised price and only army recruitment")
     panel.maximum.button_pressed = true
     panel.to_army.pressed.emit()
-    check(army.troops.giant_eagles == 2 and instance.state.factions[1].gold == 0
+    check(army.troops.giant_eagles == 2 and instance.state.factions[1].gold == 80
         and panel.to_army.disabled, "Max buys the shared stock and disables further recruitment")
     panel.finished.emit()
     check(instance.board_and_controls.visible and not panel.visible, "exiting neutral recruitment returns to the map")
@@ -1401,6 +1406,40 @@ func _test_field_battle() -> void:
         and stranded.attacker.stranded_hero_ids == [1] and game.selected_army(1).is_empty(),
         "a winning hero is lost if their last flyer dies above impassable terrain")
 
+func _test_battle_rewards() -> void:
+    var target := Vector2i(5, 4)
+    var game := _field_battle_fixture(42, target)
+    var attacker := game.selected_army(1)
+    var defender := game.selected_army(2)
+    attacker.heroes.append(GameState.Heroes.create(7, "Warden", "Iona"))
+    attacker.heroes.append(GameState.Heroes.create(5, "Ranger", "Lysa"))
+    defender.troops = {"spearmen": 1, "archers": 2}
+    defender.heroes[0].level = 2
+    var battle := game.attack_army(1, target)
+    check(battle.rewards == {"gold": 62, "experience": 200}
+        and game.factions[1].gold == 462 and game.factions[2].gold == 400,
+        "only the field victor earns the recruitment-value bounty and level-scaled hero XP")
+    var experience_by_id := {}
+    for hero: Dictionary in game.selected_army(1).heroes:
+        experience_by_id[hero.id] = hero.experience
+    check(experience_by_id == {1: 67, 5: 67, 7: 66} and defender.heroes[0].experience == 0,
+        "only participating survivors share XP and lower hero IDs receive remainders")
+    check(game.attack_army(1, target).is_empty() and game.factions[1].gold == 462,
+        "a completed battle cannot pay a second time")
+
+    game = _field_battle_fixture(42, target)
+    game.factions[2].capital.tile = target
+    game.factions[2].capital.garrison = {"archers": 20}
+    game.factions[2].armies.clear()
+    attacker = game.selected_army(1)
+    attacker.troops = {"spearmen": 2}
+    attacker.heroes[0].hp = 1
+    battle = game.attack_capital(1, target)
+    check(battle.outcome == Battle.Outcome.DEFENDER_WINS
+        and battle.rewards == {"gold": 54, "experience": 0}
+        and game.factions[2].gold == 454 and game.factions[1].gold == 400,
+        "a victorious garrison earns faction gold without generating XP for remote heroes")
+
 func _field_battle_fixture(battle_seed: int, target: Vector2i) -> GameState:
     var game = GameState.new(1, battle_seed)
     var enemy: Dictionary = game.selected_army(2)
@@ -1442,6 +1481,9 @@ func _test_field_battle_scene() -> void:
         and playback.columns[1].text.contains("Heroes · 0 of 1")
         and instance.state.battle_count == 1,
         "instant playback shows final losses without resolving another battle")
+    check(playback.columns[0].text.contains("50 gold") and playback.columns[0].text.contains("125")
+        and not playback.columns[1].text.contains("Battle reward") and instance.state.factions[1].gold == 450,
+        "playback displays the winner's gold and XP without replaying the payout")
     playback.done.pressed.emit()
     instance.find_child("EndTurn", true, false).pressed.emit()
     instance.ready_button.pressed.emit()
@@ -1461,7 +1503,8 @@ func _test_capital_capture() -> void:
     capital.pending_recruits = [{"class": "Warden"}]
     game.factions[2].gold = 720
     var undefended := game.attack_capital(1, tile)
-    check(undefended.captured and undefended.rounds.is_empty() and game.battle_count == 0
+    check(undefended.captured and undefended.rounds.is_empty() and not undefended.has("rewards")
+        and game.battle_count == 0
         and capital.owner == 1 and game.selected_army(1).tile == tile,
         "an undefended capital is captured immediately without consuming a combat seed")
     check(capital.civilization == "Orc" and capital.buildings == ["Tavern", "Barracks", "City Walls"]
@@ -1503,7 +1546,8 @@ func _test_capital_capture() -> void:
     game.selected_army(1).troops = {}
     game.selected_army(1).heroes[0].hp = 1
     var mutual := game.attack_capital(1, tile)
-    check(mutual.outcome == Battle.Outcome.MUTUAL_ELIMINATION and not mutual.captured and capital.owner == 2,
+    check(mutual.outcome == Battle.Outcome.MUTUAL_ELIMINATION and not mutual.captured and capital.owner == 2
+        and not mutual.has("rewards") and game.factions[1].gold == 400 and game.factions[2].gold == 400,
         "mutual elimination leaves the capital with its prior owner")
 
 func _test_capital_capture_scene() -> void:
