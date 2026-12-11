@@ -2,11 +2,11 @@ extends RefCounted
 
 const Movement = preload("res://scripts/core/movement.gd")
 const Production = preload("res://scripts/core/production.gd")
+const Heroes = preload("res://scripts/core/heroes.gd")
 const Terrain = Movement.Terrain
 
 const MAP_SIZE := Vector2i(24, 24)
 const STARTING_HERO_CLASS := "Warlord"
-const STARTING_SCOUTING_RADIUS := 3
 
 static func create_terrain() -> Dictionary:
     var terrain := {}
@@ -53,7 +53,7 @@ static func create_warlord_army(hero_id: int, tile: Vector2i, troops: Dictionary
     return {
         "tile": tile,
         "troops": troops.duplicate(),
-        "heroes": [{"id": hero_id, "class": STARTING_HERO_CLASS, "level": 1, "leadership": 60}],
+        "heroes": [Heroes.create(hero_id, STARTING_HERO_CLASS, "Warlord %d" % hero_id)],
         "movement_spent": Vector2i(0, 1),
     }
 

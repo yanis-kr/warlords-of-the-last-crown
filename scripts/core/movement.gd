@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Heroes = preload("res://scripts/core/heroes.gd")
+
 enum Terrain { GRASSLAND, ROAD, FOREST, HILLS, SWAMP, SNOW, MOUNTAINS, WATER }
 enum TileAccess { STOP, BLOCKED }
 
@@ -30,16 +32,21 @@ static func allowance(army: Dictionary) -> int:
             slowest = points if slowest == 0 else mini(slowest, points)
     return (slowest if slowest > 0 else INDEPENDENT_HERO_POINTS) * UNITS_PER_POINT
 
-static func remaining(army: Dictionary, spent_fraction: Vector2i) -> int:
+static func army_allowance(army: Dictionary) -> int:
+    return allowance(army.troops) + Heroes.highest(army.heroes, "movement_bonus") * UNITS_PER_POINT
+
+static func army_remaining(army: Dictionary) -> int:
+    var spent_fraction: Vector2i = army.movement_spent
     @warning_ignore("integer_division")
-    return allowance(army) * (spent_fraction.y - spent_fraction.x) / spent_fraction.y
+    return army_allowance(army) * (spent_fraction.y - spent_fraction.x) / spent_fraction.y
 
 static func greater_spent(first: Vector2i, second: Vector2i) -> Vector2i:
     return first if first.x * second.y >= second.x * first.y else second
 
-static func spend(army: Dictionary, spent_fraction: Vector2i, cost: int) -> Vector2i:
+static func spend(army: Dictionary, cost: int) -> Vector2i:
     # Store the fraction exactly so composition swaps never compound rounding.
-    var budget := allowance(army)
+    var budget := army_allowance(army)
+    var spent_fraction: Vector2i = army.movement_spent
     var numerator := spent_fraction.x * budget + cost * spent_fraction.y
     var denominator := spent_fraction.y * budget
     var divisor := _greatest_common_divisor(numerator, denominator)

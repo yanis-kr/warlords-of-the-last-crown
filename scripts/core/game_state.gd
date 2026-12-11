@@ -6,6 +6,8 @@ const Battle = preload("res://scripts/core/battle.gd")
 const Production = preload("res://scripts/core/production.gd")
 const Construction = preload("res://scripts/core/construction.gd")
 const Economy = preload("res://scripts/core/economy.gd")
+const Heroes = preload("res://scripts/core/heroes.gd")
+const Tavern = preload("res://scripts/core/tavern.gd")
 const TileAccess = Movement.TileAccess
 
 enum Visibility { UNEXPLORED, EXPLORED, VISIBLE }
@@ -25,6 +27,7 @@ var _visible: Dictionary
 var _explored: Dictionary
 var _selected_armies: Dictionary
 var _next_army_id: int
+var _next_hero_id: int
 
 func _init(first_player: int = 1, initial_seed: int = 1) -> void:
     match_seed = initial_seed
@@ -39,18 +42,22 @@ func end_turn(acting_player: int) -> bool:
         day += 1
     var capitals := owned_capitals(player)
     if day > 1:
-        _start_turn_economy(capitals)
+        _process_settlement_turns(capitals)
     for army: Dictionary in factions[player].armies.values():
         army.movement_spent = Vector2i(0, 1)
     for capital in capitals:
         capital.garrison_fatigue.clear()
+    if day >= factions[player].tavern.refresh_day:
+        _refresh_candidates(player)
     return true
 
-func _start_turn_economy(capitals: Array[Dictionary]) -> void:
+func _process_settlement_turns(capitals: Array[Dictionary]) -> void:
     var newly_completed := {}
     for capital in capitals:
         Economy.begin_turn(capital)
         newly_completed[capital.tile] = Construction.complete_due(capital, day)
+    for capital in capitals:
+        _complete_hero_recruitment(capital)
     factions[player].gold += Economy.faction_income(capitals)
     for capital in capitals:
         Production.advance(capital, newly_completed[capital.tile])
@@ -70,8 +77,116 @@ func reset(first_player: int) -> void:
     _explored = {1: {}, 2: {}}
     _selected_armies = {1: 1, 2: 2}
     _next_army_id = 3
+    _next_hero_id = 3
     for faction_id: int in factions:
+        factions[faction_id].tavern = {"generation": 0, "last_recruit_day": 0, "previously_recruited": false}
+        _refresh_candidates(faction_id)
         _update_scouting(faction_id)
+
+func _refresh_candidates(faction_id: int) -> void:
+    var faction: Dictionary = factions[faction_id]
+    var tavern: Dictionary = faction.tavern
+    var used_names: Array[String] = []
+    for army: Dictionary in faction.armies.values():
+        for hero: Dictionary in army.heroes:
+            used_names.append(hero.name)
+    for job in _pending_heroes(faction_id):
+        used_names.append(job.hero.name)
+    tavern.candidates = Tavern.candidates(match_seed, faction_id, tavern.generation,
+        Scenario.STARTING_HERO_CLASS, tavern.previously_recruited, used_names)
+    tavern.generation += 1
+    tavern.refresh_day = day + Tavern.REFRESH_DAYS
+
+func _pending_heroes(faction_id: int) -> Array:
+    var pending := []
+    for faction: Dictionary in factions.values():
+        var capital: Dictionary = faction.capital
+        if capital.owner == faction_id:
+            pending.append_array(capital.get("pending_recruits", []))
+    return pending
+
+func active_hero_count(faction_id: int) -> int:
+    var current := 0
+    for army: Dictionary in factions[faction_id].armies.values():
+        current += army.heroes.size()
+    return current
+
+func tavern_status(acting_player: int, tile: Vector2i) -> Dictionary:
+    var capital := _capital_at(tile)
+    if acting_player != player or capital.get("owner") != player or not capital.buildings.has("Tavern"):
+        return {}
+    var faction: Dictionary = factions[player]
+    var count := active_hero_count(player) + _pending_heroes(player).size()
+    return {
+        "candidates": faction.tavern.candidates.duplicate(true),
+        "price": Tavern.BASE_PRICE * maxi(1, count),
+        "refresh_day": faction.tavern.refresh_day,
+        "pending": capital.get("pending_recruits", []).duplicate(true),
+        "occupied": Economy.is_occupied(capital),
+    }
+
+func hero_recruitment_restriction(acting_player: int, tile: Vector2i) -> String:
+    var status := tavern_status(acting_player, tile)
+    if status.is_empty():
+        return "Tavern unavailable."
+    if status.occupied:
+        return "Tavern closed during occupation."
+    if not status.pending.is_empty():
+        return "Tavern is already recruiting a hero."
+    var faction: Dictionary = factions[player]
+    if faction.tavern.last_recruit_day == day:
+        return "This faction has already hired a hero today."
+    if active_hero_count(player) + _pending_heroes(player).size() >= MAX_HEROES:
+        return "Faction hero limit reached."
+    if not _can_host_recruit(tile):
+        return "No legal position for the recruit."
+    if faction.gold < status.price:
+        return "Insufficient gold."
+    return ""
+
+func recruit_hero(acting_player: int, tile: Vector2i, candidate_id: int) -> bool:
+    if not hero_recruitment_restriction(acting_player, tile).is_empty():
+        return false
+    var faction: Dictionary = factions[player]
+    var candidates: Array = faction.tavern.candidates
+    var index := candidates.find_custom(func(entry: Dictionary) -> bool: return entry.id == candidate_id)
+    if index == -1:
+        return false
+    var price: int = tavern_status(acting_player, tile).price
+    var candidate: Dictionary = candidates.pop_at(index)
+    var hero := Heroes.create(_next_hero_id, candidate.class, candidate.name)
+    _next_hero_id += 1
+    var capital := _capital_at(tile)
+    capital.pending_recruits = [{"hero": hero, "completes_day": day + 1}]
+    faction.tavern.last_recruit_day = day
+    faction.tavern.previously_recruited = true
+    faction.gold -= price
+    return true
+
+func _can_host_recruit(tile: Vector2i) -> bool:
+    if not Movement.is_ground_passable(terrain, tile) or army_id_at(3 - player, tile) != 0:
+        return false
+    var visitor := army_id_at(player, tile)
+    return visitor == 0 or factions[player].armies[visitor].heroes.size() < MAX_HEROES
+
+func _complete_hero_recruitment(capital: Dictionary) -> void:
+    var pending: Array = capital.get("pending_recruits", [])
+    if pending.is_empty() or Economy.is_occupied(capital) or not capital.buildings.has("Tavern"):
+        return
+    var job: Dictionary = pending.front()
+    if job.completes_day > day or not _can_host_recruit(capital.tile):
+        return
+    var visitor := army_id_at(player, capital.tile)
+    if visitor != 0:
+        factions[player].armies[visitor].heroes.append(job.hero)
+    else:
+        _store_army(player, {
+            "tile": capital.tile, "heroes": [job.hero], "troops": {}, "movement_spent": Vector2i(0, 1),
+        })
+        if selected_army(player).is_empty():
+            _selected_armies[player] = army_id_at(player, capital.tile)
+    capital.erase("pending_recruits")
+    _update_scouting(player)
 
 func selected_army(faction_id: int) -> Dictionary:
     return factions[faction_id].armies.get(_selected_armies[faction_id], {})
@@ -202,7 +317,7 @@ func _resolve_battle(tile: Vector2i, defender: Dictionary, walls := 0) -> Dictio
     if not result.rounds.is_empty():
         battle_count += 1
     var cost := Movement.step_cost(terrain, attacker.tile, tile, Movement.can_fly(attacker.troops))
-    attacker.movement_spent = Movement.spend(attacker.troops, attacker.movement_spent, cost)
+    attacker.movement_spent = Movement.spend(attacker, cost)
     if not _can_stop_at(tile, result.attacker.troops):
         _strand_heroes(result.attacker)
         if result.outcome == Battle.Outcome.ATTACKER_WINS and result.attacker.heroes.is_empty():
@@ -235,13 +350,16 @@ func _apply_survivors(faction_id: int, army_id: int, survivors: Dictionary) -> v
 func add_scenario_army(faction_id: int, army: Dictionary) -> bool:
     if not factions.has(faction_id) or army.heroes.is_empty():
         return false
-    var count: int = army.heroes.size()
+    var count: int = army.heroes.size() + _pending_heroes(faction_id).size()
     var hero_ids := {}
     for new_hero: Dictionary in army.heroes:
         if hero_ids.has(new_hero.id):
             return false
         hero_ids[new_hero.id] = true
     for owner: int in factions:
+        for pending in _pending_heroes(owner):
+            if hero_ids.has(pending.hero.id):
+                return false
         for existing: Dictionary in factions[owner].armies.values():
             if owner == faction_id:
                 count += existing.heroes.size()
@@ -254,6 +372,8 @@ func add_scenario_army(faction_id: int, army: Dictionary) -> bool:
     if not _is_free_army_tile(faction_id, army.tile, army.troops):
         return false
     _store_army(faction_id, army.duplicate(true))
+    for hero: Dictionary in army.heroes:
+        _next_hero_id = maxi(_next_hero_id, hero.id + 1)
     _update_scouting(faction_id)
     return true
 
@@ -277,7 +397,7 @@ func merge_with_army(acting_player: int, target_id: int) -> bool:
     if source.heroes.size() + target.heroes.size() > MAX_HEROES or used < 0 \
             or used > leadership(source) + leadership(target) or not _can_stop_at(target.tile, combined):
         return false
-    var arrival := Movement.spend(source.troops, source.movement_spent, cost)
+    var arrival := Movement.spend(source, cost)
     target.movement_spent = Movement.greater_spent(target.movement_spent, arrival)
     target.troops = combined
     target.heroes.append_array(source.heroes)
@@ -302,7 +422,10 @@ func split_army(acting_player: int, hero_id: int, troops: Dictionary, destinatio
         if typeof(troops[troop]) != TYPE_INT or troops[troop] <= 0 or troops[troop] > retained.get(troop, 0):
             return false
         _remove_troops(retained, troop, troops[troop])
-    var detached := {"tile": destination, "heroes": [departing], "troops": troops.duplicate()}
+    var detached := {
+        "tile": destination, "heroes": [departing],
+        "troops": troops.duplicate(), "movement_spent": source.movement_spent,
+    }
     var used := Movement.leadership_used(troops)
     var remaining_used := Movement.leadership_used(retained)
     if used < 0 or used > leadership(detached) or remaining_used < 0 \
@@ -311,9 +434,9 @@ func split_army(acting_player: int, hero_id: int, troops: Dictionary, destinatio
     if not _can_stop_at(source.tile, retained) or not _is_free_army_tile(player, destination, troops):
         return false
     var cost := Movement.step_cost(terrain, source.tile, destination, Movement.can_fly(troops))
-    if cost == 0 or cost > Movement.remaining(troops, source.movement_spent):
+    if cost == 0 or cost > Movement.army_remaining(detached):
         return false
-    detached.movement_spent = Movement.spend(troops, source.movement_spent, cost)
+    detached.movement_spent = Movement.spend(detached, cost)
     source.heroes = remaining_heroes
     source.troops = retained
     _store_army(player, detached)
@@ -334,7 +457,7 @@ func _is_free_army_tile(faction_id: int, tile: Vector2i, troops: Dictionary) -> 
 
 func movement_left(faction_id: int) -> int:
     var army := selected_army(faction_id)
-    return 0 if army.is_empty() else Movement.remaining(army.troops, army.movement_spent)
+    return 0 if army.is_empty() else Movement.army_remaining(army)
 
 func can_manage_capital(acting_player: int) -> bool:
     return not managed_capital(acting_player).is_empty()
@@ -360,7 +483,7 @@ func army_can_move(acting_player: int, army_id: int) -> bool:
     if acting_player != player:
         return false
     var army: Dictionary = factions[player].armies.get(army_id, {})
-    return not army.is_empty() and Movement.remaining(army.troops, army.movement_spent) > 0
+    return not army.is_empty() and Movement.army_remaining(army) > 0
 
 func _capital_at(tile: Vector2i) -> Dictionary:
     for faction: Dictionary in factions.values():
@@ -554,7 +677,7 @@ func preview_route(acting_player: int, destination: Vector2i) -> Dictionary:
         if cost > remaining:
             stops.append({"tile": previous, "day": travel_day})
             travel_day += 1
-            remaining = Movement.allowance(army.troops)
+            remaining = Movement.army_allowance(army)
         remaining -= cost
         previous = tile
     stops.append({"tile": destination, "day": travel_day})
@@ -587,7 +710,7 @@ func tile_visibility(faction_id: int, tile: Vector2i) -> int:
 func _take_step(tile: Vector2i, cost: int) -> void:
     var army := selected_army(player)
     army.tile = tile
-    army.movement_spent = Movement.spend(army.troops, army.movement_spent, cost)
+    army.movement_spent = Movement.spend(army, cost)
     _update_scouting(player)
 
 func _legal_step(from: Vector2i, to: Vector2i, remaining: int, flies: bool) -> int:
@@ -625,13 +748,13 @@ func _known_terrain(faction_id: int) -> Dictionary:
 
 func _update_scouting(faction_id: int) -> void:
     var faction: Dictionary = factions[faction_id]
-    var radius := Scenario.STARTING_SCOUTING_RADIUS
     var visible := {}
     for origin: Dictionary in factions.values():
         if origin.capital.owner == faction_id:
             visible[origin.capital.tile] = true
     for army: Dictionary in faction.armies.values():
         var center: Vector2i = army.tile
+        var radius := Heroes.highest(army.heroes, "scouting")
         for y in range(center.y - radius, center.y + radius + 1):
             for x in range(center.x - radius, center.x + radius + 1):
                 var tile := Vector2i(x, y)
