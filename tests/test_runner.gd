@@ -35,10 +35,12 @@ func _run_tests() -> void:
     _test_combat_resolver()
     _test_field_battle()
     _test_capital_capture()
+    _test_recruitment_and_production()
     await _test_main_scene()
     await _test_formation_scene()
     await _test_field_battle_scene()
     await _test_capital_capture_scene()
+    await _test_recruitment_scene()
     quit(1 if failures else 0)
 
 func _check_opening(game) -> void:
@@ -63,7 +65,7 @@ func _check_opening(game) -> void:
             "%s opening army and gold" % faction.civilization)
         check(capital.buildings == ["Tavern", "Barracks"] and capital.garrison == {"spearmen": 10},
             "%s opening capital and garrison" % faction.civilization)
-        check(capital.barracks == {"spearmen_reserve": 12, "days_remaining": 5},
+        check(capital.production.spearmen == {"reserve": 12, "days_remaining": 5},
             "%s opening Barracks reserve and countdown" % faction.civilization)
 
 func _test_turn_order(first: int) -> void:
@@ -83,8 +85,8 @@ func _test_turn_order(first: int) -> void:
     for i in range(6):
         game.end_turn(game.player)
     check(game.player == first and game.day == 5, "turn order repeats over multiple days")
-    game.factions[first].capital.barracks.spearmen_reserve = 0
-    check(game.factions[other].capital.barracks.spearmen_reserve == 12,
+    game.factions[first].capital.production.spearmen.reserve = 0
+    check(game.factions[other].capital.production.spearmen.reserve == 12,
         "players do not share mutable reserve data")
     game.reset(first)
     check(game.player == first and game.day == 1 and game.factions == opening,
@@ -276,7 +278,7 @@ func _test_capital_transfers() -> void:
         and faction == opening, "invalid and inactive transfers are atomic")
     check(game.transfer_at_capital(1, "spearmen", 10, true) and capital.garrison.is_empty()
         and Movement.leadership_used(hero.troops) == 34, "withdrawing the entire garrison is legal")
-    check(faction.gold == opening.gold and capital.barracks == opening.capital.barracks,
+    check(faction.gold == opening.gold and capital.production.spearmen == opening.capital.production.spearmen,
         "transfers leave gold and recruitment reserves untouched")
     check(game.transfer_at_capital(1, "archers", 8, false)
         and not game.transfer_at_capital(1, "spearmen", 18, false)
@@ -413,7 +415,7 @@ func _test_disbanding() -> void:
         "opening troops fill garrison with four spearmen remaining")
     check(game.disband_troops(1, "spearmen", 4) and army.is_empty()
         and game.selected_army(1).heroes[0].level == 1 and faction.gold == 400
-        and faction.capital.barracks.spearmen_reserve == 12
+        and faction.capital.production.spearmen.reserve == 12
         and faction.capital.garrison == {"spearmen": 14, "archers": 8},
         "disbanding removes only the selected army troops and grants no rewards")
     check(game.movement_left(1) == 42 and game.move_direction(1, Vector2i.RIGHT),
@@ -672,7 +674,7 @@ func _test_capital_capture() -> void:
     capital.tile = tile
     capital.garrison.clear()
     capital.buildings.append("City Walls")
-    capital.barracks.days_remaining = 3
+    capital.production.spearmen.days_remaining = 3
     capital.pending_construction = {"building": "Town Hall"}
     capital.pending_recruits = [{"class": "Warden"}]
     game.factions[2].gold = 720
@@ -681,7 +683,7 @@ func _test_capital_capture() -> void:
         and capital.owner == 1 and game.selected_army(1).tile == tile,
         "an undefended capital is captured immediately without consuming a combat seed")
     check(capital.civilization == "Orc" and capital.buildings == ["Tavern", "Barracks", "City Walls"]
-        and capital.barracks == {"spearmen_reserve": 0, "days_remaining": 3}
+        and capital.production.spearmen == {"reserve": 0, "days_remaining": 3}
         and capital.occupation_turns == 1 and game.factions[2].gold == 720
         and not capital.has("pending_construction") and not capital.has("pending_recruits"),
         "capture preserves infrastructure, countdown and treasury while removing jobs and reserves")
@@ -737,6 +739,79 @@ func _test_capital_capture_scene() -> void:
     check(capital.owner == 1 and instance.move_hint.text == "Capital captured."
         and instance.troop_button.text == "Manage Capital",
         "capturing from the scene unlocks the garrison at the new capital")
+    instance.free()
+
+func _test_recruitment_and_production() -> void:
+    var game = GameState.new()
+    var faction: Dictionary = game.factions[1]
+    var capital: Dictionary = faction.capital
+    var tile: Vector2i = capital.tile
+    var stocks: Dictionary = capital.production.spearmen
+    var army: Dictionary = game.selected_army(1)
+    var opening := faction.duplicate(true)
+    check(not game.recruit_troops(2, tile, "spearmen", 1, true)
+        and not game.recruit_troops(1, game.factions[2].capital.tile, "spearmen", 1, false)
+        and not game.recruit_troops(1, tile, "spearmen", 13, true) and faction == opening,
+        "invalid, inactive and hostile recruitment leave faction state unchanged")
+    game.move_direction(1, Vector2i.RIGHT)
+    check(not game.recruit_troops(1, tile, "spearmen", 1, true)
+        and game.recruitment_limit(1, tile, "spearmen", false) == 12,
+        "traveling armies cannot receive recruitment remotely")
+    game.move_direction(1, Vector2i.LEFT)
+    check(game.recruit_troops(1, tile, "spearmen", 12, true) and army.troops.spearmen == 20
+        and faction.gold == 280 and stocks.reserve == 0 and stocks.days_remaining == 5
+        and game.movement_left(1) == 28, "entire first batch costs 120 gold and preserves countdown and movement")
+    check(game.transfer_at_capital(1, "spearmen", 10, true) and capital.garrison.is_empty()
+        and army.troops == {"spearmen": 30, "archers": 8} and Movement.leadership_used(army.troops) == 46,
+        "paid recruitment and full garrison withdrawal produce the TAD 46-leadership opening army")
+    _advance_to_day(game, 2)
+    capital.buildings.append("Archery Range")
+    capital.production.archers = {"reserve": 8, "days_remaining": 5}
+    _advance_to_day(game, 5)
+    check(stocks == {"reserve": 0, "days_remaining": 1}, "Barracks has no replacement batch before Day 6")
+    _advance_to_day(game, 6)
+    check(stocks == {"reserve": 16, "days_remaining": 5}
+        and capital.production.archers == {"reserve": 8, "days_remaining": 1},
+        "Day 6 replenishes the starting Barracks and leaves the later range on its own countdown")
+    _advance_to_day(game, 7)
+    check(capital.production.archers == {"reserve": 16, "days_remaining": 5}
+        and stocks.days_remaining == 4, "Day 7 replenishes the range independently")
+    _advance_to_day(game, 16)
+    check(stocks == {"reserve": 32, "days_remaining": 5},
+        "full production discards excess without moving the Barracks schedule")
+    faction.gold = 9
+    check(not game.recruit_troops(1, tile, "spearmen", 1, false) and stocks.reserve == 32,
+        "insufficient gold leaves the reserve intact")
+    faction.gold = 400
+    capital.garrison = {"spearmen": 30}
+    check(not game.recruit_troops(1, tile, "spearmen", 1, false) and stocks.reserve == 32,
+        "full garrison cannot receive additional troops")
+    capital.occupation_turns = 1
+    check(not game.recruit_troops(1, tile, "spearmen", 1, true) and stocks.reserve == 32,
+        "occupation suspends recruitment")
+
+func _advance_to_day(game: GameState, target_day: int) -> void:
+    while game.day < target_day:
+        game.end_turn(game.player)
+
+func _test_recruitment_scene() -> void:
+    var instance = load("res://scenes/main.tscn").instantiate()
+    root.add_child(instance)
+    await process_frame
+    instance.troop_button.pressed.emit()
+    instance.troop_panel.recruit_button.pressed.emit()
+    var panel = instance.recruitment_panel
+    check(panel.visible and panel.summary.text.contains("Available · 12 / 32"),
+        "capital recruitment displays the available opening batch")
+    panel.quantity.value = 12
+    check(panel.summary.text.contains("120 gold total"),
+        "recruitment shows the selected quantity's total price")
+    panel.to_army.pressed.emit()
+    check(panel.summary.text.contains("Treasury · 280 gold") and panel.to_army.disabled
+        and instance.state.selected_army(1).troops.spearmen == 20,
+        "purchase updates the treasury, army and available reserve together")
+    panel.find_child("RecruitmentDone", true, false).pressed.emit()
+    check(instance.troop_panel.visible and not panel.visible, "Done returns to capital management")
     instance.free()
 
 func _click_tile(board: Control, tile: Vector2i) -> void:

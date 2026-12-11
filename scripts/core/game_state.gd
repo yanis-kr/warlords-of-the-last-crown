@@ -3,6 +3,7 @@ extends RefCounted
 const Scenario = preload("res://scripts/core/extra_small_scenario.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const Battle = preload("res://scripts/core/battle.gd")
+const Production = preload("res://scripts/core/production.gd")
 const TileAccess = Movement.TileAccess
 
 enum Visibility { UNEXPLORED, EXPLORED, VISIBLE }
@@ -32,13 +33,15 @@ func end_turn(acting_player: int) -> bool:
         return false
 
     player = 3 - player
+    if player == _first_player:
+        day += 1
     for army: Dictionary in factions[player].armies.values():
         army.movement_spent = Vector2i(0, 1)
     for faction: Dictionary in factions.values():
         if faction.capital.owner == player:
             faction.capital.garrison_fatigue.clear()
-    if player == _first_player:
-        day += 1
+            if day > 1:
+                Production.advance(faction.capital)
     return true
 
 func reset(first_player: int) -> void:
@@ -158,7 +161,8 @@ func attack_capital(acting_player: int, tile: Vector2i) -> Dictionary:
     if result.captured:
         capital.owner = player
         capital.occupation_turns = 1
-        capital.barracks.spearmen_reserve = 0
+        for stock: Dictionary in capital.production.values():
+            stock.reserve = 0
         capital.garrison_fatigue.clear()
         capital.erase("pending_construction")
         capital.erase("pending_recruits")
@@ -339,6 +343,47 @@ func _capital_at(tile: Vector2i) -> Dictionary:
 func _is_hostile_capital(faction_id: int, tile: Vector2i) -> bool:
     var capital := _capital_at(tile)
     return not capital.is_empty() and capital.owner != faction_id
+
+func recruitment_limit(acting_player: int, tile: Vector2i, troop: String, into_army: bool) -> int:
+    if acting_player != player or not Production.LINES.has(troop):
+        return 0
+    var capital := _capital_at(tile)
+    var line: Dictionary = Production.LINES[troop]
+    if capital.is_empty() or capital.owner != player or capital.occupation_turns > 0 \
+            or not capital.production.has(troop) or not capital.buildings.has(line.building):
+        return 0
+    var pool: Dictionary = capital.garrison
+    var capacity: int = capital.garrison_capacity
+    if into_army:
+        var army := selected_army(player)
+        if army.is_empty() or army.tile != tile:
+            return 0
+        pool = army.troops
+        capacity = leadership(army)
+    var used := Movement.leadership_used(pool)
+    if used < 0 or used >= capacity:
+        return 0
+    @warning_ignore("integer_division")
+    var space: int = (capacity - used) / Movement.TROOPS[troop].leadership
+    @warning_ignore("integer_division")
+    var affordable: int = factions[player].gold / line.price
+    return mini(capital.production[troop].reserve, mini(space, affordable))
+
+func recruit_troops(acting_player: int, tile: Vector2i, troop: String, quantity: int, into_army: bool) -> bool:
+    if quantity <= 0 or quantity > recruitment_limit(acting_player, tile, troop, into_army):
+        return false
+    var capital := _capital_at(tile)
+    var pool: Dictionary = selected_army(player).troops if into_army else capital.garrison
+    pool[troop] = pool.get(troop, 0) + quantity
+    capital.production[troop].reserve -= quantity
+    factions[player].gold -= quantity * Production.LINES[troop].price
+    return true
+
+func recruitment_stock(acting_player: int, tile: Vector2i) -> Dictionary:
+    if acting_player != player:
+        return {}
+    var capital := _capital_at(tile)
+    return capital.production.duplicate(true) if capital.get("owner") == player else {}
 
 func transfer_at_capital(acting_player: int, troop: String, quantity: int,
         to_army: bool) -> bool:

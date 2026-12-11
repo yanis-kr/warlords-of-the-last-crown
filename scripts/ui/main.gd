@@ -7,6 +7,7 @@ const TerrainBoard = preload("res://scripts/ui/terrain_board.gd")
 const TroopPanel = preload("res://scripts/ui/troop_panel.gd")
 const ArmySplitPanel = preload("res://scripts/ui/army_split_panel.gd")
 const BattleReport = preload("res://scripts/ui/battle_report.gd")
+const RecruitmentPanel = preload("res://scripts/ui/recruitment_panel.gd")
 enum Formation { NONE, MERGE, SPLIT }
 const DIRECTIONS := [
     Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1),
@@ -35,6 +36,7 @@ var troop_button: Button
 var troop_panel: TroopPanel
 var split_panel: ArmySplitPanel
 var battle_report: BattleReport
+var recruitment_panel: RecruitmentPanel
 var formation := Formation.NONE
 var formation_cancel: Button
 var split_hero_id: int
@@ -148,6 +150,7 @@ func _ready() -> void:
     troop_panel.finished.connect(_close_troops)
     troop_panel.merge_requested.connect(_begin_merge)
     troop_panel.split_requested.connect(_begin_split)
+    troop_panel.recruitment_requested.connect(_open_recruitment)
     layout.add_child(troop_panel)
     troop_panel.hide()
     split_panel = ArmySplitPanel.new()
@@ -161,6 +164,11 @@ func _ready() -> void:
     battle_report.finished.connect(board_and_controls.show)
     layout.add_child(battle_report)
     battle_report.hide()
+    recruitment_panel = RecruitmentPanel.new()
+    recruitment_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    recruitment_panel.finished.connect(_close_recruitment)
+    layout.add_child(recruitment_panel)
+    recruitment_panel.hide()
     var version = Label.new()
     version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     version.text = "Version 0.1.0 · " + _build_commit()
@@ -201,6 +209,17 @@ func _close_troops() -> void:
     troop_panel.hide()
     _refresh()
     board_and_controls.show()
+
+func _open_recruitment() -> void:
+    var capital: Dictionary = state.managed_capital(state.player)
+    if capital.is_empty():
+        return
+    troop_panel.hide()
+    recruitment_panel.open(state, capital.tile)
+
+func _close_recruitment() -> void:
+    recruitment_panel.hide()
+    troop_panel.open(state)
 
 func _begin_merge() -> void:
     formation = Formation.MERGE

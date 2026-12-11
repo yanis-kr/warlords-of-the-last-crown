@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Movement = preload("res://scripts/core/movement.gd")
+const Production = preload("res://scripts/core/production.gd")
 const Terrain = Movement.Terrain
 
 const MAP_SIZE := Vector2i(24, 24)
@@ -70,6 +71,6 @@ static func _create_faction(civilization: String, capital_tile: Vector2i, hero_i
             "garrison": {"spearmen": 10},
             "garrison_capacity": 30,
             "garrison_fatigue": {},
-            "barracks": {"spearmen_reserve": 12, "days_remaining": 5},
+            "production": {"spearmen": {"reserve": 12, "days_remaining": Production.CYCLE_DAYS}},
         },
     }
