@@ -1,0 +1,154 @@
+extends RefCounted
+
+const GameState = preload("res://scripts/core/game_state.gd")
+const Battle = GameState.Battle
+const Movement = GameState.Movement
+const Heroes = GameState.Heroes
+const Production = GameState.Production
+const Economy = GameState.Economy
+const TRIALS := 512
+const OPENING_SIEGES := 64
+
+static func run(check: Callable) -> void:
+    _opening_balance(check)
+    _recovery(check)
+    _army_comparisons(check)
+
+static func _opening_balance(check: Callable) -> void:
+    var game := GameState.new()
+    var maximum := {"spearmen": 30, "archers": 8}
+    for hero_class: String in ["Warlord", "Warden", "Ranger"]:
+        var force := _army(maximum, [hero_class])
+        check.call(Movement.leadership_used(force.troops) == 46 and game.leadership(force) >= 46,
+            "%s can command the 46-leadership maximum starting army" % hero_class)
+
+    var individual := _duel("Level-one Ranger vs ten Spearmen", _army({}, ["Ranger"]), _army({"spearmen": 10}, []))
+    check.call(individual.attack * 100 >= TRIALS * 35 and individual.attack * 100 <= TRIALS * 70
+        and individual.defense > 0, "ten Spearmen remain approximately comparable to an independent level-one hero")
+    var unreinforced := _rush("Unreinforced opening army", false, false)
+    var reinforced := _rush("Reinforced opening army", true, false)
+    var maximum_rush := _rush("Maximum opening army", true, true)
+    check.call(unreinforced.legal == OPENING_SIEGES and reinforced.legal == OPENING_SIEGES and maximum_rush.legal == OPENING_SIEGES
+        and maximum_rush.captures >= reinforced.captures and reinforced.captures >= unreinforced.captures,
+        "both reinforced openings use the normal siege rules and garrison troops improve capture chances")
+
+    var tile := Vector2i(5, 4)
+    game.factions[2].capital.tile = tile
+    game.factions[2].capital.garrison.clear()
+    game.selected_army(1).troops.clear()
+    var captured := game.attack_settlement(1, tile)
+    check.call(captured.get("captured", false) and captured.rounds.is_empty(),
+        "an independent hero captures an undefended capital without a combat round")
+
+static func _rush(label: String, reinforce: bool, withdraw: bool) -> Dictionary:
+    var counts := {"legal": 0, "captures": 0}
+    var tile := Vector2i(5, 4)
+    for battle_seed in range(1, OPENING_SIEGES + 1):
+        var game := GameState.new(1, battle_seed)
+        var home: Vector2i = game.factions[1].capital.tile
+        game.factions[2].capital.tile = tile
+        game.selected_army(2).tile = tile
+        if reinforce and not game.recruit_troops(1, home, "spearmen", 12, true):
+            continue
+        if withdraw and not game.transfer_at_capital(1, "spearmen", 10, true):
+            continue
+        var result := game.attack_settlement(1, tile)
+        counts.legal += int(not result.is_empty())
+        counts.captures += int(result.get("captured", false))
+    print("TAD balance: %s vs defended capital: %d/%d captures" % [label, counts.captures, counts.legal])
+    return counts
+
+static func _army(troops: Dictionary, classes: Array) -> Dictionary:
+    var heroes: Array[Dictionary] = []
+    for hero_class: String in classes:
+        heroes.append(Heroes.create(heroes.size() + 1, hero_class, hero_class))
+    return {"troops": troops, "heroes": heroes}
+
+static func _duel(label: String, attacker: Dictionary, defender: Dictionary) -> Dictionary:
+    var outcomes := {"attack": 0, "defense": 0, "mutual": 0}
+    for battle_seed in range(1, TRIALS + 1):
+        var result := Battle.resolve(attacker, defender, battle_seed)
+        match result.outcome:
+            Battle.Outcome.ATTACKER_WINS:
+                outcomes.attack += 1
+            Battle.Outcome.DEFENDER_WINS:
+                outcomes.defense += 1
+            Battle.Outcome.MUTUAL_ELIMINATION:
+                outcomes.mutual += 1
+    print("TAD balance: %s (%d trials): %s" % [label, TRIALS, outcomes])
+    return outcomes
+
+static func _recovery(check: Callable) -> void:
+    var game := GameState.new()
+    var capital: Dictionary = game.factions[1].capital
+    _advance_to_day(game, 2)
+    var army := game.selected_army(1)
+    army.troops = {"spearmen": 1}
+    check.call(game.recruit_troops(1, capital.tile, "spearmen", 12, true)
+        and army.troops.spearmen == 13, "stored reserves can replace most early losses immediately on Day 2")
+    army.troops = {"spearmen": 1}
+    check.call(game.recruitment_limit(1, capital.tile, "spearmen", true) == 0
+        and game.start_construction(1, capital.tile, "Archery Range"),
+        "an empty Barracks does not create emergency reinforcements")
+    _advance_to_day(game, 3)
+    check.call(game.recruit_troops(1, capital.tile, "archers", 8, true) and army.troops.archers == 8
+        and capital.production.spearmen.reserve == 0, "a new military building can support a separate recovery on Day 3")
+    _advance_to_day(game, 5)
+    army.troops = {"spearmen": 1}
+    check.call(capital.production.spearmen.days_remaining == 1 and capital.production.spearmen.reserve == 0,
+        "an army reduced just before the production cycle waits one owner turn for the batch")
+    _advance_to_day(game, 6)
+    check.call(game.recruit_troops(1, capital.tile, "spearmen", 16, true) and army.troops.spearmen == 17,
+        "Day 6 replenishment supplies the normal sixteen-Spearman recovery batch")
+    var nest_tile := Vector2i(17, 6)
+    game.locations[nest_tile].guarded = false
+    army.tile = nest_tile
+    army.troops.clear()
+    var before: int = game.factions[1].gold
+    check.call(game.recruit_troops(1, nest_tile, "giant_eagles", 2, true)
+        and game.factions[1].gold == before - 400 and Movement.can_fly(army.troops),
+        "neutral Eagle recruitment can reconstitute a mobile army using ordinary payment and capacity rules")
+    var city := {"occupation_turns": 0, "occupied_this_turn": false, "buildings": ["Market", "City Hall"]}
+    var regular_batch := 0
+    for line: Dictionary in Production.LINES.values():
+        regular_batch += int(line.price) * int(line.batch)
+    check.call(Economy.settlement_income(city) * Production.CYCLE_DAYS == regular_batch,
+        "a fully developed city funds all five-day troop batches independently of faction income")
+
+static func _advance_to_day(game: GameState, day: int) -> void:
+    while game.day < day:
+        game.end_turn(game.player)
+
+static func _army_comparisons(check: Callable) -> void:
+    var opponent := _army({"spearmen": 20, "archers": 8}, ["Warlord"])
+    var hero_stack := _army({}, ["Warlord", "Warden", "Ranger"])
+    var mixed_stack := _army({"spearmen": 20, "archers": 8}, ["Warlord", "Warden", "Ranger"])
+    var solo_result := _duel("Three heroes only vs a reinforced starting army", hero_stack, opponent)
+    var mixed_result := _duel("Mixed three-hero stack vs a reinforced starting army", mixed_stack, opponent)
+    check.call(mixed_result.attack > solo_result.attack and solo_result.defense > 0,
+        "ordinary troops still materially improve the effectiveness of a three-hero stack")
+
+    _duel("375 gold ranged troops: Ballista vs fifteen Archers",
+        _army({"heavy_shooters": 1}, ["Ranger"]), _army({"archers": 15}, ["Ranger"]))
+    _duel("60 gold frontline troops: Cavalry vs six Spearmen",
+        _army({"cavalry": 1}, ["Ranger"]), _army({"spearmen": 6}, ["Ranger"]))
+    _duel("200 gold troops: Giant Eagle vs twenty Spearmen",
+        _army({"giant_eagles": 1}, ["Ranger"]), _army({"spearmen": 20}, ["Ranger"]))
+    _duel("1,000 gold flying troops: Dragon vs five Giant Eagles",
+        _army({"dragons": 1}, ["Ranger"]), _army({"giant_eagles": 5}, ["Ranger"]))
+    _duel("12-leadership ranged troops: Ballista vs six Archers",
+        _army({"heavy_shooters": 1}, ["Ranger"]), _army({"archers": 6}, ["Ranger"]))
+    _duel("4-leadership frontline troops: Cavalry vs four Spearmen",
+        _army({"cavalry": 1}, ["Ranger"]), _army({"spearmen": 4}, ["Ranger"]))
+    _duel("6-leadership troops: Giant Eagle vs six Spearmen",
+        _army({"giant_eagles": 1}, ["Ranger"]), _army({"spearmen": 6}, ["Ranger"]))
+    for unit: String in ["spearmen", "archers", "cavalry", "heavy_shooters", "giant_eagles", "dragons"]:
+        var model: Dictionary = Movement.TROOPS[unit]
+        var supply: Dictionary = Production.LINES.get(unit, Production.NEUTRAL_LINES.get(unit, {}))
+        print("TAD balance: %s costs %d gold and %d leadership, %d MP, flies=%s" %
+            [unit, supply.price, model.leadership, model.points, str(model.flies)])
+    check.call(Movement.allowance({"cavalry": 1}) > Movement.allowance({"spearmen": 1})
+        and Movement.can_fly({"giant_eagles": 1}) and Movement.can_fly({"dragons": 1})
+        and not Movement.can_fly({"dragons": 1, "spearmen": 1})
+        and Production.NEUTRAL_LINES.dragons.price == 1000,
+        "cavalry and flying creatures retain their mobility advantages and dragon cost under ordinary rules")
