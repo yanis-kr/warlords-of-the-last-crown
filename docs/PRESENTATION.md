@@ -32,6 +32,8 @@ No animation, music or voice narration is required.
 
 ## Artifact victory
 
+At the Ancient Forge, selecting a Crown Relic on a hero carrying the full required set offers **Forge the Lost Crown**. Ask for confirmation before showing the ending.
+
 **Victory of the Crown**
 
 > Across the land, ancient monuments awaken. Forgotten guardians rise, and the power of the First Kingdom returns.
