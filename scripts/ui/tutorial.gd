@@ -10,6 +10,8 @@ var victory_route := ""
 func instruction(ui) -> String:
     target = Vector2i(-1, -1)
     var state = ui.state
+    if state.campaign_outcome != state.CampaignOutcome.ONGOING:
+        return ""
     var army: Dictionary = state.selected_army(1)
     var home: Dictionary = state.factions[1].capital
     var warlord := _army_with_class(state, "Warlord")
@@ -100,6 +102,8 @@ func instruction(ui) -> String:
             return tr("Tap the Ranger at the highlighted Ancient Forge to merge the armies.")
         if ui.troop_panel.visible:
             return tr("Press Merge, then tap the Ranger at the Ancient Forge.")
+        if state.movement_left(1) == 0 and army == warlord:
+            return tr("End Turn to restore movement before merging with the Ranger.")
         return tr("Select the Warlord and open Manage Army to merge with the Ranger.")
     if army.get("tile") != target:
         return tr("Select the combined army and bring it to the Ancient Forge.")

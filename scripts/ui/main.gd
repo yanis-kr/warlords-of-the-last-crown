@@ -343,7 +343,8 @@ func _ready() -> void:
     game_version = version
     resized.connect(_resize_board)
     _resize_board()
-    for panel: Control in [troop_panel, tavern_panel, battle_report, kingdom_overview, reward_panel]:
+    for panel: Control in [troop_panel, tavern_panel, battle_report, kingdom_overview, reward_panel,
+            artifact_panel, artifact_panel.forge_button]:
         panel.visibility_changed.connect(_refresh_tutorial)
     _refresh()
     if state.is_computer_turn():

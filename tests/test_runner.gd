@@ -83,6 +83,7 @@ func _run_tests() -> void:
     _test_tavern_recruitment()
     await _test_main_scene()
     await _test_tutorial_menu()
+    await _test_tutorial_forge_scene()
     await _test_formation_scene()
     await _test_field_battle_scene()
     await _test_capital_capture_scene()
@@ -3397,3 +3398,50 @@ func _test_tutorial_menu() -> void:
         "tutorial play, restart and exit preserve the existing campaign save")
     instance.free()
     DirAccess.remove_absolute(path)
+
+
+func _test_tutorial_forge_scene() -> void:
+    var instance = _new_main_scene()
+    root.add_child(instance)
+    await process_frame
+    instance._start_tutorial()
+    var game: GameState = instance.state
+    var map := GameState.TutorialScenario
+    var warlord := game.selected_army(1)
+    warlord.tile = map.BURIAL_TILE + Vector2i.DOWN
+    var ranger := GameState.Heroes.create(3, "Ranger", "Lysa")
+    ranger.visited_improvements[map.LODGE] = true
+    GameState.Artifacts.receive(ranger, map.BURIED_RELIC)
+    GameState.Artifacts.receive(warlord.heroes[0], GameState.Artifacts.SWORD)
+    GameState.Artifacts.receive(warlord.heroes[0], GameState.Artifacts.RING)
+    var army := Scenario.create_warlord_army(3, map.BURIAL_TILE, {})
+    army.heroes = [ranger]
+    check(game.add_scenario_army(1, army), "the forge lesson fixture has two adjacent friendly armies")
+    game.hamlets[map.HAMLET].owner = 1
+    for tile: Vector2i in [map.MONSTERS, map.RIDERS, map.INFANTRY, map.EXPERIENCE, map.GOLD,
+            map.SWORD_SITE, map.RING_SITE]:
+        game.locations.erase(tile)
+    for tile: Vector2i in map.FRAGMENT_SITES:
+        game.factions[1].fragments[tile] = true
+    game.buried_relic_recovered = true
+    instance._choose_tutorial_route("Crown")
+    instance._open_troops()
+    check(instance.tutorial_hint.text.contains("Press Merge"), "the lesson prompts for Merge beside the forge")
+    instance.troop_panel.merge_button.pressed.emit()
+    check(instance.tutorial_hint.text.contains("Tap the Ranger"), "the Merge prompt identifies the Ranger")
+    instance._on_tile_pressed(map.BURIAL_TILE)
+    instance._open_troops()
+    instance.troop_panel.artifacts_button.pressed.emit()
+    check(instance.tutorial_hint.text.contains("transfer the Crown Relics"),
+        "opening Artifacts prompts for relic transfer")
+    var panel = instance.artifact_panel
+    panel.hero_picker.select(panel.hero_picker.get_item_index(3))
+    panel.hero_picker.item_selected.emit(panel.hero_picker.selected)
+    panel.transfer_button.pressed.emit()
+    check(instance.tutorial_hint.text.contains("then confirm to win"), "the lesson updates after relic transfer")
+    panel.forge_button.pressed.emit()
+    panel.forge_confirmation.get_ok_button().pressed.emit()
+    await process_frame
+    check(instance.reward_choices.get_child(0).text == "Victory of the Crown"
+        and instance.tutorial_hint.text.is_empty(), "the tutorial prompts end when the player forges the Crown")
+    instance.free()
