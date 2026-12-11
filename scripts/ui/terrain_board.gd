@@ -4,28 +4,51 @@ signal tile_pressed(tile: Vector2i)
 
 const Movement = preload("res://scripts/core/movement.gd")
 const Visibility = preload("res://scripts/core/game_state.gd").Visibility
-const TERRAIN_COLORS := [
-    Color("607844"), Color("ab8c62"), Color("315640"), Color("8a6b50"),
-    Color("5b6250"), Color("b8c8c7"), Color("484e5b"), Color("324f72"),
+const Terrain = Movement.Terrain
+const TERRAIN_ATLAS = preload("res://assets/terrain/painterly-v2.png")
+const ATLAS_CELL := 64
+const CARDINAL_DIRECTIONS := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
+const BRIDGE_AXES := [Vector2i.RIGHT, Vector2i.DOWN]
+enum Marker { ARMY, CAPITAL, CHEST, OBELISK }
+
+const MARKER_ATLAS = preload("res://assets/map-markers/extra-small.webp")
+const MARKER_REGIONS := [
+    Rect2(0, 0, 64, 64), Rect2(64, 0, 64, 64),
+    Rect2(0, 64, 64, 64), Rect2(64, 64, 64, 64),
 ]
 const FACTION_COLORS := [Color("a2ceff"), Color("ffab85")]
+const FOCUS_SPAN := 11.0
+const NO_FOCUS := Vector2i(-1, -1)
 
 var state
 var selected := false
+var focus_tile := NO_FOCUS
 var reachable: Dictionary
 var preview: Dictionary
 
 func _ready() -> void:
     resized.connect(queue_redraw)
 
+func focus_region(tile := NO_FOCUS) -> void:
+    focus_tile = tile
+    queue_redraw()
+
+func is_centered() -> bool:
+    return focus_tile != NO_FOCUS
+
 func _cell_size() -> float:
-    return minf(size.x / state.map_size.x, size.y / state.map_size.y)
+    var overview := minf(size.x / state.map_size.x, size.y / state.map_size.y)
+    if not is_centered():
+        return overview
+    return maxf(overview, floorf(minf(size.x, size.y) / FOCUS_SPAN))
 
 func _origin(cell_size: float) -> Vector2:
+    if is_centered():
+        return size / 2.0 - (Vector2(focus_tile) + Vector2(0.5, 0.5)) * cell_size
     return (size - Vector2(state.map_size) * cell_size) / 2.0
 
 func _gui_input(event: InputEvent) -> void:
-    if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+    if state != null and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
         var cell_size := _cell_size()
         if cell_size <= 0:
             return
@@ -41,17 +64,20 @@ func _draw() -> void:
     if cell_size < 2.0:
         return
     var origin := _origin(cell_size)
+    var viewport := Rect2(Vector2.ZERO, size)
+    draw_rect(viewport, Color("1b2939") if is_centered() else Color("101b29"))
+    if not is_centered():
+        draw_rect(Rect2(origin, Vector2(state.map_size) * cell_size), Color("1b2939"))
     for tile: Vector2i in state.terrain:
         var cell := Rect2(origin + Vector2(tile) * cell_size, Vector2.ONE * cell_size)
+        if not viewport.intersects(cell):
+            continue
         var visibility: int = state.tile_visibility(state.player, tile)
         if visibility == Visibility.UNEXPLORED:
-            draw_rect(cell, Color("253347"))
             continue
-        var color: Color = TERRAIN_COLORS[state.terrain[tile]]
-        draw_rect(cell, color.darkened(0.5) if visibility == Visibility.EXPLORED else color)
-        if reachable.has(tile):
-            _draw_reachable(cell, reachable[tile])
-    _draw_grid(origin, cell_size)
+        _draw_terrain(tile, cell, visibility == Visibility.EXPLORED)
+        draw_rect(cell, Color("111b2350"), false, 1.0)
+    _draw_movement_boundary(origin, cell_size)
     _draw_locations(origin, cell_size)
     for tile: Vector2i in state.artifact_bags:
         if state.tile_visibility(state.player, tile) == Visibility.VISIBLE:
@@ -76,16 +102,76 @@ func _draw() -> void:
     for player: int in state.factions:
         _draw_faction(state.factions[player], FACTION_COLORS[player - 1], origin, cell_size)
 
+func _draw_terrain(tile: Vector2i, cell: Rect2, explored: bool) -> void:
+    var kind: int = state.terrain[tile]
+    if kind != Terrain.ROAD:
+        _draw_ground(cell, kind)
+    else:
+        var bridge_axis := _bridge_axis(tile)
+        _draw_ground(cell, Terrain.WATER if bridge_axis != Vector2i.ZERO else Terrain.GRASSLAND)
+        if bridge_axis == Vector2i.ZERO:
+            _draw_road(tile, cell)
+        else:
+            _draw_bridge(cell, bridge_axis)
+    if explored:
+        draw_rect(cell, Color(0.04, 0.07, 0.11, 0.45))
+
+func _draw_ground(cell: Rect2, kind: int) -> void:
+    @warning_ignore("integer_division")
+    var atlas_origin := Vector2(kind % 4, kind / 4) * ATLAS_CELL
+    draw_texture_rect_region(TERRAIN_ATLAS, cell, Rect2(atlas_origin, Vector2.ONE * ATLAS_CELL))
+
+func _known_terrain(tile: Vector2i) -> int:
+    if not state.terrain.has(tile) or state.tile_visibility(state.player, tile) == Visibility.UNEXPLORED:
+        return -1
+    return state.terrain[tile]
+
+func _bridge_axis(tile: Vector2i) -> Vector2i:
+    for axis: Vector2i in BRIDGE_AXES:
+        var water := Vector2i(axis.y, axis.x)
+        if _known_terrain(tile - water) == Terrain.WATER and _known_terrain(tile + water) == Terrain.WATER:
+            return axis
+    return Vector2i.ZERO
+
+func _draw_road(tile: Vector2i, cell: Rect2) -> void:
+    var center := cell.get_center()
+    var half_width := cell.size.x * 0.20
+    _draw_ground(Rect2(center - Vector2.ONE * half_width, Vector2.ONE * half_width * 2.0), Terrain.ROAD)
+    for direction: Vector2i in CARDINAL_DIRECTIONS:
+        if _known_terrain(tile + direction) != Terrain.ROAD:
+            continue
+        var tip := center + Vector2(direction) * cell.size / 2.0
+        var strip := Rect2(center, Vector2.ZERO).expand(tip).grow(half_width).intersection(cell)
+        _draw_ground(strip, Terrain.ROAD)
+
+func _draw_bridge(cell: Rect2, axis: Vector2i) -> void:
+    var center := cell.get_center()
+    var side := Vector2(axis.y, axis.x)
+    var span := Vector2(axis) * cell.size / 2.0
+    draw_line(center - span, center + span, Color("392a24"), cell.size.x * 0.62)
+    draw_line(center - span, center + span, Color("c39361"), cell.size.x * 0.48)
+    for plank in range(-2, 3):
+        var seam := center + span * (float(plank) + 0.5) / 3.0
+        var half_plank := side * cell.size.x * 0.22
+        draw_line(seam - half_plank, seam + half_plank, Color("815637"), maxf(1.0, cell.size.x * 0.045))
+
 func _draw_locations(origin: Vector2, cell_size: float) -> void:
     for tile: Vector2i in state.locations:
         var visibility: int = state.tile_visibility(state.player, tile)
         if visibility == Visibility.UNEXPLORED:
             continue
         var center := _tile_center(tile, origin, cell_size)
+        var location: Dictionary = state.locations[tile]
+        var dimmed := visibility == Visibility.EXPLORED
+        if location.get("fragment", false):
+            _draw_marker(Marker.OBELISK, center, cell_size * 0.80,
+                dimmed or state.has_fragment(state.player, tile))
+            continue
+        if location.has("chest") and not location.guarded:
+            _draw_marker(Marker.CHEST, center, cell_size * 0.80, dimmed)
+            continue
         var radius := cell_size * 0.22
-        var color := Color("dd895e") if state.locations[tile].guarded else Color("edca73")
-        if state.locations[tile].get("fragment", false):
-            color = Color("869c9c") if state.has_fragment(state.player, tile) else Color("88e5e4")
+        var color := Color("dd895e") if location.guarded else Color("edca73")
         if state.locations[tile].has("improvement"):
             color = Color("a4e984")
         if state.locations[tile].has("artifact"):
@@ -97,23 +183,23 @@ func _draw_locations(origin: Vector2, cell_size: float) -> void:
             center + Vector2(0, radius), center + Vector2(-radius, 0),
         ]), color)
 
-func _draw_grid(origin: Vector2, cell_size: float) -> void:
-    var line_color := Color("1b252b")
-    for x in range(state.map_size.x + 1):
-        var top := origin + Vector2(x * cell_size, 0)
-        draw_line(top, top + Vector2(0, state.map_size.y * cell_size), line_color, 1.0, true)
-    for y in range(state.map_size.y + 1):
-        var left := origin + Vector2(0, y * cell_size)
-        draw_line(left, left + Vector2(state.map_size.x * cell_size, 0), line_color, 1.0, true)
+func _draw_movement_boundary(origin: Vector2, cell_size: float) -> void:
+    var army: Dictionary = state.selected_army(state.player)
+    for tile: Vector2i in reachable:
+        for direction: Vector2i in CARDINAL_DIRECTIONS:
+            var neighbor := tile + direction
+            if reachable.has(neighbor) or neighbor == army.tile:
+                continue
+            var edge := _tile_center(tile, origin, cell_size) + Vector2(direction) * cell_size / 2.0
+            var span := Vector2(direction.y, direction.x) * cell_size / 2.0
+            draw_line(edge - span, edge + span, Color("151e26cc"), 3.0, true)
+            draw_line(edge - span, edge + span, Color("ead397"), 1.5, true)
 
-func _draw_reachable(cell: Rect2, cost: int) -> void:
-    draw_rect(cell.grow(-1.0), Color("202c22c0"))
-    draw_rect(cell.grow(-1.0), Color("dbd69a"), false, 1.0)
-    var font_size := floori(cell.size.x * 0.38)
-    if font_size < 9:
-        return
-    var label := str(cost / float(Movement.UNITS_PER_POINT))
-    _draw_label(label, cell.get_center(), font_size)
+func _draw_marker(marker: Marker, center: Vector2, size_px: float, dimmed: bool = false) -> void:
+    var extent := Vector2.ONE * size_px
+    var tint := Color("828a92") if dimmed else Color.WHITE
+    draw_texture_rect_region(MARKER_ATLAS, Rect2(center - extent / 2.0, extent),
+        MARKER_REGIONS[marker], tint)
 
 func _draw_route(origin: Vector2, cell_size: float) -> void:
     var color := Color("fff4c2")
@@ -127,16 +213,8 @@ func _draw_route(origin: Vector2, cell_size: float) -> void:
         if stop.tile == start:
             continue
         var center := _tile_center(stop.tile, origin, cell_size)
-        draw_circle(center, cell_size * 0.47, Color("25313b"), true, -1, true)
-        draw_arc(center, cell_size * 0.45, 0, TAU, 24, color, 1.0, true)
-        _draw_label(str(stop.day), center, maxi(8, floori(cell_size * 0.48)))
-
-func _draw_label(label: String, center: Vector2, font_size: int) -> void:
-    var font := get_theme_default_font()
-    var label_width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-    var baseline := (font.get_ascent(font_size) - font.get_descent(font_size)) / 2.0
-    draw_string(font, center + Vector2(-label_width / 2.0, baseline), label,
-        HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("fff4c2"))
+        draw_circle(center, cell_size * 0.21, Color("25313b"), true, -1, true)
+        draw_arc(center, cell_size * 0.20, 0, TAU, 24, color, 1.5, true)
 
 func _tile_center(tile: Vector2i, origin: Vector2, cell_size: float) -> Vector2:
     return origin + (Vector2(tile) + Vector2(0.5, 0.5)) * cell_size
@@ -149,7 +227,9 @@ func _draw_settlement(settlement: Dictionary, origin: Vector2, cell_size: float)
     var half_square := Vector2.ONE * cell_size * 0.38
     var owner_color: Color = Color("edca73") if settlement.owner == 0 else FACTION_COLORS[settlement.owner - 1]
     var outline := owner_color.darkened(0.5) if visibility == Visibility.EXPLORED else owner_color
-    draw_rect(Rect2(center - half_square, half_square * 2.0), Color("25313b"))
+    draw_rect(Rect2(center - half_square, half_square * 2.0), Color("25313bc0"))
+    if not state.hamlets.has(settlement.tile):
+        _draw_marker(Marker.CAPITAL, center, cell_size * 0.76, visibility == Visibility.EXPLORED)
     draw_rect(Rect2(center - half_square, half_square * 2.0), outline, false, 2.0)
 
 func _draw_faction(faction: Dictionary, color: Color, origin: Vector2, cell_size: float) -> void:
@@ -158,7 +238,13 @@ func _draw_faction(faction: Dictionary, color: Color, origin: Vector2, cell_size
         if state.tile_visibility(state.player, army.tile) != Visibility.VISIBLE:
             continue
         var marker := _tile_center(army.tile, origin, cell_size)
-        draw_circle(marker, cell_size * 0.43, Color("25313b"))
-        draw_circle(marker, cell_size * 0.28, color)
+        var badge := marker
+        var radius := cell_size * 0.37
+        if army.tile == faction.capital.tile:
+            badge += Vector2(-0.18, 0.18) * cell_size
+            radius = cell_size * 0.26
+        draw_circle(badge, radius, Color("25313b"), true, -1, true)
+        draw_arc(badge, radius, 0, TAU, 24, color, 1.5, true)
+        _draw_marker(Marker.ARMY, badge, radius * 2.0)
         if selected and army == active:
             draw_arc(marker, cell_size * 0.42, 0, TAU, 24, Color("fff4c2"), 2.0, true)
