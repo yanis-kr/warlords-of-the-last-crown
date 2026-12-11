@@ -3,10 +3,13 @@ extends CenterContainer
 signal finished
 
 const Battle = preload("res://scripts/core/battle.gd")
+const TroopRoster = preload("res://scripts/core/troop_roster.gd")
+const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const PLAYBACK_SECONDS := [1.6, 0.8, 0.25]
 
 var heading: Label
 var columns: Array[Label]
+var battle_scroll: ScrollContainer
 var speed: OptionButton
 var timer: Timer
 var done: Button
@@ -23,13 +26,19 @@ func _ready() -> void:
     heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     heading.add_theme_font_size_override("font_size", 24)
     box.add_child(heading)
+    battle_scroll = ScrollContainer.new()
+    battle_scroll.custom_minimum_size = Vector2(420, 200)
+    battle_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    box.add_child(battle_scroll)
     var sides := HBoxContainer.new()
+    sides.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     sides.add_theme_constant_override("separation", 24)
-    box.add_child(sides)
+    battle_scroll.add_child(sides)
     for side in range(2):
         var label := Label.new()
         label.custom_minimum_size.x = 185
         label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         sides.add_child(label)
         columns.append(label)
     var actions := HBoxContainer.new()
@@ -59,6 +68,7 @@ func open(result: Dictionary, attacker_name: String, defender_name: String) -> v
     for force: Dictionary in forces:
         force.damage = 0.0
     round_index = 0
+    battle_scroll.scroll_vertical = 0
     show()
     _render()
     _set_speed(speed.selected)
@@ -133,7 +143,16 @@ func _describe_force(side: int) -> String:
         left_total += left
         if left > 0 and exposed in ["Heroes", "None"]:
             exposed = troop.capitalize()
-        lines.append("%s · %d of %d" % [troop.capitalize(), left, started])
+        var cohorts: Dictionary = initial.get("troop_origins", {}).get(troop, {})
+        if round_index == report.rounds.size() and not cohorts.is_empty():
+            var final_side: Dictionary = report.attacker if side == 0 else report.defender
+            var survivors: Dictionary = final_side.troop_origins.get(troop, {})
+            for origin: String in TroopRoster.ORIGINS:
+                if cohorts.has(origin):
+                    lines.append("%s · %d of %d" % [SettlementSummary.cohort_name(troop, origin),
+                        survivors.get(origin, 0), cohorts[origin]])
+        else:
+            lines.append("%s · %d of %d" % [troop.capitalize(), left, started])
     lines.append("Heroes · %d of %d" % [remaining.heroes, initial.heroes])
     lines.append("Troops lost · %d" % (initial_total - left_total))
     lines.append("Damage inflicted · %.1f" % remaining.damage)

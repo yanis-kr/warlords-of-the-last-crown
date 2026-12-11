@@ -13,6 +13,7 @@ const Construction = preload("res://scripts/core/construction.gd")
 const Economy = preload("res://scripts/core/economy.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const Movement = preload("res://scripts/core/movement.gd")
+const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 
 var state
 var summary: Label
@@ -119,6 +120,8 @@ func _refresh() -> void:
     var capital: Dictionary = state.managed_settlement(state.player)
     var at_capital := not capital.is_empty()
     var garrison: Dictionary = capital.get("garrison", {})
+    var army_origins: Dictionary = state.army_origins(army)
+    var garrison_origins: Dictionary = state.garrison_origins(capital) if at_capital else {}
     to_army.visible = at_capital
     to_garrison.visible = at_capital
     disband_button.disabled = troops_in_army.is_empty()
@@ -153,6 +156,15 @@ func _refresh() -> void:
         if at_capital:
             entry += " · Garrison %d" % garrison.get(troop, 0)
         lines.append(entry)
+        var army_cohort: Dictionary = army_origins.get(troop, {})
+        var garrison_cohort: Dictionary = garrison_origins.get(troop, {})
+        if _has_distinct_origin(army_cohort) or _has_distinct_origin(garrison_cohort):
+            for origin: String in TroopRoster.ORIGINS:
+                if army_cohort.has(origin) or garrison_cohort.has(origin):
+                    var detail := "  %s · %d" % [SettlementSummary.cohort_name(troop, origin), army_cohort.get(origin, 0)]
+                    if at_capital:
+                        detail += " / %d" % garrison_cohort.get(origin, 0)
+                    lines.append(detail)
         troop_option.add_item(label)
         troop_option.set_item_metadata(troop_option.item_count - 1, troop)
         if troop == selected:
@@ -160,6 +172,9 @@ func _refresh() -> void:
     if at_capital:
         lines.append_array(_settlement_details(capital, army.heroes))
     summary.text = "\n".join(lines)
+
+func _has_distinct_origin(cohort: Dictionary) -> bool:
+    return not cohort.is_empty() and not (cohort.size() == 1 and cohort.has("Human"))
 
 func _settlement_details(settlement: Dictionary, visitors: Array) -> PackedStringArray:
     var names := PackedStringArray()

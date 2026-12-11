@@ -2,6 +2,7 @@ extends RefCounted
 
 const Economy = preload("res://scripts/core/economy.gd")
 const Production = preload("res://scripts/core/production.gd")
+const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 
 const TROOP_NAMES := {
     "spearmen": ["Spearmen", "Orc Spearmen"],
@@ -14,6 +15,11 @@ const TROOP_NAMES := {
 
 static func troop_name(troop: String, civilization: String) -> String:
     return TROOP_NAMES[troop][1 if civilization == "Orc" else 0]
+
+static func cohort_name(troop: String, origin: String) -> String:
+    if origin == TroopRoster.UNKNOWN:
+        return "%s (origin unknown)" % troop_name(troop, "")
+    return troop_name(troop, origin)
 
 static func stock(settlement: Dictionary) -> PackedStringArray:
     var lines := PackedStringArray()
