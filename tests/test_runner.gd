@@ -35,6 +35,8 @@ func _run_tests() -> void:
     _test_interrupted_excavation()
     _test_artifact_recovery()
     _test_artifact_equipment()
+    _test_artifact_sites()
+    _test_artifact_bonuses()
     _test_improvement_sites()
     _test_neutral_encounters()
     _test_neutral_recruitment(1)
@@ -63,6 +65,7 @@ func _run_tests() -> void:
     await _test_fragment_scene()
     await _test_excavation_scene()
     await _test_artifact_equipment_scene()
+    await _test_artifact_collection_scene()
     await _test_improvement_scene()
     await _test_neutral_battle_scene()
     await _test_neutral_recruitment_scene()
@@ -494,14 +497,14 @@ func _test_artifact_recovery() -> void:
     var tile := Vector2i(5, 4)
     var relic := GameState.Artifacts.HELM
     var game := _field_battle_fixture(42, tile)
-    GameState.Artifacts.receive(game.selected_army(2).heroes[0], relic)
+    game._recover_artifact(2, game.selected_army(2).heroes[0], relic, game.selected_army(2).heroes)
     var result := game.attack_army(1, tile)
     check(result.outcome == Battle.Outcome.ATTACKER_WINS
         and game.selected_army(1).heroes[0].equipment == {"helmet": relic}
         and game.selected_army(2).is_empty() and game.artifact_bags.is_empty(),
         "a winning attacker recovers the fallen defender's artifact")
-    check(game.selected_army(1).heroes[0].experience == 0,
-        "changing artifact owners in combat does not repeat the excavation XP")
+    check(game.selected_army(1).heroes[0].experience == 300 and game.factions[2].recovered_relics.has(relic),
+        "combat grants first recovery XP to a different faction even after the original recovery")
 
     game = _field_battle_fixture(42, tile)
     var attacker := game.selected_army(1)
@@ -509,12 +512,16 @@ func _test_artifact_recovery() -> void:
     attacker.troops.clear()
     attacker.heroes[0].hp = 1
     defender.troops = {"archers": 30}
+    game._recover_artifact(2, defender.heroes[0], relic, defender.heroes)
+    check(GameState.Artifacts.unequip(defender.heroes[0], relic), "the defender can store a previously owned relic")
+    defender.heroes[0].backpack.clear()
     GameState.Artifacts.receive(attacker.heroes[0], relic)
     result = game.attack_army(1, tile)
     check(result.outcome == Battle.Outcome.DEFENDER_WINS
         and game.selected_army(2).heroes[0].equipment == {"helmet": relic}
         and game.selected_army(1).is_empty() and game.artifact_bags.is_empty(),
         "a winning defender recovers the fallen attacker's artifact")
+    check(game.selected_army(2).heroes[0].experience == 300, "recapturing the same relic grants no additional XP")
 
     game = _field_battle_fixture(42, tile)
     game.factions[2].capital.tile = tile
@@ -606,6 +613,126 @@ func _test_artifact_equipment_scene() -> void:
         "transferring updates the selected hero and their equipment in the game scene")
     panel.finished.emit()
     check(instance.troop_panel.visible and not panel.visible, "leaving artifacts returns to army management")
+    instance.queue_free()
+    await process_frame
+
+func _test_artifact_sites() -> void:
+    var game := GameState.new(1, 42)
+    var artifacts := GameState.Artifacts
+    var placements := {artifacts.HELM: Scenario.BURIAL_TILE}
+    var relic_count := 1
+    for tile: Vector2i in game.locations:
+        var site: Dictionary = game.locations[tile]
+        if not site.has("artifact"):
+            continue
+        check(not placements.has(site.artifact) and tile != Scenario.BURIAL_TILE
+            and tile not in [game.factions[1].capital.tile, game.factions[2].capital.tile]
+            and Movement.is_ground_passable(game.terrain, tile)
+            and not Movement.route(game.terrain, game.factions[1].capital.tile, tile, {}).is_empty(),
+            "%s has a distinct, ground-reachable placement" % site.name)
+        placements[site.artifact] = tile
+        if artifacts.ITEMS[site.artifact].ultimate:
+            relic_count += 1
+    check(placements.size() == 9 and relic_count == 3 and not game.locations.has(Scenario.BURIAL_TILE),
+        "Extra Small contains six lesser artifacts and three relics, one buried on an unmarked tile")
+    var sword_tile: Vector2i = placements[artifacts.SWORD]
+    var army := game.selected_army(1)
+    army.tile = sword_tile + Vector2i.LEFT
+    army.troops = {"archers": 25}
+    army.heroes.append(GameState.Heroes.create(3, "Warden", "Iona"))
+    game._update_scouting(1)
+    check(not game.move_direction(1, Vector2i.RIGHT) and not game.collect_artifact(1, 1),
+        "guarded artifacts cannot be entered or collected through exploration")
+    var result := game.attack_neutral(1, sword_tile)
+    check(result.outcome == Battle.Outcome.ATTACKER_WINS and game.available_artifact(1) == artifacts.SWORD,
+        "defeating the site guardians unlocks the relic")
+    check(not game.collect_artifact(2, 3) and not game.collect_artifact(1, 99),
+        "only the active army's heroes can collect from a site")
+    check(game.collect_artifact(1, 3) and not game.locations.has(sword_tile)
+        and not game.collect_artifact(1, 1), "the selected hero collects the unique relic once")
+    var heroes: Array = game.selected_army(1).heroes
+    var total_experience: int = heroes[0].experience + heroes[1].experience
+    check(heroes[0].experience == 150 and total_experience == 300
+        and game._selected_hero(1, 3).equipment.weapon == artifacts.SWORD,
+        "Crown Relic recovery equips the chosen hero and splits 300 XP between both heroes")
+    game.reset(1)
+    check(game.locations.has(sword_tile) and game.factions[1].recovered_relics.is_empty(),
+        "reset restores artifact sites and clears faction recovery history")
+
+func _test_artifact_bonuses() -> void:
+    var game := GameState.new(1, 42)
+    var artifacts := GameState.Artifacts
+    var army := game.selected_army(1)
+    var hero: Dictionary = army.heroes[0]
+    artifacts.receive(hero, artifacts.HELM)
+    army.troops = {"spearmen": 65}
+    check(game.leadership(army) == 70 and not game.equip_artifact(1, 1, artifacts.HELM, false)
+        and hero.equipment.helmet == artifacts.HELM,
+        "equipped leadership supports extra troops and cannot be removed to create overcapacity")
+    army.troops = {"spearmen": 8}
+    check(game.equip_artifact(1, 1, artifacts.HELM, false) and game.leadership(army) == 60,
+        "backpack leadership provides no capacity")
+    var edge: Vector2i = army.tile + Vector2i(-4, 0)
+    hero.backpack.append("scout_amulet")
+    check(game.tile_visibility(1, edge) == Visibility.UNEXPLORED
+        and game.equip_artifact(1, 1, "scout_amulet", true)
+        and game.tile_visibility(1, edge) == Visibility.VISIBLE
+        and game.tile_visibility(2, edge) == Visibility.UNEXPLORED,
+        "equipped scouting reveals extra tiles only to the active faction")
+    check(game.equip_artifact(1, 1, "scout_amulet", false) and game.tile_visibility(1, edge) == Visibility.EXPLORED,
+        "removing equipped scouting reduces visibility while retaining map knowledge")
+
+    army.movement_spent = Vector2i(1, 2)
+    hero.backpack.append("marching_boots")
+    check(game.equip_artifact(1, 1, "marching_boots", true) and game.movement_left(1) == 18
+        and game.equip_artifact(1, 1, "marching_boots", false) and game.movement_left(1) == 16
+        and army.movement_spent == Vector2i(1, 2), "movement gear preserves the exact spent fraction")
+    var second := GameState.Heroes.create(3, "Warlord", "Iona")
+    army.heroes.append(second)
+    artifacts.receive(hero, artifacts.SWORD)
+    var units := Battle._combatants(army)
+    check(is_equal_approx(Battle._attack(units), 8.0 * 1.30 + 20.0),
+        "only the highest effective commander attack applies to troops, with personal attack unchanged")
+    artifacts.receive(second, "steel_blade")
+    artifacts.receive(second, "guard_shield")
+    artifacts.receive(second, artifacts.IRON_HELM)
+    units = Battle._combatants(army)
+    check(is_equal_approx(Battle._attack(units), 8.0 * 1.30 + 22.0)
+        and units.back().defense == 12 and is_equal_approx(Battle._bonus(units, "defense_bonus"), 0.05),
+        "equipped blade, helm and shield affect the matching personal and troop combat stats")
+
+    artifacts.receive(hero, "merchant_ring")
+    artifacts.receive(hero, artifacts.RING)
+    check(hero.backpack.has("merchant_ring") and game.daily_income(1) == 250 and game.daily_income(2) == 0,
+        "only the equipped ring pays income after the superior ring replaces it")
+    check(game.exchange_artifact(1, 1, 3, artifacts.RING) and game.daily_income(1) == 250
+        and game.factions[1].gold == 400, "exchanging an income ring does not generate an immediate payout")
+    game.factions[1].capital.owner = 2
+    game.end_turn(1)
+    game.end_turn(2)
+    check(game.factions[1].gold == 450 and game.daily_income(1) == 50,
+        "the equipped ring pays once at turn start even when the faction has no settlement")
+    check(game.equip_artifact(1, 3, artifacts.RING, false) and game.daily_income(1) == 0
+        and game.factions[1].gold == 450, "putting an income artifact in a backpack stops future payouts")
+
+func _test_artifact_collection_scene() -> void:
+    var instance = load("res://scenes/main.tscn").instantiate()
+    root.add_child(instance)
+    await process_frame
+    var army: Dictionary = instance.state.selected_army(1)
+    army.tile = Vector2i(2, 3)
+    instance.state._update_scouting(1)
+    instance._on_tile_pressed(army.tile)
+    instance._on_tile_pressed(Vector2i(2, 2))
+    check(instance.visit_button.visible and instance.visit_button.text == "Collect",
+        "arriving at an artifact opens the collection action")
+    instance.visit_button.pressed.emit()
+    check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text.contains("+2 personal defense"),
+        "the collection panel shows the item's equipped effect")
+    instance.reward_choices.get_child(1).pressed.emit()
+    check(not instance.reward_panel.visible and not instance.visit_button.visible
+        and army.heroes[0].equipment.helmet == GameState.Artifacts.IRON_HELM,
+        "collecting the artifact equips it and removes the action")
     instance.queue_free()
     await process_frame
 

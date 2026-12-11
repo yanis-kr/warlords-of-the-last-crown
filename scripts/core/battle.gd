@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Heroes = preload("res://scripts/core/heroes.gd")
+const Artifacts = preload("res://scripts/core/artifacts.gd")
 
 enum Outcome { ATTACKER_WINS, DEFENDER_WINS, MUTUAL_ELIMINATION }
 
@@ -104,19 +105,22 @@ static func _combatants(army: Dictionary) -> Array[Dictionary]:
     for hero: Dictionary in heroes:
         units.append({
             "hero": hero,
-            "attack": hero.get("attack", HERO_ATTACK),
-            "defense": hero.get("defense", HERO_DEFENSE),
+            "attack": _personal_stat(hero, "attack", HERO_ATTACK),
+            "defense": _personal_stat(hero, "defense", HERO_DEFENSE),
             "hp": float(hero.get("hp", HERO_HP)),
         })
     return units
 
+static func _personal_stat(hero: Dictionary, attribute: String, base: int) -> int:
+    return hero.get(attribute, base) + int(Artifacts.bonus(hero, attribute))
+
 static func _weaker_hero(first: Dictionary, second: Dictionary) -> bool:
-    var first_defense: int = first.get("defense", HERO_DEFENSE)
-    var second_defense: int = second.get("defense", HERO_DEFENSE)
+    var first_defense: int = _personal_stat(first, "defense", HERO_DEFENSE)
+    var second_defense: int = _personal_stat(second, "defense", HERO_DEFENSE)
     if first_defense != second_defense:
         return first_defense < second_defense
-    var first_attack: int = first.get("attack", HERO_ATTACK)
-    var second_attack: int = second.get("attack", HERO_ATTACK)
+    var first_attack: int = _personal_stat(first, "attack", HERO_ATTACK)
+    var second_attack: int = _personal_stat(second, "attack", HERO_ATTACK)
     if first_attack != second_attack:
         return first_attack < second_attack
     return first.id < second.id
@@ -135,7 +139,7 @@ static func _bonus(units: Array[Dictionary], stat: String) -> float:
     var highest := 0.0
     for unit: Dictionary in units:
         if unit.has("hero"):
-            highest = maxf(highest, COMMANDERS[unit.hero.class][stat])
+            highest = maxf(highest, COMMANDERS[unit.hero.class][stat] + Artifacts.bonus(unit.hero, stat))
     return highest
 
 static func _damage(units: Array[Dictionary], raw: float, wall_defense: int) -> Dictionary:

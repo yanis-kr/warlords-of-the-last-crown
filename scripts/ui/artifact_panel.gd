@@ -7,6 +7,7 @@ const Artifacts = preload("res://scripts/core/artifacts.gd")
 var state
 var hero_picker: OptionButton
 var items: OptionButton
+var effect: Label
 var recipient: OptionButton
 var equip_button: Button
 var transfer_button: Button
@@ -19,6 +20,11 @@ func _ready() -> void:
     add_child(box)
     hero_picker = _picker(box, "Hero")
     items = _picker(box, "Artifact")
+    var effect_title := Label.new()
+    effect_title.text = "Bonus"
+    box.add_child(effect_title)
+    effect = Label.new()
+    box.add_child(effect)
     recipient = _picker(box, "Give to")
     hero_picker.item_selected.connect(func(_index: int) -> void: _refresh_inventory())
     items.item_selected.connect(func(_index: int) -> void: _refresh_actions())
@@ -77,8 +83,11 @@ func _add_item(artifact_id: String, equipped: bool) -> void:
     var location := "Equipped" if equipped else "Backpack"
     items.add_item("%s (%s)" % [Artifacts.ITEMS[artifact_id].name, location])
     items.set_item_metadata(items.item_count - 1, {"id": artifact_id, "equipped": equipped})
+    items.set_item_tooltip(items.item_count - 1, Artifacts.ITEMS[artifact_id].description)
 
 func _refresh_actions() -> void:
+    var item: Dictionary = {} if items.disabled else items.get_selected_metadata()
+    effect.text = "" if item.is_empty() else Artifacts.ITEMS[item.id].description
     equip_button.disabled = items.disabled
     transfer_button.disabled = items.disabled or recipient.disabled
     equip_button.text = "Unequip" if not items.disabled and items.get_selected_metadata().equipped else "Equip"
@@ -87,8 +96,10 @@ func _toggle_equipment() -> void:
     if items.disabled:
         return
     var item: Dictionary = items.get_selected_metadata()
-    state.equip_artifact(state.player, hero_picker.get_selected_id(), item.id, not item.equipped)
-    _refresh_inventory()
+    if state.equip_artifact(state.player, hero_picker.get_selected_id(), item.id, not item.equipped):
+        _refresh_inventory()
+    else:
+        effect.text = "Needs more leadership"
 
 func _exchange() -> void:
     if transfer_button.disabled:
@@ -97,3 +108,5 @@ func _exchange() -> void:
     if state.exchange_artifact(state.player, hero_picker.get_selected_id(), recipient.get_selected_id(), item.id):
         hero_picker.select(hero_picker.get_item_index(recipient.get_selected_id()))
         _refresh_inventory()
+    else:
+        effect.text = "Needs more leadership"

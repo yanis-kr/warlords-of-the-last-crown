@@ -16,7 +16,7 @@ enum ChestReward { GOLD, EXPERIENCE }
 
 const MAX_HEROES := 3
 const FRAGMENT_XP := 100
-const BURIED_RELIC_XP := 300
+const CROWN_RELIC_XP := 300
 enum ExcavationResult { NONE, EMPTY, INTERRUPTED, RECOVERED }
 
 var map_size := Scenario.MAP_SIZE
@@ -68,12 +68,18 @@ func _process_settlement_turns(capitals: Array[Dictionary]) -> void:
         newly_completed[capital.tile] = Construction.complete_due(capital, day)
     for capital in capitals:
         _complete_hero_recruitment(capital)
-    factions[player].gold += Economy.faction_income(capitals)
+    factions[player].gold += daily_income(player)
     for capital in capitals:
         Production.advance(capital, newly_completed[capital.tile])
 
 func daily_income(acting_player: int) -> int:
-    return Economy.faction_income(owned_capitals(acting_player))
+    if acting_player != player:
+        return 0
+    var income := Economy.faction_income(owned_capitals(acting_player))
+    for army: Dictionary in factions[acting_player].armies.values():
+        for hero: Dictionary in army.heroes:
+            income += int(Artifacts.bonus(hero, "income"))
+    return income
 
 func reset(first_player: int) -> void:
     terrain = Scenario.create_terrain()
@@ -93,6 +99,7 @@ func reset(first_player: int) -> void:
     _next_hero_id = 3
     for faction_id: int in factions:
         factions[faction_id].fragments = {}
+        factions[faction_id].recovered_relics = {}
         factions[faction_id].excavations = {}
         factions[faction_id].tavern = {"generation": 0, "last_recruit_day": 0, "previously_recruited": false}
         _refresh_candidates(faction_id)
@@ -224,7 +231,7 @@ func select_army(acting_player: int, army_id: int) -> bool:
 func leadership(army: Dictionary) -> int:
     var capacity := 0
     for member: Dictionary in army.heroes:
-        capacity += member.leadership
+        capacity += member.leadership + int(Artifacts.bonus(member, "leadership"))
     return capacity
 
 func can_attack_army(acting_player: int, tile: Vector2i) -> bool:
@@ -435,7 +442,10 @@ func _recover_battle_artifacts(tile: Vector2i, attackers: Array, defenders: Arra
         var bag: Array = artifact_bags.get_or_add(tile, [])
         bag.append_array(fallen)
     else:
-        Artifacts.receive_all(winners, fallen)
+        var faction_id := player if result.outcome == Battle.Outcome.ATTACKER_WINS else 3 - player
+        var recipient := Artifacts.first_hero(winners)
+        for artifact_id: String in fallen:
+            _recover_artifact(faction_id, recipient, artifact_id, winners)
 
 func _strand_heroes(army: Dictionary) -> void:
     var stranded: Array[int] = []
@@ -773,17 +783,58 @@ func equip_artifact(acting_player: int, hero_id: int, artifact_id: String, equip
     var hero := _selected_hero(acting_player, hero_id)
     if hero.is_empty():
         return false
-    if equipped:
-        return Artifacts.equip(hero, artifact_id)
-    return Artifacts.unequip(hero, artifact_id)
+    var updated := hero.duplicate(true)
+    var changed := Artifacts.equip(updated, artifact_id) if equipped else Artifacts.unequip(updated, artifact_id)
+    if not changed or not _can_change_equipment([hero], [updated]):
+        return false
+    _apply_equipment(hero, updated)
+    _update_scouting(player)
+    return true
 
 func exchange_artifact(acting_player: int, from_id: int, to_id: int, artifact_id: String) -> bool:
     if from_id == to_id or not Artifacts.ITEMS.has(artifact_id):
         return false
     var source := _selected_hero(acting_player, from_id)
     var recipient := _selected_hero(acting_player, to_id)
-    return not source.is_empty() and not recipient.is_empty() \
-        and Artifacts.transfer(source, recipient, artifact_id)
+    if source.is_empty() or recipient.is_empty():
+        return false
+    var updated_source := source.duplicate(true)
+    var updated_recipient := recipient.duplicate(true)
+    if not Artifacts.transfer(updated_source, updated_recipient, artifact_id) \
+            or not _can_change_equipment([source, recipient], [updated_source, updated_recipient]):
+        return false
+    _apply_equipment(source, updated_source)
+    _apply_equipment(recipient, updated_recipient)
+    _update_scouting(player)
+    return true
+
+func _can_change_equipment(before: Array, after: Array) -> bool:
+    var army := selected_army(player)
+    var capacity := leadership(army)
+    var new_capacity := capacity + leadership({"heroes": after}) - leadership({"heroes": before})
+    return new_capacity >= capacity or Movement.leadership_used(army.troops) <= new_capacity
+
+func _apply_equipment(hero: Dictionary, updated: Dictionary) -> void:
+    hero.equipment = updated.equipment
+    hero.backpack = updated.backpack
+
+func available_artifact(acting_player: int) -> String:
+    if acting_player != player:
+        return ""
+    var army := selected_army(player)
+    var site: Dictionary = locations.get(army.get("tile"), {})
+    return "" if site.get("guarded", false) else site.get("artifact", "")
+
+func collect_artifact(acting_player: int, hero_id: int) -> bool:
+    var artifact_id := available_artifact(acting_player)
+    var hero := _selected_hero(acting_player, hero_id)
+    if artifact_id.is_empty() or hero.is_empty():
+        return false
+    var army := selected_army(player)
+    _recover_artifact(player, hero, artifact_id, army.heroes)
+    locations.erase(army.tile)
+    _update_scouting(player)
+    return true
 
 func improvement_visit(acting_player: int) -> Dictionary:
     if acting_player != player:
@@ -976,8 +1027,7 @@ func _resolve_excavations() -> void:
             excavation_result = maxi(excavation_result, ExcavationResult.EMPTY)
         else:
             var hero: Dictionary = heroes[hero_index]
-            Artifacts.receive(hero, Artifacts.HELM)
-            hero.experience = hero.get("experience", 0) + BURIED_RELIC_XP
+            _recover_artifact(player, hero, Artifacts.HELM, [hero])
             buried_relic_recovered = true
             excavation_result = ExcavationResult.RECOVERED
     faction.excavations.clear()
@@ -988,8 +1038,21 @@ func has_fragment(faction_id: int, tile: Vector2i) -> bool:
 func _explore_arrival(faction_id: int, army: Dictionary) -> void:
     _discover_fragment(faction_id, army)
     if artifact_bags.has(army.tile) and _can_stop_at(army.tile, army.troops):
-        Artifacts.receive_all(army.heroes, artifact_bags[army.tile])
+        var recipient := Artifacts.first_hero(army.heroes)
+        for artifact_id: String in artifact_bags[army.tile]:
+            _recover_artifact(faction_id, recipient, artifact_id, army.heroes)
         artifact_bags.erase(army.tile)
+
+func _recover_artifact(faction_id: int, recipient: Dictionary, artifact_id: String, heroes: Array) -> void:
+    Artifacts.receive(recipient, artifact_id)
+    var recovered: Dictionary = factions[faction_id].recovered_relics
+    if not Artifacts.ITEMS[artifact_id].ultimate or recovered.has(artifact_id):
+        return
+    recovered[artifact_id] = true
+    @warning_ignore("integer_division")
+    var share := CROWN_RELIC_XP / heroes.size()
+    for hero: Dictionary in heroes:
+        hero.experience = hero.get("experience", 0) + share
 
 func _discover_fragment(faction_id: int, army: Dictionary) -> void:
     var tile: Vector2i = army.tile
@@ -998,10 +1061,7 @@ func _discover_fragment(faction_id: int, army: Dictionary) -> void:
         return
     factions[faction_id].fragments[tile] = true
     # Use the lowest persistent hero ID for a shared army's one-time discovery XP.
-    var recipient: Dictionary = army.heroes.front()
-    for hero: Dictionary in army.heroes:
-        if hero.id < recipient.id:
-            recipient = hero
+    var recipient := Artifacts.first_hero(army.heroes)
     recipient.experience = recipient.get("experience", 0) + FRAGMENT_XP
 
 func _is_location_stop(faction_id: int, tile: Vector2i) -> bool:

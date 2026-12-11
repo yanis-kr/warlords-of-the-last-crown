@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Artifacts = preload("res://scripts/core/artifacts.gd")
+
 const BASE_HP := 55
 
 const CLASSES := {
@@ -19,5 +21,5 @@ static func create(hero_id: int, hero_class: String, hero_name: String) -> Dicti
 static func highest(heroes: Array, attribute: String) -> int:
     var value := 0
     for hero: Dictionary in heroes:
-        value = maxi(value, hero[attribute])
+        value = maxi(value, hero[attribute] + int(Artifacts.bonus(hero, attribute)))
     return value

@@ -168,7 +168,7 @@ func _ready() -> void:
     visit_button = Button.new()
     visit_button.text = "Visit"
     visit_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    visit_button.pressed.connect(_open_improvement)
+    visit_button.pressed.connect(_open_site)
     turn_actions.add_child(visit_button)
     neutral_recruit_button = Button.new()
     neutral_recruit_button.text = "Recruit"
@@ -327,6 +327,21 @@ func _open_chest() -> void:
         _add_reward_choice("Give %d XP to %s" % [rewards.experience, hero.name],
             _claim_chest.bind(GameState.ChestReward.EXPERIENCE, hero.id))
     _add_reward_choice("Later", _close_reward)
+
+func _open_site() -> void:
+    var artifact_id: String = state.available_artifact(state.player)
+    if artifact_id.is_empty():
+        _open_improvement()
+        return
+    var item: Dictionary = GameState.Artifacts.ITEMS[artifact_id]
+    _show_reward("%s · %s" % [item.name, item.description])
+    for hero: Dictionary in state.selected_army(state.player).heroes:
+        _add_reward_choice("Collect with %s" % hero.name, _collect_artifact.bind(artifact_id, hero.id))
+    _add_reward_choice("Later", _close_reward)
+
+func _collect_artifact(artifact_id: String, hero_id: int) -> void:
+    if state.collect_artifact(state.player, hero_id):
+        _close_reward("Recovered %s." % GameState.Artifacts.ITEMS[artifact_id].name)
 
 func _open_improvement() -> void:
     var visit: Dictionary = state.improvement_visit(state.player)
@@ -594,10 +609,9 @@ func _on_tile_pressed(tile: Vector2i) -> void:
             var estimate: String = state.attack_estimate(state.player, tile)
             _refresh("Estimated difficulty · %s" % estimate if not estimate.is_empty() else "Attack this target?")
             return
-        var previous: int = state.movement_left(state.player)
         if board.reachable.has(tile):
             state.move_hero(state.player, tile)
-            _after_movement(_movement_result(previous, army.tile != tile))
+            _after_movement(_movement_result(army.tile != tile))
         else:
             preview_destination = tile
             _refresh("No known route to that tile.")
@@ -609,20 +623,18 @@ func _step_direction(direction: Vector2i) -> void:
         _clear_selection()
         _refresh()
         return
-    var previous: int = state.movement_left(state.player)
     if state.move_direction(state.player, direction):
         preview_destination = Vector2i(-1, -1)
         attack_tile = Vector2i(-1, -1)
-        _after_movement(_movement_result(previous))
+        _after_movement(_movement_result())
 
 func _follow_preview() -> void:
     if handoff.visible or board.preview.is_empty():
         return
-    var previous: int = state.movement_left(state.player)
     var today_stop: Vector2i = board.preview.stops.front().tile
     var reached: Vector2i = state.follow_route(state.player, preview_destination)
     preview_destination = Vector2i(-1, -1)
-    _after_movement(_movement_result(previous, reached != today_stop))
+    _after_movement(_movement_result(reached != today_stop))
 
 func _join_neutrals() -> void:
     if handoff.visible or not state.accept_neutral_offer(state.player, attack_tile):
@@ -668,7 +680,7 @@ func _clear_selection() -> void:
     formation = Formation.NONE
     split_troops.clear()
 
-func _movement_result(previous: int, blocked := false) -> String:
+func _movement_result(blocked := false) -> String:
     var army: Dictionary = state.selected_army(state.player)
     if blocked:
         return "Route blocked."
@@ -681,8 +693,7 @@ func _movement_result(previous: int, blocked := false) -> String:
         ]
     if state.locations.has(army.tile):
         return "%s · stopped" % state.locations[army.tile].name
-    var spent: int = previous - state.movement_left(state.player)
-    return "Moved · %s MP spent" % (spent / float(Movement.UNITS_PER_POINT))
+    return "Moved · %s MP left" % (state.movement_left(state.player) / float(Movement.UNITS_PER_POINT))
 
 func _refresh(hint: String = "") -> void:
     var faction: Dictionary = state.factions[state.player]
@@ -699,7 +710,9 @@ func _refresh(hint: String = "") -> void:
     board.reachable = state.reachable_tiles(state.player) if ordinary_move else {}
     board.preview = state.preview_route(state.player, preview_destination) if ordinary_move else {}
     var visit: Dictionary = state.improvement_visit(state.player)
-    visit_button.visible = formation == Formation.NONE and not visit.get("heroes", []).is_empty()
+    var can_collect: bool = not state.available_artifact(state.player).is_empty()
+    visit_button.text = "Collect" if can_collect else "Visit"
+    visit_button.visible = formation == Formation.NONE and (can_collect or not visit.get("heroes", []).is_empty())
     neutral_recruit_button.visible = formation == Formation.NONE and not state.neutral_recruitment_site(state.player).is_empty()
     excavate_button.visible = ordinary_move and state.can_excavate(state.player)
     dial.visible = ordinary_move

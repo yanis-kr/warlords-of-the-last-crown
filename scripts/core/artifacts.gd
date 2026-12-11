@@ -2,11 +2,35 @@ extends RefCounted
 
 const HELM := "helm_of_sovereignty"
 const IRON_HELM := "iron_helm"
+const SWORD := "sword_of_dominion"
+const RING := "ring_of_abundance"
 
 const ITEMS := {
-    HELM: {"name": "Helm of Sovereignty", "slot": "helmet", "ultimate": true},
-    IRON_HELM: {"name": "Iron Helm", "slot": "helmet", "ultimate": false},
+    HELM: {"name": "Helm of Sovereignty", "slot": "helmet", "ultimate": true,
+        "bonuses": {"leadership": 10}, "description": "+10 leadership"},
+    SWORD: {"name": "Sword of Dominion", "slot": "weapon", "ultimate": true,
+        "bonuses": {"attack_bonus": 0.20}, "description": "+20% troop attack"},
+    RING: {"name": "Ring of Abundance", "slot": "ring", "ultimate": true,
+        "bonuses": {"income": 50}, "description": "+50 gold per day"},
+    IRON_HELM: {"name": "Iron Helm", "slot": "helmet", "ultimate": false,
+        "bonuses": {"defense": 2}, "description": "+2 personal defense"},
+    "steel_blade": {"name": "Steel Blade", "slot": "weapon", "ultimate": false,
+        "bonuses": {"attack": 2}, "description": "+2 personal attack"},
+    "guard_shield": {"name": "Guard Shield", "slot": "shield", "ultimate": false,
+        "bonuses": {"defense_bonus": 0.05}, "description": "+5% troop defense"},
+    "marching_boots": {"name": "Marching Boots", "slot": "boots", "ultimate": false,
+        "bonuses": {"movement_bonus": 1}, "description": "+1 movement point"},
+    "scout_amulet": {"name": "Scout Amulet", "slot": "amulet", "ultimate": false,
+        "bonuses": {"scouting": 1}, "description": "+1 scouting range"},
+    "merchant_ring": {"name": "Merchant Ring", "slot": "ring", "ultimate": false,
+        "bonuses": {"income": 25}, "description": "+25 gold per day"},
 }
+
+static func bonus(hero: Dictionary, attribute: String) -> float:
+    var total := 0.0
+    for artifact_id: String in hero.get("equipment", {}).values():
+        total += ITEMS[artifact_id].bonuses.get(attribute, 0)
+    return total
 
 static func receive(hero: Dictionary, artifact_id: String) -> void:
     var item: Dictionary = ITEMS[artifact_id]
@@ -61,10 +85,9 @@ static func fallen_items(before: Array, survivors: Array) -> Array[String]:
             items.append_array(hero.get("backpack", []))
     return items
 
-static func receive_all(heroes: Array, items: Array) -> void:
+static func first_hero(heroes: Array) -> Dictionary:
     var recipient: Dictionary = heroes.front()
     for hero: Dictionary in heroes:
         if hero.id < recipient.id:
             recipient = hero
-    for artifact_id: String in items:
-        receive(recipient, artifact_id)
+    return recipient
