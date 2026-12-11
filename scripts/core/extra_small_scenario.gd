@@ -60,10 +60,18 @@ static func create_locations() -> Dictionary:
         Vector2i(11, 15): _chest("Medium"),
         Vector2i(18, 10): _chest("Medium"),
         Vector2i(5, 13): _chest("Large"),
+        Vector2i(9, 9): _improvement("Warrior's Academy", "leadership", 5, "+5 leadership"),
+        Vector2i(14, 14): _improvement("Ranger's Lodge", "scouting", 1, "+1 scouting"),
+        Vector2i(10, 3): _improvement("Library", "experience", 200, "+200 XP"),
+        Vector2i(13, 20): _improvement("Fountain of Endurance", "hp", 5, "+5 hero HP"),
     }
     for tile: Vector2i in FRAGMENT_SITES:
         sites[tile] = {"name": "Map Fragment Site", "guarded": false, "fragment": true}
     return sites
+
+static func _improvement(display_name: String, attribute: String, bonus: int, description: String) -> Dictionary:
+    return {"name": display_name, "guarded": false,
+        "improvement": {"attribute": attribute, "bonus": bonus, "description": description}}
 
 static func _chest(quality: String) -> Dictionary:
     return {"name": "%s Treasure Chest" % quality, "guarded": false,

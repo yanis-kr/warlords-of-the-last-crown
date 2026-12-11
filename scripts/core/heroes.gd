@@ -1,5 +1,7 @@
 extends RefCounted
 
+const BASE_HP := 55
+
 const CLASSES := {
     "Warlord": {"leadership": 60, "movement_bonus": 0, "scouting": 3},
     "Warden": {"leadership": 60, "movement_bonus": 0, "scouting": 3},
@@ -10,7 +12,7 @@ static func create(hero_id: int, hero_class: String, hero_name: String) -> Dicti
     var hero: Dictionary = CLASSES[hero_class].duplicate()
     hero.merge({
         "id": hero_id, "class": hero_class, "name": hero_name, "level": 1, "experience": 0,
-        "equipment": {}, "backpack": [],
+        "equipment": {}, "backpack": [], "visited_improvements": {}, "hp": BASE_HP,
     })
     return hero
 
