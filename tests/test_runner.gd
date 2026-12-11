@@ -47,6 +47,7 @@ func _run_tests() -> void:
     _test_neutral_encounters()
     _test_neutral_recruitment(1)
     _test_neutral_recruitment(2)
+    _test_small_camp_recruitment()
     _test_neutral_offers()
     _test_capital_transfers()
     _test_disbanding()
@@ -1032,6 +1033,60 @@ func _test_neutral_recruitment(first: int) -> void:
     check(eagle_stock.reserve == 4 and dragon_stock.reserve == 1,
         "both shared reserves stop accumulating at their own caps")
 
+func _test_small_camp_recruitment() -> void:
+    var game := GameState.new(1, 42, GameState.SMALL)
+    var camp := Vector2i(8, 14)
+    var forest := game.map_size - Vector2i.ONE - camp
+    var stock: Dictionary = game.locations[camp].production
+    var army := game.selected_army(1)
+    army.tile = camp
+    check(game.recruitment_stock(1, camp).is_empty() and not game.recruit_troops(1, camp, "archers", 1, true),
+        "camp guardians prevent purchases from all advertised troop reserves")
+    army.tile = camp + Vector2i.LEFT
+    army.heroes[0].attack = 100
+    game._update_scouting(1)
+    check(game.neutral_offer(1, camp).is_empty()
+        and game.attack_neutral(1, camp).get("outcome", -1) == Battle.Outcome.ATTACKER_WINS
+        and game.recruitment_stock(1, camp) == stock,
+        "defeating the Mercenary Camp unlocks all three troop types without a surrender offer")
+    army.troops.clear()
+    var before: int = game.factions[1].gold
+    check(game.recruit_troops(1, camp, "spearmen", 1, true)
+        and game.recruit_troops(1, camp, "archers", 1, true)
+        and game.recruit_troops(1, camp, "cavalry", 1, true)
+        and game.factions[1].gold == before - 95 and army.troops == {"spearmen": 1, "archers": 1, "cavalry": 1},
+        "the camp charges standard tier prices and applies the same army recruitment rules")
+    army.tile = game.factions[1].capital.tile
+    game.selected_army(2).tile = camp
+    check(game.end_turn(1) and game.recruitment_stock(2, camp).archers.reserve == 7
+        and game.recruit_troops(2, camp, "archers", 1, true)
+        and stock.archers == {"reserve": 6, "days_remaining": 5}
+        and game.locations[forest].production.archers.reserve == 8,
+        "both factions draw from the same camp while the other camp has separate stock")
+    var path := "user://neutral-camp-%d.save" % Time.get_ticks_usec()
+    check(CampaignSave.write(game, false, path) == OK, "a partially depleted camp can be saved")
+    var save := CampaignSave.read(path)
+    DirAccess.remove_absolute(path)
+    check(save.error == OK and save.state.locations[camp] == game.locations[camp],
+        "a cleared camp resumes with its shared reserves and current countdowns")
+    _advance_to_day(game, 6)
+    check(stock.archers == {"reserve": 14, "days_remaining": 5}
+        and stock.spearmen.reserve == 31 and stock.cavalry.reserve == 7
+        and game.locations[forest].production.archers.reserve == 16,
+        "one five-day cycle refills all lines using individual caps and each camp's own reserves")
+    var roost := Vector2i(12, 26)
+    army.tile = roost + Vector2i.LEFT
+    army.troops = {"archers": 20}
+    game._update_scouting(1)
+    check(game.neutral_offer(1, roost).is_empty()
+        and game.attack_neutral(1, roost).get("outcome", -1) == Battle.Outcome.ATTACKER_WINS,
+        "Wyvern guardians must be defeated and never offer to join")
+    army.troops.clear()
+    game.factions[1].gold = 200
+    check(game.recruit_troops(1, roost, "giant_eagles", 1, true) and game.factions[1].gold == 0
+        and Movement.can_fly(army.troops) and game.locations[roost].production.giant_eagles.reserve == 3,
+        "a Wyvern costs 200 gold and flies under the same movement rules as a Giant Eagle")
+
 func _test_neutral_recruitment_scene() -> void:
     var instance = _new_main_scene()
     root.add_child(instance)
@@ -1055,6 +1110,23 @@ func _test_neutral_recruitment_scene() -> void:
         and panel.to_army.disabled, "Max buys the shared stock and disables further recruitment")
     panel.finished.emit()
     check(instance.board_and_controls.visible and not panel.visible, "exiting neutral recruitment returns to the map")
+    instance.state.reset(1, GameState.SMALL)
+    var forest: Vector2i = instance.state.map_size - Vector2i.ONE - Vector2i(8, 14)
+    instance.state.locations[forest].guarded = false
+    instance.state.selected_army(1).tile = forest
+    instance._refresh()
+    instance.neutral_recruit_button.pressed.emit()
+    check(panel.visible and panel.troop_option.get_item_text(0) == "Orc Spearmen"
+        and panel.troop_option.get_item_text(1) == "Goblin Archers" and panel.troop_option.get_item_text(2) == "Wolf Riders",
+        "the Forest Encampment displays its Orc troop names in the recruitment panel")
+    panel.finished.emit()
+    var roost := Vector2i(12, 26)
+    instance.state.locations[roost].guarded = false
+    instance.state.selected_army(1).tile = roost
+    instance._refresh()
+    instance.neutral_recruit_button.pressed.emit()
+    check(panel.visible and panel.troop_option.get_item_text(0) == "Wyverns",
+        "the Wyvern Roost displays the Orc flying troop in the recruitment panel")
     instance.queue_free()
     await process_frame
 

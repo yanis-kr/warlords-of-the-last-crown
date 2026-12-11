@@ -101,7 +101,20 @@ static func create_locations() -> Dictionary:
     for tile: Vector2i in [Vector2i(3, 7), Vector2i(11, 8), Vector2i(17, 12), Vector2i(26, 17)]:
         sites[tile] = Opening.chest_site("Medium")
         sites[_opposite(tile)] = Opening.chest_site("Medium")
-    var eagles := Vector2i(27, 13)
-    sites[eagles] = Opening.neutral_recruitment_site("Eagle Nest", "giant_eagles", 2, 2, Production.CYCLE_DAYS)
-    sites[_opposite(eagles)] = Opening.neutral_recruitment_site("Dragon Lair", "dragons", 1, 1, Production.DRAGON_CYCLE_DAYS)
+    sites.merge(recruitment_sites(Vector2i(8, 14), Vector2i(27, 13), Vector2i(19, 24)))
     return sites
+
+static func recruitment_sites(mercenaries: Vector2i, eagles: Vector2i, dragons: Vector2i) -> Dictionary:
+    var reserves := {"spearmen": 16, "archers": 8, "cavalry": 4}
+    var guards := {"spearmen": 8, "archers": 4, "cavalry": 1}
+    return {
+        mercenaries: Opening.neutral_recruitment_site("Mercenary Camp", guards, reserves,
+            Production.CYCLE_DAYS, "Human"),
+        _opposite(mercenaries): Opening.neutral_recruitment_site("Forest Encampment", guards.duplicate(),
+            reserves, Production.CYCLE_DAYS, "Orc"),
+        eagles: Opening.neutral_recruitment_site("Eagle Nest", {"giant_eagles": 2}, {"giant_eagles": 2}),
+        _opposite(eagles): Opening.neutral_recruitment_site("Wyvern Roost", {"giant_eagles": 2},
+            {"giant_eagles": 2}, Production.CYCLE_DAYS, "Orc"),
+        dragons: Opening.neutral_recruitment_site("Dragon Lair", {"dragons": 1}, {"dragons": 1},
+            Production.DRAGON_CYCLE_DAYS),
+    }
