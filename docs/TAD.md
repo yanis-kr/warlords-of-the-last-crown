@@ -20,6 +20,7 @@ All numerical balancing parameters must be configurable. Established gameplay de
 | v0.4 | Adopted the WTLC identity, linked the authoritative lore, and named the artifact category and both victory paths. Added the Awakening of the Crown as the narrative conclusion of artifact victory. Gameplay rules, balance values and implementation decisions carry forward from v0.3. |
 | v0.4 clarifications | Recorded owner decisions for simultaneous elimination, Grand Guardian casualty recovery, and the opening Small hamlet defender baseline. |
 | v0.5 | Defined Standard and Large faction setup and AI difficulty. Changed Victory of the Crown to require one living hero to assemble the scenario's Crown Relics and confirm forging at the Ancient Forge. |
+| v0.5 clarification | Recorded the owner-approved provisional bonuses for the four additional Crown Relics used across Standard and Large. |
 
 ---
 
@@ -1784,6 +1785,15 @@ Artifacts may improve:
 
 Ultimate artifacts should be powerful but not make heroes invincible.
 
+The additional Crown Relics use these owner-approved starting values for Standard and Large playtests.
+
+| Crown Relic | Slot | Equipped bonus |
+| --- | --- | --- |
+| Shield of Eternity | Shield | +15% ordinary troop defense |
+| Armor of the Immortal | Armor | +4 personal hero defense |
+| Boots of the Windwalker | Boots | +2 movement points |
+| Amulet of the Ancients | Amulet | +2 scouting range |
+
 ## 22.2 Automatic equipment
 
 Automatically equip an artifact when:
@@ -2815,7 +2825,7 @@ They remain adjustable through balance testing.
 
 - Exact starting hero assignment policy for later scenarios.
 - AI difficulty tuning, including Hard starting gold and the type and size of additional Hard advantages.
-- Balance effects for the additional Crown Relics used by Standard and Large.
+- Playtest the provisional bonuses for the additional Standard and Large Crown Relics in section 22.1.
 - Exact Tavern candidate selection and refresh rules.
 - Replacement hero recruitment cost.
 - Hero recruitment cancellation consequences.

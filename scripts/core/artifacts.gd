@@ -4,6 +4,10 @@ const HELM := "helm_of_sovereignty"
 const IRON_HELM := "iron_helm"
 const SWORD := "sword_of_dominion"
 const RING := "ring_of_abundance"
+const SHIELD := "shield_of_eternity"
+const ARMOR := "armor_of_the_immortal"
+const BOOTS := "boots_of_the_windwalker"
+const AMULET := "amulet_of_the_ancients"
 
 const ITEMS := {
     HELM: {"name": "Helm of Sovereignty", "slot": "helmet", "ultimate": true,
@@ -12,6 +16,14 @@ const ITEMS := {
         "bonuses": {"attack_bonus": 0.20}, "description": "+20% troop attack"},
     RING: {"name": "Ring of Abundance", "slot": "ring", "ultimate": true,
         "bonuses": {"income": 50}, "description": "+50 gold per day"},
+    SHIELD: {"name": "Shield of Eternity", "slot": "shield", "ultimate": true,
+        "bonuses": {"defense_bonus": 0.15}, "description": "+15% troop defense"},
+    ARMOR: {"name": "Armor of the Immortal", "slot": "armor", "ultimate": true,
+        "bonuses": {"defense": 4}, "description": "+4 personal defense"},
+    BOOTS: {"name": "Boots of the Windwalker", "slot": "boots", "ultimate": true,
+        "bonuses": {"movement_bonus": 2}, "description": "+2 movement points"},
+    AMULET: {"name": "Amulet of the Ancients", "slot": "amulet", "ultimate": true,
+        "bonuses": {"scouting": 2}, "description": "+2 scouting range"},
     IRON_HELM: {"name": "Iron Helm", "slot": "helmet", "ultimate": false,
         "bonuses": {"defense": 2}, "description": "+2 personal defense"},
     "steel_blade": {"name": "Steel Blade", "slot": "weapon", "ultimate": false,

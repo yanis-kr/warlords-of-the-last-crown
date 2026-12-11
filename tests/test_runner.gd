@@ -46,6 +46,7 @@ func _run_tests() -> void:
     _test_artifact_equipment()
     _test_artifact_sites()
     _test_artifact_bonuses()
+    _test_additional_crown_relics()
     _test_improvement_sites()
     _test_neutral_encounters()
     _test_neutral_recruitment(1)
@@ -892,6 +893,41 @@ func _test_artifact_bonuses() -> void:
         "the equipped ring pays once at turn start even when the faction has no settlement")
     check(game.equip_artifact(1, 3, artifacts.RING, false) and game.daily_income(1) == 0
         and game.factions[1].gold == 450, "putting an income artifact in a backpack stops future payouts")
+
+func _test_additional_crown_relics() -> void:
+    var game := GameState.new()
+    var artifacts := GameState.Artifacts
+    var army := game.selected_army(1)
+    var hero: Dictionary = army.heroes[0]
+    var baseline := Battle._combatants(army)
+    var baseline_defense_bonus := Battle._bonus(baseline, "defense_bonus")
+    var baseline_movement := game.movement_left(1)
+    var scout_edge: Vector2i = army.tile + Vector2i(5, 0)
+    artifacts.receive(hero, "guard_shield")
+    for relic: String in [artifacts.SHIELD, artifacts.ARMOR, artifacts.BOOTS, artifacts.AMULET]:
+        artifacts.receive(hero, relic)
+    game._update_scouting(1)
+    var equipped := Battle._combatants(army)
+    var defense_bonus := Battle._bonus(equipped, "defense_bonus")
+    check(hero.equipment.shield == artifacts.SHIELD and hero.backpack.has("guard_shield")
+        and is_equal_approx(defense_bonus, baseline_defense_bonus + 0.15),
+        "Shield of Eternity replaces the lesser shield and adds 15% troop defense")
+    check(equipped.back().defense == baseline.back().defense + 4,
+        "Armor of the Immortal adds four personal defense")
+    check(game.movement_left(1) == baseline_movement + 2 * Movement.UNITS_PER_POINT
+        and game.equip_artifact(1, 1, artifacts.BOOTS, false)
+        and game.movement_left(1) == baseline_movement and hero.backpack.has(artifacts.BOOTS),
+        "equipped Boots of the Windwalker add two points and remain carried when stowed")
+    check(game.tile_visibility(1, scout_edge) == Visibility.VISIBLE
+        and game.tile_visibility(2, scout_edge) == Visibility.UNEXPLORED
+        and game.equip_artifact(1, 1, artifacts.AMULET, false)
+        and game.tile_visibility(1, scout_edge) == Visibility.EXPLORED,
+        "equipped Amulet of the Ancients extends private scouting by two tiles")
+    var restored := GameState.new()
+    check(restored.restore_snapshot(game.snapshot()) and restored.snapshot() == game.snapshot()
+        and game.victory_progress(1).total_relics == 3
+        and GameState.new(1, 1, GameState.SMALL).victory_progress(1).total_relics == 3,
+        "additional relics survive restoration while both smaller scenarios still require three relics")
 
 func _test_artifact_collection_scene() -> void:
     var instance = _new_main_scene()
