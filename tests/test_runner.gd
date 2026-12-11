@@ -28,6 +28,7 @@ func _run_tests() -> void:
     _test_visibility_and_routes()
     _test_flying()
     _test_interactive_stops()
+    _test_treasure_chests()
     _test_capital_transfers()
     _test_disbanding()
     _test_multiple_armies()
@@ -47,6 +48,7 @@ func _run_tests() -> void:
     await _test_construction_scene()
     await _test_kingdom_overview()
     await _test_tavern_scene()
+    await _test_treasure_scene()
     quit(1 if failures else 0)
 
 func _check_opening(game) -> void:
@@ -268,6 +270,72 @@ func _test_interactive_stops() -> void:
     game.move_direction(1, Vector2i.RIGHT)
     check(game.preview_route(1, chest).get("path", []).back() == chest
         and game.follow_route(1, chest) == chest, "an explored chest is a legal route endpoint")
+
+func _test_treasure_chests() -> void:
+    var game = GameState.new()
+    var counts := {}
+    var potential_gold := 0
+    for tile: Vector2i in game.locations:
+        var site: Dictionary = game.locations[tile]
+        var gold: int = site.chest.gold
+        counts[gold] = counts.get(gold, 0) + 1
+        potential_gold += gold
+        check(Movement.is_ground_passable(game.terrain, tile)
+            and tile not in [game.factions[1].capital.tile, game.factions[2].capital.tile],
+            "chest at %s is on free ground" % tile)
+    check(counts == {150: 4, 250: 3, 350: 1} and potential_gold == 1700,
+        "Extra Small has exactly the TAD chest distribution and total potential gold")
+    var chest := Vector2i(8, 7)
+    var human: Dictionary = game.selected_army(1)
+    var orc: Dictionary = game.selected_army(2)
+    human.tile = chest
+    game.locations[chest].guarded = true
+    check(not game.claim_chest(1, GameState.ChestReward.GOLD), "guarded chests reject claims")
+    game.locations[chest].guarded = false
+    var companion := GameState.Heroes.create(3, "Ranger", "Lysa")
+    human.heroes.append(companion)
+    check(game.chest_rewards(1) == {"gold": 150, "experience": 100}
+        and game.chest_rewards(2).is_empty()
+        and not game.claim_chest(2, GameState.ChestReward.GOLD)
+        and not game.claim_chest(1, GameState.ChestReward.EXPERIENCE, orc.heroes[0].id),
+        "chest offers belong to the active army and reject a hero from another faction")
+    check(game.claim_chest(1, GameState.ChestReward.EXPERIENCE, companion.id)
+        and companion.experience == 100 and human.heroes[0].experience == 0
+        and game.factions[1].gold == 400 and not game.locations.has(chest),
+        "choosing XP grants only XP to the chosen hero and consumes the chest")
+    check(not game.claim_chest(1, GameState.ChestReward.GOLD), "the first army cannot claim twice")
+    human.tile = game.factions[1].capital.tile
+    orc.tile = chest
+    game.end_turn(1)
+    check(not game.claim_chest(2, GameState.ChestReward.GOLD), "the other faction cannot claim a looted chest")
+    orc.tile = Vector2i(5, 13)
+    check(game.claim_chest(2, GameState.ChestReward.GOLD) and game.factions[2].gold == 750
+        and orc.heroes[0].experience == 0, "a large chest pays 350 gold without awarding XP")
+    game.reset(1)
+    check(game.locations.size() == 8 and game.selected_army(1).heroes[0].experience == 0,
+        "a new match restores the chests and resets hero XP")
+
+func _test_treasure_scene() -> void:
+    var instance = load("res://scenes/main.tscn").instantiate()
+    root.add_child(instance)
+    await process_frame
+    instance._on_tile_pressed(Vector2i(4, 4))
+    instance._step_direction(Vector2i.RIGHT)
+    instance._on_tile_pressed(Vector2i(8, 7))
+    check(instance.chest_panel.visible and not instance.board_and_controls.visible
+        and instance.chest_choices.get_child(1).text == "Take 150 gold"
+        and instance.chest_choices.get_child(2).text == "Give 100 XP to Warlord 1",
+        "arriving at the chest opens the two reward choices")
+    instance.chest_choices.get_child(3).pressed.emit()
+    check(instance.board_and_controls.visible and instance.chest_button.visible,
+        "deferring a chest returns to the map with a way to reopen it")
+    instance.chest_button.pressed.emit()
+    instance.chest_choices.get_child(2).pressed.emit()
+    check(instance.board_and_controls.visible and not instance.chest_button.visible
+        and instance.state.selected_army(1).heroes[0].experience == 100,
+        "choosing XP closes the panel and removes the claim action")
+    instance.queue_free()
+    await process_frame
 
 func _test_capital_transfers() -> void:
     var game = GameState.new()

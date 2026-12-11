@@ -8,7 +8,7 @@ const CLASSES := {
 
 static func create(hero_id: int, hero_class: String, hero_name: String) -> Dictionary:
     var hero: Dictionary = CLASSES[hero_class].duplicate()
-    hero.merge({"id": hero_id, "class": hero_class, "name": hero_name, "level": 1})
+    hero.merge({"id": hero_id, "class": hero_class, "name": hero_name, "level": 1, "experience": 0})
     return hero
 
 static func highest(heroes: Array, attribute: String) -> int:
