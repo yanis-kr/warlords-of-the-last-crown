@@ -6,14 +6,14 @@ Godot 4.7.2 Standard and matching 4.7.2.stable export templates are required. In
 
 ## Autonomous development
 
-Start from the [shared ownership rules](../AGENTS.md#shared-issue-ownership). Keep the TAD tracker and linked GitHub issues current. Use these labels on issues:
+Start from the [shared ownership rules](../AGENTS.md#shared-issue-ownership). On every resumed session, fetch and review outstanding PRs, dependencies, CI results, and issue comments before claiming new issues. Prioritize integration over new development. Keep the TAD tracker and linked GitHub issues current. Use these labels on issues:
 
 | Label | Meaning |
 | --- | --- |
 | `agent:1`, `agent:2` | The owning agent. Keep the label on completed issues for history. |
 | `agent-ready` | The issue is unowned and ready to claim. |
 | `in-progress` | The owner is implementing or validating the issue. |
-| `needs-review` | A PR or other evidence is ready for review. |
+| `needs-review` | A PR or other evidence is ready for review. The label alone does not require human approval. |
 | `blocked` | The issue records what must happen before work or release can continue. A draft can still be ready for review. |
 
 For a ready issue, use one edit and read it back before starting work. Set the three variables for your issue and authenticated identity.
@@ -25,6 +25,8 @@ gh issue view "$issue" --json assignees,labels,state
 
 Once the status changes, remove `in-progress` when implementation or validation has stopped. Keep the assignee and ownership label while waiting for a review, a blocker, or the next session. On completion, clear transient workflow labels and keep the final ownership label.
 
-Start independent work from freshly fetched `origin/main` and use a separate feature branch and PR. Identify any required unmerged PRs in the issue and PR, and use a stacked base only when that dependency is necessary. Fetch and synchronize with the target branch before final validation and merge. Follow the existing required checks and release approvals, and verify any resulting deployment. Fetch and review assignments, dependencies, and open PRs again after each merge before claiming a new issue.
+Normally keep at most one active implementation PR per agent. Start independent work from freshly fetched `origin/main` and use a separate feature branch and PR. Identify any required unmerged PRs in the issue and PR, and use a stacked base only when that dependency is necessary. Fetch and synchronize with the target branch before final validation. Automatically merge eligible PRs after review and successful validation using GitHub auto-merge or a direct merge after the checks pass. Never bypass required checks or explicit owner approval requirements. Verify the resulting deployment and record evidence in the issue. Fetch and review assignments, dependencies, and open PRs again after each merge before claiming a new issue.
 
 Keep recovery notes in the issue or linked PR. Include the current branch or PR, acceptance criteria with evidence, remaining work, blockers with links and resume conditions, and the next action. Use GitHub comments for handovers, overlap warnings, and release coordination.
+
+With explicit repository-owner authorization recorded in GitHub, an agent may synchronize, resolve conflicts, validate, and merge another agent’s PR. Preserve the original issue assignment, ownership label, and commit authorship. For a stack, merge in dependency order, retarget each dependent PR after its predecessor lands, and preserve branches while any dependent PR still requires them. Record integration decisions and validation evidence in GitHub comments.
