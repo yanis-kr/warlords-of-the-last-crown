@@ -17,6 +17,30 @@ const CLASS_PREFERENCES := {
     "Ranger": ["movement_bonus", "scouting"],
 }
 
+const MILESTONES := {
+    "Warlord": {
+        5: {"title": "Captain", "description": "+15% leadership", "leadership_percent": 15},
+        10: {"title": "General", "description": "+15% troop attack", "attack_bonus": 0.15},
+        15: {"title": "Field Marshal", "description": "+25% troop attack against settlements",
+            "siege_attack": 0.25},
+        20: {"title": "Supreme Commander", "description": "+30% additional leadership", "leadership_percent": 30},
+    },
+    "Warden": {
+        5: {"title": "Guardian", "description": "+15% troop defense", "defense_bonus": 0.15},
+        10: {"title": "Sentinel", "description": "+15% leadership", "leadership_percent": 15},
+        15: {"title": "Protector", "description": "+30% troop defense in settlements", "siege_defense": 0.30},
+        20: {"title": "Grand Guardian", "description": "Saves one ordinary troop per five lost after victory",
+            "casualty_recovery": 1},
+    },
+    "Ranger": {
+        5: {"title": "Pathfinder", "description": "No forest movement penalty", "forest_travel": 1},
+        10: {"title": "Explorer", "description": "+2 scouting and +1 movement",
+            "scouting": 2, "movement_bonus": 1},
+        15: {"title": "Trailblazer", "description": "No hills, snow or swamp movement penalties",
+            "rough_travel": 1},
+        20: {"title": "Master of the Wild", "description": "+3 additional movement", "movement_bonus": 3},
+    },
+}
 const CLASSES := {
     "Warlord": {"leadership": 60, "movement_bonus": 0, "scouting": 3},
     "Warden": {"leadership": 60, "movement_bonus": 0, "scouting": 3},
@@ -35,8 +59,22 @@ static func create(hero_id: int, hero_class: String, hero_name: String) -> Dicti
 static func highest(heroes: Array, attribute: String) -> int:
     var value := 0
     for hero: Dictionary in heroes:
-        value = maxi(value, hero[attribute] + int(Artifacts.bonus(hero, attribute)))
+        value = maxi(value, hero[attribute] + int(Artifacts.bonus(hero, attribute) + milestone_bonus(hero, attribute)))
     return value
+
+static func unlocked_milestones(hero: Dictionary) -> Array[Dictionary]:
+    var unlocked: Array[Dictionary] = []
+    var milestones: Dictionary = MILESTONES.get(hero.class, {})
+    for level: int in milestones:
+        if level <= hero.get("level", 1):
+            unlocked.append(milestones[level])
+    return unlocked
+
+static func milestone_bonus(hero: Dictionary, attribute: String) -> float:
+    var total := 0.0
+    for milestone in unlocked_milestones(hero):
+        total += milestone.get(attribute, 0)
+    return total
 
 static func experience_for_level(level: int) -> int:
     return 50 * level * (level - 1)

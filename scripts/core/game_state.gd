@@ -233,7 +233,10 @@ func select_army(acting_player: int, army_id: int) -> bool:
 func leadership(army: Dictionary) -> int:
     var capacity := 0
     for member: Dictionary in army.heroes:
-        capacity += member.leadership + int(Artifacts.bonus(member, "leadership"))
+        var base: int = member.leadership + int(Artifacts.bonus(member, "leadership"))
+        var percent := int(Heroes.milestone_bonus(member, "leadership_percent"))
+        @warning_ignore("integer_division")
+        capacity += base * (100 + percent) / 100
     return capacity
 
 func can_attack_army(acting_player: int, tile: Vector2i) -> bool:
@@ -254,7 +257,7 @@ func attack_estimate(acting_player: int, tile: Vector2i) -> String:
         var capital := _capital_at(tile)
         var defender_id := army_id_at(capital.owner, tile)
         var defense := _capital_defense(capital, defender_id)
-        return Battle.estimate(selected_army(player), defense.force, defense.walls)
+        return Battle.estimate(selected_army(player), defense.force, defense.walls, true)
     if can_attack_army(acting_player, tile):
         var defender_id := army_id_at(3 - player, tile)
         return Battle.estimate(selected_army(player), factions[3 - player].armies[defender_id])
@@ -268,7 +271,7 @@ func _can_attack_tile(acting_player: int, tile: Vector2i) -> bool:
     var army := selected_army(player)
     if army.is_empty():
         return false
-    var cost := Movement.step_cost(terrain, army.tile, tile, Movement.can_fly(army.troops))
+    var cost := Movement.army_step_cost(terrain, army.tile, tile, army)
     return cost > 0 and cost <= movement_left(player)
 
 func _neutral_defense(tile: Vector2i) -> Dictionary:
@@ -326,7 +329,7 @@ func accept_neutral_offer(acting_player: int, tile: Vector2i) -> bool:
     if offer.is_empty() or not offer.restriction.is_empty():
         return false
     var army := selected_army(player)
-    var cost := Movement.step_cost(terrain, army.tile, tile, Movement.can_fly(army.troops))
+    var cost := Movement.army_step_cost(terrain, army.tile, tile, army)
     army.movement_spent = Movement.spend(army, cost)
     army.troops = offer.troops
     army.tile = tile
@@ -363,7 +366,7 @@ func attack_capital(acting_player: int, tile: Vector2i) -> Dictionary:
     var owner: int = capital.owner
     var defender_id := army_id_at(owner, tile)
     var defense := _capital_defense(capital, defender_id)
-    var result := _resolve_battle(tile, defense.force, owner, defense.walls)
+    var result := _resolve_battle(tile, defense.force, owner, defense.walls, true)
     if result.is_empty():
         return {}
     var surviving_garrison := {}
@@ -412,14 +415,15 @@ func _capital_defense(capital: Dictionary, defender_id: int) -> Dictionary:
         "walls": 5 if capital.buildings.has("City Walls") else 0,
     }
 
-func _resolve_battle(tile: Vector2i, defender: Dictionary, defender_faction := 0, walls := 0) -> Dictionary:
+func _resolve_battle(tile: Vector2i, defender: Dictionary, defender_faction := 0,
+        walls := 0, at_settlement := false) -> Dictionary:
     var attacker := selected_army(player)
-    var result := Battle.resolve(attacker, defender, match_seed + battle_count, walls)
+    var result := Battle.resolve(attacker, defender, match_seed + battle_count, walls, at_settlement)
     if result.is_empty():
         return {}
     if not result.rounds.is_empty():
         battle_count += 1
-    var cost := Movement.step_cost(terrain, attacker.tile, tile, Movement.can_fly(attacker.troops))
+    var cost := Movement.army_step_cost(terrain, attacker.tile, tile, attacker)
     attacker.movement_spent = Movement.spend(attacker, cost)
     if not _can_stop_at(tile, result.attacker.troops):
         _strand_heroes(result.attacker)
@@ -427,6 +431,14 @@ func _resolve_battle(tile: Vector2i, defender: Dictionary, defender_faction := 0
             result.outcome = Battle.Outcome.MUTUAL_ELIMINATION
     if not _can_stop_at(tile, result.defender.troops):
         _strand_heroes(result.defender)
+    var saved := {}
+    match result.outcome:
+        Battle.Outcome.ATTACKER_WINS:
+            saved = Battle.save_casualties(attacker, result.attacker)
+        Battle.Outcome.DEFENDER_WINS:
+            saved = Battle.save_casualties(defender, result.defender)
+    if not saved.is_empty():
+        result.saved_troops = saved
     _award_battle_rewards(attacker, defender, defender_faction, result)
     _recover_battle_artifacts(tile, attacker.heroes, defender.heroes, result)
     _apply_survivors(player, _selected_armies[player], result.attacker)
@@ -559,7 +571,7 @@ func merge_with_army(acting_player: int, target_id: int) -> bool:
     if source.is_empty():
         return false
     var target: Dictionary = armies[target_id]
-    var cost := Movement.step_cost(terrain, source.tile, target.tile, Movement.can_fly(source.troops))
+    var cost := Movement.army_step_cost(terrain, source.tile, target.tile, source)
     if cost == 0 or cost > movement_left(player) or locations.get(target.tile, {}).get("guarded", false):
         return false
     var combined: Dictionary = target.troops.duplicate()
@@ -605,7 +617,7 @@ func split_army(acting_player: int, hero_id: int, troops: Dictionary, destinatio
         return false
     if not _can_stop_at(source.tile, retained) or not _is_free_army_tile(player, destination, troops):
         return false
-    var cost := Movement.step_cost(terrain, source.tile, destination, Movement.can_fly(troops))
+    var cost := Movement.army_step_cost(terrain, source.tile, destination, detached)
     if cost == 0 or cost > Movement.army_remaining(detached):
         return false
     detached.movement_spent = Movement.spend(detached, cost)
@@ -976,7 +988,7 @@ func reachable_tiles(acting_player: int) -> Dictionary:
     if army.is_empty():
         return {}
     return Movement.reachable(_known_terrain(player), army.tile, movement_left(player),
-        _known_access(), Movement.can_fly(army.troops))
+        _known_access(), Movement.can_fly(army.troops), Movement.terrain_relief(army.heroes))
 
 func move_hero(acting_player: int, destination: Vector2i) -> bool:
     var costs := reachable_tiles(acting_player)
@@ -992,7 +1004,7 @@ func direction_cost(acting_player: int, direction: Vector2i) -> int:
     if army.is_empty():
         return 0
     var next: Vector2i = army.tile + direction
-    return _legal_step(army.tile, next, movement_left(player), Movement.can_fly(army.troops))
+    return _legal_step(army, next)
 
 func move_direction(acting_player: int, direction: Vector2i) -> bool:
     var cost := direction_cost(acting_player, direction)
@@ -1010,7 +1022,8 @@ func preview_route(acting_player: int, destination: Vector2i) -> Dictionary:
         return {}
     var known := _known_terrain(player)
     var flies := Movement.can_fly(army.troops)
-    var path := Movement.route(known, army.tile, destination, _known_access(), flies)
+    var relief := Movement.terrain_relief(army.heroes)
+    var path := Movement.route(known, army.tile, destination, _known_access(), flies, relief)
     if path.is_empty():
         return {}
     var stops: Array[Dictionary] = []
@@ -1018,7 +1031,7 @@ func preview_route(acting_player: int, destination: Vector2i) -> Dictionary:
     var remaining := movement_left(player)
     var travel_day := day
     for tile in path:
-        var cost := Movement.step_cost(known, previous, tile, flies)
+        var cost := Movement.step_cost(known, previous, tile, flies, relief)
         if cost > remaining:
             stops.append({"tile": previous, "day": travel_day})
             travel_day += 1
@@ -1034,10 +1047,9 @@ func follow_route(acting_player: int, destination: Vector2i) -> Vector2i:
     var army := selected_army(player)
     if army.is_empty():
         return Vector2i(-1, -1)
-    var flies := Movement.can_fly(army.troops)
     var preview := preview_route(acting_player, destination)
     for tile: Vector2i in preview.get("path", []):
-        var cost := _legal_step(army.tile, tile, movement_left(player), flies)
+        var cost := _legal_step(army, tile)
         if cost == 0:
             break
         var stop := _is_location_stop(player, tile)
@@ -1136,13 +1148,13 @@ func _discover_fragment(faction_id: int, army: Dictionary) -> void:
 func _is_location_stop(faction_id: int, tile: Vector2i) -> bool:
     return artifact_bags.has(tile) or (locations.has(tile) and not has_fragment(faction_id, tile))
 
-func _legal_step(from: Vector2i, to: Vector2i, remaining: int, flies: bool) -> int:
+func _legal_step(army: Dictionary, to: Vector2i) -> int:
     if _is_hostile_capital(player, to) or army_id_at(3 - player, to) != 0 or army_id_at(player, to) != 0:
         return 0
     if locations.get(to, {}).get("guarded", false):
         return 0
-    var cost := Movement.step_cost(terrain, from, to, flies)
-    return cost if cost <= remaining else 0
+    var cost := Movement.army_step_cost(terrain, army.tile, to, army)
+    return cost if cost <= Movement.army_remaining(army) else 0
 
 func _known_access() -> Dictionary:
     var enemy: Dictionary = factions[3 - player]
