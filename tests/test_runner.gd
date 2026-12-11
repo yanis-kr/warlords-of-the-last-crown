@@ -3,6 +3,7 @@ extends SceneTree
 const GameState = preload("res://scripts/core/game_state.gd")
 const CampaignSave = preload("res://scripts/core/campaign_save.gd")
 const CampaignAcceptance = preload("res://tests/campaign_acceptance.gd")
+const SmallCampaignAcceptance = preload("res://tests/small_campaign_acceptance.gd")
 const Scenario = GameState.Scenario
 const Movement = preload("res://scripts/core/movement.gd")
 const Battle = preload("res://scripts/core/battle.gd")
@@ -63,6 +64,7 @@ func _run_tests() -> void:
     _test_saved_combat()
     _test_save_errors()
     CampaignAcceptance.run(check)
+    SmallCampaignAcceptance.run(check)
     _test_first_capture_experience()
     _test_capital_capture()
     _test_hamlet_capture()
@@ -88,6 +90,7 @@ func _run_tests() -> void:
     await _test_campaign_victory_scene()
     await _test_campaign_draw_scene()
     await _test_save_resume_scene()
+    await _test_small_start_scene()
     await _test_improvement_scene()
     await _test_neutral_battle_scene()
     await _test_neutral_recruitment_scene()
@@ -1992,6 +1995,7 @@ func _test_save_errors() -> void:
 
     var legacy := initial.duplicate(true)
     legacy.erase("hamlets")
+    legacy.erase("scenario_id")
     var payload := var_to_bytes({"campaign": legacy, "awaiting_handoff": true})
     file = FileAccess.open(path, FileAccess.WRITE)
     file.store_32(CampaignSave.MAGIC)
@@ -2062,6 +2066,22 @@ func _test_save_resume_scene() -> void:
         and resumed.state.snapshot() == active, "an unusable save reports the problem and preserves the running game")
     resumed.free()
     DirAccess.remove_absolute(path)
+
+func _test_small_start_scene() -> void:
+    var instance = _new_main_scene()
+    root.add_child(instance)
+    await process_frame
+    instance.first_player_option.select(1)
+    instance.campaign_button.pressed.emit()
+    instance.reward_choices.find_child("NewSmallCampaign", false, false).pressed.emit()
+    check(instance.state.scenario_id == GameState.SMALL and instance.board.state.map_size == Vector2i(40, 40)
+        and instance.state.player == 2 and instance.board_and_controls.visible,
+        "campaign menu starts a Small campaign with the configured first faction")
+    instance.campaign_button.pressed.emit()
+    instance.reward_choices.find_child("NewCampaign", false, false).pressed.emit()
+    check(instance.state.scenario_id == GameState.EXTRA_SMALL and instance.board.state.map_size == Vector2i(24, 24),
+        "campaign menu switches back to Extra Small")
+    instance.free()
 
 func _test_first_capture_experience() -> void:
     var game := GameState.new(1, 42)
@@ -2240,7 +2260,7 @@ func _test_hamlet_capture() -> void:
     var loaded := CampaignSave.read(save_path)
     DirAccess.remove_absolute(save_path)
     check(loaded.error == OK and loaded.state.snapshot() == game.snapshot(),
-        "version-two save preserves hamlet ownership and construction")
+        "saving preserves hamlet ownership and construction")
     _advance_to_day(game, 4)
     check(hamlet.production.spearmen == {"reserve": 16, "days_remaining": 5},
         "the new hamlet Barracks grants one batch under ordinary production rules")

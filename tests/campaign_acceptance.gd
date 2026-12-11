@@ -7,8 +7,9 @@ const Movement = GameState.Movement
 static func run(check: Callable) -> void:
     _audit_map(check)
     for faction_id in [1, 2]:
-        _play_steel(faction_id, check)
-        _play_crown(faction_id, check)
+        for scenario_id: String in [GameState.EXTRA_SMALL, GameState.SMALL]:
+            _play_steel(faction_id, check, scenario_id)
+            _play_crown(faction_id, check, scenario_id)
     _compare_active_rushes(check)
 
 static func _audit_map(check: Callable) -> void:
@@ -41,9 +42,9 @@ static func _audit_map(check: Callable) -> void:
             faction_id, cost / float(Movement.UNITS_PER_POINT),
         ])
 
-static func _play_steel(faction_id: int, check: Callable) -> void:
+static func _play_steel(faction_id: int, check: Callable, scenario_id: String) -> void:
     var clock := Time.get_ticks_msec()
-    var game := GameState.new(faction_id, 42)
+    var game := GameState.new(faction_id, 42, scenario_id)
     var turns := [0]
     var capital: Vector2i = game.factions[faction_id].capital.tile
     var enemy_capital: Vector2i = game.factions[3 - faction_id].capital.tile
@@ -52,12 +53,12 @@ static func _play_steel(faction_id: int, check: Callable) -> void:
         return
     var arrived := _travel(game, enemy_capital, true, turns)
     check.call(arrived and game.campaign_outcome == GameState.CampaignOutcome.STEEL
-        and game.winner == faction_id, "faction %d earns Steel from the normal opening" % faction_id)
+        and game.winner == faction_id, "%s faction %d earns Steel from the normal opening" % [scenario_id, faction_id])
     _report("Steel", faction_id, game, turns, clock)
 
-static func _play_crown(faction_id: int, check: Callable) -> void:
+static func _play_crown(faction_id: int, check: Callable, scenario_id: String) -> void:
     var clock := Time.get_ticks_msec()
-    var game := GameState.new(faction_id, 42)
+    var game := GameState.new(faction_id, 42, scenario_id)
     var turns := [0]
     var capital: Vector2i = game.factions[faction_id].capital.tile
     if not _reinforce_opening(game, capital) or not game.start_construction(faction_id, capital, "Archery Range") \
@@ -65,19 +66,20 @@ static func _play_crown(faction_id: int, check: Callable) -> void:
         check.call(false, "faction %d can prepare a relic expedition using the normal economy" % faction_id)
         return
     var start: Vector2i = game.selected_army(faction_id).tile
-    var sites: Array = Scenario.GUARDED_RELICS.keys()
+    var rules = GameState.SCENARIOS[scenario_id]
+    var sites: Array = rules.GUARDED_RELICS.keys()
     sites.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.distance_squared_to(start) < b.distance_squared_to(start))
     var hero_id: int = game.selected_army(faction_id).heroes[0].id
     for tile: Vector2i in sites:
         if not _travel(game, tile, true, turns) or not game.collect_artifact(faction_id, hero_id):
             check.call(false, "faction %d wins relic guard combat and collects the artifact at %s" % [faction_id, tile])
             return
-    for tile: Vector2i in Scenario.FRAGMENT_SITES:
+    for tile: Vector2i in rules.FRAGMENT_SITES:
         if not _travel(game, tile, false, turns):
             check.call(false, "faction %d can reach fragment site %s" % [faction_id, tile])
             return
     var burial := game.revealed_burial_tile(faction_id)
-    if burial != Scenario.BURIAL_TILE or not _travel(game, burial, false, turns):
+    if burial != rules.BURIAL_TILE or not _travel(game, burial, false, turns):
         check.call(false, "faction %d discovers the burial site from all four fragments" % faction_id)
         return
     if not game.can_excavate(faction_id) and not _next_turn(game, faction_id, turns):
@@ -85,7 +87,7 @@ static func _play_crown(faction_id: int, check: Callable) -> void:
         return
     check.call(game.start_excavation(faction_id, hero_id) and _next_turn(game, faction_id, turns)
         and game.campaign_outcome == GameState.CampaignOutcome.CROWN and game.winner == faction_id,
-        "faction %d wins Crown from the normal opening after recovering all three relics" % faction_id)
+        "%s faction %d wins Crown from the normal opening" % [scenario_id, faction_id])
     _report("Crown", faction_id, game, turns, clock)
 
 static func _compare_active_rushes(check: Callable) -> void:
@@ -165,9 +167,9 @@ static func _travel(game: GameState, goal: Vector2i, attack_goal: bool, turns: A
     if army.tile == goal:
         return not attack_goal
     var access := _guarded_tiles(game, goal)
-    var rival_capital: Vector2i = game.factions[3 - faction_id].capital.tile
-    if rival_capital != goal:
-        access[rival_capital] = Movement.TileAccess.BLOCKED
+    for settlement in game.settlements():
+        if settlement.tile != goal and settlement.owner != faction_id:
+            access[settlement.tile] = Movement.TileAccess.BLOCKED
     var path := Movement.route(game.terrain, army.tile, goal, access)
     if path.is_empty():
         return false
@@ -204,6 +206,6 @@ static func _next_turn(game: GameState, faction_id: int, turns: Array) -> bool:
     return true
 
 static func _report(path: String, faction_id: int, game: GameState, turns: Array, clock: int) -> void:
-    print("M10: %s, starter %d: Day %d, %d handoffs, %d ms scripted runtime" % [
-        path, faction_id, game.day, turns[0], Time.get_ticks_msec() - clock,
+    print("Campaign: %s, %s, starter %d: Day %d, %d handoffs, %d ms scripted runtime" % [
+        game.scenario_id, path, faction_id, game.day, turns[0], Time.get_ticks_msec() - clock,
     ])

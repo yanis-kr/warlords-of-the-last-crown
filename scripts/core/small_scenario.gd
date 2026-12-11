@@ -1,0 +1,99 @@
+extends RefCounted
+
+const Opening = preload("res://scripts/core/extra_small_scenario.gd")
+const Settlement = preload("res://scripts/core/settlement.gd")
+const Artifacts = preload("res://scripts/core/artifacts.gd")
+const Movement = preload("res://scripts/core/movement.gd")
+const Production = preload("res://scripts/core/production.gd")
+const Terrain = Movement.Terrain
+
+const MAP_SIZE := Vector2i(40, 40)
+const STARTING_HERO_CLASS := Opening.STARTING_HERO_CLASS
+const FACTION_HERO_LIMIT := 4
+const BURIAL_TILE := Vector2i(19, 14)
+const BURIED_RELIC := Artifacts.HELM
+const FRAGMENT_SITES := [Vector2i(14, 8), Vector2i(29, 15), Vector2i(25, 31), Vector2i(10, 24)]
+const GUARDED_RELICS := {Vector2i(10, 17): Artifacts.SWORD, Vector2i(29, 22): Artifacts.RING}
+
+static func create_terrain() -> Dictionary:
+    var terrain := {}
+    for y in range(20):
+        for x in range(MAP_SIZE.x):
+            var tile := Vector2i(x, y)
+            var kind := _north_terrain(tile)
+            terrain[tile] = kind
+            terrain[_opposite(tile)] = kind
+    return terrain
+
+static func _north_terrain(tile: Vector2i) -> int:
+    if tile.y == 19:
+        return Terrain.ROAD if tile.x in [10, 29] else Terrain.WATER
+    if (tile.y == 5 and tile.x in range(5, 25)) \
+            or (tile.x == 6 and tile.y in range(5, 17)) \
+            or (tile.y == 16 and tile.x in range(6, 30)) \
+            or (tile.x in [10, 29] and tile.y in range(16, 19)):
+        return Terrain.ROAD
+    if Rect2i(10, 6, 6, 4).has_point(tile) or Rect2i(2, 8, 4, 6).has_point(tile):
+        return Terrain.FOREST
+    if Rect2i(17, 6, 6, 4).has_point(tile) or Rect2i(28, 11, 6, 5).has_point(tile):
+        return Terrain.HILLS
+    if Rect2i(23, 8, 3, 6).has_point(tile) or Rect2i(28, 3, 6, 3).has_point(tile):
+        return Terrain.MOUNTAINS
+    if Rect2i(34, 12, 4, 6).has_point(tile):
+        return Terrain.SWAMP
+    if Rect2i(32, 0, 7, 3).has_point(tile):
+        return Terrain.SNOW
+    return Terrain.GRASSLAND
+
+static func _opposite(tile: Vector2i) -> Vector2i:
+    return MAP_SIZE - Vector2i.ONE - tile
+
+static func create_factions() -> Dictionary:
+    var human_start := Vector2i(5, 5)
+    return {
+        1: Opening.create_faction("Human", human_start, 1),
+        2: Opening.create_faction("Orc", _opposite(human_start), 2),
+    }
+
+static func create_hamlets() -> Dictionary:
+    var hamlets := {}
+    for spec: Array in [
+        [Vector2i(9, 5), "Orc", "Eastford", {"spearmen": 20}],
+        [Vector2i(30, 34), "Human", "Westford", {"spearmen": 12, "cavalry": 2}],
+        [Vector2i(6, 13), "Human", "Northbank", {"spearmen": 16, "archers": 2}],
+        [Vector2i(33, 26), "Orc", "Southbank", {"spearmen": 12, "archers": 4}],
+    ]:
+        var hamlet := Settlement.create(spec[0], spec[1], 0, spec[3])
+        hamlet.name = spec[2]
+        hamlets[hamlet.tile] = hamlet
+    return hamlets
+
+static func crown_relics() -> Array:
+    var relics := GUARDED_RELICS.values()
+    relics.append(BURIED_RELIC)
+    return relics
+
+static func create_locations() -> Dictionary:
+    var sites := {}
+    var lesser := {
+        Vector2i(3, 3): Artifacts.IRON_HELM,
+        Vector2i(11, 3): "steel_blade",
+        Vector2i(13, 7): "guard_shield",
+        Vector2i(3, 12): "marching_boots",
+        Vector2i(20, 11): "scout_amulet",
+        Vector2i(27, 7): "merchant_ring",
+    }
+    for tile: Vector2i in lesser:
+        sites[tile] = Opening.artifact_site(lesser[tile])
+        sites[_opposite(tile)] = Opening.artifact_site(lesser[tile])
+    for tile: Vector2i in GUARDED_RELICS:
+        sites[tile] = Opening.artifact_site(GUARDED_RELICS[tile], {"spearmen": 10, "archers": 8})
+    for tile: Vector2i in FRAGMENT_SITES:
+        sites[tile] = {"name": "Map Fragment Site", "guarded": false, "fragment": true}
+    for tile: Vector2i in [Vector2i(3, 7), Vector2i(11, 8), Vector2i(17, 12), Vector2i(26, 17)]:
+        sites[tile] = Opening.chest_site("Medium")
+        sites[_opposite(tile)] = Opening.chest_site("Medium")
+    var eagles := Vector2i(27, 13)
+    sites[eagles] = Opening.neutral_recruitment_site("Eagle Nest", "giant_eagles", 2, 2, Production.CYCLE_DAYS)
+    sites[_opposite(eagles)] = Opening.neutral_recruitment_site("Dragon Lair", "dragons", 1, 1, Production.DRAGON_CYCLE_DAYS)
+    return sites

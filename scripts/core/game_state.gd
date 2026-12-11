@@ -1,6 +1,10 @@
 extends RefCounted
 
 const Scenario = preload("res://scripts/core/extra_small_scenario.gd")
+const SmallScenario = preload("res://scripts/core/small_scenario.gd")
+const EXTRA_SMALL := "extra_small"
+const SMALL := "small"
+const SCENARIOS := {EXTRA_SMALL: Scenario, SMALL: SmallScenario}
 const Movement = preload("res://scripts/core/movement.gd")
 const Battle = preload("res://scripts/core/battle.gd")
 const Production = preload("res://scripts/core/production.gd")
@@ -15,18 +19,20 @@ enum Visibility { UNEXPLORED, EXPLORED, VISIBLE }
 enum ChestReward { GOLD, EXPERIENCE }
 enum CampaignOutcome { ONGOING, STEEL, CROWN, STEEL_AND_CROWN, DRAW }
 
-const MAX_HEROES := 3
+const ARMY_HERO_LIMIT := 3
 const FRAGMENT_XP := 100
 const CROWN_RELIC_XP := 300
 const FIRST_CAPTURE_XP := 200
 const SNAPSHOT_FIELDS := [
-    "map_size", "terrain", "locations", "factions", "hamlets", "player", "day", "battle_count",
+    "scenario_id", "map_size", "terrain", "locations", "factions", "hamlets", "player", "day", "battle_count",
     "campaign_outcome", "winner", "_scenario_relics", "buried_relic_recovered", "artifact_bags",
     "fallen_heroes", "excavation_result", "match_seed", "_first_player", "_visible", "_explored",
     "_selected_armies", "_next_army_id", "_next_hero_id",
 ]
 enum ExcavationResult { NONE, EMPTY, INTERRUPTED, RECOVERED }
 
+var scenario_id := EXTRA_SMALL
+var _scenario = Scenario
 var map_size := Scenario.MAP_SIZE
 var terrain: Dictionary
 var locations: Dictionary
@@ -37,7 +43,7 @@ var day: int
 var battle_count: int
 var campaign_outcome := CampaignOutcome.ONGOING
 var winner := 0
-var _scenario_relics := Scenario.crown_relics()
+var _scenario_relics: Array
 var buried_relic_recovered: bool
 var artifact_bags: Dictionary
 var fallen_heroes: Dictionary
@@ -50,9 +56,9 @@ var _selected_armies: Dictionary
 var _next_army_id: int
 var _next_hero_id: int
 
-func _init(first_player: int = 1, initial_seed: int = 1) -> void:
+func _init(first_player: int = 1, initial_seed: int = 1, initial_scenario := EXTRA_SMALL) -> void:
     match_seed = initial_seed
-    reset(first_player)
+    reset(first_player, initial_scenario)
 
 func snapshot() -> Dictionary:
     var data := {}
@@ -64,7 +70,9 @@ func restore_snapshot(data: Dictionary) -> bool:
     for field: String in SNAPSHOT_FIELDS:
         if not data.has(field) or typeof(data[field]) != typeof(get(field)):
             return false
-    if data.map_size != Scenario.MAP_SIZE or data.day < 1 or data.battle_count < 0 \
+    var rules = SCENARIOS.get(data.scenario_id)
+    if rules == null or data.map_size != rules.MAP_SIZE or data._scenario_relics != rules.crown_relics() \
+            or data.day < 1 or data.battle_count < 0 \
             or data.excavation_result not in ExcavationResult.values():
         return false
     if data.campaign_outcome not in CampaignOutcome.values() \
@@ -80,6 +88,7 @@ func restore_snapshot(data: Dictionary) -> bool:
     var restored := data.duplicate(true)
     for field: String in SNAPSHOT_FIELDS:
         set(field, restored[field])
+    _scenario = rules
     return true
 
 func first_player() -> int:
@@ -176,11 +185,16 @@ func daily_income(acting_player: int) -> int:
             income += int(Artifacts.bonus(hero, "income"))
     return income
 
-func reset(first_player: int) -> void:
-    terrain = Scenario.create_terrain()
-    locations = Scenario.create_locations()
-    factions = Scenario.create_factions()
-    hamlets = {}
+func reset(first_player: int, next_scenario := "") -> void:
+    if SCENARIOS.has(next_scenario):
+        scenario_id = next_scenario
+    _scenario = SCENARIOS[scenario_id]
+    map_size = _scenario.MAP_SIZE
+    terrain = _scenario.create_terrain()
+    locations = _scenario.create_locations()
+    factions = _scenario.create_factions()
+    hamlets = _scenario.create_hamlets()
+    _scenario_relics = _scenario.crown_relics()
     _first_player = first_player if factions.has(first_player) else 1
     player = _first_player
     day = 1
@@ -215,7 +229,7 @@ func _refresh_candidates(faction_id: int) -> void:
     for job in _pending_heroes(faction_id):
         used_names.append(job.hero.name)
     tavern.candidates = Tavern.candidates(match_seed, faction_id, tavern.generation,
-        Scenario.STARTING_HERO_CLASS, tavern.previously_recruited, used_names)
+        _scenario.STARTING_HERO_CLASS, tavern.previously_recruited, used_names)
     tavern.generation += 1
     tavern.refresh_day = day + Tavern.REFRESH_DAYS
 
@@ -225,6 +239,12 @@ func _pending_heroes(faction_id: int) -> Array:
         if settlement.owner == faction_id:
             pending.append_array(settlement.get("pending_recruits", []))
     return pending
+
+func faction_hero_limit() -> int:
+    return _scenario.FACTION_HERO_LIMIT
+
+func fragment_total() -> int:
+    return _scenario.FRAGMENT_SITES.size()
 
 func active_hero_count(faction_id: int) -> int:
     var current := 0
@@ -257,7 +277,7 @@ func hero_recruitment_restriction(acting_player: int, tile: Vector2i) -> String:
     var faction: Dictionary = factions[player]
     if faction.tavern.last_recruit_day == day:
         return "This faction has already hired a hero today."
-    if active_hero_count(player) + _pending_heroes(player).size() >= MAX_HEROES:
+    if active_hero_count(player) + _pending_heroes(player).size() >= faction_hero_limit():
         return "Faction hero limit reached."
     if not _can_host_recruit(tile):
         return "No legal position for the recruit."
@@ -288,7 +308,7 @@ func _can_host_recruit(tile: Vector2i) -> bool:
     if not Movement.is_ground_passable(terrain, tile) or army_id_at(3 - player, tile) != 0:
         return false
     var visitor := army_id_at(player, tile)
-    return visitor == 0 or factions[player].armies[visitor].heroes.size() < MAX_HEROES
+    return visitor == 0 or factions[player].armies[visitor].heroes.size() < ARMY_HERO_LIMIT
 
 func _complete_hero_recruitment(capital: Dictionary) -> void:
     var pending: Array = capital.get("pending_recruits", [])
@@ -678,9 +698,9 @@ func _resurrection_restriction(army: Dictionary, cost: int) -> String:
         return "Hostile forces occupy this tile"
     if not _can_stop_at(army.tile, army.troops):
         return "This tile requires a flying army"
-    if army.heroes.size() >= MAX_HEROES:
+    if army.heroes.size() >= ARMY_HERO_LIMIT:
         return "This army is full"
-    if active_hero_count(player) + _pending_heroes(player).size() >= MAX_HEROES:
+    if active_hero_count(player) + _pending_heroes(player).size() >= faction_hero_limit():
         return "No available hero slot"
     if factions[player].gold < cost:
         return "Not enough gold"
@@ -740,7 +760,8 @@ func add_scenario_army(faction_id: int, army: Dictionary) -> bool:
                 if hero_ids.has(member.id):
                     return false
     var used := Movement.leadership_used(army.troops)
-    if count > MAX_HEROES or used < 0 or used > leadership(army):
+    if count > faction_hero_limit() or army.heroes.size() > ARMY_HERO_LIMIT \
+            or used < 0 or used > leadership(army):
         return false
     if not _is_free_army_tile(faction_id, army.tile, army.troops):
         return false
@@ -767,7 +788,7 @@ func merge_with_army(acting_player: int, target_id: int) -> bool:
     for troop: String in source.troops:
         combined[troop] = combined.get(troop, 0) + source.troops[troop]
     var used := Movement.leadership_used(combined)
-    if source.heroes.size() + target.heroes.size() > MAX_HEROES or used < 0 \
+    if source.heroes.size() + target.heroes.size() > ARMY_HERO_LIMIT or used < 0 \
             or used > leadership(source) + leadership(target) or not _can_stop_at(target.tile, combined):
         return false
     var arrival := Movement.spend(source, cost)
@@ -1280,8 +1301,8 @@ func fragment_count(faction_id: int) -> int:
     return factions[faction_id].fragments.size()
 
 func revealed_burial_tile(faction_id: int) -> Vector2i:
-    if not buried_relic_recovered and fragment_count(faction_id) == Scenario.FRAGMENT_SITES.size():
-        return Scenario.BURIAL_TILE
+    if not buried_relic_recovered and fragment_count(faction_id) == fragment_total():
+        return _scenario.BURIAL_TILE
     return Vector2i(-1, -1)
 
 func can_excavate(acting_player: int) -> bool:
@@ -1311,11 +1332,11 @@ func _resolve_excavations() -> void:
         var hero_index := heroes.find_custom(func(hero: Dictionary) -> bool: return hero.id == dig.hero)
         if hero_index == -1 or army.tile != dig.tile:
             excavation_result = maxi(excavation_result, ExcavationResult.INTERRUPTED)
-        elif buried_relic_recovered or dig.tile != Scenario.BURIAL_TILE:
+        elif buried_relic_recovered or dig.tile != _scenario.BURIAL_TILE:
             excavation_result = maxi(excavation_result, ExcavationResult.EMPTY)
         else:
             var hero: Dictionary = heroes[hero_index]
-            _recover_artifact(player, hero, Scenario.BURIED_RELIC, [hero], dig.tile)
+            _recover_artifact(player, hero, _scenario.BURIED_RELIC, [hero], dig.tile)
             buried_relic_recovered = true
             excavation_result = ExcavationResult.RECOVERED
     faction.excavations.clear()
