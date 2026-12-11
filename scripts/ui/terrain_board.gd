@@ -4,10 +4,11 @@ signal tile_pressed(tile: Vector2i)
 
 const Movement = preload("res://scripts/core/movement.gd")
 const Visibility = preload("res://scripts/core/game_state.gd").Visibility
-const TERRAIN_COLORS := [
-    Color("607844"), Color("ab8c62"), Color("315640"), Color("8a6b50"),
-    Color("5b6250"), Color("b8c8c7"), Color("484e5b"), Color("324f72"),
-]
+const Terrain = Movement.Terrain
+const TERRAIN_ATLAS = preload("res://assets/terrain/extra-small.webp")
+const ATLAS_CELL := 64
+const ROAD_DIRECTIONS := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
+const BRIDGE_AXES := [Vector2i.RIGHT, Vector2i.DOWN]
 const FACTION_COLORS := [Color("a2ceff"), Color("ffab85")]
 
 var state
@@ -47,8 +48,7 @@ func _draw() -> void:
         if visibility == Visibility.UNEXPLORED:
             draw_rect(cell, Color("253347"))
             continue
-        var color: Color = TERRAIN_COLORS[state.terrain[tile]]
-        draw_rect(cell, color.darkened(0.5) if visibility == Visibility.EXPLORED else color)
+        _draw_terrain(tile, cell, visibility == Visibility.EXPLORED)
         if reachable.has(tile):
             _draw_reachable(cell, reachable[tile])
     _draw_grid(origin, cell_size)
@@ -74,6 +74,59 @@ func _draw() -> void:
     for player: int in state.factions:
         _draw_faction(state.factions[player], FACTION_COLORS[player - 1], origin, cell_size)
 
+func _draw_terrain(tile: Vector2i, cell: Rect2, explored: bool) -> void:
+    var kind: int = state.terrain[tile]
+    if kind != Terrain.ROAD:
+        _draw_ground(cell, kind)
+    else:
+        var bridge_axis := _bridge_axis(tile)
+        _draw_ground(cell, Terrain.WATER if bridge_axis != Vector2i.ZERO else Terrain.GRASSLAND)
+        if bridge_axis == Vector2i.ZERO:
+            _draw_road(tile, cell)
+        else:
+            _draw_bridge(cell, bridge_axis)
+    if explored:
+        draw_rect(cell, Color(0.04, 0.07, 0.11, 0.58))
+
+func _draw_ground(cell: Rect2, kind: int) -> void:
+    @warning_ignore("integer_division")
+    var atlas_origin := Vector2(kind % 4, kind / 4) * ATLAS_CELL
+    draw_texture_rect_region(TERRAIN_ATLAS, cell, Rect2(atlas_origin, Vector2.ONE * ATLAS_CELL))
+
+func _known_terrain(tile: Vector2i) -> int:
+    if not state.terrain.has(tile) or state.tile_visibility(state.player, tile) == Visibility.UNEXPLORED:
+        return -1
+    return state.terrain[tile]
+
+func _bridge_axis(tile: Vector2i) -> Vector2i:
+    for axis: Vector2i in BRIDGE_AXES:
+        var water := Vector2i(axis.y, axis.x)
+        if _known_terrain(tile - water) == Terrain.WATER and _known_terrain(tile + water) == Terrain.WATER:
+            return axis
+    return Vector2i.ZERO
+
+func _draw_road(tile: Vector2i, cell: Rect2) -> void:
+    var center := cell.get_center()
+    var half_width := cell.size.x * 0.20
+    _draw_ground(Rect2(center - Vector2.ONE * half_width, Vector2.ONE * half_width * 2.0), Terrain.ROAD)
+    for direction: Vector2i in ROAD_DIRECTIONS:
+        if _known_terrain(tile + direction) != Terrain.ROAD:
+            continue
+        var tip := center + Vector2(direction) * cell.size / 2.0
+        var strip := Rect2(center, Vector2.ZERO).expand(tip).grow(half_width).intersection(cell)
+        _draw_ground(strip, Terrain.ROAD)
+
+func _draw_bridge(cell: Rect2, axis: Vector2i) -> void:
+    var center := cell.get_center()
+    var side := Vector2(axis.y, axis.x)
+    var span := Vector2(axis) * cell.size / 2.0
+    draw_line(center - span, center + span, Color("392a24"), cell.size.x * 0.62)
+    draw_line(center - span, center + span, Color("c39361"), cell.size.x * 0.48)
+    for plank in range(-2, 3):
+        var seam := center + span * (float(plank) + 0.5) / 3.0
+        var half_plank := side * cell.size.x * 0.22
+        draw_line(seam - half_plank, seam + half_plank, Color("815637"), maxf(1.0, cell.size.x * 0.045))
+
 func _draw_locations(origin: Vector2, cell_size: float) -> void:
     for tile: Vector2i in state.locations:
         var visibility: int = state.tile_visibility(state.player, tile)
@@ -96,7 +149,7 @@ func _draw_locations(origin: Vector2, cell_size: float) -> void:
         ]), color)
 
 func _draw_grid(origin: Vector2, cell_size: float) -> void:
-    var line_color := Color("1b252b")
+    var line_color := Color("11192170")
     for x in range(state.map_size.x + 1):
         var top := origin + Vector2(x * cell_size, 0)
         draw_line(top, top + Vector2(0, state.map_size.y * cell_size), line_color, 1.0, true)
