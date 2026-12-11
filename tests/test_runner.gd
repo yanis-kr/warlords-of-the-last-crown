@@ -2877,6 +2877,9 @@ func _test_construction_scene() -> void:
     panel.building_option.item_selected.emit(1)
     check(panel.visible and panel.summary.text.contains("Cost · 200 gold")
         and panel.summary.text.contains("Requires · Barracks"), "Build panel displays cost and prerequisite")
+    check(panel.illustration.building == "Archery Range" and panel.illustration.civilization == "Human"
+        and panel.illustration.PLANS.size() == GameState.Construction.BUILDINGS.size(),
+        "the construction panel displays the Human building and covers every shared building definition")
     panel.start_button.pressed.emit()
     check(panel.summary.text.contains("Archery Range completes on Day 2.")
         and panel.start_button.disabled and instance.state.factions[1].gold == 200,
@@ -2918,6 +2921,10 @@ func _test_kingdom_overview() -> void:
     overview.action.pressed.emit()
     var construction = instance.construction_panel
     construction.building_option.select(1)
+    construction.building_option.item_selected.emit(1)
+    check(construction.illustration.civilization == "Orc" and construction.illustration.building == "Archery Range"
+        and construction.summary.text.contains("Orc Capital") and construction.summary.text.contains("Cost · 200 gold"),
+        "an Orc settlement keeps its architectural style and shared construction price under Human ownership")
     construction.start_button.pressed.emit()
     check(annex.pending_construction.building == "Archery Range" and game.factions[1].gold == 80,
         "overview can initiate construction remotely at the selected owned capital")
