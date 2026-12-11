@@ -64,6 +64,8 @@ static func create_locations() -> Dictionary:
         Vector2i(14, 14): _improvement("Ranger's Lodge", "scouting", 1, "+1 scouting"),
         Vector2i(10, 3): _improvement("Library", "experience", 200, "+200 XP"),
         Vector2i(13, 20): _improvement("Fountain of Endurance", "hp", 5, "+5 hero HP"),
+        Vector2i(17, 6): _neutral_recruitment("Eagle Nest", "giant_eagles", 2, 2, Production.CYCLE_DAYS),
+        Vector2i(6, 17): _neutral_recruitment("Dragon Lair", "dragons", 1, 1, Production.DRAGON_CYCLE_DAYS),
     }
     for tile: Vector2i in FRAGMENT_SITES:
         sites[tile] = {"name": "Map Fragment Site", "guarded": false, "fragment": true}
@@ -80,6 +82,12 @@ static func create_locations() -> Dictionary:
             sites[position] = {"name": "Neutral Army", "guarded": true, "neutral_encounter": true,
                 "guardians": neutral_forces[tile].duplicate()}
     return sites
+
+static func _neutral_recruitment(display_name: String, troop: String, guards: int,
+        initial_stock: int, cycle_days: int) -> Dictionary:
+    return {"name": display_name, "guarded": true, "guardians": {troop: guards},
+        "production": {troop: {"reserve": initial_stock, "days_remaining": cycle_days}},
+        "cycle_days": cycle_days}
 
 static func _improvement(display_name: String, attribute: String, bonus: int, description: String) -> Dictionary:
     return {"name": display_name, "guarded": false,
