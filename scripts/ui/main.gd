@@ -3,7 +3,7 @@ extends Control
 const GameState = preload("res://scripts/core/game_state.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const TerrainBoard = preload("res://scripts/ui/terrain_board.gd")
-const CapitalPanel = preload("res://scripts/ui/capital_panel.gd")
+const TroopPanel = preload("res://scripts/ui/troop_panel.gd")
 const DIRECTIONS := [
     Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1),
     Vector2i(-1, 0), Vector2i.ZERO, Vector2i(1, 0),
@@ -26,8 +26,8 @@ var handoff: CenterContainer
 var handoff_label: Label
 var ready_button: Button
 var preview_destination := Vector2i(-1, -1)
-var capital_button: Button
-var capital_panel: CapitalPanel
+var troop_button: Button
+var troop_panel: TroopPanel
 
 func _ready() -> void:
     var background = ColorRect.new()
@@ -113,18 +113,18 @@ func _ready() -> void:
     reset_button.custom_minimum_size.y = 56
     reset_button.pressed.connect(_reset)
     box.add_child(reset_button)
-    capital_button = Button.new()
-    capital_button.name = "ManageCapital"
-    capital_button.text = "Manage Capital"
-    capital_button.custom_minimum_size.y = 44
-    capital_button.pressed.connect(_open_capital)
-    box.add_child(capital_button)
+    troop_button = Button.new()
+    troop_button.name = "ManageTroops"
+    troop_button.text = "Manage Capital"
+    troop_button.custom_minimum_size.y = 44
+    troop_button.pressed.connect(_open_troops)
+    box.add_child(troop_button)
     _add_handoff(layout)
-    capital_panel = CapitalPanel.new()
-    capital_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    capital_panel.finished.connect(_close_capital)
-    layout.add_child(capital_panel)
-    capital_panel.hide()
+    troop_panel = TroopPanel.new()
+    troop_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    troop_panel.finished.connect(_close_troops)
+    layout.add_child(troop_panel)
+    troop_panel.hide()
     var version = Label.new()
     version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     version.text = "Version 0.1.0 · " + _build_commit()
@@ -155,14 +155,14 @@ func _add_handoff(layout: VBoxContainer) -> void:
 func _resize_board() -> void:
     board_and_controls.vertical = size.x < size.y
 
-func _open_capital() -> void:
-    if not handoff.visible and state.can_manage_capital(state.player):
+func _open_troops() -> void:
+    if not handoff.visible:
         _clear_selection()
         board_and_controls.hide()
-        capital_panel.open(state)
+        troop_panel.open(state)
 
-func _close_capital() -> void:
-    capital_panel.hide()
+func _close_troops() -> void:
+    troop_panel.hide()
     _refresh()
     board_and_controls.show()
 
@@ -260,7 +260,8 @@ func _refresh(hint: String = "") -> void:
     dial.visible = board.selected
     first_player_option.visible = not board.selected
     reset_button.visible = not board.selected
-    capital_button.visible = not board.selected and state.can_manage_capital(state.player)
+    troop_button.visible = not board.selected
+    troop_button.text = "Manage Capital" if state.can_manage_capital(state.player) else "Manage Army"
     if board.selected:
         for direction: Vector2i in direction_buttons:
             if direction != Vector2i.ZERO:

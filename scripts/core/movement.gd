@@ -69,6 +69,9 @@ static func can_fly(army: Dictionary) -> bool:
         has_flyer = true
     return has_flyer
 
+static func is_ground_passable(terrain: Dictionary, tile: Vector2i) -> bool:
+    return _ground_cost(terrain, tile) > 0
+
 static func step_cost(terrain: Dictionary, from: Vector2i, to: Vector2i, flies := false) -> int:
     var offset := to - from
     if not terrain.has(from) or not terrain.has(to) or not offset in DIRECTIONS:

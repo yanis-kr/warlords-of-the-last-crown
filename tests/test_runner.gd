@@ -27,6 +27,7 @@ func _run_tests() -> void:
     _test_flying()
     _test_interactive_stops()
     _test_capital_transfers()
+    _test_disbanding()
     await _test_main_scene()
     quit(1 if failures else 0)
 
@@ -317,17 +318,32 @@ func _test_main_scene() -> void:
     var reset_button: Button = instance.find_child("ResetGame", true, false)
     check(instance.player_label.text == "Player 1 · Human" and instance.day_label.text == "Day 1",
         "UI starts with the Human faction on Day 1")
-    instance.capital_button.pressed.emit()
-    check(instance.capital_panel.visible and not instance.board.is_visible_in_tree(),
+    instance.troop_button.pressed.emit()
+    check(instance.troop_panel.visible and not instance.board.is_visible_in_tree(),
         "capital controls open in place of the map")
-    instance.capital_panel.troop_option.select(1)
-    instance.capital_panel.quantity.value = 10
-    instance.capital_panel.find_child("ToArmy", true, false).pressed.emit()
-    check(instance.capital_panel.summary.text.contains("Garrison 0 / 30")
+    instance.troop_panel.troop_option.select(1)
+    instance.troop_panel.quantity.value = 10
+    instance.troop_panel.find_child("ToArmy", true, false).pressed.emit()
+    check(instance.troop_panel.summary.text.contains("Garrison 0 / 30")
         and instance.state.factions[1].hero.army.spearmen == 18,
         "capital controls can empty the garrison and display the updated leadership")
-    instance.capital_panel.find_child("CapitalDone", true, false).pressed.emit()
-    check(instance.board.is_visible_in_tree() and not instance.capital_panel.visible,
+    instance.troop_panel.quantity.value = 1
+    instance.troop_panel.disband_button.pressed.emit()
+    var dialog: ConfirmationDialog = instance.troop_panel.confirmation
+    check(dialog.visible and instance.state.factions[1].hero.army.spearmen == 18,
+        "requesting a disband opens confirmation without removing troops")
+    dialog.canceled.emit()
+    dialog.hide()
+    check(instance.troop_panel.pending_disband.is_empty()
+        and instance.state.factions[1].hero.army.spearmen == 18, "cancel preserves the army")
+    instance.troop_panel.disband_button.pressed.emit()
+    instance.troop_panel.quantity.value = 2
+    dialog.confirmed.emit()
+    dialog.hide()
+    check(instance.state.factions[1].hero.army.spearmen == 17,
+        "confirming disbands the quantity quoted in the dialog")
+    instance.troop_panel.find_child("TroopDone", true, false).pressed.emit()
+    check(instance.board.is_visible_in_tree() and not instance.troop_panel.visible,
         "Done returns to the board")
     var board = instance.board
     _click_tile(board, Vector2i(4, 4))
@@ -336,6 +352,12 @@ func _test_main_scene() -> void:
     _click_tile(board, Vector2i(5, 4))
     check(instance.state.factions[1].hero.tile == Vector2i(5, 4) and instance.movement_label.text == "7.5 / 8 MP",
         "tapping a reachable tile moves the marker and updates the displayed allowance")
+    _click_tile(board, Vector2i(5, 4))
+    check(instance.troop_button.text == "Manage Army", "traveling army can open troop management")
+    instance.troop_button.pressed.emit()
+    check(not instance.troop_panel.to_army.visible and not instance.troop_panel.to_garrison.visible,
+        "traveling army has no remote garrison transfers")
+    instance.troop_panel.find_child("TroopDone", true, false).pressed.emit()
     instance.first_player_option.select(1)
     reset_button.pressed.emit()
     check(instance.player_label.text == "Player 2 · Orc" and instance.day_label.text == "Day 1",
@@ -365,6 +387,38 @@ func _test_main_scene() -> void:
     check(instance.player_label.text == "Player 2 · Orc" and instance.day_label.text == "Day 2",
         "UI shows the next day with the Orc faction first")
     instance.free()
+
+func _test_disbanding() -> void:
+    var game = GameState.new()
+    var faction: Dictionary = game.factions[1]
+    var army: Dictionary = faction.hero.army
+    check(not game.disband_troops(2, "spearmen", 1) and not game.disband_troops(1, "spearmen", 0)
+        and not game.disband_troops(1, "spearmen", 9) and army == {"spearmen": 8, "archers": 8},
+        "invalid disband commands leave both armies intact")
+    game.move_direction(1, Vector2i.RIGHT)
+    game.move_direction(1, Vector2i.LEFT)
+    check(game.transfer_at_capital(1, "archers", 8, false)
+        and game.transfer_at_capital(1, "spearmen", 4, false)
+        and not game.transfer_at_capital(1, "spearmen", 4, false),
+        "opening troops fill garrison with four spearmen remaining")
+    check(game.disband_troops(1, "spearmen", 4) and army.is_empty()
+        and faction.hero.level == 1 and faction.gold == 400
+        and faction.capital.barracks.spearmen_reserve == 12
+        and faction.capital.garrison == {"spearmen": 14, "archers": 8},
+        "disbanding removes only the selected army troops and grants no rewards")
+    check(game.movement_left(1) == 42 and game.move_direction(1, Vector2i.RIGHT),
+        "disbanding preserves the movement fraction and the lone hero can travel")
+    var hero: Dictionary = faction.hero
+    hero.army = {"giant_eagles": 2}
+    for terrain: int in [Terrain.WATER, Terrain.MOUNTAINS]:
+        game.terrain[hero.tile] = terrain
+        hero.army.giant_eagles = 2
+        check(game.disband_troops(1, "giant_eagles", 1)
+            and not game.disband_troops(1, "giant_eagles", 1) and hero.army.giant_eagles == 1,
+            "last flyer cannot be disbanded above %s" % Terrain.keys()[terrain])
+    game.terrain[hero.tile] = Terrain.GRASSLAND
+    check(game.disband_troops(1, "giant_eagles", 1) and hero.army.is_empty(),
+        "the last flyer can be disbanded on passable terrain away from the capital")
 
 func _click_tile(board: Control, tile: Vector2i) -> void:
     var cell_size: float = board._cell_size()

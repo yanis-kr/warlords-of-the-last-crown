@@ -66,12 +66,31 @@ func transfer_at_capital(acting_player: int, troop: String, quantity: int,
     var cost: int = Movement.TROOPS.get(troop, {}).get("leadership", 0)
     if stock < quantity or used < 0 or cost <= 0 or used + quantity * cost > capacity:
         return false
-    if stock == quantity:
-        source.erase(troop)
-    else:
-        source[troop] = stock - quantity
+    _remove_troops(source, troop, quantity)
     destination[troop] = destination.get(troop, 0) + quantity
     return true
+
+func disband_troops(acting_player: int, troop: String, quantity: int) -> bool:
+    if acting_player != player or quantity <= 0:
+        return false
+    var hero: Dictionary = factions[player].hero
+    var army: Dictionary = hero.army
+    if quantity > army.get(troop, 0):
+        return false
+    if not Movement.is_ground_passable(terrain, hero.tile):
+        var reduced := army.duplicate()
+        _remove_troops(reduced, troop, quantity)
+        if not Movement.can_fly(reduced):
+            return false
+    _remove_troops(army, troop, quantity)
+    return true
+
+func _remove_troops(troops: Dictionary, troop: String, quantity: int) -> void:
+    var remaining: int = troops[troop] - quantity
+    if remaining == 0:
+        troops.erase(troop)
+    else:
+        troops[troop] = remaining
 
 func reachable_tiles(acting_player: int) -> Dictionary:
     if acting_player != player:
