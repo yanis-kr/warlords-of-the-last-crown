@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -35,10 +35,16 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p build/web
-          git rev-parse --short HEAD > build_commit.txt
+          git rev-parse HEAD > build_commit.txt
           Godot_v4.7.2-stable_linux.x86_64 --headless --export-release Web build/web/index.html 2>&1 | tee export.log
           test -s build/web/index.html
           test -s build/web/index.wasm
+          node tools/package-web.cjs build/web "$(git rev-parse HEAD)"
+      - name: Browser upgrade tests
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium webkit
+          npm test
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v4
