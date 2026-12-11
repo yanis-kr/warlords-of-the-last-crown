@@ -2024,6 +2024,7 @@ func _test_save_errors() -> void:
     var legacy := initial.duplicate(true)
     legacy.erase("hamlets")
     legacy.erase("scenario_id")
+    legacy.erase("burial_tile")
     var payload := var_to_bytes({"campaign": legacy, "awaiting_handoff": true})
     file = FileAccess.open(path, FileAccess.WRITE)
     file.store_32(CampaignSave.MAGIC)
@@ -2106,6 +2107,21 @@ func _test_small_start_scene() -> void:
         and instance.state.player == 2 and instance.board_and_controls.visible,
         "campaign menu starts a Small campaign with the configured first faction")
     instance.campaign_button.pressed.emit()
+    instance.reward_choices.find_child("NewSeededCampaign", false, false).pressed.emit()
+    var seed_field: LineEdit = instance.reward_choices.find_child("MapSeed", false, false)
+    seed_field.text = "0"
+    var start_seeded: Button = instance.reward_choices.find_child("StartSeededCampaign", false, false)
+    start_seeded.pressed.emit()
+    check(instance.reward_panel.visible and instance.state.scenario_id == GameState.SMALL,
+        "an out-of-range map seed keeps the current campaign intact")
+    seed_field.text = "12345"
+    start_seeded.pressed.emit()
+    check(instance.state.scenario_id == GameState.SEEDED_SMALL and instance.state.match_seed == 12345
+        and instance.state.player == 2 and instance.board.state.map_size == Vector2i(40, 40),
+        "generated Small starts with the entered seed and selected first faction")
+    instance.campaign_button.pressed.emit()
+    check(instance.reward_choices.get_child(0).text.contains("Map seed 12345"),
+        "the campaign menu exposes the seed for replay")
     instance.reward_choices.find_child("NewCampaign", false, false).pressed.emit()
     check(instance.state.scenario_id == GameState.EXTRA_SMALL and instance.board.state.map_size == Vector2i(24, 24),
         "campaign menu switches back to Extra Small")

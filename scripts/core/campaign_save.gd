@@ -4,9 +4,10 @@ const GameState = preload("res://scripts/core/game_state.gd")
 
 const PATH := "user://campaign.save"
 const MAGIC := 0x574c5443
-const VERSION := 3
+const VERSION := 4
 const FIRST_VERSION := 1
 const HAMLET_VERSION := 2
+const SCENARIO_VERSION := 3
 const HASH_BYTES := 32
 const HEADER_BYTES := 8 + HASH_BYTES
 const MAX_BYTES := 2 * 1024 * 1024
@@ -50,8 +51,16 @@ static func read(path := PATH) -> Dictionary:
     if not data is Dictionary or not data.get("campaign") is Dictionary \
             or not data.get("awaiting_handoff") is bool:
         return {"error": ERR_FILE_CORRUPT}
-    if version < VERSION:
+    if version < SCENARIO_VERSION:
         data.campaign.scenario_id = GameState.EXTRA_SMALL
+    if version < VERSION:
+        match data.campaign.get("scenario_id"):
+            GameState.EXTRA_SMALL:
+                data.campaign.burial_tile = GameState.Scenario.BURIAL_TILE
+            GameState.SMALL:
+                data.campaign.burial_tile = GameState.SmallScenario.BURIAL_TILE
+            _:
+                return {"error": ERR_FILE_CORRUPT}
     if version < HAMLET_VERSION:
         data.campaign.hamlets = {}
     var restored := GameState.new()

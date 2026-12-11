@@ -739,18 +739,48 @@ func _save_label() -> String:
     return "Replace Save" if FileAccess.file_exists(campaign_path) else "Save Campaign"
 
 func _open_campaign_menu(startup := false, feedback := "") -> void:
-    _show_reward("Campaign")
+    var heading := "Campaign"
+    if state.scenario_id == GameState.SEEDED_SMALL:
+        heading = "Campaign · Map seed %d" % state.match_seed
+    _show_reward(heading)
     if FileAccess.file_exists(campaign_path):
         _add_reward_choice("Resume Saved Campaign", _resume_campaign.bind(startup)).name = "ResumeCampaign"
     if not startup:
         _add_reward_choice(_save_label(), _save_from_menu).name = "SaveCampaign"
     _add_reward_choice("New Extra Small Campaign", _restart_campaign.bind(GameState.EXTRA_SMALL)).name = "NewCampaign"
     _add_reward_choice("New Small Campaign", _restart_campaign.bind(GameState.SMALL)).name = "NewSmallCampaign"
+    _add_reward_choice("New Generated Small Map", _open_seed_menu.bind(startup)).name = "NewSeededCampaign"
     if not startup:
         _add_reward_choice("Back", _close_reward)
     if not feedback.is_empty():
         _add_save_feedback(feedback)
     _lock_save_choices()
+
+func _open_seed_menu(startup: bool) -> void:
+    _show_reward("Generated Small Map")
+    var seed_input := LineEdit.new()
+    seed_input.name = "MapSeed"
+    seed_input.placeholder_text = "Map seed (blank for random)"
+    seed_input.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+    seed_input.custom_minimum_size.y = 44
+    reward_choices.add_child(seed_input)
+    var feedback := Label.new()
+    feedback.text = "Use a seed from 1 to 2,147,483,647."
+    feedback.hide()
+    _add_reward_choice("Start Campaign", _start_seeded_campaign.bind(seed_input, feedback)).name = "StartSeededCampaign"
+    _add_reward_choice("Back", _open_campaign_menu.bind(startup))
+    reward_choices.add_child(feedback)
+
+func _start_seeded_campaign(seed_input: LineEdit, feedback: Label) -> void:
+    var entered := seed_input.text.strip_edges()
+    if entered.is_empty():
+        state.match_seed = randi_range(1, 2147483647)
+    elif not entered.is_valid_int() or entered.to_int() < 1 or entered.to_int() > 2147483647:
+        feedback.show()
+        return
+    else:
+        state.match_seed = entered.to_int()
+    _restart_campaign(GameState.SEEDED_SMALL)
 
 func _add_save_feedback(message: String) -> void:
     var label := Label.new()
