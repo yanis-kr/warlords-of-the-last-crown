@@ -16,6 +16,10 @@ const BURIED_RELIC := Artifacts.HELM
 const FRAGMENT_SITES := [Vector2i(14, 8), Vector2i(29, 15), Vector2i(25, 31), Vector2i(10, 24)]
 const FRAGMENT_COUNT := 4
 const GUARDED_RELICS := {Vector2i(10, 17): Artifacts.SWORD, Vector2i(29, 22): Artifacts.RING}
+const EARLY_HAMLET_GARRISONS := [
+    {"spearmen": 20}, {"spearmen": 12, "cavalry": 2},
+    {"spearmen": 16, "archers": 2}, {"spearmen": 12, "archers": 4},
+]
 
 static func create_map(_seed: int) -> Dictionary:
     return {"terrain": create_terrain(), "locations": create_locations(), "factions": create_factions(),
@@ -67,10 +71,10 @@ static func create_hamlets() -> Dictionary:
 static func create_hamlets_at(near: Vector2i, second: Vector2i) -> Dictionary:
     var hamlets := {}
     for spec: Array in [
-        [near, "Orc", "Eastford", {"spearmen": 20}],
-        [_opposite(near), "Human", "Westford", {"spearmen": 12, "cavalry": 2}],
-        [second, "Human", "Northbank", {"spearmen": 16, "archers": 2}],
-        [_opposite(second), "Orc", "Southbank", {"spearmen": 12, "archers": 4}],
+        [near, "Orc", "Eastford", EARLY_HAMLET_GARRISONS[0]],
+        [_opposite(near), "Human", "Westford", EARLY_HAMLET_GARRISONS[1]],
+        [second, "Human", "Northbank", EARLY_HAMLET_GARRISONS[2]],
+        [_opposite(second), "Orc", "Southbank", EARLY_HAMLET_GARRISONS[3]],
     ]:
         var hamlet := Settlement.create(spec[0], spec[1], 0, spec[3])
         hamlet.name = spec[2]
@@ -106,16 +110,24 @@ static func create_locations() -> Dictionary:
     return sites
 
 static func recruitment_sites(mercenaries: Vector2i, eagles: Vector2i, dragons: Vector2i) -> Dictionary:
+    var sites := {}
+    var tiles := [mercenaries, _opposite(mercenaries), eagles, _opposite(eagles), dragons]
+    var designs := recruitment_site_types()
+    for index in tiles.size():
+        sites[tiles[index]] = designs[index]
+    return sites
+
+static func recruitment_site_types() -> Array[Dictionary]:
     var reserves := {"spearmen": 16, "archers": 8, "cavalry": 4}
     var guards := {"spearmen": 8, "archers": 4, "cavalry": 1}
-    return {
-        mercenaries: Opening.neutral_recruitment_site("Mercenary Camp", guards, reserves,
+    return [
+        Opening.neutral_recruitment_site("Mercenary Camp", guards, reserves,
             Production.CYCLE_DAYS, "Human"),
-        _opposite(mercenaries): Opening.neutral_recruitment_site("Forest Encampment", guards.duplicate(),
+        Opening.neutral_recruitment_site("Forest Encampment", guards.duplicate(),
             reserves, Production.CYCLE_DAYS, "Orc"),
-        eagles: Opening.neutral_recruitment_site("Eagle Nest", {"giant_eagles": 2}, {"giant_eagles": 2}),
-        _opposite(eagles): Opening.neutral_recruitment_site("Wyvern Roost", {"giant_eagles": 2},
+        Opening.neutral_recruitment_site("Eagle Nest", {"giant_eagles": 2}, {"giant_eagles": 2}),
+        Opening.neutral_recruitment_site("Wyvern Roost", {"giant_eagles": 2},
             {"giant_eagles": 2}, Production.CYCLE_DAYS, "Orc"),
-        dragons: Opening.neutral_recruitment_site("Dragon Lair", {"dragons": 1}, {"dragons": 1},
+        Opening.neutral_recruitment_site("Dragon Lair", {"dragons": 1}, {"dragons": 1},
             Production.DRAGON_CYCLE_DAYS),
-    }
+    ]
