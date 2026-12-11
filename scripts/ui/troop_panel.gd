@@ -105,7 +105,7 @@ func _refresh() -> void:
     var faction: Dictionary = state.factions[state.player]
     var army: Dictionary = state.selected_army(state.player)
     var troops_in_army: Dictionary = army.troops
-    var capital: Dictionary = state.managed_capital(state.player)
+    var capital: Dictionary = state.managed_settlement(state.player)
     var at_capital := not capital.is_empty()
     var garrison: Dictionary = capital.get("garrison", {})
     to_army.visible = at_capital

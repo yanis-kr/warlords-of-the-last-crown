@@ -65,6 +65,7 @@ func _run_tests() -> void:
     CampaignAcceptance.run(check)
     _test_first_capture_experience()
     _test_capital_capture()
+    _test_hamlet_capture()
     _test_recruitment_and_production()
     _test_construction()
     _test_daily_income_and_occupation()
@@ -572,7 +573,7 @@ func _test_artifact_recovery() -> void:
     attacker.troops.clear()
     attacker.heroes[0].hp = 1
     GameState.Artifacts.receive(attacker.heroes[0], relic)
-    result = game.attack_capital(1, tile)
+    result = game.attack_settlement(1, tile)
     check(result.outcome == Battle.Outcome.DEFENDER_WINS and game.artifact_bags.get(tile) == [relic],
         "a victorious garrison without a hero leaves the artifact in a bag")
 
@@ -1493,7 +1494,7 @@ func _test_battle_rewards() -> void:
     attacker = game.selected_army(1)
     attacker.troops = {"spearmen": 2}
     attacker.heroes[0].hp = 1
-    battle = game.attack_capital(1, target)
+    battle = game.attack_settlement(1, target)
     check(battle.outcome == Battle.Outcome.DEFENDER_WINS
         and battle.rewards == {"gold": 54, "experience": 0}
         and game.factions[2].gold == 454 and game.factions[1].gold == 400,
@@ -1767,10 +1768,12 @@ func _test_campaign_victories() -> void:
     capital.garrison.clear()
     var enemy := game.selected_army(2)
     enemy.tile = Vector2i(6, 4)
-    check(game.attack_capital(1, tile).captured and game.campaign_outcome == outcomes.ONGOING
+    check(game.attack_settlement(1, tile).captured and game.campaign_outcome == outcomes.ONGOING
         and game.victory_progress(1).rivals == 1,
         "taking the last settlement does not eliminate an opponent with a living hero")
-    check(game.selected_army(1).heroes[0].history == [{"event": "Settlement captured", "day": 1, "tile": tile}],
+    check(game.selected_army(1).heroes[0].history == [
+        {"event": "Settlement captured", "day": 1, "tile": tile, "detail": "Orc Capital"},
+    ],
         "an undefended capture records the settlement without a battle win")
     check(game.attack_army(1, Vector2i(6, 4)).outcome == Battle.Outcome.ATTACKER_WINS
         and game.campaign_outcome == outcomes.STEEL and game.winner == 1 and game.fallen_heroes.has(2),
@@ -2013,6 +2016,20 @@ func _test_save_errors() -> void:
     check(CampaignSave.read(path).error == ERR_FILE_CORRUPT, "a damaged save is rejected before restoring fields")
     DirAccess.remove_absolute(path)
 
+    var legacy := initial.duplicate(true)
+    legacy.erase("hamlets")
+    var payload := var_to_bytes({"campaign": legacy, "awaiting_handoff": true})
+    file = FileAccess.open(path, FileAccess.WRITE)
+    file.store_32(CampaignSave.MAGIC)
+    file.store_32(1)
+    file.store_buffer(CampaignSave._digest(payload))
+    file.store_buffer(payload)
+    file.close()
+    var migrated := CampaignSave.read(path)
+    check(migrated.error == OK and migrated.awaiting_handoff and migrated.state.snapshot() == initial,
+        "version-one Extra Small saves migrate with an empty hamlet collection")
+    DirAccess.remove_absolute(path)
+
     var invalid := initial.duplicate(true)
     invalid.erase("day")
     var unchanged := game.snapshot()
@@ -2080,14 +2097,14 @@ func _test_first_capture_experience() -> void:
     capital.garrison.clear()
     var army := game.selected_army(1)
     army.heroes.append(GameState.Heroes.create(3, "Ranger", "Lysa"))
-    var first := game.attack_capital(1, tile)
+    var first := game.attack_settlement(1, tile)
     check(first.captured and first.capture_experience == 200 and not first.has("rewards")
         and army.heroes[0].experience == 100 and army.heroes[1].experience == 100
         and army.heroes[0].level_options.size() == 3 and army.heroes[1].level_options.size() == 3,
         "first capture shares 200 XP and opens level choices even when a capital is undefended")
     capital.owner = 2
     army.tile = Vector2i(4, 4)
-    var repeat := game.attack_capital(1, tile)
+    var repeat := game.attack_settlement(1, tile)
     check(repeat.captured and not repeat.has("capture_experience")
         and army.heroes[0].experience == 100 and army.heroes[1].experience == 100,
         "recapturing the same settlement grants no additional first-capture XP")
@@ -2171,7 +2188,7 @@ func _test_capital_capture() -> void:
     capital.pending_construction = {"building": "Town Hall"}
     capital.pending_recruits = [{"class": "Warden"}]
     game.factions[2].gold = 720
-    var undefended := game.attack_capital(1, tile)
+    var undefended := game.attack_settlement(1, tile)
     check(undefended.captured and undefended.rounds.is_empty() and not undefended.has("rewards")
         and game.battle_count == 0
         and capital.owner == 1 and game.selected_army(1).tile == tile,
@@ -2181,16 +2198,16 @@ func _test_capital_capture() -> void:
         and capital.occupation_turns == 1 and game.factions[2].gold == 720
         and not capital.has("pending_construction") and not capital.has("pending_recruits"),
         "capture preserves infrastructure, countdown and treasury while removing jobs and reserves")
-    check(game.managed_capital(1) == capital and game.transfer_at_capital(1, "spearmen", 3, false)
+    check(game.managed_settlement(1) == capital and game.transfer_at_capital(1, "spearmen", 3, false)
         and capital.garrison.spearmen == 3 and game.factions[1].capital.garrison.spearmen == 10,
         "new owner can manage the captured garrison from that capital")
-    check(not game.can_attack_capital(1, tile), "the occupying army cannot attack its own capital")
+    check(not game.can_attack_settlement(1, tile), "the occupying army cannot attack its own capital")
 
     game = _field_battle_fixture(42, tile)
     capital = game.factions[2].capital
     capital.tile = tile
     game.selected_army(1).heroes[0].attack = 100
-    var defended := game.attack_capital(1, tile)
+    var defended := game.attack_settlement(1, tile)
     var first: Dictionary = defended.rounds[0]
     check(defended.captured and is_equal_approx(first.defender_raw / first.defender_multiplier, 21.0)
         and capital.garrison.is_empty() and game.selected_army(2).is_empty(),
@@ -2202,7 +2219,7 @@ func _test_capital_capture() -> void:
     capital.buildings.append("City Walls")
     game.selected_army(1).troops = {}
     game.selected_army(1).heroes[0].hp = 1
-    var hold := game.attack_capital(1, tile)
+    var hold := game.attack_settlement(1, tile)
     var defended_round: Dictionary = hold.rounds[0]
     check(not hold.captured and hold.outcome == Battle.Outcome.DEFENDER_WINS and capital.owner == 2
         and is_equal_approx(defended_round.defender_loss.hp, defended_round.attacker_raw / 1.65),
@@ -2214,10 +2231,59 @@ func _test_capital_capture() -> void:
     capital.garrison.clear()
     game.selected_army(1).troops = {}
     game.selected_army(1).heroes[0].hp = 1
-    var mutual := game.attack_capital(1, tile)
+    var mutual := game.attack_settlement(1, tile)
     check(mutual.outcome == Battle.Outcome.MUTUAL_ELIMINATION and not mutual.captured and capital.owner == 2
         and not mutual.has("rewards") and game.factions[1].gold == 400 and game.factions[2].gold == 400,
         "mutual elimination leaves the capital with its prior owner")
+
+func _test_hamlet_capture() -> void:
+    var settlement_factory = preload("res://scripts/core/settlement.gd")
+    var game := GameState.new(1, 42)
+    var tile := Vector2i(5, 4)
+    var hamlet := settlement_factory.create(tile, "Orc", 0, {"spearmen": 20})
+    hamlet.name = "Bridge Hamlet"
+    game.hamlets[tile] = hamlet
+    var home: Dictionary = game.factions[1].capital
+    check(hamlet.buildings.is_empty() and hamlet.production.is_empty() and hamlet.garrison_capacity == 20
+        and game.owned_settlements(1).size() == 1 and not game.move_direction(1, Vector2i.RIGHT)
+        and game.can_attack_settlement(1, tile), "a neutral hamlet has only its defense garrison and blocks movement")
+    check(game.recruit_troops(1, home.tile, "spearmen", 12, true) and game.factions[1].gold == 280
+        and home.garrison == {"spearmen": 10}, "the day-one reinforcements come from stock, without garrison withdrawal")
+    var battle := game.attack_settlement(1, tile)
+    check(battle.captured and battle.neutral_name == "Bridge Hamlet" and battle.capture_experience == 200
+        and hamlet.owner == 1 and hamlet.civilization == "Orc" and hamlet.garrison.is_empty()
+        and game.managed_settlement(1) == hamlet, "day-one conquest gains the hamlet and preserves its civilization")
+    check(game.daily_income(1) == 200 and not game.start_construction(1, tile, "Barracks"),
+        "occupation prevents immediate income and rebuilding")
+    _advance_to_day(game, 2)
+    check(game.daily_income(1) == 200 and hamlet.occupied_this_turn,
+        "the hamlet contributes no income during its first owner turn")
+    _advance_to_day(game, 3)
+    check(game.daily_income(1) == 275 and game.start_construction(1, tile, "Barracks"),
+        "the operational hamlet adds 75 gold per day and can build a Barracks")
+    var save_path := "user://hamlet-%d.save" % Time.get_ticks_usec()
+    check(CampaignSave.write(game, false, save_path) == OK, "the campaign saves its conquered hamlet")
+    var loaded := CampaignSave.read(save_path)
+    DirAccess.remove_absolute(save_path)
+    check(loaded.error == OK and loaded.state.snapshot() == game.snapshot(),
+        "version-two save preserves hamlet ownership and construction")
+    _advance_to_day(game, 4)
+    check(hamlet.production.spearmen == {"reserve": 16, "days_remaining": 5},
+        "the new hamlet Barracks grants one batch under ordinary production rules")
+    game.factions[2].capital.owner = 1
+    game.factions[2].armies.clear()
+    hamlet.owner = 2
+    game._evaluate_victory()
+    check(game.campaign_outcome == GameState.CampaignOutcome.ONGOING,
+        "a faction that owns only a hamlet survives for Victory of Steel")
+
+    game = GameState.new(1, 42)
+    game.hamlets[tile] = settlement_factory.create(tile, "Orc", 0, {"spearmen": 20})
+    game.selected_army(1).troops.clear()
+    game.selected_army(1).heroes[0].hp = 1
+    battle = game.attack_settlement(1, tile)
+    check(battle.outcome == Battle.Outcome.DEFENDER_WINS and not battle.captured and game.hamlets[tile].owner == 0,
+        "a neutral garrison can defend the hamlet without a player faction")
 
 func _test_capital_capture_scene() -> void:
     var instance = _new_main_scene()
@@ -2462,7 +2528,7 @@ func _test_daily_income_and_occupation() -> void:
     annex.tile = Vector2i(5, 4)
     annex.garrison.clear()
     annex.production.spearmen.days_remaining = 2
-    var siege := game.attack_capital(1, annex.tile)
+    var siege := game.attack_settlement(1, annex.tile)
     check(siege.captured and GameState.Economy.is_occupied(annex) and game.daily_income(1) == 200,
         "capture restricts the new settlement immediately")
     _advance_to_day(game, 2)
@@ -2482,12 +2548,12 @@ func _test_daily_income_and_occupation() -> void:
     annex.tile = Vector2i(5, 4)
     annex.garrison.clear()
     annex.production.spearmen.days_remaining = 2
-    game.attack_capital(1, annex.tile)
+    game.attack_settlement(1, annex.tile)
     game.move_direction(1, Vector2i.LEFT)
     game.selected_army(2).tile = Vector2i(6, 4)
     game._update_scouting(2)
     game.end_turn(1)
-    var recapture := game.attack_capital(2, annex.tile)
+    var recapture := game.attack_settlement(2, annex.tile)
     check(recapture.captured and annex.owner == 2 and annex.production.spearmen.reserve == 0,
         "recapture restarts occupation without generating a reserve")
     _advance_to_day(game, 2)
@@ -2564,7 +2630,7 @@ func _test_tavern_recruitment() -> void:
     candidate_id = game.tavern_status(2, enemy.capital.tile).candidates[0].id
     check(game.recruit_hero(2, enemy.capital.tile, candidate_id), "defending faction queues a hero before the capture")
     game.end_turn(2)
-    check(game.attack_capital(1, enemy.capital.tile).captured and enemy.gold == 100
+    check(game.attack_settlement(1, enemy.capital.tile).captured and enemy.gold == 100
         and not enemy.capital.has("pending_recruits"), "capture cancels the enemy recruitment without refund")
     game.end_turn(1)
     check(game.active_hero_count(2) == 1, "canceled recruitment never creates a hero later")

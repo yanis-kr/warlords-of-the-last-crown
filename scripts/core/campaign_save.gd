@@ -4,7 +4,8 @@ const GameState = preload("res://scripts/core/game_state.gd")
 
 const PATH := "user://campaign.save"
 const MAGIC := 0x574c5443
-const VERSION := 1
+const VERSION := 2
+const EXTRA_SMALL_VERSION := 1
 const HASH_BYTES := 32
 const HEADER_BYTES := 8 + HASH_BYTES
 const MAX_BYTES := 2 * 1024 * 1024
@@ -37,7 +38,8 @@ static func read(path := PATH) -> Dictionary:
     var size := file.get_length()
     if size <= HEADER_BYTES or size > MAX_BYTES or file.get_32() != MAGIC:
         return {"error": ERR_FILE_CORRUPT}
-    if file.get_32() != VERSION:
+    var version := file.get_32()
+    if version != VERSION and version != EXTRA_SMALL_VERSION:
         return {"error": ERR_UNAVAILABLE}
     var digest := file.get_buffer(HASH_BYTES)
     var payload := file.get_buffer(size - HEADER_BYTES)
@@ -47,6 +49,8 @@ static func read(path := PATH) -> Dictionary:
     if not data is Dictionary or not data.get("campaign") is Dictionary \
             or not data.get("awaiting_handoff") is bool:
         return {"error": ERR_FILE_CORRUPT}
+    if version == EXTRA_SMALL_VERSION:
+        data.campaign.hamlets = {}
     var restored := GameState.new()
     if not restored.restore_snapshot(data.campaign):
         return {"error": ERR_FILE_CORRUPT}

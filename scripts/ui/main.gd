@@ -518,7 +518,7 @@ func _close_troops() -> void:
     board_and_controls.show()
 
 func _open_recruitment() -> void:
-    var capital: Dictionary = state.managed_capital(state.player)
+    var capital: Dictionary = state.managed_settlement(state.player)
     if capital.is_empty():
         return
     troop_panel.hide()
@@ -542,7 +542,7 @@ func _close_recruitment() -> void:
         _return_from_settlement()
 
 func _open_construction() -> void:
-    var capital: Dictionary = state.managed_capital(state.player)
+    var capital: Dictionary = state.managed_settlement(state.player)
     if capital.is_empty():
         return
     troop_panel.hide()
@@ -593,7 +593,7 @@ func _close_artifacts() -> void:
     troop_panel.open(state)
 
 func _open_tavern() -> void:
-    var capital: Dictionary = state.managed_capital(state.player)
+    var capital: Dictionary = state.managed_settlement(state.player)
     if capital.is_empty():
         return
     troop_panel.hide()
@@ -887,7 +887,7 @@ func _on_tile_pressed(tile: Vector2i) -> void:
         _refresh()
     elif board.selected:
         preview_destination = Vector2i(-1, -1)
-        if state.can_attack_army(state.player, tile) or state.can_attack_capital(state.player, tile) \
+        if state.can_attack_army(state.player, tile) or state.can_attack_settlement(state.player, tile) \
                 or state.can_attack_neutral(state.player, tile):
             attack_tile = tile
             var estimate: String = state.attack_estimate(state.player, tile)
@@ -930,8 +930,8 @@ func _attack_army() -> void:
     if handoff.visible:
         return
     var result: Dictionary
-    if state.can_attack_capital(state.player, attack_tile):
-        result = state.attack_capital(state.player, attack_tile)
+    if state.can_attack_settlement(state.player, attack_tile):
+        result = state.attack_settlement(state.player, attack_tile)
     elif state.can_attack_neutral(state.player, attack_tile):
         result = state.attack_neutral(state.player, attack_tile)
     else:
@@ -942,9 +942,9 @@ func _attack_army() -> void:
         return
     if result.get("captured", false):
         if result.has("capture_experience"):
-            _refresh("Capital captured · %d XP shared." % result.capture_experience)
+            _refresh("%s captured · %d XP shared." % [result.capture_target, result.capture_experience])
         else:
-            _refresh("Capital captured.")
+            _refresh("%s captured." % result.capture_target)
     else:
         match result.outcome:
             Outcome.ATTACKER_WINS:
@@ -1033,7 +1033,8 @@ func _refresh(hint: String = "") -> void:
     campaign_button.visible = not board.selected
     troop_button.visible = not board.selected and not army.is_empty()
     kingdom_button.visible = not board.selected
-    troop_button.text = "Manage Capital" if state.can_manage_capital(state.player) else "Manage Army"
+    var settlement: Dictionary = state.managed_settlement(state.player)
+    troop_button.text = "Manage Army" if settlement.is_empty() else "Manage " + settlement.get("name", "Capital")
     if ordinary_move:
         for index in DIRECTIONS.size():
             var direction: Vector2i = DIRECTIONS[index]
@@ -1045,7 +1046,7 @@ func _refresh(hint: String = "") -> void:
                     DIRECTION_NAMES[index], cost / float(Movement.UNITS_PER_POINT),
                 ] if cost else DIRECTION_NAMES[index]
     follow_button.visible = not board.preview.is_empty()
-    var siege: bool = state.can_attack_capital(state.player, attack_tile)
+    var siege: bool = state.can_attack_settlement(state.player, attack_tile)
     var neutral: bool = state.can_attack_neutral(state.player, attack_tile)
     attack_button.visible = ordinary_move and (siege or neutral or state.can_attack_army(state.player, attack_tile))
     var offer: Dictionary = state.neutral_offer(state.player, attack_tile) if ordinary_move else {}
@@ -1061,7 +1062,7 @@ func _refresh(hint: String = "") -> void:
         else:
             join_button.text = "Join Free" if offer.price == 0 else "Join for %d gold" % offer.price
     if siege:
-        attack_button.text = "Attack Capital"
+        attack_button.text = "Attack " + state.settlement_at(attack_tile).get("name", "Capital")
     else:
         attack_button.text = "Attack Neutral Army" if neutral and offer.is_empty() else "Attack"
     if follow_button.visible:

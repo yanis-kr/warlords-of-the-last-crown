@@ -136,8 +136,8 @@ static func _rush_toward(game: GameState, faction_id: int, goal: Vector2i, other
         var army := game.selected_army(faction_id)
         if army.is_empty() or game.movement_left(faction_id) == 0:
             return
-        if game.can_attack_capital(faction_id, goal):
-            game.attack_capital(faction_id, goal)
+        if game.can_attack_settlement(faction_id, goal):
+            game.attack_settlement(faction_id, goal)
             return
         var enemy := game.selected_army(3 - faction_id)
         if not enemy.is_empty() and game.can_attack_army(faction_id, enemy.tile):
@@ -188,11 +188,11 @@ static func _guarded_tiles(game: GameState, goal: Vector2i) -> Dictionary:
     return access
 
 static func _attack(game: GameState, faction_id: int, tile: Vector2i, turns: Array) -> bool:
-    if not game.can_attack_capital(faction_id, tile) and not game.can_attack_neutral(faction_id, tile):
+    if not game.can_attack_settlement(faction_id, tile) and not game.can_attack_neutral(faction_id, tile):
         if not _next_turn(game, faction_id, turns):
             return false
-    if game.can_attack_capital(faction_id, tile):
-        return game.attack_capital(faction_id, tile).get("captured", false)
+    if game.can_attack_settlement(faction_id, tile):
+        return game.attack_settlement(faction_id, tile).get("captured", false)
     if game.can_attack_neutral(faction_id, tile):
         return game.attack_neutral(faction_id, tile).outcome == GameState.Battle.Outcome.ATTACKER_WINS
     return false

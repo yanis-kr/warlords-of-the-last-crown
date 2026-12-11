@@ -108,7 +108,7 @@ func _render() -> void:
 
 func _result_text() -> String:
     if report.get("captured", false):
-        return "Capital captured"
+        return "%s captured" % report.get("capture_target", "Capital")
     match report.outcome:
         Battle.Outcome.ATTACKER_WINS:
             return "%s wins" % names[0]
