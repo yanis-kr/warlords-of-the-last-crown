@@ -7,12 +7,14 @@ const Visibility = preload("res://scripts/core/game_state.gd").Visibility
 const Terrain = Movement.Terrain
 const TERRAIN_ATLAS = preload("res://assets/terrain/extra-small.webp")
 const ATLAS_CELL := 64
-const ROAD_DIRECTIONS := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
+const CARDINAL_DIRECTIONS := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const BRIDGE_AXES := [Vector2i.RIGHT, Vector2i.DOWN]
 const FACTION_COLORS := [Color("a2ceff"), Color("ffab85")]
+const FOCUS_SPAN := 13.0
 
 var state
 var selected := false
+var focus_army := true
 var reachable: Dictionary
 var preview: Dictionary
 
@@ -20,13 +22,24 @@ func _ready() -> void:
     resized.connect(queue_redraw)
 
 func _cell_size() -> float:
-    return minf(size.x / state.map_size.x, size.y / state.map_size.y)
+    var overview := minf(size.x / state.map_size.x, size.y / state.map_size.y)
+    if not selected or not focus_army or state.selected_army(state.player).is_empty():
+        return overview
+    return maxf(overview, floorf(minf(size.x, size.y) / FOCUS_SPAN))
 
 func _origin(cell_size: float) -> Vector2:
-    return (size - Vector2(state.map_size) * cell_size) / 2.0
+    var free_space := size - Vector2(state.map_size) * cell_size
+    var army: Dictionary = state.selected_army(state.player) if selected and focus_army else {}
+    if army.is_empty():
+        return free_space / 2.0
+    var centered := size / 2.0 - (Vector2(army.tile) + Vector2(0.5, 0.5)) * cell_size
+    return Vector2(
+        free_space.x / 2.0 if free_space.x >= 0.0 else clampf(centered.x, free_space.x, 0.0),
+        free_space.y / 2.0 if free_space.y >= 0.0 else clampf(centered.y, free_space.y, 0.0),
+    )
 
 func _gui_input(event: InputEvent) -> void:
-    if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+    if state != null and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
         var cell_size := _cell_size()
         if cell_size <= 0:
             return
@@ -42,16 +55,19 @@ func _draw() -> void:
     if cell_size < 2.0:
         return
     var origin := _origin(cell_size)
+    var viewport := Rect2(Vector2.ZERO, size)
+    draw_rect(viewport, Color("101b29"))
+    draw_rect(Rect2(origin, Vector2(state.map_size) * cell_size), Color("1b2939"))
     for tile: Vector2i in state.terrain:
         var cell := Rect2(origin + Vector2(tile) * cell_size, Vector2.ONE * cell_size)
+        if not viewport.intersects(cell):
+            continue
         var visibility: int = state.tile_visibility(state.player, tile)
         if visibility == Visibility.UNEXPLORED:
-            draw_rect(cell, Color("253347"))
             continue
         _draw_terrain(tile, cell, visibility == Visibility.EXPLORED)
-        if reachable.has(tile):
-            _draw_reachable(cell, reachable[tile])
-    _draw_grid(origin, cell_size)
+        draw_rect(cell, Color("111b2350"), false, 1.0)
+    _draw_movement_boundary(origin, cell_size)
     _draw_locations(origin, cell_size)
     for tile: Vector2i in state.artifact_bags:
         if state.tile_visibility(state.player, tile) == Visibility.VISIBLE:
@@ -86,7 +102,7 @@ func _draw_terrain(tile: Vector2i, cell: Rect2, explored: bool) -> void:
         else:
             _draw_bridge(cell, bridge_axis)
     if explored:
-        draw_rect(cell, Color(0.04, 0.07, 0.11, 0.58))
+        draw_rect(cell, Color(0.04, 0.07, 0.11, 0.45))
 
 func _draw_ground(cell: Rect2, kind: int) -> void:
     @warning_ignore("integer_division")
@@ -109,7 +125,7 @@ func _draw_road(tile: Vector2i, cell: Rect2) -> void:
     var center := cell.get_center()
     var half_width := cell.size.x * 0.20
     _draw_ground(Rect2(center - Vector2.ONE * half_width, Vector2.ONE * half_width * 2.0), Terrain.ROAD)
-    for direction: Vector2i in ROAD_DIRECTIONS:
+    for direction: Vector2i in CARDINAL_DIRECTIONS:
         if _known_terrain(tile + direction) != Terrain.ROAD:
             continue
         var tip := center + Vector2(direction) * cell.size / 2.0
@@ -148,23 +164,17 @@ func _draw_locations(origin: Vector2, cell_size: float) -> void:
             center + Vector2(0, radius), center + Vector2(-radius, 0),
         ]), color)
 
-func _draw_grid(origin: Vector2, cell_size: float) -> void:
-    var line_color := Color("11192170")
-    for x in range(state.map_size.x + 1):
-        var top := origin + Vector2(x * cell_size, 0)
-        draw_line(top, top + Vector2(0, state.map_size.y * cell_size), line_color, 1.0, true)
-    for y in range(state.map_size.y + 1):
-        var left := origin + Vector2(0, y * cell_size)
-        draw_line(left, left + Vector2(state.map_size.x * cell_size, 0), line_color, 1.0, true)
-
-func _draw_reachable(cell: Rect2, cost: int) -> void:
-    draw_rect(cell.grow(-1.0), Color("202c22c0"))
-    draw_rect(cell.grow(-1.0), Color("dbd69a"), false, 1.0)
-    var font_size := floori(cell.size.x * 0.38)
-    if font_size < 9:
-        return
-    var label := str(cost / float(Movement.UNITS_PER_POINT))
-    _draw_label(label, cell.get_center(), font_size)
+func _draw_movement_boundary(origin: Vector2, cell_size: float) -> void:
+    var army: Dictionary = state.selected_army(state.player)
+    for tile: Vector2i in reachable:
+        for direction: Vector2i in CARDINAL_DIRECTIONS:
+            var neighbor := tile + direction
+            if reachable.has(neighbor) or neighbor == army.tile:
+                continue
+            var edge := _tile_center(tile, origin, cell_size) + Vector2(direction) * cell_size / 2.0
+            var span := Vector2(direction.y, direction.x) * cell_size / 2.0
+            draw_line(edge - span, edge + span, Color("151e26cc"), 3.0, true)
+            draw_line(edge - span, edge + span, Color("ead397"), 1.5, true)
 
 func _draw_route(origin: Vector2, cell_size: float) -> void:
     var color := Color("fff4c2")
@@ -178,16 +188,8 @@ func _draw_route(origin: Vector2, cell_size: float) -> void:
         if stop.tile == start:
             continue
         var center := _tile_center(stop.tile, origin, cell_size)
-        draw_circle(center, cell_size * 0.47, Color("25313b"), true, -1, true)
-        draw_arc(center, cell_size * 0.45, 0, TAU, 24, color, 1.0, true)
-        _draw_label(str(stop.day), center, maxi(8, floori(cell_size * 0.48)))
-
-func _draw_label(label: String, center: Vector2, font_size: int) -> void:
-    var font := get_theme_default_font()
-    var label_width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-    var baseline := (font.get_ascent(font_size) - font.get_descent(font_size)) / 2.0
-    draw_string(font, center + Vector2(-label_width / 2.0, baseline), label,
-        HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("fff4c2"))
+        draw_circle(center, cell_size * 0.21, Color("25313b"), true, -1, true)
+        draw_arc(center, cell_size * 0.20, 0, TAU, 24, color, 1.5, true)
 
 func _tile_center(tile: Vector2i, origin: Vector2, cell_size: float) -> Vector2:
     return origin + (Vector2(tile) + Vector2(0.5, 0.5)) * cell_size
@@ -196,11 +198,9 @@ func _draw_faction(faction: Dictionary, color: Color, origin: Vector2, cell_size
     var capital_visibility: int = state.tile_visibility(state.player, faction.capital.tile)
     if capital_visibility != Visibility.UNEXPLORED:
         var capital := _tile_center(faction.capital.tile, origin, cell_size)
-        var half_square := Vector2.ONE * cell_size * 0.38
         var owner_color: Color = FACTION_COLORS[faction.capital.owner - 1]
         var outline := owner_color.darkened(0.5) if capital_visibility == Visibility.EXPLORED else owner_color
-        draw_rect(Rect2(capital - half_square, half_square * 2.0), Color("25313b"))
-        draw_rect(Rect2(capital - half_square, half_square * 2.0), outline, false, 2.0)
+        _draw_keep(capital, cell_size, outline)
     var active: Dictionary = state.selected_army(state.player)
     for army: Dictionary in faction.armies.values():
         if state.tile_visibility(state.player, army.tile) != Visibility.VISIBLE:
@@ -210,3 +210,16 @@ func _draw_faction(faction: Dictionary, color: Color, origin: Vector2, cell_size
         draw_circle(marker, cell_size * 0.28, color)
         if selected and army == active:
             draw_arc(marker, cell_size * 0.42, 0, TAU, 24, Color("fff4c2"), 2.0, true)
+
+func _draw_keep(center: Vector2, cell_size: float, color: Color) -> void:
+    var wall := PackedVector2Array([
+        Vector2(-0.36, 0.28), Vector2(-0.36, -0.25), Vector2(-0.23, -0.25),
+        Vector2(-0.23, -0.10), Vector2(-0.10, -0.10), Vector2(-0.10, -0.34),
+        Vector2(0.10, -0.34), Vector2(0.10, -0.10), Vector2(0.23, -0.10),
+        Vector2(0.23, -0.25), Vector2(0.36, -0.25), Vector2(0.36, 0.28),
+    ])
+    for index in wall.size():
+        wall[index] = center + wall[index] * cell_size
+    draw_colored_polygon(wall, Color("26313c"))
+    wall.append(wall[0])
+    draw_polyline(wall, color, 1.5, true)
