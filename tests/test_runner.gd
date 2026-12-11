@@ -1204,14 +1204,22 @@ func _test_neutral_recruitment_scene() -> void:
     check(panel.visible and panel.troop_option.get_item_text(0) == "Orc Spearmen"
         and panel.troop_option.get_item_text(1) == "Goblin Archers" and panel.troop_option.get_item_text(2) == "Wolf Riders",
         "the Forest Encampment displays its Orc troop names in the recruitment panel")
+    panel.troop_option.select(1)
+    panel.troop_option.item_selected.emit(1)
+    var goblin: AtlasTexture = panel.troop_portrait.texture
+    check(goblin.region.position == goblin.region.size * Vector2(2, 1)
+        and panel.capacity.visible and not panel.capacity.text.contains("Garrison"),
+        "selecting Goblin Archers shows their portrait and only the legal army destination")
     panel.finished.emit()
     var roost := Vector2i(12, 26)
     instance.state.locations[roost].guarded = false
     instance.state.selected_army(1).tile = roost
     instance._refresh()
     instance.neutral_recruit_button.pressed.emit()
-    check(panel.visible and panel.troop_option.get_item_text(0) == "Wyverns",
-        "the Wyvern Roost displays the Orc flying troop in the recruitment panel")
+    var wyvern: AtlasTexture = panel.troop_portrait.texture
+    check(panel.visible and panel.troop_option.get_item_text(0) == "Wyverns"
+        and wyvern.region.position == wyvern.region.size * Vector2(0, 2),
+        "the Wyvern Roost displays the Orc flying troop name and portrait")
     instance.queue_free()
     await process_frame
 
@@ -2748,6 +2756,10 @@ func _test_recruitment_scene() -> void:
     var panel = instance.recruitment_panel
     check(panel.visible and panel.summary.text.contains("Available · 12 / 32"),
         "capital recruitment displays the available opening batch")
+    var spearman: AtlasTexture = panel.troop_portrait.texture
+    check(panel.troop_portrait.visible and spearman.region.position == Vector2.ZERO
+        and panel.capacity.text == "Army room 36 · Garrison room 20",
+        "Human recruitment shows the source portrait and both receiving capacities before purchase")
     panel.quantity.value = 12
     check(panel.summary.text.contains("120 gold total"),
         "recruitment shows the selected quantity's total price")
@@ -2790,8 +2802,9 @@ func _test_recruitment_capacity_warnings() -> void:
         and panel.restrictions.text.contains("Garrison capacity allows 0"), "remote army and full garrison give distinct reasons")
     settlement.occupied_this_turn = true
     panel._refresh()
-    check(panel.restrictions.text == "Recruitment paused during occupation.",
-        "occupation replaces destination warnings with the shared restriction")
+    check(panel.restrictions.text == "Recruitment paused during occupation."
+        and panel.summary.text.contains("Production paused · 16 per batch"),
+        "occupation reports paused production and the shared recruitment restriction")
     settlement.occupied_this_turn = false
     settlement.garrison.spearmen = 10
     game.factions[1].gold = 5
@@ -2917,8 +2930,11 @@ func _test_kingdom_overview() -> void:
     overview.action.pressed.emit()
     var recruitment = instance.recruitment_panel
     recruitment.maximum.button_pressed = true
+    var orc_spearman: AtlasTexture = recruitment.troop_portrait.texture
     check(recruitment.visible and recruitment.to_army.disabled and not recruitment.to_garrison.disabled
-        and recruitment.summary.text.contains("Max garrison 12"),
+        and recruitment.summary.text.contains("Max garrison 12 · 120 gold")
+        and recruitment.capacity.text == "Garrison room 20"
+        and orc_spearman.region.position == orc_spearman.region.size * Vector2(1, 1),
         "central recruitment offers a legal maximum and disables remote army recruitment")
     recruitment.to_garrison.pressed.emit()
     check(annex.garrison.spearmen == 22 and annex.production.spearmen.reserve == 0
