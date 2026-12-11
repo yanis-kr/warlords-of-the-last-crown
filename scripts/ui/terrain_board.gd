@@ -53,6 +53,11 @@ func _draw() -> void:
             _draw_reachable(cell, reachable[tile])
     _draw_grid(origin, cell_size)
     _draw_locations(origin, cell_size)
+    var burial: Vector2i = state.revealed_burial_tile(state.player)
+    if state.terrain.has(burial):
+        var offset := Vector2.ONE * cell_size * 0.36
+        draw_rect(Rect2(_tile_center(burial, origin, cell_size) - offset, offset * 2.0),
+            Color("efd675"), false, 2.0)
     if not preview.is_empty():
         _draw_route(origin, cell_size)
     for player: int in state.factions:
@@ -66,6 +71,8 @@ func _draw_locations(origin: Vector2, cell_size: float) -> void:
         var center := _tile_center(tile, origin, cell_size)
         var radius := cell_size * 0.22
         var color := Color("dd895e") if state.locations[tile].guarded else Color("edca73")
+        if state.locations[tile].get("fragment", false):
+            color = Color("869c9c") if state.has_fragment(state.player, tile) else Color("88e5e4")
         if visibility == Visibility.EXPLORED:
             color = color.darkened(0.45)
         draw_colored_polygon(PackedVector2Array([

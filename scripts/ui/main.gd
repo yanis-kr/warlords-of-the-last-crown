@@ -531,6 +531,13 @@ func _movement_result(previous: int, blocked := false) -> String:
     var army: Dictionary = state.selected_army(state.player)
     if blocked:
         return "Route blocked."
+    if state.has_fragment(state.player, army.tile):
+        var found: Vector2i = state.revealed_burial_tile(state.player)
+        if state.terrain.has(found):
+            return "Burial site revealed at %d, %d." % [found.x + 1, found.y + 1]
+        return "Map fragments: %d / %d" % [
+            state.fragment_count(state.player), GameState.Scenario.FRAGMENT_SITES.size(),
+        ]
     if state.locations.has(army.tile):
         return "%s · stopped" % state.locations[army.tile].name
     var spent: int = previous - state.movement_left(state.player)

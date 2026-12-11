@@ -80,6 +80,12 @@ func _refresh() -> void:
         faction.civilization, faction.gold, state.daily_income(state.player), capitals.size(),
         "settlement" if capitals.size() == 1 else "settlements", army_count, state.MAX_HEROES,
     ]
+    var burial: Vector2i = state.revealed_burial_tile(state.player)
+    heading.text += "\nMap fragments: %d / %d" % [
+        state.fragment_count(state.player), state.Scenario.FRAGMENT_SITES.size(),
+    ]
+    if state.terrain.has(burial):
+        heading.text += "  |  Burial site: %d, %d" % [burial.x + 1, burial.y + 1]
     targets.clear()
     if tabs.current_tab == Tab.HEROES:
         _show_heroes(faction.armies)
