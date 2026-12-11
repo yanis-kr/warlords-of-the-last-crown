@@ -95,6 +95,7 @@ func _run_tests() -> void:
     await _test_level_up_scene()
     await _test_resurrection_scene()
     await _test_campaign_victory_scene()
+    await _test_forge_scene()
     await _test_campaign_draw_scene()
     await _test_save_resume_scene()
     await _test_small_start_scene()
@@ -1094,7 +1095,7 @@ func _test_excavation_scene() -> void:
     check(not instance.move_hint.text.contains("Excavation"), "the handoff hides the other faction's dig")
     instance._end_turn()
     instance._accept_handoff()
-    check(instance.move_hint.text == "Crown Relic recovered.", "the dig outcome appears only on the owner's turn")
+    check(instance.move_hint.text == "Crown Relic recovered. Ancient Forge uncovered.", "the dig outcome appears only on the owner's turn")
     instance._open_kingdom()
     instance.kingdom_overview.tabs.current_tab = instance.kingdom_overview.Tab.HEROES
     check(instance.kingdom_overview.details.text.contains("Lysa")
@@ -1823,9 +1824,31 @@ func _test_campaign_victories() -> void:
     army.tile = Scenario.BURIAL_TILE
     army.movement_spent = Vector2i(0, 1)
     check(game.start_excavation(1, 1) and game.end_turn(1) and game.end_turn(2)
-        and game.campaign_outcome == outcomes.CROWN and game.winner == 1
-        and game.victory_progress(1).relics == 3 and game.victory_progress(1).rivals == 1,
-        "the buried relic ends the campaign on the turn it is recovered alongside both surface relics")
+        and game.campaign_outcome == outcomes.ONGOING
+        and game.victory_progress(1).relics == 3 and game.victory_progress(1).rivals == 1
+        and game.known_forge_tile(1) == Scenario.BURIAL_TILE
+        and not game.can_forge_crown(1, 1, relics.HELM),
+        "excavation uncovers the forge, but distributed relics cannot win")
+    check(game.exchange_artifact(1, 3, 1, relics.RING) and game.can_forge_crown(1, 1, relics.SWORD)
+        and game.campaign_outcome == outcomes.ONGOING,
+        "transferring the missing relic enables forging, counting equipment and backpack")
+    army.tile += Vector2i.LEFT
+    var path := "user://ancient_forge_test.save"
+    check(CampaignSave.write(game, false, path) == OK, "the assembled relics can be saved away from the forge")
+    var loaded := CampaignSave.read(path)
+    DirAccess.remove_absolute(path)
+    check(loaded.error == OK, "the Ancient Forge campaign can be resumed")
+    if loaded.error != OK:
+        return
+    var resumed: GameState = loaded.state
+    check(resumed.known_forge_tile(1) == Scenario.BURIAL_TILE
+        and not resumed.forge_crown(1, 1, relics.SWORD),
+        "the known forge survives resume and cannot be used from an adjacent tile")
+    resumed.selected_army(1).tile = Scenario.BURIAL_TILE
+    check(not resumed.forge_crown(2, 1, relics.SWORD)
+        and resumed.forge_crown(1, 1, relics.SWORD) and resumed.campaign_outcome == outcomes.CROWN
+        and resumed.winner == 1 and not resumed.forge_crown(1, 1, relics.SWORD),
+        "only active hero confirmation at the forge awards Crown victory once")
     game.reset(1)
     check(game.campaign_outcome == outcomes.ONGOING and game.winner == 0
         and game.victory_progress(1) == {"relics": 0, "total_relics": 3, "rivals": 1},
@@ -1837,16 +1860,44 @@ func _test_campaign_victories() -> void:
     relics.receive(game.selected_army(2).heroes[0], relics.RING)
     game.factions[2].capital.owner = 1
     game.attack_army(1, tile)
-    check(game.campaign_outcome == outcomes.STEEL_AND_CROWN and game.winner == 1,
-        "recovering the last relic from the last enemy hero earns both victory conditions")
+    check(game.campaign_outcome == outcomes.STEEL and game.winner == 1,
+        "defeating the last rival awards Steel even when it yields the final relic")
 
     game = GameState.new()
     relics.receive(game.selected_army(1).heroes[0], relics.HELM)
     relics.receive(game.selected_army(1).heroes[0], relics.SWORD)
     game.artifact_bags[tile] = [relics.RING]
     check(game.victory_progress(1).relics == 2 and game.move_direction(1, Vector2i.RIGHT)
-        and game.campaign_outcome == outcomes.CROWN,
-        "recovering the final relic from a loot bag awards Crown victory at arrival")
+        and game.campaign_outcome == outcomes.ONGOING,
+        "recovering the final relic from a loot bag leaves the campaign in progress")
+
+func _test_forge_scene() -> void:
+    var instance = _new_main_scene()
+    var army: Dictionary = instance.state.selected_army(1)
+    army.tile = Scenario.BURIAL_TILE
+    var hero: Dictionary = army.heroes[0]
+    for relic: String in Scenario.crown_relics():
+        GameState.Artifacts.receive(hero, relic)
+    instance.state.buried_relic_recovered = true
+    root.add_child(instance)
+    await process_frame
+    instance._open_artifacts()
+    var panel = instance.artifact_panel
+    check(panel.forge_button.visible, "selecting a required relic at the forge offers to forge")
+    panel.forge_button.pressed.emit()
+    check(panel.forge_confirmation.visible, "forging opens an explicit confirmation")
+    panel.forge_confirmation.get_cancel_button().pressed.emit()
+    await process_frame
+    check(not panel.forge_confirmation.visible and instance.state.campaign_outcome == GameState.CampaignOutcome.ONGOING,
+        "canceling the forge keeps the inventory open and the campaign ongoing")
+    panel.forge_button.pressed.emit()
+    panel.forge_confirmation.get_ok_button().pressed.emit()
+    await process_frame
+    check(not panel.visible and instance.reward_panel.visible
+        and instance.reward_choices.get_child(0).text == "Victory of the Crown",
+        "confirming forging closes inventory and presents the Crown ending")
+    instance.queue_free()
+    await process_frame
 
 func _test_campaign_victory_scene() -> void:
     var instance = _new_main_scene()
@@ -2188,8 +2239,15 @@ func _test_computer_opponent() -> void:
     game.locations[army.tile].guarded = false
     GameState.Artifacts.receive(army.heroes[0], GameState.Artifacts.SWORD)
     GameState.Artifacts.receive(army.heroes[0], GameState.Artifacts.HELM)
+    check(ComputerOpponent.play_turn(game) and game.victory_progress(1).relics == 3
+        and game.campaign_outcome == GameState.CampaignOutcome.ONGOING,
+        "a computer collecting the last relic still needs the Ancient Forge")
+    check(game.end_turn(2), "the campaign continues after the computer has collected every relic")
+    army.tile = game.burial_tile
+    game.buried_relic_recovered = true
+    game._update_scouting(1)
     check(ComputerOpponent.play_turn(game) and game.campaign_outcome == GameState.CampaignOutcome.CROWN
-        and game.winner == 1, "a computer wins Crown by collecting the last relic under the shared rules")
+        and game.winner == 1, "a computer wins Crown by explicitly forging under the shared rules")
 
 func _test_computer_handoff_scene() -> void:
     var instance = _new_main_scene()

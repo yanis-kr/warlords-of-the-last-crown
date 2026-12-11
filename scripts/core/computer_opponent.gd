@@ -71,6 +71,11 @@ static func _claim_here(game: GameState, army: Dictionary) -> void:
     var hero: Dictionary = army.heroes.front()
     if not game.available_artifact(faction_id).is_empty():
         game.collect_artifact(faction_id, hero.id)
+    if army.tile == game.known_forge_tile(faction_id):
+        for carrier: Dictionary in army.heroes:
+            for relic: String in carrier.equipment.values() + carrier.backpack:
+                if game.forge_crown(faction_id, carrier.id, relic):
+                    return
     var improvement := game.improvement_visit(faction_id)
     if not improvement.get("heroes", []).is_empty():
         game.visit_improvement(faction_id, improvement.heroes.front().id)
@@ -122,6 +127,11 @@ static func _visible_goals(game: GameState) -> Array[Dictionary]:
     var burial := game.revealed_burial_tile(faction_id)
     if burial != NO_TARGET:
         goals.append({"tile": burial, "priority": 16})
+    var forge := game.known_forge_tile(faction_id)
+    if forge != NO_TARGET:
+        var progress := game.victory_progress(faction_id)
+        if progress.relics == progress.total_relics:
+            goals.append({"tile": forge, "priority": 18})
     for settlement in game.settlements():
         if settlement.owner != faction_id and game.tile_visibility(faction_id, settlement.tile) == Visibility.VISIBLE:
             goals.append({"tile": settlement.tile, "priority": 9 if settlement.owner == 0 else 12})
