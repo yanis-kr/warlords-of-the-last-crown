@@ -57,6 +57,7 @@ func _run_tests() -> void:
     _test_resurrection()
     _test_repeat_resurrection_rewards()
     _test_campaign_victories()
+    _test_campaign_draw()
     _test_saved_turns()
     _test_saved_combat()
     _test_save_errors()
@@ -83,6 +84,7 @@ func _run_tests() -> void:
     await _test_level_up_scene()
     await _test_resurrection_scene()
     await _test_campaign_victory_scene()
+    await _test_campaign_draw_scene()
     await _test_save_resume_scene()
     await _test_improvement_scene()
     await _test_neutral_battle_scene()
@@ -1793,6 +1795,40 @@ func _test_campaign_victory_scene() -> void:
     check(not instance.reward_panel.visible and instance.board_and_controls.visible
         and instance.state.campaign_outcome == GameState.CampaignOutcome.ONGOING,
         "the final screen starts a clean campaign")
+    instance.queue_free()
+    await process_frame
+
+func _mutual_campaign_fixture() -> GameState:
+    var game := _field_battle_fixture(42, Vector2i(5, 4))
+    for faction_id in [1, 2]:
+        var army := game.selected_army(faction_id)
+        army.troops.clear()
+        army.heroes[0].hp = 1
+        game.factions[faction_id].capital.owner = 0
+    return game
+
+func _test_campaign_draw() -> void:
+    var game := _mutual_campaign_fixture()
+    var result := game.attack_army(1, Vector2i(5, 4))
+    check(result.outcome == Battle.Outcome.MUTUAL_ELIMINATION and game.campaign_outcome == GameState.CampaignOutcome.DRAW
+        and game.winner == 0 and game.fallen_heroes.size() == 2 and not game.end_turn(1),
+        "simultaneous elimination of both landless factions ends the campaign in a draw")
+    var restored := GameState.new()
+    check(restored.restore_snapshot(game.snapshot()) and restored.campaign_outcome == GameState.CampaignOutcome.DRAW
+        and restored.winner == 0, "a saved draw resumes with no winner")
+
+func _test_campaign_draw_scene() -> void:
+    var instance = _new_main_scene()
+    instance.state = _mutual_campaign_fixture()
+    root.add_child(instance)
+    await process_frame
+    instance._on_tile_pressed(Vector2i(4, 4))
+    instance._on_tile_pressed(Vector2i(5, 4))
+    instance.attack_button.pressed.emit()
+    instance.battle_report.done.pressed.emit()
+    check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text == "Campaign Draw"
+        and instance.reward_choices.get_child(2).text == "New Campaign",
+        "a drawn campaign shows its own ending without declaring a winner")
     instance.queue_free()
     await process_frame
 

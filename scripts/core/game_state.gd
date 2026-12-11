@@ -13,7 +13,7 @@ const TileAccess = Movement.TileAccess
 
 enum Visibility { UNEXPLORED, EXPLORED, VISIBLE }
 enum ChestReward { GOLD, EXPERIENCE }
-enum CampaignOutcome { ONGOING, STEEL, CROWN, STEEL_AND_CROWN }
+enum CampaignOutcome { ONGOING, STEEL, CROWN, STEEL_AND_CROWN, DRAW }
 
 const MAX_HEROES := 3
 const FRAGMENT_XP := 100
@@ -68,7 +68,7 @@ func restore_snapshot(data: Dictionary) -> bool:
         return false
     if data.campaign_outcome not in CampaignOutcome.values() \
             or data.winner not in [0, 1, 2] \
-            or (data.campaign_outcome == CampaignOutcome.ONGOING) != (data.winner == 0):
+            or (data.campaign_outcome in [CampaignOutcome.ONGOING, CampaignOutcome.DRAW]) != (data.winner == 0):
         return false
     if data.player not in [1, 2] or data._first_player not in [1, 2]:
         return false
@@ -122,7 +122,9 @@ func _evaluate_victory() -> void:
             winner = faction_id
             campaign_outcome = CampaignOutcome.STEEL_AND_CROWN if living.size() == 1 else CampaignOutcome.CROWN
             return
-    if living.size() == 1:
+    if living.is_empty():
+        campaign_outcome = CampaignOutcome.DRAW
+    elif living.size() == 1:
         winner = living.front()
         campaign_outcome = CampaignOutcome.STEEL
 
