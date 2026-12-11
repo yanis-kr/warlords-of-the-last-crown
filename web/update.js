@@ -7,7 +7,11 @@
   notice.textContent = 'A new build is available. Save your game before reloading. ';
   const button = document.createElement('button');
   button.textContent = 'Reload';
-  button.addEventListener('click', () => { window.top.location.href = root.href + '?update=' + Date.now(); });
+  button.addEventListener('click', () => {
+    if (document.documentElement.dataset.campaignSave !== 'pending') {
+      window.top.location.href = root.href + '?update=' + Date.now();
+    }
+  });
   notice.appendChild(button);
   document.body.appendChild(notice);
   async function check() {
