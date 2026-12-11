@@ -336,6 +336,20 @@ func managed_capital(acting_player: int) -> Dictionary:
     var capital := _capital_at(army.tile)
     return capital if capital.get("owner") == player else {}
 
+func owned_capitals(acting_player: int) -> Array[Dictionary]:
+    var capitals: Array[Dictionary] = []
+    if acting_player == player:
+        for faction: Dictionary in factions.values():
+            if faction.capital.owner == player:
+                capitals.append(faction.capital)
+    return capitals
+
+func army_can_move(acting_player: int, army_id: int) -> bool:
+    if acting_player != player:
+        return false
+    var army: Dictionary = factions[player].armies.get(army_id, {})
+    return not army.is_empty() and Movement.remaining(army.troops, army.movement_spent) > 0
+
 func _capital_at(tile: Vector2i) -> Dictionary:
     for faction: Dictionary in factions.values():
         if faction.capital.tile == tile:

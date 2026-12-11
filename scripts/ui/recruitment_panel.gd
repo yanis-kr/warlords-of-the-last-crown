@@ -8,6 +8,7 @@ var state
 var tile: Vector2i
 var troop_option: OptionButton
 var quantity: SpinBox
+var maximum: CheckButton
 var summary: Label
 var feedback: Label
 var to_army: Button
@@ -24,12 +25,19 @@ func _ready() -> void:
     box.add_child(troop_option)
     summary = Label.new()
     box.add_child(summary)
+    var amount_controls := HBoxContainer.new()
+    box.add_child(amount_controls)
     quantity = SpinBox.new()
     quantity.min_value = 1
     quantity.prefix = "Quantity"
     quantity.custom_minimum_size.y = 44
+    quantity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     quantity.value_changed.connect(func(_value: float) -> void: _refresh())
-    box.add_child(quantity)
+    amount_controls.add_child(quantity)
+    maximum = CheckButton.new()
+    maximum.text = "Max"
+    maximum.toggled.connect(func(_pressed: bool) -> void: _refresh())
+    amount_controls.add_child(maximum)
     var destinations := HBoxContainer.new()
     box.add_child(destinations)
     to_army = _button(destinations, "BuyArmyTroops", "Buy for Army", _buy.bind(true))
@@ -46,6 +54,7 @@ func open(game_state, capital_tile: Vector2i) -> void:
         troop_option.add_item(troop.capitalize())
         troop_option.set_item_metadata(troop_option.item_count - 1, troop)
     quantity.set_value_no_signal(1)
+    maximum.set_pressed_no_signal(false)
     feedback.text = " "
     _refresh()
     show()
@@ -71,17 +80,25 @@ func _refresh() -> void:
     quantity.set_block_signals(false)
     var count := int(quantity.value)
     var gold: int = state.factions[state.player].gold
-    summary.text = "%s\nAvailable · %d / %d\nReplenishes %d in %d days\n%d gold each · %d gold total\nTreasury · %d gold" % [
-        line.building, stock.reserve, line.cap, line.batch, stock.days_remaining, line.price, line.price * count, gold,
+    var army_limit: int = state.recruitment_limit(state.player, tile, troop, true)
+    var garrison_limit: int = state.recruitment_limit(state.player, tile, troop, false)
+    quantity.editable = not maximum.button_pressed
+    var price_detail := "%d gold each · %d gold total" % [line.price, line.price * count]
+    if maximum.button_pressed:
+        price_detail = "%d gold each · Max army %d · Max garrison %d" % [line.price, army_limit, garrison_limit]
+    summary.text = "%s\nAvailable · %d / %d\nReplenishes %d in %d days\n%s\nTreasury · %d gold" % [
+        line.building, stock.reserve, line.cap, line.batch, stock.days_remaining, price_detail, gold,
     ]
-    to_army.disabled = count > state.recruitment_limit(state.player, tile, troop, true)
-    to_garrison.disabled = count > state.recruitment_limit(state.player, tile, troop, false)
+    to_army.disabled = army_limit == 0 if maximum.button_pressed else count > army_limit
+    to_garrison.disabled = garrison_limit == 0 if maximum.button_pressed else count > garrison_limit
 
 func _buy(into_army: bool) -> void:
     if troop_option.selected < 0:
         return
     var troop: String = troop_option.get_selected_metadata()
     var count := int(quantity.value)
+    if maximum.button_pressed:
+        count = state.recruitment_limit(state.player, tile, troop, into_army)
     if state.recruit_troops(state.player, tile, troop, count, into_army):
         feedback.text = "%d troops recruited." % count
     else:

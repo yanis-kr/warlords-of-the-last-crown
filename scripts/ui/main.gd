@@ -9,6 +9,7 @@ const ArmySplitPanel = preload("res://scripts/ui/army_split_panel.gd")
 const BattleReport = preload("res://scripts/ui/battle_report.gd")
 const RecruitmentPanel = preload("res://scripts/ui/recruitment_panel.gd")
 const ConstructionPanel = preload("res://scripts/ui/construction_panel.gd")
+const KingdomOverview = preload("res://scripts/ui/kingdom_overview.gd")
 enum Formation { NONE, MERGE, SPLIT }
 const DIRECTIONS := [
     Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1),
@@ -39,6 +40,9 @@ var split_panel: ArmySplitPanel
 var battle_report: BattleReport
 var recruitment_panel: RecruitmentPanel
 var construction_panel: ConstructionPanel
+var kingdom_overview: KingdomOverview
+var kingdom_button: Button
+var kingdom_detail := false
 var formation := Formation.NONE
 var formation_cancel: Button
 var split_hero_id: int
@@ -144,8 +148,17 @@ func _ready() -> void:
     troop_button.name = "ManageTroops"
     troop_button.text = "Manage Capital"
     troop_button.custom_minimum_size.y = 44
+    troop_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     troop_button.pressed.connect(_open_troops)
-    box.add_child(troop_button)
+    var administration := HBoxContainer.new()
+    box.add_child(administration)
+    administration.add_child(troop_button)
+    kingdom_button = Button.new()
+    kingdom_button.text = "Kingdom"
+    kingdom_button.custom_minimum_size.y = 44
+    kingdom_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    kingdom_button.pressed.connect(_open_kingdom)
+    administration.add_child(kingdom_button)
     _add_handoff(layout)
     troop_panel = TroopPanel.new()
     troop_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -177,6 +190,14 @@ func _ready() -> void:
     construction_panel.finished.connect(_close_construction)
     layout.add_child(construction_panel)
     construction_panel.hide()
+    kingdom_overview = KingdomOverview.new()
+    kingdom_overview.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    kingdom_overview.finished.connect(_close_kingdom)
+    kingdom_overview.recruitment_requested.connect(_recruit_from_kingdom)
+    kingdom_overview.construction_requested.connect(_build_from_kingdom)
+    kingdom_overview.army_selected.connect(_select_from_kingdom)
+    layout.add_child(kingdom_overview)
+    kingdom_overview.hide()
     var version = Label.new()
     version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     version.text = "Version 0.1.0 · " + _build_commit()
@@ -227,7 +248,7 @@ func _open_recruitment() -> void:
 
 func _close_recruitment() -> void:
     recruitment_panel.hide()
-    troop_panel.open(state)
+    _return_from_settlement()
 
 func _open_construction() -> void:
     var capital: Dictionary = state.managed_capital(state.player)
@@ -238,7 +259,39 @@ func _open_construction() -> void:
 
 func _close_construction() -> void:
     construction_panel.hide()
-    troop_panel.open(state)
+    _return_from_settlement()
+
+func _open_kingdom() -> void:
+    _clear_selection()
+    board_and_controls.hide()
+    kingdom_overview.open(state)
+
+func _close_kingdom() -> void:
+    kingdom_overview.hide()
+    _refresh()
+    board_and_controls.show()
+
+func _recruit_from_kingdom(tile: Vector2i) -> void:
+    kingdom_detail = true
+    kingdom_overview.hide()
+    recruitment_panel.open(state, tile)
+
+func _build_from_kingdom(capital: Dictionary) -> void:
+    kingdom_detail = true
+    kingdom_overview.hide()
+    construction_panel.open(state, capital)
+
+func _return_from_settlement() -> void:
+    if kingdom_detail:
+        kingdom_detail = false
+        kingdom_overview.open(state)
+    else:
+        troop_panel.open(state)
+
+func _select_from_kingdom(army_id: int) -> void:
+    if state.select_army(state.player, army_id):
+        board.selected = true
+        _close_kingdom()
 
 func _begin_merge() -> void:
     formation = Formation.MERGE
@@ -422,6 +475,7 @@ func _refresh(hint: String = "") -> void:
     first_player_option.visible = not board.selected
     reset_button.visible = not board.selected
     troop_button.visible = not board.selected and not army.is_empty()
+    kingdom_button.visible = not board.selected
     troop_button.text = "Manage Capital" if state.can_manage_capital(state.player) else "Manage Army"
     if ordinary_move:
         for direction: Vector2i in direction_buttons:

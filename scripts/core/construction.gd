@@ -51,6 +51,13 @@ static func complete_due(capital: Dictionary, day: int) -> String:
 static func _has_building(buildings: Array, building: String) -> bool:
     return building in buildings or (building == "Town Hall" and "City Hall" in buildings)
 
+static func classification(buildings: Array) -> String:
+    if "City Hall" in buildings:
+        return "City"
+    if "Town Hall" in buildings:
+        return "Town"
+    return "Hamlet"
+
 static func _garrison_capacity(buildings: Array) -> int:
     var capacity := 20
     if "Tavern" in buildings:

@@ -43,6 +43,7 @@ func _run_tests() -> void:
     await _test_capital_capture_scene()
     await _test_recruitment_scene()
     await _test_construction_scene()
+    await _test_kingdom_overview()
     quit(1 if failures else 0)
 
 func _check_opening(game) -> void:
@@ -879,6 +880,52 @@ func _test_construction_scene() -> void:
         "Build panel starts a project and shows its scheduled completion")
     panel.done_button.pressed.emit()
     check(instance.troop_panel.visible and not panel.visible, "Done returns to the capital controls")
+    instance.free()
+
+func _test_kingdom_overview() -> void:
+    var instance = load("res://scenes/main.tscn").instantiate()
+    root.add_child(instance)
+    await process_frame
+    var game = instance.state
+    instance.kingdom_button.pressed.emit()
+    var overview = instance.kingdom_overview
+    check(overview.visible and not instance.board.is_visible_in_tree()
+        and overview.details.text.contains("Human Capital") and not overview.details.text.contains("Orc Capital"),
+        "Kingdom Overview shows only the active faction's controlled settlements")
+    var annex: Dictionary = game.factions[2].capital
+    annex.owner = 1
+    overview.open(game)
+    check(overview.targets.item_count == 2 and overview.details.text.contains("Total available · 24 Spearmen"),
+        "centralized recruitment summarizes both owned capitals")
+    overview.targets.select(1)
+    overview.action.pressed.emit()
+    var recruitment = instance.recruitment_panel
+    recruitment.maximum.button_pressed = true
+    check(recruitment.visible and recruitment.to_army.disabled and not recruitment.to_garrison.disabled
+        and recruitment.summary.text.contains("Max garrison 12"),
+        "central recruitment offers a legal maximum and disables remote army recruitment")
+    recruitment.to_garrison.pressed.emit()
+    check(annex.garrison.spearmen == 22 and annex.production.spearmen.reserve == 0
+        and game.factions[1].gold == 280,
+        "overview maximum purchase uses the same reserve and treasury command")
+    recruitment.find_child("RecruitmentDone", true, false).pressed.emit()
+    overview.tabs.current_tab = 1
+    overview.targets.select(1)
+    overview.action.pressed.emit()
+    var construction = instance.construction_panel
+    construction.building_option.select(1)
+    construction.start_button.pressed.emit()
+    check(annex.pending_construction.building == "Archery Range" and game.factions[1].gold == 80,
+        "overview can initiate construction remotely at the selected owned capital")
+    construction.done_button.pressed.emit()
+    var other_tile := Vector2i(5, 4)
+    game.add_scenario_army(1, Scenario.create_warlord_army(3, other_tile, {}))
+    overview.tabs.current_tab = 2
+    check(overview.details.text.contains("Hero 3") and not overview.details.text.contains("Hero 2"),
+        "Heroes tab lists only friendly living heroes grouped by army")
+    overview.next_army.pressed.emit()
+    check(instance.board.is_visible_in_tree() and instance.board.selected
+        and game.selected_army(1).tile == other_tile, "Next Available Army selects a friendly army on the map")
     instance.free()
 
 func _click_tile(board: Control, tile: Vector2i) -> void:
