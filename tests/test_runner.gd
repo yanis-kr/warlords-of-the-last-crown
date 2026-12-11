@@ -579,6 +579,9 @@ func _test_combat_resolver() -> void:
 func _test_field_battle() -> void:
     var target := Vector2i(5, 4)
     var game := _field_battle_fixture(42, target)
+    check(game.attack_estimate(1, target) == "Favorable"
+        and game.attack_estimate(1, Vector2i(19, 19)).is_empty(),
+        "difficulty estimates use currently scouted legal targets without revealing unknown forces")
     check(game.attack_army(2, target).is_empty() and game.attack_army(1, Vector2i(6, 4)).is_empty()
         and game.battle_count == 0, "invalid field attacks leave the battle seed and state intact")
     var result := game.attack_army(1, target)
@@ -629,12 +632,33 @@ func _test_field_battle_scene() -> void:
     await process_frame
     _click_tile(instance.board, Vector2i(4, 4))
     _click_tile(instance.board, Vector2i(5, 4))
-    check(instance.attack_button.visible and instance.state.battle_count == 0,
-        "enemy marker offers an explicit attack without starting the battle")
+    check(instance.attack_button.visible and instance.state.battle_count == 0
+        and instance.move_hint.text == "Estimated difficulty · Favorable",
+        "enemy marker offers an attack and estimate without starting the battle")
     instance.attack_button.pressed.emit()
     check(instance.move_hint.text.begins_with("Victory")
         and instance.state.selected_army(1).tile == Vector2i(5, 4),
         "confirming an attack resolves the battle and moves the visible survivor")
+    var playback = instance.battle_report
+    check(playback.visible and not instance.board.is_visible_in_tree()
+        and playback.columns[0].text.contains("Human") and playback.columns[1].text.contains("Orc"),
+        "played battle opens a report with both factions")
+    instance.find_child("EndTurn", true, false).pressed.emit()
+    check(instance.state.player == 1 and playback.speed.item_count == 4,
+        "the battle report blocks handoff and offers all four playback speeds")
+    playback._set_speed(0)
+    var cinematic: float = playback.timer.wait_time
+    playback._set_speed(1)
+    var normal: float = playback.timer.wait_time
+    playback._set_speed(2)
+    check(cinematic > normal and normal > playback.timer.wait_time,
+        "cinematic, normal and fast playback run at different rates")
+    playback._set_speed(3)
+    check(playback.round_index == playback.report.rounds.size()
+        and playback.columns[1].text.contains("Heroes · 0 of 1")
+        and instance.state.battle_count == 1,
+        "instant playback shows final losses without resolving another battle")
+    playback.done.pressed.emit()
     instance.find_child("EndTurn", true, false).pressed.emit()
     instance.ready_button.pressed.emit()
     check(instance.movement_label.text == "No field armies" and not instance.troop_button.visible,

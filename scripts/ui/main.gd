@@ -6,6 +6,7 @@ const Outcome = GameState.Battle.Outcome
 const TerrainBoard = preload("res://scripts/ui/terrain_board.gd")
 const TroopPanel = preload("res://scripts/ui/troop_panel.gd")
 const ArmySplitPanel = preload("res://scripts/ui/army_split_panel.gd")
+const BattleReport = preload("res://scripts/ui/battle_report.gd")
 enum Formation { NONE, MERGE, SPLIT }
 const DIRECTIONS := [
     Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1),
@@ -33,6 +34,7 @@ var preview_destination := Vector2i(-1, -1)
 var troop_button: Button
 var troop_panel: TroopPanel
 var split_panel: ArmySplitPanel
+var battle_report: BattleReport
 var formation := Formation.NONE
 var formation_cancel: Button
 var split_hero_id: int
@@ -154,6 +156,11 @@ func _ready() -> void:
     split_panel.canceled.connect(_cancel_split_setup)
     layout.add_child(split_panel)
     split_panel.hide()
+    battle_report = BattleReport.new()
+    battle_report.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    battle_report.finished.connect(board_and_controls.show)
+    layout.add_child(battle_report)
+    battle_report.hide()
     var version = Label.new()
     version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     version.text = "Version 0.1.0 · " + _build_commit()
@@ -241,7 +248,7 @@ func _build_commit() -> String:
     return "local build"
 
 func _end_turn() -> void:
-    if handoff.visible:
+    if handoff.visible or battle_report.visible:
         return
     state.end_turn(state.player)
     board_and_controls.hide()
@@ -280,8 +287,8 @@ func _on_tile_pressed(tile: Vector2i) -> void:
         preview_destination = Vector2i(-1, -1)
         if state.can_attack_army(state.player, tile) or state.can_attack_capital(state.player, tile):
             attack_tile = tile
-            _refresh("Attack this capital?" if state.can_attack_capital(state.player, tile)
-                else "Attack the adjacent army?")
+            var estimate: String = state.attack_estimate(state.player, tile)
+            _refresh("Estimated difficulty · %s" % estimate if not estimate.is_empty() else "Attack this target?")
             return
         var previous: int = state.movement_left(state.player)
         if board.reachable.has(tile):
@@ -327,14 +334,18 @@ func _attack_army() -> void:
         return
     if result.get("captured", false):
         _refresh("Capital captured.")
-        return
-    match result.outcome:
-        Outcome.ATTACKER_WINS:
-            _refresh("Victory · %d rounds" % result.rounds.size())
-        Outcome.DEFENDER_WINS:
-            _refresh("Defeat · %d rounds" % result.rounds.size())
-        Outcome.MUTUAL_ELIMINATION:
-            _refresh("Both armies defeated.")
+    else:
+        match result.outcome:
+            Outcome.ATTACKER_WINS:
+                _refresh("Victory · %d rounds" % result.rounds.size())
+            Outcome.DEFENDER_WINS:
+                _refresh("Defeat · %d rounds" % result.rounds.size())
+            Outcome.MUTUAL_ELIMINATION:
+                _refresh("Both armies defeated.")
+    if not result.rounds.is_empty():
+        board_and_controls.hide()
+        battle_report.open(result, state.factions[state.player].civilization,
+            state.factions[3 - state.player].civilization)
 
 func _clear_selection() -> void:
     board.selected = false

@@ -85,6 +85,17 @@ func can_attack_army(acting_player: int, tile: Vector2i) -> bool:
 func can_attack_capital(acting_player: int, tile: Vector2i) -> bool:
     return _is_hostile_capital(acting_player, tile) and _can_attack_tile(acting_player, tile)
 
+func attack_estimate(acting_player: int, tile: Vector2i) -> String:
+    if can_attack_capital(acting_player, tile):
+        var capital := _capital_at(tile)
+        var defender_id := army_id_at(capital.owner, tile)
+        var defense := _capital_defense(capital, defender_id)
+        return Battle.estimate(selected_army(player), defense.force, defense.walls)
+    if can_attack_army(acting_player, tile):
+        var defender_id := army_id_at(3 - player, tile)
+        return Battle.estimate(selected_army(player), factions[3 - player].armies[defender_id])
+    return ""
+
 func _can_attack_tile(acting_player: int, tile: Vector2i) -> bool:
     if acting_player != player or tile_visibility(player, tile) != Visibility.VISIBLE \
             or locations.get(tile, {}).get("guarded", false):
@@ -121,19 +132,15 @@ func attack_capital(acting_player: int, tile: Vector2i) -> Dictionary:
     var capital := _capital_at(tile)
     var owner: int = capital.owner
     var defender_id := army_id_at(owner, tile)
-    var defender: Dictionary = factions[owner].armies.get(defender_id, {"troops": {}, "heroes": []})
-    var combined: Dictionary = defender.troops.duplicate()
-    for troop: String in capital.garrison:
-        combined[troop] = combined.get(troop, 0) + capital.garrison[troop]
-    var walls := 5 if capital.buildings.has("City Walls") else 0
-    var result := _resolve_battle(tile, {"troops": combined, "heroes": defender.heroes}, walls)
+    var defense := _capital_defense(capital, defender_id)
+    var result := _resolve_battle(tile, defense.force, defense.walls)
     if result.is_empty():
         return {}
     var surviving_garrison := {}
     var surviving_army := {}
     for troop: String in result.defender.troops:
         var survivors: int = result.defender.troops[troop]
-        var total: int = combined[troop]
+        var total: int = defense.force.troops[troop]
         # Divide survivors proportionally, giving a tied remainder to the garrison.
         @warning_ignore("integer_division")
         var stationed: int = (2 * survivors * capital.garrison.get(troop, 0) + total) / (2 * total)
@@ -158,6 +165,16 @@ func attack_capital(acting_player: int, tile: Vector2i) -> Dictionary:
     _update_scouting(owner)
     _update_scouting(player)
     return result
+
+func _capital_defense(capital: Dictionary, defender_id: int) -> Dictionary:
+    var defender: Dictionary = factions[capital.owner].armies.get(defender_id, {"troops": {}, "heroes": []})
+    var combined: Dictionary = defender.troops.duplicate()
+    for troop: String in capital.garrison:
+        combined[troop] = combined.get(troop, 0) + capital.garrison[troop]
+    return {
+        "force": {"troops": combined, "heroes": defender.heroes},
+        "walls": 5 if capital.buildings.has("City Walls") else 0,
+    }
 
 func _resolve_battle(tile: Vector2i, defender: Dictionary, walls := 0) -> Dictionary:
     var attacker := selected_army(player)
