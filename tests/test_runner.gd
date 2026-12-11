@@ -2236,8 +2236,15 @@ func _test_computer_opponent() -> void:
     game.locations[army.tile].guarded = false
     GameState.Artifacts.receive(army.heroes[0], GameState.Artifacts.SWORD)
     GameState.Artifacts.receive(army.heroes[0], GameState.Artifacts.HELM)
+    check(ComputerOpponent.play_turn(game) and game.victory_progress(1).relics == 3
+        and game.campaign_outcome == GameState.CampaignOutcome.ONGOING,
+        "a computer collecting the last relic still needs the Ancient Forge")
+    check(game.end_turn(2), "the campaign continues after the computer has collected every relic")
+    army.tile = game.burial_tile
+    game.buried_relic_recovered = true
+    game._update_scouting(1)
     check(ComputerOpponent.play_turn(game) and game.campaign_outcome == GameState.CampaignOutcome.CROWN
-        and game.winner == 1, "a computer wins Crown by collecting the last relic under the shared rules")
+        and game.winner == 1, "a computer wins Crown by explicitly forging under the shared rules")
 
 func _test_computer_handoff_scene() -> void:
     var instance = _new_main_scene()
