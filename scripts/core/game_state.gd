@@ -932,41 +932,41 @@ func _is_hostile_settlement(faction_id: int, tile: Vector2i) -> bool:
     return not capital.is_empty() and capital.owner != faction_id
 
 func recruitment_limit(acting_player: int, tile: Vector2i, troop: String, into_army: bool) -> int:
+    return recruitment_quote(acting_player, tile, troop, into_army).get("maximum", 0)
+
+func recruitment_quote(acting_player: int, tile: Vector2i, troop: String, into_army: bool) -> Dictionary:
     if not _can_act(acting_player):
-        return 0
+        return {"restriction": "Recruitment unavailable."}
+    var army := selected_army(player)
     var site := neutral_recruitment_site(acting_player)
-    if not site.is_empty() and selected_army(player).tile == tile and site.production.has(troop):
+    if not site.is_empty() and army.tile == tile and site.production.has(troop):
         if not into_army:
-            return 0
-        var army := selected_army(player)
+            return {"restriction": "This site recruits to armies."}
         return _recruitment_capacity(troop, army.troops, leadership(army), site.production[troop].reserve,
             Production.NEUTRAL_LINES[troop].price)
-    if not Production.LINES.has(troop):
-        return 0
-    var capital := settlement_at(tile)
-    var line: Dictionary = Production.LINES[troop]
-    if capital.is_empty() or capital.owner != player or Economy.is_occupied(capital) \
-            or not capital.production.has(troop) or not capital.buildings.has(line.building):
-        return 0
-    var pool: Dictionary = capital.garrison
-    var capacity: int = capital.garrison_capacity
-    if into_army:
-        var army := selected_army(player)
-        if army.is_empty() or army.tile != tile:
-            return 0
-        pool = army.troops
-        capacity = leadership(army)
-    return _recruitment_capacity(troop, pool, capacity, capital.production[troop].reserve, line.price)
 
-func _recruitment_capacity(troop: String, pool: Dictionary, capacity: int, reserve: int, price: int) -> int:
+    var settlement := settlement_at(tile)
+    var line: Dictionary = Production.LINES.get(troop, {})
+    if settlement.get("owner") != player or line.is_empty() \
+            or not settlement.production.has(troop) or not settlement.buildings.has(line.building):
+        return {"restriction": "Recruitment unavailable."}
+    if Economy.is_occupied(settlement):
+        return {"restriction": "Recruitment paused during occupation."}
+    if into_army:
+        if army.is_empty() or army.tile != tile:
+            return {"restriction": "Bring the selected army to this settlement."}
+        return _recruitment_capacity(troop, army.troops, leadership(army), settlement.production[troop].reserve, line.price)
+    return _recruitment_capacity(troop, settlement.garrison, settlement.garrison_capacity,
+        settlement.production[troop].reserve, line.price)
+
+func _recruitment_capacity(troop: String, pool: Dictionary, capacity: int, reserve: int, price: int) -> Dictionary:
     var used := Movement.leadership_used(pool)
-    if used < 0 or used >= capacity:
-        return 0
     @warning_ignore("integer_division")
-    var space: int = (capacity - used) / Movement.TROOPS[troop].leadership
+    var space: int = maxi(0, capacity - used) / Movement.TROOPS[troop].leadership if used >= 0 else 0
     @warning_ignore("integer_division")
     var affordable: int = factions[player].gold / price
-    return mini(reserve, mini(space, affordable))
+    return {"capacity": space, "affordable": affordable, "reserve": reserve,
+        "maximum": mini(reserve, mini(space, affordable))}
 
 func recruit_troops(acting_player: int, tile: Vector2i, troop: String, quantity: int, into_army: bool) -> bool:
     if quantity <= 0 or quantity > recruitment_limit(acting_player, tile, troop, into_army):

@@ -81,6 +81,7 @@ func _run_tests() -> void:
     await _test_field_battle_scene()
     await _test_capital_capture_scene()
     await _test_recruitment_scene()
+    await _test_recruitment_capacity_warnings()
     await _test_construction_scene()
     await _test_kingdom_overview()
     await _test_kingdom_recruitment_filters()
@@ -2577,6 +2578,46 @@ func _test_recruitment_scene() -> void:
         "purchase updates the treasury, army and available reserve together")
     panel.find_child("RecruitmentDone", true, false).pressed.emit()
     check(instance.troop_panel.visible and not panel.visible, "Done returns to capital management")
+    instance.free()
+
+func _test_recruitment_capacity_warnings() -> void:
+    var instance = _new_main_scene()
+    root.add_child(instance)
+    await process_frame
+    var game: GameState = instance.state
+    var settlement: Dictionary = game.factions[1].capital
+    var army := game.selected_army(1)
+    army.troops = {"spearmen": 59}
+    settlement.garrison.spearmen = 28
+    instance.troop_button.pressed.emit()
+    instance.troop_panel.recruit_button.pressed.emit()
+    var panel = instance.recruitment_panel
+    panel.quantity.value = 3
+    check(panel.to_army.disabled and panel.to_garrison.disabled and panel.restrictions.visible
+        and panel.restrictions.text.contains("Army leadership allows 1 more.")
+        and panel.restrictions.text.contains("Garrison capacity allows 2 more."),
+        "recruitment explains army leadership and garrison capacity separately")
+    panel.to_army.pressed.emit()
+    check(game.factions[1].gold == 400 and settlement.production.spearmen.reserve == 12
+        and army.troops.spearmen == 59, "an over-capacity purchase leaves the treasury, reserve and army intact")
+    panel.quantity.value = 2
+    check(panel.to_army.disabled and not panel.to_garrison.disabled, "a legal garrison remains available")
+    panel.to_garrison.pressed.emit()
+    check(settlement.garrison.spearmen == 30 and game.factions[1].gold == 380
+        and settlement.production.spearmen.reserve == 10, "the alternative purchase uses the normal command")
+    army.tile += Vector2i.RIGHT
+    panel._refresh()
+    check(panel.restrictions.text.contains("Bring the selected army")
+        and panel.restrictions.text.contains("Garrison capacity allows 0"), "remote army and full garrison give distinct reasons")
+    settlement.occupied_this_turn = true
+    panel._refresh()
+    check(panel.restrictions.text == "Recruitment paused during occupation.",
+        "occupation replaces destination warnings with the shared restriction")
+    settlement.occupied_this_turn = false
+    settlement.garrison.spearmen = 10
+    game.factions[1].gold = 5
+    panel._refresh()
+    check(panel.restrictions.text.contains("Treasury can afford 0"), "insufficient gold gives a price restriction")
     instance.free()
 
 func _test_construction() -> void:
