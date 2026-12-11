@@ -724,7 +724,8 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
         _add_reward_choice("Resume Saved Campaign", _resume_campaign.bind(startup)).name = "ResumeCampaign"
     if not startup:
         _add_reward_choice(_save_label(), _save_from_menu).name = "SaveCampaign"
-    _add_reward_choice("New Campaign", _restart_campaign).name = "NewCampaign"
+    _add_reward_choice("New Extra Small Campaign", _restart_campaign.bind(GameState.EXTRA_SMALL)).name = "NewCampaign"
+    _add_reward_choice("New Small Campaign", _restart_campaign.bind(GameState.SMALL)).name = "NewSmallCampaign"
     if not startup:
         _add_reward_choice("Back", _close_reward)
     if not feedback.is_empty():
@@ -859,15 +860,15 @@ func _show_finished_save_feedback(message: String) -> void:
     _add_save_feedback(message)
     _lock_save_choices()
 
-func _restart_campaign() -> void:
+func _restart_campaign(next_scenario := "") -> void:
     reward_panel.hide()
-    _reset()
+    _reset(next_scenario)
     board_and_controls.show()
 
-func _reset() -> void:
+func _reset(next_scenario := "") -> void:
     if handoff.visible:
         return
-    state.reset(first_player_option.get_selected_id())
+    state.reset(first_player_option.get_selected_id(), next_scenario)
     _clear_selection()
     _refresh()
 
@@ -976,7 +977,7 @@ func _movement_result(blocked := false) -> String:
         if state.terrain.has(found):
             return "Burial site revealed at %d, %d." % [found.x + 1, found.y + 1]
         return "Map fragments: %d / %d" % [
-            state.fragment_count(state.player), GameState.Scenario.FRAGMENT_SITES.size(),
+            state.fragment_count(state.player), state.fragment_total(),
         ]
     if state.locations.has(army.tile):
         return "%s · stopped" % state.locations[army.tile].name

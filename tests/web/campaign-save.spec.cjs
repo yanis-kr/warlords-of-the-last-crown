@@ -18,10 +18,41 @@ async function waitForGame(page) {
 async function reloadSavedHandoff(page, heading) {
   await page.reload();
   await waitForGame(page);
-  const resumeButton = { x: 338, y: 184, width: 172, height: 18 };
-  await expect.poll(() => screenText(page, resumeButton)).toBeGreaterThan(160);
-  await page.mouse.click(423, 193);
+  let resumeY;
+  await expect.poll(async () => {
+    resumeY = await firstCampaignButtonCenter(page);
+    if (!resumeY) return 0;
+    return screenText(page, { x: 338, y: resumeY - 9, width: 172, height: 18 });
+  }).toBeGreaterThan(160);
+  await page.mouse.click(423, resumeY);
   await expect.poll(async () => captionDifference(await handoffHeading(page), heading)).toBeLessThan(80);
+}
+
+async function firstCampaignButtonCenter(page) {
+  // Resume is the first startup action. CenterContainer moves it as other choices are added.
+  const top = 45;
+  const strip = await page.screenshot({ clip: { x: 502, y: top, width: 1, height: 210 }, scale: "css" });
+  return page.evaluate(async ({ encoded, top }) => {
+    const image = new Image();
+    image.src = "data:image/png;base64," + encoded;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = 1;
+    canvas.height = image.height;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, 1, canvas.height).data;
+    let start = -1;
+    for (let y = 0; y < canvas.height; y++) {
+      const buttonBackground = pixels[y * 4 + 2] < 45;
+      if (buttonBackground && start < 0) start = y;
+      if (!buttonBackground && start >= 0) {
+        if (y - start >= 28 && y - start <= 44) return top + Math.floor((start + y) / 2);
+        start = -1;
+      }
+    }
+    return 0;
+  }, { encoded: strip.toString("base64"), top });
 }
 
 function handoffHeading(page) {

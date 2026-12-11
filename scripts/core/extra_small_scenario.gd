@@ -9,6 +9,7 @@ const Terrain = Movement.Terrain
 
 const MAP_SIZE := Vector2i(24, 24)
 const STARTING_HERO_CLASS := "Warlord"
+const FACTION_HERO_LIMIT := 3
 const BURIAL_TILE := Vector2i(10, 13)
 const BURIED_RELIC := Artifacts.HELM
 const GUARDED_RELICS := {Vector2i(8, 10): Artifacts.SWORD, Vector2i(15, 13): Artifacts.RING}
@@ -50,9 +51,12 @@ static func _north_terrain(tile: Vector2i) -> int:
 
 static func create_factions() -> Dictionary:
     return {
-        1: _create_faction("Human", Vector2i(4, 4), 1),
-        2: _create_faction("Orc", Vector2i(19, 19), 2),
+        1: create_faction("Human", Vector2i(4, 4), 1),
+        2: create_faction("Orc", Vector2i(19, 19), 2),
     }
+
+static func create_hamlets() -> Dictionary:
+    return {}
 
 static func crown_relics() -> Array:
     var relics := GUARDED_RELICS.values()
@@ -61,29 +65,29 @@ static func crown_relics() -> Array:
 
 static func create_locations() -> Dictionary:
     var sites := {
-        Vector2i(2, 2): _artifact(Artifacts.IRON_HELM),
-        Vector2i(21, 21): _artifact("steel_blade"),
-        Vector2i(7, 3): _artifact("guard_shield"),
-        Vector2i(16, 20): _artifact("marching_boots"),
-        Vector2i(5, 7): _artifact("scout_amulet"),
-        Vector2i(18, 16): _artifact("merchant_ring"),
-        Vector2i(8, 7): _chest("Small"),
-        Vector2i(15, 16): _chest("Small"),
-        Vector2i(3, 8): _chest("Small"),
-        Vector2i(20, 15): _chest("Small"),
-        Vector2i(12, 8): _chest("Medium"),
-        Vector2i(11, 15): _chest("Medium"),
-        Vector2i(18, 10): _chest("Medium"),
-        Vector2i(5, 13): _chest("Large"),
+        Vector2i(2, 2): artifact_site(Artifacts.IRON_HELM),
+        Vector2i(21, 21): artifact_site("steel_blade"),
+        Vector2i(7, 3): artifact_site("guard_shield"),
+        Vector2i(16, 20): artifact_site("marching_boots"),
+        Vector2i(5, 7): artifact_site("scout_amulet"),
+        Vector2i(18, 16): artifact_site("merchant_ring"),
+        Vector2i(8, 7): chest_site("Small"),
+        Vector2i(15, 16): chest_site("Small"),
+        Vector2i(3, 8): chest_site("Small"),
+        Vector2i(20, 15): chest_site("Small"),
+        Vector2i(12, 8): chest_site("Medium"),
+        Vector2i(11, 15): chest_site("Medium"),
+        Vector2i(18, 10): chest_site("Medium"),
+        Vector2i(5, 13): chest_site("Large"),
         Vector2i(9, 9): _improvement("Warrior's Academy", "leadership", 5, "+5 leadership"),
         Vector2i(14, 14): _improvement("Ranger's Lodge", "scouting", 1, "+1 scouting"),
         Vector2i(10, 3): _improvement("Library", "experience", 200, "+200 XP"),
         Vector2i(13, 20): _improvement("Fountain of Endurance", "hp", 5, "+5 hero HP"),
-        Vector2i(17, 6): _neutral_recruitment("Eagle Nest", "giant_eagles", 2, 2, Production.CYCLE_DAYS),
-        Vector2i(6, 17): _neutral_recruitment("Dragon Lair", "dragons", 1, 1, Production.DRAGON_CYCLE_DAYS),
+        Vector2i(17, 6): neutral_recruitment_site("Eagle Nest", "giant_eagles", 2, 2, Production.CYCLE_DAYS),
+        Vector2i(6, 17): neutral_recruitment_site("Dragon Lair", "dragons", 1, 1, Production.DRAGON_CYCLE_DAYS),
     }
     for tile: Vector2i in GUARDED_RELICS:
-        sites[tile] = _artifact(GUARDED_RELICS[tile], {"spearmen": 10, "archers": 8})
+        sites[tile] = artifact_site(GUARDED_RELICS[tile], {"spearmen": 10, "archers": 8})
     for tile: Vector2i in FRAGMENT_SITES:
         sites[tile] = {"name": "Map Fragment Site", "guarded": false, "fragment": true}
     var neutral_forces := {
@@ -105,11 +109,11 @@ static func create_locations() -> Dictionary:
             sites[position] = encounter
     return sites
 
-static func _artifact(artifact_id: String, guards := {}) -> Dictionary:
+static func artifact_site(artifact_id: String, guards := {}) -> Dictionary:
     return {"name": Artifacts.ITEMS[artifact_id].name, "artifact": artifact_id,
         "guarded": not guards.is_empty(), "guardians": guards}
 
-static func _neutral_recruitment(display_name: String, troop: String, guards: int,
+static func neutral_recruitment_site(display_name: String, troop: String, guards: int,
         initial_stock: int, cycle_days: int) -> Dictionary:
     return {"name": display_name, "guarded": true, "guardians": {troop: guards},
         "production": {troop: {"reserve": initial_stock, "days_remaining": cycle_days}},
@@ -119,7 +123,7 @@ static func _improvement(display_name: String, attribute: String, bonus: int, de
     return {"name": display_name, "guarded": false,
         "improvement": {"attribute": attribute, "bonus": bonus, "description": description}}
 
-static func _chest(quality: String) -> Dictionary:
+static func chest_site(quality: String) -> Dictionary:
     return {"name": "%s Treasure Chest" % quality, "guarded": false,
         "chest": CHEST_REWARDS[quality]}
 
@@ -131,7 +135,7 @@ static func create_warlord_army(hero_id: int, tile: Vector2i, troops: Dictionary
         "movement_spent": Vector2i(0, 1),
     }
 
-static func _create_faction(civilization: String, capital_tile: Vector2i, hero_id: int) -> Dictionary:
+static func create_faction(civilization: String, capital_tile: Vector2i, hero_id: int) -> Dictionary:
     var capital := Settlement.create(capital_tile, civilization, hero_id, {"spearmen": 10})
     capital.buildings = ["Tavern", "Barracks"]
     capital.garrison_capacity = 30
