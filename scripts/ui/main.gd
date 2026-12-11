@@ -602,7 +602,11 @@ func _open_artifacts() -> void:
 
 func _close_artifacts() -> void:
     artifact_panel.hide()
-    troop_panel.open(state)
+    if state.campaign_outcome == GameState.CampaignOutcome.ONGOING:
+        troop_panel.open(state)
+    else:
+        board_and_controls.show()
+        _refresh()
 
 func _open_tavern() -> void:
     var capital: Dictionary = state.managed_settlement(state.player)
@@ -757,7 +761,7 @@ func _accept_handoff() -> void:
         GameState.ExcavationResult.INTERRUPTED:
             hint = "An excavation was interrupted."
         GameState.ExcavationResult.RECOVERED:
-            hint = "Crown Relic recovered."
+            hint = "Crown Relic recovered. Ancient Forge uncovered."
     _refresh(hint)
     board_and_controls.show()
 
@@ -1188,5 +1192,8 @@ func _refresh(hint: String = "") -> void:
         hint = "Tap an adjacent friendly army." if formation == Formation.MERGE else "Tap a free adjacent tile."
     elif hint.is_empty() and not army.is_empty():
         hint = "Tap a tile or use the dial." if board.selected else "Tap your Warlord to select."
+    var forge: Vector2i = state.known_forge_tile(state.player)
+    if hint.is_empty() and army.get("tile") == forge:
+        hint = "Ancient Forge · Bring all Crown Relics here on one hero."
     move_hint.text = hint
     board.queue_redraw()

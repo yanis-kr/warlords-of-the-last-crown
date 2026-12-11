@@ -97,6 +97,12 @@ func _draw() -> void:
         var offset := Vector2.ONE * cell_size * 0.36
         draw_rect(Rect2(_tile_center(burial, origin, cell_size) - offset, offset * 2.0),
             Color("efd675"), false, 2.0)
+    var forge: Vector2i = state.known_forge_tile(state.player)
+    if state.terrain.has(forge):
+        var center := _tile_center(forge, origin, cell_size)
+        var visible_now: bool = state.tile_visibility(state.player, forge) == Visibility.VISIBLE
+        var color := Color("ffb85f") if visible_now else Color("9c744b")
+        draw_circle(center, cell_size * 0.43, color, false, 2.0, true)
     if not preview.is_empty():
         _draw_route(origin, cell_size)
     for settlement: Dictionary in state.settlements():
