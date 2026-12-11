@@ -1,0 +1,170 @@
+extends CenterContainer
+
+signal recruitment_requested(tile: Vector2i)
+signal construction_requested(capital: Dictionary)
+signal army_selected(army_id: int)
+signal finished
+
+const Construction = preload("res://scripts/core/construction.gd")
+const Movement = preload("res://scripts/core/movement.gd")
+const Production = preload("res://scripts/core/production.gd")
+
+enum Tab { RECRUITMENT, SETTLEMENTS, HEROES }
+
+var state
+var tabs: TabBar
+var heading: Label
+var details: Label
+var targets: OptionButton
+var action: Button
+var next_army: Button
+var done: Button
+
+func _ready() -> void:
+    var box := VBoxContainer.new()
+    box.custom_minimum_size.x = 440
+    box.add_theme_constant_override("separation", 8)
+    add_child(box)
+    heading = Label.new()
+    box.add_child(heading)
+    tabs = TabBar.new()
+    for title in ["Recruitment", "Settlements", "Heroes"]:
+        tabs.add_tab(title)
+    box.add_child(tabs)
+    var scroll := ScrollContainer.new()
+    scroll.custom_minimum_size.y = 165
+    scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    box.add_child(scroll)
+    details = Label.new()
+    details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    scroll.add_child(details)
+    targets = OptionButton.new()
+    targets.custom_minimum_size.y = 44
+    box.add_child(targets)
+    var actions := HBoxContainer.new()
+    box.add_child(actions)
+    action = _button(actions, "Recruit", _perform_action)
+    next_army = _button(actions, "Next Available Army", _next_available)
+    done = _button(actions, "Done", func() -> void: finished.emit())
+    tabs.tab_changed.connect(func(_tab: int) -> void: _refresh())
+
+func open(game_state) -> void:
+    state = game_state
+    _refresh()
+    show()
+
+func _button(parent: Container, label: String, callback: Callable) -> Button:
+    var button := Button.new()
+    button.text = label
+    button.custom_minimum_size.y = 44
+    button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    button.pressed.connect(callback)
+    parent.add_child(button)
+    return button
+
+func _refresh() -> void:
+    if state == null:
+        return
+    var capitals: Array = state.owned_capitals(state.player)
+    var faction: Dictionary = state.factions[state.player]
+    var army_count := 0
+    for army: Dictionary in faction.armies.values():
+        army_count += army.heroes.size()
+    heading.text = "%s · %d gold · %d %s · %d / %d heroes" % [
+        faction.civilization, faction.gold, capitals.size(), "settlement" if capitals.size() == 1 else "settlements",
+        army_count, state.MAX_HEROES,
+    ]
+    targets.clear()
+    if tabs.current_tab == Tab.HEROES:
+        _show_heroes(faction.armies)
+    else:
+        _show_capitals(capitals)
+    action.disabled = targets.item_count == 0
+    targets.visible = not action.disabled
+    next_army.visible = tabs.current_tab == Tab.HEROES
+
+func _show_capitals(capitals: Array) -> void:
+    var lines := PackedStringArray()
+    var totals := {}
+    action.text = "Recruit" if tabs.current_tab == Tab.RECRUITMENT else "Build"
+    for capital: Dictionary in capitals:
+        var name := "%s Capital" % capital.civilization
+        targets.add_item(name)
+        targets.set_item_metadata(targets.item_count - 1, capital)
+        var occupation := " · Occupied" if capital.occupation_turns > 0 else ""
+        lines.append("%s · %s%s" % [name, Construction.classification(capital.buildings), occupation])
+        var army_id: int = state.army_id_at(state.player, capital.tile)
+        var visiting := 0
+        if army_id != 0:
+            visiting = state.factions[state.player].armies[army_id].heroes.size()
+        lines.append("Garrison · %d / %d leadership · %d visiting %s" % [
+            Movement.leadership_used(capital.garrison), capital.garrison_capacity, visiting,
+            "hero" if visiting == 1 else "heroes",
+        ])
+        if tabs.current_tab == Tab.RECRUITMENT:
+            if capital.production.is_empty():
+                lines.append("No recruitment buildings")
+            for troop: String in capital.production:
+                var stock: Dictionary = capital.production[troop]
+                totals[troop] = totals.get(troop, 0) + stock.reserve
+                lines.append("%s · %d / %d available · %d days" % [
+                    troop.capitalize(), stock.reserve, Production.LINES[troop].cap, stock.days_remaining,
+                ])
+        else:
+            lines.append(", ".join(capital.buildings))
+            if capital.has("pending_construction"):
+                lines.append("%s completes on Day %d" % [
+                    capital.pending_construction.building, capital.pending_construction.completes_day,
+                ])
+            else:
+                lines.append("No construction underway")
+        lines.append("")
+    if not totals.is_empty():
+        var available := PackedStringArray()
+        for troop: String in totals:
+            available.append("%d %s" % [totals[troop], troop.capitalize()])
+        lines.append("Total available · %s" % ", ".join(available))
+    details.text = "No controlled settlements" if lines.is_empty() else "\n".join(lines)
+
+func _show_heroes(armies: Dictionary) -> void:
+    var lines := PackedStringArray()
+    action.text = "Select Army"
+    var mobile := false
+    for army_id: int in armies:
+        var army: Dictionary = armies[army_id]
+        targets.add_item("Army %d" % army_id, army_id)
+        if army == state.selected_army(state.player):
+            targets.select(targets.item_count - 1)
+        var remaining := Movement.remaining(army.troops, army.movement_spent)
+        var tile: Vector2i = army.tile
+        lines.append("Army %d · Tile %d, %d · %s MP · %d / %d leadership" % [
+            army_id, tile.x + 1, tile.y + 1, remaining / float(Movement.UNITS_PER_POINT),
+            Movement.leadership_used(army.troops), state.leadership(army),
+        ])
+        for hero: Dictionary in army.heroes:
+            lines.append("%s · Hero %d · Level %d" % [hero.class, hero.id, hero.level])
+        lines.append("")
+        mobile = mobile or state.army_can_move(state.player, army_id)
+    next_army.disabled = not mobile
+    details.text = "No living heroes" if lines.is_empty() else "\n".join(lines)
+
+func _perform_action() -> void:
+    if targets.selected < 0:
+        return
+    if tabs.current_tab == Tab.HEROES:
+        army_selected.emit(targets.get_selected_id())
+        return
+    var capital: Dictionary = targets.get_selected_metadata()
+    if tabs.current_tab == Tab.RECRUITMENT:
+        recruitment_requested.emit(capital.tile)
+    else:
+        construction_requested.emit(capital)
+
+func _next_available() -> void:
+    for offset in range(1, targets.item_count + 1):
+        var index := (targets.selected + offset) % targets.item_count
+        var army_id := targets.get_item_id(index)
+        if state.army_can_move(state.player, army_id):
+            army_selected.emit(army_id)
+            return
