@@ -649,7 +649,7 @@ func _finish_formation(tile: Vector2i) -> void:
 
 func _build_commit() -> String:
     if FileAccess.file_exists("res://build_commit.txt"):
-        return FileAccess.get_file_as_string("res://build_commit.txt").strip_edges()
+        return FileAccess.get_file_as_string("res://build_commit.txt").strip_edges().substr(0, 12)
     return "local build"
 
 func _end_turn() -> void:
