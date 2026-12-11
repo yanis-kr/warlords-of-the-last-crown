@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Production = preload("res://scripts/core/production.gd")
+const Economy = preload("res://scripts/core/economy.gd")
 
 const BUILDINGS := {
     "Barracks": {"cost": 150, "days": 1, "requires": []},
@@ -18,7 +19,7 @@ const BUILDINGS := {
 static func restriction(capital: Dictionary, building: String, gold: int) -> String:
     if not BUILDINGS.has(building):
         return "Building unavailable."
-    if capital.occupation_turns > 0:
+    if Economy.is_occupied(capital):
         return "Construction paused during occupation."
     if _has_building(capital.buildings, building):
         return "Already built."
@@ -34,7 +35,7 @@ static func restriction(capital: Dictionary, building: String, gold: int) -> Str
 
 static func complete_due(capital: Dictionary, day: int) -> String:
     var pending: Dictionary = capital.get("pending_construction", {})
-    if pending.is_empty() or pending.completes_day > day or capital.occupation_turns > 0:
+    if pending.is_empty() or pending.completes_day > day or Economy.is_occupied(capital):
         return ""
     var building: String = pending.building
     capital.erase("pending_construction")
