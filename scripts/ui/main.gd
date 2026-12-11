@@ -32,6 +32,7 @@ var direction_buttons: Dictionary
 var reset_button: Button
 var follow_button: Button
 var attack_button: Button
+var join_button: Button
 var excavate_button: Button
 var excavator: OptionButton
 var excavation_panel: CenterContainer
@@ -133,7 +134,15 @@ func _ready() -> void:
     attack_button.text = "Attack"
     attack_button.custom_minimum_size.y = 44
     attack_button.pressed.connect(_attack_army)
-    box.add_child(attack_button)
+    var encounter_actions := HBoxContainer.new()
+    box.add_child(encounter_actions)
+    attack_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    encounter_actions.add_child(attack_button)
+    join_button = Button.new()
+    join_button.custom_minimum_size.y = 44
+    join_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    join_button.pressed.connect(_join_neutrals)
+    encounter_actions.add_child(join_button)
     chest_button = Button.new()
     chest_button.text = "Open Treasure Chest"
     chest_button.custom_minimum_size.y = 44
@@ -615,6 +624,12 @@ func _follow_preview() -> void:
     preview_destination = Vector2i(-1, -1)
     _after_movement(_movement_result(previous, reached != today_stop))
 
+func _join_neutrals() -> void:
+    if handoff.visible or not state.accept_neutral_offer(state.player, attack_tile):
+        return
+    _clear_selection()
+    _refresh("Neutral troops joined your army.")
+
 func _attack_army() -> void:
     if handoff.visible:
         return
@@ -706,7 +721,22 @@ func _refresh(hint: String = "") -> void:
     var siege: bool = state.can_attack_capital(state.player, attack_tile)
     var neutral: bool = state.can_attack_neutral(state.player, attack_tile)
     attack_button.visible = ordinary_move and (siege or neutral or state.can_attack_army(state.player, attack_tile))
-    attack_button.text = "Attack Capital" if siege else ("Attack Neutral Army" if neutral else "Attack")
+    var offer: Dictionary = state.neutral_offer(state.player, attack_tile) if ordinary_move else {}
+    join_button.visible = not offer.is_empty()
+    if join_button.visible:
+        var recruits := PackedStringArray()
+        for troop: String in offer.joining:
+            recruits.append("%d %s" % [offer.joining[troop], troop.capitalize()])
+        hint = "Offered troops: %s" % ", ".join(recruits)
+        join_button.disabled = not offer.restriction.is_empty()
+        if join_button.disabled:
+            join_button.text = offer.restriction
+        else:
+            join_button.text = "Join Free" if offer.price == 0 else "Join for %d gold" % offer.price
+    if siege:
+        attack_button.text = "Attack Capital"
+    else:
+        attack_button.text = "Attack Neutral Army" if neutral and offer.is_empty() else "Attack"
     if follow_button.visible:
         var stops: Array = board.preview.stops
         hint = "Route to Day %d · %d stops" % [stops.back().day, stops.size()]

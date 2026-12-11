@@ -39,6 +39,7 @@ func _run_tests() -> void:
     _test_neutral_encounters()
     _test_neutral_recruitment(1)
     _test_neutral_recruitment(2)
+    _test_neutral_offers()
     _test_capital_transfers()
     _test_disbanding()
     _test_multiple_armies()
@@ -65,6 +66,7 @@ func _run_tests() -> void:
     await _test_improvement_scene()
     await _test_neutral_battle_scene()
     await _test_neutral_recruitment_scene()
+    await _test_neutral_offer_scene()
     quit(1 if failures else 0)
 
 func _check_opening(game) -> void:
@@ -819,6 +821,70 @@ func _test_neutral_recruitment_scene() -> void:
         and panel.to_army.disabled, "Max buys the shared stock and disables further recruitment")
     panel.finished.emit()
     check(instance.board_and_controls.visible and not panel.visible, "exiting neutral recruitment returns to the map")
+    instance.queue_free()
+    await process_frame
+
+func _test_neutral_offers() -> void:
+    var game := GameState.new()
+    var free := Vector2i(11, 3)
+    var paid := Vector2i(20, 5)
+    var army := game.selected_army(1)
+    army.tile = free + Vector2i.DOWN
+    game._update_scouting(1)
+    check(game.neutral_offer(1, free).price == 0 and game.neutral_offer(2, free).is_empty()
+        and not game.move_direction(1, Vector2i.UP),
+        "an adjacent active army sees the free offer and cannot walk through it")
+    check(game.accept_neutral_offer(1, free) and army.tile == free and army.troops.spearmen == 16
+        and game.factions[1].gold == 400 and game.battle_count == 0
+        and army.movement_spent != Vector2i(0, 1) and not game.locations.has(free),
+        "accepting the free offer claims its troops once and spends only approach movement")
+    check(not game.accept_neutral_offer(1, free), "a consumed offer cannot be claimed again")
+    army.tile = paid + Vector2i.LEFT
+    game._update_scouting(1)
+    var offer := game.neutral_offer(1, paid)
+    check(offer.price == 165 and offer.restriction.is_empty(), "the paid offer quotes all recruits at settlement prices")
+    army.troops = {"spearmen": 60}
+    check(not game.accept_neutral_offer(1, paid) and game.neutral_offer(1, paid).restriction == "Not enough leadership",
+        "there are no partial recruits when the army cannot fit the entire offer")
+    army.troops.clear()
+    game.factions[1].gold = 164
+    check(not game.accept_neutral_offer(1, paid) and game.neutral_offer(1, paid).restriction == "Not enough gold"
+        and game.factions[1].gold == 164 and army.tile != paid, "an unaffordable offer leaves army and gold intact")
+    army.tile = game.factions[1].capital.tile
+    var orc := game.selected_army(2)
+    orc.tile = paid + Vector2i.RIGHT
+    game._update_scouting(2)
+    game.end_turn(1)
+    check(game.neutral_offer(2, paid).price == 165 and game.accept_neutral_offer(2, paid)
+        and game.factions[2].gold == 235 and orc.troops == {"spearmen": 12, "archers": 13},
+        "leaving the offer available lets the rival faction accept it at the same price")
+    var nest := Vector2i(17, 6)
+    orc.tile = nest + Vector2i.UP
+    game._update_scouting(2)
+    check(game.can_attack_neutral(2, nest) and game.neutral_offer(2, nest).is_empty(),
+        "rare creature guardians never offer to join")
+
+func _test_neutral_offer_scene() -> void:
+    var instance = load("res://scenes/main.tscn").instantiate()
+    root.add_child(instance)
+    await process_frame
+    var tile := Vector2i(20, 5)
+    var army: Dictionary = instance.state.selected_army(1)
+    army.tile = tile + Vector2i.LEFT
+    instance.state._update_scouting(1)
+    instance._on_tile_pressed(army.tile)
+    instance._on_tile_pressed(tile)
+    check(instance.attack_button.visible and instance.join_button.visible
+        and instance.join_button.text == "Join for 165 gold"
+        and instance.move_hint.text.contains("4 Spearmen, 5 Archers"), "the map offers paid recruitment and battle as separate choices")
+    instance._on_tile_pressed(army.tile)
+    check(not instance.join_button.visible and instance.state.locations.has(tile), "the player can leave the offer unaccepted")
+    instance._on_tile_pressed(army.tile)
+    instance._on_tile_pressed(tile)
+    instance.join_button.pressed.emit()
+    check(not instance.join_button.visible and not instance.attack_button.visible
+        and not instance.battle_report.visible and army.tile == tile
+        and instance.state.factions[1].gold == 235, "accepting the offer from the map recruits without opening combat")
     instance.queue_free()
     await process_frame
 

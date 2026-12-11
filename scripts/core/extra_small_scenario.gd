@@ -79,8 +79,13 @@ static func create_locations() -> Dictionary:
     for tile: Vector2i in neutral_forces:
         var mirrored := MAP_SIZE - Vector2i.ONE - tile
         for position: Vector2i in [tile, mirrored]:
-            sites[position] = {"name": "Neutral Army", "guarded": true, "neutral_encounter": true,
+            var encounter := {"name": "Neutral Army", "guarded": true, "neutral_encounter": true,
                 "guardians": neutral_forces[tile].duplicate()}
+            if tile == Vector2i(11, 3):
+                encounter.join_offer = "free"
+            elif tile == Vector2i(20, 5):
+                encounter.join_offer = "paid"
+            sites[position] = encounter
     return sites
 
 static func _neutral_recruitment(display_name: String, troop: String, guards: int,
