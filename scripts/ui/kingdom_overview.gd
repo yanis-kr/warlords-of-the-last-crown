@@ -163,7 +163,9 @@ func _show_heroes(armies: Dictionary) -> void:
             Movement.leadership_used(army.troops), state.leadership(army),
         ])
         for hero: Dictionary in army.heroes:
-            lines.append("%s · %s · Level %d · Hero %d" % [hero.name, hero.class, hero.level, hero.id])
+            lines.append("%s · %s · Level %d · Hero %d · %d XP" % [
+                hero.name, hero.class, hero.level, hero.id, hero.get("experience", 0),
+            ])
         lines.append("")
         mobile = mobile or state.army_can_move(state.player, army_id)
     next_army.disabled = not mobile

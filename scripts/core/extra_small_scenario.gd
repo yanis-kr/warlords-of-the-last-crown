@@ -7,6 +7,11 @@ const Terrain = Movement.Terrain
 
 const MAP_SIZE := Vector2i(24, 24)
 const STARTING_HERO_CLASS := "Warlord"
+const CHEST_REWARDS := {
+    "Small": {"gold": 150, "experience": 100},
+    "Medium": {"gold": 250, "experience": 200},
+    "Large": {"gold": 350, "experience": 300},
+}
 
 static func create_terrain() -> Dictionary:
     var terrain := {}
@@ -45,9 +50,19 @@ static func create_factions() -> Dictionary:
 
 static func create_locations() -> Dictionary:
     return {
-        Vector2i(8, 7): {"name": "Treasure Chest", "guarded": false},
-        Vector2i(15, 16): {"name": "Treasure Chest", "guarded": false},
+        Vector2i(8, 7): _chest("Small"),
+        Vector2i(15, 16): _chest("Small"),
+        Vector2i(3, 8): _chest("Small"),
+        Vector2i(20, 15): _chest("Small"),
+        Vector2i(12, 8): _chest("Medium"),
+        Vector2i(11, 15): _chest("Medium"),
+        Vector2i(18, 10): _chest("Medium"),
+        Vector2i(5, 13): _chest("Large"),
     }
+
+static func _chest(quality: String) -> Dictionary:
+    return {"name": "%s Treasure Chest" % quality, "guarded": false,
+        "chest": CHEST_REWARDS[quality]}
 
 static func create_warlord_army(hero_id: int, tile: Vector2i, troops: Dictionary) -> Dictionary:
     return {

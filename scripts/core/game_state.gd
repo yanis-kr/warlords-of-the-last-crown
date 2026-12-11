@@ -11,6 +11,7 @@ const Tavern = preload("res://scripts/core/tavern.gd")
 const TileAccess = Movement.TileAccess
 
 enum Visibility { UNEXPLORED, EXPLORED, VISIBLE }
+enum ChestReward { GOLD, EXPERIENCE }
 
 const MAX_HEROES := 3
 
@@ -623,6 +624,37 @@ func _remove_troops(troops: Dictionary, troop: String, quantity: int) -> void:
         troops.erase(troop)
     else:
         troops[troop] = remaining
+
+func chest_rewards(acting_player: int) -> Dictionary:
+    if acting_player != player:
+        return {}
+    var army := selected_army(player)
+    if army.is_empty():
+        return {}
+    var site: Dictionary = locations.get(army.tile, {})
+    if site.get("guarded", false):
+        return {}
+    return site.get("chest", {}).duplicate()
+
+func claim_chest(acting_player: int, reward: ChestReward, hero_id: int = 0) -> bool:
+    var rewards := chest_rewards(acting_player)
+    if rewards.is_empty():
+        return false
+    var army := selected_army(player)
+    match reward:
+        ChestReward.GOLD:
+            factions[player].gold += rewards.gold
+        ChestReward.EXPERIENCE:
+            var index: int = army.heroes.find_custom(
+                func(hero: Dictionary) -> bool: return hero.id == hero_id)
+            if index == -1:
+                return false
+            var hero: Dictionary = army.heroes[index]
+            hero.experience = hero.get("experience", 0) + rewards.experience
+        _:
+            return false
+    locations.erase(army.tile)
+    return true
 
 func reachable_tiles(acting_player: int) -> Dictionary:
     if acting_player != player:
