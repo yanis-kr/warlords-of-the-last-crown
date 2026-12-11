@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Economy = preload("res://scripts/core/economy.gd")
+
 const CYCLE_DAYS := 5
 const LINES := {
     "spearmen": {"building": "Barracks", "price": 10, "batch": 16, "cap": 32},
@@ -10,7 +12,7 @@ const LINES := {
 }
 
 static func advance(capital: Dictionary, newly_completed := "") -> void:
-    if capital.occupation_turns > 0:
+    if Economy.is_occupied(capital):
         return
     for troop: String in capital.production:
         var line: Dictionary = LINES[troop]

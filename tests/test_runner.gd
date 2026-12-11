@@ -37,6 +37,7 @@ func _run_tests() -> void:
     _test_capital_capture()
     _test_recruitment_and_production()
     _test_construction()
+    _test_daily_income_and_occupation()
     await _test_main_scene()
     await _test_formation_scene()
     await _test_field_battle_scene()
@@ -837,7 +838,7 @@ func _test_construction() -> void:
     check(home.buildings.has("Archery Range") and home.production.archers == {"reserve": 8, "days_remaining": 5}
         and home.production.spearmen == {"reserve": 12, "days_remaining": 4},
         "completion awards the full batch without ticking its new countdown")
-    check(game.recruit_troops(1, tile, "archers", 8, true) and faction.gold == 0
+    check(game.recruit_troops(1, tile, "archers", 8, true) and faction.gold == 200
         and home.production.archers == {"reserve": 0, "days_remaining": 5},
         "newly completed range permits purchase immediately")
     _advance_to_day(game, 7)
@@ -890,7 +891,8 @@ func _test_kingdom_overview() -> void:
     instance.kingdom_button.pressed.emit()
     var overview = instance.kingdom_overview
     check(overview.visible and not instance.board.is_visible_in_tree()
-        and overview.details.text.contains("Human Capital") and not overview.details.text.contains("Orc Capital"),
+        and overview.details.text.contains("Human Capital") and not overview.details.text.contains("Orc Capital")
+        and overview.heading.text.contains("200 gold/day"),
         "Kingdom Overview shows only the active faction's controlled settlements")
     var annex: Dictionary = game.factions[2].capital
     annex.owner = 1
@@ -927,6 +929,76 @@ func _test_kingdom_overview() -> void:
     check(instance.board.is_visible_in_tree() and instance.board.selected
         and game.selected_army(1).tile == other_tile, "Next Available Army selects a friendly army on the map")
     instance.free()
+
+func _test_daily_income_and_occupation() -> void:
+    for first in [1, 2]:
+        var other: int = 3 - first
+        var game = GameState.new(first)
+        game.end_turn(first)
+        check(game.factions[first].gold == 400 and game.factions[other].gold == 400,
+            "neither faction earns recurring income on Day 1 for starter %d" % first)
+        game.end_turn(other)
+        check(game.factions[first].gold == 600 and game.factions[other].gold == 400,
+            "Day 2 first income belongs to the faction beginning its turn")
+        game.end_turn(first)
+        check(game.factions[first].gold == 600 and game.factions[other].gold == 600,
+            "both factions are paid once in each later round")
+
+    var game = GameState.new()
+    var home: Dictionary = game.factions[1].capital
+    check(game.start_construction(1, home.tile, "Market"), "market can be funded on Day 1")
+    _advance_to_day(game, 3)
+    check(game.factions[1].gold == 450 and game.daily_income(1) == 250,
+        "a completed market contributes to income on its first operational turn")
+    home.buildings = ["Market", "City Hall"]
+    var batch_cost := 0
+    for line: Dictionary in GameState.Production.LINES.values():
+        batch_cost += line.price * line.batch
+    check(GameState.Economy.settlement_income(home) == 275
+        and GameState.Economy.settlement_income(home) * 5 == batch_cost,
+        "developed city income covers one full production cycle without the faction subsidy")
+
+    game = GameState.new()
+    var annex: Dictionary = game.factions[2].capital
+    annex.tile = Vector2i(5, 4)
+    annex.garrison.clear()
+    annex.production.spearmen.days_remaining = 2
+    var siege := game.attack_capital(1, annex.tile)
+    check(siege.captured and GameState.Economy.is_occupied(annex) and game.daily_income(1) == 200,
+        "capture restricts the new settlement immediately")
+    _advance_to_day(game, 2)
+    check(game.factions[1].gold == 600 and annex.production.spearmen == {"reserve": 0, "days_remaining": 2}
+        and not game.start_construction(1, annex.tile, "Archery Range"),
+        "first owner turn skips the occupied settlement's income, production, and actions")
+    _advance_to_day(game, 3)
+    check(game.factions[1].gold == 875 and game.factions[2].gold == 400
+        and annex.production.spearmen == {"reserve": 0, "days_remaining": 1},
+        "second owner turn resumes normally without back pay and the landless faction earns no subsidy")
+    _advance_to_day(game, 4)
+    check(annex.production.spearmen == {"reserve": 16, "days_remaining": 5},
+        "captured Barracks produces only when its preserved countdown ends")
+
+    game = GameState.new()
+    annex = game.factions[2].capital
+    annex.tile = Vector2i(5, 4)
+    annex.garrison.clear()
+    annex.production.spearmen.days_remaining = 2
+    game.attack_capital(1, annex.tile)
+    game.move_direction(1, Vector2i.LEFT)
+    game.selected_army(2).tile = Vector2i(6, 4)
+    game._update_scouting(2)
+    game.end_turn(1)
+    var recapture := game.attack_capital(2, annex.tile)
+    check(recapture.captured and annex.owner == 2 and annex.production.spearmen.reserve == 0,
+        "recapture restarts occupation without generating a reserve")
+    _advance_to_day(game, 2)
+    game.end_turn(1)
+    check(game.factions[2].gold == 400 and annex.production.spearmen.days_remaining == 2,
+        "recaptured capital skips its next owner's faction turn")
+    _advance_to_day(game, 3)
+    game.end_turn(1)
+    check(game.factions[2].gold == 600 and annex.production.spearmen.days_remaining == 1,
+        "recaptured capital resumes ordinary income and countdown after occupation")
 
 func _click_tile(board: Control, tile: Vector2i) -> void:
     var cell_size: float = board._cell_size()

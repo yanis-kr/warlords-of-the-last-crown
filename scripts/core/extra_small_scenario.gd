@@ -67,6 +67,7 @@ static func _create_faction(civilization: String, capital_tile: Vector2i, hero_i
             "owner": hero_id,
             "civilization": civilization,
             "occupation_turns": 0,
+            "occupied_this_turn": false,
             "buildings": ["Tavern", "Barracks"],
             "garrison": {"spearmen": 10},
             "garrison_capacity": 30,

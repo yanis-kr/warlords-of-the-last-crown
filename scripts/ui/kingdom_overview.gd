@@ -7,6 +7,7 @@ signal finished
 
 const Construction = preload("res://scripts/core/construction.gd")
 const Movement = preload("res://scripts/core/movement.gd")
+const Economy = preload("res://scripts/core/economy.gd")
 const Production = preload("res://scripts/core/production.gd")
 
 enum Tab { RECRUITMENT, SETTLEMENTS, HEROES }
@@ -71,9 +72,9 @@ func _refresh() -> void:
     var army_count := 0
     for army: Dictionary in faction.armies.values():
         army_count += army.heroes.size()
-    heading.text = "%s · %d gold · %d %s · %d / %d heroes" % [
-        faction.civilization, faction.gold, capitals.size(), "settlement" if capitals.size() == 1 else "settlements",
-        army_count, state.MAX_HEROES,
+    heading.text = "%s · %d gold · %d gold/day\n%d %s · %d / %d heroes" % [
+        faction.civilization, faction.gold, state.daily_income(state.player), capitals.size(),
+        "settlement" if capitals.size() == 1 else "settlements", army_count, state.MAX_HEROES,
     ]
     targets.clear()
     if tabs.current_tab == Tab.HEROES:
@@ -92,7 +93,7 @@ func _show_capitals(capitals: Array) -> void:
         var name := "%s Capital" % capital.civilization
         targets.add_item(name)
         targets.set_item_metadata(targets.item_count - 1, capital)
-        var occupation := " · Occupied" if capital.occupation_turns > 0 else ""
+        var occupation := " · Occupied" if Economy.is_occupied(capital) else ""
         lines.append("%s · %s%s" % [name, Construction.classification(capital.buildings), occupation])
         var army_id: int = state.army_id_at(state.player, capital.tile)
         var visiting := 0
@@ -112,6 +113,7 @@ func _show_capitals(capitals: Array) -> void:
                     troop.capitalize(), stock.reserve, Production.LINES[troop].cap, stock.days_remaining,
                 ])
         else:
+            lines.append("Income · %d gold/day" % Economy.settlement_income(capital))
             lines.append(", ".join(capital.buildings))
             if capital.has("pending_construction"):
                 lines.append("%s completes on Day %d" % [

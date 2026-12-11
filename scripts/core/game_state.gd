@@ -5,6 +5,7 @@ const Movement = preload("res://scripts/core/movement.gd")
 const Battle = preload("res://scripts/core/battle.gd")
 const Production = preload("res://scripts/core/production.gd")
 const Construction = preload("res://scripts/core/construction.gd")
+const Economy = preload("res://scripts/core/economy.gd")
 const TileAccess = Movement.TileAccess
 
 enum Visibility { UNEXPLORED, EXPLORED, VISIBLE }
@@ -36,15 +37,26 @@ func end_turn(acting_player: int) -> bool:
     player = 3 - player
     if player == _first_player:
         day += 1
+    var capitals := owned_capitals(player)
+    if day > 1:
+        _start_turn_economy(capitals)
     for army: Dictionary in factions[player].armies.values():
         army.movement_spent = Vector2i(0, 1)
-    for faction: Dictionary in factions.values():
-        if faction.capital.owner == player:
-            faction.capital.garrison_fatigue.clear()
-            if day > 1:
-                var newly_completed := Construction.complete_due(faction.capital, day)
-                Production.advance(faction.capital, newly_completed)
+    for capital in capitals:
+        capital.garrison_fatigue.clear()
     return true
+
+func _start_turn_economy(capitals: Array[Dictionary]) -> void:
+    var newly_completed := {}
+    for capital in capitals:
+        Economy.begin_turn(capital)
+        newly_completed[capital.tile] = Construction.complete_due(capital, day)
+    factions[player].gold += Economy.faction_income(capitals)
+    for capital in capitals:
+        Production.advance(capital, newly_completed[capital.tile])
+
+func daily_income(acting_player: int) -> int:
+    return Economy.faction_income(owned_capitals(acting_player))
 
 func reset(first_player: int) -> void:
     terrain = Scenario.create_terrain()
@@ -365,7 +377,7 @@ func recruitment_limit(acting_player: int, tile: Vector2i, troop: String, into_a
         return 0
     var capital := _capital_at(tile)
     var line: Dictionary = Production.LINES[troop]
-    if capital.is_empty() or capital.owner != player or capital.occupation_turns > 0 \
+    if capital.is_empty() or capital.owner != player or Economy.is_occupied(capital) \
             or not capital.production.has(troop) or not capital.buildings.has(line.building):
         return 0
     var pool: Dictionary = capital.garrison
