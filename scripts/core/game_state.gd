@@ -287,6 +287,46 @@ func attack_neutral(acting_player: int, tile: Vector2i) -> Dictionary:
     _update_scouting(player)
     return result
 
+func neutral_offer(acting_player: int, tile: Vector2i) -> Dictionary:
+    if not can_attack_neutral(acting_player, tile):
+        return {}
+    var site: Dictionary = locations[tile]
+    if not site.get("neutral_encounter", false) or not site.has("join_offer"):
+        return {}
+    var army := selected_army(player)
+    var extra: Dictionary = site.guardians
+    var price := 0
+    if site.join_offer == "paid":
+        for troop: String in extra:
+            price += extra[troop] * Production.LINES[troop].price
+    var combined: Dictionary = army.troops.duplicate()
+    for troop: String in extra:
+        combined[troop] = combined.get(troop, 0) + extra[troop]
+    var used := Movement.leadership_used(combined)
+    var restriction := ""
+    if used < 0 or used > leadership(army):
+        restriction = "Not enough leadership"
+    elif price > factions[player].gold:
+        restriction = "Not enough gold"
+    elif not _can_stop_at(tile, combined):
+        restriction = "Cannot land with these troops"
+    return {"price": price, "troops": combined, "joining": extra.duplicate(), "restriction": restriction}
+
+func accept_neutral_offer(acting_player: int, tile: Vector2i) -> bool:
+    var offer := neutral_offer(acting_player, tile)
+    if offer.is_empty() or not offer.restriction.is_empty():
+        return false
+    var army := selected_army(player)
+    var cost := Movement.step_cost(terrain, army.tile, tile, Movement.can_fly(army.troops))
+    army.movement_spent = Movement.spend(army, cost)
+    army.troops = offer.troops
+    army.tile = tile
+    factions[player].gold -= offer.price
+    locations.erase(tile)
+    _explore_arrival(player, army)
+    _update_scouting(player)
+    return true
+
 func attack_army(acting_player: int, tile: Vector2i) -> Dictionary:
     if not can_attack_army(acting_player, tile):
         return {}
