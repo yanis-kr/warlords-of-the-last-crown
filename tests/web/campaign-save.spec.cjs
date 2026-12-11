@@ -12,21 +12,25 @@ async function waitForGame(page) {
   const frame = page.frameLocator('iframe[title=Game]');
   await expect(frame.locator('#canvas')).toBeVisible();
   await expect(frame.locator('#status')).toBeHidden({ timeout: 45000 });
-  await painted(page);
   return frame;
 }
 
 async function reloadSavedHandoff(page, heading) {
   await page.reload();
   await waitForGame(page);
+  const resumeButton = { x: 338, y: 184, width: 172, height: 18 };
+  await expect.poll(() => screenText(page, resumeButton)).toBeGreaterThan(160);
   await page.mouse.click(423, 193);
-  await painted(page);
   await expect.poll(async () => captionDifference(await handoffHeading(page), heading)).toBeLessThan(80);
 }
 
-async function handoffHeading(page) {
+function handoffHeading(page) {
+  return screenColumns(page, { x: 306, y: 158, width: 232, height: 30 });
+}
+
+async function screenColumns(page, clip) {
   // Sample the visible Godot caption without depending on identical font antialiasing.
-  const png = await page.screenshot({ clip: { x: 306, y: 158, width: 232, height: 30 }, scale: 'css' });
+  const png = await page.screenshot({ clip, scale: 'css' });
   return page.evaluate(async encoded => {
     const image = new Image();
     image.src = 'data:image/png;base64,' + encoded;
@@ -49,35 +53,46 @@ function captionDifference(first, second) {
   return first.reduce((total, value, i) => total + Math.abs(value - second[i]), 0);
 }
 
-function painted(page) {
-  return page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+async function screenText(page, clip) {
+  const columns = await screenColumns(page, clip);
+  return columns.reduce((total, count) => total + count, 0);
+}
+
+async function endTurn(page) {
+  const currentPlayer = { x: 620, y: 52, width: 212, height: 33 };
+  await expect.poll(() => screenText(page, currentPlayer)).toBeGreaterThan(200);
+  await page.mouse.click(729, 193);
+}
+
+async function readHandoffHeading(page) {
+  let heading;
+  await expect.poll(async () => {
+    heading = await handoffHeading(page);
+    return heading.reduce((total, count) => total + count, 0);
+  }).toBeGreaterThan(200);
+  return heading;
 }
 
 test('browser-confirmed saves survive immediate reload and keep the handoff private', async ({ page, request }) => {
   await request.get('/deploy');
   const frame = await openGame(page);
-  await page.mouse.click(729, 193);
-  await painted(page);
-  const orcHandoff = await handoffHeading(page);
-  expect(orcHandoff.reduce((total, count) => total + count, 0)).toBeGreaterThan(200);
+  await endTurn(page);
+  const orcHandoff = await readHandoffHeading(page);
   await page.mouse.click(470, 222);
   await expect(frame.locator('html')).toHaveAttribute('data-campaign-save', 'confirmed');
   await reloadSavedHandoff(page, orcHandoff);
   await page.mouse.click(356, 222);
-  await painted(page);
 
-  await page.mouse.click(729, 193);
-  await painted(page);
-  const humanHandoff = await handoffHeading(page);
+  await endTurn(page);
+  const humanHandoff = await readHandoffHeading(page);
   expect(captionDifference(humanHandoff, orcHandoff)).toBeGreaterThan(80);
   await page.mouse.click(470, 222);
   await expect(frame.locator('html')).toHaveAttribute('data-campaign-save', 'confirmed');
   await reloadSavedHandoff(page, humanHandoff);
 
   await page.mouse.click(356, 222);
-  await painted(page);
-  await page.mouse.click(729, 193);
-  await painted(page);
+  await endTurn(page);
+  await readHandoffHeading(page);
   await frame.locator('body').evaluate(() => {
     const put = IDBObjectStore.prototype.put;
     IDBObjectStore.prototype.put = function (value, key) {
