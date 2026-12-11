@@ -37,6 +37,8 @@ func _run_tests() -> void:
     _test_artifact_equipment()
     _test_improvement_sites()
     _test_neutral_encounters()
+    _test_neutral_recruitment(1)
+    _test_neutral_recruitment(2)
     _test_capital_transfers()
     _test_disbanding()
     _test_multiple_armies()
@@ -62,6 +64,7 @@ func _run_tests() -> void:
     await _test_artifact_equipment_scene()
     await _test_improvement_scene()
     await _test_neutral_battle_scene()
+    await _test_neutral_recruitment_scene()
     quit(1 if failures else 0)
 
 func _check_opening(game) -> void:
@@ -726,6 +729,96 @@ func _test_neutral_battle_scene() -> void:
     instance.attack_button.pressed.emit()
     check(instance.battle_report.visible and instance.battle_report.columns[1].text.contains("Road Guardians"),
         "the existing combat report identifies the defending neutral army")
+    instance.queue_free()
+    await process_frame
+
+func _test_neutral_recruitment(first: int) -> void:
+    var game := GameState.new(first, 42)
+    var other := 3 - first
+    var eagle_tile := Vector2i(17, 6)
+    var dragon_tile := Vector2i(6, 17)
+    var eagle_stock: Dictionary = game.locations[eagle_tile].production.giant_eagles
+    var dragon_stock: Dictionary = game.locations[dragon_tile].production.dragons
+    check(eagle_stock == {"reserve": 2, "days_remaining": 5} and dragon_stock == {"reserve": 1, "days_remaining": 10},
+        "the Nest and Lair begin with independent initial reserves and cycles")
+    var army := game.selected_army(first)
+    check(game.recruitment_stock(first, eagle_tile).is_empty()
+        and not game.recruit_troops(first, eagle_tile, "giant_eagles", 1, true),
+        "traveling armies cannot recruit remotely")
+    army.tile = eagle_tile
+    check(game.recruitment_stock(first, eagle_tile).is_empty()
+        and not game.recruit_troops(first, eagle_tile, "giant_eagles", 1, true),
+        "the guarded Nest rejects recruitment even from its tile")
+    army.tile = eagle_tile + Vector2i.UP
+    game._update_scouting(first)
+    var battle := game.attack_neutral(first, eagle_tile)
+    check(not battle.is_empty() and battle.outcome == Battle.Outcome.ATTACKER_WINS
+        and game.neutral_recruitment_site(first).name == "Eagle Nest", "defeating the eagles unlocks their shared reserve")
+    var spent: Vector2i = army.movement_spent
+    check(not game.recruit_troops(first, eagle_tile, "giant_eagles", 1, false)
+        and game.recruit_troops(first, eagle_tile, "giant_eagles", 2, true)
+        and army.troops.giant_eagles == 2 and army.movement_spent == spent
+        and game.factions[first].gold == 0 and eagle_stock.reserve == 0,
+        "neutral recruitment charges the army owner and preserves spent movement without a garrison option")
+    army.tile = game.factions[first].capital.tile
+    game.selected_army(other).tile = eagle_tile
+    game.end_turn(first)
+    check(eagle_stock.days_remaining == 5 and dragon_stock.days_remaining == 10
+        and game.recruitment_stock(other, eagle_tile).giant_eagles.reserve == 0,
+        "the second faction sees the depleted shared stock before a full day has passed")
+    game.end_turn(other)
+    check(eagle_stock.days_remaining == 4 and dragon_stock.days_remaining == 9,
+        "both neutral production clocks tick once per round regardless of first faction")
+    _advance_to_day(game, 6)
+    check(eagle_stock.reserve == 2 and eagle_stock.days_remaining == 5 and dragon_stock.days_remaining == 5,
+        "the Eagle Nest replenishes on Day 6 while the Dragon Lair continues counting down")
+    army.tile = dragon_tile + Vector2i.LEFT
+    army.troops = {"archers": 20}
+    army.heroes[0].attack = 100
+    game._update_scouting(first)
+    battle = game.attack_neutral(first, dragon_tile)
+    check(not battle.is_empty() and battle.outcome == Battle.Outcome.ATTACKER_WINS
+        and game.neutral_recruitment_site(first).name == "Dragon Lair",
+        "the Dragon Lair only unlocks after a battle with its guardian")
+    game.factions[first].gold = 999
+    check(not game.recruit_troops(first, dragon_tile, "dragons", 1, true), "a Dragon costs 1000 gold")
+    game.factions[first].gold = 1500
+    army.troops = {"spearmen": 41}
+    check(not game.recruit_troops(first, dragon_tile, "dragons", 1, true), "a Dragon requires 20 free leadership")
+    army.troops = {"spearmen": 40}
+    check(game.recruit_troops(first, dragon_tile, "dragons", 1, true)
+        and game.factions[first].gold == 500 and dragon_stock.reserve == 0,
+        "a visiting hero can buy the only Dragon when capacity and gold allow")
+    _advance_to_day(game, 11)
+    check(eagle_stock.reserve == 4 and dragon_stock.reserve == 1 and dragon_stock.days_remaining == 10,
+        "Day 11 independently replenishes the Dragon and reaches the Eagle reserve cap")
+    _advance_to_day(game, 21)
+    check(eagle_stock.reserve == 4 and dragon_stock.reserve == 1,
+        "both shared reserves stop accumulating at their own caps")
+
+func _test_neutral_recruitment_scene() -> void:
+    var instance = load("res://scenes/main.tscn").instantiate()
+    root.add_child(instance)
+    await process_frame
+    var tile := Vector2i(17, 6)
+    var army: Dictionary = instance.state.selected_army(1)
+    army.tile = tile + Vector2i.UP
+    instance.state._update_scouting(1)
+    instance._on_tile_pressed(army.tile)
+    instance._on_tile_pressed(tile)
+    instance.attack_button.pressed.emit()
+    instance.battle_report.finished.emit()
+    check(instance.neutral_recruit_button.visible, "the map offers recruitment after defeating the guardian")
+    instance.neutral_recruit_button.pressed.emit()
+    var panel = instance.recruitment_panel
+    check(panel.visible and panel.summary.text.contains("Eagle Nest") and panel.summary.text.contains("200 gold each")
+        and not panel.to_garrison.visible, "the neutral panel offers the advertised price and only army recruitment")
+    panel.maximum.button_pressed = true
+    panel.to_army.pressed.emit()
+    check(army.troops.giant_eagles == 2 and instance.state.factions[1].gold == 0
+        and panel.to_army.disabled, "Max buys the shared stock and disables further recruitment")
+    panel.finished.emit()
+    check(instance.board_and_controls.visible and not panel.visible, "exiting neutral recruitment returns to the map")
     instance.queue_free()
     await process_frame
 

@@ -37,6 +37,8 @@ var excavator: OptionButton
 var excavation_panel: CenterContainer
 var chest_button: Button
 var visit_button: Button
+var neutral_recruit_button: Button
+var recruiting_at_neutral := false
 var reward_panel: CenterContainer
 var reward_choices: VBoxContainer
 var handoff: CenterContainer
@@ -159,6 +161,11 @@ func _ready() -> void:
     visit_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     visit_button.pressed.connect(_open_improvement)
     turn_actions.add_child(visit_button)
+    neutral_recruit_button = Button.new()
+    neutral_recruit_button.text = "Recruit"
+    neutral_recruit_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    neutral_recruit_button.pressed.connect(_open_neutral_recruitment)
+    turn_actions.add_child(neutral_recruit_button)
     end_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     turn_actions.add_child(end_button)
     first_player_option = OptionButton.new()
@@ -396,9 +403,22 @@ func _open_recruitment() -> void:
     troop_panel.hide()
     recruitment_panel.open(state, capital.tile)
 
+func _open_neutral_recruitment() -> void:
+    var site: Dictionary = state.neutral_recruitment_site(state.player)
+    if site.is_empty():
+        return
+    recruiting_at_neutral = true
+    board_and_controls.hide()
+    recruitment_panel.open(state, state.selected_army(state.player).tile, site.name)
+
 func _close_recruitment() -> void:
     recruitment_panel.hide()
-    _return_from_settlement()
+    if recruiting_at_neutral:
+        recruiting_at_neutral = false
+        _refresh()
+        board_and_controls.show()
+    else:
+        _return_from_settlement()
 
 func _open_construction() -> void:
     var capital: Dictionary = state.managed_capital(state.player)
@@ -665,6 +685,7 @@ func _refresh(hint: String = "") -> void:
     board.preview = state.preview_route(state.player, preview_destination) if ordinary_move else {}
     var visit: Dictionary = state.improvement_visit(state.player)
     visit_button.visible = formation == Formation.NONE and not visit.get("heroes", []).is_empty()
+    neutral_recruit_button.visible = formation == Formation.NONE and not state.neutral_recruitment_site(state.player).is_empty()
     excavate_button.visible = ordinary_move and state.can_excavate(state.player)
     dial.visible = ordinary_move
     chest_button.visible = formation == Formation.NONE and not state.chest_rewards(state.player).is_empty()

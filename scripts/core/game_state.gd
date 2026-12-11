@@ -48,6 +48,7 @@ func end_turn(acting_player: int) -> bool:
     player = 3 - player
     if player == _first_player:
         day += 1
+        Production.advance_neutral(locations)
     var capitals := owned_capitals(player)
     if day > 1:
         _process_settlement_turns(capitals)
@@ -564,7 +565,16 @@ func _is_hostile_capital(faction_id: int, tile: Vector2i) -> bool:
     return not capital.is_empty() and capital.owner != faction_id
 
 func recruitment_limit(acting_player: int, tile: Vector2i, troop: String, into_army: bool) -> int:
-    if acting_player != player or not Production.LINES.has(troop):
+    if acting_player != player:
+        return 0
+    var site := neutral_recruitment_site(acting_player)
+    if not site.is_empty() and selected_army(player).tile == tile and site.production.has(troop):
+        if not into_army:
+            return 0
+        var army := selected_army(player)
+        return _recruitment_capacity(troop, army.troops, leadership(army), site.production[troop].reserve,
+            Production.NEUTRAL_LINES[troop].price)
+    if not Production.LINES.has(troop):
         return 0
     var capital := _capital_at(tile)
     var line: Dictionary = Production.LINES[troop]
@@ -579,28 +589,46 @@ func recruitment_limit(acting_player: int, tile: Vector2i, troop: String, into_a
             return 0
         pool = army.troops
         capacity = leadership(army)
+    return _recruitment_capacity(troop, pool, capacity, capital.production[troop].reserve, line.price)
+
+func _recruitment_capacity(troop: String, pool: Dictionary, capacity: int, reserve: int, price: int) -> int:
     var used := Movement.leadership_used(pool)
     if used < 0 or used >= capacity:
         return 0
     @warning_ignore("integer_division")
     var space: int = (capacity - used) / Movement.TROOPS[troop].leadership
     @warning_ignore("integer_division")
-    var affordable: int = factions[player].gold / line.price
-    return mini(capital.production[troop].reserve, mini(space, affordable))
+    var affordable: int = factions[player].gold / price
+    return mini(reserve, mini(space, affordable))
 
 func recruit_troops(acting_player: int, tile: Vector2i, troop: String, quantity: int, into_army: bool) -> bool:
     if quantity <= 0 or quantity > recruitment_limit(acting_player, tile, troop, into_army):
         return false
-    var capital := _capital_at(tile)
-    var pool: Dictionary = selected_army(player).troops if into_army else capital.garrison
+    var site := neutral_recruitment_site(acting_player)
+    var at_neutral: bool = not site.is_empty() and selected_army(player).tile == tile
+    var source := site if at_neutral else _capital_at(tile)
+    var line: Dictionary = Production.NEUTRAL_LINES[troop] if at_neutral else Production.LINES[troop]
+    var pool: Dictionary = selected_army(player).troops if into_army else source.garrison
     pool[troop] = pool.get(troop, 0) + quantity
-    capital.production[troop].reserve -= quantity
-    factions[player].gold -= quantity * Production.LINES[troop].price
+    source.production[troop].reserve -= quantity
+    factions[player].gold -= quantity * line.price
     return true
+
+func neutral_recruitment_site(acting_player: int) -> Dictionary:
+    if acting_player != player:
+        return {}
+    var army := selected_army(player)
+    if army.is_empty():
+        return {}
+    var site: Dictionary = locations.get(army.tile, {})
+    return site if site.has("production") and not site.guarded else {}
 
 func recruitment_stock(acting_player: int, tile: Vector2i) -> Dictionary:
     if acting_player != player:
         return {}
+    var site := neutral_recruitment_site(acting_player)
+    if not site.is_empty() and selected_army(player).tile == tile:
+        return site.production.duplicate(true)
     var capital := _capital_at(tile)
     return capital.production.duplicate(true) if capital.get("owner") == player else {}
 

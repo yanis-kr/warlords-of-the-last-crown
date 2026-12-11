@@ -6,6 +6,7 @@ const Production = preload("res://scripts/core/production.gd")
 
 var state
 var tile: Vector2i
+var neutral_site_name: String
 var troop_option: OptionButton
 var quantity: SpinBox
 var maximum: CheckButton
@@ -46,9 +47,11 @@ func _ready() -> void:
     box.add_child(feedback)
     _button(box, "RecruitmentDone", "Done", func() -> void: finished.emit())
 
-func open(game_state, capital_tile: Vector2i) -> void:
+func open(game_state, recruitment_tile: Vector2i, site_name := "") -> void:
     state = game_state
-    tile = capital_tile
+    tile = recruitment_tile
+    neutral_site_name = site_name
+    to_garrison.visible = site_name.is_empty()
     troop_option.clear()
     for troop: String in state.recruitment_stock(state.player, tile):
         troop_option.add_item(troop.capitalize())
@@ -74,7 +77,9 @@ func _refresh() -> void:
         return
     var troop: String = troop_option.get_selected_metadata()
     var stock: Dictionary = state.recruitment_stock(state.player, tile)[troop]
-    var line: Dictionary = Production.LINES[troop]
+    var neutral := not neutral_site_name.is_empty()
+    var line: Dictionary = Production.NEUTRAL_LINES[troop] if neutral else Production.LINES[troop]
+    var heading: String = neutral_site_name if neutral else line.building
     quantity.set_block_signals(true)
     quantity.max_value = maxi(1, stock.reserve)
     quantity.set_block_signals(false)
@@ -85,9 +90,11 @@ func _refresh() -> void:
     quantity.editable = not maximum.button_pressed
     var price_detail := "%d gold each · %d gold total" % [line.price, line.price * count]
     if maximum.button_pressed:
-        price_detail = "%d gold each · Max army %d · Max garrison %d" % [line.price, army_limit, garrison_limit]
+        price_detail = "%d gold each · Max army %d" % [line.price, army_limit]
+        if not neutral:
+            price_detail += " · Max garrison %d" % garrison_limit
     summary.text = "%s\nAvailable · %d / %d\nReplenishes %d in %d days\n%s\nTreasury · %d gold" % [
-        line.building, stock.reserve, line.cap, line.batch, stock.days_remaining, price_detail, gold,
+        heading, stock.reserve, line.cap, line.batch, stock.days_remaining, price_detail, gold,
     ]
     to_army.disabled = army_limit == 0 if maximum.button_pressed else count > army_limit
     to_garrison.disabled = garrison_limit == 0 if maximum.button_pressed else count > garrison_limit
