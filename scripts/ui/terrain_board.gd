@@ -71,6 +71,8 @@ func _draw() -> void:
             Color("efd675"), false, 2.0)
     if not preview.is_empty():
         _draw_route(origin, cell_size)
+    for settlement: Dictionary in state.settlements():
+        _draw_settlement(settlement, origin, cell_size)
     for player: int in state.factions:
         _draw_faction(state.factions[player], FACTION_COLORS[player - 1], origin, cell_size)
 
@@ -139,15 +141,18 @@ func _draw_label(label: String, center: Vector2, font_size: int) -> void:
 func _tile_center(tile: Vector2i, origin: Vector2, cell_size: float) -> Vector2:
     return origin + (Vector2(tile) + Vector2(0.5, 0.5)) * cell_size
 
+func _draw_settlement(settlement: Dictionary, origin: Vector2, cell_size: float) -> void:
+    var visibility: int = state.tile_visibility(state.player, settlement.tile)
+    if visibility == Visibility.UNEXPLORED:
+        return
+    var center := _tile_center(settlement.tile, origin, cell_size)
+    var half_square := Vector2.ONE * cell_size * 0.38
+    var owner_color: Color = Color("edca73") if settlement.owner == 0 else FACTION_COLORS[settlement.owner - 1]
+    var outline := owner_color.darkened(0.5) if visibility == Visibility.EXPLORED else owner_color
+    draw_rect(Rect2(center - half_square, half_square * 2.0), Color("25313b"))
+    draw_rect(Rect2(center - half_square, half_square * 2.0), outline, false, 2.0)
+
 func _draw_faction(faction: Dictionary, color: Color, origin: Vector2, cell_size: float) -> void:
-    var capital_visibility: int = state.tile_visibility(state.player, faction.capital.tile)
-    if capital_visibility != Visibility.UNEXPLORED:
-        var capital := _tile_center(faction.capital.tile, origin, cell_size)
-        var half_square := Vector2.ONE * cell_size * 0.38
-        var owner_color: Color = FACTION_COLORS[faction.capital.owner - 1]
-        var outline := owner_color.darkened(0.5) if capital_visibility == Visibility.EXPLORED else owner_color
-        draw_rect(Rect2(capital - half_square, half_square * 2.0), Color("25313b"))
-        draw_rect(Rect2(capital - half_square, half_square * 2.0), outline, false, 2.0)
     var active: Dictionary = state.selected_army(state.player)
     for army: Dictionary in faction.armies.values():
         if state.tile_visibility(state.player, army.tile) != Visibility.VISIBLE:

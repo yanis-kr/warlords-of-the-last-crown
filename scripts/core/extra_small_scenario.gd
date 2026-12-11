@@ -2,6 +2,7 @@ extends RefCounted
 
 const Movement = preload("res://scripts/core/movement.gd")
 const Production = preload("res://scripts/core/production.gd")
+const Settlement = preload("res://scripts/core/settlement.gd")
 const Heroes = preload("res://scripts/core/heroes.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
 const Terrain = Movement.Terrain
@@ -131,20 +132,13 @@ static func create_warlord_army(hero_id: int, tile: Vector2i, troops: Dictionary
     }
 
 static func _create_faction(civilization: String, capital_tile: Vector2i, hero_id: int) -> Dictionary:
+    var capital := Settlement.create(capital_tile, civilization, hero_id, {"spearmen": 10})
+    capital.buildings = ["Tavern", "Barracks"]
+    capital.garrison_capacity = 30
+    capital.production = {"spearmen": {"reserve": 12, "days_remaining": Production.CYCLE_DAYS}}
     return {
         "civilization": civilization,
         "gold": 400,
         "armies": {hero_id: create_warlord_army(hero_id, capital_tile, {"spearmen": 8, "archers": 8})},
-        "capital": {
-            "tile": capital_tile,
-            "owner": hero_id,
-            "civilization": civilization,
-            "occupation_turns": 0,
-            "occupied_this_turn": false,
-            "buildings": ["Tavern", "Barracks"],
-            "garrison": {"spearmen": 10},
-            "garrison_capacity": 30,
-            "garrison_fatigue": {},
-            "production": {"spearmen": {"reserve": 12, "days_remaining": Production.CYCLE_DAYS}},
-        },
+        "capital": capital,
     }

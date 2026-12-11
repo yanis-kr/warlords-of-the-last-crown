@@ -87,7 +87,7 @@ func _refresh() -> void:
         tavern.hide()
         return
     action.show()
-    var capitals: Array = state.owned_capitals(state.player)
+    var capitals: Array = state.owned_settlements(state.player)
     var faction: Dictionary = state.factions[state.player]
     var army_count := 0
     for army: Dictionary in faction.armies.values():
@@ -128,7 +128,7 @@ func _show_capitals(capitals: Array) -> void:
     var totals := {}
     action.text = "Recruit" if tabs.current_tab == Tab.RECRUITMENT else "Build"
     for capital: Dictionary in capitals:
-        var name := "%s Capital" % capital.civilization
+        var name: String = state.settlement_name(capital)
         targets.add_item(name)
         targets.set_item_metadata(targets.item_count - 1, capital)
         var occupation := " · Occupied" if Economy.is_occupied(capital) else ""
