@@ -2,6 +2,7 @@ extends SceneTree
 
 const GameState = preload("res://scripts/core/game_state.gd")
 const CampaignSave = preload("res://scripts/core/campaign_save.gd")
+const CampaignAcceptance = preload("res://tests/campaign_acceptance.gd")
 const Scenario = GameState.Scenario
 const Movement = preload("res://scripts/core/movement.gd")
 const Battle = preload("res://scripts/core/battle.gd")
@@ -59,6 +60,7 @@ func _run_tests() -> void:
     _test_saved_turns()
     _test_saved_combat()
     _test_save_errors()
+    CampaignAcceptance.run(check)
     _test_first_capture_experience()
     _test_capital_capture()
     _test_recruitment_and_production()
