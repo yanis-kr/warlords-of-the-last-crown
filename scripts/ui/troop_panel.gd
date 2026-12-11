@@ -9,10 +9,14 @@ signal tavern_requested
 signal artifacts_requested
 signal level_up_requested
 
+const Construction = preload("res://scripts/core/construction.gd")
+const Economy = preload("res://scripts/core/economy.gd")
+const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 
 var state
 var summary: Label
+var summary_scroll: ScrollContainer
 var troop_option: OptionButton
 var quantity: SpinBox
 var feedback: Label
@@ -36,9 +40,15 @@ func _ready() -> void:
     add_child(box)
     var heading := HBoxContainer.new()
     box.add_child(heading)
+    summary_scroll = ScrollContainer.new()
+    summary_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    summary_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    heading.add_child(summary_scroll)
     summary = Label.new()
+    summary.custom_minimum_size.x = 290
     summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    heading.add_child(summary)
+    summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    summary_scroll.add_child(summary)
     artifacts_button = _add_button(heading, "OpenArtifacts", "Artifacts",
         func() -> void: artifacts_requested.emit())
     artifacts_button.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -89,6 +99,7 @@ func open(game_state) -> void:
     quantity.value = 1
     feedback.text = " "
     _refresh()
+    summary_scroll.scroll_vertical = 0
     show()
 
 func _add_button(parent: Container, node_name: String, label: String, action: Callable) -> Button:
@@ -123,9 +134,14 @@ func _refresh() -> void:
     troops.sort()
     var selected: String = troop_option.get_selected_metadata() if troop_option.selected >= 0 else ""
     troop_option.clear()
-    var lines := PackedStringArray([
-        "Army %d / %d leadership" % [Movement.leadership_used(troops_in_army), state.leadership(army)],
-    ])
+    var lines := PackedStringArray()
+    summary_scroll.custom_minimum_size.y = 168 if at_capital else 96
+    if at_capital:
+        var occupation := " · Occupied" if Economy.is_occupied(capital) else ""
+        lines.append("%s · %s · %s%s" % [
+            state.settlement_name(capital), capital.civilization, Construction.classification(capital.buildings), occupation,
+        ])
+    lines.append("Army %d / %d leadership" % [Movement.leadership_used(troops_in_army), state.leadership(army)])
     if at_capital:
         lines.append("Garrison %d / %d leadership" % [Movement.leadership_used(garrison), capital.garrison_capacity])
         if garrison.is_empty():
@@ -141,7 +157,25 @@ func _refresh() -> void:
         troop_option.set_item_metadata(troop_option.item_count - 1, troop)
         if troop == selected:
             troop_option.select(troop_option.item_count - 1)
+    if at_capital:
+        lines.append_array(_settlement_details(capital, army.heroes))
     summary.text = "\n".join(lines)
+
+func _settlement_details(settlement: Dictionary, visitors: Array) -> PackedStringArray:
+    var names := PackedStringArray()
+    for hero: Dictionary in visitors:
+        names.append(hero.name)
+    var lines := PackedStringArray(["", "Visiting heroes · " + ", ".join(names), "", "Recruitment reserves"])
+    lines.append_array(SettlementSummary.stock(settlement))
+    lines.append("")
+    lines.append_array(SettlementSummary.development(settlement, state.day))
+    var tavern: Dictionary = state.tavern_status(state.player, settlement.tile)
+    var candidates := PackedStringArray()
+    for candidate: Dictionary in tavern.get("candidates", []):
+        candidates.append("%s (%s)" % [candidate.name, candidate.class])
+    if not candidates.is_empty():
+        lines.append("Tavern candidates · " + ", ".join(candidates))
+    return lines
 
 func _transfer(to_army: bool) -> void:
     if troop_option.selected < 0:

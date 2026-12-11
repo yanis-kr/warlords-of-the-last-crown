@@ -82,6 +82,7 @@ func _run_tests() -> void:
     await _test_capital_capture_scene()
     await _test_recruitment_scene()
     await _test_recruitment_capacity_warnings()
+    await _test_local_settlement_details()
     await _test_construction_scene()
     await _test_kingdom_overview()
     await _test_kingdom_recruitment_filters()
@@ -2534,6 +2535,36 @@ func _test_recruitment_capacity_warnings() -> void:
     game.factions[1].gold = 5
     panel._refresh()
     check(panel.restrictions.text.contains("Treasury can afford 0"), "insufficient gold gives a price restriction")
+    instance.free()
+
+func _test_local_settlement_details() -> void:
+    var instance = _new_main_scene()
+    root.add_child(instance)
+    await process_frame
+    var game: GameState = instance.state
+    var settlement: Dictionary = game.factions[1].capital
+    check(game.start_construction(1, settlement.tile, "Archery Range"),
+        "local settlement fixture starts an ordinary construction project")
+    instance.troop_button.pressed.emit()
+    var panel = instance.troop_panel
+    var details: String = panel.summary.text
+    var visitor: String = game.selected_army(1).heroes[0].name
+    var candidates: Array = game.tavern_status(1, settlement.tile).candidates
+    check(panel.visible and details.contains("Human Capital") and details.contains("Hamlet")
+        and details.contains("Income · 75 gold/day") and details.contains("Visiting heroes · " + visitor)
+        and details.contains("Tavern candidates · " + candidates[0].name),
+        "local management identifies the settlement, income, visiting heroes and Tavern candidates")
+    check(details.contains("Barracks") and details.contains("Archery Range · 1d left")
+        and details.contains("Recruitment reserves") and details.contains("12 / 32 available · 5d")
+        and details.contains("Garrison 10 / 30") and details.contains("Spearmen · Army 8 · Garrison 10"),
+        "local management distinguishes progress, reserves, garrison and troops in the visiting army")
+    settlement.occupied_this_turn = true
+    panel.open(game)
+    details = panel.summary.text
+    check(details.contains("Occupied") and details.contains("Income · 0 gold/day")
+        and details.contains("available · paused"), "occupied settlements show interrupted income and production")
+    panel.build_button.pressed.emit()
+    check(instance.construction_panel.visible, "the local action still opens construction details")
     instance.free()
 
 func _test_construction() -> void:
