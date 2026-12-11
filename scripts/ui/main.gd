@@ -843,6 +843,13 @@ func _show_finished_campaign() -> void:
     reward_choices.add_child(story)
     _add_reward_choice("New Campaign", _restart_campaign)
     _add_reward_choice(_save_label(), _save_finished_campaign)
+    if state.winner != 0:
+        _add_reward_choice("Hero Histories", _show_victor_history)
+
+func _show_victor_history() -> void:
+    reward_panel.hide()
+    board_and_controls.hide()
+    kingdom_overview.open(state, state.winner)
 
 func _save_finished_campaign() -> void:
     _save_campaign(false, _show_finished_save_feedback)

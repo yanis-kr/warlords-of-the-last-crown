@@ -51,6 +51,7 @@ func _run_tests() -> void:
     _test_combat_resolver()
     _test_field_battle()
     _test_battle_rewards()
+    _test_hero_achievements()
     _test_level_ups()
     _test_class_milestones()
     _test_grand_guardian()
@@ -400,6 +401,13 @@ func _test_map_fragments() -> void:
         and resumed.selected_army(1).heroes.map(func(hero: Dictionary) -> int: return hero.experience)
             == [99, 149, 152],
         "restoring a campaign preserves discovery credit and the XP already awarded to each hero")
+    var discoveries: Array = starting_hero.history
+    check(discoveries.size() == 4 and discoveries[0] == {
+        "event": "Map fragment discovered", "day": 1, "tile": sites.front(),
+    } and not companion.has("history") and not third_hero.has("history"),
+        "the discovery event credits the lowest-ID hero without changing shared XP")
+    check(resumed.selected_army(1).heroes.back().history == discoveries,
+        "resuming preserves the discoverer's history alongside the shared XP")
     human.heroes.pop_back()
     var first: Vector2i = sites.front()
     human.tile = first + Vector2i.DOWN
@@ -528,7 +536,7 @@ func _test_artifact_recovery() -> void:
     var tile := Vector2i(5, 4)
     var relic := GameState.Artifacts.HELM
     var game := _field_battle_fixture(42, tile)
-    game._recover_artifact(2, game.selected_army(2).heroes[0], relic, game.selected_army(2).heroes)
+    game._recover_artifact(2, game.selected_army(2).heroes[0], relic, game.selected_army(2).heroes, game.selected_army(2).tile)
     var result := game.attack_army(1, tile)
     check(result.outcome == Battle.Outcome.ATTACKER_WINS
         and game.selected_army(1).heroes[0].equipment == {"helmet": relic}
@@ -544,7 +552,7 @@ func _test_artifact_recovery() -> void:
     attacker.troops.clear()
     attacker.heroes[0].hp = 1
     defender.troops = {"archers": 30}
-    game._recover_artifact(2, defender.heroes[0], relic, defender.heroes)
+    game._recover_artifact(2, defender.heroes[0], relic, defender.heroes, defender.tile)
     check(GameState.Artifacts.unequip(defender.heroes[0], relic), "the defender can store a previously owned relic")
     defender.heroes[0].backpack.clear()
     GameState.Artifacts.receive(attacker.heroes[0], relic)
@@ -1491,6 +1499,30 @@ func _test_battle_rewards() -> void:
         and game.factions[2].gold == 454 and game.factions[1].gold == 400,
         "a victorious garrison earns faction gold without generating XP for remote heroes")
 
+func _test_hero_achievements() -> void:
+    var tile := Vector2i(5, 4)
+    var game := _field_battle_fixture(42, tile)
+    var attacker := game.selected_army(1)
+    var defender := game.selected_army(2)
+    attacker.heroes[0].attack = 500
+    defender.troops = {"dragons": 1}
+    var enemy_name: String = defender.heroes[0].name
+    var relic := GameState.Artifacts.SWORD
+    GameState.Artifacts.receive(defender.heroes[0], relic)
+    check(game.attack_army(1, tile).outcome == Battle.Outcome.ATTACKER_WINS,
+        "an achievement fixture wins a battle against a dragon and a hero")
+    var hero: Dictionary = attacker.heroes[0]
+    check(hero.history == [
+        {"event": "Won battle", "day": 1, "tile": tile},
+        {"event": "Enemy hero defeated", "day": 1, "tile": tile, "detail": enemy_name},
+        {"event": "Dragons defeated", "day": 1, "tile": tile, "detail": "1"},
+        {"event": "Artifact acquired", "day": 1, "tile": tile, "detail": GameState.Artifacts.ITEMS[relic].name},
+    ], "victorious heroes retain contextual records for combat and loot")
+    var restored := GameState.new(2, 7)
+    check(restored.restore_snapshot(game.snapshot()) and restored.selected_army(1).heroes[0].history == hero.history
+        and restored.fallen_heroes[2].hero.history == [{"event": "Fallen", "day": 1, "tile": tile}],
+        "both the victor's achievements and the fallen hero's history survive save and reload")
+
 func _test_level_ups() -> void:
     var heroes := GameState.Heroes
     var game := GameState.new(1, 42)
@@ -1531,6 +1563,9 @@ func _test_level_ups() -> void:
             break
     check(hero.level == 20 and hero.level_options.is_empty() and hero.experience == 25600,
         "excess XP never generates choices beyond level 20")
+    check(hero.history.map(func(event: Dictionary) -> String: return event.detail) ==
+        ["Captain", "General", "Field Marshal", "Supreme Commander"],
+        "only earned class milestones enter the hero's history")
 
 func _test_class_milestones() -> void:
     var game := GameState.new(1, 42)
@@ -1735,9 +1770,14 @@ func _test_campaign_victories() -> void:
     check(game.attack_capital(1, tile).captured and game.campaign_outcome == outcomes.ONGOING
         and game.victory_progress(1).rivals == 1,
         "taking the last settlement does not eliminate an opponent with a living hero")
+    check(game.selected_army(1).heroes[0].history == [{"event": "Settlement captured", "day": 1, "tile": tile}],
+        "an undefended capture records the settlement without a battle win")
     check(game.attack_army(1, Vector2i(6, 4)).outcome == Battle.Outcome.ATTACKER_WINS
         and game.campaign_outcome == outcomes.STEEL and game.winner == 1 and game.fallen_heroes.has(2),
         "losing the last living hero without a settlement awards Steel immediately")
+    check(game.selected_army(1).heroes[0].history.back() == {
+        "event": "Campaign victory", "day": 1, "tile": Vector2i(6, 4),
+    }, "the winning faction's living hero records final victory participation")
     check(game.victory_progress(1).rivals == 0 and not game.end_turn(1)
         and not game.move_direction(1, Vector2i.RIGHT) and not game.disband_troops(1, "spearmen", 1)
         and not game.start_construction(1, tile, "Market"), "post-victory actions cannot alter the campaign")
@@ -1814,6 +1854,15 @@ func _test_campaign_victory_scene() -> void:
     check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text == "Victory of Steel"
         and instance.reward_choices.get_child(1).text == "Human",
         "the campaign ending shows the victory path and winning faction")
+    instance.reward_choices.get_child(5).pressed.emit()
+    var history = instance.kingdom_overview
+    check(history.visible and history.heading.text == "Human hero histories"
+        and history.details.text.contains("Campaign victory") and not history.action.visible
+        and not instance.reward_panel.visible,
+        "the victory screen opens a read-only history with the final achievement")
+    history.done.pressed.emit()
+    await process_frame
+    check(instance.reward_panel.visible and not history.visible, "closing the victor history returns to the result")
     instance.reward_choices.get_child(3).pressed.emit()
     check(not instance.reward_panel.visible and instance.board_and_controls.visible
         and instance.state.campaign_outcome == GameState.CampaignOutcome.ONGOING,
@@ -2364,9 +2413,17 @@ func _test_kingdom_overview() -> void:
     construction.done_button.pressed.emit()
     var other_tile := Vector2i(5, 4)
     game.add_scenario_army(1, Scenario.create_warlord_army(3, other_tile, {}))
+    game.selected_army(1).heroes[0].history = [{"event": "Recruited"}]
+    game.fallen_heroes[4] = {"faction": 1, "tile": other_tile,
+        "hero": GameState.Heroes.create(4, "Warden", "Friendly Fallen")}
+    game.fallen_heroes[4].hero.history = [{"event": "Fallen", "day": 2, "tile": other_tile}]
+    game.fallen_heroes[5] = {"faction": 2, "tile": other_tile,
+        "hero": GameState.Heroes.create(5, "Warden", "Hidden Opponent")}
     overview.tabs.current_tab = 2
-    check(overview.details.text.contains("Hero 3") and not overview.details.text.contains("Hero 2"),
-        "Heroes tab lists only friendly living heroes grouped by army")
+    check(overview.details.text.contains("Hero 3") and overview.details.text.contains("Recruited")
+        and overview.details.text.contains("Friendly Fallen") and overview.details.text.contains("Day 2")
+        and not overview.details.text.contains("Hero 2") and not overview.details.text.contains("Hidden Opponent"),
+        "Heroes tab shows friendly living and fallen histories and accepts older entries")
     overview.next_army.pressed.emit()
     check(instance.board.is_visible_in_tree() and instance.board.selected
         and game.selected_army(1).tile == other_tile, "Next Available Army selects a friendly army on the map")
@@ -2476,6 +2533,8 @@ func _test_tavern_recruitment() -> void:
     check(ranger.heroes[0].class == "Ranger" and ranger.heroes[0].level == 1 and ranger.troops.is_empty()
         and game.leadership(ranger) == 50 and game.movement_left(1) == 52 and not home.has("pending_recruits"),
         "next turn recruits a fresh Ranger at the vacant capital with its full 13 MP")
+    check(ranger.heroes[0].history == [{"event": "Recruited", "day": 3, "tile": tile}],
+        "recruitment appears in history on arrival day")
     check(game.tile_visibility(1, Vector2i.ZERO) == Visibility.VISIBLE,
         "the Ranger's wider scouting radius contributes to faction visibility")
     _advance_to_day(game, 4)

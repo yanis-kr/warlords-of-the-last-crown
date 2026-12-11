@@ -119,14 +119,20 @@ func _evaluate_victory() -> void:
     for faction_id in living:
         var progress := victory_progress(faction_id)
         if progress.relics == progress.total_relics:
-            winner = faction_id
-            campaign_outcome = CampaignOutcome.STEEL_AND_CROWN if living.size() == 1 else CampaignOutcome.CROWN
+            var outcome := CampaignOutcome.STEEL_AND_CROWN if living.size() == 1 else CampaignOutcome.CROWN
+            _finish_victory(faction_id, outcome)
             return
     if living.is_empty():
         campaign_outcome = CampaignOutcome.DRAW
     elif living.size() == 1:
-        winner = living.front()
-        campaign_outcome = CampaignOutcome.STEEL
+        _finish_victory(living.front(), CampaignOutcome.STEEL)
+
+func _finish_victory(faction_id: int, outcome: CampaignOutcome) -> void:
+    winner = faction_id
+    campaign_outcome = outcome
+    for army: Dictionary in factions[faction_id].armies.values():
+        for hero: Dictionary in army.heroes:
+            _record_hero_event(hero, "Campaign victory", army.tile)
 
 func end_turn(acting_player: int) -> bool:
     if not _can_act(acting_player):
@@ -300,6 +306,7 @@ func _complete_hero_recruitment(capital: Dictionary) -> void:
         if selected_army(player).is_empty():
             _selected_armies[player] = army_id_at(player, capital.tile)
     capital.erase("pending_recruits")
+    _record_hero_event(job.hero, "Recruited", capital.tile)
     var stationed: Dictionary = factions[player].armies[army_id_at(player, capital.tile)]
     _explore_arrival(player, stationed)
     _update_scouting(player)
@@ -482,6 +489,8 @@ func attack_capital(acting_player: int, tile: Vector2i) -> Dictionary:
         _apply_survivors(owner, defender_id, {"heroes": result.defender.heroes, "troops": surviving_army})
     result.captured = result.outcome == Battle.Outcome.ATTACKER_WINS and not result.attacker.heroes.is_empty()
     if result.captured:
+        for hero: Dictionary in selected_army(player).heroes:
+            _record_hero_event(hero, "Settlement captured", tile)
         var captured: Dictionary = factions[player].captured_settlements
         if not captured.has(tile):
             captured[tile] = true
@@ -533,7 +542,7 @@ func _resolve_battle(tile: Vector2i, defender: Dictionary, defender_faction := 0
             saved = Battle.save_casualties(defender, result.defender)
     if not saved.is_empty():
         result.saved_troops = saved
-    _award_battle_rewards(attacker, defender, defender_faction, result)
+    _award_battle_rewards(attacker, defender, defender_faction, result, tile)
     _recover_battle_artifacts(tile, attacker.heroes, defender.heroes, result)
     _record_fallen(player, tile, attacker.heroes, result.attacker.heroes)
     _record_fallen(defender_faction, tile, defender.heroes, result.defender.heroes)
@@ -544,22 +553,26 @@ func _resolve_battle(tile: Vector2i, defender: Dictionary, defender_faction := 0
     return result
 
 func _award_battle_rewards(attacker: Dictionary, defender: Dictionary,
-        defender_faction: int, result: Dictionary) -> void:
+        defender_faction: int, result: Dictionary, tile: Vector2i) -> void:
     match result.outcome:
         Battle.Outcome.ATTACKER_WINS:
-            _reward_victor(player, result.attacker.heroes, defender, result.defender, result)
+            _reward_victor(player, result.attacker.heroes, defender, result.defender, result, tile)
         Battle.Outcome.DEFENDER_WINS:
             if defender_faction != 0:
-                _reward_victor(defender_faction, result.defender.heroes, attacker, result.attacker, result)
+                _reward_victor(defender_faction, result.defender.heroes, attacker, result.attacker, result, tile)
 
 func _reward_victor(faction_id: int, heroes: Array, defeated: Dictionary,
-        survivors: Dictionary, result: Dictionary) -> void:
+        survivors: Dictionary, result: Dictionary, tile: Vector2i) -> void:
     var troop_value := 0
+    var dragons_defeated := 0
+    var heroes_defeated := PackedStringArray()
     var experience := 0
     for troop: String in defeated.troops:
         var lost: int = defeated.troops[troop] - survivors.troops.get(troop, 0)
         if lost == 0:
             continue
+        if troop == "dragons":
+            dragons_defeated = lost
         var line: Dictionary = Production.LINES.get(troop, Production.NEUTRAL_LINES.get(troop, {}))
         troop_value += lost * int(line.get("price", 0))
         experience += lost * Movement.TROOPS[troop].leadership * 10
@@ -569,6 +582,14 @@ func _reward_victor(faction_id: int, heroes: Array, defeated: Dictionary,
         if not survivors.heroes.any(func(survivor: Dictionary) -> bool: return survivor.id == hero.id):
             gold += 50
             experience += 100 + 25 * int(hero.get("level", 1))
+            heroes_defeated.append(hero.name)
+    for hero: Dictionary in heroes:
+        if not result.rounds.is_empty():
+            _record_hero_event(hero, "Won battle", tile)
+        for name: String in heroes_defeated:
+            _record_hero_event(hero, "Enemy hero defeated", tile, name)
+        if dragons_defeated > 0:
+            _record_hero_event(hero, "Dragons defeated", tile, str(dragons_defeated))
     if heroes.is_empty():
         experience = 0
     if gold == 0 and experience == 0:
@@ -607,7 +628,7 @@ func _recover_battle_artifacts(tile: Vector2i, attackers: Array, defenders: Arra
         var faction_id := player if result.outcome == Battle.Outcome.ATTACKER_WINS else 3 - player
         var recipient := Artifacts.first_hero(winners)
         for artifact_id: String in fallen:
-            _recover_artifact(faction_id, recipient, artifact_id, winners)
+            _recover_artifact(faction_id, recipient, artifact_id, winners, tile)
 
 func _record_fallen(faction_id: int, tile: Vector2i, original: Array, survivors: Array) -> void:
     for hero: Dictionary in original:
@@ -619,9 +640,12 @@ func _record_fallen(faction_id: int, tile: Vector2i, original: Array, survivors:
         _record_hero_event(fallen, "Fallen", tile)
         fallen_heroes[hero.id] = {"faction": faction_id, "tile": tile, "hero": fallen}
 
-func _record_hero_event(hero: Dictionary, event: String, tile: Vector2i) -> void:
+func _record_hero_event(hero: Dictionary, event: String, tile: Vector2i, detail := "") -> void:
     var history: Array = hero.get_or_add("history", [])
-    history.append({"event": event, "day": day, "tile": tile})
+    var entry := {"event": event, "day": day, "tile": tile}
+    if not detail.is_empty():
+        entry.detail = detail
+    history.append(entry)
 
 func resurrection_options(acting_player: int) -> Array[Dictionary]:
     var options: Array[Dictionary] = []
@@ -1012,6 +1036,9 @@ func level_up_hero(acting_player: int, hero_id: int, target_level: int, attribut
     var hero := _selected_hero(acting_player, hero_id)
     if hero.is_empty() or hero.level + 1 != target_level or not Heroes.improve(hero, attribute, match_seed):
         return false
+    var milestone: Dictionary = Heroes.MILESTONES.get(hero.class, {}).get(hero.level, {})
+    if not milestone.is_empty():
+        _record_hero_event(hero, "Class milestone", selected_army(player).tile, milestone.title)
     _update_scouting(player)
     return true
 
@@ -1069,7 +1096,7 @@ func collect_artifact(acting_player: int, hero_id: int) -> bool:
     if artifact_id.is_empty() or hero.is_empty():
         return false
     var army := selected_army(player)
-    _recover_artifact(player, hero, artifact_id, army.heroes)
+    _recover_artifact(player, hero, artifact_id, army.heroes, army.tile)
     locations.erase(army.tile)
     _update_scouting(player)
     _evaluate_victory()
@@ -1272,7 +1299,7 @@ func _resolve_excavations() -> void:
             excavation_result = maxi(excavation_result, ExcavationResult.EMPTY)
         else:
             var hero: Dictionary = heroes[hero_index]
-            _recover_artifact(player, hero, Scenario.BURIED_RELIC, [hero])
+            _recover_artifact(player, hero, Scenario.BURIED_RELIC, [hero], dig.tile)
             buried_relic_recovered = true
             excavation_result = ExcavationResult.RECOVERED
     faction.excavations.clear()
@@ -1285,11 +1312,13 @@ func _explore_arrival(faction_id: int, army: Dictionary) -> void:
     if artifact_bags.has(army.tile) and _can_stop_at(army.tile, army.troops):
         var recipient := Artifacts.first_hero(army.heroes)
         for artifact_id: String in artifact_bags[army.tile]:
-            _recover_artifact(faction_id, recipient, artifact_id, army.heroes)
+            _recover_artifact(faction_id, recipient, artifact_id, army.heroes, army.tile)
         artifact_bags.erase(army.tile)
 
-func _recover_artifact(faction_id: int, recipient: Dictionary, artifact_id: String, heroes: Array) -> void:
+func _recover_artifact(faction_id: int, recipient: Dictionary, artifact_id: String, heroes: Array,
+        tile: Vector2i) -> void:
     Artifacts.receive(recipient, artifact_id)
+    _record_hero_event(recipient, "Artifact acquired", tile, Artifacts.ITEMS[artifact_id].name)
     var recovered: Dictionary = factions[faction_id].recovered_relics
     if not Artifacts.ITEMS[artifact_id].ultimate or recovered.has(artifact_id):
         return
@@ -1303,6 +1332,8 @@ func _discover_fragment(faction_id: int, army: Dictionary) -> void:
         return
     factions[faction_id].fragments[tile] = true
     _share_experience(army.heroes, FRAGMENT_XP)
+    var discoverer := Artifacts.first_hero(army.heroes)
+    _record_hero_event(discoverer, "Map fragment discovered", tile)
 
 func _is_location_stop(faction_id: int, tile: Vector2i) -> bool:
     return artifact_bags.has(tile) or _has_fallen_hero(faction_id, tile) \
