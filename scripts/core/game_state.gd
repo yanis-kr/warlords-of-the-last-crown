@@ -155,8 +155,21 @@ func end_turn(acting_player: int) -> bool:
     if not _can_act(acting_player):
         return false
 
-    player = 3 - player
-    if player == _first_player:
+    var seats := factions.keys()
+    seats.sort()
+    var first_seat := seats.find(_first_player)
+    var current_position := posmod(seats.find(player) - first_seat, seats.size())
+    var next_position := current_position + 1
+    while next_position < current_position + seats.size():
+        var candidate: int = seats[(first_seat + next_position) % seats.size()]
+        if _faction_survives(candidate):
+            player = candidate
+            break
+        next_position += 1
+    if next_position == current_position + seats.size():
+        _evaluate_victory()
+        return true
+    if next_position >= seats.size():
         day += 1
         Production.advance_neutral(locations)
     var capitals := owned_settlements(player)
@@ -249,7 +262,7 @@ func _refresh_candidates(faction_id: int) -> void:
             used_names.append(hero.name)
     for job in _pending_heroes(faction_id):
         used_names.append(job.hero.name)
-    tavern.candidates = Tavern.candidates(match_seed, faction_id, tavern.generation,
+    tavern.candidates = Tavern.candidates(match_seed, faction_id, faction.civilization, tavern.generation,
         _scenario.STARTING_HERO_CLASS, tavern.previously_recruited, used_names)
     tavern.generation += 1
     tavern.refresh_day = day + Tavern.REFRESH_DAYS

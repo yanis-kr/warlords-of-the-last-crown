@@ -28,6 +28,8 @@ func _run_tests() -> void:
     preload("res://tests/tutorial_acceptance.gd").run(check)
     _test_turn_order(1)
     _test_turn_order(2)
+    _test_turn_order_after_elimination(4)
+    _test_turn_order_after_elimination(6)
     _test_ground_routing()
     _test_movement_turns(1)
     _test_movement_turns(2)
@@ -162,6 +164,54 @@ func _test_turn_order(first: int) -> void:
     game.reset(first)
     check(game.player == first and game.day == 1 and game.factions == opening,
         "reset recreates the opening state and chosen starter")
+
+func _test_turn_order_after_elimination(seat_count: int) -> void:
+    var game := GameState.new(2)
+    # Add in reverse order so insertion order differs from seat order.
+    for seat in range(seat_count, 2, -1):
+        game.factions[seat] = Scenario.create_faction("Human", Vector2i(seat, 10), seat)
+        game.factions[seat].excavations = {}
+        game.factions[seat].tavern = {"generation": 0, "last_recruit_day": 0, "previously_recruited": false}
+        game._explored[seat] = {}
+        game._refresh_candidates(seat)
+    var neutral_stock: Dictionary = game.locations[Vector2i(17, 6)].production.giant_eagles
+    var neutral_days: int = neutral_stock.days_remaining
+    var visited := [game.player]
+    for turn in range(1, seat_count):
+        if game.end_turn(game.player):
+            visited.append(game.player)
+    var expected := range(2, seat_count + 1)
+    expected.append(1)
+    check(visited == expected and game.day == 1 and neutral_stock.days_remaining == neutral_days,
+        "%d seats each act on Day 1 in starter-relative order" % seat_count)
+
+    for seat in [2, 3]:
+        game.factions[seat].capital.owner = 1
+        game.factions[seat].armies.clear()
+    var surviving: Dictionary = game.factions[4]
+    surviving.armies[4].movement_spent = Vector2i(1, 1)
+    check(game.end_turn(1) and game.player == 4 and game.day == 2
+        and neutral_stock.days_remaining == neutral_days - 1,
+        "%d seats advance the day once at the eliminated starter's boundary" % seat_count)
+    check(surviving.gold == 600 and surviving.armies[4].movement_spent == Vector2i(0, 1)
+        and surviving.capital.production.spearmen.days_remaining == 4 and game.factions[2].gold == 400,
+        "%d seats process only the incoming survivor's turn" % seat_count)
+    visited = [game.player]
+    for turn in range(4, seat_count + 1):
+        if game.end_turn(game.player):
+            visited.append(game.player)
+    expected = range(4, seat_count + 1)
+    expected.append(1)
+    check(visited == expected and game.day == 2 and neutral_stock.days_remaining == neutral_days - 1,
+        "%d seats keep the original boundary with eliminated seats skipped" % seat_count)
+    check(game.end_turn(1) and game.player == 4 and game.day == 3
+        and neutral_stock.days_remaining == neutral_days - 2,
+        "%d seats advance the next day once with the starter still eliminated" % seat_count)
+    for turn in expected:
+        game.end_turn(game.player)
+    check(game.player == 4 and game.day == 4 and surviving.tavern.generation == 2
+        and surviving.tavern.candidates.size() == 2 and game.factions[2].tavern.generation == 1,
+        "%d seats refresh candidates for the active faction beyond the original two seats" % seat_count)
 
 func _test_ground_routing() -> void:
     var start := Vector2i.ZERO
