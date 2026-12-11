@@ -19,7 +19,10 @@ const DIRECTIONS := [
     Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1),
 ]
 const DIRECTION_LABELS := ["NW", "N", "NE", "W", "Done", "E", "SW", "S", "SE"]
+const CampaignSave = preload("res://scripts/core/campaign_save.gd")
+
 var state = GameState.new()
+var campaign_path := CampaignSave.PATH
 var player_label: Label
 var day_label: Label
 var victory_progress_label: Label
@@ -30,7 +33,7 @@ var move_hint: Label
 var board_and_controls: BoxContainer
 var dial: GridContainer
 var direction_buttons: Dictionary
-var reset_button: Button
+var campaign_button: Button
 var follow_button: Button
 var attack_button: Button
 var join_button: Button
@@ -46,6 +49,8 @@ var reward_choices: VBoxContainer
 var handoff: CenterContainer
 var handoff_label: Label
 var ready_button: Button
+var handoff_save: Button
+var handoff_feedback: Label
 var preview_destination := Vector2i(-1, -1)
 var troop_button: Button
 var troop_panel: TroopPanel
@@ -190,12 +195,12 @@ func _ready() -> void:
     first_player_option.add_item("Start as Orc (Player 2)", 2)
     first_player_option.custom_minimum_size.y = 56
     box.add_child(first_player_option)
-    reset_button = Button.new()
-    reset_button.name = "ResetGame"
-    reset_button.text = "Reset Game"
-    reset_button.custom_minimum_size.y = 56
-    reset_button.pressed.connect(_reset)
-    box.add_child(reset_button)
+    campaign_button = Button.new()
+    campaign_button.name = "Campaign"
+    campaign_button.text = "Campaign"
+    campaign_button.custom_minimum_size.y = 56
+    campaign_button.pressed.connect(_open_campaign_menu)
+    box.add_child(campaign_button)
     troop_button = Button.new()
     troop_button.name = "ManageTroops"
     troop_button.text = "Manage Capital"
@@ -279,6 +284,8 @@ func _ready() -> void:
     resized.connect(_resize_board)
     _resize_board()
     _refresh()
+    if FileAccess.file_exists(campaign_path):
+        _open_campaign_menu(true)
 
 func _add_excavation(layout: VBoxContainer) -> void:
     excavation_panel = CenterContainer.new()
@@ -446,7 +453,21 @@ func _add_handoff(layout: VBoxContainer) -> void:
     ready_button.text = "Ready"
     ready_button.custom_minimum_size.y = 56
     ready_button.pressed.connect(_accept_handoff)
-    content.add_child(ready_button)
+    var actions := HBoxContainer.new()
+    actions.alignment = BoxContainer.ALIGNMENT_CENTER
+    actions.add_theme_constant_override("separation", 8)
+    content.add_child(actions)
+    ready_button.custom_minimum_size.x = 112
+    actions.add_child(ready_button)
+    handoff_save = Button.new()
+    handoff_save.name = "SaveAtHandoff"
+    handoff_save.custom_minimum_size = Vector2(154, 56)
+    handoff_save.pressed.connect(_save_at_handoff)
+    actions.add_child(handoff_save)
+    handoff_feedback = Label.new()
+    handoff_feedback.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    handoff_feedback.hide()
+    content.add_child(handoff_feedback)
     handoff.hide()
 
 func _resize_board() -> void:
@@ -637,8 +658,13 @@ func _end_turn() -> void:
         return
     if not state.end_turn(state.player):
         return
+    _show_handoff()
+
+func _show_handoff() -> void:
     board_and_controls.hide()
     _clear_selection()
+    handoff_save.text = _save_label()
+    handoff_feedback.hide()
     handoff_label.text = "Pass to %s · Day %d" % [state.factions[state.player].civilization, state.day]
     handoff.show()
     ready_button.grab_focus()
@@ -655,6 +681,61 @@ func _accept_handoff() -> void:
             hint = "Crown Relic recovered."
     _refresh(hint)
     board_and_controls.show()
+
+func _save_label() -> String:
+    return "Replace Save" if FileAccess.file_exists(campaign_path) else "Save Campaign"
+
+func _open_campaign_menu(startup := false, feedback := "") -> void:
+    _show_reward("Campaign")
+    if FileAccess.file_exists(campaign_path):
+        _add_reward_choice("Resume Saved Campaign", _resume_campaign.bind(startup)).name = "ResumeCampaign"
+    if not startup:
+        _add_reward_choice(_save_label(), _save_from_menu).name = "SaveCampaign"
+    _add_reward_choice("New Campaign", _restart_campaign).name = "NewCampaign"
+    if not startup:
+        _add_reward_choice("Back", _close_reward)
+    if not feedback.is_empty():
+        _add_save_feedback(feedback)
+
+func _add_save_feedback(message: String) -> void:
+    var label := Label.new()
+    label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    label.text = message
+    reward_choices.add_child(label)
+
+func _save_campaign(awaiting_handoff: bool) -> String:
+    if OS.has_feature("web") and not OS.is_userfs_persistent():
+        return "Browser storage is unavailable."
+    if CampaignSave.write(state, awaiting_handoff, campaign_path) != OK:
+        return "Could not save the campaign."
+    return "Campaign saved on this device."
+
+func _save_from_menu() -> void:
+    _open_campaign_menu(false, _save_campaign(false))
+
+func _save_at_handoff() -> void:
+    handoff_feedback.text = _save_campaign(true)
+    handoff_feedback.show()
+    handoff_save.text = _save_label()
+
+func _resume_campaign(startup: bool) -> void:
+    var saved := CampaignSave.read(campaign_path)
+    if saved.error != OK:
+        var message := "Could not read the saved campaign."
+        if saved.error == ERR_UNAVAILABLE:
+            message = "This save uses an unsupported version."
+        _open_campaign_menu(startup, message)
+        return
+    state = saved.state
+    board.state = state
+    first_player_option.select(first_player_option.get_item_index(state.first_player()))
+    reward_panel.hide()
+    if saved.awaiting_handoff:
+        _show_handoff()
+    else:
+        _clear_selection()
+        board_and_controls.show()
+        _refresh("Campaign resumed.")
 
 func _close_battle_report() -> void:
     board_and_controls.show()
@@ -687,6 +768,12 @@ func _show_finished_campaign() -> void:
     story.text = narrative
     reward_choices.add_child(story)
     _add_reward_choice("New Campaign", _restart_campaign)
+    _add_reward_choice(_save_label(), _save_finished_campaign)
+
+func _save_finished_campaign() -> void:
+    var feedback := _save_campaign(false)
+    _show_finished_campaign()
+    _add_save_feedback(feedback)
 
 func _restart_campaign() -> void:
     reward_panel.hide()
@@ -844,7 +931,7 @@ func _refresh(hint: String = "") -> void:
     chest_button.visible = formation == Formation.NONE and not state.chest_rewards(state.player).is_empty()
     formation_cancel.visible = formation != Formation.NONE
     first_player_option.visible = not board.selected
-    reset_button.visible = not board.selected
+    campaign_button.visible = not board.selected
     troop_button.visible = not board.selected and not army.is_empty()
     kingdom_button.visible = not board.selected
     troop_button.text = "Manage Capital" if state.can_manage_capital(state.player) else "Manage Army"
