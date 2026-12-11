@@ -12,7 +12,7 @@ func instruction(ui) -> String:
     var state = ui.state
     var army: Dictionary = state.selected_army(1)
     var home: Dictionary = state.factions[1].capital
-    var warlord: Dictionary = state.factions[1].armies.get(1, {})
+    var warlord := _army_with_class(state, "Warlord")
     if warlord.is_empty() or wrong_reward:
         return tr("Open Tutorial Options to restart this lesson.")
     if ui.battle_report.visible:
@@ -43,7 +43,7 @@ func instruction(ui) -> String:
     if state.hamlets[Map.HAMLET].owner != 1:
         target = Map.HAMLET
         return tr("Tap Roadwatch, then press Attack Roadwatch. Its garrison includes a Ballista.")
-    var ranger: Dictionary = _ranger_army(state)
+    var ranger := _army_with_class(state, "Ranger")
     if ranger.is_empty():
         if not home.get("pending_recruits", []).is_empty():
             return tr("Press End Turn. The Ranger and your income arrive when your next turn begins.")
@@ -72,7 +72,7 @@ func instruction(ui) -> String:
             target = tile
             return tr("Fly the Ranger to the highlighted Obelisk (%d of 4 found).") % state.fragment_count(1)
     if victory_route.is_empty():
-        return tr("Choose a victory route in Tutorial Options. Crown needs three relics. Steel needs a reinforced army.")
+        return tr("Choose a victory route in Tutorial Options. Crown needs one hero with three relics at the Ancient Forge. Steel needs a reinforced army.")
     if victory_route == "Steel":
         target = Map.RIVAL
         if warlord.troops.get("heavy_shooters", 0) == 0 or warlord.troops.get("spearmen", 0) < 10:
@@ -90,10 +90,29 @@ func instruction(ui) -> String:
         if state.locations.has(tile):
             target = tile
             return tr("Send the Warlord to defeat the highlighted relic guards, then use Collect.")
-    return ""
+    target = Map.BURIAL_TILE
+    if warlord != ranger:
+        if ranger.tile != target:
+            return tr("Move the Ranger back onto the Ancient Forge.")
+        if absi(warlord.tile.x - target.x) + absi(warlord.tile.y - target.y) != 1:
+            return tr("Move the Warlord next to the Ranger at the Ancient Forge.")
+        if ui.formation == ui.Formation.MERGE:
+            return tr("Tap the Ranger at the highlighted Ancient Forge to merge the armies.")
+        if ui.troop_panel.visible:
+            return tr("Press Merge, then tap the Ranger at the Ancient Forge.")
+        return tr("Select the Warlord and open Manage Army to merge with the Ranger.")
+    if army.get("tile") != target:
+        return tr("Select the combined army and bring it to the Ancient Forge.")
+    if ui.artifact_panel.visible:
+        if ui.artifact_panel.forge_button.visible:
+            return tr("Press Forge the Lost Crown, then confirm to win.")
+        return tr("In Artifacts, transfer the Crown Relics to one hero. Then select any Crown Relic on that hero.")
+    if ui.troop_panel.visible:
+        return tr("Open Artifacts to bring all three Crown Relics together on one hero.")
+    return tr("Open Manage Army at the Ancient Forge, then open Artifacts.")
 
-func _ranger_army(state) -> Dictionary:
+func _army_with_class(state, hero_class: String) -> Dictionary:
     for army: Dictionary in state.factions[1].armies.values():
-        if army.heroes.size() == 1 and army.heroes[0].class == "Ranger":
+        if army.heroes.any(func(hero: Dictionary) -> bool: return hero.class == hero_class):
             return army
     return {}
