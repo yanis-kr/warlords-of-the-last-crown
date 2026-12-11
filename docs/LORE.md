@@ -16,9 +16,9 @@ The fate of the kingdom is yours to decide.
 
 ## The Last Crown
 
-The Last Crown does not physically exist at the beginning of a campaign. Its power is distributed among legendary artifacts collectively known as the **Crown Relics**. When all relics required by a scenario are simultaneously possessed by heroes serving the same faction, they awaken and resonate; ancient monuments and fortresses awaken across the land; forgotten guardians recognize that faction as their new sovereign; and the Last Crown manifests again. The remaining kingdoms recognize that they cannot withstand this power, and the war ends immediately.
+The Last Crown does not physically exist at the beginning of a campaign. Its power is distributed among legendary artifacts collectively known as the **Crown Relics**. The buried relic lies at the **Ancient Forge**, which is uncovered when the relic is excavated. A hero who brings the full set to the forge can restore the Last Crown. As the relics resonate, ancient monuments and fortresses stir across the land, and forgotten guardians recognize a new sovereign. The remaining kingdoms yield, and the war ends immediately.
 
-This describes the conclusion of artifact victory, not another gameplay phase. Relics need not be carried by one hero. It does not add magical armies, combat rules, coronation ceremonies or quests.
+See the [Victory of the Crown rules](TAD.md#22-victory-of-the-crown-ultimate-artifact-victory) for the forging action and its conditions.
 
 ## World principles
 
@@ -50,6 +50,6 @@ The [TAD map configurations](TAD.md#4-map-configurations) specify the scenario c
 ## Victory terminology
 
 - **Victory of Steel:** military victory by eliminating all rival factions.
-- **Victory of the Crown:** victory by simultaneously possessing all required Crown Relics.
+- **Victory of the Crown:** victory by forging the Last Crown at the Ancient Forge with all required Crown Relics on one hero.
 
 Both paths are equally legitimate. Their future implementation remains subject to the TAD.

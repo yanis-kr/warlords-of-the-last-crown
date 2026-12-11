@@ -11,6 +11,8 @@ var effect: Label
 var recipient: OptionButton
 var equip_button: Button
 var transfer_button: Button
+var forge_button: Button
+var forge_confirmation: ConfirmationDialog
 
 func _ready() -> void:
     var box := GridContainer.new()
@@ -30,6 +32,13 @@ func _ready() -> void:
     items.item_selected.connect(func(_index: int) -> void: _refresh_actions())
     equip_button = _button(box, "Equip", _toggle_equipment)
     transfer_button = _button(box, "Transfer", _exchange)
+    forge_button = _button(box, "Forge the Lost Crown", _ask_to_forge)
+    forge_confirmation = ConfirmationDialog.new()
+    forge_confirmation.title = "Ancient Forge"
+    forge_confirmation.dialog_text = "Forge the Lost Crown and win the campaign?"
+    forge_confirmation.ok_button_text = "Forge the Lost Crown"
+    forge_confirmation.confirmed.connect(_confirm_forge)
+    add_child(forge_confirmation)
     _button(box, "Back", func() -> void: finished.emit())
 
 func open(game_state) -> void:
@@ -88,6 +97,8 @@ func _add_item(artifact_id: String, equipped: bool) -> void:
 func _refresh_actions() -> void:
     var item: Dictionary = {} if items.disabled else items.get_selected_metadata()
     effect.text = "" if item.is_empty() else Artifacts.ITEMS[item.id].description
+    forge_button.visible = not items.disabled and state.can_forge_crown(
+        state.player, hero_picker.get_selected_id(), item.id)
     equip_button.disabled = items.disabled
     transfer_button.disabled = items.disabled or recipient.disabled
     equip_button.text = "Unequip" if not items.disabled and items.get_selected_metadata().equipped else "Equip"
@@ -110,3 +121,14 @@ func _exchange() -> void:
         _refresh_inventory()
     else:
         effect.text = "Needs more leadership"
+
+
+func _ask_to_forge() -> void:
+    forge_confirmation.popup_centered()
+
+func _confirm_forge() -> void:
+    if items.disabled:
+        return
+    var item: Dictionary = items.get_selected_metadata()
+    if state.forge_crown(state.player, hero_picker.get_selected_id(), item.id):
+        finished.emit()
