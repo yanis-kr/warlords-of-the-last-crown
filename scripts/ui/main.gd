@@ -28,6 +28,7 @@ var day_label: Label
 var victory_progress_label: Label
 var first_player_option: OptionButton
 var board: TerrainBoard
+var full_map_button: Button
 var movement_label: Label
 var move_hint: Label
 var board_and_controls: BoxContainer
@@ -97,6 +98,12 @@ func _ready() -> void:
     board.size_flags_vertical = Control.SIZE_EXPAND_FILL
     board.tile_pressed.connect(_on_tile_pressed)
     board_and_controls.add_child(board)
+    full_map_button = Button.new()
+    full_map_button.text = "Full Map"
+    full_map_button.position = Vector2(8, 8)
+    full_map_button.custom_minimum_size = Vector2(88, 44)
+    full_map_button.pressed.connect(_show_full_map)
+    board.add_child(full_map_button)
     var box := VBoxContainer.new()
     box.custom_minimum_size.x = 260
     box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -265,6 +272,7 @@ func _ready() -> void:
     kingdom_overview.construction_requested.connect(_build_from_kingdom)
     kingdom_overview.tavern_requested.connect(_tavern_from_kingdom)
     kingdom_overview.army_selected.connect(_select_from_kingdom)
+    kingdom_overview.location_selected.connect(_center_from_kingdom)
     layout.add_child(kingdom_overview)
     kingdom_overview.hide()
     tavern_panel = TavernPanel.new()
@@ -605,7 +613,15 @@ func _return_from_settlement() -> void:
 func _select_from_kingdom(army_id: int) -> void:
     if state.select_army(state.player, army_id):
         board.selected = true
-        _close_kingdom()
+        _center_from_kingdom(state.selected_army(state.player).tile)
+
+func _center_from_kingdom(tile: Vector2i) -> void:
+    board.focus_region(tile)
+    _close_kingdom()
+
+func _show_full_map() -> void:
+    board.focus_region()
+    _refresh()
 
 func _begin_merge() -> void:
     formation = Formation.MERGE
@@ -662,6 +678,7 @@ func _end_turn() -> void:
 
 func _show_handoff() -> void:
     board_and_controls.hide()
+    board.focus_region()
     _clear_selection()
     handoff_save.text = _save_label()
     handoff_feedback.hide()
@@ -729,6 +746,7 @@ func _resume_campaign(startup: bool) -> void:
         return
     state = saved.state
     board.state = state
+    board.focus_region()
     first_player_option.select(first_player_option.get_item_index(state.first_player()))
     reward_panel.hide()
     if saved.awaiting_handoff:
@@ -795,6 +813,7 @@ func _reset(next_scenario := "") -> void:
     if handoff.visible:
         return
     state.reset(first_player_option.get_selected_id(), next_scenario)
+    board.focus_region()
     _clear_selection()
     _refresh()
 
@@ -945,6 +964,7 @@ func _refresh(hint: String = "") -> void:
     campaign_button.visible = not board.selected
     troop_button.visible = not board.selected and not army.is_empty()
     kingdom_button.visible = not board.selected
+    full_map_button.visible = board.is_centered()
     var settlement: Dictionary = state.managed_settlement(state.player)
     troop_button.text = "Manage Army" if settlement.is_empty() else "Manage " + settlement.get("name", "Capital")
     if ordinary_move:

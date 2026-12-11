@@ -9,19 +9,33 @@ const TERRAIN_COLORS := [
     Color("5b6250"), Color("b8c8c7"), Color("484e5b"), Color("324f72"),
 ]
 const FACTION_COLORS := [Color("a2ceff"), Color("ffab85")]
+const NO_FOCUS := Vector2i(-1, -1)
+const NOTICE_COLOR := Color("ffe3a6")
 
 var state
 var selected := false
+var focus_tile := NO_FOCUS
 var reachable: Dictionary
 var preview: Dictionary
 
 func _ready() -> void:
+    clip_contents = true
     resized.connect(queue_redraw)
 
+func focus_region(tile := NO_FOCUS) -> void:
+    focus_tile = tile
+    queue_redraw()
+
+func is_centered() -> bool:
+    return focus_tile != NO_FOCUS
+
 func _cell_size() -> float:
-    return minf(size.x / state.map_size.x, size.y / state.map_size.y)
+    var fitted := minf(size.x / state.map_size.x, size.y / state.map_size.y)
+    return fitted * 2.0 if is_centered() else fitted
 
 func _origin(cell_size: float) -> Vector2:
+    if is_centered():
+        return size / 2.0 - (Vector2(focus_tile) + Vector2(0.5, 0.5)) * cell_size
     return (size - Vector2(state.map_size) * cell_size) / 2.0
 
 func _gui_input(event: InputEvent) -> void:
@@ -151,6 +165,13 @@ func _draw_settlement(settlement: Dictionary, origin: Vector2, cell_size: float)
     var outline := owner_color.darkened(0.5) if visibility == Visibility.EXPLORED else owner_color
     draw_rect(Rect2(center - half_square, half_square * 2.0), Color("25313b"))
     draw_rect(Rect2(center - half_square, half_square * 2.0), outline, false, 2.0)
+    if not state.settlement_notices(settlement).is_empty():
+        _draw_notice(center + Vector2(-0.35, -0.35) * cell_size, cell_size)
+
+func _draw_notice(center: Vector2, cell_size: float) -> void:
+    var radius := maxf(2.0, cell_size * 0.18)
+    draw_circle(center, radius + 1.0, Color("25313b"))
+    draw_circle(center, radius, NOTICE_COLOR)
 
 func _draw_faction(faction: Dictionary, color: Color, origin: Vector2, cell_size: float) -> void:
     var active: Dictionary = state.selected_army(state.player)
@@ -162,3 +183,6 @@ func _draw_faction(faction: Dictionary, color: Color, origin: Vector2, cell_size
         draw_circle(marker, cell_size * 0.28, color)
         if selected and army == active:
             draw_arc(marker, cell_size * 0.42, 0, TAU, 24, Color("fff4c2"), 2.0, true)
+        if faction == state.factions[state.player] and army.heroes.any(func(hero: Dictionary) -> bool:
+                return not hero.get("level_options", []).is_empty()):
+            _draw_notice(marker + Vector2(0.35, -0.35) * cell_size, cell_size)

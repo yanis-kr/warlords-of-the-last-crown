@@ -4,6 +4,7 @@ signal recruitment_requested(tile: Vector2i)
 signal construction_requested(capital: Dictionary)
 signal tavern_requested(tile: Vector2i)
 signal army_selected(army_id: int)
+signal location_selected(tile: Vector2i)
 signal finished
 
 const Construction = preload("res://scripts/core/construction.gd")
@@ -12,6 +13,8 @@ const Economy = preload("res://scripts/core/economy.gd")
 const Production = preload("res://scripts/core/production.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
 const Heroes = preload("res://scripts/core/heroes.gd")
+const PORTRAITS = preload("res://assets/heroes/hero-portraits.png")
+const PORTRAIT_CLASSES := ["Warlord", "Warden", "Ranger"]
 
 enum Tab { RECRUITMENT, SETTLEMENTS, HEROES }
 enum Filter { ALL, STOCK, RESTOCKED, VISITORS, SPACE, TROOP }
@@ -24,11 +27,13 @@ var tabs: TabBar
 var heading: Label
 var details: Label
 var details_scroll: ScrollContainer
+var selected_portrait: TextureRect
 var targets: OptionButton
 var recruitment_options: HBoxContainer
 var recruitment_filter: OptionButton
 var recruitment_sort: OptionButton
 var action: Button
+var map_button: Button
 var next_army: Button
 var tavern: Button
 var done: Button
@@ -59,9 +64,18 @@ func _ready() -> void:
         button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         button.item_selected.connect(func(_index: int) -> void: _refresh())
         recruitment_options.add_child(button)
+    var content := HBoxContainer.new()
+    box.add_child(content)
+    selected_portrait = TextureRect.new()
+    selected_portrait.custom_minimum_size = Vector2(58, 58)
+    selected_portrait.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+    selected_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    selected_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    content.add_child(selected_portrait)
     details_scroll = ScrollContainer.new()
+    details_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     details_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-    box.add_child(details_scroll)
+    content.add_child(details_scroll)
     details = Label.new()
     details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -72,11 +86,12 @@ func _ready() -> void:
     var actions := HBoxContainer.new()
     box.add_child(actions)
     action = _button(actions, "Recruit", _perform_action)
+    map_button = _button(actions, "Show on Map", _show_selected_location)
     next_army = _button(actions, "Next Available Army", _next_available)
     tavern = _button(actions, "Tavern", _open_tavern)
     done = _button(actions, "Done", func() -> void: finished.emit())
     tabs.tab_changed.connect(func(_tab: int) -> void: _refresh())
-    targets.item_selected.connect(func(_index: int) -> void: _update_tavern_action())
+    targets.item_selected.connect(func(_index: int) -> void: _update_selection_details())
 
 func open(game_state, finished_faction := 0) -> void:
     if state != game_state or viewed_faction != game_state.player:
@@ -111,8 +126,10 @@ func _refresh() -> void:
         _show_heroes(victor.armies, history_faction)
         targets.hide()
         action.hide()
+        map_button.hide()
         next_army.hide()
         tavern.hide()
+        _update_portrait(history_faction)
         return
     action.show()
     var capitals: Array = state.owned_settlements(state.player)
@@ -142,7 +159,28 @@ func _refresh() -> void:
     action.disabled = targets.item_count == 0
     targets.visible = not action.disabled
     next_army.visible = tabs.current_tab == Tab.HEROES
+    map_button.visible = tabs.current_tab != Tab.HEROES and targets.item_count > 0
+    _update_selection_details()
+
+func _update_selection_details() -> void:
     _update_tavern_action()
+    _update_portrait(state.player if tabs.current_tab == Tab.HEROES else 0)
+
+func _update_portrait(faction_id: int) -> void:
+    selected_portrait.hide()
+    if faction_id == 0 or targets.selected < 0:
+        return
+    var target: Dictionary = targets.get_selected_metadata()
+    var column := PORTRAIT_CLASSES.find(target.hero.class)
+    if column == -1:
+        return
+    var row := 1 if state.factions[faction_id].civilization == "Orc" else 0
+    var cell := Vector2(PORTRAITS.get_width() / 3.0, PORTRAITS.get_height() / 2.0)
+    var portrait := AtlasTexture.new()
+    portrait.atlas = PORTRAITS
+    portrait.region = Rect2(Vector2(column, row) * cell, cell)
+    selected_portrait.texture = portrait
+    selected_portrait.show()
 
 func _update_tavern_action() -> void:
     tavern.visible = tabs.current_tab == Tab.SETTLEMENTS and targets.selected >= 0
@@ -188,6 +226,8 @@ func _show_settlements(settlements: Array, selected_tile: Vector2i) -> void:
         ])
         if not row.visitors.is_empty():
             lines.append("Visiting · " + ", ".join(row.visitors))
+        for notice: String in state.settlement_notices(settlement):
+            lines.append(notice)
         if recruiting:
             lines.append_array(_describe_stock(settlement))
         else:
@@ -283,13 +323,11 @@ func _describe_development(settlement: Dictionary) -> PackedStringArray:
 
 func _show_heroes(armies: Dictionary, faction_id: int) -> void:
     var lines := PackedStringArray()
-    action.text = "Select Army"
+    action.text = "Show on Map"
     var mobile := false
+    var active: Dictionary = state.selected_army(faction_id)
     for army_id: int in armies:
         var army: Dictionary = armies[army_id]
-        targets.add_item("Army %d" % army_id, army_id)
-        if army == state.selected_army(state.player):
-            targets.select(targets.item_count - 1)
         var remaining := Movement.army_remaining(army)
         var tile: Vector2i = army.tile
         lines.append("Army %d · Tile %d, %d · %s MP · %d / %d leadership" % [
@@ -297,9 +335,12 @@ func _show_heroes(armies: Dictionary, faction_id: int) -> void:
             Movement.leadership_used(army.troops), state.leadership(army),
         ])
         for hero: Dictionary in army.heroes:
-            lines.append("%s · %s · Level %d · Hero %d · %d XP" % [
-                hero.name, hero.class, hero.level, hero.id, hero.get("experience", 0),
-            ])
+            _add_hero_target(hero, tile, army_id)
+            if army == active and hero == army.heroes.front():
+                targets.select(targets.item_count - 1)
+            lines.append(_hero_progress(hero))
+            if not hero.get("level_options", []).is_empty():
+                lines.append("  Level-up decision pending")
             for milestone: Dictionary in Heroes.unlocked_milestones(hero):
                 lines.append("  %s · %s" % [milestone.title, milestone.description])
             for artifact_id: String in hero.get("equipment", {}).values():
@@ -314,8 +355,10 @@ func _show_heroes(armies: Dictionary, faction_id: int) -> void:
     var fallen := PackedStringArray()
     for marker: Dictionary in state.fallen_heroes.values():
         if marker.faction == faction_id:
-            fallen.append("%s · %s · Level %d · Hero %d" % [
-                marker.hero.name, marker.hero.class, marker.hero.level, marker.hero.id,
+            _add_hero_target(marker.hero, marker.tile, 0)
+            fallen.append(_hero_progress(marker.hero))
+            fallen.append("  Tile %d, %d · Resurrection %d gold" % [
+                marker.tile.x + 1, marker.tile.y + 1, Heroes.resurrection_price(marker.hero),
             ])
             fallen.append_array(_hero_history_lines(marker.hero))
     if not fallen.is_empty():
@@ -323,6 +366,20 @@ func _show_heroes(armies: Dictionary, faction_id: int) -> void:
         lines.append_array(fallen)
     next_army.disabled = not mobile
     details.text = "\n".join(lines)
+
+func _add_hero_target(hero: Dictionary, tile: Vector2i, army_id: int) -> void:
+    var group := "Army %d" % army_id if army_id != 0 else "Fallen"
+    targets.add_item("%s · %s" % [hero.name, group], hero.id)
+    targets.set_item_metadata(targets.item_count - 1, {"hero": hero, "tile": tile, "army_id": army_id})
+
+func _hero_progress(hero: Dictionary) -> String:
+    var milestones := Heroes.unlocked_milestones(hero)
+    var rank: String = hero.class
+    if not milestones.is_empty():
+        rank += " · " + milestones.back().title
+    return "%s · %s · Level %d · Hero %d · %d XP" % [
+        hero.name, rank, hero.level, hero.id, hero.get("experience", 0),
+    ]
 
 func _hero_history_lines(hero: Dictionary) -> PackedStringArray:
     var lines := PackedStringArray()
@@ -339,7 +396,7 @@ func _perform_action() -> void:
     if targets.selected < 0:
         return
     if tabs.current_tab == Tab.HEROES:
-        army_selected.emit(targets.get_selected_id())
+        _show_selected_location()
         return
     var capital: Dictionary = targets.get_selected_metadata()
     if tabs.current_tab == Tab.RECRUITMENT:
@@ -347,10 +404,22 @@ func _perform_action() -> void:
     else:
         construction_requested.emit(capital)
 
+func _show_selected_location() -> void:
+    if targets.selected < 0:
+        return
+    var target: Dictionary = targets.get_selected_metadata()
+    var army_id: int = target.get("army_id", 0)
+    if army_id != 0:
+        army_selected.emit(army_id)
+    else:
+        location_selected.emit(target.tile)
+
 func _next_available() -> void:
-    for offset in range(1, targets.item_count + 1):
-        var index := (targets.selected + offset) % targets.item_count
-        var army_id := targets.get_item_id(index)
+    var armies: Dictionary = state.factions[state.player].armies
+    var ids := armies.keys()
+    var active := ids.find(armies.find_key(state.selected_army(state.player)))
+    for offset in range(1, ids.size() + 1):
+        var army_id: int = ids[(active + offset) % ids.size()]
         if state.army_can_move(state.player, army_id):
             army_selected.emit(army_id)
             return
