@@ -27,6 +27,8 @@ var state = GameState.new()
 var tutorial: Tutorial
 var tutorial_hint: Label
 var tutorial_bar: HBoxContainer
+var title: Label
+var version: Label
 var campaign_path := CampaignSave.PATH
 var player_label: Label
 var day_label: Label
@@ -87,7 +89,7 @@ func _ready() -> void:
     var layout := VBoxContainer.new()
     layout.add_theme_constant_override("separation", 12)
     margin.add_child(layout)
-    var title = Label.new()
+    title = Label.new()
     title.text = "Warlords of the Last Crown"
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     title.add_theme_font_size_override("font_size", 28)
@@ -296,7 +298,7 @@ func _ready() -> void:
     artifact_panel.finished.connect(_close_artifacts)
     layout.add_child(artifact_panel)
     artifact_panel.hide()
-    var version = Label.new()
+    version = Label.new()
     version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     version.text = "Version 0.1.0 · " + _build_commit()
     layout.add_child(version)
@@ -841,6 +843,8 @@ func _start_tutorial() -> void:
     board.state = state
     _hide_tutorial_panels()
     _clear_selection()
+    title.hide()
+    version.hide()
     tutorial_bar.show()
     _close_reward()
 
@@ -864,6 +868,8 @@ func _leave_tutorial() -> void:
     _hide_tutorial_panels()
     tutorial = null
     board.tutorial_view = false
+    title.show()
+    version.show()
     tutorial_bar.hide()
     state = GameState.new(first_player_option.get_selected_id())
     board.state = state
