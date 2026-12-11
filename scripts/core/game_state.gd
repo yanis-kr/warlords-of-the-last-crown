@@ -165,16 +165,27 @@ func end_turn(acting_player: int) -> bool:
     _evaluate_victory()
     return true
 
-func _process_settlement_turns(capitals: Array[Dictionary]) -> void:
+func _process_settlement_turns(settlements_for_turn: Array[Dictionary]) -> void:
     var newly_completed := {}
-    for capital in capitals:
-        Economy.begin_turn(capital)
-        newly_completed[capital.tile] = Construction.complete_due(capital, day)
-    for capital in capitals:
-        _complete_hero_recruitment(capital)
+    for settlement in settlements_for_turn:
+        Economy.begin_turn(settlement)
+        var project: Dictionary = settlement.get("pending_construction", {})
+        newly_completed[settlement.tile] = Construction.complete_due(settlement, day)
+        settlement.turn_updates = {}
+        if not project.is_empty() and not settlement.has("pending_construction"):
+            settlement.turn_updates.building = project.building
+    for settlement in settlements_for_turn:
+        var recruit := _complete_hero_recruitment(settlement)
+        if not recruit.is_empty():
+            settlement.turn_updates.recruit = recruit
     factions[player].gold += daily_income(player)
-    for capital in capitals:
-        Production.advance(capital, newly_completed[capital.tile])
+    for settlement in settlements_for_turn:
+        var first_batch: String = newly_completed[settlement.tile]
+        var restocked := Production.advance(settlement, first_batch)
+        if not first_batch.is_empty():
+            restocked.append(first_batch)
+        if not restocked.is_empty():
+            settlement.turn_updates.restocked = restocked
 
 func daily_income(acting_player: int) -> int:
     if acting_player != player:
@@ -310,13 +321,13 @@ func _can_host_recruit(tile: Vector2i) -> bool:
     var visitor := army_id_at(player, tile)
     return visitor == 0 or factions[player].armies[visitor].heroes.size() < ARMY_HERO_LIMIT
 
-func _complete_hero_recruitment(capital: Dictionary) -> void:
+func _complete_hero_recruitment(capital: Dictionary) -> String:
     var pending: Array = capital.get("pending_recruits", [])
     if pending.is_empty() or Economy.is_occupied(capital) or not capital.buildings.has("Tavern"):
-        return
+        return ""
     var job: Dictionary = pending.front()
     if job.completes_day > day or not _can_host_recruit(capital.tile):
-        return
+        return ""
     var visitor := army_id_at(player, capital.tile)
     if visitor != 0:
         factions[player].armies[visitor].heroes.append(job.hero)
@@ -331,6 +342,7 @@ func _complete_hero_recruitment(capital: Dictionary) -> void:
     var stationed: Dictionary = factions[player].armies[army_id_at(player, capital.tile)]
     _explore_arrival(player, stationed)
     _update_scouting(player)
+    return job.hero.name
 
 func selected_army(faction_id: int) -> Dictionary:
     return factions[faction_id].armies.get(_selected_armies[faction_id], {})
@@ -529,6 +541,7 @@ func attack_settlement(acting_player: int, tile: Vector2i) -> Dictionary:
         capital.garrison_fatigue.clear()
         capital.erase("pending_construction")
         capital.erase("pending_recruits")
+        capital.erase("turn_updates")
     if owner != 0:
         _update_scouting(owner)
     _update_scouting(player)

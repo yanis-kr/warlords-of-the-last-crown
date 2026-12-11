@@ -79,6 +79,7 @@ func _run_tests() -> void:
     await _test_recruitment_scene()
     await _test_construction_scene()
     await _test_kingdom_overview()
+    await _test_kingdom_recruitment_filters()
     await _test_tavern_scene()
     await _test_treasure_scene()
     await _test_fragment_scene()
@@ -2487,6 +2488,71 @@ func _test_kingdom_overview() -> void:
     overview.next_army.pressed.emit()
     check(instance.board.is_visible_in_tree() and instance.board.selected
         and game.selected_army(1).tile == other_tile, "Next Available Army selects a friendly army on the map")
+    instance.free()
+
+func _test_kingdom_recruitment_filters() -> void:
+    var instance = _new_main_scene()
+    instance.state = GameState.new(1, 42, GameState.SMALL)
+    root.add_child(instance)
+    await process_frame
+    var game = instance.state
+    var overview = instance.kingdom_overview
+    var home: Dictionary = game.factions[1].capital
+    var annex: Dictionary = game.factions[2].capital
+    annex.owner = 1
+    annex.buildings.append("Archery Range")
+    annex.production.archers = {"reserve": 0, "days_remaining": 2}
+    var hamlet: Dictionary = game.hamlets[Vector2i(9, 5)]
+    hamlet.owner = 1
+    hamlet.garrison = {"spearmen": 20}
+    game.hamlets[Vector2i(6, 13)].owner = 1
+    game.hamlets[Vector2i(6, 13)].garrison.clear()
+    instance.kingdom_button.pressed.emit()
+    check(overview.targets.item_count == 4 and overview.details.text.contains("0 / 16 available")
+        and overview.details.text.contains("No recruitment buildings") and overview.heading.text.contains("Crown Relics 0 / 3"),
+        "Kingdom recruitment distinguishes zero stock from missing buildings and shows Crown progress")
+    overview.recruitment_filter.select(overview.Filter.STOCK)
+    overview.recruitment_filter.item_selected.emit(overview.Filter.STOCK)
+    check(overview.targets.item_count == 2 and overview.details.text.contains("Total available"),
+        "stock filter excludes undeveloped hamlets and retains kingdom totals")
+    overview.recruitment_filter.select(overview.Filter.VISITORS)
+    overview.recruitment_filter.item_selected.emit(overview.Filter.VISITORS)
+    check(overview.targets.item_count == 1 and overview.targets.get_selected_metadata() == home
+        and overview.details.text.contains(game.selected_army(1).heroes[0].name), "visitor filter identifies the visiting hero")
+    overview.recruitment_filter.select(overview.Filter.SPACE)
+    overview.recruitment_filter.item_selected.emit(overview.Filter.SPACE)
+    check(overview.targets.item_count == 3 and not overview.details.text.contains("Eastford"),
+        "garrison space filter excludes a full hamlet")
+    var archers_index: int = overview.Filter.TROOP + GameState.Production.LINES.keys().find("archers")
+    overview.recruitment_filter.select(archers_index)
+    overview.recruitment_filter.item_selected.emit(archers_index)
+    check(overview.targets.item_count == 1 and overview.targets.get_selected_metadata() == annex,
+        "troop-type filter finds a producer even at zero stock")
+    overview.recruitment_filter.select(overview.Filter.RESTOCKED)
+    overview.recruitment_filter.item_selected.emit(overview.Filter.RESTOCKED)
+    check(overview.targets.item_count == 0 and overview.action.disabled,
+        "opening reserves are not marked as newly replenished")
+    _advance_to_day(game, 3)
+    overview.open(game)
+    check(overview.targets.item_count == 1 and overview.targets.get_selected_metadata() == annex
+        and annex.turn_updates.restocked == PackedStringArray(["archers"]),
+        "the replenishment filter follows an actual completed production batch")
+    overview.recruitment_filter.select(overview.Filter.ALL)
+    overview.recruitment_filter.item_selected.emit(overview.Filter.ALL)
+    overview.recruitment_sort.select(overview.SortOrder.REPLENISHMENT)
+    overview.recruitment_sort.item_selected.emit(overview.SortOrder.REPLENISHMENT)
+    check(overview.targets.get_item_metadata(0) == home and overview.targets.get_selected_metadata() == annex,
+        "replenishment sort orders by the next batch and retains the selected settlement")
+    overview.recruitment_sort.select(overview.SortOrder.VALUE)
+    overview.recruitment_sort.item_selected.emit(overview.SortOrder.VALUE)
+    check(overview.targets.get_item_metadata(0) == annex, "recruitment value sorts more valuable stock first")
+    overview.recruitment_sort.select(overview.SortOrder.STOCK)
+    overview.recruitment_sort.item_selected.emit(overview.SortOrder.STOCK)
+    check(overview.targets.get_item_metadata(0) == annex, "stock sorting puts the largest stock first")
+    game.end_turn(1)
+    overview.open(game)
+    check(overview.recruitment_filter.selected == overview.Filter.ALL and overview.recruitment_sort.selected == overview.SortOrder.NAME
+        and not overview.details.text.contains("Eastford"), "the overview resets filters and keeps settlement details private between players")
     instance.free()
 
 func _test_daily_income_and_occupation() -> void:

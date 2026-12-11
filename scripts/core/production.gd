@@ -23,14 +23,20 @@ static func advance_neutral(locations: Dictionary) -> void:
         for troop: String in production:
             _advance_stock(production[troop], NEUTRAL_LINES[troop], site.cycle_days)
 
-static func advance(capital: Dictionary, newly_completed := "") -> void:
+static func advance(capital: Dictionary, newly_completed := "") -> PackedStringArray:
+    var restocked := PackedStringArray()
     if Economy.is_occupied(capital):
-        return
+        return restocked
     for troop: String in capital.production:
         var line: Dictionary = LINES[troop]
         if troop == newly_completed or not capital.buildings.has(line.building):
             continue
-        _advance_stock(capital.production[troop], line, CYCLE_DAYS)
+        var stock: Dictionary = capital.production[troop]
+        var previous: int = stock.reserve
+        _advance_stock(stock, line, CYCLE_DAYS)
+        if stock.reserve > previous:
+            restocked.append(troop)
+    return restocked
 
 static func _advance_stock(stock: Dictionary, line: Dictionary, cycle_days: int) -> void:
     stock.days_remaining -= 1

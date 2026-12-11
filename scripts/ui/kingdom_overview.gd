@@ -14,13 +14,20 @@ const Artifacts = preload("res://scripts/core/artifacts.gd")
 const Heroes = preload("res://scripts/core/heroes.gd")
 
 enum Tab { RECRUITMENT, SETTLEMENTS, HEROES }
+enum Filter { ALL, STOCK, RESTOCKED, VISITORS, SPACE, TROOP }
+enum SortOrder { NAME, STOCK, REPLENISHMENT, VALUE }
 
 var state
 var history_faction := 0
+var viewed_faction := 0
 var tabs: TabBar
 var heading: Label
 var details: Label
+var details_scroll: ScrollContainer
 var targets: OptionButton
+var recruitment_options: HBoxContainer
+var recruitment_filter: OptionButton
+var recruitment_sort: OptionButton
 var action: Button
 var next_army: Button
 var tavern: Button
@@ -29,7 +36,7 @@ var done: Button
 func _ready() -> void:
     var box := VBoxContainer.new()
     box.custom_minimum_size.x = 440
-    box.add_theme_constant_override("separation", 8)
+    box.add_theme_constant_override("separation", 5)
     add_child(box)
     heading = Label.new()
     box.add_child(heading)
@@ -37,14 +44,28 @@ func _ready() -> void:
     for title in ["Recruitment", "Settlements", "Heroes"]:
         tabs.add_tab(title)
     box.add_child(tabs)
-    var scroll := ScrollContainer.new()
-    scroll.custom_minimum_size.y = 165
-    scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-    box.add_child(scroll)
+    recruitment_options = HBoxContainer.new()
+    box.add_child(recruitment_options)
+    recruitment_filter = OptionButton.new()
+    for label: String in ["All settlements", "Available troops", "Newly replenished", "Visiting heroes", "Garrison space"]:
+        recruitment_filter.add_item(label)
+    for troop: String in Production.LINES:
+        recruitment_filter.add_item("Produces " + troop.capitalize())
+    recruitment_sort = OptionButton.new()
+    for label: String in ["Sort by name", "Sort by troops", "Sort by replenishment", "Sort by value"]:
+        recruitment_sort.add_item(label)
+    for button: OptionButton in [recruitment_filter, recruitment_sort]:
+        button.custom_minimum_size.y = 44
+        button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        button.item_selected.connect(func(_index: int) -> void: _refresh())
+        recruitment_options.add_child(button)
+    details_scroll = ScrollContainer.new()
+    details_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    box.add_child(details_scroll)
     details = Label.new()
     details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    scroll.add_child(details)
+    details_scroll.add_child(details)
     targets = OptionButton.new()
     targets.custom_minimum_size.y = 44
     box.add_child(targets)
@@ -58,7 +79,12 @@ func _ready() -> void:
     targets.item_selected.connect(func(_index: int) -> void: _update_tavern_action())
 
 func open(game_state, finished_faction := 0) -> void:
+    if state != game_state or viewed_faction != game_state.player:
+        targets.clear()
+        recruitment_filter.select(Filter.ALL)
+        recruitment_sort.select(SortOrder.NAME)
     state = game_state
+    viewed_faction = state.player
     history_faction = finished_faction
     tabs.visible = history_faction == 0
     _refresh()
@@ -76,6 +102,8 @@ func _button(parent: Container, label: String, callback: Callable) -> Button:
 func _refresh() -> void:
     if state == null:
         return
+    recruitment_options.visible = history_faction == 0 and tabs.current_tab == Tab.RECRUITMENT
+    details_scroll.custom_minimum_size.y = 112 if recruitment_options.visible else 165
     if history_faction != 0:
         var victor: Dictionary = state.factions[history_faction]
         heading.text = "%s hero histories" % victor.civilization
@@ -89,24 +117,28 @@ func _refresh() -> void:
     action.show()
     var capitals: Array = state.owned_settlements(state.player)
     var faction: Dictionary = state.factions[state.player]
-    var army_count := 0
-    for army: Dictionary in faction.armies.values():
-        army_count += army.heroes.size()
+    var army_count: int = state.active_hero_count(state.player)
     heading.text = "%s · %d gold · %d gold/day\n%d %s · %d / %d heroes" % [
         faction.civilization, faction.gold, state.daily_income(state.player), capitals.size(),
         "settlement" if capitals.size() == 1 else "settlements", army_count, state.faction_hero_limit(),
     ]
     var burial: Vector2i = state.revealed_burial_tile(state.player)
-    heading.text += "\nMap fragments: %d / %d" % [
-        state.fragment_count(state.player), state.fragment_total(),
+    var progress: Dictionary = state.victory_progress(state.player)
+    heading.text += "\nCrown Relics %d / %d · Map fragments: %d / %d" % [
+        progress.relics, progress.total_relics, state.fragment_count(state.player), state.fragment_total(),
     ]
     if state.terrain.has(burial):
         heading.text += "  |  Burial site: %d, %d" % [burial.x + 1, burial.y + 1]
+    var current_tile := Vector2i(-1, -1)
+    if targets.selected >= 0:
+        var previous: Variant = targets.get_selected_metadata()
+        if previous is Dictionary:
+            current_tile = previous.tile
     targets.clear()
     if tabs.current_tab == Tab.HEROES:
         _show_heroes(faction.armies, state.player)
     else:
-        _show_capitals(capitals)
+        _show_settlements(capitals, current_tile)
     action.disabled = targets.item_count == 0
     targets.visible = not action.disabled
     next_army.visible = tabs.current_tab == Tab.HEROES
@@ -123,51 +155,131 @@ func _open_tavern() -> void:
         var capital: Dictionary = targets.get_selected_metadata()
         tavern_requested.emit(capital.tile)
 
-func _show_capitals(capitals: Array) -> void:
+func _show_settlements(settlements: Array, selected_tile: Vector2i) -> void:
+    var recruiting := tabs.current_tab == Tab.RECRUITMENT
+    action.text = "Recruit" if recruiting else "Build"
+    if settlements.is_empty():
+        details.text = "No controlled settlements"
+        return
     var lines := PackedStringArray()
+    var rows: Array[Dictionary] = []
     var totals := {}
-    action.text = "Recruit" if tabs.current_tab == Tab.RECRUITMENT else "Build"
-    for capital: Dictionary in capitals:
-        var name: String = state.settlement_name(capital)
-        targets.add_item(name)
-        targets.set_item_metadata(targets.item_count - 1, capital)
-        var occupation := " · Occupied" if Economy.is_occupied(capital) else ""
-        lines.append("%s · %s%s" % [name, Construction.classification(capital.buildings), occupation])
-        var army_id: int = state.army_id_at(state.player, capital.tile)
-        var visiting := 0
-        if army_id != 0:
-            visiting = state.factions[state.player].armies[army_id].heroes.size()
-        lines.append("Garrison · %d / %d leadership · %d visiting %s" % [
-            Movement.leadership_used(capital.garrison), capital.garrison_capacity, visiting,
-            "hero" if visiting == 1 else "heroes",
+    for settlement: Dictionary in settlements:
+        var row := _settlement_row(settlement)
+        for troop: String in settlement.production:
+            var stock: Dictionary = settlement.production[troop]
+            totals[troop] = totals.get(troop, 0) + stock.reserve
+        if not recruiting or _matches_filter(row):
+            rows.append(row)
+    rows.sort_custom(_compare_rows)
+    for row in rows:
+        var settlement: Dictionary = row.settlement
+        targets.add_item(row.name)
+        var index := targets.item_count - 1
+        targets.set_item_metadata(index, settlement)
+        if settlement.tile == selected_tile:
+            targets.select(index)
+        var occupation := " · Occupied" if Economy.is_occupied(settlement) else ""
+        lines.append("%s · %s · %s%s" % [
+            row.name, settlement.civilization, Construction.classification(settlement.buildings), occupation,
         ])
-        if tabs.current_tab == Tab.RECRUITMENT:
-            if capital.production.is_empty():
-                lines.append("No recruitment buildings")
-            for troop: String in capital.production:
-                var stock: Dictionary = capital.production[troop]
-                totals[troop] = totals.get(troop, 0) + stock.reserve
-                lines.append("%s · %d / %d available · %d days" % [
-                    troop.capitalize(), stock.reserve, Production.LINES[troop].cap, stock.days_remaining,
-                ])
+        lines.append("Garrison · %d / %d leadership · %d free" % [
+            settlement.garrison_capacity - row.space, settlement.garrison_capacity, row.space,
+        ])
+        if not row.visitors.is_empty():
+            lines.append("Visiting · " + ", ".join(row.visitors))
+        if recruiting:
+            lines.append_array(_describe_stock(settlement))
         else:
-            lines.append("Income · %d gold/day" % Economy.settlement_income(capital))
-            lines.append(", ".join(capital.buildings))
-            if capital.has("pending_construction"):
-                lines.append("%s completes on Day %d" % [
-                    capital.pending_construction.building, capital.pending_construction.completes_day,
-                ])
-            else:
-                lines.append("No construction underway")
-            for job in capital.get("pending_recruits", []):
-                lines.append("%s arrives on Day %d" % [job.hero.name, job.completes_day])
+            lines.append_array(_describe_development(settlement))
         lines.append("")
-    if not totals.is_empty():
-        var available := PackedStringArray()
-        for troop: String in totals:
-            available.append("%d %s" % [totals[troop], troop.capitalize()])
-        lines.append("Total available · %s" % ", ".join(available))
-    details.text = "No controlled settlements" if lines.is_empty() else "\n".join(lines)
+    if rows.is_empty():
+        lines.append("No settlements match this filter")
+    if recruiting:
+        var stock_summary := PackedStringArray()
+        for troop: String in Production.LINES:
+            if totals.has(troop):
+                stock_summary.append("%d %s" % [totals[troop], troop.capitalize()])
+        if not stock_summary.is_empty():
+            lines.append("Total available · %s" % ", ".join(stock_summary))
+    details.text = "\n".join(lines)
+
+func _settlement_row(settlement: Dictionary) -> Dictionary:
+    var visitors := PackedStringArray()
+    var army_id: int = state.army_id_at(state.player, settlement.tile)
+    if army_id != 0:
+        for hero: Dictionary in state.factions[state.player].armies[army_id].heroes:
+            visitors.append(hero.name)
+    var stock_count := 0
+    var stock_value := 0
+    var next_batch := Production.CYCLE_DAYS + 1
+    for troop: String in settlement.production:
+        var stock: Dictionary = settlement.production[troop]
+        stock_count += stock.reserve
+        stock_value += stock.reserve * Production.LINES[troop].price
+        next_batch = mini(next_batch, stock.days_remaining)
+    var space: int = settlement.garrison_capacity - Movement.leadership_used(settlement.garrison)
+    return {
+        "settlement": settlement, "name": state.settlement_name(settlement), "visitors": visitors,
+        "space": space, "stock": stock_count, "value": stock_value,
+        "next_batch": next_batch if not Economy.is_occupied(settlement) else Production.CYCLE_DAYS + 1,
+    }
+
+func _matches_filter(row: Dictionary) -> bool:
+    var settlement: Dictionary = row.settlement
+    var filter := recruitment_filter.selected
+    match filter:
+        Filter.ALL:
+            return true
+        Filter.STOCK:
+            return row.stock > 0 and not Economy.is_occupied(settlement)
+        Filter.RESTOCKED:
+            return not settlement.get("turn_updates", {}).get("restocked", []).is_empty()
+        Filter.VISITORS:
+            return not row.visitors.is_empty()
+        Filter.SPACE:
+            return row.space > 0
+    return settlement.production.has(Production.LINES.keys()[filter - Filter.TROOP])
+
+func _compare_rows(a: Dictionary, b: Dictionary) -> bool:
+    if tabs.current_tab == Tab.RECRUITMENT:
+        match recruitment_sort.selected:
+            SortOrder.STOCK:
+                if a.stock != b.stock:
+                    return a.stock > b.stock
+            SortOrder.REPLENISHMENT:
+                if a.next_batch != b.next_batch:
+                    return a.next_batch < b.next_batch
+            SortOrder.VALUE:
+                if a.value != b.value:
+                    return a.value > b.value
+    var name_order: int = a.name.naturalnocasecmp_to(b.name)
+    return name_order < 0 if name_order != 0 else a.settlement.tile < b.settlement.tile
+
+func _describe_stock(settlement: Dictionary) -> PackedStringArray:
+    var lines := PackedStringArray()
+    if settlement.production.is_empty():
+        lines.append("No recruitment buildings")
+    for troop: String in settlement.production:
+        var stock: Dictionary = settlement.production[troop]
+        var cycle := "paused" if Economy.is_occupied(settlement) else "%dd" % stock.days_remaining
+        lines.append("%s · %d / %d available · %s" % [
+            troop.capitalize(), stock.reserve, Production.LINES[troop].cap, cycle,
+        ])
+    return lines
+
+func _describe_development(settlement: Dictionary) -> PackedStringArray:
+    var lines := PackedStringArray(["Income · %d gold/day" % Economy.settlement_income(settlement)])
+    lines.append("No completed buildings" if settlement.buildings.is_empty() else ", ".join(settlement.buildings))
+    if settlement.has("pending_construction"):
+        var project: Dictionary = settlement.pending_construction
+        var days: int = maxi(0, project.completes_day - state.day)
+        lines.append("%s · %dd left" % [project.building, days])
+    else:
+        lines.append("No construction underway")
+    for job in settlement.get("pending_recruits", []):
+        lines.append("%s arrives on Day %d" % [job.hero.name, job.completes_day])
+    return lines
 
 func _show_heroes(armies: Dictionary, faction_id: int) -> void:
     var lines := PackedStringArray()
