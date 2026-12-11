@@ -4,10 +4,11 @@ const GameState = preload("res://scripts/core/game_state.gd")
 
 const PATH := "user://campaign.save"
 const MAGIC := 0x574c5443
-const VERSION := 4
+const VERSION := 5
 const FIRST_VERSION := 1
 const HAMLET_VERSION := 2
 const SCENARIO_VERSION := 3
+const BURIAL_VERSION := 4
 const HASH_BYTES := 32
 const HEADER_BYTES := 8 + HASH_BYTES
 const MAX_BYTES := 2 * 1024 * 1024
@@ -54,6 +55,8 @@ static func read(path := PATH) -> Dictionary:
     if version < SCENARIO_VERSION:
         data.campaign.scenario_id = GameState.EXTRA_SMALL
     if version < VERSION:
+        data.campaign.computer_faction = 0
+    if version < BURIAL_VERSION:
         match data.campaign.get("scenario_id"):
             GameState.EXTRA_SMALL:
                 data.campaign.burial_tile = GameState.Scenario.BURIAL_TILE

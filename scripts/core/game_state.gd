@@ -26,7 +26,7 @@ const FRAGMENT_XP := 100
 const CROWN_RELIC_XP := 300
 const FIRST_CAPTURE_XP := 200
 const SNAPSHOT_FIELDS := [
-    "scenario_id", "map_size", "terrain", "locations", "factions", "hamlets", "player", "day", "battle_count",
+    "scenario_id", "map_size", "terrain", "locations", "factions", "hamlets", "player", "computer_faction", "day", "battle_count",
     "campaign_outcome", "winner", "_scenario_relics", "burial_tile", "buried_relic_recovered", "artifact_bags",
     "fallen_heroes", "excavation_result", "match_seed", "_first_player", "_visible", "_explored",
     "_selected_armies", "_next_army_id", "_next_hero_id",
@@ -41,6 +41,7 @@ var locations: Dictionary
 var factions: Dictionary
 var hamlets: Dictionary
 var player: int
+var computer_faction := 0
 var day: int
 var battle_count: int
 var campaign_outcome := CampaignOutcome.ONGOING
@@ -82,7 +83,7 @@ func restore_snapshot(data: Dictionary) -> bool:
             or data.winner not in [0, 1, 2] \
             or (data.campaign_outcome in [CampaignOutcome.ONGOING, CampaignOutcome.DRAW]) != (data.winner == 0):
         return false
-    if data.player not in [1, 2] or data._first_player not in [1, 2]:
+    if data.player not in [1, 2] or data._first_player not in [1, 2] or data.computer_faction not in [0, 1, 2]:
         return false
     if not Movement.is_ground_passable(data.terrain, data.burial_tile) or data.locations.has(data.burial_tile):
         return false
@@ -98,6 +99,9 @@ func restore_snapshot(data: Dictionary) -> bool:
 
 func first_player() -> int:
     return _first_player
+
+func is_computer_turn() -> bool:
+    return _can_act(computer_faction)
 
 func _can_act(acting_player: int) -> bool:
     return acting_player == player and campaign_outcome == CampaignOutcome.ONGOING
