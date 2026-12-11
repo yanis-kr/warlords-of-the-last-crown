@@ -1,6 +1,7 @@
 extends SceneTree
 
 const GameState = preload("res://scripts/core/game_state.gd")
+const Scenario = GameState.Scenario
 const Movement = preload("res://scripts/core/movement.gd")
 const Terrain = Movement.Terrain
 const TileAccess = Movement.TileAccess
@@ -28,7 +29,10 @@ func _run_tests() -> void:
     _test_interactive_stops()
     _test_capital_transfers()
     _test_disbanding()
+    _test_multiple_armies()
+    _test_garrison_relay()
     await _test_main_scene()
+    await _test_formation_scene()
     quit(1 if failures else 0)
 
 func _check_opening(game) -> void:
@@ -43,13 +47,13 @@ func _check_opening(game) -> void:
     check(human.capital.tile != orc.capital.tile, "capital positions are distinct")
     for faction: Dictionary in [human, orc]:
         var capital: Dictionary = faction.capital
-        var hero: Dictionary = faction.hero
+        var hero: Dictionary = faction.armies.values()[0]
         var bounds := Rect2i(Vector2i.ZERO, game.map_size)
         check(bounds.has_point(capital.tile) and hero.tile == capital.tile,
             "%s hero starts at its capital on the map" % faction.civilization)
-        check(hero.class == "Warlord" and hero.level == 1,
+        check(hero.heroes[0].class == "Warlord" and hero.heroes[0].level == 1,
             "%s starts with a level-1 Warlord" % faction.civilization)
-        check(hero.army == {"spearmen": 8, "archers": 8} and faction.gold == 400,
+        check(hero.troops == {"spearmen": 8, "archers": 8} and faction.gold == 400,
             "%s opening army and gold" % faction.civilization)
         check(capital.buildings == ["Tavern", "Barracks"] and capital.garrison == {"spearmen": 10},
             "%s opening capital and garrison" % faction.civilization)
@@ -120,7 +124,7 @@ func _test_ground_routing() -> void:
 
 func _test_movement_turns(first: int) -> void:
     var game = GameState.new(first)
-    var hero: Dictionary = game.factions[first].hero
+    var hero: Dictionary = game.selected_army(first)
     var enemy: Dictionary = game.factions[3 - first]
     var original_tile: Vector2i = hero.tile
     var road := original_tile + Vector2i(1 if first == 1 else -1, 0)
@@ -128,12 +132,12 @@ func _test_movement_turns(first: int) -> void:
     check(not game.move_hero(3 - first, road) and not game.move_hero(first, Vector2i(-1, 0))
         and hero.tile == original_tile and game.movement_left(first) == 32,
         "inactive and off-map moves leave position and movement intact")
-    enemy.hero.tile = road
+    enemy.armies[3 - first].tile = road
     var next_road := road + (road - original_tile)
     enemy.capital.tile = next_road
     check(not game.move_hero(first, road) and not game.move_hero(first, next_road),
         "enemy hero and capital block movement")
-    enemy.hero.tile = Vector2i(10, 10)
+    enemy.armies[3 - first].tile = Vector2i(10, 10)
     check(game.move_hero(first, road) and hero.tile == road and game.movement_left(first) == 30,
         "road travel moves the hero and spends half a movement point")
     game.end_turn(first)
@@ -141,12 +145,12 @@ func _test_movement_turns(first: int) -> void:
     game.end_turn(3 - first)
     check(hero.tile == road and game.movement_left(first) == 32, "next turn restores movement at the new tile")
     game.reset(first)
-    check(game.factions[first].hero.tile == original_tile and game.movement_left(first) == 32,
+    check(game.selected_army(first).tile == original_tile and game.movement_left(first) == 32,
         "game reset restores the opening hero position and movement")
 
 func _test_visibility_and_routes() -> void:
     var game = GameState.new()
-    var hero: Dictionary = game.factions[1].hero
+    var hero: Dictionary = game.selected_army(1)
     var road := Vector2i.RIGHT
     check(game.tile_visibility(1, Vector2i(1, 1)) == Visibility.VISIBLE
         and game.tile_visibility(2, Vector2i(1, 1)) == Visibility.UNEXPLORED,
@@ -182,7 +186,7 @@ func _test_visibility_and_routes() -> void:
         game.move_direction(1, -road)
     game.end_turn(1)
     game.end_turn(2)
-    game.factions[2].hero.tile = Vector2i(9, 4)
+    game.selected_army(2).tile = Vector2i(9, 4)
     check(game.tile_visibility(1, Vector2i(9, 4)) == Visibility.EXPLORED
         and game.preview_route(1, Vector2i(10, 4)).path.has(Vector2i(9, 4)),
         "preview does not expose an unseen enemy on explored terrain")
@@ -196,7 +200,7 @@ func _test_visibility_and_routes() -> void:
 
 func _test_flying() -> void:
     var game = GameState.new()
-    var hero: Dictionary = game.factions[1].hero
+    var hero: Dictionary = game.selected_army(1)
     var start: Vector2i = hero.tile
     var water := start + Vector2i.RIGHT
     var mountain := start + Vector2i.ONE
@@ -209,13 +213,13 @@ func _test_flying() -> void:
             and Movement.step_cost(game.terrain, start, mountain, true) == 6,
             "flying costs ignore %s terrain and ground corner restrictions" % Terrain.keys()[terrain])
     game.terrain[water] = Terrain.WATER
-    hero.army = {"giant_eagles": 1, "archers": 1}
-    check(not Movement.can_fly(hero.army) and not game.move_direction(1, Vector2i.RIGHT)
-        and Movement.allowance(hero.army) == 32,
+    hero.troops = {"giant_eagles": 1, "archers": 1}
+    check(not Movement.can_fly(hero.troops) and not game.move_direction(1, Vector2i.RIGHT)
+        and Movement.allowance(hero.troops) == 32,
         "mixed army uses the slowest troop and cannot fly")
     check(not Movement.can_fly({}) and Movement.allowance({}) == 48,
         "independent hero travels on the ground at 12 MP")
-    hero.army = {"giant_eagles": 1, "dragons": 1, "archers": 0}
+    hero.troops = {"giant_eagles": 1, "dragons": 1, "archers": 0}
     game.end_turn(1)
     game.end_turn(2)
     check(game.movement_left(1) == 80 and game.reachable_tiles(1).get(mountain) == 6,
@@ -254,9 +258,9 @@ func _test_interactive_stops() -> void:
 func _test_capital_transfers() -> void:
     var game = GameState.new()
     var faction: Dictionary = game.factions[1]
-    var hero: Dictionary = faction.hero
+    var hero: Dictionary = game.selected_army(1)
     var capital: Dictionary = faction.capital
-    check(Movement.leadership_used(hero.army) == 24 and Movement.leadership_used(capital.garrison) == 10,
+    check(Movement.leadership_used(hero.troops) == 24 and Movement.leadership_used(capital.garrison) == 10,
         "opening containers use 24 and 10 leadership")
     var opening := faction.duplicate(true)
     check(not game.transfer_at_capital(2, "spearmen", 1, true)
@@ -265,26 +269,26 @@ func _test_capital_transfers() -> void:
         and not game.transfer_at_capital(1, "unknown", 1, true)
         and faction == opening, "invalid and inactive transfers are atomic")
     check(game.transfer_at_capital(1, "spearmen", 10, true) and capital.garrison.is_empty()
-        and Movement.leadership_used(hero.army) == 34, "withdrawing the entire garrison is legal")
+        and Movement.leadership_used(hero.troops) == 34, "withdrawing the entire garrison is legal")
     check(faction.gold == opening.gold and capital.barracks == opening.capital.barracks,
         "transfers leave gold and recruitment reserves untouched")
     check(game.transfer_at_capital(1, "archers", 8, false)
         and not game.transfer_at_capital(1, "spearmen", 18, false)
-        and hero.army.spearmen == 18 and capital.garrison == {"archers": 8},
+        and hero.troops.spearmen == 18 and capital.garrison == {"archers": 8},
         "a garrison capacity failure leaves the requested troops in the army")
     var calibrated := {"spearmen": 30, "archers": 8}
     check(Movement.leadership_used(calibrated) == 46, "maximum opening army uses 46 leadership")
-    hero.army = {"spearmen": 59}
-    check(not game.transfer_at_capital(1, "archers", 1, true) and hero.army.spearmen == 59
+    hero.troops = {"spearmen": 59}
+    check(not game.transfer_at_capital(1, "archers", 1, true) and hero.troops.spearmen == 59
         and capital.garrison.archers == 8, "army refuses transfers above its leadership limit")
-    hero.army = {"spearmen": 8}
+    hero.troops = {"spearmen": 8}
     capital.garrison = {}
     game.move_direction(1, Vector2i.RIGHT)
     check(not game.transfer_at_capital(1, "spearmen", 8, false) and capital.garrison.is_empty(),
         "troops cannot be sent to the garrison remotely")
     game.move_direction(1, Vector2i.LEFT)
     check(game.movement_left(1) == 28, "moving out and back consumes 1 MP")
-    check(game.transfer_at_capital(1, "spearmen", 8, false) and hero.army.is_empty()
+    check(game.transfer_at_capital(1, "spearmen", 8, false) and hero.troops.is_empty()
         and game.movement_left(1) == 42, "lone Warlord retains the spent fraction with its 12 MP allowance")
     check(game.transfer_at_capital(1, "spearmen", 8, true) and capital.garrison.is_empty()
         and game.movement_left(1) == 28, "reattaching troops restores zero movement")
@@ -298,7 +302,7 @@ func _test_capital_transfers() -> void:
     game.end_turn(2)
     check(game.movement_left(1) == 48, "independent hero receives a fresh allowance only on its new turn")
     game.reset(1)
-    game.factions[1].hero.army = {"spearmen": 8}
+    game.selected_army(1).troops = {"spearmen": 8}
     game.factions[1].capital.garrison = {}
     game.move_direction(1, Vector2i.ONE)
     game.move_direction(1, -Vector2i.ONE)
@@ -325,22 +329,22 @@ func _test_main_scene() -> void:
     instance.troop_panel.quantity.value = 10
     instance.troop_panel.find_child("ToArmy", true, false).pressed.emit()
     check(instance.troop_panel.summary.text.contains("Garrison 0 / 30")
-        and instance.state.factions[1].hero.army.spearmen == 18,
+        and instance.state.selected_army(1).troops.spearmen == 18,
         "capital controls can empty the garrison and display the updated leadership")
     instance.troop_panel.quantity.value = 1
     instance.troop_panel.disband_button.pressed.emit()
     var dialog: ConfirmationDialog = instance.troop_panel.confirmation
-    check(dialog.visible and instance.state.factions[1].hero.army.spearmen == 18,
+    check(dialog.visible and instance.state.selected_army(1).troops.spearmen == 18,
         "requesting a disband opens confirmation without removing troops")
     dialog.canceled.emit()
     dialog.hide()
     check(instance.troop_panel.pending_disband.is_empty()
-        and instance.state.factions[1].hero.army.spearmen == 18, "cancel preserves the army")
+        and instance.state.selected_army(1).troops.spearmen == 18, "cancel preserves the army")
     instance.troop_panel.disband_button.pressed.emit()
     instance.troop_panel.quantity.value = 2
     dialog.confirmed.emit()
     dialog.hide()
-    check(instance.state.factions[1].hero.army.spearmen == 17,
+    check(instance.state.selected_army(1).troops.spearmen == 17,
         "confirming disbands the quantity quoted in the dialog")
     instance.troop_panel.find_child("TroopDone", true, false).pressed.emit()
     check(instance.board.is_visible_in_tree() and not instance.troop_panel.visible,
@@ -350,7 +354,7 @@ func _test_main_scene() -> void:
     check(board.selected and board.reachable.has(Vector2i(5, 4)),
         "tapping the Human marker selects it and highlights destinations")
     _click_tile(board, Vector2i(5, 4))
-    check(instance.state.factions[1].hero.tile == Vector2i(5, 4) and instance.movement_label.text == "7.5 / 8 MP",
+    check(instance.state.selected_army(1).tile == Vector2i(5, 4) and instance.movement_label.text == "7.5 / 8 MP",
         "tapping a reachable tile moves the marker and updates the displayed allowance")
     _click_tile(board, Vector2i(5, 4))
     check(instance.troop_button.text == "Manage Army", "traveling army can open troop management")
@@ -365,9 +369,9 @@ func _test_main_scene() -> void:
     check(not board.selected and board.reachable.is_empty(), "reset clears selection and destinations")
     _click_tile(board, Vector2i(19, 19))
     instance.direction_buttons[Vector2i.LEFT].pressed.emit()
-    check(instance.state.factions[2].hero.tile == Vector2i(18, 19),
+    check(instance.state.selected_army(2).tile == Vector2i(18, 19),
         "the selected Warlord moves one step using the direction dial")
-    instance.state.factions[2].hero.movement_spent = Vector2i(15, 16)
+    instance.state.selected_army(2).movement_spent = Vector2i(15, 16)
     instance._refresh()
     _click_tile(board, Vector2i(16, 19))
     check(instance.follow_button.visible and board.preview.get("stops", []).size() == 2,
@@ -391,7 +395,7 @@ func _test_main_scene() -> void:
 func _test_disbanding() -> void:
     var game = GameState.new()
     var faction: Dictionary = game.factions[1]
-    var army: Dictionary = faction.hero.army
+    var army: Dictionary = game.selected_army(1).troops
     check(not game.disband_troops(2, "spearmen", 1) and not game.disband_troops(1, "spearmen", 0)
         and not game.disband_troops(1, "spearmen", 9) and army == {"spearmen": 8, "archers": 8},
         "invalid disband commands leave both armies intact")
@@ -402,23 +406,113 @@ func _test_disbanding() -> void:
         and not game.transfer_at_capital(1, "spearmen", 4, false),
         "opening troops fill garrison with four spearmen remaining")
     check(game.disband_troops(1, "spearmen", 4) and army.is_empty()
-        and faction.hero.level == 1 and faction.gold == 400
+        and game.selected_army(1).heroes[0].level == 1 and faction.gold == 400
         and faction.capital.barracks.spearmen_reserve == 12
         and faction.capital.garrison == {"spearmen": 14, "archers": 8},
         "disbanding removes only the selected army troops and grants no rewards")
     check(game.movement_left(1) == 42 and game.move_direction(1, Vector2i.RIGHT),
         "disbanding preserves the movement fraction and the lone hero can travel")
-    var hero: Dictionary = faction.hero
-    hero.army = {"giant_eagles": 2}
+    var hero: Dictionary = game.selected_army(1)
+    hero.troops = {"giant_eagles": 2}
     for terrain: int in [Terrain.WATER, Terrain.MOUNTAINS]:
         game.terrain[hero.tile] = terrain
-        hero.army.giant_eagles = 2
+        hero.troops.giant_eagles = 2
         check(game.disband_troops(1, "giant_eagles", 1)
-            and not game.disband_troops(1, "giant_eagles", 1) and hero.army.giant_eagles == 1,
+            and not game.disband_troops(1, "giant_eagles", 1) and hero.troops.giant_eagles == 1,
             "last flyer cannot be disbanded above %s" % Terrain.keys()[terrain])
     game.terrain[hero.tile] = Terrain.GRASSLAND
-    check(game.disband_troops(1, "giant_eagles", 1) and hero.army.is_empty(),
+    check(game.disband_troops(1, "giant_eagles", 1) and hero.troops.is_empty(),
         "the last flyer can be disbanded on passable terrain away from the capital")
+
+func _test_multiple_armies() -> void:
+    var game = GameState.new()
+    var second_tile := Vector2i(5, 4)
+    var third_tile := Vector2i(7, 4)
+    var second := Scenario.create_warlord_army(3, second_tile, {"spearmen": 2})
+    second.heroes[0].level = 4
+    second.movement_spent = Vector2i(1, 2)
+    check(game.add_scenario_army(1, second) and game.add_scenario_army(1,
+        Scenario.create_warlord_army(4, third_tile, {})), "faction can field three hero-led armies")
+    check(not game.add_scenario_army(1, Scenario.create_warlord_army(5, Vector2i(8, 4), {}))
+        and not game.add_scenario_army(2, Scenario.create_warlord_army(3, Vector2i(18, 19), {})),
+        "fourth hero and duplicate hero identities are rejected")
+    var troops_only := Scenario.create_warlord_army(6, Vector2i(18, 19), {"spearmen": 1})
+    troops_only.heroes.clear()
+    check(not game.add_scenario_army(2, troops_only), "ordinary troops cannot form a mobile army alone")
+    check(game.tile_visibility(1, Vector2i(10, 4)) == Visibility.VISIBLE
+        and game.tile_visibility(2, Vector2i(10, 4)) == Visibility.UNEXPLORED,
+        "all friendly armies contribute to faction scouting")
+    var second_id: int = game.army_id_at(1, second_tile)
+    var third_id: int = game.army_id_at(1, third_tile)
+    check(not game.select_army(2, second_id) and not game.move_direction(1, Vector2i.RIGHT),
+        "ordinary movement cannot step into a friendly army or select the other player's army")
+    check(game.select_army(1, third_id) and game.move_direction(1, Vector2i.RIGHT)
+        and game.selected_army(1).tile == Vector2i(8, 4) and game.factions[1].armies[1].tile == Vector2i(4, 4),
+        "selected independent hero moves without relocating the other armies")
+    game.select_army(1, 1)
+    check(game.merge_with_army(1, second_id), "adjacent friendly armies can merge")
+    var merged: Dictionary = game.selected_army(1)
+    check(merged.heroes.size() == 2 and merged.heroes[0].id == 3 and merged.heroes[0].level == 4
+        and merged.troops == {"spearmen": 10, "archers": 8} and game.leadership(merged) == 120
+        and merged.movement_spent == Vector2i(1, 2),
+        "merge preserves members and troops and adopts the greatest spent fraction")
+    var before: Dictionary = merged.duplicate(true)
+    check(not game.split_army(1, 1, {"spearmen": 11}, Vector2i(5, 5))
+        and not game.split_army(1, 1, {}, Vector2i(8, 4)) and merged == before,
+        "invalid split leaves the army intact")
+    var destination := Vector2i(5, 5)
+    check(game.split_army(1, 1, {"spearmen": 4}, destination), "one hero can depart with assigned troops")
+    var detached: Dictionary = game.factions[1].armies[game.army_id_at(1, destination)]
+    check(detached.heroes[0].id == 1 and detached.troops == {"spearmen": 4}
+        and detached.movement_spent == Vector2i(5, 8) and merged.movement_spent == Vector2i(1, 2)
+        and merged.troops == {"spearmen": 6, "archers": 8},
+        "split conserves troops and charges the departing army for its step")
+    game.end_turn(1)
+    game.end_turn(2)
+    check(detached.movement_spent == Vector2i(0, 1) and merged.movement_spent == Vector2i(0, 1),
+        "all of a faction's armies recover movement at the start of its turn")
+
+func _test_garrison_relay() -> void:
+    var game = GameState.new()
+    var capital: Dictionary = game.factions[1].capital
+    var donor: Dictionary = game.selected_army(1)
+    donor.movement_spent = Vector2i(1, 2)
+    check(game.transfer_at_capital(1, "spearmen", 2, false), "spent army deposits a garrison batch")
+    game.move_direction(1, Vector2i.UP)
+    check(game.add_scenario_army(1, Scenario.create_warlord_army(3, capital.tile, {})),
+        "second hero can visit the vacated capital")
+    game.select_army(1, game.army_id_at(1, capital.tile))
+    check(game.transfer_at_capital(1, "spearmen", 10, true) and game.movement_left(1) == 32,
+        "original garrison troops can be withdrawn at their full allowance")
+    check(game.transfer_at_capital(1, "spearmen", 2, true) and game.movement_left(1) == 16
+        and capital.garrison.is_empty(), "garrison relay carries the donor's spent fraction")
+
+func _test_formation_scene() -> void:
+    var instance = load("res://scenes/main.tscn").instantiate()
+    root.add_child(instance)
+    await process_frame
+    var game = instance.state
+    var ally_tile := Vector2i(5, 4)
+    game.add_scenario_army(1, Scenario.create_warlord_army(3, ally_tile, {"spearmen": 2}))
+    instance.troop_button.pressed.emit()
+    instance.troop_panel.merge_button.pressed.emit()
+    _click_tile(instance.board, ally_tile)
+    check(game.selected_army(1).heroes.size() == 2 and game.factions[1].armies.size() == 1,
+        "merge controls move the selected army into its friendly neighbor")
+    _click_tile(instance.board, ally_tile)
+    instance.troop_button.pressed.emit()
+    instance.troop_panel.split_button.pressed.emit()
+    check(instance.split_panel.visible and not instance.board.is_visible_in_tree(),
+        "split controls open the hero and troop assignment screen")
+    instance.split_panel.hero_option.select(1)
+    instance.split_panel.quantities.spearmen.value = 4
+    instance.split_panel._plot()
+    _click_tile(instance.board, Vector2i(5, 5))
+    var new_id: int = game.army_id_at(1, Vector2i(5, 5))
+    check(new_id != 0 and game.factions[1].armies[new_id].troops == {"spearmen": 4}
+        and game.factions[1].armies[new_id].heroes[0].id == 1,
+        "split controls place the chosen hero and troops on the chosen adjacent tile")
+    instance.free()
 
 func _click_tile(board: Control, tile: Vector2i) -> void:
     var cell_size: float = board._cell_size()

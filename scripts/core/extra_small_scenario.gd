@@ -38,8 +38,8 @@ static func _north_terrain(tile: Vector2i) -> int:
 
 static func create_factions() -> Dictionary:
     return {
-        1: _create_faction("Human", Vector2i(4, 4)),
-        2: _create_faction("Orc", Vector2i(19, 19)),
+        1: _create_faction("Human", Vector2i(4, 4), 1),
+        2: _create_faction("Orc", Vector2i(19, 19), 2),
     }
 
 static func create_locations() -> Dictionary:
@@ -48,24 +48,25 @@ static func create_locations() -> Dictionary:
         Vector2i(15, 16): {"name": "Treasure Chest", "guarded": false},
     }
 
-static func _create_faction(civilization: String, capital_tile: Vector2i) -> Dictionary:
-    var army := {"spearmen": 8, "archers": 8}
+static func create_warlord_army(hero_id: int, tile: Vector2i, troops: Dictionary) -> Dictionary:
+    return {
+        "tile": tile,
+        "troops": troops.duplicate(),
+        "heroes": [{"id": hero_id, "class": STARTING_HERO_CLASS, "level": 1, "leadership": 60}],
+        "movement_spent": Vector2i(0, 1),
+    }
+
+static func _create_faction(civilization: String, capital_tile: Vector2i, hero_id: int) -> Dictionary:
     return {
         "civilization": civilization,
         "gold": 400,
-        "hero": {
-            "class": STARTING_HERO_CLASS,
-            "level": 1,
-            "tile": capital_tile,
-            "army": army,
-            "leadership": 60,
-            "movement_spent": Vector2i(0, 1),
-        },
+        "armies": {hero_id: create_warlord_army(hero_id, capital_tile, {"spearmen": 8, "archers": 8})},
         "capital": {
             "tile": capital_tile,
             "buildings": ["Tavern", "Barracks"],
             "garrison": {"spearmen": 10},
             "garrison_capacity": 30,
+            "garrison_fatigue": {},
             "barracks": {"spearmen_reserve": 12, "days_remaining": 5},
         },
     }

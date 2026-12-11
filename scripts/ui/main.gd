@@ -4,6 +4,8 @@ const GameState = preload("res://scripts/core/game_state.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const TerrainBoard = preload("res://scripts/ui/terrain_board.gd")
 const TroopPanel = preload("res://scripts/ui/troop_panel.gd")
+const ArmySplitPanel = preload("res://scripts/ui/army_split_panel.gd")
+enum Formation { NONE, MERGE, SPLIT }
 const DIRECTIONS := [
     Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1),
     Vector2i(-1, 0), Vector2i.ZERO, Vector2i(1, 0),
@@ -28,6 +30,11 @@ var ready_button: Button
 var preview_destination := Vector2i(-1, -1)
 var troop_button: Button
 var troop_panel: TroopPanel
+var split_panel: ArmySplitPanel
+var formation := Formation.NONE
+var formation_cancel: Button
+var split_hero_id: int
+var split_troops: Dictionary
 
 func _ready() -> void:
     var background = ColorRect.new()
@@ -95,6 +102,11 @@ func _ready() -> void:
     follow_button.custom_minimum_size.y = 36
     follow_button.pressed.connect(_follow_preview)
     box.add_child(follow_button)
+    formation_cancel = Button.new()
+    formation_cancel.text = "Cancel"
+    formation_cancel.custom_minimum_size.y = 44
+    formation_cancel.pressed.connect(_cancel_formation)
+    box.add_child(formation_cancel)
     var end_button = Button.new()
     end_button.name = "EndTurn"
     end_button.text = "End Turn"
@@ -123,8 +135,16 @@ func _ready() -> void:
     troop_panel = TroopPanel.new()
     troop_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
     troop_panel.finished.connect(_close_troops)
+    troop_panel.merge_requested.connect(_begin_merge)
+    troop_panel.split_requested.connect(_begin_split)
     layout.add_child(troop_panel)
     troop_panel.hide()
+    split_panel = ArmySplitPanel.new()
+    split_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    split_panel.plotted.connect(_plot_split)
+    split_panel.canceled.connect(_cancel_split_setup)
+    layout.add_child(split_panel)
+    split_panel.hide()
     var version = Label.new()
     version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     version.text = "Version 0.1.0 · " + _build_commit()
@@ -166,6 +186,46 @@ func _close_troops() -> void:
     _refresh()
     board_and_controls.show()
 
+func _begin_merge() -> void:
+    formation = Formation.MERGE
+    board.selected = true
+    _close_troops()
+
+func _begin_split() -> void:
+    troop_panel.hide()
+    split_panel.open(state.selected_army(state.player))
+
+func _cancel_split_setup() -> void:
+    split_panel.hide()
+    troop_panel.open(state)
+
+func _plot_split(hero_id: int, troops: Dictionary) -> void:
+    split_hero_id = hero_id
+    split_troops = troops
+    formation = Formation.SPLIT
+    board.selected = true
+    split_panel.hide()
+    _close_troops()
+
+func _cancel_formation() -> void:
+    formation = Formation.NONE
+    split_troops.clear()
+    _refresh()
+
+func _finish_formation(tile: Vector2i) -> void:
+    var merged := formation == Formation.MERGE
+    var succeeded: bool
+    if merged:
+        succeeded = state.merge_with_army(state.player, state.army_id_at(state.player, tile))
+    else:
+        succeeded = state.split_army(state.player, split_hero_id, split_troops, tile)
+    if succeeded:
+        formation = Formation.NONE
+        split_troops.clear()
+        _refresh("Armies merged." if merged else "Army split.")
+    else:
+        _refresh("Cannot merge here." if merged else "Cannot split here.")
+
 func _build_commit() -> String:
     if FileAccess.file_exists("res://build_commit.txt"):
         return FileAccess.get_file_as_string("res://build_commit.txt").strip_edges()
@@ -196,9 +256,14 @@ func _reset() -> void:
 func _on_tile_pressed(tile: Vector2i) -> void:
     if handoff.visible:
         return
-    var hero: Dictionary = state.factions[state.player].hero
-    if tile == hero.tile:
-        board.selected = not board.selected
+    if formation != Formation.NONE:
+        _finish_formation(tile)
+        return
+    var army: Dictionary = state.selected_army(state.player)
+    var army_id: int = state.army_id_at(state.player, tile)
+    if army_id != 0:
+        board.selected = tile != army.tile or not board.selected
+        state.select_army(state.player, army_id)
         preview_destination = Vector2i(-1, -1)
         _refresh()
     elif board.selected:
@@ -206,7 +271,7 @@ func _on_tile_pressed(tile: Vector2i) -> void:
         var previous: int = state.movement_left(state.player)
         if board.reachable.has(tile):
             state.move_hero(state.player, tile)
-            _refresh(_movement_result(previous, hero.tile != tile))
+            _refresh(_movement_result(previous, army.tile != tile))
         else:
             preview_destination = tile
             _refresh("No known route to that tile.")
@@ -237,32 +302,37 @@ func _clear_selection() -> void:
     board.reachable = {}
     board.preview = {}
     preview_destination = Vector2i(-1, -1)
+    formation = Formation.NONE
+    split_troops.clear()
 
 func _movement_result(previous: int, blocked := false) -> String:
-    var hero: Dictionary = state.factions[state.player].hero
+    var army: Dictionary = state.selected_army(state.player)
     if blocked:
         return "Route blocked."
-    if state.locations.has(hero.tile):
-        return "%s · stopped" % state.locations[hero.tile].name
+    if state.locations.has(army.tile):
+        return "%s · stopped" % state.locations[army.tile].name
     var spent: int = previous - state.movement_left(state.player)
     return "Moved · %s MP spent" % (spent / float(Movement.UNITS_PER_POINT))
 
 func _refresh(hint: String = "") -> void:
     var faction: Dictionary = state.factions[state.player]
+    var army: Dictionary = state.selected_army(state.player)
     player_label.text = "Player %d · %s" % [state.player, faction.civilization]
     day_label.text = "Day %d" % state.day
     movement_label.text = "%s / %d MP" % [
         state.movement_left(state.player) / float(Movement.UNITS_PER_POINT),
-        Movement.allowance(faction.hero.army) / float(Movement.UNITS_PER_POINT),
+        Movement.allowance(army.troops) / float(Movement.UNITS_PER_POINT),
     ]
-    board.reachable = state.reachable_tiles(state.player) if board.selected else {}
-    board.preview = state.preview_route(state.player, preview_destination) if board.selected else {}
-    dial.visible = board.selected
+    var ordinary_move := board.selected and formation == Formation.NONE
+    board.reachable = state.reachable_tiles(state.player) if ordinary_move else {}
+    board.preview = state.preview_route(state.player, preview_destination) if ordinary_move else {}
+    dial.visible = ordinary_move
+    formation_cancel.visible = formation != Formation.NONE
     first_player_option.visible = not board.selected
     reset_button.visible = not board.selected
     troop_button.visible = not board.selected
     troop_button.text = "Manage Capital" if state.can_manage_capital(state.player) else "Manage Army"
-    if board.selected:
+    if ordinary_move:
         for direction: Vector2i in direction_buttons:
             if direction != Vector2i.ZERO:
                 var cost: int = state.direction_cost(state.player, direction)
@@ -273,7 +343,9 @@ func _refresh(hint: String = "") -> void:
     if follow_button.visible:
         var stops: Array = board.preview.stops
         hint = "Route to Day %d · %d stops" % [stops.back().day, stops.size()]
-        follow_button.disabled = stops.front().tile == faction.hero.tile
+        follow_button.disabled = stops.front().tile == army.tile
+    elif hint.is_empty() and formation != Formation.NONE:
+        hint = "Tap an adjacent friendly army." if formation == Formation.MERGE else "Tap a free adjacent tile."
     elif hint.is_empty():
         hint = "Tap a tile or use the dial." if board.selected else "Tap your Warlord to select."
     move_hint.text = hint

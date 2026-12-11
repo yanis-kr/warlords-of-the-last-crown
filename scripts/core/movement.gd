@@ -34,6 +34,9 @@ static func remaining(army: Dictionary, spent_fraction: Vector2i) -> int:
     @warning_ignore("integer_division")
     return allowance(army) * (spent_fraction.y - spent_fraction.x) / spent_fraction.y
 
+static func greater_spent(first: Vector2i, second: Vector2i) -> Vector2i:
+    return first if first.x * second.y >= second.x * first.y else second
+
 static func spend(army: Dictionary, spent_fraction: Vector2i, cost: int) -> Vector2i:
     # Store the fraction exactly so composition swaps never compound rounding.
     var budget := allowance(army)
@@ -54,7 +57,7 @@ static func leadership_used(troops: Dictionary) -> int:
     var used := 0
     for troop: String in troops:
         var leadership: int = TROOPS.get(troop, {}).get("leadership", 0)
-        if troops[troop] > 0 and leadership == 0:
+        if typeof(troops[troop]) != TYPE_INT or troops[troop] < 0 or (troops[troop] > 0 and leadership == 0):
             return -1
         used += troops[troop] * leadership
     return used

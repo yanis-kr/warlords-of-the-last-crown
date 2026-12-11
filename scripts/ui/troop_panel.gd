@@ -1,6 +1,8 @@
 extends CenterContainer
 
 signal finished
+signal merge_requested
+signal split_requested
 
 const Movement = preload("res://scripts/core/movement.gd")
 
@@ -14,6 +16,8 @@ var to_garrison: Button
 var disband_button: Button
 var confirmation: ConfirmationDialog
 var pending_disband: Dictionary
+var merge_button: Button
+var split_button: Button
 
 func _ready() -> void:
     var box := VBoxContainer.new()
@@ -42,7 +46,11 @@ func _ready() -> void:
     feedback = Label.new()
     feedback.text = " "
     box.add_child(feedback)
-    _add_button(box, "TroopDone", "Done", func() -> void: finished.emit())
+    var formation := HBoxContainer.new()
+    box.add_child(formation)
+    merge_button = _add_button(formation, "MergeArmies", "Merge", func() -> void: merge_requested.emit())
+    split_button = _add_button(formation, "SplitArmy", "Split", func() -> void: split_requested.emit())
+    _add_button(formation, "TroopDone", "Done", func() -> void: finished.emit())
     confirmation = ConfirmationDialog.new()
     confirmation.title = "Disband troops"
     confirmation.ok_button_text = "Disband"
@@ -74,25 +82,28 @@ func _add_button(parent: Container, node_name: String, label: String, action: Ca
 
 func _refresh() -> void:
     var faction: Dictionary = state.factions[state.player]
-    var army: Dictionary = faction.hero.army
+    var army: Dictionary = state.selected_army(state.player)
+    var troops_in_army: Dictionary = army.troops
     var at_capital: bool = state.can_manage_capital(state.player)
     var garrison: Dictionary = faction.capital.garrison if at_capital else {}
     to_army.visible = at_capital
     to_garrison.visible = at_capital
-    disband_button.disabled = army.is_empty()
-    var troops := army.merged(garrison).keys()
+    disband_button.disabled = troops_in_army.is_empty()
+    merge_button.visible = faction.armies.size() > 1
+    split_button.visible = army.heroes.size() > 1
+    var troops := troops_in_army.merged(garrison).keys()
     troops.sort()
     var selected: String = troop_option.get_selected_metadata() if troop_option.selected >= 0 else ""
     troop_option.clear()
     var lines := PackedStringArray([
-        "Army %d / %d leadership" % [Movement.leadership_used(army), faction.hero.leadership],
+        "Army %d / %d leadership" % [Movement.leadership_used(troops_in_army), state.leadership(army)],
     ])
     if at_capital:
         lines.append("Garrison %d / %d leadership" % [Movement.leadership_used(garrison), faction.capital.garrison_capacity])
     lines.append("")
     for troop: String in troops:
         var label := troop.capitalize()
-        var entry := "%s · Army %d" % [label, army.get(troop, 0)]
+        var entry := "%s · Army %d" % [label, troops_in_army.get(troop, 0)]
         if at_capital:
             entry += " · Garrison %d" % garrison.get(troop, 0)
         lines.append(entry)
@@ -117,7 +128,7 @@ func _request_disband() -> void:
         return
     var troop: String = troop_option.get_selected_metadata()
     var count := int(quantity.value)
-    if count > state.factions[state.player].hero.army.get(troop, 0):
+    if count > state.selected_army(state.player).troops.get(troop, 0):
         feedback.text = "The army has fewer troops."
         return
     pending_disband = {"player": state.player, "troop": troop, "quantity": count}
