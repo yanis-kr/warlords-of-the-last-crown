@@ -86,6 +86,7 @@ static func _play_crown(faction_id: int, check: Callable, scenario_id: String) -
         check.call(false, "faction %d can begin a fresh turn at the burial site" % faction_id)
         return
     check.call(game.start_excavation(faction_id, hero_id) and _next_turn(game, faction_id, turns)
+        and game.forge_crown(faction_id, hero_id, rules.BURIED_RELIC)
         and game.campaign_outcome == GameState.CampaignOutcome.CROWN and game.winner == faction_id,
         "%s faction %d wins Crown from the normal opening" % [scenario_id, faction_id])
     _report("Crown", faction_id, game, turns, clock)
