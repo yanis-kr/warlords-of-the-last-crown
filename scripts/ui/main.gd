@@ -222,6 +222,7 @@ func _ready() -> void:
     troop_panel.construction_requested.connect(_open_construction)
     troop_panel.tavern_requested.connect(_open_tavern)
     troop_panel.artifacts_requested.connect(_open_artifacts)
+    troop_panel.level_up_requested.connect(_open_level_up)
     layout.add_child(troop_panel)
     troop_panel.hide()
     split_panel = ArmySplitPanel.new()
@@ -455,6 +456,38 @@ func _close_construction() -> void:
     construction_panel.hide()
     _return_from_settlement()
 
+func _open_level_up(hero_id: int = 0) -> void:
+    var heroes: Array[Dictionary] = state.level_up_heroes(state.player)
+    if heroes.is_empty():
+        return
+    troop_panel.hide()
+    if hero_id == 0 and heroes.size() > 1:
+        _show_reward("Choose a hero to level up")
+        for hero: Dictionary in heroes:
+            _add_reward_choice(hero.name, _open_level_up.bind(hero.id))
+    else:
+        var hero: Dictionary = heroes.front()
+        for candidate: Dictionary in heroes:
+            if candidate.id == hero_id:
+                hero = candidate
+                break
+        _show_reward("%s · Level %d" % [hero.name, hero.level + 1])
+        for option: String in hero.level_options:
+            _add_reward_choice(GameState.Heroes.IMPROVEMENTS[option].description,
+                _choose_level_up.bind(hero.id, hero.level + 1, option))
+    _add_reward_choice("Back", _close_level_up)
+
+func _choose_level_up(hero_id: int, target_level: int, attribute: String) -> void:
+    if state.level_up_hero(state.player, hero_id, target_level, attribute):
+        if state.level_up_heroes(state.player).is_empty():
+            _close_level_up()
+        else:
+            _open_level_up()
+
+func _close_level_up() -> void:
+    reward_panel.hide()
+    troop_panel.open(state)
+
 func _open_artifacts() -> void:
     troop_panel.hide()
     artifact_panel.open(state)
@@ -657,7 +690,10 @@ func _attack_army() -> void:
         _refresh("Cannot attack this army.")
         return
     if result.get("captured", false):
-        _refresh("Capital captured.")
+        if result.has("capture_experience"):
+            _refresh("Capital captured · %d XP shared." % result.capture_experience)
+        else:
+            _refresh("Capital captured.")
     else:
         match result.outcome:
             Outcome.ATTACKER_WINS:

@@ -139,7 +139,8 @@ static func _bonus(units: Array[Dictionary], stat: String) -> float:
     var highest := 0.0
     for unit: Dictionary in units:
         if unit.has("hero"):
-            highest = maxf(highest, COMMANDERS[unit.hero.class][stat] + Artifacts.bonus(unit.hero, stat))
+            var bonus: float = COMMANDERS[unit.hero.class][stat] + unit.hero.get(stat, 0.0)
+            highest = maxf(highest, bonus + Artifacts.bonus(unit.hero, stat))
     return highest
 
 static func _damage(units: Array[Dictionary], raw: float, wall_defense: int) -> Dictionary:

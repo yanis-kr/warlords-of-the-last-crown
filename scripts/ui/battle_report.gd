@@ -144,6 +144,8 @@ func _describe_force(side: int) -> String:
             lines.append("Battle reward · %d gold" % report.rewards.gold)
         if report.rewards.experience > 0:
             lines.append("Hero XP shared · %d" % report.rewards.experience)
+    if side == 0 and round_index == report.rounds.size() and report.has("capture_experience"):
+        lines.append("First capture · %d XP" % report.capture_experience)
     return "\n".join(lines)
 
 func _finish() -> void:

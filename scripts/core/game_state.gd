@@ -17,6 +17,7 @@ enum ChestReward { GOLD, EXPERIENCE }
 const MAX_HEROES := 3
 const FRAGMENT_XP := 100
 const CROWN_RELIC_XP := 300
+const FIRST_CAPTURE_XP := 200
 enum ExcavationResult { NONE, EMPTY, INTERRUPTED, RECOVERED }
 
 var map_size := Scenario.MAP_SIZE
@@ -100,6 +101,7 @@ func reset(first_player: int) -> void:
     for faction_id: int in factions:
         factions[faction_id].fragments = {}
         factions[faction_id].recovered_relics = {}
+        factions[faction_id].captured_settlements = {}
         factions[faction_id].excavations = {}
         factions[faction_id].tavern = {"generation": 0, "last_recruit_day": 0, "previously_recruited": false}
         _refresh_candidates(faction_id)
@@ -384,6 +386,11 @@ func attack_capital(acting_player: int, tile: Vector2i) -> Dictionary:
         _apply_survivors(owner, defender_id, {"heroes": result.defender.heroes, "troops": surviving_army})
     result.captured = result.outcome == Battle.Outcome.ATTACKER_WINS and not result.attacker.heroes.is_empty()
     if result.captured:
+        var captured: Dictionary = factions[player].captured_settlements
+        if not captured.has(tile):
+            captured[tile] = true
+            _share_experience(selected_army(player).heroes, FIRST_CAPTURE_XP)
+            result.capture_experience = FIRST_CAPTURE_XP
         capital.owner = player
         capital.occupation_turns = 1
         for stock: Dictionary in capital.production.values():
@@ -462,6 +469,9 @@ func _reward_victor(faction_id: int, heroes: Array, defeated: Dictionary,
     result.rewards = {"gold": gold, "experience": experience}
     if experience == 0:
         return
+    _share_experience(heroes, experience)
+
+func _share_experience(heroes: Array, experience: int) -> void:
     var recipients := heroes.duplicate()
     recipients.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.id < b.id)
     @warning_ignore("integer_division")
@@ -469,7 +479,7 @@ func _reward_victor(faction_id: int, heroes: Array, defeated: Dictionary,
     var remainder := experience % recipients.size()
     for index in recipients.size():
         var hero: Dictionary = recipients[index]
-        hero.experience = hero.get("experience", 0) + share + int(index < remainder)
+        Heroes.add_experience(hero, share + int(index < remainder), match_seed)
 
 func _recover_battle_artifacts(tile: Vector2i, attackers: Array, defenders: Array, result: Dictionary) -> void:
     var fallen := Artifacts.fallen_items(attackers, result.attacker.heroes)
@@ -821,6 +831,21 @@ func _selected_hero(acting_player: int, hero_id: int) -> Dictionary:
                 return hero
     return {}
 
+func level_up_heroes(acting_player: int) -> Array[Dictionary]:
+    var ready: Array[Dictionary] = []
+    if acting_player == player:
+        for hero: Dictionary in selected_army(player).get("heroes", []):
+            if not hero.get("level_options", []).is_empty():
+                ready.append(hero)
+    return ready
+
+func level_up_hero(acting_player: int, hero_id: int, target_level: int, attribute: String) -> bool:
+    var hero := _selected_hero(acting_player, hero_id)
+    if hero.is_empty() or hero.level + 1 != target_level or not Heroes.improve(hero, attribute, match_seed):
+        return false
+    _update_scouting(player)
+    return true
+
 func equip_artifact(acting_player: int, hero_id: int, artifact_id: String, equipped: bool) -> bool:
     if not Artifacts.ITEMS.has(artifact_id):
         return false
@@ -905,8 +930,11 @@ func visit_improvement(acting_player: int, hero_id: int) -> bool:
     var hero := _selected_hero(acting_player, hero_id)
     var visited: Dictionary = hero.get_or_add("visited_improvements", {})
     visited[tile] = true
-    var base: int = Heroes.BASE_HP if improvement.attribute == "hp" else 0
-    hero[improvement.attribute] = hero.get(improvement.attribute, base) + improvement.bonus
+    if improvement.attribute == "experience":
+        Heroes.add_experience(hero, improvement.bonus, match_seed)
+    else:
+        var base: int = Heroes.BASE_HP if improvement.attribute == "hp" else 0
+        hero[improvement.attribute] = hero.get(improvement.attribute, base) + improvement.bonus
     _update_scouting(player)
     return true
 
@@ -935,7 +963,7 @@ func claim_chest(acting_player: int, reward: ChestReward, hero_id: int = 0) -> b
             if index == -1:
                 return false
             var hero: Dictionary = army.heroes[index]
-            hero.experience = hero.get("experience", 0) + rewards.experience
+            Heroes.add_experience(hero, rewards.experience, match_seed)
         _:
             return false
     locations.erase(army.tile)
@@ -1093,10 +1121,7 @@ func _recover_artifact(faction_id: int, recipient: Dictionary, artifact_id: Stri
     if not Artifacts.ITEMS[artifact_id].ultimate or recovered.has(artifact_id):
         return
     recovered[artifact_id] = true
-    @warning_ignore("integer_division")
-    var share := CROWN_RELIC_XP / heroes.size()
-    for hero: Dictionary in heroes:
-        hero.experience = hero.get("experience", 0) + share
+    _share_experience(heroes, CROWN_RELIC_XP)
 
 func _discover_fragment(faction_id: int, army: Dictionary) -> void:
     var tile: Vector2i = army.tile
@@ -1106,7 +1131,7 @@ func _discover_fragment(faction_id: int, army: Dictionary) -> void:
     factions[faction_id].fragments[tile] = true
     # Use the lowest persistent hero ID for a shared army's one-time discovery XP.
     var recipient := Artifacts.first_hero(army.heroes)
-    recipient.experience = recipient.get("experience", 0) + FRAGMENT_XP
+    Heroes.add_experience(recipient, FRAGMENT_XP, match_seed)
 
 func _is_location_stop(faction_id: int, tile: Vector2i) -> bool:
     return artifact_bags.has(tile) or (locations.has(tile) and not has_fragment(faction_id, tile))
