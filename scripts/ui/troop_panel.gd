@@ -7,6 +7,7 @@ signal recruitment_requested
 signal construction_requested
 signal tavern_requested
 signal artifacts_requested
+signal level_up_requested
 
 const Movement = preload("res://scripts/core/movement.gd")
 
@@ -26,6 +27,7 @@ var recruit_button: Button
 var build_button: Button
 var tavern_button: Button
 var artifacts_button: Button
+var level_up_button: Button
 
 func _ready() -> void:
     var box := VBoxContainer.new()
@@ -40,6 +42,8 @@ func _ready() -> void:
     artifacts_button = _add_button(heading, "OpenArtifacts", "Artifacts",
         func() -> void: artifacts_requested.emit())
     artifacts_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+    level_up_button = _add_button(heading, "OpenLevelUp", "Level Up", func() -> void: level_up_requested.emit())
+    level_up_button.size_flags_horizontal = Control.SIZE_SHRINK_END
     troop_option = OptionButton.new()
     troop_option.name = "TransferTroop"
     troop_option.custom_minimum_size.y = 44
@@ -109,6 +113,7 @@ func _refresh() -> void:
     disband_button.disabled = troops_in_army.is_empty()
     artifacts_button.visible = army.heroes.any(func(hero: Dictionary) -> bool:
         return not hero.equipment.is_empty() or not hero.backpack.is_empty())
+    level_up_button.visible = not state.level_up_heroes(state.player).is_empty()
     merge_button.visible = faction.armies.size() > 1
     split_button.visible = army.heroes.size() > 1
     recruit_button.visible = at_capital and not capital.get("production", {}).is_empty()

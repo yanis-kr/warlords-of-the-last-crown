@@ -49,6 +49,8 @@ func _run_tests() -> void:
     _test_combat_resolver()
     _test_field_battle()
     _test_battle_rewards()
+    _test_level_ups()
+    _test_first_capture_experience()
     _test_capital_capture()
     _test_recruitment_and_production()
     _test_construction()
@@ -67,6 +69,7 @@ func _run_tests() -> void:
     await _test_excavation_scene()
     await _test_artifact_equipment_scene()
     await _test_artifact_collection_scene()
+    await _test_level_up_scene()
     await _test_improvement_scene()
     await _test_neutral_battle_scene()
     await _test_neutral_recruitment_scene()
@@ -1440,6 +1443,84 @@ func _test_battle_rewards() -> void:
         and game.factions[2].gold == 454 and game.factions[1].gold == 400,
         "a victorious garrison earns faction gold without generating XP for remote heroes")
 
+func _test_level_ups() -> void:
+    var heroes := GameState.Heroes
+    var game := GameState.new(1, 42)
+    var army := game.selected_army(1)
+    var hero: Dictionary = army.heroes[0]
+    heroes.add_experience(hero, 99, game.match_seed)
+    check(game.level_up_heroes(1).is_empty() and heroes.experience_for_level(5) == 1000
+        and heroes.experience_for_level(20) == 19000, "progression uses the TAD's cumulative thresholds")
+    heroes.add_experience(hero, 1, game.match_seed)
+    var options: Array = hero.level_options.duplicate()
+    var replay := heroes.create(1, hero.class, hero.name)
+    heroes.add_experience(replay, 600, 42)
+    var distinct := {}
+    for option: String in options:
+        distinct[option] = true
+    check(game.level_up_heroes(1).size() == 1 and game.level_up_heroes(2).is_empty()
+        and distinct.size() == 3 and options == replay.level_options,
+        "the active army receives three distinct deterministic class-weighted choices")
+    heroes.add_experience(hero, 500, game.match_seed)
+    check(hero.level_options == options and hero.duplicate(true).level_options == options,
+        "gaining more XP preserves the current choices in stored hero state")
+    var chosen: String = options.front()
+    var before: Variant = hero.get(chosen, 0)
+    check(not game.level_up_hero(2, 1, 2, chosen) and not game.level_up_hero(1, 99, 2, chosen)
+        and not game.level_up_hero(1, 1, 2, "hp"), "other players, other heroes and unoffered stats cannot level up")
+    check(game.level_up_hero(1, 1, 2, chosen) and hero.level == 2
+        and is_equal_approx(float(hero[chosen]), before + heroes.IMPROVEMENTS[chosen].amount)
+        and hero.level_options.size() == 3 and not game.level_up_hero(1, 1, 2, chosen),
+        "one valid choice applies its exact improvement and a queued replay cannot spend the next level")
+    for level in [3, 4]:
+        check(game.level_up_hero(1, 1, level, hero.level_options.front()),
+            "earned level %d is resolved individually" % level)
+    check(hero.level_options.is_empty() and hero.hp == heroes.BASE_HP
+        and not hero.has("attack") and not hero.has("defense"), "levels leave base personal combat stats intact")
+    heroes.add_experience(hero, 25000, 42)
+    while not hero.level_options.is_empty():
+        if not game.level_up_hero(1, 1, hero.level + 1, hero.level_options.front()):
+            break
+    check(hero.level == 20 and hero.level_options.is_empty() and hero.experience == 25600,
+        "excess XP never generates choices beyond level 20")
+
+func _test_first_capture_experience() -> void:
+    var game := GameState.new(1, 42)
+    var tile := Vector2i(5, 4)
+    var capital: Dictionary = game.factions[2].capital
+    capital.tile = tile
+    capital.garrison.clear()
+    var army := game.selected_army(1)
+    army.heroes.append(GameState.Heroes.create(3, "Ranger", "Lysa"))
+    var first := game.attack_capital(1, tile)
+    check(first.captured and first.capture_experience == 200 and not first.has("rewards")
+        and army.heroes[0].experience == 100 and army.heroes[1].experience == 100
+        and army.heroes[0].level_options.size() == 3 and army.heroes[1].level_options.size() == 3,
+        "first capture shares 200 XP and opens level choices even when a capital is undefended")
+    capital.owner = 2
+    army.tile = Vector2i(4, 4)
+    var repeat := game.attack_capital(1, tile)
+    check(repeat.captured and not repeat.has("capture_experience")
+        and army.heroes[0].experience == 100 and army.heroes[1].experience == 100,
+        "recapturing the same settlement grants no additional first-capture XP")
+
+func _test_level_up_scene() -> void:
+    var instance = load("res://scenes/main.tscn").instantiate()
+    root.add_child(instance)
+    await process_frame
+    var hero: Dictionary = instance.state.selected_army(1).heroes[0]
+    GameState.Heroes.add_experience(hero, 100, instance.state.match_seed)
+    instance._open_troops()
+    check(instance.troop_panel.level_up_button.visible, "army management exposes earned level choices")
+    instance.troop_panel.level_up_button.pressed.emit()
+    check(instance.reward_panel.visible and instance.reward_choices.get_child_count() == 5
+        and instance.reward_choices.get_child(0).text.contains("Level 2"), "the choice screen shows level and all three options")
+    instance.reward_choices.get_child(1).pressed.emit()
+    check(hero.level == 2 and instance.troop_panel.visible and not instance.reward_panel.visible
+        and not instance.troop_panel.level_up_button.visible, "selecting an improvement updates the hero and returns to management")
+    instance.queue_free()
+    await process_frame
+
 func _field_battle_fixture(battle_seed: int, target: Vector2i) -> GameState:
     var game = GameState.new(1, battle_seed)
     var enemy: Dictionary = game.selected_army(2)
@@ -1562,7 +1643,7 @@ func _test_capital_capture_scene() -> void:
     check(instance.attack_button.visible and instance.attack_button.text == "Attack Capital",
         "enemy capital offers the siege action on the map")
     instance.attack_button.pressed.emit()
-    check(capital.owner == 1 and instance.move_hint.text == "Capital captured."
+    check(capital.owner == 1 and instance.move_hint.text == "Capital captured · 200 XP shared."
         and instance.troop_button.text == "Manage Capital",
         "capturing from the scene unlocks the garrison at the new capital")
     instance.free()
