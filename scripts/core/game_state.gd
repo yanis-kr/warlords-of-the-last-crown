@@ -135,12 +135,6 @@ func _evaluate_victory() -> void:
     for faction_id: int in factions:
         if _faction_survives(faction_id):
             living.append(faction_id)
-    for faction_id in living:
-        var progress := victory_progress(faction_id)
-        if progress.relics == progress.total_relics:
-            var outcome := CampaignOutcome.STEEL_AND_CROWN if living.size() == 1 else CampaignOutcome.CROWN
-            _finish_victory(faction_id, outcome)
-            return
     if living.is_empty():
         campaign_outcome = CampaignOutcome.DRAW
     elif living.size() == 1:
@@ -1168,6 +1162,27 @@ func _apply_equipment(hero: Dictionary, updated: Dictionary) -> void:
     hero.equipment = updated.equipment
     hero.backpack = updated.backpack
 
+func known_forge_tile(faction_id: int) -> Vector2i:
+    var seen: bool = factions[faction_id].get("forge_seen", false)
+    if buried_relic_recovered and (seen or tile_visibility(faction_id, burial_tile) == Visibility.VISIBLE):
+        return burial_tile
+    return Vector2i(-1, -1)
+
+func can_forge_crown(acting_player: int, hero_id: int, artifact_id: String) -> bool:
+    if not buried_relic_recovered or not _scenario_relics.has(artifact_id):
+        return false
+    var hero := _selected_hero(acting_player, hero_id)
+    if hero.is_empty() or selected_army(acting_player).tile != burial_tile:
+        return false
+    var carried: Array = hero.equipment.values() + hero.backpack
+    return _scenario_relics.all(func(relic: String) -> bool: return carried.has(relic))
+
+func forge_crown(acting_player: int, hero_id: int, artifact_id: String) -> bool:
+    if not can_forge_crown(acting_player, hero_id, artifact_id):
+        return false
+    _finish_victory(acting_player, CampaignOutcome.CROWN)
+    return true
+
 func available_artifact(acting_player: int) -> String:
     if not _can_act(acting_player):
         return ""
@@ -1386,6 +1401,10 @@ func _resolve_excavations() -> void:
             var hero: Dictionary = heroes[hero_index]
             _recover_artifact(player, hero, _scenario.BURIED_RELIC, [hero], dig.tile)
             buried_relic_recovered = true
+            faction.forge_seen = true
+            for faction_id: int in factions:
+                if _visible[faction_id].has(dig.tile):
+                    factions[faction_id].forge_seen = true
             excavation_result = ExcavationResult.RECOVERED
     faction.excavations.clear()
 
@@ -1416,10 +1435,9 @@ func _discover_fragment(faction_id: int, army: Dictionary) -> void:
     if not site.get("fragment", false) or site.get("guarded", false) or has_fragment(faction_id, tile):
         return
     factions[faction_id].fragments[tile] = true
-    # Use the lowest persistent hero ID for a shared army's one-time discovery XP.
-    var recipient := Artifacts.first_hero(army.heroes)
-    Heroes.add_experience(recipient, FRAGMENT_XP, match_seed)
-    _record_hero_event(recipient, "Map fragment discovered", tile)
+    _share_experience(army.heroes, FRAGMENT_XP)
+    var discoverer := Artifacts.first_hero(army.heroes)
+    _record_hero_event(discoverer, "Map fragment discovered", tile)
 
 func _is_location_stop(faction_id: int, tile: Vector2i) -> bool:
     return artifact_bags.has(tile) or _has_fallen_hero(faction_id, tile) \
@@ -1490,3 +1508,5 @@ func _update_scouting(faction_id: int) -> void:
                     visible[tile] = true
     _visible[faction_id] = visible
     _explored[faction_id].merge(visible, true)
+    if buried_relic_recovered and visible.has(burial_tile):
+        faction.forge_seen = true
