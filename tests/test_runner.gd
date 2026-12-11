@@ -35,6 +35,7 @@ func _run_tests() -> void:
     _test_interrupted_excavation()
     _test_artifact_recovery()
     _test_artifact_equipment()
+    _test_improvement_sites()
     _test_capital_transfers()
     _test_disbanding()
     _test_multiple_armies()
@@ -58,6 +59,7 @@ func _run_tests() -> void:
     await _test_fragment_scene()
     await _test_excavation_scene()
     await _test_artifact_equipment_scene()
+    await _test_improvement_scene()
     quit(1 if failures else 0)
 
 func _check_opening(game) -> void:
@@ -380,15 +382,15 @@ func _test_treasure_scene() -> void:
     instance._on_tile_pressed(Vector2i(4, 4))
     instance._step_direction(Vector2i.RIGHT)
     instance._on_tile_pressed(Vector2i(8, 7))
-    check(instance.chest_panel.visible and not instance.board_and_controls.visible
-        and instance.chest_choices.get_child(1).text == "Take 150 gold"
-        and instance.chest_choices.get_child(2).text == "Give 100 XP to Warlord 1",
+    check(instance.reward_panel.visible and not instance.board_and_controls.visible
+        and instance.reward_choices.get_child(1).text == "Take 150 gold"
+        and instance.reward_choices.get_child(2).text == "Give 100 XP to Warlord 1",
         "arriving at the chest opens the two reward choices")
-    instance.chest_choices.get_child(3).pressed.emit()
+    instance.reward_choices.get_child(3).pressed.emit()
     check(instance.board_and_controls.visible and instance.chest_button.visible,
         "deferring a chest returns to the map with a way to reopen it")
     instance.chest_button.pressed.emit()
-    instance.chest_choices.get_child(2).pressed.emit()
+    instance.reward_choices.get_child(2).pressed.emit()
     check(instance.board_and_controls.visible and not instance.chest_button.visible
         and instance.state.selected_army(1).heroes[0].experience == 100,
         "choosing XP closes the panel and removes the claim action")
@@ -597,6 +599,70 @@ func _test_artifact_equipment_scene() -> void:
         "transferring updates the selected hero and their equipment in the game scene")
     panel.finished.emit()
     check(instance.troop_panel.visible and not panel.visible, "leaving artifacts returns to army management")
+    instance.queue_free()
+    await process_frame
+
+func _test_improvement_sites() -> void:
+    var game = GameState.new()
+    var visits := {}
+    for tile: Vector2i in game.locations:
+        var site: Dictionary = game.locations[tile]
+        if site.has("improvement"):
+            visits[site.improvement.attribute] = tile
+            check(Movement.is_ground_passable(game.terrain, tile)
+                and not Movement.route(game.terrain, game.factions[1].capital.tile, tile, {}).is_empty()
+                and not Movement.route(game.terrain, game.factions[2].capital.tile, tile, {}).is_empty(),
+                "%s is reachable on foot from either capital" % site.name)
+    check(visits.size() == 4, "Extra Small has four permanent improvement sites")
+    var army: Dictionary = game.selected_army(1)
+    var warlord: Dictionary = army.heroes[0]
+    var companion := GameState.Heroes.create(3, "Warden", "Lysa")
+    army.heroes.append(companion)
+    check(not game.visit_improvement(1, warlord.id), "a hero must visit the location in person")
+    army.tile = visits.leadership
+    check(not game.visit_improvement(2, warlord.id) and not game.visit_improvement(1, 2),
+        "the visiting hero must belong to the current army")
+    check(game.visit_improvement(1, warlord.id) and warlord.leadership == 65
+        and not game.visit_improvement(1, warlord.id), "the Academy increases one hero's leadership once")
+    check(game.visit_improvement(1, companion.id) and game.leadership(army) == 130,
+        "a second hero can independently improve at the same location")
+    var split_tile: Vector2i = army.tile + Vector2i.DOWN
+    check(game.split_army(1, companion.id, {}, split_tile), "an improved hero can leave their original army")
+    game.select_army(1, game.army_id_at(1, split_tile))
+    check(game.merge_with_army(1, 1) and not game.visit_improvement(1, companion.id)
+        and companion.leadership == 65, "splitting and merging preserves identity and visit history")
+    army.tile = visits.scouting
+    game._update_scouting(1)
+    var distant_tile: Vector2i = army.tile + Vector2i(4, 0)
+    check(game.tile_visibility(1, distant_tile) != Visibility.VISIBLE
+        and game.visit_improvement(1, warlord.id) and warlord.scouting == 4
+        and game.tile_visibility(1, distant_tile) == Visibility.VISIBLE,
+        "the Lodge immediately extends the eligible hero's vision")
+    army.tile = visits.experience
+    check(game.visit_improvement(1, warlord.id) and warlord.experience == 200
+        and not game.visit_improvement(1, warlord.id), "the Library awards one 200 XP visit per hero")
+    army.tile = visits.hp
+    check(game.visit_improvement(1, warlord.id) and warlord.hp == GameState.Heroes.BASE_HP + 5,
+        "the Fountain permanently increases the hero's combat HP")
+    game.reset(1)
+    check(game.selected_army(1).heroes[0].visited_improvements.is_empty()
+        and game.selected_army(1).heroes[0].leadership == 60, "a fresh match resets eligibility and bonuses")
+
+func _test_improvement_scene() -> void:
+    var instance = load("res://scenes/main.tscn").instantiate()
+    root.add_child(instance)
+    await process_frame
+    var army: Dictionary = instance.state.selected_army(1)
+    army.tile = Vector2i(10, 3)
+    instance._refresh()
+    check(instance.visit_button.visible, "the map offers a visit while standing at the Library")
+    instance.visit_button.pressed.emit()
+    check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text.contains("200 XP")
+        and instance.reward_choices.get_child(1).text == "Visit with Warlord 1",
+        "the visit panel describes the benefit and names the eligible hero")
+    instance.reward_choices.get_child(1).pressed.emit()
+    check(not instance.reward_panel.visible and not instance.visit_button.visible
+        and army.heroes[0].experience == 200, "visiting applies the reward and hides the spent option")
     instance.queue_free()
     await process_frame
 

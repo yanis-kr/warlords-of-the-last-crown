@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Heroes = preload("res://scripts/core/heroes.gd")
+
 enum Outcome { ATTACKER_WINS, DEFENDER_WINS, MUTUAL_ELIMINATION }
 
 # In TAD casualty order. Faction equivalents share a troop key.
@@ -18,7 +20,7 @@ const COMMANDERS := {
 }
 const HERO_ATTACK := 10
 const HERO_DEFENSE := 10
-const HERO_HP := 55
+const HERO_HP := Heroes.BASE_HP
 
 static func resolve(attacker: Dictionary, defender: Dictionary, battle_seed: int,
         wall_defense := 0) -> Dictionary:

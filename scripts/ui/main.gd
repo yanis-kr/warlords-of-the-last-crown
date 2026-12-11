@@ -36,8 +36,9 @@ var excavate_button: Button
 var excavator: OptionButton
 var excavation_panel: CenterContainer
 var chest_button: Button
-var chest_panel: CenterContainer
-var chest_choices: VBoxContainer
+var visit_button: Button
+var reward_panel: CenterContainer
+var reward_choices: VBoxContainer
 var handoff: CenterContainer
 var handoff_label: Label
 var ready_button: Button
@@ -153,6 +154,11 @@ func _ready() -> void:
     excavate_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     excavate_button.pressed.connect(_open_excavation)
     turn_actions.add_child(excavate_button)
+    visit_button = Button.new()
+    visit_button.text = "Visit"
+    visit_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    visit_button.pressed.connect(_open_improvement)
+    turn_actions.add_child(visit_button)
     end_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     turn_actions.add_child(end_button)
     first_player_option = OptionButton.new()
@@ -183,13 +189,13 @@ func _ready() -> void:
     kingdom_button.pressed.connect(_open_kingdom)
     administration.add_child(kingdom_button)
     _add_handoff(layout)
-    chest_panel = CenterContainer.new()
-    chest_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    layout.add_child(chest_panel)
-    chest_choices = VBoxContainer.new()
-    chest_choices.add_theme_constant_override("separation", 8)
-    chest_panel.add_child(chest_choices)
-    chest_panel.hide()
+    reward_panel = CenterContainer.new()
+    reward_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    layout.add_child(reward_panel)
+    reward_choices = VBoxContainer.new()
+    reward_choices.add_theme_constant_override("separation", 8)
+    reward_panel.add_child(reward_choices)
+    reward_panel.hide()
     _add_excavation(layout)
     troop_panel = TroopPanel.new()
     troop_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -298,35 +304,51 @@ func _open_chest() -> void:
     var rewards: Dictionary = state.chest_rewards(state.player)
     if rewards.is_empty():
         return
-    for child in chest_choices.get_children():
-        chest_choices.remove_child(child)
-        child.queue_free()
     var army: Dictionary = state.selected_army(state.player)
-    var title := Label.new()
-    title.text = state.locations[army.tile].name
-    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    chest_choices.add_child(title)
-    _add_chest_choice("Take %d gold" % rewards.gold, _claim_chest.bind(GameState.ChestReward.GOLD))
+    _show_reward(state.locations[army.tile].name)
+    _add_reward_choice("Take %d gold" % rewards.gold, _claim_chest.bind(GameState.ChestReward.GOLD))
     for hero: Dictionary in army.heroes:
-        _add_chest_choice("Give %d XP to %s" % [rewards.experience, hero.name],
+        _add_reward_choice("Give %d XP to %s" % [rewards.experience, hero.name],
             _claim_chest.bind(GameState.ChestReward.EXPERIENCE, hero.id))
-    _add_chest_choice("Later", _close_chest)
-    board_and_controls.hide()
-    chest_panel.show()
+    _add_reward_choice("Later", _close_reward)
 
-func _add_chest_choice(label: String, action: Callable) -> void:
+func _open_improvement() -> void:
+    var visit: Dictionary = state.improvement_visit(state.player)
+    if visit.is_empty() or visit.heroes.is_empty():
+        return
+    _show_reward("%s: %s" % [visit.name, visit.description])
+    for hero: Dictionary in visit.heroes:
+        _add_reward_choice("Visit with %s" % hero.name, _visit_improvement.bind(hero.id, visit.description))
+    _add_reward_choice("Back", _close_reward)
+
+func _visit_improvement(hero_id: int, description: String) -> void:
+    if state.visit_improvement(state.player, hero_id):
+        _close_reward(description)
+
+func _show_reward(heading: String) -> void:
+    for child in reward_choices.get_children():
+        reward_choices.remove_child(child)
+        child.queue_free()
+    var title := Label.new()
+    title.text = heading
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    reward_choices.add_child(title)
+    board_and_controls.hide()
+    reward_panel.show()
+
+func _add_reward_choice(label: String, action: Callable) -> void:
     var button := Button.new()
     button.text = label
     button.custom_minimum_size = Vector2(260, 44)
     button.pressed.connect(action)
-    chest_choices.add_child(button)
+    reward_choices.add_child(button)
 
 func _claim_chest(reward: GameState.ChestReward, hero_id: int = 0) -> void:
     if state.claim_chest(state.player, reward, hero_id):
-        _close_chest("Treasure claimed.")
+        _close_reward("Treasure claimed.")
 
-func _close_chest(hint := "") -> void:
-    chest_panel.hide()
+func _close_reward(hint := "") -> void:
+    reward_panel.hide()
     _refresh(hint)
     board_and_controls.show()
 
@@ -491,7 +513,7 @@ func _build_commit() -> String:
     return "local build"
 
 func _end_turn() -> void:
-    if handoff.visible or battle_report.visible or chest_panel.visible or excavation_panel.visible \
+    if handoff.visible or battle_report.visible or reward_panel.visible or excavation_panel.visible \
             or artifact_panel.visible:
         return
     state.end_turn(state.player)
@@ -638,6 +660,8 @@ func _refresh(hint: String = "") -> void:
     var ordinary_move := board.selected and formation == Formation.NONE
     board.reachable = state.reachable_tiles(state.player) if ordinary_move else {}
     board.preview = state.preview_route(state.player, preview_destination) if ordinary_move else {}
+    var visit: Dictionary = state.improvement_visit(state.player)
+    visit_button.visible = formation == Formation.NONE and not visit.get("heroes", []).is_empty()
     excavate_button.visible = ordinary_move and state.can_excavate(state.player)
     dial.visible = ordinary_move
     chest_button.visible = formation == Formation.NONE and not state.chest_rewards(state.player).is_empty()

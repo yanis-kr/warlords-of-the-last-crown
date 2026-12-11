@@ -685,6 +685,36 @@ func exchange_artifact(acting_player: int, from_id: int, to_id: int, artifact_id
     return not source.is_empty() and not recipient.is_empty() \
         and Artifacts.transfer(source, recipient, artifact_id)
 
+func improvement_visit(acting_player: int) -> Dictionary:
+    if acting_player != player:
+        return {}
+    var army := selected_army(player)
+    if army.is_empty():
+        return {}
+    var tile: Vector2i = army.tile
+    var site: Dictionary = locations.get(tile, {})
+    if not site.has("improvement") or site.guarded:
+        return {}
+    var eligible: Array[Dictionary] = []
+    for hero: Dictionary in army.heroes:
+        if not hero.get("visited_improvements", {}).has(tile):
+            eligible.append({"id": hero.id, "name": hero.name})
+    return {"name": site.name, "description": site.improvement.description, "heroes": eligible}
+
+func visit_improvement(acting_player: int, hero_id: int) -> bool:
+    var visit := improvement_visit(acting_player)
+    if visit.is_empty() or not visit.heroes.any(func(hero: Dictionary) -> bool: return hero.id == hero_id):
+        return false
+    var tile: Vector2i = selected_army(player).tile
+    var improvement: Dictionary = locations[tile].improvement
+    var hero := _selected_hero(acting_player, hero_id)
+    var visited: Dictionary = hero.get_or_add("visited_improvements", {})
+    visited[tile] = true
+    var base: int = Heroes.BASE_HP if improvement.attribute == "hp" else 0
+    hero[improvement.attribute] = hero.get(improvement.attribute, base) + improvement.bonus
+    _update_scouting(player)
+    return true
+
 func chest_rewards(acting_player: int) -> Dictionary:
     if acting_player != player:
         return {}
