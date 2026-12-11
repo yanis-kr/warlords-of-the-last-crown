@@ -56,6 +56,9 @@ func _refresh() -> void:
     ])
     if not plan.requires.is_empty():
         lines.append("Requires · %s" % ", ".join(plan.requires))
+    var completed_day: int = state.military_completion_day(capital, building)
+    if completed_day > 0:
+        lines.append("Completed on Day %d." % completed_day)
     if not pending.is_empty():
         lines.append("%s completes on Day %d." % [pending.building, pending.completes_day])
     elif not restriction.is_empty():

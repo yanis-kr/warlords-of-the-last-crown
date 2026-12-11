@@ -145,6 +145,7 @@ static func create_faction(civilization: String, capital_tile: Vector2i, hero_id
     capital.buildings = ["Tavern", "Barracks"]
     capital.garrison_capacity = 30
     capital.production = {"spearmen": {"reserve": 12, "days_remaining": Production.CYCLE_DAYS}}
+    capital.military_completion_days = {"Barracks": 1}
     return {
         "civilization": civilization,
         "gold": 400,
