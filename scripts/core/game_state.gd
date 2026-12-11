@@ -2,9 +2,11 @@ extends RefCounted
 
 const Scenario = preload("res://scripts/core/extra_small_scenario.gd")
 const SmallScenario = preload("res://scripts/core/small_scenario.gd")
+const SeededSmallScenario = preload("res://scripts/core/seeded_small_scenario.gd")
 const EXTRA_SMALL := "extra_small"
 const SMALL := "small"
-const SCENARIOS := {EXTRA_SMALL: Scenario, SMALL: SmallScenario}
+const SEEDED_SMALL := "seeded_small"
+const SCENARIOS := {EXTRA_SMALL: Scenario, SMALL: SmallScenario, SEEDED_SMALL: SeededSmallScenario}
 const Movement = preload("res://scripts/core/movement.gd")
 const Battle = preload("res://scripts/core/battle.gd")
 const Production = preload("res://scripts/core/production.gd")
@@ -25,7 +27,7 @@ const CROWN_RELIC_XP := 300
 const FIRST_CAPTURE_XP := 200
 const SNAPSHOT_FIELDS := [
     "scenario_id", "map_size", "terrain", "locations", "factions", "hamlets", "player", "day", "battle_count",
-    "campaign_outcome", "winner", "_scenario_relics", "buried_relic_recovered", "artifact_bags",
+    "campaign_outcome", "winner", "_scenario_relics", "burial_tile", "buried_relic_recovered", "artifact_bags",
     "fallen_heroes", "excavation_result", "match_seed", "_first_player", "_visible", "_explored",
     "_selected_armies", "_next_army_id", "_next_hero_id",
 ]
@@ -44,6 +46,7 @@ var battle_count: int
 var campaign_outcome := CampaignOutcome.ONGOING
 var winner := 0
 var _scenario_relics: Array
+var burial_tile: Vector2i
 var buried_relic_recovered: bool
 var artifact_bags: Dictionary
 var fallen_heroes: Dictionary
@@ -80,6 +83,8 @@ func restore_snapshot(data: Dictionary) -> bool:
             or (data.campaign_outcome in [CampaignOutcome.ONGOING, CampaignOutcome.DRAW]) != (data.winner == 0):
         return false
     if data.player not in [1, 2] or data._first_player not in [1, 2]:
+        return false
+    if not Movement.is_ground_passable(data.terrain, data.burial_tile) or data.locations.has(data.burial_tile):
         return false
     for faction_id in [1, 2]:
         if not data.factions.has(faction_id) or not data._selected_armies.has(faction_id) \
@@ -201,10 +206,12 @@ func reset(first_player: int, next_scenario := "") -> void:
         scenario_id = next_scenario
     _scenario = SCENARIOS[scenario_id]
     map_size = _scenario.MAP_SIZE
-    terrain = _scenario.create_terrain()
-    locations = _scenario.create_locations()
-    factions = _scenario.create_factions()
-    hamlets = _scenario.create_hamlets()
+    var layout: Dictionary = _scenario.create_map(match_seed)
+    terrain = layout.terrain
+    locations = layout.locations
+    factions = layout.factions
+    hamlets = layout.hamlets
+    burial_tile = layout.burial_tile
     _scenario_relics = _scenario.crown_relics()
     _first_player = first_player if factions.has(first_player) else 1
     player = _first_player
@@ -255,7 +262,7 @@ func faction_hero_limit() -> int:
     return _scenario.FACTION_HERO_LIMIT
 
 func fragment_total() -> int:
-    return _scenario.FRAGMENT_SITES.size()
+    return _scenario.FRAGMENT_COUNT
 
 func active_hero_count(faction_id: int) -> int:
     var current := 0
@@ -1330,7 +1337,7 @@ func fragment_count(faction_id: int) -> int:
 
 func revealed_burial_tile(faction_id: int) -> Vector2i:
     if not buried_relic_recovered and fragment_count(faction_id) == fragment_total():
-        return _scenario.BURIAL_TILE
+        return burial_tile
     return Vector2i(-1, -1)
 
 func can_excavate(acting_player: int) -> bool:
@@ -1360,7 +1367,7 @@ func _resolve_excavations() -> void:
         var hero_index := heroes.find_custom(func(hero: Dictionary) -> bool: return hero.id == dig.hero)
         if hero_index == -1 or army.tile != dig.tile:
             excavation_result = maxi(excavation_result, ExcavationResult.INTERRUPTED)
-        elif buried_relic_recovered or dig.tile != _scenario.BURIAL_TILE:
+        elif buried_relic_recovered or dig.tile != burial_tile:
             excavation_result = maxi(excavation_result, ExcavationResult.EMPTY)
         else:
             var hero: Dictionary = heroes[hero_index]

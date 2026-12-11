@@ -1,0 +1,127 @@
+extends RefCounted
+
+const Small = preload("res://scripts/core/small_scenario.gd")
+const Opening = preload("res://scripts/core/extra_small_scenario.gd")
+const Artifacts = preload("res://scripts/core/artifacts.gd")
+const Movement = preload("res://scripts/core/movement.gd")
+const Production = preload("res://scripts/core/production.gd")
+const Terrain = Movement.Terrain
+
+const MAP_SIZE := Small.MAP_SIZE
+const STARTING_HERO_CLASS := Small.STARTING_HERO_CLASS
+const FACTION_HERO_LIMIT := Small.FACTION_HERO_LIMIT
+const FRAGMENT_COUNT := Small.FRAGMENT_COUNT
+const BURIED_RELIC := Small.BURIED_RELIC
+
+static func create_map(seed: int) -> Dictionary:
+    var rng := RandomNumberGenerator.new()
+    rng.seed = hash("small-terrain:%d" % seed)
+    var home := Vector2i(rng.randi_range(3, 6), rng.randi_range(3, 6))
+    var near := home + Vector2i(4, 0)
+    var second := home + Vector2i(1, 8)
+    var crossing := rng.randi_range(9, 16)
+    var terrain := _terrain(rng, home, near, second, crossing)
+    var sites := _site_candidates(terrain, home)
+    sites.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y if a.y != b.y else a.x < b.x)
+    _shuffle(sites, rng)
+    var burial: Vector2i = sites.pop_back()
+    var locations := _locations(sites)
+    return {
+        "terrain": terrain, "locations": locations, "burial_tile": burial,
+        "factions": {1: Opening.create_faction("Human", home, 1),
+            2: Opening.create_faction("Orc", _opposite(home), 2)},
+        "hamlets": Small.create_hamlets_at(near, second),
+    }
+
+static func crown_relics() -> Array:
+    return Small.crown_relics()
+
+static func _opposite(tile: Vector2i) -> Vector2i:
+    return MAP_SIZE - Vector2i.ONE - tile
+
+static func _mark(terrain: Dictionary, tile: Vector2i, kind: int) -> void:
+    terrain[tile] = kind
+    terrain[_opposite(tile)] = kind
+
+static func _terrain(rng: RandomNumberGenerator, home: Vector2i, near: Vector2i,
+        second: Vector2i, crossing: int) -> Dictionary:
+    var terrain := {}
+    for y in range(20):
+        for x in range(MAP_SIZE.x):
+            _mark(terrain, Vector2i(x, y), Terrain.GRASSLAND)
+    var patches := [Terrain.FOREST, Terrain.FOREST, Terrain.HILLS, Terrain.HILLS,
+        Terrain.MOUNTAINS, Terrain.SWAMP, Terrain.SNOW]
+    for patch in range(28):
+        var center := Vector2i(rng.randi_range(2, 37), rng.randi_range(1, 17))
+        var radius := rng.randi_range(2, 4)
+        for y in range(maxi(0, center.y - radius), mini(19, center.y + radius + 1)):
+            for x in range(maxi(0, center.x - radius), mini(MAP_SIZE.x, center.x + radius + 1)):
+                var tile := Vector2i(x, y)
+                if center.distance_squared_to(tile) <= radius * radius:
+                    _mark(terrain, tile, patches[patch % patches.size()])
+    var west_bank := Vector2i(crossing, 18)
+    var east_bank := Vector2i(MAP_SIZE.x - 1 - crossing, 18)
+    for x in range(MAP_SIZE.x):
+        _mark(terrain, Vector2i(x, 19), Terrain.ROAD if x in [west_bank.x, east_bank.x] else Terrain.WATER)
+    _road(terrain, home, near)
+    _road(terrain, home, second)
+    _road(terrain, second, west_bank)
+    _road(terrain, west_bank, east_bank)
+    return terrain
+
+static func _road(terrain: Dictionary, start: Vector2i, finish: Vector2i) -> void:
+    var tile := start
+    _mark(terrain, tile, Terrain.ROAD)
+    while tile.x != finish.x:
+        tile.x += signi(finish.x - tile.x)
+        _mark(terrain, tile, Terrain.ROAD)
+    while tile.y != finish.y:
+        tile.y += signi(finish.y - tile.y)
+        _mark(terrain, tile, Terrain.ROAD)
+
+static func _site_candidates(terrain: Dictionary, home: Vector2i) -> Array[Vector2i]:
+    var visited := {home: true}
+    var queue: Array[Vector2i] = [home]
+    var candidates: Array[Vector2i] = []
+    var next_tile := 0
+    while next_tile < queue.size():
+        var tile := queue[next_tile]
+        next_tile += 1
+        if terrain[tile] != Terrain.ROAD:
+            candidates.append(tile)
+        for step in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+            var neighbor: Vector2i = tile + step
+            if neighbor.y < 19 and not visited.has(neighbor) and Movement.is_ground_passable(terrain, neighbor):
+                visited[neighbor] = true
+                queue.append(neighbor)
+    return candidates
+
+static func _shuffle(tiles: Array[Vector2i], rng: RandomNumberGenerator) -> void:
+    for index in range(tiles.size() - 1, 0, -1):
+        var other := rng.randi_range(0, index)
+        var tile := tiles[index]
+        tiles[index] = tiles[other]
+        tiles[other] = tile
+
+static func _locations(tiles: Array[Vector2i]) -> Dictionary:
+    var sites := {}
+    for relic: String in [Artifacts.IRON_HELM, "steel_blade", "guard_shield", "marching_boots", "scout_amulet", "merchant_ring"]:
+        var tile: Vector2i = tiles.pop_back()
+        sites[tile] = Opening.artifact_site(relic)
+        sites[_opposite(tile)] = Opening.artifact_site(relic)
+    var sword: Vector2i = tiles.pop_back()
+    sites[sword] = Opening.artifact_site(Artifacts.SWORD, {"spearmen": 10, "archers": 8})
+    sites[_opposite(sword)] = Opening.artifact_site(Artifacts.RING, {"spearmen": 10, "archers": 8})
+    for _pair in range(2):
+        var tile: Vector2i = tiles.pop_back()
+        var fragment := {"name": "Map Fragment Site", "guarded": false, "fragment": true}
+        sites[tile] = fragment
+        sites[_opposite(tile)] = fragment.duplicate()
+    for _pair in range(4):
+        var tile: Vector2i = tiles.pop_back()
+        sites[tile] = Opening.chest_site("Medium")
+        sites[_opposite(tile)] = Opening.chest_site("Medium")
+    var eagles: Vector2i = tiles.pop_back()
+    sites[eagles] = Opening.neutral_recruitment_site("Eagle Nest", "giant_eagles", 2, 2, Production.CYCLE_DAYS)
+    sites[_opposite(eagles)] = Opening.neutral_recruitment_site("Dragon Lair", "dragons", 1, 1, Production.DRAGON_CYCLE_DAYS)
+    return sites

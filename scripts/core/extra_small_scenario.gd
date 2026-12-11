@@ -12,6 +12,7 @@ const STARTING_HERO_CLASS := "Warlord"
 const FACTION_HERO_LIMIT := 3
 const BURIAL_TILE := Vector2i(10, 13)
 const BURIED_RELIC := Artifacts.HELM
+const FRAGMENT_COUNT := 4
 const GUARDED_RELICS := {Vector2i(8, 10): Artifacts.SWORD, Vector2i(15, 13): Artifacts.RING}
 const FRAGMENT_SITES := [Vector2i(10, 5), Vector2i(13, 18), Vector2i(16, 10), Vector2i(7, 13)]
 const CHEST_REWARDS := {
@@ -19,6 +20,10 @@ const CHEST_REWARDS := {
     "Medium": {"gold": 250, "experience": 200},
     "Large": {"gold": 350, "experience": 300},
 }
+
+static func create_map(_seed: int) -> Dictionary:
+    return {"terrain": create_terrain(), "locations": create_locations(), "factions": create_factions(),
+        "hamlets": create_hamlets(), "burial_tile": BURIAL_TILE}
 
 static func create_terrain() -> Dictionary:
     var terrain := {}

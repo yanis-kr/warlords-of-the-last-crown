@@ -13,7 +13,12 @@ const FACTION_HERO_LIMIT := 4
 const BURIAL_TILE := Vector2i(19, 14)
 const BURIED_RELIC := Artifacts.HELM
 const FRAGMENT_SITES := [Vector2i(14, 8), Vector2i(29, 15), Vector2i(25, 31), Vector2i(10, 24)]
+const FRAGMENT_COUNT := 4
 const GUARDED_RELICS := {Vector2i(10, 17): Artifacts.SWORD, Vector2i(29, 22): Artifacts.RING}
+
+static func create_map(_seed: int) -> Dictionary:
+    return {"terrain": create_terrain(), "locations": create_locations(), "factions": create_factions(),
+        "hamlets": create_hamlets(), "burial_tile": BURIAL_TILE}
 
 static func create_terrain() -> Dictionary:
     var terrain := {}
@@ -56,12 +61,15 @@ static func create_factions() -> Dictionary:
     }
 
 static func create_hamlets() -> Dictionary:
+    return create_hamlets_at(Vector2i(9, 5), Vector2i(6, 13))
+
+static func create_hamlets_at(near: Vector2i, second: Vector2i) -> Dictionary:
     var hamlets := {}
     for spec: Array in [
-        [Vector2i(9, 5), "Orc", "Eastford", {"spearmen": 20}],
-        [Vector2i(30, 34), "Human", "Westford", {"spearmen": 12, "cavalry": 2}],
-        [Vector2i(6, 13), "Human", "Northbank", {"spearmen": 16, "archers": 2}],
-        [Vector2i(33, 26), "Orc", "Southbank", {"spearmen": 12, "archers": 4}],
+        [near, "Orc", "Eastford", {"spearmen": 20}],
+        [_opposite(near), "Human", "Westford", {"spearmen": 12, "cavalry": 2}],
+        [second, "Human", "Northbank", {"spearmen": 16, "archers": 2}],
+        [_opposite(second), "Orc", "Southbank", {"spearmen": 12, "archers": 4}],
     ]:
         var hamlet := Settlement.create(spec[0], spec[1], 0, spec[3])
         hamlet.name = spec[2]
