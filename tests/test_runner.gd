@@ -36,11 +36,13 @@ func _run_tests() -> void:
     _test_field_battle()
     _test_capital_capture()
     _test_recruitment_and_production()
+    _test_construction()
     await _test_main_scene()
     await _test_formation_scene()
     await _test_field_battle_scene()
     await _test_capital_capture_scene()
     await _test_recruitment_scene()
+    await _test_construction_scene()
     quit(1 if failures else 0)
 
 func _check_opening(game) -> void:
@@ -812,6 +814,71 @@ func _test_recruitment_scene() -> void:
         "purchase updates the treasury, army and available reserve together")
     panel.find_child("RecruitmentDone", true, false).pressed.emit()
     check(instance.troop_panel.visible and not panel.visible, "Done returns to capital management")
+    instance.free()
+
+func _test_construction() -> void:
+    var game = GameState.new()
+    var faction: Dictionary = game.factions[1]
+    var home: Dictionary = faction.capital
+    var tile: Vector2i = home.tile
+    check(not game.start_construction(1, tile, "Barracks")
+        and not game.start_construction(1, tile, "Stables")
+        and not game.start_construction(2, tile, "Archery Range")
+        and not game.start_construction(1, tile, "City Walls") and faction.gold == 400,
+        "duplicate, prereq, inactive and unaffordable projects leave the treasury intact")
+    check(game.start_construction(1, tile, "Archery Range")
+        and not game.start_construction(1, tile, "Market") and faction.gold == 200
+        and not home.production.has("archers"),
+        "starting a project charges once and does not issue units before completion")
+    game.end_turn(1)
+    check(not home.buildings.has("Archery Range"), "a project waits for the owner's future faction turn")
+    game.end_turn(2)
+    check(home.buildings.has("Archery Range") and home.production.archers == {"reserve": 8, "days_remaining": 5}
+        and home.production.spearmen == {"reserve": 12, "days_remaining": 4},
+        "completion awards the full batch without ticking its new countdown")
+    check(game.recruit_troops(1, tile, "archers", 8, true) and faction.gold == 0
+        and home.production.archers == {"reserve": 0, "days_remaining": 5},
+        "newly completed range permits purchase immediately")
+    _advance_to_day(game, 7)
+    check(home.production.archers == {"reserve": 8, "days_remaining": 5},
+        "the range grants exactly one regular batch five days after completion")
+    faction.gold = 5000
+    var annex: Dictionary = game.factions[2].capital
+    annex.owner = 1
+    check(game.start_construction(1, tile, "Town Hall") and game.start_construction(1, annex.tile, "City Walls"),
+        "different settlements may construct simultaneously")
+    _advance_to_day(game, 9)
+    check(annex.buildings.has("City Walls") and annex.garrison_capacity == 50
+        and not home.buildings.has("Town Hall"),
+        "projects finish on their own schedules and walls increase capacity")
+    _advance_to_day(game, 10)
+    check(home.garrison_capacity == 40 and game.start_construction(1, tile, "City Hall"),
+        "Town Hall increases capacity and satisfies the city upgrade prerequisite")
+    _advance_to_day(game, 13)
+    check(home.buildings.has("City Hall") and not home.buildings.has("Town Hall")
+        and home.garrison_capacity == 60 and not game.start_construction(1, tile, "Town Hall"),
+        "City Hall replaces Town Hall and applies its combined garrison bonus")
+    home.buildings.append("Stables")
+    check(game.start_construction(1, tile, "Siege Workshop"),
+        "City Hall satisfies the workshop's Town Hall prerequisite")
+
+func _test_construction_scene() -> void:
+    var instance = load("res://scenes/main.tscn").instantiate()
+    root.add_child(instance)
+    await process_frame
+    instance.troop_button.pressed.emit()
+    instance.troop_panel.build_button.pressed.emit()
+    var panel = instance.construction_panel
+    panel.building_option.select(1)
+    panel.building_option.item_selected.emit(1)
+    check(panel.visible and panel.summary.text.contains("Cost · 200 gold")
+        and panel.summary.text.contains("Requires · Barracks"), "Build panel displays cost and prerequisite")
+    panel.start_button.pressed.emit()
+    check(panel.summary.text.contains("Archery Range completes on Day 2.")
+        and panel.start_button.disabled and instance.state.factions[1].gold == 200,
+        "Build panel starts a project and shows its scheduled completion")
+    panel.done_button.pressed.emit()
+    check(instance.troop_panel.visible and not panel.visible, "Done returns to the capital controls")
     instance.free()
 
 func _click_tile(board: Control, tile: Vector2i) -> void:

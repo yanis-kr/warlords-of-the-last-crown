@@ -4,6 +4,7 @@ const Scenario = preload("res://scripts/core/extra_small_scenario.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const Battle = preload("res://scripts/core/battle.gd")
 const Production = preload("res://scripts/core/production.gd")
+const Construction = preload("res://scripts/core/construction.gd")
 const TileAccess = Movement.TileAccess
 
 enum Visibility { UNEXPLORED, EXPLORED, VISIBLE }
@@ -41,7 +42,8 @@ func end_turn(acting_player: int) -> bool:
         if faction.capital.owner == player:
             faction.capital.garrison_fatigue.clear()
             if day > 1:
-                Production.advance(faction.capital)
+                var newly_completed := Construction.complete_due(faction.capital, day)
+                Production.advance(faction.capital, newly_completed)
     return true
 
 func reset(first_player: int) -> void:
@@ -384,6 +386,21 @@ func recruitment_stock(acting_player: int, tile: Vector2i) -> Dictionary:
         return {}
     var capital := _capital_at(tile)
     return capital.production.duplicate(true) if capital.get("owner") == player else {}
+
+func construction_restriction(acting_player: int, tile: Vector2i, building: String) -> String:
+    var capital := _capital_at(tile)
+    if acting_player != player or capital.get("owner") != player:
+        return "Construction unavailable."
+    return Construction.restriction(capital, building, factions[player].gold)
+
+func start_construction(acting_player: int, tile: Vector2i, building: String) -> bool:
+    if not construction_restriction(acting_player, tile, building).is_empty():
+        return false
+    var plan: Dictionary = Construction.BUILDINGS[building]
+    var capital := _capital_at(tile)
+    capital.pending_construction = {"building": building, "completes_day": day + plan.days}
+    factions[player].gold -= plan.cost
+    return true
 
 func transfer_at_capital(acting_player: int, troop: String, quantity: int,
         to_army: bool) -> bool:

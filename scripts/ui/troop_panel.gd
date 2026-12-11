@@ -4,6 +4,7 @@ signal finished
 signal merge_requested
 signal split_requested
 signal recruitment_requested
+signal construction_requested
 
 const Movement = preload("res://scripts/core/movement.gd")
 
@@ -20,6 +21,7 @@ var pending_disband: Dictionary
 var merge_button: Button
 var split_button: Button
 var recruit_button: Button
+var build_button: Button
 
 func _ready() -> void:
     var box := VBoxContainer.new()
@@ -53,6 +55,7 @@ func _ready() -> void:
     merge_button = _add_button(formation, "MergeArmies", "Merge", func() -> void: merge_requested.emit())
     split_button = _add_button(formation, "SplitArmy", "Split", func() -> void: split_requested.emit())
     recruit_button = _add_button(formation, "RecruitTroops", "Recruit", func() -> void: recruitment_requested.emit())
+    build_button = _add_button(formation, "BuildCapital", "Build", func() -> void: construction_requested.emit())
     _add_button(formation, "TroopDone", "Done", func() -> void: finished.emit())
     confirmation = ConfirmationDialog.new()
     confirmation.title = "Disband troops"
@@ -96,6 +99,7 @@ func _refresh() -> void:
     merge_button.visible = faction.armies.size() > 1
     split_button.visible = army.heroes.size() > 1
     recruit_button.visible = at_capital and not capital.get("production", {}).is_empty()
+    build_button.visible = at_capital
     var troops := troops_in_army.merged(garrison).keys()
     troops.sort()
     var selected: String = troop_option.get_selected_metadata() if troop_option.selected >= 0 else ""
