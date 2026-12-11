@@ -112,7 +112,7 @@ The **Awakening of the Crown** is the narrative conclusion shown after artifact 
 
 ## 2.3 Mutual elimination
 
-If a single action eliminates every remaining competing faction, the campaign ends in a draw. No faction wins. A faction is eliminated only after losing both its controlled settlements and its living heroes.
+If a single action eliminates every remaining competing faction, the campaign ends in a draw. A faction is eliminated only after losing both its controlled settlements and its living heroes.
 
 ---
 
@@ -763,7 +763,7 @@ Base personal attack, defense and HP do not automatically increase with levels.
 | 15 | Protector | +30% army defense in settlements |
 | 20 | Grand Guardian | Saves one ordinary troop per five lost in a victorious battle |
 
-After a victory, if a Grand Guardian survives in the winning force, count the winning side's ordinary troop losses together in the normal casualty order. Save every fifth casualty. The ability leaves hero losses as recorded, and multiple Grand Guardians give the same benefit as one.
+After a victory, if a Grand Guardian survives in the winning force, count the winning side's ordinary troop losses together in the normal casualty order. Save every fifth casualty. If several Grand Guardians survive, apply the recovery once.
 
 ## 10.3 Ranger milestones
 
@@ -2786,13 +2786,13 @@ They remain adjustable through balance testing.
 
 ## 36.3 Remaining provisional decisions
 
-## 36.3.1 Approved working baselines
+### 36.3.1 Approved working baselines
 
 - Extra Small starts with the same hero class for both factions and a configurable first player. The shipped fixture uses a Warlord in each faction.
 - Small starts with the four neutral-hamlet defender configurations in section 31.2. Use game-engine results to tune them if equivalent positions prove materially different.
 - Simultaneous elimination ends in a draw under section 2.3. Grand Guardian casualty recovery follows section 10.2.
 
-## 36.3.2 Decisions still provisional
+### 36.3.2 Decisions still provisional
 
 - Exact starting hero assignment policy for later scenarios.
 - Exact Tavern candidate selection and refresh rules.
