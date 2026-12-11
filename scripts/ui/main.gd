@@ -10,6 +10,7 @@ const BattleReport = preload("res://scripts/ui/battle_report.gd")
 const RecruitmentPanel = preload("res://scripts/ui/recruitment_panel.gd")
 const ConstructionPanel = preload("res://scripts/ui/construction_panel.gd")
 const KingdomOverview = preload("res://scripts/ui/kingdom_overview.gd")
+const TavernPanel = preload("res://scripts/ui/tavern_panel.gd")
 enum Formation { NONE, MERGE, SPLIT }
 const DIRECTIONS := [
     Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1),
@@ -40,6 +41,7 @@ var split_panel: ArmySplitPanel
 var battle_report: BattleReport
 var recruitment_panel: RecruitmentPanel
 var construction_panel: ConstructionPanel
+var tavern_panel: TavernPanel
 var kingdom_overview: KingdomOverview
 var kingdom_button: Button
 var kingdom_detail := false
@@ -167,6 +169,7 @@ func _ready() -> void:
     troop_panel.split_requested.connect(_begin_split)
     troop_panel.recruitment_requested.connect(_open_recruitment)
     troop_panel.construction_requested.connect(_open_construction)
+    troop_panel.tavern_requested.connect(_open_tavern)
     layout.add_child(troop_panel)
     troop_panel.hide()
     split_panel = ArmySplitPanel.new()
@@ -195,9 +198,15 @@ func _ready() -> void:
     kingdom_overview.finished.connect(_close_kingdom)
     kingdom_overview.recruitment_requested.connect(_recruit_from_kingdom)
     kingdom_overview.construction_requested.connect(_build_from_kingdom)
+    kingdom_overview.tavern_requested.connect(_tavern_from_kingdom)
     kingdom_overview.army_selected.connect(_select_from_kingdom)
     layout.add_child(kingdom_overview)
     kingdom_overview.hide()
+    tavern_panel = TavernPanel.new()
+    tavern_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    tavern_panel.finished.connect(_close_tavern)
+    layout.add_child(tavern_panel)
+    tavern_panel.hide()
     var version = Label.new()
     version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     version.text = "Version 0.1.0 · " + _build_commit()
@@ -261,6 +270,17 @@ func _close_construction() -> void:
     construction_panel.hide()
     _return_from_settlement()
 
+func _open_tavern() -> void:
+    var capital: Dictionary = state.managed_capital(state.player)
+    if capital.is_empty():
+        return
+    troop_panel.hide()
+    tavern_panel.open(state, capital.tile)
+
+func _close_tavern() -> void:
+    tavern_panel.hide()
+    _return_from_settlement()
+
 func _open_kingdom() -> void:
     _clear_selection()
     board_and_controls.hide()
@@ -280,6 +300,11 @@ func _build_from_kingdom(capital: Dictionary) -> void:
     kingdom_detail = true
     kingdom_overview.hide()
     construction_panel.open(state, capital)
+
+func _tavern_from_kingdom(tile: Vector2i) -> void:
+    kingdom_detail = true
+    kingdom_overview.hide()
+    tavern_panel.open(state, tile)
 
 func _return_from_settlement() -> void:
     if kingdom_detail:
@@ -465,7 +490,7 @@ func _refresh(hint: String = "") -> void:
     if not army.is_empty():
         movement_label.text = "%s / %d MP" % [
             state.movement_left(state.player) / float(Movement.UNITS_PER_POINT),
-            Movement.allowance(army.troops) / float(Movement.UNITS_PER_POINT),
+            Movement.army_allowance(army) / float(Movement.UNITS_PER_POINT),
         ]
     var ordinary_move := board.selected and formation == Formation.NONE
     board.reachable = state.reachable_tiles(state.player) if ordinary_move else {}

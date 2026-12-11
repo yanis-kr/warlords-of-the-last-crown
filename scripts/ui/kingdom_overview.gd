@@ -2,6 +2,7 @@ extends CenterContainer
 
 signal recruitment_requested(tile: Vector2i)
 signal construction_requested(capital: Dictionary)
+signal tavern_requested(tile: Vector2i)
 signal army_selected(army_id: int)
 signal finished
 
@@ -19,6 +20,7 @@ var details: Label
 var targets: OptionButton
 var action: Button
 var next_army: Button
+var tavern: Button
 var done: Button
 
 func _ready() -> void:
@@ -47,8 +49,10 @@ func _ready() -> void:
     box.add_child(actions)
     action = _button(actions, "Recruit", _perform_action)
     next_army = _button(actions, "Next Available Army", _next_available)
+    tavern = _button(actions, "Tavern", _open_tavern)
     done = _button(actions, "Done", func() -> void: finished.emit())
     tabs.tab_changed.connect(func(_tab: int) -> void: _refresh())
+    targets.item_selected.connect(func(_index: int) -> void: _update_tavern_action())
 
 func open(game_state) -> void:
     state = game_state
@@ -84,6 +88,18 @@ func _refresh() -> void:
     action.disabled = targets.item_count == 0
     targets.visible = not action.disabled
     next_army.visible = tabs.current_tab == Tab.HEROES
+    _update_tavern_action()
+
+func _update_tavern_action() -> void:
+    tavern.visible = tabs.current_tab == Tab.SETTLEMENTS and targets.selected >= 0
+    if tavern.visible:
+        var capital: Dictionary = targets.get_selected_metadata()
+        tavern.disabled = not capital.buildings.has("Tavern")
+
+func _open_tavern() -> void:
+    if targets.selected >= 0:
+        var capital: Dictionary = targets.get_selected_metadata()
+        tavern_requested.emit(capital.tile)
 
 func _show_capitals(capitals: Array) -> void:
     var lines := PackedStringArray()
@@ -121,6 +137,8 @@ func _show_capitals(capitals: Array) -> void:
                 ])
             else:
                 lines.append("No construction underway")
+            for job in capital.get("pending_recruits", []):
+                lines.append("%s arrives on Day %d" % [job.hero.name, job.completes_day])
         lines.append("")
     if not totals.is_empty():
         var available := PackedStringArray()
@@ -138,14 +156,14 @@ func _show_heroes(armies: Dictionary) -> void:
         targets.add_item("Army %d" % army_id, army_id)
         if army == state.selected_army(state.player):
             targets.select(targets.item_count - 1)
-        var remaining := Movement.remaining(army.troops, army.movement_spent)
+        var remaining := Movement.army_remaining(army)
         var tile: Vector2i = army.tile
         lines.append("Army %d · Tile %d, %d · %s MP · %d / %d leadership" % [
             army_id, tile.x + 1, tile.y + 1, remaining / float(Movement.UNITS_PER_POINT),
             Movement.leadership_used(army.troops), state.leadership(army),
         ])
         for hero: Dictionary in army.heroes:
-            lines.append("%s · Hero %d · Level %d" % [hero.class, hero.id, hero.level])
+            lines.append("%s · %s · Level %d · Hero %d" % [hero.name, hero.class, hero.level, hero.id])
         lines.append("")
         mobile = mobile or state.army_can_move(state.player, army_id)
     next_army.disabled = not mobile

@@ -38,6 +38,7 @@ func _run_tests() -> void:
     _test_recruitment_and_production()
     _test_construction()
     _test_daily_income_and_occupation()
+    _test_tavern_recruitment()
     await _test_main_scene()
     await _test_formation_scene()
     await _test_field_battle_scene()
@@ -45,6 +46,7 @@ func _run_tests() -> void:
     await _test_recruitment_scene()
     await _test_construction_scene()
     await _test_kingdom_overview()
+    await _test_tavern_scene()
     quit(1 if failures else 0)
 
 func _check_opening(game) -> void:
@@ -999,6 +1001,99 @@ func _test_daily_income_and_occupation() -> void:
     game.end_turn(1)
     check(game.factions[2].gold == 600 and annex.production.spearmen.days_remaining == 1,
         "recaptured capital resumes ordinary income and countdown after occupation")
+
+func _test_tavern_recruitment() -> void:
+    var game = GameState.new(1, 42)
+    var home: Dictionary = game.factions[1].capital
+    var tile: Vector2i = home.tile
+    var first: Dictionary = game.tavern_status(1, tile)
+    var classes := []
+    var ranger_id := 0
+    for candidate: Dictionary in first.candidates:
+        classes.append(candidate.class)
+        if candidate.class == "Ranger":
+            ranger_id = candidate.id
+    classes.sort()
+    check(classes == ["Ranger", "Warden"] and first.candidates == GameState.new(1, 42).tavern_status(1, tile).candidates,
+        "the initial pair is deterministic and offers the two other classes")
+    check(first.price == 500 and game.tavern_status(2, tile).is_empty()
+        and not game.recruit_hero(1, tile, ranger_id), "Tavern rejects inactive access and insufficient gold")
+    _advance_to_day(game, 2)
+    check(game.recruit_hero(1, tile, ranger_id) and game.factions[1].gold == 100
+        and home.pending_recruits[0].completes_day == 3 and game.active_hero_count(1) == 1,
+        "hire charges 500 gold and waits for the next owner turn")
+    var annex: Dictionary = game.factions[2].capital
+    annex.owner = 1
+    var shared: Dictionary = game.tavern_status(1, annex.tile)
+    check(shared.candidates == game.tavern_status(1, tile).candidates and shared.candidates.size() == 1
+        and shared.price == 1000 and not game.recruit_hero(1, annex.tile, shared.candidates[0].id),
+        "Taverns share the candidate pool, pending heroes affect price, and a faction hires only once per day")
+    game.move_direction(1, Vector2i.RIGHT)
+    _advance_to_day(game, 3)
+    var ranger_army_id: int = game.army_id_at(1, tile)
+    game.select_army(1, ranger_army_id)
+    var ranger: Dictionary = game.selected_army(1)
+    check(ranger.heroes[0].class == "Ranger" and ranger.heroes[0].level == 1 and ranger.troops.is_empty()
+        and game.leadership(ranger) == 50 and game.movement_left(1) == 52 and not home.has("pending_recruits"),
+        "next turn recruits a fresh Ranger at the vacant capital with its full 13 MP")
+    check(game.tile_visibility(1, Vector2i.ZERO) == Visibility.VISIBLE,
+        "the Ranger's wider scouting radius contributes to faction visibility")
+    _advance_to_day(game, 4)
+    var refreshed: Dictionary = game.tavern_status(1, tile)
+    check(refreshed.candidates.size() == 2 and refreshed.candidates[0].id > first.candidates.back().id,
+        "the shared pool refreshes on its third faction-turn interval")
+
+    game = GameState.new()
+    home = game.factions[1].capital
+    check(game.add_scenario_army(1, Scenario.create_warlord_army(3, Vector2i(5, 4), {})),
+        "hero cap setup adds a second active army")
+    game.factions[1].gold = 1100
+    var candidate_id: int = game.tavern_status(1, home.tile).candidates[0].id
+    check(game.recruit_hero(1, home.tile, candidate_id) and game.factions[1].gold == 100
+        and not game.add_scenario_army(1, Scenario.create_warlord_army(9, Vector2i(6, 4), {})),
+        "hiring the third hero costs 1000 gold and reserves the final slot")
+    _advance_to_day(game, 2)
+    check(game.active_hero_count(1) == 3 and game.hero_recruitment_restriction(1, home.tile) == "Faction hero limit reached.",
+        "the recruitment cap prevents a fourth active hero")
+
+    game = GameState.new()
+    var enemy: Dictionary = game.factions[2]
+    enemy.capital.tile = Vector2i(5, 4)
+    enemy.capital.garrison.clear()
+    enemy.gold = 600
+    game.end_turn(1)
+    candidate_id = game.tavern_status(2, enemy.capital.tile).candidates[0].id
+    check(game.recruit_hero(2, enemy.capital.tile, candidate_id), "defending faction queues a hero before the capture")
+    game.end_turn(2)
+    check(game.attack_capital(1, enemy.capital.tile).captured and enemy.gold == 100
+        and not enemy.capital.has("pending_recruits"), "capture cancels the enemy recruitment without refund")
+    game.end_turn(1)
+    check(game.active_hero_count(2) == 1, "canceled recruitment never creates a hero later")
+
+func _test_tavern_scene() -> void:
+    var instance = load("res://scenes/main.tscn").instantiate()
+    root.add_child(instance)
+    await process_frame
+    var game = instance.state
+    _advance_to_day(game, 2)
+    instance._refresh()
+    instance.kingdom_button.pressed.emit()
+    instance.kingdom_overview.tabs.current_tab = 1
+    instance.kingdom_overview.tavern.pressed.emit()
+    var tavern = instance.tavern_panel
+    check(tavern.visible and tavern.option.item_count == 2 and tavern.summary.text.contains("500 gold to hire"),
+        "Kingdom Overview opens the operational Tavern and displays its candidates and price")
+    tavern.recruit_button.pressed.emit()
+    check(tavern.summary.text.contains("arrives on Day 3") and tavern.recruit_button.disabled,
+        "Tavern confirms the arrival date and blocks another hire")
+    tavern.done.pressed.emit()
+    check(instance.kingdom_overview.details.text.contains("arrives on Day 3"),
+        "Settlement overview displays the pending hero")
+    instance.kingdom_overview.done.pressed.emit()
+    _advance_to_day(game, 3)
+    check(game.selected_army(1).heroes.size() == 2 and game.selected_army(1).troops == {"spearmen": 8, "archers": 8},
+        "a recruit joining a visiting army adds a hero without generating troops")
+    instance.free()
 
 func _click_tile(board: Control, tile: Vector2i) -> void:
     var cell_size: float = board._cell_size()
