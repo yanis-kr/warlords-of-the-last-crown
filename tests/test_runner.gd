@@ -29,6 +29,7 @@ func _run_tests() -> void:
     _test_flying()
     _test_interactive_stops()
     _test_treasure_chests()
+    _test_map_fragments()
     _test_capital_transfers()
     _test_disbanding()
     _test_multiple_armies()
@@ -49,6 +50,7 @@ func _run_tests() -> void:
     await _test_kingdom_overview()
     await _test_tavern_scene()
     await _test_treasure_scene()
+    await _test_fragment_scene()
     quit(1 if failures else 0)
 
 func _check_opening(game) -> void:
@@ -277,6 +279,8 @@ func _test_treasure_chests() -> void:
     var potential_gold := 0
     for tile: Vector2i in game.locations:
         var site: Dictionary = game.locations[tile]
+        if not site.has("chest"):
+            continue
         var gold: int = site.chest.gold
         counts[gold] = counts.get(gold, 0) + 1
         potential_gold += gold
@@ -312,8 +316,55 @@ func _test_treasure_chests() -> void:
     check(game.claim_chest(2, GameState.ChestReward.GOLD) and game.factions[2].gold == 750
         and orc.heroes[0].experience == 0, "a large chest pays 350 gold without awarding XP")
     game.reset(1)
-    check(game.locations.size() == 8 and game.selected_army(1).heroes[0].experience == 0,
+    check(game.locations.has(chest) and game.locations.has(Vector2i(5, 13))
+        and game.selected_army(1).heroes[0].experience == 0,
         "a new match restores the chests and resets hero XP")
+
+func _test_map_fragments() -> void:
+    var game = GameState.new()
+    var sites := Scenario.FRAGMENT_SITES
+    var hidden := Vector2i(-1, -1)
+    var burial := Scenario.BURIAL_TILE
+    var human: Dictionary = game.selected_army(1)
+    var orc: Dictionary = game.selected_army(2)
+    var companion := GameState.Heroes.create(3, "Ranger", "Lysa")
+    human.heroes.push_front(companion)
+    check(Movement.is_ground_passable(game.terrain, burial) and not game.locations.has(burial)
+        and game.revealed_burial_tile(1) == hidden, "the burial tile is accessible and initially unmarked")
+    check(game.locations.values().filter(func(site: Dictionary) -> bool:
+        return site.get("fragment", false)).size() == 4, "Extra Small contains four map fragment sites")
+    for tile: Vector2i in sites:
+        var approach := Vector2i.ZERO
+        for direction: Vector2i in Movement.DIRECTIONS:
+            if Movement.step_cost(game.terrain, tile - direction, tile) > 0:
+                approach = direction
+                break
+        human.tile = tile - approach
+        human.movement_spent = Vector2i(0, 1)
+        check(game.move_direction(1, approach) and game.has_fragment(1, tile),
+            "entering %s grants the faction its fragment" % tile)
+        if tile != sites.back():
+            check(game.revealed_burial_tile(1) == hidden, "partial maps do not reveal the exact burial tile")
+    check(game.fragment_count(1) == 4 and game.revealed_burial_tile(1) == burial
+        and game.fragment_count(2) == 0 and game.revealed_burial_tile(2) == hidden,
+        "all four fragments reveal the exact tile only to the discovering faction")
+    check(human.heroes[1].experience == 400 and companion.experience == 0,
+        "each fragment pays 100 XP once to the lowest-ID hero in the discovering army")
+    human.heroes.pop_back()
+    var first: Vector2i = sites.front()
+    human.tile = first + Vector2i.DOWN
+    human.movement_spent = Vector2i(0, 1)
+    check(game.move_direction(1, Vector2i.UP) and companion.experience == 0
+        and game.revealed_burial_tile(1) == burial, "losing the discovering hero preserves knowledge without repeat XP")
+    human.tile = game.factions[1].capital.tile
+    orc.tile = first + Vector2i.DOWN
+    game.end_turn(1)
+    check(game.move_direction(2, Vector2i.UP) and game.fragment_count(2) == 1
+        and orc.heroes[0].experience == 100 and game.revealed_burial_tile(2) == hidden,
+        "the opponent can discover the same fragment independently")
+    game.reset(1)
+    check(game.fragment_count(1) == 0 and game.fragment_count(2) == 0
+        and game.revealed_burial_tile(1) == hidden, "new matches reset the map knowledge of both factions")
 
 func _test_treasure_scene() -> void:
     var instance = load("res://scenes/main.tscn").instantiate()
@@ -334,6 +385,28 @@ func _test_treasure_scene() -> void:
     check(instance.board_and_controls.visible and not instance.chest_button.visible
         and instance.state.selected_army(1).heroes[0].experience == 100,
         "choosing XP closes the panel and removes the claim action")
+    instance.queue_free()
+    await process_frame
+
+func _test_fragment_scene() -> void:
+    var instance = load("res://scenes/main.tscn").instantiate()
+    root.add_child(instance)
+    await process_frame
+    var tile: Vector2i = Scenario.FRAGMENT_SITES.front()
+    var human: Dictionary = instance.state.selected_army(1)
+    human.tile = tile + Vector2i.DOWN
+    instance._on_tile_pressed(human.tile)
+    instance._step_direction(Vector2i.UP)
+    check(instance.move_hint.text == "Map fragments: 1 / 4", "arrival tells the player the faction's fragment count")
+    instance._open_kingdom()
+    check(instance.kingdom_overview.heading.text.contains("Map fragments: 1 / 4"),
+        "Kingdom Overview shows the active faction's progress")
+    instance._close_kingdom()
+    instance._end_turn()
+    instance._accept_handoff()
+    instance._open_kingdom()
+    check(instance.kingdom_overview.heading.text.contains("Map fragments: 0 / 4"),
+        "the hot-seat handoff does not expose the previous faction's progress")
     instance.queue_free()
     await process_frame
 

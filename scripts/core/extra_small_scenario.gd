@@ -7,6 +7,8 @@ const Terrain = Movement.Terrain
 
 const MAP_SIZE := Vector2i(24, 24)
 const STARTING_HERO_CLASS := "Warlord"
+const BURIAL_TILE := Vector2i(10, 13)
+const FRAGMENT_SITES := [Vector2i(10, 5), Vector2i(13, 18), Vector2i(16, 10), Vector2i(7, 13)]
 const CHEST_REWARDS := {
     "Small": {"gold": 150, "experience": 100},
     "Medium": {"gold": 250, "experience": 200},
@@ -49,7 +51,7 @@ static func create_factions() -> Dictionary:
     }
 
 static func create_locations() -> Dictionary:
-    return {
+    var sites := {
         Vector2i(8, 7): _chest("Small"),
         Vector2i(15, 16): _chest("Small"),
         Vector2i(3, 8): _chest("Small"),
@@ -59,6 +61,9 @@ static func create_locations() -> Dictionary:
         Vector2i(18, 10): _chest("Medium"),
         Vector2i(5, 13): _chest("Large"),
     }
+    for tile: Vector2i in FRAGMENT_SITES:
+        sites[tile] = {"name": "Map Fragment Site", "guarded": false, "fragment": true}
+    return sites
 
 static func _chest(quality: String) -> Dictionary:
     return {"name": "%s Treasure Chest" % quality, "guarded": false,

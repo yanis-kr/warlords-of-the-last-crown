@@ -14,6 +14,7 @@ enum Visibility { UNEXPLORED, EXPLORED, VISIBLE }
 enum ChestReward { GOLD, EXPERIENCE }
 
 const MAX_HEROES := 3
+const FRAGMENT_XP := 100
 
 var map_size := Scenario.MAP_SIZE
 var terrain: Dictionary
@@ -80,6 +81,7 @@ func reset(first_player: int) -> void:
     _next_army_id = 3
     _next_hero_id = 3
     for faction_id: int in factions:
+        factions[faction_id].fragments = {}
         factions[faction_id].tavern = {"generation": 0, "last_recruit_day": 0, "previously_recruited": false}
         _refresh_candidates(faction_id)
         _update_scouting(faction_id)
@@ -328,6 +330,7 @@ func _resolve_battle(tile: Vector2i, defender: Dictionary, walls := 0) -> Dictio
     _apply_survivors(player, _selected_armies[player], result.attacker)
     if not result.attacker.heroes.is_empty():
         attacker.tile = tile
+        _discover_fragment(player, attacker)
     return result
 
 func _strand_heroes(army: Dictionary) -> void:
@@ -441,6 +444,7 @@ func split_army(acting_player: int, hero_id: int, troops: Dictionary, destinatio
     source.heroes = remaining_heroes
     source.troops = retained
     _store_army(player, detached)
+    _discover_fragment(player, detached)
     _update_scouting(player)
     return true
 
@@ -727,8 +731,9 @@ func follow_route(acting_player: int, destination: Vector2i) -> Vector2i:
         var cost := _legal_step(army.tile, tile, movement_left(player), flies)
         if cost == 0:
             break
+        var stop := _is_location_stop(player, tile)
         _take_step(tile, cost)
-        if locations.has(tile):
+        if stop:
             break
     return army.tile
 
@@ -743,7 +748,35 @@ func _take_step(tile: Vector2i, cost: int) -> void:
     var army := selected_army(player)
     army.tile = tile
     army.movement_spent = Movement.spend(army, cost)
+    _discover_fragment(player, army)
     _update_scouting(player)
+
+func fragment_count(faction_id: int) -> int:
+    return factions[faction_id].fragments.size()
+
+func revealed_burial_tile(faction_id: int) -> Vector2i:
+    if fragment_count(faction_id) == Scenario.FRAGMENT_SITES.size():
+        return Scenario.BURIAL_TILE
+    return Vector2i(-1, -1)
+
+func has_fragment(faction_id: int, tile: Vector2i) -> bool:
+    return factions[faction_id].fragments.has(tile)
+
+func _discover_fragment(faction_id: int, army: Dictionary) -> void:
+    var tile: Vector2i = army.tile
+    var site: Dictionary = locations.get(tile, {})
+    if not site.get("fragment", false) or site.get("guarded", false) or has_fragment(faction_id, tile):
+        return
+    factions[faction_id].fragments[tile] = true
+    # Use the lowest persistent hero ID for a shared army's one-time discovery XP.
+    var recipient: Dictionary = army.heroes.front()
+    for hero: Dictionary in army.heroes:
+        if hero.id < recipient.id:
+            recipient = hero
+    recipient.experience = recipient.get("experience", 0) + FRAGMENT_XP
+
+func _is_location_stop(faction_id: int, tile: Vector2i) -> bool:
+    return locations.has(tile) and not has_fragment(faction_id, tile)
 
 func _legal_step(from: Vector2i, to: Vector2i, remaining: int, flies: bool) -> int:
     if _is_hostile_capital(player, to) or army_id_at(3 - player, to) != 0 or army_id_at(player, to) != 0:
@@ -757,8 +790,12 @@ func _known_access() -> Dictionary:
     var enemy: Dictionary = factions[3 - player]
     var access := {}
     for tile: Vector2i in locations:
-        if tile_visibility(player, tile) != Visibility.UNEXPLORED:
-            access[tile] = TileAccess.BLOCKED if locations[tile].guarded else TileAccess.STOP
+        if tile_visibility(player, tile) == Visibility.UNEXPLORED:
+            continue
+        if locations[tile].guarded:
+            access[tile] = TileAccess.BLOCKED
+        elif _is_location_stop(player, tile):
+            access[tile] = TileAccess.STOP
     for faction: Dictionary in factions.values():
         var capital: Dictionary = faction.capital
         if capital.owner != player and tile_visibility(player, capital.tile) != Visibility.UNEXPLORED:
