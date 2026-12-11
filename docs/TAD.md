@@ -1,5 +1,5 @@
 # Warlords of the Last Crown
-## TAD v0.4 — Consolidated Game Design Document
+## TAD v0.5 — Consolidated Game Design Document
 
 - **Status:** Working game design
 - **Short name:** WTLC
@@ -7,7 +7,7 @@
 - **Genre:** Turn-based fantasy strategy
 - **Target platforms:** iPhone, iPad, desktop
 - **Initial implementation:** Two-player local hot-seat multiplayer
-- **Supersedes:** TAD v0.3
+- **Supersedes:** TAD v0.4
 
 All numerical balancing parameters must be configurable. Established gameplay decisions should be preserved unless playtesting identifies significant problems.
 
@@ -18,6 +18,8 @@ All numerical balancing parameters must be configurable. Established gameplay de
 | v0.2 | Predecessor identified in the supplied v0.3 document. |
 | v0.3 | Consolidated game design and working balance baseline. |
 | v0.4 | Adopted the WTLC identity, linked the authoritative lore, and named the artifact category and both victory paths. Added the Awakening of the Crown as the narrative conclusion of artifact victory. Gameplay rules, balance values and implementation decisions carry forward from v0.3. |
+| v0.4 clarifications | Recorded owner decisions for simultaneous elimination, Grand Guardian casualty recovery, and the opening Small hamlet defender baseline. |
+| v0.5 | Defined Standard and Large faction setup and AI difficulty. Changed Victory of the Crown to require one living hero to assemble the scenario's Crown Relics and confirm forging at the Ancient Forge. |
 
 ---
 
@@ -45,7 +47,7 @@ See [LORE.md](LORE.md) for the official legend and mythology, and [PRESENTATION.
 - Multiple strategies should be viable.
 - Players should regularly experience meaningful rewards.
 - Rules should be transparent and predictable.
-- Human players and future AI opponents follow identical rules.
+- Human and computer factions use the same gameplay rules and actions. Larger campaigns configure computer behavior and advantages by difficulty.
 - Prefer reusable, configurable mechanics.
 - Avoid unnecessary gameplay exceptions.
 - Avoid complicated city management.
@@ -90,15 +92,9 @@ Fallen heroes do not prevent faction elimination.
 
 ## 2.2 Victory of the Crown (ultimate artifact victory)
 
-Collect and simultaneously possess all ultimate artifacts available on the map.
+One living hero must carry every Crown Relic required by the scenario. Relics in that hero's equipment and backpack count. Ultimate artifacts cannot be destroyed or sold.
 
-Artifacts may be distributed among multiple living heroes belonging to the same faction.
-
-Both equipped artifacts and artifacts stored in hero backpacks count.
-
-Ultimate artifacts cannot be destroyed or sold.
-
-Victory is awarded immediately after a completed action satisfies either victory condition.
+The carrying hero must stand on the **Ancient Forge**, the exact tile where the buried Crown Relic was excavated. On that tile, selecting any required Crown Relic carried by that hero offers **Forge the Lost Crown**. Confirming the action awards Victory of the Crown and ends the campaign immediately. Finding, recovering, trading or assembling the relics leaves the campaign in progress until that confirmation.
 
 The interface continuously displays victory progress.
 
@@ -111,9 +107,7 @@ The **Awakening of the Crown** is the narrative conclusion shown after artifact 
 
 ## 2.3 Mutual elimination
 
-If the last surviving competing factions are simultaneously eliminated, the campaign ends in a draw.
-
-This is a proposed edge-case rule.
+If a single action eliminates every remaining competing faction, the campaign ends in a draw. A faction is eliminated only after losing both its controlled settlements and its living heroes.
 
 ---
 
@@ -125,6 +119,8 @@ Initial civilizations:
 - Orc Clans.
 
 Civilization and political faction are separate concepts.
+
+Multiple political factions in Standard and Large campaigns may choose the same civilization. Each faction has its own color, controller, territory and victory progress.
 
 Equivalent Human and Orc troops have identical gameplay statistics.
 
@@ -208,6 +204,17 @@ Provisional Extra Small campaign target:
 Not every Extra Small campaign should reach advanced military tiers.
 
 These targets require hot-seat playtesting.
+
+## 4.4 Standard and Large campaign setup
+
+Before starting the campaign, the person setting it up chooses their faction slot and configures each slot, including rival factions:
+
+- Select a distinct faction color.
+- Select Human, Orc or Random for civilization. Resolve Random when the campaign starts. Multiple factions can use the same civilization independently.
+- Select a Human or AI controller.
+- For an AI controller, select Easy, Normal or Hard.
+
+Normal uses the baseline starting resources. Hard AI plays very aggressively and starts with more gold than Normal. Hard also uses configurable advantages tuned to make the campaign very difficult for a human player. The starting gold amount, additional advantages and Easy behavior are balance decisions. Save the resolved factions, colors, controllers and AI difficulty with the campaign.
 
 ---
 
@@ -762,9 +769,9 @@ Base personal attack, defense and HP do not automatically increase with levels.
 | 5 | Guardian | +15% army defense |
 | 10 | Sentinel | +15% leadership |
 | 15 | Protector | +30% army defense in settlements |
-| 20 | Grand Guardian | 20% fewer casualties in victorious battles |
+| 20 | Grand Guardian | Saves one ordinary troop per five lost in a victorious battle |
 
-The level-20 casualty ability requires additional implementation and balancing review.
+After a victory, if a Grand Guardian survives in the winning force, count the winning side's ordinary troop losses together in the normal casualty order. Save every fifth casualty. If several Grand Guardians survive, apply the recovery once.
 
 ## 10.3 Ranger milestones
 
@@ -1814,7 +1821,7 @@ Artifacts stranded above water or mountains require a valid flying army for reco
 
 Each map contains exactly one buried ultimate artifact.
 
-The artifact is buried on an ordinary accessible terrain tile without a visible marker.
+The artifact is buried at the Ancient Forge, on an accessible terrain tile without a visible forge marker before successful excavation.
 
 Four discovery locations reveal treasure map fragments.
 
@@ -1833,6 +1840,8 @@ Excavation:
 - Returns nothing otherwise.
 
 If the excavating hero dies before completion, the artifact remains buried.
+
+Excavating the buried relic uncovers the Ancient Forge on that same tile. The forge stays there after the relic is moved. Use the campaign's normal discovery and visibility rules to display it. Any faction can win there by meeting the conditions in section 2.2.
 
 ---
 
@@ -2172,7 +2181,7 @@ They must not replenish multiple times because several factions are active.
 
 ## 28.5 Victory processing
 
-Check victory conditions after completed actions and relevant turn-start events.
+Check Victory of Steel and mutual elimination after completed actions and relevant turn-start events. Award Victory of the Crown upon valid confirmation at the Ancient Forge.
 
 ---
 
@@ -2667,6 +2676,14 @@ Verify:
 - Level-up choices cannot be rerolled.
 - Occupation state survives save and reload.
 - Pending construction and recruitment complete exactly once.
+- The uncovered Ancient Forge, its tile, relic ownership and the campaign outcome survive save and reload.
+
+## 33.8 Campaign setup and Crown victory
+
+- Standard and Large support manual and random civilization selection, distinct faction colors, mixed Human and AI controllers, and Easy, Normal and Hard per AI faction. Resolved choices survive save and reload.
+- Hard AI starts with more gold than Normal and adopts a very aggressive strategy. Playtests measure the effect of its configurable advantages.
+- Recovering the buried Crown Relic uncovers the forge on the excavation tile. Collection across multiple heroes, assembly away from the forge, and canceling the confirmation leave the campaign in progress.
+- At the forge, a living hero carrying all required relics in equipment or backpack can confirm forging and win. Check this with three, five and seven required relics.
 
 ---
 
@@ -2688,7 +2705,7 @@ The basic centralized recruitment and settlement overview should be included wit
 
 Advanced sorting, filters and notifications may be added incrementally.
 
-Do not implement AI-specific gameplay rules.
+AI uses the shared gameplay actions and rules. Standard and Large difficulty settings configure AI behavior and advantages as specified in section 4.4.
 
 Do not select the final technology stack until separately requested.
 
@@ -2787,7 +2804,18 @@ They remain adjustable through balance testing.
 
 ## 36.3 Remaining provisional decisions
 
-- Exact starting hero assignment policy.
+### 36.3.1 Approved working baselines
+
+- Extra Small starts with the same hero class for both factions and a configurable first player. The shipped fixture uses a Warlord in each faction.
+- Small starts with the four neutral-hamlet defender configurations in section 31.2. Use game-engine results to tune them if equivalent positions prove materially different.
+- Simultaneous elimination ends in a draw under section 2.3. Grand Guardian casualty recovery follows section 10.2.
+- Standard and Large faction setup and AI difficulty follow section 4.4. Victory of the Crown requires assembly and confirmation at the Ancient Forge under section 2.2.
+
+### 36.3.2 Decisions still provisional
+
+- Exact starting hero assignment policy for later scenarios.
+- AI difficulty tuning, including Hard starting gold and the type and size of additional Hard advantages.
+- Balance effects for the additional Crown Relics used by Standard and Large.
 - Exact Tavern candidate selection and refresh rules.
 - Replacement hero recruitment cost.
 - Hero recruitment cancellation consequences.
@@ -2811,7 +2839,6 @@ They remain adjustable through balance testing.
 - Neutral hamlet defender configurations.
 - Higher-tier troop combat statistics.
 - Campaign duration targets.
-- Mutual elimination handling.
 
 These are working defaults, not immutable gameplay requirements.
 
@@ -2839,4 +2866,4 @@ Then introduce the Small map to validate neutral settlement conquest and territo
 
 The primary objective is to create a game that is simple to understand, difficult to master and encourages players to take just one more turn.
 
-**End of TAD v0.4**
+**End of TAD v0.5**
