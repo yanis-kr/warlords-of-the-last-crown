@@ -1,0 +1,64 @@
+extends RefCounted
+
+const Production = preload("res://scripts/core/production.gd")
+
+const BUILDINGS := {
+    "Barracks": {"cost": 150, "days": 1, "requires": []},
+    "Archery Range": {"cost": 200, "days": 1, "requires": ["Barracks"]},
+    "Stables": {"cost": 350, "days": 2, "requires": ["Archery Range"]},
+    "Aerie": {"cost": 650, "days": 4, "requires": ["Stables"]},
+    "Siege Workshop": {"cost": 900, "days": 4, "requires": ["Stables", "Town Hall"]},
+    "Tavern": {"cost": 400, "days": 2, "requires": []},
+    "Market": {"cost": 400, "days": 2, "requires": []},
+    "Town Hall": {"cost": 600, "days": 3, "requires": []},
+    "City Hall": {"cost": 800, "days": 3, "requires": ["Town Hall"]},
+    "City Walls": {"cost": 450, "days": 2, "requires": []},
+}
+
+static func restriction(capital: Dictionary, building: String, gold: int) -> String:
+    if not BUILDINGS.has(building):
+        return "Building unavailable."
+    if capital.occupation_turns > 0:
+        return "Construction paused during occupation."
+    if _has_building(capital.buildings, building):
+        return "Already built."
+    if capital.has("pending_construction"):
+        return "Construction already underway."
+    var plan: Dictionary = BUILDINGS[building]
+    for requirement: String in plan.requires:
+        if not _has_building(capital.buildings, requirement):
+            return "Requires %s." % requirement
+    if gold < plan.cost:
+        return "Insufficient gold."
+    return ""
+
+static func complete_due(capital: Dictionary, day: int) -> String:
+    var pending: Dictionary = capital.get("pending_construction", {})
+    if pending.is_empty() or pending.completes_day > day or capital.occupation_turns > 0:
+        return ""
+    var building: String = pending.building
+    capital.erase("pending_construction")
+    if building == "City Hall":
+        capital.buildings.erase("Town Hall")
+    capital.buildings.append(building)
+    capital.garrison_capacity = _garrison_capacity(capital.buildings)
+    for troop: String in Production.LINES:
+        if Production.LINES[troop].building == building:
+            capital.production[troop] = {"reserve": Production.LINES[troop].batch, "days_remaining": Production.CYCLE_DAYS}
+            return troop
+    return ""
+
+static func _has_building(buildings: Array, building: String) -> bool:
+    return building in buildings or (building == "Town Hall" and "City Hall" in buildings)
+
+static func _garrison_capacity(buildings: Array) -> int:
+    var capacity := 20
+    if "Tavern" in buildings:
+        capacity += 10
+    if "City Hall" in buildings:
+        capacity += 30
+    elif "Town Hall" in buildings:
+        capacity += 10
+    if "City Walls" in buildings:
+        capacity += 20
+    return mini(capacity, 80)

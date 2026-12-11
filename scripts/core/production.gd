@@ -9,12 +9,12 @@ const LINES := {
     "heavy_shooters": {"building": "Siege Workshop", "price": 375, "batch": 1, "cap": 2},
 }
 
-static func advance(capital: Dictionary) -> void:
+static func advance(capital: Dictionary, newly_completed := "") -> void:
     if capital.occupation_turns > 0:
         return
     for troop: String in capital.production:
         var line: Dictionary = LINES[troop]
-        if not capital.buildings.has(line.building):
+        if troop == newly_completed or not capital.buildings.has(line.building):
             continue
         var stock: Dictionary = capital.production[troop]
         stock.days_remaining -= 1

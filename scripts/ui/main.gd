@@ -8,6 +8,7 @@ const TroopPanel = preload("res://scripts/ui/troop_panel.gd")
 const ArmySplitPanel = preload("res://scripts/ui/army_split_panel.gd")
 const BattleReport = preload("res://scripts/ui/battle_report.gd")
 const RecruitmentPanel = preload("res://scripts/ui/recruitment_panel.gd")
+const ConstructionPanel = preload("res://scripts/ui/construction_panel.gd")
 enum Formation { NONE, MERGE, SPLIT }
 const DIRECTIONS := [
     Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1),
@@ -37,6 +38,7 @@ var troop_panel: TroopPanel
 var split_panel: ArmySplitPanel
 var battle_report: BattleReport
 var recruitment_panel: RecruitmentPanel
+var construction_panel: ConstructionPanel
 var formation := Formation.NONE
 var formation_cancel: Button
 var split_hero_id: int
@@ -151,6 +153,7 @@ func _ready() -> void:
     troop_panel.merge_requested.connect(_begin_merge)
     troop_panel.split_requested.connect(_begin_split)
     troop_panel.recruitment_requested.connect(_open_recruitment)
+    troop_panel.construction_requested.connect(_open_construction)
     layout.add_child(troop_panel)
     troop_panel.hide()
     split_panel = ArmySplitPanel.new()
@@ -169,6 +172,11 @@ func _ready() -> void:
     recruitment_panel.finished.connect(_close_recruitment)
     layout.add_child(recruitment_panel)
     recruitment_panel.hide()
+    construction_panel = ConstructionPanel.new()
+    construction_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    construction_panel.finished.connect(_close_construction)
+    layout.add_child(construction_panel)
+    construction_panel.hide()
     var version = Label.new()
     version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     version.text = "Version 0.1.0 · " + _build_commit()
@@ -219,6 +227,17 @@ func _open_recruitment() -> void:
 
 func _close_recruitment() -> void:
     recruitment_panel.hide()
+    troop_panel.open(state)
+
+func _open_construction() -> void:
+    var capital: Dictionary = state.managed_capital(state.player)
+    if capital.is_empty():
+        return
+    troop_panel.hide()
+    construction_panel.open(state, capital)
+
+func _close_construction() -> void:
+    construction_panel.hide()
     troop_panel.open(state)
 
 func _begin_merge() -> void:
