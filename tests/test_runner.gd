@@ -2,6 +2,7 @@ extends SceneTree
 
 const GameState = preload("res://scripts/core/game_state.gd")
 const CampaignSave = preload("res://scripts/core/campaign_save.gd")
+const ComputerOpponent = preload("res://scripts/core/computer_opponent.gd")
 const CampaignAcceptance = preload("res://tests/campaign_acceptance.gd")
 const SmallCampaignAcceptance = preload("res://tests/small_campaign_acceptance.gd")
 const Scenario = GameState.Scenario
@@ -62,6 +63,7 @@ func _run_tests() -> void:
     _test_campaign_draw()
     _test_saved_turns()
     _test_saved_combat()
+    _test_computer_opponent()
     _test_save_errors()
     CampaignAcceptance.run(check)
     SmallCampaignAcceptance.run(check)
@@ -93,6 +95,7 @@ func _run_tests() -> void:
     await _test_campaign_draw_scene()
     await _test_save_resume_scene()
     await _test_small_start_scene()
+    await _test_computer_handoff_scene()
     await _test_improvement_scene()
     await _test_neutral_battle_scene()
     await _test_neutral_recruitment_scene()
@@ -1999,6 +2002,7 @@ func _test_save_errors() -> void:
     legacy.erase("hamlets")
     legacy.erase("scenario_id")
     legacy.erase("burial_tile")
+    legacy.erase("computer_faction")
     var payload := var_to_bytes({"campaign": legacy, "awaiting_handoff": true})
     file = FileAccess.open(path, FileAccess.WRITE)
     file.store_32(CampaignSave.MAGIC)
@@ -2100,6 +2104,108 @@ func _test_small_start_scene() -> void:
     check(instance.state.scenario_id == GameState.EXTRA_SMALL and instance.board.state.map_size == Vector2i(24, 24),
         "campaign menu switches back to Extra Small")
     instance.free()
+
+func _test_computer_opponent() -> void:
+    var human_game := GameState.new()
+    var untouched := human_game.snapshot()
+    check(not ComputerOpponent.play_turn(human_game) and human_game.snapshot() == untouched,
+        "a computer turn cannot run in a hot-seat campaign")
+    var game := GameState.new(1, 42)
+    game.computer_faction = 1
+    var site := Vector2i(5, 4)
+    game.hamlets[site] = GameState.Scenario.Settlement.create(site, "Orc", 0, {"spearmen": 20})
+    game.hamlets[site].name = "Bridge Hamlet"
+    var legacy_opponent := GameState.new()
+    check(legacy_opponent.restore_snapshot(game.snapshot()), "computer controller is included in the campaign snapshot")
+    check(ComputerOpponent.play_turn(game) and game.player == 2 and game.day == 1
+        and game.hamlets[site].owner == 1 and game.battle_count > 0
+        and game.factions[1].capital.garrison == {"spearmen": 10},
+        "computer buys legal reinforcements, takes a nearby hamlet and ends its turn without touching the garrison")
+    check(ComputerOpponent.play_turn(legacy_opponent) and legacy_opponent.snapshot() == game.snapshot(),
+        "deterministic computer replay produces the same battle, economy and movement")
+    var after := game.snapshot()
+    check(not ComputerOpponent.play_turn(game) and game.snapshot() == after,
+        "the computer cannot take the following human turn twice")
+    for faction_id: int in [1, 2]:
+        game = GameState.new(faction_id, 42, GameState.SEEDED_SMALL)
+        game.computer_faction = faction_id
+        var initial_vision: int = game.snapshot()._explored[faction_id].size()
+        for _turn in range(6):
+            if not ComputerOpponent.play_turn(game) or game.campaign_outcome != GameState.CampaignOutcome.ONGOING:
+                break
+            game.end_turn(3 - faction_id)
+        var final_vision: int = game.snapshot()._explored[faction_id].size()
+        check(final_vision > initial_vision and game.battle_count > 0,
+            "computer faction %d explores and fights in a generated campaign" % faction_id)
+    game = GameState.new(1, 42, GameState.SMALL)
+    game.computer_faction = 1
+    var hidden_change := GameState.new(1, 42, GameState.SMALL)
+    hidden_change.computer_faction = 1
+    hidden_change.factions[2].armies[2].troops = {"dragons": 2}
+    hidden_change.factions[2].capital.garrison = {"heavy_shooters": 2}
+    ComputerOpponent.play_turn(game)
+    ComputerOpponent.play_turn(hidden_change)
+    check(hidden_change.factions[1] == game.factions[1] and hidden_change.battle_count == game.battle_count,
+        "changing unseen enemy defenders does not affect computer decisions")
+    game = _field_battle_fixture(42, Vector2i(5, 4))
+    game.computer_faction = 1
+    game.factions[2].capital.owner = 1
+    check(ComputerOpponent.play_turn(game) and game.campaign_outcome == GameState.CampaignOutcome.STEEL
+        and game.winner == 1, "a computer wins Steel through the shared field battle command")
+    game = GameState.new()
+    game.computer_faction = 1
+    var army := game.selected_army(1)
+    army.tile = Vector2i(15, 13)
+    game.locations[army.tile].guarded = false
+    GameState.Artifacts.receive(army.heroes[0], GameState.Artifacts.SWORD)
+    GameState.Artifacts.receive(army.heroes[0], GameState.Artifacts.HELM)
+    check(ComputerOpponent.play_turn(game) and game.campaign_outcome == GameState.CampaignOutcome.CROWN
+        and game.winner == 1, "a computer wins Crown by collecting the last relic under the shared rules")
+
+func _test_computer_handoff_scene() -> void:
+    var instance = _new_main_scene()
+    root.add_child(instance)
+    await process_frame
+    instance.campaign_button.pressed.emit()
+    var starter: OptionButton = instance.reward_choices.find_child("CampaignFirst", true, false)
+    var opponent: OptionButton = instance.reward_choices.find_child("CampaignComputer", true, false)
+    starter.select(starter.get_item_index(2))
+    opponent.select(opponent.get_item_index(2))
+    instance.reward_choices.find_child("NewSmallCampaign", false, false).pressed.emit()
+    check(instance.state.is_computer_turn() and not instance.board.is_visible_in_tree()
+        and not instance.ready_button.visible and not instance.handoff_save.visible,
+        "a computer opening turn keeps its map and handoff actions concealed")
+    for _frame in range(3):
+        await process_frame
+    check(instance.state.computer_faction == 2 and instance.state.first_player() == 2 and instance.state.player == 1
+        and instance.state.day == 1 and instance.handoff.visible and instance.ready_button.visible,
+        "computer can start the campaign independently and return control to the human")
+    instance.ready_button.pressed.emit()
+    check(instance.board.is_visible_in_tree() and not instance.handoff.visible,
+        "Ready reveals only the human faction's map after a computer turn")
+    instance._end_turn()
+    check(instance.state.player == 2 and instance.state.day == 2, "ending the human turn schedules the next computer turn")
+    var snapshot: Dictionary = instance.state.snapshot()
+    var pending := GameState.new()
+    check(pending.restore_snapshot(snapshot) and CampaignSave.write(pending, true, instance.campaign_path) == OK,
+        "saving a pending computer turn preserves the assigned computer seat")
+    var path: String = instance.campaign_path
+    instance.queue_free()
+    await process_frame
+    instance = _new_main_scene()
+    instance.campaign_path = path
+    root.add_child(instance)
+    await process_frame
+    instance.reward_choices.find_child("ResumeCampaign", false, false).pressed.emit()
+    check(instance.handoff.visible and not instance.board.is_visible_in_tree(),
+        "loading a pending computer turn keeps the board private")
+    for _frame in range(4):
+        await process_frame
+    check(instance.state.day == 2 and instance.state.player == 1 and instance.ready_button.visible,
+        "loading a pending computer turn runs it exactly once")
+    DirAccess.remove_absolute(path)
+    instance.queue_free()
+    await process_frame
 
 func _test_first_capture_experience() -> void:
     var game := GameState.new(1, 42)

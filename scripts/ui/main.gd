@@ -1,6 +1,7 @@
 extends Control
 
 const GameState = preload("res://scripts/core/game_state.gd")
+const ComputerOpponent = preload("res://scripts/core/computer_opponent.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const Outcome = GameState.Battle.Outcome
 const TerrainBoard = preload("res://scripts/ui/terrain_board.gd")
@@ -294,6 +295,8 @@ func _ready() -> void:
     _refresh()
     if FileAccess.file_exists(campaign_path):
         _open_campaign_menu(true)
+    elif state.is_computer_turn():
+        _begin_handoff()
 
 func _add_excavation(layout: VBoxContainer) -> void:
     excavation_panel = CenterContainer.new()
@@ -674,7 +677,26 @@ func _end_turn() -> void:
         return
     if not state.end_turn(state.player):
         return
+    _begin_handoff()
+
+func _begin_handoff() -> void:
     _show_handoff()
+    if state.is_computer_turn():
+        handoff_label.text = "Computer playing as %s" % state.factions[state.player].civilization
+        ready_button.hide()
+        handoff_save.hide()
+        _run_computer_turn.call_deferred()
+
+func _run_computer_turn() -> void:
+    await get_tree().process_frame
+    if not state.is_computer_turn():
+        return
+    ComputerOpponent.play_turn(state)
+    if state.campaign_outcome == GameState.CampaignOutcome.ONGOING:
+        _show_handoff()
+    else:
+        handoff.hide()
+        _show_finished_campaign()
 
 func _show_handoff() -> void:
     board_and_controls.hide()
@@ -684,9 +706,13 @@ func _show_handoff() -> void:
     handoff_feedback.hide()
     handoff_label.text = "Pass to %s · Day %d" % [state.factions[state.player].civilization, state.day]
     handoff.show()
+    handoff_save.show()
+    ready_button.show()
     ready_button.grab_focus()
 
 func _accept_handoff() -> void:
+    if state.is_computer_turn():
+        return
     handoff.hide()
     var hint := ""
     match state.excavation_result:
@@ -711,15 +737,38 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
         _add_reward_choice("Resume Saved Campaign", _resume_campaign.bind(startup)).name = "ResumeCampaign"
     if not startup:
         _add_reward_choice(_save_label(), _save_from_menu).name = "SaveCampaign"
-    _add_reward_choice("New Extra Small Campaign", _restart_campaign.bind(GameState.EXTRA_SMALL)).name = "NewCampaign"
-    _add_reward_choice("New Small Campaign", _restart_campaign.bind(GameState.SMALL)).name = "NewSmallCampaign"
-    _add_reward_choice("New Generated Small Map", _open_seed_menu.bind(startup)).name = "NewSeededCampaign"
+    var setup := HBoxContainer.new()
+    reward_choices.add_child(setup)
+    var starter := OptionButton.new()
+    starter.name = "CampaignFirst"
+    starter.add_item("Human starts", 1)
+    starter.add_item("Orc starts", 2)
+    starter.select(starter.get_item_index(first_player_option.get_selected_id()))
+    var opponent := OptionButton.new()
+    opponent.name = "CampaignComputer"
+    opponent.add_item("Two human players", 0)
+    opponent.add_item("Computer as Human", 1)
+    opponent.add_item("Computer as Orc", 2)
+    opponent.select(opponent.get_item_index(state.computer_faction))
+    for option: OptionButton in [starter, opponent]:
+        option.custom_minimum_size.y = 44
+        option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        setup.add_child(option)
+    _add_reward_choice("New Extra Small Campaign", func() -> void:
+        _start_configured_game(GameState.EXTRA_SMALL, starter.get_selected_id(), opponent.get_selected_id())
+    ).name = "NewCampaign"
+    _add_reward_choice("New Small Campaign", func() -> void:
+        _start_configured_game(GameState.SMALL, starter.get_selected_id(), opponent.get_selected_id())
+    ).name = "NewSmallCampaign"
+    _add_reward_choice("New Generated Small Map", func() -> void:
+        _open_seed_menu(startup, starter.get_selected_id(), opponent.get_selected_id())
+    ).name = "NewSeededCampaign"
     if not startup:
         _add_reward_choice("Back", _close_reward)
     if not feedback.is_empty():
         _add_save_feedback(feedback)
 
-func _open_seed_menu(startup: bool) -> void:
+func _open_seed_menu(startup: bool, starter: int, opponent: int) -> void:
     _show_reward("Generated Small Map")
     var seed_input := LineEdit.new()
     seed_input.name = "MapSeed"
@@ -730,11 +779,11 @@ func _open_seed_menu(startup: bool) -> void:
     var feedback := Label.new()
     feedback.text = "Use a seed from 1 to 2,147,483,647."
     feedback.hide()
-    _add_reward_choice("Start Campaign", _start_seeded_campaign.bind(seed_input, feedback)).name = "StartSeededCampaign"
+    _add_reward_choice("Start Campaign", _start_seeded_campaign.bind(seed_input, feedback, starter, opponent)).name = "StartSeededCampaign"
     _add_reward_choice("Back", _open_campaign_menu.bind(startup))
     reward_choices.add_child(feedback)
 
-func _start_seeded_campaign(seed_input: LineEdit, feedback: Label) -> void:
+func _start_seeded_campaign(seed_input: LineEdit, feedback: Label, starter: int, opponent: int) -> void:
     var entered := seed_input.text.strip_edges()
     if entered.is_empty():
         state.match_seed = randi_range(1, 2147483647)
@@ -743,7 +792,12 @@ func _start_seeded_campaign(seed_input: LineEdit, feedback: Label) -> void:
         return
     else:
         state.match_seed = entered.to_int()
-    _restart_campaign(GameState.SEEDED_SMALL)
+    _start_configured_game(GameState.SEEDED_SMALL, starter, opponent)
+
+func _start_configured_game(scenario_id: String, starter: int, opponent: int) -> void:
+    first_player_option.select(first_player_option.get_item_index(starter))
+    state.computer_faction = opponent
+    _restart_campaign(scenario_id)
 
 func _add_save_feedback(message: String) -> void:
     var label := Label.new()
@@ -779,8 +833,8 @@ func _resume_campaign(startup: bool) -> void:
     board.focus_region()
     first_player_option.select(first_player_option.get_item_index(state.first_player()))
     reward_panel.hide()
-    if saved.awaiting_handoff:
-        _show_handoff()
+    if saved.awaiting_handoff or state.is_computer_turn():
+        _begin_handoff()
     else:
         _clear_selection()
         board_and_controls.show()
@@ -837,7 +891,10 @@ func _save_finished_campaign() -> void:
 func _restart_campaign(next_scenario := "") -> void:
     reward_panel.hide()
     _reset(next_scenario)
-    board_and_controls.show()
+    if state.is_computer_turn():
+        _begin_handoff()
+    else:
+        board_and_controls.show()
 
 func _reset(next_scenario := "") -> void:
     if handoff.visible:
