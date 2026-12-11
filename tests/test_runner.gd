@@ -1840,6 +1840,7 @@ func _test_grand_guardian() -> void:
     attacker.heroes[0].class = "Warden"
     attacker.heroes[0].level = 20
     attacker.troops = {"spearmen": 16, "archers": 16}
+    attacker.troop_origins = {"spearmen": {"Human": 8, "Orc": 8}, "archers": {"Human": 8, "Orc": 8}}
     defender.troops = {"spearmen": 14, "archers": 8}
     var expected := Battle.resolve(attacker, defender, 42)
     var lost := 0
@@ -1856,6 +1857,13 @@ func _test_grand_guardian() -> void:
     check(lost >= 5 and actual.outcome == Battle.Outcome.ATTACKER_WINS and saved == lost / 5
         and actual.rounds == expected.rounds,
         "Grand Guardian saves one ordinary troop per five losses after the original battle rounds")
+    var proportional := true
+    for troop: String in actual.attacker.troops:
+        var cohort: Dictionary = actual.attacker.troop_origins[troop]
+        var human: int = cohort.get("Human", 0)
+        var orc: int = cohort.get("Orc", 0)
+        proportional = proportional and human + orc == actual.attacker.troops[troop] and absi(human - orc) <= 1
+    check(proportional, "Warden recovery preserves the proportion and total of each surviving same-tier roster")
     check(Battle.save_casualties({"troops": {"spearmen": 4, "archers": 1}}, {"troops": {}, "heroes": []}).is_empty(),
         "a fallen Warden cannot save troops for a surviving garrison")
     var victor := {"troops": {}, "heroes": [GameState.Heroes.create(4, "Warden", "Iona")]}
