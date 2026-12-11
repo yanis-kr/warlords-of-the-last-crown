@@ -29,6 +29,7 @@ var day: int
 var battle_count: int
 var buried_relic_recovered: bool
 var artifact_bags: Dictionary
+var fallen_heroes: Dictionary
 var excavation_result := ExcavationResult.NONE
 var match_seed: int
 var _first_player: int
@@ -92,6 +93,7 @@ func reset(first_player: int) -> void:
     battle_count = 0
     buried_relic_recovered = false
     artifact_bags = {}
+    fallen_heroes = {}
     excavation_result = ExcavationResult.NONE
     _visible = {}
     _explored = {1: {}, 2: {}}
@@ -441,6 +443,8 @@ func _resolve_battle(tile: Vector2i, defender: Dictionary, defender_faction := 0
         result.saved_troops = saved
     _award_battle_rewards(attacker, defender, defender_faction, result)
     _recover_battle_artifacts(tile, attacker.heroes, defender.heroes, result)
+    _record_fallen(player, tile, attacker.heroes, result.attacker.heroes)
+    _record_fallen(defender_faction, tile, defender.heroes, result.defender.heroes)
     _apply_survivors(player, _selected_armies[player], result.attacker)
     if not result.attacker.heroes.is_empty():
         attacker.tile = tile
@@ -513,6 +517,66 @@ func _recover_battle_artifacts(tile: Vector2i, attackers: Array, defenders: Arra
         for artifact_id: String in fallen:
             _recover_artifact(faction_id, recipient, artifact_id, winners)
 
+func _record_fallen(faction_id: int, tile: Vector2i, original: Array, survivors: Array) -> void:
+    for hero: Dictionary in original:
+        if survivors.any(func(survivor: Dictionary) -> bool: return survivor.id == hero.id):
+            continue
+        var fallen := hero.duplicate(true)
+        fallen.equipment = {}
+        fallen.backpack = []
+        _record_hero_event(fallen, "Fallen", tile)
+        fallen_heroes[hero.id] = {"faction": faction_id, "tile": tile, "hero": fallen}
+
+func _record_hero_event(hero: Dictionary, event: String, tile: Vector2i) -> void:
+    var history: Array = hero.get_or_add("history", [])
+    history.append({"event": event, "day": day, "tile": tile})
+
+func resurrection_options(acting_player: int) -> Array[Dictionary]:
+    var options: Array[Dictionary] = []
+    if acting_player != player:
+        return options
+    var army := selected_army(player)
+    if army.is_empty():
+        return options
+    for hero_id: int in fallen_heroes:
+        var marker: Dictionary = fallen_heroes[hero_id]
+        if marker.faction != player or marker.tile != army.tile:
+            continue
+        var cost: int = 500 + 50 * marker.hero.level
+        options.append({"id": hero_id, "name": marker.hero.name, "cost": cost,
+            "restriction": _resurrection_restriction(army, cost)})
+    return options
+
+func _resurrection_restriction(army: Dictionary, cost: int) -> String:
+    if army_id_at(3 - player, army.tile) != 0 or _is_hostile_capital(player, army.tile) \
+            or locations.get(army.tile, {}).get("guarded", false):
+        return "Hostile forces occupy this tile"
+    if not _can_stop_at(army.tile, army.troops):
+        return "This tile requires a flying army"
+    if army.heroes.size() >= MAX_HEROES:
+        return "This army is full"
+    if active_hero_count(player) + _pending_heroes(player).size() >= MAX_HEROES:
+        return "No available hero slot"
+    if factions[player].gold < cost:
+        return "Not enough gold"
+    return ""
+
+func resurrect_hero(acting_player: int, hero_id: int) -> bool:
+    for option: Dictionary in resurrection_options(acting_player):
+        if option.id != hero_id or not option.restriction.is_empty():
+            continue
+        var army := selected_army(player)
+        var hero: Dictionary = fallen_heroes[hero_id].hero
+        hero.hp = hero.get("max_hp", maxi(Heroes.BASE_HP, hero.hp))
+        _record_hero_event(hero, "Resurrected", army.tile)
+        army.heroes.append(hero)
+        army.movement_spent = Vector2i(1, 1)
+        factions[player].gold -= option.cost
+        fallen_heroes.erase(hero_id)
+        _update_scouting(player)
+        return true
+    return false
+
 func _strand_heroes(army: Dictionary) -> void:
     var stranded: Array[int] = []
     for hero: Dictionary in army.heroes:
@@ -537,7 +601,7 @@ func add_scenario_army(faction_id: int, army: Dictionary) -> bool:
     var count: int = army.heroes.size() + _pending_heroes(faction_id).size()
     var hero_ids := {}
     for new_hero: Dictionary in army.heroes:
-        if hero_ids.has(new_hero.id):
+        if hero_ids.has(new_hero.id) or fallen_heroes.has(new_hero.id):
             return false
         hero_ids[new_hero.id] = true
     for owner: int in factions:
@@ -947,6 +1011,8 @@ func visit_improvement(acting_player: int, hero_id: int) -> bool:
     else:
         var base: int = Heroes.BASE_HP if improvement.attribute == "hp" else 0
         hero[improvement.attribute] = hero.get(improvement.attribute, base) + improvement.bonus
+        if improvement.attribute == "hp":
+            hero.max_hp = hero.get("max_hp", maxi(Heroes.BASE_HP, hero.hp - improvement.bonus)) + improvement.bonus
     _update_scouting(player)
     return true
 
@@ -1146,7 +1212,14 @@ func _discover_fragment(faction_id: int, army: Dictionary) -> void:
     Heroes.add_experience(recipient, FRAGMENT_XP, match_seed)
 
 func _is_location_stop(faction_id: int, tile: Vector2i) -> bool:
-    return artifact_bags.has(tile) or (locations.has(tile) and not has_fragment(faction_id, tile))
+    return artifact_bags.has(tile) or _has_fallen_hero(faction_id, tile) \
+        or (locations.has(tile) and not has_fragment(faction_id, tile))
+
+func _has_fallen_hero(faction_id: int, tile: Vector2i) -> bool:
+    for marker: Dictionary in fallen_heroes.values():
+        if marker.faction == faction_id and marker.tile == tile:
+            return true
+    return false
 
 func _legal_step(army: Dictionary, to: Vector2i) -> int:
     if _is_hostile_capital(player, to) or army_id_at(3 - player, to) != 0 or army_id_at(player, to) != 0:
@@ -1169,6 +1242,10 @@ func _known_access() -> Dictionary:
     for tile: Vector2i in artifact_bags:
         if tile_visibility(player, tile) == Visibility.VISIBLE and not access.has(tile):
             access[tile] = TileAccess.STOP
+    for marker: Dictionary in fallen_heroes.values():
+        if marker.faction == player and tile_visibility(player, marker.tile) != Visibility.UNEXPLORED \
+                and not access.has(marker.tile):
+            access[marker.tile] = TileAccess.STOP
     for faction: Dictionary in factions.values():
         var capital: Dictionary = faction.capital
         if capital.owner != player and tile_visibility(player, capital.tile) != Visibility.UNEXPLORED:

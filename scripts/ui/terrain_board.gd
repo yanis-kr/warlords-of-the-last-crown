@@ -57,6 +57,13 @@ func _draw() -> void:
         if state.tile_visibility(state.player, tile) == Visibility.VISIBLE:
             var center := _tile_center(tile, origin, cell_size)
             draw_circle(center, cell_size * 0.28, Color("dcc4ff"), false, 2.0, true)
+    for marker: Dictionary in state.fallen_heroes.values():
+        if state.tile_visibility(state.player, marker.tile) == Visibility.VISIBLE:
+            var head := _tile_center(marker.tile, origin, cell_size) + Vector2(0.27, -0.22) * cell_size
+            var arm := cell_size * 0.10
+            var color: Color = FACTION_COLORS[marker.faction - 1]
+            draw_line(head - Vector2(arm, 0), head + Vector2(arm, 0), color, 2.0, true)
+            draw_line(head - Vector2(0, arm), head + Vector2(0, arm * 1.5), color, 2.0, true)
     var burial: Vector2i = state.revealed_burial_tile(state.player)
     if state.terrain.has(burial):
         var offset := Vector2.ONE * cell_size * 0.36
