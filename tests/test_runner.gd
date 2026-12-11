@@ -36,6 +36,7 @@ func _run_tests() -> void:
     _test_artifact_recovery()
     _test_artifact_equipment()
     _test_improvement_sites()
+    _test_neutral_encounters()
     _test_capital_transfers()
     _test_disbanding()
     _test_multiple_armies()
@@ -60,6 +61,7 @@ func _run_tests() -> void:
     await _test_excavation_scene()
     await _test_artifact_equipment_scene()
     await _test_improvement_scene()
+    await _test_neutral_battle_scene()
     quit(1 if failures else 0)
 
 func _check_opening(game) -> void:
@@ -663,6 +665,67 @@ func _test_improvement_scene() -> void:
     instance.reward_choices.get_child(1).pressed.emit()
     check(not instance.reward_panel.visible and not instance.visit_button.visible
         and army.heroes[0].experience == 200, "visiting applies the reward and hides the spent option")
+    instance.queue_free()
+    await process_frame
+
+func _test_neutral_encounters() -> void:
+    var game = GameState.new(1, 42)
+    var neutral_tiles: Array[Vector2i] = []
+    for position: Vector2i in game.locations:
+        if game.locations[position].get("neutral_encounter", false):
+            neutral_tiles.append(position)
+            check(Movement.is_ground_passable(game.terrain, position),
+                "the neutral army at %s stands on passable ground" % position)
+    check(neutral_tiles.size() == 10, "Extra Small has ten standalone neutral armies before recruitment guards")
+    var tile := Vector2i(5, 4)
+    game.locations[tile] = {"name": "Road Guardians", "guarded": true, "neutral_encounter": true,
+        "guardians": {"spearmen": 1}}
+    check(not game.can_attack_neutral(1, Vector2i(11, 3)) and not game.can_attack_neutral(2, tile)
+        and not game.move_direction(1, Vector2i.RIGHT) and not game.reachable_tiles(1).has(tile)
+        and not game.attack_estimate(1, tile).is_empty(), "visible adjacent guards block ordinary movement and offer an attack")
+    var result := game.attack_neutral(1, tile)
+    check(result.outcome == Battle.Outcome.ATTACKER_WINS and result.neutral_name == "Road Guardians"
+        and not game.locations.has(tile) and game.selected_army(1).tile == tile and game.battle_count == 1
+        and game.movement_left(1) == 30, "defeated standalone guards clear the tile and consume approach movement")
+    check(game.attack_neutral(1, tile).is_empty() and game.battle_count == 1, "cleared encounters cannot be fought again")
+    game.end_turn(1)
+    game.end_turn(2)
+    check(not game.locations.has(tile) and game.locations.has(neutral_tiles.front()),
+        "neutral armies stay put through a complete day without respawning")
+
+    game = GameState.new(1, 42)
+    game.locations[tile] = {"name": "Guarded Library", "guarded": true, "guardians": {"spearmen": 6},
+        "improvement": {"attribute": "experience", "bonus": 200, "description": "+200 XP"}}
+    var army: Dictionary = game.selected_army(1)
+    army.troops.clear()
+    army.heroes[0].hp = 1
+    army.heroes[0].attack = 20
+    result = game.attack_neutral(1, tile)
+    check(result.outcome == Battle.Outcome.DEFENDER_WINS and game.locations[tile].guarded
+        and game.locations[tile].guardians.spearmen < 6 and game.locations[tile].guardians.spearmen > 0,
+        "guards hold the site and retain casualties when the attacker loses")
+    check(game.add_scenario_army(1, Scenario.create_warlord_army(3, Vector2i(4, 4), {"archers": 20})),
+        "another army can return to the weakened guard")
+    game.select_army(1, game.army_id_at(1, Vector2i(4, 4)))
+    result = game.attack_neutral(1, tile)
+    check(result.outcome == Battle.Outcome.ATTACKER_WINS and game.locations.has(tile)
+        and not game.locations[tile].guarded and game.visit_improvement(1, 3),
+        "defeating site guards opens the protected interaction without removing the site")
+
+func _test_neutral_battle_scene() -> void:
+    var instance = load("res://scenes/main.tscn").instantiate()
+    root.add_child(instance)
+    await process_frame
+    var tile := Vector2i(5, 4)
+    instance.state.locations[tile] = {"name": "Road Guardians", "guarded": true,
+        "neutral_encounter": true, "guardians": {"spearmen": 1}}
+    instance._on_tile_pressed(Vector2i(4, 4))
+    instance._on_tile_pressed(tile)
+    check(instance.attack_button.visible and instance.attack_button.text == "Attack Neutral Army"
+        and instance.state.battle_count == 0, "the map requests confirmation before fighting a neutral army")
+    instance.attack_button.pressed.emit()
+    check(instance.battle_report.visible and instance.battle_report.columns[1].text.contains("Road Guardians"),
+        "the existing combat report identifies the defending neutral army")
     instance.queue_free()
     await process_frame
 
