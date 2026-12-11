@@ -4,6 +4,13 @@ const GameState = preload("res://scripts/core/game_state.gd")
 const CampaignSave = preload("res://scripts/core/campaign_save.gd")
 const Scenario = GameState.SmallScenario
 const Movement = GameState.Movement
+const RECRUITMENT_STOCK := {
+    "Mercenary Camp": ["spearmen", "archers", "cavalry"],
+    "Forest Encampment": ["spearmen", "archers", "cavalry"],
+    "Eagle Nest": ["giant_eagles"],
+    "Wyvern Roost": ["giant_eagles"],
+    "Dragon Lair": ["dragons"],
+}
 
 static func run(check: Callable) -> void:
     var game := GameState.new(1, 42, GameState.SMALL)
@@ -22,6 +29,8 @@ static func run(check: Callable) -> void:
         and game.victory_progress(1).total_relics == 3 and not game.locations.has(Scenario.BURIAL_TILE)
         and Movement.is_ground_passable(game.terrain, Scenario.BURIAL_TILE) and valid_sites,
         "Small has the required terrain, settlement, artifact and fragment counts and valid sites")
+    check.call(_valid_recruitment_sites(game) and _all_sites_reachable(game, game.factions[1].capital.tile),
+        "handcrafted Small has all five reachable, guarded recruitment sites with the correct stocks and cycles")
     var approach_costs: Array = []
     for first: int in [1, 2]:
         approach_costs.append(_test_opening(first, check))
@@ -146,7 +155,8 @@ static func _test_generated_maps(check: Callable) -> void:
             if site.has("artifact"):
                 var kind := "surface_relics" if GameState.Artifacts.ITEMS[site.artifact].ultimate else "lesser"
                 counts[kind] += 1
-        check.call(links_ok and game.hamlets.size() == 4 and not game.locations.has(game.burial_tile)
+        check.call(links_ok and _valid_recruitment_sites(game)
+            and game.hamlets.size() == 4 and not game.locations.has(game.burial_tile)
             and counts == {"lower_bridge": 2, "upper_bridge": 2, "fragments": 4, "lesser": 12, "surface_relics": 2}
             and capital_cost == _route_cost(game, rival, start) and capital_cost > Movement.allowance({}),
             "generated seed %d has connected sites, two crossings, legal counts and fair capital separation" % map_seed)
@@ -187,3 +197,20 @@ static func _all_sites_reachable(game: GameState, start: Vector2i) -> bool:
         if not visited.has(tile):
             return false
     return visited.has(game.burial_tile)
+
+static func _valid_recruitment_sites(game: GameState) -> bool:
+    var seen := {}
+    for site: Dictionary in game.locations.values():
+        if not site.has("production"):
+            continue
+        if seen.has(site.name) or not RECRUITMENT_STOCK.has(site.name) or not site.guarded \
+                or site.guardians.is_empty() or site.production.keys() != RECRUITMENT_STOCK[site.name]:
+            return false
+        var cycle := 10 if site.name == "Dragon Lair" else 5
+        if site.cycle_days != cycle:
+            return false
+        for stock: Dictionary in site.production.values():
+            if stock.days_remaining != cycle or stock.reserve <= 0:
+                return false
+        seen[site.name] = true
+    return seen.size() == RECRUITMENT_STOCK.size()

@@ -3,6 +3,7 @@ extends CenterContainer
 signal finished
 
 const Production = preload("res://scripts/core/production.gd")
+const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 
 var state
 var tile: Vector2i
@@ -57,8 +58,10 @@ func open(game_state, recruitment_tile: Vector2i, site_name := "") -> void:
     neutral_site_name = site_name
     to_garrison.visible = site_name.is_empty()
     troop_option.clear()
+    var source: Dictionary = state.settlement_at(tile) if site_name.is_empty() \
+        else state.neutral_recruitment_site(state.player)
     for troop: String in state.recruitment_stock(state.player, tile):
-        troop_option.add_item(troop.capitalize())
+        troop_option.add_item(SettlementSummary.troop_name(troop, source.get("civilization", "")))
         troop_option.set_item_metadata(troop_option.item_count - 1, troop)
     quantity.set_value_no_signal(1)
     maximum.set_pressed_no_signal(false)

@@ -3,6 +3,18 @@ extends RefCounted
 const Economy = preload("res://scripts/core/economy.gd")
 const Production = preload("res://scripts/core/production.gd")
 
+const TROOP_NAMES := {
+    "spearmen": ["Spearmen", "Orc Spearmen"],
+    "archers": ["Archers", "Goblin Archers"],
+    "cavalry": ["Cavalry", "Wolf Riders"],
+    "giant_eagles": ["Giant Eagles", "Wyverns"],
+    "heavy_shooters": ["Ballistas", "Cyclopes"],
+    "dragons": ["Dragons", "Dragons"],
+}
+
+static func troop_name(troop: String, civilization: String) -> String:
+    return TROOP_NAMES[troop][1 if civilization == "Orc" else 0]
+
 static func stock(settlement: Dictionary) -> PackedStringArray:
     var lines := PackedStringArray()
     if settlement.production.is_empty():
@@ -11,7 +23,7 @@ static func stock(settlement: Dictionary) -> PackedStringArray:
         var stock: Dictionary = settlement.production[troop]
         var cycle := "paused" if Economy.is_occupied(settlement) else "%dd" % stock.days_remaining
         lines.append("%s · %d / %d available · %s" % [
-            troop.capitalize(), stock.reserve, Production.LINES[troop].cap, cycle,
+            troop_name(troop, settlement.civilization), stock.reserve, Production.LINES[troop].cap, cycle,
         ])
     return lines
 
