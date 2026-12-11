@@ -55,6 +55,7 @@ var handoff_label: Label
 var ready_button: Button
 var handoff_save: Button
 var handoff_feedback: Label
+var saving_campaign := false
 var preview_destination := Vector2i(-1, -1)
 var troop_button: Button
 var troop_panel: TroopPanel
@@ -728,6 +729,7 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
         _add_reward_choice("Back", _close_reward)
     if not feedback.is_empty():
         _add_save_feedback(feedback)
+    _lock_save_choices()
 
 func _add_save_feedback(message: String) -> void:
     var label := Label.new()
@@ -735,20 +737,57 @@ func _add_save_feedback(message: String) -> void:
     label.text = message
     reward_choices.add_child(label)
 
-func _save_campaign(awaiting_handoff: bool) -> String:
-    if OS.has_feature("web") and not OS.is_userfs_persistent():
-        return "Browser storage is unavailable."
+func _save_campaign(awaiting_handoff: bool, show_feedback: Callable) -> void:
+    if saving_campaign:
+        return
+    var browser: JavaScriptObject
+    if OS.has_feature("web"):
+        browser = JavaScriptBridge.get_interface("window")
+        if not OS.is_userfs_persistent() or browser == null or not browser.isSecureContext \
+                or browser.confirmCampaignSave == null:
+            show_feedback.call("Browser storage is unavailable.")
+            return
     if CampaignSave.write(state, awaiting_handoff, campaign_path) != OK:
-        return "Could not save the campaign."
-    return "Campaign saved on this device."
+        show_feedback.call("Could not save the campaign.")
+        return
+    if browser == null:
+        show_feedback.call("Campaign saved on this device.")
+        return
+    var digest := FileAccess.get_sha256(campaign_path)
+    if digest.is_empty():
+        show_feedback.call("Could not confirm the browser save.")
+        return
+    saving_campaign = true
+    show_feedback.call("Saving campaign…")
+    JavaScriptBridge.force_fs_sync()
+    var save_status: JavaScriptObject = browser.confirmCampaignSave(
+        ProjectSettings.globalize_path(campaign_path), digest)
+    while not save_status.done:
+        await get_tree().create_timer(0.05).timeout
+    saving_campaign = false
+    show_feedback.call("Campaign saved on this device." if save_status.saved else "Could not confirm the browser save.")
 
 func _save_from_menu() -> void:
-    _open_campaign_menu(false, _save_campaign(false))
+    _save_campaign(false, _show_menu_save_feedback)
+
+func _show_menu_save_feedback(message: String) -> void:
+    _open_campaign_menu(false, message)
 
 func _save_at_handoff() -> void:
-    handoff_feedback.text = _save_campaign(true)
+    _save_campaign(true, _show_handoff_save_feedback)
+
+func _show_handoff_save_feedback(message: String) -> void:
+    handoff_feedback.text = message
     handoff_feedback.show()
     handoff_save.text = _save_label()
+    handoff_save.disabled = saving_campaign
+    ready_button.disabled = saving_campaign
+
+func _lock_save_choices() -> void:
+    if saving_campaign:
+        for choice: Node in reward_choices.get_children():
+            if choice is Button:
+                choice.disabled = true
 
 func _resume_campaign(startup: bool) -> void:
     var saved := CampaignSave.read(campaign_path)
@@ -806,9 +845,12 @@ func _show_finished_campaign() -> void:
     _add_reward_choice(_save_label(), _save_finished_campaign)
 
 func _save_finished_campaign() -> void:
-    var feedback := _save_campaign(false)
+    _save_campaign(false, _show_finished_save_feedback)
+
+func _show_finished_save_feedback(message: String) -> void:
     _show_finished_campaign()
-    _add_save_feedback(feedback)
+    _add_save_feedback(message)
+    _lock_save_choices()
 
 func _restart_campaign() -> void:
     reward_panel.hide()
