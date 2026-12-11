@@ -16,6 +16,7 @@ const NOTICE_COLOR := Color("ffe3a6")
 
 var state
 var selected := false
+var tutorial_target := NO_FOCUS
 var focus_tile := NO_FOCUS
 var reachable: Dictionary
 var preview: Dictionary
@@ -91,6 +92,10 @@ func _draw() -> void:
         _draw_settlement(settlement, origin, cell_size)
     for player: int in state.factions:
         _draw_faction(state.factions[player], FACTION_COLORS[player - 1], origin, cell_size)
+
+    if state.terrain.has(tutorial_target):
+        var cell := Rect2(origin + Vector2(tutorial_target) * cell_size, Vector2.ONE * cell_size)
+        draw_rect(cell, Color("fff5b5"), false, 2.0)
 
 func _draw_locations(origin: Vector2, cell_size: float) -> void:
     var landmarks: Dictionary = state.scouted_landmarks(state.player)
