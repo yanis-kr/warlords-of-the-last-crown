@@ -7,7 +7,7 @@ const Movement = GameState.Movement
 static func run(check: Callable) -> void:
     _audit_map(check)
     for faction_id in [1, 2]:
-        for scenario_id: String in [GameState.EXTRA_SMALL, GameState.SMALL]:
+        for scenario_id: String in [GameState.EXTRA_SMALL, GameState.SMALL, GameState.SEEDED_SMALL]:
             _play_steel(faction_id, check, scenario_id)
             _play_crown(faction_id, check, scenario_id)
     _compare_active_rushes(check)
@@ -66,20 +66,30 @@ static func _play_crown(faction_id: int, check: Callable, scenario_id: String) -
         check.call(false, "faction %d can prepare a relic expedition using the normal economy" % faction_id)
         return
     var start: Vector2i = game.selected_army(faction_id).tile
-    var rules = GameState.SCENARIOS[scenario_id]
-    var sites: Array = rules.GUARDED_RELICS.keys()
+    var sites: Array[Vector2i] = []
+    var fragments: Array[Vector2i] = []
+    for tile: Vector2i in game.locations:
+        var site: Dictionary = game.locations[tile]
+        if site.get("fragment", false):
+            fragments.append(tile)
+        if site.has("artifact") and GameState.Artifacts.ITEMS[site.artifact].ultimate:
+            sites.append(tile)
     sites.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.distance_squared_to(start) < b.distance_squared_to(start))
     var hero_id: int = game.selected_army(faction_id).heroes[0].id
     for tile: Vector2i in sites:
         if not _travel(game, tile, true, turns) or not game.collect_artifact(faction_id, hero_id):
             check.call(false, "faction %d wins relic guard combat and collects the artifact at %s" % [faction_id, tile])
             return
-    for tile: Vector2i in rules.FRAGMENT_SITES:
-        if not _travel(game, tile, false, turns):
+    while not fragments.is_empty():
+        var position: Vector2i = game.selected_army(faction_id).tile
+        fragments.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+            return a.distance_squared_to(position) < b.distance_squared_to(position))
+        var tile: Vector2i = fragments.pop_front()
+        if not game.has_fragment(faction_id, tile) and not _travel(game, tile, false, turns):
             check.call(false, "faction %d can reach fragment site %s" % [faction_id, tile])
             return
     var burial := game.revealed_burial_tile(faction_id)
-    if burial != rules.BURIAL_TILE or not _travel(game, burial, false, turns):
+    if burial != game.burial_tile or not _travel(game, burial, false, turns):
         check.call(false, "faction %d discovers the burial site from all four fragments" % faction_id)
         return
     if not game.can_excavate(faction_id) and not _next_turn(game, faction_id, turns):
