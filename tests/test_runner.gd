@@ -33,8 +33,10 @@ func _run_tests() -> void:
     _test_multiple_armies()
     _test_garrison_relay()
     _test_combat_resolver()
+    _test_field_battle()
     await _test_main_scene()
     await _test_formation_scene()
+    await _test_field_battle_scene()
     quit(1 if failures else 0)
 
 func _check_opening(game) -> void:
@@ -571,6 +573,71 @@ func _test_combat_resolver() -> void:
     check(undefended.outcome == Battle.Outcome.ATTACKER_WINS and undefended.rounds.is_empty()
         and undefended.attacker.heroes == attacker.heroes,
         "undefended combat completes immediately with full surviving army")
+
+func _test_field_battle() -> void:
+    var target := Vector2i(5, 4)
+    var game := _field_battle_fixture(42, target)
+    check(game.attack_army(2, target).is_empty() and game.attack_army(1, Vector2i(6, 4)).is_empty()
+        and game.battle_count == 0, "invalid field attacks leave the battle seed and state intact")
+    var result := game.attack_army(1, target)
+    check(result == _field_battle_fixture(42, target).attack_army(1, target) and game.battle_count == 1,
+        "identical valid field attacks produce the same battle result and advance one seed")
+    check(result.outcome == Battle.Outcome.ATTACKER_WINS and game.selected_army(1).tile == target
+        and game.selected_army(1).heroes[0].id == 1 and game.movement_left(1) == 30,
+        "winning field army pays the approach step and occupies the battle tile")
+    check(game.selected_army(2).is_empty() and game.factions[2].capital.garrison.spearmen == 10,
+        "defeated army is removed while its capital remains intact")
+    check(game.disband_troops(1, "archers", 1) and result.attacker.troops.archers == 8,
+        "later army changes leave the battle report intact")
+    game.end_turn(1)
+    check(game.movement_left(2) == 0 and not game.move_direction(2, Vector2i.RIGHT)
+        and game.end_turn(2), "a faction without a mobile army can still take its turn")
+
+    game = _field_battle_fixture(42, target)
+    game.factions[2].capital.tile = target
+    check(game.attack_army(1, target).is_empty() and game.battle_count == 0,
+        "field attacks cannot bypass the defending capital garrison")
+
+    game = _field_battle_fixture(42, target)
+    game.terrain[target] = Terrain.WATER
+    check(game.attack_army(1, target).is_empty(), "a ground army cannot attack a flyer above water")
+    var attacker := game.selected_army(1)
+    var defender := game.selected_army(2)
+    attacker.troops = {"giant_eagles": 1}
+    defender.troops = {"giant_eagles": 1}
+    attacker.heroes[0].attack = 100
+    defender.heroes[0].attack = 50
+    var stranded := game.attack_army(1, target)
+    check(stranded.outcome == Battle.Outcome.MUTUAL_ELIMINATION
+        and stranded.attacker.stranded_hero_ids == [1] and game.selected_army(1).is_empty(),
+        "a winning hero is lost if their last flyer dies above impassable terrain")
+
+func _field_battle_fixture(battle_seed: int, target: Vector2i) -> GameState:
+    var game = GameState.new(1, battle_seed)
+    var enemy: Dictionary = game.selected_army(2)
+    enemy.tile = target
+    enemy.troops = {}
+    enemy.heroes[0].hp = 1
+    return game
+
+func _test_field_battle_scene() -> void:
+    var instance = load("res://scenes/main.tscn").instantiate()
+    instance.state = _field_battle_fixture(42, Vector2i(5, 4))
+    root.add_child(instance)
+    await process_frame
+    _click_tile(instance.board, Vector2i(4, 4))
+    _click_tile(instance.board, Vector2i(5, 4))
+    check(instance.attack_button.visible and instance.state.battle_count == 0,
+        "enemy marker offers an explicit attack without starting the battle")
+    instance.attack_button.pressed.emit()
+    check(instance.move_hint.text.begins_with("Victory")
+        and instance.state.selected_army(1).tile == Vector2i(5, 4),
+        "confirming an attack resolves the battle and moves the visible survivor")
+    instance.find_child("EndTurn", true, false).pressed.emit()
+    instance.ready_button.pressed.emit()
+    check(instance.movement_label.text == "No field armies" and not instance.troop_button.visible,
+        "handoff allows the defeated player to continue with their capital")
+    instance.free()
 
 func _click_tile(board: Control, tile: Vector2i) -> void:
     var cell_size: float = board._cell_size()
