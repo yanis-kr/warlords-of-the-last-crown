@@ -63,6 +63,9 @@ static func _create_faction(civilization: String, capital_tile: Vector2i, hero_i
         "armies": {hero_id: create_warlord_army(hero_id, capital_tile, {"spearmen": 8, "archers": 8})},
         "capital": {
             "tile": capital_tile,
+            "owner": hero_id,
+            "civilization": civilization,
+            "occupation_turns": 0,
             "buildings": ["Tavern", "Barracks"],
             "garrison": {"spearmen": 10},
             "garrison_capacity": 30,

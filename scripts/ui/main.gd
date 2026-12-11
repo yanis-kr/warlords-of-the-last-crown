@@ -278,9 +278,10 @@ func _on_tile_pressed(tile: Vector2i) -> void:
         _refresh()
     elif board.selected:
         preview_destination = Vector2i(-1, -1)
-        if state.can_attack_army(state.player, tile):
+        if state.can_attack_army(state.player, tile) or state.can_attack_capital(state.player, tile):
             attack_tile = tile
-            _refresh("Attack the adjacent army?")
+            _refresh("Attack this capital?" if state.can_attack_capital(state.player, tile)
+                else "Attack the adjacent army?")
             return
         var previous: int = state.movement_left(state.player)
         if board.reachable.has(tile):
@@ -315,10 +316,17 @@ func _follow_preview() -> void:
 func _attack_army() -> void:
     if handoff.visible:
         return
-    var result: Dictionary = state.attack_army(state.player, attack_tile)
+    var result: Dictionary
+    if state.can_attack_capital(state.player, attack_tile):
+        result = state.attack_capital(state.player, attack_tile)
+    else:
+        result = state.attack_army(state.player, attack_tile)
     _clear_selection()
     if result.is_empty():
         _refresh("Cannot attack this army.")
+        return
+    if result.get("captured", false):
+        _refresh("Capital captured.")
         return
     match result.outcome:
         Outcome.ATTACKER_WINS:
@@ -374,7 +382,9 @@ func _refresh(hint: String = "") -> void:
                 button.disabled = cost == 0
                 button.tooltip_text = "%s MP" % (cost / float(Movement.UNITS_PER_POINT)) if cost else ""
     follow_button.visible = not board.preview.is_empty()
-    attack_button.visible = ordinary_move and state.can_attack_army(state.player, attack_tile)
+    var siege: bool = state.can_attack_capital(state.player, attack_tile)
+    attack_button.visible = ordinary_move and (siege or state.can_attack_army(state.player, attack_tile))
+    attack_button.text = "Attack Capital" if siege else "Attack"
     if follow_button.visible:
         var stops: Array = board.preview.stops
         hint = "Route to Day %d · %d stops" % [stops.back().day, stops.size()]
