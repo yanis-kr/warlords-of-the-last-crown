@@ -34,6 +34,7 @@ func _run_tests() -> void:
     _test_excavation(2)
     _test_interrupted_excavation()
     _test_artifact_recovery()
+    _test_artifact_equipment()
     _test_capital_transfers()
     _test_disbanding()
     _test_multiple_armies()
@@ -56,6 +57,7 @@ func _run_tests() -> void:
     await _test_treasure_scene()
     await _test_fragment_scene()
     await _test_excavation_scene()
+    await _test_artifact_equipment_scene()
     quit(1 if failures else 0)
 
 func _check_opening(game) -> void:
@@ -541,6 +543,62 @@ func _test_artifact_recovery() -> void:
     game.reset(1)
     check(game.artifact_bags.is_empty() and game.selected_army(1).heroes[0].equipment.is_empty(),
         "reset clears old bags and artifact ownership")
+
+func _test_artifact_equipment() -> void:
+    var game = GameState.new()
+    var army: Dictionary = game.selected_army(1)
+    var owner: Dictionary = army.heroes[0]
+    var companion := GameState.Heroes.create(3, "Ranger", "Lysa")
+    var separate := Scenario.create_warlord_army(4, Vector2i(5, 4), {})
+    army.heroes.append(companion)
+    check(game.add_scenario_army(1, separate), "the exchange fixture has another friendly army")
+    var crown := GameState.Artifacts.HELM
+    var iron := GameState.Artifacts.IRON_HELM
+    GameState.Artifacts.receive(owner, iron)
+    GameState.Artifacts.receive(companion, crown)
+    check(not game.exchange_artifact(1, 1, 4, iron) and not game.exchange_artifact(1, 1, 2, iron)
+        and not game.exchange_artifact(1, 1, 1, iron) and not game.exchange_artifact(2, 1, 3, iron)
+        and not game.equip_artifact(1, 1, "missing", true), "invalid exchanges and equipment cannot move items")
+    check(game.exchange_artifact(1, 1, 3, iron) and companion.equipment.helmet == crown
+        and companion.backpack == [iron] and owner.equipment.is_empty(),
+        "transferring lesser equipment does not auto-replace a Crown Relic")
+    check(game.equip_artifact(1, 3, iron, true) and companion.equipment.helmet == iron
+        and companion.backpack == [crown], "manual equip moves the displaced artifact to the backpack")
+    check(game.exchange_artifact(1, 3, 1, crown) and owner.equipment.helmet == crown
+        and companion.backpack.is_empty(), "transferring from a backpack fills an empty matching slot")
+    check(game.exchange_artifact(1, 1, 3, crown) and companion.equipment.helmet == crown
+        and companion.backpack == [iron] and owner.equipment.is_empty(),
+        "a received Crown Relic automatically replaces a lesser artifact in the same slot")
+    check(game.equip_artifact(1, 3, crown, false) and companion.equipment.is_empty()
+        and companion.backpack == [iron, crown] and not game.equip_artifact(1, 3, crown, false),
+        "unequip preserves the item and rejects an already empty slot")
+    check(game.factions[1].gold == 400 and army.movement_spent == Vector2i(0, 1),
+        "equipment changes and exchanges preserve gold and movement")
+
+func _test_artifact_equipment_scene() -> void:
+    var instance = load("res://scenes/main.tscn").instantiate()
+    root.add_child(instance)
+    await process_frame
+    var army: Dictionary = instance.state.selected_army(1)
+    var companion := GameState.Heroes.create(3, "Ranger", "Lysa")
+    army.heroes.append(companion)
+    GameState.Artifacts.receive(army.heroes[0], GameState.Artifacts.HELM)
+    instance._open_troops()
+    check(instance.troop_panel.artifacts_button.visible, "army management offers artifacts when the army owns one")
+    instance.troop_panel.artifacts_button.pressed.emit()
+    var panel = instance.artifact_panel
+    check(panel.visible and panel.items.get_item_text(0).contains("Helm of Sovereignty")
+        and panel.recipient.get_selected_id() == 3, "artifact controls identify the item and eligible recipient")
+    panel.equip_button.pressed.emit()
+    check(panel.equip_button.text == "Equip" and panel.items.get_item_text(0).contains("Backpack"),
+        "unequipping refreshes the item location")
+    panel.transfer_button.pressed.emit()
+    check(panel.hero_picker.get_selected_id() == 3 and companion.equipment.helmet == GameState.Artifacts.HELM,
+        "transferring updates the selected hero and their equipment in the game scene")
+    panel.finished.emit()
+    check(instance.troop_panel.visible and not panel.visible, "leaving artifacts returns to army management")
+    instance.queue_free()
+    await process_frame
 
 func _test_excavation_scene() -> void:
     var instance = load("res://scenes/main.tscn").instantiate()

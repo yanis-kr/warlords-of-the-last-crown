@@ -1,0 +1,99 @@
+extends CenterContainer
+
+signal finished
+
+const Artifacts = preload("res://scripts/core/artifacts.gd")
+
+var state
+var hero_picker: OptionButton
+var items: OptionButton
+var recipient: OptionButton
+var equip_button: Button
+var transfer_button: Button
+
+func _ready() -> void:
+    var box := GridContainer.new()
+    box.columns = 2
+    box.add_theme_constant_override("h_separation", 12)
+    box.add_theme_constant_override("v_separation", 8)
+    add_child(box)
+    hero_picker = _picker(box, "Hero")
+    items = _picker(box, "Artifact")
+    recipient = _picker(box, "Give to")
+    hero_picker.item_selected.connect(func(_index: int) -> void: _refresh_inventory())
+    items.item_selected.connect(func(_index: int) -> void: _refresh_actions())
+    equip_button = _button(box, "Equip", _toggle_equipment)
+    transfer_button = _button(box, "Transfer", _exchange)
+    _button(box, "Back", func() -> void: finished.emit())
+
+func open(game_state) -> void:
+    state = game_state
+    hero_picker.clear()
+    for hero: Dictionary in state.selected_army(state.player).heroes:
+        hero_picker.add_item(hero.name, hero.id)
+        hero_picker.set_item_metadata(hero_picker.item_count - 1, hero)
+        if not hero.equipment.is_empty() or not hero.backpack.is_empty():
+            hero_picker.select(hero_picker.item_count - 1)
+    _refresh_inventory()
+    show()
+
+func _picker(parent: Container, label: String) -> OptionButton:
+    var title := Label.new()
+    title.text = label
+    parent.add_child(title)
+    var select := OptionButton.new()
+    select.custom_minimum_size = Vector2(220, 44)
+    parent.add_child(select)
+    return select
+
+func _button(parent: Container, label: String, pressed: Callable) -> Button:
+    var button := Button.new()
+    button.text = label
+    button.custom_minimum_size.y = 44
+    button.pressed.connect(pressed)
+    parent.add_child(button)
+    return button
+
+func _refresh_inventory() -> void:
+    items.clear()
+    recipient.clear()
+    var hero: Dictionary = hero_picker.get_selected_metadata()
+    for artifact_id: String in hero.equipment.values():
+        _add_item(artifact_id, true)
+    for artifact_id: String in hero.backpack:
+        _add_item(artifact_id, false)
+    if items.item_count == 0:
+        items.add_item("No artifacts")
+        items.disabled = true
+    else:
+        items.disabled = false
+    for index in hero_picker.item_count:
+        if index != hero_picker.selected:
+            recipient.add_item(hero_picker.get_item_text(index), hero_picker.get_item_id(index))
+    recipient.disabled = recipient.item_count == 0
+    _refresh_actions()
+
+func _add_item(artifact_id: String, equipped: bool) -> void:
+    var location := "Equipped" if equipped else "Backpack"
+    items.add_item("%s (%s)" % [Artifacts.ITEMS[artifact_id].name, location])
+    items.set_item_metadata(items.item_count - 1, {"id": artifact_id, "equipped": equipped})
+
+func _refresh_actions() -> void:
+    equip_button.disabled = items.disabled
+    transfer_button.disabled = items.disabled or recipient.disabled
+    equip_button.text = "Unequip" if not items.disabled and items.get_selected_metadata().equipped else "Equip"
+
+func _toggle_equipment() -> void:
+    if items.disabled:
+        return
+    var item: Dictionary = items.get_selected_metadata()
+    state.equip_artifact(state.player, hero_picker.get_selected_id(), item.id, not item.equipped)
+    _refresh_inventory()
+
+func _exchange() -> void:
+    if transfer_button.disabled:
+        return
+    var item: Dictionary = items.get_selected_metadata()
+    if state.exchange_artifact(state.player, hero_picker.get_selected_id(), recipient.get_selected_id(), item.id):
+        hero_picker.select(hero_picker.get_item_index(recipient.get_selected_id()))
+        _refresh_inventory()
