@@ -30,6 +30,7 @@ func _run_tests() -> void:
     _test_turn_order(2)
     _test_turn_order_after_elimination(4)
     _test_turn_order_after_elimination(6)
+    _test_faction_setup()
     _test_ground_routing()
     _test_movement_turns(1)
     _test_movement_turns(2)
@@ -216,6 +217,54 @@ func _test_turn_order_after_elimination(seat_count: int) -> void:
     check(game.player == 4 and game.day == 4 and surviving.tavern.generation == 2
         and surviving.tavern.candidates.size() == 2 and game.factions[2].tavern.generation == 1,
         "%d seats refresh candidates for the active faction beyond the original two seats" % seat_count)
+
+func _test_faction_setup() -> void:
+    var setup := GameState.FactionSetup
+    var palette: Array = setup.COLORS.keys()
+    for seat_count in [4, 6]:
+        var seats: Array[Dictionary] = []
+        for index in range(seat_count):
+            seats.append({"color": palette[index], "civilization": "Human" if index < 2 else "Random"})
+        seats[0].ai_difficulty = GameState.AiDifficulty.HARD
+        seats[2].ai_difficulty = GameState.AiDifficulty.EASY
+        seats[3].ai_difficulty = GameState.AiDifficulty.NORMAL
+        var resolved := setup.resolve(seats, seat_count, 2, 42)
+        check(resolved.size() == seat_count and resolved == setup.resolve(seats, seat_count, 2, 42)
+            and resolved[0].civilization == "Human" and resolved[1].civilization == "Human"
+            and resolved[2].civilization in setup.CIVILIZATIONS and seats[2].civilization == "Random"
+            and resolved[0].ai_difficulty == GameState.AiDifficulty.HARD and not resolved[1].has("ai_difficulty"),
+            "%d seats replay random civilizations without merging same-civilization factions" % seat_count)
+        check(setup.resolve(seats, seat_count, 1, 42).is_empty()
+            and setup.resolve(seats, seat_count + 1, 2, 42).is_empty(),
+            "%d seats reject an AI starter and an incorrect seat count" % seat_count)
+        seats[0].color = seats[1].color
+        check(setup.resolve(seats, seat_count, 2, 42).is_empty(),
+            "%d seats reject duplicate faction colors" % seat_count)
+        seats[0].color = "Blue"
+        seats[0].civilization = "Unknown"
+        check(setup.resolve(seats, seat_count, 2, 42).is_empty(),
+            "%d seats reject invalid civilizations" % seat_count)
+
+    var game := GameState.new()
+    var seats := [
+        {"color": "Orange", "civilization": "Human", "ai_difficulty": GameState.AiDifficulty.HARD},
+        {"color": "Green", "civilization": "Human"},
+    ]
+    check(game.reset(2, GameState.SMALL, seats) and game.player == 2 and not game.is_computer_turn()
+        and game.faction_label(1) == "Orange Human" and game.faction_label(2) == "Green Human"
+        and game.faction_color(2) == setup.COLORS.Green and game.factions[2].capital.civilization == "Human"
+        and game.army_origins(game.selected_army(2)).spearmen == {"Human": 8},
+        "starting a configured scenario applies independent civilizations, colors, and troop origins")
+    check(game.end_turn(2) and game.is_computer_turn(), "configured opening proceeds to the assigned AI")
+    var original := game.snapshot()
+    var restored := GameState.new()
+    check(restored.restore_snapshot(original) and restored.snapshot() == original,
+        "restoration keeps resolved faction colors, civilizations, controllers and starter")
+    seats[1].color = seats[0].color
+    check(not game.reset(2, GameState.SMALL, seats) and game.snapshot() == original,
+        "invalid setup does not replace the active campaign")
+    original.factions[2].color = original.factions[1].color
+    check(not restored.restore_snapshot(original), "restoration rejects duplicate resolved faction colors")
 
 func _test_ground_routing() -> void:
     var start := Vector2i.ZERO

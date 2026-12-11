@@ -756,7 +756,7 @@ func _end_turn() -> void:
 func _begin_handoff() -> void:
     _show_handoff()
     if state.is_computer_turn():
-        handoff_label.text = "Computer playing as %s" % state.factions[state.player].civilization
+        handoff_label.text = "Computer playing as %s" % state.faction_label(state.player)
         ready_button.hide()
         handoff_save.hide()
         _run_computer_turn.call_deferred()
@@ -778,7 +778,7 @@ func _show_handoff() -> void:
     _clear_selection()
     handoff_save.text = _save_label()
     handoff_feedback.hide()
-    handoff_label.text = "Pass to %s · Day %d" % [state.factions[state.player].civilization, state.day]
+    handoff_label.text = "Pass to %s · Day %d" % [state.faction_label(state.player), state.day]
     handoff.show()
     handoff_save.show()
     ready_button.show()
@@ -988,7 +988,7 @@ func _show_finished_campaign() -> void:
     if state.winner != 0:
         var victor := Label.new()
         victor.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-        victor.text = state.factions[state.winner].civilization
+        victor.text = state.faction_label(state.winner)
         reward_choices.add_child(victor)
     var story := Label.new()
     story.custom_minimum_size.x = 300
@@ -1172,9 +1172,8 @@ func _attack_army() -> void:
                 _refresh("Both armies defeated.")
     if not result.rounds.is_empty():
         board_and_controls.hide()
-        var defending_faction: Dictionary = state.factions.get(result.defender_faction, {})
-        battle_report.open(result, state.factions[state.player].civilization,
-            result.get("neutral_name", defending_faction.get("civilization", "")))
+        battle_report.open(result, state.faction_label(state.player),
+            result.get("neutral_name", state.faction_label(result.defender_faction)))
 
 func _clear_selection() -> void:
     kingdom_focus_tile = TerrainBoard.NO_FOCUS
@@ -1208,7 +1207,7 @@ func _toggle_map_view() -> void:
 func _refresh(hint: String = "") -> void:
     var faction: Dictionary = state.factions[state.player]
     var army: Dictionary = state.selected_army(state.player)
-    player_label.text = "Player %d · %s" % [state.player, faction.civilization]
+    player_label.text = "Player %d · %s" % [state.player, state.faction_label(state.player)]
     day_label.text = "Day %d" % state.day
     var progress: Dictionary = state.victory_progress(state.player)
     victory_progress_label.text = "Crown Relics %d / %d · Rivals %d" % [

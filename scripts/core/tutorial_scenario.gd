@@ -7,6 +7,7 @@ const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
 const Terrain = Opening.Terrain
 const MAP_SIZE := Opening.MAP_SIZE
+const FACTION_COUNT := Opening.FACTION_COUNT
 const STARTING_HERO_CLASS := Opening.STARTING_HERO_CLASS
 const FACTION_HERO_LIMIT := Opening.FACTION_HERO_LIMIT
 const CAPITAL := Vector2i(7, 12)

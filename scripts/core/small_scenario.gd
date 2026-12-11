@@ -8,6 +8,7 @@ const Production = preload("res://scripts/core/production.gd")
 const Terrain = Movement.Terrain
 
 const MAP_SIZE := Vector2i(40, 40)
+const FACTION_COUNT := 2
 const STARTING_HERO_CLASS := Opening.STARTING_HERO_CLASS
 const FACTION_HERO_LIMIT := 4
 const BURIAL_TILE := Vector2i(19, 14)
