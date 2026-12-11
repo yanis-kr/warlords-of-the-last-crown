@@ -18,7 +18,7 @@ func instruction(ui) -> String:
     if ui.battle_report.visible:
         if state.hamlets[Map.HAMLET].owner == 1 and not siege_reviewed:
             return tr("Spearmen fell before archers, then cavalry. Human Cavalry and Wolf Riders share losses proportionally. Press Done when the battle ends.")
-        return tr("Watch the battle, then review the result and press Done.")
+        return tr("Watch the battle, then review the battle results and press Done.")
     if state.locations.has(Map.MONSTERS):
         if not ui.board.selected:
             target = warlord.tile
