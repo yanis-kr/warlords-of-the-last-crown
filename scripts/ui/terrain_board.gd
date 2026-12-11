@@ -18,7 +18,6 @@ const MARKER_REGIONS := [
     Rect2(0, 0, 64, 64), Rect2(64, 0, 64, 64),
     Rect2(0, 64, 64, 64), Rect2(64, 64, 64, 64),
 ]
-const FACTION_COLORS := [Color("a2ceff"), Color("ffab85")]
 const FOCUS_SPAN := 11.0
 const NO_FOCUS := Vector2i(-1, -1)
 const NOTICE_COLOR := Color("ffe3a6")
@@ -92,7 +91,7 @@ func _draw() -> void:
         if state.tile_visibility(state.player, marker.tile) == Visibility.VISIBLE:
             var head := _tile_center(marker.tile, origin, cell_size) + Vector2(0.27, -0.22) * cell_size
             var arm := cell_size * 0.10
-            var color: Color = FACTION_COLORS[marker.faction - 1]
+            var color: Color = state.faction_color(marker.faction)
             draw_line(head - Vector2(arm, 0), head + Vector2(arm, 0), color, 2.0, true)
             draw_line(head - Vector2(0, arm), head + Vector2(0, arm * 1.5), color, 2.0, true)
     var burial: Vector2i = state.revealed_burial_tile(state.player)
@@ -110,8 +109,8 @@ func _draw() -> void:
         _draw_route(origin, cell_size)
     for settlement: Dictionary in state.settlements():
         _draw_settlement(settlement, origin, cell_size)
-    for player: int in state.factions:
-        _draw_faction(state.factions[player], FACTION_COLORS[player - 1], origin, cell_size)
+    for faction_id: int in state.factions:
+        _draw_faction(state.factions[faction_id], state.faction_color(faction_id), origin, cell_size)
 
     if state.terrain.has(tutorial_target):
         var cell := Rect2(origin + Vector2(tutorial_target) * cell_size, Vector2.ONE * cell_size)
@@ -243,7 +242,7 @@ func _draw_settlement(settlement: Dictionary, origin: Vector2, cell_size: float)
     var owner: int = state.scouted_settlement_owner(state.player, settlement)
     var owner_color := Color("81909c")
     if owner >= 0:
-        owner_color = Color("edca73") if owner == 0 else FACTION_COLORS[owner - 1]
+        owner_color = Color("edca73") if owner == 0 else state.faction_color(owner)
     var outline := owner_color.darkened(0.5) if visibility == Visibility.EXPLORED else owner_color
     draw_rect(Rect2(center - half_square, half_square * 2.0), Color("25313bc0"))
     if not state.hamlets.has(settlement.tile):

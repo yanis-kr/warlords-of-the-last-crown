@@ -9,6 +9,7 @@ const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const Terrain = Movement.Terrain
 
 const MAP_SIZE := Vector2i(24, 24)
+const FACTION_COUNT := 2
 const STARTING_HERO_CLASS := "Warlord"
 const FACTION_HERO_LIMIT := 3
 const BURIAL_TILE := Vector2i(10, 13)

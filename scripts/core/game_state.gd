@@ -18,13 +18,14 @@ const Heroes = preload("res://scripts/core/heroes.gd")
 const Tavern = preload("res://scripts/core/tavern.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
 const TroopRoster = preload("res://scripts/core/troop_roster.gd")
+const FactionSetup = preload("res://scripts/core/faction_setup.gd")
 const TileAccess = Movement.TileAccess
 
 enum Visibility { UNEXPLORED, EXPLORED, VISIBLE }
 enum Landmark { OTHER, FRAGMENT, IMPROVEMENT, ARTIFACT, CHEST }
 enum ChestReward { GOLD, EXPERIENCE }
 enum CampaignOutcome { ONGOING, STEEL, CROWN, STEEL_AND_CROWN, DRAW }
-enum AiDifficulty { EASY, NORMAL, HARD }
+const AiDifficulty = FactionSetup.AiDifficulty
 
 const ARMY_HERO_LIMIT := 3
 const FRAGMENT_XP := 100
@@ -93,10 +94,11 @@ func restore_snapshot(data: Dictionary) -> bool:
             or data.excavation_result not in ExcavationResult.values():
         return false
     if data.campaign_outcome not in CampaignOutcome.values() \
-            or data.winner not in [0, 1, 2] \
+            or (data.winner != 0 and not data.factions.has(data.winner)) \
             or (data.campaign_outcome in [CampaignOutcome.ONGOING, CampaignOutcome.DRAW]) != (data.winner == 0):
         return false
-    if data.player not in [1, 2] or data._first_player not in [1, 2]:
+    if data.factions.size() != rules.FACTION_COUNT or not data.factions.has(data.player) \
+            or not data.factions.has(data._first_player):
         return false
     for seat: Variant in data.ai_difficulties:
         var difficulty: Variant = data.ai_difficulties[seat]
@@ -105,10 +107,18 @@ func restore_snapshot(data: Dictionary) -> bool:
             return false
     if not Movement.is_ground_passable(data.terrain, data.burial_tile) or data.locations.has(data.burial_tile):
         return false
-    for faction_id in [1, 2]:
+    var used_colors := {}
+    for faction_id in range(1, rules.FACTION_COUNT + 1):
         if not data.factions.has(faction_id) or not data._selected_armies.has(faction_id) \
                 or not data._visible.has(faction_id) or not data._explored.has(faction_id):
             return false
+        var faction: Variant = data.factions[faction_id]
+        if not faction is Dictionary or faction.get("civilization") not in FactionSetup.CIVILIZATIONS:
+            return false
+        var color: Variant = faction.get("color", FactionSetup.COLORS.keys()[faction_id - 1])
+        if not color is String or not FactionSetup.COLORS.has(color) or used_colors.has(color):
+            return false
+        used_colors[color] = true
     var restored := data.duplicate(true)
     for field: String in SNAPSHOT_FIELDS:
         set(field, restored[field])
@@ -117,6 +127,16 @@ func restore_snapshot(data: Dictionary) -> bool:
 
 func first_player() -> int:
     return _first_player
+
+func faction_color(faction_id: int) -> Color:
+    var color: String = factions[faction_id].get("color", FactionSetup.COLORS.keys()[faction_id - 1])
+    return FactionSetup.COLORS[color]
+
+func faction_label(faction_id: int) -> String:
+    if faction_id == 0:
+        return ""
+    var faction: Dictionary = factions[faction_id]
+    return "%s %s" % [faction.color, faction.civilization] if faction.has("color") else faction.civilization
 
 func is_computer_turn() -> bool:
     return campaign_outcome == CampaignOutcome.ONGOING and ai_difficulties.has(player)
@@ -231,10 +251,18 @@ func daily_income(acting_player: int) -> int:
             income += int(Artifacts.bonus(hero, "income"))
     return income
 
-func reset(first_player: int, next_scenario := "") -> void:
-    if SCENARIOS.has(next_scenario):
-        scenario_id = next_scenario
-    _scenario = SCENARIOS[scenario_id]
+func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
+    var selected_scenario: String = next_scenario if SCENARIOS.has(next_scenario) else scenario_id
+    var rules = SCENARIOS[selected_scenario]
+    var settings: Array[Dictionary] = []
+    if not seats.is_empty():
+        if selected_scenario == TUTORIAL:
+            return false
+        settings = FactionSetup.resolve(seats, rules.FACTION_COUNT, first_player, match_seed)
+        if settings.is_empty():
+            return false
+    scenario_id = selected_scenario
+    _scenario = rules
     map_size = _scenario.MAP_SIZE
     var layout: Dictionary = _scenario.create_map(match_seed)
     terrain = layout.terrain
@@ -254,11 +282,22 @@ func reset(first_player: int, next_scenario := "") -> void:
     fallen_heroes = {}
     excavation_result = ExcavationResult.NONE
     _visible = {}
-    _explored = {1: {}, 2: {}}
-    _selected_armies = {1: 1, 2: 2}
-    _next_army_id = 3
-    _next_hero_id = 3
+    _explored = {}
+    _selected_armies = {}
+    _next_army_id = 1
+    _next_hero_id = 1
+    if not settings.is_empty():
+        ai_difficulties.clear()
     for faction_id: int in factions:
+        if not settings.is_empty():
+            _apply_faction_setup(faction_id, settings[faction_id - 1])
+        var armies: Dictionary = factions[faction_id].armies
+        _explored[faction_id] = {}
+        _selected_armies[faction_id] = 0 if armies.is_empty() else armies.keys().front()
+        for army_id: int in armies:
+            _next_army_id = maxi(_next_army_id, army_id + 1)
+            for hero: Dictionary in armies[army_id].heroes:
+                _next_hero_id = maxi(_next_hero_id, hero.id + 1)
         factions[faction_id].fragments = {}
         factions[faction_id].recovered_relics = {}
         factions[faction_id].captured_settlements = {}
@@ -266,6 +305,21 @@ func reset(first_player: int, next_scenario := "") -> void:
         factions[faction_id].tavern = {"generation": 0, "last_recruit_day": 0, "previously_recruited": false}
         _refresh_candidates(faction_id)
         _update_scouting(faction_id)
+    return true
+
+func _apply_faction_setup(faction_id: int, settings: Dictionary) -> void:
+    var faction: Dictionary = factions[faction_id]
+    var civilization: String = settings.civilization
+    var capital: Dictionary = faction.capital
+    faction.civilization = civilization
+    faction.color = settings.color
+    capital.civilization = civilization
+    capital.name = "%s Capital" % faction_label(faction_id)
+    capital.garrison_origins = TroopRoster.from_counts(capital.garrison, civilization)
+    for army: Dictionary in faction.armies.values():
+        army.troop_origins = TroopRoster.from_counts(army.troops, civilization)
+    if settings.has("ai_difficulty"):
+        ai_difficulties[faction_id] = settings.ai_difficulty
 
 func _refresh_candidates(faction_id: int) -> void:
     var faction: Dictionary = factions[faction_id]
