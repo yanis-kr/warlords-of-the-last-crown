@@ -31,6 +31,9 @@ var direction_buttons: Dictionary
 var reset_button: Button
 var follow_button: Button
 var attack_button: Button
+var excavate_button: Button
+var excavator: OptionButton
+var excavation_panel: CenterContainer
 var chest_button: Button
 var chest_panel: CenterContainer
 var chest_choices: VBoxContainer
@@ -141,7 +144,15 @@ func _ready() -> void:
     end_button.text = "End Turn"
     end_button.custom_minimum_size.y = 56
     end_button.pressed.connect(_end_turn)
-    box.add_child(end_button)
+    var turn_actions := HBoxContainer.new()
+    box.add_child(turn_actions)
+    excavate_button = Button.new()
+    excavate_button.text = "Excavate"
+    excavate_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    excavate_button.pressed.connect(_open_excavation)
+    turn_actions.add_child(excavate_button)
+    end_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    turn_actions.add_child(end_button)
     first_player_option = OptionButton.new()
     first_player_option.name = "FirstPlayer"
     first_player_option.add_item("Start as Human (Player 1)", 1)
@@ -177,6 +188,7 @@ func _ready() -> void:
     chest_choices.add_theme_constant_override("separation", 8)
     chest_panel.add_child(chest_choices)
     chest_panel.hide()
+    _add_excavation(layout)
     troop_panel = TroopPanel.new()
     troop_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
     troop_panel.finished.connect(_close_troops)
@@ -229,6 +241,50 @@ func _ready() -> void:
     resized.connect(_resize_board)
     _resize_board()
     _refresh()
+
+func _add_excavation(layout: VBoxContainer) -> void:
+    excavation_panel = CenterContainer.new()
+    excavation_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    layout.add_child(excavation_panel)
+    var choices := VBoxContainer.new()
+    choices.add_theme_constant_override("separation", 8)
+    excavation_panel.add_child(choices)
+    var instructions := Label.new()
+    instructions.text = "Excavation uses all army movement.\nIt completes on your next turn."
+    choices.add_child(instructions)
+    excavator = OptionButton.new()
+    excavator.custom_minimum_size.y = 44
+    choices.add_child(excavator)
+    var start := Button.new()
+    start.text = "Start Excavation"
+    start.custom_minimum_size.y = 44
+    start.pressed.connect(_start_excavation)
+    choices.add_child(start)
+    var cancel := Button.new()
+    cancel.text = "Cancel"
+    cancel.custom_minimum_size.y = 44
+    cancel.pressed.connect(_close_excavation)
+    choices.add_child(cancel)
+    excavation_panel.hide()
+
+func _open_excavation() -> void:
+    if not state.can_excavate(state.player):
+        return
+    excavator.clear()
+    var army: Dictionary = state.selected_army(state.player)
+    for hero: Dictionary in army.heroes:
+        excavator.add_item(hero.name, hero.id)
+    board_and_controls.hide()
+    excavation_panel.show()
+
+func _start_excavation() -> void:
+    if state.start_excavation(state.player, excavator.get_selected_id()):
+        _close_excavation("Excavation underway.")
+
+func _close_excavation(hint := "") -> void:
+    excavation_panel.hide()
+    _refresh(hint)
+    board_and_controls.show()
 
 func _open_chest() -> void:
     var rewards: Dictionary = state.chest_rewards(state.player)
@@ -419,7 +475,7 @@ func _build_commit() -> String:
     return "local build"
 
 func _end_turn() -> void:
-    if handoff.visible or battle_report.visible or chest_panel.visible:
+    if handoff.visible or battle_report.visible or chest_panel.visible or excavation_panel.visible:
         return
     state.end_turn(state.player)
     board_and_controls.hide()
@@ -430,7 +486,15 @@ func _end_turn() -> void:
 
 func _accept_handoff() -> void:
     handoff.hide()
-    _refresh()
+    var hint := ""
+    match state.excavation_result:
+        GameState.ExcavationResult.EMPTY:
+            hint = "Excavation found nothing."
+        GameState.ExcavationResult.INTERRUPTED:
+            hint = "An excavation was interrupted."
+        GameState.ExcavationResult.RECOVERED:
+            hint = "Crown Relic recovered."
+    _refresh(hint)
     board_and_controls.show()
 
 func _reset() -> void:
@@ -557,6 +621,7 @@ func _refresh(hint: String = "") -> void:
     var ordinary_move := board.selected and formation == Formation.NONE
     board.reachable = state.reachable_tiles(state.player) if ordinary_move else {}
     board.preview = state.preview_route(state.player, preview_destination) if ordinary_move else {}
+    excavate_button.visible = ordinary_move and state.can_excavate(state.player)
     dial.visible = ordinary_move
     chest_button.visible = formation == Formation.NONE and not state.chest_rewards(state.player).is_empty()
     formation_cancel.visible = formation != Formation.NONE

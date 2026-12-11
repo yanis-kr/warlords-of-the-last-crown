@@ -30,6 +30,9 @@ func _run_tests() -> void:
     _test_interactive_stops()
     _test_treasure_chests()
     _test_map_fragments()
+    _test_excavation(1)
+    _test_excavation(2)
+    _test_interrupted_excavation()
     _test_capital_transfers()
     _test_disbanding()
     _test_multiple_armies()
@@ -51,6 +54,7 @@ func _run_tests() -> void:
     await _test_tavern_scene()
     await _test_treasure_scene()
     await _test_fragment_scene()
+    await _test_excavation_scene()
     quit(1 if failures else 0)
 
 func _check_opening(game) -> void:
@@ -407,6 +411,100 @@ func _test_fragment_scene() -> void:
     instance._open_kingdom()
     check(instance.kingdom_overview.heading.text.contains("Map fragments: 0 / 4"),
         "the hot-seat handoff does not expose the previous faction's progress")
+    instance.queue_free()
+    await process_frame
+
+func _test_excavation(first: int) -> void:
+    var game = GameState.new(first)
+    var other := 3 - first
+    var dig := GameState.ExcavationResult
+    var army: Dictionary = game.selected_army(first)
+    var hero: Dictionary = army.heroes.front()
+    army.tile = Scenario.BURIAL_TILE
+    army.movement_spent = Vector2i(1, 16)
+    check(not game.start_excavation(first, hero.id), "partially spent movement forbids excavation")
+    army.movement_spent = Vector2i(0, 1)
+    check(not game.start_excavation(other, hero.id) and not game.start_excavation(first, 99),
+        "excavation requires the active faction and a hero in the selected army")
+    check(game.fragment_count(first) == 0 and game.start_excavation(first, hero.id)
+        and game.movement_left(first) == 0 and not game.start_excavation(first, hero.id)
+        and not game.move_direction(first, Vector2i.RIGHT),
+        "blind excavation is allowed and consumes the army's full movement allowance")
+    game.end_turn(first)
+    check(not game.buried_relic_recovered and hero.equipment.is_empty()
+        and game.excavation_result == dig.NONE, "the opponent's turn reveals no result or relic")
+    game.end_turn(other)
+    check(game.buried_relic_recovered and game.excavation_result == dig.RECOVERED
+        and hero.equipment == {"helmet": GameState.Artifacts.HELM} and hero.experience == 300
+        and game.movement_left(first) == Movement.army_allowance(army),
+        "the next faction turn equips the relic, grants 300 XP, and resets movement")
+    check(game.start_excavation(first, hero.id), "a hero can try the same tile on another turn")
+    game.end_turn(first)
+    game.end_turn(other)
+    check(game.excavation_result == dig.EMPTY and hero.experience == 300 and hero.backpack.is_empty(),
+        "digging a recovered tile pays nothing and cannot duplicate the relic")
+    game.reset(first)
+    check(not game.buried_relic_recovered and game.excavation_result == dig.NONE
+        and game.selected_army(first).heroes[0].equipment.is_empty(), "the relic resets for a new game")
+
+func _test_interrupted_excavation() -> void:
+    var game = GameState.new()
+    var army: Dictionary = game.selected_army(1)
+    var enemy: Dictionary = game.selected_army(2)
+    army.tile = Scenario.BURIAL_TILE + Vector2i.LEFT
+    check(game.start_excavation(1, 1), "an ordinary tile can be excavated")
+    game.end_turn(1)
+    game.end_turn(2)
+    check(game.excavation_result == GameState.ExcavationResult.EMPTY
+        and not game.buried_relic_recovered and army.heroes[0].experience == 0,
+        "wrong-tile excavation leaves the relic buried")
+    army.tile = Scenario.BURIAL_TILE
+    army.troops.clear()
+    enemy.tile = army.tile + Vector2i.RIGHT
+    enemy.troops = {"archers": 30}
+    game._update_scouting(2)
+    check(game.start_excavation(1, 1), "the original faction can start digging on the correct tile")
+    game.end_turn(1)
+    var battle: Dictionary = game.attack_army(2, Scenario.BURIAL_TILE)
+    check(not battle.is_empty() and game.selected_army(1).is_empty(),
+        "the opposing army can kill a hero while that hero is digging")
+    game.end_turn(2)
+    check(not game.buried_relic_recovered and game.excavation_result == GameState.ExcavationResult.INTERRUPTED
+        and game.factions[1].excavations.is_empty(), "a slain digger leaves the relic buried")
+    game.end_turn(1)
+    check(game.start_excavation(2, 2), "the opponent can excavate the surviving burial site")
+    game.end_turn(2)
+    game.end_turn(1)
+    check(game.buried_relic_recovered and game.selected_army(2).heroes[0].experience == 300,
+        "the opponent can recover the single relic after an interrupted dig")
+
+func _test_excavation_scene() -> void:
+    var instance = load("res://scenes/main.tscn").instantiate()
+    root.add_child(instance)
+    await process_frame
+    var army: Dictionary = instance.state.selected_army(1)
+    army.tile = Scenario.BURIAL_TILE
+    army.heroes.append(GameState.Heroes.create(3, "Ranger", "Lysa"))
+    instance._on_tile_pressed(army.tile)
+    instance.excavate_button.pressed.emit()
+    check(instance.excavation_panel.visible and instance.excavator.item_count == 2,
+        "the excavation panel lets the player choose the digger")
+    instance.excavator.select(1)
+    instance._start_excavation()
+    check(not instance.excavation_panel.visible and not instance.excavate_button.visible
+        and instance.move_hint.text == "Excavation underway.",
+        "starting the dig returns to the map and marks the army as spent")
+    instance._end_turn()
+    instance._accept_handoff()
+    check(not instance.move_hint.text.contains("Excavation"), "the handoff hides the other faction's dig")
+    instance._end_turn()
+    instance._accept_handoff()
+    check(instance.move_hint.text == "Crown Relic recovered.", "the dig outcome appears only on the owner's turn")
+    instance._open_kingdom()
+    instance.kingdom_overview.tabs.current_tab = instance.kingdom_overview.Tab.HEROES
+    check(instance.kingdom_overview.details.text.contains("Lysa")
+        and instance.kingdom_overview.details.text.contains("Equipped: Helm of Sovereignty")
+        and army.heroes[1].experience == 300, "Kingdom Overview lists the relic on the chosen hero")
     instance.queue_free()
     await process_frame
 
