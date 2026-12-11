@@ -52,6 +52,8 @@ func _run_tests() -> void:
     _test_level_ups()
     _test_class_milestones()
     _test_grand_guardian()
+    _test_resurrection()
+    _test_repeat_resurrection_rewards()
     _test_first_capture_experience()
     _test_capital_capture()
     _test_recruitment_and_production()
@@ -72,6 +74,7 @@ func _run_tests() -> void:
     await _test_artifact_equipment_scene()
     await _test_artifact_collection_scene()
     await _test_level_up_scene()
+    await _test_resurrection_scene()
     await _test_improvement_scene()
     await _test_neutral_battle_scene()
     await _test_neutral_recruitment_scene()
@@ -555,6 +558,8 @@ func _test_artifact_recovery() -> void:
     result = game.attack_army(1, tile)
     check(result.outcome == Battle.Outcome.MUTUAL_ELIMINATION and game.artifact_bags.get(tile) == [relic],
         "an artifact from a stranded flying hero stays on the battle tile")
+    check(game.fallen_heroes[1].tile == tile and game.fallen_heroes[2].tile == tile,
+        "heroes stranded above water leave markers independently of the artifact bag")
     var rescuer := Scenario.create_warlord_army(3, Vector2i(4, 4), {"spearmen": 1})
     check(game.add_scenario_army(1, rescuer), "the artifact recovery fixture accepts a new hero")
     game.select_army(1, game.army_id_at(1, rescuer.tile))
@@ -1575,6 +1580,107 @@ func _test_grand_guardian() -> void:
     victor.heroes[0].level = 20
     check(Battle.save_casualties({"troops": {"spearmen": 4, "archers": 6}}, victor) == {"archers": 2},
         "saves are deterministic across troop types and never recreate heroes")
+
+func _test_resurrection() -> void:
+    var tile := Vector2i(5, 4)
+    var game := _field_battle_fixture(42, tile)
+    var fallen: Dictionary = game.selected_army(2).heroes[0]
+    fallen.level = 3
+    fallen.scouting = 4
+    fallen.leadership = 65
+    fallen.max_hp = 60
+    fallen.visited_improvements[Vector2i(9, 9)] = true
+    fallen.history = [{"event": "Recruited"}]
+    GameState.Heroes.add_experience(fallen, 600, game.match_seed)
+    GameState.Artifacts.receive(fallen, GameState.Artifacts.HELM)
+    var pending: Array = fallen.level_options.duplicate()
+    var fight := game.attack_army(1, tile)
+    check(fight.outcome == Battle.Outcome.ATTACKER_WINS and game.active_hero_count(2) == 0
+        and game.fallen_heroes[2].hero.history.back().event == "Fallen"
+        and game.fallen_heroes[2].hero.equipment.is_empty()
+        and game.selected_army(1).heroes[0].equipment.helmet == GameState.Artifacts.HELM,
+        "death opens the living slot, records history and preserves the artifact with its new owner")
+    check(game.resurrection_options(1).is_empty() and not game.resurrect_hero(2, 2),
+        "a marker cannot be used by an enemy or the inactive faction")
+    var reserve := Scenario.create_warlord_army(3, Vector2i(6, 4), {"spearmen": 3})
+    check(game.add_scenario_army(2, reserve), "a friendly reserve army can travel to the marker")
+    game.end_turn(1)
+    check(game.select_army(2, game.army_id_at(2, reserve.tile)), "the reserve army can be selected")
+    check(game.resurrection_options(2).is_empty() and not game.resurrect_hero(2, 2),
+        "resurrection cannot happen remotely")
+    game.selected_army(2).tile = tile
+    check(game.resurrection_options(2)[0].restriction == "Hostile forces occupy this tile",
+        "resurrection is blocked while an enemy army holds the marker")
+    game.selected_army(1).tile = Vector2i(4, 4)
+    game.factions[2].gold = 649
+    check(not game.resurrect_hero(2, 2) and game.fallen_heroes.has(2), "the proposed resurrection price is enforced")
+    game.factions[2].gold = 650
+    var capital: Dictionary = game.factions[2].capital
+    capital.pending_recruits = [{"hero": GameState.Heroes.create(4, "Ranger", "A")},
+        {"hero": GameState.Heroes.create(5, "Ranger", "B")}]
+    check(game.resurrection_options(2)[0].restriction == "No available hero slot",
+        "pending recruitment reserves faction capacity before resurrection")
+    capital.erase("pending_recruits")
+    var army := game.selected_army(2)
+    check(game.resurrect_hero(2, 2) and not game.resurrect_hero(2, 2) and game.factions[2].gold == 0
+        and game.movement_left(2) == 0 and army.troops == {"spearmen": 3},
+        "on-site resurrection pays once, uses remaining movement and adds no troops")
+    var restored: Dictionary = army.heroes[1]
+    check(restored.id == 2 and restored.class == fallen.class and restored.level == 3
+        and restored.experience == 600 and restored.level_options == pending and restored.hp == 60
+        and restored.leadership == 65 and restored.scouting == 4
+        and restored.visited_improvements.has(Vector2i(9, 9)) and restored.history.size() == 3
+        and restored.history.back().event == "Resurrected" and restored.equipment.is_empty()
+        and restored.backpack.is_empty(), "the same hero returns with full HP and complete persistent progress")
+    check(not game.split_army(2, 2, {}, Vector2i(6, 4)), "the resurrected hero cannot split and move immediately")
+    game.reset(1)
+    check(game.fallen_heroes.is_empty(), "reset removes all prior fallen markers")
+
+func _test_repeat_resurrection_rewards() -> void:
+    var game := _field_battle_fixture(42, Vector2i(5, 4))
+    var tile := Vector2i(5, 4)
+    var reserve := Scenario.create_warlord_army(3, Vector2i(6, 4), {})
+    check(game.add_scenario_army(2, reserve), "a reserve hero can resurrect a repeatedly defeated hero")
+    game.factions[2].gold = 550
+    var first := game.attack_army(1, tile)
+    game.selected_army(1).tile = Vector2i(4, 4)
+    game.end_turn(1)
+    check(game.move_direction(2, Vector2i.LEFT) and game.resurrect_hero(2, 2)
+        and game.factions[2].gold == 0, "the first defeated hero returns at the full cost")
+    var army := game.selected_army(2)
+    army.heroes[0].hp = 1
+    army.heroes[1].hp = 1
+    game.end_turn(2)
+    var repeated := game.attack_army(1, tile)
+    check(first.rewards == {"gold": 50, "experience": 125}
+        and repeated.rewards == {"gold": 100, "experience": 250} and game.fallen_heroes[2].hero.history.size() == 3,
+        "repeat defeat pays another 50 gold and 125 XP per level-one hero while resurrection consumes 550 gold")
+
+func _test_resurrection_scene() -> void:
+    var instance = load("res://scenes/main.tscn").instantiate()
+    root.add_child(instance)
+    await process_frame
+    var game: GameState = instance.state
+    var army := game.selected_army(1)
+    var fallen := GameState.Heroes.create(3, "Ranger", "Lysa")
+    game._record_fallen(1, army.tile, [fallen], [])
+    instance._refresh()
+    check(instance.visit_button.visible and instance.visit_button.text == "Resurrect",
+        "a friendly fallen marker exposes resurrection on its tile")
+    instance.visit_button.pressed.emit()
+    check(instance.reward_panel.visible and instance.reward_choices.get_child(1).disabled
+        and instance.reward_choices.get_child(1).text.contains("550 gold")
+        and instance.reward_choices.get_child(1).text.contains("Not enough gold"),
+        "the resurrection chooser shows price and an unaffordable restriction")
+    instance._close_reward()
+    game.factions[1].gold = 550
+    instance.visit_button.pressed.emit()
+    instance.reward_choices.get_child(1).pressed.emit()
+    check(not instance.reward_panel.visible and not instance.visit_button.visible
+        and army.heroes[1].id == 3 and game.movement_left(1) == 0,
+        "choosing an affordable hero restores them and closes the consumed marker action")
+    instance.queue_free()
+    await process_frame
 
 func _test_first_capture_experience() -> void:
     var game := GameState.new(1, 42)

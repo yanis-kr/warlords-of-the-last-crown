@@ -51,7 +51,7 @@ static func create(hero_id: int, hero_class: String, hero_name: String) -> Dicti
     var hero: Dictionary = CLASSES[hero_class].duplicate()
     hero.merge({
         "id": hero_id, "class": hero_class, "name": hero_name, "level": 1, "experience": 0,
-        "equipment": {}, "backpack": [], "visited_improvements": {}, "hp": BASE_HP,
+        "equipment": {}, "backpack": [], "visited_improvements": {}, "hp": BASE_HP, "max_hp": BASE_HP,
         "level_options": [],
     })
     return hero

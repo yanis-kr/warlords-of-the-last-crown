@@ -331,9 +331,43 @@ func _open_chest() -> void:
 
 func _open_site() -> void:
     var artifact_id: String = state.available_artifact(state.player)
-    if artifact_id.is_empty():
+    var visit: Dictionary = state.improvement_visit(state.player)
+    var has_site: bool = not artifact_id.is_empty() or not visit.get("heroes", []).is_empty()
+    var has_marker: bool = not state.resurrection_options(state.player).is_empty()
+    if has_marker and has_site:
+        _show_reward("Choose an action on this tile")
+        _add_reward_choice("Resurrect Hero", _open_resurrection)
+        if artifact_id.is_empty():
+            _add_reward_choice("Visit %s" % visit.name, _open_improvement)
+        else:
+            _add_reward_choice("Collect Artifact", _open_artifact_site.bind(artifact_id))
+        _add_reward_choice("Back", _close_reward)
+    elif has_marker:
+        _open_resurrection()
+    elif artifact_id.is_empty():
         _open_improvement()
+    else:
+        _open_artifact_site(artifact_id)
+
+func _open_resurrection() -> void:
+    var options: Array[Dictionary] = state.resurrection_options(state.player)
+    if options.is_empty():
         return
+    _show_reward("Resurrect a fallen hero")
+    for option in options:
+        var label: String = "%s · %d gold" % [option.name, option.cost]
+        var available: bool = option.restriction.is_empty()
+        if not available:
+            label += "\n%s" % option.restriction
+        var button := _add_reward_choice(label, _resurrect_hero.bind(option.id, option.name))
+        button.disabled = not available
+    _add_reward_choice("Back", _close_reward)
+
+func _resurrect_hero(hero_id: int, hero_name: String) -> void:
+    if state.resurrect_hero(state.player, hero_id):
+        _close_reward("%s returns. Army movement is spent." % hero_name)
+
+func _open_artifact_site(artifact_id: String) -> void:
     var item: Dictionary = GameState.Artifacts.ITEMS[artifact_id]
     _show_reward("%s · %s" % [item.name, item.description])
     for hero: Dictionary in state.selected_army(state.player).heroes:
@@ -368,12 +402,13 @@ func _show_reward(heading: String) -> void:
     board_and_controls.hide()
     reward_panel.show()
 
-func _add_reward_choice(label: String, action: Callable) -> void:
+func _add_reward_choice(label: String, action: Callable) -> Button:
     var button := Button.new()
     button.text = label
     button.custom_minimum_size = Vector2(260, 44)
     button.pressed.connect(action)
     reward_choices.add_child(button)
+    return button
 
 func _claim_chest(reward: GameState.ChestReward, hero_id: int = 0) -> void:
     if state.claim_chest(state.player, reward, hero_id):
@@ -747,8 +782,11 @@ func _refresh(hint: String = "") -> void:
     board.preview = state.preview_route(state.player, preview_destination) if ordinary_move else {}
     var visit: Dictionary = state.improvement_visit(state.player)
     var can_collect: bool = not state.available_artifact(state.player).is_empty()
-    visit_button.text = "Collect" if can_collect else "Visit"
-    visit_button.visible = formation == Formation.NONE and (can_collect or not visit.get("heroes", []).is_empty())
+    var can_visit: bool = not visit.get("heroes", []).is_empty()
+    var has_marker: bool = not state.resurrection_options(state.player).is_empty()
+    visit_button.text = "Actions" if has_marker and (can_collect or can_visit) else "Resurrect" if has_marker \
+        else "Collect" if can_collect else "Visit"
+    visit_button.visible = formation == Formation.NONE and (has_marker or can_collect or can_visit)
     neutral_recruit_button.visible = formation == Formation.NONE and not state.neutral_recruitment_site(state.player).is_empty()
     excavate_button.visible = ordinary_move and state.can_excavate(state.player)
     dial.visible = ordinary_move
