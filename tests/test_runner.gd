@@ -54,6 +54,7 @@ func _run_tests() -> void:
     _test_grand_guardian()
     _test_resurrection()
     _test_repeat_resurrection_rewards()
+    _test_campaign_victories()
     _test_first_capture_experience()
     _test_capital_capture()
     _test_recruitment_and_production()
@@ -75,6 +76,7 @@ func _run_tests() -> void:
     await _test_artifact_collection_scene()
     await _test_level_up_scene()
     await _test_resurrection_scene()
+    await _test_campaign_victory_scene()
     await _test_improvement_scene()
     await _test_neutral_battle_scene()
     await _test_neutral_recruitment_scene()
@@ -714,6 +716,7 @@ func _test_artifact_bonuses() -> void:
         and units.back().defense == 12 and is_equal_approx(Battle._bonus(units, "defense_bonus"), 0.05),
         "equipped blade, helm and shield affect the matching personal and troop combat stats")
 
+    hero.equipment.erase("weapon")
     artifacts.receive(hero, "merchant_ring")
     artifacts.receive(hero, artifacts.RING)
     check(hero.backpack.has("merchant_ring") and game.daily_income(1) == 250 and game.daily_income(2) == 0,
@@ -1679,6 +1682,104 @@ func _test_resurrection_scene() -> void:
     check(not instance.reward_panel.visible and not instance.visit_button.visible
         and army.heroes[1].id == 3 and game.movement_left(1) == 0,
         "choosing an affordable hero restores them and closes the consumed marker action")
+    instance.queue_free()
+    await process_frame
+
+func _test_campaign_victories() -> void:
+    var outcomes := GameState.CampaignOutcome
+    var tile := Vector2i(5, 4)
+    var game := _field_battle_fixture(42, tile)
+    var capital: Dictionary = game.factions[2].capital
+    capital.tile = tile
+    capital.garrison.clear()
+    var enemy := game.selected_army(2)
+    enemy.tile = Vector2i(6, 4)
+    check(game.attack_capital(1, tile).captured and game.campaign_outcome == outcomes.ONGOING
+        and game.victory_progress(1).rivals == 1,
+        "taking the last settlement does not eliminate an opponent with a living hero")
+    check(game.attack_army(1, Vector2i(6, 4)).outcome == Battle.Outcome.ATTACKER_WINS
+        and game.campaign_outcome == outcomes.STEEL and game.winner == 1 and game.fallen_heroes.has(2),
+        "losing the last living hero without a settlement awards Steel immediately")
+    check(game.victory_progress(1).rivals == 0 and not game.end_turn(1)
+        and not game.move_direction(1, Vector2i.RIGHT) and not game.disband_troops(1, "spearmen", 1)
+        and not game.start_construction(1, tile, "Market"), "post-victory actions cannot alter the campaign")
+
+    game = _field_battle_fixture(42, tile)
+    check(game.attack_army(1, tile).outcome == Battle.Outcome.ATTACKER_WINS
+        and game.campaign_outcome == outcomes.ONGOING and game.victory_progress(1).rivals == 1,
+        "an opponent with a settlement and no hero stays in the campaign")
+
+    game = GameState.new(1, 42)
+    var relics := GameState.Artifacts
+    var army := game.selected_army(1)
+    army.heroes.append(GameState.Heroes.create(3, "Ranger", "Lysa"))
+    army.heroes[0].attack = 150
+    var sword_tile := Vector2i(8, 10)
+    var ring_tile := Vector2i(15, 13)
+    army.tile = sword_tile + Vector2i.LEFT
+    game._update_scouting(1)
+    check(game.attack_neutral(1, sword_tile).outcome == Battle.Outcome.ATTACKER_WINS
+        and game.collect_artifact(1, 1) and game.equip_artifact(1, 1, relics.SWORD, false),
+        "the first surface relic can be held in a backpack after defeating its guards")
+    army.tile = ring_tile + Vector2i.RIGHT
+    army.movement_spent = Vector2i(0, 1)
+    game._update_scouting(1)
+    check(game.attack_neutral(1, ring_tile).outcome == Battle.Outcome.ATTACKER_WINS
+        and game.collect_artifact(1, 3) and game.victory_progress(1).relics == 2
+        and game.victory_progress(2).relics == 0 and game.campaign_outcome == outcomes.ONGOING,
+        "two surface relics held by different heroes move only their faction toward Crown victory")
+    army.tile = Scenario.BURIAL_TILE
+    army.movement_spent = Vector2i(0, 1)
+    check(game.start_excavation(1, 1) and game.end_turn(1) and game.end_turn(2)
+        and game.campaign_outcome == outcomes.CROWN and game.winner == 1
+        and game.victory_progress(1).relics == 3 and game.victory_progress(1).rivals == 1,
+        "the buried relic ends the campaign on the turn it is recovered alongside both surface relics")
+    game.reset(1)
+    check(game.campaign_outcome == outcomes.ONGOING and game.winner == 0
+        and game.victory_progress(1) == {"relics": 0, "total_relics": 3, "rivals": 1},
+        "a new campaign clears victory and progress")
+
+    game = _field_battle_fixture(42, tile)
+    relics.receive(game.selected_army(1).heroes[0], relics.HELM)
+    relics.receive(game.selected_army(1).heroes[0], relics.SWORD)
+    relics.receive(game.selected_army(2).heroes[0], relics.RING)
+    game.factions[2].capital.owner = 1
+    game.attack_army(1, tile)
+    check(game.campaign_outcome == outcomes.STEEL_AND_CROWN and game.winner == 1,
+        "recovering the last relic from the last enemy hero earns both victory conditions")
+
+    game = GameState.new()
+    relics.receive(game.selected_army(1).heroes[0], relics.HELM)
+    relics.receive(game.selected_army(1).heroes[0], relics.SWORD)
+    game.artifact_bags[tile] = [relics.RING]
+    check(game.victory_progress(1).relics == 2 and game.move_direction(1, Vector2i.RIGHT)
+        and game.campaign_outcome == outcomes.CROWN,
+        "recovering the final relic from a loot bag awards Crown victory at arrival")
+
+func _test_campaign_victory_scene() -> void:
+    var instance = load("res://scenes/main.tscn").instantiate()
+    var tile := Vector2i(5, 4)
+    instance.state = _field_battle_fixture(42, tile)
+    instance.state.factions[2].capital.owner = 1
+    root.add_child(instance)
+    await process_frame
+    check(instance.victory_progress_label.text.contains("0 / 3")
+        and instance.victory_progress_label.text.contains("Rivals 1"),
+        "the map displays both progress counters")
+    instance._on_tile_pressed(Vector2i(4, 4))
+    instance._on_tile_pressed(tile)
+    instance.attack_button.pressed.emit()
+    await process_frame
+    check(instance.battle_report.visible and not instance.reward_panel.visible,
+        "the decisive battle report plays before the final campaign presentation")
+    instance.battle_report.done.pressed.emit()
+    check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text == "Victory of Steel"
+        and instance.reward_choices.get_child(1).text == "Human",
+        "the campaign ending shows the victory path and winning faction")
+    instance.reward_choices.get_child(3).pressed.emit()
+    check(not instance.reward_panel.visible and instance.board_and_controls.visible
+        and instance.state.campaign_outcome == GameState.CampaignOutcome.ONGOING,
+        "the final screen starts a clean campaign")
     instance.queue_free()
     await process_frame
 

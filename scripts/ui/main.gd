@@ -22,6 +22,7 @@ const DIRECTION_LABELS := ["NW", "N", "NE", "W", "Done", "E", "SW", "S", "SE"]
 var state = GameState.new()
 var player_label: Label
 var day_label: Label
+var victory_progress_label: Label
 var first_player_option: OptionButton
 var board: TerrainBoard
 var movement_label: Label
@@ -100,10 +101,16 @@ func _ready() -> void:
     player_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     player_label.add_theme_font_size_override("font_size", 24)
     box.add_child(player_label)
+    var campaign_status := HBoxContainer.new()
+    campaign_status.alignment = BoxContainer.ALIGNMENT_CENTER
+    campaign_status.add_theme_constant_override("separation", 10)
+    box.add_child(campaign_status)
     day_label = Label.new()
-    day_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    day_label.add_theme_font_size_override("font_size", 22)
-    box.add_child(day_label)
+    day_label.add_theme_font_size_override("font_size", 16)
+    campaign_status.add_child(day_label)
+    victory_progress_label = Label.new()
+    victory_progress_label.add_theme_font_size_override("font_size", 15)
+    campaign_status.add_child(victory_progress_label)
     movement_label = Label.new()
     movement_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     box.add_child(movement_label)
@@ -233,7 +240,7 @@ func _ready() -> void:
     split_panel.hide()
     battle_report = BattleReport.new()
     battle_report.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    battle_report.finished.connect(board_and_controls.show)
+    battle_report.finished.connect(_close_battle_report)
     layout.add_child(battle_report)
     battle_report.hide()
     recruitment_panel = RecruitmentPanel.new()
@@ -628,7 +635,8 @@ func _end_turn() -> void:
     if handoff.visible or battle_report.visible or reward_panel.visible or excavation_panel.visible \
             or artifact_panel.visible:
         return
-    state.end_turn(state.player)
+    if not state.end_turn(state.player):
+        return
     board_and_controls.hide()
     _clear_selection()
     handoff_label.text = "Pass to %s · Day %d" % [state.factions[state.player].civilization, state.day]
@@ -646,6 +654,43 @@ func _accept_handoff() -> void:
         GameState.ExcavationResult.RECOVERED:
             hint = "Crown Relic recovered."
     _refresh(hint)
+    board_and_controls.show()
+
+func _close_battle_report() -> void:
+    board_and_controls.show()
+    _show_finished_campaign()
+
+func _show_finished_campaign() -> void:
+    if handoff.visible or battle_report.visible or state.campaign_outcome == GameState.CampaignOutcome.ONGOING:
+        return
+    var heading := ""
+    var narrative := ""
+    match state.campaign_outcome:
+        GameState.CampaignOutcome.STEEL:
+            heading = "Victory of Steel"
+            narrative = "Every rival kingdom has fallen. You have earned the throne."
+        GameState.CampaignOutcome.CROWN, GameState.CampaignOutcome.STEEL_AND_CROWN:
+            heading = "Victory of the Crown"
+            if state.campaign_outcome == GameState.CampaignOutcome.STEEL_AND_CROWN:
+                heading = "Victory of the Crown and Steel"
+            narrative = "Ancient monuments awaken. The Last Crown has awakened beneath your banner. The Age of Warlords is over."
+    _show_reward(heading)
+    if state.winner != 0:
+        var victor := Label.new()
+        victor.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        victor.text = state.factions[state.winner].civilization
+        reward_choices.add_child(victor)
+    var story := Label.new()
+    story.custom_minimum_size.x = 300
+    story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    story.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    story.text = narrative
+    reward_choices.add_child(story)
+    _add_reward_choice("New Campaign", _restart_campaign)
+
+func _restart_campaign() -> void:
+    reward_panel.hide()
+    _reset()
     board_and_controls.show()
 
 func _reset() -> void:
@@ -771,6 +816,12 @@ func _refresh(hint: String = "") -> void:
     var army: Dictionary = state.selected_army(state.player)
     player_label.text = "Player %d · %s" % [state.player, faction.civilization]
     day_label.text = "Day %d" % state.day
+    var progress: Dictionary = state.victory_progress(state.player)
+    victory_progress_label.text = "Crown Relics %d / %d · Rivals %d" % [
+        progress.relics, progress.total_relics, progress.rivals,
+    ]
+    if state.campaign_outcome != GameState.CampaignOutcome.ONGOING:
+        _show_finished_campaign.call_deferred()
     movement_label.text = "No field armies"
     if not army.is_empty():
         movement_label.text = "%s / %d MP" % [
