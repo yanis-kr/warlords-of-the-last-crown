@@ -50,6 +50,8 @@ func _run_tests() -> void:
     _test_field_battle()
     _test_battle_rewards()
     _test_level_ups()
+    _test_class_milestones()
+    _test_grand_guardian()
     _test_first_capture_experience()
     _test_capital_capture()
     _test_recruitment_and_production()
@@ -1483,6 +1485,96 @@ func _test_level_ups() -> void:
             break
     check(hero.level == 20 and hero.level_options.is_empty() and hero.experience == 25600,
         "excess XP never generates choices beyond level 20")
+
+func _test_class_milestones() -> void:
+    var game := GameState.new(1, 42)
+    var army := game.selected_army(1)
+    var warlord: Dictionary = army.heroes[0]
+    var warden := GameState.Heroes.create(3, "Warden", "Iona")
+    warden.level = 10
+    warlord.level = 4
+    check(game.leadership(army) == 60, "level four has no warlord leadership bonus")
+    warlord.level = 5
+    check(game.leadership(army) == 69, "Captain adds 15% leadership at level five")
+    warlord.level = 20
+    army.heroes.append(warden)
+    check(game.leadership(army) == 156, "Warlord percentages combine additively and stack with Sentinel leadership")
+    var attacker := {"troops": {"spearmen": 20}, "heroes": [warlord]}
+    var defender := {"troops": {"spearmen": 20}, "heroes": [warden]}
+    var field := Battle.resolve(attacker, defender, 42)
+    var siege := Battle.resolve(attacker, defender, 42, 0, true)
+    check(is_equal_approx(field.rounds[0].attacker_raw / field.rounds[0].attacker_multiplier, 35.0)
+        and is_equal_approx(siege.rounds[0].attacker_raw / siege.rounds[0].attacker_multiplier, 40.0),
+        "General and Field Marshal improve troop attack without increasing personal attack")
+    warden.level = 15
+    siege = Battle.resolve(attacker, defender, 42, 0, true)
+    var opening: Dictionary = siege.rounds[0]
+    check(is_equal_approx(opening.defender_loss.hp, opening.attacker_raw / 1.62)
+        and is_equal_approx(opening.attacker_loss.hp, opening.defender_raw / 1.4),
+        "Protector improves the defending troops inside an unwalled settlement")
+    var wardens := {"troops": {"spearmen": 2}, "heroes": [warden, warden.duplicate(true)]}
+    check(is_equal_approx(Battle._bonus(Battle._combatants(wardens), "defense_bonus", "siege_defense"), 0.55),
+        "stacking identical abilities keeps the highest effective combat bonus")
+
+    var ranger := GameState.Heroes.create(4, "Ranger", "Lysa")
+    army.heroes = [ranger]
+    var start: Vector2i = army.tile
+    var forest := start + Vector2i.LEFT
+    var swamp := start + Vector2i.UP
+    var water := start + Vector2i.DOWN
+    game.terrain[forest] = Terrain.FOREST
+    game.terrain[swamp] = Terrain.SWAMP
+    game.terrain[water] = Terrain.WATER
+    game._update_scouting(1)
+    ranger.level = 5
+    check(game.direction_cost(1, Vector2i.LEFT) == 4
+        and game.reachable_tiles(1)[forest] == 4 and game.preview_route(1, forest).path == [forest],
+        "Pathfinder applies the same forest cost to the dial, reachable tiles and route planning")
+    check(game.follow_route(1, forest) == forest and army.movement_spent == Vector2i(1, 9),
+        "following the forest route charges the reduced fixed-point cost")
+    army.tile = start
+    check(game.direction_cost(1, Vector2i.UP) == 12, "Pathfinder still pays the swamp penalty")
+    ranger.level = 10
+    game._update_scouting(1)
+    check(GameState.Heroes.highest(army.heroes, "scouting") == 6
+        and Movement.army_allowance(army) == 40, "Explorer adds two scouting and one movement")
+    ranger.level = 15
+    check(game.direction_cost(1, Vector2i.UP) == 4 and game.direction_cost(1, Vector2i.DOWN) == 0,
+        "Trailblazer removes the swamp penalty and still cannot enter water")
+    ranger.level = 20
+    check(Movement.army_allowance(army) == 52 and not game.can_excavate(1),
+        "Master of the Wild adds three more movement points without changing spent movement or excavation rules")
+
+func _test_grand_guardian() -> void:
+    var tile := Vector2i(5, 4)
+    var game := _field_battle_fixture(42, tile)
+    var attacker := game.selected_army(1)
+    var defender := game.selected_army(2)
+    attacker.heroes[0].class = "Warden"
+    attacker.heroes[0].level = 20
+    attacker.troops = {"spearmen": 16, "archers": 16}
+    defender.troops = {"spearmen": 14, "archers": 8}
+    var expected := Battle.resolve(attacker, defender, 42)
+    var lost := 0
+    for troop: String in attacker.troops:
+        lost += attacker.troops[troop] - expected.attacker.troops.get(troop, 0)
+    var actual := game.attack_army(1, tile)
+    var saved := 0
+    for troop: String in actual.get("saved_troops", {}):
+        var count: int = actual.saved_troops[troop]
+        saved += count
+        check(game.selected_army(1).troops[troop] == expected.attacker.troops.get(troop, 0) + count,
+            "saved soldiers return to the victorious army")
+    @warning_ignore("integer_division")
+    check(lost >= 5 and actual.outcome == Battle.Outcome.ATTACKER_WINS and saved == lost / 5
+        and actual.rounds == expected.rounds,
+        "Grand Guardian saves one ordinary troop per five losses after the original battle rounds")
+    check(Battle.save_casualties({"troops": {"spearmen": 4, "archers": 1}}, {"troops": {}, "heroes": []}).is_empty(),
+        "a fallen Warden cannot save troops for a surviving garrison")
+    var victor := {"troops": {}, "heroes": [GameState.Heroes.create(4, "Warden", "Iona")]}
+    victor.heroes[0].level = 20
+    check(Battle.save_casualties({"troops": {"spearmen": 4, "archers": 6}}, victor) == {"archers": 2},
+        "saves are deterministic across troop types and never recreate heroes")
 
 func _test_first_capture_experience() -> void:
     var game := GameState.new(1, 42)

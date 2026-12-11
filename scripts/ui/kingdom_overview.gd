@@ -11,6 +11,7 @@ const Movement = preload("res://scripts/core/movement.gd")
 const Economy = preload("res://scripts/core/economy.gd")
 const Production = preload("res://scripts/core/production.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
+const Heroes = preload("res://scripts/core/heroes.gd")
 
 enum Tab { RECRUITMENT, SETTLEMENTS, HEROES }
 
@@ -173,6 +174,8 @@ func _show_heroes(armies: Dictionary) -> void:
             lines.append("%s · %s · Level %d · Hero %d · %d XP" % [
                 hero.name, hero.class, hero.level, hero.id, hero.get("experience", 0),
             ])
+            for milestone: Dictionary in Heroes.unlocked_milestones(hero):
+                lines.append("  %s · %s" % [milestone.title, milestone.description])
             for artifact_id: String in hero.get("equipment", {}).values():
                 lines.append("  Equipped: %s" % Artifacts.ITEMS[artifact_id].name)
             for artifact_id: String in hero.get("backpack", []):

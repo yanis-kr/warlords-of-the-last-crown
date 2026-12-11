@@ -24,7 +24,7 @@ const HERO_DEFENSE := 10
 const HERO_HP := Heroes.BASE_HP
 
 static func resolve(attacker: Dictionary, defender: Dictionary, battle_seed: int,
-        wall_defense := 0) -> Dictionary:
+        wall_defense := 0, at_settlement := false) -> Dictionary:
     if not _supported(attacker) or not _supported(defender):
         return {}
     var rng := RandomNumberGenerator.new()
@@ -35,10 +35,10 @@ static func resolve(attacker: Dictionary, defender: Dictionary, battle_seed: int
     while not attacking.is_empty() and not defending.is_empty():
         var attacker_multiplier := rng.randf_range(0.8, 1.2)
         var defender_multiplier := rng.randf_range(0.8, 1.2)
-        var attack_raw := _attack(attacking) * attacker_multiplier
+        var attack_raw := _attack(attacking, at_settlement) * attacker_multiplier
         var defense_raw := _attack(defending) * defender_multiplier
         var attacker_loss := _damage(attacking, defense_raw, 0)
-        var defender_loss := _damage(defending, attack_raw, wall_defense)
+        var defender_loss := _damage(defending, attack_raw, wall_defense, at_settlement)
         rounds.append({
             "attacker_raw": attack_raw,
             "defender_raw": defense_raw,
@@ -63,11 +63,11 @@ static func resolve(attacker: Dictionary, defender: Dictionary, battle_seed: int
 static func _force_counts(army: Dictionary) -> Dictionary:
     return {"troops": army.troops.duplicate(), "heroes": army.heroes.size()}
 
-static func estimate(attacker: Dictionary, defender: Dictionary, wall_defense := 0) -> String:
+static func estimate(attacker: Dictionary, defender: Dictionary, wall_defense := 0, at_settlement := false) -> String:
     if not _supported(attacker) or not _supported(defender):
         return ""
-    var attacking := _power(_combatants(attacker), 0)
-    var defending := _power(_combatants(defender), wall_defense)
+    var attacking := _power(_combatants(attacker), 0, at_settlement, false)
+    var defending := _power(_combatants(defender), wall_defense, false, at_settlement)
     if defending == 0.0:
         return "Undefended"
     if attacking >= defending * 1.25:
@@ -76,12 +76,12 @@ static func estimate(attacker: Dictionary, defender: Dictionary, wall_defense :=
         return "Risky"
     return "Even"
 
-static func _power(units: Array[Dictionary], wall_defense: int) -> float:
-    var bonus := _bonus(units, "defense_bonus")
+static func _power(units: Array[Dictionary], wall_defense: int, siege_attack: bool, siege_defense: bool) -> float:
+    var bonus := _bonus(units, "defense_bonus", "siege_defense" if siege_defense else "")
     var durability := 0.0
     for unit: Dictionary in units:
         durability += unit.hp * _durability_factor(unit, bonus, wall_defense)
-    return _attack(units) * sqrt(durability)
+    return _attack(units, siege_attack) * sqrt(durability)
 
 static func _supported(army: Dictionary) -> bool:
     for troop: String in army.troops:
@@ -125,7 +125,7 @@ static func _weaker_hero(first: Dictionary, second: Dictionary) -> bool:
         return first_attack < second_attack
     return first.id < second.id
 
-static func _attack(units: Array[Dictionary]) -> float:
+static func _attack(units: Array[Dictionary], siege := false) -> float:
     var ordinary := 0
     var personal := 0
     for unit: Dictionary in units:
@@ -133,18 +133,21 @@ static func _attack(units: Array[Dictionary]) -> float:
             personal += unit.attack
         else:
             ordinary += unit.attack
-    return ordinary * (1.0 + _bonus(units, "attack_bonus")) + personal
+    return ordinary * (1.0 + _bonus(units, "attack_bonus", "siege_attack" if siege else "")) + personal
 
-static func _bonus(units: Array[Dictionary], stat: String) -> float:
+static func _bonus(units: Array[Dictionary], stat: String, siege_stat := "") -> float:
     var highest := 0.0
     for unit: Dictionary in units:
         if unit.has("hero"):
             var bonus: float = COMMANDERS[unit.hero.class][stat] + unit.hero.get(stat, 0.0)
-            highest = maxf(highest, bonus + Artifacts.bonus(unit.hero, stat))
+            bonus += Artifacts.bonus(unit.hero, stat) + Heroes.milestone_bonus(unit.hero, stat)
+            if not siege_stat.is_empty():
+                bonus += Heroes.milestone_bonus(unit.hero, siege_stat)
+            highest = maxf(highest, bonus)
     return highest
 
-static func _damage(units: Array[Dictionary], raw: float, wall_defense: int) -> Dictionary:
-    var defense_bonus := _bonus(units, "defense_bonus")
+static func _damage(units: Array[Dictionary], raw: float, wall_defense: int, in_settlement := false) -> Dictionary:
+    var defense_bonus := _bonus(units, "defense_bonus", "siege_defense" if in_settlement else "")
     var loss := {"hp": 0.0, "troops": {}, "hero_ids": []}
     while raw > 0.0 and not units.is_empty():
         var unit: Dictionary = units.front()
@@ -176,3 +179,21 @@ static func _survivors(units: Array[Dictionary]) -> Dictionary:
         else:
             result.troops[unit.troop] = result.troops.get(unit.troop, 0) + 1
     return result
+
+static func save_casualties(original: Dictionary, survivors: Dictionary) -> Dictionary:
+    if not survivors.heroes.any(func(hero: Dictionary) -> bool:
+            return Heroes.milestone_bonus(hero, "casualty_recovery") > 0):
+        return {}
+    var saved := {}
+    var losses := 0
+    for troop: String in TROOPS:
+        var remaining: int = survivors.troops.get(troop, 0)
+        var lost: int = original.troops.get(troop, 0) - remaining
+        # Every fifth casualty in the existing troop order is saved.
+        @warning_ignore("integer_division")
+        var count := (losses + lost) / 5 - losses / 5
+        losses += lost
+        if count > 0:
+            saved[troop] = count
+            survivors.troops[troop] = remaining + count
+    return saved

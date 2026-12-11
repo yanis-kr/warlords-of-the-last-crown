@@ -82,11 +82,26 @@ static func can_fly(army: Dictionary) -> bool:
 static func is_ground_passable(terrain: Dictionary, tile: Vector2i) -> bool:
     return _ground_cost(terrain, tile) > 0
 
-static func step_cost(terrain: Dictionary, from: Vector2i, to: Vector2i, flies := false) -> int:
+static func terrain_relief(heroes: Array) -> int:
+    var relief := 0
+    for hero: Dictionary in heroes:
+        if Heroes.milestone_bonus(hero, "forest_travel") > 0:
+            relief |= 1 << Terrain.FOREST
+        if Heroes.milestone_bonus(hero, "rough_travel") > 0:
+            relief |= (1 << Terrain.HILLS) | (1 << Terrain.SWAMP) | (1 << Terrain.SNOW)
+    return relief
+
+static func army_step_cost(terrain: Dictionary, from: Vector2i, to: Vector2i, army: Dictionary) -> int:
+    return step_cost(terrain, from, to, can_fly(army.troops), terrain_relief(army.heroes))
+
+static func step_cost(terrain: Dictionary, from: Vector2i, to: Vector2i, flies := false, relief := 0) -> int:
     var offset := to - from
     if not terrain.has(from) or not terrain.has(to) or not offset in DIRECTIONS:
         return 0
-    var cost := UNITS_PER_POINT if flies else _ground_cost(terrain, to)
+    var kind: int = terrain[to]
+    var cost: int = GROUND_COSTS[kind]
+    if flies or (cost > UNITS_PER_POINT and relief & (1 << kind)):
+        cost = UNITS_PER_POINT
     if offset.x == 0 or offset.y == 0:
         return cost
     if not flies and _ground_cost(terrain, from + Vector2i(offset.x, 0)) == 0 \
@@ -95,17 +110,17 @@ static func step_cost(terrain: Dictionary, from: Vector2i, to: Vector2i, flies :
     return (cost * 3) >> 1
 
 static func reachable(terrain: Dictionary, start: Vector2i, budget: int,
-        access: Dictionary, flies := false) -> Dictionary:
-    var cheapest: Dictionary = _search(terrain, start, budget, access, start, flies).costs
+        access: Dictionary, flies := false, relief := 0) -> Dictionary:
+    var cheapest: Dictionary = _search(terrain, start, budget, access, start, flies, relief).costs
     cheapest.erase(start)
     return cheapest
 
 static func route(terrain: Dictionary, start: Vector2i, goal: Vector2i,
-        access: Dictionary, flies := false) -> Array[Vector2i]:
+        access: Dictionary, flies := false, relief := 0) -> Array[Vector2i]:
     if goal == start or not terrain.has(goal) or access.get(goal) == TileAccess.BLOCKED:
         return []
     var parents: Dictionary = _search(terrain, start, terrain.size() * MAX_STEP_COST,
-        access, goal, flies).parents
+        access, goal, flies, relief).parents
     if not parents.has(goal):
         return []
     var path: Array[Vector2i] = []
@@ -117,7 +132,7 @@ static func route(terrain: Dictionary, start: Vector2i, goal: Vector2i,
     return path
 
 static func _search(terrain: Dictionary, start: Vector2i, budget: int,
-        access: Dictionary, goal: Vector2i, flies: bool) -> Dictionary:
+        access: Dictionary, goal: Vector2i, flies: bool, relief: int) -> Dictionary:
     # Integer costs let the search visit its frontier in increasing cost order.
     var frontier := {0: [start]}
     var cheapest := {start: 0}
@@ -134,7 +149,7 @@ static func _search(terrain: Dictionary, start: Vector2i, budget: int,
                 var next := tile + direction
                 if access.get(next) == TileAccess.BLOCKED:
                     continue
-                var step := step_cost(terrain, tile, next, flies)
+                var step := step_cost(terrain, tile, next, flies, relief)
                 var total := spent + step
                 if step == 0 or total > budget or total >= cheapest.get(next, budget + 1):
                     continue
