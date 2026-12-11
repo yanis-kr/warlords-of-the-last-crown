@@ -9,6 +9,13 @@ const TERRAIN_ATLAS = preload("res://assets/terrain/painterly-v2.png")
 const ATLAS_CELL := 64
 const CARDINAL_DIRECTIONS := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const BRIDGE_AXES := [Vector2i.RIGHT, Vector2i.DOWN]
+enum Marker { ARMY, CAPITAL, CHEST, OBELISK }
+
+const MARKER_ATLAS = preload("res://assets/map-markers/extra-small.webp")
+const MARKER_REGIONS := [
+    Rect2(0, 0, 64, 64), Rect2(64, 0, 64, 64),
+    Rect2(0, 64, 64, 64), Rect2(64, 64, 64, 64),
+]
 const FACTION_COLORS := [Color("a2ceff"), Color("ffab85")]
 const FOCUS_SPAN := 11.0
 const NO_FOCUS := Vector2i(-1, -1)
@@ -156,10 +163,17 @@ func _draw_locations(origin: Vector2, cell_size: float) -> void:
         if visibility == Visibility.UNEXPLORED:
             continue
         var center := _tile_center(tile, origin, cell_size)
+        var location: Dictionary = state.locations[tile]
+        var dimmed := visibility == Visibility.EXPLORED
+        if location.get("fragment", false):
+            _draw_marker(Marker.OBELISK, center, cell_size * 0.80,
+                dimmed or state.has_fragment(state.player, tile))
+            continue
+        if location.has("chest") and not location.guarded:
+            _draw_marker(Marker.CHEST, center, cell_size * 0.80, dimmed)
+            continue
         var radius := cell_size * 0.22
-        var color := Color("dd895e") if state.locations[tile].guarded else Color("edca73")
-        if state.locations[tile].get("fragment", false):
-            color = Color("869c9c") if state.has_fragment(state.player, tile) else Color("88e5e4")
+        var color := Color("dd895e") if location.guarded else Color("edca73")
         if state.locations[tile].has("improvement"):
             color = Color("a4e984")
         if state.locations[tile].has("artifact"):
@@ -183,6 +197,12 @@ func _draw_movement_boundary(origin: Vector2, cell_size: float) -> void:
             draw_line(edge - span, edge + span, Color("151e26cc"), 3.0, true)
             draw_line(edge - span, edge + span, Color("ead397"), 1.5, true)
 
+func _draw_marker(marker: Marker, center: Vector2, size_px: float, dimmed: bool = false) -> void:
+    var extent := Vector2.ONE * size_px
+    var tint := Color("828a92") if dimmed else Color.WHITE
+    draw_texture_rect_region(MARKER_ATLAS, Rect2(center - extent / 2.0, extent),
+        MARKER_REGIONS[marker], tint)
+
 func _draw_route(origin: Vector2, cell_size: float) -> void:
     var color := Color("fff4c2")
     var start: Vector2i = state.selected_army(state.player).tile
@@ -205,28 +225,24 @@ func _draw_faction(faction: Dictionary, color: Color, origin: Vector2, cell_size
     var capital_visibility: int = state.tile_visibility(state.player, faction.capital.tile)
     if capital_visibility != Visibility.UNEXPLORED:
         var capital := _tile_center(faction.capital.tile, origin, cell_size)
+        var half_square := Vector2.ONE * cell_size * 0.38
         var owner_color: Color = FACTION_COLORS[faction.capital.owner - 1]
         var outline := owner_color.darkened(0.5) if capital_visibility == Visibility.EXPLORED else owner_color
-        _draw_keep(capital, cell_size, outline)
+        draw_rect(Rect2(capital - half_square, half_square * 2.0), Color("25313bc0"))
+        _draw_marker(Marker.CAPITAL, capital, cell_size * 0.76, capital_visibility == Visibility.EXPLORED)
+        draw_rect(Rect2(capital - half_square, half_square * 2.0), outline, false, 2.0)
     var active: Dictionary = state.selected_army(state.player)
     for army: Dictionary in faction.armies.values():
         if state.tile_visibility(state.player, army.tile) != Visibility.VISIBLE:
             continue
         var marker := _tile_center(army.tile, origin, cell_size)
-        draw_circle(marker, cell_size * 0.43, Color("25313b"))
-        draw_circle(marker, cell_size * 0.28, color)
+        var badge := marker
+        var radius := cell_size * 0.37
+        if army.tile == faction.capital.tile:
+            badge += Vector2(-0.18, 0.18) * cell_size
+            radius = cell_size * 0.26
+        draw_circle(badge, radius, Color("25313b"), true, -1, true)
+        draw_arc(badge, radius, 0, TAU, 24, color, 1.5, true)
+        _draw_marker(Marker.ARMY, badge, radius * 2.0)
         if selected and army == active:
             draw_arc(marker, cell_size * 0.42, 0, TAU, 24, Color("fff4c2"), 2.0, true)
-
-func _draw_keep(center: Vector2, cell_size: float, color: Color) -> void:
-    var wall := PackedVector2Array([
-        Vector2(-0.36, 0.28), Vector2(-0.36, -0.25), Vector2(-0.23, -0.25),
-        Vector2(-0.23, -0.10), Vector2(-0.10, -0.10), Vector2(-0.10, -0.34),
-        Vector2(0.10, -0.34), Vector2(0.10, -0.10), Vector2(0.23, -0.10),
-        Vector2(0.23, -0.25), Vector2(0.36, -0.25), Vector2(0.36, 0.28),
-    ])
-    for index in wall.size():
-        wall[index] = center + wall[index] * cell_size
-    draw_colored_polygon(wall, Color("26313c"))
-    wall.append(wall[0])
-    draw_polyline(wall, color, 1.5, true)
