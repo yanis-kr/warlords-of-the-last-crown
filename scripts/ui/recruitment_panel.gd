@@ -19,7 +19,7 @@ var to_garrison: Button
 func _ready() -> void:
     var box := VBoxContainer.new()
     box.custom_minimum_size.x = 320
-    box.add_theme_constant_override("separation", 8)
+    box.add_theme_constant_override("separation", 5)
     add_child(box)
     troop_option = OptionButton.new()
     troop_option.custom_minimum_size.y = 44
@@ -62,7 +62,7 @@ func open(game_state, recruitment_tile: Vector2i, site_name := "") -> void:
         troop_option.set_item_metadata(troop_option.item_count - 1, troop)
     quantity.set_value_no_signal(1)
     maximum.set_pressed_no_signal(false)
-    feedback.text = " "
+    feedback.hide()
     _refresh()
     show()
 
@@ -143,4 +143,5 @@ func _buy(into_army: bool) -> void:
         feedback.text = "%d troops recruited." % count
     else:
         feedback.text = "Recruitment unavailable."
+    feedback.show()
     _refresh()
