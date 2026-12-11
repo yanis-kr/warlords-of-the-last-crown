@@ -3389,7 +3389,7 @@ func _test_tutorial_menu() -> void:
     check(instance.state.player == 1 and instance.state.day == 2 and not instance.handoff.visible
         and instance.move_hint.text.contains("Income"),
         "End Turn reports income and advances past the passive rival without a handoff")
-    instance._save_campaign(false)
+    instance._save_campaign(false, func(_message: String) -> void: pass)
     instance._start_tutorial()
     instance._leave_tutorial()
     check(FileAccess.get_file_as_bytes(path) == saved

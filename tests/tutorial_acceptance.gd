@@ -64,8 +64,17 @@ static func run(check: Callable) -> void:
         and _take_guarded_relic(game, Map.SWORD_SITE)
         and game.move_hero(1, Vector2i(14, 14))
         and _take_guarded_relic(game, Map.RING_SITE)
-        and game.campaign_outcome == Game.CampaignOutcome.CROWN,
-        "the Warlord's two relics and the Ranger's buried relic produce the documented Crown victory")
+        and game.victory_progress(1).relics == 3 and game.campaign_outcome == Game.CampaignOutcome.ONGOING,
+        "collecting the tutorial relics across both heroes keeps the Crown route open")
+    _next_day(game)
+    check.call(game.move_hero(1, Map.BURIAL_TILE + Vector2i.DOWN)
+        and game.merge_with_army(1, ranger_army_id)
+        and game.exchange_artifact(1, hero_id, 1, Map.BURIED_RELIC)
+        and game.can_forge_crown(1, 1, Map.BURIED_RELIC),
+        "the Warlord can join the Ranger at the forge and receive the buried relic")
+    check.call(game.forge_crown(1, 1, Map.BURIED_RELIC)
+        and game.campaign_outcome == Game.CampaignOutcome.CROWN and game.winner == 1,
+        "the assembled tutorial relics win Crown after explicit forging")
 
     steel.select_army(1, 1)
     check.call(steel.move_hero(1, Map.CAPITAL)
