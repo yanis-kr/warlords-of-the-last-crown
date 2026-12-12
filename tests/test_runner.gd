@@ -117,6 +117,7 @@ func _run_tests() -> void:
     await _test_campaign_draw_scene()
     await _test_save_resume_scene()
     await _test_small_start_scene()
+    await _test_standard_start_scene()
     await _test_computer_handoff_scene()
     await _test_consecutive_computer_turns()
     await _test_improvement_scene()
@@ -2654,6 +2655,61 @@ func _test_small_start_scene() -> void:
     check(instance.state.scenario_id == GameState.EXTRA_SMALL and instance.board.state.map_size == Vector2i(24, 24),
         "campaign menu switches back to Extra Small")
     instance.free()
+
+func _test_standard_start_scene() -> void:
+    var instance = _new_main_scene()
+    root.add_child(instance)
+    await process_frame
+    instance.reward_choices.find_child("NewStandardCampaign", false, false).pressed.emit()
+    var setup = instance.campaign_setup
+    check(setup.visible and setup.colors.size() == 4 and not instance.board.is_visible_in_tree(),
+        "the startup Standard setup shows four private faction rows")
+    var before: Dictionary = instance.state.snapshot()
+    setup.starter.select(2)
+    setup._start()
+    check(setup.feedback.visible and setup.feedback.text.contains("starting faction")
+        and instance.state.snapshot() == before, "Standard rejects an AI starting seat without replacing the campaign")
+    setup.controllers[2].select(0)
+    setup.colors[2].select(setup.colors[0].selected)
+    setup._start()
+    check(setup.feedback.text.contains("different color") and instance.state.snapshot() == before,
+        "Standard reports a duplicate color without replacing the campaign")
+    setup.colors[2].select(2)
+    setup.civilizations[2].select(0)
+    setup.controllers[3].select(3)
+    setup._start()
+    check(not setup.visible and instance.board.is_visible_in_tree() and instance.state.scenario_id == GameState.STANDARD
+        and instance.state.player == 3 and instance.player_label.text.contains("Green Human")
+        and instance.state.faction_label(1) == "Blue Human" and instance.board.is_centered(),
+        "Standard starts from the chosen same-civilization human seat with a centered regional map")
+    instance._end_turn()
+    check(instance.state.player == 4 and instance.state.is_computer_turn()
+        and not instance.board.is_visible_in_tree() and not instance.ready_button.visible,
+        "the selected Hard AI seat plays behind the private handoff")
+    for frame in range(6):
+        await process_frame
+    check(instance.state.player == 1 and instance.handoff.visible and instance.ready_button.visible
+        and not instance.board.is_visible_in_tree(), "Standard hands off from Hard AI to the next human faction")
+    instance._save_at_handoff()
+    var save_path: String = instance.campaign_path
+    var saved := CampaignSave.read(save_path)
+    check(saved.error == OK and saved.awaiting_handoff and saved.state.first_player() == 3
+        and saved.state.ai_difficulty(4) == GameState.AiDifficulty.HARD
+        and saved.state.faction_label(3) == "Green Human", "Standard persists the chosen setup and hidden handoff")
+    instance.free()
+
+    instance = _new_main_scene()
+    instance.campaign_path = save_path
+    root.add_child(instance)
+    await process_frame
+    instance.reward_choices.find_child("ResumeCampaign", false, false).pressed.emit()
+    check(instance.handoff.visible and not instance.board.is_visible_in_tree()
+        and instance.handoff_label.text.contains("Blue Human"), "Standard resumes with the next faction's map hidden")
+    instance.ready_button.pressed.emit()
+    check(instance.board.is_visible_in_tree() and instance.board.is_centered() and instance.state.player == 1,
+        "the resumed human sees their Standard region only after Ready")
+    instance.free()
+    DirAccess.remove_absolute(save_path)
 
 func _test_computer_opponent() -> void:
     var human_game := GameState.new()

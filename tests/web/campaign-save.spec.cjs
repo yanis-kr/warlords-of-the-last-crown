@@ -59,10 +59,10 @@ function handoffHeading(page) {
   return screenColumns(page, { x: 306, y: 158, width: 232, height: 30 });
 }
 
-async function screenColumns(page, clip) {
+async function screenColumns(page, clip, threshold = 135) {
   // Sample the visible Godot caption without depending on identical font antialiasing.
   const png = await page.screenshot({ clip, scale: 'css' });
-  return page.evaluate(async encoded => {
+  return page.evaluate(async ({ encoded, threshold }) => {
     const image = new Image();
     image.src = 'data:image/png;base64,' + encoded;
     await image.decode();
@@ -74,18 +74,18 @@ async function screenColumns(page, clip) {
     const rgba = pixels.getImageData(0, 0, image.width, image.height).data;
     const columns = Array(image.width).fill(0);
     for (let i = 0; i < rgba.length; i += 4) {
-      if (rgba[i] > 135) columns[(i / 4) % image.width]++;
+      if (rgba[i] > threshold) columns[(i / 4) % image.width]++;
     }
     return columns;
-  }, png.toString('base64'));
+  }, { encoded: png.toString('base64'), threshold });
 }
 
 function captionDifference(first, second) {
   return first.reduce((total, value, i) => total + Math.abs(value - second[i]), 0);
 }
 
-async function screenText(page, clip) {
-  const columns = await screenColumns(page, clip);
+async function screenText(page, clip, threshold = 135) {
+  const columns = await screenColumns(page, clip, threshold);
   return columns.reduce((total, count) => total + count, 0);
 }
 
@@ -107,9 +107,9 @@ async function readHandoffHeading(page) {
 test('browser-confirmed saves survive immediate reload and keep the handoff private', async ({ page, request }) => {
   await request.get('/deploy');
   const frame = await openGame(page);
-  const newCampaign = { x: 325, y: 161, width: 196, height: 22 };
+  const newCampaign = { x: 325, y: 139, width: 196, height: 22 };
   await expect.poll(() => screenText(page, newCampaign)).toBeGreaterThan(160);
-  await page.mouse.click(423, 172);
+  await page.mouse.click(423, 150);
   await endTurn(page);
   const orcHandoff = await readHandoffHeading(page);
   await page.mouse.click(470, 222);
@@ -149,9 +149,9 @@ test.describe('tutorial opening in landscape', () => {
     await request.get('/deploy');
     await openGame(page);
 
-    const startButton = { x: 352, y: 287, width: 140, height: 22 };
+    const startButton = { x: 352, y: 308, width: 140, height: 22 };
     await expect.poll(() => screenText(page, startButton), { timeout: 15000 }).toBeGreaterThan(120);
-    await page.touchscreen.tap(422, 298);
+    await page.touchscreen.tap(422, 319);
 
     // The exported Godot canvas exposes the lesson visually.
     const lesson = { x: 12, y: 22, width: 440, height: 18 };
@@ -170,5 +170,53 @@ test.describe('tutorial opening in landscape', () => {
     const attackButton = { x: 648, y: 295, width: 155, height: 18 };
     await expect.poll(() => screenText(page, attackButton)).toBeGreaterThan(180);
     await expect.poll(async () => captionDifference(await screenColumns(page, lesson), approach)).toBeGreaterThan(120);
+  });
+});
+
+test.describe('Standard setup in landscape', () => {
+  test.use({ hasTouch: true });
+
+  test('chooses mixed factions and resumes the concealed handoff', async ({ page, request }) => {
+    await request.get('/deploy');
+    const frame = await openGame(page);
+    const menuEntry = { x: 334, y: 266, width: 176, height: 22 };
+    await expect.poll(() => screenText(page, menuEntry)).toBeGreaterThan(150);
+    await page.touchscreen.tap(423, 278);
+    const setupHeading = { x: 324, y: 15, width: 200, height: 24 };
+    await expect.poll(() => screenText(page, setupHeading)).toBeGreaterThan(200);
+
+    // Faction 3 starts as a second Human civilization, and faction 4 uses Hard.
+    await page.touchscreen.tap(412, 65);
+    await page.touchscreen.tap(172, 171);
+    await page.touchscreen.tap(648, 228);
+    await page.touchscreen.tap(640, 269);
+    await page.touchscreen.tap(400, 228);
+    await page.touchscreen.tap(370, 268);
+    const fourthController = { x: 583, y: 263, width: 110, height: 22 };
+    const normal = await screenColumns(page, fourthController);
+    await page.touchscreen.tap(650, 275);
+    await page.touchscreen.tap(635, 368);
+    await expect.poll(async () =>
+      captionDifference(await screenColumns(page, fourthController), normal)).toBeGreaterThan(24);
+    await page.touchscreen.tap(620, 328);
+
+    const faction = { x: 580, y: 72, width: 240, height: 31 };
+    const terrain = { x: 203, y: 185, width: 90, height: 50 };
+    await expect.poll(() => screenText(page, faction)).toBeGreaterThan(240);
+    const firstHuman = await screenColumns(page, faction);
+    await expect.poll(() => screenText(page, terrain, 80)).toBeGreaterThan(230);
+    await page.touchscreen.tap(700, 213);
+    const handoff = await readHandoffHeading(page);
+    await expect.poll(() => screenText(page, terrain, 80)).toBeLessThan(20);
+    await page.touchscreen.tap(470, 222);
+    await expect(frame.locator('html')).toHaveAttribute('data-campaign-save', 'confirmed');
+    await reloadSavedHandoff(page, handoff);
+    await expect.poll(() => screenText(page, terrain, 80)).toBeLessThan(20);
+    await page.touchscreen.tap(356, 222);
+
+    await expect.poll(() => screenText(page, faction)).toBeGreaterThan(240);
+    await expect.poll(async () =>
+      captionDifference(await screenColumns(page, faction), firstHuman)).toBeGreaterThan(80);
+    await expect.poll(() => screenText(page, terrain, 80)).toBeGreaterThan(230);
   });
 });
