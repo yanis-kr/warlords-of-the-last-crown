@@ -2,14 +2,14 @@
 
 ## TAD v0.6 — Consolidated Game Design Document
 
-- **Status:** Working game design — consolidated v0.6 draft for owner review
+- **Status:** Working game design
 - **Short name:** WTLC
 - **Tagline:** Many kingdoms. One throne.
 - **Genre:** Turn-based fantasy strategy
 - **Target platforms:** iPhone, iPad, desktop
 - **Initial implementation:** Two-player local hot-seat multiplayer
 - **Supersedes:** TAD v0.5
-- **Baseline:** [TAD v0.5 on GitHub](https://github.com/yanis-kr/warlords-of-the-last-crown/blob/main/docs/TAD.md), blob `fca8d356294aa1acd4e8ffd2f46ab6f73b87c11d`.
+- **Baseline:** [TAD v0.5 on GitHub](https://github.com/yanis-kr/warlords-of-the-last-crown/blob/5e4cb6bcd59f35fa4891cf0a88896233f04d23c5/docs/TAD.md), blob `fca8d356294aa1acd4e8ffd2f46ab6f73b87c11d`.
 
 All numerical balancing parameters must be configurable. Established gameplay decisions should be preserved unless playtesting identifies significant problems.
 
@@ -40,7 +40,7 @@ Players control competing kingdoms, explore the world, develop settlements, recr
 
 The game should provide strategic depth without unnecessary micromanagement and remain realistic for an individual developer to implement.
 
-See [LORE.md](https://github.com/yanis-kr/warlords-of-the-last-crown/blob/main/docs/LORE.md) for the official legend and mythology, and [PRESENTATION.md](https://github.com/yanis-kr/warlords-of-the-last-crown/blob/main/docs/PRESENTATION.md) for the planned screens and player-facing copy.
+See [LORE.md](LORE.md) for the official legend and mythology, and [PRESENTATION.md](PRESENTATION.md) for the planned screens and player-facing copy.
 
 ## 1.1 Design principles
 
@@ -110,7 +110,7 @@ Example:
 - Crown Relics: 2 / 3.
 - Enemy kingdoms remaining: 1.
 
-The **Awakening of the Crown** is the narrative conclusion shown after artifact victory is awarded. See [The Last Crown](https://github.com/yanis-kr/warlords-of-the-last-crown/blob/main/docs/LORE.md#the-last-crown) for the mythology and [Artifact victory](https://github.com/yanis-kr/warlords-of-the-last-crown/blob/main/docs/PRESENTATION.md#artifact-victory) for the screen. Victory ends the campaign immediately under the rules above.
+The **Awakening of the Crown** is the narrative conclusion shown after artifact victory is awarded. See [The Last Crown](LORE.md#the-last-crown) for the mythology and [Artifact victory](PRESENTATION.md#artifact-victory) for the screen. Victory ends the campaign immediately under the rules above.
 
 ## 2.3 Mutual elimination
 
@@ -367,7 +367,7 @@ Flying armies:
 - Ignore terrain movement penalties.
 - Cannot be attacked by ground armies while occupying inaccessible terrain.
 - Cannot bypass guardians protecting treasure or interactive locations.
-- May cross castle wall tiles in flight but may not end movement on them, enter a settlement through them or capture a settlement without using its entrance. A legal stopping tile must be available within remaining movement.
+- May cross castle wall tiles in flight but may not end movement on them, enter a settlement through them or capture a settlement without using its entrance. A wall crossing requires a reachable legal stopping tile beyond the walls and a legal fallback tile (§6.7).
 - Ground guardians cannot attack flying armies over terrain inaccessible to the guardian. A fully flying guardian may engage a flying army over such terrain within its aggression radius. Explicit protected-object restrictions still apply (section 24.4).
 
 If the last flying creature dies above impassable terrain, all remaining heroes perish.
@@ -417,6 +417,16 @@ Compute paths and reachable tiles using the same movement cost, occupancy, diago
 Known hostile aggression zones are dangerous rather than inherently impassable. Prefer a safe route for ordinary travel. If no safe route exists, show the dangerous route and require confirmation before entering a known encounter. Explicit selection of a hostile army, castle or guarded object authorizes only the named encounter after confirmation; other known encounters require separate confirmation. Unexplored dangers are not disclosed by the planner.
 
 Evaluate encounters on each traversed tile, not merely the destination. Stop movement at the first encounter, resolve it before further movement or object interaction, and recalculate the route afterward. Do not silently resume a route into a second known encounter. An undiscovered hostile guardian that detects an entering army triggers mandatory combat under section 24.4.
+
+During flight over castle walls, keep the last legal world-map stopping tile immediately before the crossing as the
+fallback. The fallback must be free at entry and reserved through the crossing. It may not be a gate, an internal
+visiting position or a tile occupied by another army. If a guardian intercepts a wall crossing, resolve detection and
+combat at the triggering cell, with movement charged through that step. After the required encounters resolve, return
+any surviving army that can still fly to the fallback and end the route. The forced return spends no additional
+movement and does not refund any spent movement. Losing the last flyer while over a wall triggers the existing
+stranding rule (§6.4). Place any fallen markers and dropped artifacts from wall interception on the fallback tile
+using the usual eligibility rules. Returning to the fallback does not trigger a new encounter, entry, reward or
+interaction. Saves and subsequent commands see a legal resting position or a defeated army.
 
 The engine must distinguish unreachable, insufficient movement, occupied, encounter-required and valid destinations and provide a player-readable reason. A rejected or canceled uncommitted command consumes no movement. Once movement is executed, spent movement is not refunded.
 
@@ -1258,7 +1268,7 @@ All settlements contribute to the same faction treasury.
 
 The standard castle/settlement map object occupies a fixed 3 × 2 footprint, including its designated entrance cell. The provisional default gate is the middle cell of the southern edge. The remaining five cells are walls or occupied structures. Each scenario may configure a different gate orientation, provided it is valid and reachable. Initial settlements use this standard footprint; support configurable footprints for future objects without requiring new sizes now.
 
-Ground armies cannot cross wall cells. Flying armies may pass over walls but cannot stop there, interact through them or bypass the gate. Select the whole castle by tapping its artwork. Route entry, recruitment visits and hostile attacks to its designated gate. A friendly visiting army transitions to the settlement's internal visiting-army state, subject to the existing three-hero capacity and transfer rules. Garrison and visiting army containers remain distinct. Exiting uses the gate and a legal available map destination; entry/exit must not reset movement or permit stacking exploits.
+Ground armies cannot cross wall cells. Flying armies may pass over walls but cannot stop there, interact through them or bypass the gate. An interrupted crossing follows the fallback and stranding rules in §6.7. Select the whole castle by tapping its artwork. Route entry, recruitment visits and hostile attacks to its designated gate. A friendly visiting army transitions to the settlement's internal visiting-army state, subject to the existing three-hero capacity and transfer rules. Garrison and visiting army containers remain distinct. Exiting uses the gate and a legal available map destination; entry/exit must not reset movement or permit stacking exploits.
 
 The gate is an interaction point, not an ordinary through-route. A hostile gate triggers settlement conquest rules; capture requires a surviving hero. A settlement's civilization, administrative level and constructed buildings affect appearance, not its logical footprint. A visual sprite may extend beyond its occupied cells without changing collision. Map validation prevents overlaps, out-of-bounds footprints and blocked gates.
 
@@ -1906,7 +1916,7 @@ Artifacts provide real equipment bonuses.
 Two categories:
 
 - Lesser artifacts.
-- Ultimate artifacts, collectively called **Crown Relics**. See the [named relics](https://github.com/yanis-kr/warlords-of-the-last-crown/blob/main/docs/LORE.md#crown-relics) for their narrative identities.
+- Ultimate artifacts, collectively called **Crown Relics**. See the [named relics](LORE.md#crown-relics) for their narrative identities.
 
 Equipment slots:
 
@@ -2082,7 +2092,7 @@ A player selecting a known guardian or protected object receives the confirmatio
 
 Use existing battle gold and XP rules; protected rewards are separate interactions and are never granted twice. Persistent object eligibility rules (one-time faction or hero rewards, chest consumption, artifact ownership and shared recruitment reserves) remain unchanged. If the triggering tile is the object tile, resolve combat first and then offer the normal interaction to a surviving eligible hero. If the hero is elsewhere, require legal approach and interaction.
 
-Ground guardians cannot attack a flying army above terrain inaccessible to them. Fully flying guardians can engage such an army within their radius. Flying armies must still defeat required guardians before protected interaction. Apply existing stranded-hero and artifact recovery rules after combat.
+Ground guardians cannot attack a flying army above terrain inaccessible to them. Fully flying guardians can engage such an army within their radius. Flying armies must still defeat required guardians before protected interaction. Apply existing stranded-hero and artifact recovery rules after combat, with legal fallback placement for interception over castle walls (§6.7).
 
 ## 24.5 Provisional neutral army configurations
 
@@ -2954,6 +2964,10 @@ Verify:
 - Resolve overlapping zones deterministically, stop movement and prevent reward access until all required guardians are defeated.
 - Test one guardian protecting multiple objects and multiple guardians protecting one object.
 - Test ground and flying engagement over land, water and mountains, including stranded heroes and protected interaction.
+- Exercise known and hidden guardian interception during wall flight, including overlapping zones, a surviving flyer
+  returning to its reserved fallback, loss of the last flyer, and legal placement of fallen markers and artifacts.
+  Verify movement is charged through interception, no fallback interaction repeats, and save/reload restores the
+  resolved position or defeat with no army saved on a wall.
 - Victory, defeat and mutual destruction preserve correct guardian state, surviving troops, rewards and victory checks.
 - Save/reload preserves guardian state, links, claims and random state; no respawn or duplicate gold/XP.
 - Confirmation cancellation has no side effects; known route danger is confirmed; unexpected and defensive encounters remain mandatory.
@@ -2976,11 +2990,11 @@ Verify:
 
 | Version | Scope |
 |---|---|
-| POC 0.1 | Square map, terrain, multi-tile occupancy, movement and reachable range |
-| POC 0.2 | Heroes, army management, automatic combat, attack confirmation and prediction |
+| POC 0.1 | Square map, terrain, movement |
+| POC 0.2 | Heroes, army management, automatic combat |
 | POC 0.3 | Settlements, construction, recruitment, economy, production countdowns |
-| POC 0.4 | Artifacts, exploration, guardians, protected objects, progression, resurrection, victory |
-| POC 0.5 | Complete Extra Small hot-seat campaign, mobile UX, visual benchmark and guided tutorial |
+| POC 0.4 | Artifacts, exploration, progression, resurrection, victory |
+| POC 0.5 | Complete Extra Small hot-seat campaign |
 | POC 0.6 | Small map, neutral settlements, expanded Kingdom Overview |
 | POC 0.7 | Procedural map generation |
 | POC 0.8 | Computer-controlled opponents |
@@ -2994,7 +3008,15 @@ AI uses the shared gameplay actions and rules. Standard and Large difficulty set
 
 The current implementation uses Godot and GDScript; preserve the established repository delivery pipeline. Do not introduce a new engine or paid service without owner approval.
 
-Prioritize a playable UX and visual-quality milestone before expanding mechanics. P0: movement correctness, multi-tile occupancy, continuous map, reachable shading, touch controls and original terrain/castle artwork. P1: guardians, attack confirmation and prediction, action queue, monster/reward artwork and settlement presentation. P2: complete guided tutorial and polish after the interface contracts stabilize. Agent 1 and Agent 2 can work in parallel on agreed contracts. These priorities are proposed sequencing, not a claim that the existing implementation is complete.
+## 34.1 Forward TAD v0.6 roadmap
+
+- P0. Movement correctness, multi-tile occupancy, continuous map, reachable shading, touch controls, and original
+  terrain and castle artwork.
+- P1. Guardians, attack confirmation and prediction, action queue, original monster and reward artwork, and settlement presentation.
+- P2. Complete the Guided Tutorial and polish once the interface contracts stabilize.
+
+Run independent engine and presentation work in parallel on shared contracts. The new roadmap builds on the original
+POC milestones. TAD version numbers are independent of POC milestone numbers.
 
 ---
 
@@ -3163,13 +3185,9 @@ Use this fixture to validate the following parts of the game loop:
 - Centralized kingdom management.
 - Economic specialization.
 - Artifacts.
-- Stationary guardians and protected exploration rewards.
-- Multi-tile castles and readable current-turn movement range.
-- Scouting-based attack confirmation and automatic combat.
-- Mobile-first map navigation and action queue.
 - Military and artifact victory.
 
-The subsequent Small map validates neutral settlement conquest and territorial economic expansion. Optional computer opponents and the practice tutorial have separate checks (§4.1).
+The subsequent Small map validates neutral settlement conquest and territorial economic expansion. Optional computer opponents and the practice tutorial have separate checks (§4.1). The forward movement, visual, guardian and tutorial work is in §34.1.
 
 The primary objective is to create a game that is simple to understand, difficult to master and encourages players to take just one more turn.
 
@@ -3206,7 +3224,7 @@ Provide progress, Restart, Skip Tutorial and Exit. A Previous control is optiona
 | 9. Recruitment | Advance the required turns, recruit troops and transfer within capacity |
 | 10. Turn management | Next Hero, Next City, Done/Wait and explicit End Turn |
 | 11. Artifacts | Collect and equip an artifact; visit an obelisk |
-| 12. Victory | Explain Victory of Steel and demonstrate or explain assembling Crown Relics and forging at the Ancient Forge |
+| 12. Victory | Demonstrate Victory of Steel and demonstrate Victory of the Crown through relic assembly and explicit confirmation at the Ancient Forge |
 
 Use scenario setup or deterministic legal intermediate actions to keep demonstrations short. If a chapter requires a second hero, completed building or specific reward, configure the scenario or execute valid setup commands; never silently violate normal gameplay rules. All demonstrated outcomes must match the TAD.
 
