@@ -16,6 +16,7 @@ const TavernPanel = preload("res://scripts/ui/tavern_panel.gd")
 const ArtifactPanel = preload("res://scripts/ui/artifact_panel.gd")
 const CampaignSetup = preload("res://scripts/ui/campaign_setup.gd")
 const CampaignIntroduction = preload("res://scripts/ui/campaign_introduction.gd")
+const LegendPanel = preload("res://scripts/ui/legend_panel.gd")
 enum Formation { NONE, MERGE, SPLIT }
 const DIRECTIONS := [
     Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1),
@@ -96,6 +97,7 @@ var campaign_setup: CampaignSetup
 var campaign_setup_from_startup := false
 var campaign_setup_scenario := GameState.STANDARD
 var campaign_introduction: CampaignIntroduction
+var legend_panel: LegendPanel
 ## Shows the story before each new regular campaign. Tests unrelated to the introduction turn it off.
 var show_campaign_introduction := true
 var handoff: CenterContainer
@@ -331,6 +333,10 @@ func _ready() -> void:
     campaign_introduction.finished.connect(_begin_first_turn)
     layout.add_child(campaign_introduction)
     campaign_introduction.hide()
+    legend_panel = LegendPanel.new()
+    legend_panel.finished.connect(_close_legend)
+    layout.add_child(legend_panel)
+    legend_panel.hide()
     _add_excavation(layout)
     troop_panel = TroopPanel.new()
     troop_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -791,7 +797,7 @@ func _build_commit() -> String:
 
 func _end_turn() -> void:
     if handoff.visible or battle_report.visible or reward_panel.visible or campaign_setup.visible or excavation_panel.visible \
-            or artifact_panel.visible or campaign_introduction.visible:
+            or artifact_panel.visible or campaign_introduction.visible or legend_panel.visible:
         return
     if not state.end_turn(state.player):
         return
@@ -906,12 +912,29 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
         button.custom_minimum_size.x = 0
         button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     if startup:
-        _add_reward_choice(tr("Start Tutorial"), _start_tutorial).name = "StartTutorial"
+        var reading := HBoxContainer.new()
+        reward_choices.add_child(reading)
+        var tutorial_button := _add_reward_choice(tr("Start Tutorial"), _start_tutorial, reading)
+        tutorial_button.name = "StartTutorial"
+        var legend_button := _add_reward_choice(tr("The Legend"), _open_legend, reading)
+        legend_button.name = "OpenLegend"
+        for button: Button in [tutorial_button, legend_button]:
+            button.custom_minimum_size = Vector2(0, 55)
+            button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     else:
         _add_reward_choice("Back", _close_reward)
     if not feedback.is_empty():
         _add_save_feedback(feedback)
     _lock_save_choices()
+
+func _open_legend() -> void:
+    reward_panel.hide()
+    legend_panel.open()
+
+func _close_legend() -> void:
+    legend_panel.hide()
+    reward_panel.show()
+    reward_choices.find_child("OpenLegend", true, false).grab_focus()
 
 func _open_campaign_setup(scenario_id: String, startup: bool) -> void:
     campaign_setup_from_startup = startup
