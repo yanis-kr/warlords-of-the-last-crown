@@ -99,6 +99,7 @@ func _run_tests() -> void:
     await _test_main_scene()
     await _test_tutorial_menu()
     await _test_legend_screen()
+    await _test_startup_main_menu()
     await _test_tutorial_forge_scene()
     await _test_formation_scene()
     await _test_adjacent_army_transfer_scene()
@@ -2806,6 +2807,7 @@ func _test_campaign_introduction() -> void:
     var intro = instance.campaign_introduction
     var presentation := FileAccess.get_file_as_string("res://docs/PRESENTATION.md")
     check(not intro.visible and instance.reward_panel.visible, "launch opens the campaign menu without the introduction")
+    instance.reward_choices.get_node("OpenNewGame").pressed.emit()
     instance.reward_choices.find_child("NewCampaign", false, false).pressed.emit()
     check(intro.visible and not instance.board.is_visible_in_tree() and not instance.reward_panel.visible
         and instance.state.scenario_id == GameState.EXTRA_SMALL and instance.state.day == 1,
@@ -2886,6 +2888,7 @@ func _test_campaign_introduction() -> void:
     instance = _new_main_scene(true)
     root.add_child(instance)
     await process_frame
+    instance.reward_choices.get_node("OpenNewGame").pressed.emit()
     instance.reward_choices.find_child("StartTutorial", true, false).pressed.emit()
     check(not instance.campaign_introduction.visible and instance.board.is_visible_in_tree(),
         "the guided tutorial does not show the campaign introduction")
@@ -2926,6 +2929,7 @@ func _test_standard_start_scene() -> void:
     var instance = _new_main_scene()
     root.add_child(instance)
     await process_frame
+    instance.reward_choices.get_node("OpenNewGame").pressed.emit()
     instance.reward_choices.find_child("NewStandardCampaign", true, false).pressed.emit()
     var setup = instance.campaign_setup
     check(setup.visible and setup.colors.size() == 4 and not instance.board.is_visible_in_tree(),
@@ -3006,6 +3010,7 @@ func _test_large_start_scene() -> void:
     var instance = _new_main_scene()
     root.add_child(instance)
     await process_frame
+    instance.reward_choices.get_node("OpenNewGame").pressed.emit()
     instance.reward_choices.find_child("NewLargeCampaign", true, false).pressed.emit()
     var setup = instance.campaign_setup
     check(setup.visible and setup.controllers.size() == 6 and not instance.board.is_visible_in_tree(),
@@ -4158,12 +4163,10 @@ func _test_legend_screen() -> void:
     await process_frame
     var menu = instance.reward_choices
     var open_legend: Button = menu.find_child("OpenLegend", true, false)
-    var starter: OptionButton = menu.find_child("CampaignFirst", true, false)
-    starter.select(1)
     var panel = instance.legend_panel
     var snapshot: Dictionary = instance.state.snapshot()
     check(open_legend.is_visible_in_tree() and not panel.is_visible_in_tree(),
-        "the campaign menu offers the Legend without opening it automatically")
+        "the main menu offers the Legend without opening it automatically")
     open_legend.pressed.emit()
     await process_frame
     var lore := FileAccess.get_file_as_string("res://docs/LORE.md").replace("\r\n", "\n")
@@ -4179,9 +4182,51 @@ func _test_legend_screen() -> void:
         "landscape has a scrollable legend and a visible 44-pixel Back action")
     panel.back.pressed.emit()
     check(not panel.is_visible_in_tree() and instance.reward_panel.is_visible_in_tree()
-        and starter.get_selected_id() == 2 and instance.state.snapshot() == snapshot,
-        "Back returns to the same campaign menu and retains its choices")
+        and is_instance_valid(open_legend) and open_legend.is_visible_in_tree()
+        and instance.state.snapshot() == snapshot,
+        "Back restores the same main menu with the campaign state unchanged")
     instance.free()
+    root.size = previous_size
+
+func _test_startup_main_menu() -> void:
+    var previous_size := root.size
+    root.size = Vector2i(844, 390)
+    var instance = _new_main_scene()
+    var path: String = instance.campaign_path
+    root.add_child(instance)
+    await process_frame
+    var menu = instance.reward_choices
+    var resume: Button = menu.get_node("ResumeCampaign")
+    check(menu.get_child(0).text == "Many kingdoms. One throne." and resume.disabled
+        and menu.find_child("NewCampaign", true, false) == null and not instance.legend_panel.visible,
+        "startup shows the tagline and gates Continue when no save exists")
+    var viewport := resume.get_viewport_rect()
+    var pixels_per_unit := float(root.size.y) / viewport.size.y
+    var controls_fit := true
+    for button: Button in [menu.get_node("OpenNewGame"), resume, menu.get_node("OpenLegend")]:
+        controls_fit = controls_fit and viewport.encloses(button.get_global_rect())             and button.size.y * pixels_per_unit >= 44
+    check(controls_fit and instance.game_version.is_visible_in_tree(),
+        "main-menu actions and the version fit 844 by 390 with rendered 44-pixel controls")
+    menu.get_node("OpenNewGame").pressed.emit()
+    var leave: Button = menu.find_child("ReturnToMainMenu", true, false)
+    check(leave != null and menu.find_child("StartTutorial", true, false) != null,
+        "New Game opens the campaign chooser with Back and Start Tutorial")
+    var invalid := FileAccess.open(path, FileAccess.WRITE)
+    invalid.store_32(0)
+    invalid.close()
+    leave.pressed.emit()
+    check(menu.get_node("ResumeCampaign").disabled, "Continue stays disabled for an incompatible save")
+    DirAccess.remove_absolute(path)
+    var game := GameState.new(2, 822)
+    check(CampaignSave.write(game, false, path) == OK, "main menu test creates a compatible save")
+    instance._open_main_menu()
+    var valid_resume: Button = menu.get_node("ResumeCampaign")
+    check(not valid_resume.disabled, "Continue is enabled for a compatible save")
+    valid_resume.pressed.emit()
+    check(instance.state.snapshot() == game.snapshot() and instance.board.is_visible_in_tree()
+        and not instance.campaign_introduction.visible, "Continue restores the saved turn without the introduction")
+    instance.free()
+    DirAccess.remove_absolute(path)
     root.size = previous_size
 
 func _test_tutorial_menu() -> void:
@@ -4192,9 +4237,11 @@ func _test_tutorial_menu() -> void:
     var saved := FileAccess.get_file_as_bytes(path)
     root.add_child(instance)
     await process_frame
+    var can_continue: bool = not instance.reward_choices.get_node("ResumeCampaign").disabled
+    instance.reward_choices.get_node("OpenNewGame").pressed.emit()
     var start: Button = instance.reward_choices.find_child("StartTutorial", true, false)
-    check(start != null and instance.reward_choices.find_child("ResumeCampaign", false, false) != null,
-        "the opening menu offers tutorial and campaign resume together")
+    check(can_continue and start != null,
+        "the main menu offers Continue and the campaign chooser offers the tutorial")
     if start == null:
         instance.free()
         DirAccess.remove_absolute(path)
@@ -4220,8 +4267,8 @@ func _test_tutorial_menu() -> void:
     instance._start_tutorial()
     instance._leave_tutorial()
     check(FileAccess.get_file_as_bytes(path) == saved
-        and instance.reward_choices.find_child("ResumeCampaign", false, false) != null,
-        "tutorial play, restart and exit preserve the existing campaign save")
+        and not instance.reward_choices.get_node("ResumeCampaign").disabled,
+        "tutorial play, restart and exit preserve the save and return to Continue")
     instance.free()
     DirAccess.remove_absolute(path)
 

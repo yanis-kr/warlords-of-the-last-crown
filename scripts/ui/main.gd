@@ -34,7 +34,7 @@ const CROWN_NARRATIVE := (
     + "The Age of Warlords is over."
 )
 # 55 logical pixels stay at least 44 pixels tall in the 390-pixel landscape web canvas.
-const VICTORY_ACTION_MIN_HEIGHT := 55.0
+const PRESENTATION_ACTION_MIN_HEIGHT := 55.0
 const VICTORY_PRESENTATION := {
     GameState.CampaignOutcome.STEEL: {
         "heading": "Victory of Steel",
@@ -405,7 +405,7 @@ func _ready() -> void:
     if state.is_computer_turn():
         _begin_handoff()
     else:
-        _open_campaign_menu(true)
+        _open_main_menu()
 
 func _add_excavation(layout: VBoxContainer) -> void:
     excavation_panel = CenterContainer.new()
@@ -860,6 +860,21 @@ func _accept_handoff() -> void:
 func _save_label() -> String:
     return "Replace Save" if FileAccess.file_exists(campaign_path) else "Save Campaign"
 
+func _open_main_menu(feedback := "") -> void:
+    _show_reward(tr("Many kingdoms. One throne."))
+    var new_game := _add_reward_choice(tr("New Game"), _open_campaign_menu.bind(true))
+    new_game.name = "OpenNewGame"
+    var resume := _add_reward_choice(tr("Continue"), _resume_campaign.bind(true))
+    resume.name = "ResumeCampaign"
+    resume.disabled = not FileAccess.file_exists(campaign_path) or CampaignSave.read(campaign_path).error != OK
+    var legend := _add_reward_choice(tr("The Legend"), _open_legend)
+    legend.name = "OpenLegend"
+    for button: Button in [new_game, resume, legend]:
+        button.custom_minimum_size.y = PRESENTATION_ACTION_MIN_HEIGHT
+    if not feedback.is_empty():
+        _add_save_feedback(feedback)
+    _lock_save_choices()
+
 func _open_campaign_menu(startup := false, feedback := "") -> void:
     if tutorial:
         _open_tutorial_options()
@@ -870,9 +885,9 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
     elif state.factions.size() > 2:
         heading = tr("%s Campaign · Map seed %d") % [state.scenario_id.capitalize(), state.match_seed]
     _show_reward(heading)
-    if FileAccess.file_exists(campaign_path):
-        _add_reward_choice("Resume Saved Campaign", _resume_campaign.bind(startup)).name = "ResumeCampaign"
     if not startup:
+        if FileAccess.file_exists(campaign_path):
+            _add_reward_choice("Resume Saved Campaign", _resume_campaign.bind(false)).name = "ResumeCampaign"
         _add_reward_choice(_save_label(), _save_from_menu).name = "SaveCampaign"
     var setup := HBoxContainer.new()
     reward_choices.add_child(setup)
@@ -912,14 +927,14 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
         button.custom_minimum_size.x = 0
         button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     if startup:
-        var reading := HBoxContainer.new()
-        reward_choices.add_child(reading)
-        var tutorial_button := _add_reward_choice(tr("Start Tutorial"), _start_tutorial, reading)
+        var navigation := HBoxContainer.new()
+        reward_choices.add_child(navigation)
+        var tutorial_button := _add_reward_choice(tr("Start Tutorial"), _start_tutorial, navigation)
         tutorial_button.name = "StartTutorial"
-        var legend_button := _add_reward_choice(tr("The Legend"), _open_legend, reading)
-        legend_button.name = "OpenLegend"
-        for button: Button in [tutorial_button, legend_button]:
-            button.custom_minimum_size = Vector2(0, 55)
+        var back := _add_reward_choice(tr("Back"), _open_main_menu, navigation)
+        back.name = "ReturnToMainMenu"
+        for button: Button in [tutorial_button, back]:
+            button.custom_minimum_size = Vector2(0, PRESENTATION_ACTION_MIN_HEIGHT)
             button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     else:
         _add_reward_choice("Back", _close_reward)
@@ -1068,7 +1083,10 @@ func _resume_campaign(startup: bool) -> void:
         var message := "Could not read the saved campaign."
         if saved.error == ERR_UNAVAILABLE:
             message = "This save uses an unsupported version."
-        _open_campaign_menu(startup, message)
+        if startup:
+            _open_main_menu(message)
+        else:
+            _open_campaign_menu(false, message)
         return
     state = saved.state
     board.state = state
@@ -1117,7 +1135,7 @@ func _show_finished_campaign() -> void:
             _add_reward_choice("Hero Histories", _show_victor_history)
     for option: Node in reward_choices.get_children():
         if option is Button:
-            option.custom_minimum_size.y = VICTORY_ACTION_MIN_HEIGHT
+            option.custom_minimum_size.y = PRESENTATION_ACTION_MIN_HEIGHT
 
 func _show_victor_history() -> void:
     reward_panel.hide()
@@ -1176,7 +1194,7 @@ func _leave_tutorial() -> void:
     board.focus_region()
     _clear_selection()
     _refresh()
-    _open_campaign_menu(true)
+    _open_main_menu()
 
 func _refresh_tutorial() -> void:
     if tutorial:
