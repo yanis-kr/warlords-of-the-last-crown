@@ -35,15 +35,25 @@ static func _verify_resources(check: Callable) -> void:
         "Hard opening adds twelve legal reinforcements with the faction origin and intact garrison")
     for game: GameState in [easy, normal, hard]:
         game.end_turn(1)
-    check.call(easy.daily_income(2) == 200 and normal.daily_income(2) == 200 and hard.daily_income(2) == 250,
-        "the Hard capital yields 25% additional settlement-based daily income")
+    check.call(easy.daily_income(2) == 200 and normal.daily_income(2) == 200 and hard.daily_income(2) == 218,
+        "Hard adds floor(75 × 25%) to the capital revenue and leaves the faction stipend unchanged")
     var path := "user://hard-profile-%d.save" % Time.get_ticks_usec()
     check.call(CampaignSave.write(hard, true, path) == OK, "Hard opening resources can be saved")
     var saved := CampaignSave.read(path)
     DirAccess.remove_absolute(path)
     check.call(saved.error == OK and saved.state.snapshot() == hard.snapshot()
-        and saved.state.daily_income(2) == 250,
+        and saved.state.daily_income(2) == 218,
         "restored Hard retains difficulty and income without repeating the opening benefits")
+    var hamlet: Dictionary = hard.hamlets.values().front()
+    hamlet.owner = 2
+    check.call(hard.daily_income(2) == 312,
+        "Hard rounds down the bonus once on the combined revenue of both settlements")
+    hamlet.occupation_turns = 1
+    check.call(hard.daily_income(2) == 218, "an occupied hamlet contributes no Hard income bonus")
+    GameState.Artifacts.receive(army.heroes[0], GameState.Artifacts.RING)
+    check.call(hard.daily_income(2) == 268, "Hard receives economic relic income without a difficulty bonus")
+    hard.factions[2].capital.occupation_turns = 1
+    check.call(hard.daily_income(2) == 50, "Hard with no operational settlements receives only relic income")
 
 static func _verify_combat_decisions(check: Callable) -> void:
     var approach := Vector2i(24, 8)
