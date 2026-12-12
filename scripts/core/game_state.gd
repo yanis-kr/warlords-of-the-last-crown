@@ -261,10 +261,8 @@ func _process_settlement_turns(settlements_for_turn: Array[Dictionary]) -> void:
 func daily_income(acting_player: int) -> int:
     if acting_player != player:
         return 0
-    var income := Economy.faction_income(owned_settlements(acting_player))
-    if ai_difficulty(acting_player) == AiDifficulty.HARD:
-        @warning_ignore("integer_division")
-        income += (income * HARD_SETTLEMENT_INCOME_PERCENT) / 100
+    var bonus_percent := HARD_SETTLEMENT_INCOME_PERCENT if ai_difficulty(acting_player) == AiDifficulty.HARD else 0
+    var income := Economy.faction_income(owned_settlements(acting_player), bonus_percent)
     for army: Dictionary in factions[acting_player].armies.values():
         for hero: Dictionary in army.heroes:
             income += int(Artifacts.bonus(hero, "income"))

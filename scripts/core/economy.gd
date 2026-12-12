@@ -24,8 +24,12 @@ static func settlement_income(capital: Dictionary) -> int:
         income += 75
     return income
 
-static func faction_income(capitals: Array[Dictionary]) -> int:
+static func faction_income(capitals: Array[Dictionary], settlement_bonus_percent := 0) -> int:
     var settlement_total := 0
     for capital in capitals:
         settlement_total += settlement_income(capital)
-    return 0 if settlement_total == 0 else BASIC_FACTION_INCOME + settlement_total
+    if settlement_total == 0:
+        return 0
+    @warning_ignore("integer_division")
+    var settlement_bonus := settlement_total * settlement_bonus_percent / 100
+    return BASIC_FACTION_INCOME + settlement_total + settlement_bonus
