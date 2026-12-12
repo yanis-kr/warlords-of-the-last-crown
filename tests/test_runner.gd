@@ -119,6 +119,7 @@ func _run_tests() -> void:
     await _test_level_up_scene()
     await _test_resurrection_scene()
     await _test_campaign_victory_scene()
+    await _test_campaign_victory_narratives()
     await _test_forge_scene()
     await _test_campaign_draw_scene()
     await _test_save_resume_scene()
@@ -2511,6 +2512,53 @@ func _test_campaign_draw() -> void:
     var restored := GameState.new()
     check(restored.restore_snapshot(game.snapshot()) and restored.campaign_outcome == GameState.CampaignOutcome.DRAW
         and restored.winner == 0, "a saved draw resumes with no winner")
+
+func _test_campaign_victory_narratives() -> void:
+    var previous_size := root.size
+    root.size = Vector2i(844, 390)
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var presentation := FileAccess.get_file_as_string("res://docs/PRESENTATION.md").replace("\r\n", "\n")
+    var steel := _approved_ending(presentation, "Military victory")
+    var crown := _approved_ending(presentation, "Artifact victory")
+    var outcomes := GameState.CampaignOutcome
+    var cases := {
+        outcomes.STEEL: ["Victory of Steel", steel],
+        outcomes.CROWN: ["Victory of the Crown", crown],
+        outcomes.STEEL_AND_CROWN: ["Victory of the Crown and Steel", crown],
+        outcomes.DRAW: ["Campaign Draw", "The last rival kingdoms fell together."],
+    }
+    for outcome: int in cases:
+        var expected: Array = cases[outcome]
+        instance.state.campaign_outcome = outcome
+        instance.state.winner = 0 if outcome == outcomes.DRAW else 1
+        instance._show_finished_campaign()
+        await process_frame
+        var story: Label = instance.reward_choices.get_node("VictoryNarrative")
+        check(not expected[1].is_empty() and story.text == expected[1]
+            and instance.reward_choices.get_child(0).text == expected[0],
+            "%s uses the approved ending text" % expected[0])
+        var viewport := story.get_viewport_rect()
+        var controls_fit := viewport.encloses(story.get_global_rect())
+        var pixels_per_unit := float(root.size.y) / viewport.size.y
+        var actions := 0
+        for child: Node in instance.reward_choices.get_children():
+            if child is Button:
+                controls_fit = controls_fit and viewport.encloses(child.get_global_rect())                     and child.size.y * pixels_per_unit >= 44
+                actions += 1
+        check(controls_fit and actions == (2 if outcome == outcomes.DRAW else 3),
+            "%s narrative and actions fit landscape touch controls" % expected[0])
+    instance.free()
+    root.size = previous_size
+
+func _approved_ending(presentation: String, section: String) -> String:
+    var paragraphs := PackedStringArray()
+    var body := presentation.get_slice("## " + section + "\n", 1).get_slice("\n## ", 0)
+    for line: String in body.split("\n"):
+        if line.begins_with(">"):
+            paragraphs.append(line.substr(1).strip_edges())
+    return "\n".join(paragraphs).strip_edges()
 
 func _test_campaign_draw_scene() -> void:
     var instance = _new_main_scene()
