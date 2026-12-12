@@ -15,6 +15,7 @@ const KingdomOverview = preload("res://scripts/ui/kingdom_overview.gd")
 const TavernPanel = preload("res://scripts/ui/tavern_panel.gd")
 const ArtifactPanel = preload("res://scripts/ui/artifact_panel.gd")
 const CampaignSetup = preload("res://scripts/ui/campaign_setup.gd")
+const CampaignIntroduction = preload("res://scripts/ui/campaign_introduction.gd")
 enum Formation { NONE, MERGE, SPLIT }
 const DIRECTIONS := [
     Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1),
@@ -63,6 +64,9 @@ var reward_choices: VBoxContainer
 var campaign_setup: CampaignSetup
 var campaign_setup_from_startup := false
 var campaign_setup_scenario := GameState.STANDARD
+var campaign_introduction: CampaignIntroduction
+## Shows the story before each new regular campaign. Tests unrelated to the introduction turn it off.
+var show_campaign_introduction := true
 var handoff: CenterContainer
 var handoff_label: Label
 var ready_button: Button
@@ -292,6 +296,10 @@ func _ready() -> void:
     campaign_setup.cancelled.connect(_cancel_campaign_setup)
     layout.add_child(campaign_setup)
     campaign_setup.hide()
+    campaign_introduction = CampaignIntroduction.new()
+    campaign_introduction.finished.connect(_begin_first_turn)
+    layout.add_child(campaign_introduction)
+    campaign_introduction.hide()
     _add_excavation(layout)
     troop_panel = TroopPanel.new()
     troop_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -752,7 +760,7 @@ func _build_commit() -> String:
 
 func _end_turn() -> void:
     if handoff.visible or battle_report.visible or reward_panel.visible or campaign_setup.visible or excavation_panel.visible \
-            or artifact_panel.visible:
+            or artifact_panel.visible or campaign_introduction.visible:
         return
     if not state.end_turn(state.player):
         return
@@ -899,8 +907,8 @@ func _start_configured_campaign(starter: int, seats: Array[Dictionary]) -> void:
     game_title.show()
     _clear_selection()
     _focus_large_campaign_region()
-    board_and_controls.show()
     _refresh()
+    _present_new_campaign()
 
 func _focus_large_campaign_region() -> void:
     if state.factions.size() <= 2:
@@ -1136,6 +1144,17 @@ func _refresh_tutorial() -> void:
 func _restart_campaign(next_scenario := "") -> void:
     reward_panel.hide()
     _reset(next_scenario)
+    _present_new_campaign()
+
+## Opens a newly created campaign, after the optional introduction, on its first turn.
+func _present_new_campaign() -> void:
+    if show_campaign_introduction:
+        board_and_controls.hide()
+        campaign_introduction.open()
+    else:
+        _begin_first_turn()
+
+func _begin_first_turn() -> void:
     if state.is_computer_turn():
         _begin_handoff()
     else:

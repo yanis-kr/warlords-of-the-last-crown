@@ -124,6 +124,7 @@ func _run_tests() -> void:
     await _test_save_resume_scene()
     await _test_small_start_scene()
     await _test_standard_start_scene()
+    await _test_campaign_introduction()
     await _test_large_start_scene()
     await _test_computer_handoff_scene()
     await _test_consecutive_computer_turns()
@@ -1545,9 +1546,10 @@ func _mount_campaign_fixture(instance) -> void:
     if instance.reward_panel.visible:
         instance._close_reward()
 
-func _new_main_scene():
+func _new_main_scene(introduction := false):
     var instance = load("res://scenes/main.tscn").instantiate()
     instance.campaign_path = "user://test-main-%d.save" % Time.get_ticks_usec()
+    instance.show_campaign_introduction = introduction
     return instance
 
 func _test_main_scene() -> void:
@@ -1557,6 +1559,7 @@ func _test_main_scene() -> void:
         return
     var instance = scene.instantiate()
     instance.campaign_path = "user://test-main-%d.save" % Time.get_ticks_usec()
+    instance.show_campaign_introduction = false
     _mount_campaign_fixture(instance)
     await process_frame
     var end_button: Button = instance.find_child("EndTurn", true, false)
@@ -2746,6 +2749,87 @@ func _test_save_resume_scene() -> void:
         and resumed.state.snapshot() == active, "an unusable save reports the problem and preserves the running game")
     resumed.free()
     DirAccess.remove_absolute(path)
+
+func _test_campaign_introduction() -> void:
+    var instance = _new_main_scene(true)
+    root.add_child(instance)
+    await process_frame
+    var intro = instance.campaign_introduction
+    var presentation := FileAccess.get_file_as_string("res://docs/PRESENTATION.md")
+    check(not intro.visible and instance.reward_panel.visible, "launch opens the campaign menu without the introduction")
+    instance.reward_choices.find_child("NewCampaign", false, false).pressed.emit()
+    check(intro.visible and not instance.board.is_visible_in_tree() and not instance.reward_panel.visible
+        and instance.state.scenario_id == GameState.EXTRA_SMALL and instance.state.day == 1,
+        "a new campaign shows the introduction before the first playable turn")
+    var paragraphs_match: bool = intro.PARAGRAPHS.size() == 3
+    for paragraph: String in intro.PARAGRAPHS:
+        paragraphs_match = paragraphs_match and presentation.contains("> " + paragraph)
+        paragraphs_match = paragraphs_match and intro.story.text.contains(paragraph)
+    check(paragraphs_match and intro.begin_button.text == "Begin Campaign"
+        and intro.skip_button.text == "Skip Introduction"
+        and intro.begin_button.custom_minimum_size.y >= 44 and intro.skip_button.custom_minimum_size.y >= 44,
+        "the introduction shows the approved text with Begin Campaign and Skip Introduction")
+    var opening: Dictionary = instance.state.snapshot()
+    instance._end_turn()
+    check(instance.state.snapshot() == opening and not instance.handoff.visible,
+        "End Turn is ignored while the introduction is open")
+    intro.begin_button.pressed.emit()
+    check(not intro.visible and instance.board.is_visible_in_tree() and instance.state.snapshot() == opening
+        and instance.player_label.text == "Player 1 · Human", "Begin Campaign opens the unchanged first turn")
+
+    instance.campaign_button.pressed.emit()
+    instance.reward_choices.find_child("NewSmallCampaign", false, false).pressed.emit()
+    var small_opening: Dictionary = instance.state.snapshot()
+    check(intro.visible and instance.state.scenario_id == GameState.SMALL,
+        "every new regular campaign shows the introduction")
+    intro.skip_button.pressed.emit()
+    check(not intro.visible and instance.board.is_visible_in_tree() and instance.state.snapshot() == small_opening,
+        "Skip Introduction opens the same unchanged first turn")
+
+    instance.campaign_button.pressed.emit()
+    var computer: OptionButton = instance.reward_choices.find_child("CampaignComputer", true, false)
+    computer.select(computer.get_item_index(1))
+    instance.reward_choices.find_child("NewCampaign", false, false).pressed.emit()
+    check(intro.visible and not instance.handoff.visible and instance.state.is_computer_turn(),
+        "a computer-first campaign waits for the introduction before the computer plays")
+    intro.skip_button.pressed.emit()
+    check(instance.handoff.visible and not instance.ready_button.visible and not instance.board.is_visible_in_tree(),
+        "after the introduction the computer's first turn plays behind the private handoff")
+    for frame in range(6):
+        await process_frame
+    check(instance.state.player == 2 and instance.handoff.visible and instance.ready_button.visible,
+        "the computer hands the first human turn over after the introduction")
+    instance._save_at_handoff()
+    var save_path: String = instance.campaign_path
+    instance.free()
+
+    instance = _new_main_scene(true)
+    instance.campaign_path = save_path
+    root.add_child(instance)
+    await process_frame
+    instance.reward_choices.find_child("ResumeCampaign", false, false).pressed.emit()
+    check(not instance.campaign_introduction.visible and instance.handoff.visible,
+        "resuming a saved campaign skips the introduction")
+    instance.ready_button.pressed.emit()
+    instance.campaign_button.pressed.emit()
+    instance.reward_choices.find_child("NewStandardCampaign", true, false).pressed.emit()
+    instance.campaign_setup._start()
+    check(instance.campaign_introduction.visible and not instance.campaign_setup.visible
+        and not instance.board.is_visible_in_tree() and instance.state.scenario_id == GameState.STANDARD,
+        "a configured Standard campaign shows the introduction before its first turn")
+    instance.campaign_introduction.begin_button.pressed.emit()
+    check(instance.board.is_visible_in_tree() and instance.state.player == 1,
+        "the Standard campaign begins on its first human turn")
+    instance.free()
+    DirAccess.remove_absolute(save_path)
+
+    instance = _new_main_scene(true)
+    root.add_child(instance)
+    await process_frame
+    instance.reward_choices.find_child("StartTutorial", false, false).pressed.emit()
+    check(not instance.campaign_introduction.visible and instance.board.is_visible_in_tree(),
+        "the guided tutorial does not show the campaign introduction")
+    instance.free()
 
 func _test_small_start_scene() -> void:
     var instance = _new_main_scene()
