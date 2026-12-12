@@ -120,6 +120,7 @@ func _run_tests() -> void:
     await _test_save_resume_scene()
     await _test_small_start_scene()
     await _test_standard_start_scene()
+    await _test_large_start_scene()
     await _test_computer_handoff_scene()
     await _test_consecutive_computer_turns()
     await _test_improvement_scene()
@@ -2662,7 +2663,7 @@ func _test_standard_start_scene() -> void:
     var instance = _new_main_scene()
     root.add_child(instance)
     await process_frame
-    instance.reward_choices.find_child("NewStandardCampaign", false, false).pressed.emit()
+    instance.reward_choices.find_child("NewStandardCampaign", true, false).pressed.emit()
     var setup = instance.campaign_setup
     check(setup.visible and setup.colors.size() == 4 and not instance.board.is_visible_in_tree(),
         "the startup Standard setup shows four private faction rows")
@@ -2710,6 +2711,52 @@ func _test_standard_start_scene() -> void:
     instance.ready_button.pressed.emit()
     check(instance.board.is_visible_in_tree() and instance.board.is_centered() and instance.state.player == 1,
         "the resumed human sees their Standard region only after Ready")
+    instance.free()
+    DirAccess.remove_absolute(save_path)
+
+func _test_large_start_scene() -> void:
+    var instance = _new_main_scene()
+    root.add_child(instance)
+    await process_frame
+    instance.reward_choices.find_child("NewLargeCampaign", true, false).pressed.emit()
+    var setup = instance.campaign_setup
+    check(setup.visible and setup.controllers.size() == 6 and not instance.board.is_visible_in_tree(),
+        "Large opens the shared six-faction setup")
+    setup.starter.select(4)
+    setup.controllers[4].select(0)
+    setup.civilizations[4].select(0)
+    setup.controllers[5].select(3)
+    setup._start()
+    check(instance.state.scenario_id == GameState.LARGE and instance.state.factions.size() == 6
+        and instance.state.player == 5 and instance.board.is_centered()
+        and instance.player_label.text.contains("Yellow Human"),
+        "Large begins in the chosen fifth faction's region")
+    instance._end_turn()
+    check(instance.state.player == 6 and instance.state.is_computer_turn()
+        and not instance.board.is_visible_in_tree() and not instance.ready_button.visible,
+        "the sixth Large faction takes its Hard AI turn with the map hidden")
+    for frame in range(6):
+        await process_frame
+    check(instance.state.player == 1 and instance.handoff.visible and instance.ready_button.visible
+        and not instance.board.is_visible_in_tree(), "Large hands off privately to the next human")
+    instance._save_at_handoff()
+    var save_path: String = instance.campaign_path
+    var saved := CampaignSave.read(save_path)
+    check(saved.error == OK and saved.awaiting_handoff and saved.state.first_player() == 5
+        and saved.state.ai_difficulty(6) == GameState.AiDifficulty.HARD,
+        "the Large scene saves the chosen fifth starter and sixth Hard seat")
+    instance.free()
+
+    instance = _new_main_scene()
+    instance.campaign_path = save_path
+    root.add_child(instance)
+    await process_frame
+    instance.reward_choices.find_child("ResumeCampaign", false, false).pressed.emit()
+    check(instance.handoff.visible and not instance.board.is_visible_in_tree(),
+        "Large resumes on the concealed handoff")
+    instance.ready_button.pressed.emit()
+    check(instance.board.is_visible_in_tree() and instance.board.is_centered() and instance.state.player == 1,
+        "Ready reveals the incoming human's Large region")
     instance.free()
     DirAccess.remove_absolute(save_path)
 
