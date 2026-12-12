@@ -169,6 +169,7 @@ func _ready() -> void:
     board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     board.size_flags_vertical = Control.SIZE_EXPAND_FILL
     board.tile_pressed.connect(_on_tile_pressed)
+    board.camera_adjusted.connect(_update_map_view_control)
     map_window.add_child(board)
     full_map_button = Button.new()
     full_map_button.text = "Full Map"
@@ -831,7 +832,7 @@ func _run_computer_turn() -> void:
 
 func _show_handoff() -> void:
     board_and_controls.hide()
-    board.focus_region()
+    board.focus_region(TerrainBoard.NO_FOCUS, true)
     _clear_selection()
     handoff_save.text = _save_label()
     handoff_feedback.hide()
@@ -1090,7 +1091,7 @@ func _resume_campaign(startup: bool) -> void:
         return
     state = saved.state
     board.state = state
-    board.focus_region()
+    board.focus_region(TerrainBoard.NO_FOCUS, true)
     first_player_option.select(maxi(0, first_player_option.get_item_index(state.first_player())))
     reward_panel.hide()
     if saved.awaiting_handoff or state.is_computer_turn():
@@ -1157,7 +1158,7 @@ func _start_tutorial() -> void:
     tutorial = Tutorial.new()
     state = GameState.new(1, 1, GameState.TUTORIAL)
     board.state = state
-    board.focus_region(Vector2i(11, 11))
+    board.focus_region(Vector2i(11, 11), true)
     _clear_selection()
     game_title.hide()
     game_version.hide()
@@ -1193,7 +1194,7 @@ func _leave_tutorial() -> void:
     game_version.show()
     state = GameState.new(first_player_option.get_selected_id())
     board.state = state
-    board.focus_region()
+    board.focus_region(TerrainBoard.NO_FOCUS, true)
     _clear_selection()
     _refresh()
     _open_main_menu()
@@ -1229,7 +1230,7 @@ func _reset(next_scenario := "") -> void:
     if handoff.visible:
         return
     state.reset(first_player_option.get_selected_id(), next_scenario)
-    board.focus_region()
+    board.focus_region(TerrainBoard.NO_FOCUS, true)
     _clear_selection()
     _refresh()
 
@@ -1350,8 +1351,22 @@ func _movement_result(blocked := false, moved := true) -> String:
     return ""
 
 func _toggle_map_view() -> void:
+    if board.camera_is_adjusted:
+        if board.selected and kingdom_focus_tile == TerrainBoard.NO_FOCUS:
+            focus_selected_army = true
+        board.focus_region(board.focus_tile, true)
+        _refresh()
+        return
     focus_selected_army = not focus_selected_army
     _refresh()
+
+func _update_map_view_control() -> void:
+    var ordinary_move := board.selected and formation == Formation.NONE
+    map_view_button.visible = board.camera_is_adjusted or (ordinary_move and kingdom_focus_tile == TerrainBoard.NO_FOCUS)
+    if board.camera_is_adjusted:
+        map_view_button.text = "Recenter"
+    else:
+        map_view_button.text = "Map Overview" if focus_selected_army else "Focus Hero"
 
 func _refresh(hint: String = "") -> void:
     var faction: Dictionary = state.factions[state.player]
@@ -1381,8 +1396,7 @@ func _refresh(hint: String = "") -> void:
         board.focus_region(army.tile)
     else:
         board.focus_region()
-    map_view_button.visible = ordinary_move and kingdom_focus_tile == TerrainBoard.NO_FOCUS
-    map_view_button.text = "Map Overview" if focus_selected_army else "Focus Hero"
+    _update_map_view_control()
     movement_meter.visible = ordinary_move
     board.reachable = state.reachable_tiles(state.player) if ordinary_move else {}
     board.preview = state.preview_route(state.player, preview_destination) if ordinary_move else {}

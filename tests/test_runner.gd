@@ -99,6 +99,7 @@ func _run_tests() -> void:
     _test_tavern_recruitment()
     _test_tavern_fallen_roster()
     await _test_main_scene()
+    await _test_map_camera()
     await _test_tutorial_menu()
     await _test_legend_screen()
     await _test_startup_main_menu()
@@ -4236,12 +4237,79 @@ func _test_tavern_scene() -> void:
         "a recruit joining a visiting army adds a hero without generating troops")
     instance.free()
 
+func _test_map_camera() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var board = instance.board
+    var game = instance.state
+    _click_tile(board, Vector2i(4, 4))
+    var position: Vector2 = board.size / 2.0
+    var size_before: float = board._cell_size()
+    var origin_before: Vector2 = board._origin(size_before)
+    var snapshot: Dictionary = game.snapshot()
+
+    var pointer := InputEventMouseButton.new()
+    pointer.button_index = MOUSE_BUTTON_LEFT
+    pointer.position = position
+    pointer.pressed = true
+    board._gui_input(pointer)
+    var drag := InputEventMouseMotion.new()
+    drag.position = position - Vector2(36, 24)
+    drag.relative = drag.position - position
+    board._gui_input(drag)
+    pointer.pressed = false
+    pointer.position = drag.position
+    board._gui_input(pointer)
+    check(board._origin(size_before).is_equal_approx(origin_before + drag.relative)
+        and (board.selected and game.snapshot() == snapshot),
+        "a desktop drag pans from a selected hero without issuing a tile action")
+    check(instance.map_view_button.text == "Recenter", "camera gestures expose a recenter control")
+    instance.map_view_button.pressed.emit()
+    check(not board.camera_is_adjusted and board._origin(size_before).is_equal_approx(origin_before),
+        "recenter restores the selected hero camera without changing selection")
+    await process_frame
+
+    var first := InputEventScreenTouch.new()
+    first.index = 0
+    first.position = position - Vector2(30, 0)
+    first.pressed = true
+    board._gui_input(first)
+    var second := InputEventScreenTouch.new()
+    second.index = 1
+    second.position = position + Vector2(30, 0)
+    second.pressed = true
+    board._gui_input(second)
+    var zoom_drag := InputEventScreenDrag.new()
+    zoom_drag.index = 1
+    zoom_drag.position = second.position + Vector2(24, 0)
+    board._gui_input(zoom_drag)
+    var zoomed: float = board._cell_size()
+    var focal: Vector2 = (first.position + zoom_drag.position) / 2.0
+    var anchor: Vector2 = (position - origin_before) / size_before
+    check(zoomed > size_before and ((focal - board._origin(zoomed)) / zoomed).is_equal_approx(anchor),
+        "pinch zoom keeps the world point under the moving midpoint")
+    first.pressed = false
+    board._gui_input(first)
+    second.position = zoom_drag.position
+    second.pressed = false
+    board._gui_input(second)
+    check((board.selected and game.snapshot() == snapshot),
+        "lifting fingers after a pinch does not select or move an army")
+
+    instance._show_handoff()
+    check(not board.camera_is_adjusted and not board.is_centered() and instance.handoff.visible,
+        "a private handoff discards the outgoing player camera adjustments")
+    instance.free()
+
 func _click_tile(board: Control, tile: Vector2i) -> void:
     var cell_size: float = board._cell_size()
     var event := InputEventMouseButton.new()
     event.button_index = MOUSE_BUTTON_LEFT
     event.pressed = true
     event.position = board._origin(cell_size) + (Vector2(tile) + Vector2(0.5, 0.5)) * cell_size
+    board._gui_input(event)
+    event.pressed = false
     board._gui_input(event)
 
 func _test_legend_screen() -> void:
