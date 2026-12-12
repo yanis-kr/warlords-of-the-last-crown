@@ -1,13 +1,15 @@
 # Warlords of the Last Crown
+
 ## TAD v0.6 — Consolidated Game Design Document
 
-- **Status:** Working game design
+- **Status:** Working game design — consolidated v0.6 draft for owner review
 - **Short name:** WTLC
 - **Tagline:** Many kingdoms. One throne.
 - **Genre:** Turn-based fantasy strategy
 - **Target platforms:** iPhone, iPad, desktop
 - **Initial implementation:** Two-player local hot-seat multiplayer
 - **Supersedes:** TAD v0.5
+- **Baseline:** [TAD v0.5 on GitHub](https://github.com/yanis-kr/warlords-of-the-last-crown/blob/main/docs/TAD.md), blob `fca8d356294aa1acd4e8ffd2f46ab6f73b87c11d`.
 
 All numerical balancing parameters must be configurable. Established gameplay decisions should be preserved unless playtesting identifies significant problems.
 
@@ -22,7 +24,7 @@ All numerical balancing parameters must be configurable. Established gameplay de
 | v0.5 | Defined Standard and Large faction setup and AI difficulty. Changed Victory of the Crown to require one living hero to assemble the scenario's Crown Relics and confirm forging at the Ancient Forge. |
 | v0.5 clarification | Recorded the owner-approved provisional bonuses for the four additional Crown Relics used across Standard and Large. |
 | v0.5 AI playtest baseline | Set initial Easy and Hard behavior and Hard resource advantages for larger campaigns. |
-| v0.6 | Adds scouting-based attack predictions, authoritative reachability visualization and a Continue-only Guided Tutorial with shared regression validation; existing gameplay decisions carry forward. |
+| v0.6 | Consolidated mobile UX and 1995 graphical target; multi-tile settlements; neutral aggression and protected rewards; attack confirmation and scouting-based predictions; reachable terrain shading; action navigation; guided tutorial; engine/presentation agent ownership and validation. |
 
 ---
 
@@ -38,7 +40,7 @@ Players control competing kingdoms, explore the world, develop settlements, recr
 
 The game should provide strategic depth without unnecessary micromanagement and remain realistic for an individual developer to implement.
 
-See [LORE.md](LORE.md) for the official legend and mythology, and [PRESENTATION.md](PRESENTATION.md) for the planned screens and player-facing copy.
+See [LORE.md](https://github.com/yanis-kr/warlords-of-the-last-crown/blob/main/docs/LORE.md) for the official legend and mythology, and [PRESENTATION.md](https://github.com/yanis-kr/warlords-of-the-last-crown/blob/main/docs/PRESENTATION.md) for the planned screens and player-facing copy.
 
 ## 1.1 Design principles
 
@@ -55,6 +57,8 @@ See [LORE.md](LORE.md) for the official legend and mythology, and [PRESENTATION.
 - Avoid unnecessary gameplay exceptions.
 - Avoid complicated city management.
 - Minimize repetitive player actions.
+- Make movement limits, encounter risks and the consequences of actions understandable before commitment.
+- Use the visual quality and readability of the original Heroes of Might and Magic (1995) as the near-term art benchmark, not its proprietary assets or exact interface. Keep the existing automatic combat design.
 - Every significant investment should involve an opportunity cost.
 
 A standard campaign should take approximately 2–3 hours.
@@ -106,7 +110,7 @@ Example:
 - Crown Relics: 2 / 3.
 - Enemy kingdoms remaining: 1.
 
-The **Awakening of the Crown** is the narrative conclusion shown after artifact victory is awarded. See [The Last Crown](LORE.md#the-last-crown) for the mythology and [Artifact victory](PRESENTATION.md#artifact-victory) for the screen. Victory ends the campaign immediately under the rules above.
+The **Awakening of the Crown** is the narrative conclusion shown after artifact victory is awarded. See [The Last Crown](https://github.com/yanis-kr/warlords-of-the-last-crown/blob/main/docs/LORE.md#the-last-crown) for the mythology and [Artifact victory](https://github.com/yanis-kr/warlords-of-the-last-crown/blob/main/docs/PRESENTATION.md#artifact-victory) for the screen. Victory ends the campaign immediately under the rules above.
 
 ## 2.3 Mutual elimination
 
@@ -227,6 +231,28 @@ Save the resolved factions, colors, controllers and AI difficulty with the campa
 
 Tune the provisional values through playtests so Hard offers a very difficult campaign for a human player.
 
+## 4.5 Guardian placement and map validation
+
+Retain the existing 24 × 24, 40 × 40, 64 × 64 and 96 × 96 map dimensions and hero limits. The Extra Small map continues to target approximately twelve stationary neutral armies; these are not neutral settlements. Existing scenario object counts are unchanged.
+
+The following guarded-object counts are provisional playtest targets, not mandatory generation quotas.
+
+| Object | Extra Small count | Proposed guarded |
+|---|---:|---:|
+| Chests | 8 | 5 |
+| Obelisks / fragment discovery sites | 4 | 2 |
+| Lesser artifacts | 6 | 3 |
+| Visible Crown Relics | 2 | 2 |
+| Buried Crown Relic | 1 | 0 directly |
+| Permanent improvement sites | 4 | 2 |
+| Eagle Nest | 1 | 1 |
+| Dragon Lair | 1 | 1 |
+| Total | 27 | 16 |
+
+One group may guard several nearby objects. Not all stationary groups must guard an object. Include unguarded rewards and low-risk exploration near starting capitals; stronger guardians may protect more valuable objectives farther away. Use the existing combat engine to calibrate strength, travel cost and opportunity cost for equivalent starting positions.
+
+Validate footprints, entrance connectivity, reachable objectives, guardian placement and safe alternative routes. Essential objectives must not be permanently inaccessible. Preserve the first-day neutral hamlet and anti-capital-rush rules in section 4.2. Avoid spawning a hero inside a hostile aggression zone. Procedural generation must apply the same constraints when introduced.
+
 ---
 
 # 5. Game time
@@ -263,7 +289,7 @@ Gold income, hero recruitment, movement restoration and construction continue to
 
 The map uses square tiles.
 
-Each mobile army occupies one tile.
+Each mobile army occupies one tile when on the adventure map. Visiting armies inside settlements use the settlement's internal state (section 14.7). Permanent objects can occupy multiple tiles.
 
 Movement is allowed in eight directions.
 
@@ -271,6 +297,7 @@ Movement is allowed in eight directions.
 - Diagonal movement: 1.5 movement points.
 - Terrain modifies the movement cost.
 - Ground armies cannot move diagonally between two impassable neighboring tiles.
+- Permanent object occupancy, entrance rules and encounters are evaluated by the same engine used for route planning and movement execution.
 
 ## 6.2 Terrain
 
@@ -331,6 +358,8 @@ Flying armies:
 - Ignore terrain movement penalties.
 - Cannot be attacked by ground armies while occupying inaccessible terrain.
 - Cannot bypass guardians protecting treasure or interactive locations.
+- May cross castle wall tiles in flight but may not end movement on them, enter a settlement through them or capture a settlement without using its entrance. A legal stopping tile must be available within remaining movement.
+- Ground guardians cannot attack flying armies over terrain inaccessible to the guardian. A fully flying guardian may engage a flying army over such terrain within its aggression radius. Explicit protected-object restrictions still apply (section 24.4).
 
 If the last flying creature dies above impassable terrain, all remaining heroes perish.
 
@@ -372,6 +401,20 @@ Ordinary troops cannot independently travel across the world map.
 
 Stationary neutral armies and city garrisons are exempt.
 
+## 6.7 Authoritative movement and encounter routing
+
+Compute paths and reachable tiles using the same movement cost, occupancy, diagonal, terrain and flight rules as command execution. Preserve fixed-point arithmetic and current movement accounting. A route may span multiple turns, but only the affordable portion is executable this turn.
+
+Known hostile aggression zones are dangerous rather than inherently impassable. Prefer a safe route for ordinary travel. If no safe route exists, show the dangerous route and require confirmation before entering a known encounter. Explicit selection of a hostile army, castle or guarded object authorizes only the named encounter after confirmation; other known encounters require separate confirmation. Unexplored dangers are not disclosed by the planner.
+
+Evaluate encounters on each traversed tile, not merely the destination. Stop movement at the first encounter, resolve it before further movement or object interaction, and recalculate the route afterward. Do not silently resume a route into a second known encounter. An undiscovered hostile guardian that detects an entering army triggers mandatory combat under section 24.4.
+
+The engine must distinguish unreachable, insufficient movement, occupied, encounter-required and valid destinations and provide a player-readable reason. A rejected or canceled uncommitted command consumes no movement. Once movement is executed, spent movement is not refunded.
+
+## 6.8 Permanent map objects
+
+Represent each permanent object by a stable identifier, anchor coordinate, footprint offsets, per-cell occupancy and interaction rules. Standard castle footprint and entrance rules are in section 14.7. Other objects may have configurable footprints; no arbitrary new settlement sizes are required initially. Sprite bounds, tile occupancy and interaction targets are independent. Validate non-overlap, map boundaries and accessible interaction points at scenario load.
+
 ---
 
 # 7. Movement interface and fog of war
@@ -379,7 +422,7 @@ Stationary neutral armies and city garrisons are exempt.
 Support:
 
 - Destination-based pathfinding.
-- Eight-direction movement dial.
+- Optional eight-direction movement dial; destination-based touch movement is primary.
 - Movement cost indicators.
 - Multi-day routes.
 - Reachable tile indicators.
@@ -391,20 +434,42 @@ Initial presentation should support landscape-oriented touchscreens.
 Visibility states:
 
 1. Unexplored.
+
 2. Previously explored.
+
 3. Currently visible.
 
 Scouting radius determines visible terrain.
 
-Effective scouting uses the existing highest applicable scouting attribute of the attacking army's heroes, including applicable bonuses. Scouting radius continues to determine terrain visibility. Configurable Poor, Basic, Good and Excellent information levels map effective scouting to progressively greater permitted information. Numerical thresholds are provisional and require validation; do not change existing attributes or stacking rules.
+Effective scouting controls visibility and the precision of enemy information and battle predictions (sections 9.10 and 12.6).
 
-Poor uses qualitative strength and broad outcome ranges; Basic provides more informative qualitative assessments and narrower ranges. Good may reveal permitted troop categories and estimated quantities, with casualty estimates by troop type. Excellent provides the most detailed permitted troop information and the narrowest estimates, including casualties by type. Exact disclosure, range widths and prediction accuracy are provisional and must be validated. No level exposes information outside its visibility and disclosure policy, including hidden heroes, equipment, troops or rewards.
+## 7.1 Continuous adventure map and camera
 
-## 7.1 Reachable terrain and routes
+Use a single continuous adventure map rather than separate hero and city terrain screens. Selecting a hero or settlement centers the camera on it; drag pans and pinch zooms around the gesture focal point. Preserve selected objects and logical state during zoom. Support strategic overview, normal adventure view and close inspection through continuous zoom. Provide a minimap or equivalent overview where useful.
 
-While a hero-led army is selected, render currently reachable terrain at normal brightness and slightly gray terrain beyond its remaining movement range. Visually distinguish this overlay from fog of war and impassable terrain without disclosing unexplored content. Remove it on deselection. Agent 2 supplies authoritative reachable tiles and routes; Agent 1 renders them. Engine pathfinding must account for remaining movement, terrain and diagonal costs, roads, flying, permanent object footprints and hostile encounters. Encounters terminate or constrain movement according to existing rules; do not imply tiles beyond a known encounter stop are reachable this turn.
+Use landscape-first iPhone presentation, adaptive iPad and desktop layouts, safe-area-aware controls and touch targets of approximately 44 points or larger. The map should dominate the available screen. Keep gold, day, active faction and relevant movement visible; put context actions in compact panels. Do not require a direction dial for normal movement.
 
-Allow destinations beyond this turn's range and show multi-day routes and expected end-of-day positions, clearly conditional on known information and unchanged circumstances. Refresh after movement, combat, transfers, equipment changes and other relevant state changes. Preserve map panning and pinch-to-zoom. Base previews on the acting faction’s known map and encounters. Check authoritative game state at each actual movement step. Hidden obstacles or enemies must not affect the preview until revealed.
+Tap a destination to preview the route, then confirm with a second tap or explicit Move control. Selecting a hostile object opens the confirmation in section 12.6 instead of issuing a movement or attack command. Tapping any visible part of a castle selects the whole settlement or routes the selected army to its gate. Provide a recenter control. Panning and zooming never issue movement commands.
+
+## 7.2 Current-turn movement range
+
+While a mobile hero/army is selected, keep safely reachable terrain at normal brightness and slightly desaturate or dim terrain outside its remaining current-turn movement allowance. Use the engine's reachable-tile calculation, not a geometric radius.
+
+| State | Presentation |
+|---|---|
+| Safely reachable this turn | Normal brightness |
+| Reachable only in later turns | Slightly grayed out |
+| Impassable or occupied | Distinct blocked indication on inspection |
+| Reachable only through combat | Danger indication; do not imply safe access |
+| Previously explored / unexplored | Existing fog-of-war presentation takes precedence |
+
+Known hostile zones may have a subtle danger outline when inspecting a monster or planning a route. Never reveal undiscovered terrain or hidden enemies through shading or route previews. Base previews on the acting faction’s known map and encounters; hidden obstacles and enemies must not affect a preview until revealed. Check authoritative state at each actual movement step. Keep terrain and objects readable even when dimmed. Grid lines are hidden or subtle during normal exploration and may be shown when useful for movement.
+
+Recompute on selection, movement, combat, troop transfers, army composition changes, equipment changes, turn refresh, relevant occupancy changes and new scouting information. Remove the overlay on deselection. Destinations outside today's range remain selectable for multi-day planning, with expected stopping positions and remaining movement shown. Use engine output for both rendering and command validation.
+
+## 7.3 Action navigation
+
+Use the shared action queue in section 28.6. Provide Next Hero, Next City, Done/Wait and End Turn controls appropriate to the current context. Do not force the player to visit every city every day. Manual selection and return to a previously skipped entity remain available.
 
 ---
 
@@ -592,8 +657,6 @@ The balancing target is comparable actual combat performance, not identical aggr
 
 The Ranger has an effective independent movement allowance of 13.
 
-Effective scouting also determines attack-preview information levels as specified in section 7, without changing the established highest-applicable stacking rule.
-
 ## 9.3 Commander versus personal combat bonuses
 
 Proposed v0.3 balancing rule:
@@ -732,6 +795,22 @@ Ordinary troops form a shared army pool.
 Heroes retain their individual equipment, experience, class and attributes.
 
 When separating heroes, players redistribute ordinary troops while respecting leadership, terrain, occupancy and movement restrictions.
+
+## 9.10 Scouting and enemy information
+
+Use the highest applicable effective scouting of heroes in a combined army, consistent with existing stacking rules. Equipment and progression bonuses continue to affect scouting. Do not change existing starting scouting values or class bonuses.
+
+Scouting determines the amount of information available about a visible opponent. Use four configurable information tiers as a working baseline; the mapping from scouting radius to tier remains provisional.
+
+| Information | Poor | Basic | Good | Excellent |
+|---|---|---|---|---|
+| Enemy composition | Partial or vague | Known types when revealed | Detailed types | Exact visible composition |
+| Enemy quantities | Vague | Broad ranges | Narrow ranges | Exact where permitted |
+| Victory likelihood | Qualitative | Broad estimate | Probability range | More precise estimate |
+| Casualties | Qualitative risk | Broad total range | Estimated by troop type | Detailed ranges |
+| Enemy hero bonuses | Hidden | Hidden or limited | Partial | Detailed where permitted |
+
+Scouting must never reveal entities outside the faction's allowed knowledge. Low information still provides an actionable risk assessment and broad casualty indication when supported; explicitly show uncertainty when information is insufficient. Excellent scouting does not remove combat randomness. See section 12.6.
 
 ---
 
@@ -872,13 +951,21 @@ There is no separate tactical battlefield.
 For each round:
 
 1. Calculate total attack from surviving ordinary troops.
+
 2. Apply effective ordinary army attack bonuses.
+
 3. Add personal combat attack from surviving heroes.
+
 4. Apply an independent random multiplier between 0.8 and 1.2 for each army.
+
 5. Apply raw damage according to casualty priority.
+
 6. Reduce damage using effective defense.
+
 7. Remove defeated units.
+
 8. Carry excess raw damage to the next unit.
+
 9. Repeat until one or both armies have no surviving combatants.
 
 Both armies calculate attack before applying damage.
@@ -898,11 +985,17 @@ When a unit is eliminated, subtract the raw damage consumed by that unit before 
 ## 12.2 Casualty priority
 
 1. Spearmen.
+
 2. Archers.
+
 3. Cavalry.
+
 4. Ordinary flying creatures.
+
 5. Dragons.
+
 6. Ballistas and Cyclopes.
+
 7. Heroes.
 
 When multiple heroes remain, the weakest hero is attacked first.
@@ -931,13 +1024,7 @@ Surviving units and heroes recover full HP after combat.
 
 Do not introduce hospitals, healing potions or recovery turns.
 
-## 12.5 Attack confirmation and prediction
-
-Selecting a known hostile player army, neutral army, guardian or hostile settlement opens an attack confirmation before a voluntary attack. Show friendly composition, information permitted by scouting, estimated victory likelihood, casualties and hero survival likelihood, and protected rewards when known and applicable. Warn before a plotted route reaches a known guarded location or another existing encounter stop. If movement reveals a previously unknown blocker, stop and offer the normal legal actions for that encounter. Canceling confirmation consumes no movement and changes no game state. Opponent-initiated battles resolve without this confirmation.
-
-Generate estimates with isolated simulations using the existing combat engine, starting provisionally at approximately 200 simulations subject to performance validation. Simulations use independent randomness and isolated state: they never mutate campaign state, advance campaign randomness or disclose hidden information. In particular, use plausible inputs consistent with permitted observations rather than leaking actual hidden compositions through estimates. Estimates are probabilistic, never guarantees; display uncertainty appropriate to scouting level. Refresh or invalidate the confirmation and prediction when relevant circumstances change before combat, and revalidate the command against current authoritative state. Preserve the save/reload determinism of actual combat.
-
-## 12.6 Combat presentation
+## 12.5 Combat presentation
 
 Display:
 
@@ -951,9 +1038,23 @@ Display:
 
 Support cinematic, normal, fast and instant combat playback.
 
-Provide an estimated difficulty assessment based on available scouting information.
+Provide the scouting-dependent pre-combat assessment and confirmation defined in section 12.6.
 
 Random combat outcomes must remain deterministic across save and reload.
+
+## 12.6 Attack confirmation and probabilistic battle prediction
+
+Selecting another faction's hostile army, a hostile neutral army, a guardian or an enemy settlement while a valid attacking army is selected opens a confirmation dialog. If no attacker is selected, show inspection and allow the player to select an eligible attacker before confirming. Friendly armies and nonhostile neutral recruitment offers use their existing interaction rules.
+
+Show the attacking army and hero, known enemy composition and quantity, estimated victory likelihood, expected ordinary troop casualties, hero survival risk and any known protected reward. At higher scouting tiers show casualty ranges by troop type and more precise estimates. Use clear labels such as Trivial, Easy, Moderate, Hard and Deadly; thresholds are configurable and provisional. Explicitly label all forecasts as estimates.
+
+Provide Cancel and Attack (or Capture for an undefended settlement). Cancel changes no campaign state or movement. If a target is distant, confirmation authorizes approach to that target, not unrelated battles. Revalidate target, route and prediction before contact; request renewed confirmation if material conditions change. An attack that is not currently legal must explain why. Known aggression zones require confirmation before entry. Surprise encounters and defensive battles are mandatory; no retreat after combat begins.
+
+Use the existing automatic combat resolver for isolated simulations, including actual applicable terrain/settlement bonuses, hero abilities, casualty order and recovery. A provisional starting budget is 200 simulations for a detailed prediction; measure mobile latency and tune or cache as necessary. Prediction uses a separate deterministic seed and never advances the campaign random stream or mutates state. Recompute or invalidate forecasts whenever relevant circumstances change before combat.
+
+Prediction output must not leak hidden enemy attributes: at limited scouting, simulate plausible enemy compositions and bonuses consistent with the faction's visible knowledge, or return appropriately broad/qualitative estimates if reliable simulation is unavailable. Do not simply simulate the hidden exact army and disclose the result. The same visible information must not expose different hidden state through the forecast, route overlay or cache. Distinguish victory probability, mutual destruction and defeat; state whether casualty estimates are conditional on victory or include all outcomes. The actual combat result remains governed by section 12.
+
+Cache only against the relevant state and knowledge revision. Repeated preview, cancellation, save/reload and changing presentation speed cannot reroll actual combat. AI uses the same legal attack commands and information restrictions; it does not require a UI modal.
 
 ---
 
@@ -1144,6 +1245,14 @@ Possible specializations:
 
 All settlements contribute to the same faction treasury.
 
+## 14.7 Settlement footprint, entrance and internal occupancy
+
+The standard castle/settlement map object occupies a fixed 3 × 2 footprint, including its designated entrance cell. The provisional default gate is the middle cell of the southern edge. The remaining five cells are walls or occupied structures. Each scenario may configure a different gate orientation, provided it is valid and reachable. Initial settlements use this standard footprint; support configurable footprints for future objects without requiring new sizes now.
+
+Ground armies cannot cross wall cells. Flying armies may pass over walls but cannot stop there, interact through them or bypass the gate. Select the whole castle by tapping its artwork. Route entry, recruitment visits and hostile attacks to its designated gate. A friendly visiting army transitions to the settlement's internal visiting-army state, subject to the existing three-hero capacity and transfer rules. Garrison and visiting army containers remain distinct. Exiting uses the gate and a legal available map destination; entry/exit must not reset movement or permit stacking exploits.
+
+The gate is an interaction point, not an ordinary through-route. A hostile gate triggers settlement conquest rules; capture requires a surviving hero. A settlement's civilization, administrative level and constructed buildings affect appearance, not its logical footprint. A visual sprite may extend beyond its occupied cells without changing collision. Map validation prevents overlaps, out-of-bounds footprints and blocked gates.
+
 ---
 
 # 15. Garrison management
@@ -1247,9 +1356,13 @@ Standard production duration: five days.
 When construction completes:
 
 1. Immediately make one full production batch available.
+
 2. Initialize the building's production countdown to five days.
+
 3. Replenish the recruitment reserve after five days.
+
 4. Reset the countdown to five days.
+
 5. Repeat while the building remains operational.
 
 Purchasing troops does not reset the countdown.
@@ -1457,7 +1570,7 @@ The capital remains undefended unless the player purchases replacement troops, r
 
 Use the existing automatic combat system.
 
-No separate siege combat engine.
+No separate siege combat engine. Hostile settlement interaction is routed through the designated gate (section 14.7), with confirmation and scouting-based prediction under section 12.6. Flying armies cannot bypass settlement defense.
 
 City Walls add +5 to effective defense of all defending combatants.
 
@@ -1749,7 +1862,7 @@ The game must not automatically increase leadership or garrison capacity merely 
 
 Neutral recruitment locations do not belong to factions.
 
-Guardians must be defeated before recruitment becomes available.
+Guardians must be defeated before recruitment becomes available. Use the shared protected-object mechanism in section 24.4. Once unlocked, the location remains accessible to all factions; its existing shared reserve and independent production countdown rules are unchanged.
 
 Rare creature guardians do not surrender or offer to join.
 
@@ -1782,16 +1895,22 @@ Artifacts provide real equipment bonuses.
 Two categories:
 
 - Lesser artifacts.
-- Ultimate artifacts, collectively called **Crown Relics**. See the [named relics](LORE.md#crown-relics) for their narrative identities.
+- Ultimate artifacts, collectively called **Crown Relics**. See the [named relics](https://github.com/yanis-kr/warlords-of-the-last-crown/blob/main/docs/LORE.md#crown-relics) for their narrative identities.
 
 Equipment slots:
 
 1. Weapon.
+
 2. Shield.
+
 3. Helmet.
+
 4. Armor.
+
 5. Boots.
+
 6. Ring.
+
 7. Amulet.
 
 Heroes may carry additional artifacts in an initially unlimited backpack.
@@ -1859,7 +1978,7 @@ Each map contains exactly one buried ultimate artifact.
 
 The artifact is buried at the Ancient Forge, on an accessible terrain tile without a visible forge marker before successful excavation.
 
-Four discovery locations reveal treasure map fragments.
+Four discovery locations, represented as obelisks or equivalent ancient monuments, reveal treasure map fragments. A location may be guarded under section 24.4; no fragment or discovery XP is granted until the interaction is legal. The hidden Ancient Forge itself has no visible marker before excavation.
 
 Knowledge is shared across the faction and survives hero death.
 
@@ -1931,6 +2050,47 @@ Death and resurrection do not reset eligibility.
 One-time faction rewards cannot be repeated through city exchanges, artifact transfers or revisiting locations.
 
 Combined armies share XP unless a reward specifically targets an individual hero.
+
+## 24.4 Neutral monsters, guardians and protected objects
+
+Stationary neutral groups occupy one tile and do not require a hero. Reuse existing ordinary troop definitions and the automatic combat resolver. A hostile group is independent of all competing factions and hostile regardless of shared civilization. Nonhostile recruitment encounters are distinct and do not have mandatory hostile aggression unless configured as guardians.
+
+A hostile stationary group has a default aggression radius of one tile: its own tile and all eight adjacent tiles (Chebyshev distance at most one). On each legal movement step into this area, it detects and attacks the moving army immediately, subject to flight and terrain engagement rules. Its local detection is not faction scouting or shared map visibility. It does not move on the adventure map, pursue outside the zone, replenish, grow or respawn in the initial implementation.
+
+A guardian is a hostile group explicitly linked to one or more protected objects. Objects may require more than one guardian to be defeated. Supported objects include chests, lesser artifacts, visible Crown Relics, obelisks, improvement sites and neutral recruitment locations. A protected object cannot grant its reward or effect until all linked guardians are defeated, even if a flying army approaches from another direction. Place guardians near their objects and validate a legal engagement route. Not every object needs a guardian.
+
+A player selecting a known guardian or protected object receives the confirmation in section 12.6. If a guardian is discovered unexpectedly while entering its zone, combat is mandatory. For overlapping zones, stop on the first triggering step and resolve eligible guardians sequentially in deterministic stable identifier order; re-evaluate after each battle and stop if the hero dies or the campaign ends. No reward or further movement occurs before all mandatory encounters on that step are resolved. Do not silently combine unrelated neutral groups into a new army.
+
+| Outcome | Persistent result |
+|---|---|
+| Player victory | Defeated guardian removed; linked objects unlock when no required guardian remains |
+| Guardian victory | Surviving troop counts persist at original location; normal HP recovery |
+| Mutual destruction | Guardian removed; no victorious-faction combat reward; objects remain unclaimed |
+| Another faction defeats guardian | Unlock applies globally |
+| Guardian defeated without collecting reward | Any eligible hero may later claim it |
+
+Use existing battle gold and XP rules; protected rewards are separate interactions and are never granted twice. Persistent object eligibility rules (one-time faction or hero rewards, chest consumption, artifact ownership and shared recruitment reserves) remain unchanged. If the triggering tile is the object tile, resolve combat first and then offer the normal interaction to a surviving eligible hero. If the hero is elsewhere, require legal approach and interaction.
+
+Ground guardians cannot attack a flying army above terrain inaccessible to them. Fully flying guardians can engage such an army within their radius. Flying armies must still defeat required guardians before protected interaction. Apply existing stranded-hero and artifact recovery rules after combat.
+
+## 24.5 Provisional neutral army configurations
+
+Reuse equivalent Human/Orc unit statistics. These example compositions are starting points for simulation, not approved difficulty ratings.
+
+| Group | Composition | Intended relative difficulty |
+|---|---|---|
+| Orc Scouts | 4 Orc Spearmen | Very easy |
+| Goblin Raiders | 6 Goblin Archers | Easy |
+| Orc Band | 8 Orc Spearmen | Easy |
+| Orc Warband | 8 Orc Spearmen, 6 Goblin Archers | Moderate |
+| Wolf Riders | 6 Wolf Riders | Moderate |
+| Mercenary Company | 12 Spearmen, 8 Archers | Moderate |
+| Orc Legion | 20 Orc Spearmen, 12 Goblin Archers | Hard |
+| Wyvern Pack | 4 Wyverns | Hard |
+| Dragon Guardian | 1 Dragon | Strong |
+| Dragon Brood | 3 Dragons | Very strong |
+
+Actual difficulty depends on the attacking army and must be computed and playtested. Do not assume the labels are accurate. Avoid introducing additional creature statistics until the existing units have been validated.
 
 ---
 
@@ -2112,7 +2272,9 @@ The settlement interface should display:
 Clearly distinguish:
 
 1. Unpurchased recruitment reserves.
+
 2. Actual defending garrison.
+
 3. Visiting hero armies.
 
 Players should be able to manage recruitment and transfers from a compact interface.
@@ -2164,15 +2326,25 @@ Hero history remains available after death and resurrection.
 At the beginning of each faction turn:
 
 1. Advance the faction turn/day counter.
+
 2. Determine which settlements are operational.
+
 3. Apply occupation restrictions.
+
 4. Complete eligible building construction.
+
 5. Complete pending hero recruitment.
+
 6. Calculate recurring faction income.
+
 7. Process military building production countdowns.
+
 8. Reset movement.
+
 9. Resolve pending excavation.
+
 10. Refresh Tavern candidates when applicable.
+
 11. Enable player actions.
 
 ## 28.1 Building completion processing
@@ -2218,6 +2390,16 @@ They must not replenish multiple times because several factions are active.
 ## 28.5 Victory processing
 
 Check Victory of Steel and mutual elimination after completed actions and relevant turn-start events. Award Victory of the Crown upon valid confirmation at the Ancient Forge.
+
+## 28.6 Hero and settlement action queue
+
+Maintain a deterministic per-faction-turn action queue. Present active mobile armies with remaining useful actions first, then owned settlements with meaningful available actions (affordable legal construction, recruitment, pending decisions or other actionable notifications). A city with no useful legal action is skipped. An army inside a settlement remains selectable through its visiting state.
+
+When a hero/army exhausts movement and has no pending action, or the player explicitly chooses Done/Wait, advance to the next eligible army. After armies, advance to actionable cities. Pending mandatory decisions, encounter playback, level-up choices and reward selection must resolve before automatic advancement. A player may manually select any owned entity, revisit skipped entities or disable automatic camera advancement. Recompute eligibility after actions; do not duplicate queue entries or automatically spend gold, move armies or build structures.
+
+After the queue is exhausted, present End Turn. End Turn is an explicit faction action, with a concise warning for unfinished meaningful actions and an option to proceed. Never automatically end a faction turn merely because the queue is empty. Existing income, construction, production and victory processing are unchanged.
+
+Stationary hostile guardians do not take independent turns. Their combat is triggered by player/AI movement or explicit legal attacks, not by neutral recruitment production processing.
 
 ---
 
@@ -2550,6 +2732,12 @@ Specifically evaluate:
 
 Do not assume the exact economic budget proves that every troop type is individually balanced.
 
+## 31.10 Guardian, movement and prediction balance
+
+Run deterministic seeded combat batches against candidate neutral groups with the starting army, reinforced opening army and later army compositions. Measure win, defeat and mutual destruction rates, troop losses, hero survival, XP and gold earned. Ensure early exploration offers several achievable encounters and unguarded rewards; reinforcement should expand viable options. Do not rebalance existing troop statistics merely to fit an untested monster label.
+
+Compare equivalent faction starts using terrain-adjusted travel, accessible rewards and guardian difficulty. Check that multi-tile settlements and guardian zones do not block essential routes or invalidate existing capital-rush and neutral-hamlet targets. Check prediction calibration across scouting tiers and measure mobile responsiveness. Tune proposed guardian counts, compositions and forecast thresholds only with evidence.
+
 ---
 
 # 32. Implementation principles
@@ -2576,13 +2764,15 @@ Use data-driven configuration for:
 - Combat.
 - Artifacts.
 - Exploration.
+- Permanent object footprints and interaction points.
+- Neutral group definitions, aggression zones and protected-object links.
+- Scouting information tiers and prediction configuration.
+- Tutorial scenario and scripted steps.
 - Victory conditions.
 
 Persistent game state must support save and resume.
 
 Randomness must be deterministic.
-
-Agent 2 owns authoritative rules, reachability, prediction and headless scenario execution. Agent 1 owns Godot presentation and interface validation. Share gameplay commands and scenario data across both; do not implement parallel tutorial rules or a second combat engine.
 
 ## 32.1 Military building state
 
@@ -2611,6 +2801,20 @@ This includes:
 - Neutral recruitment locations.
 
 UI entry points must not implement independent economic or leadership calculations.
+
+## 32.3 Engine and presentation contracts
+
+Agent 2 owns deterministic gameplay state, movement/pathfinding, terrain and occupancy, encounters, combat and forecasts, scouting, economy, production, AI, action queue, persistence, scenario validation and headless tests. Agent 1 owns original artwork, Godot scenes and rendering, terrain and sprite presentation, camera, touch UX, menus, confirmation windows, animation, tutorial presentation and visual/device validation. Agent 2 works primarily through the CLI; graphical asset creation is not assigned to Agent 2.
+
+The engine exposes authoritative queries and commands for legal destinations, reachable tiles, route steps and stopping reasons, visible entity information, attack preview, interaction eligibility, combat results, settlement gates, action queue and tutorial step state. Presentation renders these results and sends validated commands; it must not implement a competing pathfinder, combat formula, visibility rule or eligibility calculation. Define shared contracts before parallel changes; use small independent PRs, explicit issue ownership, dependencies and integration tests. Coordinate shared files to avoid concurrent conflicting edits.
+
+Persistent state includes object footprints/anchors, guardian troop counts and defeated state, protected links, object claims, army location/visiting state, knowledge, movement, queued actions as appropriate, tutorial state if supported and random state. Version saves and map fixtures; migrate or explicitly reject incompatible older saves without silently corrupting them. Preserve the deterministic outcome of committed commands. The tutorial and prediction use isolated state/randomness.
+
+## 32.4 Art and presentation baseline
+
+Target the original Heroes of Might and Magic (1995) level of visual quality: illustrated terrain with natural transitions, recognizable settlements and creatures, readable faction ownership, distinct rewards, hero portraits and a clear fantasy interface. Use original or appropriately licensed assets with recorded provenance; do not copy game sprites, screenshots, icons, layouts or copyrighted artwork. Prioritize clarity and coherent art direction over expensive effects.
+
+Use layered rendering: base terrain, decorations, permanent objects, mobile entities, then interaction overlays. Logical tiles remain square even when perspective artwork extends across cells. Keep terrain readable at multiple zoom levels and distinguish ground passability, fog, danger and current-turn reach. A castle may change artwork as it develops without changing footprint. Support modest animation and mobile performance; no new tactical combat screen is required.
 
 ---
 
@@ -2723,31 +2927,53 @@ Verify:
 - Recovering the buried Crown Relic uncovers the forge on the excavation tile. Collection across multiple heroes, assembly away from the forge, and canceling the confirmation leave the campaign in progress.
 - At the forge, a living hero carrying all required relics in equipment or backpack can confirm forging and win. Check this with three, five and seven required relics.
 
+## 33.9 Multi-tile objects and movement
+
+- All six standard castle cells have correct occupancy; five wall cells are blocked for ground armies and the gate is the only legal entry.
+- Friendly entry/exit, capacity, hostile capture, undefended capture and flight over walls follow shared rules.
+- Map load rejects overlaps, out-of-bounds footprints and inaccessible gates.
+- Reachable-tile results agree with legal movement for every terrain, diagonal cost, road, flying army, occupancy and remaining allowance.
+- Range refreshes after movement, combat, equipment, transfers and turn changes; no movement reset exploit.
+- Multi-day routes stop at encounters and use authoritative movement costs; safe routes avoid known danger when available.
+- Dimming, fog and route previews do not reveal hidden information. Compare states with identical player observations and different undiscovered blockers: previews remain identical until the difference is revealed.
+
+## 33.10 Guardians and attack prediction
+
+- Trigger hostile combat from all eight adjacent cells and direct attack; no trigger outside radius or for nonhostile encounters.
+- Resolve overlapping zones deterministically, stop movement and prevent reward access until all required guardians are defeated.
+- Test one guardian protecting multiple objects and multiple guardians protecting one object.
+- Test ground and flying engagement over land, water and mountains, including stranded heroes and protected interaction.
+- Victory, defeat and mutual destruction preserve correct guardian state, surviving troops, rewards and victory checks.
+- Save/reload preserves guardian state, links, claims and random state; no respawn or duplicate gold/XP.
+- Confirmation cancellation has no side effects; known route danger is confirmed; unexpected and defensive encounters remain mandatory.
+- Prediction respects scouting tiers, cannot leak hidden enemy state, never consumes actual RNG and does not mutate campaign state. Repeated preview/save/reload cannot change the actual battle result. With the same preview seed and player observations, changing an unknown defender, equipment or reward cannot change visible forecasts.
+- AI uses the same legal actions, fog and encounter rules.
+
+## 33.11 Action queue, mobile UX and tutorial
+
+- Hero-first then actionable-city ordering, manual override, skipped city handling, Done/Wait, pending modal blocking and explicit End Turn.
+- Camera selection, drag, pinch, route preview, touch targets and castle hit testing work on landscape phone, tablet and desktop.
+- Range overlay and attack dialog display engine results correctly and remain readable at supported zoom levels.
+- Guided tutorial uses a fixed scenario and real commands; every scripted step has an expected state transition and stable control target.
+- Headless replay completes without user intervention; graphical replay demonstrates the same actions, including highlights, pointer and result.
+- Restart, skip and exit do not alter normal campaigns or saves. Repeated Continue cannot execute a step twice.
+- Validate the tutorial on a real iPhone/iPad where available; record automated and manual evidence separately.
+
 ---
-
-## 33.9 Prediction, reachability and tutorial regression
-
-- Verify predictions use isolated combat simulations, independent randomness and permitted knowledge; repeated previews and cancellation leave serialized state, movement and subsequent actual combat unchanged. Test every scouting level, hidden-information boundaries, changed circumstances and performance on target devices.
-- Compare reachable tiles and routes with authoritative pathfinding across terrain, diagonals, roads, flying, footprints and encounters; test invalidation, fog privacy and multi-day stops.
-- Execute the complete shared tutorial scenario and action sequence headlessly through real commands, asserting each expected state transition and both applicable victory-condition demonstrations. Exercise the same data through Godot and verify camera positioning, highlights, pointer animation, displayed results, Continue gating and mobile usability. Browser emulation and physical iPhone/iPad validation are separate evidence.
-- Verify restart, skip and exit, deterministic replay and isolation from normal campaign saves.
-- Compare two states with identical player observations. Changing an undiscovered blocker must leave route and reachability previews unchanged. With the same preview random seed, changing an unknown defender, equipment or reward must leave the visible attack confirmation unchanged. Actual actions still use authoritative state, and previews may change once the player learns the difference.
 
 # 34. Preliminary development roadmap
 
 | Version | Scope |
 |---|---|
-| POC 0.1 | Square map, terrain, movement |
-| POC 0.2 | Heroes, army management, automatic combat |
+| POC 0.1 | Square map, terrain, multi-tile occupancy, movement and reachable range |
+| POC 0.2 | Heroes, army management, automatic combat, attack confirmation and prediction |
 | POC 0.3 | Settlements, construction, recruitment, economy, production countdowns |
-| POC 0.4 | Artifacts, exploration, progression, resurrection, victory |
-| POC 0.5 | Complete Extra Small hot-seat campaign |
+| POC 0.4 | Artifacts, exploration, guardians, protected objects, progression, resurrection, victory |
+| POC 0.5 | Complete Extra Small hot-seat campaign, mobile UX, visual benchmark and guided tutorial |
 | POC 0.6 | Small map, neutral settlements, expanded Kingdom Overview |
 | POC 0.7 | Procedural map generation |
 | POC 0.8 | Computer-controlled opponents |
 | Later | Larger campaigns and online multiplayer |
-
-TAD v0.6 delivery follows separately owned, independently testable issues: engine reachability and prediction precede their Godot interfaces; the shared tutorial scenario and headless runner precede its Godot guided presentation and end-to-end validation. Existing tutorial playtest work remains tracked separately. TAD version numbers are independent of POC milestone numbers.
 
 The basic centralized recruitment and settlement overview should be included with POC 0.3.
 
@@ -2755,7 +2981,9 @@ Advanced sorting, filters and notifications may be added incrementally.
 
 AI uses the shared gameplay actions and rules. Standard and Large difficulty settings configure AI behavior and advantages as specified in section 4.4.
 
-Do not select the final technology stack until separately requested.
+The current implementation uses Godot and GDScript; preserve the established repository delivery pipeline. Do not introduce a new engine or paid service without owner approval.
+
+Prioritize a playable UX and visual-quality milestone before expanding mechanics. P0: movement correctness, multi-tile occupancy, continuous map, reachable shading, touch controls and original terrain/castle artwork. P1: guardians, attack confirmation and prediction, action queue, monster/reward artwork and settlement presentation. P2: complete guided tutorial and polish after the interface contracts stabilize. Agent 1 and Agent 2 can work in parallel on agreed contracts. These priorities are proposed sequencing, not a claim that the existing implementation is complete.
 
 ---
 
@@ -2792,9 +3020,6 @@ Any future production upgrade must be reviewed against the fully developed city 
 
 | Mechanic | Decision |
 |---|---|
-| Attack previews | Known voluntary attacks require scouting-limited confirmation. Opponent-initiated battles resolve directly |
-| Reachability | Engine-authoritative movement overlay and conditional multi-day routes |
-| Guided Tutorial | Separate deterministic Continue-only mode using actual commands and shared scenario data |
 | Starting capital buildings | Tavern and Barracks only |
 | Neutral settlements | Undeveloped hamlets |
 | Starting heroes | One |
@@ -2830,6 +3055,17 @@ Any future production upgrade must be reviewed against the fully developed city 
 | Hero personal combat strength | Approximately ten Spearmen |
 | Spearman combat role | Durable, low-attack frontline |
 | Archer combat role | High attack, low defense and durability |
+| Map geometry | Square tiles, eight directions, diagonal multiplier 1.5 |
+| Standard castle | Fixed 3 × 2 footprint, designated entrance |
+| Hostile neutral group | Stationary, one tile, one-tile aggression radius including diagonals |
+| Guarded objects | Defeat all linked guardians before interaction |
+| Attack UX | Confirm intentional hostile attacks and show scouting-dependent estimates |
+| Reachable terrain | Slightly gray out terrain beyond current-turn range |
+| Camera | Continuous map, drag pan and pinch zoom |
+| Action navigation | Heroes first, then actionable cities, explicit End Turn |
+| Guided tutorial | Predefined scenario, Continue-driven real actions with highlighted controls |
+| Visual target | Original Heroes of Might and Magic (1995) quality using original assets |
+| Agent ownership | Agent 1 graphics/UX; Agent 2 engine/rules/CLI validation |
 
 ## 36.2 Baseline balancing configuration
 
@@ -2864,8 +3100,6 @@ They remain adjustable through balance testing.
 
 ### 36.3.2 Decisions still provisional
 
-- Scouting-level numerical thresholds and disclosure details, prediction range widths and accuracy, and approximately 200 simulation runs are provisional; validate privacy, usefulness and target-device performance.
-- Guided Tutorial pacing and the 5–8 minute target are provisional pending observed first-time players and physical-device validation.
 - Exact starting hero assignment policy for later scenarios.
 - AI difficulty tuning, including Hard starting gold and the type and size of additional Hard advantages.
 - Playtest the provisional bonuses for the additional Standard and Large Crown Relics in section 22.1.
@@ -2892,6 +3126,11 @@ They remain adjustable through balance testing.
 - Neutral hamlet defender configurations.
 - Higher-tier troop combat statistics.
 - Campaign duration targets.
+- Guardian placement counts, composition and difficulty; no respawn is the initial design baseline.
+- Gate orientation and exact entry/exit movement accounting, preserving existing anti-exploit rules.
+- Scouting tier thresholds, probability/casualty ranges, difficulty labels and simulation budget.
+- Camera zoom limits, overlay opacity, action queue eligibility details and tutorial pacing.
+- Proposed 5–8 minute tutorial duration and implementation sequencing.
 
 These are working defaults, not immutable gameplay requirements.
 
@@ -2913,20 +3152,57 @@ Validate that the following systems form an enjoyable game loop:
 - Centralized kingdom management.
 - Economic specialization.
 - Artifacts.
+- Stationary guardians and protected exploration rewards.
+- Multi-tile castles and readable current-turn movement range.
+- Scouting-based attack confirmation and automatic combat.
+- Mobile-first map navigation and action queue.
 - Military and artifact victory.
 
 Then introduce the Small map to validate neutral settlement conquest and territorial economic expansion.
 
 The primary objective is to create a game that is simple to understand, difficult to master and encourages players to take just one more turn.
 
+---
+
 # 38. Guided Tutorial
 
-Provide a separate Guided Tutorial mode from the main menu. It uses a handcrafted deterministic scenario with predefined terrain, heroes, armies, cities, buildings, monsters, rewards and scripted actions. Normal campaign saves and state remain isolated. Restart, skip and exit are supported. This new Continue-only demonstration is distinct from the existing player-driven tutorial; retain that tutorial and its existing acceptance unless the owner separately decides otherwise.
+Provide a separate Guided Tutorial accessible from the main menu at any time. The player only needs to press Continue. Preserve the existing player-driven tutorial and its acceptance criteria unless the owner separately decides otherwise.
 
-The player only needs to press Continue. For each step, position the camera on the relevant object; highlight the relevant button, tile or control; show an animated pointer or touch indicator; execute the action automatically through the real gameplay command; show the result and a short explanation; then wait for Continue. Demonstrate panning and zooming through the real interface. Automatically choose any required confirmations or decisions as scripted actions, without requiring other player input. Skip and exit are explicit optional controls.
+## 38.1 Deterministic scenario
 
-The shared data-driven sequence demonstrates hero selection, movement range, destination pathfinding, camera panning and zooming, treasure collection, neutral monsters and warnings at known guarded encounters, scouting and attack confirmation, automatic combat and casualties, experience and progression, settlement development, recruitment and transfer, automatic navigation between available heroes and cities, ending a faction turn, artifacts, Obelisks, Crown Relics and both victory conditions. Illustrate victory requirements using actual engine state and commands, with deterministic scenario branches or resets if necessary; do not weaken victory rules.
+Use a small handcrafted scenario with predefined map, faction, hero, army, city, monster, chest, obelisk, artifact, buildings, gold, movement and scripted opponent actions. Fix the seed and choose legal actions and scenario composition so expected outcomes are repeatable and the tutorial hero survives required demonstrations. Do not alter combat formulas or create a separate tutorial gameplay implementation. Use an isolated campaign and random stream. Normal campaign saves, achievements and progress are unaffected.
 
-Target 5–8 minutes, provisionally, and validate with first-time players. Agent 2 executes this same scenario and action sequence headlessly and asserts state transitions; Agent 1 executes it through the real Godot interface and validates camera, controls, highlights, animation, results and mobile usability. The tutorial is neither video nor screenshots and introduces no separate gameplay implementation.
+## 38.2 Continue-driven presentation
+
+Each step has a stable identifier, short explanation, camera target, actual control or map target, scripted gameplay command or presentation action, expected result and completion condition.
+
+On Continue, move the camera to the relevant target, highlight the actual control or tile, show an animated pointer/touch indicator, visibly activate the real control and execute its normal command. Show the resulting state and a short explanation, then wait for the next Continue. Camera-only demonstrations use actual pan/zoom behavior. When demonstrating a modal, visibly select its scripted choice. Prevent duplicate execution while a step is running. Do not replace live gameplay with screenshots, videos or simulated button labels.
+
+Provide progress, Restart, Skip Tutorial and Exit. A Previous control is optional and must restore an exact checkpoint rather than reverse arbitrary game actions. Target duration 5–8 minutes, subject to usability testing.
+
+## 38.3 Tutorial chapters
+
+| Chapter | Demonstration |
+|---|---|
+| 1. Your kingdom | Starting castle, hero, faction and gold |
+| 2. Hero selection | Select hero; observe current-turn range shading |
+| 3. Navigation | Pan, pinch zoom, destination preview, confirm movement |
+| 4. Exploration | Collect an unguarded chest and choose gold or XP |
+| 5. Scouting | Inspect a visible neutral guardian and its aggression zone |
+| 6. Combat | Review attack forecast, confirm, resolve automatic combat and inspect casualties |
+| 7. Hero progression | XP and a predefined legal level-up choice |
+| 8. Settlement development | Enter a castle through its gate and construct an Archery Range |
+| 9. Recruitment | Advance the required turns, recruit troops and transfer within capacity |
+| 10. Turn management | Next Hero, Next City, Done/Wait and explicit End Turn |
+| 11. Artifacts | Collect and equip an artifact; visit an obelisk |
+| 12. Victory | Explain Victory of Steel and demonstrate or explain assembling Crown Relics and forging at the Ancient Forge |
+
+Use scenario setup or deterministic legal intermediate actions to keep demonstrations short. If a chapter requires a second hero, completed building or specific reward, configure the scenario or execute valid setup commands; never silently violate normal gameplay rules. All demonstrated outcomes must match the TAD.
+
+## 38.4 Shared implementation and regression test
+
+Agent 2 defines the scenario, action sequence, stable command identifiers, expected state transitions and headless replay tests. Agent 1 implements the tutorial overlay, camera choreography, control highlighting, pointer animation, Continue and result presentation using the same scenario and command interface.
+
+The complete scripted tutorial must pass headlessly without graphical dependencies, validating expected state transitions and demonstrations of both victory conditions with legal deterministic branches or resets where necessary. Graphical tests execute the same scenario and sequence and verify camera behavior, pointer animation, displayed results, and that each highlighted control exists and triggers the expected command. Record mobile visual evidence and validate readability and touch behavior. A first-time player should be able to finish the tutorial and begin playing independently in approximately ten minutes without a manual.
 
 **End of TAD v0.6**
