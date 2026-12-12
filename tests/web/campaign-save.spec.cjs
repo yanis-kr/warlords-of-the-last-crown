@@ -179,9 +179,9 @@ test.describe('Standard setup in landscape', () => {
   test('chooses mixed factions and resumes the concealed handoff', async ({ page, request }) => {
     await request.get('/deploy');
     const frame = await openGame(page);
-    const menuEntry = { x: 334, y: 266, width: 176, height: 22 };
+    const menuEntry = { x: 270, y: 266, width: 162, height: 22 };
     await expect.poll(() => screenText(page, menuEntry)).toBeGreaterThan(150);
-    await page.touchscreen.tap(423, 278);
+    await page.touchscreen.tap(350, 278);
     const setupHeading = { x: 324, y: 15, width: 200, height: 24 };
     await expect.poll(() => screenText(page, setupHeading)).toBeGreaterThan(200);
 
@@ -199,24 +199,64 @@ test.describe('Standard setup in landscape', () => {
     await expect.poll(async () =>
       captionDifference(await screenColumns(page, fourthController), normal)).toBeGreaterThan(24);
     await page.touchscreen.tap(620, 328);
-
-    const faction = { x: 580, y: 72, width: 240, height: 31 };
-    const terrain = { x: 203, y: 185, width: 90, height: 50 };
-    await expect.poll(() => screenText(page, faction)).toBeGreaterThan(240);
-    const firstHuman = await screenColumns(page, faction);
-    await expect.poll(() => screenText(page, terrain, 80)).toBeGreaterThan(230);
-    await page.touchscreen.tap(700, 213);
-    const handoff = await readHandoffHeading(page);
-    await expect.poll(() => screenText(page, terrain, 80)).toBeLessThan(20);
-    await page.touchscreen.tap(470, 222);
-    await expect(frame.locator('html')).toHaveAttribute('data-campaign-save', 'confirmed');
-    await reloadSavedHandoff(page, handoff);
-    await expect.poll(() => screenText(page, terrain, 80)).toBeLessThan(20);
-    await page.touchscreen.tap(356, 222);
-
-    await expect.poll(() => screenText(page, faction)).toBeGreaterThan(240);
-    await expect.poll(async () =>
-      captionDifference(await screenColumns(page, faction), firstHuman)).toBeGreaterThan(80);
-    await expect.poll(() => screenText(page, terrain, 80)).toBeGreaterThan(230);
+    await verifyConfiguredHandoff(page, frame);
   });
 });
+
+test.describe('Large setup in landscape', () => {
+  test.use({ hasTouch: true });
+
+  test('reaches all six seats and resumes after a private Hard turn', async ({ page, request }) => {
+    await request.get('/deploy');
+    const frame = await openGame(page);
+    const menuEntry = { x: 435, y: 266, width: 140, height: 22 };
+    await expect.poll(() => screenText(page, menuEntry)).toBeGreaterThan(120);
+    await page.touchscreen.tap(520, 278);
+    const setupHeading = { x: 333, y: 15, width: 178, height: 24 };
+    await expect.poll(() => screenText(page, setupHeading)).toBeGreaterThan(160);
+    await page.touchscreen.tap(412, 65);
+    await page.touchscreen.tap(172, 237);
+
+    const bottomColor = { x: 67, y: 271, width: 72, height: 23 };
+    const aboveFold = await screenColumns(page, bottomColor);
+    await page.mouse.move(710, 267);
+    await page.mouse.wheel(0, 480);
+    await expect.poll(async () =>
+      captionDifference(await screenColumns(page, bottomColor), aboveFold)).toBeGreaterThan(24);
+
+    await page.touchscreen.tap(648, 237);
+    await page.touchscreen.tap(640, 270);
+    await page.touchscreen.tap(400, 237);
+    await page.touchscreen.tap(370, 277);
+    const sixthController = { x: 579, y: 272, width: 110, height: 22 };
+    const normal = await screenColumns(page, sixthController);
+    await page.touchscreen.tap(650, 285);
+    await page.touchscreen.tap(635, 370);
+    await expect.poll(async () =>
+      captionDifference(await screenColumns(page, sixthController), normal)).toBeGreaterThan(24);
+    await page.touchscreen.tap(620, 328);
+    await verifyConfiguredHandoff(page, frame);
+  });
+});
+
+async function verifyConfiguredHandoff(page, frame) {
+  const faction = { x: 580, y: 72, width: 240, height: 31 };
+  const terrain = { x: 203, y: 185, width: 90, height: 50 };
+  await expect.poll(() => screenText(page, faction)).toBeGreaterThan(240);
+  const firstHuman = await screenColumns(page, faction);
+  await expect.poll(() => screenText(page, terrain, 80)).toBeGreaterThan(230);
+  await page.touchscreen.tap(700, 213);
+  const readyButton = { x: 331, y: 210, width: 53, height: 25 };
+  await expect.poll(() => screenText(page, readyButton)).toBeGreaterThan(75);
+  const handoff = await readHandoffHeading(page);
+  await expect.poll(() => screenText(page, terrain, 80)).toBeLessThan(20);
+  await page.touchscreen.tap(470, 222);
+  await expect(frame.locator('html')).toHaveAttribute('data-campaign-save', 'confirmed');
+  await reloadSavedHandoff(page, handoff);
+  await expect.poll(() => screenText(page, terrain, 80)).toBeLessThan(20);
+  await page.touchscreen.tap(356, 222);
+  await expect.poll(() => screenText(page, faction)).toBeGreaterThan(240);
+  await expect.poll(async () =>
+    captionDifference(await screenColumns(page, faction), firstHuman)).toBeGreaterThan(80);
+  await expect.poll(() => screenText(page, terrain, 80)).toBeGreaterThan(230);
+}

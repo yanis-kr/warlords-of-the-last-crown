@@ -62,6 +62,7 @@ var reward_panel: CenterContainer
 var reward_choices: VBoxContainer
 var campaign_setup: CampaignSetup
 var campaign_setup_from_startup := false
+var campaign_setup_scenario := GameState.STANDARD
 var handoff: CenterContainer
 var handoff_label: Label
 var ready_button: Button
@@ -287,8 +288,8 @@ func _ready() -> void:
     reward_panel.hide()
     campaign_setup = CampaignSetup.new()
     campaign_setup.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    campaign_setup.started.connect(_start_standard_campaign)
-    campaign_setup.cancelled.connect(_cancel_standard_setup)
+    campaign_setup.started.connect(_start_configured_campaign)
+    campaign_setup.cancelled.connect(_cancel_campaign_setup)
     layout.add_child(campaign_setup)
     campaign_setup.hide()
     _add_excavation(layout)
@@ -490,12 +491,14 @@ func _show_reward(heading: String) -> void:
     board_and_controls.hide()
     reward_panel.show()
 
-func _add_reward_choice(label: String, action: Callable) -> Button:
+func _add_reward_choice(label: String, action: Callable, container: Container = null) -> Button:
     var button := Button.new()
     button.text = label
     button.custom_minimum_size = Vector2(260, 44)
     button.pressed.connect(action)
-    reward_choices.add_child(button)
+    if container == null:
+        container = reward_choices
+    container.add_child(button)
     return button
 
 func _claim_chest(reward: GameState.ChestReward, hero_id: int = 0) -> void:
@@ -819,8 +822,8 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
     var heading := "Campaign"
     if state.scenario_id == GameState.SEEDED_SMALL:
         heading = "Campaign · Map seed %d" % state.match_seed
-    elif state.scenario_id == GameState.STANDARD:
-        heading = "Standard Campaign · Map seed %d" % state.match_seed
+    elif state.factions.size() > 2:
+        heading = tr("%s Campaign · Map seed %d") % [state.scenario_id.capitalize(), state.match_seed]
     _show_reward(heading)
     if FileAccess.file_exists(campaign_path):
         _add_reward_choice("Resume Saved Campaign", _resume_campaign.bind(startup)).name = "ResumeCampaign"
@@ -852,7 +855,17 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
     _add_reward_choice("New Generated Small Map", func() -> void:
         _open_seed_menu(startup, starter.get_selected_id(), opponent.get_selected_id())
     ).name = "NewSeededCampaign"
-    _add_reward_choice(tr("New Standard Campaign"), _open_standard_setup.bind(startup)).name = "NewStandardCampaign"
+    var larger_campaigns := HBoxContainer.new()
+    reward_choices.add_child(larger_campaigns)
+    var standard := _add_reward_choice(tr("New Standard Campaign"),
+        _open_campaign_setup.bind(GameState.STANDARD, startup), larger_campaigns)
+    standard.name = "NewStandardCampaign"
+    var large := _add_reward_choice(tr("New Large Campaign"),
+        _open_campaign_setup.bind(GameState.LARGE, startup), larger_campaigns)
+    large.name = "NewLargeCampaign"
+    for button: Button in [standard, large]:
+        button.custom_minimum_size.x = 0
+        button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     if startup:
         _add_reward_choice(tr("Start Tutorial"), _start_tutorial).name = "StartTutorial"
     else:
@@ -861,21 +874,23 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
         _add_save_feedback(feedback)
     _lock_save_choices()
 
-func _open_standard_setup(startup: bool) -> void:
+func _open_campaign_setup(scenario_id: String, startup: bool) -> void:
     campaign_setup_from_startup = startup
+    campaign_setup_scenario = scenario_id
     reward_panel.hide()
     board_and_controls.hide()
     game_title.hide()
-    campaign_setup.open(tr("Standard Campaign"), GameState.StandardScenario.FACTION_COUNT)
+    var title := tr("Large Campaign") if scenario_id == GameState.LARGE else tr("Standard Campaign")
+    campaign_setup.open(title, GameState.SCENARIOS[scenario_id].FACTION_COUNT)
 
-func _cancel_standard_setup() -> void:
+func _cancel_campaign_setup() -> void:
     campaign_setup.hide()
     game_title.show()
     _open_campaign_menu(campaign_setup_from_startup)
 
-func _start_standard_campaign(starter: int, seats: Array[Dictionary]) -> void:
+func _start_configured_campaign(starter: int, seats: Array[Dictionary]) -> void:
     var candidate := GameState.new(1, randi_range(1, 2147483647))
-    if not candidate.reset(starter, GameState.STANDARD, seats):
+    if not candidate.reset(starter, campaign_setup_scenario, seats):
         campaign_setup.show_error(tr("Check the faction settings before starting."))
         return
     state = candidate
@@ -888,7 +903,7 @@ func _start_standard_campaign(starter: int, seats: Array[Dictionary]) -> void:
     _refresh()
 
 func _focus_large_campaign_region() -> void:
-    if state.scenario_id != GameState.STANDARD:
+    if state.factions.size() <= 2:
         return
     var army: Dictionary = state.selected_army(state.player)
     if not army.is_empty():
@@ -982,9 +997,8 @@ func _show_handoff_save_feedback(message: String) -> void:
 
 func _lock_save_choices() -> void:
     if saving_campaign:
-        for choice: Node in reward_choices.get_children():
-            if choice is Button:
-                choice.disabled = true
+        for choice: Button in reward_choices.find_children("*", "Button", true, false):
+            choice.disabled = true
 
 func _resume_campaign(startup: bool) -> void:
     var saved := CampaignSave.read(campaign_path)
@@ -1296,7 +1310,7 @@ func _refresh(hint: String = "") -> void:
     dial.visible = ordinary_move
     chest_button.visible = formation == Formation.NONE and not state.chest_rewards(state.player).is_empty()
     formation_cancel.visible = formation != Formation.NONE
-    first_player_option.visible = not tutorial and not board.selected and state.scenario_id != GameState.STANDARD
+    first_player_option.visible = not tutorial and not board.selected and state.factions.size() <= 2
     campaign_button.visible = not tutorial and not board.selected
     troop_button.visible = not board.selected and not army.is_empty()
     kingdom_button.visible = not board.selected
