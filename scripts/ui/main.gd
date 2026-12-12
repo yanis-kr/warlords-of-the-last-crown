@@ -26,6 +26,37 @@ const DIRECTION_LABELS := ["NW", "N", "NE", "W", "Done", "E", "SW", "S", "SE"]
 const DIRECTION_NAMES := ["Northwest", "North", "Northeast", "West", "Done", "East", "Southwest", "South", "Southeast"]
 const CampaignSave = preload("res://scripts/core/campaign_save.gd")
 
+const CROWN_NARRATIVE := (
+    "Across the land, ancient monuments awaken. "
+    + "Forgotten guardians rise, and the power of the First Kingdom returns.\n\n"
+    + "The Last Crown has awakened beneath your banner.\n\n"
+    + "The Age of Warlords is over."
+)
+# 55 logical pixels stay at least 44 pixels tall in the 390-pixel landscape web canvas.
+const VICTORY_ACTION_MIN_HEIGHT := 55.0
+const VICTORY_PRESENTATION := {
+    GameState.CampaignOutcome.STEEL: {
+        "heading": "Victory of Steel",
+        "narrative": (
+            "Every rival kingdom has fallen. "
+            + "Through courage, strategy and military strength, you have united the land.\n\n"
+            + "You have earned the throne."
+        ),
+    },
+    GameState.CampaignOutcome.CROWN: {
+        "heading": "Victory of the Crown",
+        "narrative": CROWN_NARRATIVE,
+    },
+    GameState.CampaignOutcome.STEEL_AND_CROWN: {
+        "heading": "Victory of the Crown and Steel",
+        "narrative": CROWN_NARRATIVE,
+    },
+    GameState.CampaignOutcome.DRAW: {
+        "heading": "Campaign Draw",
+        "narrative": "The last rival kingdoms fell together.",
+    },
+}
+
 var state = GameState.new()
 var tutorial: Tutorial
 var tutorial_bar: HBoxContainer
@@ -1039,40 +1070,31 @@ func _close_battle_report() -> void:
 func _show_finished_campaign() -> void:
     if handoff.visible or battle_report.visible or state.campaign_outcome == GameState.CampaignOutcome.ONGOING:
         return
-    var heading := ""
-    var narrative := ""
-    match state.campaign_outcome:
-        GameState.CampaignOutcome.STEEL:
-            heading = "Victory of Steel"
-            narrative = "Every rival kingdom has fallen. You have earned the throne."
-        GameState.CampaignOutcome.CROWN, GameState.CampaignOutcome.STEEL_AND_CROWN:
-            heading = "Victory of the Crown"
-            if state.campaign_outcome == GameState.CampaignOutcome.STEEL_AND_CROWN:
-                heading = "Victory of the Crown and Steel"
-            narrative = "Ancient monuments awaken. The Last Crown has awakened beneath your banner. The Age of Warlords is over."
-        GameState.CampaignOutcome.DRAW:
-            heading = "Campaign Draw"
-            narrative = "The last rival kingdoms fell together."
-    _show_reward(heading)
+    var ending: Dictionary = VICTORY_PRESENTATION[state.campaign_outcome]
+    _show_reward(tr(ending.heading))
     if state.winner != 0:
         var victor := Label.new()
         victor.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         victor.text = state.faction_label(state.winner)
         reward_choices.add_child(victor)
     var story := Label.new()
-    story.custom_minimum_size.x = 300
+    story.name = "VictoryNarrative"
+    story.custom_minimum_size.x = 520
     story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     story.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    story.text = narrative
+    story.text = tr(ending.narrative)
     reward_choices.add_child(story)
     if tutorial:
         _add_reward_choice(tr("Return to Main Menu"), _leave_tutorial)
-        return
-    var new_campaign := _open_campaign_menu.bind(true) if state.factions.size() > 2 else _restart_campaign
-    _add_reward_choice("New Campaign", new_campaign).name = "NewCampaignAfterVictory"
-    _add_reward_choice(_save_label(), _save_finished_campaign)
-    if state.winner != 0:
-        _add_reward_choice("Hero Histories", _show_victor_history)
+    else:
+        var new_campaign := _open_campaign_menu.bind(true) if state.factions.size() > 2 else _restart_campaign
+        _add_reward_choice("New Campaign", new_campaign).name = "NewCampaignAfterVictory"
+        _add_reward_choice(_save_label(), _save_finished_campaign)
+        if state.winner != 0:
+            _add_reward_choice("Hero Histories", _show_victor_history)
+    for option: Node in reward_choices.get_children():
+        if option is Button:
+            option.custom_minimum_size.y = VICTORY_ACTION_MIN_HEIGHT
 
 func _show_victor_history() -> void:
     reward_panel.hide()
