@@ -14,6 +14,7 @@ const ConstructionPanel = preload("res://scripts/ui/construction_panel.gd")
 const KingdomOverview = preload("res://scripts/ui/kingdom_overview.gd")
 const TavernPanel = preload("res://scripts/ui/tavern_panel.gd")
 const ArtifactPanel = preload("res://scripts/ui/artifact_panel.gd")
+const CampaignSetup = preload("res://scripts/ui/campaign_setup.gd")
 enum Formation { NONE, MERGE, SPLIT }
 const DIRECTIONS := [
     Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1),
@@ -59,6 +60,8 @@ var neutral_recruit_button: Button
 var recruiting_at_neutral := false
 var reward_panel: CenterContainer
 var reward_choices: VBoxContainer
+var campaign_setup: CampaignSetup
+var campaign_setup_from_startup := false
 var handoff: CenterContainer
 var handoff_label: Label
 var ready_button: Button
@@ -282,6 +285,12 @@ func _ready() -> void:
     reward_choices.add_theme_constant_override("separation", 8)
     reward_panel.add_child(reward_choices)
     reward_panel.hide()
+    campaign_setup = CampaignSetup.new()
+    campaign_setup.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    campaign_setup.started.connect(_start_standard_campaign)
+    campaign_setup.cancelled.connect(_cancel_standard_setup)
+    layout.add_child(campaign_setup)
+    campaign_setup.hide()
     _add_excavation(layout)
     troop_panel = TroopPanel.new()
     troop_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -739,7 +748,7 @@ func _build_commit() -> String:
     return "local build"
 
 func _end_turn() -> void:
-    if handoff.visible or battle_report.visible or reward_panel.visible or excavation_panel.visible \
+    if handoff.visible or battle_report.visible or reward_panel.visible or campaign_setup.visible or excavation_panel.visible \
             or artifact_panel.visible:
         return
     if not state.end_turn(state.player):
@@ -796,6 +805,7 @@ func _accept_handoff() -> void:
             hint = "An excavation was interrupted."
         GameState.ExcavationResult.RECOVERED:
             hint = "Crown Relic recovered. Ancient Forge uncovered."
+    _focus_large_campaign_region()
     _refresh(hint)
     board_and_controls.show()
 
@@ -809,6 +819,8 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
     var heading := "Campaign"
     if state.scenario_id == GameState.SEEDED_SMALL:
         heading = "Campaign · Map seed %d" % state.match_seed
+    elif state.scenario_id == GameState.STANDARD:
+        heading = "Standard Campaign · Map seed %d" % state.match_seed
     _show_reward(heading)
     if FileAccess.file_exists(campaign_path):
         _add_reward_choice("Resume Saved Campaign", _resume_campaign.bind(startup)).name = "ResumeCampaign"
@@ -840,6 +852,7 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
     _add_reward_choice("New Generated Small Map", func() -> void:
         _open_seed_menu(startup, starter.get_selected_id(), opponent.get_selected_id())
     ).name = "NewSeededCampaign"
+    _add_reward_choice(tr("New Standard Campaign"), _open_standard_setup.bind(startup)).name = "NewStandardCampaign"
     if startup:
         _add_reward_choice(tr("Start Tutorial"), _start_tutorial).name = "StartTutorial"
     else:
@@ -847,6 +860,39 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
     if not feedback.is_empty():
         _add_save_feedback(feedback)
     _lock_save_choices()
+
+func _open_standard_setup(startup: bool) -> void:
+    campaign_setup_from_startup = startup
+    reward_panel.hide()
+    board_and_controls.hide()
+    game_title.hide()
+    campaign_setup.open(tr("Standard Campaign"), GameState.StandardScenario.FACTION_COUNT)
+
+func _cancel_standard_setup() -> void:
+    campaign_setup.hide()
+    game_title.show()
+    _open_campaign_menu(campaign_setup_from_startup)
+
+func _start_standard_campaign(starter: int, seats: Array[Dictionary]) -> void:
+    var candidate := GameState.new(1, randi_range(1, 2147483647))
+    if not candidate.reset(starter, GameState.STANDARD, seats):
+        campaign_setup.show_error(tr("Check the faction settings before starting."))
+        return
+    state = candidate
+    board.state = state
+    campaign_setup.hide()
+    game_title.show()
+    _clear_selection()
+    _focus_large_campaign_region()
+    board_and_controls.show()
+    _refresh()
+
+func _focus_large_campaign_region() -> void:
+    if state.scenario_id != GameState.STANDARD:
+        return
+    var army: Dictionary = state.selected_army(state.player)
+    if not army.is_empty():
+        kingdom_focus_tile = army.tile
 
 func _open_seed_menu(startup: bool, starter: int, opponent: int) -> void:
     _show_reward("Generated Small Map")
@@ -951,12 +997,13 @@ func _resume_campaign(startup: bool) -> void:
     state = saved.state
     board.state = state
     board.focus_region()
-    first_player_option.select(first_player_option.get_item_index(state.first_player()))
+    first_player_option.select(maxi(0, first_player_option.get_item_index(state.first_player())))
     reward_panel.hide()
     if saved.awaiting_handoff or state.is_computer_turn():
         _begin_handoff()
     else:
         _clear_selection()
+        _focus_large_campaign_region()
         board_and_controls.show()
         _refresh("Campaign resumed.")
 
@@ -1249,7 +1296,7 @@ func _refresh(hint: String = "") -> void:
     dial.visible = ordinary_move
     chest_button.visible = formation == Formation.NONE and not state.chest_rewards(state.player).is_empty()
     formation_cancel.visible = formation != Formation.NONE
-    first_player_option.visible = not tutorial and not board.selected
+    first_player_option.visible = not tutorial and not board.selected and state.scenario_id != GameState.STANDARD
     campaign_button.visible = not tutorial and not board.selected
     troop_button.visible = not board.selected and not army.is_empty()
     kingdom_button.visible = not board.selected
