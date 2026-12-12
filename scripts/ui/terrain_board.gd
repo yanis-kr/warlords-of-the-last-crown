@@ -13,7 +13,10 @@ const ATLAS_CELL := 64
 const CARDINAL_DIRECTIONS := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const BRIDGE_AXES := [Vector2i.RIGHT, Vector2i.DOWN]
 enum Marker { ARMY, CAPITAL, CHEST, OBELISK }
+enum RewardMarker { ARTIFACT, IMPROVEMENT, ENCOUNTER, GUARD }
 
+const REWARD_ATLAS = preload("res://assets/map-markers/landmark-rewards.png")
+const REWARD_CELLS := [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]
 const MARKER_ATLAS = preload("res://assets/map-markers/extra-small.webp")
 const MARKER_REGIONS := [
     Rect2(0, 0, 64, 64), Rect2(64, 0, 64, 64),
@@ -292,26 +295,24 @@ func _draw_locations(origin: Vector2, cell_size: float) -> void:
         var marker: Dictionary = landmarks[tile]
         var center := _tile_center(tile, origin, cell_size)
         var dimmed := visibility == Visibility.EXPLORED
-        if marker.kind == Landmark.FRAGMENT:
-            _draw_marker(Marker.OBELISK, center, cell_size * 0.80,
-                dimmed or state.has_fragment(state.player, tile))
-            continue
-        if marker.kind == Landmark.CHEST and not marker.guarded:
-            _draw_marker(Marker.CHEST, center, cell_size * 0.80, dimmed)
-            continue
-        var radius := cell_size * 0.22
-        var color := Color("dd895e") if marker.guarded else Color("edca73")
+        var guarded: bool = marker.guarded
         match marker.kind:
+            Landmark.FRAGMENT:
+                _draw_marker(Marker.OBELISK, center, cell_size * 0.80,
+                    dimmed or state.has_fragment(state.player, tile))
+            Landmark.CHEST:
+                _draw_marker(Marker.CHEST, center, cell_size * 0.80, dimmed)
             Landmark.IMPROVEMENT:
-                color = Color("a4e984")
+                _draw_reward_marker(RewardMarker.IMPROVEMENT, center, cell_size, dimmed)
             Landmark.ARTIFACT:
-                color = Color("e6a5ec") if marker.guarded else Color("dcc4ff")
-        if visibility == Visibility.EXPLORED:
-            color = color.darkened(0.45)
-        draw_colored_polygon(PackedVector2Array([
-            center + Vector2(0, -radius), center + Vector2(radius, 0),
-            center + Vector2(0, radius), center + Vector2(-radius, 0),
-        ]), color)
+                _draw_reward_marker(RewardMarker.ARTIFACT, center, cell_size, dimmed)
+            _:
+                var icon := RewardMarker.GUARD if guarded else RewardMarker.ENCOUNTER
+                _draw_reward_marker(icon, center, cell_size, dimmed)
+                continue
+        if guarded:
+            var badge := center + Vector2(0.24, -0.24) * cell_size
+            _draw_reward_marker(RewardMarker.GUARD, badge, cell_size * 0.52, dimmed)
 
 func _draw_movement_boundary(origin: Vector2, cell_size: float) -> void:
     var army: Dictionary = state.selected_army(state.player)
@@ -330,6 +331,13 @@ func _draw_marker(marker: Marker, center: Vector2, size_px: float, dimmed: bool 
     var tint := Color("828a92") if dimmed else Color.WHITE
     draw_texture_rect_region(MARKER_ATLAS, Rect2(center - extent / 2.0, extent),
         MARKER_REGIONS[marker], tint)
+
+func _draw_reward_marker(marker: RewardMarker, center: Vector2, size_px: float, dimmed: bool) -> void:
+    var sprite_size := REWARD_ATLAS.get_size() / 2.0
+    var region := Rect2(REWARD_CELLS[marker] * sprite_size, sprite_size)
+    var extent := Vector2.ONE * size_px
+    var tint := Color("828a92") if dimmed else Color.WHITE
+    draw_texture_rect_region(REWARD_ATLAS, Rect2(center - extent / 2.0, extent), region, tint)
 
 func _draw_route(origin: Vector2, cell_size: float) -> void:
     var color := Color("fff4c2")
