@@ -347,16 +347,22 @@ func _apply_faction_setup(faction_id: int, settings: Dictionary) -> void:
 func _refresh_candidates(faction_id: int) -> void:
     var faction: Dictionary = factions[faction_id]
     var tavern: Dictionary = faction.tavern
-    var used_names: Array[String] = []
-    for army: Dictionary in faction.armies.values():
-        for hero: Dictionary in army.heroes:
-            used_names.append(hero.name)
-    for job in _pending_heroes(faction_id):
-        used_names.append(job.hero.name)
     tavern.candidates = Tavern.candidates(match_seed, faction_id, faction.civilization, tavern.generation,
-        _scenario.STARTING_HERO_CLASS, tavern.previously_recruited, used_names)
+        _scenario.STARTING_HERO_CLASS, tavern.previously_recruited, _tavern_reserved_names(faction_id))
     tavern.generation += 1
     tavern.refresh_day = day + Tavern.REFRESH_DAYS
+
+func _tavern_reserved_names(faction_id: int) -> Array[String]:
+    var names: Array[String] = []
+    for army: Dictionary in factions[faction_id].armies.values():
+        for hero: Dictionary in army.heroes:
+            names.append(hero.name)
+    for job in _pending_heroes(faction_id):
+        names.append(job.hero.name)
+    for marker: Dictionary in fallen_heroes.values():
+        if marker.faction == faction_id:
+            names.append(marker.hero.name)
+    return names
 
 func _pending_heroes(faction_id: int) -> Array:
     var pending := []
@@ -383,8 +389,11 @@ func tavern_status(acting_player: int, tile: Vector2i) -> Dictionary:
         return {}
     var faction: Dictionary = factions[player]
     var count := active_hero_count(player) + _pending_heroes(player).size()
+    var reserved := _tavern_reserved_names(player)
+    var candidates: Array = faction.tavern.candidates.filter(func(candidate: Dictionary) -> bool:
+        return not reserved.has(candidate.name))
     return {
-        "candidates": faction.tavern.candidates.duplicate(true),
+        "candidates": candidates.duplicate(true),
         "price": Tavern.BASE_PRICE * maxi(1, count),
         "refresh_day": faction.tavern.refresh_day,
         "pending": capital.get("pending_recruits", []).duplicate(true),
@@ -416,7 +425,7 @@ func recruit_hero(acting_player: int, tile: Vector2i, candidate_id: int) -> bool
     var faction: Dictionary = factions[player]
     var candidates: Array = faction.tavern.candidates
     var index := candidates.find_custom(func(entry: Dictionary) -> bool: return entry.id == candidate_id)
-    if index == -1:
+    if index == -1 or _tavern_reserved_names(player).has(candidates[index].name):
         return false
     var price: int = tavern_status(acting_player, tile).price
     var candidate: Dictionary = candidates.pop_at(index)

@@ -95,6 +95,7 @@ func _run_tests() -> void:
     _test_construction()
     _test_daily_income_and_occupation()
     _test_tavern_recruitment()
+    _test_tavern_fallen_roster()
     await _test_main_scene()
     await _test_tutorial_menu()
     await _test_tutorial_forge_scene()
@@ -3923,6 +3924,54 @@ func _test_tavern_recruitment() -> void:
         and not enemy.capital.has("pending_recruits"), "capture cancels the enemy recruitment without refund")
     game.end_turn(1)
     check(game.active_hero_count(2) == 1, "canceled recruitment never creates a hero later")
+
+func _test_tavern_fallen_roster() -> void:
+    var game := GameState.new(1, 42)
+    var faction: Dictionary = game.factions[1]
+    var home: Vector2i = faction.capital.tile
+    var tavern: Dictionary = faction.tavern
+    var generation: int = tavern.generation
+    var starter: Dictionary = game.selected_army(1).heroes.front()
+    var future := GameState.Tavern.candidates(game.match_seed, 1, faction.civilization, generation,
+        starter.class, false, [starter.name])
+    var saved_offer: Dictionary = tavern.candidates[1].duplicate(true)
+    var excluded: Dictionary = future[0] if future[0].name != saved_offer.name else future[1]
+    var foreign: Dictionary = future[1] if excluded == future[0] else future[0]
+    var stale_id: int = tavern.candidates[0].id
+    tavern.candidates[0].name = excluded.name
+    var fallen := GameState.Heroes.create(100, excluded.class, excluded.name)
+    var other_fallen := GameState.Heroes.create(101, foreign.class, foreign.name)
+    game._record_fallen(1, home, [fallen], [])
+    game._record_fallen(2, game.factions[2].capital.tile, [other_fallen], [])
+    game._next_hero_id = 102
+    faction.gold = 1000
+
+    var path := "user://tavern-fallen-roster-%d.save" % Time.get_ticks_usec()
+    var written := CampaignSave.write(game, false, path)
+    var loaded := CampaignSave.read(path)
+    DirAccess.remove_absolute(path)
+    check(written == OK and loaded.error == OK and loaded.state.snapshot() == game.snapshot(),
+        "saved candidate and fallen hero identities survive the Tavern compatibility fixture")
+    if written != OK or loaded.error != OK:
+        return
+    var resumed: GameState = loaded.state
+    var old_pool := resumed.tavern_status(1, home)
+    var before := resumed.snapshot()
+    check(old_pool.candidates == [saved_offer] and old_pool.refresh_day == tavern.refresh_day
+        and not resumed.recruit_hero(1, home, stale_id) and resumed.snapshot() == before
+        and resumed.resurrection_options(1).front().id == fallen.id,
+        "legacy duplicate offers are hidden and cannot be hired, while the fallen hero stays available for resurrection")
+
+    var expected := GameState.Tavern.candidates(game.match_seed, 1, faction.civilization, generation,
+        starter.class, false, [starter.name, fallen.name])
+    _advance_to_day(resumed, tavern.refresh_day)
+    var refreshed := resumed.tavern_status(1, home)
+    check(refreshed.candidates == expected and refreshed.refresh_day == tavern.refresh_day + GameState.Tavern.REFRESH_DAYS
+        and not refreshed.candidates.any(func(candidate: Dictionary) -> bool: return candidate.name == fallen.name),
+        "seeded refresh reserves only the active faction's hero names, including its fallen heroes")
+    check(resumed.recruit_hero(1, home, refreshed.candidates[0].id)
+        and resumed.fallen_heroes.has(fallen.id) and resumed.factions[1].capital.pending_recruits.size() == 1,
+        "eligible candidates are hireable while the original fallen hero and history remain intact")
 
 func _test_tavern_scene() -> void:
     var instance = _new_main_scene()
