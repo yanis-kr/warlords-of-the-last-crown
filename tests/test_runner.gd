@@ -2507,7 +2507,7 @@ func _test_campaign_victory_scene() -> void:
     check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text == "Victory of Steel"
         and instance.reward_choices.get_child(1).text == "Human",
         "the campaign ending shows the victory path and winning faction")
-    instance.reward_choices.get_child(5).pressed.emit()
+    instance.reward_choices.find_child("HeroHistoriesAfterVictory", true, false).pressed.emit()
     var history = instance.kingdom_overview
     check(history.visible and history.heading.text == "Human hero histories"
         and history.details.text.contains("Campaign victory") and not history.action.visible
@@ -2516,7 +2516,7 @@ func _test_campaign_victory_scene() -> void:
     history.done.pressed.emit()
     await process_frame
     check(instance.reward_panel.visible and not history.visible, "closing the victor history returns to the result")
-    instance.reward_choices.get_child(3).pressed.emit()
+    instance.reward_choices.find_child("NewCampaignAfterVictory", true, false).pressed.emit()
     check(not instance.reward_panel.visible and instance.board_and_controls.visible
         and instance.state.campaign_outcome == GameState.CampaignOutcome.ONGOING,
         "the final screen starts a clean campaign")
@@ -2571,13 +2571,20 @@ func _test_campaign_victory_narratives() -> void:
         var viewport := story.get_viewport_rect()
         var controls_fit := viewport.encloses(story.get_global_rect())
         var pixels_per_unit := float(root.size.y) / viewport.size.y
-        var actions := 0
-        for child: Node in instance.reward_choices.get_children():
-            if child is Button:
-                controls_fit = controls_fit and viewport.encloses(child.get_global_rect())                     and child.size.y * pixels_per_unit >= 44
-                actions += 1
-        check(controls_fit and actions == (2 if outcome == outcomes.DRAW else 3),
+        var actions: Array[Node] = instance.reward_choices.find_children("*", "Button", true, false)
+        for button: Button in actions:
+            controls_fit = controls_fit and viewport.encloses(button.get_global_rect()) \
+                and button.size.y * pixels_per_unit >= 44
+        check(controls_fit and actions.size() == (2 if outcome == outcomes.DRAW else 3),
             "%s narrative and actions fit landscape touch controls" % expected[0])
+        check(instance.game_version.is_visible_in_tree() and viewport.encloses(instance.game_version.get_global_rect()),
+            "%s shows the build footer in landscape" % expected[0])
+        instance._show_finished_save_feedback("Campaign saved on this device.")
+        await process_frame
+        var feedback: Label = instance.reward_choices.get_child(-1)
+        check(feedback.text == "Campaign saved on this device." and feedback.is_visible_in_tree()
+            and viewport.encloses(feedback.get_global_rect()) and viewport.encloses(instance.game_version.get_global_rect()),
+            "%s keeps save confirmation and build footer visible together" % expected[0])
     instance.free()
     root.size = previous_size
 
@@ -2599,7 +2606,7 @@ func _test_campaign_draw_scene() -> void:
     instance.attack_button.pressed.emit()
     instance.battle_report.done.pressed.emit()
     check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text == "Campaign Draw"
-        and instance.reward_choices.get_child(2).text == "New Campaign",
+        and instance.reward_choices.find_child("NewCampaignAfterVictory", true, false).text == "New Campaign",
         "a drawn campaign shows its own ending without declaring a winner")
     instance.queue_free()
     await process_frame
@@ -3006,7 +3013,7 @@ func _test_standard_start_scene() -> void:
     instance._show_finished_campaign()
     var completed: Dictionary = instance.state.snapshot()
     var saved_bytes := FileAccess.get_file_as_bytes(save_path)
-    instance.reward_choices.find_child("NewCampaignAfterVictory", false, false).pressed.emit()
+    instance.reward_choices.find_child("NewCampaignAfterVictory", true, false).pressed.emit()
     var standard_button: Button = instance.reward_choices.find_child("NewStandardCampaign", true, false)
     check(standard_button != null and instance.state.snapshot() == completed
         and FileAccess.get_file_as_bytes(save_path) == saved_bytes,
