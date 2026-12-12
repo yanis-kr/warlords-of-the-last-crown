@@ -1861,6 +1861,30 @@ func _test_field_battle() -> void:
         and stranded.attacker.stranded_hero_ids == [1] and game.selected_army(1).is_empty(),
         "a winning hero is lost if their last flyer dies above impassable terrain")
 
+    game = GameState.new(1, 1)
+    game.terrain[target] = Terrain.WATER
+    attacker = game.selected_army(1)
+    defender = game.selected_army(2)
+    defender.tile = target
+    attacker.troops = {"giant_eagles": 1}
+    defender.troops = {"giant_eagles": 1}
+    attacker.heroes[0].attack = 50
+    defender.heroes[0].attack = 100
+    attacker.heroes[0].backpack.append(GameState.Artifacts.SWORD)
+    defender.heroes[0].backpack.append(GameState.Artifacts.RING)
+    var defender_gold: int = game.factions[2].gold
+    check(Battle.resolve(attacker, defender, 1).outcome == Battle.Outcome.DEFENDER_WINS,
+        "the flying defender initially wins the combat rounds")
+    stranded = game.attack_army(1, target)
+    check(stranded.outcome == Battle.Outcome.MUTUAL_ELIMINATION
+        and stranded.defender.get("stranded_hero_ids", []) == [2]
+        and not stranded.has("rewards") and game.factions[2].gold == defender_gold,
+        "a stranded victorious defender receives no rewards after mutual elimination")
+    var dropped: Array = game.artifact_bags.get(target, [])
+    check(game.fallen_heroes.size() == 2 and dropped.has(GameState.Artifacts.SWORD)
+        and dropped.has(GameState.Artifacts.RING) and game.campaign_outcome == GameState.CampaignOutcome.ONGOING,
+        "both flying casualties leave markers and relics while their surviving factions remain in play")
+
 func _test_multi_faction_battles() -> void:
     var first_target := Vector2i(5, 4)
     var second_target := Vector2i(6, 4)

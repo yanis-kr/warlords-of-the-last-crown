@@ -721,6 +721,8 @@ func _resolve_battle(tile: Vector2i, defender: Dictionary, defender_faction := 0
             result.outcome = Battle.Outcome.MUTUAL_ELIMINATION
     if not _can_stop_at(tile, result.defender.troops):
         _strand_heroes(result.defender)
+        if result.outcome == Battle.Outcome.DEFENDER_WINS and result.defender.troops.is_empty():
+            result.outcome = Battle.Outcome.MUTUAL_ELIMINATION
     var saved := {}
     match result.outcome:
         Battle.Outcome.ATTACKER_WINS:
