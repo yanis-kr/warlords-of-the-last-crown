@@ -18,7 +18,7 @@ The build is in `build/web/`. The test runner exits nonzero on assertion failure
 
 ## Project identity and plans
 
-- [Game design (TAD v0.4)](docs/TAD.md) — gameplay rules, balance baselines and implementation decisions.
+- [Game design (TAD)](docs/TAD.md) — gameplay rules, balance baselines and implementation decisions.
 - [Lore and victory terminology](docs/LORE.md) — authoritative mythology.
 - [Art direction](docs/ART-DIRECTION.md), [marketing](docs/MARKETING.md), and [presentation](docs/PRESENTATION.md) — intended identity and future screens.
 - [Roadmap and local backlog](docs/roadmap.md) — provisional milestones and independent work items.
