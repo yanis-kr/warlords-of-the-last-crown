@@ -1,6 +1,6 @@
 # Presentation
 
-These screens are future plans, not functionality present in the POC. [LORE.md](LORE.md) is authoritative for mythology; the [TAD](TAD.md) governs gameplay rules. Store player-facing strings so that future localization is possible. Start with static artwork and simple transitions; defer cinematic animation, music, voice narration and advanced effects.
+This document defines the game's presentation and identifies future work. [LORE.md](LORE.md) is authoritative for mythology; the [TAD](TAD.md) governs gameplay rules. Store player-facing strings so that future localization is possible. Start with static artwork and simple transitions; defer cinematic animation, music, voice narration and advanced effects.
 
 ## Main menu
 
