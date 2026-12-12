@@ -100,6 +100,7 @@ func _run_tests() -> void:
     _test_tavern_fallen_roster()
     await _test_main_scene()
     await _test_map_camera()
+    _test_terrain_edge_knowledge()
     await _test_tutorial_menu()
     await _test_legend_screen()
     await _test_startup_main_menu()
@@ -4326,6 +4327,27 @@ func _test_map_camera() -> void:
     check(not board.camera_is_adjusted and board.focus_tile == home,
         "starting a configured campaign resets the camera even if the starting tile is unchanged")
     instance.free()
+
+func _test_terrain_edge_knowledge() -> void:
+    var board := preload("res://scripts/ui/terrain_board.gd").new()
+    var game := GameState.new()
+    board.state = game
+    var tile := Vector2i(5, 4)
+    game.terrain[tile] = Terrain.FOREST
+    check(board._blend_neighbor(tile, Visibility.VISIBLE) == Terrain.FOREST
+        and board._blend_neighbor(tile, Visibility.EXPLORED) == -1,
+        "terrain edges blend only within the same scouted visibility")
+    for kind: int in [Terrain.ROAD, Terrain.WATER, Terrain.MOUNTAINS]:
+        game.terrain[tile] = kind
+        check(board._blend_neighbor(tile, Visibility.VISIBLE) == -1,
+            "roads and impassable terrain retain distinct boundaries")
+    var hidden := Vector2i(10, 4)
+    game.terrain[hidden] = Terrain.FOREST
+    var before := board._blend_neighbor(hidden, Visibility.VISIBLE)
+    game.terrain[hidden] = Terrain.SNOW
+    check(before == -1 and board._blend_neighbor(hidden, Visibility.VISIBLE) == before,
+        "changing an undiscovered neighbor cannot affect a visible terrain edge")
+    board.free()
 
 func _click_tile(board: Control, tile: Vector2i) -> void:
     var cell_size: float = board._cell_size()

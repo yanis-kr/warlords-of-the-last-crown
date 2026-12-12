@@ -10,6 +10,9 @@ const Landmark = GameState.Landmark
 const Terrain = Movement.Terrain
 const TERRAIN_ATLAS = preload("res://assets/terrain/painterly-v2.png")
 const ATLAS_CELL := 64
+const SOFT_TERRAIN := [Terrain.GRASSLAND, Terrain.FOREST, Terrain.HILLS, Terrain.SWAMP, Terrain.SNOW]
+const TERRAIN_BLEND_WIDTH := 0.26
+const MIN_BLEND_CELL := 8.0
 const CARDINAL_DIRECTIONS := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const BRIDGE_AXES := [Vector2i.RIGHT, Vector2i.DOWN]
 enum Marker { ARMY, CAPITAL, CHEST, OBELISK }
@@ -28,6 +31,11 @@ const DRAG_THRESHOLD := 8.0
 const WHEEL_ZOOM := 1.2
 const NO_FOCUS := Vector2i(-1, -1)
 const NOTICE_COLOR := Color("ffe3a6")
+
+static var _edge_blend_colors := PackedColorArray([
+    Color(1.0, 1.0, 1.0, 0.5), Color(1.0, 1.0, 1.0, 0.5),
+    Color(1.0, 1.0, 1.0, 0.0), Color(1.0, 1.0, 1.0, 0.0),
+])
 
 var state
 var selected := false
@@ -198,8 +206,9 @@ func _draw() -> void:
             if visibility == Visibility.UNEXPLORED or not state.terrain.has(tile):
                 continue
             var cell := Rect2(origin + Vector2(tile) * cell_size, Vector2.ONE * cell_size)
-            _draw_terrain(tile, cell, visibility == Visibility.EXPLORED)
-            draw_rect(cell, Color("111b2350"), false, 1.0)
+            _draw_terrain(tile, cell, visibility)
+            if selected and visibility == Visibility.VISIBLE and cell_size >= 10.0:
+                draw_rect(cell, Color("111b2326"), false, 1.0)
     _draw_movement_boundary(origin, cell_size)
     _draw_locations(origin, cell_size)
     for tile: Vector2i in state.artifact_bags:
@@ -235,10 +244,15 @@ func _draw() -> void:
         var cell := Rect2(origin + Vector2(tutorial_target) * cell_size, Vector2.ONE * cell_size)
         draw_rect(cell, Color("fff5b5"), false, 2.0)
 
-func _draw_terrain(tile: Vector2i, cell: Rect2, explored: bool) -> void:
+func _draw_terrain(tile: Vector2i, cell: Rect2, visibility: int) -> void:
     var kind: int = state.terrain[tile]
     if kind != Terrain.ROAD:
         _draw_ground(cell, kind)
+        if cell.size.x >= MIN_BLEND_CELL and kind in SOFT_TERRAIN:
+            for direction: Vector2i in CARDINAL_DIRECTIONS:
+                var neighbor := _blend_neighbor(tile + direction, visibility)
+                if neighbor >= 0 and neighbor != kind:
+                    _draw_ground_edge(cell, Vector2(direction), neighbor)
     else:
         var bridge_axis := _bridge_axis(tile)
         _draw_ground(cell, Terrain.WATER if bridge_axis != Vector2i.ZERO else Terrain.GRASSLAND)
@@ -246,13 +260,42 @@ func _draw_terrain(tile: Vector2i, cell: Rect2, explored: bool) -> void:
             _draw_road(tile, cell)
         else:
             _draw_bridge(cell, bridge_axis)
-    if explored:
+    if visibility == Visibility.EXPLORED:
         draw_rect(cell, Color(0.04, 0.07, 0.11, 0.45))
 
 func _draw_ground(cell: Rect2, kind: int) -> void:
+    draw_texture_rect_region(TERRAIN_ATLAS, cell, Rect2(_ground_atlas_origin(kind), Vector2.ONE * ATLAS_CELL))
+
+func _ground_atlas_origin(kind: int) -> Vector2:
     @warning_ignore("integer_division")
-    var atlas_origin := Vector2(kind % 4, kind / 4) * ATLAS_CELL
-    draw_texture_rect_region(TERRAIN_ATLAS, cell, Rect2(atlas_origin, Vector2.ONE * ATLAS_CELL))
+    return Vector2(kind % 4, kind / 4) * ATLAS_CELL
+
+func _blend_neighbor(tile: Vector2i, visibility: int) -> int:
+    if visibility == Visibility.UNEXPLORED or state.tile_visibility(state.player, tile) != visibility:
+        return -1
+    var kind: int = state.terrain.get(tile, -1)
+    return kind if kind in SOFT_TERRAIN else -1
+
+func _draw_ground_edge(cell: Rect2, direction: Vector2, neighbor: int) -> void:
+    var tangent := Vector2(-direction.y, direction.x)
+    var outer := cell.get_center() + direction * cell.size.x / 2.0
+    var half_edge := tangent * cell.size.x / 2.0
+    var inset := direction * cell.size.x * TERRAIN_BLEND_WIDTH
+    var points := PackedVector2Array([
+        outer - half_edge, outer + half_edge, outer + half_edge - inset, outer - half_edge - inset,
+    ])
+    # Offset samples by half a texel so linear filtering never picks up a different atlas tile.
+    var source := _ground_atlas_origin(neighbor) + Vector2.ONE * ATLAS_CELL / 2.0
+    var sample_edge := (ATLAS_CELL - 1.0) / 2.0
+    var near := source - direction * sample_edge
+    var side := tangent * sample_edge
+    var far := near + direction * ATLAS_CELL * TERRAIN_BLEND_WIDTH
+    var atlas_size := TERRAIN_ATLAS.get_size()
+    var uvs := PackedVector2Array([
+        (near - side) / atlas_size, (near + side) / atlas_size,
+        (far + side) / atlas_size, (far - side) / atlas_size,
+    ])
+    draw_polygon(points, _edge_blend_colors, uvs, TERRAIN_ATLAS)
 
 func _known_terrain(tile: Vector2i) -> int:
     if not state.terrain.has(tile) or state.tile_visibility(state.player, tile) == Visibility.UNEXPLORED:
