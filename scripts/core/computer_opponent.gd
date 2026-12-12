@@ -17,13 +17,201 @@ static func play_turn(game: GameState) -> bool:
     if not game.is_computer_turn():
         return false
     var faction_id := game.player
+    var committed := _pursue_crown(game)
+    if game.campaign_outcome != GameState.CampaignOutcome.ONGOING:
+        return true
     for army_id: int in game.factions[faction_id].armies.keys():
-        if game.select_army(faction_id, army_id):
+        if not committed.has(army_id) and game.select_army(faction_id, army_id):
             _play_army(game, army_id)
         if game.campaign_outcome != GameState.CampaignOutcome.ONGOING:
             return true
     _develop_kingdom(game)
     return game.end_turn(faction_id)
+
+static func _pursue_crown(game: GameState) -> Array[int]:
+    var faction_id := game.player
+    var forge := game.known_forge_tile(faction_id)
+    var progress := game.victory_progress(faction_id)
+    var committed: Array[int] = []
+    if progress.relics != progress.total_relics:
+        return committed
+    for _action in range(24):
+        var carrier := _crown_carrier(game)
+        game.select_army(faction_id, carrier.army_id)
+        if carrier.relics.size() == progress.total_relics:
+            if forge == NO_TARGET:
+                break
+            if game.forge_crown(faction_id, carrier.hero_id, carrier.relics.front()):
+                return committed
+            var occupant := game.army_id_at(faction_id, forge)
+            if occupant != 0 and occupant != carrier.army_id:
+                if not _clear_forge(game, occupant):
+                    return committed
+            if _advance_to(game, carrier.army_id, [forge]):
+                committed = [carrier.army_id]
+                continue
+            break
+
+        var army := game.selected_army(faction_id)
+        if _gather_local_relics(game, carrier, army):
+            continue
+        var donors := _crown_donors(game, carrier, army.tile)
+        var advanced := false
+        for donor: Dictionary in donors:
+            if _bring_together(game, carrier, donor):
+                committed = [carrier.army_id, donor.army_id]
+                advanced = true
+                break
+        if not advanced:
+            break
+    return committed
+
+static func _crown_carrier(game: GameState) -> Dictionary:
+    var carrier := {}
+    for army_id: int in game.factions[game.player].armies:
+        for hero: Dictionary in game.factions[game.player].armies[army_id].heroes:
+            var relics := game.carried_crown_relics(hero)
+            var candidate := {"army_id": army_id, "hero_id": hero.id, "relics": relics}
+            # Keep the Helm's leadership on its current hero so consolidation works in full armies.
+            if relics.has(GameState.Artifacts.HELM):
+                return candidate
+            if carrier.is_empty() or relics.size() > carrier.relics.size() \
+                    or (relics.size() == carrier.relics.size() and hero.id < carrier.hero_id):
+                carrier = candidate
+    return carrier
+
+static func _gather_local_relics(game: GameState, carrier: Dictionary, army: Dictionary) -> bool:
+    var changed := false
+    for hero: Dictionary in army.heroes:
+        if hero.id == carrier.hero_id:
+            continue
+        for relic: String in game.carried_crown_relics(hero):
+            if not carrier.relics.has(relic) \
+                    and game.exchange_artifact(game.player, hero.id, carrier.hero_id, relic):
+                carrier.relics.append(relic)
+                changed = true
+    return changed
+
+static func _crown_donors(game: GameState, carrier: Dictionary, anchor: Vector2i) -> Array[Dictionary]:
+    var donors: Array[Dictionary] = []
+    var armies: Dictionary = game.factions[game.player].armies
+    for army_id: int in armies:
+        if army_id == carrier.army_id:
+            continue
+        var army: Dictionary = armies[army_id]
+        for hero: Dictionary in army.heroes:
+            if game.carried_crown_relics(hero).any(func(relic: String) -> bool: return not carrier.relics.has(relic)):
+                donors.append({"army_id": army_id, "hero_id": hero.id, "distance": _range(army.tile, anchor)})
+    donors.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+        return a.hero_id < b.hero_id if a.distance == b.distance else a.distance < b.distance)
+    return donors
+
+static func _bring_together(game: GameState, carrier: Dictionary, donor: Dictionary) -> bool:
+    var armies: Dictionary = game.factions[game.player].armies
+    var target: Dictionary = armies[carrier.army_id]
+    var source: Dictionary = armies[donor.army_id]
+    if _range(target.tile, source.tile) == 1:
+        if target.heroes.size() + source.heroes.size() <= GameState.ARMY_HERO_LIMIT:
+            game.select_army(game.player, donor.army_id)
+            if game.merge_with_army(game.player, carrier.army_id):
+                return true
+            game.select_army(game.player, carrier.army_id)
+            return game.merge_with_army(game.player, donor.army_id)
+        if target.heroes.size() == GameState.ARMY_HERO_LIMIT:
+            game.select_army(game.player, carrier.army_id)
+            for hero: Dictionary in target.heroes:
+                if hero.id != carrier.hero_id and game.carried_crown_relics(hero).is_empty() \
+                        and _detach_hero(game, target, hero):
+                    return true
+        if source.heroes.size() > 1:
+            game.select_army(game.player, donor.army_id)
+            for hero: Dictionary in source.heroes:
+                if hero.id == donor.hero_id:
+                    return _detach_hero(game, source, hero)
+        return false
+    return _approach_army(game, donor.army_id, target.tile) \
+        or _approach_army(game, carrier.army_id, source.tile)
+
+static func _approach_army(game: GameState, army_id: int, destination: Vector2i) -> bool:
+    var neighbors: Array[Vector2i] = []
+    for direction: Vector2i in Movement.DIRECTIONS:
+        neighbors.append(destination + direction)
+    return _advance_to(game, army_id, neighbors)
+
+static func _advance_to(game: GameState, army_id: int, destinations: Array[Vector2i]) -> bool:
+    game.select_army(game.player, army_id)
+    if game.movement_left(game.player) == 0:
+        return false
+    var start: Vector2i = game.selected_army(game.player).tile
+    var best: Dictionary = {}
+    for destination: Vector2i in destinations:
+        var route := game.preview_route(game.player, destination)
+        if route.is_empty() or route.stops.front().tile == start:
+            continue
+        if best.is_empty() or route.stops.size() < best.stops.size() \
+                or (route.stops.size() == best.stops.size() and route.path.size() < best.path.size()):
+            best = route
+    if not best.is_empty():
+        return game.follow_route(game.player, best.stops.front().tile) != start
+    # An unexplored stretch can separate the two known regions. Scout toward the destination.
+    var nearest := _distance_to_any(start, destinations)
+    var waypoint := NO_TARGET
+    for tile: Vector2i in game.reachable_tiles(game.player):
+        var distance := _distance_to_any(tile, destinations)
+        if distance < nearest or (waypoint != NO_TARGET and distance == nearest and tile < waypoint):
+            nearest = distance
+            waypoint = tile
+    return waypoint != NO_TARGET and game.follow_route(game.player, waypoint) != start
+
+static func _distance_to_any(tile: Vector2i, destinations: Array[Vector2i]) -> int:
+    var nearest := _range(tile, destinations.front())
+    for destination: Vector2i in destinations:
+        nearest = mini(nearest, _range(tile, destination))
+    return nearest
+
+static func _clear_forge(game: GameState, army_id: int) -> bool:
+    game.select_army(game.player, army_id)
+    for direction: Vector2i in Movement.DIRECTIONS:
+        if game.move_direction(game.player, direction):
+            return true
+    return false
+
+static func _detach_hero(game: GameState, army: Dictionary, departing: Dictionary) -> bool:
+    var capacity := game.leadership({"heroes": [departing]})
+    var retained := game.leadership(army) - capacity
+    var minimum := maxi(0, Movement.leadership_used(army.troops) - retained)
+    var troops := _split_troops(army.troops, minimum, capacity)
+    if troops.is_empty() and minimum > 0:
+        return false
+    for direction: Vector2i in Movement.DIRECTIONS:
+        var tile: Vector2i = army.tile + direction
+        if game.tile_visibility(game.player, tile) != Visibility.UNEXPLORED \
+                and game.split_army(game.player, departing.id, troops, tile):
+            return true
+    return false
+
+static func _split_troops(available: Dictionary, minimum: int, capacity: int) -> Dictionary:
+    if minimum == 0:
+        return {}
+    # The troop tiers are indivisible. Keep one composition for each attainable leadership total.
+    var totals := {0: {}}
+    for troop: String in Movement.TROOPS:
+        if not available.has(troop):
+            continue
+        var weight: int = Movement.TROOPS[troop].leadership
+        for used: int in totals.keys():
+            @warning_ignore("integer_division")
+            var limit := mini(available[troop], (capacity - used) / weight)
+            for quantity in range(1, limit + 1):
+                var next := used + quantity * weight
+                if not totals.has(next):
+                    var selection: Dictionary = totals[used].duplicate()
+                    selection[troop] = quantity
+                    totals[next] = selection
+    for total: int in range(minimum, capacity + 1):
+        if totals.has(total):
+            return totals[total]
+    return {}
 
 static func _play_army(game: GameState, army_id: int) -> void:
     _level_up(game)
@@ -144,11 +332,6 @@ static func _scouted_goals(game: GameState) -> Array[Dictionary]:
     var burial := game.revealed_burial_tile(faction_id)
     if burial != NO_TARGET:
         goals.append({"tile": burial, "priority": 16})
-    var forge := game.known_forge_tile(faction_id)
-    if forge != NO_TARGET:
-        var progress := game.victory_progress(faction_id)
-        if progress.relics == progress.total_relics:
-            goals.append({"tile": forge, "priority": 18})
     for settlement in game.settlements():
         if settlement.owner != faction_id and game.tile_visibility(faction_id, settlement.tile) == Visibility.VISIBLE:
             goals.append({"tile": settlement.tile, "priority": 9 if settlement.owner == 0 else rival_priority})

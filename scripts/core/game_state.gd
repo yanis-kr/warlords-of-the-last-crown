@@ -161,15 +161,18 @@ func victory_progress(faction_id: int) -> Dictionary:
     var relics := {}
     for army: Dictionary in factions[faction_id].armies.values():
         for hero: Dictionary in army.heroes:
-            var equipped: Dictionary = hero.get("equipment", {})
-            for item: String in equipped.values() + hero.get("backpack", []):
-                if _scenario_relics.has(item):
-                    relics[item] = true
+            for relic: String in carried_crown_relics(hero):
+                relics[relic] = true
     var rivals := 0
     for other: int in factions:
         if other != faction_id and _faction_survives(other):
             rivals += 1
     return {"relics": relics.size(), "total_relics": _scenario_relics.size(), "rivals": rivals}
+
+func carried_crown_relics(hero: Dictionary) -> Array:
+    var equipped: Dictionary = hero.get("equipment", {})
+    var carried: Array = equipped.values() + hero.get("backpack", [])
+    return _scenario_relics.filter(func(relic: String) -> bool: return carried.has(relic))
 
 func _faction_survives(faction_id: int) -> bool:
     if active_hero_count(faction_id) > 0:
@@ -1360,8 +1363,7 @@ func can_forge_crown(acting_player: int, hero_id: int, artifact_id: String) -> b
     var hero := _selected_hero(acting_player, hero_id)
     if hero.is_empty() or selected_army(acting_player).tile != burial_tile:
         return false
-    var carried: Array = hero.equipment.values() + hero.backpack
-    return _scenario_relics.all(func(relic: String) -> bool: return carried.has(relic))
+    return carried_crown_relics(hero).size() == _scenario_relics.size()
 
 func forge_crown(acting_player: int, hero_id: int, artifact_id: String) -> bool:
     if not can_forge_crown(acting_player, hero_id, artifact_id):

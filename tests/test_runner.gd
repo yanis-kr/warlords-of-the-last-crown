@@ -78,6 +78,7 @@ func _run_tests() -> void:
     _test_military_completion_days()
     _test_saved_combat()
     _test_computer_opponent()
+    _test_computer_crown_assembly()
     _test_saved_controllers()
     _test_save_errors()
     CampaignAcceptance.run(check)
@@ -2823,6 +2824,101 @@ func _test_computer_opponent() -> void:
     game._update_scouting(1)
     check(ComputerOpponent.play_turn(game) and game.campaign_outcome == GameState.CampaignOutcome.CROWN
         and game.winner == 1, "a computer wins Crown by explicitly forging under the shared rules")
+
+func _test_computer_crown_assembly() -> void:
+    var standard := GameState.new(1, 42, GameState.STANDARD)
+    standard.ai_difficulties = {1: GameState.AiDifficulty.NORMAL}
+    standard.buried_relic_recovered = true
+    var army := standard.selected_army(1)
+    var ally := GameState.Heroes.create(100, "Warlord", "Hero 100")
+    army.heroes.append(ally)
+    var required: Array = GameState.SCENARIOS[GameState.STANDARD].crown_relics()
+    for relic: String in required.slice(0, 3):
+        GameState.Artifacts.receive(army.heroes.front(), relic)
+    for relic: String in required.slice(3):
+        GameState.Artifacts.receive(ally, relic)
+    ally.level = 20
+    army.troops = {"spearmen": standard.leadership(army)}
+    standard._update_scouting(1)
+    check(not standard.exchange_artifact(1, ally.id, army.heroes.front().id, GameState.Artifacts.HELM),
+        "a full stack cannot transfer a Helm whose current wearer supplies more leadership")
+    check(standard.known_forge_tile(1) == Vector2i(-1, -1)
+        and ComputerOpponent.play_turn(standard)
+        and standard.carried_crown_relics(ally) == required
+        and standard.campaign_outcome == GameState.CampaignOutcome.ONGOING,
+        "a computer can consolidate within one army before it learns the Forge location")
+    for faction_id: int in [2, 3, 4]:
+        standard.end_turn(faction_id)
+    army.tile = standard.burial_tile
+    standard._update_scouting(1)
+    check(ComputerOpponent.play_turn(standard) and standard.winner == 1
+        and standard.campaign_outcome == GameState.CampaignOutcome.CROWN
+        and standard.carried_crown_relics(ally) == required,
+        "the Standard computer exchanges within the army and forges while other factions survive")
+
+    var large := GameState.new(1, 42, GameState.LARGE)
+    large.ai_difficulties = {1: GameState.AiDifficulty.HARD}
+    large.buried_relic_recovered = true
+    var forge := large.burial_tile
+    for offset_y in range(-4, 5):
+        for offset_x in range(-6, 7):
+            var tile := forge + Vector2i(offset_x, offset_y)
+            if large.terrain.has(tile):
+                large.terrain[tile] = Terrain.GRASSLAND
+                large.locations.erase(tile)
+    required = GameState.SCENARIOS[GameState.LARGE].crown_relics()
+    army = large.selected_army(1)
+    army.tile = forge + Vector2i(-4, 0)
+    army.heroes.append(GameState.Heroes.create(100, "Warlord", "Hero 100"))
+    army.heroes.append(GameState.Heroes.create(101, "Warlord", "Hero 101"))
+    for relic: String in [required[0], required[1], required[6]]:
+        GameState.Artifacts.receive(army.heroes.front(), relic)
+    army.troops = {"spearmen": large.leadership(army)}
+    army.troop_origins = {}
+    var donor := Scenario.create_warlord_army(102, forge + Vector2i(4, 0), {})
+    donor.heroes.append(GameState.Heroes.create(103, "Warlord", "Hero 103"))
+    donor.heroes.append(GameState.Heroes.create(104, "Warlord", "Hero 104"))
+    for relic: String in required.slice(2, 4):
+        GameState.Artifacts.receive(donor.heroes.front(), relic)
+    donor.troops = {"spearmen": large.leadership(donor)}
+    var second_donor := Scenario.create_warlord_army(105, forge + Vector2i(0, 3), {})
+    for relic: String in required.slice(4, 6):
+        GameState.Artifacts.receive(second_donor.heroes.front(), relic)
+    var blocker := Scenario.create_warlord_army(106, forge, {})
+    check(large.add_scenario_army(1, donor) and large.add_scenario_army(1, second_donor)
+        and large.add_scenario_army(1, blocker)
+        and large.victory_progress(1) == {"relics": 7, "total_relics": 7, "rivals": 5},
+        "the six-faction fixture splits seven relics across three armies and stations an ally at the Forge")
+    var initial_troops: int = army.troops.spearmen + donor.troops.spearmen
+    var before := large.snapshot()
+    var replay := GameState.new()
+    check(replay.restore_snapshot(before), "the split-relic computer state restores from a snapshot")
+    _run_crown_test_turns(large)
+    _run_crown_test_turns(replay)
+    var armies: Dictionary = large.factions[1].armies
+    var carrier: Dictionary = armies.get(large.army_id_at(1, forge), {})
+    check(large.winner == 1 and large.campaign_outcome == GameState.CampaignOutcome.CROWN
+        and large.victory_progress(1).rivals == 5 and not carrier.is_empty()
+        and carrier.heroes.any(func(hero: Dictionary) -> bool: return large.carried_crown_relics(hero) == required),
+        "Large reassembles split holdings through legal army movement and forging with five rivals still alive")
+    var surviving_spearmen := 0
+    for stack: Dictionary in armies.values():
+        surviving_spearmen += int(stack.troops.get("spearmen", 0))
+    check(large.active_hero_count(1) == 8 and surviving_spearmen == initial_troops
+        and armies.values().all(func(stack: Dictionary) -> bool:
+            return (stack.heroes.size() <= GameState.ARMY_HERO_LIMIT
+                and Movement.leadership_used(stack.troops) <= large.leadership(stack))),
+        "splitting full stacks preserves the heroes, troops and leadership limits")
+    check(replay.snapshot() == large.snapshot(), "computer consolidation replays deterministically after restore")
+
+func _run_crown_test_turns(game: GameState) -> void:
+    for _turn in range(30):
+        if game.campaign_outcome != GameState.CampaignOutcome.ONGOING:
+            return
+        if game.player == 1:
+            ComputerOpponent.play_turn(game)
+        else:
+            game.end_turn(game.player)
 
 func _test_saved_controllers() -> void:
     var path := "user://test-ai-settings-%d.save" % Time.get_ticks_usec()
