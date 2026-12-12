@@ -206,7 +206,7 @@ test.describe('Standard setup in landscape', () => {
 test.describe('Large setup in landscape', () => {
   test.use({ hasTouch: true });
 
-  test('reaches all six seats and resumes after a private Hard turn', async ({ page, request }) => {
+  test('reaches all six seats and resumes after a private Hard turn', async ({ page, request, browserName }) => {
     await request.get('/deploy');
     const frame = await openGame(page);
     const menuEntry = { x: 435, y: 266, width: 140, height: 22 };
@@ -219,8 +219,23 @@ test.describe('Large setup in landscape', () => {
 
     const bottomColor = { x: 67, y: 271, width: 72, height: 23 };
     const aboveFold = await screenColumns(page, bottomColor);
-    await page.mouse.move(710, 267);
-    await page.mouse.wheel(0, 480);
+    if (browserName === 'chromium') {
+      // Drag over controller selectors, where a touch must scroll without opening the dropdown.
+      const touch = await page.context().newCDPSession(page);
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchStart', touchPoints: [{ x: 710, y: 267 }],
+      });
+      for (const y of [250, 230, 205, 180, 155, 130, 104]) {
+        await touch.send('Input.dispatchTouchEvent', {
+          type: 'touchMove', touchPoints: [{ x: 710, y }],
+        });
+      }
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await touch.detach();
+    } else {
+      await page.mouse.move(710, 267);
+      await page.mouse.wheel(0, 480);
+    }
     await expect.poll(async () =>
       captionDifference(await screenColumns(page, bottomColor), aboveFold)).toBeGreaterThan(24);
 
