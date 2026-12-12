@@ -841,7 +841,7 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
     opponent.add_item("Two human players", 0)
     opponent.add_item("Computer as Human", 1)
     opponent.add_item("Computer as Orc", 2)
-    opponent.select(opponent.get_item_index(state.computer_faction))
+    opponent.select(maxi(0, opponent.get_item_index(state.computer_faction)))
     for option: OptionButton in [starter, opponent]:
         option.custom_minimum_size.y = 44
         option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1060,7 +1060,8 @@ func _show_finished_campaign() -> void:
     if tutorial:
         _add_reward_choice(tr("Return to Main Menu"), _leave_tutorial)
         return
-    _add_reward_choice("New Campaign", _restart_campaign)
+    var new_campaign := _open_campaign_menu.bind(true) if state.factions.size() > 2 else _restart_campaign
+    _add_reward_choice("New Campaign", new_campaign).name = "NewCampaignAfterVictory"
     _add_reward_choice(_save_label(), _save_finished_campaign)
     if state.winner != 0:
         _add_reward_choice("Hero Histories", _show_victor_history)
