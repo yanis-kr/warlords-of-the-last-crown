@@ -4255,6 +4255,7 @@ func _test_map_camera() -> void:
     pointer.pressed = true
     board._gui_input(pointer)
     var drag := InputEventMouseMotion.new()
+    drag.button_mask = MOUSE_BUTTON_MASK_LEFT
     drag.position = position - Vector2(36, 24)
     drag.relative = drag.position - position
     board._gui_input(drag)
@@ -4264,8 +4265,9 @@ func _test_map_camera() -> void:
     check(board._origin(size_before).is_equal_approx(origin_before + drag.relative)
         and (board.selected and game.snapshot() == snapshot),
         "a desktop drag pans from a selected hero without issuing a tile action")
-    check(instance.map_view_button.text == "Recenter", "camera gestures expose a recenter control")
-    instance.map_view_button.pressed.emit()
+    check(instance.camera_recenter_button.visible and instance.camera_recenter_button.size.y >= 44.0,
+        "camera gestures expose a touch-sized recenter control")
+    instance.camera_recenter_button.pressed.emit()
     check(not board.camera_is_adjusted and board._origin(size_before).is_equal_approx(origin_before),
         "recenter restores the selected hero camera without changing selection")
     await process_frame
@@ -4294,12 +4296,35 @@ func _test_map_camera() -> void:
     second.position = zoom_drag.position
     second.pressed = false
     board._gui_input(second)
-    check((board.selected and game.snapshot() == snapshot),
+    check(board.selected and game.snapshot() == snapshot,
         "lifting fingers after a pinch does not select or move an army")
+    instance.camera_recenter_button.pressed.emit()
+    pointer.position = position
+    pointer.pressed = true
+    board._gui_input(pointer)
+    var scroll := InputEventMouseButton.new()
+    scroll.button_index = MOUSE_BUTTON_WHEEL_UP
+    scroll.position = position
+    scroll.pressed = true
+    board._gui_input(scroll)
+    pointer.pressed = false
+    board._gui_input(pointer)
+    check(board._cell_size() > size_before and board.selected and game.snapshot() == snapshot,
+        "wheel zoom cancels a pending tap without changing campaign state")
 
     instance._show_handoff()
     check(not board.camera_is_adjusted and not board.is_centered() and instance.handoff.visible,
         "a private handoff discards the outgoing player camera adjustments")
+    instance.state = GameState.new(1, 42, GameState.STANDARD)
+    board.state = instance.state
+    var home: Vector2i = instance.state.selected_army(1).tile
+    board.focus_region(home, true)
+    board._adjust_camera(position, position + Vector2(20, 20))
+    instance.campaign_setup_scenario = GameState.STANDARD
+    var seats: Array[Dictionary] = []
+    instance._start_configured_campaign(1, seats)
+    check(not board.camera_is_adjusted and board.focus_tile == home,
+        "starting a configured campaign resets the camera even if the starting tile is unchanged")
     instance.free()
 
 func _click_tile(board: Control, tile: Vector2i) -> void:

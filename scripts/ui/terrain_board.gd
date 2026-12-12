@@ -108,6 +108,7 @@ func _cancel_pointers() -> void:
 func _screen_touch(event: InputEventScreenTouch) -> void:
     if event.pressed:
         if _touches.is_empty():
+            _mouse_down = false
             _start_pointer(event.position)
         _touches[event.index] = event.position
         _dragging = _dragging or _touches.size() > 1
@@ -145,11 +146,15 @@ func _mouse_input(event: InputEventMouse) -> void:
             accept_event()
         elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
             var factor := WHEEL_ZOOM if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / WHEEL_ZOOM
+            _dragging = _dragging or _mouse_down
             _adjust_camera(event.position, event.position, factor)
             accept_event()
     elif event is InputEventMouseMotion and _mouse_down:
-        _drag_pointer(event.position - event.relative, event.position)
-        accept_event()
+        if event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+            _drag_pointer(event.position - event.relative, event.position)
+            accept_event()
+        else:
+            _mouse_down = false
 
 func _start_pointer(position: Vector2) -> void:
     _press_position = position

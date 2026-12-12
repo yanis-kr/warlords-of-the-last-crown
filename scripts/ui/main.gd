@@ -74,6 +74,7 @@ var full_map_button: Button
 var movement_label: Label
 var movement_meter: ProgressBar
 var map_view_button: Button
+var camera_recenter_button: Button
 var focus_selected_army := true
 var kingdom_focus_tile := TerrainBoard.NO_FOCUS
 var move_hint: Label
@@ -169,7 +170,6 @@ func _ready() -> void:
     board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     board.size_flags_vertical = Control.SIZE_EXPAND_FILL
     board.tile_pressed.connect(_on_tile_pressed)
-    board.camera_adjusted.connect(_update_map_view_control)
     map_window.add_child(board)
     full_map_button = Button.new()
     full_map_button.text = "Full Map"
@@ -177,6 +177,18 @@ func _ready() -> void:
     full_map_button.custom_minimum_size = Vector2(88, 44)
     full_map_button.pressed.connect(_show_full_map)
     board.add_child(full_map_button)
+    camera_recenter_button = Button.new()
+    camera_recenter_button.text = "Recenter"
+    camera_recenter_button.custom_minimum_size = Vector2(88, 44)
+    board.add_child(camera_recenter_button)
+    camera_recenter_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+    camera_recenter_button.offset_left = -96
+    camera_recenter_button.offset_right = -8
+    camera_recenter_button.offset_top = 8
+    camera_recenter_button.offset_bottom = 52
+    camera_recenter_button.pressed.connect(_recenter_map)
+    board.camera_adjusted.connect(camera_recenter_button.show)
+    camera_recenter_button.hide()
     var box := VBoxContainer.new()
     box.custom_minimum_size.x = 260
     box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -973,6 +985,7 @@ func _start_configured_campaign(starter: int, seats: Array[Dictionary]) -> void:
         return
     state = candidate
     board.state = state
+    board.focus_region(TerrainBoard.NO_FOCUS, true)
     campaign_setup.hide()
     game_title.show()
     _clear_selection()
@@ -1351,22 +1364,15 @@ func _movement_result(blocked := false, moved := true) -> String:
     return ""
 
 func _toggle_map_view() -> void:
-    if board.camera_is_adjusted:
-        if board.selected and kingdom_focus_tile == TerrainBoard.NO_FOCUS:
-            focus_selected_army = true
-        board.focus_region(board.focus_tile, true)
-        _refresh()
-        return
     focus_selected_army = not focus_selected_army
+    board.focus_region(board.focus_tile, true)
     _refresh()
 
-func _update_map_view_control() -> void:
-    var ordinary_move := board.selected and formation == Formation.NONE
-    map_view_button.visible = board.camera_is_adjusted or (ordinary_move and kingdom_focus_tile == TerrainBoard.NO_FOCUS)
-    if board.camera_is_adjusted:
-        map_view_button.text = "Recenter"
-    else:
-        map_view_button.text = "Map Overview" if focus_selected_army else "Focus Hero"
+func _recenter_map() -> void:
+    if board.selected and kingdom_focus_tile == TerrainBoard.NO_FOCUS:
+        focus_selected_army = true
+    board.focus_region(board.focus_tile, true)
+    _refresh()
 
 func _refresh(hint: String = "") -> void:
     var faction: Dictionary = state.factions[state.player]
@@ -1396,7 +1402,9 @@ func _refresh(hint: String = "") -> void:
         board.focus_region(army.tile)
     else:
         board.focus_region()
-    _update_map_view_control()
+    camera_recenter_button.visible = board.camera_is_adjusted
+    map_view_button.visible = ordinary_move and kingdom_focus_tile == TerrainBoard.NO_FOCUS
+    map_view_button.text = "Map Overview" if focus_selected_army else "Focus Hero"
     movement_meter.visible = ordinary_move
     board.reachable = state.reachable_tiles(state.player) if ordinary_move else {}
     board.preview = state.preview_route(state.player, preview_destination) if ordinary_move else {}
