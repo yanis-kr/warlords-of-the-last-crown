@@ -4,15 +4,17 @@ const Scenario = preload("res://scripts/core/extra_small_scenario.gd")
 const SmallScenario = preload("res://scripts/core/small_scenario.gd")
 const SeededSmallScenario = preload("res://scripts/core/seeded_small_scenario.gd")
 const StandardScenario = preload("res://scripts/core/standard_scenario.gd")
+const LargeScenario = preload("res://scripts/core/large_scenario.gd")
 const EXTRA_SMALL := "extra_small"
 const SMALL := "small"
 const SEEDED_SMALL := "seeded_small"
 const STANDARD := "standard"
+const LARGE := "large"
 const TutorialScenario = preload("res://scripts/core/tutorial_scenario.gd")
 const TUTORIAL := "tutorial"
 const SCENARIOS := {
     EXTRA_SMALL: Scenario, SMALL: SmallScenario, SEEDED_SMALL: SeededSmallScenario,
-    STANDARD: StandardScenario, TUTORIAL: TutorialScenario,
+    STANDARD: StandardScenario, LARGE: LargeScenario, TUTORIAL: TutorialScenario,
 }
 const Movement = preload("res://scripts/core/movement.gd")
 const Battle = preload("res://scripts/core/battle.gd")

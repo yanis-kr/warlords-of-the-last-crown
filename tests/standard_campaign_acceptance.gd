@@ -37,8 +37,8 @@ static func run(check: Callable) -> void:
         "Standard regenerates the identical campaign for the same seed and varies terrain across seeds")
     _verify_openings(game, check)
     _verify_setup_and_save(check)
-    _verify_crown(check)
-    _verify_steel(check)
+    verify_crown(check, GameState.STANDARD, 2)
+    verify_steel(check, GameState.STANDARD, 1)
 
 static func _verify_openings(game: GameState, check: Callable) -> void:
     for faction_id in range(1, Scenario.FACTION_COUNT + 1):
@@ -87,40 +87,46 @@ static func _verify_setup_and_save(check: Callable) -> void:
         and restored.state.player == 4 and restored.state.day == 1 and not restored.state.is_computer_turn(),
         "a resumed Standard computer turn returns control to the next human faction")
 
-static func _verify_crown(check: Callable) -> void:
-    var game := GameState.new(2, 23, GameState.STANDARD)
-    var army := game.selected_army(2)
+static func verify_crown(check: Callable, scenario_id: String, starter: int) -> void:
+    var scenario = GameState.SCENARIOS[scenario_id]
+    var label := scenario_id.capitalize()
+    var game := GameState.new(starter, 23, scenario_id)
+    var army := game.selected_army(starter)
     var hero: Dictionary = army.heroes[0]
     army.tile = game.burial_tile
-    game._update_scouting(2)
-    for relic: String in Scenario.SURFACE_RELICS:
+    game._update_scouting(starter)
+    for relic: String in scenario.SURFACE_RELICS:
         Artifacts.receive(hero, relic)
-    check.call(not game.can_forge_crown(2, hero.id, Artifacts.SWORD) and game.start_excavation(2, hero.id),
-        "the four Standard surface relics cannot forge before excavating the fifth")
-    for seat in [2, 3, 4, 1]:
-        game.end_turn(seat)
-    var other := GameState.Heroes.create(5, "Warden", "Rook")
+    check.call(not game.can_forge_crown(starter, hero.id, Artifacts.SWORD) and game.start_excavation(starter, hero.id),
+        "%s surface relics cannot forge before excavating the last relic" % label)
+    for _turn in range(scenario.FACTION_COUNT):
+        game.end_turn(game.player)
+    var other := GameState.Heroes.create(scenario.FACTION_COUNT + 1, "Warden", "Rook")
     army.heroes.append(other)
-    check.call(game.exchange_artifact(2, hero.id, other.id, Artifacts.SWORD)
-        and not game.can_forge_crown(2, hero.id, Artifacts.SHIELD)
-        and game.exchange_artifact(2, other.id, hero.id, Artifacts.SWORD),
-        "Standard cannot forge when the five relics are split between two heroes")
+    check.call(game.exchange_artifact(starter, hero.id, other.id, Artifacts.SWORD)
+        and not game.can_forge_crown(starter, hero.id, Artifacts.SHIELD)
+        and game.exchange_artifact(starter, other.id, hero.id, Artifacts.SWORD),
+        "%s cannot forge with relics split between two heroes" % label)
     army.tile = game.burial_tile + Vector2i.LEFT
-    check.call(not game.can_forge_crown(2, hero.id, Artifacts.SHIELD),
-        "Standard cannot forge away from the excavated site")
+    check.call(not game.can_forge_crown(starter, hero.id, Artifacts.SHIELD),
+        "%s cannot forge away from the excavated site" % label)
     army.tile = game.burial_tile
-    check.call(game.buried_relic_recovered and game.known_forge_tile(2) == game.burial_tile
+    check.call(game.buried_relic_recovered and game.known_forge_tile(starter) == game.burial_tile
         and game.campaign_outcome == GameState.CampaignOutcome.ONGOING
-        and game.forge_crown(2, hero.id, Artifacts.SHIELD) and game.winner == 2
+        and game.forge_crown(starter, hero.id, Artifacts.SHIELD) and game.winner == starter
         and game.campaign_outcome == GameState.CampaignOutcome.CROWN,
-        "Standard crowns the hero only after the fifth relic is excavated and forging is confirmed")
+        "%s crowns the hero after excavation and explicit confirmation at the forge" % label)
 
-static func _verify_steel(check: Callable) -> void:
-    var game := GameState.new(1, 17, GameState.STANDARD)
-    var attacker := game.selected_army(1)
+static func verify_steel(check: Callable, scenario_id: String, starter: int) -> void:
+    var scenario = GameState.SCENARIOS[scenario_id]
+    var game := GameState.new(starter, 17, scenario_id)
+    var attacker := game.selected_army(starter)
     attacker.heroes[0].attack = 500
     var correct := true
-    for rival in [2, 3, 4]:
+    var remaining: int = scenario.FACTION_COUNT - 1
+    for rival in range(1, scenario.FACTION_COUNT + 1):
+        if rival == starter:
+            continue
         var capital: Dictionary = game.factions[rival].capital
         var defender := game.selected_army(rival)
         defender.troops = {}
@@ -129,10 +135,13 @@ static func _verify_steel(check: Callable) -> void:
         game.terrain[approach] = Scenario.Terrain.ROAD
         attacker.tile = approach
         attacker.movement_spent = Vector2i(0, 1)
-        game._update_scouting(1)
-        var result := game.attack_settlement(1, capital.tile)
+        game._update_scouting(starter)
+        var result := game.attack_settlement(starter, capital.tile)
         correct = correct and result.get("captured", false) and result.get("defender_faction") == rival
-        if rival != 4:
+        remaining -= 1
+        if remaining != 0:
             correct = correct and game.campaign_outcome == GameState.CampaignOutcome.ONGOING
-    check.call(correct and game.campaign_outcome == GameState.CampaignOutcome.STEEL and game.winner == 1,
-        "Standard awards Steel only after all three rival factions are defeated")
+    check.call(correct and game.campaign_outcome == GameState.CampaignOutcome.STEEL and game.winner == starter,
+        "%s awards Steel only after all %d rival factions are defeated" % [
+            scenario_id.capitalize(), scenario.FACTION_COUNT - 1,
+        ])

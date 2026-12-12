@@ -2,6 +2,7 @@ extends RefCounted
 
 const Opening = preload("res://scripts/core/extra_small_scenario.gd")
 const Small = preload("res://scripts/core/small_scenario.gd")
+const RegionalTerrain = preload("res://scripts/core/regional_terrain.gd")
 const Settlement = Opening.Settlement
 const Artifacts = Opening.Artifacts
 const Terrain = Opening.Terrain
@@ -63,32 +64,11 @@ static func _region_tile(tile: Vector2i, region: Vector2i) -> Vector2i:
         tile.y if region.y == 0 else MAP_SIZE.y - 1 - tile.y)
 
 static func _region_terrain(rng: RandomNumberGenerator) -> Dictionary:
-    var terrain := {}
-    for y in range(REGION_SPAN):
-        for x in range(REGION_SPAN):
-            terrain[Vector2i(x, y)] = Terrain.GRASSLAND
-    var biome_types := [Terrain.FOREST, Terrain.HILLS, Terrain.SWAMP, Terrain.WATER, Terrain.MOUNTAINS, Terrain.SNOW]
-    for biome in biome_types:
-        for _patch in range(3):
-            var center := Vector2i(rng.randi_range(2, REGION_SPAN - 3), rng.randi_range(2, REGION_SPAN - 3))
-            var radius := rng.randi_range(2, 4)
-            for y in range(maxi(0, center.y - radius), mini(REGION_SPAN, center.y + radius + 1)):
-                for x in range(maxi(0, center.x - radius), mini(REGION_SPAN, center.x + radius + 1)):
-                    var tile := Vector2i(x, y)
-                    if center.distance_squared_to(tile) <= radius * radius:
-                        terrain[tile] = biome
-    for site: Vector2i in HAMLETS + LESSER_SITES + CHESTS + [
+    var sites := HAMLETS + LESSER_SITES + CHESTS + [
         Vector2i(REGION_SPAN - 1, HOME.y), Vector2i(HOME.x, REGION_SPAN - 1),
         RELIC_SITE, FRAGMENT_SITE, RECRUITMENT_SITE, IMPROVEMENT, NEUTRAL_ARMY, DRAGON_LAIR, BURIAL_CANDIDATE,
-    ]:
-        _connect(terrain, site)
-    return terrain
-
-static func _connect(terrain: Dictionary, site: Vector2i) -> void:
-    for x in range(mini(HOME.x, site.x), maxi(HOME.x, site.x) + 1):
-        terrain[Vector2i(x, HOME.y)] = Terrain.ROAD
-    for y in range(mini(HOME.y, site.y), maxi(HOME.y, site.y) + 1):
-        terrain[Vector2i(site.x, y)] = Terrain.ROAD
+    ]
+    return RegionalTerrain.create(Vector2i(REGION_SPAN, REGION_SPAN), rng, HOME, sites)
 
 static func _place_hamlets(hamlets: Dictionary, region: Vector2i, region_index: int) -> void:
     var names := ["Ford", "Market", "Watch"]
