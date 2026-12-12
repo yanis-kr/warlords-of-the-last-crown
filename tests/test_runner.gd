@@ -2766,9 +2766,20 @@ func _test_campaign_introduction() -> void:
         paragraphs_match = paragraphs_match and presentation.contains("> " + paragraph)
         paragraphs_match = paragraphs_match and intro.story.text.contains(paragraph)
     check(paragraphs_match and intro.begin_button.text == "Begin Campaign"
-        and intro.skip_button.text == "Skip Introduction"
-        and intro.begin_button.custom_minimum_size.y >= 44 and intro.skip_button.custom_minimum_size.y >= 44,
+        and intro.skip_button.text == "Skip Introduction",
         "the introduction shows the approved text with Begin Campaign and Skip Introduction")
+    var previous_size := root.size
+    root.size = Vector2i(844, 390)
+    await process_frame
+    var viewport: Rect2 = intro.get_viewport_rect()
+    var pixels_per_unit := float(root.size.y) / viewport.size.y
+    var intro_fits: bool = viewport.encloses(intro.story.get_global_rect())
+    for button: Button in [intro.begin_button, intro.skip_button]:
+        intro_fits = intro_fits and viewport.encloses(button.get_global_rect()) \
+            and button.size.y * pixels_per_unit >= 44
+    check(intro_fits, "the introduction text and both 44-pixel touch targets fit an 844 by 390 landscape screen")
+    root.size = previous_size
+    await process_frame
     var opening: Dictionary = instance.state.snapshot()
     instance._end_turn()
     check(instance.state.snapshot() == opening and not instance.handoff.visible,

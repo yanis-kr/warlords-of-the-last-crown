@@ -5,6 +5,9 @@ extends CenterContainer
 
 signal finished
 
+# 55 logical units stay at least 44 pixels tall when the 480-unit canvas fills a 390-pixel landscape viewport.
+const CONTROL_MIN_HEIGHT := 55.0
+
 const PARAGRAPHS: Array[String] = [
     "The First King is dead. His kingdom is divided, and the power of his Crown lies scattered among ancient relics.",
     "Whoever reunites them will awaken a power no army can withstand.",
@@ -43,7 +46,7 @@ func _control(container: Container, control_name: String, label: String) -> Butt
     var button := Button.new()
     button.name = control_name
     button.text = label
-    button.custom_minimum_size = Vector2(200, 44)
+    button.custom_minimum_size = Vector2(200, CONTROL_MIN_HEIGHT)
     button.pressed.connect(_finish)
     container.add_child(button)
     return button
