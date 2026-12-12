@@ -89,6 +89,17 @@ async function screenText(page, clip, threshold = 135) {
   return columns.reduce((total, count) => total + count, 0);
 }
 
+async function passIntroduction(page, control = 'begin', touch = false) {
+  // A new campaign opens with the story; both Begin Campaign and Skip Introduction lead to the first turn.
+  const begin = { x: 280, y: 281, width: 108, height: 17 };
+  const skip = { x: 452, y: 281, width: 116, height: 17 };
+  await expect.poll(async () => Math.min(await screenText(page, begin), await screenText(page, skip)))
+    .toBeGreaterThan(200);
+  const x = control === 'skip' ? 510 : 334;
+  if (touch) await page.touchscreen.tap(x, 289);
+  else await page.mouse.click(x, 289);
+}
+
 async function endTurn(page) {
   const currentPlayer = { x: 620, y: 52, width: 212, height: 33 };
   await expect.poll(() => screenText(page, currentPlayer)).toBeGreaterThan(200);
@@ -110,6 +121,7 @@ test('browser-confirmed saves survive immediate reload and keep the handoff priv
   const newCampaign = { x: 325, y: 139, width: 196, height: 22 };
   await expect.poll(() => screenText(page, newCampaign)).toBeGreaterThan(160);
   await page.mouse.click(423, 150);
+  await passIntroduction(page);
   await endTurn(page);
   const orcHandoff = await readHandoffHeading(page);
   await page.mouse.click(470, 222);
@@ -199,6 +211,7 @@ test.describe('Standard setup in landscape', () => {
     await expect.poll(async () =>
       captionDifference(await screenColumns(page, fourthController), normal)).toBeGreaterThan(24);
     await page.touchscreen.tap(620, 328);
+    await passIntroduction(page, 'begin', true);
     await verifyConfiguredHandoff(page, frame);
   });
 });
@@ -250,6 +263,7 @@ test.describe('Large setup in landscape', () => {
     await expect.poll(async () =>
       captionDifference(await screenColumns(page, sixthController), normal)).toBeGreaterThan(24);
     await page.touchscreen.tap(620, 328);
+    await passIntroduction(page, 'skip', true);
     await verifyConfiguredHandoff(page, frame);
   });
 });
