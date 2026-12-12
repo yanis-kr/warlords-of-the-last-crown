@@ -161,9 +161,9 @@ test.describe('tutorial opening in landscape', () => {
     await request.get('/deploy');
     await openGame(page);
 
-    const startButton = { x: 352, y: 308, width: 140, height: 22 };
+    const startButton = { x: 285, y: 311, width: 120, height: 22 };
     await expect.poll(() => screenText(page, startButton), { timeout: 15000 }).toBeGreaterThan(120);
-    await page.touchscreen.tap(422, 319);
+    await page.touchscreen.tap(345, 323);
 
     // The exported Godot canvas exposes the lesson visually.
     const lesson = { x: 12, y: 22, width: 440, height: 18 };

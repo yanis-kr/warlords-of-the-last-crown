@@ -98,6 +98,7 @@ func _run_tests() -> void:
     _test_tavern_fallen_roster()
     await _test_main_scene()
     await _test_tutorial_menu()
+    await _test_legend_screen()
     await _test_tutorial_forge_scene()
     await _test_formation_scene()
     await _test_adjacent_army_transfer_scene()
@@ -2885,7 +2886,7 @@ func _test_campaign_introduction() -> void:
     instance = _new_main_scene(true)
     root.add_child(instance)
     await process_frame
-    instance.reward_choices.find_child("StartTutorial", false, false).pressed.emit()
+    instance.reward_choices.find_child("StartTutorial", true, false).pressed.emit()
     check(not instance.campaign_introduction.visible and instance.board.is_visible_in_tree(),
         "the guided tutorial does not show the campaign introduction")
     instance.free()
@@ -4149,6 +4150,40 @@ func _click_tile(board: Control, tile: Vector2i) -> void:
     event.position = board._origin(cell_size) + (Vector2(tile) + Vector2(0.5, 0.5)) * cell_size
     board._gui_input(event)
 
+func _test_legend_screen() -> void:
+    var previous_size := root.size
+    root.size = Vector2i(844, 390)
+    var instance = _new_main_scene()
+    root.add_child(instance)
+    await process_frame
+    var menu = instance.reward_choices
+    var open_legend: Button = menu.find_child("OpenLegend", true, false)
+    var starter: OptionButton = menu.find_child("CampaignFirst", true, false)
+    starter.select(1)
+    var panel = instance.legend_panel
+    var snapshot: Dictionary = instance.state.snapshot()
+    check(open_legend.is_visible_in_tree() and not panel.is_visible_in_tree(),
+        "the campaign menu offers the Legend without opening it automatically")
+    open_legend.pressed.emit()
+    await process_frame
+    var lore := FileAccess.get_file_as_string("res://docs/LORE.md").replace("\r\n", "\n")
+    var approved := lore.get_slice("## The legend\n", 1).get_slice("\n## ", 0).strip_edges()
+    check(panel.is_visible_in_tree() and not instance.reward_panel.is_visible_in_tree()
+        and panel.story.text == approved and not approved.is_empty(),
+        "the Legend shows the complete official text with its paragraph breaks")
+    var viewport: Rect2 = panel.get_viewport_rect()
+    var scale_y := float(root.size.y) / viewport.size.y
+    var scrollbar: VScrollBar = panel.scroll.get_v_scroll_bar()
+    check(viewport.encloses(panel.back.get_global_rect()) and panel.back.size.y * scale_y >= 44
+        and viewport.encloses(panel.scroll.get_global_rect()) and scrollbar.max_value > scrollbar.page,
+        "landscape has a scrollable legend and a visible 44-pixel Back action")
+    panel.back.pressed.emit()
+    check(not panel.is_visible_in_tree() and instance.reward_panel.is_visible_in_tree()
+        and starter.get_selected_id() == 2 and instance.state.snapshot() == snapshot,
+        "Back returns to the same campaign menu and retains its choices")
+    instance.free()
+    root.size = previous_size
+
 func _test_tutorial_menu() -> void:
     var instance = _new_main_scene()
     var path: String = instance.campaign_path
@@ -4157,7 +4192,7 @@ func _test_tutorial_menu() -> void:
     var saved := FileAccess.get_file_as_bytes(path)
     root.add_child(instance)
     await process_frame
-    var start: Button = instance.reward_choices.find_child("StartTutorial", false, false)
+    var start: Button = instance.reward_choices.find_child("StartTutorial", true, false)
     check(start != null and instance.reward_choices.find_child("ResumeCampaign", false, false) != null,
         "the opening menu offers tutorial and campaign resume together")
     if start == null:
