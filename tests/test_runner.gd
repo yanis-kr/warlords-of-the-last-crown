@@ -4265,7 +4265,7 @@ func _test_map_camera() -> void:
     check(board._origin(size_before).is_equal_approx(origin_before + drag.relative)
         and (board.selected and game.snapshot() == snapshot),
         "a desktop drag pans from a selected hero without issuing a tile action")
-    check(instance.camera_recenter_button.visible and instance.camera_recenter_button.size.y >= 44.0,
+    check(instance.camera_recenter_button.visible and instance.camera_recenter_button.size.y >= 56.0,
         "camera gestures expose a touch-sized recenter control")
     instance.camera_recenter_button.pressed.emit()
     check(not board.camera_is_adjusted and board._origin(size_before).is_equal_approx(origin_before),

@@ -179,13 +179,13 @@ func _ready() -> void:
     board.add_child(full_map_button)
     camera_recenter_button = Button.new()
     camera_recenter_button.text = "Recenter"
-    camera_recenter_button.custom_minimum_size = Vector2(88, 44)
+    camera_recenter_button.custom_minimum_size = Vector2(96, 56)
     board.add_child(camera_recenter_button)
     camera_recenter_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-    camera_recenter_button.offset_left = -96
+    camera_recenter_button.offset_left = -104
     camera_recenter_button.offset_right = -8
     camera_recenter_button.offset_top = 8
-    camera_recenter_button.offset_bottom = 52
+    camera_recenter_button.offset_bottom = 64
     camera_recenter_button.pressed.connect(_recenter_map)
     board.camera_adjusted.connect(camera_recenter_button.show)
     camera_recenter_button.hide()
