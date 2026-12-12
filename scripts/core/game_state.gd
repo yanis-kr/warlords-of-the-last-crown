@@ -1708,6 +1708,8 @@ func _discover_fragment(faction_id: int, army: Dictionary) -> void:
     _record_hero_event(discoverer, "Map fragment discovered", tile)
 
 func _is_location_stop(faction_id: int, tile: Vector2i) -> bool:
+    if buried_relic_recovered and tile == burial_tile:
+        return true
     return artifact_bags.has(tile) or _has_fallen_hero(faction_id, tile) \
         or (locations.has(tile) and not has_fragment(faction_id, tile))
 
@@ -1733,6 +1735,9 @@ func _known_access() -> Dictionary:
             access[tile] = TileAccess.BLOCKED
         elif not has_fragment(player, tile):
             access[tile] = TileAccess.STOP
+    var forge := known_forge_tile(player)
+    if forge != Vector2i(-1, -1) and not access.has(forge):
+        access[forge] = TileAccess.STOP
     for tile: Vector2i in artifact_bags:
         if tile_visibility(player, tile) == Visibility.VISIBLE and not access.has(tile):
             access[tile] = TileAccess.STOP

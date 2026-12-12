@@ -40,6 +40,7 @@ func _run_tests() -> void:
     _test_visibility_and_routes()
     _test_flying()
     _test_interactive_stops()
+    _test_forge_route_stop()
     _test_scouted_landmark_memory()
     _test_treasure_chests()
     _test_map_fragments()
@@ -453,6 +454,43 @@ func _test_interactive_stops() -> void:
     game.move_direction(1, Vector2i.RIGHT)
     check(game.preview_route(1, chest).get("path", []).back() == chest
         and game.follow_route(1, chest) == chest, "an explored chest is a legal route endpoint")
+
+func _test_forge_route_stop() -> void:
+    var game := GameState.new()
+    var army := game.selected_army(1)
+    var start := Vector2i.ZERO
+    var forge := Vector2i(4, 0)
+    var beyond := Vector2i(5, 0)
+    game.terrain.clear()
+    game.locations.clear()
+    for settlement: Dictionary in game.settlements():
+        game.terrain[settlement.tile] = Terrain.GRASSLAND
+    game._explored[1].clear()
+    for x in range(beyond.x + 1):
+        var tile := Vector2i(x, 0)
+        game.terrain[tile] = Terrain.ROAD
+        game._explored[1][tile] = true
+    army.tile = start
+    game.burial_tile = forge
+    game._update_scouting(1)
+    var buried_preview := game.preview_route(1, beyond)
+    check(buried_preview.get("path", []).has(forge) and game.reachable_tiles(1).has(beyond),
+        "buried Forge does not obstruct a route")
+    game.buried_relic_recovered = true
+    check(game.tile_visibility(1, forge) == Visibility.EXPLORED
+        and game.preview_route(1, beyond) == buried_preview and game.reachable_tiles(1).has(beyond),
+        "an unseen Forge does not reveal itself through route previews or reachable tiles")
+    check(game.follow_route(1, beyond) == forge and game.known_forge_tile(1) == forge,
+        "a route that discovers the Forge stops on arrival")
+    army.tile = start
+    army.movement_spent = Vector2i(0, 1)
+    game._update_scouting(1)
+    var reachable := game.reachable_tiles(1)
+    check(game.tile_visibility(1, forge) == Visibility.EXPLORED and game.preview_route(1, beyond).is_empty()
+        and reachable.has(forge) and not reachable.has(beyond),
+        "a remembered Forge is a legal endpoint and blocks routes through it")
+    check(game.follow_route(1, forge) == forge and game.follow_route(1, beyond) == beyond,
+        "a fresh route can leave the Forge")
 
 func _test_scouted_landmark_memory() -> void:
     var game := GameState.new()
