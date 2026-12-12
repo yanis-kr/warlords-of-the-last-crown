@@ -1,13 +1,13 @@
 # Warlords of the Last Crown
 ## TAD v0.6 — Consolidated Game Design Document
 
-- **Status:** Proposed for owner review
+- **Status:** Working game design
 - **Short name:** WTLC
 - **Tagline:** Many kingdoms. One throne.
 - **Genre:** Turn-based fantasy strategy
 - **Target platforms:** iPhone, iPad, desktop
 - **Initial implementation:** Two-player local hot-seat multiplayer
-- **Supersedes:** TAD v0.5, subject to owner approval
+- **Supersedes:** TAD v0.5
 
 All numerical balancing parameters must be configurable. Established gameplay decisions should be preserved unless playtesting identifies significant problems.
 
@@ -22,7 +22,7 @@ All numerical balancing parameters must be configurable. Established gameplay de
 | v0.5 | Defined Standard and Large faction setup and AI difficulty. Changed Victory of the Crown to require one living hero to assemble the scenario's Crown Relics and confirm forging at the Ancient Forge. |
 | v0.5 clarification | Recorded the owner-approved provisional bonuses for the four additional Crown Relics used across Standard and Large. |
 | v0.5 AI playtest baseline | Set initial Easy and Hard behavior and Hard resource advantages for larger campaigns. |
-| v0.6 proposal | Adds scouting-based attack predictions, authoritative reachability visualization and a Continue-only Guided Tutorial with shared regression validation; existing gameplay decisions carry forward. |
+| v0.6 | Adds scouting-based attack predictions, authoritative reachability visualization and a Continue-only Guided Tutorial with shared regression validation; existing gameplay decisions carry forward. |
 
 ---
 
@@ -402,9 +402,9 @@ Poor uses qualitative strength and broad outcome ranges; Basic provides more inf
 
 ## 7.1 Reachable terrain and routes
 
-While a hero-led army is selected, render currently reachable terrain at normal brightness and slightly gray terrain beyond its remaining movement range. Visually distinguish this overlay from fog of war and impassable terrain without disclosing unexplored content. Remove it on deselection. Agent 2 supplies authoritative reachable tiles and routes; Agent 1 renders them. Engine pathfinding must account for remaining movement, terrain and diagonal costs, roads, flying, permanent object footprints and hostile encounters. Encounters terminate or constrain movement according to existing rules; do not imply tiles beyond a mandatory encounter are reachable this turn.
+While a hero-led army is selected, render currently reachable terrain at normal brightness and slightly gray terrain beyond its remaining movement range. Visually distinguish this overlay from fog of war and impassable terrain without disclosing unexplored content. Remove it on deselection. Agent 2 supplies authoritative reachable tiles and routes; Agent 1 renders them. Engine pathfinding must account for remaining movement, terrain and diagonal costs, roads, flying, permanent object footprints and hostile encounters. Encounters terminate or constrain movement according to existing rules; do not imply tiles beyond a known encounter stop are reachable this turn.
 
-Allow destinations beyond this turn's range and show multi-day routes and expected end-of-day positions, clearly conditional on known information and unchanged circumstances. Refresh after movement, combat, transfers, equipment changes and other relevant state changes. Preserve map panning and pinch-to-zoom. Do not expose hidden obstacles or enemies through the overlay or route.
+Allow destinations beyond this turn's range and show multi-day routes and expected end-of-day positions, clearly conditional on known information and unchanged circumstances. Refresh after movement, combat, transfers, equipment changes and other relevant state changes. Preserve map panning and pinch-to-zoom. Base previews on the acting faction’s known map and encounters. Check authoritative game state at each actual movement step. Hidden obstacles or enemies must not affect the preview until revealed.
 
 ---
 
@@ -933,7 +933,7 @@ Do not introduce hospitals, healing potions or recovery turns.
 
 ## 12.5 Attack confirmation and prediction
 
-Selecting a known hostile player army, neutral army, guardian or hostile settlement opens an attack confirmation before a voluntary attack. Show friendly composition, information permitted by scouting, estimated victory likelihood, casualties and hero survival likelihood, and protected rewards when known and applicable. Warn before entering known hostile aggression zones. Canceling confirmation consumes no movement and changes no game state. Unexpected encounters and defensive battles remain mandatory under existing combat rules.
+Selecting a known hostile player army, neutral army, guardian or hostile settlement opens an attack confirmation before a voluntary attack. Show friendly composition, information permitted by scouting, estimated victory likelihood, casualties and hero survival likelihood, and protected rewards when known and applicable. Warn before a plotted route reaches a known guarded location or another existing encounter stop. If movement reveals a previously unknown blocker, stop and offer the normal legal actions for that encounter. Canceling confirmation consumes no movement and changes no game state. Opponent-initiated battles resolve without this confirmation.
 
 Generate estimates with isolated simulations using the existing combat engine, starting provisionally at approximately 200 simulations subject to performance validation. Simulations use independent randomness and isolated state: they never mutate campaign state, advance campaign randomness or disclose hidden information. In particular, use plausible inputs consistent with permitted observations rather than leaking actual hidden compositions through estimates. Estimates are probabilistic, never guarantees; display uncertainty appropriate to scouting level. Refresh or invalidate the confirmation and prediction when relevant circumstances change before combat, and revalidate the command against current authoritative state. Preserve the save/reload determinism of actual combat.
 
@@ -2731,6 +2731,7 @@ Verify:
 - Compare reachable tiles and routes with authoritative pathfinding across terrain, diagonals, roads, flying, footprints and encounters; test invalidation, fog privacy and multi-day stops.
 - Execute the complete shared tutorial scenario and action sequence headlessly through real commands, asserting each expected state transition and both applicable victory-condition demonstrations. Exercise the same data through Godot and verify camera positioning, highlights, pointer animation, displayed results, Continue gating and mobile usability. Browser emulation and physical iPhone/iPad validation are separate evidence.
 - Verify restart, skip and exit, deterministic replay and isolation from normal campaign saves.
+- Compare two states with identical player observations. Changing an undiscovered blocker must leave route and reachability previews unchanged. With the same preview random seed, changing an unknown defender, equipment or reward must leave the visible attack confirmation unchanged. Actual actions still use authoritative state, and previews may change once the player learns the difference.
 
 # 34. Preliminary development roadmap
 
@@ -2746,7 +2747,7 @@ Verify:
 | POC 0.8 | Computer-controlled opponents |
 | Later | Larger campaigns and online multiplayer |
 
-TAD v0.6 proposal delivery follows separately owned, independently testable issues: engine reachability and prediction precede their Godot interfaces; the shared tutorial scenario and headless runner precede its Godot guided presentation and end-to-end validation. Existing tutorial playtest work remains tracked separately. TAD version numbers are independent of POC milestone numbers.
+TAD v0.6 delivery follows separately owned, independently testable issues: engine reachability and prediction precede their Godot interfaces; the shared tutorial scenario and headless runner precede its Godot guided presentation and end-to-end validation. Existing tutorial playtest work remains tracked separately. TAD version numbers are independent of POC milestone numbers.
 
 The basic centralized recruitment and settlement overview should be included with POC 0.3.
 
@@ -2791,9 +2792,9 @@ Any future production upgrade must be reviewed against the fully developed city 
 
 | Mechanic | Decision |
 |---|---|
-| Attack previews (v0.6 proposed) | Voluntary known attacks require scouting-limited confirmation; mandatory encounters and defenses remain mandatory |
-| Reachability (v0.6 proposed) | Engine-authoritative movement overlay and conditional multi-day routes |
-| Guided Tutorial (v0.6 proposed) | Separate deterministic Continue-only mode using actual commands and shared scenario data |
+| Attack previews | Known voluntary attacks require scouting-limited confirmation. Opponent-initiated battles resolve directly |
+| Reachability | Engine-authoritative movement overlay and conditional multi-day routes |
+| Guided Tutorial | Separate deterministic Continue-only mode using actual commands and shared scenario data |
 | Starting capital buildings | Tavern and Barracks only |
 | Neutral settlements | Undeveloped hamlets |
 | Starting heroes | One |
@@ -2918,14 +2919,14 @@ Then introduce the Small map to validate neutral settlement conquest and territo
 
 The primary objective is to create a game that is simple to understand, difficult to master and encourages players to take just one more turn.
 
-# 38. Guided Tutorial (proposed v0.6)
+# 38. Guided Tutorial
 
 Provide a separate Guided Tutorial mode from the main menu. It uses a handcrafted deterministic scenario with predefined terrain, heroes, armies, cities, buildings, monsters, rewards and scripted actions. Normal campaign saves and state remain isolated. Restart, skip and exit are supported. This new Continue-only demonstration is distinct from the existing player-driven tutorial; retain that tutorial and its existing acceptance unless the owner separately decides otherwise.
 
 The player only needs to press Continue. For each step, position the camera on the relevant object; highlight the relevant button, tile or control; show an animated pointer or touch indicator; execute the action automatically through the real gameplay command; show the result and a short explanation; then wait for Continue. Demonstrate panning and zooming through the real interface. Automatically choose any required confirmations or decisions as scripted actions, without requiring other player input. Skip and exit are explicit optional controls.
 
-The shared data-driven sequence demonstrates hero selection, movement range, destination pathfinding, camera panning and zooming, treasure collection, neutral monsters and aggression zones, scouting and attack confirmation, automatic combat and casualties, experience and progression, settlement development, recruitment and transfer, automatic navigation between available heroes and cities, ending a faction turn, artifacts, Obelisks, Crown Relics and both victory conditions. Illustrate victory requirements using actual engine state and commands, with deterministic scenario branches or resets if necessary; do not weaken victory rules.
+The shared data-driven sequence demonstrates hero selection, movement range, destination pathfinding, camera panning and zooming, treasure collection, neutral monsters and warnings at known guarded encounters, scouting and attack confirmation, automatic combat and casualties, experience and progression, settlement development, recruitment and transfer, automatic navigation between available heroes and cities, ending a faction turn, artifacts, Obelisks, Crown Relics and both victory conditions. Illustrate victory requirements using actual engine state and commands, with deterministic scenario branches or resets if necessary; do not weaken victory rules.
 
 Target 5–8 minutes, provisionally, and validate with first-time players. Agent 2 executes this same scenario and action sequence headlessly and asserts state transitions; Agent 1 executes it through the real Godot interface and validates camera, controls, highlights, animation, results and mobile usability. The tutorial is neither video nor screenshots and introduces no separate gameplay implementation.
 
-**End of proposed TAD v0.6**
+**End of TAD v0.6**
