@@ -164,6 +164,8 @@ All quantities are configurable.
 
 ## 4.1 Extra Small POC
 
+The original hot-seat acceptance fixture uses these settings:
+
 - Handcrafted 24 × 24 map.
 - Two human-controlled factions.
 - One Human capital.
@@ -179,7 +181,14 @@ All quantities are configurable.
 - One Eagle Nest.
 - One Dragon Lair.
 
-The Extra Small map validates the complete basic game loop.
+The Extra Small map validates the complete basic game loop. Use the [Extra Small POC plan](extra-small-poc.md)
+for the original two-human milestone checks. In the shipped campaign setup, choose Two human players for that fixture or
+choose Computer as Human or Computer as Orc for the later single-player option. The [AI delivery issue](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/83)
+records the separate AI acceptance.
+
+Start Tutorial opens a separate player-driven practice scenario with a developed starting capital and a level-10
+Warlord. Its controls and pacing are tracked in [tutorial playtest #127](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/127).
+Section 38 specifies the separate Continue-only Guided Tutorial for later delivery.
 
 ## 4.2 Small map
 
@@ -1019,7 +1028,7 @@ A starting capital is therefore classified as a hamlet with existing military an
 
 ## 14.2 Starting capital
 
-Each starting capital contains exactly two completed buildings:
+In a normal campaign, each starting capital contains exactly two completed buildings. The separate practice tutorial uses its own setup (§4.1).
 
 - Tavern.
 - Barracks.
@@ -1381,6 +1390,8 @@ Buy Maximum must respect:
 # 17. Starting army and resources
 
 ## 17.1 Starting configuration
+
+Use this baseline for a normal campaign. Apply the existing Hard adjustments where that profile is offered (§4.4). The separate practice tutorial uses the starting state described in §4.1.
 
 | Parameter | Value |
 |---|---:|
@@ -2897,11 +2908,11 @@ These are working defaults, not immutable gameplay requirements.
 
 ---
 
-# 37. Immediate objective
+# 37. Extra Small acceptance and campaign progression
 
-Produce a complete playable Extra Small campaign with two human-controlled factions.
+The original delivery gate is one complete playable Extra Small campaign with two human-controlled factions. Its milestone and hands-on acceptance remain in the [Extra Small POC plan](extra-small-poc.md).
 
-Validate that the following systems form an enjoyable game loop:
+Use this fixture to validate the following parts of the game loop:
 
 - Movement and exploration.
 - Automatic combat.
@@ -2915,7 +2926,7 @@ Validate that the following systems form an enjoyable game loop:
 - Artifacts.
 - Military and artifact victory.
 
-Then introduce the Small map to validate neutral settlement conquest and territorial economic expansion.
+The subsequent Small map validates neutral settlement conquest and territorial economic expansion. Optional computer opponents and the practice tutorial have separate checks (§4.1).
 
 The primary objective is to create a game that is simple to understand, difficult to master and encourages players to take just one more turn.
 
