@@ -45,6 +45,7 @@ func _run_tests() -> void:
     _test_map_fragments()
     _test_excavation(1)
     _test_excavation(2)
+    _test_shared_excavation()
     _test_interrupted_excavation()
     _test_artifact_recovery()
     _test_artifact_equipment()
@@ -700,6 +701,26 @@ func _test_excavation(first: int) -> void:
     game.reset(first)
     check(not game.buried_relic_recovered and game.excavation_result == dig.NONE
         and game.selected_army(first).heroes[0].equipment.is_empty(), "the relic resets for a new game")
+
+func _test_shared_excavation() -> void:
+    var game := GameState.new()
+    var army := game.selected_army(1)
+    army.tile = Scenario.BURIAL_TILE
+    army.heroes.append(GameState.Heroes.create(3, "Ranger", "Lysa"))
+    army.heroes.append(GameState.Heroes.create(4, "Warden", "Mara"))
+    check(game.start_excavation(1, 4) and game.end_turn(1) and game.end_turn(2),
+        "the third hero can complete excavation for a full army")
+    for hero: Dictionary in army.heroes:
+        var acquired: bool = hero.get("history", []).any(
+            func(entry: Dictionary) -> bool: return entry.event == "Artifact acquired")
+        check(hero.experience == 100 and acquired == (hero.id == 4),
+            "hero %d shares excavation XP while only the digger records acquisition" % hero.id)
+    var restored := GameState.new()
+    check(restored.restore_snapshot(game.snapshot()) and restored.start_excavation(1, 3)
+        and restored.end_turn(1) and restored.end_turn(2)
+        and restored.excavation_result == GameState.ExcavationResult.EMPTY
+        and restored.selected_army(1).heroes == army.heroes,
+        "a different digger cannot repeat the shared reward after resume")
 
 func _test_interrupted_excavation() -> void:
     var game = GameState.new()
@@ -1485,7 +1506,10 @@ func _test_excavation_scene() -> void:
     instance.kingdom_overview.tabs.current_tab = instance.kingdom_overview.Tab.HEROES
     check(instance.kingdom_overview.details.text.contains("Lysa")
         and instance.kingdom_overview.details.text.contains("Equipped: Helm of Sovereignty")
-        and army.heroes[1].experience == 300, "Kingdom Overview lists the relic on the chosen hero")
+        and army.heroes[1].equipment.get("helmet") == GameState.Artifacts.HELM,
+        "Kingdom Overview lists the relic on the chosen hero")
+    check(army.heroes[0].experience == 150 and army.heroes[1].experience == 150,
+        "both heroes share the first recovery XP for the buried Crown Relic")
     instance.queue_free()
     await process_frame
 
