@@ -62,6 +62,7 @@ func _run_tests() -> void:
     _test_disbanding()
     _test_multiple_armies()
     _test_garrison_relay()
+    _test_adjacent_army_transfer()
     _test_combat_resolver()
     _test_field_battle()
     _test_multi_faction_battles()
@@ -98,6 +99,7 @@ func _run_tests() -> void:
     await _test_tutorial_menu()
     await _test_tutorial_forge_scene()
     await _test_formation_scene()
+    await _test_adjacent_army_transfer_scene()
     await _test_field_battle_scene()
     await _test_capital_capture_scene()
     await _test_recruitment_scene()
@@ -1721,6 +1723,97 @@ func _test_multiple_armies() -> void:
     game.end_turn(2)
     check(detached.movement_spent == Vector2i(0, 1) and merged.movement_spent == Vector2i(0, 1),
         "all of a faction's armies recover movement at the start of its turn")
+
+func _test_adjacent_army_transfer() -> void:
+    var game := GameState.new(1, 42, GameState.STANDARD)
+    var source := game.selected_army(1)
+    source.heroes.append(GameState.Heroes.create(100, "Warden", "A"))
+    source.heroes.append(GameState.Heroes.create(101, "Ranger", "B"))
+    source.troops = {"spearmen": 8}
+    source.troop_origins = {"spearmen": {"Human": 4, "Orc": 4}}
+    source.movement_spent = Vector2i(3, 4)
+    var target_tile: Vector2i = source.tile + Vector2i.RIGHT
+    var target := Scenario.create_warlord_army(102, target_tile, {})
+    target.heroes.append(GameState.Heroes.create(103, "Ranger", "C"))
+    target.heroes.append(GameState.Heroes.create(104, "Warden", "D"))
+    check(game.add_scenario_army(1, target), "the Standard fixture has two full hero stacks")
+    var target_id := game.army_id_at(1, target_tile)
+    var source_tile: Vector2i = source.tile
+    var source_id := game.army_id_at(1, source_tile)
+    var before := game.snapshot()
+    check(game.adjacent_transfer_armies(1) == [target_id]
+        and not game.transfer_to_army(2, target_id, "spearmen", 1)
+        and not game.transfer_to_army(1, source_id, "spearmen", 1)
+        and not game.transfer_to_army(1, target_id, "spearmen", 0)
+        and not game.transfer_to_army(1, target_id, "spearmen", 9)
+        and not game.merge_with_army(1, target_id) and game.snapshot() == before,
+        "invalid handoffs are atomic and the three-hero merger restriction still applies")
+    target = game.factions[1].armies[target_id]
+    check(game.transfer_to_army(1, target_id, "spearmen", 4)
+        and game.army_origins(source) == {"spearmen": {"Human": 2, "Orc": 2}}
+        and game.army_origins(target) == {"spearmen": {"Human": 2, "Orc": 2}}
+        and source.troops == {"spearmen": 4} and target.troops == {"spearmen": 4}
+        and source.tile == source_tile and target.tile == target_tile
+        and source.heroes.size() == 3 and target.heroes.size() == 3
+        and source.movement_spent == Vector2i(3, 4) and target.movement_spent == Vector2i(3, 4),
+        "adjacent armies hand off proportional origins without relocating, merging, or refreshing movement")
+
+    var path := "user://army-transfer-%d.save" % Time.get_ticks_usec()
+    var written := CampaignSave.write(game, false, path)
+    var restored := CampaignSave.read(path)
+    DirAccess.remove_absolute(path)
+    check(written == OK and restored.error == OK and restored.state.snapshot() == game.snapshot(),
+        "save and reload preserves both troop pools, origins and inherited spent movement")
+
+    target.troops = {"spearmen": game.leadership(target)}
+    before = game.snapshot()
+    check(not game.transfer_to_army(1, target_id, "spearmen", 1) and game.snapshot() == before,
+        "the receiving leadership limit prevents an overcapacity handoff")
+    target.tile += Vector2i.RIGHT
+    check(not game.adjacent_transfer_armies(1).has(target_id)
+        and not game.transfer_to_army(1, target_id, "spearmen", 1), "remote troop handoffs are unavailable")
+    target.tile = source_tile + Vector2i.ONE
+    game.terrain[source_tile + Vector2i.RIGHT] = Terrain.WATER
+    game.terrain[source_tile + Vector2i.DOWN] = Terrain.MOUNTAINS
+    check(not game.adjacent_transfer_armies(1).has(target_id), "ground armies cannot hand off across a blocked corner")
+    target.tile = target_tile
+    target.troops = {"giant_eagles": 1}
+    game.terrain[target_tile] = Terrain.GRASSLAND
+    game.terrain[source_tile] = Terrain.WATER
+    source.troops = {"giant_eagles": 2}
+    check(not game.transfer_to_army(1, target_id, "giant_eagles", 2)
+        and game.transfer_to_army(1, target_id, "giant_eagles", 1)
+        and source.troops.giant_eagles == 1 and target.troops.giant_eagles == 2,
+        "airborne donors retain a flyer when giving troops to an adjacent friendly army")
+
+func _test_adjacent_army_transfer_scene() -> void:
+    var previous_size := root.size
+    root.size = Vector2i(844, 390)
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game: GameState = instance.state
+    var source := game.selected_army(1)
+    var allied_tile: Vector2i = source.tile + Vector2i.RIGHT
+    var ally := Scenario.create_warlord_army(3, allied_tile, {})
+    var added := game.add_scenario_army(1, ally)
+    instance.troop_button.pressed.emit()
+    var panel = instance.troop_panel
+    var allied_id := game.army_id_at(1, allied_tile)
+    check(added and panel.visible and panel.to_ally.visible and panel.ally_option.get_selected_id() == allied_id,
+        "Manage Army exposes the adjacent friendly recipient and the To Ally action")
+    await process_frame
+    check(panel.get_viewport_rect().encloses(panel.to_ally.get_global_rect())
+        and panel.get_viewport_rect().encloses(panel.ally_option.get_global_rect()),
+        "landscape shows both the recipient and transfer controls")
+    if added:
+        var target: Dictionary = game.factions[1].armies[allied_id]
+        panel.quantity.value = 2
+        panel.to_ally.pressed.emit()
+        check(target.troops == {"archers": 2} and source.troops.archers == 6 and panel.feedback.text == "Troops transferred.",
+            "To Ally gives the selected troop and quantity without merging armies")
+    instance.free()
+    root.size = previous_size
 
 func _test_garrison_relay() -> void:
     var game = GameState.new()
