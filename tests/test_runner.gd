@@ -2736,6 +2736,28 @@ func _test_standard_start_scene() -> void:
     instance.ready_button.pressed.emit()
     check(instance.board.is_visible_in_tree() and instance.board.is_centered() and instance.state.player == 1,
         "the resumed human sees their Standard region only after Ready")
+    instance.state._finish_victory(1, GameState.CampaignOutcome.STEEL)
+    instance._show_finished_campaign()
+    var completed: Dictionary = instance.state.snapshot()
+    var saved_bytes := FileAccess.get_file_as_bytes(save_path)
+    instance.reward_choices.find_child("NewCampaignAfterVictory", false, false).pressed.emit()
+    var standard_button: Button = instance.reward_choices.find_child("NewStandardCampaign", true, false)
+    check(standard_button != null and instance.state.snapshot() == completed
+        and FileAccess.get_file_as_bytes(save_path) == saved_bytes,
+        "New Campaign opens the menu from a Standard ending without changing the finished game or its save slot")
+    if standard_button != null:
+        standard_button.pressed.emit()
+        setup = instance.campaign_setup
+        check(setup.visible and setup.controllers.size() == 4,
+            "a new Standard campaign from a victory uses the four-seat setup")
+        setup.starter.select(2)
+        setup.controllers[2].select(0)
+        setup.controllers[3].select(3)
+        setup._start()
+        check(instance.state.campaign_outcome == GameState.CampaignOutcome.ONGOING
+            and instance.state.player == 3 and instance.state.ai_difficulty(4) == GameState.AiDifficulty.HARD
+            and instance.state.factions[4].gold == 1000 and FileAccess.get_file_as_bytes(save_path) == saved_bytes,
+            "the configured rematch applies the new starter and Hard opening resources while preserving the save slot")
     instance.free()
     DirAccess.remove_absolute(save_path)
 

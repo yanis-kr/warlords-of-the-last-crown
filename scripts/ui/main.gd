@@ -1060,7 +1060,8 @@ func _show_finished_campaign() -> void:
     if tutorial:
         _add_reward_choice(tr("Return to Main Menu"), _leave_tutorial)
         return
-    _add_reward_choice("New Campaign", _restart_campaign)
+    var new_campaign := _open_campaign_menu.bind(true) if state.factions.size() > 2 else _restart_campaign
+    _add_reward_choice("New Campaign", new_campaign).name = "NewCampaignAfterVictory"
     _add_reward_choice(_save_label(), _save_finished_campaign)
     if state.winner != 0:
         _add_reward_choice("Hero Histories", _show_victor_history)
