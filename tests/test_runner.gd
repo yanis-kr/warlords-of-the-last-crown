@@ -2745,6 +2745,9 @@ func _test_standard_start_scene() -> void:
     check(standard_button != null and instance.state.snapshot() == completed
         and FileAccess.get_file_as_bytes(save_path) == saved_bytes,
         "New Campaign opens the menu from a Standard ending without changing the finished game or its save slot")
+    var two_seat_opponent: OptionButton = instance.reward_choices.find_child("CampaignComputer", true, false)
+    check(two_seat_opponent != null and two_seat_opponent.get_selected_id() == 0,
+        "an AI in seat four does not leak into the two-seat campaign options")
     if standard_button != null:
         standard_button.pressed.emit()
         setup = instance.campaign_setup
