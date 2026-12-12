@@ -23,6 +23,8 @@ var quantity: SpinBox
 var feedback: Label
 var to_army: Button
 var to_garrison: Button
+var to_ally: Button
+var ally_option: OptionButton
 var disband_button: Button
 var confirmation: ConfirmationDialog
 var pending_disband: Dictionary
@@ -66,11 +68,20 @@ func _ready() -> void:
     quantity.value = 1
     quantity.prefix = "Quantity"
     quantity.custom_minimum_size.y = 44
-    box.add_child(quantity)
+    var transfer_details := HBoxContainer.new()
+    box.add_child(transfer_details)
+    quantity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    transfer_details.add_child(quantity)
+    ally_option = OptionButton.new()
+    ally_option.name = "TransferRecipient"
+    ally_option.custom_minimum_size.y = 44
+    ally_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    transfer_details.add_child(ally_option)
     var actions := HBoxContainer.new()
     box.add_child(actions)
     to_army = _add_button(actions, "ToArmy", "To Army", _transfer.bind(true))
     to_garrison = _add_button(actions, "ToGarrison", "To Garrison", _transfer.bind(false))
+    to_ally = _add_button(actions, "ToAlly", tr("To Ally"), _transfer_to_ally)
     disband_button = _add_button(actions, "Disband", "Disband…", _request_disband)
     feedback = Label.new()
     feedback.text = " "
@@ -124,6 +135,7 @@ func _refresh() -> void:
     var garrison_origins: Dictionary = state.garrison_origins(capital) if at_capital else {}
     to_army.visible = at_capital
     to_garrison.visible = at_capital
+    _refresh_transfer_recipients(faction.armies)
     disband_button.disabled = troops_in_army.is_empty()
     artifacts_button.visible = army.heroes.any(func(hero: Dictionary) -> bool:
         return not hero.equipment.is_empty() or not hero.backpack.is_empty())
@@ -201,6 +213,31 @@ func _transfer(to_army: bool) -> void:
         _refresh()
     else:
         feedback.text = "Check troop count and capacity."
+
+func _refresh_transfer_recipients(armies: Dictionary) -> void:
+    var selected := ally_option.get_selected_id()
+    ally_option.clear()
+    var recipients: Array[int] = state.adjacent_transfer_armies(state.player)
+    ally_option.visible = not recipients.is_empty()
+    to_ally.visible = ally_option.visible
+    for army_id: int in recipients:
+        var army: Dictionary = armies[army_id]
+        var hero: Dictionary = army.heroes.front()
+        var tile: Vector2i = army.tile
+        ally_option.add_item(tr("%s (%d, %d)") % [hero.name, tile.x, tile.y], army_id)
+        if army_id == selected:
+            ally_option.select(ally_option.item_count - 1)
+    to_ally.disabled = state.selected_army(state.player).troops.is_empty()
+
+func _transfer_to_ally() -> void:
+    if troop_option.selected < 0 or ally_option.selected < 0:
+        return
+    var troop: String = troop_option.get_selected_metadata()
+    if state.transfer_to_army(state.player, ally_option.get_selected_id(), troop, int(quantity.value)):
+        feedback.text = tr("Troops transferred.")
+        _refresh()
+    else:
+        feedback.text = tr("Check troop count, capacity and terrain.")
 
 func _request_disband() -> void:
     if troop_option.selected < 0:

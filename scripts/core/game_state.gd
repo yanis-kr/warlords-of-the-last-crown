@@ -1199,6 +1199,45 @@ func start_construction(acting_player: int, tile: Vector2i, building: String) ->
     factions[player].gold -= plan.cost
     return true
 
+func adjacent_transfer_armies(acting_player: int) -> Array[int]:
+    var recipients: Array[int] = []
+    if not _can_act(acting_player):
+        return recipients
+    var source := selected_army(player)
+    if source.is_empty():
+        return recipients
+    for army_id: int in factions[player].armies:
+        var target: Dictionary = factions[player].armies[army_id]
+        if Movement.army_step_cost(terrain, source.tile, target.tile, source) > 0:
+            recipients.append(army_id)
+    return recipients
+
+func transfer_to_army(acting_player: int, target_id: int, troop: String, quantity: int) -> bool:
+    if quantity <= 0 or not adjacent_transfer_armies(acting_player).has(target_id):
+        return false
+    var source := selected_army(player)
+    var target: Dictionary = factions[player].armies[target_id]
+    if quantity > source.troops.get(troop, 0):
+        return false
+    var remaining: Dictionary = source.troops.duplicate()
+    var received: Dictionary = target.troops.duplicate()
+    _remove_troops(remaining, troop, quantity)
+    received[troop] = received.get(troop, 0) + quantity
+    var used := Movement.leadership_used(received)
+    if used < 0 or used > leadership(target) or not _can_stop_at(target.tile, received) \
+            or not _can_stop_at(source.tile, remaining):
+        return false
+
+    var roster := army_origins(source)
+    var moved := TroopRoster.select_counts(roster, {troop: quantity})
+    TroopRoster.remove(roster, moved)
+    source.troop_origins = roster
+    target.troop_origins = TroopRoster.combine(army_origins(target), moved)
+    source.troops = remaining
+    target.troops = received
+    target.movement_spent = Movement.greater_spent(target.movement_spent, source.movement_spent)
+    return true
+
 func transfer_at_capital(acting_player: int, troop: String, quantity: int,
         to_army: bool) -> bool:
     var capital := managed_settlement(acting_player)
