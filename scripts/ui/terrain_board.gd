@@ -1,6 +1,7 @@
 extends Control
 
 signal tile_pressed(tile: Vector2i)
+signal camera_adjusted
 
 const Movement = preload("res://scripts/core/movement.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
@@ -19,6 +20,9 @@ const MARKER_REGIONS := [
     Rect2(0, 64, 64, 64), Rect2(64, 64, 64, 64),
 ]
 const FOCUS_SPAN := 11.0
+const CLOSE_SPAN := 5.5
+const DRAG_THRESHOLD := 8.0
+const WHEEL_ZOOM := 1.2
 const NO_FOCUS := Vector2i(-1, -1)
 const NOTICE_COLOR := Color("ffe3a6")
 
@@ -29,37 +33,147 @@ var focus_tile := NO_FOCUS
 var reachable: Dictionary
 var preview: Dictionary
 
+var camera_is_adjusted := false
+var _view_center := Vector2.ZERO
+var _zoom := 1.0
+var _mouse_down := false
+var _touches: Dictionary[int, Vector2] = {}
+var _press_position := Vector2.ZERO
+var _dragging := false
+
 func _ready() -> void:
     clip_contents = true
     resized.connect(queue_redraw)
+    visibility_changed.connect(_cancel_pointers)
 
-func focus_region(tile := NO_FOCUS) -> void:
+func focus_region(tile := NO_FOCUS, reset := false) -> void:
+    if reset or tile != focus_tile:
+        camera_is_adjusted = false
+        _zoom = 1.0
     focus_tile = tile
     queue_redraw()
 
 func is_centered() -> bool:
     return focus_tile != NO_FOCUS
 
-func _cell_size() -> float:
-    var overview := minf(size.x / state.map_size.x, size.y / state.map_size.y)
+func _overview_cell_size() -> float:
+    return minf(size.x / state.map_size.x, size.y / state.map_size.y)
+
+func _default_cell_size() -> float:
+    var overview := _overview_cell_size()
     if not is_centered():
         return overview
     return maxf(overview, floorf(minf(size.x, size.y) / FOCUS_SPAN))
 
+func _cell_size() -> float:
+    return _default_cell_size() * _zoom
+
 func _origin(cell_size: float) -> Vector2:
-    if is_centered():
-        return size / 2.0 - (Vector2(focus_tile) + Vector2(0.5, 0.5)) * cell_size
-    return (size - Vector2(state.map_size) * cell_size) / 2.0
+    var center := Vector2(state.map_size) / 2.0
+    if camera_is_adjusted:
+        center = _view_center
+    elif is_centered():
+        center = Vector2(focus_tile) + Vector2(0.5, 0.5)
+    return size / 2.0 - center * cell_size
+
+func _adjust_camera(previous_focal: Vector2, focal: Vector2, factor := 1.0) -> void:
+    var previous_cell := _cell_size()
+    var anchor := (previous_focal - _origin(previous_cell)) / previous_cell
+    var closest := maxf(_overview_cell_size(), minf(size.x, size.y) / CLOSE_SPAN)
+    var next_cell := clampf(previous_cell * factor, _overview_cell_size(), closest)
+    _zoom = next_cell / _default_cell_size()
+    var world_center := anchor + (size / 2.0 - focal) / next_cell
+    var inner_edge := Vector2(0.5, 0.5)
+    _view_center = world_center.clamp(inner_edge, Vector2(state.map_size) - inner_edge)
+    if not camera_is_adjusted:
+        camera_is_adjusted = true
+        camera_adjusted.emit()
+    queue_redraw()
 
 func _gui_input(event: InputEvent) -> void:
-    if state != null and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-        var cell_size := _cell_size()
-        if cell_size <= 0:
-            return
-        var tile := Vector2i(((event.position - _origin(cell_size)) / cell_size).floor())
-        if state.terrain.has(tile):
+    if state == null or _cell_size() <= 0.0:
+        return
+    if event is InputEventScreenTouch:
+        _screen_touch(event)
+    elif event is InputEventScreenDrag:
+        _screen_drag(event)
+    elif event is InputEventMouse and event.device != InputEvent.DEVICE_ID_EMULATION and _touches.is_empty():
+        _mouse_input(event)
+
+func _cancel_pointers() -> void:
+    _touches.clear()
+    _mouse_down = false
+    _dragging = false
+
+func _screen_touch(event: InputEventScreenTouch) -> void:
+    if event.pressed:
+        if _touches.is_empty():
+            _mouse_down = false
+            _start_pointer(event.position)
+        _touches[event.index] = event.position
+        _dragging = _dragging or _touches.size() > 1
+    elif _touches.erase(event.index) and _touches.is_empty() and not event.canceled:
+        _finish_pointer(event.position)
+    accept_event()
+
+func _screen_drag(event: InputEventScreenDrag) -> void:
+    if not _touches.has(event.index):
+        return
+    var previous: Vector2 = _touches[event.index]
+    _touches[event.index] = event.position
+    if _touches.size() == 1:
+        _drag_pointer(previous, event.position)
+    elif _touches.size() == 2:
+        for other_index: int in _touches:
+            if other_index == event.index:
+                continue
+            var other: Vector2 = _touches[other_index]
+            var previous_span := previous.distance_to(other)
+            if previous_span > 1.0:
+                _adjust_camera((previous + other) / 2.0, (event.position + other) / 2.0,
+                    event.position.distance_to(other) / previous_span)
+    accept_event()
+
+func _mouse_input(event: InputEventMouse) -> void:
+    if event is InputEventMouseButton:
+        if event.button_index == MOUSE_BUTTON_LEFT:
+            if event.pressed:
+                _mouse_down = true
+                _start_pointer(event.position)
+            elif _mouse_down:
+                _mouse_down = false
+                _finish_pointer(event.position)
             accept_event()
-            tile_pressed.emit(tile)
+        elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+            var factor := WHEEL_ZOOM if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / WHEEL_ZOOM
+            _dragging = _dragging or _mouse_down
+            _adjust_camera(event.position, event.position, factor)
+            accept_event()
+    elif event is InputEventMouseMotion and _mouse_down:
+        if event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+            _drag_pointer(event.position - event.relative, event.position)
+            accept_event()
+        else:
+            _mouse_down = false
+
+func _start_pointer(position: Vector2) -> void:
+    _press_position = position
+    _dragging = false
+
+func _drag_pointer(previous: Vector2, position: Vector2) -> void:
+    if _dragging:
+        _adjust_camera(previous, position)
+    elif position.distance_to(_press_position) >= DRAG_THRESHOLD:
+        _dragging = true
+        _adjust_camera(_press_position, position)
+
+func _finish_pointer(position: Vector2) -> void:
+    if _dragging or position.distance_to(_press_position) >= DRAG_THRESHOLD:
+        return
+    var cell_size := _cell_size()
+    var tile := Vector2i(((position - _origin(cell_size)) / cell_size).floor())
+    if state.terrain.has(tile):
+        tile_pressed.emit(tile)
 
 func _draw() -> void:
     if state == null:
@@ -72,15 +186,17 @@ func _draw() -> void:
     draw_rect(viewport, Color("1b2939") if is_centered() else Color("101b29"))
     if not is_centered():
         draw_rect(Rect2(origin, Vector2(state.map_size) * cell_size), Color("1b2939"))
-    for tile: Vector2i in state.terrain:
-        var cell := Rect2(origin + Vector2(tile) * cell_size, Vector2.ONE * cell_size)
-        if not viewport.intersects(cell):
-            continue
-        var visibility: int = state.tile_visibility(state.player, tile)
-        if visibility == Visibility.UNEXPLORED:
-            continue
-        _draw_terrain(tile, cell, visibility == Visibility.EXPLORED)
-        draw_rect(cell, Color("111b2350"), false, 1.0)
+    var first := Vector2i((-origin / cell_size).floor()).max(Vector2i.ZERO)
+    var limit := Vector2i(((size - origin) / cell_size).ceil()).min(state.map_size)
+    for y in range(first.y, limit.y):
+        for x in range(first.x, limit.x):
+            var tile := Vector2i(x, y)
+            var visibility: int = state.tile_visibility(state.player, tile)
+            if visibility == Visibility.UNEXPLORED or not state.terrain.has(tile):
+                continue
+            var cell := Rect2(origin + Vector2(tile) * cell_size, Vector2.ONE * cell_size)
+            _draw_terrain(tile, cell, visibility == Visibility.EXPLORED)
+            draw_rect(cell, Color("111b2350"), false, 1.0)
     _draw_movement_boundary(origin, cell_size)
     _draw_locations(origin, cell_size)
     for tile: Vector2i in state.artifact_bags:
