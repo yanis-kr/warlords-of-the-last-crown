@@ -1667,7 +1667,7 @@ func _resolve_excavations() -> void:
             excavation_result = maxi(excavation_result, ExcavationResult.EMPTY)
         else:
             var hero: Dictionary = heroes[hero_index]
-            _recover_artifact(player, hero, _scenario.BURIED_RELIC, [hero], dig.tile)
+            _recover_artifact(player, hero, _scenario.BURIED_RELIC, heroes, dig.tile)
             buried_relic_recovered = true
             faction.forge_seen = true
             for faction_id: int in factions:
