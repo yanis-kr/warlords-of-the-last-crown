@@ -25,8 +25,20 @@ gh issue view "$issue" --json assignees,labels,state
 
 Once the status changes, remove `in-progress` when implementation or validation has stopped. Keep the assignee and ownership label while waiting for a review, a blocker, or the next session. On completion, clear transient workflow labels and keep the final ownership label.
 
-Normally keep at most one active implementation PR per agent. Start independent work from freshly fetched `origin/main` and use a separate feature branch and PR. Identify any required unmerged PRs in the issue and PR, and use a stacked base only when that dependency is necessary. Fetch and synchronize with the target branch before final validation. Automatically merge eligible PRs after review and successful validation using GitHub auto-merge or a direct merge after the checks pass. Never bypass required checks or explicit owner approval requirements. Verify the resulting deployment and record evidence in the issue. Fetch and review assignments, dependencies, and open PRs again after each merge before claiming a new issue.
+Normally keep at most one active implementation PR per agent. Start independent work from freshly fetched origin/main.
+Name dependencies in the issue and PR. Use a stacked base only when a dependency is necessary. Synchronize with the
+target branch before final validation.
+
+Spawn an independent reviewing subagent for each substantive PR or design change. Give it the issue, current diff and
+acceptance criteria. Resolve findings and request another review after substantive changes. Record the final reviewed
+commit and verdict. In-scope decisions use this review in place of routine owner approval. Merge eligible PRs after the
+required checks pass. Verify and record the exact Pages deployment. Review assignments, dependencies and open PRs
+after each merge before claiming a new issue.
+
+Continue in-scope work independently until the game is playable. Use CI and browser checks to verify the playable
+build. Track physical-device and timed human criteria separately and mark them passed only after they are performed.
+Request owner feedback once a playable build is ready.
 
 Keep recovery notes in the issue or linked PR. Include the current branch or PR, acceptance criteria with evidence, remaining work, blockers with links and resume conditions, and the next action. Use GitHub comments for handovers, overlap warnings, and release coordination.
 
-With explicit repository-owner authorization recorded in GitHub, an agent may synchronize, resolve conflicts, validate, and merge another agent’s PR. Preserve the original issue assignment, ownership label, and commit authorship. For a stack, merge in dependency order, retarget each dependent PR after its predecessor lands, and preserve branches while any dependent PR still requires them. Record integration decisions and validation evidence in GitHub comments.
+Under the owner's standing delegation, an agent may synchronize, resolve conflicts, validate, and merge another agent’s PR. Preserve the original issue assignment, ownership label, and commit authorship. For a stack, merge in dependency order, retarget each dependent PR after its predecessor lands, and preserve branches while any dependent PR still requires them. Record integration decisions and validation evidence in GitHub comments.
