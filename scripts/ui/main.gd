@@ -1257,8 +1257,8 @@ func _on_tile_pressed(tile: Vector2i) -> void:
             _refresh("Estimated difficulty · %s" % estimate if not estimate.is_empty() else "Attack this target?")
             return
         if board.reachable.has(tile):
-            state.move_hero(state.player, tile)
-            _after_movement(_movement_result(army.tile != tile))
+            var moved: bool = state.move_hero(state.player, tile)
+            _after_movement(_movement_result(army.tile != tile, moved))
         else:
             preview_destination = tile
             _refresh("No known route to that tile.")
@@ -1279,9 +1279,10 @@ func _follow_preview() -> void:
     if handoff.visible or board.preview.is_empty():
         return
     var today_stop: Vector2i = board.preview.stops.front().tile
+    var start: Vector2i = state.selected_army(state.player).tile
     var reached: Vector2i = state.follow_route(state.player, preview_destination)
     preview_destination = Vector2i(-1, -1)
-    _after_movement(_movement_result(reached != today_stop))
+    _after_movement(_movement_result(reached != today_stop, reached != start))
 
 func _join_neutrals() -> void:
     if handoff.visible or not state.accept_neutral_offer(state.player, attack_tile):
@@ -1331,8 +1332,10 @@ func _clear_selection() -> void:
     formation = Formation.NONE
     split_troops.clear()
 
-func _movement_result(blocked := false) -> String:
+func _movement_result(blocked := false, moved := true) -> String:
     var army: Dictionary = state.selected_army(state.player)
+    if moved and army.tile == state.known_forge_tile(state.player):
+        return ""
     if blocked:
         return "Route blocked."
     if state.has_fragment(state.player, army.tile):
@@ -1439,9 +1442,11 @@ func _refresh(hint: String = "") -> void:
     elif hint.is_empty() and formation != Formation.NONE:
         hint = "Tap an adjacent friendly army." if formation == Formation.MERGE else "Tap a free adjacent tile."
     elif hint.is_empty() and not army.is_empty():
-        hint = "Tap a tile or use the dial." if board.selected else "Tap your Warlord to select."
-    var forge: Vector2i = state.known_forge_tile(state.player)
-    if hint.is_empty() and army.get("tile") == forge:
-        hint = "Ancient Forge · Bring all Crown Relics here on one hero."
+        if army.tile == state.known_forge_tile(state.player):
+            var ready: bool = army.heroes.any(func(hero: Dictionary) -> bool:
+                return state.carried_crown_relics(hero).size() == progress.total_relics)
+            hint = tr("Ancient Forge · Open Artifacts") if ready else tr("Forge · One hero, all relics")
+        else:
+            hint = "Tap a tile or use the dial." if board.selected else "Tap your Warlord to select."
     move_hint.text = hint
     _refresh_tutorial()

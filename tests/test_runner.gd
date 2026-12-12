@@ -2498,15 +2498,34 @@ func _test_campaign_victories() -> void:
         "recovering the final relic from a loot bag leaves the campaign in progress")
 
 func _test_forge_scene() -> void:
+    var previous_size := root.size
+    root.size = Vector2i(844, 390)
     var instance = _new_main_scene()
+    var forge: Vector2i = Scenario.BURIAL_TILE
+    var start := forge + Vector2i.LEFT
     var army: Dictionary = instance.state.selected_army(1)
-    army.tile = Scenario.BURIAL_TILE
+    army.tile = start
+    instance.state.terrain[start] = Terrain.GRASSLAND
+    instance.state.buried_relic_recovered = true
+    instance.state._update_scouting(1)
+    _mount_campaign_fixture(instance)
+    await process_frame
+    instance._on_tile_pressed(start)
+    instance._step_direction(Vector2i.RIGHT)
+    await process_frame
+    var hint: Label = instance.move_hint
+    var width := hint.get_theme_font("font").get_string_size(hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+        hint.get_theme_font_size("font_size")).x
+    check(army.tile == forge and hint.text == "Forge · One hero, all relics" and width <= hint.size.x,
+        "arriving at the Forge gives readable assembly guidance in landscape")
     var hero: Dictionary = army.heroes[0]
     for relic: String in Scenario.crown_relics():
         GameState.Artifacts.receive(hero, relic)
-    instance.state.buried_relic_recovered = true
-    root.add_child(instance)
-    await process_frame
+    instance._on_tile_pressed(forge)
+    check(hint.text == "Ancient Forge · Open Artifacts",
+        "selecting the army with the complete hoard directs the player to Artifacts")
+    instance._refresh("Route blocked.")
+    check(hint.text == "Route blocked.", "location guidance does not hide explicit movement feedback")
     instance._open_artifacts()
     var panel = instance.artifact_panel
     check(panel.forge_button.visible, "selecting a required relic at the forge offers to forge")
@@ -2524,6 +2543,7 @@ func _test_forge_scene() -> void:
         "confirming forging closes inventory and presents the Crown ending")
     instance.queue_free()
     await process_frame
+    root.size = previous_size
 
 func _test_campaign_victory_scene() -> void:
     var instance = _new_main_scene()
