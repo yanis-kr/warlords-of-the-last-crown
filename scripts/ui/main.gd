@@ -1125,17 +1125,19 @@ func _show_finished_campaign() -> void:
     story.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     story.text = tr(ending.narrative)
     reward_choices.add_child(story)
+    var actions := HBoxContainer.new()
+    reward_choices.add_child(actions)
     if tutorial:
-        _add_reward_choice(tr("Return to Main Menu"), _leave_tutorial)
+        _add_reward_choice(tr("Return to Main Menu"), _leave_tutorial, actions)
     else:
         var new_campaign := _open_campaign_menu.bind(true) if state.factions.size() > 2 else _restart_campaign
-        _add_reward_choice("New Campaign", new_campaign).name = "NewCampaignAfterVictory"
-        _add_reward_choice(_save_label(), _save_finished_campaign)
+        _add_reward_choice("New Campaign", new_campaign, actions).name = "NewCampaignAfterVictory"
+        _add_reward_choice(_save_label(), _save_finished_campaign, actions)
         if state.winner != 0:
-            _add_reward_choice("Hero Histories", _show_victor_history)
-    for option: Node in reward_choices.get_children():
-        if option is Button:
-            option.custom_minimum_size.y = PRESENTATION_ACTION_MIN_HEIGHT
+            _add_reward_choice("Hero Histories", _show_victor_history, actions).name = "HeroHistoriesAfterVictory"
+    for button: Button in actions.get_children():
+        button.custom_minimum_size = Vector2(0, PRESENTATION_ACTION_MIN_HEIGHT)
+        button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 func _show_victor_history() -> void:
     reward_panel.hide()
