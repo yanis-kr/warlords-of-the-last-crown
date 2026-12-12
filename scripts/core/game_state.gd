@@ -36,6 +36,9 @@ const ARMY_HERO_LIMIT := 3
 const FRAGMENT_XP := 100
 const CROWN_RELIC_XP := 300
 const FIRST_CAPTURE_XP := 200
+const HARD_OPENING_GOLD_BONUS := 600
+const HARD_OPENING_SPEARMEN := 12
+const HARD_SETTLEMENT_INCOME_PERCENT := 25
 const SNAPSHOT_FIELDS := [
     "scenario_id", "map_size", "terrain", "locations", "factions", "hamlets", "player", "ai_difficulties", "day", "battle_count",
     "campaign_outcome", "winner", "_scenario_relics", "burial_tile", "buried_relic_recovered", "artifact_bags",
@@ -146,6 +149,9 @@ func faction_label(faction_id: int) -> String:
 func is_computer_turn() -> bool:
     return campaign_outcome == CampaignOutcome.ONGOING and ai_difficulties.has(player)
 
+func ai_difficulty(faction_id: int) -> int:
+    return ai_difficulties.get(faction_id, AiDifficulty.NORMAL)
+
 func _can_act(acting_player: int) -> bool:
     return acting_player == player and campaign_outcome == CampaignOutcome.ONGOING
 
@@ -251,6 +257,9 @@ func daily_income(acting_player: int) -> int:
     if acting_player != player:
         return 0
     var income := Economy.faction_income(owned_settlements(acting_player))
+    if ai_difficulty(acting_player) == AiDifficulty.HARD:
+        @warning_ignore("integer_division")
+        income += (income * HARD_SETTLEMENT_INCOME_PERCENT) / 100
     for army: Dictionary in factions[acting_player].armies.values():
         for hero: Dictionary in army.heroes:
             income += int(Artifacts.bonus(hero, "income"))
@@ -321,10 +330,16 @@ func _apply_faction_setup(faction_id: int, settings: Dictionary) -> void:
     capital.civilization = civilization
     capital.name = "%s Capital" % faction_label(faction_id)
     capital.garrison_origins = TroopRoster.from_counts(capital.garrison, civilization)
-    for army: Dictionary in faction.armies.values():
-        army.troop_origins = TroopRoster.from_counts(army.troops, civilization)
     if settings.has("ai_difficulty"):
         ai_difficulties[faction_id] = settings.ai_difficulty
+    var armies: Dictionary = faction.armies
+    if ai_difficulty(faction_id) == AiDifficulty.HARD:
+        faction.gold += HARD_OPENING_GOLD_BONUS
+        if not armies.is_empty():
+            var opening_army: Dictionary = armies.values().front()
+            opening_army.troops.spearmen = opening_army.troops.get("spearmen", 0) + HARD_OPENING_SPEARMEN
+    for army: Dictionary in armies.values():
+        army.troop_origins = TroopRoster.from_counts(army.troops, civilization)
 
 func _refresh_candidates(faction_id: int) -> void:
     var faction: Dictionary = factions[faction_id]

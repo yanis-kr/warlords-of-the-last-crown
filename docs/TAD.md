@@ -21,6 +21,7 @@ All numerical balancing parameters must be configurable. Established gameplay de
 | v0.4 clarifications | Recorded owner decisions for simultaneous elimination, Grand Guardian casualty recovery, and the opening Small hamlet defender baseline. |
 | v0.5 | Defined Standard and Large faction setup and AI difficulty. Changed Victory of the Crown to require one living hero to assemble the scenario's Crown Relics and confirm forging at the Ancient Forge. |
 | v0.5 clarification | Recorded the owner-approved provisional bonuses for the four additional Crown Relics used across Standard and Large. |
+| v0.5 AI playtest baseline | Set initial Easy and Hard behavior and Hard resource advantages for larger campaigns. |
 
 ---
 
@@ -215,7 +216,15 @@ Before starting the campaign, the person setting it up chooses their faction slo
 - Select a Human or AI controller.
 - For an AI controller, select Easy, Normal or Hard.
 
-Normal uses the baseline starting resources. Hard AI plays very aggressively and starts with more gold than Normal. Hard also uses configurable advantages tuned to make the campaign very difficult for a human player. The starting gold amount, additional advantages and Easy behavior are balance decisions. Save the resolved factions, colors, controllers and AI difficulty with the campaign.
+Save the resolved factions, colors, controllers and AI difficulty with the campaign. All AI levels use the same scouting and battle rules.
+
+| AI difficulty | Provisional behavior | Starting advantages and income |
+| --- | --- | --- |
+| Easy | Prioritizes exploration and neutral sites. Attacks undefended rival settlements and takes favorable field fights within three tiles of an owned settlement. | Baseline resources and income |
+| Normal | Takes favorable fights and pursues visible rivals with the baseline strategy. | Baseline resources and income |
+| Hard | Prioritizes visible rivals and takes even as well as favorable fights. | 600 extra starting gold, 12 extra Spearmen in the opening army, and 25% bonus settlement-based income rounded down |
+
+Tune the provisional values through playtests so Hard offers a very difficult campaign for a human player.
 
 ---
 

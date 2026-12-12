@@ -3,10 +3,15 @@ extends RefCounted
 const GameState = preload("res://scripts/core/game_state.gd")
 const Movement = GameState.Movement
 const Visibility = GameState.Visibility
+const AiDifficulty = GameState.AiDifficulty
 const GOLD_BUILDINGS := ["Barracks", "Archery Range", "Market", "Town Hall", "Stables", "City Hall"]
 const ARMY_RECRUITS := ["archers", "spearmen", "cavalry", "heavy_shooters", "giant_eagles", "dragons"]
 const LEVEL_CHOICES := ["leadership", "attack_bonus", "movement_bonus", "defense_bonus", "scouting"]
 const NO_TARGET := Vector2i(-1, -1)
+const EASY_DEFENSE_RANGE := 3
+const SETTLEMENT_TARGET_PRIORITY := {
+    AiDifficulty.EASY: 4, AiDifficulty.NORMAL: 12, AiDifficulty.HARD: 17,
+}
 
 static func play_turn(game: GameState) -> bool:
     if not game.is_computer_turn():
@@ -84,12 +89,17 @@ static func _claim_here(game: GameState, army: Dictionary) -> void:
 
 static func _engage_neighbor(game: GameState, from: Vector2i) -> bool:
     var faction_id := game.player
+    var difficulty := game.ai_difficulty(faction_id)
+    var defensive := difficulty == AiDifficulty.EASY
     for direction: Vector2i in Movement.DIRECTIONS:
         var tile := from + direction
         var estimate := game.attack_estimate(faction_id, tile)
-        if game.can_attack_settlement(faction_id, tile) and estimate in ["Favorable", "Undefended"]:
-            return not game.attack_settlement(faction_id, tile).is_empty()
-        if game.can_attack_army(faction_id, tile) and estimate == "Favorable":
+        var acceptable := estimate == "Favorable" or (difficulty == AiDifficulty.HARD and estimate == "Even")
+        if game.can_attack_settlement(faction_id, tile):
+            if estimate == "Undefended" or (acceptable and (not defensive or game.settlement_at(tile).owner == 0)):
+                return not game.attack_settlement(faction_id, tile).is_empty()
+        if acceptable and game.can_attack_army(faction_id, tile) \
+                and (not defensive or _threatens_settlement(game, tile)):
             return not game.attack_army(faction_id, tile).is_empty()
         if not game.can_attack_neutral(faction_id, tile):
             continue
@@ -98,6 +108,12 @@ static func _engage_neighbor(game: GameState, from: Vector2i) -> bool:
             return game.accept_neutral_offer(faction_id, tile)
         if estimate == "Favorable":
             return not game.attack_neutral(faction_id, tile).is_empty()
+    return false
+
+static func _threatens_settlement(game: GameState, tile: Vector2i) -> bool:
+    for settlement: Dictionary in game.owned_settlements(game.player):
+        if _range(settlement.tile, tile) <= EASY_DEFENSE_RANGE:
+            return true
     return false
 
 static func _movement_destination(game: GameState, army: Dictionary, visited: Dictionary) -> Vector2i:
@@ -124,6 +140,7 @@ static func _movement_destination(game: GameState, army: Dictionary, visited: Di
 static func _scouted_goals(game: GameState) -> Array[Dictionary]:
     var goals: Array[Dictionary] = []
     var faction_id := game.player
+    var rival_priority: int = SETTLEMENT_TARGET_PRIORITY[game.ai_difficulty(faction_id)]
     var burial := game.revealed_burial_tile(faction_id)
     if burial != NO_TARGET:
         goals.append({"tile": burial, "priority": 16})
@@ -134,13 +151,13 @@ static func _scouted_goals(game: GameState) -> Array[Dictionary]:
             goals.append({"tile": forge, "priority": 18})
     for settlement in game.settlements():
         if settlement.owner != faction_id and game.tile_visibility(faction_id, settlement.tile) == Visibility.VISIBLE:
-            goals.append({"tile": settlement.tile, "priority": 9 if settlement.owner == 0 else 12})
+            goals.append({"tile": settlement.tile, "priority": 9 if settlement.owner == 0 else rival_priority})
     for rival_id: int in game.factions:
         if rival_id == faction_id:
             continue
         for enemy: Dictionary in game.factions[rival_id].armies.values():
             if game.tile_visibility(faction_id, enemy.tile) == Visibility.VISIBLE:
-                goals.append({"tile": enemy.tile, "priority": 11})
+                goals.append({"tile": enemy.tile, "priority": rival_priority - 1})
     var landmarks := game.scouted_landmarks(faction_id)
     for tile: Vector2i in landmarks:
         var marker: Dictionary = landmarks[tile]

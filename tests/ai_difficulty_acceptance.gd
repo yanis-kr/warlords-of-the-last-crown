@@ -1,0 +1,106 @@
+extends RefCounted
+
+const GameState = preload("res://scripts/core/game_state.gd")
+const CampaignSave = preload("res://scripts/core/campaign_save.gd")
+const ComputerOpponent = preload("res://scripts/core/computer_opponent.gd")
+const Difficulty = GameState.AiDifficulty
+
+static func run(check: Callable) -> void:
+    _verify_resources(check)
+    _verify_combat_decisions(check)
+    _verify_opening_pressure(check)
+
+static func _configured_game(seed_value: int, difficulty: int) -> GameState:
+    var game := GameState.new(1, seed_value)
+    game.reset(1, GameState.STANDARD, [
+        {"color": "Blue", "civilization": "Human"},
+        {"color": "Orange", "civilization": "Orc", "ai_difficulty": difficulty},
+        {"color": "Purple", "civilization": "Human"},
+        {"color": "Green", "civilization": "Orc"},
+    ])
+    return game
+
+static func _verify_resources(check: Callable) -> void:
+    var easy := _configured_game(42, Difficulty.EASY)
+    var normal := _configured_game(42, Difficulty.NORMAL)
+    var hard := _configured_game(42, Difficulty.HARD)
+    check.call(easy.factions[2].gold == 400 and normal.factions[2].gold == 400
+        and easy.selected_army(2).troops == normal.selected_army(2).troops
+        and hard.factions[2].gold == 1000 and hard.factions[1].gold == 400,
+        "Hard starts with 1,000 gold while Easy, Normal and Human use the baseline 400")
+    var army := hard.selected_army(2)
+    check.call(army.troops.spearmen == 20 and hard.army_origins(army).spearmen == {"Orc": 20}
+        and GameState.Movement.leadership_used(army.troops) <= hard.leadership(army)
+        and hard.factions[2].capital.garrison == normal.factions[2].capital.garrison,
+        "Hard opening adds twelve legal reinforcements with the faction origin and intact garrison")
+    for game: GameState in [easy, normal, hard]:
+        game.end_turn(1)
+    check.call(easy.daily_income(2) == 200 and normal.daily_income(2) == 200 and hard.daily_income(2) == 250,
+        "the Hard capital yields 25% additional settlement-based daily income")
+    var path := "user://hard-profile-%d.save" % Time.get_ticks_usec()
+    check.call(CampaignSave.write(hard, true, path) == OK, "Hard opening resources can be saved")
+    var saved := CampaignSave.read(path)
+    DirAccess.remove_absolute(path)
+    check.call(saved.error == OK and saved.state.snapshot() == hard.snapshot()
+        and saved.state.daily_income(2) == 250,
+        "restored Hard retains difficulty and income without repeating the opening benefits")
+
+static func _verify_combat_decisions(check: Callable) -> void:
+    var approach := Vector2i(24, 8)
+    var target := approach + Vector2i.RIGHT
+    for difficulty: int in Difficulty.values():
+        var game := _configured_game(42, difficulty)
+        game.end_turn(1)
+        var attacker := game.selected_army(2)
+        var defender := game.selected_army(1)
+        attacker.tile = approach
+        defender.tile = target
+        attacker.troops = defender.troops.duplicate()
+        game.terrain[approach] = GameState.Movement.Terrain.ROAD
+        game.terrain[target] = GameState.Movement.Terrain.ROAD
+        game._update_scouting(2)
+        var rivals := ComputerOpponent._scouted_goals(game).filter(
+            func(goal: Dictionary) -> bool: return goal.tile == target)
+        var priorities := [3, 11, 16]
+        check.call(rivals.size() == 1 and rivals[0].priority == priorities[difficulty]
+            and game.attack_estimate(2, target) == "Even"
+            and ComputerOpponent._engage_neighbor(game, approach) == (difficulty == Difficulty.HARD),
+            "difficulty %d applies the correct pursuit priority and only Hard takes the even fight" % difficulty)
+        if difficulty != Difficulty.EASY:
+            continue
+        defender.troops = {}
+        defender.heroes[0].hp = 1
+        check.call(game.attack_estimate(2, target) == "Favorable"
+            and not ComputerOpponent._engage_neighbor(game, approach),
+            "Easy avoids an offensive field fight away from its settlements")
+        approach = game.factions[2].capital.tile
+        attacker.tile = approach
+        defender.tile = approach + Vector2i.LEFT
+        game.terrain[defender.tile] = GameState.Movement.Terrain.ROAD
+        game._update_scouting(2)
+        check.call(ComputerOpponent._engage_neighbor(game, approach),
+            "Easy fights a favorable field battle near its capital")
+        approach = Vector2i(24, 8)
+
+static func _verify_opening_pressure(check: Callable) -> void:
+    var strong_openings := 0
+    for seed_value in range(1, 13):
+        var normal := _configured_game(seed_value, Difficulty.NORMAL)
+        var hard := _configured_game(seed_value, Difficulty.HARD)
+        normal.end_turn(1)
+        hard.end_turn(1)
+        for day in range(3):
+            if day > 0:
+                for seat in [3, 4, 1]:
+                    normal.end_turn(seat)
+                    hard.end_turn(seat)
+            ComputerOpponent.play_turn(normal)
+            ComputerOpponent.play_turn(hard)
+        var near := GameState.StandardScenario._region_tile(
+            GameState.StandardScenario.EARLY_HAMLET, GameState.StandardScenario.REGIONS[1])
+        var normal_troops: Dictionary = normal.factions[2].armies.get(2, {}).get("troops", {})
+        var hard_troops: Dictionary = hard.factions[2].armies.get(2, {}).get("troops", {})
+        if hard.hamlets[near].owner == 2 and hard_troops.get("spearmen", 0) > normal_troops.get("spearmen", 0):
+            strong_openings += 1
+    check.call(strong_openings == 12,
+        "by Day 3 Hard has the nearest hamlet and more opening infantry than Normal in %d/12 trials" % strong_openings)
