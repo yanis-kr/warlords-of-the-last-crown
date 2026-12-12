@@ -39,6 +39,7 @@ func open(heading: String, seat_count: int) -> void:
     var scroll := ScrollContainer.new()
     scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
     scroll.follow_focus = true
+    scroll.scroll_deadzone = 12
     scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
     add_child(scroll)
     var grid := GridContainer.new()
@@ -95,6 +96,10 @@ func open(heading: String, seat_count: int) -> void:
 func _option(parent: Container) -> OptionButton:
     var option := OptionButton.new()
     option.custom_minimum_size.y = 50
+    if parent is GridContainer:
+        # Let the scroll container cancel a press when the pointer becomes a drag.
+        option.mouse_filter = Control.MOUSE_FILTER_PASS
+        option.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE
     option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     option.get_popup().add_theme_constant_override("v_separation", 18)
     parent.add_child(option)
