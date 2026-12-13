@@ -99,6 +99,7 @@ func _run_tests() -> void:
     _test_tavern_recruitment()
     _test_tavern_fallen_roster()
     await _test_main_scene()
+    await _test_portrait_route_confirmation()
     await _test_map_camera()
     _test_terrain_edge_knowledge()
     await _test_tutorial_menu()
@@ -672,6 +673,7 @@ func _test_treasure_scene() -> void:
     instance._on_tile_pressed(Vector2i(4, 4))
     instance._step_direction(Vector2i.RIGHT)
     instance._on_tile_pressed(Vector2i(8, 7))
+    instance.follow_button.pressed.emit()
     check(instance.reward_panel.visible and not instance.board_and_controls.visible
         and instance.reward_choices.get_child(1).text == "Take 150 gold"
         and instance.reward_choices.get_child(2).text == "Give 100 XP to Warlord 1",
@@ -1064,6 +1066,7 @@ func _test_artifact_collection_scene() -> void:
     instance.state._update_scouting(1)
     instance._on_tile_pressed(army.tile)
     instance._on_tile_pressed(Vector2i(2, 2))
+    instance.follow_button.pressed.emit()
     check(instance.visit_button.visible and instance.visit_button.text == "Collect",
         "arriving at an artifact opens the collection action")
     instance.visit_button.pressed.emit()
@@ -1674,10 +1677,18 @@ func _test_main_scene() -> void:
     check(board.selected and board._cell_size() == overview_cell and instance.dial.visible,
         "players can see the whole map and plan routes while keeping the hero selected")
     instance.map_view_button.pressed.emit()
+    var before_preview: Dictionary = instance.state.snapshot()
+    _click_tile(board, Vector2i(5, 5))
+    check(instance.state.snapshot() == before_preview and instance.follow_button.visible
+        and board.preview.path.back() == Vector2i(5, 5),
+        "first tap plots a reachable destination without changing campaign state")
+    _click_tile(board, Vector2i(5, 4))
+    check(instance.state.snapshot() == before_preview and board.preview.path.back() == Vector2i(5, 4),
+        "tapping another destination replaces the route without moving")
     _click_tile(board, Vector2i(5, 4))
     check(instance.state.selected_army(1).tile == Vector2i(5, 4) and instance.movement_label.text == "7.5 / 8 MP"
-        and instance.movement_meter.value < instance.movement_meter.max_value,
-        "tapping a reachable tile moves the marker and updates the displayed allowance")
+        and instance.movement_meter.value < instance.movement_meter.max_value and board.preview.is_empty(),
+        "tapping the same destination again moves and updates the displayed allowance")
     _click_tile(board, Vector2i(5, 4))
     check(instance.troop_button.text == "Manage Army", "traveling army can open troop management")
     instance.troop_button.pressed.emit()
@@ -1699,6 +1710,13 @@ func _test_main_scene() -> void:
     _click_tile(board, Vector2i(16, 19))
     check(instance.follow_button.visible and board.preview.get("stops", []).size() == 2,
         "tapping a known tile beyond this turn displays a multi-day preview")
+    instance.state.selected_army(2).movement_spent = Vector2i(16, 16)
+    instance._refresh()
+    var before_spent_preview: Dictionary = instance.state.snapshot()
+    _click_tile(board, Vector2i(16, 19))
+    check(instance.state.snapshot() == before_spent_preview and instance.follow_button.disabled
+        and not board.preview.is_empty(),
+        "confirming a route without enough movement keeps the preview and campaign state")
     end_button.pressed.emit()
     check(instance.handoff.visible and not board.is_visible_in_tree()
         and not instance.first_player_option.is_visible_in_tree(),
@@ -4349,12 +4367,41 @@ func _test_terrain_edge_knowledge() -> void:
         "changing an undiscovered neighbor cannot affect a visible terrain edge")
     board.free()
 
+func _test_portrait_route_confirmation() -> void:
+    var previous_size := root.size
+    root.size = Vector2i(600, 850)
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var board = instance.board
+    _click_tile(board, Vector2i(4, 4))
+    await process_frame
+    var bounds: Rect2 = board.get_global_rect()
+    var cell: float = board._cell_size()
+    var destination := Vector2i(5, 4)
+    var tap: Vector2 = board._origin(cell) + (Vector2(destination) + Vector2(0.5, 0.5)) * cell
+    _click_board_position(board, tap)
+    await process_frame
+    check(instance.board_and_controls.vertical and board.get_global_rect() == bounds
+        and instance.follow_button.visible and instance.state.selected_army(1).tile == Vector2i(4, 4),
+        "the portrait Move button appears without shifting the route underneath the tap")
+    _click_board_position(board, tap)
+    check(instance.state.selected_army(1).tile == destination,
+        "the same fixed portrait tap position confirms the previewed destination")
+    instance.free()
+    root.size = previous_size
+
+
 func _click_tile(board: Control, tile: Vector2i) -> void:
     var cell_size: float = board._cell_size()
+    _click_board_position(board, board._origin(cell_size) + (Vector2(tile) + Vector2(0.5, 0.5)) * cell_size)
+
+
+func _click_board_position(board: Control, position: Vector2) -> void:
     var event := InputEventMouseButton.new()
     event.button_index = MOUSE_BUTTON_LEFT
     event.pressed = true
-    event.position = board._origin(cell_size) + (Vector2(tile) + Vector2(0.5, 0.5)) * cell_size
+    event.position = position
     board._gui_input(event)
     event.pressed = false
     board._gui_input(event)
