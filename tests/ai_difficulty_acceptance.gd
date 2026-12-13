@@ -9,6 +9,7 @@ static func run(check: Callable) -> void:
     _verify_resources(check)
     _verify_combat_decisions(check)
     _verify_opening_pressure(check)
+    _verify_crown_goals(check)
 
 static func _configured_game(seed_value: int, difficulty: int) -> GameState:
     var game := GameState.new(1, seed_value)
@@ -114,3 +115,53 @@ static func _verify_opening_pressure(check: Callable) -> void:
             strong_openings += 1
     check.call(strong_openings == 12,
         "by Day 3 Hard has the nearest hamlet and more opening infantry than Normal in %d/12 trials" % strong_openings)
+
+static func _contested_road() -> GameState:
+    var game := _configured_game(42, Difficulty.HARD)
+    game.end_turn(1)
+    var center := Vector2i(24, 24)
+    game.selected_army(2).tile = center
+    game.selected_army(1).tile = center + Vector2i(3, 0)
+    for x in range(16, 33):
+        for y in range(16, 33):
+            var tile := Vector2i(x, y)
+            game.terrain[tile] = GameState.Movement.Terrain.ROAD
+            game.locations.erase(tile)
+    game._update_scouting(2)
+    return game
+
+static func _verify_crown_goals(check: Callable) -> void:
+    var game := _contested_road()
+    var army := game.selected_army(2)
+    var bag: Vector2i = army.tile + Vector2i.LEFT
+    var hidden: Vector2i = army.tile + Vector2i(0, 4)
+    game._explored[2][hidden] = true
+    var normal := ComputerOpponent._movement_destination(game, army, {})
+    game.artifact_bags[hidden] = [GameState.Artifacts.RING]
+    check.call(game.tile_visibility(2, hidden) == GameState.Visibility.EXPLORED
+        and game.reachable_tiles(2).has(hidden)
+        and ComputerOpponent._movement_destination(game, army, {}) == normal,
+        "a reachable bag hidden by fog does not change AI movement")
+    for item in ["guard_shield", GameState.Artifacts.SHIELD]:
+        game.artifact_bags[bag] = [item]
+        check.call(ComputerOpponent._movement_destination(game, army, {}) == bag,
+            "the visible bag marker takes priority regardless of its contents: %s" % item)
+    check.call(ComputerOpponent.play_turn(game) and not game.artifact_bags.has(bag)
+        and game.victory_progress(2).relics == 1, "a real AI turn recovers the dropped Crown Relic")
+
+    for offset in [Vector2i(-6, -6), Vector2i(6, 6)]:
+        game = _contested_road()
+        army = game.selected_army(2)
+        game.buried_relic_recovered = true
+        game.burial_tile = army.tile + offset
+        for item: String in GameState.StandardScenario.crown_relics():
+            GameState.Artifacts.receive(army.heroes[0], item)
+        game._update_scouting(2)
+        check.call(game.known_forge_tile(2) == ComputerOpponent.NO_TARGET,
+            "the complete carrier starts without Forge knowledge")
+        check.call(ComputerOpponent._movement_destination(game, army, {}, true) == Vector2i(21, 21),
+            "moving the hidden Forge does not change the first scouting destination")
+        check.call(ComputerOpponent.play_turn(game) and game.winner == 2
+            and game.campaign_outcome == GameState.CampaignOutcome.CROWN
+            and army.tile == game.burial_tile and game.known_forge_tile(2) == army.tile,
+            "the carrier scouts past a rival distraction, discovers the Forge and confirms there")
