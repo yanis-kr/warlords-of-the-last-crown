@@ -27,3 +27,9 @@ Quiet terrain prompt:
 `evergreens-v2.png` is original artwork generated with built-in OpenAI ImageGen for #244, without reference images or third-party assets. Source `exec-786f2961-90b4-4004-8087-6f50f2618665.png` was resized to 128 x 128 pixels while retaining transparency. Decorative placement is deterministic, derived only from already-known forest terrain, and never affects movement or hit testing.
 
 > Use case: stylized-concept. Create a single original evergreen tree sprite for a medieval fantasy strategy game's adventure map, viewed from slightly elevated angle, on truly transparent background. One stout pine tree, clearly readable at 24 pixels: broad simple layered bough shapes, a warm brown trunk, deep forest-green outlines and selective light moss-green highlights, sparse painterly texture, charming hand-painted 1990s fantasy book illustration. Fill most of the square frame without cropping. No foliage clusters, tiny twigs, speckles or intricate details. No shadow, ground, text, logos, icons, or copied artwork.
+
+## Mountain scenery
+
+`mountain-v1.png` is original artwork generated with the built-in OpenAI ImageGen tool for #250, without reference images or third-party source assets. Source `exec-3b1939cd-254a-4d31-bf91-ae479ca27334.png` was scaled to 128 x 128 pixels with transparency for the map renderer. It is presentation only and uses the already-known mountain terrain cell.
+
+> Create one original hand-painted medieval fantasy strategy map asset: a single rugged granite mountain peak with a few pale snow streaks, viewed from a high three-quarter overhead perspective, painterly illustrated texture with a crisp readable silhouette, natural cool gray stone and subtle warm sunlight. Isolated single mountain centered with generous transparent margins, no ground tile, no shadow outside the object, no text, no frame, no symbols, no buildings, no characters. Original artwork, do not imitate or reproduce any existing game assets.
