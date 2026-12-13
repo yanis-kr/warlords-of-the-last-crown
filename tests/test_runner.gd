@@ -102,6 +102,7 @@ func _run_tests() -> void:
     _test_tavern_recruitment()
     _test_tavern_fallen_roster()
     await _test_main_scene()
+    await _test_map_settlement_focus()
     await _test_portrait_route_confirmation()
     _test_hero_marker_privacy()
     await _test_map_camera()
@@ -4408,6 +4409,86 @@ func _test_terrain_edge_knowledge() -> void:
     check(before == -1 and board._blend_neighbor(hidden, Visibility.VISIBLE) == before,
         "changing an undiscovered neighbor cannot affect a visible terrain edge")
     board.free()
+
+func _test_map_settlement_focus() -> void:
+    var previous_size := root.size
+    root.size = Vector2i(844, 390)
+    var instance = _new_main_scene()
+    var game = instance.state
+    game.reset(1, GameState.SMALL)
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var board = instance.board
+    var home := Vector2i(5, 5)
+    var site := Vector2i(9, 5)
+    _click_tile(board, site)
+    check(game.tile_visibility(1, site) == Visibility.UNEXPLORED and not board.is_centered(),
+        "tapping an undiscovered settlement does not reveal it")
+
+    game.move_direction(1, Vector2i.RIGHT)
+    var visible_snapshot: Dictionary = game.snapshot()
+    _click_tile(board, site)
+    var cell: float = board._cell_size()
+    var center: Vector2 = board._origin(cell) + (Vector2(site) + Vector2(0.5, 0.5)) * cell
+    check(board.focus_tile == site and center.is_equal_approx(board.size / 2.0)
+        and instance.move_hint.text == "Eastford · Neutral" and not board.selected
+        and game.snapshot() == visible_snapshot,
+        "tapping a scouted village centers it and shows its observed owner without moving an army")
+    board._adjust_camera(board.size / 2.0, board.size / 2.0 + Vector2(40, 0))
+    _click_tile(board, site)
+    check(board.focus_tile == site and not board.camera_is_adjusted,
+        "tapping the inspected site again recenters a panned map")
+
+    game.move_direction(1, Vector2i.LEFT)
+    game.hamlets[site].owner = 2
+    instance.full_map_button.pressed.emit()
+    _click_tile(board, site)
+    check(game.tile_visibility(1, site) == Visibility.EXPLORED and board.focus_tile == site
+        and instance.move_hint.text == "Eastford · Neutral (last seen)",
+        "a remembered site shows the last observed owner after an unseen capture")
+
+    _click_tile(board, home)
+    _click_tile(board, home + Vector2i.RIGHT)
+    check(board.selected and board.focus_tile == home and instance.follow_button.visible
+        and game.selected_army(1).tile == home,
+        "switching from a settlement to a friendly army restores route preview")
+
+    instance._clear_selection()
+    game.hamlets[site].name = "Northeast Market"
+    game.factions[2].color = "Purple"
+    game.factions[2].civilization = "Human"
+    game.move_direction(1, Vector2i.RIGHT)
+    game.move_direction(1, Vector2i.LEFT)
+    instance._refresh()
+    _click_tile(board, site)
+    await process_frame
+    var hint: Label = instance.move_hint
+    check(hint.text == "Northeast Market · Purple Human (last seen)" and hint.get_line_count() > 1
+        and hint.get_line_count() == hint.get_visible_line_count()
+        and hint.get_viewport_rect().encloses(hint.get_global_rect()),
+        "a long remembered ownership label wraps fully inside the mobile landscape HUD")
+    instance._clear_selection()
+    instance._show_full_map()
+    var wall := Vector2i(-1, -1)
+    for cell_tile: Vector2i in game.footprint_cells:
+        if game.footprint_cells[cell_tile] == home and cell_tile != home:
+            wall = cell_tile
+            break
+    check(wall != Vector2i(-1, -1), "the capital has a non-gate footprint cell")
+    game._visible[1][wall] = true
+    game._explored[1][wall] = true
+    game._visible[1].erase(home)
+    game._explored[1].erase(home)
+    instance._on_tile_pressed(wall)
+    check(not board.is_centered(), "a known wall does not expose an unknown gate")
+    game._explored[1][home] = true
+    var gate_snapshot: Dictionary = game.snapshot()
+    instance._on_tile_pressed(wall)
+    check(board.focus_tile == home and instance.move_hint.text.contains("last seen")
+        and game.snapshot() == gate_snapshot, "a known wall selects its known gate without changing the campaign")
+    instance.free()
+    root.size = previous_size
+
 
 func _test_portrait_route_confirmation() -> void:
     var previous_size := root.size
