@@ -7,6 +7,7 @@ const Movement = preload("res://scripts/core/movement.gd")
 const Outcome = GameState.Battle.Outcome
 const TerrainBoard = preload("res://scripts/ui/terrain_board.gd")
 const TroopPanel = preload("res://scripts/ui/troop_panel.gd")
+const CommandPanel = preload("res://scripts/ui/command_panel.gd")
 const ArmySplitPanel = preload("res://scripts/ui/army_split_panel.gd")
 const BattleReport = preload("res://scripts/ui/battle_report.gd")
 const RecruitmentPanel = preload("res://scripts/ui/recruitment_panel.gd")
@@ -215,7 +216,7 @@ func _ready() -> void:
     camera_recenter_button.pressed.connect(_recenter_map)
     board.camera_adjusted.connect(camera_recenter_button.show)
     camera_recenter_button.hide()
-    var box := VBoxContainer.new()
+    var box := CommandPanel.new()
     box.custom_minimum_size.x = 260
     box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     box.add_theme_constant_override("separation", 8)
