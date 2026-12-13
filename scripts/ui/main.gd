@@ -216,18 +216,22 @@ func _ready() -> void:
     camera_recenter_button.pressed.connect(_recenter_map)
     board.camera_adjusted.connect(camera_recenter_button.show)
     camera_recenter_button.hide()
-    var box := CommandPanel.new()
+    var command_frame := CommandPanel.new()
+    command_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    board_and_controls.add_child(command_frame)
+    var box := VBoxContainer.new()
     box.custom_minimum_size.x = 260
     box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-    box.add_theme_constant_override("separation", 8)
-    board_and_controls.add_child(box)
+    box.add_theme_constant_override("separation", 4)
+    command_frame.add_child(box)
     player_label = Label.new()
     player_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     player_label.add_theme_font_size_override("font_size", 24)
     box.add_child(player_label)
-    var campaign_status := HBoxContainer.new()
-    campaign_status.alignment = BoxContainer.ALIGNMENT_CENTER
-    campaign_status.add_theme_constant_override("separation", 8)
+    var campaign_status := HFlowContainer.new()
+    campaign_status.alignment = FlowContainer.ALIGNMENT_CENTER
+    campaign_status.add_theme_constant_override("h_separation", 8)
+    campaign_status.add_theme_constant_override("v_separation", 4)
     box.add_child(campaign_status)
     day_label = Label.new()
     day_label.add_theme_font_size_override("font_size", 16)
