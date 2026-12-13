@@ -29,8 +29,9 @@ jobs:
         run: |
           set -o pipefail
           GODOT=Godot_v4.7.2-stable_linux.x86_64
-          $GODOT --headless --editor --import 2>&1 | tee import.log
-          $GODOT --headless --script res://tests/test_runner.gd 2>&1 | tee tests.log
+          GODOT_BIN="$GODOT" node --test tests/godot-validation.test.cjs
+          node tools/run-godot-checked.cjs "$GODOT" --headless --editor --import 2>&1 | tee import.log
+          node tools/run-godot-checked.cjs "$GODOT" --headless --script res://tests/test_runner.gd 2>&1 | tee tests.log
       - name: Export web build
         run: |
           set -o pipefail
