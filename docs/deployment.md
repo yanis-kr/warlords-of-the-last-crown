@@ -6,9 +6,9 @@ The stable entry page checks the manifest without relying on a cached response a
 
 PWA export is disabled during development. The file at the old service-worker URL is a retirement shim, not a new offline worker: the browser's normal service-worker update check installs it, removes the historical Godot cache and unregisters it. The entry page also removes that registration and cache if it encounters them. Neither path clears localStorage or IndexedDB, where saved games live. Existing cached pages may remain visible until the browser checks the old worker; close all game tabs and reopen while online if needed. The check is browser-controlled and may not happen immediately. Keep the retirement shim available for old installations. Before enabling PWA or offline play later, design and test a new versioned worker and its migration separately; do not register the retirement shim.
 
-## iPhone and iPad update validation
+## Optional iPhone and iPad update validation
 
-Use real devices and record model, iOS/iPadOS version, browser or home-screen context, deployed SHA and results. WebKit automation is not physical-device acceptance. Test Safari and any previously installed home-screen app separately; their stored data may be isolated.
+This procedure is optional Product Acceptance (#227) and does not block engineering or current web releases. When performed, use real devices and record model, iOS/iPadOS version, browser or home-screen context, deployed SHA and results. WebKit automation is not physical-device acceptance. Test Safari and any previously installed home-screen app separately; their stored data may be isolated.
 
 1. On the old deployment, start and save a campaign. Note the displayed commit. Keep one session open, and on another device or session confirm the old service worker had cached the game if testing migration.
 2. Deploy the new build and confirm the successful Pages deployment and full commit in `version.json`. With the device online, return to the open game. For builds with this update mechanism, wait up to a minute or switch away and back; confirm the update notice appears. Save, tap Reload, and verify the displayed commit matches the deployed SHA prefix.

@@ -219,7 +219,7 @@ Provisional Extra Small campaign target:
 
 Not every Extra Small campaign should reach advanced military tiers.
 
-These targets require hot-seat playtesting.
+These timing targets can be assessed through optional hot-seat playtesting; human timing is not an engineering release gate.
 
 ## 4.4 Standard and Large campaign setup
 
@@ -238,7 +238,7 @@ Save the resolved factions, colors, controllers and AI difficulty with the campa
 | Normal | Takes favorable fights and pursues visible rivals with the baseline strategy. | Baseline resources and income |
 | Hard | Prioritizes visible rivals and takes even as well as favorable fights. | 600 extra starting gold, 12 extra Spearmen in the opening army, and 25% bonus settlement-based income rounded down |
 
-Tune the provisional values through playtests so Hard offers a very difficult campaign for a human player.
+Tune the provisional values toward a Hard campaign that is very difficult for a human player, using automated simulations for engineering acceptance. Optional human playtests can inform later calibration; they do not block engineering acceptance.
 
 ## 4.5 Guardian placement and map validation
 
@@ -2825,7 +2825,7 @@ UI entry points must not implement independent economic or leadership calculatio
 
 ## 32.3 Engine and presentation contracts
 
-Agent 2 owns deterministic gameplay state, movement/pathfinding, terrain and occupancy, encounters, combat and forecasts, scouting, economy, production, AI, action queue, persistence, scenario validation and headless tests. Agent 1 owns original artwork, Godot scenes and rendering, terrain and sprite presentation, camera, touch UX, menus, confirmation windows, animation, tutorial presentation and visual/device validation. Agent 2 works primarily through the CLI; graphical asset creation is not assigned to Agent 2.
+Agent 2 owns deterministic gameplay state, movement/pathfinding, terrain and occupancy, encounters, combat and forecasts, scouting, economy, production, AI, action queue, persistence, scenario validation and headless tests. Agent 1 owns original artwork, Godot scenes and rendering, terrain and sprite presentation, camera, touch UX, menus, confirmation windows, animation, tutorial presentation, browser/visual acceptance and integration. Agent 2 works through the CLI and owns headless acceptance; do not assign image generation, graphical design, screenshot inspection or visual acceptance to Agent 2.
 
 The engine exposes authoritative queries and commands for legal destinations, reachable tiles, route steps and stopping reasons, visible entity information, attack preview, interaction eligibility, combat results, settlement gates, action queue and tutorial step state. Presentation renders these results and sends validated commands; it must not implement a competing pathfinder, combat formula, visibility rule or eligibility calculation. Define shared contracts before parallel changes; use small independent PRs, explicit issue ownership, dependencies and integration tests. Coordinate shared files to avoid concurrent conflicting edits.
 
@@ -2982,7 +2982,7 @@ Verify:
 - Guided tutorial uses a fixed scenario and real commands; every scripted step has an expected state transition and stable control target.
 - Headless replay completes without user intervention; graphical replay demonstrates the same actions, including highlights, pointer and result.
 - Restart, skip and exit do not alter normal campaigns or saves. Repeated Continue cannot execute a step twice.
-- Validate the tutorial on a real iPhone/iPad where available; record automated and manual evidence separately.
+- Validate the tutorial with repeatable browser profiles. Real iPhone/iPad testing is optional and non-blocking; record physical and emulated evidence separately.
 
 ---
 
@@ -3135,7 +3135,7 @@ They remain adjustable through balance testing.
 
 - Exact starting hero assignment policy for later scenarios.
 - AI difficulty tuning, including Hard starting gold and the type and size of additional Hard advantages.
-- Playtest the provisional bonuses for the additional Standard and Large Crown Relics in section 22.1.
+- Evaluate the provisional bonuses for the additional Standard and Large Crown Relics in section 22.1 using automated simulations; optional human calibration is tracked separately.
 - Exact Tavern candidate selection and refresh rules.
 - Replacement hero recruitment cost.
 - Hero recruitment cancellation consequences.
@@ -3171,7 +3171,9 @@ These are working defaults, not immutable gameplay requirements.
 
 # 37. Extra Small acceptance and campaign progression
 
-The original delivery gate is one complete playable Extra Small campaign with two human-controlled factions. Its milestone and hands-on acceptance remain in the [Extra Small POC plan](extra-small-poc.md).
+The original Extra Small fixture remains a complete playable campaign with two human-controlled factions. Its engineering acceptance uses automated checks and the [Extra Small POC plan](extra-small-poc.md). Human sessions, subjective approval, physical-device testing and human balance calibration are optional, non-blocking follow-ups in [Product Acceptance #227](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/227). Never represent emulation as physical testing.
+
+The consolidated TAD v0.6 is the single game-design source of truth. The frozen engineering baseline will be delivered through [graphics and player experience #225](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/225) and [engine and rules #226](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/226). Automated tests, reviewed merged PRs, satisfied interfaces, resolved release blockers, recorded evidence and applicable deployment complete the engineering epics; future enhancements are separate unless correcting a baseline defect. Online multiplayer remains deferred in #149.
 
 Use this fixture to validate the following parts of the game loop:
 

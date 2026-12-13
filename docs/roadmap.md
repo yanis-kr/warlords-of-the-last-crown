@@ -19,7 +19,7 @@ See the [Extra Small hot-seat POC plan](extra-small-poc.md) for implementation m
 
 ## Presentation and branding backlog
 
-Local planning items only; ordering follows dependencies, not a commitment to deliver all features. See the [TAD](TAD.md#34-preliminary-development-roadmap) for the gameplay prototype milestones and rules. Current Phase 0 remains a POC; none of the planned screens or artwork below are implemented.
+Local planning items only; ordering follows dependencies, not a commitment to deliver all features. See the [TAD](TAD.md#34-preliminary-development-roadmap) for the gameplay prototype milestones and rules. This is historical planning; some screens and artwork have since shipped. Use the engineering epics #225 and #226 for current status.
 
 ### 1. Establish game branding and official documentation
 
@@ -35,15 +35,15 @@ Local planning items only; ordering follows dependencies, not a commitment to de
 - **Objective:** Create a reusable landscape for the menu and introduction.
 - **Scope:** Original art following [art direction](ART-DIRECTION.md), with provenance and compressed mobile variants.
 - **Acceptance criteria:** Landscape supports intended devices and readable UI; contains no embedded text or controls; rights and source recorded.
-- **Dependencies:** Item 1 and owner review of art.
+- **Dependencies:** Item 1 and independent engineering review of art.
 - **Deferred:** Animation and cinematic effects.
 
 ### 3. Generate game logo and application icon
 
 - **Objective:** Establish recognizable branding.
 - **Scope:** Original wordmark and crown icon with provenance and appropriate variants.
-- **Acceptance criteria:** Transparent logo, text-free icon legible at small sizes, rights recorded, and assets reviewed by owner.
-- **Dependencies:** Item 1 and owner review.
+- **Acceptance criteria:** Transparent logo, text-free icon legible at small sizes, rights recorded, and assets independently reviewed.
+- **Dependencies:** Item 1 and independent engineering review.
 - **Deferred:** Store submission and commercial clearance.
 
 ### 4. Implement main menu
@@ -59,7 +59,7 @@ Local planning items only; ordering follows dependencies, not a commitment to de
 - **Objective:** Make the official legend accessible on demand.
 - **Scope:** Localizable legend text, suitable background and return navigation.
 - **Acceptance criteria:** Text matches [LORE.md](LORE.md#the-legend); user can return; display is readable on target screens.
-- **Dependencies:** Items 1 and 4; approved art for final presentation.
+- **Dependencies:** Items 1 and 4; independently reviewed art for final presentation.
 - **Deferred:** Voice, music and animation.
 
 ### 6. Implement skippable campaign introduction
@@ -91,7 +91,7 @@ Local planning items only; ordering follows dependencies, not a commitment to de
 - **Objective:** Create distinct original art for both victory paths.
 - **Scope:** Two compressed, reusable landscape images with recorded provenance.
 - **Acceptance criteria:** Both match [art direction](ART-DIRECTION.md#icon-and-victory-art), leave room for separate UI and have documented rights.
-- **Dependencies:** Item 1 and owner art review.
+- **Dependencies:** Item 1 and independent engineering review.
 - **Deferred:** Animation and effects.
 
 ### 10. Prepare App Store metadata and gameplay screenshots
