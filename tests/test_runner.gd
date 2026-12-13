@@ -28,6 +28,7 @@ func _initialize() -> void:
     call_deferred("_run_tests")
 
 func _run_tests() -> void:
+    preload("res://tests/guardian_acceptance.gd").run(check)
     preload("res://tests/action_queue_acceptance.gd").run(check)
     preload("res://tests/footprint_acceptance.gd").run(check)
     preload("res://tests/prediction_acceptance.gd").run(check)
@@ -950,6 +951,8 @@ func _test_artifact_sites() -> void:
         "Extra Small contains six lesser artifacts and three relics, one buried on an unmarked tile")
     var sword_tile: Vector2i = placements[artifacts.SWORD]
     var army := game.selected_army(1)
+    # Isolate the Crown XP check from the neighbouring hostile band.
+    game.locations.erase(Vector2i(7, 9))
     army.tile = sword_tile + Vector2i.LEFT
     army.troops = {"archers": 25}
     army.heroes.append(GameState.Heroes.create(3, "Warden", "Iona"))
@@ -1103,6 +1106,7 @@ func _test_improvement_sites() -> void:
     var companion := GameState.Heroes.create(3, "Warden", "Lysa")
     army.heroes.append(companion)
     check(not game.visit_improvement(1, warlord.id), "a hero must visit the location in person")
+    game.locations.erase(Vector2i(8, 10)) # Isolate visit history from the adjacent relic battle.
     army.tile = visits.leadership
     check(not game.visit_improvement(2, warlord.id) and not game.visit_improvement(1, 2),
         "the visiting hero must belong to the current army")
@@ -2269,6 +2273,7 @@ func _test_class_milestones() -> void:
 
     var ranger := GameState.Heroes.create(4, "Ranger", "Lysa")
     army.heroes = [ranger]
+    game.locations.clear() # Exercise terrain skills without incidental encounters.
     army.tile = Vector2i(10, 9)
     var start: Vector2i = army.tile
     var forest := start + Vector2i.LEFT
@@ -3289,6 +3294,10 @@ func _test_computer_crown_assembly() -> void:
             if large.terrain.has(tile):
                 large.terrain[tile] = Terrain.GRASSLAND
                 large.locations.erase(tile)
+    # The reassembly fixture measures troop conservation without combat.
+    for id in large.locations.keys():
+        if GameState.Guardians.hostile(large.locations[id]):
+            large.locations.erase(id)
     required = GameState.SCENARIOS[GameState.LARGE].crown_relics()
     army = large.selected_army(1)
     army.tile = forge + Vector2i(-4, 0)
@@ -4754,8 +4763,7 @@ func _test_tutorial_menu() -> void:
     var board = instance.board
     _click_tile(board, GameState.TutorialScenario.CAPITAL)
     _click_tile(board, Vector2i(8, 12))
-    _click_tile(board, GameState.TutorialScenario.MONSTERS)
-    instance.attack_button.pressed.emit()
+    check(not instance.state.locations.has(GameState.TutorialScenario.MONSTERS), "the tutorial step triggers mandatory combat")
     check(instance.battle_report.visible and instance.tutorial_hint.text.contains("battle results"),
         "the battle report displays the tutorial prompt")
     instance.battle_report.done.pressed.emit()

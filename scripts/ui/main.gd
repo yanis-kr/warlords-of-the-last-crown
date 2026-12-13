@@ -117,6 +117,7 @@ var troop_button: Button
 var troop_panel: TroopPanel
 var split_panel: ArmySplitPanel
 var battle_report: BattleReport
+var pending_interceptions: Array = []
 var recruitment_panel: RecruitmentPanel
 var construction_panel: ConstructionPanel
 var tavern_panel: TavernPanel
@@ -604,7 +605,9 @@ func _close_reward(hint := "") -> void:
 
 func _after_movement(hint: String) -> void:
     _refresh(hint)
-    _open_chest()
+    pending_interceptions = state.last_interceptions.duplicate()
+    if not _play_interception():
+        _open_chest()
 
 func _add_handoff(layout: VBoxContainer) -> void:
     handoff = CenterContainer.new()
@@ -830,7 +833,7 @@ func _finish_formation(tile: Vector2i) -> void:
     if succeeded:
         formation = Formation.NONE
         split_troops.clear()
-        _refresh("Armies merged." if merged else "Army split.")
+        _after_movement("Armies merged." if merged else "Army split.")
     else:
         _refresh("Cannot merge here." if merged else "Cannot split here.")
 
@@ -1164,12 +1167,26 @@ func _resume_campaign(startup: bool) -> void:
         board_and_controls.show()
         _refresh("Campaign resumed.")
 
+func _play_interception() -> bool:
+    if pending_interceptions.is_empty():
+        return false
+    var result: Dictionary = pending_interceptions.pop_front()
+    board_and_controls.hide()
+    battle_report.open(result, state.faction_label(state.player), result.neutral_name)
+    _refresh_tutorial()
+    return true
+
 func _close_battle_report() -> void:
+    if _play_interception():
+        return
     if tutorial and state.hamlets[Tutorial.Map.HAMLET].owner == 1:
         tutorial.siege_reviewed = true
     board_and_controls.show()
     _refresh_tutorial()
     _show_finished_campaign()
+    if not state.last_interceptions.is_empty() and not state.is_wall(state.last_interceptions.back().trigger_tile) \
+            and state.selected_army(state.player).get("tile") == state.last_interceptions.back().trigger_tile:
+        _open_chest()
 
 func _show_finished_campaign() -> void:
     if handoff.visible or battle_report.visible or state.campaign_outcome == GameState.CampaignOutcome.ONGOING:
@@ -1389,7 +1406,7 @@ func _join_neutrals() -> void:
     if handoff.visible or not state.accept_neutral_offer(state.player, attack_tile):
         return
     _clear_selection()
-    _refresh("Neutral troops joined your army.")
+    _after_movement("Neutral troops joined your army.")
 
 func _attack_army() -> void:
     if handoff.visible:
@@ -1418,7 +1435,10 @@ func _attack_army() -> void:
                 _refresh("Defeat · %d rounds" % result.rounds.size())
             Outcome.MUTUAL_ELIMINATION:
                 _refresh("Both armies defeated.")
-    if not result.rounds.is_empty():
+    pending_interceptions = result.get("interceptions", []).duplicate()
+    if result.rounds.is_empty():
+        _play_interception()
+    else:
         board_and_controls.hide()
         battle_report.open(result, state.faction_label(state.player),
             result.get("neutral_name", state.faction_label(result.defender_faction)))
@@ -1436,6 +1456,8 @@ func _clear_selection() -> void:
 
 func _movement_result(blocked := false, moved := true) -> String:
     var army: Dictionary = state.selected_army(state.player)
+    if army.is_empty():
+        return ""
     if moved and army.tile == state.known_forge_tile(state.player):
         return ""
     if blocked:

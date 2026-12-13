@@ -10,7 +10,10 @@ static func run(check: Callable) -> void:
     check.call(home.garrison.dragons == 2 and warlord.heroes[0].level == 10
         and game.leadership(warlord) >= Game.Movement.leadership_used(warlord.troops),
         "tutorial opens with a legal cavalry army and two garrisoned dragons")
-    if not game.move_hero(1, Vector2i(8, 12)) or game.attack_neutral(1, Map.MONSTERS).get("outcome") != Game.Battle.Outcome.ATTACKER_WINS:
+    if not game.move_hero(1, Vector2i(8, 12)) \
+            or game.last_interceptions.size() != 1 or game.last_interceptions[0].guardian_tile != Map.MONSTERS \
+            or game.last_interceptions[0].outcome != Game.Battle.Outcome.ATTACKER_WINS \
+            or not game.move_hero(1, Map.MONSTERS):
         check.call(false, "the Warlord defeats the opening monster band")
         return
     var pace := Game.Movement.army_allowance(warlord)
@@ -83,8 +86,12 @@ static func run(check: Callable) -> void:
         and steel.recruit_troops(1, Map.CAPITAL, "spearmen", 10, true),
         "the Warlord can purchase mounted reinforcements at home")
     _next_day(steel)
-    var approached := steel.move_hero(1, Vector2i(11, 12)) \
-        and steel.move_hero(1, Vector2i(14, 12)) and steel.move_hero(1, Map.RIVAL - Vector2i.RIGHT)
+    var approached := steel.move_hero(1, Vector2i(11, 12))
+    for step in 5:
+        if steel.can_attack_settlement(1, Map.RIVAL):
+            break
+        if not steel.move_hero(1, Map.RIVAL - Vector2i.RIGHT):
+            _next_day(steel)
     var result := steel.attack_settlement(1, Map.RIVAL)
     check.call(approached and result.get("captured", false)
         and steel.campaign_outcome == Game.CampaignOutcome.STEEL
@@ -95,5 +102,5 @@ static func _next_day(game: Game) -> void:
     game.end_turn(2)
 
 static func _take_guarded_relic(game: Game, tile: Vector2i) -> bool:
-    return game.attack_neutral(1, tile).get("outcome") == Game.Battle.Outcome.ATTACKER_WINS \
+    return game.last_interceptions.any(func(result): return result.guardian_tile == tile and result.outcome == Game.Battle.Outcome.ATTACKER_WINS) and game.move_hero(1, tile) \
         and game.collect_artifact(1, 1)

@@ -115,6 +115,9 @@ static func create_locations() -> Dictionary:
             elif tile == Vector2i(20, 5):
                 encounter.join_offer = "paid"
             sites[position] = encounter
+    # Each band also protects a nearby chest beyond its immediate radius.
+    sites[Vector2i(3, 8)].protected_by = [Vector2i(1, 6)]
+    sites[Vector2i(20, 15)].protected_by = [Vector2i(22, 17)]
     return sites
 
 static func artifact_site(artifact_id: String, guards := {}) -> Dictionary:

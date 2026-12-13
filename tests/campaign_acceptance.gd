@@ -51,6 +51,12 @@ static func _play_steel(faction_id: int, check: Callable, scenario_id: String) -
     if not _reinforce_opening(game, capital):
         check.call(false, "faction %d can reinforce from the opening Barracks and garrison" % faction_id)
         return
+    if scenario_id == GameState.SMALL:
+        # Both bridges cross relic aggression zones. Prepare for the forced battle.
+        if not game.start_construction(faction_id, capital, "Archery Range") or not _next_turn(game, faction_id, turns) \
+                or not game.recruit_troops(faction_id, capital, "archers", 7, true):
+            check.call(false, "Small prepares for a guarded crossing")
+            return
     var arrived := _travel(game, enemy_capital, true, turns)
     check.call(arrived and game.campaign_outcome == GameState.CampaignOutcome.STEEL
         and game.winner == faction_id, "%s faction %d earns Steel from the normal opening" % [scenario_id, faction_id])
@@ -185,7 +191,7 @@ static func _travel(game: GameState, goal: Vector2i, attack_goal: bool, turns: A
     if path.is_empty():
         return false
     for tile in path:
-        if tile == goal and attack_goal:
+        if tile == goal and attack_goal and (not game.settlement_at(tile).is_empty() or game.locations.get(tile, {}).get("guarded", false)):
             return _attack(game, faction_id, tile, turns)
         var direction: Vector2i = tile - army.tile
         if not game.move_direction(faction_id, direction):
@@ -201,6 +207,10 @@ static func _guarded_tiles(game: GameState, goal: Vector2i) -> Dictionary:
     for tile: Vector2i in game.locations:
         if tile != goal and game.locations[tile].guarded:
             access[tile] = Movement.TileAccess.BLOCKED
+            if GameState.Guardians.hostile(game.locations[tile]) and not (game.scenario_id == GameState.SMALL and tile in GameState.SmallScenario.GUARDED_RELICS):
+                for offset in Movement.DIRECTIONS:
+                    if tile + offset != goal and not game.is_wall(tile + offset):
+                        access[tile + offset] = Movement.TileAccess.BLOCKED
     return access
 
 static func _attack(game: GameState, faction_id: int, tile: Vector2i, turns: Array) -> bool:
