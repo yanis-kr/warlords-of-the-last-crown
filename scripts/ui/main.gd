@@ -77,7 +77,7 @@ var movement_meter: ProgressBar
 var map_view_button: Button
 var camera_recenter_button: Button
 var focus_selected_army := true
-var kingdom_focus_tile := TerrainBoard.NO_FOCUS
+var map_focus_tile := TerrainBoard.NO_FOCUS
 var move_hint: Label
 var board_and_controls: BoxContainer
 var dial: GridContainer
@@ -759,15 +759,15 @@ func _select_from_kingdom(army_id: int) -> void:
     if state.select_army(state.player, army_id):
         board.selected = true
         focus_selected_army = true
-        kingdom_focus_tile = TerrainBoard.NO_FOCUS
+        map_focus_tile = TerrainBoard.NO_FOCUS
         _close_kingdom()
 
 func _center_from_kingdom(tile: Vector2i) -> void:
-    kingdom_focus_tile = tile
+    map_focus_tile = tile
     _close_kingdom()
 
 func _show_full_map() -> void:
-    kingdom_focus_tile = TerrainBoard.NO_FOCUS
+    map_focus_tile = TerrainBoard.NO_FOCUS
     _refresh()
 
 func _begin_merge() -> void:
@@ -1005,7 +1005,7 @@ func _focus_large_campaign_region() -> void:
         return
     var army: Dictionary = state.selected_army(state.player)
     if not army.is_empty():
-        kingdom_focus_tile = army.tile
+        map_focus_tile = army.tile
 
 func _open_seed_menu(startup: bool, starter: int, opponent: int) -> void:
     _show_reward("Generated Small Map")
@@ -1264,7 +1264,7 @@ func _on_tile_pressed(tile: Vector2i) -> void:
     attack_tile = Vector2i(-1, -1)
     var army_id: int = state.army_id_at(state.player, tile)
     if army_id != 0:
-        kingdom_focus_tile = TerrainBoard.NO_FOCUS
+        map_focus_tile = TerrainBoard.NO_FOCUS
         board.selected = tile != army.tile or not board.selected
         state.select_army(state.player, army_id)
         preview_destination = Vector2i(-1, -1)
@@ -1286,6 +1286,28 @@ func _on_tile_pressed(tile: Vector2i) -> void:
         else:
             preview_destination = tile
             _refresh("No known route to that tile.")
+    elif not tutorial:
+        var settlement_hint := _scouted_settlement_hint(tile)
+        if not settlement_hint.is_empty():
+            map_focus_tile = tile
+            board.focus_region(tile, true)
+            _refresh(settlement_hint)
+
+func _scouted_settlement_hint(tile: Vector2i) -> String:
+    var visibility: int = state.tile_visibility(state.player, tile)
+    if visibility == GameState.Visibility.UNEXPLORED:
+        return ""
+    var settlement: Dictionary = state.settlement_at(tile)
+    if settlement.is_empty():
+        return ""
+    var owner: int = state.scouted_settlement_owner(state.player, settlement)
+    var affiliation := tr("Owner unknown")
+    if owner == 0:
+        affiliation = tr("Neutral")
+    elif state.factions.has(owner):
+        affiliation = state.faction_label(owner)
+    var label := tr("%s · %s (last seen)") if visibility == GameState.Visibility.EXPLORED else tr("%s · %s")
+    return label % [state.settlement_name(settlement), affiliation]
 
 func _step_direction(direction: Vector2i) -> void:
     if handoff.visible or not board.selected:
@@ -1349,7 +1371,7 @@ func _attack_army() -> void:
             result.get("neutral_name", state.faction_label(result.defender_faction)))
 
 func _clear_selection() -> void:
-    kingdom_focus_tile = TerrainBoard.NO_FOCUS
+    map_focus_tile = TerrainBoard.NO_FOCUS
     board.selected = false
     board.reachable = {}
     board.preview = {}
@@ -1381,7 +1403,7 @@ func _toggle_map_view() -> void:
     _refresh()
 
 func _recenter_map() -> void:
-    if board.selected and kingdom_focus_tile == TerrainBoard.NO_FOCUS:
+    if board.selected and map_focus_tile == TerrainBoard.NO_FOCUS:
         focus_selected_army = true
     board.focus_region(board.focus_tile, true)
     _refresh()
@@ -1411,14 +1433,14 @@ func _refresh(hint: String = "") -> void:
     var ordinary_move := board.selected and formation == Formation.NONE
     if not board.selected:
         focus_selected_army = true
-    if kingdom_focus_tile != TerrainBoard.NO_FOCUS:
-        board.focus_region(kingdom_focus_tile)
+    if map_focus_tile != TerrainBoard.NO_FOCUS:
+        board.focus_region(map_focus_tile)
     elif board.selected and focus_selected_army and not army.is_empty():
         board.focus_region(army.tile)
     else:
         board.focus_region()
     camera_recenter_button.visible = board.camera_is_adjusted
-    map_view_button.visible = ordinary_move and kingdom_focus_tile == TerrainBoard.NO_FOCUS
+    map_view_button.visible = ordinary_move and map_focus_tile == TerrainBoard.NO_FOCUS
     map_view_button.text = "Map Overview" if focus_selected_army else "Focus Hero"
     movement_meter.visible = ordinary_move
     board.reachable = state.reachable_tiles(state.player) if ordinary_move else {}
@@ -1439,7 +1461,7 @@ func _refresh(hint: String = "") -> void:
     campaign_button.visible = not tutorial and not board.selected
     troop_button.visible = not board.selected and not army.is_empty()
     kingdom_button.visible = not board.selected
-    full_map_button.visible = kingdom_focus_tile != TerrainBoard.NO_FOCUS
+    full_map_button.visible = map_focus_tile != TerrainBoard.NO_FOCUS
     var settlement: Dictionary = state.managed_settlement(state.player)
     troop_button.text = "Manage Army" if settlement.is_empty() else "Manage " + settlement.get("name", "Capital")
     if ordinary_move:
@@ -1475,6 +1497,8 @@ func _refresh(hint: String = "") -> void:
         attack_button.text = "Attack " + state.settlement_at(attack_tile).get("name", "Capital")
     else:
         attack_button.text = "Attack Neutral Army" if neutral and offer.is_empty() else "Attack"
+    if hint.is_empty() and map_focus_tile != TerrainBoard.NO_FOCUS:
+        hint = _scouted_settlement_hint(map_focus_tile)
     if follow_button.visible:
         var stops: Array = board.preview.stops
         follow_button.disabled = stops.front().tile == army.tile

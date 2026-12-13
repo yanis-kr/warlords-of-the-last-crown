@@ -99,6 +99,7 @@ func _run_tests() -> void:
     _test_tavern_recruitment()
     _test_tavern_fallen_roster()
     await _test_main_scene()
+    await _test_map_settlement_focus()
     await _test_portrait_route_confirmation()
     await _test_map_camera()
     _test_terrain_edge_knowledge()
@@ -4380,6 +4381,49 @@ func _test_terrain_edge_knowledge() -> void:
     check(before == -1 and board._blend_neighbor(hidden, Visibility.VISIBLE) == before,
         "changing an undiscovered neighbor cannot affect a visible terrain edge")
     board.free()
+
+func _test_map_settlement_focus() -> void:
+    var instance = _new_main_scene()
+    var game = instance.state
+    game.reset(1, GameState.SMALL)
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var board = instance.board
+    var home := Vector2i(5, 5)
+    var site := Vector2i(9, 5)
+    _click_tile(board, site)
+    check(game.tile_visibility(1, site) == Visibility.UNEXPLORED and not board.is_centered(),
+        "tapping an undiscovered settlement does not reveal it")
+
+    game.move_direction(1, Vector2i.RIGHT)
+    var visible_snapshot: Dictionary = game.snapshot()
+    _click_tile(board, site)
+    var cell: float = board._cell_size()
+    var center: Vector2 = board._origin(cell) + (Vector2(site) + Vector2(0.5, 0.5)) * cell
+    check(board.focus_tile == site and center.is_equal_approx(board.size / 2.0)
+        and instance.move_hint.text == "Eastford · Neutral" and not board.selected
+        and game.snapshot() == visible_snapshot,
+        "tapping a scouted village centers it and shows its observed owner without moving an army")
+    board._adjust_camera(board.size / 2.0, board.size / 2.0 + Vector2(40, 0))
+    _click_tile(board, site)
+    check(board.focus_tile == site and not board.camera_is_adjusted,
+        "tapping the inspected site again recenters a panned map")
+
+    game.move_direction(1, Vector2i.LEFT)
+    game.hamlets[site].owner = 2
+    instance.full_map_button.pressed.emit()
+    _click_tile(board, site)
+    check(game.tile_visibility(1, site) == Visibility.EXPLORED and board.focus_tile == site
+        and instance.move_hint.text == "Eastford · Neutral (last seen)",
+        "a remembered site shows the last observed owner after an unseen capture")
+
+    _click_tile(board, home)
+    _click_tile(board, home + Vector2i.RIGHT)
+    check(board.selected and board.focus_tile == home and instance.follow_button.visible
+        and game.selected_army(1).tile == home,
+        "switching from a settlement to a friendly army restores route preview")
+    instance.free()
+
 
 func _test_portrait_route_confirmation() -> void:
     var previous_size := root.size
