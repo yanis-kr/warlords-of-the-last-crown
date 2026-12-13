@@ -141,17 +141,17 @@ test.describe('tutorial opening in landscape', () => {
     const lesson = { x: 12, y: 22, width: 440, height: 18 };
     await expect.poll(() => screenText(page, lesson)).toBeGreaterThan(180);
     const opening = await screenColumns(page, lesson);
-    await page.touchscreen.tap(250, 224);
+    await page.touchscreen.tap(240, 224);
     await expect.poll(async () => captionDifference(await screenColumns(page, lesson), opening)).toBeGreaterThan(120);
 
     const approach = await screenColumns(page, lesson);
     const movement = { x: 646, y: 163, width: 97, height: 18 };
     const startingMovement = await screenColumns(page, movement);
-    await page.touchscreen.tap(338, 218);
+    await page.touchscreen.tap(328, 218);
     await expect.poll(async () => captionDifference(await screenColumns(page, movement), startingMovement)).toBeGreaterThan(0);
-    await page.touchscreen.tap(338, 218);
+    await page.touchscreen.tap(328, 218);
 
-    const attackButton = { x: 648, y: 295, width: 155, height: 18 };
+    const attackButton = { x: 630, y: 282, width: 175, height: 28 };
     await expect.poll(() => screenText(page, attackButton)).toBeGreaterThan(180);
     await expect.poll(async () => captionDifference(await screenColumns(page, lesson), approach)).toBeGreaterThan(120);
   });
