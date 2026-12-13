@@ -82,6 +82,7 @@ var board_and_controls: BoxContainer
 var dial: GridContainer
 var direction_buttons: Dictionary
 var campaign_button: Button
+var encounter_actions: HBoxContainer
 var follow_button: Button
 var attack_button: Button
 var join_button: Button
@@ -247,19 +248,20 @@ func _ready() -> void:
         direction_button.pressed.connect(_step_direction.bind(direction))
         dial.add_child(direction_button)
         direction_buttons[direction] = direction_button
+    encounter_actions = HBoxContainer.new()
+    box.add_child(encounter_actions)
     follow_button = Button.new()
     follow_button.name = "FollowRoute"
     follow_button.text = "Move to Today’s Stop"
-    follow_button.custom_minimum_size.y = 36
+    follow_button.custom_minimum_size.y = 56
+    follow_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     follow_button.pressed.connect(_follow_preview)
-    box.add_child(follow_button)
+    encounter_actions.add_child(follow_button)
     attack_button = Button.new()
     attack_button.name = "AttackArmy"
     attack_button.text = "Attack"
     attack_button.custom_minimum_size.y = 44
     attack_button.pressed.connect(_attack_army)
-    var encounter_actions := HBoxContainer.new()
-    box.add_child(encounter_actions)
     attack_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     encounter_actions.add_child(attack_button)
     join_button = Button.new()
@@ -1263,16 +1265,19 @@ func _on_tile_pressed(tile: Vector2i) -> void:
         preview_destination = Vector2i(-1, -1)
         _refresh()
     elif board.selected:
-        preview_destination = Vector2i(-1, -1)
         if state.can_attack_army(state.player, tile) or state.can_attack_settlement(state.player, tile) \
                 or state.can_attack_neutral(state.player, tile):
+            preview_destination = Vector2i(-1, -1)
             attack_tile = tile
             var estimate: String = state.attack_estimate(state.player, tile)
             _refresh("Estimated difficulty · %s" % estimate if not estimate.is_empty() else "Attack this target?")
             return
-        if board.reachable.has(tile):
+        if tutorial and board.reachable.has(tile):
+            preview_destination = Vector2i(-1, -1)
             var moved: bool = state.move_hero(state.player, tile)
             _after_movement(_movement_result(army.tile != tile, moved))
+        elif tile == preview_destination and not board.preview.is_empty():
+            _follow_preview()
         else:
             preview_destination = tile
             _refresh("No known route to that tile.")
@@ -1294,6 +1299,8 @@ func _follow_preview() -> void:
         return
     var today_stop: Vector2i = board.preview.stops.front().tile
     var start: Vector2i = state.selected_army(state.player).tile
+    if today_stop == start:
+        return
     var reached: Vector2i = state.follow_route(state.player, preview_destination)
     preview_destination = Vector2i(-1, -1)
     _after_movement(_movement_result(reached != today_stop, reached != start))
@@ -1443,6 +1450,9 @@ func _refresh(hint: String = "") -> void:
     attack_button.visible = ordinary_move and (siege or neutral or state.can_attack_army(state.player, attack_tile))
     var offer: Dictionary = state.neutral_offer(state.player, attack_tile) if ordinary_move else {}
     join_button.visible = not offer.is_empty()
+    # Keep the board in place between taps when Move first appears.
+    encounter_actions.custom_minimum_size.y = follow_button.custom_minimum_size.y \
+        if ordinary_move and not tutorial else 0
     if join_button.visible:
         var recruits := PackedStringArray()
         for troop: String in offer.joining:
@@ -1459,8 +1469,14 @@ func _refresh(hint: String = "") -> void:
         attack_button.text = "Attack Neutral Army" if neutral and offer.is_empty() else "Attack"
     if follow_button.visible:
         var stops: Array = board.preview.stops
-        hint = "Route to Day %d · %d stops" % [stops.back().day, stops.size()]
         follow_button.disabled = stops.front().tile == army.tile
+        follow_button.text = tr("Move") if stops.size() == 1 else tr("Move to Today’s Stop")
+        if follow_button.disabled:
+            hint = tr("Route to Day %d · No move today") % stops.back().day
+        elif stops.size() > 1:
+            hint = tr("Route to Day %d · %d stops") % [stops.back().day, stops.size()]
+        else:
+            hint = tr("Tap again or press Move.")
     elif hint.is_empty() and formation != Formation.NONE:
         hint = "Tap an adjacent friendly army." if formation == Formation.MERGE else "Tap a free adjacent tile."
     elif hint.is_empty() and not army.is_empty():
