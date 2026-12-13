@@ -28,6 +28,7 @@ func _initialize() -> void:
     call_deferred("_run_tests")
 
 func _run_tests() -> void:
+    preload("res://tests/prediction_acceptance.gd").run(check)
     preload("res://tests/tutorial_acceptance.gd").run(check)
     _test_turn_order(1)
     _test_turn_order(2)

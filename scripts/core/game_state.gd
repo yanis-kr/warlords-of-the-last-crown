@@ -17,6 +17,7 @@ const SCENARIOS := {
     STANDARD: StandardScenario, LARGE: LargeScenario, TUTORIAL: TutorialScenario,
 }
 const Movement = preload("res://scripts/core/movement.gd")
+const CombatPrediction = preload("res://scripts/core/combat_prediction.gd")
 const Battle = preload("res://scripts/core/battle.gd")
 const Production = preload("res://scripts/core/production.gd")
 const Construction = preload("res://scripts/core/construction.gd")
@@ -513,19 +514,52 @@ func can_attack_neutral(acting_player: int, tile: Vector2i) -> bool:
     return site.get("guarded", false) and not site.get("guardians", {}).is_empty() \
         and _can_attack_tile(acting_player, tile)
 
+# Visible targets can be inspected before approach. Recompute at contact and
+# use can_attack_* for command legality. No cached prediction enters a save.
+func attack_prediction(acting_player: int, tile: Vector2i, preview_seed := 0) -> Dictionary:
+    var target := _observed_defense(acting_player, tile)
+    if target.is_empty():
+        return {}
+    return CombatPrediction.predict(selected_army(player), target.known, target.tier, preview_seed,
+        target.walls, target.settlement, target.ground)
+
+func _observed_defense(acting_player: int, tile: Vector2i, include_offers := false) -> Dictionary:
+    if not _can_act(acting_player) or tile_visibility(player, tile) != Visibility.VISIBLE:
+        return {}
+    var attacker := selected_army(player)
+    if attacker.is_empty():
+        return {}
+    var defender: Dictionary
+    var walls := 0
+    var settlement := false
+    var site: Dictionary = locations.get(tile, {})
+    if site.get("guarded", false) and not site.get("guardians", {}).is_empty():
+        if not include_offers and site.has("join_offer"):
+            return {}
+        defender = {"troops": site.guardians, "heroes": []}
+    elif _is_hostile_settlement(player, tile):
+        var target := settlement_at(tile)
+        var defense := _settlement_defense(target, army_id_at(target.owner, tile))
+        defender = defense.force
+        walls = defense.walls
+        settlement = true
+    else:
+        var rival := _army_faction_at(tile, player)
+        if rival == 0:
+            return {}
+        defender = factions[rival].armies[army_id_at(rival, tile)]
+    var tier := CombatPrediction.tier_for(attacker.heroes)
+    return {"tier": tier, "known": CombatPrediction.observe(defender, tier), "walls": walls,
+        "settlement": settlement, "ground": Movement.is_ground_passable(terrain, tile)}
+
 func attack_estimate(acting_player: int, tile: Vector2i) -> String:
-    if can_attack_settlement(acting_player, tile):
-        var capital := settlement_at(tile)
-        var defender_id := army_id_at(capital.owner, tile)
-        var defense := _settlement_defense(capital, defender_id)
-        return Battle.estimate(selected_army(player), defense.force, defense.walls, true)
-    if can_attack_army(acting_player, tile):
-        var defender_faction := _army_faction_at(tile, acting_player)
-        var defender_id := army_id_at(defender_faction, tile)
-        return Battle.estimate(selected_army(acting_player), factions[defender_faction].armies[defender_id])
-    if can_attack_neutral(acting_player, tile):
-        return Battle.estimate(selected_army(player), _neutral_defense(tile))
-    return ""
+    if not _can_attack_tile(acting_player, tile):
+        return ""
+    var target := _observed_defense(acting_player, tile, true)
+    if target.is_empty():
+        return ""
+    return Battle.estimate(selected_army(player), CombatPrediction.representative(target.known, target.ground),
+        target.walls, target.settlement)
 
 func _can_attack_tile(acting_player: int, tile: Vector2i) -> bool:
     if not _can_act(acting_player) or tile_visibility(player, tile) != Visibility.VISIBLE:
@@ -716,7 +750,8 @@ func _settlement_defense(capital: Dictionary, defender_id: int) -> Dictionary:
 func _resolve_battle(tile: Vector2i, defender: Dictionary, defender_faction := 0,
         walls := 0, at_settlement := false) -> Dictionary:
     var attacker := selected_army(player)
-    var result := Battle.resolve(attacker, defender, match_seed + battle_count, walls, at_settlement)
+    var result := Battle.resolve_encounter(attacker, defender, match_seed + battle_count, walls, at_settlement,
+        Movement.is_ground_passable(terrain, tile))
     if result.is_empty():
         return {}
     result.defender_faction = defender_faction
@@ -724,22 +759,6 @@ func _resolve_battle(tile: Vector2i, defender: Dictionary, defender_faction := 0
         battle_count += 1
     var cost := Movement.army_step_cost(terrain, attacker.tile, tile, attacker)
     attacker.movement_spent = Movement.spend(attacker, cost)
-    if not _can_stop_at(tile, result.attacker.troops):
-        _strand_heroes(result.attacker)
-        if result.outcome == Battle.Outcome.ATTACKER_WINS and result.attacker.heroes.is_empty():
-            result.outcome = Battle.Outcome.MUTUAL_ELIMINATION
-    if not _can_stop_at(tile, result.defender.troops):
-        _strand_heroes(result.defender)
-        if result.outcome == Battle.Outcome.DEFENDER_WINS and result.defender.troops.is_empty():
-            result.outcome = Battle.Outcome.MUTUAL_ELIMINATION
-    var saved := {}
-    match result.outcome:
-        Battle.Outcome.ATTACKER_WINS:
-            saved = Battle.save_casualties(attacker, result.attacker)
-        Battle.Outcome.DEFENDER_WINS:
-            saved = Battle.save_casualties(defender, result.defender)
-    if not saved.is_empty():
-        result.saved_troops = saved
     result.initial[0].troop_origins = army_origins(attacker)
     result.initial[1].troop_origins = army_origins(defender)
     _assign_surviving_origins(attacker, result.attacker)
@@ -894,14 +913,6 @@ func resurrect_hero(acting_player: int, hero_id: int) -> bool:
         _update_scouting(player)
         return true
     return false
-
-func _strand_heroes(army: Dictionary) -> void:
-    var stranded: Array[int] = []
-    for hero: Dictionary in army.heroes:
-        stranded.append(hero.id)
-    if not stranded.is_empty():
-        army.stranded_hero_ids = stranded
-        army.heroes.clear()
 
 func _apply_survivors(faction_id: int, army_id: int, survivors: Dictionary) -> void:
     var armies: Dictionary = factions[faction_id].armies
