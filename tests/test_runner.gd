@@ -4288,17 +4288,20 @@ func _test_hero_marker_privacy() -> void:
     var human: Dictionary = game.factions[1]
     var enemy: Dictionary = game.factions[2]
     var army: Dictionary = game.selected_army(1)
-    check(board._show_human_hero_art(human, army), "own Human hero uses the illustrated marker")
+    check(board._hero_marker_art(human, army) == board.HUMAN_HERO_SPRITE, "own Human hero uses the illustrated marker")
     var saved_civilization: String = enemy.civilization
     enemy.civilization = "Human"
-    check(not board._show_human_hero_art(enemy, army), "enemy hero composition does not change the illustrated marker")
+    check(board._hero_marker_art(enemy, army) == null, "enemy hero composition does not change the illustrated marker")
     enemy.civilization = saved_civilization
+    check(board._hero_marker_art(enemy, army) == null, "enemy Orc heroes retain the generic marker")
     var saved_heroes: Array = army.heroes
     army.heroes = []
-    check(not board._show_human_hero_art(human, army), "hero-less armies retain the generic marker")
+    check(board._hero_marker_art(human, army) == null, "hero-less armies retain the generic marker")
     army.heroes = saved_heroes
     human.civilization = "Orc"
-    check(not board._show_human_hero_art(human, army), "other civilizations retain the generic marker")
+    check(board._hero_marker_art(human, army) == board.ORC_HERO_SPRITE, "own Orc hero uses its illustrated marker")
+    human.civilization = "Unknown"
+    check(board._hero_marker_art(human, army) == null, "unrecognized civilizations retain the generic marker")
     board.free()
 
 func _test_castle_wall_route() -> void:
