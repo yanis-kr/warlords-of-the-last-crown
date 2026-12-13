@@ -28,6 +28,9 @@ func _initialize() -> void:
     call_deferred("_run_tests")
 
 func _run_tests() -> void:
+    preload("res://tests/action_queue_acceptance.gd").run(check)
+    preload("res://tests/footprint_acceptance.gd").run(check)
+    preload("res://tests/prediction_acceptance.gd").run(check)
     preload("res://tests/tutorial_acceptance.gd").run(check)
     _test_turn_order(1)
     _test_turn_order(2)
@@ -509,7 +512,7 @@ func _test_scouted_landmark_memory() -> void:
     check(game.scouted_landmarks(1)[chest].kind == GameState.Landmark.CHEST
         and not game.scouted_landmarks(2).has(chest) and game.scouted_settlement_owner(1, hamlet) == 0,
         "scouting reports only the faction's observed chest and neutral ownership")
-    human.tile = Vector2i(2, 4)
+    human.tile = Vector2i(2, 5)
     game._update_scouting(1)
     var preview := game.preview_route(1, chest)
     check(not preview.is_empty() and game.tile_visibility(1, chest) == Visibility.EXPLORED,
@@ -1334,6 +1337,7 @@ func _test_troop_origins() -> void:
         and game.garrison_origins(annex).spearmen == {"Orc": 10},
         "scenario forces start with the actual civilization of their troops")
     annex.owner = 1
+    game.selected_army(2).tile = annex.tile + Vector2i.LEFT
     army.tile = annex.tile
     check(game.recruit_troops(1, annex.tile, "spearmen", 4, true)
         and game.army_origins(army).spearmen == {"Human": 8, "Orc": 4},
@@ -1594,8 +1598,8 @@ func _test_capital_transfers() -> void:
         and game.movement_left(1) == 42, "lone Warlord retains the spent fraction with its 12 MP allowance")
     check(game.transfer_at_capital(1, "spearmen", 8, true) and capital.garrison.is_empty()
         and game.movement_left(1) == 28, "reattaching troops restores zero movement")
-    game.move_direction(1, Vector2i.UP)
     game.move_direction(1, Vector2i.DOWN)
+    game.move_direction(1, Vector2i.UP)
     check(game.movement_left(1) == 22 and game.transfer_at_capital(1, "spearmen", 8, false)
         and game.movement_left(1) == 33, "spent fraction is preserved after further ground travel")
     check(game.move_direction(1, Vector2i.RIGHT) and game.movement_left(1) == 31,
@@ -1922,7 +1926,7 @@ func _test_garrison_relay() -> void:
     var donor: Dictionary = game.selected_army(1)
     donor.movement_spent = Vector2i(1, 2)
     check(game.transfer_at_capital(1, "spearmen", 2, false), "spent army deposits a garrison batch")
-    game.move_direction(1, Vector2i.UP)
+    game.move_direction(1, Vector2i.DOWN)
     check(game.add_scenario_army(1, Scenario.create_warlord_army(3, capital.tile, {})),
         "second hero can visit the vacated capital")
     game.select_army(1, game.army_id_at(1, capital.tile))
@@ -2262,6 +2266,7 @@ func _test_class_milestones() -> void:
 
     var ranger := GameState.Heroes.create(4, "Ranger", "Lysa")
     army.heroes = [ranger]
+    army.tile = Vector2i(10, 9)
     var start: Vector2i = army.tile
     var forest := start + Vector2i.LEFT
     var swamp := start + Vector2i.UP
@@ -2759,9 +2764,10 @@ func _test_saved_turns() -> void:
     DirAccess.remove_absolute(path)
 
 func _test_military_completion_days() -> void:
-    var game := _field_battle_fixture(42, Vector2i(5, 4))
+    var game := _field_battle_fixture(42, Vector2i(19, 19))
     var captured: Dictionary = game.factions[2].capital
-    captured.tile = Vector2i(5, 4)
+    game.selected_army(1).tile = captured.tile + Vector2i.LEFT
+    game._update_scouting(1)
     captured.garrison.clear()
     game.end_turn(1)
     check(game.start_construction(2, captured.tile, "Archery Range") and game.end_turn(2)
@@ -3184,6 +3190,7 @@ func _test_computer_opponent() -> void:
     var site := Vector2i(5, 4)
     game.hamlets[site] = GameState.Scenario.Settlement.create(site, "Orc", 0, {"spearmen": 20})
     game.hamlets[site].name = "Bridge Hamlet"
+    game.footprint_cells = GameState.Footprints.build(game.snapshot(), game.scenario_id, game.map_size)
     var legacy_opponent := GameState.new()
     check(legacy_opponent.restore_snapshot(game.snapshot()), "computer controller is included in the campaign snapshot")
     check(ComputerOpponent.play_turn(game) and game.player == 2 and game.day == 1
@@ -4497,14 +4504,14 @@ func _test_legend_screen() -> void:
     var open_legend: Button = menu.find_child("OpenLegend", true, false)
     var panel = instance.legend_panel
     var snapshot: Dictionary = instance.state.snapshot()
-    check(open_legend.is_visible_in_tree() and not panel.is_visible_in_tree(),
-        "the main menu offers the Legend without opening it automatically")
+    check(open_legend.is_visible_in_tree() and not panel.is_visible_in_tree() and instance.menu_backdrop.visible,
+        "the main menu offers the Legend with its illustrated backdrop")
     open_legend.pressed.emit()
     await process_frame
     var lore := FileAccess.get_file_as_string("res://docs/LORE.md").replace("\r\n", "\n")
     var approved := lore.get_slice("## The legend\n", 1).get_slice("\n## ", 0).strip_edges()
     check(panel.is_visible_in_tree() and not instance.reward_panel.is_visible_in_tree()
-        and panel.story.text == approved and not approved.is_empty(),
+        and not instance.menu_backdrop.visible and panel.story.text == approved and not approved.is_empty(),
         "the Legend shows the complete official text with its paragraph breaks")
     var viewport: Rect2 = panel.get_viewport_rect()
     var scale_y := float(root.size.y) / viewport.size.y
@@ -4515,8 +4522,8 @@ func _test_legend_screen() -> void:
     panel.back.pressed.emit()
     check(not panel.is_visible_in_tree() and instance.reward_panel.is_visible_in_tree()
         and is_instance_valid(open_legend) and open_legend.is_visible_in_tree()
-        and instance.state.snapshot() == snapshot,
-        "Back restores the same main menu with the campaign state unchanged")
+        and instance.menu_backdrop.visible and instance.state.snapshot() == snapshot,
+        "Back restores the illustrated main menu with the campaign state unchanged")
     instance.free()
     root.size = previous_size
 
@@ -4539,7 +4546,21 @@ func _test_startup_main_menu() -> void:
         controls_fit = controls_fit and viewport.encloses(button.get_global_rect())             and button.size.y * pixels_per_unit >= 44
     check(controls_fit and instance.game_version.is_visible_in_tree(),
         "main-menu actions and the version fit 844 by 390 with rendered 44-pixel controls")
+    root.size = Vector2i(390, 844)
+    await process_frame
+    instance._resize_main_menu()
+    await process_frame
+    var portrait_viewport := resume.get_viewport_rect()
+    var portrait_scale := float(root.size.x) / portrait_viewport.size.x
+    var portrait_controls_fit := true
+    for button: Button in [menu.get_node("OpenNewGame"), resume, menu.get_node("OpenLegend")]:
+        portrait_controls_fit = portrait_controls_fit and portrait_viewport.encloses(button.get_global_rect()) \
+            and button.size.y * portrait_scale >= 44
+    check(portrait_controls_fit, "portrait main-menu actions fit and have 44-pixel touch targets")
+    root.size = Vector2i(844, 390)
+    await process_frame
     menu.get_node("OpenNewGame").pressed.emit()
+    check(not instance.menu_backdrop.visible, "campaign chooser hides the main-menu artwork")
     var leave: Button = menu.find_child("ReturnToMainMenu", true, false)
     check(leave != null and menu.find_child("StartTutorial", true, false) != null,
         "New Game opens the campaign chooser with Back and Start Tutorial")
@@ -4556,7 +4577,8 @@ func _test_startup_main_menu() -> void:
     check(not valid_resume.disabled, "Continue is enabled for a compatible save")
     valid_resume.pressed.emit()
     check(instance.state.snapshot() == game.snapshot() and instance.board.is_visible_in_tree()
-        and not instance.campaign_introduction.visible, "Continue restores the saved turn without the introduction")
+        and not instance.menu_backdrop.visible and not instance.campaign_introduction.visible,
+        "Continue restores the saved turn without the menu artwork or introduction")
     instance.free()
     DirAccess.remove_absolute(path)
     root.size = previous_size

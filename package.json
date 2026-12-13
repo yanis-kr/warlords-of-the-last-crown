@@ -1,6 +1,11 @@
 {
   "name": "warlords-web-tests",
   "private": true,
-  "scripts": {"test": "playwright test --workers=1"},
-  "devDependencies": {"@playwright/test": "^1.66.0"}
+  "scripts": {
+    "test": "playwright test --workers=1",
+    "test:profiles": "playwright test --config=playwright.profiles.config.cjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0"
+  }
 }

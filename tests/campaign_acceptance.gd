@@ -195,6 +195,9 @@ static func _travel(game: GameState, goal: Vector2i, attack_goal: bool, turns: A
 
 static func _guarded_tiles(game: GameState, goal: Vector2i) -> Dictionary:
     var access := {}
+    for cell in game.footprint_cells:
+        if game.is_wall(cell):
+            access[cell] = Movement.TileAccess.WALL
     for tile: Vector2i in game.locations:
         if tile != goal and game.locations[tile].guarded:
             access[tile] = Movement.TileAccess.BLOCKED

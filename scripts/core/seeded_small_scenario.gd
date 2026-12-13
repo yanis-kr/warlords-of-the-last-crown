@@ -4,6 +4,7 @@ const Small = preload("res://scripts/core/small_scenario.gd")
 const Opening = preload("res://scripts/core/extra_small_scenario.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
 const Movement = preload("res://scripts/core/movement.gd")
+const Footprints = preload("res://scripts/core/footprints.gd")
 const Terrain = Movement.Terrain
 
 const MAP_SIZE := Small.MAP_SIZE
@@ -21,7 +22,16 @@ static func create_map(seed: int) -> Dictionary:
     var second := home + Vector2i(1, 8)
     var crossing := rng.randi_range(9, 16)
     var terrain := _terrain(rng, home, near, second, crossing)
-    var sites := _site_candidates(terrain, home)
+    var reserved := {}
+    for gate: Vector2i in [home, near, second]:
+        var facing := -1 if gate == home else 1
+        for offset in Footprints.castle(facing, 1 if gate == second else -1):
+            reserved[gate + offset] = true
+    var cells := reserved.duplicate()
+    for cell in reserved:
+        cells[_opposite(cell)] = true
+    Footprints.clear_perimeter(terrain, cells)
+    var sites := _site_candidates(terrain, home, reserved)
     sites.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y if a.y != b.y else a.x < b.x)
     _shuffle(sites, rng)
     var burial: Vector2i = sites.pop_back()
@@ -79,7 +89,7 @@ static func _road(terrain: Dictionary, start: Vector2i, finish: Vector2i) -> voi
         tile.y += signi(finish.y - tile.y)
         _mark(terrain, tile, Terrain.ROAD)
 
-static func _site_candidates(terrain: Dictionary, home: Vector2i) -> Array[Vector2i]:
+static func _site_candidates(terrain: Dictionary, home: Vector2i, reserved: Dictionary) -> Array[Vector2i]:
     var visited := {home: true}
     var queue: Array[Vector2i] = [home]
     var candidates: Array[Vector2i] = []
@@ -87,11 +97,11 @@ static func _site_candidates(terrain: Dictionary, home: Vector2i) -> Array[Vecto
     while next_tile < queue.size():
         var tile := queue[next_tile]
         next_tile += 1
-        if terrain[tile] != Terrain.ROAD:
+        if terrain[tile] != Terrain.ROAD and not reserved.has(tile):
             candidates.append(tile)
         for step in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
             var neighbor: Vector2i = tile + step
-            if neighbor.y < 19 and not visited.has(neighbor) and Movement.is_ground_passable(terrain, neighbor):
+            if neighbor.y < 19 and not reserved.has(neighbor) and not visited.has(neighbor) and Movement.is_ground_passable(terrain, neighbor):
                 visited[neighbor] = true
                 queue.append(neighbor)
     return candidates

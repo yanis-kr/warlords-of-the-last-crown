@@ -17,6 +17,7 @@ const ArtifactPanel = preload("res://scripts/ui/artifact_panel.gd")
 const CampaignSetup = preload("res://scripts/ui/campaign_setup.gd")
 const CampaignIntroduction = preload("res://scripts/ui/campaign_introduction.gd")
 const LegendPanel = preload("res://scripts/ui/legend_panel.gd")
+const MENU_BACKGROUND = preload("res://assets/backgrounds/menu-landscape-v1.png")
 enum Formation { NONE, MERGE, SPLIT }
 const DIRECTIONS := [
     Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1),
@@ -95,6 +96,7 @@ var chest_button: Button
 var visit_button: Button
 var neutral_recruit_button: Button
 var recruiting_at_neutral := false
+var menu_backdrop: Control
 var reward_panel: CenterContainer
 var reward_choices: VBoxContainer
 var campaign_setup: CampaignSetup
@@ -133,6 +135,24 @@ func _ready() -> void:
     background.color = Color("182438")
     background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     add_child(background)
+    menu_backdrop = Control.new()
+    menu_backdrop.name = "MainMenuBackdrop"
+    menu_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    menu_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(menu_backdrop)
+    var artwork := TextureRect.new()
+    artwork.texture = MENU_BACKGROUND
+    artwork.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    artwork.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+    artwork.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    artwork.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    menu_backdrop.add_child(artwork)
+    var veil := ColorRect.new()
+    veil.color = Color(0.04, 0.06, 0.10, 0.48)
+    veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    menu_backdrop.add_child(veil)
+    menu_backdrop.hide()
     var margin := MarginContainer.new()
     margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     for side in ["left", "top", "right", "bottom"]:
@@ -418,6 +438,7 @@ func _ready() -> void:
     layout.add_child(version)
     game_version = version
     resized.connect(_resize_board)
+    resized.connect(_resize_main_menu)
     _resize_board()
     for panel: Control in [troop_panel, tavern_panel, battle_report, kingdom_overview, reward_panel,
             artifact_panel, artifact_panel.forge_button]:
@@ -547,6 +568,7 @@ func _visit_improvement(hero_id: int, description: String) -> void:
         _close_reward(description)
 
 func _show_reward(heading: String) -> void:
+    menu_backdrop.hide()
     for child in reward_choices.get_children():
         reward_choices.remove_child(child)
         child.queue_free()
@@ -884,6 +906,7 @@ func _save_label() -> String:
 
 func _open_main_menu(feedback := "") -> void:
     _show_reward(tr("Many kingdoms. One throne."))
+    menu_backdrop.show()
     var new_game := _add_reward_choice(tr("New Game"), _open_campaign_menu.bind(true))
     new_game.name = "OpenNewGame"
     var resume := _add_reward_choice(tr("Continue"), _resume_campaign.bind(true))
@@ -895,7 +918,20 @@ func _open_main_menu(feedback := "") -> void:
         button.custom_minimum_size.y = PRESENTATION_ACTION_MIN_HEIGHT
     if not feedback.is_empty():
         _add_save_feedback(feedback)
+    _resize_main_menu()
     _lock_save_choices()
+
+func _resize_main_menu() -> void:
+    if menu_backdrop == null or not menu_backdrop.visible:
+        return
+    var portrait := get_viewport_rect().size.y > get_viewport_rect().size.x
+    for button_name in ["OpenNewGame", "ResumeCampaign", "OpenLegend"]:
+        var button := reward_choices.find_child(button_name, true, false) as Button
+        if button:
+            button.custom_minimum_size.y = 76.0 if portrait else PRESENTATION_ACTION_MIN_HEIGHT
+            button.add_theme_font_size_override("font_size", 24 if portrait else 16)
+    if reward_choices.get_child_count() > 0 and reward_choices.get_child(0) is Label:
+        reward_choices.get_child(0).add_theme_font_size_override("font_size", 24 if portrait else 16)
 
 func _open_campaign_menu(startup := false, feedback := "") -> void:
     if tutorial:
@@ -965,10 +1001,13 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
     _lock_save_choices()
 
 func _open_legend() -> void:
+    menu_backdrop.hide()
     reward_panel.hide()
     legend_panel.open()
 
 func _close_legend() -> void:
+    menu_backdrop.show()
+    _resize_main_menu()
     legend_panel.hide()
     reward_panel.show()
     reward_choices.find_child("OpenLegend", true, false).grab_focus()
@@ -1111,6 +1150,7 @@ func _resume_campaign(startup: bool) -> void:
         else:
             _open_campaign_menu(false, message)
         return
+    menu_backdrop.hide()
     state = saved.state
     board.state = state
     board.focus_region(TerrainBoard.NO_FOCUS, true)

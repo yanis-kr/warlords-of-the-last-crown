@@ -8,8 +8,10 @@ const GameState = preload("res://scripts/core/game_state.gd")
 const Visibility = GameState.Visibility
 const Landmark = GameState.Landmark
 const Terrain = Movement.Terrain
-const TERRAIN_ATLAS = preload("res://assets/terrain/painterly-v2.png")
-const ATLAS_CELL := 64
+const TERRAIN_ATLAS = preload("res://assets/terrain/illustrated-v3.png")
+const FOREST_SCENERY = preload("res://assets/terrain/evergreens-v2.png")
+const MOUNTAIN_SCENERY = preload("res://assets/terrain/mountain-v1.png")
+const ATLAS_CELL := 128
 const SOFT_TERRAIN := [Terrain.GRASSLAND, Terrain.FOREST, Terrain.HILLS, Terrain.SWAMP, Terrain.SNOW]
 const TERRAIN_BLEND_WIDTH := 0.26
 const MIN_BLEND_CELL := 8.0
@@ -247,6 +249,7 @@ func _draw() -> void:
 
 func _draw_terrain(tile: Vector2i, cell: Rect2, visibility: int) -> void:
     var kind: int = state.terrain[tile]
+    var decorated := kind == Terrain.FOREST and posmod(tile.x * 31 + tile.y * 17, 7) < 3
     if kind != Terrain.ROAD:
         _draw_ground(cell, kind)
         if cell.size.x >= MIN_BLEND_CELL and kind in SOFT_TERRAIN:
@@ -261,6 +264,15 @@ func _draw_terrain(tile: Vector2i, cell: Rect2, visibility: int) -> void:
             _draw_road(tile, cell)
         else:
             _draw_bridge(cell, bridge_axis)
+    # Decoration is derived only from this already-known terrain cell. It does
+    # not inspect neighboring hidden tiles or participate in hit testing.
+    if kind == Terrain.MOUNTAINS:
+        draw_rect(cell, Color(0.37, 0.40, 0.43, 0.4))
+    if decorated:
+        draw_rect(cell, Color(0.53, 0.68, 0.30, 0.35))
+        draw_texture_rect(FOREST_SCENERY, cell, false)
+    if kind == Terrain.MOUNTAINS and posmod(tile.x * 73 + tile.y * 151 + tile.x * tile.y * 31, 13) < 3:
+        draw_texture_rect(MOUNTAIN_SCENERY, cell, false)
     if visibility == Visibility.EXPLORED:
         draw_rect(cell, Color(0.04, 0.07, 0.11, 0.45))
 
