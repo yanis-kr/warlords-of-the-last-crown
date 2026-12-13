@@ -103,6 +103,7 @@ func _run_tests() -> void:
     _test_tavern_fallen_roster()
     await _test_main_scene()
     await _test_portrait_route_confirmation()
+    _test_hero_marker_privacy()
     await _test_map_camera()
     _test_terrain_edge_knowledge()
     await _test_tutorial_menu()
@@ -4276,6 +4277,26 @@ func _test_tavern_scene() -> void:
     check(game.selected_army(1).heroes.size() == 2 and game.selected_army(1).troops == {"spearmen": 8, "archers": 8},
         "a recruit joining a visiting army adds a hero without generating troops")
     instance.free()
+
+func _test_hero_marker_privacy() -> void:
+    var board := preload("res://scripts/ui/terrain_board.gd").new()
+    var game := GameState.new()
+    board.state = game
+    var human: Dictionary = game.factions[1]
+    var enemy: Dictionary = game.factions[2]
+    var army: Dictionary = game.selected_army(1)
+    check(board._show_human_hero_art(human, army), "own Human hero uses the illustrated marker")
+    var saved_civilization: String = enemy.civilization
+    enemy.civilization = "Human"
+    check(not board._show_human_hero_art(enemy, army), "enemy hero composition does not change the illustrated marker")
+    enemy.civilization = saved_civilization
+    var saved_heroes: Array = army.heroes
+    army.heroes = []
+    check(not board._show_human_hero_art(human, army), "hero-less armies retain the generic marker")
+    army.heroes = saved_heroes
+    human.civilization = "Orc"
+    check(not board._show_human_hero_art(human, army), "other civilizations retain the generic marker")
+    board.free()
 
 func _test_map_camera() -> void:
     var instance = _new_main_scene()

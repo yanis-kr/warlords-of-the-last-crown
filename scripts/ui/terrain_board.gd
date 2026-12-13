@@ -453,7 +453,7 @@ func _draw_faction(faction: Dictionary, color: Color, origin: Vector2, cell_size
             badge += Vector2(-0.18, 0.18) * cell_size
             radius = cell_size * 0.26
         draw_circle(badge, radius, Color("25313b"), true, -1, true)
-        if faction == state.factions[state.player] and faction.civilization == "Human" and not army.heroes.is_empty():
+        if _show_human_hero_art(faction, army):
             var art_radius := radius * 1.25
             draw_texture_rect(HUMAN_HERO_SPRITE, Rect2(badge - Vector2.ONE * art_radius, Vector2.ONE * art_radius * 2.0), false)
         else:
@@ -464,3 +464,6 @@ func _draw_faction(faction: Dictionary, color: Color, origin: Vector2, cell_size
         if faction == state.factions[state.player] and army.heroes.any(func(hero: Dictionary) -> bool:
                 return not hero.get("level_options", []).is_empty()):
             _draw_notice(marker + Vector2(0.35, -0.35) * cell_size, cell_size)
+
+func _show_human_hero_art(faction: Dictionary, army: Dictionary) -> bool:
+    return faction == state.factions[state.player] and faction.civilization == "Human" and not army.heroes.is_empty()
