@@ -39,6 +39,11 @@ test('preserves a nonzero child exit', () => {
   assert.equal(result.status, 7);
 });
 
+test('fails when the child terminates by signal', { skip: process.platform === 'win32' }, () => {
+  const result = run("process.kill(process.pid, 'SIGTERM')");
+  assert.equal(result.status, 1);
+});
+
 test('fails when the executable cannot start', () => {
   const result = spawnSync(process.execPath, [checker, path.join(__dirname, 'missing-godot-executable')], { encoding: 'utf8' });
   assert.equal(result.status, 1);

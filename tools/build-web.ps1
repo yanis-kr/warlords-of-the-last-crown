@@ -7,9 +7,9 @@ $commit = git rev-parse HEAD 2>$null
 if ($LASTEXITCODE -ne 0) { $commit = 'uncommitted' }
 Set-Content -LiteralPath "$repo/build_commit.txt" -Value $commit -Encoding ascii
 try {
-    & $godot --headless --path $repo --editor --import
+    node "$repo/tools/run-godot-checked.cjs" $godot --headless --path $repo --editor --import
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    & $godot --headless --path $repo --export-release Web "$repo/build/web/index.html"
+    node "$repo/tools/run-godot-checked.cjs" $godot --headless --path $repo --export-release Web "$repo/build/web/index.html"
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     node "$repo/tools/package-web.cjs" "$repo/build/web" $commit
     exit $LASTEXITCODE
