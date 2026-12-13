@@ -18,6 +18,7 @@ const SCENARIOS := {
     STANDARD: StandardScenario, LARGE: LargeScenario, TUTORIAL: TutorialScenario,
 }
 const Movement = preload("res://scripts/core/movement.gd")
+const ActionQueue = preload("res://scripts/core/action_queue.gd")
 const CombatPrediction = preload("res://scripts/core/combat_prediction.gd")
 const Battle = preload("res://scripts/core/battle.gd")
 const Production = preload("res://scripts/core/production.gd")
@@ -87,6 +88,7 @@ var artifact_bags: Dictionary
 var fallen_heroes: Dictionary
 var excavation_result := ExcavationResult.NONE
 var match_seed: int
+var actions := ActionQueue.new()
 var _first_player: int
 var _visible: Dictionary
 var _explored: Dictionary
@@ -102,6 +104,7 @@ func snapshot() -> Dictionary:
     var data := {}
     for field: String in SNAPSHOT_FIELDS:
         data[field] = get(field)
+    data.action_navigation = actions.snapshot()
     return data.duplicate(true)
 
 func restore_snapshot(data: Dictionary) -> bool:
@@ -143,7 +146,9 @@ func restore_snapshot(data: Dictionary) -> bool:
     if cells.is_empty() or not Footprints.valid_positions(data, cells) or not Footprints.connected(data.terrain, cells):
         return false
     footprint_cells = cells
+    actions.reset()
     var restored := data.duplicate(true)
+    actions.restore(restored.get("action_navigation", {}))
     for field: String in SNAPSHOT_FIELDS:
         set(field, restored[field])
     _scenario = rules
@@ -219,6 +224,7 @@ func end_turn(acting_player: int) -> bool:
     if not _can_act(acting_player):
         return false
 
+    actions.reset()
     var seats := factions.keys()
     seats.sort()
     var first_seat := seats.find(_first_player)
@@ -297,6 +303,7 @@ func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
     if cells.is_empty() or not Footprints.valid_positions(layout, cells) or not Footprints.connected(layout.terrain, cells):
         return false
     footprint_cells = cells
+    actions.reset()
     scenario_id = selected_scenario
     _scenario = rules
     map_size = _scenario.MAP_SIZE
@@ -1797,7 +1804,7 @@ func _legal_step(army: Dictionary, to: Vector2i) -> int:
     var cost := Movement.army_step_cost(terrain, army.tile, to, army, _wall_access)
     return cost if cost <= Movement.army_remaining(army) else 0
 
-func _known_access() -> Dictionary:
+func _known_access(selected := selected_army(player)) -> Dictionary:
     var access := {}
     var landmarks := scouted_landmarks(player)
     for tile: Vector2i in landmarks:
@@ -1830,7 +1837,6 @@ func _known_access() -> Dictionary:
         for army: Dictionary in factions[faction_id].armies.values():
             if tile_visibility(player, army.tile) == Visibility.VISIBLE:
                 access[army.tile] = TileAccess.BLOCKED
-    var selected := selected_army(player)
     for friendly: Dictionary in factions[player].armies.values():
         if friendly != selected:
             access[friendly.tile] = TileAccess.BLOCKED
