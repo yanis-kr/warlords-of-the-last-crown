@@ -36,6 +36,9 @@ static func _pursue_crown(game: GameState) -> Array[int]:
     if progress.relics != progress.total_relics:
         return committed
     for _action in range(24):
+        # An interception can kill the carrier or a donor during the previous action.
+        if game.campaign_outcome != GameState.CampaignOutcome.ONGOING or game.victory_progress(faction_id).relics != progress.total_relics:
+            return committed
         var carrier := _crown_carrier(game)
         game.select_army(faction_id, carrier.army_id)
         if carrier.relics.size() == progress.total_relics:

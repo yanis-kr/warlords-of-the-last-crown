@@ -117,6 +117,7 @@ var troop_button: Button
 var troop_panel: TroopPanel
 var split_panel: ArmySplitPanel
 var battle_report: BattleReport
+var pending_interceptions: Array = []
 var recruitment_panel: RecruitmentPanel
 var construction_panel: ConstructionPanel
 var tavern_panel: TavernPanel
@@ -128,6 +129,8 @@ var formation := Formation.NONE
 var formation_cancel: Button
 var split_hero_id: int
 var split_troops: Dictionary
+var encounter_ids: Array[Vector2i] = []
+var encounter_step := TerrainBoard.NO_FOCUS
 var attack_tile := Vector2i(-1, -1)
 
 func _ready() -> void:
@@ -604,7 +607,9 @@ func _close_reward(hint := "") -> void:
 
 func _after_movement(hint: String) -> void:
     _refresh(hint)
-    _open_chest()
+    pending_interceptions = state.last_interceptions.duplicate()
+    if not _play_interception():
+        _open_chest()
 
 func _add_handoff(layout: VBoxContainer) -> void:
     handoff = CenterContainer.new()
@@ -830,7 +835,7 @@ func _finish_formation(tile: Vector2i) -> void:
     if succeeded:
         formation = Formation.NONE
         split_troops.clear()
-        _refresh("Armies merged." if merged else "Army split.")
+        _after_movement("Armies merged." if merged else "Army split.")
     else:
         _refresh("Cannot merge here." if merged else "Cannot split here.")
 
@@ -1164,12 +1169,26 @@ func _resume_campaign(startup: bool) -> void:
         board_and_controls.show()
         _refresh("Campaign resumed.")
 
+func _play_interception() -> bool:
+    if pending_interceptions.is_empty():
+        return false
+    var result: Dictionary = pending_interceptions.pop_front()
+    board_and_controls.hide()
+    battle_report.open(result, state.faction_label(state.player), result.neutral_name)
+    _refresh_tutorial()
+    return true
+
 func _close_battle_report() -> void:
+    if _play_interception():
+        return
     if tutorial and state.hamlets[Tutorial.Map.HAMLET].owner == 1:
         tutorial.siege_reviewed = true
     board_and_controls.show()
     _refresh_tutorial()
     _show_finished_campaign()
+    if not state.last_interceptions.is_empty() and not state.is_wall(state.last_interceptions.back().trigger_tile) \
+            and state.selected_army(state.player).get("tile") == state.last_interceptions.back().trigger_tile:
+        _open_chest()
 
 func _show_finished_campaign() -> void:
     if handoff.visible or battle_report.visible or state.campaign_outcome == GameState.CampaignOutcome.ONGOING:
@@ -1308,6 +1327,7 @@ func _on_tile_pressed(tile: Vector2i) -> void:
             tile = gate
     var army: Dictionary = state.selected_army(state.player)
     attack_tile = Vector2i(-1, -1)
+    encounter_step = TerrainBoard.NO_FOCUS
     var army_id: int = state.army_id_at(state.player, tile)
     if army_id != 0:
         map_focus_tile = TerrainBoard.NO_FOCUS
@@ -1326,6 +1346,13 @@ func _on_tile_pressed(tile: Vector2i) -> void:
             return
         if tutorial and board.reachable.has(tile):
             preview_destination = Vector2i(-1, -1)
+            var danger: Array = state.known_interceptors(state.player, tile)
+            if not danger.is_empty() and state.direction_cost(state.player, tile - army.tile) > 0:
+                encounter_step = tile
+                encounter_ids.assign(danger)
+                attack_tile = danger.front()
+                _refresh()
+                return
             var moved: bool = state.move_hero(state.player, tile)
             _after_movement(_movement_result(army.tile != tile, moved))
         elif tile == preview_destination and not board.preview.is_empty():
@@ -1372,6 +1399,7 @@ func _step_direction(direction: Vector2i) -> void:
     if state.move_direction(state.player, direction):
         preview_destination = Vector2i(-1, -1)
         attack_tile = Vector2i(-1, -1)
+        encounter_step = TerrainBoard.NO_FOCUS
         _after_movement(_movement_result())
 
 func _follow_preview() -> void:
@@ -1389,10 +1417,25 @@ func _join_neutrals() -> void:
     if handoff.visible or not state.accept_neutral_offer(state.player, attack_tile):
         return
     _clear_selection()
-    _refresh("Neutral troops joined your army.")
+    _after_movement("Neutral troops joined your army.")
 
 func _attack_army() -> void:
     if handoff.visible:
+        return
+    if encounter_step != TerrainBoard.NO_FOCUS:
+        var army: Dictionary = state.selected_army(state.player)
+        var destination := encounter_step
+        var danger: Array = state.known_interceptors(state.player, destination)
+        var confirmed := danger == encounter_ids and danger.has(attack_tile)
+        if confirmed and attack_tile != danger.back():
+            attack_tile = danger[danger.find(attack_tile) + 1]
+            _refresh()
+            return
+        _clear_selection()
+        if confirmed and not army.is_empty() and state.move_direction(state.player, destination - army.tile):
+            _after_movement(_movement_result())
+        else:
+            _refresh()
         return
     var result: Dictionary
     if state.can_attack_settlement(state.player, attack_tile):
@@ -1418,12 +1461,17 @@ func _attack_army() -> void:
                 _refresh("Defeat · %d rounds" % result.rounds.size())
             Outcome.MUTUAL_ELIMINATION:
                 _refresh("Both armies defeated.")
-    if not result.rounds.is_empty():
+    pending_interceptions = result.get("interceptions", []).duplicate()
+    if result.rounds.is_empty():
+        _play_interception()
+    else:
         board_and_controls.hide()
         battle_report.open(result, state.faction_label(state.player),
             result.get("neutral_name", state.faction_label(result.defender_faction)))
 
 func _clear_selection() -> void:
+    encounter_ids.clear()
+    encounter_step = TerrainBoard.NO_FOCUS
     map_focus_tile = TerrainBoard.NO_FOCUS
     inspecting_settlement = false
     board.selected = false
@@ -1436,6 +1484,8 @@ func _clear_selection() -> void:
 
 func _movement_result(blocked := false, moved := true) -> String:
     var army: Dictionary = state.selected_army(state.player)
+    if army.is_empty():
+        return ""
     if moved and army.tile == state.known_forge_tile(state.player):
         return ""
     if blocked:
@@ -1531,6 +1581,12 @@ func _refresh(hint: String = "") -> void:
     follow_button.visible = not board.preview.is_empty()
     var siege: bool = state.can_attack_settlement(state.player, attack_tile)
     var neutral: bool = state.can_attack_neutral(state.player, attack_tile)
+    if ordinary_move and encounter_step != TerrainBoard.NO_FOCUS and not army.is_empty():
+        var step_cost: int = state.direction_cost(state.player, encounter_step - army.tile)
+        neutral = step_cost > 0 and state.known_interceptors(state.player, encounter_step) == encounter_ids \
+            and encounter_ids.has(attack_tile)
+        if neutral:
+            movement_label.text = tr("Cost %s MP") % (step_cost / float(Movement.UNITS_PER_POINT))
     attack_button.visible = ordinary_move and (siege or neutral or state.can_attack_army(state.player, attack_tile))
     var offer: Dictionary = state.neutral_offer(state.player, attack_tile) if ordinary_move else {}
     join_button.visible = not offer.is_empty()
