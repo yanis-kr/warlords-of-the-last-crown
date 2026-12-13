@@ -1330,11 +1330,16 @@ func _on_tile_pressed(tile: Vector2i) -> void:
             preview_destination = tile
             _refresh("No known route to that tile.")
     elif not tutorial:
-        var settlement_hint := _scouted_settlement_hint(tile)
+        # A discovered wall may select its gate only when both cells are known.
+        # Otherwise the gate's location would leak through the camera and HUD.
+        var gate: Vector2i = state.footprint_cells.get(tile, tile)
+        if state.tile_visibility(state.player, tile) == GameState.Visibility.UNEXPLORED:
+            return
+        var settlement_hint := _scouted_settlement_hint(gate)
         if not settlement_hint.is_empty():
-            map_focus_tile = tile
+            map_focus_tile = gate
             inspecting_settlement = true
-            board.focus_region(tile, true)
+            board.focus_region(gate, true)
             _refresh()
 
 func _scouted_settlement_hint(tile: Vector2i) -> String:

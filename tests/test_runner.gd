@@ -4446,6 +4446,25 @@ func _test_map_settlement_focus() -> void:
         and hint.get_line_count() == hint.get_visible_line_count()
         and hint.get_viewport_rect().encloses(hint.get_global_rect()),
         "a long remembered ownership label wraps fully inside the mobile landscape HUD")
+    instance._clear_selection()
+    instance._show_full_map()
+    var wall := Vector2i(-1, -1)
+    for cell_tile: Vector2i in game.footprint_cells:
+        if game.footprint_cells[cell_tile] == home and cell_tile != home:
+            wall = cell_tile
+            break
+    check(wall != Vector2i(-1, -1), "the capital has a non-gate footprint cell")
+    game._visible[1][wall] = true
+    game._explored[1][wall] = true
+    game._visible[1].erase(home)
+    game._explored[1].erase(home)
+    instance._on_tile_pressed(wall)
+    check(not board.is_centered(), "a known wall does not expose an unknown gate")
+    game._explored[1][home] = true
+    var gate_snapshot: Dictionary = game.snapshot()
+    instance._on_tile_pressed(wall)
+    check(board.focus_tile == home and instance.move_hint.text.contains("last seen")
+        and game.snapshot() == gate_snapshot, "a known wall selects its known gate without changing the campaign")
     instance.free()
     root.size = previous_size
 
