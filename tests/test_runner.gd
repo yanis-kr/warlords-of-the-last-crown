@@ -28,6 +28,7 @@ func _initialize() -> void:
     call_deferred("_run_tests")
 
 func _run_tests() -> void:
+    preload("res://tests/movement_plan_acceptance.gd").run(check)
     preload("res://tests/guardian_acceptance.gd").run(check)
     preload("res://tests/action_queue_acceptance.gd").run(check)
     preload("res://tests/footprint_acceptance.gd").run(check)
@@ -361,6 +362,8 @@ func _test_movement_turns(first: int) -> void:
 
 func _test_visibility_and_routes() -> void:
     var game = GameState.new()
+    # Keep the road budget fixture independent from the new guardian at its endpoint.
+    game.locations.erase(Vector2i(14, 5))
     var hero: Dictionary = game.selected_army(1)
     var road := Vector2i.RIGHT
     check(game.tile_visibility(1, Vector2i(1, 1)) == Visibility.VISIBLE

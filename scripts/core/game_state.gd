@@ -18,6 +18,7 @@ const SCENARIOS := {
     STANDARD: StandardScenario, LARGE: LargeScenario, TUTORIAL: TutorialScenario,
 }
 const Guardians = preload("res://scripts/core/guardians.gd")
+const MovementPlan = preload("res://scripts/core/movement_plan.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const ActionQueue = preload("res://scripts/core/action_queue.gd")
 const CombatPrediction = preload("res://scripts/core/combat_prediction.gd")
@@ -1614,14 +1615,26 @@ func claim_chest(acting_player: int, reward: ChestReward, hero_id: int = 0) -> b
     locations.erase(army.tile)
     return true
 
-func reachable_tiles(acting_player: int) -> Dictionary:
+func _movement_plan(acting_player: int) -> MovementPlan:
     if not _can_act(acting_player):
-        return {}
+        return null
     var army := selected_army(player)
     if army.is_empty():
+        return null
+    var landmarks := scouted_landmarks(player)
+    return MovementPlan.new(_known_terrain(player), _known_access(army, landmarks), landmarks, army, day, _selected_armies[player])
+
+func movement_range(acting_player: int) -> Dictionary:
+    var plan := _movement_plan(acting_player)
+    return {} if plan == null else plan.costs()
+
+func reachable_tiles(acting_player: int) -> Dictionary:
+    var area := movement_range(acting_player)
+    if area.is_empty():
         return {}
-    return Movement.reachable(_known_terrain(player), army.tile, movement_left(player),
-        _known_access(), Movement.can_fly(army.troops), Movement.terrain_relief(army.heroes))
+    var tiles: Dictionary = area.safe
+    tiles.merge(area.danger)
+    return tiles
 
 func move_hero(acting_player: int, destination: Vector2i) -> bool:
     var costs := reachable_tiles(acting_player)
@@ -1648,56 +1661,80 @@ func move_direction(acting_player: int, direction: Vector2i) -> bool:
     return true
 
 func preview_route(acting_player: int, destination: Vector2i) -> Dictionary:
-    if not _can_act(acting_player):
+    if not _can_act(acting_player) or tile_visibility(player, destination) == Visibility.UNEXPLORED:
         return {}
-    var army := selected_army(player)
-    if army.is_empty():
-        return {}
-    var known := _known_terrain(player)
-    var flies := Movement.can_fly(army.troops)
-    var relief := Movement.terrain_relief(army.heroes)
-    var access := _known_access()
-    var path := Movement.route(known, army.tile, destination, access, flies, relief)
-    if path.is_empty():
-        return {}
-    var stops: Array[Dictionary] = []
-    var previous: Vector2i = army.tile
-    var remaining := movement_left(player)
-    var travel_day := day
-    var rest := previous
-    var cost := 0
-    for tile in path:
-        cost += Movement.step_cost(known, previous, tile, flies, relief, access)
-        previous = tile
-        if is_wall(tile):
-            continue
-        # The entire crossing, including landing, must fit in one turn.
-        if cost > Movement.army_allowance(army):
-            return {}
-        if cost > remaining:
-            stops.append({"tile": rest, "day": travel_day})
-            travel_day += 1
-            remaining = Movement.army_allowance(army)
-        remaining -= cost
-        rest = tile
-        cost = 0
-    stops.append({"tile": destination, "day": travel_day})
-    return {"path": path, "stops": stops}
+    var plan := _movement_plan(acting_player)
+    return {} if plan == null else plan.route(destination)
+
+func inspect_destination(acting_player: int, destination: Vector2i) -> Dictionary:
+    var plan := _movement_plan(acting_player)
+    if plan == null or not plan.terrain.has(destination):
+        return {"status": "unreachable", "reason": "No known route."}
+    if plan.access.get(destination) == TileAccess.BLOCKED:
+        var offer := not neutral_offer(player, destination).is_empty()
+        var hostile: bool = not offer and (scouted_landmarks(player).get(destination, {}).get("hostile", false) \
+            or _known_opponent(destination))
+        if hostile:
+            return {"status": "encounter", "reason": "Confirm an attack on this target."}
+        return {"status": "occupied", "reason": "The destination is occupied."}
+    var route := plan.route(destination)
+    if route.is_empty():
+        return {"status": "unreachable", "reason": "No legal route."}
+    if not route.encounters.is_empty():
+        return {"status": "encounter", "reason": "Confirm entry into a guardian zone.", "route": route}
+    if route.stops.size() > 1:
+        return {"status": "insufficient", "reason": "More movement is needed to arrive.", "route": route}
+    return {"status": "valid", "reason": "", "route": route}
+
+func _known_opponent(tile: Vector2i) -> bool:
+    if tile_visibility(player, tile) == Visibility.VISIBLE and _army_faction_at(tile, player) != 0:
+        return true
+    var settlement := settlement_at(tile)
+    return not settlement.is_empty() and scouted_settlement_owner(player, settlement) != player
+
+# Player-facing adapter. Recompute on commit, reject stale or missing consent
+# without spending any movement. Low-level follow_route is an explicit order.
+func commit_route(acting_player: int, destination: Vector2i, accepted := {}) -> Dictionary:
+    var preview := preview_route(acting_player, destination)
+    if not accepted.is_empty() and accepted != preview:
+        return {"status": "stale", "reason": "Review the updated route.", "route": preview}
+    if preview.is_empty():
+        return inspect_destination(acting_player, destination)
+    if preview.today == 0:
+        return {"status": "insufficient", "reason": "No affordable step.", "route": preview}
+    if not preview.encounters.is_empty() and accepted.is_empty():
+        return {"status": "encounter", "reason": "Confirm entry into a guardian zone.", "route": preview}
+    var end := _walk_route(preview)
+    var status := "arrived"
+    if not last_interceptions.is_empty():
+        status = "intercepted"
+    elif end != preview.stops.front().tile or (not preview.encounters.is_empty() and preview.today == preview.path.size()):
+        status = "blocked"
+    elif end != destination:
+        status = "day_stop"
+    return {"status": status, "tile": end, "reports": last_interceptions}
 
 func follow_route(acting_player: int, destination: Vector2i) -> Vector2i:
-    if not _can_act(acting_player):
+    if not _can_act(acting_player) or selected_army(player).is_empty():
         return Vector2i(-1, -1)
+    return _walk_route(preview_route(acting_player, destination))
+
+func _walk_route(preview: Dictionary) -> Vector2i:
     var army := selected_army(player)
-    if army.is_empty():
-        return Vector2i(-1, -1)
     last_interceptions = []
-    var preview := preview_route(acting_player, destination)
-    if preview.is_empty() or preview.stops[0].tile == army.tile:
+    if preview.is_empty() or preview.today == 0:
         return army.tile
     # Keep the army on its last legal tile throughout transit. This reserves
     # the fallback and avoids retriggering arrival if the landing is blocked.
     var from: Vector2i = army.tile
-    for tile: Vector2i in preview.path:
+    for index in preview.today:
+        var tile: Vector2i = preview.path[index]
+        # A newly scouted danger on a later step needs a new order. Detection
+        # on the step itself remains mandatory, including transit over walls.
+        if index > 0:
+            var expected: Array = preview.encounters if index == preview.path.size() - 1 else []
+            if known_interceptors(player, tile) != expected:
+                break
         var cost := Movement.army_step_cost(terrain, from, tile, army, _wall_access)
         if cost == 0 or cost > movement_left(player):
             break
@@ -1708,19 +1745,18 @@ func follow_route(acting_player: int, destination: Vector2i) -> Vector2i:
             from = tile
             _update_scouting(player, tile)
             if _arrival(tile):
-                _update_scouting(player)
                 break
             continue
         if _is_hostile_settlement(player, tile) or _army_faction_at(tile) != 0 \
                 or locations.get(tile, {}).get("guarded", false):
-            if from != army.tile:
-                _update_scouting(player)
             break
         var stop := _is_location_stop(player, tile)
         _take_step(tile, cost)
         from = tile
-        if not last_interceptions.is_empty() or tile == preview.stops[0].tile or stop or campaign_outcome != CampaignOutcome.ONGOING:
+        if not last_interceptions.is_empty() or stop or campaign_outcome != CampaignOutcome.ONGOING:
             break
+    if from != army.tile:
+        _update_scouting(player)
     return army.tile
 
 func tile_visibility(faction_id: int, tile: Vector2i) -> int:
@@ -1871,9 +1907,8 @@ func _legal_step(army: Dictionary, to: Vector2i) -> int:
     var cost := Movement.army_step_cost(terrain, army.tile, to, army, _wall_access)
     return cost if cost <= Movement.army_remaining(army) else 0
 
-func _known_access(selected := selected_army(player)) -> Dictionary:
+func _known_access(selected := selected_army(player), landmarks := scouted_landmarks(player)) -> Dictionary:
     var access := {}
-    var landmarks := scouted_landmarks(player)
     for tile: Vector2i in landmarks:
         if landmarks[tile].guarded:
             access[tile] = TileAccess.BLOCKED
