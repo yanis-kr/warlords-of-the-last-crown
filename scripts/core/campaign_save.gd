@@ -15,9 +15,11 @@ const HEADER_BYTES := 8 + HASH_BYTES
 const MAX_BYTES := 2 * 1024 * 1024
 
 static func write(state: GameState, awaiting_handoff: bool, path := PATH) -> Error:
-    if not GameState.Footprints.valid_positions(state.snapshot(), state.footprint_cells):
+    var campaign := state.snapshot()
+    var cells := GameState.Footprints.build(campaign, state.scenario_id, state.map_size)
+    if cells.is_empty() or not GameState.Footprints.valid_positions(campaign, cells):
         return ERR_INVALID_DATA
-    var payload := var_to_bytes({"campaign": state.snapshot(), "awaiting_handoff": awaiting_handoff})
+    var payload := var_to_bytes({"campaign": campaign, "awaiting_handoff": awaiting_handoff})
     if payload.size() > MAX_BYTES - HEADER_BYTES:
         return ERR_OUT_OF_MEMORY
     var temporary := path + ".tmp"

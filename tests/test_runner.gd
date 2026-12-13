@@ -28,6 +28,7 @@ func _initialize() -> void:
     call_deferred("_run_tests")
 
 func _run_tests() -> void:
+    preload("res://tests/footprint_acceptance.gd").run(check)
     preload("res://tests/prediction_acceptance.gd").run(check)
     preload("res://tests/tutorial_acceptance.gd").run(check)
     _test_turn_order(1)
@@ -3187,6 +3188,7 @@ func _test_computer_opponent() -> void:
     var site := Vector2i(5, 4)
     game.hamlets[site] = GameState.Scenario.Settlement.create(site, "Orc", 0, {"spearmen": 20})
     game.hamlets[site].name = "Bridge Hamlet"
+    game.footprint_cells = GameState.Footprints.build(game.snapshot(), game.scenario_id, game.map_size)
     var legacy_opponent := GameState.new()
     check(legacy_opponent.restore_snapshot(game.snapshot()), "computer controller is included in the campaign snapshot")
     check(ComputerOpponent.play_turn(game) and game.player == 2 and game.day == 1

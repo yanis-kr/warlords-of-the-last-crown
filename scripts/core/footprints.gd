@@ -30,6 +30,8 @@ static func _offsets(scenario: String, gate: Vector2i, homes: Array, size: Vecto
             return castle(-forward, vertical)
         if gate == home + Vector2i(4 * forward, 0):
             return castle(forward, vertical)
+    if scenario == "standard":
+        return castle(1 if gate.x < size.x / 2 else -1, -vertical)
     return castle(1 if north or scenario == "large" else -1, -vertical)
 
 # The anchor is the settlement's stable key, independent of its owner and name.
@@ -92,3 +94,12 @@ static func valid_positions(layout: Dictionary, cells: Dictionary) -> bool:
                 return false
             occupied[tile] = true
     return true
+
+# Retain a ground bypass when procedural water or mountains pinch a road
+# against a plot. Never lower road costs or use the interior as a through road.
+static func clear_perimeter(terrain: Dictionary, cells: Dictionary) -> void:
+    for cell: Vector2i in cells:
+        for direction in Movement.DIRECTIONS:
+            var tile: Vector2i = cell + direction
+            if terrain.has(tile) and not cells.has(tile) and not Movement.is_ground_passable(terrain, tile):
+                terrain[tile] = Movement.Terrain.GRASSLAND

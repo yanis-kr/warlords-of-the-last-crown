@@ -27,6 +27,10 @@ static func create_map(seed: int) -> Dictionary:
         var facing := -1 if gate == home else 1
         for offset in Footprints.castle(facing, 1 if gate == second else -1):
             reserved[gate + offset] = true
+    var cells := reserved.duplicate()
+    for cell in reserved:
+        cells[_opposite(cell)] = true
+    Footprints.clear_perimeter(terrain, cells)
     var sites := _site_candidates(terrain, home, reserved)
     sites.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y if a.y != b.y else a.x < b.x)
     _shuffle(sites, rng)
@@ -97,7 +101,7 @@ static func _site_candidates(terrain: Dictionary, home: Vector2i, reserved: Dict
             candidates.append(tile)
         for step in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
             var neighbor: Vector2i = tile + step
-            if neighbor.y < 19 and not visited.has(neighbor) and Movement.is_ground_passable(terrain, neighbor):
+            if neighbor.y < 19 and not reserved.has(neighbor) and not visited.has(neighbor) and Movement.is_ground_passable(terrain, neighbor):
                 visited[neighbor] = true
                 queue.append(neighbor)
     return candidates

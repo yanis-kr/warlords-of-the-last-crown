@@ -21,7 +21,7 @@ const REGION_NAMES := ["Northwest", "Northeast", "Southeast", "Southwest"]
 const HOME := Vector2i(8, 8)
 const EARLY_HAMLET := Vector2i(12, 8)
 const HAMLETS := [EARLY_HAMLET, Vector2i(8, 17), Vector2i(20, 12)]
-const LESSER_SITES := [Vector2i(5, 8), Vector2i(12, 14), Vector2i(18, 5), Vector2i(21, 19), Vector2i(26, 15)]
+const LESSER_SITES := [Vector2i(9, 11), Vector2i(12, 14), Vector2i(18, 5), Vector2i(21, 19), Vector2i(26, 15)]
 const LESSER_ARTIFACTS := [Artifacts.IRON_HELM, "steel_blade", "guard_shield", "marching_boots",
     "scout_amulet", "merchant_ring"]
 const RELIC_SITE := Vector2i(27, 24)
@@ -68,7 +68,7 @@ static func _region_terrain(rng: RandomNumberGenerator) -> Dictionary:
         Vector2i(REGION_SPAN - 1, HOME.y), Vector2i(HOME.x, REGION_SPAN - 1),
         RELIC_SITE, FRAGMENT_SITE, RECRUITMENT_SITE, IMPROVEMENT, NEUTRAL_ARMY, DRAGON_LAIR, BURIAL_CANDIDATE,
     ]
-    return RegionalTerrain.create(Vector2i(REGION_SPAN, REGION_SPAN), rng, HOME, sites)
+    return RegionalTerrain.create(Vector2i(REGION_SPAN, REGION_SPAN), rng, HOME, sites, HAMLETS)
 
 static func _place_hamlets(hamlets: Dictionary, region: Vector2i, region_index: int) -> void:
     var names := ["Ford", "Market", "Watch"]
