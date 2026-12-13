@@ -318,6 +318,10 @@ static func _threatens_settlement(game: GameState, tile: Vector2i) -> bool:
 static func _movement_destination(game: GameState, army: Dictionary, visited: Dictionary,
         seek_forge := false) -> Vector2i:
     var destinations := game.reachable_tiles(game.player)
+    if seek_forge and not destinations.is_empty():
+        var frontier := _frontier_target(game, army, visited, destinations)
+        if frontier != NO_TARGET:
+            return frontier
     var goals: Array[Dictionary] = []
     # The map exposes a bag marker, never its contents. Use only legal stops in sight.
     if not seek_forge:
@@ -351,6 +355,36 @@ static func _movement_destination(game: GameState, army: Dictionary, visited: Di
             best = tile
     return best
 
+# Re-observing explored ground can outscore genuine exploration indefinitely.
+# First maximize new sight this turn. Otherwise advance on a least-cost known
+# route to the nearest tile that reveals new ground, even several days away.
+static func _frontier_target(game: GameState, army: Dictionary, visited: Dictionary, today: Dictionary) -> Vector2i:
+    var radius := GameState.Heroes.highest(army.heroes, "scouting")
+    var best := NO_TARGET
+    var gain := 0
+    for tile: Vector2i in today:
+        if visited.has(tile):
+            continue
+        var score := _scouting_value(game, tile, radius, true)
+        if score > gain or (score == gain and score > 0 and tile < best):
+            gain = score
+            best = tile
+    if best != NO_TARGET:
+        return best
+    var known := game._known_terrain(game.player)
+    if known.size() == game.map_size.x * game.map_size.y:
+        return NO_TARGET
+    var costs := Movement.reachable(known, army.tile, known.size() * Movement.MAX_STEP_COST,
+        game._known_access(), Movement.can_fly(army.troops), Movement.terrain_relief(army.heroes))
+    var cheapest := 2147483647
+    for tile: Vector2i in costs:
+        if visited.has(tile) or costs[tile] > cheapest or (costs[tile] == cheapest and tile >= best):
+            continue
+        if _scouting_value(game, tile, radius, true) > 0:
+            best = tile
+            cheapest = costs[tile]
+    return best
+
 static func _scouted_goals(game: GameState) -> Array[Dictionary]:
     var goals: Array[Dictionary] = []
     var faction_id := game.player
@@ -380,12 +414,12 @@ static func _scouted_goals(game: GameState) -> Array[Dictionary]:
                 goals.append({"tile": tile, "priority": 8})
     return goals
 
-static func _scouting_value(game: GameState, tile: Vector2i, radius: int) -> int:
+static func _scouting_value(game: GameState, tile: Vector2i, radius: int, new_only := false) -> int:
     var gain := 0
     for y in range(maxi(0, tile.y - radius), mini(game.map_size.y, tile.y + radius + 1)):
         for x in range(maxi(0, tile.x - radius), mini(game.map_size.x, tile.x + radius + 1)):
             var visibility := game.tile_visibility(game.player, Vector2i(x, y))
-            gain += 2 if visibility == Visibility.UNEXPLORED else int(visibility == Visibility.EXPLORED)
+            gain += 2 if visibility == Visibility.UNEXPLORED else int(not new_only and visibility == Visibility.EXPLORED)
     return gain
 
 static func _range(a: Vector2i, b: Vector2i) -> int:

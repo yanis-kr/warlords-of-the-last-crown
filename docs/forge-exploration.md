@@ -1,0 +1,13 @@
+# Unknown Forge exploration
+
+When one computer hero holds the complete Crown and the Forge remains unknown, the carrier first maximizes newly scouted cells on legal destinations this turn. If none reveal new ground, it targets the least expensive known route to a scouting position beyond today's range. Stable coordinate order breaks ties. With no accessible frontier it can still revisit explored terrain, since the Forge can appear after the first visit. It learns the location only through existing knowledge and still needs the explicit forge command.
+
+The regression in tests/forge_frontier_acceptance.gd uses two otherwise identical maps with different undiscovered Forge coordinates. Run the usual headless suite. To repeat the selected Large cases from #213 under Godot 4.7.2 use the commands below sequentially from the repository root.
+
+```sh
+godot --headless --script res://tests/forge_replay.gd -- 9201
+godot --headless --script res://tests/forge_replay.gd -- 9202
+godot --headless --script res://tests/forge_replay.gd -- 9205
+```
+
+The original seat order is Blue, Orange, Purple, Green, Rose, Yellow with alternating Human and Orc civilizations. Seat 1 starts human and switches to Normal immediately after initialization for simulation only. The Hard seat is 3 for 9201 and 4 for 9202 and 9205. Every other seat runs Normal. Each run stops at victory or after Day 180. The output reports elapsed milliseconds, individual faction turns, result and checkpoints. Faction rows contain ID, survival, settlements, rival capitals, maximum relics on one hero and Forge knowledge. Checkpoints are sampled at the handoff after the indicated day. These are selected stress cases and cannot estimate general campaign completion or difficulty.
