@@ -9,6 +9,8 @@ const Visibility = GameState.Visibility
 const Landmark = GameState.Landmark
 const Terrain = Movement.Terrain
 const TERRAIN_ATLAS = preload("res://assets/terrain/illustrated-v3.png")
+const FOREST_SCENERY = preload("res://assets/terrain/evergreens-v2.png")
+const MOUNTAIN_SCENERY = preload("res://assets/terrain/mountain-v1.png")
 const ATLAS_CELL := 128
 const SOFT_TERRAIN := [Terrain.GRASSLAND, Terrain.FOREST, Terrain.HILLS, Terrain.SWAMP, Terrain.SNOW]
 const TERRAIN_BLEND_WIDTH := 0.26
@@ -23,6 +25,7 @@ const REWARD_CELLS := [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]
 const MARKER_ATLAS = preload("res://assets/map-markers/extra-small.webp")
 const VILLAGE_SPRITE = preload("res://assets/map-markers/village.png")
 const CASTLE_SPRITE = preload("res://assets/map-markers/castle-v2.png")
+const HUMAN_HERO_SPRITE = preload("res://assets/map-markers/human-hero-v1.png")
 const MARKER_REGIONS := [
     Rect2(0, 0, 64, 64), Rect2(64, 0, 64, 64),
     Rect2(0, 64, 64, 64), Rect2(64, 64, 64, 64),
@@ -254,6 +257,7 @@ func _draw() -> void:
 
 func _draw_terrain(tile: Vector2i, cell: Rect2, visibility: int) -> void:
     var kind: int = state.terrain[tile]
+    var decorated := kind == Terrain.FOREST and posmod(tile.x * 31 + tile.y * 17, 7) < 3
     if kind != Terrain.ROAD:
         _draw_ground(cell, kind)
         if cell.size.x >= MIN_BLEND_CELL and kind in SOFT_TERRAIN:
@@ -268,6 +272,15 @@ func _draw_terrain(tile: Vector2i, cell: Rect2, visibility: int) -> void:
             _draw_road(tile, cell)
         else:
             _draw_bridge(cell, bridge_axis)
+    # Decoration is derived only from this already-known terrain cell. It does
+    # not inspect neighboring hidden tiles or participate in hit testing.
+    if kind == Terrain.MOUNTAINS:
+        draw_rect(cell, Color(0.37, 0.40, 0.43, 0.4))
+    if decorated:
+        draw_rect(cell, Color(0.53, 0.68, 0.30, 0.35))
+        draw_texture_rect(FOREST_SCENERY, cell, false)
+    if kind == Terrain.MOUNTAINS and posmod(tile.x * 73 + tile.y * 151 + tile.x * tile.y * 31, 13) < 3:
+        draw_texture_rect(MOUNTAIN_SCENERY, cell, false)
     if visibility == Visibility.EXPLORED:
         draw_rect(cell, Color(0.04, 0.07, 0.11, 0.45))
 
@@ -486,11 +499,17 @@ func _draw_faction(faction: Dictionary, color: Color, origin: Vector2, cell_size
             badge += Vector2(-0.18, 0.18) * cell_size
             radius = cell_size * 0.26
         draw_circle(badge, radius, Color("25313b"), true, -1, true)
+        if _show_human_hero_art(faction, army):
+            var art_radius := radius * 1.25
+            draw_texture_rect(HUMAN_HERO_SPRITE, Rect2(badge - Vector2.ONE * art_radius, Vector2.ONE * art_radius * 2.0), false)
+        else:
+            _draw_marker(Marker.ARMY, badge, radius * 2.0)
         draw_arc(badge, radius, 0, TAU, 24, color, 1.5, true)
-        _draw_marker(Marker.ARMY, badge, radius * 2.0)
         if selected and army == active:
             draw_arc(marker, cell_size * 0.42, 0, TAU, 24, Color("fff4c2"), 2.0, true)
         if faction == state.factions[state.player] and army.heroes.any(func(hero: Dictionary) -> bool:
                 return not hero.get("level_options", []).is_empty()):
             _draw_notice(marker + Vector2(0.35, -0.35) * cell_size, cell_size)
 
+func _show_human_hero_art(faction: Dictionary, army: Dictionary) -> bool:
+    return faction == state.factions[state.player] and faction.civilization == "Human" and not army.heroes.is_empty()

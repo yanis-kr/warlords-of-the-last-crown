@@ -102,7 +102,9 @@ func _run_tests() -> void:
     _test_tavern_recruitment()
     _test_tavern_fallen_roster()
     await _test_main_scene()
+    await _test_map_settlement_focus()
     await _test_portrait_route_confirmation()
+    _test_hero_marker_privacy()
     await _test_map_camera()
     _test_terrain_edge_knowledge()
     await _test_tutorial_menu()
@@ -4277,6 +4279,26 @@ func _test_tavern_scene() -> void:
         "a recruit joining a visiting army adds a hero without generating troops")
     instance.free()
 
+func _test_hero_marker_privacy() -> void:
+    var board := preload("res://scripts/ui/terrain_board.gd").new()
+    var game := GameState.new()
+    board.state = game
+    var human: Dictionary = game.factions[1]
+    var enemy: Dictionary = game.factions[2]
+    var army: Dictionary = game.selected_army(1)
+    check(board._show_human_hero_art(human, army), "own Human hero uses the illustrated marker")
+    var saved_civilization: String = enemy.civilization
+    enemy.civilization = "Human"
+    check(not board._show_human_hero_art(enemy, army), "enemy hero composition does not change the illustrated marker")
+    enemy.civilization = saved_civilization
+    var saved_heroes: Array = army.heroes
+    army.heroes = []
+    check(not board._show_human_hero_art(human, army), "hero-less armies retain the generic marker")
+    army.heroes = saved_heroes
+    human.civilization = "Orc"
+    check(not board._show_human_hero_art(human, army), "other civilizations retain the generic marker")
+    board.free()
+
 func _test_map_camera() -> void:
     var instance = _new_main_scene()
     _mount_campaign_fixture(instance)
@@ -4388,6 +4410,86 @@ func _test_terrain_edge_knowledge() -> void:
         "changing an undiscovered neighbor cannot affect a visible terrain edge")
     board.free()
 
+func _test_map_settlement_focus() -> void:
+    var previous_size := root.size
+    root.size = Vector2i(844, 390)
+    var instance = _new_main_scene()
+    var game = instance.state
+    game.reset(1, GameState.SMALL)
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var board = instance.board
+    var home := Vector2i(5, 5)
+    var site := Vector2i(9, 5)
+    _click_tile(board, site)
+    check(game.tile_visibility(1, site) == Visibility.UNEXPLORED and not board.is_centered(),
+        "tapping an undiscovered settlement does not reveal it")
+
+    game.move_direction(1, Vector2i.RIGHT)
+    var visible_snapshot: Dictionary = game.snapshot()
+    _click_tile(board, site)
+    var cell: float = board._cell_size()
+    var center: Vector2 = board._origin(cell) + (Vector2(site) + Vector2(0.5, 0.5)) * cell
+    check(board.focus_tile == site and center.is_equal_approx(board.size / 2.0)
+        and instance.move_hint.text == "Eastford · Neutral" and not board.selected
+        and game.snapshot() == visible_snapshot,
+        "tapping a scouted village centers it and shows its observed owner without moving an army")
+    board._adjust_camera(board.size / 2.0, board.size / 2.0 + Vector2(40, 0))
+    _click_tile(board, site)
+    check(board.focus_tile == site and not board.camera_is_adjusted,
+        "tapping the inspected site again recenters a panned map")
+
+    game.move_direction(1, Vector2i.LEFT)
+    game.hamlets[site].owner = 2
+    instance.full_map_button.pressed.emit()
+    _click_tile(board, site)
+    check(game.tile_visibility(1, site) == Visibility.EXPLORED and board.focus_tile == site
+        and instance.move_hint.text == "Eastford · Neutral (last seen)",
+        "a remembered site shows the last observed owner after an unseen capture")
+
+    _click_tile(board, home)
+    _click_tile(board, home + Vector2i.RIGHT)
+    check(board.selected and board.focus_tile == home and instance.follow_button.visible
+        and game.selected_army(1).tile == home,
+        "switching from a settlement to a friendly army restores route preview")
+
+    instance._clear_selection()
+    game.hamlets[site].name = "Northeast Market"
+    game.factions[2].color = "Purple"
+    game.factions[2].civilization = "Human"
+    game.move_direction(1, Vector2i.RIGHT)
+    game.move_direction(1, Vector2i.LEFT)
+    instance._refresh()
+    _click_tile(board, site)
+    await process_frame
+    var hint: Label = instance.move_hint
+    check(hint.text == "Northeast Market · Purple Human (last seen)" and hint.get_line_count() > 1
+        and hint.get_line_count() == hint.get_visible_line_count()
+        and hint.get_viewport_rect().encloses(hint.get_global_rect()),
+        "a long remembered ownership label wraps fully inside the mobile landscape HUD")
+    instance._clear_selection()
+    instance._show_full_map()
+    var wall := Vector2i(-1, -1)
+    for cell_tile: Vector2i in game.footprint_cells:
+        if game.footprint_cells[cell_tile] == home and cell_tile != home:
+            wall = cell_tile
+            break
+    check(wall != Vector2i(-1, -1), "the capital has a non-gate footprint cell")
+    game._visible[1][wall] = true
+    game._explored[1][wall] = true
+    game._visible[1].erase(home)
+    game._explored[1].erase(home)
+    instance._on_tile_pressed(wall)
+    check(not board.is_centered(), "a known wall does not expose an unknown gate")
+    game._explored[1][home] = true
+    var gate_snapshot: Dictionary = game.snapshot()
+    instance._on_tile_pressed(wall)
+    check(board.focus_tile == home and instance.move_hint.text.contains("last seen")
+        and game.snapshot() == gate_snapshot, "a known wall selects its known gate without changing the campaign")
+    instance.free()
+    root.size = previous_size
+
+
 func _test_portrait_route_confirmation() -> void:
     var previous_size := root.size
     root.size = Vector2i(600, 850)
@@ -4442,14 +4544,14 @@ func _test_legend_screen() -> void:
     var open_legend: Button = menu.find_child("OpenLegend", true, false)
     var panel = instance.legend_panel
     var snapshot: Dictionary = instance.state.snapshot()
-    check(open_legend.is_visible_in_tree() and not panel.is_visible_in_tree(),
-        "the main menu offers the Legend without opening it automatically")
+    check(open_legend.is_visible_in_tree() and not panel.is_visible_in_tree() and instance.menu_backdrop.visible,
+        "the main menu offers the Legend with its illustrated backdrop")
     open_legend.pressed.emit()
     await process_frame
     var lore := FileAccess.get_file_as_string("res://docs/LORE.md").replace("\r\n", "\n")
     var approved := lore.get_slice("## The legend\n", 1).get_slice("\n## ", 0).strip_edges()
     check(panel.is_visible_in_tree() and not instance.reward_panel.is_visible_in_tree()
-        and panel.story.text == approved and not approved.is_empty(),
+        and not instance.menu_backdrop.visible and panel.story.text == approved and not approved.is_empty(),
         "the Legend shows the complete official text with its paragraph breaks")
     var viewport: Rect2 = panel.get_viewport_rect()
     var scale_y := float(root.size.y) / viewport.size.y
@@ -4460,8 +4562,8 @@ func _test_legend_screen() -> void:
     panel.back.pressed.emit()
     check(not panel.is_visible_in_tree() and instance.reward_panel.is_visible_in_tree()
         and is_instance_valid(open_legend) and open_legend.is_visible_in_tree()
-        and instance.state.snapshot() == snapshot,
-        "Back restores the same main menu with the campaign state unchanged")
+        and instance.menu_backdrop.visible and instance.state.snapshot() == snapshot,
+        "Back restores the illustrated main menu with the campaign state unchanged")
     instance.free()
     root.size = previous_size
 
@@ -4484,7 +4586,21 @@ func _test_startup_main_menu() -> void:
         controls_fit = controls_fit and viewport.encloses(button.get_global_rect())             and button.size.y * pixels_per_unit >= 44
     check(controls_fit and instance.game_version.is_visible_in_tree(),
         "main-menu actions and the version fit 844 by 390 with rendered 44-pixel controls")
+    root.size = Vector2i(390, 844)
+    await process_frame
+    instance._resize_main_menu()
+    await process_frame
+    var portrait_viewport := resume.get_viewport_rect()
+    var portrait_scale := float(root.size.x) / portrait_viewport.size.x
+    var portrait_controls_fit := true
+    for button: Button in [menu.get_node("OpenNewGame"), resume, menu.get_node("OpenLegend")]:
+        portrait_controls_fit = portrait_controls_fit and portrait_viewport.encloses(button.get_global_rect()) \
+            and button.size.y * portrait_scale >= 44
+    check(portrait_controls_fit, "portrait main-menu actions fit and have 44-pixel touch targets")
+    root.size = Vector2i(844, 390)
+    await process_frame
     menu.get_node("OpenNewGame").pressed.emit()
+    check(not instance.menu_backdrop.visible, "campaign chooser hides the main-menu artwork")
     var leave: Button = menu.find_child("ReturnToMainMenu", true, false)
     check(leave != null and menu.find_child("StartTutorial", true, false) != null,
         "New Game opens the campaign chooser with Back and Start Tutorial")
@@ -4501,7 +4617,8 @@ func _test_startup_main_menu() -> void:
     check(not valid_resume.disabled, "Continue is enabled for a compatible save")
     valid_resume.pressed.emit()
     check(instance.state.snapshot() == game.snapshot() and instance.board.is_visible_in_tree()
-        and not instance.campaign_introduction.visible, "Continue restores the saved turn without the introduction")
+        and not instance.menu_backdrop.visible and not instance.campaign_introduction.visible,
+        "Continue restores the saved turn without the menu artwork or introduction")
     instance.free()
     DirAccess.remove_absolute(path)
     root.size = previous_size
