@@ -21,6 +21,7 @@ enum RewardMarker { ARTIFACT, IMPROVEMENT, ENCOUNTER, GUARD }
 const REWARD_ATLAS = preload("res://assets/map-markers/landmark-rewards.png")
 const REWARD_CELLS := [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]
 const MARKER_ATLAS = preload("res://assets/map-markers/extra-small.webp")
+const VILLAGE_SPRITE = preload("res://assets/map-markers/village.png")
 const MARKER_REGIONS := [
     Rect2(0, 0, 64, 64), Rect2(64, 0, 64, 64),
     Rect2(0, 64, 64, 64), Rect2(64, 64, 64, 64),
@@ -411,10 +412,14 @@ func _draw_settlement(settlement: Dictionary, origin: Vector2, cell_size: float)
     if owner >= 0:
         owner_color = Color("edca73") if owner == 0 else state.faction_color(owner)
     var outline := owner_color.darkened(0.5) if visibility == Visibility.EXPLORED else owner_color
-    draw_rect(Rect2(center - half_square, half_square * 2.0), Color("25313bc0"))
-    if not state.hamlets.has(settlement.tile):
+    var bounds := Rect2(center - half_square, half_square * 2.0)
+    draw_rect(bounds, Color("25313bc0"))
+    if state.hamlets.has(settlement.tile):
+        var tint := Color("828a92") if visibility == Visibility.EXPLORED else Color.WHITE
+        draw_texture_rect(VILLAGE_SPRITE, bounds, false, tint)
+    else:
         _draw_marker(Marker.CAPITAL, center, cell_size * 0.76, visibility == Visibility.EXPLORED)
-    draw_rect(Rect2(center - half_square, half_square * 2.0), outline, false, 2.0)
+    draw_rect(bounds, outline, false, 2.0)
     if visibility == Visibility.VISIBLE and not state.settlement_notices(settlement).is_empty():
         _draw_notice(center + Vector2(-0.35, -0.35) * cell_size, cell_size)
 
