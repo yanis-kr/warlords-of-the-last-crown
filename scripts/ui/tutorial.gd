@@ -33,6 +33,9 @@ func instruction(ui) -> String:
         target = warlord.tile
         return tr("Select the Warlord to continue.")
     if state.locations.has(Map.RIDERS):
+        if warlord.tile == Vector2i(8, 12):
+            target = Map.MONSTERS
+            return tr("Advance to the cleared tile beside the Wolf Riders.")
         target = Map.RIDERS
         if ui.attack_tile == target:
             return tr("Press Join Free. Wolf Riders and Cavalry both move at 16 MP.")
