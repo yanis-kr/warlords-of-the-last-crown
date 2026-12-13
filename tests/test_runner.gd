@@ -1635,6 +1635,8 @@ func _test_main_scene() -> void:
     var end_button: Button = instance.find_child("EndTurn", true, false)
     check(instance.player_label.text == "Player 1 · Human" and instance.day_label.text == "Day 1",
         "UI starts with the Human faction on Day 1")
+    check(instance.gold_label.is_visible_in_tree() and instance.gold_label.text == "400 gold",
+        "the campaign map shows the active faction treasury")
     instance.troop_button.pressed.emit()
     check(instance.troop_panel.visible and not instance.board.is_visible_in_tree(),
         "capital controls open in place of the map")
@@ -1717,9 +1719,10 @@ func _test_main_scene() -> void:
     check(instance.state.snapshot() == before_spent_preview and instance.follow_button.disabled
         and not board.preview.is_empty(),
         "confirming a route without enough movement keeps the preview and campaign state")
+    instance.state.factions[1].gold = 1234
     end_button.pressed.emit()
     check(instance.handoff.visible and not board.is_visible_in_tree()
-        and not instance.first_player_option.is_visible_in_tree(),
+        and not instance.first_player_option.is_visible_in_tree() and not instance.gold_label.is_visible_in_tree(),
         "handoff hides the board and faction controls before Ready")
     _click_tile(board, Vector2i(4, 4))
     check(not board.selected and board.reachable.is_empty() and board.preview.is_empty(),
@@ -1727,10 +1730,18 @@ func _test_main_scene() -> void:
     instance.ready_button.pressed.emit()
     check(instance.player_label.text == "Player 1 · Human" and instance.day_label.text == "Day 1",
         "Ready hands off to the Human faction")
+    check(instance.gold_label.is_visible_in_tree()
+        and instance.gold_label.text == "%d gold" % instance.state.factions[1].gold
+        and instance.state.factions[1].gold != instance.state.factions[2].gold,
+        "Ready reveals the incoming faction's treasury after income")
+    var orc_gold: int = instance.state.factions[2].gold
     end_button.pressed.emit()
+    var orc_income: int = instance.state.daily_income(2)
     instance.ready_button.pressed.emit()
     check(instance.player_label.text == "Player 2 · Orc" and instance.day_label.text == "Day 2",
         "UI shows the next day with the Orc faction first")
+    check(orc_income > 0 and instance.gold_label.text == "%d gold" % (orc_gold + orc_income),
+        "the map shows the Orc balance after the next day's income")
     instance.free()
 
 func _test_disbanding() -> void:
@@ -2572,7 +2583,7 @@ func _test_campaign_victory_scene() -> void:
     instance.state.factions[2].capital.owner = 1
     _mount_campaign_fixture(instance)
     await process_frame
-    check(instance.victory_progress_label.text.contains("0 / 3")
+    check(instance.victory_progress_label.text.contains("Relics 0/3")
         and instance.victory_progress_label.text.contains("Rivals 1"),
         "the map displays both progress counters")
     instance._on_tile_pressed(Vector2i(4, 4))
@@ -3858,6 +3869,9 @@ func _test_construction_scene() -> void:
         "Build panel starts a project and shows its scheduled completion")
     panel.done_button.pressed.emit()
     check(instance.troop_panel.visible and not panel.visible, "Done returns to the capital controls")
+    instance.troop_panel.find_child("TroopDone", true, false).pressed.emit()
+    check(instance.gold_label.is_visible_in_tree() and instance.gold_label.text == "200 gold",
+        "returning to the map after a purchase shows the reduced treasury")
     instance.free()
 
 func _test_kingdom_overview() -> void:
@@ -4372,7 +4386,12 @@ func _test_portrait_route_confirmation() -> void:
     root.size = Vector2i(600, 850)
     var instance = _new_main_scene()
     _mount_campaign_fixture(instance)
+    instance.state.factions[1].gold = 125000
+    instance._refresh()
     await process_frame
+    check(instance.gold_label.text == "125000 gold"
+        and instance.gold_label.get_viewport_rect().encloses(instance.gold_label.get_global_rect()),
+        "a six-digit treasury stays inside the portrait campaign viewport")
     var board = instance.board
     _click_tile(board, Vector2i(4, 4))
     await process_frame

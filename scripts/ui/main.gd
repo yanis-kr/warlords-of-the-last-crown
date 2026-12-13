@@ -67,6 +67,7 @@ var game_version: Label
 var campaign_path := CampaignSave.PATH
 var player_label: Label
 var day_label: Label
+var gold_label: Label
 var victory_progress_label: Label
 var first_player_option: OptionButton
 var board: TerrainBoard
@@ -201,11 +202,15 @@ func _ready() -> void:
     box.add_child(player_label)
     var campaign_status := HBoxContainer.new()
     campaign_status.alignment = BoxContainer.ALIGNMENT_CENTER
-    campaign_status.add_theme_constant_override("separation", 10)
+    campaign_status.add_theme_constant_override("separation", 8)
     box.add_child(campaign_status)
     day_label = Label.new()
     day_label.add_theme_font_size_override("font_size", 16)
     campaign_status.add_child(day_label)
+    gold_label = Label.new()
+    gold_label.add_theme_font_size_override("font_size", 16)
+    gold_label.add_theme_color_override("font_color", Color("f1d8a1"))
+    campaign_status.add_child(gold_label)
     victory_progress_label = Label.new()
     victory_progress_label.add_theme_font_size_override("font_size", 15)
     campaign_status.add_child(victory_progress_label)
@@ -1386,8 +1391,11 @@ func _refresh(hint: String = "") -> void:
     var army: Dictionary = state.selected_army(state.player)
     player_label.text = "Player %d · %s" % [state.player, state.faction_label(state.player)]
     day_label.text = "Day %d" % state.day
+    gold_label.visible = not tutorial
+    gold_label.text = tr("%d gold") % faction.gold
     var progress: Dictionary = state.victory_progress(state.player)
-    victory_progress_label.text = "Crown Relics %d / %d · Rivals %d" % [
+    var progress_format := tr("Crown Relics %d / %d · Rivals %d") if tutorial else tr("Relics %d/%d · Rivals %d")
+    victory_progress_label.text = progress_format % [
         progress.relics, progress.total_relics, progress.rivals,
     ]
     if state.campaign_outcome != GameState.CampaignOutcome.ONGOING:
