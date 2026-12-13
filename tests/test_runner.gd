@@ -4762,7 +4762,11 @@ func _test_tutorial_menu() -> void:
         "the tutorial opens on its map with an instruction and highlighted Warlord")
     var board = instance.board
     _click_tile(board, GameState.TutorialScenario.CAPITAL)
+    var before_step: Dictionary = instance.state.snapshot()
     _click_tile(board, Vector2i(8, 12))
+    check(instance.attack_button.visible and instance.state.snapshot() == before_step,
+        "known tutorial guardian waits for confirmation without charging the approach")
+    instance.attack_button.pressed.emit()
     check(not instance.state.locations.has(GameState.TutorialScenario.MONSTERS), "the tutorial step triggers mandatory combat")
     check(instance.battle_report.visible and instance.tutorial_hint.text.contains("battle results"),
         "the battle report displays the tutorial prompt")

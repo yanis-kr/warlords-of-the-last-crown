@@ -129,6 +129,7 @@ var formation := Formation.NONE
 var formation_cancel: Button
 var split_hero_id: int
 var split_troops: Dictionary
+var encounter_step := TerrainBoard.NO_FOCUS
 var attack_tile := Vector2i(-1, -1)
 
 func _ready() -> void:
@@ -1325,6 +1326,7 @@ func _on_tile_pressed(tile: Vector2i) -> void:
             tile = gate
     var army: Dictionary = state.selected_army(state.player)
     attack_tile = Vector2i(-1, -1)
+    encounter_step = TerrainBoard.NO_FOCUS
     var army_id: int = state.army_id_at(state.player, tile)
     if army_id != 0:
         map_focus_tile = TerrainBoard.NO_FOCUS
@@ -1343,6 +1345,12 @@ func _on_tile_pressed(tile: Vector2i) -> void:
             return
         if tutorial and board.reachable.has(tile):
             preview_destination = Vector2i(-1, -1)
+            var danger: Array = state.known_interceptors(state.player, tile)
+            if not danger.is_empty() and state.direction_cost(state.player, tile - army.tile) > 0:
+                encounter_step = tile
+                attack_tile = danger.front()
+                _refresh()
+                return
             var moved: bool = state.move_hero(state.player, tile)
             _after_movement(_movement_result(army.tile != tile, moved))
         elif tile == preview_destination and not board.preview.is_empty():
@@ -1389,6 +1397,7 @@ func _step_direction(direction: Vector2i) -> void:
     if state.move_direction(state.player, direction):
         preview_destination = Vector2i(-1, -1)
         attack_tile = Vector2i(-1, -1)
+        encounter_step = TerrainBoard.NO_FOCUS
         _after_movement(_movement_result())
 
 func _follow_preview() -> void:
@@ -1410,6 +1419,17 @@ func _join_neutrals() -> void:
 
 func _attack_army() -> void:
     if handoff.visible:
+        return
+    if encounter_step != TerrainBoard.NO_FOCUS:
+        var army: Dictionary = state.selected_army(state.player)
+        var destination := encounter_step
+        var danger: Array = state.known_interceptors(state.player, destination)
+        var confirmed := danger.size() == 1 and danger.has(attack_tile)
+        _clear_selection()
+        if confirmed and not army.is_empty() and state.move_direction(state.player, destination - army.tile):
+            _after_movement(_movement_result())
+        else:
+            _refresh()
         return
     var result: Dictionary
     if state.can_attack_settlement(state.player, attack_tile):
@@ -1444,6 +1464,7 @@ func _attack_army() -> void:
             result.get("neutral_name", state.faction_label(result.defender_faction)))
 
 func _clear_selection() -> void:
+    encounter_step = TerrainBoard.NO_FOCUS
     map_focus_tile = TerrainBoard.NO_FOCUS
     inspecting_settlement = false
     board.selected = false
@@ -1553,6 +1574,11 @@ func _refresh(hint: String = "") -> void:
     follow_button.visible = not board.preview.is_empty()
     var siege: bool = state.can_attack_settlement(state.player, attack_tile)
     var neutral: bool = state.can_attack_neutral(state.player, attack_tile)
+    if ordinary_move and encounter_step != TerrainBoard.NO_FOCUS and not army.is_empty():
+        var step_cost: int = state.direction_cost(state.player, encounter_step - army.tile)
+        neutral = step_cost > 0 and state.known_interceptors(state.player, encounter_step).has(attack_tile)
+        if neutral:
+            movement_label.text = tr("Cost %s MP") % (step_cost / float(Movement.UNITS_PER_POINT))
     attack_button.visible = ordinary_move and (siege or neutral or state.can_attack_army(state.player, attack_tile))
     var offer: Dictionary = state.neutral_offer(state.player, attack_tile) if ordinary_move else {}
     join_button.visible = not offer.is_empty()
