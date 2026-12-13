@@ -146,7 +146,11 @@ static func _search(terrain: Dictionary, start: Vector2i, budget: int,
     var cheapest := {start: 0}
     var parents := {}
     for spent in range(budget + 1):
-        for tile: Vector2i in frontier.get(spent, []):
+        if frontier.is_empty():
+            break
+        var bucket: Array = frontier.get(spent, [])
+        frontier.erase(spent)
+        for tile: Vector2i in bucket:
             if cheapest[tile] != spent:
                 continue
             if tile == goal and tile != start:

@@ -94,6 +94,7 @@ static func _flight(check: Callable) -> void:
             g._visible[1].erase(ID)
             g._explored[1].erase(ID)
             g.factions[1].scouted_landmarks.erase(ID)
+        _restrict_crossing(g)
         var known := g.known_interceptors(1, wall)
         check.call(known == ([] if count == 2 else [ID]), "only observed flying interceptors are disclosed")
         Game.Artifacts.receive(army.heroes[0], Game.Artifacts.SWORD)
@@ -167,6 +168,7 @@ static func _overlap(check: Callable) -> void:
     g._visible[1].erase(second)
     g._explored[1].erase(second)
     g.factions[1].scouted_landmarks.erase(second)
+    _restrict_crossing(g)
     check.call(g.known_interceptors(1, fallback + Vector2i.RIGHT) == [first]
         and g.follow_route(1, Vector2i(5, 3)) == fallback and g.last_interceptions.size() == 2
         and g.last_interceptions[0].guardian_tile == first and g.last_interceptions[1].guardian_tile == second
@@ -222,3 +224,10 @@ static func _terminal(check: Callable) -> void:
     g._update_scouting(1)
     check.call(g.attack_settlement(1, gate).get("captured", false) and g.winner == 1 and g.battle_count == 1
         and not g.selected_army(1).is_empty(), "terminal capital capture also stops before interception")
+
+# Restrict known terrain to the crossing so the safety planner cannot detour.
+static func _restrict_crossing(g: Game) -> void:
+    for tile in g._explored[1].keys():
+        if tile.y != 3 and not g.locations.has(tile):
+            g._explored[1].erase(tile)
+            g._visible[1].erase(tile)
