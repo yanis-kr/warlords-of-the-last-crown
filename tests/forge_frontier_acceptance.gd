@@ -23,6 +23,7 @@ static func _carrier(forge: Vector2i) -> Game:
     return g
 
 static func run(check: Callable) -> void:
+    _interception(check)
     var g := _carrier(Vector2i(19, 12))
     var other := _carrier(Vector2i(19, 13))
     var before: int = g._explored[1].size()
@@ -40,3 +41,17 @@ static func run(check: Callable) -> void:
     check.call(g._explored[1].size() > before and g.campaign_outcome == Game.CampaignOutcome.CROWN
         and g.winner == 1 and g.selected_army(1).tile == g.burial_tile,
         "carrier scouts new ground, reaches the discovered Forge and explicitly wins Crown")
+
+static func _interception(check: Callable) -> void:
+    var g := _carrier(Vector2i(19, 12))
+    var band := Vector2i(8, 11)
+    # Only one legal way out. The carrier must not be selected again on death.
+    for tile in g.terrain:
+        if tile.y != 12 and tile != band:
+            g.terrain[tile] = Game.Movement.Terrain.MOUNTAINS
+    g.locations[band] = {"name": "Dragons", "guardians": {"dragons": 30}, "guarded": true,
+        "neutral_encounter": true}
+    g._update_scouting(1)
+    check.call(AI.play_turn(g) and g.battle_count == 1 and g.factions[1].armies.is_empty()
+        and g.artifact_bags.get(Vector2i(7, 12), []).size() == 3 and g.player == 2,
+        "a lethal frontier interception ends carrier pursuit with recoverable relics")
