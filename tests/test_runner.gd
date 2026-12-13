@@ -4483,6 +4483,40 @@ func _test_terrain_edge_knowledge() -> void:
     game.terrain[hidden] = Terrain.SNOW
     check(before == -1 and board._blend_neighbor(hidden, Visibility.VISIBLE) == before,
         "changing an undiscovered neighbor cannot affect a visible terrain edge")
+    var road := Vector2i(5, 4)
+    var neighbor := road + Vector2i.RIGHT
+    game.terrain[neighbor] = Terrain.ROAD
+    game._visible[1].erase(neighbor)
+    game._explored[1].erase(neighbor)
+    var unknown_connections := board._known_road_connections(road)
+    game.terrain[neighbor] = Terrain.GRASSLAND
+    check(board._known_road_connections(road) == unknown_connections,
+        "hidden road changes cannot affect illustrated road connections")
+    game.terrain[neighbor] = Terrain.ROAD
+    game._explored[1][neighbor] = true
+    check(Vector2i.RIGHT in board._known_road_connections(road),
+        "a scouted road neighbor contributes its connection")
+    for direction: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+        var adjacent: Vector2i = road + direction
+        game.terrain[adjacent] = Terrain.GRASSLAND
+        game._visible[1][adjacent] = true
+        game._explored[1][adjacent] = true
+    game.terrain[road + Vector2i.UP] = Terrain.WATER
+    game.terrain[road + Vector2i.DOWN] = Terrain.WATER
+    check(board._bridge_axis(road) == Vector2i.RIGHT,
+        "scouted water north and south gives a horizontal bridge")
+    game.terrain[road + Vector2i.UP] = Terrain.GRASSLAND
+    game.terrain[road + Vector2i.DOWN] = Terrain.GRASSLAND
+    game.terrain[road + Vector2i.LEFT] = Terrain.WATER
+    game.terrain[road + Vector2i.RIGHT] = Terrain.WATER
+    check(board._bridge_axis(road) == Vector2i.DOWN,
+        "scouted water west and east gives a vertical bridge")
+    game._visible[1].erase(road + Vector2i.RIGHT)
+    game._explored[1].erase(road + Vector2i.RIGHT)
+    var unknown_axis := board._bridge_axis(road)
+    game.terrain[road + Vector2i.RIGHT] = Terrain.GRASSLAND
+    check(unknown_axis == Vector2i.ZERO and board._bridge_axis(road) == unknown_axis,
+        "unscouted water changes cannot reveal a bridge orientation")
     board.free()
 
 func _test_castle_art_knowledge() -> void:
