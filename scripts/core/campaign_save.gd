@@ -4,7 +4,8 @@ const GameState = preload("res://scripts/core/game_state.gd")
 
 const PATH := "user://campaign.save"
 const MAGIC := 0x574c5443
-const VERSION := 7
+const FOOTPRINT_VERSION := 7
+const VERSION := FOOTPRINT_VERSION
 const FIRST_VERSION := 1
 const HAMLET_VERSION := 2
 const SCENARIO_VERSION := 3
@@ -19,7 +20,8 @@ static func write(state: GameState, awaiting_handoff: bool, path := PATH) -> Err
     var cells := GameState.Footprints.build(campaign, state.scenario_id, state.map_size)
     if cells.is_empty() or not GameState.Footprints.valid_positions(campaign, cells):
         return ERR_INVALID_DATA
-    var payload := var_to_bytes({"campaign": campaign, "awaiting_handoff": awaiting_handoff})
+    var payload := var_to_bytes({"campaign": campaign, "awaiting_handoff": awaiting_handoff,
+        "footprint_cells": cells})
     if payload.size() > MAX_BYTES - HEADER_BYTES:
         return ERR_OUT_OF_MEMORY
     var temporary := path + ".tmp"
@@ -78,6 +80,10 @@ static func read(path := PATH) -> Dictionary:
         data.campaign.hamlets = {}
     var restored := GameState.new()
     if not restored.restore_snapshot(data.campaign):
+        if version < FOOTPRINT_VERSION:
+            return {"error": ERR_UNAVAILABLE}
+        return {"error": ERR_FILE_CORRUPT}
+    if version >= FOOTPRINT_VERSION and data.get("footprint_cells") != restored.footprint_cells:
         return {"error": ERR_FILE_CORRUPT}
     return {"error": OK, "state": restored, "awaiting_handoff": data.awaiting_handoff}
 

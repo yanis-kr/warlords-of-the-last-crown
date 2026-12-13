@@ -54,13 +54,22 @@ static func _visit(check: Callable) -> void:
     check.call(not g.move_direction(1, Vector2i.LEFT) and g.preview_route(1, wall).is_empty()
         and not g.reachable_tiles(1).has(wall) and not g._is_free_army_tile(1, wall, {}),
         "ground armies cannot enter or split onto a wall")
+    var corner := gate + Vector2i(1, -1)
+    var road: int = g.terrain[gate + Vector2i.RIGHT]
+    g.terrain[gate + Vector2i.RIGHT] = Movement.Terrain.WATER
+    army.movement_spent = Vector2i(3, 4)
+    check.call(not g.move_direction(1, Vector2i(1, -1)) and not g.reachable_tiles(1).has(corner)
+        and g.preview_route(1, corner).get("path", []) != [corner],
+        "water and a castle wall close the ground diagonal for commands and routes")
+    g.terrain[gate + Vector2i.RIGHT] = road
+    army.movement_spent = Vector2i(0, 1)
     var allowance := g.movement_left(1)
     check.call(g.move_direction(1, Vector2i.RIGHT) and g.visiting_army_id(gate) == 0
         and g.world_army_id_at(1, army.tile) == 1 and g.move_hero(1, gate)
         and g.visiting_army_id(gate) == 1 and g.movement_left(1) == allowance - 4,
         "departure and re-entry spend the two road steps without restoring movement")
     var enemy: Dictionary = g.factions[2].capital
-    g.selected_army(2).tile = enemy.tile + Vector2i.DOWN
+    g.selected_army(2).tile = enemy.tile + Vector2i.UP
     enemy.garrison.clear()
     army.tile = enemy.tile + Vector2i.LEFT
     g._update_scouting(1)
@@ -121,22 +130,31 @@ static func _persistence(check: Callable) -> void:
         invalid.terrain[Vector2i(4, 4) + direction] = Movement.Terrain.WATER
     check.call(not g.restore_snapshot(invalid) and g.snapshot() == original,
         "reject blocked gates without replacing the running campaign")
+    invalid.terrain[Vector2i(5, 4)] = Movement.Terrain.ROAD
+    for y in range(3, 6):
+        invalid.terrain[Vector2i(6, y)] = Movement.Terrain.WATER
+    check.call(not g.restore_snapshot(invalid), "an isolated gate pocket is not a connected approach")
     var path := "user://wall-%d.save" % Time.get_ticks_usec()
     check.call(Save.write(g, true, path) == OK, "save the gate visitor")
     g.selected_army(1).tile = Vector2i(3, 4)
     check.call(Save.write(g, false, path) == ERR_INVALID_DATA and Save.read(path).state.snapshot() == original,
         "an invalid wall position cannot replace a valid disk save")
+    for field in ["artifact_bags", "fallen_heroes"]:
+        var data := original.duplicate(true)
+        var wall := Vector2i(3, 4)
+        if field == "artifact_bags":
+            data.artifact_bags[wall] = [Game.Artifacts.SWORD]
+        else:
+            data.fallen_heroes[99] = {"tile": wall, "faction": 1}
+        _write_legacy(path, data)
+        var bytes := FileAccess.get_file_as_bytes(path)
+        check.call(Save.read(path).error == ERR_UNAVAILABLE and FileAccess.get_file_as_bytes(path) == bytes,
+            "v6 wall conflict for %s is rejected without rewriting the save" % field)
     for name in [Game.SEEDED_SMALL, Game.TUTORIAL]:
         var legacy := Game.new(1, 23, name)
         var data := legacy.snapshot()
         var gate: Vector2i = legacy.factions[1].capital.tile
-        var payload := var_to_bytes({"campaign":data, "awaiting_handoff":true})
-        var file := FileAccess.open(path, FileAccess.WRITE)
-        file.store_32(Save.MAGIC)
-        file.store_32(6)
-        file.store_buffer(Save._digest(payload))
-        file.store_buffer(payload)
-        file.close()
+        _write_legacy(path, data)
         var loaded := Save.read(path)
         check.call(loaded.error == OK and loaded.state.visiting_army_id(gate) == 1
             and loaded.state.footprint_cells == legacy.footprint_cells, "%s compatible v6 save rebuilds gates" % name)
@@ -148,3 +166,12 @@ static func _persistence(check: Callable) -> void:
         data.locations[blocked] = {"fragment":true}
         check.call(not legacy.restore_snapshot(data), "%s legacy landmark under a wall is rejected" % name)
     DirAccess.remove_absolute(path)
+
+static func _write_legacy(path: String, data: Dictionary) -> void:
+    var payload := var_to_bytes({"campaign":data, "awaiting_handoff":true})
+    var file := FileAccess.open(path, FileAccess.WRITE)
+    file.store_32(Save.MAGIC)
+    file.store_32(6)
+    file.store_buffer(Save._digest(payload))
+    file.store_buffer(payload)
+    file.close()

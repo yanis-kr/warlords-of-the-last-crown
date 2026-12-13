@@ -91,10 +91,12 @@ static func terrain_relief(heroes: Array) -> int:
             relief |= (1 << Terrain.HILLS) | (1 << Terrain.SWAMP) | (1 << Terrain.SNOW)
     return relief
 
-static func army_step_cost(terrain: Dictionary, from: Vector2i, to: Vector2i, army: Dictionary) -> int:
-    return step_cost(terrain, from, to, can_fly(army.troops), terrain_relief(army.heroes))
+static func army_step_cost(terrain: Dictionary, from: Vector2i, to: Vector2i, army: Dictionary,
+        access := {}) -> int:
+    return step_cost(terrain, from, to, can_fly(army.troops), terrain_relief(army.heroes), access)
 
-static func step_cost(terrain: Dictionary, from: Vector2i, to: Vector2i, flies := false, relief := 0) -> int:
+static func step_cost(terrain: Dictionary, from: Vector2i, to: Vector2i, flies := false, relief := 0,
+        access := {}) -> int:
     var offset := to - from
     if not terrain.has(from) or not terrain.has(to) or not offset in DIRECTIONS:
         return 0
@@ -104,10 +106,13 @@ static func step_cost(terrain: Dictionary, from: Vector2i, to: Vector2i, flies :
         cost = UNITS_PER_POINT
     if offset.x == 0 or offset.y == 0:
         return cost
-    if not flies and _ground_cost(terrain, from + Vector2i(offset.x, 0)) == 0 \
-            and _ground_cost(terrain, from + Vector2i(0, offset.y)) == 0:
+    if not flies and _impassable(terrain, from + Vector2i(offset.x, 0), access) \
+            and _impassable(terrain, from + Vector2i(0, offset.y), access):
         return 0
     return (cost * 3) >> 1
+
+static func _impassable(terrain: Dictionary, tile: Vector2i, access: Dictionary) -> bool:
+    return access.get(tile) == TileAccess.WALL or _ground_cost(terrain, tile) == 0
 
 static func reachable(terrain: Dictionary, start: Vector2i, budget: int,
         access: Dictionary, flies := false, relief := 0) -> Dictionary:
@@ -155,7 +160,7 @@ static func _search(terrain: Dictionary, start: Vector2i, budget: int,
                         or access.get(tile) == TileAccess.GATE)) \
                         or (target == TileAccess.GATE and access.get(tile) == TileAccess.WALL):
                     continue
-                var step := step_cost(terrain, tile, next, flies, relief)
+                var step := step_cost(terrain, tile, next, flies, relief, access)
                 var total := spent + step
                 if step == 0 or total > budget or total >= cheapest.get(next, budget + 1):
                     continue
