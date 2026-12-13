@@ -376,11 +376,25 @@ static func _frontier_target(game: GameState, army: Dictionary, visited: Diction
         return NO_TARGET
     var costs := Movement.reachable(known, army.tile, known.size() * Movement.MAX_STEP_COST,
         game._known_access(), Movement.can_fly(army.troops), Movement.terrain_relief(army.heroes))
+    # A summed-area table keeps a distant search linear in the map area
+    # instead of rechecking the entire scouting square at every candidate.
+    var stride := game.map_size.x + 1
+    var unknown := PackedInt32Array()
+    unknown.resize(stride * (game.map_size.y + 1))
+    for y in game.map_size.y:
+        var row := 0
+        for x in game.map_size.x:
+            row += int(not known.has(Vector2i(x, y)))
+            unknown[(y + 1) * stride + x + 1] = unknown[y * stride + x + 1] + row
     var cheapest := 2147483647
     for tile: Vector2i in costs:
         if visited.has(tile) or costs[tile] > cheapest or (costs[tile] == cheapest and tile >= best):
             continue
-        if _scouting_value(game, tile, radius, true) > 0:
+        var left := maxi(0, tile.x - radius)
+        var right := mini(game.map_size.x, tile.x + radius + 1)
+        var top := maxi(0, tile.y - radius) * stride
+        var bottom := mini(game.map_size.y, tile.y + radius + 1) * stride
+        if unknown[bottom + right] - unknown[top + right] > unknown[bottom + left] - unknown[top + left]:
             best = tile
             cheapest = costs[tile]
     return best
