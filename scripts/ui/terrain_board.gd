@@ -26,6 +26,7 @@ const MARKER_ATLAS = preload("res://assets/map-markers/extra-small.webp")
 const VILLAGE_SPRITE = preload("res://assets/map-markers/village.png")
 const CASTLE_SPRITE = preload("res://assets/map-markers/castle-v2.png")
 const HUMAN_HERO_SPRITE = preload("res://assets/map-markers/human-hero-v1.png")
+const ORC_HERO_SPRITE = preload("res://assets/map-markers/orc-hero-v1.png")
 const MARKER_REGIONS := [
     Rect2(0, 0, 64, 64), Rect2(64, 0, 64, 64),
     Rect2(0, 64, 64, 64), Rect2(64, 64, 64, 64),
@@ -510,9 +511,10 @@ func _draw_faction(faction: Dictionary, color: Color, origin: Vector2, cell_size
             badge += Vector2(-0.18, 0.18) * cell_size
             radius = cell_size * 0.26
         draw_circle(badge, radius, Color("25313b"), true, -1, true)
-        if _show_human_hero_art(faction, army):
+        var hero_art := _hero_marker_art(faction, army)
+        if hero_art:
             var art_radius := radius * 1.25
-            draw_texture_rect(HUMAN_HERO_SPRITE, Rect2(badge - Vector2.ONE * art_radius, Vector2.ONE * art_radius * 2.0), false)
+            draw_texture_rect(hero_art, Rect2(badge - Vector2.ONE * art_radius, Vector2.ONE * art_radius * 2.0), false)
         else:
             _draw_marker(Marker.ARMY, badge, radius * 2.0)
         draw_arc(badge, radius, 0, TAU, 24, color, 1.5, true)
@@ -522,5 +524,10 @@ func _draw_faction(faction: Dictionary, color: Color, origin: Vector2, cell_size
                 return not hero.get("level_options", []).is_empty()):
             _draw_notice(marker + Vector2(0.35, -0.35) * cell_size, cell_size)
 
-func _show_human_hero_art(faction: Dictionary, army: Dictionary) -> bool:
-    return faction == state.factions[state.player] and faction.civilization == "Human" and not army.heroes.is_empty()
+func _hero_marker_art(faction: Dictionary, army: Dictionary) -> Texture2D:
+    if faction != state.factions[state.player] or army.heroes.is_empty():
+        return null
+    match faction.civilization:
+        "Human": return HUMAN_HERO_SPRITE
+        "Orc": return ORC_HERO_SPRITE
+    return null
