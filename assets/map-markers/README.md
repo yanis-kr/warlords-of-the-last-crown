@@ -16,6 +16,11 @@ OpenAI ImageGen produced the original village sprite for [issue #219](https://gi
 
 The board shows the cottage silhouette at non-capital settlement sites. Ownership comes from the active faction's scouted information. Remembered sites are dimmed and undiscovered sites stay hidden. Buildings and troop strength can change without changing the map silhouette.
 
+## Castle artwork (in progress)
+
+`castle-v2.png` is original artwork generated with built-in OpenAI ImageGen for #231 without references or third-party source assets. Source `exec-788c616b-7fa6-4d25-b443-57e28b31873f.png` was resized to 384 x 256 while retaining transparency. The illustration has no faction banners or fixed gate; owner and the actual gate are drawn from scouted engine data. Footprint cells and fog remain authoritative for rendering and interaction.
+
+> Use case: stylized-concept. Original game asset for a medieval fantasy strategy map: a compact stone fortress on a truly transparent background, seen from an elevated overhead angle, contained within a wide 3:2 rectangle. Attractive hand-painted gouache illustration, distinct tower silhouettes, a courtyard and battlements, warm weathered sandstone and natural slate gray roofs. All sides have continuous walls; no prominent door, gate, entrance, flag, banner, crest, faction color or markings, because gates and faction ownership will be drawn dynamically in the game. The entire fortress is visible with clean transparent margins. Readable on a small mobile display. No text, numbers, UI, detached scenery, copyrighted or existing game art.
 ## Human hero map illustration
 
 `human-hero-v1.png` is original artwork generated with built-in OpenAI ImageGen for #252, without reference images or third-party source assets. Source `exec-3da3997a-88c6-40dc-a448-9d6447c9aceb.png` was scaled to fit a transparent 128 x 128 image. The illustration is a representative marker for the active player's Human armies containing a hero, not a portrait of a particular character. Other armies retain the generic marker to avoid revealing enemy army composition or misrepresenting other civilizations.

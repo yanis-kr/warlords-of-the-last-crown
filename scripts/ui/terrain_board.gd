@@ -24,6 +24,7 @@ const REWARD_ATLAS = preload("res://assets/map-markers/landmark-rewards.png")
 const REWARD_CELLS := [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]
 const MARKER_ATLAS = preload("res://assets/map-markers/extra-small.webp")
 const VILLAGE_SPRITE = preload("res://assets/map-markers/village.png")
+const CASTLE_SPRITE = preload("res://assets/map-markers/castle-v2.png")
 const HUMAN_HERO_SPRITE = preload("res://assets/map-markers/human-hero-v1.png")
 const MARKER_REGIONS := [
     Rect2(0, 0, 64, 64), Rect2(64, 0, 64, 64),
@@ -237,10 +238,11 @@ func _draw() -> void:
         var visible_now: bool = state.tile_visibility(state.player, forge) == Visibility.VISIBLE
         var color := Color("ffb85f") if visible_now else Color("9c744b")
         draw_circle(center, cell_size * 0.43, color, false, 2.0, true)
+    var cells_by_gate := _known_castle_cells()
+    for settlement: Dictionary in state.settlements():
+        _draw_settlement(settlement, origin, cell_size, cells_by_gate.get(settlement.tile, []))
     if not preview.is_empty():
         _draw_route(origin, cell_size)
-    for settlement: Dictionary in state.settlements():
-        _draw_settlement(settlement, origin, cell_size)
     for faction_id: int in state.factions:
         _draw_faction(state.factions[faction_id], state.faction_color(faction_id), origin, cell_size)
 
@@ -414,8 +416,11 @@ func _draw_route(origin: Vector2, cell_size: float) -> void:
 func _tile_center(tile: Vector2i, origin: Vector2, cell_size: float) -> Vector2:
     return origin + (Vector2(tile) + Vector2(0.5, 0.5)) * cell_size
 
-func _draw_settlement(settlement: Dictionary, origin: Vector2, cell_size: float) -> void:
+func _draw_settlement(settlement: Dictionary, origin: Vector2, cell_size: float, cells: Array) -> void:
     var visibility: int = state.tile_visibility(state.player, settlement.tile)
+    var is_castle: bool = not state.hamlets.has(settlement.tile)
+    if is_castle:
+        _draw_castle(settlement.tile, cells, origin, cell_size)
     if visibility == Visibility.UNEXPLORED:
         return
     var center := _tile_center(settlement.tile, origin, cell_size)
@@ -426,15 +431,67 @@ func _draw_settlement(settlement: Dictionary, origin: Vector2, cell_size: float)
         owner_color = Color("edca73") if owner == 0 else state.faction_color(owner)
     var outline := owner_color.darkened(0.5) if visibility == Visibility.EXPLORED else owner_color
     var bounds := Rect2(center - half_square, half_square * 2.0)
-    draw_rect(bounds, Color("25313bc0"))
-    if state.hamlets.has(settlement.tile):
+    if not is_castle:
+        draw_rect(bounds, Color("25313bc0"))
+    if not is_castle:
         var tint := Color("828a92") if visibility == Visibility.EXPLORED else Color.WHITE
         draw_texture_rect(VILLAGE_SPRITE, bounds, false, tint)
     else:
-        _draw_marker(Marker.CAPITAL, center, cell_size * 0.76, visibility == Visibility.EXPLORED)
+        # Mark the known gate at its authoritative cell; the art has no baked-in gate.
+        var gate_badge := center + Vector2(0.32, -0.32) * cell_size
+        draw_circle(gate_badge, maxf(3.0, cell_size * 0.15), Color("25313b"))
+        draw_circle(gate_badge, maxf(2.0, cell_size * 0.10), outline)
     draw_rect(bounds, outline, false, 2.0)
     if visibility == Visibility.VISIBLE and not state.settlement_notices(settlement).is_empty():
         _draw_notice(center + Vector2(-0.35, -0.35) * cell_size, cell_size)
+
+# Paint each footprint cell only at its own known visibility; an image must not
+# disclose a castle wall or its terrain through unexplored fog. The gate is the
+# stable settlement key and the engine remains authoritative for interaction.
+func _known_castle_cells() -> Dictionary:
+    var groups := {}
+    for tile: Vector2i in state.footprint_cells:
+        if state.tile_visibility(state.player, tile) == Visibility.UNEXPLORED:
+            continue
+        var gate: Vector2i = state.footprint_cells[tile]
+        if not groups.has(gate):
+            groups[gate] = []
+        groups[gate].append(tile)
+    return groups
+
+func _draw_castle(gate: Vector2i, cells: Array, origin: Vector2, cell_size: float) -> void:
+    for part: Dictionary in _castle_art_plan(gate, cells):
+        var target := Rect2(origin + Vector2(part.tile) * cell_size, Vector2.ONE * cell_size)
+        draw_texture_rect_region(CASTLE_SPRITE, target, part.source, part.tint)
+
+func _castle_art_plan(gate: Vector2i, known_cells: Array) -> Array:
+    var cells := known_cells.duplicate()
+    if cells.is_empty():
+        cells.append(gate)
+    var first: Vector2i = cells[0]
+    var last: Vector2i = cells[0]
+    for tile: Vector2i in cells:
+        first = first.min(tile)
+        last = last.max(tile)
+    var span := Vector2(last - first + Vector2i.ONE)
+    var source_size := CASTLE_SPRITE.get_size() / span
+    # Every castle has six footprint cells. The display choice depends only on
+    # the number of observed cells, never on the geometry of hidden cells.
+    var all_known := cells.size() == 6
+    var parts := []
+    for tile: Vector2i in cells:
+        var visibility: int = state.tile_visibility(state.player, tile)
+        if visibility == Visibility.UNEXPLORED:
+            continue
+        var tint := Color("828a92") if visibility == Visibility.EXPLORED else Color.WHITE
+        # When any cell is unknown, show the same neutral wall fragment in
+        # each known cell so hidden bounds or gate position cannot be inferred.
+        var source := Rect2(Vector2(tile - first) * source_size, source_size)
+        if not all_known:
+            var fragment_size := CASTLE_SPRITE.get_size() / Vector2(3.0, 2.0)
+            source = Rect2((CASTLE_SPRITE.get_size() - fragment_size) / 2.0, fragment_size)
+        parts.append({"tile": tile, "source": source, "tint": tint})
+    return parts
 
 func _draw_notice(center: Vector2, cell_size: float) -> void:
     var radius := maxf(2.0, cell_size * 0.18)

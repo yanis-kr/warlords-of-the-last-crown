@@ -108,6 +108,7 @@ func _run_tests() -> void:
     await _test_castle_wall_route()
     await _test_map_camera()
     _test_terrain_edge_knowledge()
+    _test_castle_art_knowledge()
     await _test_tutorial_menu()
     await _test_legend_screen()
     await _test_startup_main_menu()
@@ -4467,6 +4468,49 @@ func _test_terrain_edge_knowledge() -> void:
     game.terrain[hidden] = Terrain.SNOW
     check(before == -1 and board._blend_neighbor(hidden, Visibility.VISIBLE) == before,
         "changing an undiscovered neighbor cannot affect a visible terrain edge")
+    board.free()
+
+func _test_castle_art_knowledge() -> void:
+    var board := preload("res://scripts/ui/terrain_board.gd").new()
+    var game := GameState.new()
+    board.state = game
+    var gate: Vector2i = game.factions[1].capital.tile
+    var cells: Array = []
+    for tile: Vector2i in game.footprint_cells:
+        if game.footprint_cells[tile] == gate:
+            cells.append(tile)
+            game._visible[1].erase(tile)
+            game._explored[1].erase(tile)
+    check(cells.size() == 6, "castle artwork follows the six-cell engine footprint")
+    game._visible[1][cells[0]] = true
+    game._explored[1][cells[0]] = true
+    game._explored[1][cells[1]] = true
+    var known: Array = board._known_castle_cells().get(gate, [])
+    var partial: Array = board._castle_art_plan(gate, known)
+    check(partial.size() == 2 and partial[0].source == partial[1].source
+        and partial[0].tint != partial[1].tint,
+        "partial castle artwork uses the same fragment with observed fog tint")
+    game.footprint_cells[cells[2]] = Vector2i(99, 99)
+    game.factions[1].capital.owner = 2
+    var changed: Array = board._castle_art_plan(gate, board._known_castle_cells().get(gate, []))
+    check(changed == partial, "hidden footprint and ownership changes cannot alter known castle artwork")
+    game.footprint_cells[cells[2]] = gate
+    for tile: Vector2i in cells:
+        game._visible[1][tile] = true
+        game._explored[1][tile] = true
+    var complete: Array = board._castle_art_plan(gate, board._known_castle_cells()[gate])
+    check(complete.size() == 6 and complete[0].source != complete[1].source,
+        "fully observed castle cells display distinct portions of the illustration")
+    var rotated: Array = []
+    for y in range(3):
+        for x in range(2):
+            var tile := Vector2i(12 + x, 10 + y)
+            rotated.append(tile)
+            game._visible[1][tile] = true
+            game._explored[1][tile] = true
+    var rotated_plan: Array = board._castle_art_plan(rotated[0], rotated)
+    check(rotated_plan.size() == 6 and rotated_plan[0].source.size.x > rotated_plan[0].source.size.y,
+        "a fully observed rotated footprint divides artwork across two columns and three rows")
     board.free()
 
 func _test_map_settlement_focus() -> void:
