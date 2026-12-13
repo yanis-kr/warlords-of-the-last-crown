@@ -4,7 +4,7 @@ const GameState = preload("res://scripts/core/game_state.gd")
 
 const PATH := "user://campaign.save"
 const MAGIC := 0x574c5443
-const VERSION := 6
+const VERSION := 7
 const FIRST_VERSION := 1
 const HAMLET_VERSION := 2
 const SCENARIO_VERSION := 3
@@ -15,6 +15,8 @@ const HEADER_BYTES := 8 + HASH_BYTES
 const MAX_BYTES := 2 * 1024 * 1024
 
 static func write(state: GameState, awaiting_handoff: bool, path := PATH) -> Error:
+    if not GameState.Footprints.valid_positions(state.snapshot(), state.footprint_cells):
+        return ERR_INVALID_DATA
     var payload := var_to_bytes({"campaign": state.snapshot(), "awaiting_handoff": awaiting_handoff})
     if payload.size() > MAX_BYTES - HEADER_BYTES:
         return ERR_OUT_OF_MEMORY

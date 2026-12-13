@@ -97,10 +97,10 @@ static func _route_cost(game: GameState, start: Vector2i, target: Vector2i) -> i
 
 static func _test_limits_and_save(game: GameState, check: Callable) -> void:
     var home: Vector2i = game.factions[1].capital.tile
-    var trio := GameState.Scenario.create_warlord_army(3, home + Vector2i.LEFT, {})
+    var trio := GameState.Scenario.create_warlord_army(3, home + Vector2i.RIGHT, {})
     trio.heroes.append(GameState.Heroes.create(4, "Ranger", "Ilya"))
     trio.heroes.append(GameState.Heroes.create(5, "Warden", "Aren"))
-    var fifth := GameState.Scenario.create_warlord_army(6, home + Vector2i.UP, {})
+    var fifth := GameState.Scenario.create_warlord_army(6, home + Vector2i.DOWN, {})
     check.call(game.add_scenario_army(1, trio) and game.active_hero_count(1) == 4
         and game.faction_hero_limit() == 4 and not game.add_scenario_army(1, fifth)
         and not game.merge_with_army(1, game.army_id_at(1, trio.tile)),

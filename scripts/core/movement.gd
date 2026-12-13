@@ -3,7 +3,7 @@ extends RefCounted
 const Heroes = preload("res://scripts/core/heroes.gd")
 
 enum Terrain { GRASSLAND, ROAD, FOREST, HILLS, SWAMP, SNOW, MOUNTAINS, WATER }
-enum TileAccess { STOP, BLOCKED }
+enum TileAccess { STOP, BLOCKED, GATE, WALL }
 
 const UNITS_PER_POINT := 4
 const INDEPENDENT_HERO_POINTS := 12
@@ -113,11 +113,14 @@ static func reachable(terrain: Dictionary, start: Vector2i, budget: int,
         access: Dictionary, flies := false, relief := 0) -> Dictionary:
     var cheapest: Dictionary = _search(terrain, start, budget, access, start, flies, relief).costs
     cheapest.erase(start)
+    for tile in access:
+        if access[tile] == TileAccess.WALL:
+            cheapest.erase(tile)
     return cheapest
 
 static func route(terrain: Dictionary, start: Vector2i, goal: Vector2i,
         access: Dictionary, flies := false, relief := 0) -> Array[Vector2i]:
-    if goal == start or not terrain.has(goal) or access.get(goal) == TileAccess.BLOCKED:
+    if goal == start or not terrain.has(goal) or access.get(goal) in [TileAccess.BLOCKED, TileAccess.WALL]:
         return []
     var parents: Dictionary = _search(terrain, start, terrain.size() * MAX_STEP_COST,
         access, goal, flies, relief).parents
@@ -143,11 +146,14 @@ static func _search(terrain: Dictionary, start: Vector2i, budget: int,
                 continue
             if tile == goal and tile != start:
                 return {"costs": cheapest, "parents": parents}
-            if tile != start and access.get(tile) == TileAccess.STOP:
+            if tile != start and access.get(tile) in [TileAccess.STOP, TileAccess.GATE]:
                 continue
             for direction: Vector2i in DIRECTIONS:
                 var next := tile + direction
-                if access.get(next) == TileAccess.BLOCKED:
+                var target = access.get(next)
+                if target == TileAccess.BLOCKED or (target == TileAccess.WALL and (not flies \
+                        or access.get(tile) == TileAccess.GATE)) \
+                        or (target == TileAccess.GATE and access.get(tile) == TileAccess.WALL):
                     continue
                 var step := step_cost(terrain, tile, next, flies, relief)
                 var total := spent + step
