@@ -1,6 +1,14 @@
 // Only the historical Godot registration and its named caches belong to this game.
 (async () => {
   const base = new URL('.', location.href);
+    document.body.style.cssText = `
+      position: fixed;
+      margin: 0;
+      inset: var(--game-safe-top, env(safe-area-inset-top, 0px))
+             var(--game-safe-right, env(safe-area-inset-right, 0px))
+             var(--game-safe-bottom, env(safe-area-inset-bottom, 0px))
+             var(--game-safe-left, env(safe-area-inset-left, 0px));
+    `;
   try {
     if ('serviceWorker' in navigator) {
       const registrations = await navigator.serviceWorker.getRegistrations();
@@ -23,7 +31,7 @@
     frame.src = new URL('builds/' + commit + '/index.html', base).href;
     frame.title = 'Game';
     frame.allow = 'fullscreen; gamepad';
-    frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0';
+    frame.style.cssText = 'display:block;width:100%;height:100%;border:0';
     document.body.appendChild(frame);
     document.getElementById('status').remove();
   } catch (error) {
