@@ -6,7 +6,7 @@ Godot 4.7.2 Standard and matching 4.7.2.stable export templates are required. In
 
 ## Autonomous development
 
-Start from the [shared ownership rules](../AGENTS.md#shared-issue-ownership). On every resumed session, fetch and review outstanding PRs, dependencies, CI results, and issue comments before claiming new issues. Prioritize integration over new development. Keep the TAD tracker and linked GitHub issues current. Use these labels on issues:
+Start from the [shared ownership rules](../AGENTS.md#shared-issue-ownership). On every resumed session, fetch and review outstanding PRs, dependencies, CI results, and issue comments before claiming new issues. Prioritize integration over new development. Keep epics #225 and #226 and linked GitHub issues current; #14 is a historical evidence index. Use these labels on issues:
 
 | Label | Meaning |
 | --- | --- |
@@ -35,10 +35,10 @@ commit and verdict. In-scope decisions use this review in place of routine owner
 required checks pass. Verify and record the exact Pages deployment. Review assignments, dependencies and open PRs
 after each merge before claiming a new issue.
 
-Continue in-scope work independently until the game is playable. Use CI and browser checks to verify the playable
-build. Track physical-device and timed human criteria separately and mark them passed only after they are performed.
-Request owner feedback once a playable build is ready.
+Continue autonomously through the highest-priority eligible issue in the assigned epic. On a technical blocker, record the resume condition and select another independent issue. After every merge reevaluate dependent issue readiness and update epic progress. Use automated CI, local web export and exact deployed Pages browser checks for engineering acceptance. Physical-device checks, human sessions, subjective approval and human balance calibration belong in optional non-blocking #227; mark them passed only when actually performed. Emulated profiles are not physical-device evidence.
 
 Keep recovery notes in the issue or linked PR. Include the current branch or PR, acceptance criteria with evidence, remaining work, blockers with links and resume conditions, and the next action. Use GitHub comments for handovers, overlap warnings, and release coordination.
 
 Under the owner's standing delegation, an agent may synchronize, resolve conflicts, validate, and merge another agent’s PR. Preserve the original issue assignment, ownership label, and commit authorship. For a stack, merge in dependency order, retarget each dependent PR after its predecessor lands, and preserve branches while any dependent PR still requires them. Record integration decisions and validation evidence in GitHub comments.
+
+Post-merge dependency reevaluation automation is tracked in #239; until it is implemented, perform and record this reevaluation after each merge.
