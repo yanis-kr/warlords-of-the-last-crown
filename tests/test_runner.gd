@@ -4442,14 +4442,14 @@ func _test_legend_screen() -> void:
     var open_legend: Button = menu.find_child("OpenLegend", true, false)
     var panel = instance.legend_panel
     var snapshot: Dictionary = instance.state.snapshot()
-    check(open_legend.is_visible_in_tree() and not panel.is_visible_in_tree(),
-        "the main menu offers the Legend without opening it automatically")
+    check(open_legend.is_visible_in_tree() and not panel.is_visible_in_tree() and instance.menu_backdrop.visible,
+        "the main menu offers the Legend with its illustrated backdrop")
     open_legend.pressed.emit()
     await process_frame
     var lore := FileAccess.get_file_as_string("res://docs/LORE.md").replace("\r\n", "\n")
     var approved := lore.get_slice("## The legend\n", 1).get_slice("\n## ", 0).strip_edges()
     check(panel.is_visible_in_tree() and not instance.reward_panel.is_visible_in_tree()
-        and panel.story.text == approved and not approved.is_empty(),
+        and not instance.menu_backdrop.visible and panel.story.text == approved and not approved.is_empty(),
         "the Legend shows the complete official text with its paragraph breaks")
     var viewport: Rect2 = panel.get_viewport_rect()
     var scale_y := float(root.size.y) / viewport.size.y
@@ -4460,8 +4460,8 @@ func _test_legend_screen() -> void:
     panel.back.pressed.emit()
     check(not panel.is_visible_in_tree() and instance.reward_panel.is_visible_in_tree()
         and is_instance_valid(open_legend) and open_legend.is_visible_in_tree()
-        and instance.state.snapshot() == snapshot,
-        "Back restores the same main menu with the campaign state unchanged")
+        and instance.menu_backdrop.visible and instance.state.snapshot() == snapshot,
+        "Back restores the illustrated main menu with the campaign state unchanged")
     instance.free()
     root.size = previous_size
 
@@ -4484,7 +4484,21 @@ func _test_startup_main_menu() -> void:
         controls_fit = controls_fit and viewport.encloses(button.get_global_rect())             and button.size.y * pixels_per_unit >= 44
     check(controls_fit and instance.game_version.is_visible_in_tree(),
         "main-menu actions and the version fit 844 by 390 with rendered 44-pixel controls")
+    root.size = Vector2i(390, 844)
+    await process_frame
+    instance._resize_main_menu()
+    await process_frame
+    var portrait_viewport := resume.get_viewport_rect()
+    var portrait_scale := float(root.size.x) / portrait_viewport.size.x
+    var portrait_controls_fit := true
+    for button: Button in [menu.get_node("OpenNewGame"), resume, menu.get_node("OpenLegend")]:
+        portrait_controls_fit = portrait_controls_fit and portrait_viewport.encloses(button.get_global_rect()) \
+            and button.size.y * portrait_scale >= 44
+    check(portrait_controls_fit, "portrait main-menu actions fit and have 44-pixel touch targets")
+    root.size = Vector2i(844, 390)
+    await process_frame
     menu.get_node("OpenNewGame").pressed.emit()
+    check(not instance.menu_backdrop.visible, "campaign chooser hides the main-menu artwork")
     var leave: Button = menu.find_child("ReturnToMainMenu", true, false)
     check(leave != null and menu.find_child("StartTutorial", true, false) != null,
         "New Game opens the campaign chooser with Back and Start Tutorial")
@@ -4501,7 +4515,8 @@ func _test_startup_main_menu() -> void:
     check(not valid_resume.disabled, "Continue is enabled for a compatible save")
     valid_resume.pressed.emit()
     check(instance.state.snapshot() == game.snapshot() and instance.board.is_visible_in_tree()
-        and not instance.campaign_introduction.visible, "Continue restores the saved turn without the introduction")
+        and not instance.menu_backdrop.visible and not instance.campaign_introduction.visible,
+        "Continue restores the saved turn without the menu artwork or introduction")
     instance.free()
     DirAccess.remove_absolute(path)
     root.size = previous_size
