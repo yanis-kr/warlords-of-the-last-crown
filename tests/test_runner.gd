@@ -4777,6 +4777,20 @@ func _test_tutorial_menu() -> void:
         "End Turn reports income and advances past the passive rival without a handoff")
     instance._save_campaign(false, func(_message: String) -> void: pass)
     instance._start_tutorial()
+    var second := Vector2i(9, 13)
+    instance.state.locations[second] = {"name": "Patrol", "guarded": true, "guardians": {"spearmen": 1},
+        "neutral_encounter": true}
+    instance._on_tile_pressed(GameState.TutorialScenario.CAPITAL)
+    instance._on_tile_pressed(Vector2i(8, 12))
+    var initial: Dictionary = instance.state.snapshot()
+    instance.attack_button.pressed.emit()
+    check(instance.state.snapshot() == initial and instance.attack_tile == second and instance.attack_button.visible,
+        "each known overlapping guardian requires its own confirmation before spending")
+    instance.attack_button.pressed.emit()
+    check(instance.state.battle_count == 2 and instance.pending_interceptions.size() == 1,
+        "confirming the second group commits the step and queues both reports")
+    instance.battle_report.done.pressed.emit()
+    instance.battle_report.done.pressed.emit()
     instance._leave_tutorial()
     check(FileAccess.get_file_as_bytes(path) == saved
         and not instance.reward_choices.get_node("ResumeCampaign").disabled,
