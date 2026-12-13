@@ -105,6 +105,7 @@ func _run_tests() -> void:
     await _test_map_settlement_focus()
     await _test_portrait_route_confirmation()
     _test_hero_marker_privacy()
+    await _test_castle_wall_route()
     await _test_map_camera()
     _test_terrain_edge_knowledge()
     await _test_tutorial_menu()
@@ -4298,6 +4299,64 @@ func _test_hero_marker_privacy() -> void:
     human.civilization = "Orc"
     check(not board._show_human_hero_art(human, army), "other civilizations retain the generic marker")
     board.free()
+
+func _test_castle_wall_route() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game = instance.state
+    var gate: Vector2i = game.selected_army(1).tile
+    var wall := gate + Vector2i.LEFT
+    check(game.move_direction(1, Vector2i.RIGHT), "the visitor can leave the castle gate")
+    instance.board.selected = true
+    instance._refresh()
+    game._visible[1].erase(gate)
+    game._explored[1].erase(gate)
+    game._visible[1][wall] = true
+    game._explored[1][wall] = true
+    instance._on_tile_pressed(wall)
+    check(instance.preview_destination == wall and instance.board.preview.is_empty(),
+        "a known wall with an unknown gate does not expose the gate as a route")
+    game._visible[1][gate] = true
+    game._explored[1][gate] = true
+    var snapshot: Dictionary = game.snapshot()
+    instance._on_tile_pressed(wall)
+    check(instance.preview_destination == gate and not instance.board.preview.is_empty()
+        and game.snapshot() == snapshot, "tapping a known wall previews its known gate without moving")
+    instance._on_tile_pressed(wall)
+    check(game.selected_army(1).tile == gate, "confirming a wall preview enters through the gate")
+    var enemy_gate: Vector2i = game.factions[2].capital.tile
+    var enemy_wall := Vector2i(-1, -1)
+    for cell_tile: Vector2i in game.footprint_cells:
+        if game.footprint_cells[cell_tile] == enemy_gate and cell_tile != enemy_gate:
+            enemy_wall = cell_tile
+            break
+    var army: Dictionary = game.selected_army(1)
+    for direction: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+        var position := enemy_gate + direction
+        if game.terrain.has(position) and not game.is_wall(position):
+            army.tile = position
+            if Movement.army_step_cost(game.terrain, position, enemy_gate, army, game._wall_access) > 0:
+                break
+    game._update_scouting(1)
+    game._visible[1][enemy_wall] = true
+    game._explored[1][enemy_wall] = true
+    instance.board.selected = true
+    instance._refresh()
+    var before_attack: Dictionary = game.snapshot()
+    instance._on_tile_pressed(enemy_wall)
+    check(instance.attack_tile == enemy_gate and instance.attack_button.visible
+        and game.snapshot() == before_attack, "a visible hostile wall opens gate attack confirmation without attacking")
+    game._visible[1].erase(enemy_gate)
+    instance._on_tile_pressed(enemy_wall)
+    var remembered_hint: String = instance.move_hint.text
+    var remembered_route: Dictionary = instance.board.preview.duplicate(true)
+    game.factions[2].capital.owner = 1
+    instance._on_tile_pressed(enemy_wall)
+    check(not instance.attack_button.visible and instance.move_hint.text == remembered_hint
+        and instance.board.preview == remembered_route,
+        "an unseen ownership change does not alter a remembered castle wall response")
+    instance.free()
 
 func _test_map_camera() -> void:
     var instance = _new_main_scene()
