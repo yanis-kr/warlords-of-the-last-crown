@@ -78,6 +78,7 @@ var map_view_button: Button
 var camera_recenter_button: Button
 var focus_selected_army := true
 var map_focus_tile := TerrainBoard.NO_FOCUS
+var inspecting_settlement := false
 var move_hint: Label
 var board_and_controls: BoxContainer
 var dial: GridContainer
@@ -768,6 +769,7 @@ func _center_from_kingdom(tile: Vector2i) -> void:
 
 func _show_full_map() -> void:
     map_focus_tile = TerrainBoard.NO_FOCUS
+    inspecting_settlement = false
     _refresh()
 
 func _begin_merge() -> void:
@@ -1265,6 +1267,7 @@ func _on_tile_pressed(tile: Vector2i) -> void:
     var army_id: int = state.army_id_at(state.player, tile)
     if army_id != 0:
         map_focus_tile = TerrainBoard.NO_FOCUS
+        inspecting_settlement = false
         board.selected = tile != army.tile or not board.selected
         state.select_army(state.player, army_id)
         preview_destination = Vector2i(-1, -1)
@@ -1290,8 +1293,9 @@ func _on_tile_pressed(tile: Vector2i) -> void:
         var settlement_hint := _scouted_settlement_hint(tile)
         if not settlement_hint.is_empty():
             map_focus_tile = tile
+            inspecting_settlement = true
             board.focus_region(tile, true)
-            _refresh(settlement_hint)
+            _refresh()
 
 func _scouted_settlement_hint(tile: Vector2i) -> String:
     var visibility: int = state.tile_visibility(state.player, tile)
@@ -1372,6 +1376,7 @@ func _attack_army() -> void:
 
 func _clear_selection() -> void:
     map_focus_tile = TerrainBoard.NO_FOCUS
+    inspecting_settlement = false
     board.selected = false
     board.reachable = {}
     board.preview = {}
@@ -1497,7 +1502,8 @@ func _refresh(hint: String = "") -> void:
         attack_button.text = "Attack " + state.settlement_at(attack_tile).get("name", "Capital")
     else:
         attack_button.text = "Attack Neutral Army" if neutral and offer.is_empty() else "Attack"
-    if hint.is_empty() and map_focus_tile != TerrainBoard.NO_FOCUS:
+    var show_inspection := hint.is_empty() and inspecting_settlement
+    if show_inspection:
         hint = _scouted_settlement_hint(map_focus_tile)
     if follow_button.visible:
         var stops: Array = board.preview.stops
@@ -1518,5 +1524,7 @@ func _refresh(hint: String = "") -> void:
             hint = tr("Ancient Forge · Open Artifacts") if ready else tr("Forge · One hero, all relics")
         else:
             hint = "Tap a tile or use the dial." if board.selected else "Tap your Warlord to select."
+    move_hint.clip_text = not show_inspection
+    move_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if show_inspection else TextServer.AUTOWRAP_OFF
     move_hint.text = hint
     _refresh_tutorial()

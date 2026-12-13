@@ -4383,6 +4383,8 @@ func _test_terrain_edge_knowledge() -> void:
     board.free()
 
 func _test_map_settlement_focus() -> void:
+    var previous_size := root.size
+    root.size = Vector2i(844, 390)
     var instance = _new_main_scene()
     var game = instance.state
     game.reset(1, GameState.SMALL)
@@ -4422,7 +4424,23 @@ func _test_map_settlement_focus() -> void:
     check(board.selected and board.focus_tile == home and instance.follow_button.visible
         and game.selected_army(1).tile == home,
         "switching from a settlement to a friendly army restores route preview")
+
+    instance._clear_selection()
+    game.hamlets[site].name = "Northeast Market"
+    game.factions[2].color = "Purple"
+    game.factions[2].civilization = "Human"
+    game.move_direction(1, Vector2i.RIGHT)
+    game.move_direction(1, Vector2i.LEFT)
+    instance._refresh()
+    _click_tile(board, site)
+    await process_frame
+    var hint: Label = instance.move_hint
+    check(hint.text == "Northeast Market · Purple Human (last seen)" and hint.get_line_count() > 1
+        and hint.get_line_count() == hint.get_visible_line_count()
+        and hint.get_viewport_rect().encloses(hint.get_global_rect()),
+        "a long remembered ownership label wraps fully inside the mobile landscape HUD")
     instance.free()
+    root.size = previous_size
 
 
 func _test_portrait_route_confirmation() -> void:
