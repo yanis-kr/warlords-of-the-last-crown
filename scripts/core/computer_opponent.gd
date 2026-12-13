@@ -30,7 +30,7 @@ static func play_turn(game: GameState) -> bool:
 
 static func _pursue_crown(game: GameState) -> Array[int]:
     var faction_id := game.player
-    var forge := game.known_forge_tile(faction_id)
+    var searched := {}
     var progress := game.victory_progress(faction_id)
     var committed: Array[int] = []
     if progress.relics != progress.total_relics:
@@ -39,8 +39,16 @@ static func _pursue_crown(game: GameState) -> Array[int]:
         var carrier := _crown_carrier(game)
         game.select_army(faction_id, carrier.army_id)
         if carrier.relics.size() == progress.total_relics:
+            var forge := game.known_forge_tile(faction_id)
             if forge == NO_TARGET:
-                break
+                var scout := game.selected_army(faction_id)
+                var start: Vector2i = scout.tile
+                searched[start] = true
+                var next := _movement_destination(game, scout, searched, true)
+                if next == NO_TARGET or game.follow_route(faction_id, next) == start:
+                    break
+                committed = [carrier.army_id]
+                continue
             if game.forge_crown(faction_id, carrier.hero_id, carrier.relics.front()):
                 return committed
             var occupant := game.army_id_at(faction_id, forge)
@@ -304,9 +312,24 @@ static func _threatens_settlement(game: GameState, tile: Vector2i) -> bool:
             return true
     return false
 
-static func _movement_destination(game: GameState, army: Dictionary, visited: Dictionary) -> Vector2i:
+static func _movement_destination(game: GameState, army: Dictionary, visited: Dictionary,
+        seek_forge := false) -> Vector2i:
     var destinations := game.reachable_tiles(game.player)
-    var goals := _scouted_goals(game)
+    var goals: Array[Dictionary] = []
+    # The map exposes a bag marker, never its contents. Use only legal stops in sight.
+    if not seek_forge:
+        var bag := NO_TARGET
+        for tile: Vector2i in game.artifact_bags:
+            if not destinations.has(tile) or visited.has(tile) \
+                    or game.tile_visibility(game.player, tile) != Visibility.VISIBLE:
+                continue
+            if bag == NO_TARGET or destinations[tile] < destinations[bag] \
+                    or (destinations[tile] == destinations[bag] and tile < bag):
+                bag = tile
+        if bag != NO_TARGET:
+            return bag
+        # Complete carriers instead use scouting value alone until the Forge comes into view.
+        goals = _scouted_goals(game)
     var from: Vector2i = army.tile
     var scout_radius := GameState.Heroes.highest(army.heroes, "scouting")
     var best := NO_TARGET
