@@ -83,6 +83,9 @@ var map_focus_tile := TerrainBoard.NO_FOCUS
 var inspecting_settlement := false
 var move_hint: Label
 var board_and_controls: BoxContainer
+var command_frame: PanelContainer
+var command_scroll: ScrollContainer
+var command_box: VBoxContainer
 var dial: GridContainer
 var direction_buttons: Dictionary
 var campaign_button: Button
@@ -216,12 +219,12 @@ func _ready() -> void:
     camera_recenter_button.pressed.connect(_recenter_map)
     board.camera_adjusted.connect(camera_recenter_button.show)
     camera_recenter_button.hide()
-    var command_frame := CommandPanel.new()
-    command_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    command_frame = CommandPanel.new()
+    command_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
     board_and_controls.add_child(command_frame)
     var box := VBoxContainer.new()
     box.custom_minimum_size.x = 260
-    box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     box.add_theme_constant_override("separation", 3)
     command_frame.add_child(box)
     player_label = Label.new()
@@ -266,6 +269,17 @@ func _ready() -> void:
         meter_style.bg_color = Color("dab978") if style_name == "fill" else Color("293a4b")
         movement_meter.add_theme_stylebox_override(style_name, meter_style)
     box.add_child(movement_meter)
+    command_scroll = ScrollContainer.new()
+    command_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    command_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    box.add_child(command_scroll)
+    var action_box := VBoxContainer.new()
+    action_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    action_box.add_theme_constant_override("separation", 3)
+    command_scroll.add_child(action_box)
+    command_box = action_box
+    command_box.minimum_size_changed.connect(_sync_command_height)
+    box = action_box
     dial = GridContainer.new()
     dial.columns = 3
     box.add_child(dial)
@@ -652,8 +666,17 @@ func _add_handoff(layout: VBoxContainer) -> void:
 func _resize_board() -> void:
     var portrait := size.x < size.y
     board_and_controls.vertical = portrait
+    for button: Button in command_box.find_children("*", "Button", true, false):
+        button.mouse_filter = Control.MOUSE_FILTER_PASS
     for direction_button: Button in direction_buttons.values():
-        direction_button.custom_minimum_size.y = 68 if portrait else 36
+        direction_button.custom_minimum_size.y = 73 if portrait else 55
+    command_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER if portrait else Control.SIZE_EXPAND_FILL
+    _sync_command_height()
+
+func _sync_command_height() -> void:
+    if command_scroll == null or command_box == null:
+        return
+    command_scroll.custom_minimum_size.y = command_box.get_combined_minimum_size().y if size.x < size.y else 0.0
 
 func _open_troops() -> void:
     if not handoff.visible:

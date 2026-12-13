@@ -4483,7 +4483,8 @@ func _test_command_panel_layout() -> void:
         await process_frame
         await process_frame
         var flow: Control = instance.day_label.get_parent()
-        var panel: Control = flow.get_parent().get_parent()
+        var scroller: ScrollContainer = instance.command_scroll
+        var panel: Control = instance.command_frame
         var inner := panel.get_global_rect().grow(-7.0)
         var labels_fit := true
         for label: Control in flow.get_children():
@@ -4491,14 +4492,17 @@ func _test_command_panel_layout() -> void:
         var buttons_fit := true
         for button: Button in panel.find_children("*", "Button", true, false):
             if button.is_visible_in_tree():
+                if scroller.is_ancestor_of(button):
+                    scroller.ensure_control_visible(button)
+                    await process_frame
                 buttons_fit = buttons_fit and inner.encloses(button.get_global_rect())
                 buttons_fit = buttons_fit and button.size.y >= button.custom_minimum_size.y
         var visible_rect: Rect2 = instance.get_viewport_rect()
         var dial_button: Button = instance.direction_buttons[Vector2i.UP]
         var rendered_height: float = dial_button.size.y * float(viewport_size.y) / visible_rect.size.y
-        var baseline_height := (36.0 if viewport_size.x > viewport_size.y else 68.0) * float(viewport_size.y) / visible_rect.size.y
-        check(rendered_height >= baseline_height - 0.1,
-            "selected direction control retains baseline rendered height %.1f px at %s" % [rendered_height, viewport_size])
+        var rendered_width: float = dial_button.size.x * float(viewport_size.x) / visible_rect.size.x
+        check(rendered_height >= 43.5 and rendered_width >= 43.5,
+            "selected direction control reaches approximately 44 rendered px (%.1f x %.1f) at %s" % [rendered_width, rendered_height, viewport_size])
         var panel_on_screen := visible_rect.encloses(panel.get_global_rect())
         if not labels_fit or not panel_on_screen:
             print("Panel layout diagnostic: viewport=", viewport_size, " visible=", visible_rect, " frame=", panel.get_global_rect(), " inner=", inner,
