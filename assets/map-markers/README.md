@@ -15,3 +15,9 @@ The game uses the atlas quadrants in that order and caps the imported size at 25
 OpenAI ImageGen produced the original village sprite for [issue #219](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/219). The prompt requested two timber-framed cottages with broad thatched roofs in a compact overhead silhouette, using no reference images or third-party assets. The source is `exec-cb407b2a-ed78-49ff-be3d-ee7959041120.png`. The transparent margins were trimmed and the art was resampled to a 128 × 128 PNG.
 
 The board shows the cottage silhouette at non-capital settlement sites. Ownership comes from the active faction's scouted information. Remembered sites are dimmed and undiscovered sites stay hidden. Buildings and troop strength can change without changing the map silhouette.
+
+## Human hero map illustration
+
+`human-hero-v1.png` is original artwork generated with built-in OpenAI ImageGen for #252, without reference images or third-party source assets. Source `exec-d0f572d7-061e-4c89-9e14-563a61e4665c.png` was scaled to fit a transparent 128 x 128 image. The illustration is a representative marker for the active player's Human armies containing a hero, not a portrait of a particular character. Other armies retain the generic marker to avoid revealing enemy army composition or misrepresenting other civilizations.
+
+> Create an original game sprite for a medieval fantasy adventure map, one heroic armored rider on a sturdy horse, seen from a high three-quarter angle. Entire rider and horse fit within frame, easy-to-read bold silhouette at 24 pixels, warm iron and brown leather, painterly hand-illustrated book art with simple broad color shapes and restrained detail. Single isolated figure on transparent background, no border, no circle, no base, no ground or shadow, no letters, no insignia, no banner, no symbols or faction colors, no interface. Original design; do not imitate any existing game or copyrighted asset.
