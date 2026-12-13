@@ -11,6 +11,8 @@ const Terrain = Movement.Terrain
 const TERRAIN_ATLAS = preload("res://assets/terrain/illustrated-v3.png")
 const FOREST_SCENERY = preload("res://assets/terrain/evergreens-v2.png")
 const MOUNTAIN_SCENERY = preload("res://assets/terrain/mountain-v1.png")
+const ROAD_SCENERY = preload("res://assets/terrain/road-v1.png")
+const BRIDGE_SCENERY = preload("res://assets/terrain/bridge-v1.png")
 const ATLAS_CELL := 128
 const SOFT_TERRAIN := [Terrain.GRASSLAND, Terrain.FOREST, Terrain.HILLS, Terrain.SWAMP, Terrain.SNOW]
 const TERRAIN_BLEND_WIDTH := 0.26
@@ -326,27 +328,37 @@ func _bridge_axis(tile: Vector2i) -> Vector2i:
             return axis
     return Vector2i.ZERO
 
+func _known_road_connections(tile: Vector2i) -> Array[Vector2i]:
+    var connections: Array[Vector2i] = []
+    for direction: Vector2i in CARDINAL_DIRECTIONS:
+        if _known_terrain(tile + direction) == Terrain.ROAD:
+            connections.append(direction)
+    return connections
+
 func _draw_road(tile: Vector2i, cell: Rect2) -> void:
     var center := cell.get_center()
-    var half_width := cell.size.x * 0.20
-    _draw_ground(Rect2(center - Vector2.ONE * half_width, Vector2.ONE * half_width * 2.0), Terrain.ROAD)
-    for direction: Vector2i in CARDINAL_DIRECTIONS:
-        if _known_terrain(tile + direction) != Terrain.ROAD:
-            continue
-        var tip := center + Vector2(direction) * cell.size / 2.0
-        var strip := Rect2(center, Vector2.ZERO).expand(tip).grow(half_width).intersection(cell)
-        _draw_ground(strip, Terrain.ROAD)
+    var side := cell.size.x
+    # Draw only arms that lead to known road cells. Rotating one illustrated
+    # half-segment keeps the map topology independent of the artwork.
+    var connections := _known_road_connections(tile)
+    if connections.size() == 2 and connections[0] == -connections[1]:
+        draw_set_transform(center, Vector2(Vector2i.UP).angle_to(Vector2(connections[0])))
+        draw_texture_rect(ROAD_SCENERY, Rect2(-side / 2.0, -side / 2.0, side, side), false)
+        draw_set_transform(Vector2.ZERO)
+        return
+    for direction: Vector2i in connections:
+        draw_set_transform(center, Vector2(Vector2i.UP).angle_to(Vector2(direction)))
+        draw_texture_rect_region(ROAD_SCENERY, Rect2(-side / 2.0, -side / 2.0, side, side / 2.0), Rect2(0, 0, 128, 96))
+    draw_set_transform(Vector2.ZERO)
+    var hub := side * 0.20
+    draw_texture_rect_region(ROAD_SCENERY, Rect2(center - Vector2.ONE * hub, Vector2.ONE * hub * 2.0), Rect2(38, 67, 52, 58))
 
 func _draw_bridge(cell: Rect2, axis: Vector2i) -> void:
     var center := cell.get_center()
-    var side := Vector2(axis.y, axis.x)
-    var span := Vector2(axis) * cell.size / 2.0
-    draw_line(center - span, center + span, Color("392a24"), cell.size.x * 0.62)
-    draw_line(center - span, center + span, Color("c39361"), cell.size.x * 0.48)
-    for plank in range(-2, 3):
-        var seam := center + span * (float(plank) + 0.5) / 3.0
-        var half_plank := side * cell.size.x * 0.22
-        draw_line(seam - half_plank, seam + half_plank, Color("815637"), maxf(1.0, cell.size.x * 0.045))
+    var side := cell.size.x
+    draw_set_transform(center, Vector2.RIGHT.angle_to(Vector2(axis)))
+    draw_texture_rect(BRIDGE_SCENERY, Rect2(-side / 2.0, -side / 2.0, side, side), false)
+    draw_set_transform(Vector2.ZERO)
 
 func _draw_locations(origin: Vector2, cell_size: float) -> void:
     var landmarks: Dictionary = state.scouted_landmarks(state.player)

@@ -4483,6 +4483,19 @@ func _test_terrain_edge_knowledge() -> void:
     game.terrain[hidden] = Terrain.SNOW
     check(before == -1 and board._blend_neighbor(hidden, Visibility.VISIBLE) == before,
         "changing an undiscovered neighbor cannot affect a visible terrain edge")
+    var road := Vector2i(5, 4)
+    var neighbor := road + Vector2i.RIGHT
+    game.terrain[neighbor] = Terrain.ROAD
+    game._visible[1].erase(neighbor)
+    game._explored[1].erase(neighbor)
+    var unknown_connections := board._known_road_connections(road)
+    game.terrain[neighbor] = Terrain.GRASSLAND
+    check(board._known_road_connections(road) == unknown_connections,
+        "hidden road changes cannot affect illustrated road connections")
+    game.terrain[neighbor] = Terrain.ROAD
+    game._explored[1][neighbor] = true
+    check(Vector2i.RIGHT in board._known_road_connections(road),
+        "a scouted road neighbor contributes its connection")
     board.free()
 
 func _test_castle_art_knowledge() -> void:
