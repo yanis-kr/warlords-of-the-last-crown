@@ -1,0 +1,11 @@
+# Settlement engine contract
+
+The stable key is the gate coordinate in the scenario. `GameState.footprint_cells` maps every castle cell to this anchor. The gate maps to itself. Other permanent sites use their existing coordinate keys. Use cell visibility before drawing or picking a castle. Keep ownership and interaction disclosure tied to faction knowledge. For #200, route a known castle selection to its gate. Artwork bounds do not determine movement.
+
+`Footprints.rectangle` supplies offsets relative to an entrance. Scenarios use six cells. Facing corner entrances preserve the four-step approach between opening gates. Roadwatch uses a rotated rectangle to keep the tutorial encounter and Steel approach open. Seeded Small reserves both plots and their mirrored copies before placing sites. Regional roads retain a ground bypass around walls. Standard's first lesser item stays three scouting tiles away on the open side of each mirrored capital.
+
+An army's saved tile is its location key. An owned gate denotes its single internal visiting slot. Use `visiting_army_id(gate)` for the visitor and `world_army_id_at(faction, tile)` for mobile map occupancy. The original `army_id_at` includes visitors for selection and management. Movement, merging, splitting, recruitment, capture and removal therefore cannot leave a separate visitor record behind. Garrisons remain separate.
+
+Gate entry stops movement along a route. Leaving spends normal movement. Only an attack can change hostile gate ownership. A flight crossing includes its landing in the turn budget. The army keeps its last legal world position reserved while each wall step spends movement and updates sight. A blocked landing restores sight from the fallback without replaying arrival. For #197, evaluate guardian interception at each traversed cell and retain the reserved fallback for the return, stranding and drops.
+
+Save version 7 records the cell-to-anchor index and checks it against the layout on load. Earlier compatible saves reconstruct it. Reject incompatible layouts, including buried sites, loot, fallen heroes or armies under walls, without rewriting the file. A rejected campaign is not automatically relocated or resaved.

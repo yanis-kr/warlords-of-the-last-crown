@@ -42,6 +42,10 @@ static func create_map(_seed: int) -> Dictionary:
                 kind = Terrain.FOREST
             terrain[Vector2i(x, y)] = kind
 
+    # Keep the Steel route within the reinforced army allowance around Roadwatch.
+    for x in range(11, 15):
+        terrain[Vector2i(x, 13)] = Terrain.ROAD
+
     var human := Opening.create_faction("Human", CAPITAL, 1)
     human.gold = 650
     var home: Dictionary = human.capital

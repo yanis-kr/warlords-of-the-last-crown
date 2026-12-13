@@ -1,8 +1,9 @@
 extends RefCounted
 
+const Footprints = preload("res://scripts/core/footprints.gd")
 const Terrain = preload("res://scripts/core/movement.gd").Terrain
 
-static func create(size: Vector2i, rng: RandomNumberGenerator, home: Vector2i, sites: Array) -> Dictionary:
+static func create(size: Vector2i, rng: RandomNumberGenerator, home: Vector2i, sites: Array, hamlets: Array) -> Dictionary:
     var terrain := {}
     for y in range(size.y):
         for x in range(size.x):
@@ -22,4 +23,10 @@ static func create(size: Vector2i, rng: RandomNumberGenerator, home: Vector2i, s
             terrain[Vector2i(x, home.y)] = Terrain.ROAD
         for y in range(mini(home.y, site.y), maxi(home.y, site.y) + 1):
             terrain[Vector2i(site.x, y)] = Terrain.ROAD
+    var cells := {}
+    for gate: Vector2i in [home] + hamlets:
+        var offsets := Footprints.castle(-1 if gate == home else 1, -1 if gate == home or gate == hamlets[0] else 1)
+        for offset in offsets:
+            cells[gate + offset] = gate
+    Footprints.clear_perimeter(terrain, cells)
     return terrain

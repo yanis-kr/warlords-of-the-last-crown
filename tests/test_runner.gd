@@ -28,6 +28,7 @@ func _initialize() -> void:
     call_deferred("_run_tests")
 
 func _run_tests() -> void:
+    preload("res://tests/footprint_acceptance.gd").run(check)
     preload("res://tests/prediction_acceptance.gd").run(check)
     preload("res://tests/tutorial_acceptance.gd").run(check)
     _test_turn_order(1)
@@ -509,7 +510,7 @@ func _test_scouted_landmark_memory() -> void:
     check(game.scouted_landmarks(1)[chest].kind == GameState.Landmark.CHEST
         and not game.scouted_landmarks(2).has(chest) and game.scouted_settlement_owner(1, hamlet) == 0,
         "scouting reports only the faction's observed chest and neutral ownership")
-    human.tile = Vector2i(2, 4)
+    human.tile = Vector2i(2, 5)
     game._update_scouting(1)
     var preview := game.preview_route(1, chest)
     check(not preview.is_empty() and game.tile_visibility(1, chest) == Visibility.EXPLORED,
@@ -1334,6 +1335,7 @@ func _test_troop_origins() -> void:
         and game.garrison_origins(annex).spearmen == {"Orc": 10},
         "scenario forces start with the actual civilization of their troops")
     annex.owner = 1
+    game.selected_army(2).tile = annex.tile + Vector2i.LEFT
     army.tile = annex.tile
     check(game.recruit_troops(1, annex.tile, "spearmen", 4, true)
         and game.army_origins(army).spearmen == {"Human": 8, "Orc": 4},
@@ -1594,8 +1596,8 @@ func _test_capital_transfers() -> void:
         and game.movement_left(1) == 42, "lone Warlord retains the spent fraction with its 12 MP allowance")
     check(game.transfer_at_capital(1, "spearmen", 8, true) and capital.garrison.is_empty()
         and game.movement_left(1) == 28, "reattaching troops restores zero movement")
-    game.move_direction(1, Vector2i.UP)
     game.move_direction(1, Vector2i.DOWN)
+    game.move_direction(1, Vector2i.UP)
     check(game.movement_left(1) == 22 and game.transfer_at_capital(1, "spearmen", 8, false)
         and game.movement_left(1) == 33, "spent fraction is preserved after further ground travel")
     check(game.move_direction(1, Vector2i.RIGHT) and game.movement_left(1) == 31,
@@ -1922,7 +1924,7 @@ func _test_garrison_relay() -> void:
     var donor: Dictionary = game.selected_army(1)
     donor.movement_spent = Vector2i(1, 2)
     check(game.transfer_at_capital(1, "spearmen", 2, false), "spent army deposits a garrison batch")
-    game.move_direction(1, Vector2i.UP)
+    game.move_direction(1, Vector2i.DOWN)
     check(game.add_scenario_army(1, Scenario.create_warlord_army(3, capital.tile, {})),
         "second hero can visit the vacated capital")
     game.select_army(1, game.army_id_at(1, capital.tile))
@@ -2262,6 +2264,7 @@ func _test_class_milestones() -> void:
 
     var ranger := GameState.Heroes.create(4, "Ranger", "Lysa")
     army.heroes = [ranger]
+    army.tile = Vector2i(10, 9)
     var start: Vector2i = army.tile
     var forest := start + Vector2i.LEFT
     var swamp := start + Vector2i.UP
@@ -2759,9 +2762,10 @@ func _test_saved_turns() -> void:
     DirAccess.remove_absolute(path)
 
 func _test_military_completion_days() -> void:
-    var game := _field_battle_fixture(42, Vector2i(5, 4))
+    var game := _field_battle_fixture(42, Vector2i(19, 19))
     var captured: Dictionary = game.factions[2].capital
-    captured.tile = Vector2i(5, 4)
+    game.selected_army(1).tile = captured.tile + Vector2i.LEFT
+    game._update_scouting(1)
     captured.garrison.clear()
     game.end_turn(1)
     check(game.start_construction(2, captured.tile, "Archery Range") and game.end_turn(2)
@@ -3184,6 +3188,7 @@ func _test_computer_opponent() -> void:
     var site := Vector2i(5, 4)
     game.hamlets[site] = GameState.Scenario.Settlement.create(site, "Orc", 0, {"spearmen": 20})
     game.hamlets[site].name = "Bridge Hamlet"
+    game.footprint_cells = GameState.Footprints.build(game.snapshot(), game.scenario_id, game.map_size)
     var legacy_opponent := GameState.new()
     check(legacy_opponent.restore_snapshot(game.snapshot()), "computer controller is included in the campaign snapshot")
     check(ComputerOpponent.play_turn(game) and game.player == 2 and game.day == 1
