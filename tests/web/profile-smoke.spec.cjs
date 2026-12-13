@@ -1,0 +1,85 @@
+const { test, expect } = require('@playwright/test');
+const fs = require('node:fs/promises');
+
+const remote = Boolean(process.env.WARLORDS_WEB_URL);
+
+// Count light-on-dark horizontal edges in the centered menu region of the
+// Godot canvas. A uniform gray or blank canvas cannot satisfy this signature.
+async function menuInkEdges(dataUrl) {
+  const image = new Image();
+  image.src = dataUrl;
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width; canvas.height = image.height;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  context.drawImage(image, 0, 0);
+  const pixels = context.getImageData(0, 0, image.width, image.height).data;
+  let edges = 0;
+  for (let y = Math.floor(image.height * 0.25); y < image.height * 0.75; y++) {
+    for (let x = Math.floor(image.width * 0.25) + 1; x < image.width * 0.75; x++) {
+      const i = (y * image.width + x) * 4;
+      const bright = pixels[i] > 150 && pixels[i + 1] > 150 && pixels[i + 2] > 150;
+      const prev = i - 4;
+      const dark = pixels[prev] < 110 && pixels[prev + 1] < 110 && pixels[prev + 2] < 110;
+      if (bright && dark) edges++;
+    }
+  }
+  return edges;
+}
+
+test('starts an exact build without browser errors or layout overflow', async ({ page, request, baseURL }, testInfo) => {
+  const errors = [];
+  const failures = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  page.on('requestfailed', request => failures.push(`${request.method()} ${request.url()}: ${request.failure()?.errorText}`));
+  page.on('response', response => { if (response.status() >= 400) failures.push(`HTTP ${response.status()} ${response.url()}`); });
+  try {
+    if (remote) {
+      const manifest = await request.get(new URL('version.json', baseURL).href, { headers: { 'Cache-Control': 'no-cache' } });
+      expect(manifest.ok()).toBeTruthy();
+      expect((await manifest.json()).commit).toBe(process.env.WARLORDS_EXPECTED_SHA);
+    } else {
+      expect((await request.get('http://127.0.0.1:4179/deploy')).ok()).toBeTruthy();
+    }
+    const packPromise = page.waitForResponse(response => /\/index\.pck(?:\?|$)/.test(response.url()), { timeout: 60000 });
+    await page.goto(baseURL);
+    const pack = await packPromise;
+    expect(pack.ok()).toBeTruthy();
+    if (remote) expect(pack.url()).toContain(`/builds/${process.env.WARLORDS_EXPECTED_SHA}/`);
+    const frame = page.frameLocator('iframe[title=Game]');
+    await expect(frame.locator('#canvas')).toBeVisible({ timeout: 60000 });
+    await expect(frame.locator('#status')).toBeHidden({ timeout: 60000 });
+    const blank = await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 300; canvas.height = 300;
+      const context = canvas.getContext('2d');
+      context.fillStyle = '#aaa'; context.fillRect(0, 0, 300, 300);
+      return canvas.toDataURL('image/png');
+    });
+    expect(await page.evaluate(menuInkEdges, blank)).toBe(0);
+    await expect.poll(async () => {
+      const image = await frame.locator('#canvas').screenshot();
+      return page.evaluate(menuInkEdges, 'data:image/png;base64,' + image.toString('base64'));
+    }, { timeout: 30000 }).toBeGreaterThan(20);
+    await expect.poll(() => frame.locator('html').evaluate(element => {
+      const canvas = element.querySelector('#canvas');
+      const rect = canvas.getBoundingClientRect();
+      return element.scrollWidth <= innerWidth && element.scrollHeight <= innerHeight &&
+        rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth + 1 && rect.bottom <= innerHeight + 1;
+    })).toBe(true);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
+    expect(errors).toEqual([]);
+    expect(failures).toEqual([]);
+  } finally {
+    const screenshotPath = testInfo.outputPath('startup.png');
+    const errorsPath = testInfo.outputPath('browser-errors.json');
+    await fs.writeFile(errorsPath, JSON.stringify({ errors, failures }, null, 2));
+    await page.screenshot({ path: screenshotPath, fullPage: true }).catch(() => {});
+    if (await fs.access(screenshotPath).then(() => true, () => false)) {
+      await testInfo.attach('startup', { path: screenshotPath, contentType: 'image/png' });
+    }
+    await testInfo.attach('browser-errors', { path: errorsPath, contentType: 'application/json' });
+  }
+});

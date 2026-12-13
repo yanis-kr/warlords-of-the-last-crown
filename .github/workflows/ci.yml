@@ -45,12 +45,20 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium webkit
           npm test
+          npm run test:profiles
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: validation-logs
           path: '*.log'
+      - name: Upload browser profile evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-profile-evidence
+          path: test-results
+          if-no-files-found: ignore
       - name: Upload Pages artifact
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3

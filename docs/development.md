@@ -42,3 +42,9 @@ Keep recovery notes in the issue or linked PR. Include the current branch or PR,
 Under the owner's standing delegation, an agent may synchronize, resolve conflicts, validate, and merge another agent’s PR. Preserve the original issue assignment, ownership label, and commit authorship. For a stack, merge in dependency order, retarget each dependent PR after its predecessor lands, and preserve branches while any dependent PR still requires them. Record integration decisions and validation evidence in GitHub comments.
 
 Post-merge dependency reevaluation automation is tracked in #239; until it is implemented, perform and record this reevaluation after each merge.
+
+## Browser profile smoke
+
+After `tools/build-web.ps1`, install the browser suite (`npm ci` and `npx playwright install chromium webkit`) and run `npm run test:profiles`. The existing suite separately covers local legacy-worker migration. The profile smoke uses phone-sized WebKit in portrait and landscape, iPad-sized WebKit, Android Chromium and desktop Chromium; it captures screenshots and browser errors under `test-results`. These are browser emulations, not physical device tests.
+
+To check an exact deployed Pages build in PowerShell, set `$env:WARLORDS_WEB_URL` to the deployed game root and `$env:WARLORDS_EXPECTED_SHA` to the full expected commit, then run `npm run test:profiles`. The test verifies the manifest before opening the game. Remove those environment variables to return to local-export mode. The smoke currently covers startup and browser layout only; #237 tracks full gameplay and visual-regression coverage.
