@@ -7,7 +7,7 @@ enum Tier { POOR, BASIC, GOOD, EXCELLENT }
 # Provisional disclosure and calibration parameters, TAD §§9.10 and 12.6.
 const PROFILES := [
     {"radius": 0, "count_width": 20, "uncertainty": 0},
-    {"radius": 3, "count_width": 10, "uncertainty": 20},
+    {"radius": 3, "count_width": 5, "uncertainty": 20},
     {"radius": 4, "count_width": 3, "uncertainty": 10},
     {"radius": 5, "count_width": 1, "uncertainty": 5},
 ]
@@ -49,14 +49,19 @@ static func observe(force: Dictionary, tier: int) -> Dictionary:
         heroes.append(info)
     return {"troops": troops, "heroes": heroes}
 
+# The UI hint and adjacent AI checks use one midpoint force instead of running
+# a full Monte Carlo forecast for every neighbor on every movement step.
+static func representative(known: Dictionary, ground: bool) -> Dictionary:
+    return _sample(known, null, ground)
+
 static func _sample(known: Dictionary, rng: RandomNumberGenerator, ground: bool) -> Dictionary:
     var troops := {}
     for troop: String in known.troops:
         var bounds: Array = known.troops[troop]
-        var count := rng.randi_range(bounds[0], bounds[1])
+        var count := rng.randi_range(bounds[0], bounds[1]) if rng else (int(bounds[0]) + int(bounds[1])) >> 1
         if troop == "unknown":
             # Sample a coarse mix without consulting the undisclosed unit types.
-            var archers := rng.randi_range(0, count) if ground else 0
+            var archers := (rng.randi_range(0, count) if rng else count >> 1) if ground else 0
             if archers > 0:
                 troops.archers = archers
             if count > archers:
@@ -68,7 +73,7 @@ static func _sample(known: Dictionary, rng: RandomNumberGenerator, ground: bool)
         var hero := info.duplicate()
         hero.id = heroes.size() + 1
         if not hero.has("class"):
-            hero["class"] = Heroes.CLASSES.keys()[rng.randi_range(0, Heroes.CLASSES.size() - 1)]
+            hero["class"] = Heroes.CLASSES.keys()[rng.randi_range(0, Heroes.CLASSES.size() - 1)] if rng else "Warlord"
         heroes.append(hero)
     return {"troops": troops, "heroes": heroes}
 

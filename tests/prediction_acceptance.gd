@@ -4,6 +4,7 @@ const Game = preload("res://scripts/core/game_state.gd")
 const Prediction = Game.CombatPrediction
 
 static func run(check: Callable) -> void:
+    _verify_quick_estimates(check)
     var game := Game.new(1, 42)
     var army := game.selected_army(1)
     var enemy := game.selected_army(2)
@@ -20,7 +21,11 @@ static func run(check: Callable) -> void:
         game._update_scouting(1)
         var start := Time.get_ticks_usec()
         var forecast := game.attack_prediction(1, tile, 17)
-        print("Prediction tier %d, %d simulations, %d us" % [tier, Prediction.SIMULATIONS, Time.get_ticks_usec() - start])
+        var elapsed := Time.get_ticks_usec() - start
+        print("Prediction tier %d, %d simulations, %d us" % [tier, Prediction.SIMULATIONS, elapsed])
+        var budget := OS.get_environment("PREDICTION_BUDGET_US").to_int()
+        if budget > 0:
+            check.call(elapsed <= budget, "tier %d prediction within %d us" % [tier, budget])
         check.call(forecast.tier == tier and forecast.estimate and forecast.simulations == 200
             and forecast.has("mutual") and forecast.has("defeat") and forecast.hero_survival.has(hero.id)
             and forecast.has("losses_by_type") == (tier >= Prediction.Tier.GOOD)
@@ -70,3 +75,23 @@ static func run(check: Callable) -> void:
     game._update_scouting(1)
     capital.buildings.append("City Walls")
     check.call(game.attack_prediction(1, capital.tile).wall_defense == 5, "settlement prediction includes walls")
+
+static func _verify_quick_estimates(check: Callable) -> void:
+    var labels := []
+    var decisions := []
+    for size in [1, 5]:
+        var game := Game.new()
+        game.ai_difficulties[1] = Game.AiDifficulty.NORMAL
+        var army := game.selected_army(1)
+        var enemy := game.selected_army(2)
+        army.troops = {"spearmen": 4}
+        enemy.troops = {"spearmen": size}
+        enemy.tile = army.tile + Vector2i.RIGHT
+        game.terrain[enemy.tile] = Game.Movement.Terrain.ROAD
+        if size == 5:
+            Game.Artifacts.receive(enemy.heroes[0], Game.Artifacts.ARMOR)
+        game._update_scouting(1)
+        labels.append(game.attack_estimate(1, enemy.tile))
+        decisions.append(preload("res://scripts/core/computer_opponent.gd")._engage_neighbor(game, army.tile))
+    check.call(labels[0] != "" and labels[0] == labels[1] and decisions[0] == decisions[1],
+        "Basic scouting hides exact quantities and armor from the live hint and AI decision")

@@ -517,6 +517,13 @@ func can_attack_neutral(acting_player: int, tile: Vector2i) -> bool:
 # Visible targets can be inspected before approach. Recompute at contact and
 # use can_attack_* for command legality. No cached prediction enters a save.
 func attack_prediction(acting_player: int, tile: Vector2i, preview_seed := 0) -> Dictionary:
+    var target := _observed_defense(acting_player, tile)
+    if target.is_empty():
+        return {}
+    return CombatPrediction.predict(selected_army(player), target.known, target.tier, preview_seed,
+        target.walls, target.settlement, target.ground)
+
+func _observed_defense(acting_player: int, tile: Vector2i, include_offers := false) -> Dictionary:
     if not _can_act(acting_player) or tile_visibility(player, tile) != Visibility.VISIBLE:
         return {}
     var attacker := selected_army(player)
@@ -527,7 +534,7 @@ func attack_prediction(acting_player: int, tile: Vector2i, preview_seed := 0) ->
     var settlement := false
     var site: Dictionary = locations.get(tile, {})
     if site.get("guarded", false) and not site.get("guardians", {}).is_empty():
-        if site.has("join_offer"):
+        if not include_offers and site.has("join_offer"):
             return {}
         defender = {"troops": site.guardians, "heroes": []}
     elif _is_hostile_settlement(player, tile):
@@ -542,22 +549,17 @@ func attack_prediction(acting_player: int, tile: Vector2i, preview_seed := 0) ->
             return {}
         defender = factions[rival].armies[army_id_at(rival, tile)]
     var tier := CombatPrediction.tier_for(attacker.heroes)
-    return CombatPrediction.predict(attacker, CombatPrediction.observe(defender, tier), tier,
-        preview_seed, walls, settlement, Movement.is_ground_passable(terrain, tile))
+    return {"tier": tier, "known": CombatPrediction.observe(defender, tier), "walls": walls,
+        "settlement": settlement, "ground": Movement.is_ground_passable(terrain, tile)}
 
 func attack_estimate(acting_player: int, tile: Vector2i) -> String:
-    if can_attack_settlement(acting_player, tile):
-        var capital := settlement_at(tile)
-        var defender_id := army_id_at(capital.owner, tile)
-        var defense := _settlement_defense(capital, defender_id)
-        return Battle.estimate(selected_army(player), defense.force, defense.walls, true)
-    if can_attack_army(acting_player, tile):
-        var defender_faction := _army_faction_at(tile, acting_player)
-        var defender_id := army_id_at(defender_faction, tile)
-        return Battle.estimate(selected_army(acting_player), factions[defender_faction].armies[defender_id])
-    if can_attack_neutral(acting_player, tile):
-        return Battle.estimate(selected_army(player), _neutral_defense(tile))
-    return ""
+    if not _can_attack_tile(acting_player, tile):
+        return ""
+    var target := _observed_defense(acting_player, tile, true)
+    if target.is_empty():
+        return ""
+    return Battle.estimate(selected_army(player), CombatPrediction.representative(target.known, target.ground),
+        target.walls, target.settlement)
 
 func _can_attack_tile(acting_player: int, tile: Vector2i) -> bool:
     if not _can_act(acting_player) or tile_visibility(player, tile) != Visibility.VISIBLE:
