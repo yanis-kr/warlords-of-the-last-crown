@@ -800,7 +800,8 @@ func _resolve_battle(tile: Vector2i, defender: Dictionary, defender_faction := 0
     result.initial[1].troop_origins = army_origins(defender)
     _assign_surviving_origins(attacker, result.attacker)
     _assign_surviving_origins(defender, result.defender)
-    _award_battle_rewards(attacker, defender, defender_faction, result, tile)
+    if not intercept:
+        _award_battle_rewards(attacker, defender, defender_faction, result, tile)
     _recover_battle_artifacts(drop, attacker.heroes, defender.heroes, result)
     _record_fallen(player, drop, attacker.heroes, result.attacker.heroes)
     _record_fallen(defender_faction, drop, defender.heroes, result.defender.heroes)
@@ -811,6 +812,9 @@ func _resolve_battle(tile: Vector2i, defender: Dictionary, defender_faction := 0
 
 func _after_combat(tile: Vector2i, result: Dictionary) -> void:
     last_interceptions = []
+    _evaluate_victory()
+    if campaign_outcome != CampaignOutcome.ONGOING:
+        return
     if not result.attacker.heroes.is_empty():
         _arrival(tile)
         result.interceptions = last_interceptions
@@ -831,6 +835,7 @@ func known_interceptors(acting_player: int, tile: Vector2i) -> Array[Vector2i]:
 
 func _arrival(tile: Vector2i) -> bool:
     last_interceptions = []
+    var moving := selected_army(player)
     var ground := not is_wall(tile) and Movement.is_ground_passable(terrain, tile)
     for id in Guardians.triggers(locations, tile, ground):
         var result := _resolve_battle(tile, _neutral_defense(id), 0, 0, false, true)
@@ -839,10 +844,28 @@ func _arrival(tile: Vector2i) -> bool:
         last_interceptions.append(result)
         _evaluate_victory()
         if result.attacker.heroes.is_empty() or campaign_outcome != CampaignOutcome.ONGOING:
-            return true
-    if not is_wall(tile):
-        _explore_arrival(player, selected_army(player))
-    return not last_interceptions.is_empty()
+            break
+    if last_interceptions.is_empty():
+        if not is_wall(tile):
+            _explore_arrival(player, moving)
+        return false
+    # Preserve participation per battle without letting XP or loot influence the
+    # next mandatory fight. Later casualties retain rewards from prior victories.
+    var participants := {}
+    for hero in moving.heroes:
+        participants[hero.id] = hero
+    for report in last_interceptions:
+        if report.outcome != Battle.Outcome.ATTACKER_WINS:
+            continue
+        var winners := []
+        for hero in report.attacker.heroes:
+            winners.append(fallen_heroes[hero.id].hero if fallen_heroes.has(hero.id) else participants[hero.id])
+        var defeated := {"troops": report.initial[1].troops, "heroes": []}
+        _reward_victor(player, winners, defeated, report.defender, report, tile)
+    if not is_wall(tile) and not last_interceptions.back().attacker.heroes.is_empty() \
+            and campaign_outcome == CampaignOutcome.ONGOING:
+        _explore_arrival(player, moving)
+    return true
 
 func _award_battle_rewards(attacker: Dictionary, defender: Dictionary,
         defender_faction: int, result: Dictionary, tile: Vector2i) -> void:

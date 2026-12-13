@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Movement = preload("res://scripts/core/movement.gd")
+const Battle = preload("res://scripts/core/battle.gd")
 
 # Stationary groups use their immutable map coordinates as stable IDs.
 static func hostile(site: Dictionary) -> bool:
@@ -56,7 +57,7 @@ static func valid(layout: Dictionary, cells: Dictionary, opening: bool) -> bool:
             if not site.get("guarded", false) or cells.has(tile) or not layout.terrain.has(tile):
                 return false
             for troop in site.guardians:
-                if not Movement.TROOPS.has(troop) or not site.guardians[troop] is int or site.guardians[troop] <= 0:
+                if not Battle.TROOPS.has(troop) or not site.guardians[troop] is int or site.guardians[troop] <= 0:
                     return false
     if opening:
         for faction in layout.factions.values():

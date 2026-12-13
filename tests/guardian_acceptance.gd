@@ -11,6 +11,9 @@ static func run(check: Callable) -> void:
     _radius(check)
     _links(check)
     _flight(check)
+    _overlap(check)
+    _terrain(check)
+    _terminal(check)
     _ai(check)
     for scenario in Game.SCENARIOS:
         var g := Game.new(1, 42, scenario)
@@ -150,3 +153,72 @@ static func _safe_opening(g: Game) -> bool:
             if not g.hamlets.keys().any(func(tile): return nearby.get(tile, 999) <= 2 * Movement.UNITS_PER_POINT):
                 return false
     return true
+
+static func _overlap(check: Callable) -> void:
+    var g := Footprint._flyer()
+    var army := g.selected_army(1)
+    army.troops = {"giant_eagles": 8}
+    var fallback: Vector2i = army.tile
+    var first := Vector2i(1, 2)
+    var second := Vector2i(2, 2)
+    g.locations[second] = _guard({"giant_eagles": 1})
+    g.locations[first] = _guard({"giant_eagles": 1})
+    g._update_scouting(1)
+    g._visible[1].erase(second)
+    g._explored[1].erase(second)
+    g.factions[1].scouted_landmarks.erase(second)
+    check.call(g.known_interceptors(1, fallback + Vector2i.RIGHT) == [first]
+        and g.follow_route(1, Vector2i(5, 3)) == fallback and g.last_interceptions.size() == 2
+        and g.last_interceptions[0].guardian_tile == first and g.last_interceptions[1].guardian_tile == second
+        and g.battle_count == 2 and g.movement_left(1) == 76 and army.tile == fallback,
+        "known and hidden airborne groups intercept the same wall step in order for one movement charge")
+    var restored := Game.new()
+    check.call(restored.restore_snapshot(g.snapshot()) and restored.last_interceptions.is_empty()
+        and restored.selected_army(1).tile == fallback and restored.movement_left(1) == 76
+        and not restored.locations.has(first) and not restored.locations.has(second),
+        "wall overlap reloads at the fallback with both defeated groups absent")
+    var invalid := g.snapshot()
+    invalid.locations[first] = _guard({"wyverns": 1})
+    check.call(not restored.restore_snapshot(invalid) and restored.snapshot() == g.snapshot(),
+        "a movement-only troop cannot enter the combat resolver through a saved guardian")
+
+static func _terrain(check: Callable) -> void:
+    for terrain in [Movement.Terrain.GRASSLAND, Movement.Terrain.MOUNTAINS, Movement.Terrain.WATER]:
+        var g := _field()
+        g.terrain[STEP] = terrain
+        var ground := STEP + Vector2i.UP
+        var air := STEP + Vector2i.DOWN
+        g.locations[ground] = _guard()
+        g.locations[air] = _guard({"giant_eagles": 1})
+        g.locations[STEP] = {"name": "Chest", "guarded": false, "protected_by": [air, ground],
+            "chest": {"gold": 10, "experience": 5}}
+        g.selected_army(1).troops = {"giant_eagles": 8}
+        var land: bool = terrain == Movement.Terrain.GRASSLAND
+        check.call(g.move_direction(1, Vector2i.RIGHT) and not g.locations.has(air)
+            and g.locations.has(ground) == (not land) and g.last_interceptions.size() == (2 if land else 1)
+            and g.claim_chest(1, Game.ChestReward.GOLD) == land,
+            "flying approach on terrain %d respects engagement and all guardian links" % terrain)
+
+static func _terminal(check: Callable) -> void:
+    var g := _field()
+    var enemy := g.selected_army(2)
+    enemy.tile = STEP
+    enemy.troops.clear()
+    enemy.heroes[0].hp = 1
+    g.factions[2].capital.owner = 1
+    g.locations[STEP + Vector2i.RIGHT] = _guard({"dragons": 30})
+    var result := g.attack_army(1, STEP)
+    check.call(result.get("outcome") == Game.Battle.Outcome.ATTACKER_WINS and g.winner == 1
+        and g.battle_count == 1 and g.last_interceptions.is_empty() and not g.selected_army(1).is_empty(),
+        "defeating the last rival ends Steel before neighbouring guardians can attack")
+    g = Game.new()
+    var gate: Vector2i = g.factions[2].capital.tile
+    var visitor := g.selected_army(2)
+    visitor.troops.clear()
+    visitor.heroes[0].hp = 1
+    g.factions[2].capital.garrison.clear()
+    g.selected_army(1).tile = gate + Vector2i.LEFT
+    g.locations[gate + Vector2i.UP] = _guard({"dragons": 30})
+    g._update_scouting(1)
+    check.call(g.attack_settlement(1, gate).get("captured", false) and g.winner == 1 and g.battle_count == 1
+        and not g.selected_army(1).is_empty(), "terminal capital capture also stops before interception")
