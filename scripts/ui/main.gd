@@ -82,6 +82,7 @@ var board_and_controls: BoxContainer
 var dial: GridContainer
 var direction_buttons: Dictionary
 var campaign_button: Button
+var encounter_actions: HBoxContainer
 var follow_button: Button
 var attack_button: Button
 var join_button: Button
@@ -247,19 +248,20 @@ func _ready() -> void:
         direction_button.pressed.connect(_step_direction.bind(direction))
         dial.add_child(direction_button)
         direction_buttons[direction] = direction_button
+    encounter_actions = HBoxContainer.new()
+    box.add_child(encounter_actions)
     follow_button = Button.new()
     follow_button.name = "FollowRoute"
     follow_button.text = "Move to Today’s Stop"
-    follow_button.custom_minimum_size.y = 36
+    follow_button.custom_minimum_size.y = 56
+    follow_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     follow_button.pressed.connect(_follow_preview)
-    box.add_child(follow_button)
+    encounter_actions.add_child(follow_button)
     attack_button = Button.new()
     attack_button.name = "AttackArmy"
     attack_button.text = "Attack"
     attack_button.custom_minimum_size.y = 44
     attack_button.pressed.connect(_attack_army)
-    var encounter_actions := HBoxContainer.new()
-    box.add_child(encounter_actions)
     attack_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     encounter_actions.add_child(attack_button)
     join_button = Button.new()
@@ -1448,6 +1450,9 @@ func _refresh(hint: String = "") -> void:
     attack_button.visible = ordinary_move and (siege or neutral or state.can_attack_army(state.player, attack_tile))
     var offer: Dictionary = state.neutral_offer(state.player, attack_tile) if ordinary_move else {}
     join_button.visible = not offer.is_empty()
+    # Keep the board in place between taps when Move first appears.
+    encounter_actions.custom_minimum_size.y = follow_button.custom_minimum_size.y \
+        if ordinary_move and not tutorial else 0
     if join_button.visible:
         var recruits := PackedStringArray()
         for troop: String in offer.joining:

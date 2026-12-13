@@ -99,6 +99,7 @@ func _run_tests() -> void:
     _test_tavern_recruitment()
     _test_tavern_fallen_roster()
     await _test_main_scene()
+    await _test_portrait_route_confirmation()
     await _test_map_camera()
     _test_terrain_edge_knowledge()
     await _test_tutorial_menu()
@@ -4366,12 +4367,41 @@ func _test_terrain_edge_knowledge() -> void:
         "changing an undiscovered neighbor cannot affect a visible terrain edge")
     board.free()
 
+func _test_portrait_route_confirmation() -> void:
+    var previous_size := root.size
+    root.size = Vector2i(600, 850)
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var board = instance.board
+    _click_tile(board, Vector2i(4, 4))
+    await process_frame
+    var bounds: Rect2 = board.get_global_rect()
+    var cell: float = board._cell_size()
+    var destination := Vector2i(5, 4)
+    var tap: Vector2 = board._origin(cell) + (Vector2(destination) + Vector2(0.5, 0.5)) * cell
+    _click_board_position(board, tap)
+    await process_frame
+    check(instance.board_and_controls.vertical and board.get_global_rect() == bounds
+        and instance.follow_button.visible and instance.state.selected_army(1).tile == Vector2i(4, 4),
+        "the portrait Move button appears without shifting the route underneath the tap")
+    _click_board_position(board, tap)
+    check(instance.state.selected_army(1).tile == destination,
+        "the same fixed portrait tap position confirms the previewed destination")
+    instance.free()
+    root.size = previous_size
+
+
 func _click_tile(board: Control, tile: Vector2i) -> void:
     var cell_size: float = board._cell_size()
+    _click_board_position(board, board._origin(cell_size) + (Vector2(tile) + Vector2(0.5, 0.5)) * cell_size)
+
+
+func _click_board_position(board: Control, position: Vector2) -> void:
     var event := InputEventMouseButton.new()
     event.button_index = MOUSE_BUTTON_LEFT
     event.pressed = true
-    event.position = board._origin(cell_size) + (Vector2(tile) + Vector2(0.5, 0.5)) * cell_size
+    event.position = position
     board._gui_input(event)
     event.pressed = false
     board._gui_input(event)
