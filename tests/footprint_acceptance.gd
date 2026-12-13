@@ -136,6 +136,10 @@ static func _persistence(check: Callable) -> void:
     check.call(not g.restore_snapshot(invalid), "an isolated gate pocket is not a connected approach")
     var path := "user://wall-%d.save" % Time.get_ticks_usec()
     check.call(Save.write(g, true, path) == OK, "save the gate visitor")
+    g.terrain = invalid.terrain
+    check.call(Save.write(g, false, path) == ERR_INVALID_DATA and Save.read(path).state.snapshot() == original,
+        "an isolated gate cannot overwrite a valid save")
+    g.terrain = original.terrain.duplicate()
     g.selected_army(1).tile = Vector2i(3, 4)
     check.call(Save.write(g, false, path) == ERR_INVALID_DATA and Save.read(path).state.snapshot() == original,
         "an invalid wall position cannot replace a valid disk save")

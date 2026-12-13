@@ -18,7 +18,8 @@ const MAX_BYTES := 2 * 1024 * 1024
 static func write(state: GameState, awaiting_handoff: bool, path := PATH) -> Error:
     var campaign := state.snapshot()
     var cells := GameState.Footprints.build(campaign, state.scenario_id, state.map_size)
-    if cells.is_empty() or not GameState.Footprints.valid_positions(campaign, cells):
+    if cells.is_empty() or not GameState.Footprints.valid_positions(campaign, cells) \
+            or not GameState.Footprints.connected(campaign.terrain, cells):
         return ERR_INVALID_DATA
     var payload := var_to_bytes({"campaign": campaign, "awaiting_handoff": awaiting_handoff,
         "footprint_cells": cells})
