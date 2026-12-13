@@ -1302,6 +1302,10 @@ func _on_tile_pressed(tile: Vector2i) -> void:
     if formation != Formation.NONE:
         _finish_formation(tile)
         return
+    if board.selected and not tutorial and state.tile_visibility(state.player, tile) != GameState.Visibility.UNEXPLORED:
+        var gate: Vector2i = state.footprint_cells.get(tile, tile)
+        if state.tile_visibility(state.player, gate) != GameState.Visibility.UNEXPLORED:
+            tile = gate
     var army: Dictionary = state.selected_army(state.player)
     attack_tile = Vector2i(-1, -1)
     var army_id: int = state.army_id_at(state.player, tile)
