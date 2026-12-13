@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Movement = preload("res://scripts/core/movement.gd")
 const Heroes = preload("res://scripts/core/heroes.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
 
@@ -59,6 +60,37 @@ static func resolve(attacker: Dictionary, defender: Dictionary, battle_seed: int
         "attacker": _survivors(attacking),
         "defender": _survivors(defending),
     }
+
+static func resolve_encounter(attacker: Dictionary, defender: Dictionary, battle_seed: int,
+        walls: int, at_settlement: bool, ground: bool) -> Dictionary:
+    var result := resolve(attacker, defender, battle_seed, walls, at_settlement)
+    if result.is_empty():
+        return {}
+    if not ground and not Movement.can_fly(result.attacker.troops):
+        _strand_heroes(result.attacker)
+        if result.outcome == Outcome.ATTACKER_WINS and result.attacker.heroes.is_empty():
+            result.outcome = Outcome.MUTUAL_ELIMINATION
+    if not ground and not Movement.can_fly(result.defender.troops):
+        _strand_heroes(result.defender)
+        if result.outcome == Outcome.DEFENDER_WINS and result.defender.troops.is_empty():
+            result.outcome = Outcome.MUTUAL_ELIMINATION
+    var saved := {}
+    match result.outcome:
+        Outcome.ATTACKER_WINS:
+            saved = save_casualties(attacker, result.attacker)
+        Outcome.DEFENDER_WINS:
+            saved = save_casualties(defender, result.defender)
+    if not saved.is_empty():
+        result.saved_troops = saved
+    return result
+
+static func _strand_heroes(army: Dictionary) -> void:
+    var stranded: Array[int] = []
+    for hero: Dictionary in army.heroes:
+        stranded.append(hero.id)
+    if not stranded.is_empty():
+        army.stranded_hero_ids = stranded
+        army.heroes.clear()
 
 static func _force_counts(army: Dictionary) -> Dictionary:
     return {"troops": army.troops.duplicate(), "heroes": army.heroes.size()}
