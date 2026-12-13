@@ -222,7 +222,7 @@ func _ready() -> void:
     var box := VBoxContainer.new()
     box.custom_minimum_size.x = 260
     box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-    box.add_theme_constant_override("separation", 4)
+    box.add_theme_constant_override("separation", 3)
     command_frame.add_child(box)
     player_label = Label.new()
     player_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

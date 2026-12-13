@@ -4472,6 +4472,8 @@ func _test_command_panel_layout() -> void:
         var instance = _new_main_scene()
         _mount_campaign_fixture(instance)
         await process_frame
+        instance._on_tile_pressed(instance.state.selected_army(1).tile)
+        await process_frame
         instance.day_label.text = "Day 123456"
         instance.gold_label.text = "123456 gold"
         instance.victory_progress_label.text = "Relics 3/3 · Rivals 123"
@@ -4489,6 +4491,11 @@ func _test_command_panel_layout() -> void:
                 buttons_fit = buttons_fit and inner.encloses(button.get_global_rect())
                 buttons_fit = buttons_fit and button.size.y >= button.custom_minimum_size.y
         var visible_rect: Rect2 = instance.get_viewport_rect()
+        var dial_button: Button = instance.direction_buttons[Vector2i.UP]
+        var rendered_height: float = dial_button.size.y * float(viewport_size.y) / visible_rect.size.y
+        var baseline_height := (36.0 if viewport_size.x > viewport_size.y else 68.0) * float(viewport_size.y) / visible_rect.size.y
+        check(rendered_height >= baseline_height - 0.1,
+            "selected direction control retains baseline rendered height %.1f px at %s" % [rendered_height, viewport_size])
         var panel_on_screen := visible_rect.encloses(panel.get_global_rect())
         if not labels_fit or not panel_on_screen:
             print("Panel layout diagnostic: viewport=", viewport_size, " visible=", visible_rect, " frame=", panel.get_global_rect(), " inner=", inner,
