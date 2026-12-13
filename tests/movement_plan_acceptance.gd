@@ -49,6 +49,7 @@ static func run(check: Callable) -> void:
     _fog(check)
     _terrain(check)
     _flight(check)
+    _changed_crossing(check)
 
 static func _fog(check: Callable) -> void:
     var g := _field()
@@ -72,8 +73,11 @@ static func _fog(check: Callable) -> void:
     var ally := g.selected_army(1).duplicate(true)
     ally.tile = START + Vector2i.RIGHT
     ally.heroes[0].id = 101
+    var proposal := g.preview_route(1, ally.tile)
     check.call(g.add_scenario_army(1, ally) and g.inspect_destination(1, ally.tile).status == "occupied"
         and not g.reachable_tiles(1).has(ally.tile), "new friendly occupancy immediately blocks the destination")
+    check.call(g.commit_route(1, ally.tile, proposal).status == "stale" and g.movement_left(1) == 32,
+        "a confirmation whose destination has become occupied is stale")
 
 static func _terrain(check: Callable) -> void:
     for kind in Terrain.values():
@@ -111,3 +115,28 @@ static func _flight(check: Callable) -> void:
     check.call(plan.encounters == [guard] and plan.stops.front().tile == plan.start and plan.today == 1
         and g.commit_route(1, landing, plan).status == "intercepted" and g.movement_left(1) == 76,
         "a predicted wall return can still commit the charged interception")
+
+static func _changed_crossing(check: Callable) -> void:
+    var fixture := preload("res://tests/footprint_acceptance.gd")
+    var landing := Vector2i(5, 3)
+    var g := fixture._flyer()
+    var start: Vector2i = g.selected_army(1).tile
+    var id := Vector2i(6, 2)
+    g.locations[id] = Guardians._guard({"giant_eagles": 1})
+    var result := g.commit_route(1, landing)
+    check.call(result.status == "blocked" and result.tile == start and g.battle_count == 0
+        and g.movement_left(1) == 68 and g.tile_visibility(1, id) == Game.Visibility.EXPLORED
+        and g.known_interceptors(1, landing).has(id),
+        "mid-flight scouting interrupts before a newly known encounter and restores fallback sight")
+    g = fixture._flyer()
+    id = Vector2i(2, 2)
+    g.locations[id] = Guardians._guard({"giant_eagles": 1})
+    g._update_scouting(1)
+    Guardians._restrict_crossing(g)
+    g._visible[1].erase(id)
+    g.locations.erase(id)
+    var preview := g.preview_route(1, landing)
+    result = g.commit_route(1, landing, preview)
+    check.call(preview.encounters == [id] and result.status == "blocked" and result.tile == start
+        and g.movement_left(1) == 76 and g.tile_visibility(1, landing) == Game.Visibility.EXPLORED
+        and g.battle_count == 0, "vanished interception never leaves a wall observation or a phantom day stop")

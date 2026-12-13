@@ -1696,10 +1696,10 @@ func _known_opponent(tile: Vector2i) -> bool:
 # without spending any movement. Low-level follow_route is an explicit order.
 func commit_route(acting_player: int, destination: Vector2i, accepted := {}) -> Dictionary:
     var preview := preview_route(acting_player, destination)
-    if preview.is_empty():
-        return inspect_destination(acting_player, destination)
     if not accepted.is_empty() and accepted != preview:
         return {"status": "stale", "reason": "Review the updated route.", "route": preview}
+    if preview.is_empty():
+        return inspect_destination(acting_player, destination)
     if preview.today == 0:
         return {"status": "insufficient", "reason": "No affordable step.", "route": preview}
     if not preview.encounters.is_empty() and accepted.is_empty():
@@ -1708,7 +1708,7 @@ func commit_route(acting_player: int, destination: Vector2i, accepted := {}) -> 
     var status := "arrived"
     if not last_interceptions.is_empty():
         status = "intercepted"
-    elif end != preview.stops.front().tile:
+    elif end != preview.stops.front().tile or (not preview.encounters.is_empty() and preview.today == preview.path.size()):
         status = "blocked"
     elif end != destination:
         status = "day_stop"
@@ -1731,9 +1731,9 @@ func _walk_route(preview: Dictionary) -> Vector2i:
         var tile: Vector2i = preview.path[index]
         # A newly scouted danger on a later step needs a new order. Detection
         # on the step itself remains mandatory, including transit over walls.
-        if index > 0 and from == army.tile:
-            var observed := known_interceptors(player, tile)
-            if not observed.is_empty() and (index != preview.path.size() - 1 or observed != preview.encounters):
+        if index > 0:
+            var expected: Array = preview.encounters if index == preview.path.size() - 1 else []
+            if known_interceptors(player, tile) != expected:
                 break
         var cost := Movement.army_step_cost(terrain, from, tile, army, _wall_access)
         if cost == 0 or cost > movement_left(player):
@@ -1745,19 +1745,18 @@ func _walk_route(preview: Dictionary) -> Vector2i:
             from = tile
             _update_scouting(player, tile)
             if _arrival(tile):
-                _update_scouting(player)
                 break
             continue
         if _is_hostile_settlement(player, tile) or _army_faction_at(tile) != 0 \
                 or locations.get(tile, {}).get("guarded", false):
-            if from != army.tile:
-                _update_scouting(player)
             break
         var stop := _is_location_stop(player, tile)
         _take_step(tile, cost)
         from = tile
         if not last_interceptions.is_empty() or stop or campaign_outcome != CampaignOutcome.ONGOING:
             break
+    if from != army.tile:
+        _update_scouting(player)
     return army.tile
 
 func tile_visibility(faction_id: int, tile: Vector2i) -> int:
