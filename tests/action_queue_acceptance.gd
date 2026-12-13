@@ -1,0 +1,95 @@
+extends RefCounted
+
+const Game = preload("res://scripts/core/game_state.gd")
+const Save = preload("res://scripts/core/campaign_save.gd")
+
+static func run(check: Callable) -> void:
+    var g := Game.new()
+    var q := g.actions
+    var army := g.selected_army(1)
+    var city: Dictionary = g.factions[1].capital
+    var gate: Vector2i = city.tile
+    var before := g.snapshot()
+    check.call(q.status(g, 1).entries == [1, gate] and g.snapshot() == before,
+        "queue reads start with the visitor and preserve the entire campaign")
+    check.call(q.navigate(g, 2).blocked == "inactive" and not q.select(g, 1, g.factions[2].capital.tile),
+        "queue rejects other players and foreign cities")
+    check.call(q.navigate(g, 1).focus == 1 and q.navigate(g, 1, "next_city").focus == gate
+        and q.navigate(g, 1, "next_hero").focus == 1, "typed navigation retains army selection")
+    g.factions[1].gold = 0
+    check.call(q.status(g, 1).entries == [1] and q.select(g, 1, gate),
+        "unaffordable cities are skipped but manually selectable")
+    g.factions[1].gold = 10
+    city.garrison.spearmen = 30
+    check.call(q.status(g, 1).entries == [1, gate], "visitor can recruit behind a full garrison")
+    city.production.spearmen.reserve = 0
+    check.call(q.status(g, 1).entries == [1], "depleted stock removes the last affordable action")
+    city.production.spearmen.reserve = 1
+    city.occupied_this_turn = true
+    check.call(q.status(g, 1).entries == [1], "occupation prevents recruitment navigation")
+    city.occupied_this_turn = false
+    army.movement_spent = Vector2i.ONE
+    q.select(g, 1, 1)
+    check.call(q.navigate(g, 1).focus == gate and g.factions[1].gold == 10 and g.player == 1,
+        "movement exhaustion advances to a city without spending or ending")
+    check.call(q.navigate(g, 1, "wait").entries.is_empty() and g.player == 1 and q.select(g, 1, gate)
+        and q.status(g, 1).entries == [gate], "Wait exhausts navigation and manual revisit reopens once")
+    _multiple(check)
+    _blocking(check)
+    _resume(check)
+
+static func _blocking(check: Callable) -> void:
+    var g := Game.new()
+    var q := g.actions
+    var army := g.selected_army(1)
+    var gate: Vector2i = army.tile
+    q.navigate(g, 1)
+    for modal in ["playback", "choice", "reward"]:
+        check.call(q.navigate(g, 1, "done", modal).focus == 1 and not q.select(g, 1, gate, modal)
+            and not q.request_end(g, 1, true, modal).ended, "%s blocks even confirmed advancement" % modal)
+    army.heroes[0].level_options = ["attack_bonus"]
+    check.call(q.navigate(g, 1, "wait").required == 1 and not q.select(g, 1, gate)
+        and not q.request_end(g, 1, true).ended, "pending level choices lock navigation")
+    army.heroes[0].level_options.clear()
+    g.locations[gate] = {"guarded": false, "chest": {"gold": 10, "experience": 10}}
+    army.movement_spent = Vector2i.ONE
+    check.call(q.navigate(g, 1).blocked == "reward" and g.claim_chest(1, Game.ChestReward.GOLD)
+        and q.navigate(g, 1).focus == gate, "an exhausted visitor resolves the chest before advancement")
+
+static func _resume(check: Callable) -> void:
+    const PATH := "user://queue-test.save"
+    var g := Game.new()
+    var legacy := g.snapshot()
+    legacy.erase("action_navigation")
+    var q := g.actions
+    q.navigate(g, 1)
+    q.navigate(g, 1, "done")
+    var warning := q.request_end(g, 1)
+    check.call(warning.warning and not warning.ended and g.player == 1, "explicit end warns about remaining cities")
+    var saved := Save.write(g, false, PATH)
+    var loaded := Save.read(PATH)
+    DirAccess.remove_absolute(PATH)
+    check.call(saved == OK and loaded.error == OK and loaded.state.actions.status(loaded.state, 1) == q.status(g, 1),
+        "mid-turn save preserves Done and focus")
+    check.call(q.request_end(g, 1, true).ended and g.player == 2 and q.focus == null
+        and g.end_turn(2) and q.status(g, 1).entries.has(1), "confirmation advances once and clears Done")
+    q.navigate(g, 1)
+    check.call(g.restore_snapshot(legacy) and q.focus == null and q.status(g, 1).entries.has(1),
+        "old snapshots restore with fresh navigation")
+
+static func _multiple(check: Callable) -> void:
+    var g := Game.new()
+    var q := g.actions
+    var visitor := g.selected_army(1)
+    var other := visitor.duplicate(true)
+    other.heroes[0].id = 100
+    other.tile += Vector2i.RIGHT
+    check.call(g.add_scenario_army(1, other), "scenario adds another mobile army")
+    var id := g.army_id_at(1, other.tile)
+    check.call(q.navigate(g, 1).entries == [1, id, visitor.tile] and q.navigate(g, 1, "next_hero").focus == id
+        and g.selected_army(1).tile == other.tile, "Next Hero cycles stable IDs before the city")
+    check.call(q.navigate(g, 1, "next_city").focus == visitor.tile and g.selected_army(1) == visitor,
+        "Next City reselects its visitor")
+    g.factions[1].armies[id].heroes[0].level_options = ["attack_bonus"]
+    check.call(q.navigate(g, 1).required == id and q.select(g, 1, id)
+        and g.selected_army(1).tile == other.tile, "a decision on another army permits focusing that army")
