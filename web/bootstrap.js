@@ -1,14 +1,14 @@
 // Only the historical Godot registration and its named caches belong to this game.
 (async () => {
   const base = new URL('.', location.href);
-    document.body.style.cssText = `
-      position: fixed;
-      margin: 0;
-      inset: var(--game-safe-top, env(safe-area-inset-top, 0px))
-             var(--game-safe-right, env(safe-area-inset-right, 0px))
-             var(--game-safe-bottom, env(safe-area-inset-bottom, 0px))
-             var(--game-safe-left, env(safe-area-inset-left, 0px));
-    `;
+  document.body.style.cssText = `
+    position: fixed;
+    margin: 0;
+    inset: var(--game-safe-top, env(safe-area-inset-top, 0px))
+           var(--game-safe-right, env(safe-area-inset-right, 0px))
+           var(--game-safe-bottom, env(safe-area-inset-bottom, 0px))
+           var(--game-safe-left, env(safe-area-inset-left, 0px));
+  `;
   try {
     if ('serviceWorker' in navigator) {
       const registrations = await navigator.serviceWorker.getRegistrations();

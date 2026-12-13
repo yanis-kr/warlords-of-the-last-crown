@@ -67,5 +67,11 @@ test('the web game resizes within all four display safe areas', async ({ page, r
   await page.setViewportSize({ width: 390, height: 844 });
   await simulateInsets({ top: 47, right: 0, bottom: 34, left: 0 });
   await expect.poll(gameBounds).toEqual({ x: 0, y: 47, width: 390, height: 763 });
+  const gameDocument = game.contentFrame();
+  await expect(gameDocument.locator('#canvas')).toBeVisible();
+  await expect.poll(() => gameDocument.locator('body').evaluate(() => ({
+    width: window.innerWidth,
+    height: window.innerHeight,
+  }))).toEqual({ width: 390, height: 763 });
   await expect(game).toHaveAttribute('src', new RegExp('/builds/' + commit + '/index.html'));
 });
