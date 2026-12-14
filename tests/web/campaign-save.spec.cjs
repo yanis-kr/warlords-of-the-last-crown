@@ -343,6 +343,8 @@ test('capital visitor can be selected after requesting a Tavern hire in phone la
   await page.touchscreen.tap(356, 222);
   const kingdom = { x: 720, y: browserName === 'webkit' ? 278 : 310, width: 90, height: 28 };
   await expect.poll(() => screenText(page, kingdom)).toBeGreaterThan(80);
+  const treasury = { x: 642, y: 91, width: 65, height: 20 };
+  const treasuryBefore = await screenColumns(page, treasury);
   await page.touchscreen.tap(765, browserName === 'webkit' ? 292 : 325);
   const tabs = { x: 238, y: 120, width: 250, height: 25 };
   await expect.poll(() => screenText(page, tabs)).toBeGreaterThan(120);
@@ -361,6 +363,7 @@ test('capital visitor can be selected after requesting a Tavern hire in phone la
   await expect.poll(() => screenText(page, tabs)).toBeGreaterThan(120);
   await page.touchscreen.tap(558, 345);
   await expect.poll(() => screenText(page, kingdom)).toBeGreaterThan(80);
+  await expect.poll(async () => captionDifference(await screenColumns(page, treasury), treasuryBefore)).toBeGreaterThan(15);
   const dial = { x: 610, y: 190, width: 205, height: 140 };
   const beforeSelection = await screenColumns(page, dial);
   await page.touchscreen.tap(207, 110);
