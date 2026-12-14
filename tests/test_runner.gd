@@ -602,6 +602,19 @@ func _test_monster_marker_knowledge() -> void:
     check(not board._uses_neutral_monster({"kind": GameState.Landmark.CHEST, "hostile": true}, Visibility.VISIBLE)
         and not board._uses_neutral_monster({"kind": GameState.Landmark.OTHER, "hostile": false}, Visibility.VISIBLE),
         "protected rewards and nonhostile offers retain their existing artwork")
+    game.locations[tile] = {"name": "Guarded recruitment", "guarded": true,
+        "guardians": {"spearmen": 1}, "production": {}}
+    human.tile = Vector2i(6, 4)
+    game._update_scouting(1)
+    var recruitment: Dictionary = game.scouted_landmarks(1)[tile]
+    var visible_recruitment := not board._uses_neutral_monster(recruitment, Visibility.VISIBLE)
+    human.tile = Vector2i(2, 5)
+    game._update_scouting(1)
+    game.locations.erase(tile)
+    var remembered_recruitment: Dictionary = game.scouted_landmarks(1)[tile]
+    check(recruitment.get("reward_kind") == GameState.Landmark.RECRUITMENT and visible_recruitment
+        and remembered_recruitment == recruitment and not board._uses_neutral_monster(remembered_recruitment, Visibility.EXPLORED),
+        "known guarded recruitment sites retain their guard indicator when visible or remembered")
     board.free()
 
 func _test_treasure_chests() -> void:

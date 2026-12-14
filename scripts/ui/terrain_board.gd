@@ -396,7 +396,7 @@ func _draw_locations(origin: Vector2, cell_size: float) -> void:
 
 func _uses_neutral_monster(marker: Dictionary, visibility: int) -> bool:
     return visibility != Visibility.UNEXPLORED and marker.get("kind") == Landmark.OTHER \
-        and marker.get("hostile", false)
+        and marker.get("hostile", false) and marker.get("reward_kind") != Landmark.RECRUITMENT
 
 func _draw_movement_boundary(origin: Vector2, cell_size: float) -> void:
     var army: Dictionary = state.selected_army(state.player)
