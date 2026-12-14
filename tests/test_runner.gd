@@ -968,6 +968,7 @@ func _test_artifact_equipment_scene() -> void:
     _mount_campaign_fixture(instance)
     await process_frame
     var army: Dictionary = instance.state.selected_army(1)
+    instance._on_tile_pressed(army.tile)
     var companion := GameState.Heroes.create(3, "Ranger", "Lysa")
     army.heroes.append(companion)
     GameState.Artifacts.receive(army.heroes[0], GameState.Artifacts.HELM)
@@ -985,6 +986,9 @@ func _test_artifact_equipment_scene() -> void:
         "transferring updates the selected hero and their equipment in the game scene")
     panel.finished.emit()
     check(instance.troop_panel.visible and not panel.visible, "leaving artifacts returns to army management")
+    instance._close_troops()
+    check(instance.board.selected and instance.state.selected_army(1) == army,
+        "artifact management and closing the panel retain the selected army")
     instance.queue_free()
     await process_frame
 
@@ -1142,7 +1146,8 @@ func _test_artifact_collection_scene() -> void:
         "the collection panel shows the item's equipped effect")
     instance.reward_choices.get_child(1).pressed.emit()
     check(not instance.reward_panel.visible and not instance.visit_button.visible
-        and army.heroes[0].equipment.helmet == GameState.Artifacts.IRON_HELM,
+        and army.heroes[0].equipment.helmet == GameState.Artifacts.IRON_HELM
+        and instance.board.selected and instance.state.selected_army(1) == army,
         "collecting the artifact equips it and removes the action")
     instance.queue_free()
     await process_frame
@@ -1767,7 +1772,9 @@ func _test_neutral_recruitment_scene() -> void:
     check(army.troops.giant_eagles == 2 and instance.state.factions[1].gold == 80
         and panel.to_army.disabled, "Max buys the shared stock and disables further recruitment")
     panel.finished.emit()
-    check(instance.board_and_controls.visible and not panel.visible, "exiting neutral recruitment returns to the map")
+    check(instance.board_and_controls.visible and not panel.visible and instance.board.selected
+        and instance.state.selected_army(1) == army,
+        "exiting neutral recruitment returns to the map with the same army selected")
     instance.state.reset(1, GameState.SMALL)
     var forest: Vector2i = instance.state.map_size - Vector2i.ONE - Vector2i(8, 14)
     instance.state.locations[forest].guarded = false
@@ -2275,11 +2282,19 @@ func _test_formation_scene() -> void:
     var game = instance.state
     var ally_tile := Vector2i(5, 4)
     game.add_scenario_army(1, Scenario.create_warlord_army(3, ally_tile, {"spearmen": 2}))
+    instance._on_tile_pressed(game.selected_army(1).tile)
+    var board = instance.board
+    var midpoint: Vector2 = board.size / 2.0
+    board._adjust_camera(midpoint, midpoint + Vector2(20, 10), 1.5)
+    var center: Vector2 = board._view_center
+    var zoom: float = board._zoom
     instance.troop_button.pressed.emit()
     instance.troop_panel.merge_button.pressed.emit()
     _click_tile(instance.board, ally_tile)
     check(game.selected_army(1).heroes.size() == 2 and game.factions[1].armies.size() == 1,
         "merge controls move the selected army into its friendly neighbor")
+    check(board.selected and board.focus_tile == ally_tile and board._view_center == center and board._zoom == zoom,
+        "merging retains selection and the manually adjusted camera for the surviving heroes")
     _click_tile(instance.board, ally_tile)
     instance.troop_button.pressed.emit()
     instance.troop_panel.split_button.pressed.emit()
@@ -3816,7 +3831,9 @@ func _test_level_up_scene() -> void:
     var instance = _new_main_scene()
     _mount_campaign_fixture(instance)
     await process_frame
-    var hero: Dictionary = instance.state.selected_army(1).heroes[0]
+    var army: Dictionary = instance.state.selected_army(1)
+    instance._on_tile_pressed(army.tile)
+    var hero: Dictionary = army.heroes[0]
     GameState.Heroes.add_experience(hero, 100, instance.state.match_seed)
     instance._open_troops()
     check(instance.troop_panel.level_up_button.visible, "army management exposes earned level choices")
@@ -3826,6 +3843,9 @@ func _test_level_up_scene() -> void:
     instance.reward_choices.get_child(1).pressed.emit()
     check(hero.level == 2 and instance.troop_panel.visible and not instance.reward_panel.visible
         and not instance.troop_panel.level_up_button.visible, "selecting an improvement updates the hero and returns to management")
+    instance._close_troops()
+    check(instance.board.selected and instance.state.selected_army(1) == army,
+        "level-up and closing management retain the selected army")
     instance.queue_free()
     await process_frame
 

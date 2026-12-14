@@ -905,6 +905,10 @@ func _finish_formation(tile: Vector2i) -> void:
     else:
         succeeded = state.split_army(state.player, split_hero_id, split_troops, tile)
     if succeeded:
+        # A merge replaces the selected army ID while retaining its heroes.
+        # Keep the existing camera attached to the resulting army.
+        if merged and camera_army_id != 0:
+            camera_army_id = state.army_id_at(state.player, tile)
         formation = Formation.NONE
         split_troops.clear()
         _after_movement("Armies merged." if merged else "Army split.")
