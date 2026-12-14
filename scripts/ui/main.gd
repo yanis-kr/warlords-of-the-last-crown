@@ -93,6 +93,9 @@ var direction_buttons: Dictionary
 var campaign_button: Button
 var encounter_actions: HBoxContainer
 var follow_button: Button
+var continue_attack_button: Button
+var cancel_attack_order_button: Button
+var attack_order_label: Label
 var attack_button: Button
 var join_button: Button
 var excavate_button: Button
@@ -311,6 +314,25 @@ func _ready() -> void:
     follow_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     follow_button.pressed.connect(_follow_preview)
     encounter_actions.add_child(follow_button)
+    attack_order_label = Label.new()
+    attack_order_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    box.add_child(attack_order_label)
+    var order_actions := HBoxContainer.new()
+    box.add_child(order_actions)
+    continue_attack_button = Button.new()
+    continue_attack_button.name = "ContinueAttackOrder"
+    continue_attack_button.text = tr("Continue attack")
+    continue_attack_button.custom_minimum_size.y = 44
+    continue_attack_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    continue_attack_button.pressed.connect(_continue_attack_order)
+    order_actions.add_child(continue_attack_button)
+    cancel_attack_order_button = Button.new()
+    cancel_attack_order_button.name = "CancelAttackOrder"
+    cancel_attack_order_button.text = tr("Cancel attack")
+    cancel_attack_order_button.custom_minimum_size.y = 44
+    cancel_attack_order_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    cancel_attack_order_button.pressed.connect(_cancel_attack_order)
+    order_actions.add_child(cancel_attack_order_button)
     attack_button = Button.new()
     attack_button.name = "AttackArmy"
     attack_button.text = "Attack"
@@ -1591,23 +1613,7 @@ func _confirm_attack() -> void:
     if not targeted_attack_order.is_empty():
         var result: Dictionary = state.commit_targeted_attack(state.player, attack_tile, targeted_attack_order)
         targeted_attack_order.clear()
-        match result.status:
-            "attacked":
-                _present_attack_result(result.battle)
-            "day_stop":
-                _after_movement(tr("Approach paused for the day. Select the target again next turn."))
-            "intercepted":
-                _after_movement(tr("The approach was intercepted."))
-            "reconfirm", "stale":
-                var updated: Dictionary = result.get("preview", {})
-                if updated.has("target"):
-                    _open_attack_confirmation(updated)
-                else:
-                    _refresh(tr("Target or route changed. Select an available target again."))
-            "pending":
-                _refresh(tr("Resolve the pending %s decision first.") % result.get("reason", ""))
-            _:
-                _refresh(tr("The attack could not proceed. Review the target and route."))
+        _handle_targeted_attack_result(result)
         return
     var current: Dictionary = state.attack_prediction(state.player, attack_tile)
     if confirmed_attack_army != state.selected_army(state.player) or current != confirmed_attack_forecast \
@@ -1621,6 +1627,38 @@ func _confirm_attack() -> void:
             _refresh(tr("Another known guardian can intercept. Choose another approach."))
             return
     _attack_army()
+
+func _continue_attack_order() -> void:
+    var intent: Dictionary = state.targeted_attack_intent(state.player)
+    if handoff.visible or intent.is_empty() or not state.select_army(state.player, intent.army):
+        return
+    board.selected = true
+    attack_tile = intent.target.tile
+    encounter_step = TerrainBoard.NO_FOCUS
+    _handle_targeted_attack_result(state.continue_targeted_attack(state.player))
+
+func _cancel_attack_order() -> void:
+    if not handoff.visible and state.cancel_targeted_attack(state.player):
+        _refresh(tr("Attack order canceled."))
+
+func _handle_targeted_attack_result(result: Dictionary) -> void:
+    match result.status:
+        "attacked":
+            _present_attack_result(result.battle)
+        "day_stop":
+            _after_movement(tr("Approach paused for the day. Continue the attack on a later turn."))
+        "intercepted":
+            _after_movement(tr("The approach was intercepted."))
+        "reconfirm", "stale":
+            var updated: Dictionary = result.get("preview", {})
+            if updated.has("target"):
+                _open_attack_confirmation(updated)
+            else:
+                _refresh(tr("Target or route changed. Select an available target again."))
+        "pending":
+            _refresh(tr("Resolve the pending %s decision first.") % result.get("reason", ""))
+        _:
+            _refresh(tr("The attack could not proceed. Review the target and route."))
 
 func _attack_army() -> void:
     if handoff.visible:
@@ -1790,6 +1828,17 @@ func _refresh(hint: String = "") -> void:
                 if hostile:
                     button.tooltip_text = tr("Attack target to the %s") % DIRECTION_NAMES[index]
     follow_button.visible = not board.preview.is_empty()
+    var saved_order: Dictionary = state.targeted_attack_intent(state.player)
+    var has_attack_order := not saved_order.is_empty()
+    attack_order_label.visible = has_attack_order
+    continue_attack_button.visible = has_attack_order
+    cancel_attack_order_button.visible = has_attack_order
+    if has_attack_order:
+        var ordered_army: Dictionary = faction.armies.get(saved_order.army, {})
+        var heroes: Array = ordered_army.get("heroes", [])
+        var hero_name := str(heroes[0].get("name", tr("Hero"))) if not heroes.is_empty() else tr("Army")
+        var target_tile: Vector2i = saved_order.target.tile
+        attack_order_label.text = tr("%s · target last seen at %d, %d") % [hero_name, target_tile.x, target_tile.y]
     var siege: bool = state.can_attack_settlement(state.player, attack_tile)
     var neutral: bool = state.can_attack_neutral(state.player, attack_tile)
     if ordinary_move and encounter_step != TerrainBoard.NO_FOCUS and not army.is_empty():

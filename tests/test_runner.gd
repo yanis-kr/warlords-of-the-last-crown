@@ -156,6 +156,7 @@ func _run_tests() -> void:
     await _test_improvement_scene()
     await _test_neutral_battle_scene()
     await _test_protected_reward_confirmation_scene()
+    await _test_persistent_attack_controls()
     await _test_neutral_recruitment_scene()
     await _test_neutral_offer_scene()
     quit(1 if failures else 0)
@@ -1310,6 +1311,145 @@ func _test_protected_reward_confirmation_scene() -> void:
     instance._on_tile_pressed(guardian)
     check(not instance.attack_confirmation.details.text.contains("Known protected rewards"),
         "an unknown reward relationship does not appear in the confirmation")
+    instance.queue_free()
+    await process_frame
+
+func _test_persistent_attack_controls() -> void:
+    var fixture = preload("res://tests/targeted_attack_acceptance.gd")
+    var game: GameState = fixture._fixture()
+    var army: Dictionary = game.selected_army(1)
+    army.heroes[0].scouting = 9
+    var allowance: int = Movement.army_allowance(army)
+    army.movement_spent = Vector2i(allowance - 4, allowance)
+    var order: Dictionary = game.preview_targeted_attack(1, fixture.Target, 13)
+    var stopped: Dictionary = game.commit_targeted_attack(1, fixture.Target, order)
+    check(stopped.status == "day_stop", "continued attack fixture saves a named order")
+    game.end_turn(1)
+    game.end_turn(2)
+    var instance = _new_main_scene()
+    instance.state = game
+    _mount_campaign_fixture(instance)
+    await process_frame
+    instance._refresh()
+    var before := game.snapshot()
+    check(instance.continue_attack_button.visible and instance.cancel_attack_order_button.visible
+        and game.battle_count == 0 and game.snapshot() == before,
+        "the returning player can continue or cancel without automatic movement")
+    instance.continue_attack_button.pressed.emit()
+    check(game.battle_count == 1 and instance.battle_report.visible
+        and game.targeted_attack_intent(1).is_empty(),
+        "explicit continuation executes the unchanged named order")
+    instance.queue_free()
+    await process_frame
+
+    game = fixture._fixture()
+    army = game.selected_army(1)
+    army.heroes[0].scouting = 9
+    allowance = Movement.army_allowance(army)
+    army.movement_spent = Vector2i(allowance - 4, allowance)
+    order = game.preview_targeted_attack(1, fixture.Target, 13)
+    game.commit_targeted_attack(1, fixture.Target, order)
+    game.end_turn(1)
+    game.end_turn(2)
+    game.selected_army(2).troops = {"spearmen": 80}
+    instance = _new_main_scene()
+    instance.state = game
+    _mount_campaign_fixture(instance)
+    await process_frame
+    instance._refresh()
+    var before_change: Vector2i = game.selected_army(1).tile
+    instance.continue_attack_button.pressed.emit()
+    check(instance.attack_confirmation.visible and game.selected_army(1).tile == before_change
+        and game.battle_count == 0, "a changed disclosed forecast requires fresh confirmation before movement")
+    instance.attack_confirmation.cancel_button.pressed.emit()
+    instance.queue_free()
+    await process_frame
+
+    game = fixture._fixture()
+    army = game.selected_army(1)
+    army.heroes[0].scouting = 9
+    allowance = Movement.army_allowance(army)
+    army.movement_spent = Vector2i(allowance - 4, allowance)
+    order = game.preview_targeted_attack(1, fixture.Target, 13)
+    game.commit_targeted_attack(1, fixture.Target, order)
+    game.end_turn(1)
+    game.end_turn(2)
+    instance = _new_main_scene()
+    instance.state = game
+    _mount_campaign_fixture(instance)
+    await process_frame
+    instance._refresh()
+    var position: Vector2i = game.selected_army(1).tile
+    instance.cancel_attack_order_button.pressed.emit()
+    check(game.targeted_attack_intent(1).is_empty() and game.selected_army(1).tile == position
+        and game.battle_count == 0 and not instance.continue_attack_button.visible,
+        "cancel discards the saved attack without movement or combat")
+    instance.queue_free()
+    await process_frame
+
+    game = fixture._fixture()
+    army = game.selected_army(1)
+    army.heroes[0].scouting = 9
+    allowance = Movement.army_allowance(army)
+    army.movement_spent = Vector2i(allowance - 4, allowance)
+    order = game.preview_targeted_attack(1, fixture.Target, 13)
+    stopped = game.commit_targeted_attack(1, fixture.Target, order)
+    const ORDER_SAVE := "user://ui-persistent-order.save"
+    var written := CampaignSave.write(game, false, ORDER_SAVE)
+    var loaded: Dictionary = CampaignSave.read(ORDER_SAVE)
+    DirAccess.remove_absolute(ORDER_SAVE)
+    check(written == OK and loaded.error == OK, "the pending UI order survives a save and reload")
+    if loaded.error != OK:
+        return
+    game = loaded.state
+    game.end_turn(1)
+    instance = _new_main_scene()
+    instance.state = game
+    _mount_campaign_fixture(instance)
+    await process_frame
+    instance._show_handoff()
+    check(not instance.continue_attack_button.is_visible_in_tree() and game.battle_count == 0,
+        "private handoff hides the pending order without executing it")
+    instance._accept_handoff()
+    check(not instance.continue_attack_button.visible and not instance.cancel_attack_order_button.visible
+        and game.battle_count == 0, "the other faction cannot see the saved order")
+    game.end_turn(2)
+    game.selected_army(2).tile += Vector2i.RIGHT
+    game._update_scouting(1)
+    instance._show_handoff()
+    instance._accept_handoff()
+    var last_position: Vector2i = game.selected_army(1).tile
+    instance.continue_attack_button.pressed.emit()
+    check(game.selected_army(1).tile == last_position and game.battle_count == 0
+        and not instance.attack_confirmation.visible
+        and not instance.move_hint.text.contains(str(fixture.Target + Vector2i.RIGHT)),
+        "a missing target stops without movement, combat or revealing its new position")
+    instance.queue_free()
+    await process_frame
+
+    game = fixture._fixture()
+    army = game.selected_army(1)
+    army.heroes[0].scouting = 0
+    army.troops = {"spearmen": 26}
+    allowance = Movement.army_allowance(army)
+    army.movement_spent = Vector2i(allowance - 4, allowance)
+    order = game.preview_targeted_attack(1, fixture.Target)
+    stopped = game.commit_targeted_attack(1, fixture.Target, order)
+    game.end_turn(1)
+    game.end_turn(2)
+    var guard: Vector2i = stopped.tile + Vector2i(1, -1)
+    game.terrain[guard] = Movement.Terrain.GRASSLAND
+    game.locations[guard] = {"name": "Patrol", "guarded": true, "neutral_encounter": true,
+        "guardians": {"spearmen": 1}}
+    instance = _new_main_scene()
+    instance.state = game
+    _mount_campaign_fixture(instance)
+    await process_frame
+    instance._refresh()
+    instance.continue_attack_button.pressed.emit()
+    check(game.battle_count == 1 and instance.battle_report.visible
+        and game.targeted_attack_intent(1).is_empty(),
+        "an unexpected guardian interception remains mandatory and presents its report")
     instance.queue_free()
     await process_frame
 
