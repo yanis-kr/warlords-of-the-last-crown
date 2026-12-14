@@ -723,7 +723,6 @@ func _sync_command_height() -> void:
 
 func _open_troops() -> void:
     if not handoff.visible:
-        _clear_selection()
         board_and_controls.hide()
         troop_panel.open(state)
 
@@ -823,7 +822,6 @@ func _close_tavern() -> void:
     _return_from_settlement()
 
 func _open_kingdom() -> void:
-    _clear_selection()
     board_and_controls.hide()
     kingdom_overview.open(state)
 
@@ -1822,8 +1820,8 @@ func _refresh(hint: String = "") -> void:
     formation_cancel.visible = formation != Formation.NONE
     first_player_option.visible = not tutorial and not board.selected and state.factions.size() <= 2
     campaign_button.visible = not tutorial and not board.selected
-    troop_button.visible = not board.selected and not army.is_empty()
-    kingdom_button.visible = not board.selected
+    troop_button.visible = not army.is_empty()
+    kingdom_button.visible = true
     full_map_button.visible = map_focus_tile != TerrainBoard.NO_FOCUS
     var settlement: Dictionary = state.managed_settlement(state.player)
     troop_button.text = "Manage Army" if settlement.is_empty() else "Manage " + settlement.get("name", "Capital")

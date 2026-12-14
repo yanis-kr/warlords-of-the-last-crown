@@ -3964,6 +3964,17 @@ func _test_capital_capture_scene() -> void:
     check(capital.owner == 1 and instance.move_hint.text == "Capital captured · 200 XP shared."
         and instance.troop_button.text == "Manage Capital" and instance.board.selected,
         "capturing the capital keeps the surviving hero selected")
+    if instance.battle_report.visible:
+        instance.battle_report.finished.emit()
+    check(instance.troop_button.visible and instance.kingdom_button.visible,
+        "settlement management and kingdom navigation remain available with a selected hero")
+    instance.troop_button.pressed.emit()
+    check(instance.troop_panel.visible and instance.board.selected, "opening settlement management retains hero selection")
+    instance._close_troops()
+    instance.kingdom_button.pressed.emit()
+    check(instance.kingdom_overview.visible and instance.board.selected, "opening kingdom overview retains hero selection")
+    instance._close_kingdom()
+    check(instance.board.selected, "closing management and kingdom overview retains hero selection")
     instance.free()
 
 func _test_recruitment_and_production() -> void:
