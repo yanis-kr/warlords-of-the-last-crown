@@ -12,6 +12,7 @@ static func run(check: Callable) -> void:
     _guardians(check)
     _required_reward(check)
     _neutral_targets(check)
+    _neutral_contact_terrain(check)
 
 static func _fixture() -> Game:
     var game := Game.new(1, 42)
@@ -225,7 +226,7 @@ static func _overlapping_neutrals(check: Callable, known: bool) -> void:
     var result := game.commit_targeted_attack(1, Target, order)
     if known:
         check.call(order.status == "blocked" and order.reason == "guardian" and order.guardians == [SIDE]
-            and result.status == "blocked" and game.attack_neutral(1, Target).is_empty()
+            and result.status == "blocked" and not game.can_attack_neutral(1, Target) and game.attack_neutral(1, Target).is_empty()
             and game.snapshot() == before, "an adjacent named attack cannot authorize a known overlapping guardian")
         game.locations.erase(SIDE)
         game._update_scouting(1)
@@ -238,3 +239,20 @@ static func _overlapping_neutrals(check: Callable, known: bool) -> void:
 
 static func _hostile_guard(label: String) -> Dictionary:
     return {"name": label, "guarded": true, "guardians": {"spearmen": 1}, "neutral_encounter": true}
+
+static func _neutral_contact_terrain(check: Callable) -> void:
+    var game := _fixture()
+    game.selected_army(2).tile += Vector2i.RIGHT * 4
+    var attacker := game.selected_army(1)
+    attacker.troops = {"giant_eagles": 1}
+    game.locations[Target] = _hostile_guard("Flying guard")
+    game.locations[Target].guardians = {"giant_eagles": 6}
+    for direction: Vector2i in Game.Movement.DIRECTIONS:
+        game.terrain[Target + direction] = Game.Movement.Terrain.WATER
+    game._update_scouting(1)
+    var order := game.preview_targeted_attack(1, Target, 13)
+    var expected := Game.CombatPrediction.predict(attacker, {"troops": {"unknown": [1, 20]}, "heroes": []},
+        Game.CombatPrediction.Tier.POOR, 13, 0, false, false)
+    check.call(order.get("enters_zone", false) and game.terrain[order.approach] == Game.Movement.Terrain.WATER
+        and order.prediction == expected and order.prediction != game.attack_prediction(1, Target, 13),
+        "zone forecasts use the aerial trigger terrain instead of the guardian's ground tile")

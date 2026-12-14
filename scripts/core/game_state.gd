@@ -554,6 +554,9 @@ func can_attack_settlement(acting_player: int, tile: Vector2i) -> bool:
         and not locations.get(tile, {}).get("guarded", false) and _can_attack_tile(acting_player, tile)
 
 func can_attack_neutral(acting_player: int, tile: Vector2i) -> bool:
+    return _can_contact_neutral(acting_player, tile) and known_interceptors(acting_player, tile).is_empty()
+
+func _can_contact_neutral(acting_player: int, tile: Vector2i) -> bool:
     var site: Dictionary = locations.get(tile, {})
     return site.get("guarded", false) and not site.get("guardians", {}).is_empty() \
         and _can_attack_tile(acting_player, tile)
@@ -561,11 +564,14 @@ func can_attack_neutral(acting_player: int, tile: Vector2i) -> bool:
 # Visible targets can be inspected before approach. Recompute at contact and
 # use can_attack_* for command legality. No cached prediction enters a save.
 func attack_prediction(acting_player: int, tile: Vector2i, preview_seed := 0) -> Dictionary:
+    return _attack_prediction_at(acting_player, tile, preview_seed, tile)
+
+func _attack_prediction_at(acting_player: int, tile: Vector2i, preview_seed: int, battle_tile: Vector2i) -> Dictionary:
     var target := _observed_defense(acting_player, tile)
     if target.is_empty():
         return {}
     return CombatPrediction.predict(selected_army(player), target.known, target.tier, preview_seed,
-        target.walls, target.settlement, target.ground)
+        target.walls, target.settlement, not is_wall(battle_tile) and Movement.is_ground_passable(terrain, battle_tile))
 
 func _observed_defense(acting_player: int, tile: Vector2i, include_offers := false) -> Dictionary:
     if not _can_act(acting_player) or tile_visibility(player, tile) != Visibility.VISIBLE:
@@ -611,18 +617,22 @@ func preview_targeted_attack(acting_player: int, tile: Vector2i, preview_seed :=
     var attacker := selected_army(acting_player)
     var order := {"status": "blocked", "player": acting_player, "day": day, "army": plan.army_id,
         "force": _targeted_force(attacker), "remaining": plan.remaining, "target": target,
-        "seed": preview_seed, "prediction": attack_prediction(acting_player, tile, preview_seed)}
+        "seed": preview_seed}
     var decision := actions.army_decision(self, attacker)
     if not decision.is_empty():
         order.status = "pending"
         order.reason = decision
+        order.prediction = attack_prediction(acting_player, tile, preview_seed)
         return order
     var guardians := known_interceptors(acting_player, tile)
     if not guardians.is_empty():
         order.reason = "guardian"
         order.guardians = guardians
+        order.prediction = attack_prediction(acting_player, tile, preview_seed)
         return order
     var approach := _targeted_approach(plan, tile, target.kind == "neutral")
+    var battle_tile: Vector2i = approach.approach if approach.get("enters_zone", false) else tile
+    order.prediction = _attack_prediction_at(acting_player, tile, preview_seed, battle_tile)
     if approach.is_empty() or order.prediction.is_empty():
         order.reason = "no_approach"
         return order
@@ -706,7 +716,7 @@ func commit_targeted_attack(acting_player: int, tile: Vector2i, accepted: Dictio
             confirm_zone = func() -> bool:
                 var valid: bool = _targeted_identity(acting_player, tile) == current.target \
                     and _targeted_force(selected_army(acting_player)) == current.force \
-                    and attack_prediction(acting_player, tile, current.seed) == current.prediction
+                    and _attack_prediction_at(acting_player, tile, current.seed, current.approach) == current.prediction
                 renewed.required = not valid
                 return valid
         var end := _walk_route(route, confirm_zone)
@@ -757,7 +767,7 @@ func _neutral_defense(tile: Vector2i) -> Dictionary:
         site.guardians, site.get("guardian_origins", TroopRoster.from_counts(site.guardians, _site_origin(site))))}
 
 func attack_neutral(acting_player: int, tile: Vector2i) -> Dictionary:
-    if not can_attack_neutral(acting_player, tile) or not known_interceptors(acting_player, tile).is_empty():
+    if not can_attack_neutral(acting_player, tile):
         return {}
     var result := _resolve_battle(tile, _neutral_defense(tile))
     if result.is_empty():
@@ -769,7 +779,7 @@ func attack_neutral(acting_player: int, tile: Vector2i) -> Dictionary:
     return result
 
 func neutral_offer(acting_player: int, tile: Vector2i) -> Dictionary:
-    if not can_attack_neutral(acting_player, tile):
+    if not _can_contact_neutral(acting_player, tile):
         return {}
     var site: Dictionary = locations[tile]
     if not site.get("neutral_encounter", false) or not site.has("join_offer"):
