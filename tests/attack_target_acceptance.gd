@@ -41,11 +41,30 @@ static func run(tree: SceneTree, check: Callable) -> void:
     instance._refresh()
     var overlapping: Dictionary = game.snapshot()
     instance.direction_buttons[Vector2i.RIGHT].pressed.emit()
-    instance.attack_confirmation.confirm_button.pressed.emit()
-    check.call(game.snapshot() == overlapping and instance.move_hint.text.contains("Another known guardian"),
+    check.call(game.snapshot() == overlapping and instance.attack_confirmation.confirm_button.disabled
+        and instance.attack_confirmation.details.text.contains("known guardian"),
         "a named attack does not silently authorize another known overlapping guardian")
+    instance.attack_confirmation.cancel_button.pressed.emit()
     game.locations.erase(north)
     game._update_scouting(1)
+    instance._refresh()
+    before = game.snapshot()
+    var allowance: int = Game.Movement.army_allowance(army)
+    for spent: Vector2i in [Vector2i(1, 1), Vector2i(allowance - 1, allowance)]:
+        army.movement_spent = spent
+        instance._refresh()
+        var no_movement: Dictionary = game.snapshot()
+        check.call(instance.direction_buttons[Vector2i.LEFT].icon != null
+            and not instance.direction_buttons[Vector2i.LEFT].disabled,
+            "a visible adjacent neutral keeps its marker with insufficient movement")
+        instance.direction_buttons[Vector2i.LEFT].pressed.emit()
+        check.call(instance.attack_confirmation.visible and instance.attack_confirmation.confirm_button.disabled
+            and (instance.attack_confirmation.details.text.contains("movement")
+                or instance.attack_confirmation.details.text.contains("approach"))
+            and game.snapshot() == no_movement,
+            "an unaffordable adjacent attack explains why without spending movement")
+        instance.attack_confirmation.cancel_button.pressed.emit()
+    army.movement_spent = Vector2i(0, 1)
     instance._refresh()
     before = game.snapshot()
     instance.direction_buttons[Vector2i.LEFT].pressed.emit()
@@ -56,7 +75,31 @@ static func run(tree: SceneTree, check: Callable) -> void:
     check.call(game.snapshot() != before and game.locations.has(east) and not game.locations.has(west),
         "confirmation engages only the selected adjacent target")
     instance.free()
+    await _unaffordable_settlement(tree, check)
     await _distant_field(tree, check)
+    await _distant_neutral(tree, check)
+
+static func _unaffordable_settlement(tree: SceneTree, check: Callable) -> void:
+    var instance = load("res://scenes/main.tscn").instantiate()
+    tree.root.add_child(instance)
+    await tree.process_frame
+    instance._close_reward()
+    var game = instance.state
+    var army: Dictionary = game.selected_army(1)
+    army.tile = Vector2i(10, 16)
+    army.movement_spent = Vector2i(1, 1)
+    var target: Vector2i = army.tile + Vector2i.RIGHT
+    game.factions[2].capital.tile = target
+    game._update_scouting(1)
+    instance.board.selected = true
+    instance._refresh()
+    var before: Dictionary = game.snapshot()
+    instance.direction_buttons[Vector2i.RIGHT].pressed.emit()
+    check.call(instance.direction_buttons[Vector2i.RIGHT].icon != null and instance.attack_confirmation.visible
+        and instance.attack_confirmation.confirm_button.disabled
+        and instance.attack_confirmation.details.text.contains("movement") and game.snapshot() == before,
+        "an unaffordable adjacent enemy settlement remains identifiable and explains the block")
+    instance.free()
 
 static func _distant_field(tree: SceneTree, check: Callable) -> void:
     var instance = load("res://scenes/main.tscn").instantiate()
@@ -92,6 +135,33 @@ static func _distant_field(tree: SceneTree, check: Callable) -> void:
     instance.attack_confirmation.confirm_button.pressed.emit()
     check.call(game.battle_count == 1 and instance.battle_report.visible,
         "confirming the refreshed contact engages the named distant army")
+    instance.free()
+
+static func _distant_neutral(tree: SceneTree, check: Callable) -> void:
+    var instance = load("res://scenes/main.tscn").instantiate()
+    var game = FieldFixture._fixture()
+    game.selected_army(2).tile += Vector2i.RIGHT * 4
+    game.locations[FieldFixture.Target] = FieldFixture._hostile_guard("Distant guard")
+    game._update_scouting(1)
+    instance.state = game
+    tree.root.add_child(instance)
+    await tree.process_frame
+    instance._close_reward()
+    instance.board.selected = true
+    instance._refresh()
+    var before: Dictionary = game.snapshot()
+    instance._on_tile_pressed(FieldFixture.Target)
+    check.call(instance.attack_confirmation.visible and instance.attack_confirmation.title_label.text.contains("Distant guard")
+        and instance.targeted_attack_order.get("prediction", {}).get("tier", -1) == Game.CombatPrediction.Tier.POOR
+        and game.snapshot() == before,
+        "a distant hostile neutral opens its own Poor-tier confirmation")
+    instance.attack_confirmation.confirm_button.pressed.emit()
+    check.call(instance.attack_confirmation.visible and game.battle_count == 0,
+        "a changed distant neutral forecast requests fresh consent before zone entry")
+    instance.attack_confirmation.confirm_button.pressed.emit()
+    check.call(game.battle_count == 1 and instance.battle_report.visible
+        and not game.locations.has(FieldFixture.Target),
+        "renewed consent engages the named distant neutral")
     instance.free()
 
 
