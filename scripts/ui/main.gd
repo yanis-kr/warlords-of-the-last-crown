@@ -1532,8 +1532,10 @@ func _open_attack_confirmation(order: Dictionary = {}) -> void:
         target_name = state.settlement_name(state.settlement_at(attack_tile))
     elif state.tile_visibility(state.player, attack_tile) == GameState.Visibility.VISIBLE \
             and state.locations.get(attack_tile, {}).get("guarded", false):
-        target_name = str(state.locations[attack_tile].get("name", tr("Neutral army"))) \
-            + " (%d, %d)" % [attack_tile.x, attack_tile.y]
+        var neutral_name := tr("Neutral army")
+        if confirmed_attack_forecast.get("tier", GameState.CombatPrediction.Tier.POOR) > GameState.CombatPrediction.Tier.POOR:
+            neutral_name = str(state.locations[attack_tile].get("name", neutral_name))
+        target_name = neutral_name + " (%d, %d)" % [attack_tile.x, attack_tile.y]
     board_and_controls.hide()
     var note := ""
     var can_confirm := true

@@ -117,8 +117,20 @@ static func _distant_field(tree: SceneTree, check: Callable) -> void:
         and instance.targeted_attack_order.get("prediction", {}).get("tier", -1) == Game.CombatPrediction.Tier.POOR
         and instance.attack_confirmation.details.text.contains("Unknown: 1–20") and game.snapshot() == before,
         "a distant visible field army opens a Poor-tier target-specific preview without moving")
+    var visible_details: String = instance.attack_confirmation.details.text
     instance.attack_confirmation.cancel_button.pressed.emit()
     check.call(game.snapshot() == before, "canceling a distant order leaves movement and combat unchanged")
+    var enemy: Dictionary = game.selected_army(2)
+    var original_troops: Dictionary = enemy.troops.duplicate(true)
+    var original_level: int = enemy.heroes[0].level
+    enemy.troops = {"archers": 4}
+    enemy.heroes[0].level = 7
+    instance._on_tile_pressed(FieldFixture.Target)
+    check.call(instance.attack_confirmation.details.text == visible_details,
+        "undisclosed field composition and hero levels cannot change the rendered Poor-tier preview")
+    instance.attack_confirmation.cancel_button.pressed.emit()
+    enemy.troops = original_troops
+    enemy.heroes[0].level = original_level
     instance._on_tile_pressed(FieldFixture.Target)
     game.selected_army(1).troops.dragons += 1
     var changed: Dictionary = game.snapshot()
@@ -151,10 +163,30 @@ static func _distant_neutral(tree: SceneTree, check: Callable) -> void:
     instance._refresh()
     var before: Dictionary = game.snapshot()
     instance._on_tile_pressed(FieldFixture.Target)
-    check.call(instance.attack_confirmation.visible and instance.attack_confirmation.title_label.text.contains("Distant guard")
+    if not instance.attack_confirmation.visible or not instance.attack_confirmation.title_label.text.contains("Neutral army") \
+            or instance.targeted_attack_order.get("prediction", {}).get("tier", -1) != Game.CombatPrediction.Tier.POOR \
+            or game.snapshot() != before:
+        print("Distant neutral diagnostic: visible=", instance.attack_confirmation.visible,
+            " title=", instance.attack_confirmation.title_label.text,
+            " tier=", instance.targeted_attack_order.get("prediction", {}).get("tier", -1),
+            " state unchanged=", game.snapshot() == before)
+    check.call(instance.attack_confirmation.visible and instance.attack_confirmation.title_label.text.contains("Neutral army")
         and instance.targeted_attack_order.get("prediction", {}).get("tier", -1) == Game.CombatPrediction.Tier.POOR
         and game.snapshot() == before,
         "a distant hostile neutral opens its own Poor-tier confirmation")
+    var visible_details: String = instance.attack_confirmation.details.text
+    var visible_heading: String = instance.attack_confirmation.title_label.text
+    instance.attack_confirmation.cancel_button.pressed.emit()
+    game.locations[FieldFixture.Target].guardians = {"archers": 2}
+    game.locations[FieldFixture.Target].name = "Hidden archer band"
+    instance._on_tile_pressed(FieldFixture.Target)
+    check.call(instance.attack_confirmation.details.text == visible_details
+        and instance.attack_confirmation.title_label.text == visible_heading,
+        "undisclosed neutral composition and name cannot change the rendered Poor-tier preview")
+    instance.attack_confirmation.cancel_button.pressed.emit()
+    game.locations[FieldFixture.Target].guardians = {"spearmen": 1}
+    game.locations[FieldFixture.Target].name = "Distant guard"
+    instance._on_tile_pressed(FieldFixture.Target)
     instance.attack_confirmation.confirm_button.pressed.emit()
     check.call(instance.attack_confirmation.visible and game.battle_count == 0,
         "a changed distant neutral forecast requests fresh consent before zone entry")
