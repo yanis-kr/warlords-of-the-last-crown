@@ -317,11 +317,16 @@ static func _threatens_settlement(game: GameState, tile: Vector2i) -> bool:
 
 static func _movement_destination(game: GameState, army: Dictionary, visited: Dictionary,
         seek_forge := false) -> Vector2i:
-    var destinations := game.reachable_tiles(game.player)
-    if seek_forge and not destinations.is_empty():
-        var frontier := _frontier_target(game, army, visited, destinations)
+    var plan := game._movement_plan(game.player)
+    if plan == null:
+        return NO_TARGET
+    var area := plan.costs()
+    if seek_forge and (not area.safe.is_empty() or not area.danger.is_empty()):
+        var frontier := _frontier_target(game, army, visited, plan, area)
         if frontier != NO_TARGET:
             return frontier
+    var destinations: Dictionary = area.safe
+    destinations.merge(area.danger)
     var goals: Array[Dictionary] = []
     # The map exposes a bag marker, never its contents. Use only legal stops in sight.
     if not seek_forge:
@@ -358,8 +363,28 @@ static func _movement_destination(game: GameState, army: Dictionary, visited: Di
 # Re-observing explored ground can outscore genuine exploration indefinitely.
 # First maximize new sight this turn. Otherwise advance on a least-cost known
 # route to the nearest tile that reveals new ground, even several days away.
-static func _frontier_target(game: GameState, army: Dictionary, visited: Dictionary, today: Dictionary) -> Vector2i:
+static func _frontier_target(game: GameState, army: Dictionary, visited: Dictionary,
+        plan: GameState.MovementPlan, today: Dictionary) -> Vector2i:
     var radius := GameState.Heroes.highest(army.heroes, "scouting")
+    var immediate := _new_sight_target(game, visited, radius, today.safe)
+    if immediate != NO_TARGET:
+        return immediate
+    var known := plan.terrain
+    if known.size() == game.map_size.x * game.map_size.y:
+        return NO_TARGET
+    var budget := known.size() * Movement.MAX_STEP_COST
+    var routes := plan.costs(budget)
+    var distant := _nearest_frontier(game.map_size, known, radius, visited, routes.safe)
+    if distant != NO_TARGET and not today.safe.is_empty():
+        var preview := plan.route(distant)
+        if not preview.is_empty() and preview.today > 0:
+            return distant
+    immediate = _new_sight_target(game, visited, radius, today.danger)
+    if immediate != NO_TARGET:
+        return immediate
+    return _nearest_frontier(game.map_size, known, radius, visited, routes.danger)
+
+static func _new_sight_target(game: GameState, visited: Dictionary, radius: int, today: Dictionary) -> Vector2i:
     var best := NO_TARGET
     var gain := 0
     for tile: Vector2i in today:
@@ -369,21 +394,21 @@ static func _frontier_target(game: GameState, army: Dictionary, visited: Diction
         if score > gain or (score == gain and score > 0 and tile < best):
             gain = score
             best = tile
-    if best != NO_TARGET:
-        return best
-    var known := game._known_terrain(game.player)
-    if known.size() == game.map_size.x * game.map_size.y:
+    return best
+
+static func _nearest_frontier(size: Vector2i, known: Dictionary, radius: int,
+        visited: Dictionary, costs: Dictionary) -> Vector2i:
+    if costs.is_empty():
         return NO_TARGET
-    var costs := Movement.reachable(known, army.tile, known.size() * Movement.MAX_STEP_COST,
-        game._known_access(), Movement.can_fly(army.troops), Movement.terrain_relief(army.heroes))
+    var best := NO_TARGET
     # A summed-area table keeps a distant search linear in the map area
     # instead of rechecking the entire scouting square at every candidate.
-    var stride := game.map_size.x + 1
+    var stride := size.x + 1
     var unknown := PackedInt32Array()
-    unknown.resize(stride * (game.map_size.y + 1))
-    for y in game.map_size.y:
+    unknown.resize(stride * (size.y + 1))
+    for y in size.y:
         var row := 0
-        for x in game.map_size.x:
+        for x in size.x:
             row += int(not known.has(Vector2i(x, y)))
             unknown[(y + 1) * stride + x + 1] = unknown[y * stride + x + 1] + row
     var cheapest := 2147483647
@@ -391,9 +416,9 @@ static func _frontier_target(game: GameState, army: Dictionary, visited: Diction
         if visited.has(tile) or costs[tile] > cheapest or (costs[tile] == cheapest and tile >= best):
             continue
         var left := maxi(0, tile.x - radius)
-        var right := mini(game.map_size.x, tile.x + radius + 1)
+        var right := mini(size.x, tile.x + radius + 1)
         var top := maxi(0, tile.y - radius) * stride
-        var bottom := mini(game.map_size.y, tile.y + radius + 1) * stride
+        var bottom := mini(size.y, tile.y + radius + 1) * stride
         if unknown[bottom + right] - unknown[top + right] > unknown[bottom + left] - unknown[top + left]:
             best = tile
             cheapest = costs[tile]

@@ -1,6 +1,6 @@
 # Unknown Forge exploration
 
-When one computer hero holds the complete Crown and the Forge remains unknown, the carrier first maximizes newly scouted cells on legal destinations this turn. If none reveal new ground, it targets the least expensive known route to a scouting position beyond today's range. Stable coordinate order breaks ties. With no accessible frontier it can still revisit explored terrain, since the Forge can appear after the first visit. It learns the location only through existing knowledge and still needs the explicit forge command.
+When one computer hero holds the complete Crown and the Forge remains unknown, the carrier first maximizes newly scouted cells on legal destinations this turn. If none reveal new ground, it targets the least expensive known route to a scouting position beyond today's range. The carrier uses routes that avoid known guardian zones when they can advance exploration. Stable coordinate order breaks ties. With no accessible frontier it can still revisit explored terrain, since the Forge can appear after the first visit. It learns the location only through existing knowledge and still needs the explicit forge command.
 
 The regression in tests/forge_frontier_acceptance.gd uses two otherwise identical maps with different undiscovered Forge coordinates. Run the usual headless suite. To repeat the selected Large cases from #213 under Godot 4.7.2 use the commands below sequentially from the repository root.
 
