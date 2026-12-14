@@ -42,7 +42,7 @@ func _city(game, player: int, city: Dictionary) -> bool:
             return true
     return false
 
-func _decision(game, army: Dictionary) -> String:
+func army_decision(game, army: Dictionary) -> String:
     for hero in army.heroes:
         if not hero.get("level_options", []).is_empty():
             return "level"
@@ -94,7 +94,7 @@ func status(game, player: int, modal := "") -> Dictionary:
     var ids := armies.keys()
     ids.sort()
     for id in ids:
-        var decision := _decision(game, armies[id])
+        var decision := army_decision(game, armies[id])
         if not decision.is_empty() and result.blocked == "":
             result.blocked = decision
             result.required = id
