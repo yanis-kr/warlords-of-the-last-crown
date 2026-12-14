@@ -5,6 +5,8 @@ extends MarginContainer
 var heading: Label
 var content: ScrollContainer
 var actions: HBoxContainer
+var column: VBoxContainer
+var touch_actions: Array[Control] = []
 
 func _ready() -> void:
     size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -15,7 +17,7 @@ func _ready() -> void:
     for side: String in ["left", "top", "right", "bottom"]:
         inset.add_theme_constant_override("margin_" + side, 12)
     panel.add_child(inset)
-    var column := VBoxContainer.new()
+    column = VBoxContainer.new()
     column.add_theme_constant_override("separation", 8)
     inset.add_child(column)
     heading = Label.new()
@@ -33,6 +35,21 @@ func _ready() -> void:
 func add_action(button: Button) -> void:
     button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     actions.add_child(button)
+    track_action(button)
+
+func add_header(control: Control) -> void:
+    column.add_child(control)
+    column.move_child(control, content.get_index())
+
+func add_footer(control: Control) -> void:
+    column.add_child(control)
+    column.move_child(control, actions.get_index())
+
+func track_action(button: Button) -> void:
+    track_touch(button)
+
+func track_touch(control: Control) -> void:
+    touch_actions.append(control)
     _resize_actions()
 
 func _resize_actions() -> void:
@@ -42,5 +59,5 @@ func _resize_actions() -> void:
     if OS.has_feature("web"):
         window_height = float(JavaScriptBridge.eval("window.innerHeight"))
     var height := maxf(44.0, ceilf(44.0 * get_viewport_rect().size.y / maxf(window_height, 1.0)))
-    for button: Button in actions.get_children():
-        button.custom_minimum_size.y = height
+    for control: Control in touch_actions:
+        control.custom_minimum_size.y = height

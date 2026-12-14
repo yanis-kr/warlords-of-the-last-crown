@@ -374,11 +374,13 @@ test('capital visitor can be selected after requesting a Tavern hire in phone la
   const treasury = { x: 642, y: 91, width: 65, height: 20 };
   const treasuryBefore = await screenColumns(page, treasury);
   await page.touchscreen.tap(765, browserName === 'webkit' ? 292 : 325);
-  const tabs = { x: 238, y: 120, width: 250, height: 25 };
+  const tabs = { x: 24, y: 55, width: 260, height: 35 };
   await expect.poll(() => screenText(page, tabs)).toBeGreaterThan(120);
-  await page.touchscreen.tap(380, 132);
-  await expect.poll(() => screenText(page, { x: 430, y: 330, width: 80, height: 28 })).toBeGreaterThan(80);
-  await page.touchscreen.tap(470, 345);
+  await page.screenshot({ path: testInfo.outputPath(`kingdom-overview-${browserName}.png`) });
+  await page.touchscreen.tap(165, 70);
+  await expect.poll(() => screenText(page, { x: 480, y: 330, width: 80, height: 28 })).toBeGreaterThan(80);
+  await page.screenshot({ path: testInfo.outputPath(`kingdom-settlement-${browserName}.png`) });
+  await page.touchscreen.tap(520, 345);
   const hire = { x: 290, y: 238, width: 130, height: 35 };
   await expect.poll(() => screenText(page, hire)).toBeGreaterThan(80);
   const hireBefore = await screenColumns(page, { x: 288, y: 175, width: 245, height: 70 });
@@ -391,7 +393,7 @@ test('capital visitor can be selected after requesting a Tavern hire in phone la
   await testInfo.attach(`tavern-hire-phone-${browserName}`, { path: hireScreenshot, contentType: 'image/png' });
   await page.touchscreen.tap(490, 265);
   await expect.poll(() => screenText(page, tabs)).toBeGreaterThan(120);
-  await page.touchscreen.tap(558, 345);
+  await page.touchscreen.tap(720, 345);
   await expect.poll(() => screenText(page, kingdom)).toBeGreaterThan(80);
   await expect.poll(async () => captionDifference(await screenColumns(page, treasury), treasuryBefore)).toBeGreaterThan(15);
   const dial = { x: 610, y: 190, width: 205, height: 140 };
