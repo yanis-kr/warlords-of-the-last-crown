@@ -142,6 +142,9 @@ var kingdom_button: Button
 var queue_navigation: HBoxContainer
 var next_hero_button: Button
 var next_city_button: Button
+var queue_completion: HBoxContainer
+var queue_done_button: Button
+var queue_wait_button: Button
 var kingdom_detail := false
 var formation := Formation.NONE
 var formation_cancel: Button
@@ -425,6 +428,20 @@ func _ready() -> void:
     next_city_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     next_city_button.pressed.connect(_navigate_queue.bind("next_city"))
     queue_navigation.add_child(next_city_button)
+    queue_completion = HBoxContainer.new()
+    box.add_child(queue_completion)
+    queue_done_button = Button.new()
+    queue_done_button.name = "QueueDone"
+    queue_done_button.text = tr("Done")
+    queue_done_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    queue_done_button.pressed.connect(_finish_queue_action.bind("done"))
+    queue_completion.add_child(queue_done_button)
+    queue_wait_button = Button.new()
+    queue_wait_button.name = "QueueWait"
+    queue_wait_button.text = tr("Wait")
+    queue_wait_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    queue_wait_button.pressed.connect(_finish_queue_action.bind("wait"))
+    queue_completion.add_child(queue_wait_button)
     _add_handoff(layout)
     reward_panel = CenterContainer.new()
     reward_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -921,7 +938,28 @@ func _navigate_queue(command: String) -> void:
     if not result.blocked.is_empty():
         _focus_queue_requirement()
         return
-    var focus: Variant = result.focus
+    _present_queue_focus(result.focus)
+
+func _finish_queue_action(command: String) -> void:
+    if tutorial or not board_and_controls.visible or formation != Formation.NONE:
+        return
+    var before: Dictionary = state.actions.status(state, state.player, "")
+    if not before.blocked.is_empty():
+        _focus_queue_requirement()
+        return
+    var visible_focus := false
+    if before.focus is int and board.selected and map_focus_tile == TerrainBoard.NO_FOCUS:
+        var army: Dictionary = state.selected_army(state.player)
+        visible_focus = not army.is_empty() and state.army_id_at(state.player, army.tile) == before.focus
+    elif before.focus is Vector2i:
+        visible_focus = _inspected_friendly_settlement() and map_focus_tile == before.focus
+    if not visible_focus:
+        _refresh(tr("Select a hero or city first."))
+        return
+    var result: Dictionary = state.actions.navigate(state, state.player, command, "")
+    _present_queue_focus(result.focus)
+
+func _present_queue_focus(focus: Variant) -> void:
     if focus is int:
         _focus_queue_army(focus)
     elif focus is Vector2i:
@@ -929,6 +967,8 @@ func _navigate_queue(command: String) -> void:
         map_focus_tile = focus
         inspecting_settlement = true
         board.focus_region(focus, true)
+    else:
+        _clear_selection()
     _refresh()
 
 func _center_from_kingdom(tile: Vector2i) -> void:
@@ -1934,6 +1974,8 @@ func _refresh(hint: String = "") -> void:
     troop_button.visible = not army.is_empty() or _inspected_friendly_settlement()
     kingdom_button.visible = true
     queue_navigation.visible = not tutorial
+    queue_completion.visible = not tutorial
+    direction_buttons[Vector2i.ZERO].text = tr("Done") if tutorial else tr("Clear")
     full_map_button.visible = map_focus_tile != TerrainBoard.NO_FOCUS
     var settlement: Dictionary = state.managed_settlement(state.player)
     if _inspected_friendly_settlement():
