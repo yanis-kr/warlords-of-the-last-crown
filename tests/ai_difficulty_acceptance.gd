@@ -8,6 +8,8 @@ const Difficulty = GameState.AiDifficulty
 static func run(check: Callable) -> void:
     _verify_resources(check)
     _verify_combat_decisions(check)
+    _verify_rival_priority(check)
+    _verify_rival_settlement_priority(check)
     _verify_opening_pressure(check)
     _verify_crown_goals(check)
 
@@ -92,6 +94,64 @@ static func _verify_combat_decisions(check: Callable) -> void:
         check.call(ComputerOpponent._engage_neighbor(game, approach),
             "Easy fights a favorable field battle near its capital")
         approach = Vector2i(24, 8)
+
+static func _verify_rival_priority(check: Callable) -> void:
+    const FROM := Vector2i(10, 8)
+    const NEUTRAL := FROM + Vector2i(-1, -1)
+    const RIVAL := FROM + Vector2i.RIGHT
+    for difficulty: int in Difficulty.values():
+        var game := GameState.new(1, 42)
+        game.locations.clear()
+        game.ai_difficulties[1] = difficulty
+        for tile: Vector2i in [FROM, NEUTRAL, RIVAL]:
+            game.terrain[tile] = GameState.Movement.Terrain.GRASSLAND
+        var army := game.selected_army(1)
+        army.tile = FROM
+        army.troops = {"dragons": 2}
+        army.heroes[0].scouting = 9
+        game.selected_army(2).tile = RIVAL
+        game.selected_army(2).troops = {"spearmen": 1}
+        game.locations[NEUTRAL] = {"name": "Band", "guarded": true,
+            "neutral_encounter": true, "guardians": {"spearmen": 1}}
+        game._update_scouting(1)
+        var before := game.snapshot()
+        var took_rival := difficulty == Difficulty.HARD
+        check.call(game.can_attack_neutral(1, NEUTRAL) and game.attack_estimate(1, NEUTRAL) == "Favorable"
+            and game.can_attack_army(1, RIVAL) and game.attack_estimate(1, RIVAL) == "Favorable"
+            and ComputerOpponent._engage_neighbor(game, FROM)
+            and game.locations.has(NEUTRAL) == took_rival and game.battle_count == 1,
+            "difficulty %d selects the expected battle when a neutral is first in scan order" % difficulty)
+        if not took_rival:
+            continue
+        check.call(game.restore_snapshot(before), "the priority fixture can be reset for the fallback case")
+        game.selected_army(1).troops = {"spearmen": 2}
+        game.selected_army(2).troops = {"spearmen": 46}
+        check.call(game.attack_estimate(1, RIVAL) == "Risky"
+            and ComputerOpponent._engage_neighbor(game, FROM)
+            and not game.locations.has(NEUTRAL) and game.army_id_at(2, RIVAL) != 0,
+            "Hard falls back to the favorable neutral when the visible rival fight is unfavorable")
+
+static func _verify_rival_settlement_priority(check: Callable) -> void:
+    var game := GameState.new(1, 42, GameState.SMALL)
+    game.locations.clear()
+    game.ai_difficulties[1] = Difficulty.HARD
+    var gate: Vector2i = game.hamlets.keys().front()
+    var from := gate + Vector2i.LEFT
+    var neutral := from + Vector2i(-1, -1)
+    for tile: Vector2i in [from, neutral, gate]:
+        game.terrain[tile] = GameState.Movement.Terrain.GRASSLAND
+    game.selected_army(1).tile = from
+    game.selected_army(1).troops = {"dragons": 2}
+    game.hamlets[gate].owner = 2
+    game.hamlets[gate].garrison.clear()
+    game.locations[neutral] = {"name": "Band", "guarded": true, "neutral_encounter": true,
+        "guardians": {"spearmen": 1}}
+    game._update_scouting(1)
+    check.call(not game.is_wall(from) and not game.is_wall(neutral)
+        and game.can_attack_neutral(1, neutral) and game.attack_estimate(1, neutral) == "Favorable"
+        and game.can_attack_settlement(1, gate) and game.attack_estimate(1, gate) == "Undefended"
+        and ComputerOpponent._engage_neighbor(game, from) and game.hamlets[gate].owner == 1
+        and game.locations.has(neutral), "Hard captures a legal rival gate before an earlier neutral battle")
 
 static func _verify_opening_pressure(check: Callable) -> void:
     var strong_openings := 0
