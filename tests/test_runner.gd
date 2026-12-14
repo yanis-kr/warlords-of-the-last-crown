@@ -132,6 +132,7 @@ func _run_tests() -> void:
     await _test_local_settlement_details()
     await _test_construction_scene()
     await _test_kingdom_overview()
+    await _test_responsive_kingdom_layout()
     await _test_kingdom_recruitment_filters()
     await _test_kingdom_world_actions()
     await _test_tavern_scene()
@@ -4493,6 +4494,51 @@ func _test_construction_scene() -> void:
         "returning to the map after a purchase shows the reduced treasury")
     instance.free()
 
+func _test_responsive_kingdom_layout() -> void:
+    var previous_size := root.size
+    for window_size: Vector2i in [Vector2i(844, 390), Vector2i(390, 844), Vector2i(768, 1024), Vector2i(1280, 720)]:
+        root.size = window_size
+        var instance = _new_main_scene()
+        _mount_campaign_fixture(instance)
+        await process_frame
+        instance._open_kingdom()
+        await process_frame
+        await process_frame
+        var overview = instance.kingdom_overview
+        var viewport: Rect2 = overview.get_viewport_rect()
+        var scale_y: float = float(root.size.y) / viewport.size.y
+        for tab in [0, 1, 2]:
+            overview.tabs.current_tab = tab
+            overview._refresh()
+            await process_frame
+            await process_frame
+            var controls: Array[Control] = [overview.tabs, overview.details_scroll, overview.done]
+            for control: Control in [overview.action, overview.map_button, overview.next_army, overview.tavern,
+                    overview.targets, overview.recruitment_filter, overview.recruitment_sort]:
+                if control.is_visible_in_tree():
+                    controls.append(control)
+            var fits := true
+            for control: Control in controls:
+                fits = fits and viewport.encloses(control.get_global_rect()) and control.size.y > 0
+                if control is Button or control is TabBar:
+                    fits = fits and control.size.y * scale_y >= 43.5
+            check(fits, "Kingdom tab %d keeps visible controls in bounds with touch targets at %s" % [tab, window_size])
+        overview.done.pressed.emit()
+        check(instance.game_title.visible and instance.game_version.visible and not overview.visible,
+            "closing Kingdom restores the previous title and version visibility")
+        instance.free()
+    var hidden_chrome = _new_main_scene()
+    _mount_campaign_fixture(hidden_chrome)
+    await process_frame
+    hidden_chrome.game_title.hide()
+    hidden_chrome.game_version.hide()
+    hidden_chrome._open_kingdom()
+    hidden_chrome.kingdom_overview.done.pressed.emit()
+    check(not hidden_chrome.game_title.visible and not hidden_chrome.game_version.visible,
+        "closing Kingdom preserves title and version that were already hidden")
+    hidden_chrome.free()
+    root.size = previous_size
+
 func _test_kingdom_overview() -> void:
     var instance = _new_main_scene()
     _mount_campaign_fixture(instance)
@@ -4501,6 +4547,7 @@ func _test_kingdom_overview() -> void:
     instance.kingdom_button.pressed.emit()
     var overview = instance.kingdom_overview
     check(overview.visible and not instance.board.is_visible_in_tree()
+        and not instance.game_title.visible and not instance.game_version.visible
         and overview.details.text.contains("Human Capital") and not overview.details.text.contains("Orc Capital")
         and overview.heading.text.contains("200 gold/day"),
         "Kingdom Overview shows only the active faction's controlled settlements")

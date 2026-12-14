@@ -68,6 +68,8 @@ var tutorial_bar: HBoxContainer
 var tutorial_hint: Label
 var game_title: Label
 var game_version: Label
+var kingdom_title_was_visible := true
+var kingdom_version_was_visible := true
 var campaign_path := CampaignSave.PATH
 var player_label: Label
 var day_label: Label
@@ -529,6 +531,7 @@ func _ready() -> void:
     version.text = "Version 0.1.0 · " + _build_commit()
     layout.add_child(version)
     game_version = version
+    kingdom_overview.visibility_changed.connect(_sync_kingdom_chrome)
     resized.connect(_resize_board)
     resized.connect(_resize_main_menu)
     _resize_board()
@@ -858,6 +861,16 @@ func _open_tavern() -> void:
 func _close_tavern() -> void:
     tavern_panel.hide()
     _return_from_settlement()
+
+func _sync_kingdom_chrome() -> void:
+    if kingdom_overview.visible:
+        kingdom_title_was_visible = game_title.visible
+        kingdom_version_was_visible = game_version.visible
+        game_title.hide()
+        game_version.hide()
+    else:
+        game_title.visible = kingdom_title_was_visible
+        game_version.visible = kingdom_version_was_visible
 
 func _open_kingdom() -> void:
     board_and_controls.hide()

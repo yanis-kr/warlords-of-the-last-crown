@@ -1,4 +1,4 @@
-extends CenterContainer
+extends MarginContainer
 
 signal recruitment_requested(tile: Vector2i)
 signal construction_requested(capital: Dictionary)
@@ -16,6 +16,7 @@ const Artifacts = preload("res://scripts/core/artifacts.gd")
 const Heroes = preload("res://scripts/core/heroes.gd")
 const PORTRAITS = preload("res://assets/heroes/hero-portraits.png")
 const PORTRAIT_CLASSES := ["Warlord", "Warden", "Ranger"]
+const ResponsiveShell = preload("res://scripts/ui/responsive_shell.gd")
 
 enum Tab { RECRUITMENT, SETTLEMENTS, HEROES }
 enum Filter { ALL, STOCK, RESTOCKED, VISITORS, SPACE, TROOP }
@@ -38,20 +39,22 @@ var map_button: Button
 var next_army: Button
 var tavern: Button
 var done: Button
+var shell: ResponsiveShell
 
 func _ready() -> void:
-    var box := VBoxContainer.new()
-    box.custom_minimum_size.x = 440
-    box.add_theme_constant_override("separation", 5)
-    add_child(box)
-    heading = Label.new()
-    box.add_child(heading)
+    shell = ResponsiveShell.new()
+    add_child(shell)
+    heading = shell.heading
+    heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+    heading.add_theme_font_size_override("font_size", 16)
+    heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     tabs = TabBar.new()
     for title in ["Recruitment", "Settlements", "Heroes"]:
         tabs.add_tab(title)
-    box.add_child(tabs)
+    shell.add_header(tabs)
+    shell.track_touch(tabs)
     recruitment_options = HBoxContainer.new()
-    box.add_child(recruitment_options)
+    shell.add_header(recruitment_options)
     recruitment_filter = OptionButton.new()
     for label: String in ["All settlements", "Available troops", "Newly replenished", "Visiting heroes", "Garrison space"]:
         recruitment_filter.add_item(label)
@@ -61,31 +64,30 @@ func _ready() -> void:
     for label: String in ["Sort by name", "Sort by troops", "Sort by replenishment", "Sort by value"]:
         recruitment_sort.add_item(label)
     for button: OptionButton in [recruitment_filter, recruitment_sort]:
-        button.custom_minimum_size.y = 44
         button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         button.item_selected.connect(func(_index: int) -> void: _refresh())
         recruitment_options.add_child(button)
+        shell.track_action(button)
     var content := HBoxContainer.new()
-    box.add_child(content)
+    content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    shell.content.add_child(content)
     selected_portrait = TextureRect.new()
     selected_portrait.custom_minimum_size = Vector2(58, 58)
     selected_portrait.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
     selected_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     selected_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     content.add_child(selected_portrait)
-    details_scroll = ScrollContainer.new()
-    details_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    details_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-    content.add_child(details_scroll)
+    details_scroll = shell.content
     details = Label.new()
     details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    details_scroll.add_child(details)
+    content.add_child(details)
     targets = OptionButton.new()
-    targets.custom_minimum_size.y = 44
-    box.add_child(targets)
-    var actions := HBoxContainer.new()
-    box.add_child(actions)
+    shell.add_footer(targets)
+    shell.track_action(targets)
+    var actions := HFlowContainer.new()
+    shell.add_footer(actions)
+    shell.actions.hide()
     action = _button(actions, "Recruit", _perform_action)
     map_button = _button(actions, "Show on Map", _show_selected_location)
     next_army = _button(actions, "Next Available Army", _next_available)
@@ -119,17 +121,17 @@ func open_settlement(game_state, tile: Vector2i) -> void:
 func _button(parent: Container, label: String, callback: Callable) -> Button:
     var button := Button.new()
     button.text = label
-    button.custom_minimum_size.y = 44
+    button.custom_minimum_size.x = 120
     button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     button.pressed.connect(callback)
     parent.add_child(button)
+    shell.track_action(button)
     return button
 
 func _refresh() -> void:
     if state == null:
         return
     recruitment_options.visible = history_faction == 0 and tabs.current_tab == Tab.RECRUITMENT
-    details_scroll.custom_minimum_size.y = 112 if recruitment_options.visible else 165
     if history_faction != 0:
         var victor: Dictionary = state.factions[history_faction]
         heading.text = "%s hero histories" % victor.civilization
@@ -146,13 +148,13 @@ func _refresh() -> void:
     var capitals: Array = state.owned_settlements(state.player)
     var faction: Dictionary = state.factions[state.player]
     var army_count: int = state.active_hero_count(state.player)
-    heading.text = "%s · %d gold · %d gold/day\n%d %s · %d / %d heroes" % [
+    heading.text = "%s · %d gold · %d gold/day · %d %s · %d / %d heroes" % [
         faction.civilization, faction.gold, state.daily_income(state.player), capitals.size(),
         "settlement" if capitals.size() == 1 else "settlements", army_count, state.faction_hero_limit(),
     ]
     var burial: Vector2i = state.revealed_burial_tile(state.player)
     var progress: Dictionary = state.victory_progress(state.player)
-    heading.text += "\nCrown Relics %d / %d · Map fragments: %d / %d" % [
+    heading.text += " · Crown Relics %d / %d · Map fragments: %d / %d" % [
         progress.relics, progress.total_relics, state.fragment_count(state.player), state.fragment_total(),
     ]
     if state.terrain.has(burial):
