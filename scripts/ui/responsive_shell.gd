@@ -36,6 +36,11 @@ func add_action(button: Button) -> void:
     _resize_actions()
 
 func _resize_actions() -> void:
-    var height := maxf(44.0, ceilf(44.0 * get_viewport_rect().size.y / maxf(float(get_window().size.y), 1.0)))
+    # Godot's web window size can be in device pixels. The iframe's innerHeight
+    # is in CSS pixels, including when the enclosing page applies safe insets.
+    var window_height := float(get_window().size.y)
+    if OS.has_feature("web"):
+        window_height = float(JavaScriptBridge.eval("window.innerHeight"))
+    var height := maxf(44.0, ceilf(44.0 * get_viewport_rect().size.y / maxf(window_height, 1.0)))
     for button: Button in actions.get_children():
         button.custom_minimum_size.y = height
