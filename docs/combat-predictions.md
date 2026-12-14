@@ -2,7 +2,9 @@
 
 Use `GameState.attack_prediction(player, tile, preview_seed)` on selection and again before contact. The seed defaults to zero. Keep it fixed across refreshes. The query accepts distant visible opponents and returns an empty dictionary for missing attackers, invalid turns, hidden or friendly targets and neutral offers. Check the matching `can_attack_*` command separately. Never use a prediction to authorize movement or an attack.
 
-For #187, use only `enemy` for composition and hero information. This includes the combined settlement defense, with City Walls reported separately in `wall_defense`. An empty force means undefended. Reward details require separate known-object information. Do not read the site to fill in unknowns. Thresholds are provisional.
+For #187, use only `enemy` for composition and hero information. This includes the combined settlement defense, with City Walls reported separately in `wall_defense`. An empty force means undefended. Use `GameState.known_protected_rewards(player, guardian_tile)` for known protected objects. Thresholds are provisional.
+
+The query returns objects in coordinate order with `tile`, `kind` (a `GameState.Landmark`), `ultimate` and `remembered`. It reports categories, including recruitment sites and artifacts known to be Crown Relics, without names, amounts, troop reserves or other contents. A link is learned when both tiles are visible together. Previously learned links stay available as remembered observations until the faction sees a relevant change. Each observed guardian can list the shared object independently. Empty results mean the faction has no applicable observation. Reading or closing the preview changes neither the campaign nor combat RNG. Saves retain recorded observations. Earlier saves can discover links through scouting.
 
 | Effective radius | Tier | Enemy observations | Estimates |
 |---|---|---|---|

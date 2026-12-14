@@ -10,6 +10,8 @@ const STEP := Vector2i(10, 8)
 static func run(check: Callable) -> void:
     _radius(check)
     _links(check)
+    _known_rewards(check)
+    _known_reward_kinds(check)
     _flight(check)
     _overlap(check)
     _terrain(check)
@@ -77,6 +79,87 @@ static func _links(check: Callable) -> void:
     check.call(g.claim_chest(1, Game.ChestReward.GOLD) and g.factions[1].gold == gold + 10
         and copy.restore_snapshot(g.snapshot()) and not copy.claim_chest(1, Game.ChestReward.GOLD)
         and copy.battle_count == 2 and copy.last_interceptions.is_empty(), "one band unlocks two sites without duplicate claims")
+
+static func _known_rewards(check: Callable) -> void:
+    var game := _field()
+    var first := STEP + Vector2i.UP
+    var second := STEP + Vector2i.DOWN
+    var chest := STEP + Vector2i.RIGHT
+    var hidden := STEP + Vector2i.RIGHT * 4
+    game.locations[first] = _guard()
+    game.locations[second] = _guard()
+    game.locations[STEP] = {"name": "Obelisk", "fragment": true, "guarded": false,
+        "protected_by": [second, first]}
+    game.locations[chest] = {"name": "Chest", "guarded": false,
+        "chest": {"gold": 10, "experience": 5}, "protected_by": [first]}
+    game.locations[hidden] = {"name": "Hidden Cache", "guarded": false,
+        "chest": {"gold": 90, "experience": 5}, "protected_by": [first]}
+    game._visible[1] = {first: true, STEP: true, chest: true}
+    var before := game.snapshot()
+    var visible := game.known_protected_rewards(1, first)
+    check.call(visible == [{"tile": STEP, "kind": Game.Landmark.FRAGMENT, "ultimate": false, "remembered": false},
+        {"tile": chest, "kind": Game.Landmark.CHEST, "ultimate": false, "remembered": false}]
+        and game.known_protected_rewards(1, second).is_empty() and game.snapshot() == before,
+        "visible guard confirmation lists only observed reward categories in coordinate order")
+    game.locations[hidden].protected_by.clear()
+    game.locations[STEP].protected_by.erase(second)
+    game.locations[chest].chest.gold = 900
+    check.call(game.known_protected_rewards(1, first) == visible,
+        "hidden objects and links and unobserved chest contents cannot affect the visible listing")
+    game.locations[STEP].protected_by.append(second)
+    game._visible[1][second] = true
+    game._observe_landmarks(game.factions[1].scouted_landmarks, game._visible[1])
+    check.call(game.known_protected_rewards(1, second) == [visible[0]],
+        "both observed guardians can describe the same protected object independently")
+    game._visible[1] = {first: true}
+    var remembered := visible.duplicate(true)
+    for item in remembered:
+        item.remembered = true
+    game.locations.erase(chest)
+    game.locations.erase(second)
+    before = game.snapshot()
+    check.call(game.known_protected_rewards(1, first) == remembered
+        and game.known_protected_rewards(1, second).size() == 1 and game.snapshot() == before,
+        "offscreen site removal and guard defeat do not rewrite remembered observations")
+    const PATH := "user://known-protected-rewards.save"
+    var written := Save.write(game, false, PATH)
+    var restored := Save.read(PATH)
+    DirAccess.remove_absolute(PATH)
+    check.call(written == OK and restored.error == OK
+        and restored.state.known_protected_rewards(1, first) == remembered and restored.state.snapshot() == before,
+        "closing the preview and saving preserves knowledge and combat RNG without claiming rewards")
+    game._visible[1][chest] = true
+    game._visible[1][second] = true
+    check.call(game.known_protected_rewards(1, first) == [remembered[0]]
+        and game.known_protected_rewards(1, second).is_empty(),
+        "a visible disappearance or defeated guardian removes the stale listing")
+
+static func _known_reward_kinds(check: Callable) -> void:
+    var game := _field()
+    var guard := STEP + Vector2i.UP
+    var recruitment := STEP + Vector2i.DOWN
+    game.locations[guard] = _guard()
+    game.locations[STEP] = {"name": "Relic", "artifact": Game.Artifacts.SHIELD, "guarded": true,
+        "guardians": {"spearmen": 1}, "protected_by": [guard]}
+    game.locations[recruitment] = Game.Scenario.neutral_recruitment_site("Eagle Nest",
+        {"giant_eagles": 2}, {"giant_eagles": 2})
+    game._visible[1] = {STEP: true, guard: true, recruitment: true}
+    game._observe_landmarks(game.factions[1].scouted_landmarks, game._visible[1])
+    check.call(game.known_protected_rewards(1, STEP) == [
+        {"tile": STEP, "kind": Game.Landmark.ARTIFACT, "ultimate": true, "remembered": false}]
+        and game.known_protected_rewards(1, recruitment) == [
+            {"tile": recruitment, "kind": Game.Landmark.RECRUITMENT, "ultimate": false, "remembered": false}],
+        "self-guarded relics and recruitment sites disclose categories without revealing contents")
+    game._visible[1].erase(guard)
+    game.locations[STEP].artifact = Game.Artifacts.IRON_HELM
+    check.call(game.known_protected_rewards(1, guard).is_empty(),
+        "a visibly changed reward cannot inherit a concealed guardian link")
+    game.locations[STEP].artifact = Game.Artifacts.SHIELD
+    var legacy: Dictionary = game.factions[1].scouted_landmarks[STEP]
+    legacy.erase("known_guardians")
+    legacy.erase("reward_kind")
+    check.call(game.known_protected_rewards(1, guard).is_empty(),
+        "legacy landmark memory cannot infer an unobserved guardian relationship")
 
 static func _flight(check: Callable) -> void:
     const PATH := "user://guardian-flight.save"

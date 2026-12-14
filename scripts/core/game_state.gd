@@ -34,7 +34,7 @@ const FactionSetup = preload("res://scripts/core/faction_setup.gd")
 const TileAccess = Movement.TileAccess
 
 enum Visibility { UNEXPLORED, EXPLORED, VISIBLE }
-enum Landmark { OTHER, FRAGMENT, IMPROVEMENT, ARTIFACT, CHEST }
+enum Landmark { OTHER, FRAGMENT, IMPROVEMENT, ARTIFACT, CHEST, RECRUITMENT }
 enum ChestReward { GOLD, EXPERIENCE }
 enum CampaignOutcome { ONGOING, STEEL, CROWN, STEEL_AND_CROWN, DRAW }
 const AiDifficulty = FactionSetup.AiDifficulty
@@ -1994,6 +1994,23 @@ func scouted_landmarks(faction_id: int) -> Dictionary:
     _observe_landmarks(memory, _visible[faction_id])
     return memory
 
+# A forecast may name categories that were observed, never the site's contents.
+func known_protected_rewards(faction_id: int, guardian: Vector2i) -> Array[Dictionary]:
+    var rewards: Array[Dictionary] = []
+    if not factions.has(faction_id):
+        return rewards
+    var memory := scouted_landmarks(faction_id)
+    if not memory.get(guardian, {}).get("hostile", false):
+        return rewards
+    var tiles := memory.keys()
+    tiles.sort()
+    for tile: Vector2i in tiles:
+        var observation: Dictionary = memory[tile]
+        if guardian in observation.get("known_guardians", []):
+            rewards.append({"tile": tile, "kind": observation.reward_kind, "ultimate": observation.ultimate,
+                "remembered": not (_visible[faction_id].has(tile) and _visible[faction_id].has(guardian))})
+    return rewards
+
 func scouted_settlement_owner(faction_id: int, settlement: Dictionary) -> int:
     if tile_visibility(faction_id, settlement.tile) == Visibility.VISIBLE:
         return settlement.owner
@@ -2015,13 +2032,39 @@ func _observe_landmarks(memory: Dictionary, visible: Dictionary) -> void:
                 kind = Landmark.ARTIFACT
             elif site.has("chest"):
                 kind = Landmark.CHEST
-            memory[tile] = {
+            var observation := {
                 "kind": kind,
                 "guarded": site.get("guarded", false),
                 "hostile": Guardians.hostile(site),
                 "flying": Guardians.hostile(site) and Movement.can_fly(site.guardians),
                 "ultimate": kind == Landmark.ARTIFACT and Artifacts.ITEMS[site.artifact].ultimate,
             }
+            var reward_kind := Landmark.RECRUITMENT if site.has("production") else kind
+            var previous: Dictionary = memory.get(tile, {})
+            if reward_kind != Landmark.OTHER and (observation.hostile or site.has("protected_by")
+                    or previous.has("known_guardians")):
+                var remembered: Array = []
+                if previous.get("reward_kind") == reward_kind and previous.get("ultimate") == observation.ultimate:
+                    remembered = previous.get("known_guardians", [])
+                var known := _observed_guardian_links(tile, site, remembered, visible)
+                if not known.is_empty():
+                    observation.known_guardians = known
+                    observation.reward_kind = reward_kind
+            memory[tile] = observation
+
+func _observed_guardian_links(tile: Vector2i, site: Dictionary, remembered: Array,
+        visible: Dictionary) -> Array[Vector2i]:
+    var known: Array[Vector2i] = []
+    for guard: Vector2i in remembered:
+        if not visible.has(guard):
+            known.append(guard)
+    for guard: Vector2i in site.get("protected_by", []):
+        if visible.has(guard) and Guardians.hostile(locations.get(guard, {})) and guard not in known:
+            known.append(guard)
+    if site.get("guarded", false) and Guardians.hostile(site) and tile not in known:
+        known.append(tile)
+    known.sort()
+    return known
 
 func _take_step(tile: Vector2i, cost: int) -> void:
     var army := selected_army(player)
