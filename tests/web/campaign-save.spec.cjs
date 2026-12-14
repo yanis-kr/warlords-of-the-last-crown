@@ -475,3 +475,32 @@ test.describe('action queue in phone landscape', () => {
     expect(errors).toEqual([]);
   });
 });
+
+test.describe('recruitment in phone landscape', () => {
+  test.use({ hasTouch: true });
+  test('opens recruitment from Kingdom with fixed actions', async ({ page, request, browserName }, testInfo) => {
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+    await request.get('/deploy');
+    await openGame(page);
+    await expect.poll(() => screenText(page, { x: 325, y: 139, width: 196, height: 22 })).toBeGreaterThan(160);
+    await page.touchscreen.tap(423, 150);
+    await passIntroduction(page, 'skip', true);
+    const kingdom = { x: 720, y: browserName === 'webkit' ? 278 : 310, width: 90, height: 28 };
+    await expect.poll(() => screenText(page, kingdom)).toBeGreaterThan(80);
+    await page.touchscreen.tap(765, browserName === 'webkit' ? 292 : 325);
+    await expect.poll(() => screenText(page, { x: 24, y: 55, width: 260, height: 35 })).toBeGreaterThan(120);
+    await page.touchscreen.tap(150, 345);
+    const heading = { x: 350, y: 67, width: 145, height: 24 };
+    await expect.poll(() => screenText(page, heading)).toBeGreaterThan(100);
+    const treasury = { x: 95, y: 231, width: 175, height: 22 };
+    const beforePurchase = await screenColumns(page, treasury);
+    await page.screenshot({ path: testInfo.outputPath(`recruitment-${browserName}.png`) });
+    await page.touchscreen.tap(420, 317);
+    await expect.poll(async () => captionDifference(await screenColumns(page, treasury), beforePurchase)).toBeGreaterThan(10);
+    await page.touchscreen.tap(690, 317);
+    await expect.poll(() => screenText(page, { x: 24, y: 55, width: 260, height: 35 })).toBeGreaterThan(120);
+    expect(errors).toEqual([]);
+  });
+});

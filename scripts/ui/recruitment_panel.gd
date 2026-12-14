@@ -1,4 +1,4 @@
-extends CenterContainer
+extends MarginContainer
 
 signal finished
 
@@ -7,6 +7,7 @@ const Economy = preload("res://scripts/core/economy.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const PORTRAITS = preload("res://assets/troops/troop-portraits.png")
 const PORTRAIT_GRID := Vector2(4, 3)
+const ResponsiveShell = preload("res://scripts/ui/responsive_shell.gd")
 const PORTRAIT_CELLS := {
     "spearmen": [0, 5], "archers": [1, 6], "cavalry": [2, 7],
     "giant_eagles": [3, 8], "heavy_shooters": [4, 9], "dragons": [10, 10],
@@ -28,21 +29,22 @@ var feedback: Label
 var restrictions: Label
 var to_army: Button
 var to_garrison: Button
+var done: Button
+var shell: ResponsiveShell
 
 func _ready() -> void:
-    scroll = ScrollContainer.new()
-    scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-    add_child(scroll)
+    shell = ResponsiveShell.new()
+    add_child(shell)
+    shell.heading.text = tr("Recruit Troops")
+    scroll = shell.content
     box = VBoxContainer.new()
-    box.custom_minimum_size.x = 320
+    box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     box.add_theme_constant_override("separation", 5)
     scroll.add_child(box)
-    resized.connect(_fit_contents)
-    box.minimum_size_changed.connect(func() -> void: _fit_contents.call_deferred())
     troop_option = OptionButton.new()
-    troop_option.custom_minimum_size.y = 44
     troop_option.item_selected.connect(func(_index: int) -> void: _refresh())
     box.add_child(troop_option)
+    shell.track_action(troop_option)
     var details := HBoxContainer.new()
     details.add_theme_constant_override("separation", 10)
     box.add_child(details)
@@ -62,18 +64,17 @@ func _ready() -> void:
     quantity = SpinBox.new()
     quantity.min_value = 1
     quantity.prefix = "Quantity"
-    quantity.custom_minimum_size.y = 44
     quantity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     quantity.value_changed.connect(func(_value: float) -> void: _refresh())
     amount_controls.add_child(quantity)
+    shell.track_touch(quantity)
     maximum = CheckButton.new()
     maximum.text = "Max"
     maximum.toggled.connect(func(_pressed: bool) -> void: _refresh())
     amount_controls.add_child(maximum)
-    var destinations := HBoxContainer.new()
-    box.add_child(destinations)
-    to_army = _button(destinations, "BuyArmyTroops", "Buy for Army", _buy.bind(true))
-    to_garrison = _button(destinations, "BuyGarrisonTroops", "Buy for Garrison", _buy.bind(false))
+    shell.track_action(maximum)
+    to_army = _button(shell.actions, "BuyArmyTroops", "Buy for Army", _buy.bind(true))
+    to_garrison = _button(shell.actions, "BuyGarrisonTroops", "Buy for Garrison", _buy.bind(false))
     capacity = Label.new()
     capacity.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     box.add_child(capacity)
@@ -82,7 +83,7 @@ func _ready() -> void:
     box.add_child(restrictions)
     feedback = Label.new()
     box.add_child(feedback)
-    _button(box, "RecruitmentDone", "Done", func() -> void: finished.emit())
+    done = _button(shell.actions, "RecruitmentDone", "Done", func() -> void: finished.emit())
 
 func open(game_state, recruitment_tile: Vector2i, site_name := "") -> void:
     state = game_state
@@ -103,20 +104,14 @@ func open(game_state, recruitment_tile: Vector2i, site_name := "") -> void:
     show()
     scroll.scroll_vertical = 0
 
-func _fit_contents() -> void:
-    var content := box.get_combined_minimum_size()
-    var height := minf(size.y, content.y)
-    var scrollbar_width := scroll.get_v_scroll_bar().get_combined_minimum_size().x if height < content.y else 0.0
-    scroll.custom_minimum_size = Vector2(content.x + scrollbar_width, height)
-
 func _button(parent: Container, node_name: String, label: String, action: Callable) -> Button:
     var button := Button.new()
     button.name = node_name
     button.text = label
-    button.custom_minimum_size.y = 44
     button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     button.pressed.connect(action)
     parent.add_child(button)
+    shell.track_action(button)
     return button
 
 func _refresh() -> void:
