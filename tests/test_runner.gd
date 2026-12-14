@@ -2550,16 +2550,22 @@ func _test_settlement_reserve_slots_scene() -> void:
     var slots = panel.settlement_slots
     var reserve_label: Label = slots.reserves.get_child(0).get_child(1)
     check(slots.reserves_heading.visible and slots.open_recruitment.visible \
-        and reserve_label.text.contains("12 available") and reserve_label.text.contains("10 gold each"),
+        and reserve_label.text.contains("12 in reserve") and reserve_label.text.contains("10 gold each"),
         "unbought troops are shown separately with available quantity and price")
     slots.open_recruitment.pressed.emit()
     check(instance.recruitment_panel.visible and not panel.visible, "reserve control opens the authoritative recruitment panel")
     instance.recruitment_panel.to_garrison.pressed.emit()
     instance.recruitment_panel.done.pressed.emit()
     reserve_label = slots.reserves.get_child(0).get_child(1)
-    check(panel.visible and reserve_label.text.contains("11 available") \
+    check(panel.visible and reserve_label.text.contains("11 in reserve") \
         and instance.state.factions[1].capital.garrison.spearmen == 11,
         "returning from a purchase refreshes reserve stock and the garrison independently")
+    instance.state.factions[1].capital.occupation_turns = 1
+    panel._refresh()
+    reserve_label = slots.reserves.get_child(0).get_child(1)
+    check(slots.open_recruitment.disabled and slots.reserves_heading.text.contains("paused") \
+        and reserve_label.text.contains("11 in reserve"),
+        "occupation pauses recruitment while preserving the displayed reserve")
     instance.state.factions[1].capital.production.clear()
     panel._refresh()
     check(not slots.reserves_heading.visible and not slots.open_recruitment.visible and slots.reserves.get_child_count() == 0,

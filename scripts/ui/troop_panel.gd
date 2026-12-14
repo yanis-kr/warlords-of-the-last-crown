@@ -151,7 +151,7 @@ func _refresh() -> void:
     settlement_slots.visible = at_capital
     if at_capital:
         settlement_slots.show_rosters(troops_in_army, garrison, army_origins, garrison_origins)
-        settlement_slots.show_reserves(capital.get("production", {}), capital.civilization)
+        settlement_slots.show_reserves(capital.get("production", {}), capital.civilization, Economy.is_occupied(capital))
     to_army.visible = at_capital
     to_garrison.visible = at_capital
     _refresh_transfer_recipients(faction.armies)

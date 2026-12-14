@@ -44,6 +44,7 @@ func _ready() -> void:
     garrison_slots = HFlowContainer.new()
     garrison_column.add_child(garrison_slots)
     reserves_heading = Label.new()
+    reserves_heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     reserves_heading.text = tr("Unpurchased reserves")
     add_child(reserves_heading)
     reserves = HFlowContainer.new()
@@ -70,12 +71,14 @@ func show_rosters(army: Dictionary, garrison: Dictionary, army_origins: Dictiona
     _show_slots(garrison_slots, garrison, garrison_origins, false)
     _update_hint()
 
-func show_reserves(stock: Dictionary, civilization: String) -> void:
+func show_reserves(stock: Dictionary, civilization: String, occupied: bool) -> void:
     for child: Node in reserves.get_children():
         reserves.remove_child(child)
         child.queue_free()
     reserves_heading.visible = not stock.is_empty()
+    reserves_heading.text = tr("Unpurchased reserves · recruitment paused during occupation") if occupied else tr("Unpurchased reserves")
     open_recruitment.visible = not stock.is_empty()
+    open_recruitment.disabled = occupied
     var keys := stock.keys()
     keys.sort()
     for troop: String in keys:
@@ -94,7 +97,7 @@ func show_reserves(stock: Dictionary, civilization: String) -> void:
         description.custom_minimum_size.x = 160
         description.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-        description.text = tr("%s · %d available\n%d gold each") % [
+        description.text = tr("%s · %d in reserve\n%d gold each") % [
             SettlementSummary.troop_name(troop, civilization), stock[troop].reserve, Production.LINES[troop].price,
         ]
         slot.add_child(description)
