@@ -161,6 +161,7 @@ func _run_tests() -> void:
     await _test_selection_after_defeat()
     await _test_selected_hero_camera()
     await _test_queue_navigation_scene()
+    await _test_queue_completion_scene()
     await _test_queue_merge_decisions()
     await _test_neutral_recruitment_scene()
     await _test_neutral_offer_scene()
@@ -1546,6 +1547,43 @@ func _test_queue_merge_decisions() -> void:
     var merged_id: int = game.army_id_at(1, ally)
     check(game.factions[1].armies.size() == 2 and game.actions.focus == merged_id,
         "the merge follows the resulting army after the required reward is resolved")
+    instance.queue_free()
+    await process_frame
+
+func _test_queue_completion_scene() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game: GameState = instance.state
+    var home: Vector2i = game.selected_army(1).tile
+    var army_id: int = game.army_id_at(1, home)
+    instance._on_tile_pressed(home)
+    var gold: int = game.factions[1].gold
+    var movement: int = game.movement_left(1)
+    instance._step_direction(Vector2i.ZERO)
+    instance.queue_done_button.pressed.emit()
+    check(game.actions.focus == army_id and game.actions.status(game, 1).entries.has(army_id),
+        "Done does not skip the old queue focus after clearing map selection")
+    instance._open_kingdom()
+    instance._center_from_kingdom(game.factions[2].capital.tile)
+    instance.queue_wait_button.pressed.emit()
+    check(game.actions.focus == army_id and game.actions.status(game, 1).entries.has(army_id),
+        "Wait does not skip the old hero while viewing an unrelated location")
+    instance._on_tile_pressed(home)
+    instance.queue_wait_button.pressed.emit()
+    check(game.actions.focus == home and instance.map_focus_tile == home and game.player == 1
+        and game.factions[1].gold == gold and game.movement_left(1) == movement,
+        "Wait skips the selected hero and navigates to the next city without taking a turn action")
+    instance.queue_done_button.pressed.emit()
+    check(game.actions.focus == null and not instance.board.selected and game.player == 1,
+        "Done skips the selected city and leaves End Turn explicit when the queue is empty")
+    instance._on_tile_pressed(home)
+    check(game.actions.focus == army_id and game.actions.status(game, 1).entries.has(army_id),
+        "manual selection revisits a skipped hero")
+    game.selected_army(1).heroes[0].level_options = ["attack_bonus"]
+    instance.queue_done_button.pressed.emit()
+    check(game.actions.focus == army_id and instance.board.selected and game.player == 1,
+        "Done cannot skip a mandatory hero decision")
     instance.queue_free()
     await process_frame
 
