@@ -35,6 +35,7 @@ func _run_tests() -> void:
     preload("res://tests/footprint_acceptance.gd").run(check)
     preload("res://tests/prediction_acceptance.gd").run(check)
     preload("res://tests/targeted_attack_acceptance.gd").run(check)
+    preload("res://tests/neutral_offer_acceptance.gd").run(check)
     preload("res://tests/tutorial_acceptance.gd").run(check)
     preload("res://tests/guided_acceptance.gd").run(check)
     _test_turn_order(1)

@@ -9,3 +9,36 @@ TAD §§6.7, 7.2 and 33.9. Use GameState for #185, #187 and #188. Queries are pu
 - Low-level `follow_route` and directional orders remain explicit commands for AI and scripted or confirmed moves. They use the same movement and interception rules. See [stationary encounters](guardian-encounters.md) and [settlement gates](settlement-gates.md).
 
 The fixtures in tests/movement_plan_acceptance.gd cover guaranteed detours, forced combat, stale plans, hidden occupants, terrain costs, multi-day progress and wall returns. Run `godot --headless --script res://tests/test_runner.gd`.
+
+## Neutral recruitment approach
+
+Use `inspect_neutral_offer(seat, tile)` for distant inspection. The tile is the
+stationary offer ID and the response binds a selected army ID. An empty
+dictionary represents an unavailable observation. The response includes a
+disclosure tier, troop count bands, free or paid intent, known guardian tiles,
+and a price interval or `null` when unknown. Outside the selected army's own
+radius, even when a friendly scout sees the offer, Poor disclosure uses a
+single aggregate band and hides paid price. Higher price intervals come from
+disclosed troop bands. The route uses faction knowledge and ends adjacent.
+
+Pass the returned dictionary unchanged to
+`commit_neutral_approach(seat, tile, accepted)`. Before confirming, closing the
+preview requires no engine command. A changed preview returns `reconfirm`
+with the current preview. `blocked`, `pending` and `insufficient` spend nothing.
+`approach` executes today's authorized movement, while `contact` indicates
+that a separate recruitment quote can be requested. Known guardian zones are
+excluded from approach authorization and mandatory surprise interceptions
+return `intercepted` with battle reports.
+
+After `day_stop`, use `neutral_approach_intent(seat)` and
+`continue_neutral_approach(seat)` when the seat is active again. A changed
+disclosure, selected army, starting tile or remaining route requires renewed
+consent. Use `cancel_neutral_approach(seat)` to clear a pending order without
+spending movement. An optional campaign snapshot field stores the remaining
+observed route and disclosure by seat. Earlier saves resume with no approach
+order. Handoff exposes each order only to its acting seat.
+
+At contact, request the exact `neutral_offer(seat, tile)` quote. Submit it
+unchanged to `confirm_neutral_recruitment(seat, tile, quote)`. The command
+checks current quote, movement, leadership, landing, gold and protection
+before recruitment. It returns a boolean and never accepts automatically.
