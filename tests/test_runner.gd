@@ -50,6 +50,7 @@ func _run_tests() -> void:
     _test_interactive_stops()
     _test_forge_route_stop()
     _test_scouted_landmark_memory()
+    _test_monster_marker_knowledge()
     _test_treasure_chests()
     _test_map_fragments()
     _test_excavation(1)
@@ -572,6 +573,49 @@ func _test_scouted_landmark_memory() -> void:
     check(restored.restore_snapshot(legacy) and not restored.scouted_landmarks(1).has(chest)
         and restored.scouted_settlement_owner(1, restored.hamlets[hamlet_tile]) == -1,
         "a legacy save leaves historical observations unspecified until tiles are re-scouted")
+
+func _test_monster_marker_knowledge() -> void:
+    var game := GameState.new()
+    var board := preload("res://scripts/ui/terrain_board.gd").new()
+    board.state = game
+    var human: Dictionary = game.selected_army(1)
+    var tile := Vector2i(8, 4)
+    game.locations[tile] = {"name": "Guard", "guarded": true,
+        "guardians": {"spearmen": 2}, "neutral_encounter": true}
+    human.tile = Vector2i(6, 4)
+    game._update_scouting(1)
+    var observed: Dictionary = game.scouted_landmarks(1)[tile]
+    check(board._uses_neutral_monster(observed, Visibility.VISIBLE)
+        and not board._uses_neutral_monster(observed, Visibility.UNEXPLORED),
+        "the generic monster marker appears only for a known hostile encounter")
+    game.locations[tile].guardians = {"archers": 17}
+    check(game.scouted_landmarks(1)[tile] == observed
+        and board._uses_neutral_monster(game.scouted_landmarks(1)[tile], Visibility.VISIBLE),
+        "visible hidden monster composition does not alter the generic marker")
+    human.tile = Vector2i(2, 5)
+    game._update_scouting(1)
+    game.locations.erase(tile)
+    check(game.tile_visibility(1, tile) == Visibility.EXPLORED
+        and game.scouted_landmarks(1)[tile] == observed
+        and board._uses_neutral_monster(game.scouted_landmarks(1)[tile], Visibility.EXPLORED),
+        "an unseen encounter change leaves its dimmed remembered marker unchanged")
+    check(not board._uses_neutral_monster({"kind": GameState.Landmark.CHEST, "hostile": true}, Visibility.VISIBLE)
+        and not board._uses_neutral_monster({"kind": GameState.Landmark.OTHER, "hostile": false}, Visibility.VISIBLE),
+        "protected rewards and nonhostile offers retain their existing artwork")
+    game.locations[tile] = {"name": "Guarded recruitment", "guarded": true,
+        "guardians": {"spearmen": 1}, "production": {}}
+    human.tile = Vector2i(6, 4)
+    game._update_scouting(1)
+    var recruitment: Dictionary = game.scouted_landmarks(1)[tile]
+    var visible_recruitment := not board._uses_neutral_monster(recruitment, Visibility.VISIBLE)
+    human.tile = Vector2i(2, 5)
+    game._update_scouting(1)
+    game.locations.erase(tile)
+    var remembered_recruitment: Dictionary = game.scouted_landmarks(1)[tile]
+    check(recruitment.get("reward_kind") == GameState.Landmark.RECRUITMENT and visible_recruitment
+        and remembered_recruitment == recruitment and not board._uses_neutral_monster(remembered_recruitment, Visibility.EXPLORED),
+        "known guarded recruitment sites retain their guard indicator when visible or remembered")
+    board.free()
 
 func _test_treasure_chests() -> void:
     var game = GameState.new()
