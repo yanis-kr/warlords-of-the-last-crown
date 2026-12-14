@@ -569,7 +569,7 @@ func _can_contact_neutral(acting_player: int, tile: Vector2i) -> bool:
         and _can_attack_tile(acting_player, tile)
 
 # Visible targets can be inspected before approach. Recompute at contact and
-# use can_attack_* for command legality. No cached prediction enters a save.
+# Use can_attack_* for command legality. Forecasts are calculated on demand.
 func attack_prediction(acting_player: int, tile: Vector2i, preview_seed := 0) -> Dictionary:
     return _attack_prediction_at(acting_player, tile, preview_seed, tile)
 
