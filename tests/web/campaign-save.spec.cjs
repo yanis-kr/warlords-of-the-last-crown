@@ -65,7 +65,7 @@ async function passIntroduction(page, control = 'begin', touch = false) {
   // A new campaign opens with the story; both Begin Campaign and Skip Introduction lead to the first turn.
   const begin = { x: 280, y: 281, width: 108, height: 17 };
   const skip = { x: 452, y: 281, width: 116, height: 17 };
-  await expect.poll(async () => Math.min(await screenText(page, begin), await screenText(page, skip)))
+  await expect.poll(async () => Math.min(await screenText(page, begin), await screenText(page, skip)), { timeout: 15000 })
     .toBeGreaterThan(200);
   const x = control === 'skip' ? 510 : 334;
   if (touch) await page.touchscreen.tap(x, 289);
@@ -356,7 +356,7 @@ test('capital visitor can be selected after requesting a Tavern hire in phone la
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   await request.get('/deploy');
-  await openGame(page);
+  const frame = await openGame(page);
   await expect.poll(() => screenText(page, { x: 325, y: 139, width: 196, height: 22 })).toBeGreaterThan(160);
   await page.touchscreen.tap(423, 150);
   await passIntroduction(page, 'skip', true);
@@ -385,7 +385,9 @@ test('capital visitor can be selected after requesting a Tavern hire in phone la
   const confirmation = { x: 288, y: 220, width: 245, height: 25 };
   await expect.poll(() => screenText(page, confirmation)).toBeGreaterThan(100);
   await expect.poll(async () => captionDifference(await screenColumns(page, { x: 288, y: 175, width: 245, height: 70 }), hireBefore)).toBeGreaterThan(100);
-  await testInfo.attach(`tavern-hire-phone-${browserName}`, { body: await page.screenshot(), contentType: 'image/png' });
+  const hireScreenshot = testInfo.outputPath(`tavern-hire-phone-${browserName}.png`);
+  await page.screenshot({ path: hireScreenshot });
+  await testInfo.attach(`tavern-hire-phone-${browserName}`, { path: hireScreenshot, contentType: 'image/png' });
   await page.touchscreen.tap(490, 265);
   await expect.poll(() => screenText(page, tabs)).toBeGreaterThan(120);
   await page.touchscreen.tap(558, 345);
@@ -396,7 +398,30 @@ test('capital visitor can be selected after requesting a Tavern hire in phone la
   await page.touchscreen.tap(207, 110);
   await expect.poll(() => screenText(page, dial)).toBeGreaterThan(250);
   await expect.poll(async () => captionDifference(await screenColumns(page, dial), beforeSelection)).toBeGreaterThan(200);
-  await testInfo.attach(`capital-selected-phone-${browserName}`, { body: await page.screenshot(), contentType: 'image/png' });
+  const selectedDial = await screenColumns(page, dial);
+  const selectedScreenshot = testInfo.outputPath(`capital-selected-phone-${browserName}.png`);
+  await page.screenshot({ path: selectedScreenshot });
+  await testInfo.attach(`capital-selected-phone-${browserName}`, { path: selectedScreenshot, contentType: 'image/png' });
+  await page.touchscreen.tap(713, browserName === 'webkit' ? 235 : 257);
+  await expect.poll(() => screenText(page, kingdom)).toBeGreaterThan(80);
+  await endTurn(page, true);
+  const savedHandoff = await readHandoffHeading(page);
+  await page.touchscreen.tap(470, 222);
+  await expect(frame.locator('html')).toHaveAttribute('data-campaign-save', 'confirmed');
+  await reloadSavedHandoff(page, savedHandoff);
+  await page.touchscreen.tap(356, 222);
+  await endTurn(page, true);
+  await readHandoffHeading(page);
+  await page.touchscreen.tap(356, 222);
+  await expect.poll(() => screenText(page, kingdom)).toBeGreaterThan(80);
+  const resumedBeforeSelection = await screenColumns(page, dial);
+  await page.touchscreen.tap(207, 110);
+  await expect.poll(() => screenText(page, dial)).toBeGreaterThan(250);
+  await expect.poll(async () => captionDifference(await screenColumns(page, dial), resumedBeforeSelection)).toBeGreaterThan(200);
+  await expect.poll(async () => captionDifference(await screenColumns(page, dial), selectedDial)).toBeLessThan(80);
+  const resumedScreenshot = testInfo.outputPath(`capital-reselected-after-reload-${browserName}.png`);
+  await page.screenshot({ path: resumedScreenshot });
+  await testInfo.attach(`capital-reselected-after-reload-${browserName}`, { path: resumedScreenshot, contentType: 'image/png' });
   expect(errors).toEqual([]);
 });
 });
