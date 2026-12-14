@@ -81,6 +81,7 @@ var movement_meter: ProgressBar
 var map_view_button: Button
 var camera_recenter_button: Button
 var focus_selected_army := true
+var camera_army_id := 0
 var map_focus_tile := TerrainBoard.NO_FOCUS
 var inspecting_settlement := false
 var move_hint: Label
@@ -93,6 +94,9 @@ var direction_buttons: Dictionary
 var campaign_button: Button
 var encounter_actions: HBoxContainer
 var follow_button: Button
+var continue_attack_button: Button
+var cancel_attack_order_button: Button
+var attack_order_label: Label
 var attack_button: Button
 var join_button: Button
 var excavate_button: Button
@@ -127,6 +131,7 @@ var attack_confirmation: AttackConfirmation
 var confirmed_attack_forecast: Dictionary
 var confirmed_attack_army: Dictionary
 var targeted_attack_order: Dictionary
+var attacking_army_id := 0
 var pending_interceptions: Array = []
 var recruitment_panel: RecruitmentPanel
 var construction_panel: ConstructionPanel
@@ -134,6 +139,12 @@ var tavern_panel: TavernPanel
 var artifact_panel: ArtifactPanel
 var kingdom_overview: KingdomOverview
 var kingdom_button: Button
+var queue_navigation: HBoxContainer
+var next_hero_button: Button
+var next_city_button: Button
+var queue_completion: HBoxContainer
+var queue_done_button: Button
+var queue_wait_button: Button
 var kingdom_detail := false
 var formation := Formation.NONE
 var formation_cancel: Button
@@ -311,6 +322,25 @@ func _ready() -> void:
     follow_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     follow_button.pressed.connect(_follow_preview)
     encounter_actions.add_child(follow_button)
+    attack_order_label = Label.new()
+    attack_order_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    box.add_child(attack_order_label)
+    var order_actions := HBoxContainer.new()
+    box.add_child(order_actions)
+    continue_attack_button = Button.new()
+    continue_attack_button.name = "ContinueAttackOrder"
+    continue_attack_button.text = tr("Continue attack")
+    continue_attack_button.custom_minimum_size.y = 44
+    continue_attack_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    continue_attack_button.pressed.connect(_continue_attack_order)
+    order_actions.add_child(continue_attack_button)
+    cancel_attack_order_button = Button.new()
+    cancel_attack_order_button.name = "CancelAttackOrder"
+    cancel_attack_order_button.text = tr("Cancel attack")
+    cancel_attack_order_button.custom_minimum_size.y = 44
+    cancel_attack_order_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    cancel_attack_order_button.pressed.connect(_cancel_attack_order)
+    order_actions.add_child(cancel_attack_order_button)
     attack_button = Button.new()
     attack_button.name = "AttackArmy"
     attack_button.text = "Attack"
@@ -384,6 +414,34 @@ func _ready() -> void:
     kingdom_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     kingdom_button.pressed.connect(_open_kingdom)
     administration.add_child(kingdom_button)
+    queue_navigation = HBoxContainer.new()
+    box.add_child(queue_navigation)
+    next_hero_button = Button.new()
+    next_hero_button.name = "NextHero"
+    next_hero_button.text = tr("Next Hero")
+    next_hero_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    next_hero_button.pressed.connect(_navigate_queue.bind("next_hero"))
+    queue_navigation.add_child(next_hero_button)
+    next_city_button = Button.new()
+    next_city_button.name = "NextCity"
+    next_city_button.text = tr("Next City")
+    next_city_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    next_city_button.pressed.connect(_navigate_queue.bind("next_city"))
+    queue_navigation.add_child(next_city_button)
+    queue_completion = HBoxContainer.new()
+    box.add_child(queue_completion)
+    queue_done_button = Button.new()
+    queue_done_button.name = "QueueDone"
+    queue_done_button.text = tr("Done")
+    queue_done_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    queue_done_button.pressed.connect(_finish_queue_action.bind("done"))
+    queue_completion.add_child(queue_done_button)
+    queue_wait_button = Button.new()
+    queue_wait_button.name = "QueueWait"
+    queue_wait_button.text = tr("Wait")
+    queue_wait_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    queue_wait_button.pressed.connect(_finish_queue_action.bind("wait"))
+    queue_completion.add_child(queue_wait_button)
     _add_handoff(layout)
     reward_panel = CenterContainer.new()
     reward_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -636,7 +694,9 @@ func _close_reward(hint := "") -> void:
     _refresh(hint)
     board_and_controls.show()
 
-func _after_movement(hint: String) -> void:
+func _after_movement(hint: String, original_army_id := 0) -> void:
+    if original_army_id != 0 and not state.factions[state.player].armies.has(original_army_id):
+        _clear_selection()
     _refresh(hint)
     pending_interceptions = state.last_interceptions.duplicate()
     if not _play_interception():
@@ -698,9 +758,11 @@ func _sync_command_height() -> void:
 
 func _open_troops() -> void:
     if not handoff.visible:
-        _clear_selection()
         board_and_controls.hide()
-        troop_panel.open(state)
+        if _inspected_friendly_settlement():
+            kingdom_overview.open_settlement(state, map_focus_tile)
+        else:
+            troop_panel.open(state)
 
 func _close_troops() -> void:
     troop_panel.hide()
@@ -798,7 +860,6 @@ func _close_tavern() -> void:
     _return_from_settlement()
 
 func _open_kingdom() -> void:
-    _clear_selection()
     board_and_controls.hide()
     kingdom_overview.open(state)
 
@@ -830,11 +891,85 @@ func _return_from_settlement() -> void:
         troop_panel.open(state)
 
 func _select_from_kingdom(army_id: int) -> void:
-    if state.select_army(state.player, army_id):
+    if (state.select_army(state.player, army_id) if tutorial else state.actions.select(state, state.player, army_id)):
         board.selected = true
         focus_selected_army = true
         map_focus_tile = TerrainBoard.NO_FOCUS
+        board.focus_region(state.selected_army(state.player).tile, true)
+        camera_army_id = army_id
         _close_kingdom()
+    elif not tutorial:
+        _focus_queue_requirement()
+
+func _focus_queue_requirement() -> void:
+    var status: Dictionary = state.actions.status(state, state.player, "")
+    if status.required is int and state.actions.select(state, state.player, status.required, ""):
+        kingdom_overview.hide()
+        board_and_controls.show()
+        _focus_queue_army(status.required)
+        _refresh(tr("Resolve the pending decision before navigating."))
+
+func _focus_queue_army(army_id: int) -> void:
+    var army: Dictionary = state.selected_army(state.player)
+    if army.is_empty():
+        return
+    _clear_encounter_preview()
+    map_focus_tile = TerrainBoard.NO_FOCUS
+    inspecting_settlement = false
+    board.selected = true
+    focus_selected_army = true
+    camera_army_id = army_id
+    board.focus_region(army.tile, true)
+
+func _inspected_friendly_settlement() -> bool:
+    return inspecting_settlement and map_focus_tile != TerrainBoard.NO_FOCUS \
+        and state.tile_visibility(state.player, map_focus_tile) == GameState.Visibility.VISIBLE \
+        and state.settlement_at(map_focus_tile).get("owner") == state.player
+
+func _navigate_queue(command: String) -> void:
+    if tutorial or not board_and_controls.visible or formation != Formation.NONE:
+        return
+    var before: Dictionary = state.actions.status(state, state.player, "")
+    if before.blocked.is_empty() and not before.entries.any(func(key):
+            return (key is int) == (command == "next_hero")):
+        _refresh(tr("No available actions of that type."))
+        return
+    var result: Dictionary = state.actions.navigate(state, state.player, command, "")
+    if not result.blocked.is_empty():
+        _focus_queue_requirement()
+        return
+    _present_queue_focus(result.focus)
+
+func _finish_queue_action(command: String) -> void:
+    if tutorial or not board_and_controls.visible or formation != Formation.NONE:
+        return
+    var before: Dictionary = state.actions.status(state, state.player, "")
+    if not before.blocked.is_empty():
+        _focus_queue_requirement()
+        return
+    var visible_focus := false
+    if before.focus is int and board.selected and map_focus_tile == TerrainBoard.NO_FOCUS:
+        var army: Dictionary = state.selected_army(state.player)
+        visible_focus = not army.is_empty() and state.army_id_at(state.player, army.tile) == before.focus
+    elif before.focus is Vector2i:
+        visible_focus = _inspected_friendly_settlement() and map_focus_tile == before.focus
+    if not visible_focus:
+        _refresh(tr("Select a hero or city first."))
+        return
+    var result: Dictionary = state.actions.navigate(state, state.player, command, "")
+    _present_queue_focus(result.focus)
+
+func _present_queue_focus(focus: Variant) -> void:
+    if focus is int:
+        _focus_queue_army(focus)
+    elif focus is Vector2i:
+        _clear_selection()
+        map_focus_tile = focus
+        inspecting_settlement = true
+        board.focus_region(focus, true)
+    else:
+        _clear_selection()
+    _refresh()
 
 func _center_from_kingdom(tile: Vector2i) -> void:
     map_focus_tile = tile
@@ -872,6 +1007,16 @@ func _cancel_formation() -> void:
     _refresh()
 
 func _finish_formation(tile: Vector2i) -> void:
+    if not tutorial:
+        var status: Dictionary = state.actions.status(state, state.player, "")
+        if not status.blocked.is_empty():
+            formation = Formation.NONE
+            split_troops.clear()
+            if status.required is int:
+                _focus_queue_requirement()
+            else:
+                _refresh(tr("Resolve the pending decision before reorganizing."))
+            return
     var merged := formation == Formation.MERGE
     var succeeded: bool
     if merged:
@@ -879,6 +1024,12 @@ func _finish_formation(tile: Vector2i) -> void:
     else:
         succeeded = state.split_army(state.player, split_hero_id, split_troops, tile)
     if succeeded:
+        # A merge replaces the selected army ID while retaining its heroes.
+        # Keep the existing camera attached to the resulting army.
+        if merged and camera_army_id != 0:
+            camera_army_id = state.army_id_at(state.player, tile)
+        if merged and not tutorial:
+            state.actions.select(state, state.player, state.army_id_at(state.player, tile), "")
         formation = Formation.NONE
         split_troops.clear()
         _after_movement("Armies merged." if merged else "Army split.")
@@ -891,19 +1042,63 @@ func _build_commit() -> String:
     return "local build"
 
 func _end_turn() -> void:
-    if handoff.visible or battle_report.visible or reward_panel.visible or campaign_setup.visible or excavation_panel.visible \
+    if not board_and_controls.visible or handoff.visible or battle_report.visible or reward_panel.visible or campaign_setup.visible or excavation_panel.visible \
             or artifact_panel.visible or campaign_introduction.visible or legend_panel.visible:
         return
-    if not state.end_turn(state.player):
-        return
     if tutorial:
+        if not state.end_turn(state.player):
+            return
         var before: int = state.factions[1].gold
         state.end_turn(2)
         _clear_selection()
         _accept_handoff()
         move_hint.text = tr("Your turn begins. Income: %d gold.") % (state.factions[1].gold - before)
         return
-    _begin_handoff()
+    _request_queue_end(false)
+
+func _request_queue_end(confirmed: bool) -> void:
+    var result: Dictionary = state.actions.request_end(state, state.player, confirmed, "")
+    if result.ended:
+        _begin_handoff()
+    elif not result.blocked.is_empty():
+        _focus_queue_requirement()
+    elif result.warning:
+        _show_end_turn_warning(result.entries)
+
+func _show_end_turn_warning(entries: Array) -> void:
+    _show_reward(tr("Unfinished actions"))
+    var descriptions := PackedStringArray()
+    for entry in entries:
+        if entry is int:
+            var army: Dictionary = state.factions[state.player].armies.get(entry, {})
+            var heroes: Array = army.get("heroes", [])
+            var label := str(heroes[0].get("name", tr("Army"))) if not heroes.is_empty() else tr("Army")
+            descriptions.append(tr("Hero: %s") % label)
+        elif entry is Vector2i:
+            descriptions.append(tr("City: %s") % state.settlement_name(state.settlement_at(entry)))
+    var scroll := ScrollContainer.new()
+    scroll.custom_minimum_size = Vector2(300, 120)
+    scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    reward_choices.add_child(scroll)
+    var list := Label.new()
+    list.name = "UnfinishedActions"
+    list.text = "\n".join(descriptions)
+    list.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    scroll.add_child(list)
+    var touch_height := maxf(PRESENTATION_ACTION_MIN_HEIGHT,
+        ceilf(44.0 * get_viewport_rect().size.y / maxf(float(get_window().size.y), 1.0)))
+    var cancel := _add_reward_choice(tr("Continue playing"), _close_reward)
+    cancel.name = "EndTurnCancel"
+    cancel.custom_minimum_size.y = touch_height
+    var confirm := _add_reward_choice(tr("End Turn"), _confirm_queue_end)
+    confirm.name = "EndTurnConfirm"
+    confirm.custom_minimum_size.y = touch_height
+
+func _confirm_queue_end() -> void:
+    reward_panel.hide()
+    board_and_controls.show()
+    _request_queue_end(true)
 
 func _begin_handoff() -> void:
     _show_handoff()
@@ -1376,9 +1571,17 @@ func _on_tile_pressed(tile: Vector2i) -> void:
     encounter_step = TerrainBoard.NO_FOCUS
     var army_id: int = state.army_id_at(state.player, tile)
     if army_id != 0:
+        if not tutorial and not state.actions.select(state, state.player, army_id):
+            _focus_queue_requirement()
+            return
+        var explicit_navigation: bool = map_focus_tile != TerrainBoard.NO_FOCUS or not board.selected \
+            or army_id != state.army_id_at(state.player, army.get("tile", TerrainBoard.NO_FOCUS))
+        if explicit_navigation:
+            camera_army_id = 0
+            board.focus_region(tile, true)
         map_focus_tile = TerrainBoard.NO_FOCUS
         inspecting_settlement = false
-        board.selected = tile != army.tile or not board.selected
+        board.selected = true
         state.select_army(state.player, army_id)
         preview_destination = Vector2i(-1, -1)
         _refresh()
@@ -1414,8 +1617,9 @@ func _on_tile_pressed(tile: Vector2i) -> void:
                 attack_tile = danger.front()
                 _refresh()
                 return
+            var original_id: int = state.army_id_at(state.player, army.tile)
             var moved: bool = state.move_hero(state.player, tile)
-            _after_movement(_movement_result(army.tile != tile, moved))
+            _after_movement(_movement_result(army.tile != tile, moved), original_id)
         elif tile == preview_destination and not board.preview.is_empty():
             _follow_preview()
         else:
@@ -1429,6 +1633,12 @@ func _on_tile_pressed(tile: Vector2i) -> void:
             return
         var settlement_hint := _scouted_settlement_hint(gate)
         if not settlement_hint.is_empty():
+            var settlement: Dictionary = state.settlement_at(gate)
+            if state.tile_visibility(state.player, gate) == GameState.Visibility.VISIBLE \
+                    and settlement.get("owner") == state.player \
+                    and not state.actions.select(state, state.player, gate):
+                _focus_queue_requirement()
+                return
             map_focus_tile = gate
             inspecting_settlement = true
             board.focus_region(gate, true)
@@ -1467,27 +1677,29 @@ func _step_direction(direction: Vector2i) -> void:
         else:
             _refresh()
         return
+    var original_id: int = state.army_id_at(state.player, state.selected_army(state.player).tile)
     if state.move_direction(state.player, direction):
         preview_destination = Vector2i(-1, -1)
         attack_tile = Vector2i(-1, -1)
         encounter_step = TerrainBoard.NO_FOCUS
-        _after_movement(_movement_result())
+        _after_movement(_movement_result(), original_id)
 
 func _follow_preview() -> void:
     if handoff.visible or board.preview.is_empty():
         return
     var today_stop: Vector2i = board.preview.stops.front().tile
     var start: Vector2i = state.selected_army(state.player).tile
+    var original_id: int = state.army_id_at(state.player, start)
     if today_stop == start:
         return
     var reached: Vector2i = state.follow_route(state.player, preview_destination)
     preview_destination = Vector2i(-1, -1)
-    _after_movement(_movement_result(reached != today_stop, reached != start))
+    _after_movement(_movement_result(reached != today_stop, reached != start), original_id)
 
 func _join_neutrals() -> void:
     if handoff.visible or not state.accept_neutral_offer(state.player, attack_tile):
         return
-    _clear_selection()
+    _clear_encounter_preview()
     _after_movement("Neutral troops joined your army.")
 
 func _is_adjacent_hostile(tile: Vector2i) -> bool:
@@ -1526,6 +1738,7 @@ func _open_attack_confirmation(order: Dictionary = {}) -> void:
         return
     targeted_attack_order = order.duplicate(true)
     confirmed_attack_army = state.selected_army(state.player).duplicate(true)
+    attacking_army_id = state.army_id_at(state.player, confirmed_attack_army.tile)
     confirmed_attack_forecast = order.prediction if order.has("prediction") else state.attack_prediction(state.player, attack_tile)
     var target_name := tr("Army at %d, %d") % [attack_tile.x, attack_tile.y]
     if not state.settlement_at(attack_tile).is_empty() and _visible_adjacent_hostile(attack_tile):
@@ -1556,8 +1769,31 @@ func _open_attack_confirmation(order: Dictionary = {}) -> void:
     elif encounter_step == TerrainBoard.NO_FOCUS and not _is_adjacent_hostile(attack_tile):
         can_confirm = false
         note = tr("Not enough movement or terrain prevents this attack.")
-    attack_confirmation.open(confirmed_attack_army, target_name, confirmed_attack_forecast, [], note, can_confirm, approaches)
+    attack_confirmation.open(confirmed_attack_army, target_name, confirmed_attack_forecast,
+        _known_protected_reward_labels(attack_tile), note, can_confirm, approaches)
     _refresh_tutorial()
+
+func _known_protected_reward_labels(guardian: Vector2i) -> Array[String]:
+    var labels: Array[String] = []
+    for reward: Dictionary in state.known_protected_rewards(state.player, guardian):
+        var kind := tr("Object")
+        match reward.kind:
+            GameState.Landmark.FRAGMENT:
+                kind = tr("Obelisk")
+            GameState.Landmark.IMPROVEMENT:
+                kind = tr("Improvement site")
+            GameState.Landmark.ARTIFACT:
+                kind = tr("Crown Relic") if reward.ultimate else tr("Artifact")
+            GameState.Landmark.CHEST:
+                kind = tr("Treasure chest")
+            GameState.Landmark.RECRUITMENT:
+                kind = tr("Recruitment site")
+        var tile: Vector2i = reward.tile
+        var label := tr("%s at %d, %d") % [kind, tile.x, tile.y]
+        if reward.remembered:
+            label += tr(" (last seen)")
+        labels.append(label)
+    return labels
 
 func _cancel_attack_confirmation() -> void:
     board_and_controls.show()
@@ -1568,23 +1804,7 @@ func _confirm_attack() -> void:
     if not targeted_attack_order.is_empty():
         var result: Dictionary = state.commit_targeted_attack(state.player, attack_tile, targeted_attack_order)
         targeted_attack_order.clear()
-        match result.status:
-            "attacked":
-                _present_attack_result(result.battle)
-            "day_stop":
-                _after_movement(tr("Approach paused for the day. Select the target again next turn."))
-            "intercepted":
-                _after_movement(tr("The approach was intercepted."))
-            "reconfirm", "stale":
-                var updated: Dictionary = result.get("preview", {})
-                if updated.has("target"):
-                    _open_attack_confirmation(updated)
-                else:
-                    _refresh(tr("Target or route changed. Select an available target again."))
-            "pending":
-                _refresh(tr("Resolve the pending %s decision first.") % result.get("reason", ""))
-            _:
-                _refresh(tr("The attack could not proceed. Review the target and route."))
+        _handle_targeted_attack_result(result)
         return
     var current: Dictionary = state.attack_prediction(state.player, attack_tile)
     if confirmed_attack_army != state.selected_army(state.player) or current != confirmed_attack_forecast \
@@ -1599,6 +1819,42 @@ func _confirm_attack() -> void:
             return
     _attack_army()
 
+func _continue_attack_order() -> void:
+    var intent: Dictionary = state.targeted_attack_intent(state.player)
+    if handoff.visible or intent.is_empty():
+        return
+    if not state.actions.select(state, state.player, intent.army, ""):
+        _focus_queue_requirement()
+        return
+    board.selected = true
+    attacking_army_id = intent.army
+    attack_tile = intent.target.tile
+    encounter_step = TerrainBoard.NO_FOCUS
+    _handle_targeted_attack_result(state.continue_targeted_attack(state.player))
+
+func _cancel_attack_order() -> void:
+    if not handoff.visible and state.cancel_targeted_attack(state.player):
+        _refresh(tr("Attack order canceled."))
+
+func _handle_targeted_attack_result(result: Dictionary) -> void:
+    match result.status:
+        "attacked":
+            _present_attack_result(result.battle)
+        "day_stop":
+            _after_movement(tr("Approach paused for the day. Continue the attack on a later turn."), attacking_army_id)
+        "intercepted":
+            _after_movement(tr("The approach was intercepted."), attacking_army_id)
+        "reconfirm", "stale":
+            var updated: Dictionary = result.get("preview", {})
+            if updated.has("target"):
+                _open_attack_confirmation(updated)
+            else:
+                _refresh(tr("Target or route changed. Select an available target again."))
+        "pending":
+            _refresh(tr("Resolve the pending %s decision first.") % result.get("reason", ""))
+        _:
+            _refresh(tr("The attack could not proceed. Review the target and route."))
+
 func _attack_army() -> void:
     if handoff.visible:
         return
@@ -1611,9 +1867,9 @@ func _attack_army() -> void:
             attack_tile = danger[danger.find(attack_tile) + 1]
             _refresh()
             return
-        _clear_selection()
+        _clear_encounter_preview()
         if confirmed and not army.is_empty() and state.move_direction(state.player, destination - army.tile):
-            _after_movement(_movement_result())
+            _after_movement(_movement_result(), attacking_army_id)
         else:
             _refresh()
         return
@@ -1627,7 +1883,11 @@ func _attack_army() -> void:
     _present_attack_result(result)
 
 func _present_attack_result(result: Dictionary) -> void:
-    _clear_selection()
+    if attacking_army_id == 0 or not state.factions[state.player].armies.has(attacking_army_id) \
+            or state.selected_army(state.player) != state.factions[state.player].armies[attacking_army_id]:
+        _clear_selection()
+    else:
+        _clear_encounter_preview()
     if result.is_empty():
         _refresh("Cannot attack this army.")
         return
@@ -1653,17 +1913,21 @@ func _present_attack_result(result: Dictionary) -> void:
             result.get("neutral_name", state.faction_label(result.defender_faction)))
 
 func _clear_selection() -> void:
-    encounter_ids.clear()
-    encounter_step = TerrainBoard.NO_FOCUS
+    _clear_encounter_preview()
+    camera_army_id = 0
     map_focus_tile = TerrainBoard.NO_FOCUS
     inspecting_settlement = false
     board.selected = false
     board.reachable = {}
+    formation = Formation.NONE
+    split_troops.clear()
+
+func _clear_encounter_preview() -> void:
+    encounter_ids.clear()
+    encounter_step = TerrainBoard.NO_FOCUS
     board.preview = {}
     preview_destination = Vector2i(-1, -1)
     attack_tile = Vector2i(-1, -1)
-    formation = Formation.NONE
-    split_troops.clear()
 
 func _movement_result(blocked := false, moved := true) -> String:
     var army: Dictionary = state.selected_army(state.player)
@@ -1723,7 +1987,12 @@ func _refresh(hint: String = "") -> void:
     if map_focus_tile != TerrainBoard.NO_FOCUS:
         board.focus_region(map_focus_tile)
     elif board.selected and focus_selected_army and not army.is_empty():
-        board.focus_region(army.tile)
+        var selected_id: int = state.army_id_at(state.player, army.tile)
+        if selected_id != 0 and selected_id == camera_army_id and board.focus_tile != TerrainBoard.NO_FOCUS:
+            board.follow_region(army.tile)
+        else:
+            board.focus_region(army.tile)
+        camera_army_id = selected_id
     else:
         board.focus_region()
     camera_recenter_button.visible = board.camera_is_adjusted
@@ -1746,10 +2015,15 @@ func _refresh(hint: String = "") -> void:
     formation_cancel.visible = formation != Formation.NONE
     first_player_option.visible = not tutorial and not board.selected and state.factions.size() <= 2
     campaign_button.visible = not tutorial and not board.selected
-    troop_button.visible = not board.selected and not army.is_empty()
-    kingdom_button.visible = not board.selected
+    troop_button.visible = not army.is_empty() or _inspected_friendly_settlement()
+    kingdom_button.visible = true
+    queue_navigation.visible = not tutorial
+    queue_completion.visible = not tutorial
+    direction_buttons[Vector2i.ZERO].text = tr("Done") if tutorial else tr("Clear")
     full_map_button.visible = map_focus_tile != TerrainBoard.NO_FOCUS
     var settlement: Dictionary = state.managed_settlement(state.player)
+    if _inspected_friendly_settlement():
+        settlement = state.settlement_at(map_focus_tile)
     troop_button.text = "Manage Army" if settlement.is_empty() else "Manage " + settlement.get("name", "Capital")
     if ordinary_move:
         for index in DIRECTIONS.size():
@@ -1767,6 +2041,17 @@ func _refresh(hint: String = "") -> void:
                 if hostile:
                     button.tooltip_text = tr("Attack target to the %s") % DIRECTION_NAMES[index]
     follow_button.visible = not board.preview.is_empty()
+    var saved_order: Dictionary = state.targeted_attack_intent(state.player)
+    var has_attack_order := not saved_order.is_empty()
+    attack_order_label.visible = has_attack_order
+    continue_attack_button.visible = has_attack_order
+    cancel_attack_order_button.visible = has_attack_order
+    if has_attack_order:
+        var ordered_army: Dictionary = faction.armies.get(saved_order.army, {})
+        var heroes: Array = ordered_army.get("heroes", [])
+        var hero_name := str(heroes[0].get("name", tr("Hero"))) if not heroes.is_empty() else tr("Army")
+        var target_tile: Vector2i = saved_order.target.tile
+        attack_order_label.text = tr("%s · target last seen at %d, %d") % [hero_name, target_tile.x, target_tile.y]
     var siege: bool = state.can_attack_settlement(state.player, attack_tile)
     var neutral: bool = state.can_attack_neutral(state.player, attack_tile)
     if ordinary_move and encounter_step != TerrainBoard.NO_FOCUS and not army.is_empty():

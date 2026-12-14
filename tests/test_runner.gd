@@ -50,6 +50,7 @@ func _run_tests() -> void:
     _test_interactive_stops()
     _test_forge_route_stop()
     _test_scouted_landmark_memory()
+    _test_monster_marker_knowledge()
     _test_treasure_chests()
     _test_map_fragments()
     _test_excavation(1)
@@ -134,6 +135,7 @@ func _run_tests() -> void:
     await _test_kingdom_recruitment_filters()
     await _test_kingdom_world_actions()
     await _test_tavern_scene()
+    await _test_capital_selection_after_tavern()
     await _test_treasure_scene()
     await _test_fragment_scene()
     await _test_excavation_scene()
@@ -154,6 +156,15 @@ func _run_tests() -> void:
     await _test_consecutive_computer_turns()
     await _test_improvement_scene()
     await _test_neutral_battle_scene()
+    await _test_protected_reward_confirmation_scene()
+    await _test_persistent_attack_controls()
+    await _test_selection_after_defeat()
+    await _test_selected_hero_camera()
+    await _test_queue_navigation_scene()
+    await _test_queue_completion_scene()
+    await _test_queue_end_turn_scene()
+    await _test_end_turn_warning_layout()
+    await _test_queue_merge_decisions()
     await _test_neutral_recruitment_scene()
     await _test_neutral_offer_scene()
     quit(1 if failures else 0)
@@ -573,6 +584,49 @@ func _test_scouted_landmark_memory() -> void:
         and restored.scouted_settlement_owner(1, restored.hamlets[hamlet_tile]) == -1,
         "a legacy save leaves historical observations unspecified until tiles are re-scouted")
 
+func _test_monster_marker_knowledge() -> void:
+    var game := GameState.new()
+    var board := preload("res://scripts/ui/terrain_board.gd").new()
+    board.state = game
+    var human: Dictionary = game.selected_army(1)
+    var tile := Vector2i(8, 4)
+    game.locations[tile] = {"name": "Guard", "guarded": true,
+        "guardians": {"spearmen": 2}, "neutral_encounter": true}
+    human.tile = Vector2i(6, 4)
+    game._update_scouting(1)
+    var observed: Dictionary = game.scouted_landmarks(1)[tile]
+    check(board._uses_neutral_monster(observed, Visibility.VISIBLE)
+        and not board._uses_neutral_monster(observed, Visibility.UNEXPLORED),
+        "the generic monster marker appears only for a known hostile encounter")
+    game.locations[tile].guardians = {"archers": 17}
+    check(game.scouted_landmarks(1)[tile] == observed
+        and board._uses_neutral_monster(game.scouted_landmarks(1)[tile], Visibility.VISIBLE),
+        "visible hidden monster composition does not alter the generic marker")
+    human.tile = Vector2i(2, 5)
+    game._update_scouting(1)
+    game.locations.erase(tile)
+    check(game.tile_visibility(1, tile) == Visibility.EXPLORED
+        and game.scouted_landmarks(1)[tile] == observed
+        and board._uses_neutral_monster(game.scouted_landmarks(1)[tile], Visibility.EXPLORED),
+        "an unseen encounter change leaves its dimmed remembered marker unchanged")
+    check(not board._uses_neutral_monster({"kind": GameState.Landmark.CHEST, "hostile": true}, Visibility.VISIBLE)
+        and not board._uses_neutral_monster({"kind": GameState.Landmark.OTHER, "hostile": false}, Visibility.VISIBLE),
+        "protected rewards and nonhostile offers retain their existing artwork")
+    game.locations[tile] = {"name": "Guarded recruitment", "guarded": true,
+        "guardians": {"spearmen": 1}, "production": {}}
+    human.tile = Vector2i(6, 4)
+    game._update_scouting(1)
+    var recruitment: Dictionary = game.scouted_landmarks(1)[tile]
+    var visible_recruitment := not board._uses_neutral_monster(recruitment, Visibility.VISIBLE)
+    human.tile = Vector2i(2, 5)
+    game._update_scouting(1)
+    game.locations.erase(tile)
+    var remembered_recruitment: Dictionary = game.scouted_landmarks(1)[tile]
+    check(recruitment.get("reward_kind") == GameState.Landmark.RECRUITMENT and visible_recruitment
+        and remembered_recruitment == recruitment and not board._uses_neutral_monster(remembered_recruitment, Visibility.EXPLORED),
+        "known guarded recruitment sites retain their guard indicator when visible or remembered")
+    board.free()
+
 func _test_treasure_chests() -> void:
     var game = GameState.new()
     var counts := {}
@@ -721,7 +775,9 @@ func _test_fragment_scene() -> void:
     check(instance.kingdom_overview.heading.text.contains("Map fragments: 1 / 4"),
         "Kingdom Overview shows the active faction's progress")
     instance._close_kingdom()
+    _resolve_level_decisions(instance)
     instance._end_turn()
+    _confirm_end_turn_warning(instance)
     instance._accept_handoff()
     instance._open_kingdom()
     check(instance.kingdom_overview.heading.text.contains("Map fragments: 0 / 4"),
@@ -920,6 +976,7 @@ func _test_artifact_equipment_scene() -> void:
     _mount_campaign_fixture(instance)
     await process_frame
     var army: Dictionary = instance.state.selected_army(1)
+    instance._on_tile_pressed(army.tile)
     var companion := GameState.Heroes.create(3, "Ranger", "Lysa")
     army.heroes.append(companion)
     GameState.Artifacts.receive(army.heroes[0], GameState.Artifacts.HELM)
@@ -937,6 +994,9 @@ func _test_artifact_equipment_scene() -> void:
         "transferring updates the selected hero and their equipment in the game scene")
     panel.finished.emit()
     check(instance.troop_panel.visible and not panel.visible, "leaving artifacts returns to army management")
+    instance._close_troops()
+    check(instance.board.selected and instance.state.selected_army(1) == army,
+        "artifact management and closing the panel retain the selected army")
     instance.queue_free()
     await process_frame
 
@@ -1094,7 +1154,8 @@ func _test_artifact_collection_scene() -> void:
         "the collection panel shows the item's equipped effect")
     instance.reward_choices.get_child(1).pressed.emit()
     check(not instance.reward_panel.visible and not instance.visit_button.visible
-        and army.heroes[0].equipment.helmet == GameState.Artifacts.IRON_HELM,
+        and army.heroes[0].equipment.helmet == GameState.Artifacts.IRON_HELM
+        and instance.board.selected and instance.state.selected_army(1) == army,
         "collecting the artifact equips it and removes the action")
     instance.queue_free()
     await process_frame
@@ -1223,6 +1284,466 @@ func _test_neutral_battle_scene() -> void:
     instance.attack_confirmation.confirm_button.pressed.emit()
     check(instance.battle_report.visible and instance.battle_report.columns[1].text.contains("Road Guardians"),
         "the existing combat report identifies the defending neutral army")
+    instance.queue_free()
+    await process_frame
+
+func _test_protected_reward_confirmation_scene() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game: GameState = instance.state
+    var guardian := Vector2i(5, 4)
+    var chest := Vector2i(6, 4)
+    var hidden := Vector2i(16, 16)
+    game.locations[guardian] = {"name": "Guardians", "guarded": true,
+        "neutral_encounter": true, "guardians": {"spearmen": 1}}
+    game.locations[chest] = {"name": "Chest", "guarded": false,
+        "chest": {"gold": 10, "experience": 5}, "protected_by": [guardian]}
+    game.locations[hidden] = {"name": "Hidden", "guarded": false,
+        "chest": {"gold": 100, "experience": 5}, "protected_by": [guardian]}
+    game._update_scouting(1)
+    instance._on_tile_pressed(Vector2i(4, 4))
+    var before := game.snapshot()
+    instance._on_tile_pressed(guardian)
+    var details: String = instance.attack_confirmation.details.text
+    check(instance.attack_confirmation.visible and details.contains("Treasure chest at 6, 4")
+        and not details.contains("16, 16") and game.snapshot() == before,
+        "guardian confirmation displays only known protected reward categories without mutating state")
+    instance.attack_confirmation.cancel_button.pressed.emit()
+    game.locations[hidden].chest.gold = 900
+    game.locations[hidden].protected_by.clear()
+    instance._on_tile_pressed(guardian)
+    check(instance.attack_confirmation.details.text == details and game.battle_count == 0,
+        "undiscovered reward contents and links do not alter the confirmation")
+    instance.attack_confirmation.cancel_button.pressed.emit()
+    game._visible[1].erase(chest)
+    game.locations.erase(chest)
+    instance._on_tile_pressed(guardian)
+    check(instance.attack_confirmation.details.text.contains("Treasure chest at 6, 4 (last seen)"),
+        "a remembered protected reward is marked last seen despite an unseen removal")
+    instance.attack_confirmation.cancel_button.pressed.emit()
+    game.factions[1].scouted_landmarks[chest].known_guardians.clear()
+    instance._on_tile_pressed(guardian)
+    check(not instance.attack_confirmation.details.text.contains("Known protected rewards"),
+        "an unknown reward relationship does not appear in the confirmation")
+    instance.queue_free()
+    await process_frame
+
+func _test_persistent_attack_controls() -> void:
+    var fixture = preload("res://tests/targeted_attack_acceptance.gd")
+    var game: GameState = fixture._fixture()
+    var army: Dictionary = game.selected_army(1)
+    army.heroes[0].scouting = 9
+    var allowance: int = Movement.army_allowance(army)
+    army.movement_spent = Vector2i(allowance - 4, allowance)
+    var order: Dictionary = game.preview_targeted_attack(1, fixture.Target, 13)
+    var stopped: Dictionary = game.commit_targeted_attack(1, fixture.Target, order)
+    check(stopped.status == "day_stop", "continued attack fixture saves a named order")
+    game.end_turn(1)
+    game.end_turn(2)
+    var instance = _new_main_scene()
+    instance.state = game
+    _mount_campaign_fixture(instance)
+    await process_frame
+    instance._refresh()
+    var before := game.snapshot()
+    check(instance.continue_attack_button.visible and instance.cancel_attack_order_button.visible
+        and game.battle_count == 0 and game.snapshot() == before,
+        "the returning player can continue or cancel without automatic movement")
+    var ordered_id: int = game.targeted_attack_intent(1).army
+    var other_id: int = game.army_id_at(1, Vector2i(17, 9))
+    game.actions.select(game, 1, other_id)
+    instance.continue_attack_button.pressed.emit()
+    check(game.battle_count == 1 and instance.battle_report.visible
+        and game.targeted_attack_intent(1).is_empty() and game.actions.focus == ordered_id,
+        "explicit continuation executes the unchanged named order")
+    instance.queue_free()
+    await process_frame
+
+    game = fixture._fixture()
+    army = game.selected_army(1)
+    army.heroes[0].scouting = 9
+    allowance = Movement.army_allowance(army)
+    army.movement_spent = Vector2i(allowance - 4, allowance)
+    order = game.preview_targeted_attack(1, fixture.Target, 13)
+    game.commit_targeted_attack(1, fixture.Target, order)
+    game.end_turn(1)
+    game.end_turn(2)
+    game.selected_army(2).troops = {"spearmen": 80}
+    instance = _new_main_scene()
+    instance.state = game
+    _mount_campaign_fixture(instance)
+    await process_frame
+    instance._refresh()
+    var before_change: Vector2i = game.selected_army(1).tile
+    instance.continue_attack_button.pressed.emit()
+    check(instance.attack_confirmation.visible and game.selected_army(1).tile == before_change
+        and game.battle_count == 0, "a changed disclosed forecast requires fresh confirmation before movement")
+    instance.attack_confirmation.cancel_button.pressed.emit()
+    instance.queue_free()
+    await process_frame
+
+    game = fixture._fixture()
+    army = game.selected_army(1)
+    army.heroes[0].scouting = 9
+    allowance = Movement.army_allowance(army)
+    army.movement_spent = Vector2i(allowance - 4, allowance)
+    order = game.preview_targeted_attack(1, fixture.Target, 13)
+    game.commit_targeted_attack(1, fixture.Target, order)
+    game.end_turn(1)
+    game.end_turn(2)
+    instance = _new_main_scene()
+    instance.state = game
+    _mount_campaign_fixture(instance)
+    await process_frame
+    instance._refresh()
+    var position: Vector2i = game.selected_army(1).tile
+    instance.cancel_attack_order_button.pressed.emit()
+    check(game.targeted_attack_intent(1).is_empty() and game.selected_army(1).tile == position
+        and game.battle_count == 0 and not instance.continue_attack_button.visible,
+        "cancel discards the saved attack without movement or combat")
+    instance.queue_free()
+    await process_frame
+
+    game = fixture._fixture()
+    army = game.selected_army(1)
+    army.heroes[0].scouting = 9
+    allowance = Movement.army_allowance(army)
+    army.movement_spent = Vector2i(allowance - 4, allowance)
+    order = game.preview_targeted_attack(1, fixture.Target, 13)
+    stopped = game.commit_targeted_attack(1, fixture.Target, order)
+    const ORDER_SAVE := "user://ui-persistent-order.save"
+    var written := CampaignSave.write(game, false, ORDER_SAVE)
+    var loaded: Dictionary = CampaignSave.read(ORDER_SAVE)
+    DirAccess.remove_absolute(ORDER_SAVE)
+    check(written == OK and loaded.error == OK, "the pending UI order survives a save and reload")
+    if loaded.error != OK:
+        return
+    game = loaded.state
+    game.end_turn(1)
+    instance = _new_main_scene()
+    instance.state = game
+    _mount_campaign_fixture(instance)
+    await process_frame
+    instance._show_handoff()
+    check(not instance.continue_attack_button.is_visible_in_tree() and game.battle_count == 0,
+        "private handoff hides the pending order without executing it")
+    instance._accept_handoff()
+    check(not instance.continue_attack_button.visible and not instance.cancel_attack_order_button.visible
+        and game.battle_count == 0, "the other faction cannot see the saved order")
+    game.end_turn(2)
+    game.selected_army(2).tile += Vector2i.RIGHT
+    game._update_scouting(1)
+    instance._show_handoff()
+    instance._accept_handoff()
+    var last_position: Vector2i = game.selected_army(1).tile
+    instance.continue_attack_button.pressed.emit()
+    check(game.selected_army(1).tile == last_position and game.battle_count == 0
+        and not instance.attack_confirmation.visible
+        and not instance.move_hint.text.contains(str(fixture.Target + Vector2i.RIGHT)),
+        "a missing target stops without movement, combat or revealing its new position")
+    instance.queue_free()
+    await process_frame
+
+    game = fixture._fixture()
+    army = game.selected_army(1)
+    army.heroes[0].scouting = 0
+    army.troops = {"spearmen": 26}
+    allowance = Movement.army_allowance(army)
+    army.movement_spent = Vector2i(allowance - 4, allowance)
+    order = game.preview_targeted_attack(1, fixture.Target)
+    stopped = game.commit_targeted_attack(1, fixture.Target, order)
+    game.end_turn(1)
+    game.end_turn(2)
+    var guard: Vector2i = stopped.tile + Vector2i(1, -1)
+    game.terrain[guard] = Movement.Terrain.GRASSLAND
+    game.locations[guard] = {"name": "Patrol", "guarded": true, "neutral_encounter": true,
+        "guardians": {"spearmen": 1}}
+    instance = _new_main_scene()
+    instance.state = game
+    _mount_campaign_fixture(instance)
+    await process_frame
+    instance._refresh()
+    instance.continue_attack_button.pressed.emit()
+    check(game.battle_count == 1 and instance.battle_report.visible
+        and game.targeted_attack_intent(1).is_empty(),
+        "an unexpected guardian interception remains mandatory and presents its report")
+    instance.queue_free()
+    await process_frame
+
+func _test_selection_after_defeat() -> void:
+    var fixture = preload("res://tests/targeted_attack_acceptance.gd")
+    var game: GameState = fixture._fixture()
+    var attacker: Dictionary = game.selected_army(1)
+    attacker.tile = fixture.Target + Vector2i.LEFT
+    attacker.troops.clear()
+    attacker.heroes[0].hp = 1
+    game.selected_army(2).troops = {"dragons": 20}
+    game._update_scouting(1)
+    var instance = _new_main_scene()
+    instance.state = game
+    _mount_campaign_fixture(instance)
+    await process_frame
+    instance._on_tile_pressed(attacker.tile)
+    instance._on_tile_pressed(fixture.Target)
+    instance.attack_confirmation.confirm_button.pressed.emit()
+    check(game.battle_count == 1 and not instance.board.selected and not game.selected_army(1).is_empty(),
+        "defeat clears selection instead of silently selecting the surviving fallback army")
+    instance.queue_free()
+    await process_frame
+
+    game = fixture._fixture()
+    attacker = game.selected_army(1)
+    attacker.heroes[0].scouting = 0
+    attacker.heroes[0].hp = 1
+    attacker.troops = {"spearmen": 1}
+    var allowance: int = Movement.army_allowance(attacker)
+    attacker.movement_spent = Vector2i(allowance - 4, allowance)
+    var order: Dictionary = game.preview_targeted_attack(1, fixture.Target)
+    var stopped: Dictionary = game.commit_targeted_attack(1, fixture.Target, order)
+    game.end_turn(1)
+    game.end_turn(2)
+    var guard: Vector2i = stopped.tile + Vector2i(1, -1)
+    game.terrain[guard] = Movement.Terrain.GRASSLAND
+    game.locations[guard] = {"name": "Patrol", "guarded": true, "neutral_encounter": true,
+        "guardians": {"dragons": 20}}
+    instance = _new_main_scene()
+    instance.state = game
+    _mount_campaign_fixture(instance)
+    await process_frame
+    instance._refresh()
+    instance.continue_attack_button.pressed.emit()
+    check(game.battle_count == 1 and not instance.board.selected and not game.selected_army(1).is_empty(),
+        "a losing surprise interception clears selection instead of selecting a different army")
+    instance.queue_free()
+    await process_frame
+
+func _test_queue_merge_decisions() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game: GameState = instance.state
+    var home: Vector2i = game.selected_army(1).tile
+    var ally := home + Vector2i.RIGHT
+    var required_tile := home + Vector2i(2, 0)
+    game.add_scenario_army(1, Scenario.create_warlord_army(3, ally, {"spearmen": 1}))
+    game.add_scenario_army(1, Scenario.create_warlord_army(4, required_tile, {"spearmen": 1}))
+    var required_id: int = game.army_id_at(1, required_tile)
+    instance._on_tile_pressed(home)
+    game.factions[1].armies[required_id].heroes[0].level_options = ["attack_bonus"]
+    instance.formation = instance.Formation.MERGE
+    instance._finish_formation(ally)
+    check(game.factions[1].armies.size() == 3 and game.actions.focus == required_id
+        and instance.board.focus_tile == required_tile and instance.formation == instance.Formation.NONE,
+        "a different army's mandatory choice stops a merge and focuses that army")
+    game.factions[1].armies[required_id].heroes[0].level_options.clear()
+    instance._on_tile_pressed(home)
+    game.locations[ally] = {"name": "Treasure", "guarded": false, "chest": {"gold": 10, "experience": 10}}
+    instance.formation = instance.Formation.MERGE
+    instance._finish_formation(ally)
+    check(game.factions[1].armies.size() == 3 and game.actions.focus == game.army_id_at(1, ally)
+        and game.actions.status(game, 1).required == game.army_id_at(1, ally),
+        "a reward under the destination army blocks the merge and focuses its required decision")
+    check(game.claim_chest(1, GameState.ChestReward.GOLD), "the destination army resolves its reward")
+    instance._on_tile_pressed(home)
+    instance.formation = instance.Formation.MERGE
+    instance._finish_formation(ally)
+    var merged_id: int = game.army_id_at(1, ally)
+    check(game.factions[1].armies.size() == 2 and game.actions.focus == merged_id,
+        "the merge follows the resulting army after the required reward is resolved")
+    instance.queue_free()
+    await process_frame
+
+func _test_queue_completion_scene() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game: GameState = instance.state
+    var home: Vector2i = game.selected_army(1).tile
+    var army_id: int = game.army_id_at(1, home)
+    instance._on_tile_pressed(home)
+    var gold: int = game.factions[1].gold
+    var movement: int = game.movement_left(1)
+    instance._step_direction(Vector2i.ZERO)
+    instance.queue_done_button.pressed.emit()
+    check(game.actions.focus == army_id and game.actions.status(game, 1).entries.has(army_id),
+        "Done does not skip the old queue focus after clearing map selection")
+    instance._open_kingdom()
+    instance._center_from_kingdom(game.factions[2].capital.tile)
+    instance.queue_wait_button.pressed.emit()
+    check(game.actions.focus == army_id and game.actions.status(game, 1).entries.has(army_id),
+        "Wait does not skip the old hero while viewing an unrelated location")
+    instance._on_tile_pressed(home)
+    instance.queue_wait_button.pressed.emit()
+    check(game.actions.focus == home and instance.map_focus_tile == home and game.player == 1
+        and game.factions[1].gold == gold and game.movement_left(1) == movement,
+        "Wait skips the selected hero and navigates to the next city without taking a turn action")
+    instance.queue_done_button.pressed.emit()
+    check(game.actions.focus == null and not instance.board.selected and game.player == 1,
+        "Done skips the selected city and leaves End Turn explicit when the queue is empty")
+    instance._on_tile_pressed(home)
+    check(game.actions.focus == army_id and game.actions.status(game, 1).entries.has(army_id),
+        "manual selection revisits a skipped hero")
+    game.selected_army(1).heroes[0].level_options = ["attack_bonus"]
+    instance.queue_done_button.pressed.emit()
+    check(game.actions.focus == army_id and instance.board.selected and game.player == 1,
+        "Done cannot skip a mandatory hero decision")
+    instance.queue_free()
+    await process_frame
+
+func _test_queue_end_turn_scene() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game: GameState = instance.state
+    var before := game.snapshot()
+    instance._end_turn()
+    var list: Label = instance.reward_choices.find_child("UnfinishedActions", true, false)
+    check(instance.reward_panel.visible and game.player == 1 and game.snapshot() == before
+        and list != null and list.text.contains("Hero:") and list.text.contains("City:"),
+        "End Turn lists unfinished heroes and cities without advancing")
+    instance._end_turn()
+    check(game.snapshot() == before and instance.reward_panel.visible,
+        "another End Turn input cannot bypass an open warning")
+    instance.reward_choices.find_child("EndTurnCancel", true, false).pressed.emit()
+    check(instance.board_and_controls.visible and not instance.reward_panel.visible and game.snapshot() == before,
+        "canceling the warning leaves the campaign unchanged")
+    instance._end_turn()
+    game.selected_army(1).heroes[0].level_options = ["attack_bonus"]
+    instance.reward_choices.find_child("EndTurnConfirm", true, false).pressed.emit()
+    check(game.player == 1 and not instance.handoff.visible and instance.board.selected
+        and game.actions.status(game, 1).blocked == "level",
+        "confirmation rechecks and focuses a newly required decision")
+    game.selected_army(1).heroes[0].level_options.clear()
+    instance._end_turn()
+    instance.reward_choices.find_child("EndTurnConfirm", true, false).pressed.emit()
+    check(game.player == 2 and instance.handoff.visible and not instance.board.is_visible_in_tree(),
+        "confirmed End Turn advances once to a private handoff")
+    instance.queue_free()
+    await process_frame
+
+    instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    game = instance.state
+    game.selected_army(1).heroes[0].level_options = ["attack_bonus"]
+    instance._end_turn()
+    check(game.player == 1 and not instance.reward_panel.visible and instance.board.selected,
+        "an existing mandatory decision blocks End Turn and focuses its hero")
+    game.selected_army(1).heroes[0].level_options.clear()
+    game.actions.navigate(game, 1, "refresh")
+    game.actions.navigate(game, 1, "done")
+    game.actions.navigate(game, 1, "done")
+    instance._end_turn()
+    check(game.player == 2 and instance.handoff.visible and not instance.reward_panel.visible,
+        "an empty queue ends the turn without a warning")
+    instance.queue_free()
+    await process_frame
+
+func _test_end_turn_warning_layout() -> void:
+    var previous_size := root.size
+    for viewport_size: Vector2i in [Vector2i(844, 390), Vector2i(761, 365), Vector2i(390, 844), Vector2i(390, 763)]:
+        root.size = viewport_size
+        var instance = _new_main_scene()
+        _mount_campaign_fixture(instance)
+        await process_frame
+        instance._end_turn()
+        await process_frame
+        await process_frame
+        var viewport: Rect2 = instance.get_viewport_rect()
+        var cancel: Button = instance.reward_choices.find_child("EndTurnCancel", true, false)
+        var confirm: Button = instance.reward_choices.find_child("EndTurnConfirm", true, false)
+        var list: Label = instance.reward_choices.find_child("UnfinishedActions", true, false)
+        var scroll: Control = list.get_parent()
+        var fits := viewport.encloses(cancel.get_global_rect()) and viewport.encloses(confirm.get_global_rect()) \
+            and viewport.encloses(scroll.get_global_rect())
+        for button: Button in [cancel, confirm]:
+            var rendered: Vector2 = button.size * Vector2(viewport_size) / viewport.size
+            fits = fits and rendered.x >= 43.5 and rendered.y >= 43.5
+        check(fits, "End Turn warning controls and scroll area fit with 44px targets at %s" % viewport_size)
+        instance.free()
+    root.size = previous_size
+
+func _test_queue_navigation_scene() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game: GameState = instance.state
+    var home: Vector2i = game.selected_army(1).tile
+    var other := home + Vector2i.RIGHT
+    check(game.add_scenario_army(1, Scenario.create_warlord_army(3, other, {"spearmen": 1})),
+        "queue navigation fixture has another army")
+    var other_id: int = game.army_id_at(1, other)
+    instance._on_tile_pressed(home)
+    var before := game.snapshot()
+    instance.next_hero_button.pressed.emit()
+    check(instance.board.selected and game.selected_army(1).tile == other
+        and instance.board.focus_tile == other and game.actions.focus == other_id,
+        "Next Hero uses the queue and explicitly centers the next army")
+    check(game.player == 1 and game.factions[1].gold == before.factions[1].gold,
+        "navigation does not spend gold or end the turn")
+    instance.next_city_button.pressed.emit()
+    check(game.actions.focus == home and instance.map_focus_tile == home
+        and instance.board.focus_tile == home and not instance.board.selected,
+        "Next City centers the queue's owned settlement")
+    instance._on_tile_pressed(other)
+    check(game.actions.focus == other_id and instance.board.selected,
+        "manual army selection updates queue focus")
+    var annex: Dictionary = game.factions[2].capital
+    annex.owner = 1
+    game._update_scouting(1)
+    instance.next_city_button.pressed.emit()
+    instance.next_city_button.pressed.emit()
+    check(instance.map_focus_tile == annex.tile and instance.troop_button.text.contains(annex.get("name", "Capital")),
+        "Next City selects an unvisited owned settlement for management")
+    instance.troop_button.pressed.emit()
+    check(instance.kingdom_overview.visible and instance.kingdom_overview.targets.get_selected_metadata().tile == annex.tile,
+        "Manage opens the navigated city rather than the previously selected army's city")
+    instance._close_kingdom()
+    instance._on_tile_pressed(home)
+    game.factions[1].armies[other_id].heroes[0].level_options = ["attack_bonus"]
+    instance.next_city_button.pressed.emit()
+    check(game.actions.focus == other_id and instance.board.focus_tile == other and instance.board.selected,
+        "an off-screen mandatory decision redirects navigation to the required hero")
+    instance.queue_free()
+    await process_frame
+
+func _test_selected_hero_camera() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game: GameState = instance.state
+    var start: Vector2i = game.selected_army(1).tile
+    instance._on_tile_pressed(start)
+    var board = instance.board
+    var midpoint: Vector2 = board.size / 2.0
+    board._adjust_camera(midpoint, midpoint + Vector2(30, 10), 1.5)
+    var center: Vector2 = board._view_center
+    var zoom: float = board._zoom
+    instance._step_direction(Vector2i.RIGHT)
+    var destination: Vector2i = game.selected_army(1).tile
+    check(destination != start and board.selected and board.camera_is_adjusted
+        and board._view_center == center and board._zoom == zoom,
+        "ordinary movement keeps a manually panned and zoomed camera and the hero selected")
+    instance._on_tile_pressed(destination)
+    check(board.selected and board._view_center == center and board._zoom == zoom,
+        "tapping the selected hero again retains selection, camera and zoom")
+    var current_id: int = game.army_id_at(1, destination)
+    instance._open_kingdom()
+    instance._select_from_kingdom(current_id)
+    check(board.selected and board.focus_tile == destination and not board.camera_is_adjusted and board._zoom == 1.0,
+        "explicitly selecting the same hero from Kingdom recenters the camera")
+    var other := destination + Vector2i.RIGHT
+    check(game.add_scenario_army(1, Scenario.create_warlord_army(3, other, {"spearmen": 1})),
+        "a second hero is available for explicit camera navigation")
+    board._adjust_camera(midpoint, midpoint + Vector2(20, 0), 1.5)
+    instance._on_tile_pressed(other)
+    check(board.selected and game.selected_army(1).tile == other and board.focus_tile == other
+        and not board.camera_is_adjusted and board._zoom == 1.0,
+        "selecting a different hero explicitly recenters the camera")
+    instance._show_handoff()
+    check(not board.selected and not board.is_visible_in_tree(),
+        "private handoff clears hero selection and hides the map")
     instance.queue_free()
     await process_frame
 
@@ -1452,7 +1973,9 @@ func _test_neutral_recruitment_scene() -> void:
     check(army.troops.giant_eagles == 2 and instance.state.factions[1].gold == 80
         and panel.to_army.disabled, "Max buys the shared stock and disables further recruitment")
     panel.finished.emit()
-    check(instance.board_and_controls.visible and not panel.visible, "exiting neutral recruitment returns to the map")
+    check(instance.board_and_controls.visible and not panel.visible and instance.board.selected
+        and instance.state.selected_army(1) == army,
+        "exiting neutral recruitment returns to the map with the same army selected")
     instance.state.reset(1, GameState.SMALL)
     var forest: Vector2i = instance.state.map_size - Vector2i.ONE - Vector2i(8, 14)
     instance.state.locations[forest].guarded = false
@@ -1541,7 +2064,8 @@ func _test_neutral_offer_scene() -> void:
     instance.join_button.pressed.emit()
     check(not instance.join_button.visible and not instance.attack_button.visible
         and not instance.battle_report.visible and army.tile == tile
-        and instance.state.factions[1].gold == 235, "accepting the offer from the map recruits without opening combat")
+        and instance.state.factions[1].gold == 235 and instance.board.selected,
+        "accepting the offer recruits without combat and keeps the hero selected")
     instance.queue_free()
     await process_frame
 
@@ -1562,9 +2086,11 @@ func _test_excavation_scene() -> void:
         and instance.move_hint.text == "Excavation underway.",
         "starting the dig returns to the map and marks the army as spent")
     instance._end_turn()
+    _confirm_end_turn_warning(instance)
     instance._accept_handoff()
     check(not instance.move_hint.text.contains("Excavation"), "the handoff hides the other faction's dig")
     instance._end_turn()
+    _confirm_end_turn_warning(instance)
     instance._accept_handoff()
     check(instance.move_hint.text == "Crown Relic recovered. Ancient Forge uncovered.", "the dig outcome appears only on the owner's turn")
     instance._open_kingdom()
@@ -1643,6 +2169,26 @@ func _new_main_scene(introduction := false):
     instance.campaign_path = "user://test-main-%d.save" % Time.get_ticks_usec()
     instance.show_campaign_introduction = introduction
     return instance
+
+func _confirm_end_turn_warning(instance) -> void:
+    var confirm: Button = instance.reward_choices.find_child("EndTurnConfirm", true, false)
+    if instance.reward_panel.visible and confirm != null:
+        confirm.pressed.emit()
+
+func _resolve_level_decisions(instance) -> void:
+    var game: GameState = instance.state
+    var status: Dictionary = game.actions.status(game, game.player)
+    while status.blocked == "level" and status.required is int:
+        check(game.actions.select(game, game.player, status.required), "the required hero can be selected for a level decision")
+        var heroes: Array[Dictionary] = game.level_up_heroes(game.player)
+        if heroes.is_empty():
+            check(false, "a required level decision has an eligible hero")
+            return
+        var hero: Dictionary = heroes.front()
+        if not game.level_up_hero(game.player, hero.id, hero.level + 1, hero.level_options.front()):
+            check(false, "the required level choice resolves")
+            return
+        status = game.actions.status(game, game.player)
 
 func _test_main_scene() -> void:
     var scene = load("res://scenes/main.tscn")
@@ -1743,6 +2289,7 @@ func _test_main_scene() -> void:
         "confirming a route without enough movement keeps the preview and campaign state")
     instance.state.factions[1].gold = 1234
     end_button.pressed.emit()
+    _confirm_end_turn_warning(instance)
     check(instance.handoff.visible and not board.is_visible_in_tree()
         and not instance.first_player_option.is_visible_in_tree() and not instance.gold_label.is_visible_in_tree(),
         "handoff hides the board and faction controls before Ready")
@@ -1758,6 +2305,7 @@ func _test_main_scene() -> void:
         "Ready reveals the incoming faction's treasury after income")
     var orc_gold: int = instance.state.factions[2].gold
     end_button.pressed.emit()
+    _confirm_end_turn_warning(instance)
     var orc_income: int = instance.state.daily_income(2)
     instance.ready_button.pressed.emit()
     check(instance.player_label.text == "Player 2 · Orc" and instance.day_label.text == "Day 2",
@@ -1959,11 +2507,21 @@ func _test_formation_scene() -> void:
     var game = instance.state
     var ally_tile := Vector2i(5, 4)
     game.add_scenario_army(1, Scenario.create_warlord_army(3, ally_tile, {"spearmen": 2}))
+    instance._on_tile_pressed(game.selected_army(1).tile)
+    var board = instance.board
+    var midpoint: Vector2 = board.size / 2.0
+    board._adjust_camera(midpoint, midpoint + Vector2(20, 10), 1.5)
+    var center: Vector2 = board._view_center
+    var zoom: float = board._zoom
     instance.troop_button.pressed.emit()
     instance.troop_panel.merge_button.pressed.emit()
     _click_tile(instance.board, ally_tile)
     check(game.selected_army(1).heroes.size() == 2 and game.factions[1].armies.size() == 1,
         "merge controls move the selected army into its friendly neighbor")
+    check(board.selected and board.focus_tile == ally_tile and board._view_center == center and board._zoom == zoom,
+        "merging retains selection and the manually adjusted camera for the surviving heroes")
+    check(game.actions.focus == game.army_id_at(1, ally_tile),
+        "the action queue follows the resulting army after a merge")
     _click_tile(instance.board, ally_tile)
     instance.troop_button.pressed.emit()
     instance.troop_panel.split_button.pressed.emit()
@@ -2911,6 +3469,7 @@ func _test_save_resume_scene() -> void:
         "the map menu saves the active campaign and shows confirmation")
     first._close_reward()
     first.find_child("EndTurn", true, false).pressed.emit()
+    _confirm_end_turn_warning(first)
     first.handoff_save.pressed.emit()
     var handoff_save := CampaignSave.read(path)
     check(first.handoff.visible and first.handoff_feedback.text.contains("Campaign saved")
@@ -2982,6 +3541,7 @@ func _test_campaign_introduction() -> void:
     await process_frame
     var opening: Dictionary = instance.state.snapshot()
     instance._end_turn()
+    _confirm_end_turn_warning(instance)
     check(instance.state.snapshot() == opening and not instance.handoff.visible,
         "End Turn is ignored while the introduction is open")
     intro.begin_button.pressed.emit()
@@ -3102,6 +3662,7 @@ func _test_standard_start_scene() -> void:
         and instance.state.faction_label(1) == "Blue Human" and instance.board.is_centered(),
         "Standard starts from the chosen same-civilization human seat with a centered regional map")
     instance._end_turn()
+    _confirm_end_turn_warning(instance)
     check(instance.state.player == 4 and instance.state.is_computer_turn()
         and not instance.board.is_visible_in_tree() and not instance.ready_button.visible,
         "the selected Hard AI seat plays behind the private handoff")
@@ -3174,6 +3735,7 @@ func _test_large_start_scene() -> void:
         and instance.player_label.text.contains("Yellow Human"),
         "Large begins in the chosen fifth faction's region")
     instance._end_turn()
+    _confirm_end_turn_warning(instance)
     check(instance.state.player == 6 and instance.state.is_computer_turn()
         and not instance.board.is_visible_in_tree() and not instance.ready_button.visible,
         "the sixth Large faction takes its Hard AI turn with the map hidden")
@@ -3420,6 +3982,7 @@ func _test_computer_handoff_scene() -> void:
     check(instance.board.is_visible_in_tree() and not instance.handoff.visible,
         "Ready reveals only the human faction's map after a computer turn")
     instance._end_turn()
+    _confirm_end_turn_warning(instance)
     check(instance.state.player == 2 and instance.state.day == 2, "ending the human turn schedules the next computer turn")
     var snapshot: Dictionary = instance.state.snapshot()
     var pending := GameState.new()
@@ -3460,6 +4023,7 @@ func _test_consecutive_computer_turns() -> void:
     game._update_scouting(3)
     game.ai_difficulties = {2: GameState.AiDifficulty.EASY, 3: GameState.AiDifficulty.HARD}
     instance._end_turn()
+    _confirm_end_turn_warning(instance)
     check(game.player == 2 and not instance.board.is_visible_in_tree() and not instance.ready_button.visible
         and not instance.handoff_save.visible, "ending the human turn conceals the first computer seat")
     var saw_second_ai := false
@@ -3500,7 +4064,9 @@ func _test_level_up_scene() -> void:
     var instance = _new_main_scene()
     _mount_campaign_fixture(instance)
     await process_frame
-    var hero: Dictionary = instance.state.selected_army(1).heroes[0]
+    var army: Dictionary = instance.state.selected_army(1)
+    instance._on_tile_pressed(army.tile)
+    var hero: Dictionary = army.heroes[0]
     GameState.Heroes.add_experience(hero, 100, instance.state.match_seed)
     instance._open_troops()
     check(instance.troop_panel.level_up_button.visible, "army management exposes earned level choices")
@@ -3510,6 +4076,9 @@ func _test_level_up_scene() -> void:
     instance.reward_choices.get_child(1).pressed.emit()
     check(hero.level == 2 and instance.troop_panel.visible and not instance.reward_panel.visible
         and not instance.troop_panel.level_up_button.visible, "selecting an improvement updates the hero and returns to management")
+    instance._close_troops()
+    check(instance.board.selected and instance.state.selected_army(1) == army,
+        "level-up and closing management retain the selected army")
     instance.queue_free()
     await process_frame
 
@@ -3533,13 +4102,14 @@ func _test_field_battle_scene() -> void:
         "enemy marker offers an attack and estimate without starting the battle")
     instance.attack_confirmation.confirm_button.pressed.emit()
     check(instance.move_hint.text.begins_with("Victory")
-        and instance.state.selected_army(1).tile == Vector2i(5, 4),
-        "confirming an attack resolves the battle and moves the visible survivor")
+        and instance.state.selected_army(1).tile == Vector2i(5, 4) and instance.board.selected,
+        "confirming an attack resolves the battle and keeps the surviving hero selected")
     var playback = instance.battle_report
     check(playback.visible and not instance.board.is_visible_in_tree()
         and playback.columns[0].text.contains("Human") and playback.columns[1].text.contains("Orc"),
         "played battle opens a report with both factions")
     instance.find_child("EndTurn", true, false).pressed.emit()
+    _confirm_end_turn_warning(instance)
     check(instance.state.player == 1 and playback.speed.item_count == 4,
         "the battle report blocks handoff and offers all four playback speeds")
     playback._set_speed(0)
@@ -3558,7 +4128,10 @@ func _test_field_battle_scene() -> void:
         and not playback.columns[1].text.contains("Battle reward") and instance.state.factions[1].gold == 450,
         "playback displays the winner's gold and XP without replaying the payout")
     playback.done.pressed.emit()
+    check(instance.board.selected, "closing battle results keeps the surviving hero selected")
+    _resolve_level_decisions(instance)
     instance.find_child("EndTurn", true, false).pressed.emit()
+    _confirm_end_turn_warning(instance)
     instance.ready_button.pressed.emit()
     check(instance.movement_label.text == "No field armies" and not instance.troop_button.visible,
         "handoff allows the defeated player to continue with their capital")
@@ -3685,8 +4258,19 @@ func _test_capital_capture_scene() -> void:
         "enemy capital offers the siege action on the map")
     instance.attack_confirmation.confirm_button.pressed.emit()
     check(capital.owner == 1 and instance.move_hint.text == "Capital captured · 200 XP shared."
-        and instance.troop_button.text == "Manage Capital",
-        "capturing from the scene unlocks the garrison at the new capital")
+        and instance.troop_button.text == "Manage Capital" and instance.board.selected,
+        "capturing the capital keeps the surviving hero selected")
+    if instance.battle_report.visible:
+        instance.battle_report.finished.emit()
+    check(instance.troop_button.visible and instance.kingdom_button.visible,
+        "settlement management and kingdom navigation remain available with a selected hero")
+    instance.troop_button.pressed.emit()
+    check(instance.troop_panel.visible and instance.board.selected, "opening settlement management retains hero selection")
+    instance._close_troops()
+    instance.kingdom_button.pressed.emit()
+    check(instance.kingdom_overview.visible and instance.board.selected, "opening kingdom overview retains hero selection")
+    instance._close_kingdom()
+    check(instance.board.selected, "closing management and kingdom overview retains hero selection")
     instance.free()
 
 func _test_recruitment_and_production() -> void:
@@ -4084,7 +4668,9 @@ func _test_kingdom_world_actions() -> void:
     overview.action.pressed.emit()
     check(instance.board.focus_tile == marker_tile and game.selected_army(1).heroes.has(hero),
         "a fallen hero can be centered without changing the living army selection")
+    _resolve_level_decisions(instance)
     instance._end_turn()
+    _confirm_end_turn_warning(instance)
     check(instance.handoff.visible and not instance.board.is_centered()
         and not instance.board.is_visible_in_tree(), "handoff clears focused map coordinates and conceals the map")
     game.end_turn(2)
@@ -4278,6 +4864,43 @@ func _test_tavern_fallen_roster() -> void:
     check(resumed.recruit_hero(1, home, refreshed.candidates[0].id)
         and resumed.fallen_heroes.has(fallen.id) and resumed.factions[1].capital.pending_recruits.size() == 1,
         "eligible candidates are hireable while the original fallen hero and history remain intact")
+
+func _test_capital_selection_after_tavern() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game: GameState = instance.state
+    _advance_to_day(game, 2)
+    var home: Vector2i = game.factions[1].capital.tile
+    instance._on_tile_pressed(home)
+    check(instance.board.selected and game.managed_settlement(1).tile == home,
+        "the capital visitor is selectable before a Tavern hire")
+    instance._open_kingdom()
+    instance.kingdom_overview.tabs.current_tab = 1
+    instance.kingdom_overview.tavern.pressed.emit()
+    var gold: int = game.factions[1].gold
+    instance.tavern_panel.recruit_button.pressed.emit()
+    check(game.factions[1].gold == gold - 500, "the Tavern hire command succeeds")
+    instance.tavern_panel.done.pressed.emit()
+    instance.kingdom_overview.done.pressed.emit()
+    instance._step_direction(Vector2i.ZERO)
+    instance._on_tile_pressed(home)
+    check(instance.board.selected and game.managed_settlement(1).tile == home,
+        "the capital visitor is selectable immediately after requesting a Tavern hire")
+    var path: String = instance.campaign_path
+    check(CampaignSave.write(game, false, path) == OK, "the Tavern selection fixture saves")
+    instance._resume_campaign(false)
+    instance._on_tile_pressed(home)
+    check(instance.board.selected and instance.state.managed_settlement(1).tile == home,
+        "the capital visitor is selectable after save and reload")
+    instance._clear_selection()
+    instance._open_kingdom()
+    instance.kingdom_overview.army_selected.emit(instance.state.army_id_at(1, home))
+    check(instance.board.selected and instance.board.focus_tile == home and not instance.kingdom_overview.visible,
+        "Kingdom navigation returns to the capital visitor")
+    DirAccess.remove_absolute(path)
+    instance.queue_free()
+    await process_frame
 
 func _test_tavern_scene() -> void:
     var instance = _new_main_scene()
@@ -4922,6 +5545,7 @@ func _test_tutorial_menu() -> void:
         "the battle report displays the tutorial prompt")
     instance.battle_report.done.pressed.emit()
     instance.find_child("EndTurn", true, false).pressed.emit()
+    _confirm_end_turn_warning(instance)
     check(instance.state.player == 1 and instance.state.day == 2 and not instance.handoff.visible
         and instance.move_hint.text.contains("Income"),
         "End Turn reports income and advances past the passive rival without a handoff")

@@ -1,6 +1,6 @@
 # Warlords of the Last Crown
 
-## TAD v0.6 — Consolidated Game Design Document
+## TAD v0.7 — Consolidated Game Design Document
 
 - **Status:** Working game design
 - **Short name:** WTLC
@@ -8,8 +8,8 @@
 - **Genre:** Turn-based fantasy strategy
 - **Target platforms:** iPhone, iPad, desktop
 - **Initial implementation:** Two-player local hot-seat multiplayer
-- **Supersedes:** TAD v0.5
-- **Baseline:** [TAD v0.5 on GitHub](https://github.com/yanis-kr/warlords-of-the-last-crown/blob/5e4cb6bcd59f35fa4891cf0a88896233f04d23c5/docs/TAD.md), blob `fca8d356294aa1acd4e8ffd2f46ab6f73b87c11d`.
+- **Supersedes:** TAD v0.6
+- **Baseline:** [TAD v0.6 at the transition](https://github.com/yanis-kr/warlords-of-the-last-crown/blob/003baecee88597741778b669f58e882b26c49033/docs/TAD.md).
 
 All numerical balancing parameters must be configurable. Established gameplay decisions should be preserved unless playtesting identifies significant problems.
 
@@ -25,6 +25,7 @@ All numerical balancing parameters must be configurable. Established gameplay de
 | v0.5 clarification | Recorded the owner-approved provisional bonuses for the four additional Crown Relics used across Standard and Large. |
 | v0.5 AI playtest baseline | Set initial Easy and Hard behavior and Hard resource advantages for larger campaigns. |
 | v0.6 | Consolidated mobile UX and 1995 graphical target; multi-tile settlements; neutral aggression and protected rewards; attack confirmation and scouting-based predictions; reachable terrain shading; action navigation; guided tutorial; engine/presentation agent ownership and validation. |
+| v0.7 | Mobile-first safe-area layouts, persistent selection, remote encounter inspection, improved combat and settlement presentation, immediate hero recruitment and migration, and deterministic player-driven regression. Unchanged v0.6 rules carry forward. |
 
 ---
 
@@ -93,7 +94,7 @@ A faction without settlements but with surviving heroes can continue exploring, 
 
 A faction without heroes but with controlled settlements can construct Taverns and recruit replacement heroes.
 
-Pending recruitment at a captured settlement is canceled.
+Legacy pending recruitment at a captured settlement is canceled under its original rules (§9.6).
 
 Fallen heroes do not prevent faction elimination.
 
@@ -192,7 +193,7 @@ records the separate AI acceptance.
 
 Start Tutorial opens a separate player-driven practice scenario with a developed starting capital and a level-10
 Warlord. Its controls and pacing are tracked in [tutorial playtest #127](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/127).
-Section 38 specifies the separate Continue-only Guided Tutorial for later delivery.
+Section 38 specifies the separate Continue-only Guided Tutorial.
 
 ## 4.2 Small map
 
@@ -725,9 +726,9 @@ Proposed candidate rules:
 
 The faction can initiate a maximum of one recruitment per day.
 
-Recruitment completes at the beginning of the following faction turn.
+On a valid recruitment command, charge the price and create the hero immediately at the selected settlement, atomically removing the candidate and consuming the daily recruitment allowance. The hero is immediately available for inspection and troop management. Full movement on recruitment is the working baseline, subject to seeded campaign balance simulations; no balance change is made without a recorded decision.
 
-New heroes receive full movement when recruitment completes.
+The selected settlement, including the capital, remains selectable immediately after recruitment. Investigate the reported capital-selection failure independently of the recruitment timing change.
 
 Newly recruited heroes start at level 1 without troops or artifacts.
 
@@ -758,9 +759,7 @@ Fallen heroes do not count toward active hero limits.
 
 Recruitment is not allowed when no legal hero position is available at the destination settlement.
 
-If the recruitment settlement is captured before completion, cancel recruitment without refund and release the pending hero slot.
-
-The replacement price and cancellation policy remain provisional.
+For saves created under v0.6, preserve existing pending recruits and their originally scheduled completion and capture-cancellation rules; do not charge twice or complete them early. Migrate idempotently, retaining daily limits, caps, placement validation, candidate identity and deterministic state. Invalid placement or duplicate requests must not charge, consume a candidate or create duplicates.
 
 ## 9.7 Maximum active heroes
 
@@ -1059,6 +1058,10 @@ Display:
 
 Support cinematic, normal, fast and instant combat playback.
 
+Offer the four modes in the attack confirmation and remember the player's preference. They render one immutable authoritative resolved outcome and event stream, without changing gameplay, consuming additional campaign randomness or rerolling combat. Cinematic playback animates the existing automatic resolver; it is not tactical combat.
+
+Results use nearly the full safe screen and show outcome, captured settlement if any, casualties and survivors on both sides, gold, experience, hero survival and progression. An expandable detailed log presents actual recorded rounds, damage, applied attack/defense modifiers, luck, troop losses and relevant hero bonuses. If an older saved report lacks a field, label it unavailable instead of fabricating it. Bound event storage and virtualize long logs as necessary on mobile.
+
 Provide the scouting-dependent pre-combat assessment and confirmation defined in section 12.6.
 
 Random combat outcomes must remain deterministic across save and reload.
@@ -1068,6 +1071,8 @@ Random combat outcomes must remain deterministic across save and reload.
 Selecting another faction's hostile army, a hostile neutral army, a guardian or an enemy settlement while a valid attacking army is selected opens a confirmation dialog. If no attacker is selected, show inspection and allow the player to select an eligible attacker before confirming. Friendly armies and nonhostile neutral recruitment offers use their existing interaction rules.
 
 For an adjacent hostile army, mark its direction control with a battle icon. Pressing that direction opens confirmation for that specific target; it does not immediately move or attack. If several hostile armies are adjacent, each applicable direction identifies its own target. With an army selected, tapping a known distant enemy army opens confirmation for that target; confirming orders a legal approach and engagement subject to the movement, encounter and revalidation rules below.
+
+Visible distant hostile armies and neutral recruitment offers can be inspected without approaching. Show only information permitted by the active faction's knowledge and scouting, including available troop information, offer price and intentions, route and known risks. Outside scouting range use the no-scouting disclosure level. Inspection does not spend movement or gold; a separate confirmation authorizes an approach, and offers are revalidated before recruitment. Do not expose hidden information through route errors, forecasts or logs.
 
 An accepted distant order can span ordinary turns and must survive saving and resuming. It never ends a turn automatically. Pause for renewed consent when the named target, allowed forecast, attacker or route materially changes, and require separate consent for other known encounters.
 
@@ -1616,7 +1621,7 @@ If both armies are destroyed, settlement ownership does not change.
 | Original civilization | Preserved |
 | Completed buildings | Preserved |
 | Ongoing construction | Canceled |
-| Pending hero recruitment | Canceled |
+| Legacy pending hero recruitment | Canceled under its original rules |
 | Recruitment reserves | Reset to zero |
 | Production countdowns | Preserved and paused during occupation |
 | Defeated garrison | Removed |
@@ -2268,7 +2273,7 @@ Proposed lightweight indicators:
 
 - New troops available.
 - Building construction completed.
-- Hero recruitment completed.
+- Hero recruited immediately or a legacy pending recruitment completed.
 - Settlement undefended.
 - Pending hero level-up.
 
@@ -2304,7 +2309,7 @@ Clearly distinguish:
 
 3. Visiting hero armies.
 
-Players should be able to manage recruitment and transfers from a compact interface.
+Players should be able to manage recruitment and transfers in a responsive interface that fills the available safe screen on phones.
 
 ## 26.1 Defense warning
 
@@ -2360,7 +2365,7 @@ At the beginning of each faction turn:
 
 4. Complete eligible building construction.
 
-5. Complete pending hero recruitment.
+5. Complete eligible legacy pending hero recruitment under its original rules.
 
 6. Calculate recurring faction income.
 
@@ -2422,7 +2427,9 @@ Check Victory of Steel and mutual elimination after completed actions and releva
 
 Maintain a deterministic per-faction-turn action queue. Present active mobile armies with remaining useful actions first, then owned settlements with meaningful available actions (affordable legal construction, recruitment, pending decisions or other actionable notifications). A city with no useful legal action is skipped. An army inside a settlement remains selectable through its visiting state.
 
-When a hero/army exhausts movement and has no pending action, or the player explicitly chooses Done/Wait, advance to the next eligible army. After armies, advance to actionable cities. Pending mandatory decisions, encounter playback, level-up choices and reward selection must resolve before automatic advancement. A player may manually select any owned entity, revisit skipped entities or disable automatic camera advancement. Recompute eligibility after actions; do not duplicate queue entries or automatically spend gold, move armies or build structures.
+Keep the surviving selected hero or army selected when movement is exhausted and after ordinary movement, recruitment, combat, capture, rewards, artifact management, level-up and closing dialogs. Preserve camera position and zoom unless the player navigates or the target becomes invalid. Advance on explicit Next Hero or Done/Wait; End Turn remains explicit. Any optional automatic-advancement setting must be opt-in and preserve mandatory decisions. Recompute eligibility without silently changing selection, spending gold, moving armies or constructing buildings. Rebind stable selection identities after state replacement; handle death, ownership changes and merges gracefully, and clear or replace selection at private handoff so another player's information cannot leak.
+
+Players may manually select owned entities and revisit skipped entities; never duplicate queue entries. Resolve mandatory decisions, encounter playback, level-up choices and reward selection before advancing.
 
 After the queue is exhausted, present End Turn. End Turn is an explicit faction action, with a concise warning for unfinished meaningful actions and an option to proceed. Never automatically end a faction turn merely because the queue is empty. Existing income, construction, production and victory processing are unchanged.
 
@@ -2897,6 +2904,7 @@ Verify:
 Verify:
 
 - Hero limits cannot be exceeded.
+- Immediate recruitment charges and creates exactly once, respects daily limits, placement and caps, and exposes the new hero immediately; legacy pending saves migrate idempotently under their original timing. Compare the full-movement baseline with seeded campaign simulations.
 - An army cannot contain more than three heroes.
 - Mobile player armies always contain heroes.
 - Identical class abilities do not stack.
@@ -2919,7 +2927,7 @@ Verify:
 - Production countdowns pause during occupation.
 - Capture does not create an initial production batch.
 - Repeated capture does not generate additional income.
-- Pending construction and hero recruitment are resolved correctly.
+- Pending construction and legacy pending hero recruitment are resolved correctly.
 
 ## 33.6 Economy
 
@@ -2944,7 +2952,7 @@ Verify:
 - Tavern candidates cannot be rerolled.
 - Level-up choices cannot be rerolled.
 - Occupation state survives save and reload.
-- Pending construction and recruitment complete exactly once.
+- Pending construction and legacy pending recruitment complete exactly once; new immediate recruitment and its daily limit survive save/reload without duplication.
 - The uncovered Ancient Forge, its tile, relic ownership and the campaign outcome survive save and reload.
 
 ## 33.8 Campaign setup and Crown victory
@@ -3014,7 +3022,9 @@ AI uses the shared gameplay actions and rules. Standard and Large difficulty set
 
 The current implementation uses Godot and GDScript; preserve the established repository delivery pipeline. Do not introduce a new engine or paid service without owner approval.
 
-## 34.1 Forward TAD v0.6 roadmap
+## 34.1 Historical TAD v0.6 roadmap
+
+The following captures the previous baseline and does not override v0.7 priorities in Epic D #287. Outstanding compatible requirements remain tracked.
 
 - P0. Movement correctness, multi-tile occupancy, continuous map, reachable shading, touch controls, and original
   terrain and castle artwork.
@@ -3179,7 +3189,7 @@ These are working defaults, not immutable gameplay requirements.
 
 The original Extra Small fixture remains a complete playable campaign with two human-controlled factions. Its engineering acceptance uses automated checks and the [Extra Small POC plan](extra-small-poc.md). Human sessions, subjective approval, physical-device testing and human balance calibration are optional, non-blocking follow-ups in [Product Acceptance #227](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/227). Never represent emulation as physical testing.
 
-The consolidated TAD v0.6 is the single game-design source of truth. The frozen engineering baseline will be delivered through [graphics and player experience #225](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/225) and [engine and rules #226](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/226). Automated tests, reviewed merged PRs, satisfied interfaces, resolved release blockers, recorded evidence and applicable deployment complete the engineering epics; future enhancements are separate unless correcting a baseline defect. Online multiplayer remains deferred in #149.
+This consolidated TAD v0.7 is the single game-design source of truth. Unfinished v0.6 work in [graphics and player experience #225](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/225) carries forward where consistent with v0.7; completed engine work in #226 and ongoing engine hardening #279 remain preserved. Automated tests, reviewed merged PRs, satisfied interfaces, resolved release blockers, recorded evidence and applicable deployment complete engineering work. Online multiplayer remains deferred in #149.
 
 Use this fixture to validate the following parts of the game loop:
 
@@ -3242,4 +3252,22 @@ Agent 2 defines the scenario, action sequence, stable command identifiers, expec
 
 The complete scripted tutorial must pass headlessly without graphical dependencies, validating expected state transitions and demonstrations of both victory conditions with legal deterministic branches or resets where necessary. Graphical tests execute the same scenario and sequence and verify camera behavior, pointer animation, displayed results, and that each highlighted control exists and triggers the expected command. Record mobile visual evidence and validate readability and touch behavior. A first-time player should be able to finish the tutorial and begin playing independently in approximately ten minutes without a manual.
 
-**End of TAD v0.6**
+## 38.5 Player-driven Practice Campaign
+
+Keep the predefined beginner Practice Campaign distinct from the Continue-driven Guided Tutorial. Players make their own decisions in Practice; both modes use real commands, deterministic scenarios and the ordinary rules and interfaces. Tutorial state must not affect ordinary campaign saves.
+
+# 39. Mobile player experience and settlement management
+
+Use shared responsive components and safe-area geometry in portrait and landscape. Legend, settlement, kingdom, hero and cinematic combat screens fill the available phone safe area; results use nearly all of it. Attack confirmation keeps essential known information and actions visible without scrolling at supported minimum viewports; secondary details may expand or scroll. Simple confirmations may be smaller. Keep primary actions visible and target approximately 44 CSS points, adapting to available space and accessibility needs.
+
+Settlement management visually separates garrison, the visiting shared army, unpurchased reserves, construction and Tavern. Graphical troop slots show portraits and quantities. Support drag-and-drop and an accessible select-source/tap-destination equivalent, including partial quantities. Show leadership, garrison capacity, prices and reasons for invalid moves. Transfers are atomic, legal, conserve troops and never reset movement; disbanding is a separate explicitly confirmed command. Up to three hero tabs display portraits, attributes, artifacts and bonuses while referencing the one actual shared army, never duplicated inventories.
+
+Use original illustrated building cards to distinguish constructed, available, in-progress and locked buildings. Show purpose, cost, duration, production, economic effects and prerequisites. A city panorama is a later enhancement, not a dependency for functional management. Investigate the reported Orc-city distortion against actual footprint, anchor, scaling, aspect and perspective; keep engine gates and footprint and fog-safe partial visibility intact. Target Heroes of Might and Magic I (1995) as the minimum artistic reference and Heroes II (1996) as aspirational, using classic games for quality and interaction only, with original or appropriately licensed assets and provenance.
+
+# 40. v0.7 validation and interface contracts
+
+Agent 1 owns presentation, mobile interaction, artwork, browser evidence and deployment. Agent 2 owns deterministic rules, recruitment, authoritative combat-event contracts, state, save migration, seeded balance and headless validation; Agent 2 has no graphical acceptance duties. Integrate already implemented persistent attack orders and knowledge-safe protected-reward queries; do not duplicate them. Exchange stable identifiers, knowledge-filtered views, validated commands and immutable event data across the boundary. Test indistinguishable visible states against varying hidden state to detect information leakage. Preserve mandatory surprise and guardian encounters.
+
+Extend existing Godot and Playwright infrastructure, rather than creating a parallel harness. A deterministic practice regression exercises Legend; Human and Orc settlements; hostile attack confirmation/cancel and distant inspection; Wolf Riders, Spearmen and Archers recruitment; selection after recruitment; Roadwatch cinematic battle, casualties and log, selection and settlement; troop transfer and construction; Kingdom Overview; and immediate Ranger Lisa recruitment and capital selection. Cover iPhone-sized WebKit portrait and landscape, iPad, Android Chromium and desktop Chromium, capture screenshots, console errors and the exact deployed commit. Resolve any fixture mismatch through legal deterministic setup, not special tutorial gameplay. Emulation is not physical testing; optional human acceptance remains non-blocking in #227.
+
+**End of TAD v0.7**

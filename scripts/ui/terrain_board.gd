@@ -23,6 +23,7 @@ enum Marker { ARMY, CAPITAL, CHEST, OBELISK }
 enum RewardMarker { ARTIFACT, IMPROVEMENT, ENCOUNTER, GUARD }
 
 const REWARD_ATLAS = preload("res://assets/map-markers/landmark-rewards.png")
+const NEUTRAL_MONSTERS = preload("res://assets/map-markers/neutral-monsters-v1.png")
 const REWARD_CELLS := [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]
 const MARKER_ATLAS = preload("res://assets/map-markers/extra-small.webp")
 const VILLAGE_SPRITE = preload("res://assets/map-markers/village.png")
@@ -69,6 +70,11 @@ func focus_region(tile := NO_FOCUS, reset := false) -> void:
     if reset or tile != focus_tile:
         camera_is_adjusted = false
         _zoom = 1.0
+    focus_tile = tile
+    queue_redraw()
+
+## Follow the same selected army without discarding the player's zoom or pan.
+func follow_region(tile: Vector2i) -> void:
     focus_tile = tile
     queue_redraw()
 
@@ -364,6 +370,8 @@ func _draw_locations(origin: Vector2, cell_size: float) -> void:
     var landmarks: Dictionary = state.scouted_landmarks(state.player)
     for tile: Vector2i in landmarks:
         var visibility: int = state.tile_visibility(state.player, tile)
+        if visibility == Visibility.UNEXPLORED:
+            continue
         var marker: Dictionary = landmarks[tile]
         var center := _tile_center(tile, origin, cell_size)
         var dimmed := visibility == Visibility.EXPLORED
@@ -379,12 +387,21 @@ func _draw_locations(origin: Vector2, cell_size: float) -> void:
             Landmark.ARTIFACT:
                 _draw_reward_marker(RewardMarker.ARTIFACT, center, cell_size, dimmed)
             _:
+                if _uses_neutral_monster(marker, visibility):
+                    var extent := Vector2.ONE * cell_size * 0.92
+                    var tint := Color("828a92") if dimmed else Color.WHITE
+                    draw_texture_rect(NEUTRAL_MONSTERS, Rect2(center - extent / 2.0, extent), false, tint)
+                    continue
                 var icon := RewardMarker.GUARD if guarded else RewardMarker.ENCOUNTER
                 _draw_reward_marker(icon, center, cell_size, dimmed)
                 continue
         if guarded:
             var badge := center + Vector2(0.24, -0.24) * cell_size
             _draw_reward_marker(RewardMarker.GUARD, badge, cell_size * 0.52, dimmed)
+
+func _uses_neutral_monster(marker: Dictionary, visibility: int) -> bool:
+    return visibility != Visibility.UNEXPLORED and marker.get("kind") == Landmark.OTHER \
+        and marker.get("hostile", false) and marker.get("reward_kind") != Landmark.RECRUITMENT
 
 func _draw_movement_boundary(origin: Vector2, cell_size: float) -> void:
     var army: Dictionary = state.selected_army(state.player)
