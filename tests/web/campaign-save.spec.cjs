@@ -450,7 +450,9 @@ test.describe('action queue in phone landscape', () => {
       await expect.poll(() => screenText(page, { x: 735, y: 308, width: 65, height: 25 })).toBeGreaterThan(45);
     };
     await exposeQueue();
-    await testInfo.attach(`queue-controls-${browserName}`, { body: await page.screenshot(), contentType: 'image/png' });
+    const controlsScreenshot = testInfo.outputPath(`queue-controls-${browserName}.png`);
+    await page.screenshot({ path: controlsScreenshot });
+    await testInfo.attach(`queue-controls-${browserName}`, { path: controlsScreenshot, contentType: 'image/png' });
     await page.touchscreen.tap(765, 274);
     await expect.poll(async () => captionDifference(await screenColumns(page, hint), heroHint)).toBeGreaterThan(100);
     const cityHint = await screenColumns(page, hint);
@@ -464,7 +466,9 @@ test.describe('action queue in phone landscape', () => {
     await page.touchscreen.tap(660, 321);
     await expect.poll(async () => captionDifference(await screenColumns(page, hint), cityHint)).toBeGreaterThan(100);
     expect(captionDifference(await screenColumns(page, player), beforeTurn)).toBeLessThan(80);
-    await testInfo.attach(`queue-completed-${browserName}`, { body: await page.screenshot(), contentType: 'image/png' });
+    const completedScreenshot = testInfo.outputPath(`queue-completed-${browserName}.png`);
+    await page.screenshot({ path: completedScreenshot });
+    await testInfo.attach(`queue-completed-${browserName}`, { path: completedScreenshot, contentType: 'image/png' });
     expect(errors).toEqual([]);
   });
 });
