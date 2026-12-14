@@ -321,3 +321,55 @@ async function verifyConfiguredHandoff(page, frame) {
     captionDifference(await screenColumns(page, faction), firstHuman)).toBeGreaterThan(80);
   await expect.poll(() => screenText(page, terrain, 80)).toBeGreaterThan(230);
 }
+
+test.describe('capital selection in phone landscape', () => {
+test.use({ hasTouch: true });
+test('capital visitor can be selected after requesting a Tavern hire in phone landscape', async ({ page, request, browserName }, testInfo) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  await request.get('/deploy');
+  await openGame(page);
+  await expect.poll(() => screenText(page, { x: 325, y: 139, width: 196, height: 22 })).toBeGreaterThan(160);
+  await page.touchscreen.tap(423, 150);
+  await passIntroduction(page, 'skip', true);
+  await expect.poll(() => screenText(page, { x: 620, y: 52, width: 212, height: 33 })).toBeGreaterThan(200);
+  await page.touchscreen.tap(729, 175);
+  await readHandoffHeading(page);
+  await page.touchscreen.tap(356, 222);
+  await expect.poll(() => screenText(page, { x: 620, y: 52, width: 212, height: 33 })).toBeGreaterThan(200);
+  await page.touchscreen.tap(729, 175);
+  await readHandoffHeading(page);
+  await page.touchscreen.tap(356, 222);
+  const kingdom = { x: 720, y: browserName === 'webkit' ? 278 : 310, width: 90, height: 28 };
+  await expect.poll(() => screenText(page, kingdom)).toBeGreaterThan(80);
+  const treasury = { x: 642, y: 91, width: 65, height: 20 };
+  const treasuryBefore = await screenColumns(page, treasury);
+  await page.touchscreen.tap(765, browserName === 'webkit' ? 292 : 325);
+  const tabs = { x: 238, y: 120, width: 250, height: 25 };
+  await expect.poll(() => screenText(page, tabs)).toBeGreaterThan(120);
+  await page.touchscreen.tap(380, 132);
+  await expect.poll(() => screenText(page, { x: 430, y: 330, width: 80, height: 28 })).toBeGreaterThan(80);
+  await page.touchscreen.tap(470, 345);
+  const hire = { x: 290, y: 238, width: 130, height: 35 };
+  await expect.poll(() => screenText(page, hire)).toBeGreaterThan(80);
+  const hireBefore = await screenColumns(page, { x: 288, y: 175, width: 245, height: 70 });
+  await page.touchscreen.tap(350, 255);
+  const confirmation = { x: 288, y: 220, width: 245, height: 25 };
+  await expect.poll(() => screenText(page, confirmation)).toBeGreaterThan(100);
+  await expect.poll(async () => captionDifference(await screenColumns(page, { x: 288, y: 175, width: 245, height: 70 }), hireBefore)).toBeGreaterThan(100);
+  await testInfo.attach(`tavern-hire-phone-${browserName}`, { body: await page.screenshot(), contentType: 'image/png' });
+  await page.touchscreen.tap(490, 265);
+  await expect.poll(() => screenText(page, tabs)).toBeGreaterThan(120);
+  await page.touchscreen.tap(558, 345);
+  await expect.poll(() => screenText(page, kingdom)).toBeGreaterThan(80);
+  await expect.poll(async () => captionDifference(await screenColumns(page, treasury), treasuryBefore)).toBeGreaterThan(15);
+  const dial = { x: 610, y: 190, width: 205, height: 140 };
+  const beforeSelection = await screenColumns(page, dial);
+  await page.touchscreen.tap(207, 110);
+  await expect.poll(() => screenText(page, dial)).toBeGreaterThan(250);
+  await expect.poll(async () => captionDifference(await screenColumns(page, dial), beforeSelection)).toBeGreaterThan(200);
+  await testInfo.attach(`capital-selected-phone-${browserName}`, { body: await page.screenshot(), contentType: 'image/png' });
+  expect(errors).toEqual([]);
+});
+});
