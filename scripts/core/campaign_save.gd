@@ -5,7 +5,8 @@ const GameState = preload("res://scripts/core/game_state.gd")
 const PATH := "user://campaign.save"
 const MAGIC := 0x574c5443
 const FOOTPRINT_VERSION := 7
-const VERSION := FOOTPRINT_VERSION
+const TARGETED_ATTACK_VERSION := 8
+const VERSION := TARGETED_ATTACK_VERSION
 const FIRST_VERSION := 1
 const HAMLET_VERSION := 2
 const SCENARIO_VERSION := 3
@@ -79,6 +80,10 @@ static func read(path := PATH) -> Dictionary:
                 return {"error": ERR_FILE_CORRUPT}
     if version < HAMLET_VERSION:
         data.campaign.hamlets = {}
+    if version < TARGETED_ATTACK_VERSION:
+        data.campaign.targeted_attacks = {}
+    elif not data.campaign.has("targeted_attacks"):
+        return {"error": ERR_FILE_CORRUPT}
     var restored := GameState.new()
     if not restored.restore_snapshot(data.campaign):
         if version < FOOTPRINT_VERSION:

@@ -96,6 +96,7 @@ var _first_player: int
 var _visible: Dictionary
 var _explored: Dictionary
 var _selected_armies: Dictionary
+var _targeted_attacks: Dictionary = {}
 var _next_army_id: int
 var _next_hero_id: int
 
@@ -108,6 +109,7 @@ func snapshot() -> Dictionary:
     for field: String in SNAPSHOT_FIELDS:
         data[field] = get(field)
     data.action_navigation = actions.snapshot()
+    data.targeted_attacks = _targeted_attacks
     return data.duplicate(true)
 
 func restore_snapshot(data: Dictionary) -> bool:
@@ -145,6 +147,9 @@ func restore_snapshot(data: Dictionary) -> bool:
         if not color is String or not FactionSetup.COLORS.has(color) or used_colors.has(color):
             return false
         used_colors[color] = true
+    var intents: Variant = data.get("targeted_attacks", {})
+    if not _valid_targeted_attacks(intents, data.factions):
+        return false
     var cells := Footprints.build(data, data.scenario_id, data.map_size)
     if cells.is_empty() or not Guardians.valid(data, cells, false) \
             or not Footprints.valid_positions(data, cells) or not Footprints.connected(data.terrain, cells):
@@ -154,6 +159,7 @@ func restore_snapshot(data: Dictionary) -> bool:
     last_interceptions = []
     var restored := data.duplicate(true)
     actions.restore(restored.get("action_navigation", {}))
+    _targeted_attacks = restored.get("targeted_attacks", {})
     for field: String in SNAPSHOT_FIELDS:
         set(field, restored[field])
     _scenario = rules
@@ -334,6 +340,7 @@ func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
     _visible = {}
     _explored = {}
     _selected_armies = {}
+    _targeted_attacks = {}
     _next_army_id = 1
     _next_hero_id = 1
     if not settings.is_empty():
@@ -562,7 +569,7 @@ func _can_contact_neutral(acting_player: int, tile: Vector2i) -> bool:
         and _can_attack_tile(acting_player, tile)
 
 # Visible targets can be inspected before approach. Recompute at contact and
-# use can_attack_* for command legality. No cached prediction enters a save.
+# Use can_attack_* for command legality. Forecasts are calculated on demand.
 func attack_prediction(acting_player: int, tile: Vector2i, preview_seed := 0) -> Dictionary:
     return _attack_prediction_at(acting_player, tile, preview_seed, tile)
 
@@ -605,8 +612,7 @@ func _observed_defense(acting_player: int, tile: Vector2i, include_offers := fal
     return {"tier": tier, "known": CombatPrediction.observe(defender, tier), "walls": walls,
         "settlement": settlement, "ground": Movement.is_ground_passable(terrain, tile)}
 
-# A hostile army can be named only at its currently observed tile. The order is
-# ephemeral. A resumed game or another day must issue a fresh preview.
+# A hostile army can be named only at its currently observed tile.
 func preview_targeted_attack(acting_player: int, tile: Vector2i, preview_seed := 0) -> Dictionary:
     var target := _targeted_identity(acting_player, tile)
     if target.is_empty():
@@ -708,6 +714,75 @@ func commit_targeted_attack(acting_player: int, tile: Vector2i, accepted: Dictio
         return {"status": "stale", "preview": current}
     if current.status not in ["ready", "approach"]:
         return {"status": current.status, "reason": current.get("reason", "")}
+    return _execute_and_store_targeted_attack(acting_player, tile, current)
+
+func targeted_attack_intent(acting_player: int) -> Dictionary:
+    if not _can_act(acting_player):
+        return {}
+    var intent: Dictionary = _targeted_attacks.get(acting_player, {})
+    return {"army": intent.army, "target": intent.target.duplicate()} if not intent.is_empty() else {}
+
+func cancel_targeted_attack(acting_player: int) -> bool:
+    return _can_act(acting_player) and _targeted_attacks.erase(acting_player)
+
+func continue_targeted_attack(acting_player: int) -> Dictionary:
+    if not _can_act(acting_player):
+        return {"status": "inactive"}
+    var intent: Dictionary = _targeted_attacks.get(acting_player, {})
+    if intent.is_empty():
+        return {"status": "no_intent"}
+    var tile: Vector2i = intent.target.tile
+    var current := preview_targeted_attack(acting_player, tile, intent.seed)
+    if intent.get("needs_confirmation", false) \
+            or current.get("target") != intent.target or current.get("army") != intent.army \
+            or current.get("force") != intent.force or current.get("prediction") != intent.prediction \
+            or selected_army(acting_player).tile != intent.start \
+            or _targeted_route_signature(current) != intent.route:
+        intent.needs_confirmation = true
+        return {"status": "reconfirm", "tile": selected_army(acting_player).get("tile", intent.start),
+            "preview": current}
+    if current.status not in ["ready", "approach"]:
+        return {"status": current.status, "reason": current.get("reason", "")}
+    return _execute_and_store_targeted_attack(acting_player, tile, current)
+
+func _execute_and_store_targeted_attack(acting_player: int, tile: Vector2i, current: Dictionary) -> Dictionary:
+    var result := _execute_targeted_attack(acting_player, tile, current)
+    _targeted_attacks.erase(acting_player)
+    if result.status in ["day_stop", "reconfirm"]:
+        _targeted_attacks[acting_player] = {"target": current.target.duplicate(), "army": current.army,
+            "force": current.force, "prediction": current.prediction.duplicate(true), "seed": current.seed,
+            "start": result.tile, "route": _targeted_route_signature(current, current.route.get("today", 0)),
+            "needs_confirmation": result.status == "reconfirm"}
+    return result
+
+# Compare the untraveled tiles and costs independently of the turn schedule.
+func _targeted_route_signature(order: Dictionary, offset := 0) -> Dictionary:
+    var route: Dictionary = order.get("route", {})
+    var steps: Array = route.get("steps", [])
+    var remaining := []
+    for index in range(offset, steps.size()):
+        remaining.append({"tile": steps[index].tile, "cost": steps[index].cost})
+    return {"steps": remaining, "approach": order.get("approach"), "strike_cost": order.get("strike_cost"),
+        "enters_zone": order.get("enters_zone")}
+
+func _valid_targeted_attacks(intents: Variant, seats: Dictionary) -> bool:
+    if not intents is Dictionary:
+        return false
+    for seat: Variant in intents:
+        var intent: Variant = intents[seat]
+        if not seat is int or not seats.has(seat) or not intent is Dictionary \
+                or not intent.get("army") is int or not intent.get("seed") is int \
+                or not intent.get("start") is Vector2i or not intent.get("route") is Dictionary \
+                or not intent.get("force") is Dictionary or not intent.get("prediction") is Dictionary \
+                or not intent.get("needs_confirmation", false) is bool:
+            return false
+        var target: Variant = intent.get("target")
+        if not target is Dictionary or not target.get("tile") is Vector2i \
+                or target.get("kind") not in ["field", "neutral"]:
+            return false
+    return true
+
+func _execute_targeted_attack(acting_player: int, tile: Vector2i, current: Dictionary) -> Dictionary:
     var route: Dictionary = current.route
     if not route.is_empty():
         var renewed := {"required": false}
@@ -727,7 +802,8 @@ func commit_targeted_attack(acting_player: int, tile: Vector2i, accepted: Dictio
         if renewed.required:
             return {"status": "reconfirm", "tile": end, "preview": preview_targeted_attack(acting_player, tile, current.seed)}
         if end != route.stops.front().tile:
-            return {"status": "blocked", "tile": end}
+            return {"status": "reconfirm", "tile": end,
+                "preview": preview_targeted_attack(acting_player, tile, current.seed)}
         if current.contact_day > day:
             return {"status": "day_stop", "tile": end}
         var contact := preview_targeted_attack(acting_player, tile, current.seed)
