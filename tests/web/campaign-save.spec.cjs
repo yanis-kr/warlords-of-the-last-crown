@@ -75,7 +75,7 @@ async function passIntroduction(page, control = 'begin', touch = false) {
 async function endTurn(page) {
   const currentPlayer = { x: 620, y: 52, width: 212, height: 33 };
   await expect.poll(() => screenText(page, currentPlayer)).toBeGreaterThan(200);
-  await page.mouse.click(729, 193);
+  await page.mouse.click(729, 175);
 }
 
 async function readHandoffHeading(page) {
@@ -129,7 +129,32 @@ test('browser-confirmed saves survive immediate reload and keep the handoff priv
 test.describe('tutorial opening in landscape', () => {
   test.use({ hasTouch: true });
 
-  test('touch controls reach the first battle prompt', async ({ page, request }) => {
+  test('menu remains usable within simulated landscape safe areas', async ({ page, request }) => {
+    await request.get('/deploy');
+    await page.goto('/game/');
+    await page.evaluate(() => {
+      const root = document.documentElement;
+      for (const [side, value] of Object.entries({ top: 4, right: 36, bottom: 21, left: 47 })) {
+        root.style.setProperty('--game-safe-' + side, value + 'px');
+      }
+    });
+    await waitForGame(page);
+    const frame = page.locator('iframe[title=Game]');
+    await expect.poll(() => frame.boundingBox()).toMatchObject({ x: 47, y: 4, width: 761, height: 365 });
+    const center = { x: 325, y: 115, width: 205, height: 95 };
+    const before = await screenColumns(page, center);
+    await page.touchscreen.tap(427, 166);
+    await expect.poll(async () => captionDifference(await screenColumns(page, center), before)).toBeGreaterThan(300);
+    await expect.poll(() => screenText(page, { x: 340, y: 130, width: 170, height: 23 })).toBeGreaterThan(120);
+    await page.touchscreen.tap(355, 304);
+    const lesson = { x: 59, y: 22, width: 400, height: 20 };
+    await expect.poll(() => screenText(page, lesson)).toBeGreaterThan(150);
+    const initialLesson = await screenColumns(page, lesson);
+    await page.touchscreen.tap(256, 214);
+    await expect.poll(async () => captionDifference(await screenColumns(page, lesson), initialLesson)).toBeGreaterThan(120);
+  });
+
+  test('touch controls reach the first battle prompt', async ({ page, request, browserName }) => {
     await request.get('/deploy');
     await openGame(page);
 
@@ -145,15 +170,37 @@ test.describe('tutorial opening in landscape', () => {
     await expect.poll(async () => captionDifference(await screenColumns(page, lesson), opening)).toBeGreaterThan(120);
 
     const approach = await screenColumns(page, lesson);
-    const movement = { x: 646, y: 163, width: 97, height: 18 };
+    const movement = { x: 625, y: 150, width: 100, height: 21 };
     const startingMovement = await screenColumns(page, movement);
     await page.touchscreen.tap(328, 218);
     await expect.poll(async () => captionDifference(await screenColumns(page, movement), startingMovement)).toBeGreaterThan(0);
     await page.touchscreen.tap(328, 218);
 
-    const attackButton = { x: 630, y: 282, width: 175, height: 28 };
+    const attackButton = { x: 630, y: 342, width: 175, height: 28 };
     await expect.poll(() => screenText(page, attackButton)).toBeGreaterThan(180);
     await expect.poll(async () => captionDifference(await screenColumns(page, lesson), approach)).toBeGreaterThan(120);
+    if (browserName === 'chromium') {
+      const player = { x: 625, y: 66, width: 180, height: 22 };
+      const bottomAction = { x: 720, y: 335, width: 95, height: 25 };
+      const playerBefore = await screenColumns(page, player);
+      const lessonBefore = await screenColumns(page, lesson);
+      const movementBefore = await screenColumns(page, movement);
+      const bottomBefore = await screenColumns(page, bottomAction);
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 740, y: 355 }] });
+      for (const y of [330, 300, 270, 240, 210]) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 740, y }] });
+        await page.waitForTimeout(60);
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await cdp.detach();
+      await expect.poll(async () => captionDifference(await screenColumns(page, bottomAction), bottomBefore)).toBeGreaterThan(80);
+      expect(captionDifference(await screenColumns(page, player), playerBefore)).toBeLessThan(80);
+      expect(captionDifference(await screenColumns(page, lesson), lessonBefore)).toBeLessThan(80);
+      expect(captionDifference(await screenColumns(page, movement), movementBefore)).toBeLessThan(80);
+      await page.touchscreen.tap(710, 302);
+      await expect.poll(async () => captionDifference(await screenColumns(page, lesson), lessonBefore)).toBeGreaterThan(120);
+    }
   });
 });
 
@@ -246,7 +293,7 @@ async function verifyConfiguredHandoff(page, frame) {
   await expect.poll(() => screenText(page, faction)).toBeGreaterThan(240);
   const firstHuman = await screenColumns(page, faction);
   await expect.poll(() => screenText(page, terrain, 80)).toBeGreaterThan(230);
-  await page.touchscreen.tap(700, 213);
+  await page.touchscreen.tap(700, 180);
   const readyButton = { x: 331, y: 210, width: 53, height: 25 };
   await expect.poll(() => screenText(page, readyButton)).toBeGreaterThan(75);
   const handoff = await readHandoffHeading(page);
