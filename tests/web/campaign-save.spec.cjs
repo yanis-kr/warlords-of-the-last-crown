@@ -75,7 +75,7 @@ async function passIntroduction(page, control = 'begin', touch = false) {
 async function endTurn(page) {
   const currentPlayer = { x: 620, y: 52, width: 212, height: 33 };
   await expect.poll(() => screenText(page, currentPlayer)).toBeGreaterThan(200);
-  await page.mouse.click(729, 193);
+  await page.mouse.click(729, 175);
 }
 
 async function readHandoffHeading(page) {
