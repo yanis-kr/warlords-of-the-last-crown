@@ -551,6 +551,20 @@ test.describe('army management in phone landscape', () => {
       await page.mouse.up();
     }
     await expect.poll(async () => captionDifference(await screenColumns(page, roster), afterTap)).toBeGreaterThan(10);
+    await page.mouse.move(700, 180);
+    await page.mouse.wheel(0, 240);
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: testInfo.outputPath(`settlement-reserves-${browserName}.png`) });
+    const stock = { x: 70, y: 112, width: 190, height: 20 };
+    const beforePurchase = await screenColumns(page, stock);
+    await page.touchscreen.tap(420, 180);
+    await expect.poll(() => screenText(page, { x: 350, y: 67, width: 145, height: 24 })).toBeGreaterThan(100);
+    await page.touchscreen.tap(420, 317);
+    await page.touchscreen.tap(690, 317);
+    await expect.poll(() => screenText(page, { x: 320, y: 67, width: 205, height: 22 })).toBeGreaterThan(100);
+    await page.mouse.move(700, 180);
+    await page.mouse.wheel(0, 640);
+    await expect.poll(async () => captionDifference(await screenColumns(page, stock), beforePurchase)).toBeGreaterThan(10);
     await page.mouse.wheel(0, -1000);
     await page.touchscreen.tap(420, 317);
     await expect.poll(() => screenText(page, { x: 620, y: 52, width: 212, height: 33 })).toBeGreaterThan(200);
