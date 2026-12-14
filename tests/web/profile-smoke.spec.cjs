@@ -140,3 +140,65 @@ test('starts an exact build without browser errors or layout overflow', async ({
     await testInfo.attach('browser-errors', { path: errorsPath, contentType: 'application/json' });
   }
 });
+
+test('Legend respects simulated phone safe insets', async ({ page, request, baseURL }, testInfo) => {
+  test.skip(!testInfo.project.name.startsWith('iphone-'), 'Phone safe-area layout check');
+  const errors = [], failures = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  page.on('requestfailed', request => failures.push(`${request.method()} ${request.url()}: ${request.failure()?.errorText}`));
+  page.on('response', response => { if (response.status() >= 400) failures.push(`HTTP ${response.status()} ${response.url()}`); });
+  try {
+  if (remote) {
+    const manifest = await request.get(new URL('version.json', baseURL).href, { headers: { 'Cache-Control': 'no-cache' } });
+    expect(manifest.ok()).toBeTruthy();
+    expect((await manifest.json()).commit).toBe(process.env.WARLORDS_EXPECTED_SHA);
+  } else {
+    expect((await request.get('http://127.0.0.1:4179/deploy')).ok()).toBeTruthy();
+  }
+  const packPromise = remote
+    ? page.waitForResponse(response => /\/index\.pck(?:\?|$)/.test(response.url()), { timeout: 60000 })
+    : null;
+  await page.goto(baseURL);
+  if (packPromise) {
+    const pack = await packPromise;
+    expect(pack.ok()).toBeTruthy();
+    expect(pack.url()).toContain(`/builds/${process.env.WARLORDS_EXPECTED_SHA}/`);
+  }
+  await page.evaluate(() => {
+    for (const [side, value] of Object.entries({ top: 12, right: 30, bottom: 16, left: 35 }))
+      document.body.style.setProperty(`--game-safe-${side}`, `${value}px`);
+  });
+  const frame = page.frameLocator('iframe[title=Game]');
+  await expect(frame.locator('#status')).toBeHidden({ timeout: 60000 });
+  const iframe = page.locator('iframe[title=Game]');
+  const size = page.viewportSize();
+  await expect.poll(() => iframe.boundingBox()).toMatchObject({
+    x: 35, y: 12, width: size.width - 65, height: size.height - 28,
+  });
+  const rect = await iframe.boundingBox();
+  const canvas = frame.locator('#canvas');
+  const asData = async () => 'data:image/png;base64,' + (await canvas.screenshot({ scale: 'css' })).toString('base64');
+  await expect.poll(async () => page.evaluate(menuInkEdges, await asData()), { timeout: 30000 }).toBeGreaterThan(20);
+  const menu = await asData();
+  await page.touchscreen.tap(rect.x + rect.width / 2,
+    rect.y + rect.height * (rect.height > rect.width ? 0.61 : 0.68));
+  await expect.poll(async () => changedPixels(page, menu, await asData()), { timeout: 15000 }).toBeGreaterThan(1500);
+  const legend = await asData();
+  const outline = await backOutline(page, legend);
+  expect(outline).not.toBeNull();
+  expect(outline.bottom - outline.top).toBeGreaterThanOrEqual(42);
+  const screenshot = testInfo.outputPath('legend-safe-insets.png');
+  await page.screenshot({ path: screenshot });
+  await testInfo.attach('legend-safe-insets', { path: screenshot, contentType: 'image/png' });
+  await page.touchscreen.tap(rect.x + rect.width / 2, rect.y + (outline.top + outline.bottom) / 2);
+  await expect.poll(async () => changedPixels(page, menu, await asData()), { timeout: 15000 }).toBeLessThan(500);
+  expect(errors).toEqual([]);
+  expect(failures).toEqual([]);
+  } finally {
+    const errorsPath = testInfo.outputPath('safe-insets-errors.json');
+    await fs.writeFile(errorsPath, JSON.stringify({ errors, failures }, null, 2));
+    await testInfo.attach('safe-insets-errors', { path: errorsPath, contentType: 'application/json' });
+    await page.screenshot({ path: testInfo.outputPath('safe-insets-final.png') }).catch(() => {});
+  }
+});
