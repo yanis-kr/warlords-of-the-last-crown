@@ -10,6 +10,7 @@ static func run(check: Callable) -> void:
     _knowledge_and_consent(check)
     _approach_and_resume(check)
     _guardians(check)
+    _required_reward(check)
 
 static func _fixture() -> Game:
     var game := Game.new(1, 42)
@@ -64,6 +65,19 @@ static func _knowledge_and_consent(check: Callable) -> void:
     before = game.snapshot()
     check.call(game.commit_targeted_attack(1, other, different).status == "stale" and game.snapshot() == before,
         "a changed disclosed prediction requires renewed consent")
+
+    var adjacent := _fixture()
+    var attacker := adjacent.selected_army(1)
+    attacker.tile = Target + Vector2i.LEFT
+    attacker.heroes[0].scouting = 2
+    adjacent._update_scouting(1)
+    var consent := adjacent.preview_targeted_attack(1, Target)
+    attacker.troops.dragons += 1
+    before = adjacent.snapshot()
+    check.call(consent.force.troops.dragons == 2
+        and adjacent.attack_prediction(1, Target) == consent.prediction
+        and adjacent.commit_targeted_attack(1, Target, consent).status == "stale"
+        and adjacent.snapshot() == before, "a changed friendly army invalidates consent even within the same forecast bands")
 
 static func _approach_and_resume(check: Callable) -> void:
     var game := _fixture()
@@ -140,3 +154,22 @@ static func _guardians(check: Callable) -> void:
     before = game.snapshot()
     check.call(landing.status == "blocked" and game.commit_targeted_attack(1, Target, landing).status == "blocked"
         and game.snapshot() == before, "attacking the named army cannot authorize a known guardian at its landing tile")
+
+static func _required_reward(check: Callable) -> void:
+    var game := _fixture()
+    var army := game.selected_army(1)
+    army.troops = {"spearmen": 20}
+    army.tile = Target + Vector2i.LEFT * 2
+    var chest := Target + Vector2i.LEFT
+    game.locations[chest] = {"name": "Treasure", "guarded": false, "chest": {"gold": 25, "experience": 10}}
+    game._update_scouting(1)
+    var order := game.preview_targeted_attack(1, Target)
+    var reached := game.commit_targeted_attack(1, Target, order)
+    var before := game.snapshot()
+    check.call(reached.status == "pending" and reached.reason == "reward" and army.tile == chest
+        and game.battle_count == 0 and not game.chest_rewards(1).is_empty()
+        and game.commit_targeted_attack(1, Target, reached.preview).status == "pending"
+        and game.snapshot() == before, "an approach stops for a mandatory chest choice before the named battle")
+    check.call(game.claim_chest(1, Game.ChestReward.GOLD)
+        and game.commit_targeted_attack(1, Target, reached.preview).status == "stale",
+        "the resolved reward needs fresh combat consent")

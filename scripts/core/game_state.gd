@@ -610,13 +610,24 @@ func preview_targeted_attack(acting_player: int, tile: Vector2i, preview_seed :=
     var plan := _movement_plan(acting_player)
     if plan == null:
         return {"status": "no_attacker"}
+    var attacker := selected_army(acting_player)
+    var force := {"heroes": attacker.heroes.duplicate(true), "troops": attacker.troops.duplicate(),
+        "troop_origins": army_origins(attacker).duplicate(true)}
     var order := {"status": "blocked", "player": acting_player, "day": day, "army": plan.army_id,
+        "force": force, "remaining": plan.remaining,
         "target": {"tile": tile, "faction": rival, "army": army_id_at(rival, tile)},
         "seed": preview_seed, "prediction": attack_prediction(acting_player, tile, preview_seed)}
-    if not known_interceptors(acting_player, tile).is_empty() or order.prediction.is_empty():
+    var decision := actions.army_decision(self, attacker)
+    if not decision.is_empty():
+        order.status = "pending"
+        order.reason = decision
+        return order
+    if not known_interceptors(acting_player, tile).is_empty():
+        order.reason = "guardian"
         return order
     var approach := _targeted_approach(plan, tile)
-    if approach.is_empty():
+    if approach.is_empty() or order.prediction.is_empty():
+        order.reason = "no_approach"
         return order
     order.merge(approach)
     var route: Dictionary = order.route
@@ -662,7 +673,7 @@ func commit_targeted_attack(acting_player: int, tile: Vector2i, accepted: Dictio
     if accepted != current:
         return {"status": "stale", "preview": current}
     if current.status not in ["ready", "approach"]:
-        return {"status": current.status}
+        return {"status": current.status, "reason": current.get("reason", "")}
     var route: Dictionary = current.route
     if not route.is_empty():
         var end := _walk_route(route)
@@ -673,8 +684,11 @@ func commit_targeted_attack(acting_player: int, tile: Vector2i, accepted: Dictio
         if current.contact_day > day:
             return {"status": "day_stop", "tile": end}
         var contact := preview_targeted_attack(acting_player, tile, current.seed)
-        if contact.get("status", "") != "ready" or contact.target != current.target \
-                or contact.prediction != current.prediction or contact.strike_cost != current.strike_cost \
+        if contact.status == "pending":
+            return {"status": "pending", "tile": end, "reason": contact.reason, "preview": contact}
+        if contact.status != "ready" or contact.target != current.target \
+                or contact.force != current.force or contact.prediction != current.prediction \
+                or contact.strike_cost != current.strike_cost \
                 or not contact.route.is_empty():
             return {"status": "reconfirm", "tile": end, "preview": contact}
     var battle := attack_army(acting_player, tile)
