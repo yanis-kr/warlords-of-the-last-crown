@@ -1249,10 +1249,14 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
 func _open_legend() -> void:
     menu_backdrop.hide()
     reward_panel.hide()
+    game_title.hide()
+    game_version.hide()
     legend_panel.open()
 
 func _close_legend() -> void:
     menu_backdrop.show()
+    game_title.show()
+    game_version.show()
     _resize_main_menu()
     legend_panel.hide()
     reward_panel.show()

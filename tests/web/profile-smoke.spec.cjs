@@ -27,6 +27,26 @@ async function menuInkEdges(dataUrl) {
   return edges;
 }
 
+async function changedPixels(page, before, after) {
+  return page.evaluate(async ([first, second]) => {
+    const images = await Promise.all([first, second].map(async src => {
+      const image = new Image(); image.src = src; await image.decode(); return image;
+    }));
+    const canvas = document.createElement('canvas'); canvas.width = 80; canvas.height = 80;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const pixels = images.map(image => {
+      ctx.drawImage(image, 0, 0, 80, 80);
+      return ctx.getImageData(0, 0, 80, 80).data;
+    });
+    let changed = 0;
+    for (let i = 0; i < pixels[0].length; i += 4) {
+      if (Math.abs(pixels[0][i] - pixels[1][i]) + Math.abs(pixels[0][i + 1] - pixels[1][i + 1])
+          + Math.abs(pixels[0][i + 2] - pixels[1][i + 2]) > 60) changed++;
+    }
+    return changed;
+  }, [before, after]);
+}
+
 test('starts an exact build without browser errors or layout overflow', async ({ page, request, baseURL }, testInfo) => {
   const errors = [];
   const failures = [];
@@ -70,6 +90,20 @@ test('starts an exact build without browser errors or layout overflow', async ({
     })).toBe(true);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
+    const canvas = frame.locator('#canvas');
+    const asData = async () => 'data:image/png;base64,' + (await canvas.screenshot()).toString('base64');
+    const menu = await asData();
+    const { width, height } = page.viewportSize();
+    const activate = async (x, y) => testInfo.project.use.hasTouch
+      ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+    await activate(width / 2, height * (height > width ? 0.61 : 0.68));
+    await expect.poll(async () => changedPixels(page, menu, await asData()), { timeout: 15000 }).toBeGreaterThan(1500);
+    const legend = await asData();
+    const legendPath = testInfo.outputPath('legend.png');
+    await page.screenshot({ path: legendPath, fullPage: true });
+    await testInfo.attach('legend', { path: legendPath, contentType: 'image/png' });
+    await activate(width / 2, height - Math.max(40, height * 0.06));
+    await expect.poll(async () => changedPixels(page, legend, await asData()), { timeout: 15000 }).toBeGreaterThan(1500);
     expect(errors).toEqual([]);
     expect(failures).toEqual([]);
   } finally {

@@ -1,0 +1,41 @@
+extends MarginContainer
+
+## A full available-area screen with a fixed heading and action row. Content in
+## the middle may scroll without moving the primary actions off screen.
+var heading: Label
+var content: ScrollContainer
+var actions: HBoxContainer
+
+func _ready() -> void:
+    size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    size_flags_vertical = Control.SIZE_EXPAND_FILL
+    var panel := PanelContainer.new()
+    add_child(panel)
+    var inset := MarginContainer.new()
+    for side: String in ["left", "top", "right", "bottom"]:
+        inset.add_theme_constant_override("margin_" + side, 12)
+    panel.add_child(inset)
+    var column := VBoxContainer.new()
+    column.add_theme_constant_override("separation", 8)
+    inset.add_child(column)
+    heading = Label.new()
+    heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    heading.add_theme_font_size_override("font_size", 24)
+    column.add_child(heading)
+    content = ScrollContainer.new()
+    content.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    content.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    column.add_child(content)
+    actions = HBoxContainer.new()
+    column.add_child(actions)
+    get_window().size_changed.connect(_resize_actions)
+
+func add_action(button: Button) -> void:
+    button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    actions.add_child(button)
+    _resize_actions()
+
+func _resize_actions() -> void:
+    var height := maxf(44.0, ceilf(44.0 * get_viewport_rect().size.y / maxf(float(get_window().size.y), 1.0)))
+    for button: Button in actions.get_children():
+        button.custom_minimum_size.y = height
