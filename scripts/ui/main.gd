@@ -1503,7 +1503,8 @@ func _open_attack_confirmation(order: Dictionary = {}) -> void:
     var target_name := tr("Army at %d, %d") % [attack_tile.x, attack_tile.y]
     if state.can_attack_settlement(state.player, attack_tile):
         target_name = state.settlement_name(state.settlement_at(attack_tile))
-    elif state.can_attack_neutral(state.player, attack_tile):
+    elif state.tile_visibility(state.player, attack_tile) == GameState.Visibility.VISIBLE \
+            and state.locations.get(attack_tile, {}).get("guarded", false):
         target_name = str(state.locations[attack_tile].get("name", tr("Neutral army"))) \
             + " (%d, %d)" % [attack_tile.x, attack_tile.y]
     board_and_controls.hide()

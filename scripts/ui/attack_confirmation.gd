@@ -45,12 +45,29 @@ func _ready() -> void:
     confirm_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     confirm_button.pressed.connect(func() -> void: hide(); confirmed.emit())
     actions.add_child(confirm_button)
+    get_window().size_changed.connect(_resize_touch_targets)
+    _resize_touch_targets()
     hide()
+
+func _resize_touch_targets() -> void:
+    var window_height := float(get_window().size.y)
+    var logical_height := get_viewport_rect().size.y
+    var height := maxf(44.0, ceilf(44.0 * logical_height / maxf(window_height, 1.0)))
+    cancel_button.custom_minimum_size.y = height
+    confirm_button.custom_minimum_size.y = height
 
 func open(attacker: Dictionary, target_name: String, prediction: Dictionary, known_rewards: Array = [],
         order_note := "", can_confirm := true, approaches := false) -> void:
     title_label.text = tr("Attack %s?") % target_name
-    var lines := PackedStringArray([tr("Your army")])
+    var lines := PackedStringArray()
+    if not prediction.is_empty():
+        lines.append(tr("Estimated victory: %s · Difficulty: %s") % [
+            _estimate_text(prediction.get("victory")), str(prediction.get("difficulty", tr("Unknown"))).capitalize()])
+    if not order_note.is_empty():
+        lines.append(order_note)
+    if not lines.is_empty():
+        lines.append("")
+    lines.append(tr("Your army"))
     for hero: Dictionary in attacker.get("heroes", []):
         lines.append("• " + str(hero.get("name", hero.get("class", tr("Hero")))))
     for troop: String in attacker.get("troops", {}):
@@ -93,9 +110,6 @@ func open(attacker: Dictionary, target_name: String, prediction: Dictionary, kno
                     hero_name = str(hero.get("name", hero_name))
                     break
             lines.append(tr("%s survival estimate: %s") % [hero_name, _estimate_text(prediction.hero_survival[hero_id])])
-    if not order_note.is_empty():
-        lines.append("")
-        lines.append(order_note)
     details.text = "\n".join(lines)
     scroll.scroll_vertical = 0
     confirm_button.disabled = not can_confirm

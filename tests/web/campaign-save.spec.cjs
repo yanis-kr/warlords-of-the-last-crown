@@ -200,7 +200,18 @@ test.describe('tutorial opening in landscape', () => {
       expect(captionDifference(await screenColumns(page, movement), movementBefore)).toBeLessThan(80);
       await page.touchscreen.tap(710, 302);
       await expect.poll(async () => captionDifference(await screenColumns(page, lesson), lessonBefore)).toBeGreaterThan(120);
+    } else {
+      await page.touchscreen.tap(710, 315);
     }
+    const dialogHeading = { x: 300, y: 106, width: 245, height: 24 };
+    await expect.poll(() => screenText(page, dialogHeading)).toBeGreaterThan(120);
+    const confirmationLesson = await screenColumns(page, lesson);
+    await page.touchscreen.tap(340, 305);
+    await expect.poll(async () => captionDifference(await screenColumns(page, lesson), confirmationLesson)).toBeGreaterThan(120);
+    await page.touchscreen.tap(710, browserName === 'chromium' ? 302 : 315);
+    await expect.poll(() => screenText(page, dialogHeading)).toBeGreaterThan(120);
+    await page.touchscreen.tap(505, 305);
+    await expect.poll(async () => captionDifference(await screenColumns(page, lesson), confirmationLesson)).toBeGreaterThan(120);
   });
 });
 

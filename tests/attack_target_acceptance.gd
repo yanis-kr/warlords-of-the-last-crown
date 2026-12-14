@@ -77,6 +77,14 @@ static func _distant_field(tree: SceneTree, check: Callable) -> void:
     instance.attack_confirmation.cancel_button.pressed.emit()
     check.call(game.snapshot() == before, "canceling a distant order leaves movement and combat unchanged")
     instance._on_tile_pressed(FieldFixture.Target)
+    game.selected_army(1).troops.dragons += 1
+    var changed: Dictionary = game.snapshot()
+    instance.attack_confirmation.confirm_button.pressed.emit()
+    check.call(game.snapshot() == changed and instance.attack_confirmation.visible,
+        "a changed attacking force refreshes the confirmation without spending movement")
+    instance.attack_confirmation.cancel_button.pressed.emit()
+    game.selected_army(1).troops.dragons -= 1
+    instance._on_tile_pressed(FieldFixture.Target)
     instance.attack_confirmation.confirm_button.pressed.emit()
     check.call(game.selected_army(1).tile != FieldFixture.Start and game.battle_count == 0
         and instance.attack_confirmation.visible,

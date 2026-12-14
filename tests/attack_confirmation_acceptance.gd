@@ -24,6 +24,11 @@ static func run(tree: SceneTree, check: Callable) -> void:
             and dialog.get_global_rect().encloses(dialog.cancel_button.get_global_rect())
             and dialog.get_global_rect().encloses(dialog.confirm_button.get_global_rect()),
             "attack confirmation and actions fit the viewport at %s" % viewport)
+        var scale := Vector2(viewport) / tree.root.get_visible_rect().size
+        var cancel_size := dialog.cancel_button.size * scale
+        var confirm_size := dialog.confirm_button.size * scale
+        check.call(cancel_size.x >= 43.5 and cancel_size.y >= 43.5 and confirm_size.x >= 43.5 and confirm_size.y >= 43.5,
+            "attack confirmation actions reach approximately 44 rendered pixels at %s" % viewport)
         var canceled := [false]
         dialog.canceled.connect(func() -> void: canceled[0] = true)
         dialog.cancel_button.pressed.emit()
