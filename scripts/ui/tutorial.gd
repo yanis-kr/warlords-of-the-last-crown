@@ -21,13 +21,15 @@ func instruction(ui) -> String:
         if state.hamlets[Map.HAMLET].owner == 1 and not siege_reviewed:
             return tr("Spearmen fell before archers, then cavalry. Human Cavalry and Wolf Riders share losses proportionally. Press Done when the battle ends.")
         return tr("Watch the battle, then review the battle results and press Done.")
+    if ui.attack_confirmation.visible:
+        return tr("Review the estimated battle, then press Attack or Cancel.")
     if state.locations.has(Map.MONSTERS):
         if not ui.board.selected:
             target = warlord.tile
             return tr("Select your level-10 Warlord and his cavalry.")
         target = Map.MONSTERS if state.can_attack_neutral(1, Map.MONSTERS) else Vector2i(8, 12)
         if ui.attack_tile == Map.MONSTERS:
-            return tr("Press Attack Neutral Army to fight the monster band.")
+            return tr("Select the monster band or its marked direction to review the attack.")
         return tr("Tap the highlighted tile to approach or attack the monster band.")
     if not ui.board.selected and state.hamlets[Map.HAMLET].owner != 1:
         target = warlord.tile
@@ -47,7 +49,7 @@ func instruction(ui) -> String:
         return tr("Tap the highlighted Orc warband to enlist its spearmen and archers.")
     if state.hamlets[Map.HAMLET].owner != 1:
         target = Map.HAMLET
-        return tr("Tap Roadwatch, then press Attack Roadwatch. Its garrison includes a Ballista.")
+        return tr("Select Roadwatch and review the attack. Its garrison includes a Ballista.")
     var ranger := _army_with_class(state, "Ranger")
     if ranger.is_empty():
         if not home.get("pending_recruits", []).is_empty():
