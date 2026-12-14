@@ -158,6 +158,7 @@ func _run_tests() -> void:
     await _test_protected_reward_confirmation_scene()
     await _test_persistent_attack_controls()
     await _test_selection_after_defeat()
+    await _test_selected_hero_camera()
     await _test_neutral_recruitment_scene()
     await _test_neutral_offer_scene()
     quit(1 if failures else 0)
@@ -1498,6 +1499,45 @@ func _test_selection_after_defeat() -> void:
     instance.continue_attack_button.pressed.emit()
     check(game.battle_count == 1 and not instance.board.selected and not game.selected_army(1).is_empty(),
         "a losing surprise interception clears selection instead of selecting a different army")
+    instance.queue_free()
+    await process_frame
+
+func _test_selected_hero_camera() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game: GameState = instance.state
+    var start: Vector2i = game.selected_army(1).tile
+    instance._on_tile_pressed(start)
+    var board = instance.board
+    var midpoint: Vector2 = board.size / 2.0
+    board._adjust_camera(midpoint, midpoint + Vector2(30, 10), 1.5)
+    var center: Vector2 = board._view_center
+    var zoom: float = board._zoom
+    instance._step_direction(Vector2i.RIGHT)
+    var destination: Vector2i = game.selected_army(1).tile
+    check(destination != start and board.selected and board.camera_is_adjusted
+        and board._view_center == center and board._zoom == zoom,
+        "ordinary movement keeps a manually panned and zoomed camera and the hero selected")
+    instance._on_tile_pressed(destination)
+    check(board.selected and board._view_center == center and board._zoom == zoom,
+        "tapping the selected hero again retains selection, camera and zoom")
+    var current_id: int = game.army_id_at(1, destination)
+    instance._open_kingdom()
+    instance._select_from_kingdom(current_id)
+    check(board.selected and board.focus_tile == destination and not board.camera_is_adjusted and board._zoom == 1.0,
+        "explicitly selecting the same hero from Kingdom recenters the camera")
+    var other := destination + Vector2i.RIGHT
+    check(game.add_scenario_army(1, Scenario.create_warlord_army(3, other, {"spearmen": 1})),
+        "a second hero is available for explicit camera navigation")
+    board._adjust_camera(midpoint, midpoint + Vector2(20, 0), 1.5)
+    instance._on_tile_pressed(other)
+    check(board.selected and game.selected_army(1).tile == other and board.focus_tile == other
+        and not board.camera_is_adjusted and board._zoom == 1.0,
+        "selecting a different hero explicitly recenters the camera")
+    instance._show_handoff()
+    check(not board.selected and not board.is_visible_in_tree(),
+        "private handoff clears hero selection and hides the map")
     instance.queue_free()
     await process_frame
 
