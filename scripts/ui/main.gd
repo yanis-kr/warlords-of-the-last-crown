@@ -130,6 +130,7 @@ var attack_confirmation: AttackConfirmation
 var confirmed_attack_forecast: Dictionary
 var confirmed_attack_army: Dictionary
 var targeted_attack_order: Dictionary
+var attacking_army_id := 0
 var pending_interceptions: Array = []
 var recruitment_panel: RecruitmentPanel
 var construction_panel: ConstructionPanel
@@ -658,7 +659,9 @@ func _close_reward(hint := "") -> void:
     _refresh(hint)
     board_and_controls.show()
 
-func _after_movement(hint: String) -> void:
+func _after_movement(hint: String, original_army_id := 0) -> void:
+    if original_army_id != 0 and not state.factions[state.player].armies.has(original_army_id):
+        _clear_selection()
     _refresh(hint)
     pending_interceptions = state.last_interceptions.duplicate()
     if not _play_interception():
@@ -1436,8 +1439,9 @@ func _on_tile_pressed(tile: Vector2i) -> void:
                 attack_tile = danger.front()
                 _refresh()
                 return
+            var original_id: int = state.army_id_at(state.player, army.tile)
             var moved: bool = state.move_hero(state.player, tile)
-            _after_movement(_movement_result(army.tile != tile, moved))
+            _after_movement(_movement_result(army.tile != tile, moved), original_id)
         elif tile == preview_destination and not board.preview.is_empty():
             _follow_preview()
         else:
@@ -1489,27 +1493,29 @@ func _step_direction(direction: Vector2i) -> void:
         else:
             _refresh()
         return
+    var original_id: int = state.army_id_at(state.player, state.selected_army(state.player).tile)
     if state.move_direction(state.player, direction):
         preview_destination = Vector2i(-1, -1)
         attack_tile = Vector2i(-1, -1)
         encounter_step = TerrainBoard.NO_FOCUS
-        _after_movement(_movement_result())
+        _after_movement(_movement_result(), original_id)
 
 func _follow_preview() -> void:
     if handoff.visible or board.preview.is_empty():
         return
     var today_stop: Vector2i = board.preview.stops.front().tile
     var start: Vector2i = state.selected_army(state.player).tile
+    var original_id: int = state.army_id_at(state.player, start)
     if today_stop == start:
         return
     var reached: Vector2i = state.follow_route(state.player, preview_destination)
     preview_destination = Vector2i(-1, -1)
-    _after_movement(_movement_result(reached != today_stop, reached != start))
+    _after_movement(_movement_result(reached != today_stop, reached != start), original_id)
 
 func _join_neutrals() -> void:
     if handoff.visible or not state.accept_neutral_offer(state.player, attack_tile):
         return
-    _clear_selection()
+    _clear_encounter_preview()
     _after_movement("Neutral troops joined your army.")
 
 func _is_adjacent_hostile(tile: Vector2i) -> bool:
@@ -1548,6 +1554,7 @@ func _open_attack_confirmation(order: Dictionary = {}) -> void:
         return
     targeted_attack_order = order.duplicate(true)
     confirmed_attack_army = state.selected_army(state.player).duplicate(true)
+    attacking_army_id = state.army_id_at(state.player, confirmed_attack_army.tile)
     confirmed_attack_forecast = order.prediction if order.has("prediction") else state.attack_prediction(state.player, attack_tile)
     var target_name := tr("Army at %d, %d") % [attack_tile.x, attack_tile.y]
     if not state.settlement_at(attack_tile).is_empty() and _visible_adjacent_hostile(attack_tile):
@@ -1633,6 +1640,7 @@ func _continue_attack_order() -> void:
     if handoff.visible or intent.is_empty() or not state.select_army(state.player, intent.army):
         return
     board.selected = true
+    attacking_army_id = intent.army
     attack_tile = intent.target.tile
     encounter_step = TerrainBoard.NO_FOCUS
     _handle_targeted_attack_result(state.continue_targeted_attack(state.player))
@@ -1646,9 +1654,9 @@ func _handle_targeted_attack_result(result: Dictionary) -> void:
         "attacked":
             _present_attack_result(result.battle)
         "day_stop":
-            _after_movement(tr("Approach paused for the day. Continue the attack on a later turn."))
+            _after_movement(tr("Approach paused for the day. Continue the attack on a later turn."), attacking_army_id)
         "intercepted":
-            _after_movement(tr("The approach was intercepted."))
+            _after_movement(tr("The approach was intercepted."), attacking_army_id)
         "reconfirm", "stale":
             var updated: Dictionary = result.get("preview", {})
             if updated.has("target"):
@@ -1672,9 +1680,9 @@ func _attack_army() -> void:
             attack_tile = danger[danger.find(attack_tile) + 1]
             _refresh()
             return
-        _clear_selection()
+        _clear_encounter_preview()
         if confirmed and not army.is_empty() and state.move_direction(state.player, destination - army.tile):
-            _after_movement(_movement_result())
+            _after_movement(_movement_result(), attacking_army_id)
         else:
             _refresh()
         return
@@ -1688,7 +1696,11 @@ func _attack_army() -> void:
     _present_attack_result(result)
 
 func _present_attack_result(result: Dictionary) -> void:
-    _clear_selection()
+    if attacking_army_id == 0 or not state.factions[state.player].armies.has(attacking_army_id) \
+            or state.selected_army(state.player) != state.factions[state.player].armies[attacking_army_id]:
+        _clear_selection()
+    else:
+        _clear_encounter_preview()
     if result.is_empty():
         _refresh("Cannot attack this army.")
         return
@@ -1714,17 +1726,20 @@ func _present_attack_result(result: Dictionary) -> void:
             result.get("neutral_name", state.faction_label(result.defender_faction)))
 
 func _clear_selection() -> void:
-    encounter_ids.clear()
-    encounter_step = TerrainBoard.NO_FOCUS
+    _clear_encounter_preview()
     map_focus_tile = TerrainBoard.NO_FOCUS
     inspecting_settlement = false
     board.selected = false
     board.reachable = {}
+    formation = Formation.NONE
+    split_troops.clear()
+
+func _clear_encounter_preview() -> void:
+    encounter_ids.clear()
+    encounter_step = TerrainBoard.NO_FOCUS
     board.preview = {}
     preview_destination = Vector2i(-1, -1)
     attack_tile = Vector2i(-1, -1)
-    formation = Formation.NONE
-    split_troops.clear()
 
 func _movement_result(blocked := false, moved := true) -> String:
     var army: Dictionary = state.selected_army(state.player)
