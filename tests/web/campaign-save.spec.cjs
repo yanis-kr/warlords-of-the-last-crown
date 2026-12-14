@@ -507,7 +507,7 @@ test.describe('recruitment in phone landscape', () => {
 
 test.describe('army management in phone landscape', () => {
   test.use({ hasTouch: true });
-  test('transfers a garrison slot and returns to the map', async ({ page, request, browserName }, testInfo) => {
+  test('taps and drags troop slots between rosters', async ({ page, request, browserName }, testInfo) => {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
@@ -526,17 +526,31 @@ test.describe('army management in phone landscape', () => {
     await expect.poll(() => screenText(page, { x: 320, y: 67, width: 205, height: 22 })).toBeGreaterThan(100);
     await page.screenshot({ path: testInfo.outputPath(`army-management-${browserName}.png`) });
     await page.mouse.move(700, 180);
-    await page.mouse.wheel(0, 570);
+    await page.mouse.wheel(0, 400);
     await page.waitForTimeout(300);
     await page.screenshot({ path: testInfo.outputPath(`settlement-slots-${browserName}.png`) });
-    await page.touchscreen.tap(70, 208);
-    await page.mouse.wheel(0, -175);
-    await page.waitForTimeout(300);
+    await page.touchscreen.tap(620, 232);
     await page.screenshot({ path: testInfo.outputPath(`settlement-destination-${browserName}.png`) });
     const roster = { x: 23, y: 118, width: 215, height: 20 };
     const beforeTransfer = await screenColumns(page, roster);
-    await page.touchscreen.tap(420, 187);
+    await page.touchscreen.tap(220, 185);
     await expect.poll(async () => captionDifference(await screenColumns(page, roster), beforeTransfer)).toBeGreaterThan(10);
+    const afterTap = await screenColumns(page, roster);
+    if (browserName === 'chromium') {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 320, y: 232, id: 1 }] });
+      for (let i = 1; i <= 20; i++) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 320 + 15 * i, y: 232 - 47 * i / 20, id: 1 }] });
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await cdp.detach();
+    } else {
+      await page.mouse.move(320, 232);
+      await page.mouse.down();
+      await page.mouse.move(620, 185, { steps: 20 });
+      await page.mouse.up();
+    }
+    await expect.poll(async () => captionDifference(await screenColumns(page, roster), afterTap)).toBeGreaterThan(10);
     await page.mouse.wheel(0, -1000);
     await page.touchscreen.tap(420, 317);
     await expect.poll(() => screenText(page, { x: 620, y: 52, width: 212, height: 33 })).toBeGreaterThan(200);

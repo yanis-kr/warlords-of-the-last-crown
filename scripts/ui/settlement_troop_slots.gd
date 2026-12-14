@@ -12,6 +12,7 @@ const CELLS := {
 }
 
 var selected_troop := ""
+var selected_description := ""
 var selected_from_army := false
 var hint: Label
 var army_slots: HFlowContainer
@@ -23,22 +24,31 @@ func _ready() -> void:
     hint = Label.new()
     hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     add_child(hint)
-    army_destination = _destination("Visiting army", true)
+    var rosters := HBoxContainer.new()
+    add_child(rosters)
+    var army_column := VBoxContainer.new()
+    army_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    rosters.add_child(army_column)
+    var garrison_column := VBoxContainer.new()
+    garrison_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    rosters.add_child(garrison_column)
+    army_destination = _destination(army_column, "Visiting army", true)
     army_slots = HFlowContainer.new()
-    add_child(army_slots)
-    garrison_destination = _destination("Garrison", false)
+    army_column.add_child(army_slots)
+    garrison_destination = _destination(garrison_column, "Garrison", false)
     garrison_slots = HFlowContainer.new()
-    add_child(garrison_slots)
+    garrison_column.add_child(garrison_slots)
     get_window().size_changed.connect(_resize_targets)
     _resize_targets()
     _update_hint()
 
-func _destination(label: String, to_army: bool) -> Button:
+func _destination(parent: Container, label: String, to_army: bool) -> Button:
     var button := Button.new()
     button.text = label
     button.custom_minimum_size.y = 44
     button.pressed.connect(_choose_destination.bind(to_army))
-    add_child(button)
+    button.set_drag_forwarding(Callable(), _can_drop.bind(to_army), _drop.bind(to_army))
+    parent.add_child(button)
     return button
 
 func show_rosters(army: Dictionary, garrison: Dictionary, army_origins: Dictionary, garrison_origins: Dictionary) -> void:
@@ -62,11 +72,15 @@ func _show_slots(container: HFlowContainer, troops: Dictionary, origins: Diction
         var single_origin: String = cohort.keys().front() if cohort.size() == 1 else ""
         var display_name := SettlementSummary.cohort_name(troop, single_origin) if not single_origin.is_empty() else troop.capitalize()
         button.text = "%s · %d (%s)" % [display_name, troops[troop], ", ".join(description)]
+        button.tooltip_text = button.text
+        button.clip_text = true
         button.custom_minimum_size = Vector2(135, 56)
+        button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         button.expand_icon = true
         button.icon = _portrait(troop, single_origin)
         button.set_meta("troop", troop)
-        button.pressed.connect(_choose_source.bind(troop, from_army))
+        button.pressed.connect(_choose_source.bind(troop, from_army, button.text))
+        button.set_drag_forwarding(_start_drag.bind(button, troop, from_army), Callable(), Callable())
         container.add_child(button)
     _resize_targets()
 
@@ -98,10 +112,27 @@ func _portrait(troop: String, origin: String) -> Texture2D:
     portrait.filter_clip = true
     return portrait
 
-func _choose_source(troop: String, from_army: bool) -> void:
+func _choose_source(troop: String, from_army: bool, description: String) -> void:
     selected_troop = troop
     selected_from_army = from_army
+    selected_description = description
     _update_hint()
+
+func _start_drag(_position: Vector2, button: Button, troop: String, from_army: bool) -> Dictionary:
+    _choose_source(troop, from_army, button.text)
+    var preview := Label.new()
+    preview.text = button.text
+    button.set_drag_preview(preview)
+    return {"kind": "settlement_troop", "troop": troop, "from_army": from_army}
+
+func _can_drop(_position: Vector2, data: Variant, to_army: bool) -> bool:
+    return data is Dictionary and data.get("kind", "") == "settlement_troop" \
+        and data.get("troop", "") == selected_troop \
+        and data.get("from_army", to_army) == selected_from_army and to_army != selected_from_army
+
+func _drop(position: Vector2, data: Variant, to_army: bool) -> void:
+    if _can_drop(position, data, to_army):
+        transfer_requested.emit(selected_troop, to_army)
 
 func _choose_destination(to_army: bool) -> void:
     if selected_troop.is_empty() or to_army == selected_from_army:
@@ -110,12 +141,13 @@ func _choose_destination(to_army: bool) -> void:
 
 func clear_selection() -> void:
     selected_troop = ""
+    selected_description = ""
     _update_hint()
 
 func _update_hint() -> void:
     if hint == null:
         return
     hint.text = tr("Select a troop, choose a quantity above, then tap the other destination.") if selected_troop.is_empty() else \
-        tr("Selected %s from %s. Tap the other destination.") % [selected_troop.capitalize(), tr("army") if selected_from_army else tr("garrison")]
+        tr("Selected %s from %s. Tap the other destination.") % [selected_description, tr("army") if selected_from_army else tr("garrison")]
     army_destination.disabled = selected_troop.is_empty() or selected_from_army
     garrison_destination.disabled = selected_troop.is_empty() or not selected_from_army

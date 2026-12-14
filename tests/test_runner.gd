@@ -2508,14 +2508,17 @@ func _test_settlement_slot_transfer_scene() -> void:
     source.pressed.emit()
     check(not slots.army_destination.disabled and slots.garrison_destination.disabled,
         "selecting a garrison troop enables the army destination")
+    var drag := {"kind": "settlement_troop", "troop": "spearmen", "from_army": false}
+    check(slots._can_drop(Vector2.ZERO, drag, true) and not slots._can_drop(Vector2.ZERO, drag, false)
+        and not slots._can_drop(Vector2.ZERO, {"kind": "other"}, true), "drag accepts only the opposite settlement destination")
     panel.quantity.value = before_garrison + 1
-    slots.army_destination.pressed.emit()
+    slots._drop(Vector2.ZERO, drag, true)
     check(army.troops.spearmen == before_army and garrison.spearmen == before_garrison
         and slots.hint.text.contains("Only 10 available"), "invalid slot transfer preserves both rosters and reports why")
     panel.quantity.value = 2
-    slots.army_destination.pressed.emit()
+    slots._drop(Vector2.ZERO, drag, true)
     check(army.troops.spearmen == before_army + 2 and garrison.spearmen == before_garrison - 2
-        and slots.selected_troop.is_empty(), "slot transfer moves the chosen quantity and clears the source")
+        and slots.selected_troop.is_empty(), "drag transfer moves the chosen quantity and clears the source")
     army.troop_origins.spearmen = {"Human": 5, "Orc": 5}
     game.factions[1].capital.garrison_origins.spearmen = {"Orc": before_garrison - 2}
     panel._refresh()
@@ -4395,6 +4398,13 @@ func _test_responsive_troop_layout() -> void:
             and viewport.encloses(done.get_global_rect()) and done.is_visible_in_tree() \
             and done.size.x * scale.x >= 43.5 and done.size.y * scale.y >= 43.5
         check(fits, "army management keeps a scrollable body and touch-sized Done at %s" % window_size)
+        var slots = panel.settlement_slots
+        var slot_bounds: Rect2 = slots.get_global_rect()
+        var rosters_fit: bool = slot_bounds.position.x >= viewport.position.x \
+            and slot_bounds.end.x <= viewport.end.x
+        for control: Control in [slots.army_destination, slots.garrison_destination, slots.army_slots.get_child(0), slots.garrison_slots.get_child(0)]:
+            rosters_fit = rosters_fit and control.size.y * scale.y >= 43.5 and control.size.x * scale.x >= 43.5
+        check(rosters_fit, "side-by-side rosters fit horizontally with touch-sized targets at %s" % window_size)
         instance.free()
     root.size = previous_size
 
