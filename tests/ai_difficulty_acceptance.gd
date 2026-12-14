@@ -161,7 +161,16 @@ static func _verify_crown_goals(check: Callable) -> void:
             "the complete carrier starts without Forge knowledge")
         check.call(ComputerOpponent._movement_destination(game, army, {}, true) == Vector2i(21, 21),
             "moving the hidden Forge does not change the first scouting destination")
-        check.call(ComputerOpponent.play_turn(game) and game.winner == 2
+        var legal_turns := ComputerOpponent.play_turn(game)
+        # The unseen Forge can lie opposite the first scouting destination.
+        # Let the carrier explore across turns, with passive rivals and no intervening orders.
+        for turn in 11:
+            if not legal_turns or game.campaign_outcome != GameState.CampaignOutcome.ONGOING:
+                break
+            for seat in [3, 4, 1]:
+                legal_turns = legal_turns and game.end_turn(seat)
+            legal_turns = legal_turns and ComputerOpponent.play_turn(game)
+        check.call(legal_turns and game.battle_count == 0 and game.winner == 2
             and game.campaign_outcome == GameState.CampaignOutcome.CROWN
             and army.tile == game.burial_tile and game.known_forge_tile(2) == army.tile,
             "the carrier scouts past a rival distraction, discovers the Forge and confirms there")
