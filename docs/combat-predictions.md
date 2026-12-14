@@ -16,3 +16,14 @@ Ranges are inclusive. Victory, defeat, mutual destruction and each friendly hero
 ## Timing
 
 Run the ordinary Godot test suite on the machine being evaluated. It prints elapsed microseconds for a 200-trial forecast at each tier. Set `PREDICTION_BUDGET_US` to a positive measured target budget to enforce that ceiling per tier. The fixture is an opening field army. Test larger sieges and record device, build and elapsed time when integrating the confirmation UI. Headless timings cannot establish physical browser responsiveness.
+
+## Confirming an attack on a field army
+
+Use `GameState.preview_targeted_attack(player, tile, preview_seed)` for a currently visible hostile field army and the selected attacker. The target includes its faction, army ID and observed tile. The forecast uses Poor disclosure when the target lies beyond the selected army's effective scouting radius, including cases where another friendly army gives the faction visibility. Existing settlement and neutral commands keep their separate interaction rules.
+
+- `ready` means the approach and strike fit this turn. `approach` means this turn can advance toward the target. Both include the approach tile, movement plan, expected contact day, strike cost and forecast. An adjacent attacker has an empty approach route.
+- `blocked`, `insufficient`, `missing` and `no_attacker` describe orders that cannot advance. A known guardian anywhere along the planned route or at the destination requires a separate decision before this order can proceed.
+- Pass the original preview to `commit_targeted_attack(player, tile, accepted)` on explicit confirmation. Cancel drops the preview. Empty confirmation returns `unconfirmed`. A changed target, route, turn or disclosed forecast returns `stale` with a fresh preview before spending movement.
+- `day_stop` returns the last legal tile when more movement is needed. The campaign save preserves the army, its remaining movement and fog. Create a new preview after resuming on another turn. The engine does not serialize or automatically continue the authorization.
+- `reconfirm` returns the contact tile and a fresh preview when the approach changes the disclosed forecast or contact legality. Refresh the dialog and wait for another confirmation. `intercepted` returns mandatory unexpected guardian reports. A newly detected known zone can stop the route before entry. The approach cannot then trigger the named fight.
+- `attacked` returns the actual battle report from the normal field attack command. Only the named army can receive this order. Prediction and planning do not advance combat RNG.

@@ -1,0 +1,142 @@
+extends RefCounted
+
+const Game = preload("res://scripts/core/game_state.gd")
+const Sites = Game.Scenario
+const Save = preload("res://scripts/core/campaign_save.gd")
+const Start := Vector2i(7, 8)
+const Target := Vector2i(14, 8)
+
+static func run(check: Callable) -> void:
+    _knowledge_and_consent(check)
+    _approach_and_resume(check)
+    _guardians(check)
+
+static func _fixture() -> Game:
+    var game := Game.new(1, 42)
+    game.locations.clear()
+    game.factions[1].scouted_landmarks.clear()
+    for tile in game.terrain:
+        game.terrain[tile] = Game.Movement.Terrain.GRASSLAND
+    for x in range(5, 21):
+        for y in range(5, 12):
+            game.terrain[Vector2i(x, y)] = Game.Movement.Terrain.MOUNTAINS
+        var road := Vector2i(x, 8)
+        game.terrain[road] = Game.Movement.Terrain.ROAD
+        game._explored[1][road] = true
+    var scout := Vector2i(17, 9)
+    game.terrain[scout] = Game.Movement.Terrain.GRASSLAND
+    game.selected_army(1).tile = Start
+    game.selected_army(1).troops = {"dragons": 2}
+    game.selected_army(1).heroes[0].scouting = 5
+    game.selected_army(2).tile = Target
+    game.selected_army(2).troops = {"spearmen": 3}
+    game.add_scenario_army(1, Sites.create_warlord_army(3, scout, {}))
+    game._update_scouting(1)
+    return game
+
+static func _knowledge_and_consent(check: Callable) -> void:
+    var game := _fixture()
+    var before := game.snapshot()
+    var distant := game.preview_targeted_attack(1, Target, 13)
+    check.call(game.tile_visibility(1, Target) == Game.Visibility.VISIBLE
+        and distant.get("prediction", {}).get("tier", -1) == Game.CombatPrediction.Tier.POOR
+        and distant.prediction.enemy == {"troops": {"unknown": [1, 20]}, "heroes": [{}]}
+        and game.snapshot() == before, "another friendly scout reveals the target but grants only Poor disclosure")
+    game.selected_army(2).troops = {"archers": 4}
+    game.selected_army(2).heroes[0].level = 7
+    check.call(game.preview_targeted_attack(1, Target, 13) == distant,
+        "hidden composition and stats in the same disclosed band cannot change an order")
+    var other := Vector2i(11, 8)
+    check.call(game.add_scenario_army(2, Sites.create_warlord_army(4, other, {"spearmen": 1})),
+        "the second named target was placed")
+    var different := game.preview_targeted_attack(1, other, 13)
+    before = game.snapshot()
+    check.call(different.get("target", {}) != distant.target and different.prediction.tier == Game.CombatPrediction.Tier.EXCELLENT
+        and game.commit_targeted_attack(1, other, distant).status == "stale"
+        and game.commit_targeted_attack(1, other, {}).status == "unconfirmed" and game.snapshot() == before,
+        "cancel and a confirmation for a different army cannot spend movement or advance RNG")
+    game.selected_army(2).tile = Target + Vector2i.RIGHT
+    game._update_scouting(1)
+    before = game.snapshot()
+    check.call(game.commit_targeted_attack(1, Target, distant).status == "stale"
+        and game.snapshot() == before, "a moved target invalidates the confirmed identity without taking a step")
+    game.factions[2].armies[different.target.army].troops = {"spearmen": 2}
+    before = game.snapshot()
+    check.call(game.commit_targeted_attack(1, other, different).status == "stale" and game.snapshot() == before,
+        "a changed disclosed prediction requires renewed consent")
+
+static func _approach_and_resume(check: Callable) -> void:
+    var game := _fixture()
+    var army := game.selected_army(1)
+    army.movement_spent = Vector2i(1, 1)
+    var before := game.snapshot()
+    var insufficient := game.preview_targeted_attack(1, Target)
+    check.call(insufficient.status == "insufficient" and game.commit_targeted_attack(1, Target, insufficient).status == "insufficient"
+        and game.snapshot() == before, "an unaffordable first step leaves the state unchanged")
+    var allowance := Game.Movement.army_allowance(army)
+    army.movement_spent = Vector2i(allowance - 4, allowance)
+    var long_route := game.preview_targeted_attack(1, Target)
+    var result := game.commit_targeted_attack(1, Target, long_route)
+    check.call(result.status == "day_stop" and game.battle_count == 0
+        and army.tile == long_route.route.stops.front().tile, "the approach stops on its scheduled turn boundary")
+    const PATH := "user://targeted-attack-acceptance.save"
+    var written := Save.write(game, true, PATH)
+    var restored := Save.read(PATH)
+    DirAccess.remove_absolute(PATH)
+    check.call(written == OK and restored.error == OK and restored.state.snapshot() == game.snapshot(),
+        "save and resume preserves the approach stopping tile and movement")
+    if restored.error != OK:
+        return
+    var copy: Game = restored.state
+    for g in [game, copy]:
+        g.end_turn(1)
+        g.end_turn(2)
+    before = game.snapshot()
+    check.call(game.commit_targeted_attack(1, Target, long_route).status == "stale" and game.snapshot() == before,
+        "an earlier day's confirmation cannot execute after handoff")
+    var next := game.preview_targeted_attack(1, Target, 13)
+    var resumed := copy.preview_targeted_attack(1, Target, 13)
+    var first := game.commit_targeted_attack(1, Target, next)
+    var second := copy.commit_targeted_attack(1, Target, resumed)
+    check.call(next == resumed and first == second and first.status == "reconfirm" and game.battle_count == 0
+        and first.preview.prediction.tier == Game.CombatPrediction.Tier.EXCELLENT,
+        "both approaches reach contact and pause when increased disclosure changes the forecast")
+    if first.status != "reconfirm":
+        return
+    first = game.commit_targeted_attack(1, Target, first.preview)
+    second = copy.commit_targeted_attack(1, Target, second.preview)
+    check.call(first.status == "attacked" and first == second and game.battle_count == 1
+        and game.snapshot() == copy.snapshot(), "confirmed contact resolves through the same deterministic battle RNG after resume")
+
+static func _guardians(check: Callable) -> void:
+    const GUARD := Vector2i(8, 7)
+    var game := _fixture()
+    game.selected_army(1).troops = {"spearmen": 26}
+    var order := game.preview_targeted_attack(1, Target)
+    game.terrain[GUARD] = Game.Movement.Terrain.GRASSLAND
+    game.locations[GUARD] = {"name": "Patrol", "guarded": true, "guardians": {"spearmen": 1}, "neutral_encounter": true}
+    game._update_scouting(1)
+    var before := game.snapshot()
+    var blocked := game.preview_targeted_attack(1, Target)
+    check.call(order.status in ["ready", "approach"] and blocked.status == "blocked"
+        and game.commit_targeted_attack(1, Target, order).status == "stale" and game.snapshot() == before,
+        "a newly known guardian blocks the approach without authorizing the unrelated encounter")
+    game.selected_army(1).heroes[0].scouting = 0
+    game.factions[1].scouted_landmarks.erase(GUARD)
+    game._explored[1].erase(GUARD)
+    game._update_scouting(1)
+    order = game.preview_targeted_attack(1, Target)
+    var intercepted := game.commit_targeted_attack(1, Target, order)
+    check.call(intercepted.status == "intercepted" and intercepted.reports.size() == 1
+        and intercepted.reports[0].guardian_tile == GUARD and game.battle_count == 1
+        and game.selected_army(2).tile == Target, "a surprise interception occurs and never chains into the named attack")
+
+    game = _fixture()
+    var landing_guard := Target + Vector2i.DOWN
+    game.terrain[landing_guard] = Game.Movement.Terrain.GRASSLAND
+    game.locations[landing_guard] = {"name": "Patrol", "guarded": true, "guardians": {"spearmen": 1}, "neutral_encounter": true}
+    game._update_scouting(1)
+    var landing := game.preview_targeted_attack(1, Target)
+    before = game.snapshot()
+    check.call(landing.status == "blocked" and game.commit_targeted_attack(1, Target, landing).status == "blocked"
+        and game.snapshot() == before, "attacking the named army cannot authorize a known guardian at its landing tile")
