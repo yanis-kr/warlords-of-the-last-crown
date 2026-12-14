@@ -290,7 +290,10 @@ static func _engage_neighbor(game: GameState, from: Vector2i) -> bool:
     var faction_id := game.player
     var difficulty := game.ai_difficulty(faction_id)
     var defensive := difficulty == AiDifficulty.EASY
-    for direction: Vector2i in Movement.DIRECTIONS:
+    var directions: Array = Movement.DIRECTIONS
+    if difficulty == AiDifficulty.HARD:
+        directions = _rival_first_directions(game, from)
+    for direction: Vector2i in directions:
         var tile := from + direction
         var estimate := game.attack_estimate(faction_id, tile)
         var acceptable := estimate == "Favorable" or (difficulty == AiDifficulty.HARD and estimate == "Even")
@@ -308,6 +311,19 @@ static func _engage_neighbor(game: GameState, from: Vector2i) -> bool:
         if estimate == "Favorable":
             return not game.attack_neutral(faction_id, tile).is_empty()
     return false
+
+static func _rival_first_directions(game: GameState, from: Vector2i) -> Array[Vector2i]:
+    var rivals: Array[Vector2i] = []
+    var others: Array[Vector2i] = []
+    for direction: Vector2i in Movement.DIRECTIONS:
+        var tile := from + direction
+        if game.can_attack_army(game.player, tile) or (game.can_attack_settlement(game.player, tile)
+                and game.settlement_at(tile).owner != 0):
+            rivals.append(direction)
+        else:
+            others.append(direction)
+    rivals.append_array(others)
+    return rivals
 
 static func _threatens_settlement(game: GameState, tile: Vector2i) -> bool:
     for settlement: Dictionary in game.owned_settlements(game.player):
