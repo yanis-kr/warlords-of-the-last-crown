@@ -2490,14 +2490,18 @@ func _test_campaign_victories() -> void:
     var ring_tile := Vector2i(15, 13)
     army.tile = sword_tile + Vector2i.LEFT
     game._update_scouting(1)
-    check(game.attack_neutral(1, sword_tile).outcome == Battle.Outcome.ATTACKER_WINS
-        and game.collect_artifact(1, 1) and game.equip_artifact(1, 1, relics.SWORD, false),
+    var sword_approach := game.preview_route(1, Vector2i(8, 9))
+    check(sword_approach.get("encounters", []) == [Vector2i(7, 9), sword_tile]
+        and game.commit_route(1, Vector2i(8, 9), sword_approach).status == "intercepted"
+        and game.move_hero(1, sword_tile) and game.collect_artifact(1, 1) and game.equip_artifact(1, 1, relics.SWORD, false),
         "the first surface relic can be held in a backpack after defeating its guards")
     army.tile = ring_tile + Vector2i.RIGHT
     army.movement_spent = Vector2i(0, 1)
     game._update_scouting(1)
-    check(game.attack_neutral(1, ring_tile).outcome == Battle.Outcome.ATTACKER_WINS
-        and game.collect_artifact(1, 3) and game.victory_progress(1).relics == 2
+    var ring_approach := game.preview_route(1, Vector2i(15, 14))
+    check(ring_approach.get("encounters", []) == [ring_tile, Vector2i(16, 14)]
+        and game.commit_route(1, Vector2i(15, 14), ring_approach).status == "intercepted"
+        and game.move_hero(1, ring_tile) and game.collect_artifact(1, 3) and game.victory_progress(1).relics == 2
         and game.victory_progress(2).relics == 0 and game.campaign_outcome == outcomes.ONGOING,
         "two surface relics held by different heroes move only their faction toward Crown victory")
     army.tile = Scenario.BURIAL_TILE
