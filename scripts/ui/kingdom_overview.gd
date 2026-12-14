@@ -106,6 +106,16 @@ func open(game_state, finished_faction := 0) -> void:
     _refresh()
     show()
 
+func open_settlement(game_state, tile: Vector2i) -> void:
+    open(game_state)
+    tabs.current_tab = Tab.SETTLEMENTS
+    _refresh()
+    for index in targets.item_count:
+        if targets.get_item_metadata(index).tile == tile:
+            targets.select(index)
+            _update_selection_details()
+            break
+
 func _button(parent: Container, label: String, callback: Callable) -> Button:
     var button := Button.new()
     button.text = label

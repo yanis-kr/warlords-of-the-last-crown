@@ -159,6 +159,8 @@ func _run_tests() -> void:
     await _test_persistent_attack_controls()
     await _test_selection_after_defeat()
     await _test_selected_hero_camera()
+    await _test_queue_navigation_scene()
+    await _test_queue_merge_decisions()
     await _test_neutral_recruitment_scene()
     await _test_neutral_offer_scene()
     quit(1 if failures else 0)
@@ -1342,9 +1344,12 @@ func _test_persistent_attack_controls() -> void:
     check(instance.continue_attack_button.visible and instance.cancel_attack_order_button.visible
         and game.battle_count == 0 and game.snapshot() == before,
         "the returning player can continue or cancel without automatic movement")
+    var ordered_id: int = game.targeted_attack_intent(1).army
+    var other_id: int = game.army_id_at(1, Vector2i(17, 9))
+    game.actions.select(game, 1, other_id)
     instance.continue_attack_button.pressed.emit()
     check(game.battle_count == 1 and instance.battle_report.visible
-        and game.targeted_attack_intent(1).is_empty(),
+        and game.targeted_attack_intent(1).is_empty() and game.actions.focus == ordered_id,
         "explicit continuation executes the unchanged named order")
     instance.queue_free()
     await process_frame
@@ -1504,6 +1509,86 @@ func _test_selection_after_defeat() -> void:
     instance.continue_attack_button.pressed.emit()
     check(game.battle_count == 1 and not instance.board.selected and not game.selected_army(1).is_empty(),
         "a losing surprise interception clears selection instead of selecting a different army")
+    instance.queue_free()
+    await process_frame
+
+func _test_queue_merge_decisions() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game: GameState = instance.state
+    var home: Vector2i = game.selected_army(1).tile
+    var ally := home + Vector2i.RIGHT
+    var required_tile := home + Vector2i(2, 0)
+    game.add_scenario_army(1, Scenario.create_warlord_army(3, ally, {"spearmen": 1}))
+    game.add_scenario_army(1, Scenario.create_warlord_army(4, required_tile, {"spearmen": 1}))
+    var required_id: int = game.army_id_at(1, required_tile)
+    instance._on_tile_pressed(home)
+    game.factions[1].armies[required_id].heroes[0].level_options = ["attack_bonus"]
+    instance.formation = instance.Formation.MERGE
+    instance._finish_formation(ally)
+    check(game.factions[1].armies.size() == 3 and game.actions.focus == required_id
+        and instance.board.focus_tile == required_tile and instance.formation == instance.Formation.NONE,
+        "a different army's mandatory choice stops a merge and focuses that army")
+    game.factions[1].armies[required_id].heroes[0].level_options.clear()
+    instance._on_tile_pressed(home)
+    game.locations[ally] = {"name": "Treasure", "guarded": false, "chest": {"gold": 10, "experience": 10}}
+    instance.formation = instance.Formation.MERGE
+    instance._finish_formation(ally)
+    check(game.factions[1].armies.size() == 3 and game.actions.focus == game.army_id_at(1, ally)
+        and game.actions.status(game, 1).required == game.army_id_at(1, ally),
+        "a reward under the destination army blocks the merge and focuses its required decision")
+    check(game.claim_chest(1, GameState.ChestReward.GOLD), "the destination army resolves its reward")
+    instance._on_tile_pressed(home)
+    instance.formation = instance.Formation.MERGE
+    instance._finish_formation(ally)
+    var merged_id: int = game.army_id_at(1, ally)
+    check(game.factions[1].armies.size() == 2 and game.actions.focus == merged_id,
+        "the merge follows the resulting army after the required reward is resolved")
+    instance.queue_free()
+    await process_frame
+
+func _test_queue_navigation_scene() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game: GameState = instance.state
+    var home: Vector2i = game.selected_army(1).tile
+    var other := home + Vector2i.RIGHT
+    check(game.add_scenario_army(1, Scenario.create_warlord_army(3, other, {"spearmen": 1})),
+        "queue navigation fixture has another army")
+    var other_id: int = game.army_id_at(1, other)
+    instance._on_tile_pressed(home)
+    var before := game.snapshot()
+    instance.next_hero_button.pressed.emit()
+    check(instance.board.selected and game.selected_army(1).tile == other
+        and instance.board.focus_tile == other and game.actions.focus == other_id,
+        "Next Hero uses the queue and explicitly centers the next army")
+    check(game.player == 1 and game.factions[1].gold == before.factions[1].gold,
+        "navigation does not spend gold or end the turn")
+    instance.next_city_button.pressed.emit()
+    check(game.actions.focus == home and instance.map_focus_tile == home
+        and instance.board.focus_tile == home and not instance.board.selected,
+        "Next City centers the queue's owned settlement")
+    instance._on_tile_pressed(other)
+    check(game.actions.focus == other_id and instance.board.selected,
+        "manual army selection updates queue focus")
+    var annex: Dictionary = game.factions[2].capital
+    annex.owner = 1
+    game._update_scouting(1)
+    instance.next_city_button.pressed.emit()
+    instance.next_city_button.pressed.emit()
+    check(instance.map_focus_tile == annex.tile and instance.troop_button.text.contains(annex.get("name", "Capital")),
+        "Next City selects an unvisited owned settlement for management")
+    instance.troop_button.pressed.emit()
+    check(instance.kingdom_overview.visible and instance.kingdom_overview.targets.get_selected_metadata().tile == annex.tile,
+        "Manage opens the navigated city rather than the previously selected army's city")
+    instance._close_kingdom()
+    instance._on_tile_pressed(home)
+    game.factions[1].armies[other_id].heroes[0].level_options = ["attack_bonus"]
+    instance.next_city_button.pressed.emit()
+    check(game.actions.focus == other_id and instance.board.focus_tile == other and instance.board.selected,
+        "an off-screen mandatory decision redirects navigation to the required hero")
     instance.queue_free()
     await process_frame
 
@@ -2295,6 +2380,8 @@ func _test_formation_scene() -> void:
         "merge controls move the selected army into its friendly neighbor")
     check(board.selected and board.focus_tile == ally_tile and board._view_center == center and board._zoom == zoom,
         "merging retains selection and the manually adjusted camera for the surviving heroes")
+    check(game.actions.focus == game.army_id_at(1, ally_tile),
+        "the action queue follows the resulting army after a merge")
     _click_tile(instance.board, ally_tile)
     instance.troop_button.pressed.emit()
     instance.troop_panel.split_button.pressed.emit()
