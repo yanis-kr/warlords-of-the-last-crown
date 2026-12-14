@@ -193,7 +193,8 @@ static func _persistent_intent(check: Callable) -> void:
             "selection":
                 changed.select_army(1, changed.factions[1].armies.keys().back())
             "route":
-                changed.terrain[stopped.tile + Vector2i.RIGHT] = Game.Movement.Terrain.GRASSLAND
+                var stop: Vector2i = order.route.path[order.route.today]
+                changed.locations[stop] = {"name": "New reward stop", "chest": true}
         var halted := changed.continue_targeted_attack(1)
         check.call(halted.status == "reconfirm" and changed.factions[1].armies[order.army].tile == stopped.tile
             and changed.battle_count == 0, "persistent intent pauses after a change to %s" % change)
