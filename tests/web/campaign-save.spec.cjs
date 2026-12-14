@@ -198,7 +198,9 @@ test.describe('tutorial opening in landscape', () => {
       expect(captionDifference(await screenColumns(page, player), playerBefore)).toBeLessThan(80);
       expect(captionDifference(await screenColumns(page, lesson), lessonBefore)).toBeLessThan(80);
       expect(captionDifference(await screenColumns(page, movement), movementBefore)).toBeLessThan(80);
-      await page.touchscreen.tap(710, 302);
+      // Management and Kingdom stay available with the selected hero, so
+      // scrolling to the bottom places the attack action higher in the panel.
+      await page.touchscreen.tap(710, 250);
       await expect.poll(async () => captionDifference(await screenColumns(page, lesson), lessonBefore)).toBeGreaterThan(120);
     } else {
       await page.touchscreen.tap(710, 315);
@@ -208,7 +210,7 @@ test.describe('tutorial opening in landscape', () => {
     const confirmationLesson = await screenColumns(page, lesson);
     await page.touchscreen.tap(340, 305);
     await expect.poll(async () => captionDifference(await screenColumns(page, lesson), confirmationLesson)).toBeGreaterThan(120);
-    await page.touchscreen.tap(710, browserName === 'chromium' ? 302 : 315);
+    await page.touchscreen.tap(710, browserName === 'chromium' ? 250 : 315);
     await expect.poll(() => screenText(page, dialogHeading)).toBeGreaterThan(120);
     await page.touchscreen.tap(505, 305);
     await expect.poll(async () => captionDifference(await screenColumns(page, lesson), confirmationLesson)).toBeGreaterThan(120);
