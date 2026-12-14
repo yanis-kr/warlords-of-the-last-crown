@@ -125,6 +125,7 @@ func _run_tests() -> void:
     await _test_tutorial_forge_scene()
     await _test_formation_scene()
     await _test_adjacent_army_transfer_scene()
+    await _test_settlement_slot_transfer_scene()
     await _test_field_battle_scene()
     await _test_capital_capture_scene()
     await _test_recruitment_scene()
@@ -2488,6 +2489,52 @@ func _test_adjacent_army_transfer_scene() -> void:
             "To Ally gives the selected troop and quantity without merging armies")
     instance.free()
     root.size = previous_size
+
+func _test_settlement_slot_transfer_scene() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    instance.troop_button.pressed.emit()
+    var panel = instance.troop_panel
+    var slots = panel.settlement_slots
+    var game = instance.state
+    var army: Dictionary = game.selected_army(1)
+    var garrison: Dictionary = game.factions[1].capital.garrison
+    var before_army: int = army.troops.spearmen
+    var before_garrison: int = garrison.spearmen
+    check(slots.visible and slots.army_destination.disabled and slots.garrison_destination.disabled,
+        "settlement roster requires a source before choosing a destination")
+    var source: Button = slots.garrison_slots.get_child(0)
+    source.pressed.emit()
+    check(not slots.army_destination.disabled and slots.garrison_destination.disabled,
+        "selecting a garrison troop enables the army destination")
+    panel.quantity.value = before_garrison + 1
+    slots.army_destination.pressed.emit()
+    check(army.troops.spearmen == before_army and garrison.spearmen == before_garrison
+        and slots.hint.text.contains("Only 10 available"), "invalid slot transfer preserves both rosters and reports why")
+    panel.quantity.value = 2
+    slots.army_destination.pressed.emit()
+    check(army.troops.spearmen == before_army + 2 and garrison.spearmen == before_garrison - 2
+        and slots.selected_troop.is_empty(), "slot transfer moves the chosen quantity and clears the source")
+    army.troop_origins.spearmen = {"Human": 5, "Orc": 5}
+    game.factions[1].capital.garrison_origins.spearmen = {"Orc": before_garrison - 2}
+    panel._refresh()
+    var mixed: Button
+    for button: Button in slots.army_slots.get_children():
+        if button.get_meta("troop") == "spearmen":
+            mixed = button
+    var orc: Button = slots.garrison_slots.get_child(0)
+    var orc_portrait: AtlasTexture = orc.icon
+    check(mixed != null and mixed.icon == null and mixed.text.contains("Human 5") and mixed.text.contains("Orc 5")
+        and orc.text.contains("Orc Spearmen") and orc_portrait.region.position == orc_portrait.atlas.get_size() / Vector2(4, 3),
+        "mixed troops show their cohorts without a misleading portrait and Orc troops use Orc artwork in a Human capital")
+    mixed.pressed.emit()
+    panel.quantity.value = 1
+    slots.garrison_destination.pressed.emit()
+    check(game.army_origins(army).spearmen == {"Human": 4, "Orc": 5}
+        and game.garrison_origins(game.factions[1].capital).spearmen == {"Human": 1, "Orc": 8},
+        "slot transfer preserves engine-apportioned mixed origin counts")
+    instance.free()
 
 func _test_garrison_relay() -> void:
     var game = GameState.new()

@@ -15,6 +15,7 @@ const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const ResponsiveShell = preload("res://scripts/ui/responsive_shell.gd")
+const SettlementTroopSlots = preload("res://scripts/ui/settlement_troop_slots.gd")
 
 var state
 var summary: Label
@@ -37,6 +38,7 @@ var tavern_button: Button
 var artifacts_button: Button
 var level_up_button: Button
 var shell: ResponsiveShell
+var settlement_slots: SettlementTroopSlots
 
 func _ready() -> void:
     shell = ResponsiveShell.new()
@@ -89,6 +91,9 @@ func _ready() -> void:
     to_ally = _add_button(actions, "ToAlly", tr("To Ally"), _transfer_to_ally)
     disband_button = _add_button(actions, "Disband", "Disband…", _request_disband)
     box.move_child(heading, actions.get_index() + 1)
+    settlement_slots = SettlementTroopSlots.new()
+    settlement_slots.transfer_requested.connect(_transfer_slot)
+    box.add_child(settlement_slots)
     feedback = Label.new()
     feedback.text = " "
     box.add_child(feedback)
@@ -115,6 +120,7 @@ func _ready() -> void:
 func open(game_state) -> void:
     state = game_state
     pending_disband.clear()
+    settlement_slots.clear_selection()
     quantity.value = 1
     feedback.text = " "
     _refresh()
@@ -141,6 +147,9 @@ func _refresh() -> void:
     var garrison: Dictionary = capital.get("garrison", {})
     var army_origins: Dictionary = state.army_origins(army)
     var garrison_origins: Dictionary = state.garrison_origins(capital) if at_capital else {}
+    settlement_slots.visible = at_capital
+    if at_capital:
+        settlement_slots.show_rosters(troops_in_army, garrison, army_origins, garrison_origins)
     to_army.visible = at_capital
     to_garrison.visible = at_capital
     _refresh_transfer_recipients(faction.armies)
@@ -217,10 +226,27 @@ func _transfer(to_army: bool) -> void:
         return
     var troop: String = troop_option.get_selected_metadata()
     if state.transfer_at_capital(state.player, troop, int(quantity.value), to_army):
+        settlement_slots.clear_selection()
         feedback.text = "Troops transferred."
         _refresh()
     else:
         feedback.text = "Check troop count and capacity."
+
+func _transfer_slot(troop: String, to_army: bool) -> void:
+    if state.transfer_at_capital(state.player, troop, int(quantity.value), to_army):
+        settlement_slots.clear_selection()
+        feedback.text = tr("Troops transferred.")
+        _refresh()
+    else:
+        var site: Dictionary = state.managed_settlement(state.player)
+        var army: Dictionary = state.selected_army(state.player)
+        var source: Dictionary = site.get("garrison", {}) if to_army else army.get("troops", {})
+        var available: int = source.get(troop, 0)
+        if int(quantity.value) > available:
+            feedback.text = tr("Only %d available in the selected source.") % available
+        else:
+            feedback.text = tr("The destination does not have enough capacity.")
+        settlement_slots.hint.text = feedback.text
 
 func _refresh_transfer_recipients(armies: Dictionary) -> void:
     var selected := ally_option.get_selected_id()
@@ -242,6 +268,7 @@ func _transfer_to_ally() -> void:
         return
     var troop: String = troop_option.get_selected_metadata()
     if state.transfer_to_army(state.player, ally_option.get_selected_id(), troop, int(quantity.value)):
+        settlement_slots.clear_selection()
         feedback.text = tr("Troops transferred.")
         _refresh()
     else:
@@ -269,6 +296,7 @@ func _confirm_disband() -> void:
         pending_disband.quantity)
     pending_disband.clear()
     if success:
+        settlement_slots.clear_selection()
         feedback.text = "Troops disbanded."
         _refresh()
     else:
