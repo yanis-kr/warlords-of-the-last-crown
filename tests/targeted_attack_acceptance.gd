@@ -9,6 +9,8 @@ const Target := Vector2i(14, 8)
 static func run(check: Callable) -> void:
     _knowledge_and_consent(check)
     _approach_and_resume(check)
+    _persistent_intent(check)
+    _persistent_guardians(check)
     _guardians(check)
     _required_reward(check)
     _neutral_targets(check)
@@ -104,6 +106,20 @@ static func _approach_and_resume(check: Callable) -> void:
     if restored.error != OK:
         return
     var copy: Game = restored.state
+    var legacy := game.snapshot()
+    legacy.erase("targeted_attacks")
+    var payload := var_to_bytes({"campaign": legacy, "awaiting_handoff": true,
+        "footprint_cells": game.footprint_cells})
+    var file := FileAccess.open(PATH, FileAccess.WRITE)
+    file.store_32(Save.MAGIC)
+    file.store_32(Save.FOOTPRINT_VERSION)
+    file.store_buffer(Save._digest(payload))
+    file.store_buffer(payload)
+    file.close()
+    var old := Save.read(PATH)
+    DirAccess.remove_absolute(PATH)
+    check.call(old.error == OK and old.state.targeted_attack_intent(1).is_empty(),
+        "a version seven save resumes without a targeted intent")
     for g in [game, copy]:
         g.end_turn(1)
         g.end_turn(2)
@@ -123,6 +139,99 @@ static func _approach_and_resume(check: Callable) -> void:
     second = copy.commit_targeted_attack(1, Target, second.preview)
     check.call(first.status == "attacked" and first == second and game.battle_count == 1
         and game.snapshot() == copy.snapshot(), "confirmed contact resolves through the same deterministic battle RNG after resume")
+
+static func _persistent_intent(check: Callable) -> void:
+    var game := _fixture()
+    var army := game.selected_army(1)
+    army.heroes[0].scouting = 9
+    var allowance := Game.Movement.army_allowance(army)
+    army.movement_spent = Vector2i(allowance - 4, allowance)
+    var order := game.preview_targeted_attack(1, Target, 13)
+    var stopped := game.commit_targeted_attack(1, Target, order)
+    check.call(stopped.status == "day_stop" and game.player == 1 and game.day == 1
+        and game.targeted_attack_intent(1) == {"army": order.army, "target": order.target},
+        "confirmed approach stores the named intent without ending the turn")
+    const PATH := "user://persistent-targeted-attack.save"
+    var written := Save.write(game, true, PATH)
+    var restored := Save.read(PATH)
+    DirAccess.remove_absolute(PATH)
+    check.call(written == OK and restored.error == OK, "saved intent can be reloaded")
+    if restored.error != OK:
+        return
+    var copy: Game = restored.state
+    for state: Game in [game, copy]:
+        state.end_turn(1)
+        check.call(state.continue_targeted_attack(1).status == "inactive"
+            and not state.cancel_targeted_attack(1), "the next faction cannot execute or cancel this order")
+        state.end_turn(2)
+        check.call(state.selected_army(1).tile == stopped.tile and state.battle_count == 0,
+            "turn handoff gives control back before the confirmed approach can advance")
+    var changed := Game.new()
+    changed.restore_snapshot(game.snapshot())
+    changed.selected_army(2).tile += Vector2i.RIGHT
+    changed._update_scouting(1)
+    var invalid := changed.continue_targeted_attack(1)
+    check.call(invalid.status == "reconfirm" and invalid.preview.status == "missing"
+        and changed.selected_army(1).tile == stopped.tile and changed.battle_count == 0,
+        "a moved target needs fresh consent without revealing its new location")
+    changed.selected_army(2).tile = Target
+    changed._update_scouting(1)
+    check.call(changed.continue_targeted_attack(1).status == "reconfirm",
+        "restoring the original position cannot reactivate consent after a material change")
+    check.call(changed.cancel_targeted_attack(1) and changed.targeted_attack_intent(1).is_empty()
+        and changed.continue_targeted_attack(1).status == "no_intent" and changed.battle_count == 0,
+        "explicit cancellation prevents further progress")
+    for change in ["missing", "forecast", "force", "selection", "route"]:
+        changed.restore_snapshot(game.snapshot())
+        match change:
+            "missing":
+                changed.factions[2].armies.erase(order.target.army)
+            "forecast":
+                changed.selected_army(2).troops = {"spearmen": 80}
+            "force":
+                changed.selected_army(1).troops.dragons += 1
+            "selection":
+                changed.select_army(1, changed.factions[1].armies.keys().back())
+            "route":
+                changed.terrain[stopped.tile + Vector2i.RIGHT] = Game.Movement.Terrain.GRASSLAND
+        var halted := changed.continue_targeted_attack(1)
+        check.call(halted.status == "reconfirm" and changed.factions[1].armies[order.army].tile == stopped.tile
+            and changed.battle_count == 0, "persistent intent pauses after a change to %s" % change)
+    var live := game.continue_targeted_attack(1)
+    var resumed := copy.continue_targeted_attack(1)
+    check.call(live.status == "attacked" and live == resumed and game.battle_count == 1
+        and game.snapshot() == copy.snapshot() and game.targeted_attack_intent(1).is_empty(),
+        "unchanged consent reaches combat explicitly and preserves battle RNG across reload")
+
+static func _persistent_guardians(check: Callable) -> void:
+    var game := _fixture()
+    var army := game.selected_army(1)
+    army.heroes[0].scouting = 0
+    army.troops = {"spearmen": 26}
+    var allowance := Game.Movement.army_allowance(army)
+    army.movement_spent = Vector2i(allowance - 4, allowance)
+    var order := game.preview_targeted_attack(1, Target)
+    var stopped := game.commit_targeted_attack(1, Target, order)
+    check.call(stopped.status == "day_stop", "the guardian fixture starts with a confirmed day stop")
+    if stopped.status != "day_stop":
+        return
+    game.end_turn(1)
+    game.end_turn(2)
+    var guard: Vector2i = stopped.tile + Vector2i(1, -1)
+    game.terrain[guard] = Game.Movement.Terrain.GRASSLAND
+    game.locations[guard] = _hostile_guard("Patrol")
+    var known := Game.new()
+    known.restore_snapshot(game.snapshot())
+    known._explored[1][guard] = true
+    known.factions[1].scouted_landmarks[guard] = {"kind": Game.Landmark.OTHER,
+        "guarded": true, "hostile": true, "flying": false}
+    var paused := known.continue_targeted_attack(1)
+    check.call(paused.status == "reconfirm" and known.selected_army(1).tile == stopped.tile
+        and known.battle_count == 0, "known intervening guardian requires separate permission")
+    var surprised := game.continue_targeted_attack(1)
+    check.call(surprised.status == "intercepted" and surprised.reports[0].guardian_tile == guard
+        and game.battle_count == 1 and game.targeted_attack_intent(1).is_empty(),
+        "unseen intervening guardian engages through the normal mandatory interception")
 
 static func _guardians(check: Callable) -> void:
     const GUARD := Vector2i(8, 7)
