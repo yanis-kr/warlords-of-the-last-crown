@@ -109,6 +109,7 @@ func _run_tests() -> void:
     await _test_main_scene()
     await _test_map_settlement_focus()
     await _test_command_panel_layout()
+    await _test_command_panel_drag()
     await _test_portrait_route_confirmation()
     _test_hero_marker_privacy()
     await _test_castle_wall_route()
@@ -4412,6 +4413,11 @@ func _test_map_camera() -> void:
     check(not board.camera_is_adjusted and board._origin(size_before).is_equal_approx(origin_before),
         "recenter restores the selected hero camera without changing selection")
     await process_frame
+    # Recenter may change the available layout as its button disappears.
+    # Take the pinch baseline after that layout has settled.
+    position = board.size / 2.0
+    size_before = board._cell_size()
+    origin_before = board._origin(size_before)
 
     var first := InputEventScreenTouch.new()
     first.index = 0
@@ -4470,7 +4476,8 @@ func _test_map_camera() -> void:
 
 func _test_command_panel_layout() -> void:
     var previous_size := root.size
-    for viewport_size: Vector2i in [Vector2i(844, 390), Vector2i(390, 844)]:
+    # Include the usable canvas sizes after asymmetric phone safe-area insets.
+    for viewport_size: Vector2i in [Vector2i(844, 390), Vector2i(390, 844), Vector2i(761, 365), Vector2i(390, 763), Vector2i(412, 915), Vector2i(834, 1194)]:
         root.size = viewport_size
         var instance = _new_main_scene()
         _mount_campaign_fixture(instance)
@@ -4490,6 +4497,8 @@ func _test_command_panel_layout() -> void:
         for label: Control in flow.get_children():
             labels_fit = labels_fit and inner.encloses(label.get_global_rect())
         var buttons_fit := true
+        var target_sizes_fit := true
+        var visible_rect: Rect2 = instance.get_viewport_rect()
         for button: Button in panel.find_children("*", "Button", true, false):
             if button.is_visible_in_tree():
                 if scroller.is_ancestor_of(button):
@@ -4497,12 +4506,16 @@ func _test_command_panel_layout() -> void:
                     await process_frame
                 buttons_fit = buttons_fit and inner.encloses(button.get_global_rect())
                 buttons_fit = buttons_fit and button.size.y >= button.custom_minimum_size.y
-        var visible_rect: Rect2 = instance.get_viewport_rect()
+                var rendered_button := button.size * Vector2(viewport_size) / visible_rect.size
+                if rendered_button.x < 43.5 or rendered_button.y < 43.5:
+                    print("Undersized command button: ", button.text, " ", rendered_button, " at ", viewport_size)
+                    target_sizes_fit = false
         var dial_button: Button = instance.direction_buttons[Vector2i.UP]
         var rendered_height: float = dial_button.size.y * float(viewport_size.y) / visible_rect.size.y
         var rendered_width: float = dial_button.size.x * float(viewport_size.x) / visible_rect.size.x
         check(rendered_height >= 43.5 and rendered_width >= 43.5,
             "selected direction control reaches approximately 44 rendered px (%.1f x %.1f) at %s" % [rendered_width, rendered_height, viewport_size])
+        check(target_sizes_fit, "all visible selected-army command buttons reach approximately 44 rendered px at %s" % viewport_size)
         var panel_on_screen := visible_rect.encloses(panel.get_global_rect())
         if not labels_fit or not panel_on_screen:
             print("Panel layout diagnostic: viewport=", viewport_size, " visible=", visible_rect, " frame=", panel.get_global_rect(), " inner=", inner,
@@ -4510,6 +4523,50 @@ func _test_command_panel_layout() -> void:
         check(labels_fit and buttons_fit and panel_on_screen,
             "long command status and controls stay inside the frame and viewport at %s" % viewport_size)
         instance.free()
+    root.size = previous_size
+
+func _test_command_panel_drag() -> void:
+    var previous_size := root.size
+    root.size = Vector2i(844, 390)
+    var instance = _new_main_scene()
+    root.add_child(instance)
+    await process_frame
+    instance._start_tutorial()
+    await process_frame
+    instance._on_tile_pressed(GameState.TutorialScenario.CAPITAL)
+    instance._on_tile_pressed(Vector2i(8, 12))
+    await process_frame
+    var attack: Button = instance.attack_button
+    var scroller: ScrollContainer = instance.command_scroll
+    scroller.ensure_control_visible(attack)
+    await process_frame
+    var before: Dictionary = instance.state.snapshot()
+    var position := attack.get_global_rect().get_center()
+    var press := InputEventScreenTouch.new()
+    press.index = 0
+    press.position = position * Vector2(root.size) / root.get_visible_rect().size
+    press.pressed = true
+    Input.parse_input_event(press)
+    await process_frame
+    var began_on_attack := attack.button_pressed
+    for step in 5:
+        var drag := InputEventScreenDrag.new()
+        drag.index = 0
+        drag.position = (position - Vector2(0, 20 * (step + 1))) * Vector2(root.size) / root.get_visible_rect().size
+        drag.relative = Vector2(0, -20) * Vector2(root.size) / root.get_visible_rect().size
+        drag.screen_relative = drag.relative
+        Input.parse_input_event(drag)
+        await process_frame
+    var release := InputEventScreenTouch.new()
+    release.index = 0
+    release.position = (position - Vector2(0, 100)) * Vector2(root.size) / root.get_visible_rect().size
+    release.pressed = false
+    Input.parse_input_event(release)
+    await process_frame
+    check(began_on_attack and instance.state.snapshot() == before
+        and instance.attack_button.visible and not instance.battle_report.visible,
+        "dragging from an enabled attack control does not change the campaign or start combat")
+    instance.free()
     root.size = previous_size
 
 func _test_terrain_edge_knowledge() -> void:

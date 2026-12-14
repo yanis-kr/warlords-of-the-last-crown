@@ -666,10 +666,16 @@ func _add_handoff(layout: VBoxContainer) -> void:
 func _resize_board() -> void:
     var portrait := size.x < size.y
     board_and_controls.vertical = portrait
+    # The canvas is stretched to the available (safe-area adjusted) window.
+    # Convert the CSS-pixel target to the logical coordinate system so that
+    # smaller windows and inset landscape viewports receive the same target.
+    var window_height := float(get_window().size.y)
+    var logical_height := get_viewport_rect().size.y
+    var touch_height := maxf(44.0, ceilf(44.0 * logical_height / maxf(window_height, 1.0)))
     for button: Button in command_box.find_children("*", "Button", true, false):
         button.mouse_filter = Control.MOUSE_FILTER_PASS
-    for direction_button: Button in direction_buttons.values():
-        direction_button.custom_minimum_size.y = 73 if portrait else 55
+        button.custom_minimum_size.y = touch_height
+    map_view_button.custom_minimum_size.y = touch_height
     command_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER if portrait else Control.SIZE_EXPAND_FILL
     _sync_command_height()
 
