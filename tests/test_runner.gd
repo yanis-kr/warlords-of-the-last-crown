@@ -157,6 +157,7 @@ func _run_tests() -> void:
     await _test_neutral_battle_scene()
     await _test_protected_reward_confirmation_scene()
     await _test_persistent_attack_controls()
+    await _test_selection_after_defeat()
     await _test_neutral_recruitment_scene()
     await _test_neutral_offer_scene()
     quit(1 if failures else 0)
@@ -1453,6 +1454,53 @@ func _test_persistent_attack_controls() -> void:
     instance.queue_free()
     await process_frame
 
+func _test_selection_after_defeat() -> void:
+    var fixture = preload("res://tests/targeted_attack_acceptance.gd")
+    var game: GameState = fixture._fixture()
+    var attacker: Dictionary = game.selected_army(1)
+    attacker.tile = fixture.Target + Vector2i.LEFT
+    attacker.troops.clear()
+    attacker.heroes[0].hp = 1
+    game.selected_army(2).troops = {"dragons": 20}
+    game._update_scouting(1)
+    var instance = _new_main_scene()
+    instance.state = game
+    _mount_campaign_fixture(instance)
+    await process_frame
+    instance._on_tile_pressed(attacker.tile)
+    instance._on_tile_pressed(fixture.Target)
+    instance.attack_confirmation.confirm_button.pressed.emit()
+    check(game.battle_count == 1 and not instance.board.selected and not game.selected_army(1).is_empty(),
+        "defeat clears selection instead of silently selecting the surviving fallback army")
+    instance.queue_free()
+    await process_frame
+
+    game = fixture._fixture()
+    attacker = game.selected_army(1)
+    attacker.heroes[0].scouting = 0
+    attacker.heroes[0].hp = 1
+    attacker.troops = {"spearmen": 1}
+    var allowance: int = Movement.army_allowance(attacker)
+    attacker.movement_spent = Vector2i(allowance - 4, allowance)
+    var order: Dictionary = game.preview_targeted_attack(1, fixture.Target)
+    var stopped: Dictionary = game.commit_targeted_attack(1, fixture.Target, order)
+    game.end_turn(1)
+    game.end_turn(2)
+    var guard: Vector2i = stopped.tile + Vector2i(1, -1)
+    game.terrain[guard] = Movement.Terrain.GRASSLAND
+    game.locations[guard] = {"name": "Patrol", "guarded": true, "neutral_encounter": true,
+        "guardians": {"dragons": 20}}
+    instance = _new_main_scene()
+    instance.state = game
+    _mount_campaign_fixture(instance)
+    await process_frame
+    instance._refresh()
+    instance.continue_attack_button.pressed.emit()
+    check(game.battle_count == 1 and not instance.board.selected and not game.selected_army(1).is_empty(),
+        "a losing surprise interception clears selection instead of selecting a different army")
+    instance.queue_free()
+    await process_frame
+
 func _test_neutral_recruitment(first: int) -> void:
     var game := GameState.new(first, 42)
     var other := 3 - first
@@ -1768,7 +1816,8 @@ func _test_neutral_offer_scene() -> void:
     instance.join_button.pressed.emit()
     check(not instance.join_button.visible and not instance.attack_button.visible
         and not instance.battle_report.visible and army.tile == tile
-        and instance.state.factions[1].gold == 235, "accepting the offer from the map recruits without opening combat")
+        and instance.state.factions[1].gold == 235 and instance.board.selected,
+        "accepting the offer recruits without combat and keeps the hero selected")
     instance.queue_free()
     await process_frame
 
@@ -3760,8 +3809,8 @@ func _test_field_battle_scene() -> void:
         "enemy marker offers an attack and estimate without starting the battle")
     instance.attack_confirmation.confirm_button.pressed.emit()
     check(instance.move_hint.text.begins_with("Victory")
-        and instance.state.selected_army(1).tile == Vector2i(5, 4),
-        "confirming an attack resolves the battle and moves the visible survivor")
+        and instance.state.selected_army(1).tile == Vector2i(5, 4) and instance.board.selected,
+        "confirming an attack resolves the battle and keeps the surviving hero selected")
     var playback = instance.battle_report
     check(playback.visible and not instance.board.is_visible_in_tree()
         and playback.columns[0].text.contains("Human") and playback.columns[1].text.contains("Orc"),
@@ -3785,6 +3834,7 @@ func _test_field_battle_scene() -> void:
         and not playback.columns[1].text.contains("Battle reward") and instance.state.factions[1].gold == 450,
         "playback displays the winner's gold and XP without replaying the payout")
     playback.done.pressed.emit()
+    check(instance.board.selected, "closing battle results keeps the surviving hero selected")
     instance.find_child("EndTurn", true, false).pressed.emit()
     instance.ready_button.pressed.emit()
     check(instance.movement_label.text == "No field armies" and not instance.troop_button.visible,
@@ -3912,8 +3962,19 @@ func _test_capital_capture_scene() -> void:
         "enemy capital offers the siege action on the map")
     instance.attack_confirmation.confirm_button.pressed.emit()
     check(capital.owner == 1 and instance.move_hint.text == "Capital captured · 200 XP shared."
-        and instance.troop_button.text == "Manage Capital",
-        "capturing from the scene unlocks the garrison at the new capital")
+        and instance.troop_button.text == "Manage Capital" and instance.board.selected,
+        "capturing the capital keeps the surviving hero selected")
+    if instance.battle_report.visible:
+        instance.battle_report.finished.emit()
+    check(instance.troop_button.visible and instance.kingdom_button.visible,
+        "settlement management and kingdom navigation remain available with a selected hero")
+    instance.troop_button.pressed.emit()
+    check(instance.troop_panel.visible and instance.board.selected, "opening settlement management retains hero selection")
+    instance._close_troops()
+    instance.kingdom_button.pressed.emit()
+    check(instance.kingdom_overview.visible and instance.board.selected, "opening kingdom overview retains hero selection")
+    instance._close_kingdom()
+    check(instance.board.selected, "closing management and kingdom overview retains hero selection")
     instance.free()
 
 func _test_recruitment_and_production() -> void:
