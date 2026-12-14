@@ -361,7 +361,8 @@ static func _movement_destination(game: GameState, army: Dictionary, visited: Di
     return best
 
 # Re-observing explored ground can outscore genuine exploration indefinitely.
-# First maximize new sight this turn. Otherwise advance on a least-cost known
+# Apply the existing scouting score only to tiles that reveal new ground.
+# Otherwise advance on a least-cost known
 # route to the nearest tile that reveals new ground, even several days away.
 static func _frontier_target(game: GameState, army: Dictionary, visited: Dictionary,
         plan: GameState.MovementPlan, today: Dictionary) -> Vector2i:
@@ -453,13 +454,18 @@ static func _scouted_goals(game: GameState) -> Array[Dictionary]:
                 goals.append({"tile": tile, "priority": 8})
     return goals
 
-static func _scouting_value(game: GameState, tile: Vector2i, radius: int, new_only := false) -> int:
+static func _scouting_value(game: GameState, tile: Vector2i, radius: int, require_unknown := false) -> int:
     var gain := 0
+    var finds_unknown := false
     for y in range(maxi(0, tile.y - radius), mini(game.map_size.y, tile.y + radius + 1)):
         for x in range(maxi(0, tile.x - radius), mini(game.map_size.x, tile.x + radius + 1)):
             var visibility := game.tile_visibility(game.player, Vector2i(x, y))
-            gain += 2 if visibility == Visibility.UNEXPLORED else int(not new_only and visibility == Visibility.EXPLORED)
-    return gain
+            if visibility == Visibility.UNEXPLORED:
+                finds_unknown = true
+                gain += 2
+            elif visibility == Visibility.EXPLORED:
+                gain += 1
+    return gain if finds_unknown or not require_unknown else 0
 
 static func _range(a: Vector2i, b: Vector2i) -> int:
     var delta := (a - b).abs()
