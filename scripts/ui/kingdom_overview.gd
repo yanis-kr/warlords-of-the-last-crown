@@ -49,6 +49,13 @@ func _ready() -> void:
     heading.add_theme_font_size_override("font_size", 16)
     heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     tabs = TabBar.new()
+    # Preserve the theme while giving the shortest tab a usable touch width on
+    # small phone canvases. The shell handles the corresponding target height.
+    for style_name: String in ["tab_selected", "tab_unselected", "tab_hovered"]:
+        var style: StyleBox = tabs.get_theme_stylebox(style_name).duplicate()
+        style.set_content_margin(SIDE_LEFT, maxf(style.get_content_margin(SIDE_LEFT), 20.0))
+        style.set_content_margin(SIDE_RIGHT, maxf(style.get_content_margin(SIDE_RIGHT), 20.0))
+        tabs.add_theme_stylebox_override(style_name, style)
     for title in ["Recruitment", "Settlements", "Heroes"]:
         tabs.add_tab(title)
     shell.add_header(tabs)

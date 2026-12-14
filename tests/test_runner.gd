@@ -4496,7 +4496,7 @@ func _test_construction_scene() -> void:
 
 func _test_responsive_kingdom_layout() -> void:
     var previous_size := root.size
-    for window_size: Vector2i in [Vector2i(844, 390), Vector2i(390, 844), Vector2i(768, 1024), Vector2i(1280, 720)]:
+    for window_size: Vector2i in [Vector2i(320, 568), Vector2i(844, 390), Vector2i(390, 844), Vector2i(768, 1024), Vector2i(1280, 720)]:
         root.size = window_size
         var instance = _new_main_scene()
         _mount_campaign_fixture(instance)
@@ -4522,6 +4522,9 @@ func _test_responsive_kingdom_layout() -> void:
                 fits = fits and viewport.encloses(control.get_global_rect()) and control.size.y > 0
                 if control is Button or control is TabBar:
                     fits = fits and control.size.y * scale_y >= 43.5
+            for index in overview.tabs.tab_count:
+                var tab_rect: Rect2 = overview.tabs.get_tab_rect(index)
+                fits = fits and tab_rect.size.x * float(root.size.x) / viewport.size.x >= 43.5
             check(fits, "Kingdom tab %d keeps visible controls in bounds with touch targets at %s" % [tab, window_size])
         overview.done.pressed.emit()
         check(instance.game_title.visible and instance.game_version.visible and not overview.visible,
