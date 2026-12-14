@@ -425,3 +425,46 @@ test('capital visitor can be selected after requesting a Tavern hire in phone la
   expect(errors).toEqual([]);
 });
 });
+
+test.describe('action queue in phone landscape', () => {
+  test.use({ hasTouch: true });
+  test('Next City, Next Hero, Wait and Done navigate without ending the turn', async ({ page, request, browserName }, testInfo) => {
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+    await request.get('/deploy');
+    await openGame(page);
+    await expect.poll(() => screenText(page, { x: 325, y: 139, width: 196, height: 22 })).toBeGreaterThan(160);
+    await page.touchscreen.tap(423, 150);
+    await passIntroduction(page, 'skip', true);
+    const player = { x: 620, y: 52, width: 212, height: 33 };
+    await expect.poll(() => screenText(page, player)).toBeGreaterThan(200);
+    const beforeTurn = await screenColumns(page, player);
+    await page.touchscreen.tap(207, 110);
+    const hint = { x: 620, y: 112, width: 205, height: 23 };
+    await expect.poll(() => screenText(page, hint)).toBeGreaterThan(100);
+    const heroHint = await screenColumns(page, hint);
+    const exposeQueue = async () => {
+      await page.mouse.move(745, 300);
+      await page.mouse.wheel(0, 1000);
+      await expect.poll(() => screenText(page, { x: 735, y: 308, width: 65, height: 25 })).toBeGreaterThan(45);
+    };
+    await exposeQueue();
+    await testInfo.attach(`queue-controls-${browserName}`, { body: await page.screenshot(), contentType: 'image/png' });
+    await page.touchscreen.tap(765, 274);
+    await expect.poll(async () => captionDifference(await screenColumns(page, hint), heroHint)).toBeGreaterThan(100);
+    const cityHint = await screenColumns(page, hint);
+    await exposeQueue();
+    await page.touchscreen.tap(660, 274);
+    await expect.poll(async () => captionDifference(await screenColumns(page, hint), heroHint)).toBeLessThan(80);
+    await exposeQueue();
+    await page.touchscreen.tap(765, 321);
+    await expect.poll(async () => captionDifference(await screenColumns(page, hint), cityHint)).toBeLessThan(80);
+    await exposeQueue();
+    await page.touchscreen.tap(660, 321);
+    await expect.poll(async () => captionDifference(await screenColumns(page, hint), cityHint)).toBeGreaterThan(100);
+    expect(captionDifference(await screenColumns(page, player), beforeTurn)).toBeLessThan(80);
+    await testInfo.attach(`queue-completed-${browserName}`, { body: await page.screenshot(), contentType: 'image/png' });
+    expect(errors).toEqual([]);
+  });
+});
