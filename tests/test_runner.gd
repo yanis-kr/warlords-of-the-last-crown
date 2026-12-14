@@ -135,6 +135,7 @@ func _run_tests() -> void:
     await _test_kingdom_recruitment_filters()
     await _test_kingdom_world_actions()
     await _test_tavern_scene()
+    await _test_capital_selection_after_tavern()
     await _test_treasure_scene()
     await _test_fragment_scene()
     await _test_excavation_scene()
@@ -4713,6 +4714,43 @@ func _test_tavern_fallen_roster() -> void:
     check(resumed.recruit_hero(1, home, refreshed.candidates[0].id)
         and resumed.fallen_heroes.has(fallen.id) and resumed.factions[1].capital.pending_recruits.size() == 1,
         "eligible candidates are hireable while the original fallen hero and history remain intact")
+
+func _test_capital_selection_after_tavern() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game: GameState = instance.state
+    _advance_to_day(game, 2)
+    var home: Vector2i = game.factions[1].capital.tile
+    instance._on_tile_pressed(home)
+    check(instance.board.selected and game.managed_settlement(1).tile == home,
+        "the capital visitor is selectable before a Tavern hire")
+    instance._open_kingdom()
+    instance.kingdom_overview.tabs.current_tab = 1
+    instance.kingdom_overview.tavern.pressed.emit()
+    var gold: int = game.factions[1].gold
+    instance.tavern_panel.recruit_button.pressed.emit()
+    check(game.factions[1].gold == gold - 500, "the Tavern hire command succeeds")
+    instance.tavern_panel.done.pressed.emit()
+    instance.kingdom_overview.done.pressed.emit()
+    instance._step_direction(Vector2i.ZERO)
+    instance._on_tile_pressed(home)
+    check(instance.board.selected and game.managed_settlement(1).tile == home,
+        "the capital visitor is selectable immediately after requesting a Tavern hire")
+    var path: String = instance.campaign_path
+    check(CampaignSave.write(game, false, path) == OK, "the Tavern selection fixture saves")
+    instance._resume_campaign(false)
+    instance._on_tile_pressed(home)
+    check(instance.board.selected and instance.state.managed_settlement(1).tile == home,
+        "the capital visitor is selectable after save and reload")
+    instance._clear_selection()
+    instance._open_kingdom()
+    instance.kingdom_overview.army_selected.emit(instance.state.army_id_at(1, home))
+    check(instance.board.selected and instance.board.focus_tile == home and not instance.kingdom_overview.visible,
+        "Kingdom navigation returns to the capital visitor")
+    DirAccess.remove_absolute(path)
+    instance.queue_free()
+    await process_frame
 
 func _test_tavern_scene() -> void:
     var instance = _new_main_scene()
