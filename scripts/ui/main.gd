@@ -967,6 +967,16 @@ func _cancel_formation() -> void:
     _refresh()
 
 func _finish_formation(tile: Vector2i) -> void:
+    if not tutorial:
+        var status: Dictionary = state.actions.status(state, state.player, "")
+        if not status.blocked.is_empty():
+            formation = Formation.NONE
+            split_troops.clear()
+            if status.required is int:
+                _focus_queue_requirement()
+            else:
+                _refresh(tr("Resolve the pending decision before reorganizing."))
+            return
     var merged := formation == Formation.MERGE
     var succeeded: bool
     if merged:
@@ -978,6 +988,8 @@ func _finish_formation(tile: Vector2i) -> void:
         # Keep the existing camera attached to the resulting army.
         if merged and camera_army_id != 0:
             camera_army_id = state.army_id_at(state.player, tile)
+        if merged and not tutorial:
+            state.actions.select(state, state.player, state.army_id_at(state.player, tile), "")
         formation = Formation.NONE
         split_troops.clear()
         _after_movement("Armies merged." if merged else "Army split.")
