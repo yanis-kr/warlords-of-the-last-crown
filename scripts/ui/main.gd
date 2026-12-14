@@ -81,6 +81,7 @@ var movement_meter: ProgressBar
 var map_view_button: Button
 var camera_recenter_button: Button
 var focus_selected_army := true
+var camera_army_id := 0
 var map_focus_tile := TerrainBoard.NO_FOCUS
 var inspecting_settlement := false
 var move_hint: Label
@@ -857,6 +858,8 @@ func _select_from_kingdom(army_id: int) -> void:
         board.selected = true
         focus_selected_army = true
         map_focus_tile = TerrainBoard.NO_FOCUS
+        board.focus_region(state.selected_army(state.player).tile, true)
+        camera_army_id = army_id
         _close_kingdom()
 
 func _center_from_kingdom(tile: Vector2i) -> void:
@@ -1399,9 +1402,14 @@ func _on_tile_pressed(tile: Vector2i) -> void:
     encounter_step = TerrainBoard.NO_FOCUS
     var army_id: int = state.army_id_at(state.player, tile)
     if army_id != 0:
+        var explicit_navigation: bool = map_focus_tile != TerrainBoard.NO_FOCUS or not board.selected \
+            or army_id != state.army_id_at(state.player, army.get("tile", TerrainBoard.NO_FOCUS))
+        if explicit_navigation:
+            camera_army_id = 0
+            board.focus_region(tile, true)
         map_focus_tile = TerrainBoard.NO_FOCUS
         inspecting_settlement = false
-        board.selected = tile != army.tile or not board.selected
+        board.selected = true
         state.select_army(state.player, army_id)
         preview_destination = Vector2i(-1, -1)
         _refresh()
@@ -1725,6 +1733,7 @@ func _present_attack_result(result: Dictionary) -> void:
 
 func _clear_selection() -> void:
     _clear_encounter_preview()
+    camera_army_id = 0
     map_focus_tile = TerrainBoard.NO_FOCUS
     inspecting_settlement = false
     board.selected = false
@@ -1797,7 +1806,12 @@ func _refresh(hint: String = "") -> void:
     if map_focus_tile != TerrainBoard.NO_FOCUS:
         board.focus_region(map_focus_tile)
     elif board.selected and focus_selected_army and not army.is_empty():
-        board.focus_region(army.tile)
+        var selected_id: int = state.army_id_at(state.player, army.tile)
+        if selected_id != 0 and selected_id == camera_army_id and board.focus_tile != TerrainBoard.NO_FOCUS:
+            board.follow_region(army.tile)
+        else:
+            board.focus_region(army.tile)
+        camera_army_id = selected_id
     else:
         board.focus_region()
     camera_recenter_button.visible = board.camera_is_adjusted

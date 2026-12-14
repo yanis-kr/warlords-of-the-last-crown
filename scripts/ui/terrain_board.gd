@@ -73,6 +73,11 @@ func focus_region(tile := NO_FOCUS, reset := false) -> void:
     focus_tile = tile
     queue_redraw()
 
+## Follow the same selected army without discarding the player's zoom or pan.
+func follow_region(tile: Vector2i) -> void:
+    focus_tile = tile
+    queue_redraw()
+
 func is_centered() -> bool:
     return focus_tile != NO_FOCUS
 
