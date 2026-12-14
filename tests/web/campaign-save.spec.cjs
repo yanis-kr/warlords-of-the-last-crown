@@ -504,3 +504,30 @@ test.describe('recruitment in phone landscape', () => {
     expect(errors).toEqual([]);
   });
 });
+
+test.describe('army management in phone landscape', () => {
+  test.use({ hasTouch: true });
+  test('opens and returns to the map', async ({ page, request, browserName }, testInfo) => {
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+    await request.get('/deploy');
+    await openGame(page);
+    await expect.poll(() => screenText(page, { x: 325, y: 139, width: 196, height: 22 })).toBeGreaterThan(160);
+    await page.touchscreen.tap(423, 150);
+    await passIntroduction(page, 'skip', true);
+    await expect.poll(() => screenText(page, { x: 620, y: 52, width: 212, height: 33 })).toBeGreaterThan(200);
+    await page.touchscreen.tap(207, 110);
+    await page.mouse.move(745, 300);
+    await page.mouse.wheel(0, 1000);
+    const manageY = browserName === 'webkit' ? 248 : 227;
+    await expect.poll(() => screenText(page, { x: 615, y: manageY - 15, width: 95, height: 30 })).toBeGreaterThan(60);
+    await page.touchscreen.tap(660, manageY);
+    await expect.poll(() => screenText(page, { x: 320, y: 67, width: 205, height: 22 })).toBeGreaterThan(100);
+    await page.screenshot({ path: testInfo.outputPath(`army-management-${browserName}.png`) });
+    await page.touchscreen.tap(620, 219);
+    await page.touchscreen.tap(420, 317);
+    await expect.poll(() => screenText(page, { x: 620, y: 52, width: 212, height: 33 })).toBeGreaterThan(200);
+    expect(errors).toEqual([]);
+  });
+});

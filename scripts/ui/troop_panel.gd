@@ -1,4 +1,4 @@
-extends CenterContainer
+extends MarginContainer
 
 signal finished
 signal merge_requested
@@ -14,6 +14,7 @@ const Economy = preload("res://scripts/core/economy.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const TroopRoster = preload("res://scripts/core/troop_roster.gd")
+const ResponsiveShell = preload("res://scripts/ui/responsive_shell.gd")
 
 var state
 var summary: Label
@@ -35,12 +36,16 @@ var build_button: Button
 var tavern_button: Button
 var artifacts_button: Button
 var level_up_button: Button
+var shell: ResponsiveShell
 
 func _ready() -> void:
+    shell = ResponsiveShell.new()
+    add_child(shell)
+    shell.heading.text = tr("Army and Settlement")
     var box := VBoxContainer.new()
-    box.custom_minimum_size.x = 300
+    box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     box.add_theme_constant_override("separation", 5)
-    add_child(box)
+    shell.content.add_child(box)
     var heading := HBoxContainer.new()
     box.add_child(heading)
     summary_scroll = ScrollContainer.new()
@@ -48,7 +53,6 @@ func _ready() -> void:
     summary_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
     heading.add_child(summary_scroll)
     summary = Label.new()
-    summary.custom_minimum_size.x = 290
     summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     summary_scroll.add_child(summary)
@@ -59,41 +63,44 @@ func _ready() -> void:
     level_up_button.size_flags_horizontal = Control.SIZE_SHRINK_END
     troop_option = OptionButton.new()
     troop_option.name = "TransferTroop"
-    troop_option.custom_minimum_size.y = 44
     box.add_child(troop_option)
+    shell.track_action(troop_option)
     quantity = SpinBox.new()
     quantity.name = "TransferQuantity"
     quantity.min_value = 1
     quantity.max_value = 99
     quantity.value = 1
     quantity.prefix = "Quantity"
-    quantity.custom_minimum_size.y = 44
     var transfer_details := HBoxContainer.new()
     box.add_child(transfer_details)
     quantity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     transfer_details.add_child(quantity)
+    shell.track_touch(quantity)
     ally_option = OptionButton.new()
     ally_option.name = "TransferRecipient"
-    ally_option.custom_minimum_size.y = 44
     ally_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     transfer_details.add_child(ally_option)
-    var actions := HBoxContainer.new()
+    shell.track_action(ally_option)
+    var actions := GridContainer.new()
+    actions.columns = 2
     box.add_child(actions)
     to_army = _add_button(actions, "ToArmy", "To Army", _transfer.bind(true))
     to_garrison = _add_button(actions, "ToGarrison", "To Garrison", _transfer.bind(false))
     to_ally = _add_button(actions, "ToAlly", tr("To Ally"), _transfer_to_ally)
     disband_button = _add_button(actions, "Disband", "Disband…", _request_disband)
+    box.move_child(heading, actions.get_index() + 1)
     feedback = Label.new()
     feedback.text = " "
     box.add_child(feedback)
-    var formation := HBoxContainer.new()
+    var formation := GridContainer.new()
+    formation.columns = 2
     box.add_child(formation)
     merge_button = _add_button(formation, "MergeArmies", "Merge", func() -> void: merge_requested.emit())
     split_button = _add_button(formation, "SplitArmy", "Split", func() -> void: split_requested.emit())
     recruit_button = _add_button(formation, "RecruitTroops", "Recruit", func() -> void: recruitment_requested.emit())
     build_button = _add_button(formation, "BuildCapital", "Build", func() -> void: construction_requested.emit())
     tavern_button = _add_button(formation, "OpenTavern", "Tavern", func() -> void: tavern_requested.emit())
-    _add_button(formation, "TroopDone", "Done", func() -> void: finished.emit())
+    _add_button(shell.actions, "TroopDone", "Done", func() -> void: finished.emit())
     confirmation = ConfirmationDialog.new()
     confirmation.title = "Disband troops"
     confirmation.ok_button_text = "Disband"
@@ -113,15 +120,16 @@ func open(game_state) -> void:
     _refresh()
     summary_scroll.scroll_vertical = 0
     show()
+    shell.content.scroll_vertical = 0
 
 func _add_button(parent: Container, node_name: String, label: String, action: Callable) -> Button:
     var button := Button.new()
     button.name = node_name
     button.text = label
-    button.custom_minimum_size.y = 44
     button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     button.pressed.connect(action)
     parent.add_child(button)
+    shell.track_action(button)
     return button
 
 func _refresh() -> void:

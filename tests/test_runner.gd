@@ -128,6 +128,7 @@ func _run_tests() -> void:
     await _test_field_battle_scene()
     await _test_capital_capture_scene()
     await _test_recruitment_scene()
+    await _test_responsive_troop_layout()
     await _test_responsive_recruitment_layout()
     await _test_recruitment_capacity_warnings()
     await _test_local_settlement_details()
@@ -4328,6 +4329,27 @@ func _test_recruitment_and_production() -> void:
 func _advance_to_day(game: GameState, target_day: int) -> void:
     while game.day < target_day:
         game.end_turn(game.player)
+
+func _test_responsive_troop_layout() -> void:
+    var previous_size := root.size
+    for window_size: Vector2i in [Vector2i(320, 568), Vector2i(844, 390), Vector2i(390, 844), Vector2i(768, 1024), Vector2i(1280, 720)]:
+        root.size = window_size
+        var instance = _new_main_scene()
+        _mount_campaign_fixture(instance)
+        await process_frame
+        instance.troop_button.pressed.emit()
+        await process_frame
+        await process_frame
+        var panel = instance.troop_panel
+        var viewport: Rect2 = panel.get_viewport_rect()
+        var scale := Vector2(root.size) / viewport.size
+        var done: Button = panel.find_child("TroopDone", true, false)
+        var fits: bool = viewport.encloses(panel.shell.content.get_global_rect()) and panel.shell.content.size.y > 0 \
+            and viewport.encloses(done.get_global_rect()) and done.is_visible_in_tree() \
+            and done.size.x * scale.x >= 43.5 and done.size.y * scale.y >= 43.5
+        check(fits, "army management keeps a scrollable body and touch-sized Done at %s" % window_size)
+        instance.free()
+    root.size = previous_size
 
 func _test_responsive_recruitment_layout() -> void:
     var previous_size := root.size
