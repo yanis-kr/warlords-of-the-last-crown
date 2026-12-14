@@ -159,6 +159,7 @@ func _run_tests() -> void:
     await _test_persistent_attack_controls()
     await _test_selection_after_defeat()
     await _test_selected_hero_camera()
+    await _test_queue_navigation_scene()
     await _test_neutral_recruitment_scene()
     await _test_neutral_offer_scene()
     quit(1 if failures else 0)
@@ -1342,9 +1343,12 @@ func _test_persistent_attack_controls() -> void:
     check(instance.continue_attack_button.visible and instance.cancel_attack_order_button.visible
         and game.battle_count == 0 and game.snapshot() == before,
         "the returning player can continue or cancel without automatic movement")
+    var ordered_id: int = game.targeted_attack_intent(1).army
+    var other_id: int = game.army_id_at(1, Vector2i(17, 9))
+    game.actions.select(game, 1, other_id)
     instance.continue_attack_button.pressed.emit()
     check(game.battle_count == 1 and instance.battle_report.visible
-        and game.targeted_attack_intent(1).is_empty(),
+        and game.targeted_attack_intent(1).is_empty() and game.actions.focus == ordered_id,
         "explicit continuation executes the unchanged named order")
     instance.queue_free()
     await process_frame
@@ -1504,6 +1508,50 @@ func _test_selection_after_defeat() -> void:
     instance.continue_attack_button.pressed.emit()
     check(game.battle_count == 1 and not instance.board.selected and not game.selected_army(1).is_empty(),
         "a losing surprise interception clears selection instead of selecting a different army")
+    instance.queue_free()
+    await process_frame
+
+func _test_queue_navigation_scene() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game: GameState = instance.state
+    var home: Vector2i = game.selected_army(1).tile
+    var other := home + Vector2i.RIGHT
+    check(game.add_scenario_army(1, Scenario.create_warlord_army(3, other, {"spearmen": 1})),
+        "queue navigation fixture has another army")
+    var other_id: int = game.army_id_at(1, other)
+    instance._on_tile_pressed(home)
+    var before := game.snapshot()
+    instance.next_hero_button.pressed.emit()
+    check(instance.board.selected and game.selected_army(1).tile == other
+        and instance.board.focus_tile == other and game.actions.focus == other_id,
+        "Next Hero uses the queue and explicitly centers the next army")
+    check(game.player == 1 and game.factions[1].gold == before.factions[1].gold,
+        "navigation does not spend gold or end the turn")
+    instance.next_city_button.pressed.emit()
+    check(game.actions.focus == home and instance.map_focus_tile == home
+        and instance.board.focus_tile == home and not instance.board.selected,
+        "Next City centers the queue's owned settlement")
+    instance._on_tile_pressed(other)
+    check(game.actions.focus == other_id and instance.board.selected,
+        "manual army selection updates queue focus")
+    var annex: Dictionary = game.factions[2].capital
+    annex.owner = 1
+    game._update_scouting(1)
+    instance.next_city_button.pressed.emit()
+    instance.next_city_button.pressed.emit()
+    check(instance.map_focus_tile == annex.tile and instance.troop_button.text.contains(annex.get("name", "Capital")),
+        "Next City selects an unvisited owned settlement for management")
+    instance.troop_button.pressed.emit()
+    check(instance.kingdom_overview.visible and instance.kingdom_overview.targets.get_selected_metadata().tile == annex.tile,
+        "Manage opens the navigated city rather than the previously selected army's city")
+    instance._close_kingdom()
+    instance._on_tile_pressed(home)
+    game.factions[1].armies[other_id].heroes[0].level_options = ["attack_bonus"]
+    instance.next_city_button.pressed.emit()
+    check(game.actions.focus == other_id and instance.board.focus_tile == other and instance.board.selected,
+        "an off-screen mandatory decision redirects navigation to the required hero")
     instance.queue_free()
     await process_frame
 

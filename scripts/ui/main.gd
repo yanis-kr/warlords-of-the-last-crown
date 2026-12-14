@@ -139,6 +139,9 @@ var tavern_panel: TavernPanel
 var artifact_panel: ArtifactPanel
 var kingdom_overview: KingdomOverview
 var kingdom_button: Button
+var queue_navigation: HBoxContainer
+var next_hero_button: Button
+var next_city_button: Button
 var kingdom_detail := false
 var formation := Formation.NONE
 var formation_cancel: Button
@@ -408,6 +411,20 @@ func _ready() -> void:
     kingdom_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     kingdom_button.pressed.connect(_open_kingdom)
     administration.add_child(kingdom_button)
+    queue_navigation = HBoxContainer.new()
+    box.add_child(queue_navigation)
+    next_hero_button = Button.new()
+    next_hero_button.name = "NextHero"
+    next_hero_button.text = tr("Next Hero")
+    next_hero_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    next_hero_button.pressed.connect(_navigate_queue.bind("next_hero"))
+    queue_navigation.add_child(next_hero_button)
+    next_city_button = Button.new()
+    next_city_button.name = "NextCity"
+    next_city_button.text = tr("Next City")
+    next_city_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    next_city_button.pressed.connect(_navigate_queue.bind("next_city"))
+    queue_navigation.add_child(next_city_button)
     _add_handoff(layout)
     reward_panel = CenterContainer.new()
     reward_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -725,7 +742,10 @@ func _sync_command_height() -> void:
 func _open_troops() -> void:
     if not handoff.visible:
         board_and_controls.hide()
-        troop_panel.open(state)
+        if _inspected_friendly_settlement():
+            kingdom_overview.open_settlement(state, map_focus_tile)
+        else:
+            troop_panel.open(state)
 
 func _close_troops() -> void:
     troop_panel.hide()
@@ -854,13 +874,62 @@ func _return_from_settlement() -> void:
         troop_panel.open(state)
 
 func _select_from_kingdom(army_id: int) -> void:
-    if state.select_army(state.player, army_id):
+    if (state.select_army(state.player, army_id) if tutorial else state.actions.select(state, state.player, army_id)):
         board.selected = true
         focus_selected_army = true
         map_focus_tile = TerrainBoard.NO_FOCUS
         board.focus_region(state.selected_army(state.player).tile, true)
         camera_army_id = army_id
         _close_kingdom()
+    elif not tutorial:
+        _focus_queue_requirement()
+
+func _focus_queue_requirement() -> void:
+    var status: Dictionary = state.actions.status(state, state.player, "")
+    if status.required is int and state.actions.select(state, state.player, status.required, ""):
+        kingdom_overview.hide()
+        board_and_controls.show()
+        _focus_queue_army(status.required)
+        _refresh(tr("Resolve the pending decision before navigating."))
+
+func _focus_queue_army(army_id: int) -> void:
+    var army: Dictionary = state.selected_army(state.player)
+    if army.is_empty():
+        return
+    _clear_encounter_preview()
+    map_focus_tile = TerrainBoard.NO_FOCUS
+    inspecting_settlement = false
+    board.selected = true
+    focus_selected_army = true
+    camera_army_id = army_id
+    board.focus_region(army.tile, true)
+
+func _inspected_friendly_settlement() -> bool:
+    return inspecting_settlement and map_focus_tile != TerrainBoard.NO_FOCUS \
+        and state.tile_visibility(state.player, map_focus_tile) == GameState.Visibility.VISIBLE \
+        and state.settlement_at(map_focus_tile).get("owner") == state.player
+
+func _navigate_queue(command: String) -> void:
+    if tutorial or not board_and_controls.visible or formation != Formation.NONE:
+        return
+    var before: Dictionary = state.actions.status(state, state.player, "")
+    if before.blocked.is_empty() and not before.entries.any(func(key):
+            return (key is int) == (command == "next_hero")):
+        _refresh(tr("No available actions of that type."))
+        return
+    var result: Dictionary = state.actions.navigate(state, state.player, command, "")
+    if not result.blocked.is_empty():
+        _focus_queue_requirement()
+        return
+    var focus: Variant = result.focus
+    if focus is int:
+        _focus_queue_army(focus)
+    elif focus is Vector2i:
+        _clear_selection()
+        map_focus_tile = focus
+        inspecting_settlement = true
+        board.focus_region(focus, true)
+    _refresh()
 
 func _center_from_kingdom(tile: Vector2i) -> void:
     map_focus_tile = tile
@@ -1406,6 +1475,9 @@ func _on_tile_pressed(tile: Vector2i) -> void:
     encounter_step = TerrainBoard.NO_FOCUS
     var army_id: int = state.army_id_at(state.player, tile)
     if army_id != 0:
+        if not tutorial and not state.actions.select(state, state.player, army_id):
+            _focus_queue_requirement()
+            return
         var explicit_navigation: bool = map_focus_tile != TerrainBoard.NO_FOCUS or not board.selected \
             or army_id != state.army_id_at(state.player, army.get("tile", TerrainBoard.NO_FOCUS))
         if explicit_navigation:
@@ -1465,6 +1537,12 @@ func _on_tile_pressed(tile: Vector2i) -> void:
             return
         var settlement_hint := _scouted_settlement_hint(gate)
         if not settlement_hint.is_empty():
+            var settlement: Dictionary = state.settlement_at(gate)
+            if state.tile_visibility(state.player, gate) == GameState.Visibility.VISIBLE \
+                    and settlement.get("owner") == state.player \
+                    and not state.actions.select(state, state.player, gate):
+                _focus_queue_requirement()
+                return
             map_focus_tile = gate
             inspecting_settlement = true
             board.focus_region(gate, true)
@@ -1647,7 +1725,10 @@ func _confirm_attack() -> void:
 
 func _continue_attack_order() -> void:
     var intent: Dictionary = state.targeted_attack_intent(state.player)
-    if handoff.visible or intent.is_empty() or not state.select_army(state.player, intent.army):
+    if handoff.visible or intent.is_empty():
+        return
+    if not state.actions.select(state, state.player, intent.army, ""):
+        _focus_queue_requirement()
         return
     board.selected = true
     attacking_army_id = intent.army
@@ -1838,10 +1919,13 @@ func _refresh(hint: String = "") -> void:
     formation_cancel.visible = formation != Formation.NONE
     first_player_option.visible = not tutorial and not board.selected and state.factions.size() <= 2
     campaign_button.visible = not tutorial and not board.selected
-    troop_button.visible = not army.is_empty()
+    troop_button.visible = not army.is_empty() or _inspected_friendly_settlement()
     kingdom_button.visible = true
+    queue_navigation.visible = not tutorial
     full_map_button.visible = map_focus_tile != TerrainBoard.NO_FOCUS
     var settlement: Dictionary = state.managed_settlement(state.player)
+    if _inspected_friendly_settlement():
+        settlement = state.settlement_at(map_focus_tile)
     troop_button.text = "Manage Army" if settlement.is_empty() else "Manage " + settlement.get("name", "Capital")
     if ordinary_move:
         for index in DIRECTIONS.size():
