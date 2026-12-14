@@ -1042,19 +1042,63 @@ func _build_commit() -> String:
     return "local build"
 
 func _end_turn() -> void:
-    if handoff.visible or battle_report.visible or reward_panel.visible or campaign_setup.visible or excavation_panel.visible \
+    if not board_and_controls.visible or handoff.visible or battle_report.visible or reward_panel.visible or campaign_setup.visible or excavation_panel.visible \
             or artifact_panel.visible or campaign_introduction.visible or legend_panel.visible:
         return
-    if not state.end_turn(state.player):
-        return
     if tutorial:
+        if not state.end_turn(state.player):
+            return
         var before: int = state.factions[1].gold
         state.end_turn(2)
         _clear_selection()
         _accept_handoff()
         move_hint.text = tr("Your turn begins. Income: %d gold.") % (state.factions[1].gold - before)
         return
-    _begin_handoff()
+    _request_queue_end(false)
+
+func _request_queue_end(confirmed: bool) -> void:
+    var result: Dictionary = state.actions.request_end(state, state.player, confirmed, "")
+    if result.ended:
+        _begin_handoff()
+    elif not result.blocked.is_empty():
+        _focus_queue_requirement()
+    elif result.warning:
+        _show_end_turn_warning(result.entries)
+
+func _show_end_turn_warning(entries: Array) -> void:
+    _show_reward(tr("Unfinished actions"))
+    var descriptions := PackedStringArray()
+    for entry in entries:
+        if entry is int:
+            var army: Dictionary = state.factions[state.player].armies.get(entry, {})
+            var heroes: Array = army.get("heroes", [])
+            var label := str(heroes[0].get("name", tr("Army"))) if not heroes.is_empty() else tr("Army")
+            descriptions.append(tr("Hero: %s") % label)
+        elif entry is Vector2i:
+            descriptions.append(tr("City: %s") % state.settlement_name(state.settlement_at(entry)))
+    var scroll := ScrollContainer.new()
+    scroll.custom_minimum_size = Vector2(300, 120)
+    scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    reward_choices.add_child(scroll)
+    var list := Label.new()
+    list.name = "UnfinishedActions"
+    list.text = "\n".join(descriptions)
+    list.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    scroll.add_child(list)
+    var touch_height := maxf(PRESENTATION_ACTION_MIN_HEIGHT,
+        ceilf(44.0 * get_viewport_rect().size.y / maxf(float(get_window().size.y), 1.0)))
+    var cancel := _add_reward_choice(tr("Continue playing"), _close_reward)
+    cancel.name = "EndTurnCancel"
+    cancel.custom_minimum_size.y = touch_height
+    var confirm := _add_reward_choice(tr("End Turn"), _confirm_queue_end)
+    confirm.name = "EndTurnConfirm"
+    confirm.custom_minimum_size.y = touch_height
+
+func _confirm_queue_end() -> void:
+    reward_panel.hide()
+    board_and_controls.show()
+    _request_queue_end(true)
 
 func _begin_handoff() -> void:
     _show_handoff()
