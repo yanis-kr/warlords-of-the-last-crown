@@ -374,12 +374,12 @@ test('capital visitor can be selected after requesting a Tavern hire in phone la
   const treasury = { x: 642, y: 91, width: 65, height: 20 };
   const treasuryBefore = await screenColumns(page, treasury);
   await page.touchscreen.tap(765, browserName === 'webkit' ? 292 : 325);
-  await page.screenshot({ path: testInfo.outputPath(`kingdom-overview-${browserName}.png`) });
   const tabs = { x: 24, y: 55, width: 260, height: 35 };
   await expect.poll(() => screenText(page, tabs)).toBeGreaterThan(120);
+  await page.screenshot({ path: testInfo.outputPath(`kingdom-overview-${browserName}.png`) });
   await page.touchscreen.tap(165, 70);
-  await page.screenshot({ path: testInfo.outputPath(`kingdom-settlement-${browserName}.png`) });
   await expect.poll(() => screenText(page, { x: 480, y: 330, width: 80, height: 28 })).toBeGreaterThan(80);
+  await page.screenshot({ path: testInfo.outputPath(`kingdom-settlement-${browserName}.png`) });
   await page.touchscreen.tap(520, 345);
   const hire = { x: 290, y: 238, width: 130, height: 35 };
   await expect.poll(() => screenText(page, hire)).toBeGreaterThan(80);
