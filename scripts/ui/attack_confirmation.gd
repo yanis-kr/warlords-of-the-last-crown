@@ -67,12 +67,6 @@ func open(attacker: Dictionary, target_name: String, prediction: Dictionary, kno
         lines.append(order_note)
     if not lines.is_empty():
         lines.append("")
-    lines.append(tr("Your army"))
-    for hero: Dictionary in attacker.get("heroes", []):
-        lines.append("• " + str(hero.get("name", hero.get("class", tr("Hero")))))
-    for troop: String in attacker.get("troops", {}):
-        lines.append("• %d %s" % [attacker.troops[troop], troop.replace("_", " ").capitalize()])
-    lines.append("")
     lines.append(tr("Enemy information"))
     var known: Dictionary = prediction.get("enemy", {})
     for troop: String in known.get("troops", {}):
@@ -88,6 +82,12 @@ func open(attacker: Dictionary, target_name: String, prediction: Dictionary, kno
         lines.append(tr("Unknown"))
     if not known_rewards.is_empty():
         lines.append(tr("Known protected rewards: %s") % ", ".join(PackedStringArray(known_rewards)))
+    lines.append("")
+    lines.append(tr("Your army"))
+    for hero: Dictionary in attacker.get("heroes", []):
+        lines.append("• " + str(hero.get("name", hero.get("class", tr("Hero")))))
+    for troop: String in attacker.get("troops", {}):
+        lines.append("• %d %s" % [attacker.troops[troop], troop.replace("_", " ").capitalize()])
     lines.append("")
     lines.append(tr("Estimates — combat results can vary"))
     if prediction.is_empty():
