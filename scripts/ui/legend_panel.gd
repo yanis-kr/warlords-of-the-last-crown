@@ -1,4 +1,4 @@
-extends CenterContainer
+extends MarginContainer
 
 signal finished
 
@@ -13,21 +13,15 @@ const PARAGRAPHS: Array[String] = [
 var story: Label
 var scroll: ScrollContainer
 var back: Button
+const ResponsiveShell = preload("res://scripts/ui/responsive_shell.gd")
 
 func _ready() -> void:
     size_flags_vertical = Control.SIZE_EXPAND_FILL
-    var box := VBoxContainer.new()
-    box.add_theme_constant_override("separation", 12)
-    add_child(box)
-    var heading := Label.new()
-    heading.text = tr("The Legend")
-    heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    heading.add_theme_font_size_override("font_size", 24)
-    box.add_child(heading)
-    scroll = ScrollContainer.new()
-    scroll.custom_minimum_size = Vector2(540, 245)
-    scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-    box.add_child(scroll)
+    size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    var shell := ResponsiveShell.new()
+    add_child(shell)
+    shell.heading.text = tr("The Legend")
+    scroll = shell.content
     story = Label.new()
     story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     story.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -35,9 +29,8 @@ func _ready() -> void:
     scroll.add_child(story)
     back = Button.new()
     back.text = tr("Back")
-    back.custom_minimum_size.y = 55
     back.pressed.connect(finished.emit)
-    box.add_child(back)
+    shell.add_action(back)
 
 func open() -> void:
     scroll.scroll_vertical = 0

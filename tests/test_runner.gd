@@ -5466,6 +5466,7 @@ func _test_legend_screen() -> void:
         "the main menu offers the Legend with its illustrated backdrop")
     open_legend.pressed.emit()
     await process_frame
+    await process_frame
     var lore := FileAccess.get_file_as_string("res://docs/LORE.md").replace("\r\n", "\n")
     var approved := lore.get_slice("## The legend\n", 1).get_slice("\n## ", 0).strip_edges()
     check(panel.is_visible_in_tree() and not instance.reward_panel.is_visible_in_tree()
@@ -5474,9 +5475,24 @@ func _test_legend_screen() -> void:
     var viewport: Rect2 = panel.get_viewport_rect()
     var scale_y := float(root.size.y) / viewport.size.y
     var scrollbar: VScrollBar = panel.scroll.get_v_scroll_bar()
-    check(viewport.encloses(panel.back.get_global_rect()) and panel.back.size.y * scale_y >= 44
-        and viewport.encloses(panel.scroll.get_global_rect()) and scrollbar.max_value > scrollbar.page,
-        "landscape has a scrollable legend and a visible 44-pixel Back action")
+    check(viewport.encloses(panel.back.get_global_rect()) and panel.back.size.y * scale_y >= 44,
+        "landscape has a visible 44-pixel Back action")
+    check(viewport.encloses(panel.scroll.get_global_rect())
+        and panel.story.size.y >= panel.story.get_combined_minimum_size().y
+        and (scrollbar.max_value > scrollbar.page or panel.story.size.y <= panel.scroll.size.y),
+        "landscape legend content fits or can scroll")
+    for window_size: Vector2i in [Vector2i(390, 844), Vector2i(844, 390), Vector2i(768, 1024), Vector2i(1280, 720)]:
+        root.size = window_size
+        await process_frame
+        await process_frame
+        viewport = panel.get_viewport_rect()
+        scale_y = float(root.size.y) / viewport.size.y
+        var rect: Rect2 = panel.get_global_rect()
+        check(viewport.encloses(rect) and rect.size.x >= viewport.size.x - 40
+            and rect.size.y >= viewport.size.y - 40
+            and viewport.encloses(panel.back.get_global_rect()) and panel.back.size.y * scale_y >= 44
+            and viewport.encloses(panel.scroll.get_global_rect()),
+            "responsive Legend fills the available area with an accessible action at %s" % window_size)
     panel.back.pressed.emit()
     check(not panel.is_visible_in_tree() and instance.reward_panel.is_visible_in_tree()
         and is_instance_valid(open_legend) and open_legend.is_visible_in_tree()

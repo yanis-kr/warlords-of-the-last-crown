@@ -27,6 +27,45 @@ async function menuInkEdges(dataUrl) {
   return edges;
 }
 
+async function changedPixels(page, before, after) {
+  return page.evaluate(async ([first, second]) => {
+    const images = await Promise.all([first, second].map(async src => {
+      const image = new Image(); image.src = src; await image.decode(); return image;
+    }));
+    const canvas = document.createElement('canvas'); canvas.width = 80; canvas.height = 80;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const pixels = images.map(image => {
+      ctx.drawImage(image, 0, 0, 80, 80);
+      return ctx.getImageData(0, 0, 80, 80).data;
+    });
+    let changed = 0;
+    for (let i = 0; i < pixels[0].length; i += 4) {
+      if (Math.abs(pixels[0][i] - pixels[1][i]) + Math.abs(pixels[0][i + 1] - pixels[1][i + 1])
+          + Math.abs(pixels[0][i + 2] - pixels[1][i + 2]) > 60) changed++;
+    }
+    return changed;
+  }, [before, after]);
+}
+
+// The focused Back button has a light outline. Sample away from its centered
+// caption and measure that outline in CSS pixels, not device screenshot pixels.
+async function backOutline(page, dataUrl) {
+  return page.evaluate(async src => {
+    const image = new Image(); image.src = src; await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width; canvas.height = image.height;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(image, 0, 0);
+    const pixels = ctx.getImageData(0, 0, image.width, image.height).data;
+    const x = Math.floor(image.width * 0.1), rows = [];
+    for (let y = Math.floor(image.height * 0.75); y < image.height; y++) {
+      const i = (y * image.width + x) * 4;
+      if (pixels[i] > 100 && pixels[i + 1] > 100 && pixels[i + 2] > 100) rows.push(y);
+    }
+    return rows.length >= 2 ? { top: rows[0], bottom: rows[rows.length - 1] } : null;
+  }, dataUrl);
+}
+
 test('starts an exact build without browser errors or layout overflow', async ({ page, request, baseURL }, testInfo) => {
   const errors = [];
   const failures = [];
@@ -70,6 +109,24 @@ test('starts an exact build without browser errors or layout overflow', async ({
     })).toBe(true);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
+    const canvas = frame.locator('#canvas');
+    const asData = async () => 'data:image/png;base64,' + (await canvas.screenshot({ scale: 'css' })).toString('base64');
+    const menu = await asData();
+    const { width, height } = page.viewportSize();
+    const activate = async (x, y) => testInfo.project.use.hasTouch
+      ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+    await activate(width / 2, height * (height > width ? 0.61 : 0.68));
+    await expect.poll(async () => changedPixels(page, menu, await asData()), { timeout: 15000 }).toBeGreaterThan(1500);
+    const legend = await asData();
+    const outline = await backOutline(page, legend);
+    expect(outline).not.toBeNull();
+    expect(outline.bottom - outline.top).toBeGreaterThanOrEqual(42);
+    const legendPath = testInfo.outputPath('legend.png');
+    await page.screenshot({ path: legendPath, fullPage: true });
+    await testInfo.attach('legend', { path: legendPath, contentType: 'image/png' });
+    await activate(width / 2, (outline.top + outline.bottom) / 2);
+    await expect.poll(async () => changedPixels(page, legend, await asData()), { timeout: 15000 }).toBeGreaterThan(1500);
+    await expect.poll(async () => changedPixels(page, menu, await asData()), { timeout: 15000 }).toBeLessThan(500);
     expect(errors).toEqual([]);
     expect(failures).toEqual([]);
   } finally {
