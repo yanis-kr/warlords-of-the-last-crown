@@ -11,6 +11,8 @@ static func run(check: Callable) -> void:
     _approach_and_resume(check)
     _guardians(check)
     _required_reward(check)
+    _neutral_targets(check)
+    _neutral_contact_terrain(check)
 
 static func _fixture() -> Game:
     var game := Game.new(1, 42)
@@ -173,3 +175,84 @@ static func _required_reward(check: Callable) -> void:
     check.call(game.claim_chest(1, Game.ChestReward.GOLD)
         and game.commit_targeted_attack(1, Target, reached.preview).status == "stale",
         "the resolved reward needs fresh combat consent")
+
+static func _neutral_targets(check: Callable) -> void:
+    var game := _fixture()
+    game.selected_army(2).tile += Vector2i.RIGHT * 4
+    game.locations[Target] = _hostile_guard("Named guard")
+    game._update_scouting(1)
+    var order := game.preview_targeted_attack(1, Target, 13)
+    check.call(order.get("target", {}) == {"kind": "neutral", "tile": Target, "name": "Named guard"}
+        and order.prediction.tier == Game.CombatPrediction.Tier.POOR and order.enters_zone
+        and order.route.encounters == [Target], "a distant neutral can be named with a fog-safe forecast and zone approach")
+    if order.status not in ["ready", "approach"]:
+        return
+    var result := game.commit_targeted_attack(1, Target, order)
+    check.call(result.status == "reconfirm" and game.battle_count == 0
+        and result.preview.prediction.tier == Game.CombatPrediction.Tier.EXCELLENT,
+        "a distant neutral approach pauses before entering the named zone when disclosure changes")
+    if result.status != "reconfirm":
+        return
+    result = game.commit_targeted_attack(1, Target, result.preview)
+    check.call(result.status == "attacked" and result.battle.guardian_tile == Target
+        and game.battle_count == 1 and not game.locations.has(Target),
+        "renewed consent engages only the named neutral through ordinary zone rules")
+    _overlapping_neutrals(check, true)
+    _overlapping_neutrals(check, false)
+    game = _fixture()
+    game.selected_army(2).tile += Vector2i.RIGHT * 4
+    game.locations[Target] = _hostile_guard("Recruitable")
+    game.locations[Target].join_offer = "free"
+    game._update_scouting(1)
+    check.call(game.preview_targeted_attack(1, Target).status == "missing",
+        "a nonhostile neutral recruitment offer is ineligible for targeted attack")
+
+static func _overlapping_neutrals(check: Callable, known: bool) -> void:
+    const SIDE := Target + Vector2i(-1, -1)
+    var game := _fixture()
+    game.selected_army(2).tile += Vector2i.RIGHT * 4
+    var army := game.selected_army(1)
+    army.tile = Target + Vector2i.LEFT
+    game.terrain[SIDE] = Game.Movement.Terrain.GRASSLAND
+    game.locations[Target] = _hostile_guard("Named guard")
+    game.locations[SIDE] = _hostile_guard("Other guard")
+    game._update_scouting(1)
+    if not known:
+        game._visible[1].erase(SIDE)
+        game._explored[1].erase(SIDE)
+        game.factions[1].scouted_landmarks.erase(SIDE)
+    var before := game.snapshot()
+    var order := game.preview_targeted_attack(1, Target)
+    var result := game.commit_targeted_attack(1, Target, order)
+    if known:
+        check.call(order.status == "blocked" and order.reason == "guardian" and order.guardians == [SIDE]
+            and result.status == "blocked" and not game.can_attack_neutral(1, Target) and game.attack_neutral(1, Target).is_empty()
+            and game.snapshot() == before, "an adjacent named attack cannot authorize a known overlapping guardian")
+        game.locations.erase(SIDE)
+        game._update_scouting(1)
+        check.call(game.commit_targeted_attack(1, Target, order).status == "stale" and game.battle_count == 0,
+            "clearing an unrelated guardian requires a fresh confirmation")
+    else:
+        check.call(result.status == "attacked" and result.battle.interceptions.size() == 1
+            and result.battle.interceptions[0].guardian_tile == SIDE and game.battle_count == 2,
+            "an unseen overlapping guardian still intercepts after the named adjacent attack")
+
+static func _hostile_guard(label: String) -> Dictionary:
+    return {"name": label, "guarded": true, "guardians": {"spearmen": 1}, "neutral_encounter": true}
+
+static func _neutral_contact_terrain(check: Callable) -> void:
+    var game := _fixture()
+    game.selected_army(2).tile += Vector2i.RIGHT * 4
+    var attacker := game.selected_army(1)
+    attacker.troops = {"giant_eagles": 1}
+    game.locations[Target] = _hostile_guard("Flying guard")
+    game.locations[Target].guardians = {"giant_eagles": 6}
+    for direction: Vector2i in Game.Movement.DIRECTIONS:
+        game.terrain[Target + direction] = Game.Movement.Terrain.WATER
+    game._update_scouting(1)
+    var order := game.preview_targeted_attack(1, Target, 13)
+    var expected := Game.CombatPrediction.predict(attacker, {"troops": {"unknown": [1, 20]}, "heroes": []},
+        Game.CombatPrediction.Tier.POOR, 13, 0, false, false)
+    check.call(order.get("enters_zone", false) and game.terrain[order.approach] == Game.Movement.Terrain.WATER
+        and order.prediction == expected and order.prediction != game.attack_prediction(1, Target, 13),
+        "zone forecasts use the aerial trigger terrain instead of the guardian's ground tile")
