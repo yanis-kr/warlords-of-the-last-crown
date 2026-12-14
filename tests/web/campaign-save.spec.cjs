@@ -162,7 +162,7 @@ test.describe('tutorial opening in landscape', () => {
     await expect.poll(async () => captionDifference(await screenColumns(page, lesson), initialLesson)).toBeGreaterThan(120);
   });
 
-  test('touch controls reach the first battle prompt', async ({ page, request, browserName }) => {
+  test('touch controls reach the first battle prompt', async ({ page, request, browserName }, testInfo) => {
     await request.get('/deploy');
     await openGame(page);
 
@@ -213,14 +213,15 @@ test.describe('tutorial opening in landscape', () => {
     } else {
       await page.touchscreen.tap(710, 315);
     }
-    const dialogHeading = { x: 300, y: 106, width: 245, height: 24 };
+    await page.screenshot({ path: testInfo.outputPath(`attack-dialog-${browserName}.png`) });
+    const dialogHeading = { x: 280, y: 70, width: 285, height: 24 };
     await expect.poll(() => screenText(page, dialogHeading)).toBeGreaterThan(120);
     const confirmationLesson = await screenColumns(page, lesson);
-    await page.touchscreen.tap(340, 305);
+    await page.touchscreen.tap(220, 345);
     await expect.poll(async () => captionDifference(await screenColumns(page, lesson), confirmationLesson)).toBeGreaterThan(120);
     await page.touchscreen.tap(710, browserName === 'chromium' ? 250 : 315);
     await expect.poll(() => screenText(page, dialogHeading)).toBeGreaterThan(120);
-    await page.touchscreen.tap(505, 305);
+    await page.touchscreen.tap(620, 345);
     await expect.poll(async () => captionDifference(await screenColumns(page, lesson), confirmationLesson)).toBeGreaterThan(120);
   });
 });
