@@ -162,6 +162,8 @@ func _run_tests() -> void:
     await _test_selected_hero_camera()
     await _test_queue_navigation_scene()
     await _test_queue_completion_scene()
+    await _test_queue_end_turn_scene()
+    await _test_end_turn_warning_layout()
     await _test_queue_merge_decisions()
     await _test_neutral_recruitment_scene()
     await _test_neutral_offer_scene()
@@ -773,7 +775,9 @@ func _test_fragment_scene() -> void:
     check(instance.kingdom_overview.heading.text.contains("Map fragments: 1 / 4"),
         "Kingdom Overview shows the active faction's progress")
     instance._close_kingdom()
+    _resolve_level_decisions(instance)
     instance._end_turn()
+    _confirm_end_turn_warning(instance)
     instance._accept_handoff()
     instance._open_kingdom()
     check(instance.kingdom_overview.heading.text.contains("Map fragments: 0 / 4"),
@@ -1587,6 +1591,79 @@ func _test_queue_completion_scene() -> void:
     instance.queue_free()
     await process_frame
 
+func _test_queue_end_turn_scene() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game: GameState = instance.state
+    var before := game.snapshot()
+    instance._end_turn()
+    var list: Label = instance.reward_choices.find_child("UnfinishedActions", true, false)
+    check(instance.reward_panel.visible and game.player == 1 and game.snapshot() == before
+        and list != null and list.text.contains("Hero:") and list.text.contains("City:"),
+        "End Turn lists unfinished heroes and cities without advancing")
+    instance._end_turn()
+    check(game.snapshot() == before and instance.reward_panel.visible,
+        "another End Turn input cannot bypass an open warning")
+    instance.reward_choices.find_child("EndTurnCancel", true, false).pressed.emit()
+    check(instance.board_and_controls.visible and not instance.reward_panel.visible and game.snapshot() == before,
+        "canceling the warning leaves the campaign unchanged")
+    instance._end_turn()
+    game.selected_army(1).heroes[0].level_options = ["attack_bonus"]
+    instance.reward_choices.find_child("EndTurnConfirm", true, false).pressed.emit()
+    check(game.player == 1 and not instance.handoff.visible and instance.board.selected
+        and game.actions.status(game, 1).blocked == "level",
+        "confirmation rechecks and focuses a newly required decision")
+    game.selected_army(1).heroes[0].level_options.clear()
+    instance._end_turn()
+    instance.reward_choices.find_child("EndTurnConfirm", true, false).pressed.emit()
+    check(game.player == 2 and instance.handoff.visible and not instance.board.is_visible_in_tree(),
+        "confirmed End Turn advances once to a private handoff")
+    instance.queue_free()
+    await process_frame
+
+    instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    game = instance.state
+    game.selected_army(1).heroes[0].level_options = ["attack_bonus"]
+    instance._end_turn()
+    check(game.player == 1 and not instance.reward_panel.visible and instance.board.selected,
+        "an existing mandatory decision blocks End Turn and focuses its hero")
+    game.selected_army(1).heroes[0].level_options.clear()
+    game.actions.navigate(game, 1, "refresh")
+    game.actions.navigate(game, 1, "done")
+    game.actions.navigate(game, 1, "done")
+    instance._end_turn()
+    check(game.player == 2 and instance.handoff.visible and not instance.reward_panel.visible,
+        "an empty queue ends the turn without a warning")
+    instance.queue_free()
+    await process_frame
+
+func _test_end_turn_warning_layout() -> void:
+    var previous_size := root.size
+    for viewport_size: Vector2i in [Vector2i(844, 390), Vector2i(761, 365), Vector2i(390, 844), Vector2i(390, 763)]:
+        root.size = viewport_size
+        var instance = _new_main_scene()
+        _mount_campaign_fixture(instance)
+        await process_frame
+        instance._end_turn()
+        await process_frame
+        await process_frame
+        var viewport: Rect2 = instance.get_viewport_rect()
+        var cancel: Button = instance.reward_choices.find_child("EndTurnCancel", true, false)
+        var confirm: Button = instance.reward_choices.find_child("EndTurnConfirm", true, false)
+        var list: Label = instance.reward_choices.find_child("UnfinishedActions", true, false)
+        var scroll: Control = list.get_parent()
+        var fits := viewport.encloses(cancel.get_global_rect()) and viewport.encloses(confirm.get_global_rect()) \
+            and viewport.encloses(scroll.get_global_rect())
+        for button: Button in [cancel, confirm]:
+            var rendered: Vector2 = button.size * Vector2(viewport_size) / viewport.size
+            fits = fits and rendered.x >= 43.5 and rendered.y >= 43.5
+        check(fits, "End Turn warning controls and scroll area fit with 44px targets at %s" % viewport_size)
+        instance.free()
+    root.size = previous_size
+
 func _test_queue_navigation_scene() -> void:
     var instance = _new_main_scene()
     _mount_campaign_fixture(instance)
@@ -2009,9 +2086,11 @@ func _test_excavation_scene() -> void:
         and instance.move_hint.text == "Excavation underway.",
         "starting the dig returns to the map and marks the army as spent")
     instance._end_turn()
+    _confirm_end_turn_warning(instance)
     instance._accept_handoff()
     check(not instance.move_hint.text.contains("Excavation"), "the handoff hides the other faction's dig")
     instance._end_turn()
+    _confirm_end_turn_warning(instance)
     instance._accept_handoff()
     check(instance.move_hint.text == "Crown Relic recovered. Ancient Forge uncovered.", "the dig outcome appears only on the owner's turn")
     instance._open_kingdom()
@@ -2090,6 +2169,26 @@ func _new_main_scene(introduction := false):
     instance.campaign_path = "user://test-main-%d.save" % Time.get_ticks_usec()
     instance.show_campaign_introduction = introduction
     return instance
+
+func _confirm_end_turn_warning(instance) -> void:
+    var confirm: Button = instance.reward_choices.find_child("EndTurnConfirm", true, false)
+    if instance.reward_panel.visible and confirm != null:
+        confirm.pressed.emit()
+
+func _resolve_level_decisions(instance) -> void:
+    var game: GameState = instance.state
+    var status: Dictionary = game.actions.status(game, game.player)
+    while status.blocked == "level" and status.required is int:
+        check(game.actions.select(game, game.player, status.required), "the required hero can be selected for a level decision")
+        var heroes: Array[Dictionary] = game.level_up_heroes(game.player)
+        if heroes.is_empty():
+            check(false, "a required level decision has an eligible hero")
+            return
+        var hero: Dictionary = heroes.front()
+        if not game.level_up_hero(game.player, hero.id, hero.level + 1, hero.level_options.front()):
+            check(false, "the required level choice resolves")
+            return
+        status = game.actions.status(game, game.player)
 
 func _test_main_scene() -> void:
     var scene = load("res://scenes/main.tscn")
@@ -2190,6 +2289,7 @@ func _test_main_scene() -> void:
         "confirming a route without enough movement keeps the preview and campaign state")
     instance.state.factions[1].gold = 1234
     end_button.pressed.emit()
+    _confirm_end_turn_warning(instance)
     check(instance.handoff.visible and not board.is_visible_in_tree()
         and not instance.first_player_option.is_visible_in_tree() and not instance.gold_label.is_visible_in_tree(),
         "handoff hides the board and faction controls before Ready")
@@ -2205,6 +2305,7 @@ func _test_main_scene() -> void:
         "Ready reveals the incoming faction's treasury after income")
     var orc_gold: int = instance.state.factions[2].gold
     end_button.pressed.emit()
+    _confirm_end_turn_warning(instance)
     var orc_income: int = instance.state.daily_income(2)
     instance.ready_button.pressed.emit()
     check(instance.player_label.text == "Player 2 · Orc" and instance.day_label.text == "Day 2",
@@ -3368,6 +3469,7 @@ func _test_save_resume_scene() -> void:
         "the map menu saves the active campaign and shows confirmation")
     first._close_reward()
     first.find_child("EndTurn", true, false).pressed.emit()
+    _confirm_end_turn_warning(first)
     first.handoff_save.pressed.emit()
     var handoff_save := CampaignSave.read(path)
     check(first.handoff.visible and first.handoff_feedback.text.contains("Campaign saved")
@@ -3439,6 +3541,7 @@ func _test_campaign_introduction() -> void:
     await process_frame
     var opening: Dictionary = instance.state.snapshot()
     instance._end_turn()
+    _confirm_end_turn_warning(instance)
     check(instance.state.snapshot() == opening and not instance.handoff.visible,
         "End Turn is ignored while the introduction is open")
     intro.begin_button.pressed.emit()
@@ -3559,6 +3662,7 @@ func _test_standard_start_scene() -> void:
         and instance.state.faction_label(1) == "Blue Human" and instance.board.is_centered(),
         "Standard starts from the chosen same-civilization human seat with a centered regional map")
     instance._end_turn()
+    _confirm_end_turn_warning(instance)
     check(instance.state.player == 4 and instance.state.is_computer_turn()
         and not instance.board.is_visible_in_tree() and not instance.ready_button.visible,
         "the selected Hard AI seat plays behind the private handoff")
@@ -3631,6 +3735,7 @@ func _test_large_start_scene() -> void:
         and instance.player_label.text.contains("Yellow Human"),
         "Large begins in the chosen fifth faction's region")
     instance._end_turn()
+    _confirm_end_turn_warning(instance)
     check(instance.state.player == 6 and instance.state.is_computer_turn()
         and not instance.board.is_visible_in_tree() and not instance.ready_button.visible,
         "the sixth Large faction takes its Hard AI turn with the map hidden")
@@ -3877,6 +3982,7 @@ func _test_computer_handoff_scene() -> void:
     check(instance.board.is_visible_in_tree() and not instance.handoff.visible,
         "Ready reveals only the human faction's map after a computer turn")
     instance._end_turn()
+    _confirm_end_turn_warning(instance)
     check(instance.state.player == 2 and instance.state.day == 2, "ending the human turn schedules the next computer turn")
     var snapshot: Dictionary = instance.state.snapshot()
     var pending := GameState.new()
@@ -3917,6 +4023,7 @@ func _test_consecutive_computer_turns() -> void:
     game._update_scouting(3)
     game.ai_difficulties = {2: GameState.AiDifficulty.EASY, 3: GameState.AiDifficulty.HARD}
     instance._end_turn()
+    _confirm_end_turn_warning(instance)
     check(game.player == 2 and not instance.board.is_visible_in_tree() and not instance.ready_button.visible
         and not instance.handoff_save.visible, "ending the human turn conceals the first computer seat")
     var saw_second_ai := false
@@ -4002,6 +4109,7 @@ func _test_field_battle_scene() -> void:
         and playback.columns[0].text.contains("Human") and playback.columns[1].text.contains("Orc"),
         "played battle opens a report with both factions")
     instance.find_child("EndTurn", true, false).pressed.emit()
+    _confirm_end_turn_warning(instance)
     check(instance.state.player == 1 and playback.speed.item_count == 4,
         "the battle report blocks handoff and offers all four playback speeds")
     playback._set_speed(0)
@@ -4021,7 +4129,9 @@ func _test_field_battle_scene() -> void:
         "playback displays the winner's gold and XP without replaying the payout")
     playback.done.pressed.emit()
     check(instance.board.selected, "closing battle results keeps the surviving hero selected")
+    _resolve_level_decisions(instance)
     instance.find_child("EndTurn", true, false).pressed.emit()
+    _confirm_end_turn_warning(instance)
     instance.ready_button.pressed.emit()
     check(instance.movement_label.text == "No field armies" and not instance.troop_button.visible,
         "handoff allows the defeated player to continue with their capital")
@@ -4558,7 +4668,9 @@ func _test_kingdom_world_actions() -> void:
     overview.action.pressed.emit()
     check(instance.board.focus_tile == marker_tile and game.selected_army(1).heroes.has(hero),
         "a fallen hero can be centered without changing the living army selection")
+    _resolve_level_decisions(instance)
     instance._end_turn()
+    _confirm_end_turn_warning(instance)
     check(instance.handoff.visible and not instance.board.is_centered()
         and not instance.board.is_visible_in_tree(), "handoff clears focused map coordinates and conceals the map")
     game.end_turn(2)
@@ -5433,6 +5545,7 @@ func _test_tutorial_menu() -> void:
         "the battle report displays the tutorial prompt")
     instance.battle_report.done.pressed.emit()
     instance.find_child("EndTurn", true, false).pressed.emit()
+    _confirm_end_turn_warning(instance)
     check(instance.state.player == 1 and instance.state.day == 2 and not instance.handoff.visible
         and instance.move_hint.text.contains("Income"),
         "End Turn reports income and advances past the passive rival without a handoff")
