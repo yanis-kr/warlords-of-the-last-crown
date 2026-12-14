@@ -599,33 +599,30 @@ func _observed_defense(acting_player: int, tile: Vector2i, include_offers := fal
     return {"tier": tier, "known": CombatPrediction.observe(defender, tier), "walls": walls,
         "settlement": settlement, "ground": Movement.is_ground_passable(terrain, tile)}
 
-# A field army can be named only at its currently observed tile. The order is
+# A hostile army can be named only at its currently observed tile. The order is
 # ephemeral. A resumed game or another day must issue a fresh preview.
 func preview_targeted_attack(acting_player: int, tile: Vector2i, preview_seed := 0) -> Dictionary:
-    if not _can_act(acting_player) or tile_visibility(acting_player, tile) != Visibility.VISIBLE:
-        return {"status": "missing"}
-    var rival := _army_faction_at(tile, acting_player)
-    if rival == 0 or footprint_cells.has(tile) or locations.get(tile, {}).get("guarded", false):
+    var target := _targeted_identity(acting_player, tile)
+    if target.is_empty():
         return {"status": "missing"}
     var plan := _movement_plan(acting_player)
     if plan == null:
         return {"status": "no_attacker"}
     var attacker := selected_army(acting_player)
-    var force := {"heroes": attacker.heroes.duplicate(true), "troops": attacker.troops.duplicate(),
-        "troop_origins": army_origins(attacker).duplicate(true)}
     var order := {"status": "blocked", "player": acting_player, "day": day, "army": plan.army_id,
-        "force": force, "remaining": plan.remaining,
-        "target": {"tile": tile, "faction": rival, "army": army_id_at(rival, tile)},
+        "force": _targeted_force(attacker), "remaining": plan.remaining, "target": target,
         "seed": preview_seed, "prediction": attack_prediction(acting_player, tile, preview_seed)}
     var decision := actions.army_decision(self, attacker)
     if not decision.is_empty():
         order.status = "pending"
         order.reason = decision
         return order
-    if not known_interceptors(acting_player, tile).is_empty():
+    var guardians := known_interceptors(acting_player, tile)
+    if not guardians.is_empty():
         order.reason = "guardian"
+        order.guardians = guardians
         return order
-    var approach := _targeted_approach(plan, tile)
+    var approach := _targeted_approach(plan, tile, target.kind == "neutral")
     if approach.is_empty() or order.prediction.is_empty():
         order.reason = "no_approach"
         return order
@@ -639,31 +636,58 @@ func preview_targeted_attack(acting_player: int, tile: Vector2i, preview_seed :=
         order.status = "insufficient"
     return order
 
-func _targeted_approach(plan: MovementPlan, tile: Vector2i) -> Dictionary:
+func _targeted_identity(acting_player: int, tile: Vector2i) -> Dictionary:
+    if not _can_act(acting_player) or tile_visibility(acting_player, tile) != Visibility.VISIBLE \
+            or footprint_cells.has(tile):
+        return {}
+    var site: Dictionary = locations.get(tile, {})
+    if site.get("guarded", false):
+        if site.has("join_offer") or site.get("guardians", {}).is_empty():
+            return {}
+        return {"kind": "neutral", "tile": tile, "name": site.get("name", "")}
+    var rival := _army_faction_at(tile, acting_player)
+    return {} if rival == 0 else {"kind": "field", "tile": tile, "faction": rival, "army": army_id_at(rival, tile)}
+
+func _targeted_force(attacker: Dictionary) -> Dictionary:
+    return {"heroes": attacker.heroes.duplicate(true), "troops": attacker.troops.duplicate(),
+        "troop_origins": army_origins(attacker).duplicate(true)}
+
+func _targeted_approach(plan: MovementPlan, tile: Vector2i, neutral: bool) -> Dictionary:
+    var direct := Movement.step_cost(plan.terrain, plan.source, tile, plan.flies, plan.relief, plan.access)
+    if direct > 0 and direct <= plan.remaining:
+        return {"approach": plan.source, "route": {}, "contact_day": plan.day,
+            "strike_cost": direct, "cost": direct, "enters_zone": false}
     var best := {}
     for direction: Vector2i in Movement.DIRECTIONS:
         var contact := tile + direction
         var strike := Movement.step_cost(plan.terrain, contact, tile, plan.flies, plan.relief, plan.access)
-        if strike == 0 or strike > plan.allowance:
-            continue
+        var enters_zone := false
         var route := {}
         var arrival_day := plan.day
         var balance := plan.remaining
         var cost := strike
         if plan.source != contact:
             route = plan.route(contact)
-            if route.is_empty() or not route.encounters.is_empty() or route.stops.back().tile != contact:
+            if route.is_empty() or route.stops.back().tile != contact:
                 continue
+            enters_zone = neutral and route.encounters == [tile]
+            if not route.encounters.is_empty() and not enters_zone:
+                continue
+            if enters_zone:
+                strike = 0
+                cost = 0
             arrival_day = route.stops.back().day
             balance = route.balances.back()
             cost += route.cost
+        if not enters_zone and (strike == 0 or strike > plan.allowance):
+            continue
         if strike > balance:
             arrival_day += 1
         if best.is_empty() or arrival_day < best.contact_day \
                 or (arrival_day == best.contact_day and (cost < best.cost \
                     or (cost == best.cost and contact < best.approach))):
             best = {"approach": contact, "route": route, "contact_day": arrival_day,
-                "strike_cost": strike, "cost": cost}
+                "strike_cost": strike, "cost": cost, "enters_zone": enters_zone}
     return best
 
 func commit_targeted_attack(acting_player: int, tile: Vector2i, accepted: Dictionary) -> Dictionary:
@@ -676,9 +700,22 @@ func commit_targeted_attack(acting_player: int, tile: Vector2i, accepted: Dictio
         return {"status": current.status, "reason": current.get("reason", "")}
     var route: Dictionary = current.route
     if not route.is_empty():
-        var end := _walk_route(route)
+        var renewed := {"required": false}
+        var confirm_zone := Callable()
+        if current.enters_zone:
+            confirm_zone = func() -> bool:
+                var valid: bool = _targeted_identity(acting_player, tile) == current.target \
+                    and _targeted_force(selected_army(acting_player)) == current.force \
+                    and attack_prediction(acting_player, tile, current.seed) == current.prediction
+                renewed.required = not valid
+                return valid
+        var end := _walk_route(route, confirm_zone)
         if not last_interceptions.is_empty():
+            if current.enters_zone and last_interceptions[0].guardian_tile == tile:
+                return {"status": "attacked", "tile": end, "battle": last_interceptions[0], "reports": last_interceptions}
             return {"status": "intercepted", "tile": end, "reports": last_interceptions}
+        if renewed.required:
+            return {"status": "reconfirm", "tile": end, "preview": preview_targeted_attack(acting_player, tile, current.seed)}
         if end != route.stops.front().tile:
             return {"status": "blocked", "tile": end}
         if current.contact_day > day:
@@ -691,7 +728,7 @@ func commit_targeted_attack(acting_player: int, tile: Vector2i, accepted: Dictio
                 or contact.strike_cost != current.strike_cost \
                 or not contact.route.is_empty():
             return {"status": "reconfirm", "tile": end, "preview": contact}
-    var battle := attack_army(acting_player, tile)
+    var battle := attack_neutral(acting_player, tile) if current.target.kind == "neutral" else attack_army(acting_player, tile)
     return {"status": "blocked"} if battle.is_empty() else {"status": "attacked", "battle": battle}
 
 func attack_estimate(acting_player: int, tile: Vector2i) -> String:
@@ -720,7 +757,7 @@ func _neutral_defense(tile: Vector2i) -> Dictionary:
         site.guardians, site.get("guardian_origins", TroopRoster.from_counts(site.guardians, _site_origin(site))))}
 
 func attack_neutral(acting_player: int, tile: Vector2i) -> Dictionary:
-    if not can_attack_neutral(acting_player, tile):
+    if not can_attack_neutral(acting_player, tile) or not known_interceptors(acting_player, tile).is_empty():
         return {}
     var result := _resolve_battle(tile, _neutral_defense(tile))
     if result.is_empty():
@@ -1817,7 +1854,7 @@ func follow_route(acting_player: int, destination: Vector2i) -> Vector2i:
         return Vector2i(-1, -1)
     return _walk_route(preview_route(acting_player, destination))
 
-func _walk_route(preview: Dictionary) -> Vector2i:
+func _walk_route(preview: Dictionary, confirm_encounter := Callable()) -> Vector2i:
     var army := selected_army(player)
     last_interceptions = []
     if preview.is_empty() or preview.today == 0:
@@ -1833,6 +1870,8 @@ func _walk_route(preview: Dictionary) -> Vector2i:
             var expected: Array = preview.encounters if index == preview.path.size() - 1 else []
             if known_interceptors(player, tile) != expected:
                 break
+        if confirm_encounter.is_valid() and index == preview.path.size() - 1 and not confirm_encounter.call():
+            break
         var cost := Movement.army_step_cost(terrain, from, tile, army, _wall_access)
         if cost == 0 or cost > movement_left(player):
             break
