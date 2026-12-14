@@ -128,6 +128,7 @@ func _run_tests() -> void:
     await _test_field_battle_scene()
     await _test_capital_capture_scene()
     await _test_recruitment_scene()
+    await _test_responsive_recruitment_layout()
     await _test_recruitment_capacity_warnings()
     await _test_local_settlement_details()
     await _test_construction_scene()
@@ -4327,6 +4328,28 @@ func _test_recruitment_and_production() -> void:
 func _advance_to_day(game: GameState, target_day: int) -> void:
     while game.day < target_day:
         game.end_turn(game.player)
+
+func _test_responsive_recruitment_layout() -> void:
+    var previous_size := root.size
+    for window_size: Vector2i in [Vector2i(320, 568), Vector2i(844, 390), Vector2i(390, 844), Vector2i(768, 1024), Vector2i(1280, 720)]:
+        root.size = window_size
+        var instance = _new_main_scene()
+        _mount_campaign_fixture(instance)
+        await process_frame
+        instance.board_and_controls.hide()
+        var panel = instance.recruitment_panel
+        panel.open(instance.state, instance.state.factions[1].capital.tile)
+        await process_frame
+        await process_frame
+        var viewport: Rect2 = panel.get_viewport_rect()
+        var scale := Vector2(root.size) / viewport.size
+        var fits: bool = viewport.encloses(panel.scroll.get_global_rect()) and panel.scroll.size.y > 0
+        for button: Button in [panel.to_army, panel.to_garrison, panel.done]:
+            fits = fits and button.is_visible_in_tree() and viewport.encloses(button.get_global_rect()) \
+                and button.size.x * scale.x >= 43.5 and button.size.y * scale.y >= 43.5
+        check(fits, "recruitment keeps purchase and Done actions visible and touch sized at %s" % window_size)
+        instance.free()
+    root.size = previous_size
 
 func _test_recruitment_scene() -> void:
     var instance = _new_main_scene()
