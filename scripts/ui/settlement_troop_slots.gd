@@ -4,6 +4,8 @@ extends VBoxContainer
 signal transfer_requested(troop: String, to_army: bool)
 
 const PORTRAITS = preload("res://assets/troops/troop-portraits.png")
+const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
+const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const CELLS := {
     "spearmen": [0, 5], "archers": [1, 6], "cavalry": [2, 7],
     "giant_eagles": [3, 8], "heavy_shooters": [4, 9], "dragons": [10, 10],
@@ -16,7 +18,6 @@ var army_slots: HFlowContainer
 var garrison_slots: HFlowContainer
 var army_destination: Button
 var garrison_destination: Button
-var civilization := ""
 
 func _ready() -> void:
     hint = Label.new()
@@ -40,13 +41,12 @@ func _destination(label: String, to_army: bool) -> Button:
     add_child(button)
     return button
 
-func show_rosters(army: Dictionary, garrison: Dictionary, faction: String) -> void:
-    civilization = faction
-    _show_slots(army_slots, army, true)
-    _show_slots(garrison_slots, garrison, false)
+func show_rosters(army: Dictionary, garrison: Dictionary, army_origins: Dictionary, garrison_origins: Dictionary) -> void:
+    _show_slots(army_slots, army, army_origins, true)
+    _show_slots(garrison_slots, garrison, garrison_origins, false)
     _update_hint()
 
-func _show_slots(container: HFlowContainer, troops: Dictionary, from_army: bool) -> void:
+func _show_slots(container: HFlowContainer, troops: Dictionary, origins: Dictionary, from_army: bool) -> void:
     for child: Node in container.get_children():
         container.remove_child(child)
         child.queue_free()
@@ -54,10 +54,18 @@ func _show_slots(container: HFlowContainer, troops: Dictionary, from_army: bool)
     keys.sort()
     for troop: String in keys:
         var button := Button.new()
-        button.text = "%s · %d" % [troop.capitalize(), troops[troop]]
+        var cohort: Dictionary = origins.get(troop, {})
+        var description := PackedStringArray()
+        for origin: String in TroopRoster.ORIGINS:
+            if cohort.get(origin, 0) > 0:
+                description.append("%s %d" % [origin, cohort[origin]])
+        var single_origin: String = cohort.keys().front() if cohort.size() == 1 else ""
+        var display_name := SettlementSummary.cohort_name(troop, single_origin) if not single_origin.is_empty() else troop.capitalize()
+        button.text = "%s · %d (%s)" % [display_name, troops[troop], ", ".join(description)]
         button.custom_minimum_size = Vector2(135, 56)
         button.expand_icon = true
-        button.icon = _portrait(troop)
+        button.icon = _portrait(troop, single_origin)
+        button.set_meta("troop", troop)
         button.pressed.connect(_choose_source.bind(troop, from_army))
         container.add_child(button)
     _resize_targets()
@@ -77,10 +85,10 @@ func _resize_targets() -> void:
         for button: Button in row.get_children():
             button.custom_minimum_size.y = maxf(56.0, target)
 
-func _portrait(troop: String) -> Texture2D:
-    if not CELLS.has(troop):
+func _portrait(troop: String, origin: String) -> Texture2D:
+    if not CELLS.has(troop) or origin not in ["Human", "Orc"]:
         return null
-    var index: int = CELLS[troop][1 if civilization == "Orc" else 0]
+    var index: int = CELLS[troop][1 if origin == "Orc" else 0]
     var cell := PORTRAITS.get_size() / Vector2(4, 3)
     @warning_ignore("integer_division")
     var position := Vector2(index % 4, index / 4)
