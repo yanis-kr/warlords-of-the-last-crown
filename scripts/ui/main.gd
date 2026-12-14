@@ -10,6 +10,7 @@ const TroopPanel = preload("res://scripts/ui/troop_panel.gd")
 const CommandPanel = preload("res://scripts/ui/command_panel.gd")
 const ArmySplitPanel = preload("res://scripts/ui/army_split_panel.gd")
 const BattleReport = preload("res://scripts/ui/battle_report.gd")
+const AttackConfirmation = preload("res://scripts/ui/attack_confirmation.gd")
 const RecruitmentPanel = preload("res://scripts/ui/recruitment_panel.gd")
 const ConstructionPanel = preload("res://scripts/ui/construction_panel.gd")
 const KingdomOverview = preload("res://scripts/ui/kingdom_overview.gd")
@@ -19,6 +20,7 @@ const CampaignSetup = preload("res://scripts/ui/campaign_setup.gd")
 const CampaignIntroduction = preload("res://scripts/ui/campaign_introduction.gd")
 const LegendPanel = preload("res://scripts/ui/legend_panel.gd")
 const MENU_BACKGROUND = preload("res://assets/backgrounds/menu-landscape-v1.png")
+const ATTACK_ICON = preload("res://assets/ui/attack-icon.svg")
 enum Formation { NONE, MERGE, SPLIT }
 const DIRECTIONS := [
     Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1),
@@ -121,6 +123,10 @@ var troop_button: Button
 var troop_panel: TroopPanel
 var split_panel: ArmySplitPanel
 var battle_report: BattleReport
+var attack_confirmation: AttackConfirmation
+var confirmed_attack_forecast: Dictionary
+var confirmed_attack_army: Dictionary
+var targeted_attack_order: Dictionary
 var pending_interceptions: Array = []
 var recruitment_panel: RecruitmentPanel
 var construction_panel: ConstructionPanel
@@ -309,7 +315,7 @@ func _ready() -> void:
     attack_button.name = "AttackArmy"
     attack_button.text = "Attack"
     attack_button.custom_minimum_size.y = 44
-    attack_button.pressed.connect(_attack_army)
+    attack_button.pressed.connect(_open_attack_confirmation)
     attack_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     encounter_actions.add_child(attack_button)
     join_button = Button.new()
@@ -424,6 +430,12 @@ func _ready() -> void:
     battle_report.finished.connect(_close_battle_report)
     layout.add_child(battle_report)
     battle_report.hide()
+    attack_confirmation = AttackConfirmation.new()
+    attack_confirmation.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    attack_confirmation.confirmed.connect(_confirm_attack)
+    attack_confirmation.canceled.connect(_cancel_attack_confirmation)
+    layout.add_child(attack_confirmation)
+    attack_confirmation.hide()
     recruitment_panel = RecruitmentPanel.new()
     recruitment_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
     recruitment_panel.finished.connect(_close_recruitment)
@@ -1371,12 +1383,27 @@ func _on_tile_pressed(tile: Vector2i) -> void:
         preview_destination = Vector2i(-1, -1)
         _refresh()
     elif board.selected:
+        var field_order: Dictionary = state.preview_targeted_attack(state.player, tile)
+        if field_order.has("target"):
+            preview_destination = Vector2i(-1, -1)
+            attack_tile = tile
+            encounter_step = TerrainBoard.NO_FOCUS
+            _open_attack_confirmation(field_order)
+            return
+        if _visible_adjacent_hostile(tile):
+            preview_destination = Vector2i(-1, -1)
+            attack_tile = tile
+            encounter_step = TerrainBoard.NO_FOCUS
+            _open_attack_confirmation()
+            return
         if state.can_attack_army(state.player, tile) or state.can_attack_settlement(state.player, tile) \
                 or state.can_attack_neutral(state.player, tile):
             preview_destination = Vector2i(-1, -1)
             attack_tile = tile
             var estimate: String = state.attack_estimate(state.player, tile)
             _refresh("Estimated difficulty · %s" % estimate if not estimate.is_empty() else "Attack this target?")
+            if state.neutral_offer(state.player, tile).is_empty():
+                _open_attack_confirmation()
             return
         if tutorial and board.reachable.has(tile):
             preview_destination = Vector2i(-1, -1)
@@ -1430,6 +1457,16 @@ func _step_direction(direction: Vector2i) -> void:
         _clear_selection()
         _refresh()
         return
+    var destination: Vector2i = state.selected_army(state.player).tile + direction
+    if _visible_adjacent_hostile(destination) or _is_adjacent_hostile(destination):
+        attack_tile = destination
+        encounter_step = TerrainBoard.NO_FOCUS
+        encounter_ids.clear()
+        if state.neutral_offer(state.player, destination).is_empty():
+            _open_attack_confirmation()
+        else:
+            _refresh()
+        return
     if state.move_direction(state.player, direction):
         preview_destination = Vector2i(-1, -1)
         attack_tile = Vector2i(-1, -1)
@@ -1452,6 +1489,115 @@ func _join_neutrals() -> void:
         return
     _clear_selection()
     _after_movement("Neutral troops joined your army.")
+
+func _is_adjacent_hostile(tile: Vector2i) -> bool:
+    return state.can_attack_army(state.player, tile) or state.can_attack_settlement(state.player, tile) \
+        or state.can_attack_neutral(state.player, tile)
+
+# Observation is separate from command legality: an enemy remains identifiable
+# when the attacker lacks movement or the final step is otherwise blocked.
+func _visible_adjacent_hostile(tile: Vector2i) -> bool:
+    var army: Dictionary = state.selected_army(state.player)
+    if army.is_empty() or state.tile_visibility(state.player, tile) != GameState.Visibility.VISIBLE:
+        return false
+    var offset: Vector2i = (tile - army.tile).abs()
+    if maxi(offset.x, offset.y) != 1:
+        return false
+    var settlement: Dictionary = state.settlement_at(tile)
+    if not settlement.is_empty() and state.scouted_settlement_owner(state.player, settlement) != state.player:
+        return true
+    var site: Dictionary = state.locations.get(tile, {})
+    if site.get("guarded", false) and not site.get("guardians", {}).is_empty() and not site.has("join_offer"):
+        return true
+    for faction_id in state.factions:
+        if faction_id != state.player and state.army_id_at(faction_id, tile) != 0:
+            return true
+    return false
+
+func _open_attack_confirmation(order: Dictionary = {}) -> void:
+    if handoff.visible or not board.selected or state.selected_army(state.player).is_empty():
+        return
+    if order.is_empty() and encounter_step == TerrainBoard.NO_FOCUS:
+        order = state.preview_targeted_attack(state.player, attack_tile)
+        if not order.has("target"):
+            order = {}
+    if order.is_empty() and encounter_step == TerrainBoard.NO_FOCUS \
+            and not _visible_adjacent_hostile(attack_tile) and not _is_adjacent_hostile(attack_tile):
+        return
+    targeted_attack_order = order.duplicate(true)
+    confirmed_attack_army = state.selected_army(state.player).duplicate(true)
+    confirmed_attack_forecast = order.prediction if order.has("prediction") else state.attack_prediction(state.player, attack_tile)
+    var target_name := tr("Army at %d, %d") % [attack_tile.x, attack_tile.y]
+    if not state.settlement_at(attack_tile).is_empty() and _visible_adjacent_hostile(attack_tile):
+        target_name = state.settlement_name(state.settlement_at(attack_tile))
+    elif state.tile_visibility(state.player, attack_tile) == GameState.Visibility.VISIBLE \
+            and state.locations.get(attack_tile, {}).get("guarded", false):
+        var neutral_name := tr("Neutral army")
+        if confirmed_attack_forecast.get("tier", GameState.CombatPrediction.Tier.POOR) > GameState.CombatPrediction.Tier.POOR:
+            neutral_name = str(state.locations[attack_tile].get("name", neutral_name))
+        target_name = neutral_name + " (%d, %d)" % [attack_tile.x, attack_tile.y]
+    board_and_controls.hide()
+    var note := ""
+    var can_confirm := true
+    var approaches := false
+    if not order.is_empty():
+        can_confirm = order.status in ["ready", "approach"]
+        approaches = not order.get("route", {}).is_empty()
+        if can_confirm:
+            note = tr("Expected contact: Day %d. Movement may stop earlier if a danger appears.") % order.contact_day
+        elif order.status == "pending":
+            note = tr("Resolve the pending %s decision first.") % order.reason
+        elif order.status == "insufficient":
+            note = tr("Not enough movement to begin the approach this turn.")
+        elif order.get("reason") == "guardian":
+            note = tr("A known guardian blocks the approach and needs separate confirmation.")
+        else:
+            note = tr("No legal approach is currently available.")
+    elif encounter_step == TerrainBoard.NO_FOCUS and not _is_adjacent_hostile(attack_tile):
+        can_confirm = false
+        note = tr("Not enough movement or terrain prevents this attack.")
+    attack_confirmation.open(confirmed_attack_army, target_name, confirmed_attack_forecast, [], note, can_confirm, approaches)
+    _refresh_tutorial()
+
+func _cancel_attack_confirmation() -> void:
+    board_and_controls.show()
+    _refresh()
+
+func _confirm_attack() -> void:
+    board_and_controls.show()
+    if not targeted_attack_order.is_empty():
+        var result: Dictionary = state.commit_targeted_attack(state.player, attack_tile, targeted_attack_order)
+        targeted_attack_order.clear()
+        match result.status:
+            "attacked":
+                _present_attack_result(result.battle)
+            "day_stop":
+                _after_movement(tr("Approach paused for the day. Select the target again next turn."))
+            "intercepted":
+                _after_movement(tr("The approach was intercepted."))
+            "reconfirm", "stale":
+                var updated: Dictionary = result.get("preview", {})
+                if updated.has("target"):
+                    _open_attack_confirmation(updated)
+                else:
+                    _refresh(tr("Target or route changed. Select an available target again."))
+            "pending":
+                _refresh(tr("Resolve the pending %s decision first.") % result.get("reason", ""))
+            _:
+                _refresh(tr("The attack could not proceed. Review the target and route."))
+        return
+    var current: Dictionary = state.attack_prediction(state.player, attack_tile)
+    if confirmed_attack_army != state.selected_army(state.player) or current != confirmed_attack_forecast \
+            or (encounter_step == TerrainBoard.NO_FOCUS and not _is_adjacent_hostile(attack_tile)):
+        _refresh(tr("Attack changed. Review it again."))
+        return
+    if encounter_step == TerrainBoard.NO_FOCUS:
+        var other_guardians: Array = state.known_interceptors(state.player, attack_tile)
+        other_guardians.erase(attack_tile)
+        if not other_guardians.is_empty():
+            _refresh(tr("Another known guardian can intercept. Choose another approach."))
+            return
+    _attack_army()
 
 func _attack_army() -> void:
     if handoff.visible:
@@ -1478,6 +1624,9 @@ func _attack_army() -> void:
         result = state.attack_neutral(state.player, attack_tile)
     else:
         result = state.attack_army(state.player, attack_tile)
+    _present_attack_result(result)
+
+func _present_attack_result(result: Dictionary) -> void:
     _clear_selection()
     if result.is_empty():
         _refresh("Cannot attack this army.")
@@ -1608,10 +1757,15 @@ func _refresh(hint: String = "") -> void:
             if direction != Vector2i.ZERO:
                 var cost: int = state.direction_cost(state.player, direction)
                 var button: Button = direction_buttons[direction]
-                button.disabled = cost == 0
+                var target: Vector2i = army.tile + direction
+                var hostile := _visible_adjacent_hostile(target)
+                button.disabled = cost == 0 and not hostile
+                button.icon = ATTACK_ICON if hostile else null
                 button.tooltip_text = "%s · %s MP" % [
                     DIRECTION_NAMES[index], cost / float(Movement.UNITS_PER_POINT),
                 ] if cost else DIRECTION_NAMES[index]
+                if hostile:
+                    button.tooltip_text = tr("Attack target to the %s") % DIRECTION_NAMES[index]
     follow_button.visible = not board.preview.is_empty()
     var siege: bool = state.can_attack_settlement(state.player, attack_tile)
     var neutral: bool = state.can_attack_neutral(state.player, attack_tile)
@@ -1621,8 +1775,9 @@ func _refresh(hint: String = "") -> void:
             and encounter_ids.has(attack_tile)
         if neutral:
             movement_label.text = tr("Cost %s MP") % (step_cost / float(Movement.UNITS_PER_POINT))
-    attack_button.visible = ordinary_move and (siege or neutral or state.can_attack_army(state.player, attack_tile))
     var offer: Dictionary = state.neutral_offer(state.player, attack_tile) if ordinary_move else {}
+    attack_button.visible = ordinary_move and (not offer.is_empty() or encounter_step != TerrainBoard.NO_FOCUS) \
+        and (siege or neutral or state.can_attack_army(state.player, attack_tile))
     join_button.visible = not offer.is_empty()
     # Keep the board in place between taps when Move first appears.
     encounter_actions.custom_minimum_size.y = follow_button.custom_minimum_size.y \
@@ -1640,7 +1795,7 @@ func _refresh(hint: String = "") -> void:
     if siege:
         attack_button.text = "Attack " + state.settlement_at(attack_tile).get("name", "Capital")
     else:
-        attack_button.text = "Attack Neutral Army" if neutral and offer.is_empty() else "Attack"
+        attack_button.text = tr("Attack %s") % state.locations.get(attack_tile, {}).get("name", tr("army"))
     var show_inspection := hint.is_empty() and inspecting_settlement
     if show_inspection:
         hint = _scouted_settlement_hint(map_focus_tile)

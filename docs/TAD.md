@@ -821,6 +821,8 @@ Use the highest applicable effective scouting of heroes in a combined army, cons
 
 Scouting determines the amount of information available about a visible opponent. Use four configurable information tiers as a working baseline; the mapping from scouting radius to tier remains provisional.
 
+When the selected attacking army is outside its own scouting radius of a known target, its attack preview uses no more than the Poor tier even if another friendly source currently sees that target. This does not reveal a target that the faction is not allowed to know.
+
 | Information | Poor | Basic | Good | Excellent |
 |---|---|---|---|---|
 | Enemy composition | Partial or vague | Known types when revealed | Detailed types | Exact visible composition |
@@ -1064,6 +1066,10 @@ Random combat outcomes must remain deterministic across save and reload.
 ## 12.6 Attack confirmation and probabilistic battle prediction
 
 Selecting another faction's hostile army, a hostile neutral army, a guardian or an enemy settlement while a valid attacking army is selected opens a confirmation dialog. If no attacker is selected, show inspection and allow the player to select an eligible attacker before confirming. Friendly armies and nonhostile neutral recruitment offers use their existing interaction rules.
+
+For an adjacent hostile army, mark its direction control with a battle icon. Pressing that direction opens confirmation for that specific target; it does not immediately move or attack. If several hostile armies are adjacent, each applicable direction identifies its own target. With an army selected, tapping a known distant enemy army opens confirmation for that target; confirming orders a legal approach and engagement subject to the movement, encounter and revalidation rules below.
+
+An accepted distant order can span ordinary turns and must survive saving and resuming. It never ends a turn automatically. Pause for renewed consent when the named target, allowed forecast, attacker or route materially changes, and require separate consent for other known encounters.
 
 Show the attacking army and hero, known enemy composition and quantity, estimated victory likelihood, expected ordinary troop casualties, hero survival risk and any known protected reward. At higher scouting tiers show casualty ranges by troop type and more precise estimates. Use clear labels such as Trivial, Easy, Moderate, Hard and Deadly; thresholds are configurable and provisional. Explicitly label all forecasts as estimates.
 

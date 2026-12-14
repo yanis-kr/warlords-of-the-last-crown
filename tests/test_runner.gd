@@ -110,6 +110,8 @@ func _run_tests() -> void:
     await _test_map_settlement_focus()
     await _test_command_panel_layout()
     await _test_command_panel_drag()
+    await preload("res://tests/attack_confirmation_acceptance.gd").run(self, check)
+    await preload("res://tests/attack_target_acceptance.gd").run(self, check)
     await _test_portrait_route_confirmation()
     _test_hero_marker_privacy()
     await _test_castle_wall_route()
@@ -1216,9 +1218,9 @@ func _test_neutral_battle_scene() -> void:
         "neutral_encounter": true, "guardians": {"spearmen": 1}}
     instance._on_tile_pressed(Vector2i(4, 4))
     instance._on_tile_pressed(tile)
-    check(instance.attack_button.visible and instance.attack_button.text == "Attack Neutral Army"
+    check(instance.attack_confirmation.visible and instance.attack_confirmation.title_label.text.contains("Road Guardians")
         and instance.state.battle_count == 0, "the map requests confirmation before fighting a neutral army")
-    instance.attack_button.pressed.emit()
+    instance.attack_confirmation.confirm_button.pressed.emit()
     check(instance.battle_report.visible and instance.battle_report.columns[1].text.contains("Road Guardians"),
         "the existing combat report identifies the defending neutral army")
     instance.queue_free()
@@ -1438,7 +1440,7 @@ func _test_neutral_recruitment_scene() -> void:
     instance.state._update_scouting(1)
     instance._on_tile_pressed(army.tile)
     instance._on_tile_pressed(tile)
-    instance.attack_button.pressed.emit()
+    instance.attack_confirmation.confirm_button.pressed.emit()
     instance.battle_report.finished.emit()
     check(instance.neutral_recruit_button.visible, "the map offers recruitment after defeating the guardian")
     instance.neutral_recruit_button.pressed.emit()
@@ -2614,7 +2616,7 @@ func _test_campaign_victory_scene() -> void:
         "the map displays both progress counters")
     instance._on_tile_pressed(Vector2i(4, 4))
     instance._on_tile_pressed(tile)
-    instance.attack_button.pressed.emit()
+    instance.attack_confirmation.confirm_button.pressed.emit()
     await process_frame
     check(instance.battle_report.visible and not instance.reward_panel.visible,
         "the decisive battle report plays before the final campaign presentation")
@@ -2718,7 +2720,7 @@ func _test_campaign_draw_scene() -> void:
     await process_frame
     instance._on_tile_pressed(Vector2i(4, 4))
     instance._on_tile_pressed(Vector2i(5, 4))
-    instance.attack_button.pressed.emit()
+    instance.attack_confirmation.confirm_button.pressed.emit()
     instance.battle_report.done.pressed.emit()
     check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text == "Campaign Draw"
         and instance.reward_choices.find_child("NewCampaignAfterVictory", true, false).text == "New Campaign",
@@ -3526,10 +3528,10 @@ func _test_field_battle_scene() -> void:
     await process_frame
     _click_tile(instance.board, Vector2i(4, 4))
     _click_tile(instance.board, Vector2i(5, 4))
-    check(instance.attack_button.visible and instance.state.battle_count == 0
-        and instance.move_hint.text == "Estimated difficulty · Favorable",
+    check(instance.attack_confirmation.visible and instance.state.battle_count == 0
+        and instance.attack_confirmation.details.text.contains("Victory"),
         "enemy marker offers an attack and estimate without starting the battle")
-    instance.attack_button.pressed.emit()
+    instance.attack_confirmation.confirm_button.pressed.emit()
     check(instance.move_hint.text.begins_with("Victory")
         and instance.state.selected_army(1).tile == Vector2i(5, 4),
         "confirming an attack resolves the battle and moves the visible survivor")
@@ -3679,9 +3681,9 @@ func _test_capital_capture_scene() -> void:
     await process_frame
     _click_tile(instance.board, Vector2i(4, 4))
     _click_tile(instance.board, Vector2i(5, 4))
-    check(instance.attack_button.visible and instance.attack_button.text == "Attack Capital",
+    check(instance.attack_confirmation.visible and instance.attack_confirmation.title_label.text.contains("Capital"),
         "enemy capital offers the siege action on the map")
-    instance.attack_button.pressed.emit()
+    instance.attack_confirmation.confirm_button.pressed.emit()
     check(capital.owner == 1 and instance.move_hint.text == "Capital captured · 200 XP shared."
         and instance.troop_button.text == "Manage Capital",
         "capturing from the scene unlocks the garrison at the new capital")
@@ -4370,8 +4372,9 @@ func _test_castle_wall_route() -> void:
     instance._refresh()
     var before_attack: Dictionary = game.snapshot()
     instance._on_tile_pressed(enemy_wall)
-    check(instance.attack_tile == enemy_gate and instance.attack_button.visible
+    check(instance.attack_tile == enemy_gate and instance.attack_confirmation.visible
         and game.snapshot() == before_attack, "a visible hostile wall opens gate attack confirmation without attacking")
+    instance.attack_confirmation.cancel_button.pressed.emit()
     game._visible[1].erase(enemy_gate)
     instance._on_tile_pressed(enemy_wall)
     var remembered_hint: String = instance.move_hint.text
@@ -4913,6 +4916,7 @@ func _test_tutorial_menu() -> void:
     check(instance.attack_button.visible and instance.state.snapshot() == before_step,
         "known tutorial guardian waits for confirmation without charging the approach")
     instance.attack_button.pressed.emit()
+    instance.attack_confirmation.confirm_button.pressed.emit()
     check(not instance.state.locations.has(GameState.TutorialScenario.MONSTERS), "the tutorial step triggers mandatory combat")
     check(instance.battle_report.visible and instance.tutorial_hint.text.contains("battle results"),
         "the battle report displays the tutorial prompt")
@@ -4930,9 +4934,11 @@ func _test_tutorial_menu() -> void:
     instance._on_tile_pressed(Vector2i(8, 12))
     var initial: Dictionary = instance.state.snapshot()
     instance.attack_button.pressed.emit()
+    instance.attack_confirmation.confirm_button.pressed.emit()
     check(instance.state.snapshot() == initial and instance.attack_tile == second and instance.attack_button.visible,
         "each known overlapping guardian requires its own confirmation before spending")
     instance.attack_button.pressed.emit()
+    instance.attack_confirmation.confirm_button.pressed.emit()
     check(instance.state.battle_count == 2 and instance.pending_interceptions.size() == 1,
         "confirming the second group commits the step and queues both reports")
     instance.battle_report.done.pressed.emit()
