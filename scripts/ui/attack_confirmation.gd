@@ -47,7 +47,8 @@ func _ready() -> void:
     actions.add_child(confirm_button)
     hide()
 
-func open(attacker: Dictionary, target_name: String, prediction: Dictionary, known_rewards: Array = []) -> void:
+func open(attacker: Dictionary, target_name: String, prediction: Dictionary, known_rewards: Array = [],
+        order_note := "", can_confirm := true, approaches := false) -> void:
     title_label.text = tr("Attack %s?") % target_name
     var lines := PackedStringArray([tr("Your army")])
     for hero: Dictionary in attacker.get("heroes", []):
@@ -92,8 +93,13 @@ func open(attacker: Dictionary, target_name: String, prediction: Dictionary, kno
                     hero_name = str(hero.get("name", hero_name))
                     break
             lines.append(tr("%s survival estimate: %s") % [hero_name, _estimate_text(prediction.hero_survival[hero_id])])
+    if not order_note.is_empty():
+        lines.append("")
+        lines.append(order_note)
     details.text = "\n".join(lines)
     scroll.scroll_vertical = 0
+    confirm_button.disabled = not can_confirm
+    confirm_button.text = tr("Approach and attack") if approaches else tr("Attack")
     show()
     cancel_button.grab_focus()
 

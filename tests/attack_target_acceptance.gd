@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Game = preload("res://scripts/core/game_state.gd")
+const FieldFixture = preload("res://tests/targeted_attack_acceptance.gd")
 
 static func run(tree: SceneTree, check: Callable) -> void:
     var instance = load("res://scenes/main.tscn").instantiate()
@@ -54,6 +55,35 @@ static func run(tree: SceneTree, check: Callable) -> void:
     instance.attack_confirmation.confirm_button.pressed.emit()
     check.call(game.snapshot() != before and game.locations.has(east) and not game.locations.has(west),
         "confirmation engages only the selected adjacent target")
+    instance.free()
+    await _distant_field(tree, check)
+
+static func _distant_field(tree: SceneTree, check: Callable) -> void:
+    var instance = load("res://scenes/main.tscn").instantiate()
+    instance.state = FieldFixture._fixture()
+    instance.campaign_path = "user://distant-target-test.save"
+    tree.root.add_child(instance)
+    await tree.process_frame
+    instance._close_reward()
+    instance.board.selected = true
+    instance._refresh()
+    var game = instance.state
+    var before: Dictionary = game.snapshot()
+    instance._on_tile_pressed(FieldFixture.Target)
+    check.call(instance.attack_confirmation.visible and instance.targeted_attack_order.get("target", {}).get("tile") == FieldFixture.Target
+        and instance.targeted_attack_order.get("prediction", {}).get("tier", -1) == Game.CombatPrediction.Tier.POOR
+        and instance.attack_confirmation.details.text.contains("Unknown: 1–20") and game.snapshot() == before,
+        "a distant visible field army opens a Poor-tier target-specific preview without moving")
+    instance.attack_confirmation.cancel_button.pressed.emit()
+    check.call(game.snapshot() == before, "canceling a distant order leaves movement and combat unchanged")
+    instance._on_tile_pressed(FieldFixture.Target)
+    instance.attack_confirmation.confirm_button.pressed.emit()
+    check.call(game.selected_army(1).tile != FieldFixture.Start and game.battle_count == 0
+        and instance.attack_confirmation.visible,
+        "confirming a distant field order approaches and stops for fresh contact consent")
+    instance.attack_confirmation.confirm_button.pressed.emit()
+    check.call(game.battle_count == 1 and instance.battle_report.visible,
+        "confirming the refreshed contact engages the named distant army")
     instance.free()
 
 
