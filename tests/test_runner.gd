@@ -155,6 +155,7 @@ func _run_tests() -> void:
     await _test_consecutive_computer_turns()
     await _test_improvement_scene()
     await _test_neutral_battle_scene()
+    await _test_protected_reward_confirmation_scene()
     await _test_neutral_recruitment_scene()
     await _test_neutral_offer_scene()
     quit(1 if failures else 0)
@@ -1267,6 +1268,48 @@ func _test_neutral_battle_scene() -> void:
     instance.attack_confirmation.confirm_button.pressed.emit()
     check(instance.battle_report.visible and instance.battle_report.columns[1].text.contains("Road Guardians"),
         "the existing combat report identifies the defending neutral army")
+    instance.queue_free()
+    await process_frame
+
+func _test_protected_reward_confirmation_scene() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game: GameState = instance.state
+    var guardian := Vector2i(5, 4)
+    var chest := Vector2i(6, 4)
+    var hidden := Vector2i(16, 16)
+    game.locations[guardian] = {"name": "Guardians", "guarded": true,
+        "neutral_encounter": true, "guardians": {"spearmen": 1}}
+    game.locations[chest] = {"name": "Chest", "guarded": false,
+        "chest": {"gold": 10, "experience": 5}, "protected_by": [guardian]}
+    game.locations[hidden] = {"name": "Hidden", "guarded": false,
+        "chest": {"gold": 100, "experience": 5}, "protected_by": [guardian]}
+    game._update_scouting(1)
+    instance._on_tile_pressed(Vector2i(4, 4))
+    var before := game.snapshot()
+    instance._on_tile_pressed(guardian)
+    var details: String = instance.attack_confirmation.details.text
+    check(instance.attack_confirmation.visible and details.contains("Treasure chest at 6, 4")
+        and not details.contains("16, 16") and game.snapshot() == before,
+        "guardian confirmation displays only known protected reward categories without mutating state")
+    instance.attack_confirmation.cancel_button.pressed.emit()
+    game.locations[hidden].chest.gold = 900
+    game.locations[hidden].protected_by.clear()
+    instance._on_tile_pressed(guardian)
+    check(instance.attack_confirmation.details.text == details and game.battle_count == 0,
+        "undiscovered reward contents and links do not alter the confirmation")
+    instance.attack_confirmation.cancel_button.pressed.emit()
+    game._visible[1].erase(chest)
+    game.locations.erase(chest)
+    instance._on_tile_pressed(guardian)
+    check(instance.attack_confirmation.details.text.contains("Treasure chest at 6, 4 (last seen)"),
+        "a remembered protected reward is marked last seen despite an unseen removal")
+    instance.attack_confirmation.cancel_button.pressed.emit()
+    game.factions[1].scouted_landmarks[chest].known_guardians.clear()
+    instance._on_tile_pressed(guardian)
+    check(not instance.attack_confirmation.details.text.contains("Known protected rewards"),
+        "an unknown reward relationship does not appear in the confirmation")
     instance.queue_free()
     await process_frame
 

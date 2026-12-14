@@ -1556,8 +1556,31 @@ func _open_attack_confirmation(order: Dictionary = {}) -> void:
     elif encounter_step == TerrainBoard.NO_FOCUS and not _is_adjacent_hostile(attack_tile):
         can_confirm = false
         note = tr("Not enough movement or terrain prevents this attack.")
-    attack_confirmation.open(confirmed_attack_army, target_name, confirmed_attack_forecast, [], note, can_confirm, approaches)
+    attack_confirmation.open(confirmed_attack_army, target_name, confirmed_attack_forecast,
+        _known_protected_reward_labels(attack_tile), note, can_confirm, approaches)
     _refresh_tutorial()
+
+func _known_protected_reward_labels(guardian: Vector2i) -> Array[String]:
+    var labels: Array[String] = []
+    for reward: Dictionary in state.known_protected_rewards(state.player, guardian):
+        var kind := tr("Object")
+        match reward.kind:
+            GameState.Landmark.FRAGMENT:
+                kind = tr("Obelisk")
+            GameState.Landmark.IMPROVEMENT:
+                kind = tr("Improvement site")
+            GameState.Landmark.ARTIFACT:
+                kind = tr("Crown Relic") if reward.ultimate else tr("Artifact")
+            GameState.Landmark.CHEST:
+                kind = tr("Treasure chest")
+            GameState.Landmark.RECRUITMENT:
+                kind = tr("Recruitment site")
+        var tile: Vector2i = reward.tile
+        var label := tr("%s at %d, %d") % [kind, tile.x, tile.y]
+        if reward.remembered:
+            label += tr(" (last seen)")
+        labels.append(label)
+    return labels
 
 func _cancel_attack_confirmation() -> void:
     board_and_controls.show()
