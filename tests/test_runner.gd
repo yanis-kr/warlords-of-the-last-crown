@@ -5092,7 +5092,7 @@ func _test_responsive_kingdom_layout() -> void:
             await process_frame
             var controls: Array[Control] = [overview.tabs, overview.details_scroll, overview.done]
             for control: Control in [overview.action, overview.map_button, overview.next_army, overview.next_city, overview.tavern,
-                    overview.targets, overview.recruitment_filter, overview.recruitment_sort]:
+                    overview.previous_entity, overview.next_entity, overview.targets, overview.recruitment_filter, overview.recruitment_sort]:
                 if control.is_visible_in_tree():
                     controls.append(control)
             var fits := true
