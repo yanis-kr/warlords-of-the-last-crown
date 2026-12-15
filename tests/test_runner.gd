@@ -1182,9 +1182,11 @@ func _test_artifact_equipment_scene() -> void:
     instance._close_troops()
     check(instance.board.selected and instance.state.selected_army(1) == army,
         "artifact management and closing the panel retain the selected army")
-    army.heroes[0].leadership = 30
-    companion.leadership = 0
-    army.troops = {"spearmen": 36}
+    var current_army: Dictionary = instance.state.selected_army(1)
+    current_army.heroes[0].leadership = 30
+    var current_companion: Dictionary = instance.state._owned_hero_location(1, 3).hero
+    current_companion.leadership = 0
+    current_army.troops = {"spearmen": 36}
     instance._open_troops()
     instance.troop_panel.artifacts_button.pressed.emit()
     panel.hero_picker.select(panel.hero_picker.get_item_index(companion.id))
