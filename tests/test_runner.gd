@@ -698,6 +698,8 @@ func _test_map_fragments() -> void:
     var companion := GameState.Heroes.create(3, "Ranger", "Lysa")
     var third_hero := GameState.Heroes.create(4, "Ranger", "Mira")
     human.heroes.push_front(companion)
+    game._next_hero_id = 5
+    game._ensure_army_number(1, human)
     check(Movement.is_ground_passable(game.terrain, burial) and not game.locations.has(burial)
         and game.revealed_burial_tile(1) == hidden, "the burial tile is accessible and initially unmarked")
     check(game.locations.values().filter(func(site: Dictionary) -> bool:
@@ -837,6 +839,8 @@ func _test_shared_excavation() -> void:
     army.tile = Scenario.BURIAL_TILE
     army.heroes.append(GameState.Heroes.create(3, "Ranger", "Lysa"))
     army.heroes.append(GameState.Heroes.create(4, "Warden", "Mara"))
+    game._next_hero_id = 5
+    game._ensure_army_number(1, army)
     check(game.start_excavation(1, 4) and game.end_turn(1) and game.end_turn(2),
         "the third hero can complete excavation for a full army")
     for hero: Dictionary in army.heroes:
@@ -2522,6 +2526,8 @@ func _test_multiple_armies() -> void:
         and merged.troops == {"spearmen": 10, "archers": 8} and game.leadership(merged) == 120
         and merged.movement_spent == Vector2i(1, 2),
         "merge preserves members and troops and adopts the greatest spent fraction")
+    check(merged.combined_number == 1 and game.army_display_name(1, second_id, 1) == "Army 1",
+        "merging single heroes assigns the lowest combined army number")
     var before: Dictionary = merged.duplicate(true)
     check(not game.split_army(1, 1, {"spearmen": 11}, Vector2i(5, 5))
         and not game.split_army(1, 1, {}, Vector2i(8, 4)) and merged == before,
@@ -2533,6 +2539,8 @@ func _test_multiple_armies() -> void:
         and detached.movement_spent == Vector2i(5, 8) and merged.movement_spent == Vector2i(1, 2)
         and merged.troops == {"spearmen": 6, "archers": 8},
         "split conserves troops and charges the departing army for its step")
+    check(not merged.has("combined_number") and not detached.has("combined_number"),
+        "splitting a pair releases the combined army number")
     game.end_turn(1)
     game.end_turn(2)
     check(detached.movement_spent == Vector2i(0, 1) and merged.movement_spent == Vector2i(0, 1),
@@ -2543,6 +2551,7 @@ func _test_adjacent_army_transfer() -> void:
     var source := game.selected_army(1)
     source.heroes.append(GameState.Heroes.create(100, "Warden", "A"))
     source.heroes.append(GameState.Heroes.create(101, "Ranger", "B"))
+    game._ensure_army_number(1, source)
     source.troops = {"spearmen": 8}
     source.troop_origins = {"spearmen": {"Human": 4, "Orc": 4}}
     source.movement_spent = Vector2i(3, 4)
@@ -3269,6 +3278,8 @@ func _test_campaign_victories() -> void:
     var relics := GameState.Artifacts
     var army := game.selected_army(1)
     army.heroes.append(GameState.Heroes.create(3, "Ranger", "Lysa"))
+    game._ensure_army_number(1, army)
+    game._next_hero_id = maxi(game._next_hero_id, 4)
     army.heroes[0].attack = 150
     var sword_tile := Vector2i(8, 10)
     var ring_tile := Vector2i(15, 13)
