@@ -302,6 +302,7 @@ func _test_recruit_all_preview() -> void:
     var Preview = preload("res://scripts/ui/recruit_all_preview.gd")
     var panel = Preview.new()
     root.add_child(panel)
+    panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     await process_frame
     var fixture := {
         "valid": true,
@@ -343,8 +344,22 @@ func _test_recruit_all_preview() -> void:
         and emitted[2] == {"human_knight": 3},
         "Recruit All confirmation emits explicit destination and selected quantities")
     check(fixture.entries[0].quantity == 1, "Recruit All editing leaves the supplied preview fixture unchanged")
+    var prior_size := root.size
+    for viewport_size: Vector2i in [Vector2i(320, 568), Vector2i(844, 390), Vector2i(390, 844), Vector2i(768, 1024), Vector2i(1280, 720)]:
+        root.size = viewport_size
+        await process_frame
+        await process_frame
+        var view := panel.get_viewport_rect()
+        var fits := view.encloses(panel.get_global_rect()) and view.encloses(panel.destination_label.get_global_rect())
+        for action: Button in panel.shell.actions.get_children():
+            fits = fits and action.visible and view.encloses(action.get_global_rect()) and action.size.y >= 44
+        for quantity: SpinBox in panel.quantity_inputs:
+            fits = fits and quantity.size.y >= 44 and quantity.get_global_rect().position.x >= view.position.x \
+                and quantity.get_global_rect().end.x <= view.end.x
+        check(fits, "Recruit All destination, quantities and fixed actions fit at %s" % viewport_size)
     panel.queue_free()
     await process_frame
+    root.size = prior_size
 
 func _check_opening(game) -> void:
     check(game.map_size == Vector2i(24, 24), "Extra Small is 24 × 24")
