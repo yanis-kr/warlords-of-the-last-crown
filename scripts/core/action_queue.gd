@@ -107,6 +107,16 @@ func city_opportunities(game, player: int, city: Dictionary) -> Array:
             result.append(key)
     return result
 
+func city_opportunity_state(game, player: int, city: Dictionary) -> Dictionary:
+    if not game._can_act(player) or city.get("owner") != player:
+        return {"available": false}
+    var visitor: int = game.visiting_army_id(city.tile)
+    return {"available": true, "actionable": city_opportunities(game, player, city),
+        "generations": _city_generations.get(city.tile, {}).duplicate(true),
+        "dismissed": _city_dismissals.get(city.tile, {}).duplicate(true),
+        "visitor": visitor, "empty_garrison": city.garrison.is_empty(),
+        "updates": city.get("turn_updates", {}).duplicate(true)}
+
 func dismiss_city(game, player: int, city: Dictionary) -> void:
     var generations: Dictionary = _city_generations.get(city.tile, {})
     var dismissed := {}

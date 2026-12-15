@@ -17,6 +17,8 @@ static func run(check: Callable) -> void:
     check.call(proposal.available and proposal.quantities.heavy_shooters == 1
         and proposal.quantities.archers == 1 and proposal.total_cost == 400,
         "Recruit All proposes highest tiers within gold and capacity")
+    check.call(proposal.lines[0].excluded == 1 and proposal.lines[0].exclusions.has("gold"),
+        "Recruit All explains a partially affordable troop line")
     check.call(game.snapshot() == before, "Recruit All preview does not mutate state")
     var stale := proposal.duplicate(true)
     game.factions[1].gold = 401

@@ -90,6 +90,26 @@ static func _city_events(check: Callable) -> void:
     var claimed := real.claim_chest(1, Game.ChestReward.GOLD)
     check.call(bought and claimed and real.actions.city_opportunities(real, 1, real_city).has("garrison:spearmen"),
         "a chest restores an action made unaffordable by actual recruitment")
+    var moving := Game.new()
+    var moving_city: Dictionary = moving.factions[1].capital
+    moving.actions.dismiss_city(moving, 1, moving_city)
+    var left := moving.move_direction(1, Vector2i.RIGHT)
+    var returned := moving.move_direction(1, Vector2i.LEFT)
+    var return_options: Array = moving.actions.city_opportunities(moving, 1, moving_city)
+    check.call(left and returned and return_options.has("visitor:spearmen")
+        and not return_options.has("garrison:spearmen"),
+        "visitor departure and return reopens visitor recruitment without reopening garrison")
+    var production := Game.new()
+    var producing_city: Dictionary = production.factions[1].capital
+    production.factions[1].gold = 10000
+    producing_city.production.spearmen.reserve = 1
+    producing_city.production.spearmen.days_remaining = 1
+    production.actions.dismiss_city(production, 1, producing_city)
+    production.day = 2
+    production._process_settlement_turns([producing_city])
+    var restock_options: Array = production.actions.city_opportunities(production, 1, producing_city)
+    check.call(producing_city.production.spearmen.reserve > 1 and restock_options.has("garrison:spearmen")
+        and not restock_options.has("tavern"), "production replenishment reopens only its recruitment opportunity")
 
 static func _blocking(check: Callable) -> void:
     var g := Game.new()

@@ -2590,16 +2590,22 @@ func preview_recruit_all(actor: int, tile: Vector2i, destination_army_id: int, q
             return result
         result.quantities[troop] = count
         var exclusion := ""
+        var exclusions := []
         if not eligible:
-            exclusion = "production_unavailable"
+            exclusions.append("production_unavailable")
         elif reserve <= 0:
-            exclusion = "no_reserve"
-        elif remaining_capacity < weight:
-            exclusion = "capacity"
-        elif remaining_gold < line.price:
-            exclusion = "gold"
+            exclusions.append("no_reserve")
+        elif reserve > count:
+            if remaining_capacity - count * weight < weight:
+                exclusions.append("capacity")
+            if remaining_gold - count * line.price < line.price:
+                exclusions.append("gold")
+            if exclusions.is_empty():
+                exclusions.append("unselected")
+        if not exclusions.is_empty():
+            exclusion = exclusions.front()
         result.lines.append({"troop": troop, "reserve": reserve, "selected": count, "price": line.price,
-            "exclusion": exclusion})
+            "excluded": maxi(0, reserve - count), "exclusion": exclusion, "exclusions": exclusions})
         remaining_gold -= count * line.price
         remaining_capacity -= count * weight
     result.merge({"available": true, "reason": "", "total_cost": gold - remaining_gold,
