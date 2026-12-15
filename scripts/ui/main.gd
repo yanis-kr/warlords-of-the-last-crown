@@ -11,6 +11,7 @@ const CommandPanel = preload("res://scripts/ui/command_panel.gd")
 const ArmySplitPanel = preload("res://scripts/ui/army_split_panel.gd")
 const BattleReport = preload("res://scripts/ui/battle_report.gd")
 const AttackConfirmation = preload("res://scripts/ui/attack_confirmation.gd")
+const NeutralOfferConfirmation = preload("res://scripts/ui/neutral_offer_confirmation.gd")
 const RecruitmentPanel = preload("res://scripts/ui/recruitment_panel.gd")
 const ConstructionPanel = preload("res://scripts/ui/construction_panel.gd")
 const KingdomOverview = preload("res://scripts/ui/kingdom_overview.gd")
@@ -99,6 +100,9 @@ var follow_button: Button
 var continue_attack_button: Button
 var cancel_attack_order_button: Button
 var attack_order_label: Label
+var neutral_order_label: Label
+var continue_neutral_button: Button
+var cancel_neutral_button: Button
 var attack_button: Button
 var join_button: Button
 var excavate_button: Button
@@ -130,6 +134,9 @@ var troop_panel: TroopPanel
 var split_panel: ArmySplitPanel
 var battle_report: BattleReport
 var attack_confirmation: AttackConfirmation
+var neutral_confirmation: NeutralOfferConfirmation
+var neutral_preview: Dictionary
+var neutral_quote: Dictionary
 var confirmed_attack_forecast: Dictionary
 var confirmed_attack_army: Dictionary
 var targeted_attack_order: Dictionary
@@ -343,6 +350,23 @@ func _ready() -> void:
     cancel_attack_order_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     cancel_attack_order_button.pressed.connect(_cancel_attack_order)
     order_actions.add_child(cancel_attack_order_button)
+    neutral_order_label = Label.new()
+    neutral_order_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    box.add_child(neutral_order_label)
+    var neutral_actions := HBoxContainer.new()
+    box.add_child(neutral_actions)
+    continue_neutral_button = Button.new()
+    continue_neutral_button.name = "ContinueNeutralApproach"
+    continue_neutral_button.text = tr("Continue offer approach")
+    continue_neutral_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    continue_neutral_button.pressed.connect(_continue_neutral_approach)
+    neutral_actions.add_child(continue_neutral_button)
+    cancel_neutral_button = Button.new()
+    cancel_neutral_button.name = "CancelNeutralApproach"
+    cancel_neutral_button.text = tr("Cancel approach")
+    cancel_neutral_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    cancel_neutral_button.pressed.connect(_cancel_neutral_approach)
+    neutral_actions.add_child(cancel_neutral_button)
     attack_button = Button.new()
     attack_button.name = "AttackArmy"
     attack_button.text = "Attack"
@@ -496,6 +520,12 @@ func _ready() -> void:
     attack_confirmation.canceled.connect(_cancel_attack_confirmation)
     layout.add_child(attack_confirmation)
     attack_confirmation.hide()
+    neutral_confirmation = NeutralOfferConfirmation.new()
+    neutral_confirmation.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    neutral_confirmation.confirmed.connect(_confirm_neutral_offer)
+    neutral_confirmation.canceled.connect(_cancel_neutral_confirmation)
+    neutral_confirmation.attack_requested.connect(_attack_neutral_offer)
+    layout.add_child(neutral_confirmation)
     recruitment_panel = RecruitmentPanel.new()
     recruitment_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
     recruitment_panel.finished.connect(_close_recruitment)
@@ -1520,7 +1550,7 @@ func _choose_tutorial_route(route: String) -> void:
 
 func _hide_tutorial_panels() -> void:
     for panel: Control in [troop_panel, split_panel, battle_report, recruitment_panel, construction_panel,
-            kingdom_overview, tavern_panel, artifact_panel, excavation_panel, handoff]:
+            kingdom_overview, tavern_panel, artifact_panel, excavation_panel, handoff, neutral_confirmation]:
         panel.hide()
     recruiting_at_neutral = false
     kingdom_detail = false
@@ -1603,6 +1633,12 @@ func _on_tile_pressed(tile: Vector2i) -> void:
         preview_destination = Vector2i(-1, -1)
         _refresh()
     elif board.selected:
+        var neutral_order: Dictionary = state.inspect_neutral_offer(state.player, tile)
+        if neutral_order.has("target"):
+            preview_destination = Vector2i(-1, -1)
+            attack_tile = tile
+            _open_neutral_preview(neutral_order)
+            return
         var field_order: Dictionary = state.preview_targeted_attack(state.player, tile)
         if field_order.has("target"):
             preview_destination = Vector2i(-1, -1)
@@ -1685,6 +1721,13 @@ func _step_direction(direction: Vector2i) -> void:
         _refresh()
         return
     var destination: Vector2i = state.selected_army(state.player).tile + direction
+    var neutral_order: Dictionary = state.inspect_neutral_offer(state.player, destination)
+    if neutral_order.has("target"):
+        attack_tile = destination
+        encounter_step = TerrainBoard.NO_FOCUS
+        encounter_ids.clear()
+        _open_neutral_preview(neutral_order)
+        return
     if _visible_adjacent_hostile(destination) or _is_adjacent_hostile(destination):
         attack_tile = destination
         encounter_step = TerrainBoard.NO_FOCUS
@@ -1714,10 +1757,96 @@ func _follow_preview() -> void:
     _after_movement(_movement_result(reached != today_stop, reached != start), original_id)
 
 func _join_neutrals() -> void:
-    if handoff.visible or not state.accept_neutral_offer(state.player, attack_tile):
+    if handoff.visible:
         return
-    _clear_encounter_preview()
-    _after_movement("Neutral troops joined your army.")
+    _open_neutral_quote()
+
+func _open_neutral_preview(order: Dictionary) -> void:
+    if handoff.visible or not order.has("target"):
+        return
+    neutral_preview = order.duplicate(true)
+    neutral_quote.clear()
+    attack_tile = order.target
+    board_and_controls.hide()
+    neutral_confirmation.open_preview(neutral_preview, state.can_attack_neutral(state.player, attack_tile))
+    _refresh_tutorial()
+
+func _open_neutral_quote(changed := false) -> void:
+    var quote: Dictionary = state.neutral_offer(state.player, attack_tile)
+    if quote.is_empty():
+        board_and_controls.show()
+        _refresh(tr("The offer is no longer available. Select it again."))
+        return
+    neutral_preview.clear()
+    neutral_quote = quote.duplicate(true)
+    board_and_controls.hide()
+    neutral_confirmation.open_quote(neutral_quote, state.can_attack_neutral(state.player, attack_tile), changed)
+    _refresh_tutorial()
+
+func _cancel_neutral_confirmation() -> void:
+    neutral_preview.clear()
+    neutral_quote.clear()
+    board_and_controls.show()
+    _refresh()
+
+func _attack_neutral_offer() -> void:
+    neutral_preview.clear()
+    neutral_quote.clear()
+    board_and_controls.show()
+    _open_attack_confirmation()
+
+func _confirm_neutral_offer() -> void:
+    board_and_controls.show()
+    if not neutral_quote.is_empty():
+        var accepted := neutral_quote.duplicate(true)
+        neutral_quote.clear()
+        if state.confirm_neutral_recruitment(state.player, attack_tile, accepted):
+            _clear_encounter_preview()
+            _after_movement(tr("Neutral troops joined your army."))
+        else:
+            _open_neutral_quote(true)
+        return
+    if neutral_preview.is_empty():
+        return
+    var accepted := neutral_preview.duplicate(true)
+    neutral_preview.clear()
+    attacking_army_id = accepted.army
+    _handle_neutral_approach_result(state.commit_neutral_approach(state.player, attack_tile, accepted))
+
+func _continue_neutral_approach() -> void:
+    var intent: Dictionary = state.neutral_approach_intent(state.player)
+    if handoff.visible or intent.is_empty():
+        return
+    if not state.actions.select(state, state.player, intent.army, ""):
+        _focus_queue_requirement()
+        return
+    board.selected = true
+    attacking_army_id = intent.army
+    attack_tile = intent.target
+    _handle_neutral_approach_result(state.continue_neutral_approach(state.player))
+
+func _cancel_neutral_approach() -> void:
+    if not handoff.visible and state.cancel_neutral_approach(state.player):
+        _refresh(tr("Offer approach canceled."))
+
+func _handle_neutral_approach_result(result: Dictionary) -> void:
+    match result.status:
+        "contact":
+            _open_neutral_quote()
+        "day_stop":
+            _after_movement(tr("Approach paused for the day. Continue on a later turn."), attacking_army_id)
+        "intercepted":
+            _after_movement(tr("The approach was intercepted."), attacking_army_id)
+        "reconfirm":
+            var updated: Dictionary = result.get("preview", {})
+            if updated.has("target"):
+                _open_neutral_preview(updated)
+            else:
+                _refresh(tr("Offer or route changed. Select an available offer again."))
+        "pending":
+            _refresh(tr("Resolve the pending %s decision first.") % result.get("reason", ""))
+        _:
+            _refresh(tr("The approach could not proceed. Review the offer and route."))
 
 func _is_adjacent_hostile(tile: Vector2i) -> bool:
     return state.can_attack_army(state.player, tile) or state.can_attack_settlement(state.player, tile) \
@@ -2069,6 +2198,17 @@ func _refresh(hint: String = "") -> void:
         var hero_name := str(heroes[0].get("name", tr("Hero"))) if not heroes.is_empty() else tr("Army")
         var target_tile: Vector2i = saved_order.target.tile
         attack_order_label.text = tr("%s · target last seen at %d, %d") % [hero_name, target_tile.x, target_tile.y]
+    var neutral_intent: Dictionary = state.neutral_approach_intent(state.player)
+    var has_neutral_order := not neutral_intent.is_empty()
+    neutral_order_label.visible = has_neutral_order
+    continue_neutral_button.visible = has_neutral_order
+    cancel_neutral_button.visible = has_neutral_order
+    if has_neutral_order:
+        var neutral_army: Dictionary = faction.armies.get(neutral_intent.army, {})
+        var visitors: Array = neutral_army.get("heroes", [])
+        var neutral_hero := str(visitors[0].get("name", tr("Hero"))) if not visitors.is_empty() else tr("Army")
+        var neutral_target: Vector2i = neutral_intent.target
+        neutral_order_label.text = tr("%s · offer last seen at %d, %d") % [neutral_hero, neutral_target.x, neutral_target.y]
     var siege: bool = state.can_attack_settlement(state.player, attack_tile)
     var neutral: bool = state.can_attack_neutral(state.player, attack_tile)
     if ordinary_move and encounter_step != TerrainBoard.NO_FOCUS and not army.is_empty():
