@@ -5292,7 +5292,7 @@ func _test_responsive_kingdom_layout() -> void:
             await process_frame
             var controls: Array[Control] = [overview.tabs, overview.details_scroll, overview.done]
             for control: Control in [overview.action, overview.map_button, overview.next_army, overview.next_city, overview.tavern,
-                    overview.previous_entity, overview.next_entity, overview.targets, overview.recruitment_filter, overview.recruitment_sort]:
+                    overview.previous_entity, overview.next_entity, overview.skip_city, overview.targets, overview.recruitment_filter, overview.recruitment_sort]:
                 if control.is_visible_in_tree():
                     controls.append(control)
             var fits := true
@@ -5338,7 +5338,20 @@ func _test_kingdom_overview() -> void:
         and not " ".join(after_dismissal).contains("Action available")
         and " ".join(after_dismissal).contains("Advisory · Empty garrison"),
         "Settlement overview distinguishes authoritative actionable and advisory opportunities after dismissal")
-    overview.state = game
+    var skip_game := GameState.new()
+    overview.open(skip_game)
+    overview.tabs.current_tab = overview.Tab.SETTLEMENTS
+    var skipped_city: Dictionary = overview.targets.get_selected_metadata()
+    var gold_before: int = skip_game.factions[1].gold
+    var garrison_before: Dictionary = skipped_city.garrison.duplicate(true)
+    overview.skip_city.pressed.emit()
+    check(skip_game.actions.city_opportunities(skip_game, 1, skipped_city).is_empty()
+        and overview.skip_city.disabled and overview.visible
+        and overview.targets.get_selected_metadata().tile == skipped_city.tile
+        and skip_game.factions[1].gold == gold_before and skipped_city.garrison == garrison_before,
+        "Skip dismisses the selected city's opportunities without spending or changing its selection")
+    overview.tabs.current_tab = overview.Tab.RECRUITMENT
+    overview.open(game)
     check(overview.visible and not instance.board.is_visible_in_tree()
         and not instance.game_title.visible and not instance.game_version.visible
         and overview.details.text.contains("Human Capital") and not overview.details.text.contains("Orc Capital")

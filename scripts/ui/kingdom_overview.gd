@@ -40,6 +40,7 @@ var action: Button
 var map_button: Button
 var next_army: Button
 var next_city: Button
+var skip_city: Button
 var previous_entity: Button
 var next_entity: Button
 var navigation_row: HBoxContainer
@@ -114,6 +115,13 @@ func _ready() -> void:
     next_entity.pressed.connect(_navigate_next)
     navigation_row.add_child(next_entity)
     shell.track_action(next_entity)
+    skip_city = Button.new()
+    skip_city.text = tr("Skip")
+    skip_city.tooltip_text = tr("Dismiss this city's optional actions for this turn")
+    skip_city.custom_minimum_size = Vector2(68, 44)
+    skip_city.pressed.connect(_skip_city)
+    navigation_row.add_child(skip_city)
+    shell.track_action(skip_city)
     var actions := HFlowContainer.new()
     shell.add_footer(actions)
     shell.actions.hide()
@@ -205,6 +213,7 @@ func _refresh() -> void:
     targets.visible = not action.disabled
     next_army.visible = tabs.current_tab == Tab.HEROES
     next_city.visible = tabs.current_tab == Tab.SETTLEMENTS
+    skip_city.visible = tabs.current_tab == Tab.SETTLEMENTS
     previous_entity.visible = tabs.current_tab != Tab.RECRUITMENT
     next_entity.visible = tabs.current_tab != Tab.RECRUITMENT
     navigation_row.visible = tabs.current_tab != Tab.RECRUITMENT
@@ -215,6 +224,9 @@ func _refresh() -> void:
 
 func _update_selection_details() -> void:
     _update_tavern_action()
+    if skip_city.visible:
+        var city: Dictionary = targets.get_selected_metadata() if targets.selected >= 0 else {}
+        skip_city.disabled = city.is_empty() or state.actions.city_opportunities(state, state.player, city).is_empty()
     _update_portrait(state.player if tabs.current_tab == Tab.HEROES else 0)
     if tabs.current_tab == Tab.HEROES and targets.selected >= 0:
         var selected: Dictionary = targets.get_selected_metadata()
@@ -555,3 +567,10 @@ func _navigate_current(direction: int, actionable_only: bool) -> void:
 
 func _navigate_next() -> void:
     _navigate_current(1, false)
+
+func _skip_city() -> void:
+    if targets.selected < 0:
+        return
+    var city: Dictionary = targets.get_selected_metadata()
+    state.actions.dismiss_city(state, state.player, city)
+    _refresh()
