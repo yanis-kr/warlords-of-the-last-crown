@@ -74,6 +74,11 @@ static func _links(check: Callable) -> void:
         and g.last_interceptions[0].guardian_tile == first and g.last_interceptions[1].guardian_tile == second
         and g.last_interceptions == copy.last_interceptions and g.battle_count == 2 and g.has_fragment(1, STEP),
         "overlap resolves in coordinate order with identical restored RNG before the fragment")
+    check.call(g.last_interceptions.is_read_only() and g.last_interceptions.size() == 2 and g.last_interceptions.all(
+        func(report: Dictionary) -> bool:
+            return report.is_read_only() and report.playback_version == Game.Battle.PLAYBACK_VERSION \
+                and report.reward_experience_by_hero[1] == 10),
+        "every interception report freezes after its deferred XP award")
     g.selected_army(1).tile = chest
     var gold: int = g.factions[1].gold
     check.call(g.claim_chest(1, Game.ChestReward.GOLD) and g.factions[1].gold == gold + 10

@@ -1,0 +1,72 @@
+extends RefCounted
+
+const Game = preload("res://scripts/core/game_state.gd")
+const Battle = Game.Battle
+
+static func run(check: Callable) -> void:
+    var attacker := Game.Scenario.create_warlord_army(1, Vector2i.ZERO, {"spearmen": 8, "archers": 8})
+    var defender := Game.Scenario.create_warlord_army(2, Vector2i.ONE, {"spearmen": 10})
+    Game.Artifacts.receive(attacker.heroes.front(), Game.Artifacts.SWORD)
+    Game.Artifacts.receive(attacker.heroes.front(), Game.Artifacts.IRON_HELM)
+    Game.Artifacts.receive(defender.heroes.front(), Game.Artifacts.SHIELD)
+    var equivalent := true
+    for seed_value in range(1, 33):
+        var plain := Battle.resolve_encounter(attacker, defender, seed_value, 5, true, true)
+        var detailed := Battle.resolve_encounter(attacker, defender, seed_value, 5, true, true, true)
+        var stripped := detailed.duplicate(true)
+        for round: Dictionary in stripped.rounds:
+            round.erase("details")
+        equivalent = equivalent and plain == stripped
+    check.call(equivalent, "recording event details preserves every original combat result across 32 seeds")
+
+    var resolved := Battle.resolve_encounter(attacker, defender, 42, 5, true, true, true)
+    var first: Dictionary = resolved.rounds.front()
+    var offense: Dictionary = first.details.attacker_attack
+    var defense: Dictionary = first.details.defender_defense
+    var target: Dictionary = defense.targets.spearmen
+    check.call(is_equal_approx(offense.troop_bonus, 0.3)
+        and is_equal_approx(offense.commander.artifact_bonus, 0.2)
+        and offense.commander.hero_id == 1
+        and is_equal_approx((offense.ordinary_base * 1.3 + offense.hero_attack) * first.attacker_multiplier,
+            first.attacker_raw), "round attack breakdown records the contributing hero, artifact, and real luck")
+    check.call(defense.wall_defense == 5 and is_equal_approx(defense.troop_bonus, 0.15)
+        and is_equal_approx(target.durability_factor, 1.71)
+        and is_equal_approx(target.raw_consumed / target.durability_factor, first.defender_loss.hp),
+        "round damage accounts for the applied walls and troop defense, including partial HP")
+    var slow := {"troops": {}, "heroes": [{"id": 3, "class": "Ranger", "hp": 4000}]}
+    var long_report := Battle.finalize_report(Battle.resolve(slow, slow, 42, 0, false, true))
+    check.call(long_report.detailed_rounds == Battle.DETAIL_ROUND_LIMIT
+        and long_report.rounds[Battle.DETAIL_ROUND_LIMIT - 1].has("details")
+        and not long_report.rounds[Battle.DETAIL_ROUND_LIMIT].has("details")
+        and long_report.rounds.back().has("attacker_loss"),
+        "long battles explicitly limit detailed rounds while retaining the original casualty stream")
+
+    var game := Game.new(1, 42)
+    var enemy := game.selected_army(2)
+    enemy.tile = Vector2i(5, 4)
+    enemy.heroes.front().hp = 1
+    enemy.troops = {}
+    var report := game.attack_army(1, enemy.tile)
+    if report.is_empty():
+        check.call(false, "field battle event fixture resolves through GameState")
+        return
+    var before := report.duplicate(true)
+    check.call(report.playback_version == Battle.PLAYBACK_VERSION and report.is_read_only()
+        and report.rounds.is_read_only() and report.rounds.front().details.is_read_only()
+        and report.rounds.front().details.attacker_attack.hero_attacks.is_read_only()
+        and report.rounds.front().defender_loss.hero_ids.is_read_only(),
+        "committed event records are read-only at every nested container")
+    check.call(report.reward_faction == 1 and report.rewards.experience == report.reward_experience_by_hero[1]
+        and game.selected_army(1).heroes.front().experience == report.reward_experience_by_hero[1],
+        "the finalized report records XP awarded to the actual surviving hero")
+    check.call(game.disband_troops(1, "archers", 1) and game.end_turn(1) and report == before,
+        "retained reports remain unchanged after later campaign mutations")
+
+    game = Game.new(1, 42)
+    var capital: Dictionary = game.factions[2].capital
+    capital.tile = Vector2i(5, 4)
+    capital.garrison.clear()
+    var siege := game.attack_settlement(1, capital.tile)
+    check.call(siege.get("captured", false) and siege.playback_version == Battle.PLAYBACK_VERSION
+        and siege.detailed_rounds == 0 and siege.capture_experience_by_hero[1] == Game.FIRST_CAPTURE_XP,
+        "the undefended siege records capture and its reward with no fabricated round")
