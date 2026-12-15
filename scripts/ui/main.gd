@@ -85,7 +85,6 @@ var map_view_button: Button
 var camera_recenter_button: Button
 var focus_selected_army := true
 var camera_army_id := 0
-var artifact_troop_return: Dictionary
 var map_focus_tile := TerrainBoard.NO_FOCUS
 var inspecting_settlement := false
 var move_hint: Label
@@ -556,7 +555,7 @@ func _ready() -> void:
     artifact_panel = ArtifactPanel.new()
     artifact_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
     artifact_panel.finished.connect(_close_artifacts)
-    artifact_panel.troop_management_requested.connect(_manage_troops_from_artifact)
+    artifact_panel.manage_troops_requested.connect(_manage_troops_from_artifacts)
     layout.add_child(artifact_panel)
     artifact_panel.hide()
     var version = Label.new()
@@ -802,11 +801,6 @@ func _open_troops() -> void:
 
 func _close_troops() -> void:
     troop_panel.hide()
-    if not artifact_troop_return.is_empty():
-        var context := artifact_troop_return
-        artifact_troop_return = {}
-        artifact_panel.open(state, context.hero_id, context.artifact_id)
-        return
     if kingdom_detail:
         kingdom_detail = false
         kingdom_overview.open(state)
@@ -885,18 +879,17 @@ func _open_artifacts() -> void:
     troop_panel.hide()
     artifact_panel.open(state)
 
-func _manage_troops_from_artifact(hero_id: int, artifact_id: String) -> void:
-    artifact_troop_return = {"hero_id": hero_id, "artifact_id": artifact_id}
-    artifact_panel.hide()
-    troop_panel.open(state)
-
 func _close_artifacts() -> void:
     artifact_panel.hide()
     if state.campaign_outcome == GameState.CampaignOutcome.ONGOING:
         troop_panel.open(state)
     else:
         board_and_controls.show()
-        _refresh()
+    _refresh()
+
+func _manage_troops_from_artifacts() -> void:
+    artifact_panel.hide()
+    troop_panel.open(state)
 
 func _open_tavern() -> void:
     var capital: Dictionary = state.managed_settlement(state.player)
