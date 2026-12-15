@@ -180,7 +180,83 @@ func _run_tests() -> void:
     await _test_distant_neutral_offer_scene()
     await _test_neutral_offer_layout()
     await _test_tutorial_neutral_offer_scene()
+    await _test_army_split_preview_fixture()
     quit(1 if failures else 0)
+
+func _test_army_split_preview_fixture() -> void:
+    var Preview = preload("res://scripts/ui/army_split_preview.gd")
+    var panel = Preview.new()
+    root.add_child(panel)
+    panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    await process_frame
+    var fixture := {
+        "source": {"id": 101, "label": "Army 7", "heroes": [
+            {"id": 12, "label": "Warlord", "can_depart": true},
+            {"id": 23, "label": "Ranger", "can_depart": true},
+            {"id": 34, "label": "Sage", "can_depart": false},
+        ], "troops": [
+            {"type": "spearmen", "label": "Spearmen", "origins": {"Human": 6, "Neutral": 2}},
+        ]},
+        "destinations": [{"id": 88, "label": "East gate"}],
+        "selected_destination_id": 88,
+        "departing_hero_ids": [23],
+        "active_side": "left",
+        "pending": false,
+        "preview": {"valid": true, "reasons": [], "allocations": {"spearmen": {"Human": 2, "Neutral": 1}},
+            "sides": {"left": {"label": "Staying · Army 7", "heroes": "Warlord + Sage", "used_capacity": "4 / 10"},
+                "right": {"label": "Departing", "heroes": "Ranger", "used_capacity": "3 / 8"}}},
+    }
+    panel.open_preview(fixture)
+    check(panel.source_label.text.contains("Army 7") and panel._selected_destination() == 88,
+        "split preview shows the explicit source and selected destination")
+    check(panel.other_summary.text.contains("Departing") and panel.side_summary.text.contains("Staying"),
+        "split preview keeps both side summaries visible")
+    check(panel.allocation_inputs["spearmen|Human"].value == 2
+        and panel.allocation_inputs["spearmen|Neutral"].value == 1,
+        "split preview renders engine supplied origin-aware allocations")
+    check(panel.confirm_button.disabled == false and not panel.hero_inputs[34].button_pressed
+        and panel.hero_inputs[34].disabled, "split preview enables only the supplied legal hero choices")
+    var preview_request: Array = []
+    panel.preview_requested.connect(func(source_id: int, heroes: Array, allocations: Dictionary, destination_id: int) -> void:
+        preview_request.assign([source_id, heroes, allocations, destination_id])
+    )
+    panel.allocation_inputs["spearmen|Human"].value = 3
+    check(panel.confirm_button.disabled and preview_request.size() == 4
+        and preview_request[0] == 101 and preview_request[1] == [23]
+        and preview_request[2].spearmen.Human == 3 and preview_request[3] == 88,
+        "split edits request a fresh explicit-id preview and disable stale confirmation")
+    fixture.pending = false
+    fixture.preview.allocations.spearmen.Human = 3
+    panel.update_preview(fixture)
+    var confirmed: Array = []
+    panel.split_requested.connect(func(source_id: int, heroes: Array, allocations: Dictionary, destination_id: int) -> void:
+        confirmed.assign([source_id, heroes, allocations, destination_id])
+    )
+    panel.confirm_button.emit_signal("pressed")
+    check(confirmed.size() == 4 and confirmed[0] == 101 and confirmed[1] == [23]
+        and confirmed[2].spearmen.Human == 3 and confirmed[2].spearmen.Neutral == 1
+        and confirmed[3] == 88, "valid split confirmation emits the authoritative preview inputs only")
+    var balance_request: Array = []
+    panel.auto_balance_requested.connect(func(source_id: int, heroes: Array, destination_id: int) -> void:
+        balance_request.assign([source_id, heroes, destination_id])
+    )
+    panel._auto_balance()
+    check(balance_request == [101, [23], 88], "Auto-balance delegates the split suggestion to the engine")
+    check(fixture.preview.allocations.spearmen.Human == 3,
+        "split preview interactions do not mutate the supplied fixture")
+    var prior_size := root.size
+    for viewport_size: Vector2i in [Vector2i(320, 568), Vector2i(844, 390), Vector2i(390, 844), Vector2i(768, 1024), Vector2i(1280, 720)]:
+        root.size = viewport_size
+        await process_frame
+        await process_frame
+        var view := panel.get_viewport_rect()
+        var fits := view.encloses(panel.get_global_rect())
+        for action: Control in [panel.left_button, panel.right_button, panel.destination_option, panel.confirm_button]:
+            fits = fits and view.encloses(action.get_global_rect()) and action.size.y >= 44
+        check(fits, "split preview keeps navigation and confirmation visible at %s" % viewport_size)
+    panel.queue_free()
+    await process_frame
+    root.size = prior_size
 
 func _check_opening(game) -> void:
     check(game.map_size == Vector2i(24, 24), "Extra Small is 24 × 24")
