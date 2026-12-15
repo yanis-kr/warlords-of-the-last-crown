@@ -1190,7 +1190,7 @@ func _test_artifact_equipment_scene() -> void:
     panel.hero_picker.select(panel.hero_picker.get_item_index(companion.id))
     panel._refresh_inventory()
     panel.equip_button.pressed.emit()
-    check(panel.validation.text == "Cannot remove Helm of Sovereignty. Removing this artifact reduces leadership capacity to 30, but your army currently uses 36. Transfer troops out of the army to free at least 6 leadership capacity first."
+    check(panel.effect.text == "Cannot remove Helm of Sovereignty. Removing this artifact reduces leadership capacity to 30, but your army currently uses 36. Transfer troops out of the army to free at least 6 leadership capacity first."
         and panel.manage_troops_button.visible,
         "leadership artifact removal explains the exact capacity shortfall and offers troop management")
     panel.manage_troops_button.pressed.emit()
