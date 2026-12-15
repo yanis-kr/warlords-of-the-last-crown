@@ -2528,6 +2528,92 @@ func _recruitment_capacity(troop: String, pool: Dictionary, capacity: int, reser
     return {"capacity": space, "affordable": affordable, "reserve": reserve,
         "maximum": mini(reserve, mini(space, affordable))}
 
+# destination_army_id 0 means garrison; otherwise the exact visiting army.
+# A null quantities value requests the deterministic highest-tier proposal.
+func preview_recruit_all(actor: int, tile: Vector2i, destination_army_id: int, quantities = null) -> Dictionary:
+    var result := {"available": false, "reason": "unavailable", "tile": tile,
+        "destination_army_id": destination_army_id, "quantities": {}, "lines": [], "total_cost": 0}
+    if not _can_act(actor) or not factions.has(actor):
+        return result
+    var settlement := settlement_at(tile)
+    if settlement.get("owner") != actor or Economy.is_occupied(settlement):
+        return result
+    var army: Dictionary = {}
+    if destination_army_id != 0:
+        army = factions[actor].armies.get(destination_army_id, {})
+        if army.is_empty() or army.tile != tile or visiting_army_id(tile) != destination_army_id:
+            result.reason = "invalid_destination"
+            return result
+    if quantities != null and not quantities is Dictionary:
+        result.reason = "invalid_quantity"
+        return result
+    var pool: Dictionary = settlement.garrison if army.is_empty() else army.troops
+    var capacity: int = settlement.garrison_capacity if army.is_empty() else leadership(army)
+    var used := Movement.leadership_used(pool)
+    if used < 0 or used > capacity:
+        result.reason = "capacity"
+        return result
+    var gold: int = factions[actor].gold
+    var remaining_gold := gold
+    var remaining_capacity := capacity - used
+    if quantities != null:
+        for key: Variant in quantities:
+            if not Production.RECRUIT_ALL_ORDER.has(key) or not quantities[key] is int or quantities[key] < 0:
+                result.reason = "invalid_quantity"
+                return result
+    for troop: String in Production.RECRUIT_ALL_ORDER:
+        var line: Dictionary = Production.LINES[troop]
+        var stock: Dictionary = settlement.production.get(troop, {})
+        var reserve: int = stock.get("reserve", 0)
+        var eligible: bool = not stock.is_empty() and settlement.buildings.has(line.building)
+        var weight: int = Movement.TROOPS[troop].leadership
+        @warning_ignore("integer_division")
+        var maximum: int = mini(reserve, mini(remaining_gold / line.price, remaining_capacity / weight)) if eligible else 0
+        var count: int = maximum if quantities == null else quantities.get(troop, 0)
+        if count > maximum:
+            result.reason = "invalid_allocation"
+            return result
+        result.quantities[troop] = count
+        result.lines.append({"troop": troop, "reserve": reserve, "selected": count, "price": line.price,
+            "exclusion": "" if eligible else "production_unavailable"})
+        remaining_gold -= count * line.price
+        remaining_capacity -= count * weight
+    result.merge({"available": true, "reason": "", "total_cost": gold - remaining_gold,
+        "gold": gold, "gold_remaining": remaining_gold, "capacity": capacity,
+        "capacity_used": used, "capacity_remaining": remaining_capacity,
+        "state": {"settlement": settlement.duplicate(true), "army": army.duplicate(true)}}, true)
+    return result
+
+func recruit_all(actor: int, tile: Vector2i, destination_army_id: int, accepted: Dictionary) -> Dictionary:
+    var quantities: Variant = accepted.get("quantities")
+    if not quantities is Dictionary:
+        return {"success": false, "reason": "invalid_preview"}
+    var current := preview_recruit_all(actor, tile, destination_army_id, quantities)
+    if current != accepted:
+        return {"success": false, "reason": "state_changed", "preview": current}
+    if not current.available:
+        return {"success": false, "reason": current.reason}
+    if actions.status(self, actor).blocked != "":
+        return {"success": false, "reason": "mandatory_decision"}
+    var settlement := settlement_at(tile)
+    var army: Dictionary = factions[actor].armies.get(destination_army_id, {}) if destination_army_id != 0 else {}
+    var pool: Dictionary = settlement.garrison if army.is_empty() else army.troops
+    var roster := garrison_origins(settlement) if army.is_empty() else army_origins(army)
+    for troop: String in Production.RECRUIT_ALL_ORDER:
+        var count: int = quantities[troop]
+        if count == 0:
+            continue
+        TroopRoster.add(roster, troop, settlement.civilization, count)
+        pool[troop] = pool.get(troop, 0) + count
+        settlement.production[troop].reserve -= count
+    factions[actor].gold -= current.total_cost
+    if army.is_empty():
+        settlement.garrison_origins = roster
+    else:
+        army.troop_origins = roster
+        _invalidate_army_orders(actor, [destination_army_id])
+    return {"success": true, "reason": "", "total_cost": current.total_cost}
+
 func recruit_troops(acting_player: int, tile: Vector2i, troop: String, quantity: int, into_army: bool) -> bool:
     if quantity <= 0 or quantity > recruitment_limit(acting_player, tile, troop, into_army):
         return false
