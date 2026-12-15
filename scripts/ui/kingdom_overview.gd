@@ -41,6 +41,7 @@ var map_button: Button
 var next_army: Button
 var previous_entity: Button
 var next_entity: Button
+var navigation_row: HBoxContainer
 var tavern: Button
 var done: Button
 var shell: ResponsiveShell
@@ -94,16 +95,30 @@ func _ready() -> void:
     details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     content.add_child(details)
     targets = OptionButton.new()
-    shell.add_footer(targets)
+    targets.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     shell.track_action(targets)
+    navigation_row = HBoxContainer.new()
+    navigation_row.add_theme_constant_override("separation", 4)
+    shell.add_footer(navigation_row)
+    previous_entity = Button.new()
+    previous_entity.text = "Prev"
+    previous_entity.custom_minimum_size = Vector2(68, 44)
+    previous_entity.pressed.connect(func() -> void: _navigate_current(-1, false))
+    navigation_row.add_child(previous_entity)
+    shell.track_action(previous_entity)
+    navigation_row.add_child(targets)
+    next_entity = Button.new()
+    next_entity.text = "Next"
+    next_entity.custom_minimum_size = Vector2(68, 44)
+    next_entity.pressed.connect(_navigate_next)
+    navigation_row.add_child(next_entity)
+    shell.track_action(next_entity)
     var actions := HFlowContainer.new()
     shell.add_footer(actions)
     shell.actions.hide()
     action = _button(actions, "Recruit", _perform_action)
     map_button = _button(actions, "Show on Map", _show_selected_location)
     next_army = _button(actions, "Next Available Army", _next_available)
-    previous_entity = _button(actions, "Previous", func() -> void: _navigate_current(-1, false))
-    next_entity = _button(actions, "Next", _navigate_next)
     tavern = _button(actions, "Tavern", _open_tavern)
     done = _button(actions, "Done", func() -> void: finished.emit())
     tabs.tab_changed.connect(func(_tab: int) -> void: _refresh())
@@ -151,6 +166,7 @@ func _refresh() -> void:
         targets.clear()
         _show_armies(victor.armies, history_faction)
         targets.hide()
+        navigation_row.hide()
         action.hide()
         map_button.hide()
         next_army.hide()
@@ -187,7 +203,8 @@ func _refresh() -> void:
     next_army.visible = tabs.current_tab == Tab.HEROES
     previous_entity.visible = tabs.current_tab != Tab.RECRUITMENT
     next_entity.visible = tabs.current_tab != Tab.RECRUITMENT
-    next_entity.text = "Next Actionable City" if tabs.current_tab == Tab.SETTLEMENTS else "Next Army"
+    navigation_row.visible = tabs.current_tab != Tab.RECRUITMENT
+    next_entity.tooltip_text = "Next Actionable City" if tabs.current_tab == Tab.SETTLEMENTS else "Next Army"
     map_button.visible = targets.item_count > 0
     map_button.text = "Show on Map"
     _update_selection_details()
