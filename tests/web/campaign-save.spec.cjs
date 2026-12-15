@@ -163,6 +163,9 @@ test.describe('tutorial opening in landscape', () => {
   });
 
   test('touch controls reach the first battle prompt', async ({ page, request, browserName }, testInfo) => {
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
     await request.get('/deploy');
     await openGame(page);
 
@@ -223,6 +226,30 @@ test.describe('tutorial opening in landscape', () => {
     await expect.poll(() => screenText(page, dialogHeading)).toBeGreaterThan(120);
     await page.touchscreen.tap(620, 345);
     await expect.poll(async () => captionDifference(await screenColumns(page, lesson), confirmationLesson)).toBeGreaterThan(120);
+    await page.waitForTimeout(1000);
+    await page.screenshot({ path: testInfo.outputPath(`tutorial-after-battle-${browserName}.png`) });
+    await page.touchscreen.tap(510, 323);
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: testInfo.outputPath(`tutorial-after-report-${browserName}.png`) });
+    await page.touchscreen.tap(328, 218);
+    await page.touchscreen.tap(328, 218);
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: testInfo.outputPath(`tutorial-neutral-offer-${browserName}.png`) });
+    const neutralHeading = { x: 350, y: 72, width: 150, height: 22 };
+    await expect.poll(() => screenText(page, neutralHeading)).toBeGreaterThan(100);
+    const offerLesson = await screenColumns(page, lesson);
+    await page.touchscreen.tap(150, 345);
+    await expect.poll(async () => captionDifference(await screenColumns(page, lesson), offerLesson)).toBeGreaterThan(100);
+    await page.touchscreen.tap(328, 218);
+    await expect.poll(() => screenText(page, neutralHeading)).toBeGreaterThan(100);
+    await page.touchscreen.tap(690, 345);
+    const quoteHeading = { x: 330, y: 72, width: 185, height: 22 };
+    await expect.poll(() => screenText(page, quoteHeading)).toBeGreaterThan(100);
+    await page.screenshot({ path: testInfo.outputPath(`tutorial-neutral-quote-${browserName}.png`) });
+    const quoteLesson = await screenColumns(page, lesson);
+    await page.touchscreen.tap(690, 345);
+    await expect.poll(async () => captionDifference(await screenColumns(page, lesson), quoteLesson)).toBeGreaterThan(100);
+    expect(errors).toEqual([]);
   });
 });
 

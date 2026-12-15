@@ -23,6 +23,11 @@ func instruction(ui) -> String:
         return tr("Watch the battle, then review the battle results and press Done.")
     if ui.attack_confirmation.visible:
         return tr("Review the estimated battle, then press Attack or Cancel.")
+    if ui.neutral_confirmation.visible:
+        if not ui.neutral_quote.is_empty():
+            return tr("Review the joining troops and price, then press Join.")
+        return tr("Review the offer, then press Approach.") if ui.neutral_preview.get("status") == "approach" else \
+            tr("Review the offer, then press Review offer.")
     if state.locations.has(Map.MONSTERS):
         if not ui.board.selected:
             target = warlord.tile
@@ -40,12 +45,12 @@ func instruction(ui) -> String:
             return tr("Advance to the cleared tile beside the Wolf Riders.")
         target = Map.RIDERS
         if ui.attack_tile == target:
-            return tr("Press Join Free. Wolf Riders and Cavalry both move at 16 MP.")
+            return tr("Review the offer and confirm joining. Wolf Riders and Cavalry both move at 16 MP.")
         return tr("Select the Warlord and tap the Wolf Riders to see their offer.")
     if state.locations.has(Map.INFANTRY):
         target = Map.INFANTRY
         if ui.attack_tile == target:
-            return tr("Press Join Free. The new infantry protects your riders but lowers the army's speed.")
+            return tr("Review the offer and confirm joining. The infantry protects your riders but lowers the army's speed.")
         return tr("Tap the highlighted Orc warband to enlist its spearmen and archers.")
     if state.hamlets[Map.HAMLET].owner != 1:
         target = Map.HAMLET

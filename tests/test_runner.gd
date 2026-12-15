@@ -175,6 +175,9 @@ func _run_tests() -> void:
     await _test_queue_merge_decisions()
     await _test_neutral_recruitment_scene()
     await _test_neutral_offer_scene()
+    await _test_distant_neutral_offer_scene()
+    await _test_neutral_offer_layout()
+    await _test_tutorial_neutral_offer_scene()
     quit(1 if failures else 0)
 
 func _check_opening(game) -> void:
@@ -2062,18 +2065,142 @@ func _test_neutral_offer_scene() -> void:
     instance.state._update_scouting(1)
     instance._on_tile_pressed(army.tile)
     instance._on_tile_pressed(tile)
-    check(instance.attack_button.visible and instance.join_button.visible
-        and instance.join_button.text == "Join for 165 gold"
-        and instance.move_hint.text.contains("4 Spearmen, 5 Archers"), "the map offers paid recruitment and battle as separate choices")
-    instance._on_tile_pressed(army.tile)
-    check(not instance.join_button.visible and instance.state.locations.has(tile), "the player can leave the offer unaccepted")
-    instance._on_tile_pressed(army.tile)
+    var panel = instance.neutral_confirmation
+    check(panel.visible and panel.attack_button.visible and panel.details.text.contains("Offer: paid")
+        and instance.state.locations.has(tile), "contact preview offers recruitment and battle as separate choices")
+    panel.attack_button.pressed.emit()
+    check(instance.attack_confirmation.visible and instance.state.locations.has(tile) and army.tile != tile,
+        "choosing battle opens a separate attack confirmation without recruiting")
+    instance.attack_confirmation.cancel_button.pressed.emit()
     instance._on_tile_pressed(tile)
-    instance.join_button.pressed.emit()
+    panel.hide()
+    panel.canceled.emit()
+    check(instance.state.locations.has(tile) and army.tile != tile, "canceling the offer does not recruit or move")
+    instance._on_tile_pressed(tile)
+    panel.confirm_button.pressed.emit()
+    check(panel.visible and panel.heading.text == "Confirm recruitment" and panel.details.text.contains("Price: 165 gold")
+        and instance.state.locations.has(tile), "contact opens an exact quote before any recruitment")
+    instance.state.factions[1].gold = 0
+    panel.confirm_button.pressed.emit()
+    check(panel.visible and panel.confirm_button.disabled and panel.details.text.contains("changed") \
+        and panel.details.text.contains("Not enough gold") and instance.state.locations.has(tile),
+        "a changed quote is shown again without accepting or moving")
+    instance.state.factions[1].gold = 400
+    instance._open_neutral_quote()
+    panel.confirm_button.pressed.emit()
     check(not instance.join_button.visible and not instance.attack_button.visible
         and not instance.battle_report.visible and army.tile == tile
         and instance.state.factions[1].gold == 235 and instance.board.selected,
         "accepting the offer recruits without combat and keeps the hero selected")
+    instance.queue_free()
+    await process_frame
+
+func _test_distant_neutral_offer_scene() -> void:
+    var fixture = preload("res://tests/targeted_attack_acceptance.gd")
+    var game: GameState = fixture._fixture()
+    game.selected_army(2).tile = Vector2i(19, 8)
+    game.locations[fixture.Target] = {"name": "Travellers", "guarded": true, "neutral_encounter": true,
+        "join_offer": "paid", "guardians": {"archers": 3}}
+    var army: Dictionary = game.selected_army(1)
+    army.heroes[0].scouting = 1
+    var allowance: int = Movement.army_allowance(army)
+    army.movement_spent = Vector2i(allowance - 4, allowance)
+    game._update_scouting(1)
+    var instance = _new_main_scene()
+    instance.state = game
+    _mount_campaign_fixture(instance)
+    await process_frame
+    instance._on_tile_pressed(army.tile)
+    var before := game.snapshot()
+    instance._on_tile_pressed(fixture.Target)
+    var panel = instance.neutral_confirmation
+    check(panel.visible and panel.details.text.contains("Unknown · 1–20") \
+        and panel.details.text.contains("Price: unknown") and not panel.details.text.contains("Archers")
+        and not panel.attack_button.visible and game.snapshot() == before,
+        "distant offer preview uses only the selected army's poor disclosure and does not mutate state")
+    panel.hide()
+    panel.canceled.emit()
+    check(game.snapshot() == before, "canceling a distant offer leaves movement and campaign state unchanged")
+    instance._on_tile_pressed(fixture.Target)
+    panel.confirm_button.pressed.emit()
+    check(not panel.visible and not game.neutral_approach_intent(1).is_empty() \
+        and instance.continue_neutral_button.visible and instance.cancel_neutral_button.visible \
+        and game.locations.has(fixture.Target), "confirmed multi-day approach moves only its authorized prefix")
+    var restored := GameState.new()
+    var saved := game.snapshot()
+    var restored_ok := restored.restore_snapshot(saved)
+    var stopped: Vector2i = army.tile
+    game.end_turn(1)
+    instance._refresh()
+    check(not instance.continue_neutral_button.visible, "another player cannot see the saved neutral approach")
+    game.end_turn(2)
+    instance._refresh()
+    instance.cancel_neutral_button.pressed.emit()
+    check(game.neutral_approach_intent(1).is_empty() and army.tile == stopped,
+        "canceling a saved approach does not spend movement")
+    instance.queue_free()
+    await process_frame
+    restored.end_turn(1)
+    restored.end_turn(2)
+    var resumed = _new_main_scene()
+    resumed.state = restored
+    _mount_campaign_fixture(resumed)
+    await process_frame
+    resumed._refresh()
+    var resumed_tile: Vector2i = restored.selected_army(1).tile
+    check(restored_ok and resumed.continue_neutral_button.visible and restored.locations.has(fixture.Target),
+        "a restored approach exposes an explicit continuation control")
+    resumed.continue_neutral_button.pressed.emit()
+    check(restored.selected_army(1).tile != resumed_tile and restored.locations.has(fixture.Target) \
+        and restored.battle_count == 0, "continuation moves the restored order without automatically recruiting")
+    resumed.queue_free()
+    await process_frame
+
+func _test_neutral_offer_layout() -> void:
+    var previous := root.size
+    for window_size: Vector2i in [Vector2i(320, 568), Vector2i(844, 390), Vector2i(390, 844), Vector2i(768, 1024), Vector2i(1280, 720)]:
+        root.size = window_size
+        var instance = _new_main_scene()
+        _mount_campaign_fixture(instance)
+        await process_frame
+        var tile := Vector2i(20, 5)
+        var army: Dictionary = instance.state.selected_army(1)
+        army.tile = tile + Vector2i.LEFT
+        instance.state._update_scouting(1)
+        instance._on_tile_pressed(army.tile)
+        instance._on_tile_pressed(tile)
+        await process_frame
+        await process_frame
+        var panel = instance.neutral_confirmation
+        var viewport: Rect2 = panel.get_viewport_rect()
+        var scale := Vector2(root.size) / viewport.size
+        var fits := true
+        for button: Button in [panel.cancel_button, panel.attack_button, panel.confirm_button]:
+            fits = fits and button.is_visible_in_tree() and viewport.encloses(button.get_global_rect()) \
+                and button.size.x * scale.x >= 43.5 and button.size.y * scale.y >= 43.5
+        check(fits, "neutral offer confirmation keeps attack and review actions visible and touch sized at %s" % window_size)
+        instance.free()
+    root.size = previous
+
+func _test_tutorial_neutral_offer_scene() -> void:
+    var instance = _new_main_scene()
+    root.add_child(instance)
+    await process_frame
+    instance._start_tutorial()
+    var map := GameState.TutorialScenario
+    var army: Dictionary = instance.state.selected_army(1)
+    instance.state.locations.erase(map.MONSTERS)
+    army.tile = map.MONSTERS
+    instance.state._update_scouting(1)
+    instance._on_tile_pressed(army.tile)
+    instance._on_tile_pressed(map.RIDERS)
+    check(instance.neutral_confirmation.visible and instance.tutorial_hint.text.contains("Review offer"),
+        "tutorial explains the neutral offer preview")
+    instance.neutral_confirmation.confirm_button.pressed.emit()
+    check(instance.neutral_confirmation.visible and instance.tutorial_hint.text.contains("press Join"),
+        "tutorial explains the separate recruitment confirmation")
+    instance.neutral_confirmation.confirm_button.pressed.emit()
+    check(not instance.state.locations.has(map.RIDERS), "tutorial can complete the confirmed free offer")
     instance.queue_free()
     await process_frame
 
