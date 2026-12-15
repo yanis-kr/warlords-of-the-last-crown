@@ -13,9 +13,15 @@ const Construction = preload("res://scripts/core/construction.gd")
 const Economy = preload("res://scripts/core/economy.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const Movement = preload("res://scripts/core/movement.gd")
+const Heroes = preload("res://scripts/core/heroes.gd")
+const Battle = preload("res://scripts/core/battle.gd")
+const Artifacts = preload("res://scripts/core/artifacts.gd")
+const MovementRing = preload("res://scripts/ui/movement_ring.gd")
 const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const ResponsiveShell = preload("res://scripts/ui/responsive_shell.gd")
 const SettlementTroopSlots = preload("res://scripts/ui/settlement_troop_slots.gd")
+const HERO_PORTRAITS = preload("res://assets/heroes/hero-portraits.png")
+const HERO_CLASSES := ["Warlord", "Warden", "Ranger"]
 
 var state
 var summary: Label
@@ -39,16 +45,23 @@ var artifacts_button: Button
 var level_up_button: Button
 var shell: ResponsiveShell
 var settlement_slots: SettlementTroopSlots
+var hero_tabs: HFlowContainer
+var hero_details: Label
+var management_box: VBoxContainer
+var management_heading: HBoxContainer
+var selected_hero_id := -1
 
 func _ready() -> void:
     shell = ResponsiveShell.new()
     add_child(shell)
     shell.heading.text = tr("Army and Settlement")
-    var box := VBoxContainer.new()
+    management_box = VBoxContainer.new()
+    var box := management_box
     box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     box.add_theme_constant_override("separation", 5)
     shell.content.add_child(box)
-    var heading := HBoxContainer.new()
+    management_heading = HBoxContainer.new()
+    var heading := management_heading
     box.add_child(heading)
     summary_scroll = ScrollContainer.new()
     summary_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -63,6 +76,18 @@ func _ready() -> void:
     artifacts_button.size_flags_horizontal = Control.SIZE_SHRINK_END
     level_up_button = _add_button(heading, "OpenLevelUp", "Level Up", func() -> void: level_up_requested.emit())
     level_up_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+    hero_tabs = HFlowContainer.new()
+    hero_tabs.name = "ArmyHeroTabs"
+    hero_tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    box.add_child(hero_tabs)
+    hero_details = Label.new()
+    hero_details.name = "SelectedHeroDetails"
+    hero_details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    hero_details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    box.add_child(hero_details)
+    var transfer_details := HBoxContainer.new()
+    transfer_details.name = "TroopTransferControls"
+    box.add_child(transfer_details)
     troop_option = OptionButton.new()
     troop_option.name = "TransferTroop"
     box.add_child(troop_option)
@@ -73,8 +98,6 @@ func _ready() -> void:
     quantity.max_value = 99
     quantity.value = 1
     quantity.prefix = "Quantity"
-    var transfer_details := HBoxContainer.new()
-    box.add_child(transfer_details)
     quantity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     transfer_details.add_child(quantity)
     shell.track_touch(quantity)
@@ -83,12 +106,13 @@ func _ready() -> void:
     ally_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     transfer_details.add_child(ally_option)
     shell.track_action(ally_option)
+    to_ally = _add_button(transfer_details, "ToAlly", tr("To Ally"), _transfer_to_ally)
+    to_ally.custom_minimum_size.x = 104
     var actions := GridContainer.new()
     actions.columns = 2
     box.add_child(actions)
     to_army = _add_button(actions, "ToArmy", "To Army", _transfer.bind(true))
     to_garrison = _add_button(actions, "ToGarrison", "To Garrison", _transfer.bind(false))
-    to_ally = _add_button(actions, "ToAlly", tr("To Ally"), _transfer_to_ally)
     disband_button = _add_button(actions, "Disband", "Disband…", _request_disband)
     box.move_child(heading, actions.get_index() + 1)
     settlement_slots = SettlementTroopSlots.new()
@@ -117,6 +141,21 @@ func _ready() -> void:
     confirmation.confirmed.connect(_confirm_disband)
     confirmation.canceled.connect(func() -> void: pending_disband.clear())
     add_child(confirmation)
+    get_window().size_changed.connect(_reorder_management_sections)
+    _reorder_management_sections()
+
+func _reorder_management_sections() -> void:
+    if management_box == null or hero_tabs == null or hero_details == null or settlement_slots == null:
+        return
+    var viewport_size := get_viewport_rect().size
+    var compact_landscape := viewport_size.y < 500.0 \
+        and viewport_size.x / maxf(viewport_size.y, 1.0) > 1.7
+    if compact_landscape:
+        management_box.move_child(hero_tabs, settlement_slots.get_index() + 1)
+        management_box.move_child(hero_details, hero_tabs.get_index() + 1)
+    else:
+        management_box.move_child(hero_tabs, management_heading.get_index() + 1)
+        management_box.move_child(hero_details, hero_tabs.get_index() + 1)
 
 func open(game_state) -> void:
     state = game_state
@@ -175,7 +214,20 @@ func _refresh() -> void:
         lines.append("%s · %s · %s%s" % [
             state.settlement_name(capital), capital.civilization, Construction.classification(capital.buildings), occupation,
         ])
-    lines.append("Army %d / %d leadership" % [Movement.leadership_used(troops_in_army), state.leadership(army)])
+    var army_name := _display_army_name(army)
+    lines.append("%s · %d / %d leadership" % [
+        army_name, Movement.leadership_used(troops_in_army), state.leadership(army),
+    ])
+    var movement := MovementRing.describe(army)
+    lines.append("Movement · %s / %d MP · Scouting %d" % [
+        _format_movement(movement), Movement.army_allowance(army) / Movement.UNITS_PER_POINT,
+        Heroes.highest(army.heroes, "scouting"),
+    ])
+    var attack_bonus := _highest_commander_bonus(army.heroes, "attack_bonus")
+    var defense_bonus := _highest_commander_bonus(army.heroes, "defense_bonus")
+    lines.append("Commander bonuses · Troop attack %s · Troop defense %s" % [
+        _format_percent(attack_bonus), _format_percent(defense_bonus),
+    ])
     if at_capital:
         lines.append("Garrison %d / %d leadership" % [Movement.leadership_used(garrison), capital.garrison_capacity])
         if garrison.is_empty():
@@ -203,6 +255,130 @@ func _refresh() -> void:
     if at_capital:
         lines.append_array(_settlement_details(capital, army.heroes))
     summary.text = "\n".join(lines)
+    _refresh_hero_management(army)
+
+func _display_army_name(army: Dictionary) -> String:
+    if army.heroes.size() == 1:
+        return str(army.heroes.front().name)
+    var number: Variant = army.get("combined_number", army.get("army_number", null))
+    return "Army %d" % int(number) if number is int and int(number) > 0 else tr("Combined army")
+
+func _refresh_hero_management(army: Dictionary) -> void:
+    for child: Node in hero_tabs.get_children():
+        if child is Control:
+            shell.untrack_touch(child)
+        hero_tabs.remove_child(child)
+        child.queue_free()
+    if army.heroes.is_empty():
+        selected_hero_id = -1
+        hero_tabs.hide()
+        hero_details.hide()
+        return
+    hero_tabs.show()
+    hero_details.show()
+    var selected: Dictionary = {}
+    for hero: Dictionary in army.heroes:
+        var button := Button.new()
+        button.name = "HeroTab%d" % hero.id
+        button.text = "%s\n%s %d" % [hero.name, hero.class, hero.level]
+        button.tooltip_text = "%s · %s · Level %d" % [hero.name, hero.class, hero.level]
+        button.toggle_mode = true
+        button.button_pressed = hero.id == selected_hero_id
+        button.custom_minimum_size = Vector2(104, 56)
+        button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        button.icon = _hero_portrait(hero)
+        button.expand_icon = true
+        button.pressed.connect(_select_hero.bind(hero.id))
+        hero_tabs.add_child(button)
+        shell.track_action(button)
+        if hero.id == selected_hero_id:
+            selected = hero
+    if selected.is_empty():
+        selected = army.heroes.front()
+        selected_hero_id = selected.id
+        for button: Button in hero_tabs.get_children():
+            button.button_pressed = button.name == "HeroTab%d" % selected_hero_id
+    hero_details.text = _hero_management_details(selected)
+
+func _hero_portrait(hero: Dictionary) -> Texture2D:
+    var column: int = HERO_CLASSES.find(hero.class)
+    if column < 0:
+        return null
+    var faction: Dictionary = state.factions[state.player]
+    var row := 1 if faction.civilization == "Orc" else 0
+    var cell := Vector2(HERO_PORTRAITS.get_width() / 3.0, HERO_PORTRAITS.get_height() / 2.0)
+    var portrait := AtlasTexture.new()
+    portrait.atlas = HERO_PORTRAITS
+    portrait.region = Rect2(Vector2(column, row) * cell, cell)
+    return portrait
+
+func _hero_management_details(hero: Dictionary) -> String:
+    var title: String = hero.class
+    var milestones := Heroes.unlocked_milestones(hero)
+    if not milestones.is_empty():
+        title = milestones.back().title
+    var capacity: int = hero.get("leadership", 0) + int(Artifacts.bonus(hero, "leadership"))
+    capacity = capacity * (100 + int(Heroes.milestone_bonus(hero, "leadership_percent"))) / 100
+    var lines := PackedStringArray([
+        "%s · %s · Level %d · %d XP" % [hero.name, title, hero.level, hero.get("experience", 0)],
+        "Personal attack %d · Defense %d · Health %d / %d" % [
+            Battle.HERO_ATTACK + int(Artifacts.bonus(hero, "attack")),
+            Battle.HERO_DEFENSE + int(Artifacts.bonus(hero, "defense")),
+            hero.get("hp", Battle.HERO_HP), hero.get("max_hp", Battle.HERO_HP),
+        ],
+        "Leadership %d · Scouting %d" % [capacity, Heroes.highest([hero], "scouting")],
+    ])
+    var abilities := PackedStringArray()
+    var attack_bonus := _highest_commander_bonus([hero], "attack_bonus")
+    var defense_bonus := _highest_commander_bonus([hero], "defense_bonus")
+    if attack_bonus != 0.0:
+        abilities.append("Troop attack %s" % _format_percent(attack_bonus))
+    if defense_bonus != 0.0:
+        abilities.append("Troop defense %s" % _format_percent(defense_bonus))
+    if Heroes.highest([hero], "movement_bonus") > 0:
+        abilities.append("Movement +%d" % Heroes.highest([hero], "movement_bonus"))
+    lines.append("Abilities · %s" % (", ".join(abilities) if not abilities.is_empty() else "None"))
+    var equipped := PackedStringArray()
+    for artifact_id: String in hero.get("equipment", {}).values():
+        equipped.append(Artifacts.ITEMS[artifact_id].name)
+    var backpack := PackedStringArray()
+    for artifact_id: String in hero.get("backpack", []):
+        backpack.append(Artifacts.ITEMS[artifact_id].name)
+    lines.append("Equipped · %s" % (", ".join(equipped) if not equipped.is_empty() else "None"))
+    lines.append("Backpack · %s" % (", ".join(backpack) if not backpack.is_empty() else "Empty"))
+    var choices: Array = hero.get("level_options", [])
+    if not choices.is_empty():
+        lines.append("Level-up choice pending · " + ", ".join(choices))
+    return "\n".join(lines)
+
+func _select_hero(hero_id: int) -> void:
+    selected_hero_id = hero_id
+    _refresh()
+
+func _format_movement(display: Dictionary) -> String:
+    var numerator: int = display.remaining_numerator
+    var denominator: int = display.denominator * Movement.UNITS_PER_POINT
+    var divisor: int = _gcd(numerator, denominator)
+    return "%d/%d" % [numerator / divisor, denominator / divisor]
+
+func _gcd(a: int, b: int) -> int:
+    if a == 0:
+        return maxi(b, 1)
+    while b != 0:
+        var remainder: int = a % b
+        a = b
+        b = remainder
+    return a
+
+func _highest_commander_bonus(heroes: Array, attribute: String) -> float:
+    var highest := 0.0
+    for hero: Dictionary in heroes:
+        highest = maxf(highest, hero.get(attribute, 0.0) + Artifacts.bonus(hero, attribute)
+            + Heroes.milestone_bonus(hero, attribute))
+    return highest
+
+func _format_percent(value: float) -> String:
+    return "%d%%" % roundi(value * 100.0)
 
 func _has_distinct_origin(cohort: Dictionary) -> bool:
     return not cohort.is_empty() and not (cohort.size() == 1 and cohort.has("Human"))

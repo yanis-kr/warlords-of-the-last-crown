@@ -543,6 +543,7 @@ func _ready() -> void:
     kingdom_overview.construction_requested.connect(_build_from_kingdom)
     kingdom_overview.tavern_requested.connect(_tavern_from_kingdom)
     kingdom_overview.army_selected.connect(_select_from_kingdom)
+    kingdom_overview.army_manage_requested.connect(_manage_from_kingdom)
     kingdom_overview.location_selected.connect(_center_from_kingdom)
     layout.add_child(kingdom_overview)
     kingdom_overview.hide()
@@ -554,6 +555,7 @@ func _ready() -> void:
     artifact_panel = ArtifactPanel.new()
     artifact_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
     artifact_panel.finished.connect(_close_artifacts)
+    artifact_panel.manage_troops_requested.connect(_manage_troops_from_artifacts)
     layout.add_child(artifact_panel)
     artifact_panel.hide()
     var version = Label.new()
@@ -799,6 +801,10 @@ func _open_troops() -> void:
 
 func _close_troops() -> void:
     troop_panel.hide()
+    if kingdom_detail:
+        kingdom_detail = false
+        kingdom_overview.open(state)
+        return
     _refresh()
     board_and_controls.show()
 
@@ -879,7 +885,11 @@ func _close_artifacts() -> void:
         troop_panel.open(state)
     else:
         board_and_controls.show()
-        _refresh()
+    _refresh()
+
+func _manage_troops_from_artifacts() -> void:
+    artifact_panel.hide()
+    troop_panel.open(state)
 
 func _open_tavern() -> void:
     var capital: Dictionary = state.managed_settlement(state.player)
@@ -943,6 +953,22 @@ func _select_from_kingdom(army_id: int) -> void:
         _close_kingdom()
     elif not tutorial:
         _focus_queue_requirement()
+
+func _manage_from_kingdom(army_id: int) -> void:
+    var selected: bool = state.select_army(state.player, army_id) if tutorial \
+        else state.actions.select(state, state.player, army_id)
+    if not selected:
+        if not tutorial:
+            _focus_queue_requirement()
+        return
+    board.selected = true
+    focus_selected_army = true
+    map_focus_tile = TerrainBoard.NO_FOCUS
+    board.focus_region(state.selected_army(state.player).tile, true)
+    camera_army_id = army_id
+    kingdom_detail = true
+    kingdom_overview.hide()
+    troop_panel.open(state)
 
 func _focus_queue_requirement() -> void:
     var status: Dictionary = state.actions.status(state, state.player, "")

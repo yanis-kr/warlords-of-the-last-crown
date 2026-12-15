@@ -29,6 +29,7 @@ func _initialize() -> void:
 
 func _run_tests() -> void:
     preload("res://tests/management_query_acceptance.gd").run(check)
+    preload("res://tests/movement_ring_acceptance.gd").run(check)
     preload("res://tests/meeting_acceptance.gd").run(check)
     preload("res://tests/movement_plan_acceptance.gd").run(check)
     preload("res://tests/guardian_acceptance.gd").run(check)
@@ -1010,8 +1011,9 @@ func _test_artifact_equipment_scene() -> void:
     check(panel.equip_button.text == "Equip" and panel.items.get_item_text(0).contains("Backpack"),
         "unequipping refreshes the item location")
     panel.transfer_button.pressed.emit()
-    check(panel.hero_picker.get_selected_id() == 3 and companion.equipment.helmet == GameState.Artifacts.HELM,
-        "transferring updates the selected hero and their equipment in the game scene")
+    var updated_companion: Dictionary = instance.state._owned_hero_location(1, 3).hero
+    check(panel.hero_picker.get_selected_id() == 3 and updated_companion.backpack.has(GameState.Artifacts.HELM),
+        "transferring updates the selected hero and their backpack in the game scene")
     panel.finished.emit()
     check(instance.troop_panel.visible and not panel.visible, "leaving artifacts returns to army management")
     instance._close_troops()
@@ -2227,6 +2229,7 @@ func _test_excavation_scene() -> void:
     var army: Dictionary = instance.state.selected_army(1)
     army.tile = Scenario.BURIAL_TILE
     army.heroes.append(GameState.Heroes.create(3, "Ranger", "Lysa"))
+    instance.state._ensure_army_number(1, army)
     instance._on_tile_pressed(army.tile)
     instance.excavate_button.pressed.emit()
     check(instance.excavation_panel.visible and instance.excavator.item_count == 2,
@@ -2628,6 +2631,7 @@ func _test_adjacent_army_transfer_scene() -> void:
     var allied_id := game.army_id_at(1, allied_tile)
     check(added and panel.visible and panel.to_ally.visible and panel.ally_option.get_selected_id() == allied_id,
         "Manage Army exposes the adjacent friendly recipient and the To Ally action")
+    await process_frame
     await process_frame
     check(panel.get_viewport_rect().encloses(panel.to_ally.get_global_rect())
         and panel.get_viewport_rect().encloses(panel.ally_option.get_global_rect()),
@@ -4849,6 +4853,15 @@ func _test_kingdom_overview() -> void:
     overview.open(game)
     check(overview.targets.item_count == 2 and overview.details.text.contains("Total available · 24 Spearmen"),
         "centralized recruitment summarizes both owned capitals")
+    overview.tabs.current_tab = overview.Tab.SETTLEMENTS
+    overview.tabs.tab_changed.emit(overview.Tab.SETTLEMENTS)
+    var selected_city: Dictionary = overview.targets.get_selected_metadata()
+    var expected_city: Variant = game.navigate_settlement(1, selected_city.tile, 1, true)
+    overview.next_entity.pressed.emit()
+    check(expected_city is Vector2i and overview.targets.get_selected_metadata().tile == expected_city,
+        "Next Actionable City uses the engine roster navigation and selects its returned gate")
+    overview.tabs.current_tab = overview.Tab.RECRUITMENT
+    overview.tabs.tab_changed.emit(overview.Tab.RECRUITMENT)
     overview.targets.select(1)
     overview.action.pressed.emit()
     var recruitment = instance.recruitment_panel
@@ -4893,6 +4906,45 @@ func _test_kingdom_overview() -> void:
     overview.next_army.pressed.emit()
     check(instance.board.is_visible_in_tree() and instance.board.selected
         and game.selected_army(1).tile == other_tile, "Next Available Army selects a friendly army on the map")
+    instance.kingdom_button.pressed.emit()
+    overview.tabs.current_tab = overview.Tab.HEROES
+    var other_army_id: int = game.army_id_at(1, other_tile)
+    game.factions[1].armies[other_army_id].heroes.append(
+        GameState.Heroes.create(6, "Ranger", "Scout"))
+    game._ensure_army_number(1, game.factions[1].armies[other_army_id])
+    game.factions[1].armies[other_army_id].troops = {"archers": 3}
+    for index in overview.targets.item_count:
+        if overview.targets.get_item_metadata(index).army_id == other_army_id:
+            overview.targets.select(index)
+            overview.targets.item_selected.emit(index)
+            break
+    overview.action.pressed.emit()
+    check(instance.troop_panel.visible and instance.kingdom_detail
+        and game.army_id_at(1, other_tile) == other_army_id
+        and game.selected_army(1).tile == other_tile,
+        "Manage opens shared Army Management for the selected roster entry")
+    var shared_troop_entries := 0
+    for line: String in instance.troop_panel.summary.text.split("\n"):
+        shared_troop_entries += 1 if line.begins_with("Archers · Army") else 0
+    check(instance.troop_panel.hero_tabs.get_child_count() == 2 and shared_troop_entries == 1,
+        "combined armies show one shared roster and individual hero tabs")
+    var scout_tab: Button = instance.troop_panel.hero_tabs.get_child(1)
+    scout_tab.pressed.emit()
+    check(instance.troop_panel.hero_details.text.contains("Scout · Ranger")
+        and instance.troop_panel.hero_details.text.contains("Scouting"),
+        "selecting a hero tab shows that hero's management details")
+    var prior_viewport_size := root.size
+    root.size = Vector2i(844, 390)
+    await process_frame
+    instance.troop_panel._reorder_management_sections()
+    check(instance.troop_panel.hero_tabs.get_index() > instance.troop_panel.settlement_slots.get_index()
+        and instance.troop_panel.hero_details.get_index() > instance.troop_panel.hero_tabs.get_index(),
+        "phone landscape keeps settlement rosters ahead of optional hero details")
+    root.size = prior_viewport_size
+    instance.troop_panel._reorder_management_sections()
+    instance._close_troops()
+    check(overview.visible and overview.tabs.current_tab == overview.Tab.HEROES,
+        "closing Army Management returns to the Armies tab")
     instance.free()
 
 func _test_kingdom_recruitment_filters() -> void:
@@ -5006,7 +5058,7 @@ func _test_kingdom_world_actions() -> void:
         "hero overview displays portraits, progression choices and fallen resurrection prices")
     overview.targets.select(overview.targets.get_item_index(99))
     overview.targets.item_selected.emit(overview.targets.selected)
-    overview.action.pressed.emit()
+    overview.map_button.pressed.emit()
     check(instance.board.focus_tile == marker_tile and game.selected_army(1).heroes.has(hero),
         "a fallen hero can be centered without changing the living army selection")
     _resolve_level_decisions(instance)
