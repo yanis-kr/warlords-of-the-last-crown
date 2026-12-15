@@ -2824,6 +2824,7 @@ func disband_troops(acting_player: int, troop: String, quantity: int) -> bool:
     army.troop_origins = roster
     _remove_troops(troops, troop, quantity)
     _invalidate_army_orders(player, [_selected_armies[player]])
+    actions.observe_cities(self, acting_player)
     return true
 
 func _remove_troops(troops: Dictionary, troop: String, quantity: int) -> void:

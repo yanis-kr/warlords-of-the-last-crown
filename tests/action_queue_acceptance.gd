@@ -116,6 +116,16 @@ static func _city_events(check: Callable) -> void:
     var restock_options: Array = production.actions.city_opportunities(production, 1, producing_city)
     check.call(producing_city.production.spearmen.reserve > 1 and restock_options.has("garrison:spearmen")
         and not restock_options.has("tavern"), "production replenishment reopens only its recruitment opportunity")
+    var capacity_game := Game.new()
+    var capacity_city: Dictionary = capacity_game.factions[1].capital
+    var visitor: Dictionary = capacity_game.selected_army(1)
+    visitor.heroes[0].leadership = Game.Movement.leadership_used(visitor.troops) + 2
+    capacity_game.factions[1].gold = 1000
+    capacity_game.actions.dismiss_city(capacity_game, 1, capacity_city)
+    var filled := capacity_game.recruit_troops(1, capacity_city.tile, "spearmen", 2, true)
+    var freed := capacity_game.disband_troops(1, "spearmen", 1)
+    check.call(filled and freed and capacity_game.actions.city_opportunities(capacity_game, 1, capacity_city).has("visitor:spearmen"),
+        "disbanding troops reopens a dismissed recruitment opportunity when capacity returns")
 
 static func _blocking(check: Callable) -> void:
     var g := Game.new()
