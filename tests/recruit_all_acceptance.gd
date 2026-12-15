@@ -37,3 +37,26 @@ static func run(check: Callable) -> void:
     check.call(not game.preview_recruit_all(1, city.tile, 0, {"spearmen": -1}).available
         and not game.preview_recruit_all(1, city.tile, 0, {"spearmen": 99}).available,
         "Recruit All rejects invalid quantities")
+    var visitor_game := Game.new()
+    var visitor_city: Dictionary = visitor_game.factions[1].capital
+    var visitor_id := visitor_game.visiting_army_id(visitor_city.tile)
+    var visitor_before: Dictionary = visitor_game.factions[1].armies[visitor_id].troops.duplicate(true)
+    var visitor_quote := visitor_game.preview_recruit_all(1, visitor_city.tile, visitor_id, {"spearmen": 1})
+    var visitor_result := visitor_game.recruit_all(1, visitor_city.tile, visitor_id, visitor_quote)
+    check.call(visitor_result.success and visitor_game.factions[1].armies[visitor_id].troops.spearmen
+        == visitor_before.spearmen + 1, "Recruit All commits to the specified visiting army")
+    var blocked := Game.new()
+    var blocked_city: Dictionary = blocked.factions[1].capital
+    blocked_city.occupied_this_turn = true
+    check.call(not blocked.preview_recruit_all(1, blocked_city.tile, 0).available,
+        "Recruit All rejects occupied settlements")
+    blocked_city.occupied_this_turn = false
+    var blocked_quote := blocked.preview_recruit_all(1, blocked_city.tile, 0, {"spearmen": 1})
+    blocked.selected_army(1).heroes[0].level_options = ["attack_bonus"]
+    var blocked_before := blocked.snapshot()
+    var blocked_result := blocked.recruit_all(1, blocked_city.tile, 0, blocked_quote)
+    check.call(not blocked_result.success and blocked_result.reason == "mandatory_decision"
+        and blocked.snapshot() == blocked_before, "Recruit All preserves mandatory decisions atomically")
+    var empty_quote := game.preview_recruit_all(1, city.tile, 0, {})
+    check.call(game.recruit_all(1, city.tile, 0, empty_quote).reason == "empty_allocation",
+        "Recruit All rejects a no-op commit")

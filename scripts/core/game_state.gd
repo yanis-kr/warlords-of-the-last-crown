@@ -2574,8 +2574,17 @@ func preview_recruit_all(actor: int, tile: Vector2i, destination_army_id: int, q
             result.reason = "invalid_allocation"
             return result
         result.quantities[troop] = count
+        var exclusion := ""
+        if not eligible:
+            exclusion = "production_unavailable"
+        elif reserve <= 0:
+            exclusion = "no_reserve"
+        elif remaining_capacity < weight:
+            exclusion = "capacity"
+        elif remaining_gold < line.price:
+            exclusion = "gold"
         result.lines.append({"troop": troop, "reserve": reserve, "selected": count, "price": line.price,
-            "exclusion": "" if eligible else "production_unavailable"})
+            "exclusion": exclusion})
         remaining_gold -= count * line.price
         remaining_capacity -= count * weight
     result.merge({"available": true, "reason": "", "total_cost": gold - remaining_gold,
@@ -2593,6 +2602,8 @@ func recruit_all(actor: int, tile: Vector2i, destination_army_id: int, accepted:
         return {"success": false, "reason": "state_changed", "preview": current}
     if not current.available:
         return {"success": false, "reason": current.reason}
+    if current.total_cost == 0:
+        return {"success": false, "reason": "empty_allocation"}
     if actions.status(self, actor).blocked != "":
         return {"success": false, "reason": "mandatory_decision"}
     var settlement := settlement_at(tile)
