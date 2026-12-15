@@ -8,6 +8,7 @@ const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const PORTRAITS = preload("res://assets/troops/troop-portraits.png")
 const PORTRAIT_GRID := Vector2(4, 3)
 const ResponsiveShell = preload("res://scripts/ui/responsive_shell.gd")
+const RecruitAllPreview = preload("res://scripts/ui/recruit_all_preview.gd")
 const PORTRAIT_CELLS := {
     "spearmen": [0, 5], "archers": [1, 6], "cavalry": [2, 7],
     "giant_eagles": [3, 8], "heavy_shooters": [4, 9], "dragons": [10, 10],
@@ -31,6 +32,10 @@ var to_army: Button
 var to_garrison: Button
 var done: Button
 var shell: ResponsiveShell
+var recruit_all_panel: RecruitAllPreview
+var recruit_all_garrison: Button
+var recruit_all_visitor: Button
+var recruit_all_destination := 0
 
 func _ready() -> void:
     shell = ResponsiveShell.new()
@@ -84,12 +89,24 @@ func _ready() -> void:
     feedback = Label.new()
     box.add_child(feedback)
     done = _button(shell.actions, "RecruitmentDone", "Done", func() -> void: finished.emit())
+    recruit_all_garrison = _button(box, "RecruitAllGarrison", "Recruit All for Garrison", _open_recruit_all.bind(false))
+    recruit_all_visitor = _button(box, "RecruitAllVisitor", "Recruit All for Visiting Army", _open_recruit_all.bind(true))
+    recruit_all_panel = RecruitAllPreview.new()
+    add_child(recruit_all_panel)
+    recruit_all_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    recruit_all_panel.canceled.connect(_close_recruit_all)
+    recruit_all_panel.authoritative_confirm_requested.connect(_confirm_recruit_all)
+    recruit_all_panel.hide()
 
 func open(game_state, recruitment_tile: Vector2i, site_name := "") -> void:
     state = game_state
     tile = recruitment_tile
     neutral_site_name = site_name
     to_garrison.visible = site_name.is_empty()
+    recruit_all_garrison.visible = site_name.is_empty()
+    recruit_all_visitor.visible = site_name.is_empty() and state.visiting_army_id(tile) != 0
+    shell.show()
+    recruit_all_panel.hide()
     troop_option.clear()
     var source: Dictionary = state.settlement_at(tile) if site_name.is_empty() \
         else state.neutral_recruitment_site(state.player)
@@ -208,3 +225,33 @@ func _buy(into_army: bool) -> void:
         feedback.text = "Recruitment unavailable."
     feedback.show()
     _refresh()
+
+func _open_recruit_all(visitor: bool) -> void:
+    recruit_all_destination = state.visiting_army_id(tile) if visitor else 0
+    if visitor and recruit_all_destination == 0:
+        feedback.text = tr("The visiting army is no longer available.")
+        feedback.show()
+        return
+    shell.hide()
+    recruit_all_panel.open_authoritative(state, tile, recruit_all_destination,
+        tr("Visiting Army") if visitor else tr("Garrison"))
+
+func _close_recruit_all() -> void:
+    recruit_all_panel.hide()
+    shell.show()
+    _refresh()
+
+func _confirm_recruit_all(accepted: Dictionary) -> void:
+    var result: Dictionary = state.recruit_all(state.player, tile, recruit_all_destination, accepted)
+    if result.get("success", false):
+        _close_recruit_all()
+        feedback.text = tr("Troops recruited for %d gold.") % int(result.total_cost)
+        feedback.show()
+        return
+    if result.get("reason", "") == "state_changed":
+        recruit_all_panel.open_authoritative(state, tile, recruit_all_destination,
+            tr("Visiting Army") if recruit_all_destination != 0 else tr("Garrison"))
+        recruit_all_panel.feedback.text = tr("The settlement changed. Review the updated preview.")
+    else:
+        recruit_all_panel.feedback.text = tr("Recruitment unavailable: %s") % str(result.get("reason", "unknown"))
+    recruit_all_panel.feedback.show()

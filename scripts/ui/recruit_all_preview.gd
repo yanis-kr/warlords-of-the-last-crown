@@ -5,6 +5,7 @@ extends MarginContainer
 ## campaign state or tries to recreate recruitment legality locally.
 signal confirm_requested(destination_kind: String, destination_id: int, quantities: Dictionary)
 signal canceled
+signal authoritative_confirm_requested(accepted: Dictionary)
 
 const ResponsiveShell = preload("res://scripts/ui/responsive_shell.gd")
 
@@ -17,7 +18,12 @@ var total_label: Label
 var feedback: Label
 var confirm_button: Button
 var quantity_inputs: Array[SpinBox] = []
+var entry_labels: Array[Label] = []
 var preview: Dictionary = {}
+var authoritative_state
+var authoritative_tile: Vector2i
+var authoritative_destination := 0
+var accepted_preview: Dictionary = {}
 
 func _ready() -> void:
 	shell = ResponsiveShell.new()
@@ -51,16 +57,74 @@ func _ready() -> void:
 	shell.add_action(confirm_button)
 
 func open_preview(preview_result: Dictionary) -> void:
+	authoritative_state = null
 	preview = preview_result.duplicate(true)
 	_render()
 	show()
 	shell.content.scroll_vertical = 0
+
+func open_authoritative(game_state, gate: Vector2i, destination_id: int, label: String) -> void:
+	authoritative_state = game_state
+	authoritative_tile = gate
+	authoritative_destination = destination_id
+	accepted_preview = game_state.preview_recruit_all(game_state.player, gate, destination_id)
+	var entries: Array = []
+	for line: Dictionary in accepted_preview.get("lines", []):
+		entries.append({"troop": line.troop, "label": line.troop.capitalize(),
+			"available": line.reserve, "quantity": line.selected, "unit_cost": line.price,
+			"exclusion": _exclusion_text(str(line.exclusion))})
+	preview = {"destination": {"label": label}, "entries": entries}
+	_render()
+	show()
+	shell.content.scroll_vertical = 0
+
+func _exclusion_text(reason: String) -> String:
+	match reason:
+		"production_unavailable": return tr("Production unavailable.")
+		"no_reserve": return tr("No troops in reserve.")
+		"capacity": return tr("Destination capacity limits recruitment.")
+		"gold": return tr("Available gold limits recruitment.")
+		"unselected": return tr("Some troops are not selected.")
+	return ""
+
+func _authoritative_totals() -> void:
+	var quantities := {}
+	var entries: Array = preview.get("entries", [])
+	for index in quantity_inputs.size():
+		quantities[str(entries[index].troop)] = int(quantity_inputs[index].value)
+	var result: Dictionary = authoritative_state.preview_recruit_all(
+		authoritative_state.player, authoritative_tile, authoritative_destination, quantities)
+	if not result.get("available", false):
+		feedback.text = tr("The selected quantities are unavailable. Check gold, reserve and capacity.")
+		feedback.show()
+		confirm_button.disabled = true
+		return
+	accepted_preview = result
+	for index in result.lines.size():
+		var line: Dictionary = result.lines[index]
+		var reasons := PackedStringArray()
+		for reason: String in line.exclusions:
+			var text := _exclusion_text(reason)
+			if not text.is_empty():
+				reasons.append(text)
+		entry_labels[index].text = tr("%s · %d available · %d gold each") % [str(line.troop).capitalize(), int(line.reserve), int(line.price)]
+		if not reasons.is_empty():
+			entry_labels[index].text += "\n" + " ".join(reasons)
+	treasury_label.text = tr("Treasury · %d gold") % int(result.gold)
+	capacity_label.text = tr("Capacity · %d / %d") % [int(result.capacity) - int(result.capacity_remaining), int(result.capacity)]
+	var count := 0
+	for amount in result.quantities.values():
+		count += int(amount)
+	total_label.text = tr("Recruit %d · Cost %d gold · Gold remaining %d") % [count, int(result.total_cost), int(result.gold_remaining)]
+	feedback.hide()
+	confirm_button.disabled = count == 0
 
 func _render() -> void:
 	for child: Node in entries_box.get_children():
 		entries_box.remove_child(child)
 		child.queue_free()
 	quantity_inputs.clear()
+	entry_labels.clear()
 	var destination: Dictionary = preview.get("destination", {})
 	destination_label.text = tr("Destination · %s") % str(destination.get("label", "Unavailable"))
 	treasury_label.text = tr("Treasury · %d gold") % int(preview.get("gold", 0))
@@ -84,13 +148,14 @@ func _render() -> void:
 		if not exclusion.is_empty():
 			description.text += "\n" + exclusion
 		row.add_child(description)
+		entry_labels.append(description)
 		var quantity := SpinBox.new()
 		quantity.name = "RecruitAllQuantity%d" % index
 		quantity.min_value = 0
 		quantity.max_value = maxi(0, int(entry.get("available", 0)))
 		quantity.value = clampi(int(entry.get("quantity", 0)), 0, int(quantity.max_value))
 		quantity.custom_minimum_size.x = 104
-		quantity.editable = exclusion.is_empty() and quantity.max_value > 0
+		quantity.editable = quantity.max_value > 0 and (authoritative_state != null or exclusion.is_empty())
 		quantity.value_changed.connect(_refresh_totals)
 		row.add_child(quantity)
 		shell.track_touch(quantity)
@@ -98,6 +163,9 @@ func _render() -> void:
 	_refresh_totals()
 
 func _refresh_totals(_value: float = 0.0) -> void:
+	if authoritative_state != null:
+		_authoritative_totals()
+		return
 	var entries: Array = preview.get("entries", [])
 	var total_cost := 0
 	var projected_used := int(preview.get("destination", {}).get("used", 0))
@@ -129,6 +197,9 @@ func _refresh_totals(_value: float = 0.0) -> void:
 
 func _confirm() -> void:
 	if confirm_button.disabled:
+		return
+	if authoritative_state != null:
+		authoritative_confirm_requested.emit(accepted_preview.duplicate(true))
 		return
 	var destination: Dictionary = preview.get("destination", {})
 	var entries: Array = preview.get("entries", [])

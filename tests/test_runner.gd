@@ -188,6 +188,7 @@ func _run_tests() -> void:
     await _test_army_split_preview_fixture()
     await _test_army_meeting_preview_fixture()
     await _test_recruit_all_preview()
+    await _test_authoritative_recruit_all_ui()
     await _test_settlement_management_preview_fixture()
     quit(1 if failures else 0)
 
@@ -493,6 +494,34 @@ func _has_descendant_label_containing(parent: Node, text_fragment: String) -> bo
         if str(child.text).contains(text_fragment):
             return true
     return false
+
+func _test_authoritative_recruit_all_ui() -> void:
+    var game := GameState.new()
+    var city: Dictionary = game.factions[1].capital
+    var panel = preload("res://scripts/ui/recruitment_panel.gd").new()
+    root.add_child(panel)
+    panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    await process_frame
+    panel.open(game, city.tile)
+    var before := game.snapshot()
+    panel.recruit_all_garrison.pressed.emit()
+    var preview = panel.recruit_all_panel
+    check(preview.visible and not panel.shell.visible and game.snapshot() == before
+        and preview.accepted_preview.available and preview.authoritative_destination == 0,
+        "Recruit All opens an authoritative garrison preview without mutation")
+    var old_gold: int = game.factions[1].gold
+    game.factions[1].gold = old_gold + 1
+    var stale_before := game.snapshot()
+    preview.confirm_button.pressed.emit()
+    check(game.snapshot() == stale_before and preview.visible and preview.feedback.visible
+        and preview.feedback.text.contains("changed"),
+        "Recruit All rejects a stale preview and requests renewed review")
+    var expected_cost: int = preview.accepted_preview.total_cost
+    preview.confirm_button.pressed.emit()
+    check(not preview.visible and panel.shell.visible and game.factions[1].gold == old_gold + 1 - expected_cost,
+        "Recruit All commits the reviewed engine preview through the atomic command")
+    panel.queue_free()
+    await process_frame
 
 func _test_recruit_all_preview() -> void:
     var Preview = preload("res://scripts/ui/recruit_all_preview.gd")
