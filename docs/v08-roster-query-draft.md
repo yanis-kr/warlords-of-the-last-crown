@@ -24,7 +24,7 @@ persistent army IDs and do not depend on the current selection.
   migrate missing numbers in persistent-ID order, preserving existing numbers.
 
 Deterministic examples in `tests/management_query_acceptance.gd` exercise these
-shapes. This draft does not yet satisfy every #330 acceptance criterion.
+shapes, identity transitions, legacy migration and movement boundaries.
 
 Composition changes invalidate affected persistent orders and advance an army
 revision included in route previews, so returning to a prior composition cannot

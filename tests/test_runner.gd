@@ -3186,6 +3186,7 @@ func _test_resurrection() -> void:
     check(game.resurrect_hero(2, 2) and not game.resurrect_hero(2, 2) and game.factions[2].gold == 0
         and game.movement_left(2) == 0 and army.troops == {"spearmen": 3},
         "on-site resurrection pays once, uses remaining movement and adds no troops")
+    check(army.combined_number == 1, "resurrection into a single-hero army assigns a combined number")
     var restored: Dictionary = army.heroes[1]
     check(restored.id == 2 and restored.class == fallen.class and restored.level == 3
         and restored.experience == 600 and restored.level_options == pending and restored.hp == 60
@@ -5159,6 +5160,7 @@ func _test_tavern_recruitment() -> void:
         and visitor.heroes.size() == 2 and visitor.movement_spent == Vector2i(1, 2)
         and not game.add_scenario_army(1, Scenario.create_warlord_army(9, Vector2i(6, 4), {})),
         "the third hero costs 1000 gold, joins the visitor and preserves shared movement spent")
+    check(visitor.combined_number == 1, "recruitment into a visiting army assigns its combined number")
     _advance_to_day(game, 2)
     check(game.active_hero_count(1) == 3 and game.hero_recruitment_restriction(1, home.tile) == "Faction hero limit reached.",
         "the recruitment cap prevents a fourth active hero")

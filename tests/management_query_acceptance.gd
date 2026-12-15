@@ -169,3 +169,107 @@ static func run(check: Callable) -> void:
         and not moving_pair.factions[1].armies.has(source_pair_id)
         and moving_pair.factions[1].armies[1].combined_number == 1,
         "a moving combined army transfers its number to the surviving destination ID")
+    var three := GameState.new()
+    var triple := three.selected_army(1)
+    triple.heroes.append(GameState.Heroes.create(3, "Ranger", "Second"))
+    triple.heroes.append(GameState.Heroes.create(4, "Warden", "Third"))
+    three._next_hero_id = 5
+    three._ensure_army_number(1, triple)
+    var triple_id: int = three.army_roster(1, 1)[0]
+    var two_survivors := triple.duplicate(true)
+    two_survivors.heroes.pop_back()
+    two_survivors.troop_origins = three.army_origins(two_survivors)
+    three._apply_survivors(1, triple_id, two_survivors)
+    check.call(three.factions[1].armies[triple_id].combined_number == 1,
+        "a death leaving two heroes retains their number")
+
+    var many := GameState.new(1, 42, GameState.STANDARD)
+    var visitor: Dictionary = many.selected_army(1)
+    visitor.heroes.append(GameState.Heroes.create(100, "Ranger", "Visitor"))
+    many._next_hero_id = 101
+    many._ensure_army_number(1, visitor)
+    var free := Vector2i(-1, -1)
+    for tile: Vector2i in many.terrain:
+        if many._is_free_army_tile(1, tile, {}):
+            free = tile
+            break
+    var other_pair := GameState.Scenario.create_warlord_army(101, free, {})
+    other_pair.heroes.append(GameState.Heroes.create(102, "Warden", "Other"))
+    check.call(many.add_scenario_army(1, other_pair), "multi-army migration fixture is legal")
+    var other_id := many.army_id_at(1, free)
+    check.call(many.factions[1].armies[other_id].combined_number == 2,
+        "multiple combined armies have unique faction-local numbers")
+    visitor.movement_spent = Vector2i(1, 3)
+    var multi_old := many.snapshot()
+    var multi_first: int = many.army_roster(1, 1)[0]
+    multi_old.factions[1].armies[multi_first].erase("combined_number")
+    multi_old.factions[1].armies[other_id].erase("combined_number")
+    var reversed_armies := {}
+    reversed_armies[other_id] = multi_old.factions[1].armies[other_id]
+    reversed_armies[multi_first] = multi_old.factions[1].armies[multi_first]
+    multi_old.factions[1].armies = reversed_armies
+    multi_old.factions[1].capital.pending_recruits = [{"hero": GameState.Heroes.create(103, "Ranger", "Pending"), "completes_day": 2}]
+    multi_old._next_hero_id = 104
+    multi_old.targeted_attacks = {1: {"army": multi_first, "target": {"kind": "field", "tile": Vector2i(1, 1)},
+        "seed": 7, "start": visitor.tile, "route": {}, "force": {}, "prediction": {}, "needs_confirmation": false}}
+    payload = var_to_bytes({"campaign": multi_old, "awaiting_handoff": false, "footprint_cells": many.footprint_cells})
+    file = FileAccess.open(save_path, FileAccess.WRITE)
+    file.store_32(preload("res://scripts/core/campaign_save.gd").MAGIC)
+    file.store_32(8)
+    file.store_buffer(preload("res://scripts/core/campaign_save.gd")._digest(payload))
+    file.store_buffer(payload)
+    file.close()
+    var multi_loaded: Dictionary = preload("res://scripts/core/campaign_save.gd").read(save_path)
+    check.call(multi_loaded.error == OK, "version eight multi-army and pending state loads")
+    if multi_loaded.error == OK:
+        var multi_state: GameState = multi_loaded.state
+        var multi_snapshot := multi_state.snapshot()
+        check.call(multi_state.factions[1].armies[multi_first].combined_number == 1
+            and multi_state.factions[1].armies[other_id].combined_number == 2
+            and multi_snapshot.targeted_attacks == multi_old.targeted_attacks
+            and multi_snapshot._selected_armies == multi_old._selected_armies
+            and multi_snapshot.match_seed == multi_old.match_seed
+            and multi_snapshot.factions[1].armies[multi_first].movement_spent == Vector2i(1, 3)
+            and multi_snapshot.factions[1].capital.pending_recruits == multi_old.factions[1].capital.pending_recruits
+            and multi_state.visiting_army_id(multi_state.factions[1].capital.tile) == multi_first,
+            "migration orders combined IDs and preserves visitor, pending recruit and targeted order")
+        check.call(preload("res://scripts/core/campaign_save.gd").write(multi_state, false, save_path) == OK
+            and preload("res://scripts/core/campaign_save.gd").read(save_path).state.snapshot() == multi_snapshot,
+            "complex migrated save round trips without further changes")
+    DirAccess.remove_absolute(save_path)
+    var collision := multi_old.duplicate(true)
+    collision.factions[1].armies[multi_first].combined_number = 1
+    collision.factions[1].armies[other_id].combined_number = 1
+    var collision_copy := GameState.new()
+    var unchanged := collision_copy.snapshot()
+    check.call(not collision_copy.restore_snapshot(collision) and collision_copy.snapshot() == unchanged,
+        "duplicate faction-local combined numbers are rejected atomically")
+    var opposing := many.selected_army(2)
+    opposing.heroes.append(GameState.Heroes.create(103, "Ranger", "Opponent"))
+    many._ensure_army_number(2, opposing)
+    check.call(opposing.combined_number == 1 and many.factions[1].armies[multi_first].combined_number == 1,
+        "different factions may independently use the same number")
+
+    var mobility := GameState.new()
+    var mobile := mobility.selected_army(1)
+    var mobile_id: int = mobility.army_roster(1, 1)[0]
+    check.call(mobility.visiting_army_id(mobility.factions[1].capital.tile) == mobile_id
+        and mobility.army_can_move(1, mobile_id), "an eligible visiting army can leave its gate")
+    mobile.tile = Vector2i(10, 10)
+    for direction: Vector2i in Movement.DIRECTIONS:
+        mobility.terrain[mobile.tile + direction] = Movement.Terrain.MOUNTAINS
+    mobility.terrain[mobile.tile] = Movement.Terrain.GRASSLAND
+    mobility._update_scouting(1)
+    check.call(not mobility.army_can_move(1, mobile_id), "positive movement is unavailable when all known steps are blocked")
+    var open_tile: Vector2i = mobile.tile + Vector2i.RIGHT
+    mobility.terrain[open_tile] = Movement.Terrain.GRASSLAND
+    var allowance := Movement.army_allowance(mobile)
+    mobile.movement_spent = Vector2i(allowance - 3, allowance)
+    check.call(not mobility.army_can_move(1, mobile_id), "three quarter-units cannot afford a four-unit step")
+    mobile.movement_spent = Vector2i(allowance - 4, allowance)
+    check.call(mobility.army_can_move(1, mobile_id), "exactly four quarter-units afford a cardinal step")
+    mobility._visible[1].erase(open_tile)
+    var known_available := mobility.army_can_move(1, mobile_id)
+    mobility.selected_army(2).tile = open_tile
+    check.call(mobility.army_can_move(1, mobile_id) == known_available,
+        "an unseen occupant cannot change known-state movement availability")
