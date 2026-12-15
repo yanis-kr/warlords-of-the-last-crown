@@ -1,6 +1,6 @@
 # Warlords of the Last Crown
 
-## TAD v0.7 — Consolidated Game Design Document
+## TAD v0.8 — Consolidated Game Design Document
 
 - **Status:** Working game design
 - **Short name:** WTLC
@@ -8,8 +8,8 @@
 - **Genre:** Turn-based fantasy strategy
 - **Target platforms:** iPhone, iPad, desktop
 - **Initial implementation:** Two-player local hot-seat multiplayer
-- **Supersedes:** TAD v0.6
-- **Baseline:** [TAD v0.6 at the transition](https://github.com/yanis-kr/warlords-of-the-last-crown/blob/003baecee88597741778b669f58e882b26c49033/docs/TAD.md).
+- **Supersedes:** TAD v0.7
+- **Baseline:** TAD v0.7 at commit `e39c32977f1532e0b04382884e8ded627e4b30e2`.
 
 All numerical balancing parameters must be configurable. Established gameplay decisions should be preserved unless playtesting identifies significant problems.
 
@@ -26,6 +26,7 @@ All numerical balancing parameters must be configurable. Established gameplay de
 | v0.5 AI playtest baseline | Set initial Easy and Hard behavior and Hard resource advantages for larger campaigns. |
 | v0.6 | Consolidated mobile UX and 1995 graphical target; multi-tile settlements; neutral aggression and protected rewards; attack confirmation and scouting-based predictions; reachable terrain shading; action navigation; guided tutorial; engine/presentation agent ownership and validation. |
 | v0.7 | Mobile-first safe-area layouts, persistent selection, remote encounter inspection, improved combat and settlement presentation, immediate hero recruitment and migration, and deterministic player-driven regression. Unchanged v0.6 rules carry forward. |
+| v0.8 | Owner-approved unified hero, army and settlement management, explicit meetings and multi-hero splits, authoritative military strength, safe leadership artifact operations, navigation and opportunity handling. |
 
 ---
 
@@ -399,7 +400,7 @@ Troop transfers through city garrisons must not reset previously consumed moveme
 
 The implementation must preserve sufficient movement state to prevent troop-relay exploits.
 
-Exact edge-case handling remains subject to implementation design.
+The authoritative v0.8 transfer and separation contracts, including edge cases, are specified in [the management implementation design](tad-v08-management.md).
 
 ## 6.6 Mobile armies
 
@@ -489,7 +490,7 @@ Recompute on selection, movement, combat, troop transfers, army composition chan
 
 ## 7.3 Action navigation
 
-Use the shared action queue in section 28.6. Provide Next Hero, Next City, Done/Wait and End Turn controls appropriate to the current context. Do not force the player to visit every city every day. Manual selection and return to a previously skipped entity remain available.
+Use the shared action queue in section 28.6. Provide Previous Army, Next Army, Next Available Army, Previous City, Next City, Next Actionable City, Done/Skip and End Turn. Ordinary previous/next includes all owned entities; availability means a legal movement action. Required non-movement decisions remain accessible. Manual selection and return to a skipped entity remain available.
 
 ---
 
@@ -1325,7 +1326,7 @@ Players can:
 - Recruit troops into a visiting hero army.
 - Transfer troops between garrison and hero army.
 - Withdraw the entire garrison.
-- Transfer troops among friendly heroes.
+- Transfer troops between distinct friendly armies at a legal meeting.
 
 Transfers are free but must respect leadership, garrison and movement restrictions.
 
@@ -1973,20 +1974,11 @@ The additional Crown Relics use these owner-approved starting values for Standar
 
 ## 22.2 Automatic equipment
 
-Automatically equip an artifact when:
-
-- Its corresponding slot is empty.
-- An ultimate artifact replaces a lesser artifact.
-
-Move replaced artifacts to the backpack.
-
-Do not automatically replace lesser artifacts with other lesser artifacts or ultimate artifacts with lesser artifacts.
-
-Manual equipment changes are permitted outside combat.
+Automatically equip an acquired artifact when its slot is empty and equipping is legal, or when its replacement is unambiguously superior and the resulting army state is legal. Move replaced artifacts to the backpack. Leave incomparable artifacts in the backpack. Apply the capacity checks in §41 and the linked technical design to automatic and manual equipment changes outside combat.
 
 ## 22.3 Artifact transfers and preservation
 
-Friendly stacked heroes can exchange artifacts without gold or movement cost.
+Friendly heroes in one army or in a legal adjacent meeting can exchange artifacts without gold or movement cost. Validate each affected army, including leadership capacity, before committing; Crown Relics may be exchanged subject to the existing victory and forging rules.
 
 Artifacts never permanently disappear from the campaign.
 
@@ -2427,7 +2419,7 @@ Check Victory of Steel and mutual elimination after completed actions and releva
 
 Maintain a deterministic per-faction-turn action queue. Present active mobile armies with remaining useful actions first, then owned settlements with meaningful available actions (affordable legal construction, recruitment, pending decisions or other actionable notifications). A city with no useful legal action is skipped. An army inside a settlement remains selectable through its visiting state.
 
-Keep the surviving selected hero or army selected when movement is exhausted and after ordinary movement, recruitment, combat, capture, rewards, artifact management, level-up and closing dialogs. Preserve camera position and zoom unless the player navigates or the target becomes invalid. Advance on explicit Next Hero or Done/Wait; End Turn remains explicit. Any optional automatic-advancement setting must be opt-in and preserve mandatory decisions. Recompute eligibility without silently changing selection, spending gold, moving armies or constructing buildings. Rebind stable selection identities after state replacement; handle death, ownership changes and merges gracefully, and clear or replace selection at private handoff so another player's information cannot leak.
+Keep the surviving selected hero or army selected when movement is exhausted and after ordinary movement, recruitment, combat, capture, rewards, artifact management, level-up and closing dialogs. Preserve camera position and zoom unless the player navigates or the target becomes invalid. Advance on explicit army or city navigation or Done/Skip; End Turn remains explicit. Any optional automatic-advancement setting must be opt-in and preserve mandatory decisions. Recompute eligibility without silently changing selection, spending gold, moving armies or constructing buildings. Rebind stable selection identities after state replacement; handle death, ownership changes and merges gracefully, and clear or replace selection at private handoff so another player's information cannot leak.
 
 Players may manually select owned entities and revisit skipped entities; never duplicate queue entries. Resolve mandatory decisions, encounter playback, level-up choices and reward selection before advancing.
 
@@ -3189,7 +3181,7 @@ These are working defaults, not immutable gameplay requirements.
 
 The original Extra Small fixture remains a complete playable campaign with two human-controlled factions. Its engineering acceptance uses automated checks and the [Extra Small POC plan](extra-small-poc.md). Human sessions, subjective approval, physical-device testing and human balance calibration are optional, non-blocking follow-ups in [Product Acceptance #227](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/227). Never represent emulation as physical testing.
 
-This consolidated TAD v0.7 is the single game-design source of truth. Unfinished v0.6 work in [graphics and player experience #225](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/225) carries forward where consistent with v0.7; completed engine work in #226 and ongoing engine hardening #279 remain preserved. Automated tests, reviewed merged PRs, satisfied interfaces, resolved release blockers, recorded evidence and applicable deployment complete engineering work. Online multiplayer remains deferred in #149.
+This consolidated TAD v0.8 is the single game-design source of truth. Unfinished v0.6 work in [graphics and player experience #225](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/225) carries forward where consistent with v0.7; completed engine work in #226 and ongoing engine hardening #279 remain preserved. Automated tests, reviewed merged PRs, satisfied interfaces, resolved release blockers, recorded evidence and applicable deployment complete engineering work. Online multiplayer remains deferred in #149.
 
 Use this fixture to validate the following parts of the game loop:
 
@@ -3240,7 +3232,7 @@ Provide progress, Restart, Skip Tutorial and Exit. A Previous control is optiona
 | 7. Hero progression | XP and a predefined legal level-up choice |
 | 8. Settlement development | Enter a castle through its gate and construct an Archery Range |
 | 9. Recruitment | Advance the required turns, recruit troops and transfer within capacity |
-| 10. Turn management | Next Hero, Next City, Done/Wait and explicit End Turn |
+| 10. Turn management | Army and City navigation, Done/Skip and explicit End Turn |
 | 11. Artifacts | Collect and equip an artifact; visit an obelisk |
 | 12. Victory | Demonstrate Victory of Steel and demonstrate Victory of the Crown through relic assembly and explicit confirmation at the Ancient Forge |
 
@@ -3270,4 +3262,44 @@ Agent 1 owns presentation, mobile interaction, artwork, browser evidence and dep
 
 Extend existing Godot and Playwright infrastructure, rather than creating a parallel harness. A deterministic practice regression exercises Legend; Human and Orc settlements; hostile attack confirmation/cancel and distant inspection; Wolf Riders, Spearmen and Archers recruitment; selection after recruitment; Roadwatch cinematic battle, casualties and log, selection and settlement; troop transfer and construction; Kingdom Overview; and immediate Ranger Lisa recruitment and capital selection. Cover iPhone-sized WebKit portrait and landscape, iPad, Android Chromium and desktop Chromium, capture screenshots, console errors and the exact deployed commit. Resolve any fixture mismatch through legal deterministic setup, not special tutorial gameplay. Emulation is not physical testing; optional human acceptance remains non-blocking in #227.
 
-**End of TAD v0.7**
+# 41. Unified hero, army and settlement management (v0.8)
+
+These owner-approved rules extend the earlier sections. The [implementation design](tad-v08-management.md) specifies authoritative operations, migration, edge cases, interfaces, acceptance and delivery slices. Existing automatic combat, factions, gold economy, hero progression, production, Crown victory and movement fatigue remain in force.
+
+## 41.1 Army identity and management
+
+A mobile army contains one to three living heroes and may have no ordinary troops. One hero displays its name; a combined army displays `Army N`, with the lowest available positive N unique among the faction's currently combined armies. The two-hero remainder of a three-hero split retains the combined name whichever side departs; adding a third hero retains it. A combined name disappears when no combined group remains. Persistent IDs remain independent of display names and follow existing merge and split lifecycles. See the linked design for collisions, death, resurrection, orders and save migration. Custom names are deferred.
+
+Each army has one shared troop inventory and one authoritative military strength indicator, distinct from leadership, count, movement and outcome prediction. Use the existing combat power formula with the documented display scale and information restrictions. Army Management shows name, strength, leadership used/capacity, exact movement remaining/maximum, scouting, commander bonuses and shared troops. Selectable hero portraits show name, class, title, level/XP, personal attack/defense/HP, leadership, abilities, equipped artifacts, backpack and pending level choices. Hero selection never duplicates the shared pool. Offer contextual Merge, Split and Exchange with explanations when disabled, and previous/next army without closing. Open this same screen from map, sidebar, Kingdom Overview, settlement and applicable exchange screens.
+
+## 41.2 Meetings, exchanges and splits
+
+Ordinary selection never implicitly merges. Explicit Meet approaches a legal adjacent tile, then opens the two-sided interface when successful. Exchange troops or artifacts without extra movement, including when exhausted, subject to ownership, capacity, locality, artifact and fatigue rules. Merge is separate, charges the normal final step and preserves occupancy and movement fatigue. Cancel keeps the armies independent and retains movement already spent. Direct hero transfers between existing armies are unsupported; membership changes through Merge and Split only.
+
+Split into two nonempty hero groups at a time. For three heroes select one or two departing heroes. Suggest approximately leadership-proportional troop allocation, with Auto-balance, Fill Left, Fill Right and manual adjustment. Preview strength, capacity, movement and composition, then choose an affordable legal departure tile and confirm atomically. Preserve origins, artifacts, individual progression, flight legality and fatigue. If no legal distribution or departure exists, explain and disable confirmation. An exhausted army cannot split. Separating three individual heroes requires two legal operations.
+
+The reusable two-sided interface also manages garrison/visiting army transfers. Display applicable portraits, troops, strength, leadership and movement on each side. Support tap, optional drag, partial and maximum legal quantities, preview, validation, Cancel and Confirm. Troop exchange, artifact exchange, merge, split and recruitment are separate atomic operations. Never automatically redistribute or destroy troops to make an artifact change legal.
+
+## 41.3 Leadership artifacts
+
+Retain the artifact catalog and Helm of Sovereignty leadership bonus. Before removing, replacing or transferring equipped artifacts, validate effective leadership of each affected army. Reject any voluntary capacity reduction that leaves it over capacity, while preserving the existing involuntary-overflow rules and legal actions that reduce overflow. Explain the shortfall and link directly to troop management. For example, an army using 36 of 40 capacity with a +10 Helm must first free 6 when removal would leave capacity 30. The exact prescribed message and auto-equipment comparison are in the linked design. No leadership artifact migration is introduced.
+
+## 41.4 Navigation and movement display
+
+A persistent compact sidebar switches between Armies and Cities, one entry per mobile army and owned city. Tap selects and centers; Manage opens management. Previous/Next traverse all owned entities; Next Available Army requires a legal movement action and Next Actionable City uses unsuppressed legal opportunities. Preserve selected army when exhausted and restore selection, map zoom, camera and applicable tab after ordinary actions or modal closure. Mandatory decisions remain reachable independently.
+
+One segmented ring surrounds each army portrait or portrait group. Use absolute remaining movement: green above 6, yellow above 2 through 6, red above 0 through 2, gray at zero. Positive fractional movement must remain visible. Segments diminish with consumption, without portrait numerals; exact values appear in management. Selection highlighting is visually distinct.
+
+## 41.5 Settlements and opportunities
+
+All owned capitals and captured or neutral settlements use one management model with Garrison/Visiting Army, Recruitment, Construction and Tavern tabs and the existing valid six-cell 3 × 2 or rotated 2 × 3 footprint and gate. Show income, defense, capacity, production countdowns and opportunities. Unpurchased reserves, actual garrison and visiting army are distinct. Remote owned-garrison recruitment follows occupation, capacity and affordability rules and never teleports troops. Local garrison/visitor transfer uses the shared interface. Preserve the current tab when navigating settlements.
+
+Recruit All identifies its destination, previews quantities, cost and resulting capacity and proposes a deterministic legal allocation when resources are insufficient. Explain exclusions and permit adjustments before confirmation. The technical default is highest tier first with stable tie-breaking, not a new gameplay rule.
+
+Use contextual icons for affordable recruitment/construction/Tavern, newly replenished reserves, construction completion, advisory empty or insufficient garrison and visiting army. Distinguish actionable and informational states. Done/Skip dismisses ordinary opportunities for the turn; genuinely new events can reappear under the linked policy. End Turn warns once about unused optional actions and permits confirmation, while preserving mandatory decisions.
+
+## 41.6 Delivery and acceptance
+
+Agent 1 owns presentation, mobile UX and browser acceptance; Agent 2 owns authoritative engine, persistence and deterministic tests. Implement independently deliverable slices against the shared explicit-ID contracts and fixtures. Validate naming, conservation, fatigue, terrain, meetings, artifacts, strength, fog, persistence, selection, recruitment and warnings as specified in the [implementation design](tad-v08-management.md). Automated browser profiles are engineering evidence; physical-device testing is valuable and non-blocking. No graphical or gameplay implementation is authorized by this design draft.
+
+**End of TAD v0.8**
