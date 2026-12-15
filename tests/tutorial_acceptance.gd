@@ -70,6 +70,18 @@ static func run(check: Callable) -> void:
         and game.victory_progress(1).relics == 3 and game.campaign_outcome == Game.CampaignOutcome.ONGOING,
         "collecting the tutorial relics across both heroes keeps the Crown route open")
     _next_day(game)
+    var resolved_levels := 0
+    for army_id: int in game.army_roster(1, 1):
+        game.select_army(1, army_id)
+        while not game.level_up_heroes(1).is_empty():
+            var required_level_hero: Dictionary = game.level_up_heroes(1).front()
+            if not game.level_up_hero(1, required_level_hero.id, required_level_hero.level + 1,
+                    required_level_hero.level_options.front()):
+                break
+            resolved_levels += 1
+    game.select_army(1, 1)
+    check.call(resolved_levels > 0 and game.actions.status(game, 1).blocked == "",
+        "the tutorial heroes resolve required level choices before meeting")
     check.call(game.move_hero(1, Map.BURIAL_TILE + Vector2i.DOWN)
         and game.merge_with_army(1, ranger_army_id)
         and game.exchange_artifact(1, hero_id, 1, Map.BURIED_RELIC)

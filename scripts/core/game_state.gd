@@ -1510,42 +1510,314 @@ func add_scenario_army(faction_id: int, army: Dictionary) -> bool:
     _update_scouting(faction_id)
     return true
 
+# Explicit-ID merge/split contracts for fixture-backed management clients.
+func preview_merge(actor: int, source_id: int, destination_id: int) -> Dictionary:
+    var result := {"available": false, "reason": "unavailable", "source": source_id,
+        "destination": destination_id}
+    if actor != player or not factions.has(actor) or source_id == destination_id:
+        return result
+    var armies: Dictionary = factions[actor].armies
+    if not armies.has(source_id) or not armies.has(destination_id):
+        return result
+    var source: Dictionary = armies[source_id]
+    var destination: Dictionary = armies[destination_id]
+    if not _meeting_contact(source.tile, destination.tile, source, terrain, _wall_access):
+        result.reason = "not_adjacent"
+        return result
+    var heroes: Array = destination.heroes.duplicate(true)
+    heroes.append_array(source.heroes.duplicate(true))
+    if heroes.size() > ARMY_HERO_LIMIT:
+        result.reason = "hero_limit"
+        return result
+    var troops: Dictionary = destination.troops.duplicate()
+    for troop: String in source.troops:
+        troops[troop] = troops.get(troop, 0) + source.troops[troop]
+    var cost := Movement.army_step_cost(terrain, source.tile, destination.tile, source, _wall_access)
+    if cost <= 0:
+        result.reason = "terrain"
+        return result
+    if cost > Movement.army_remaining(source):
+        result.reason = "insufficient_movement"
+        return result
+    var used := Movement.leadership_used(troops)
+    if used < 0:
+        result.reason = "invalid_quantity"
+        return result
+    if used > leadership({"heroes": heroes}):
+        result.reason = "capacity"
+        return result
+    if locations.get(destination.tile, {}).get("guarded", false) or not _can_stop_at(destination.tile, troops):
+        result.reason = "terrain"
+        return result
+    var number: int = destination.get("combined_number", source.get("combined_number", 0))
+    result.merge({"available": true, "reason": "", "source_revision": source.get("composition_revision", 0),
+        "destination_revision": destination.get("composition_revision", 0), "source_tile": source.tile,
+        "destination_tile": destination.tile, "step_cost": cost, "hero_ids": heroes.map(func(h): return h.id),
+        "troops": troops, "origins": TroopRoster.combine(army_origins(destination), army_origins(source)),
+        "movement_spent": Movement.greater_spent(destination.movement_spent, Movement.spend(source, cost)),
+        "combined_number": number,
+        "state": {"source": source.duplicate(true), "destination": destination.duplicate(true),
+            "tiles": _management_tile_state(source.tile, destination.tile),
+            "combined_numbers": _combined_number_state(actor)}}, true)
+    return result
+
+func merge(actor: int, source_id: int, destination_id: int, accepted: Dictionary) -> Dictionary:
+    var current := preview_merge(actor, source_id, destination_id)
+    if accepted != current:
+        return {"success": false, "reason": "state_changed", "preview": current}
+    if not current.available:
+        return {"success": false, "reason": current.reason}
+    if not _can_act(actor) or actions.status(self, actor).blocked != "":
+        return {"success": false, "reason": "mandatory_decision"}
+    var before_orders := _management_orders(actor)
+    var armies: Dictionary = factions[actor].armies
+    var source: Dictionary = armies[source_id]
+    var destination: Dictionary = armies[destination_id]
+    destination.heroes.append_array(source.heroes)
+    destination.troops = current.troops.duplicate(true)
+    destination.troop_origins = current.origins.duplicate(true)
+    destination.movement_spent = current.movement_spent
+    if source.has("combined_number"):
+        destination.combined_number = source.combined_number
+    _invalidate_army_orders(actor, [source_id, destination_id])
+    armies.erase(source_id)
+    _ensure_army_number(actor, destination)
+    _selected_armies[actor] = destination_id
+    _arrival(destination.tile)
+    _update_scouting(actor)
+    _evaluate_victory()
+    return _management_success(actor, [source_id, destination_id], before_orders)
+
+func preview_split(actor: int, source_id: int, departing_hero_ids: Array, troop_origin_quantities: Dictionary,
+        destination: Vector2i) -> Dictionary:
+    var result := {"available": false, "reason": "unavailable", "source": source_id,
+        "destination": destination, "departing_hero_ids": departing_hero_ids.duplicate()}
+    if actor != player or not factions.has(actor) or not factions[actor].armies.has(source_id):
+        return result
+    var source: Dictionary = factions[actor].armies[source_id]
+    var ids := []
+    var hero_map := {}
+    for member: Dictionary in source.heroes:
+        hero_map[member.id] = member
+    for hero_id: Variant in departing_hero_ids:
+        if not hero_id is int or ids.has(hero_id) or not hero_map.has(hero_id):
+            result.reason = "hero_selection"
+            return result
+        ids.append(hero_id)
+    if ids.size() not in [1, 2] or source.heroes.size() <= ids.size():
+        result.reason = "hero_selection"
+        return result
+    var departing_heroes := []
+    var retained_heroes := []
+    for member: Dictionary in source.heroes:
+        if ids.has(member.id):
+            departing_heroes.append(member.duplicate(true))
+        else:
+            retained_heroes.append(member.duplicate(true))
+    var supplied := {}
+    var source_origins := army_origins(source)
+    for troop: Variant in troop_origin_quantities:
+        if not troop is String or not Movement.TROOPS.has(troop) or not troop_origin_quantities[troop] is Dictionary:
+            result.reason = "invalid_quantity"
+            return result
+        for origin: Variant in troop_origin_quantities[troop]:
+            var quantity: Variant = troop_origin_quantities[troop][origin]
+            if not origin is String or origin not in TroopRoster.ORIGINS or not quantity is int or quantity < 0 \
+                    or quantity > source_origins.get(troop, {}).get(origin, 0):
+                result.reason = "invalid_quantity"
+                return result
+            if quantity > 0:
+                supplied.get_or_add(troop, {})[origin] = quantity
+    var counts := {}
+    var origin_batches := {}
+    for troop: String in Movement.TROOPS:
+        for origin: String in TroopRoster.ORIGINS:
+            var quantity: int = supplied.get(troop, {}).get(origin, 0)
+            if quantity > 0:
+                origin_batches.get_or_add(troop, {})[origin] = quantity
+                counts[troop] = counts.get(troop, 0) + quantity
+    var total_origins := TroopRoster.combine(source_origins, {})
+    TroopRoster.remove(total_origins, origin_batches)
+    var retained_troops: Dictionary = source.troops.duplicate()
+    for troop: String in counts:
+        if counts[troop] > retained_troops.get(troop, 0):
+            result.reason = "invalid_quantity"
+            return result
+        _remove_troops(retained_troops, troop, counts[troop])
+    var departed := {"tile": destination, "heroes": departing_heroes, "troops": counts,
+        "movement_spent": source.movement_spent}
+    var retained := {"tile": source.tile, "heroes": retained_heroes, "troops": retained_troops,
+        "movement_spent": source.movement_spent}
+    var departing_used := Movement.leadership_used(counts)
+    var retained_used := Movement.leadership_used(retained_troops)
+    if departing_used < 0 or retained_used < 0:
+        result.reason = "invalid_quantity"
+        return result
+    if departing_used > leadership(departed) or retained_used > leadership(retained):
+        result.reason = "capacity"
+        return result
+    if not _can_stop_at(source.tile, retained_troops) or not _is_free_army_tile(actor, destination, counts):
+        result.reason = "terrain"
+        return result
+    var cost := Movement.army_step_cost(terrain, source.tile, destination, departed, _wall_access)
+    if cost <= 0:
+        result.reason = "terrain"
+        return result
+    if cost > Movement.army_remaining(departed):
+        result.reason = "insufficient_movement"
+        return result
+    departed.movement_spent = Movement.spend(departed, cost)
+    var retained_number: int = source.get("combined_number", 0) if retained_heroes.size() > 1 else 0
+    var departed_number: int = source.get("combined_number", 0) if departing_heroes.size() > 1 else 0
+    result.merge({"available": true, "reason": "", "source_revision": source.get("composition_revision", 0),
+        "retained_hero_ids": retained_heroes.map(func(h): return h.id), "retained_troops": retained_troops,
+        "retained_origins": total_origins, "retained_capacity": leadership(retained),
+        "departing_troops": counts, "departing_origins": origin_batches,
+        "departing_capacity": leadership(departed), "movement_spent": departed.movement_spent,
+        "retained_combined_number": retained_number, "departing_combined_number": departed_number,
+        "state": {"source": source.duplicate(true), "next_army_id": _next_army_id,
+            "tiles": _management_tile_state(source.tile, destination)}}, true)
+    return result
+
+func split(actor: int, source_id: int, departing_hero_ids: Array, troop_origin_quantities: Dictionary,
+        destination: Vector2i, accepted: Dictionary) -> Dictionary:
+    var current := preview_split(actor, source_id, departing_hero_ids, troop_origin_quantities, destination)
+    if accepted != current:
+        return {"success": false, "reason": "state_changed", "preview": current}
+    if not current.available:
+        return {"success": false, "reason": current.reason}
+    if not _can_act(actor) or actions.status(self, actor).blocked != "":
+        return {"success": false, "reason": "mandatory_decision"}
+    var before_orders := _management_orders(actor)
+    var source: Dictionary = factions[actor].armies[source_id]
+    var detached := {"tile": destination, "heroes": [], "troops": current.departing_troops.duplicate(true),
+        "movement_spent": current.movement_spent, "troop_origins": current.departing_origins.duplicate(true)}
+    var retained_members := []
+    for member: Dictionary in source.heroes:
+        if departing_hero_ids.has(member.id):
+            detached.heroes.append(member)
+        else:
+            retained_members.append(member)
+    source.heroes = retained_members
+    source.troops = current.retained_troops.duplicate(true)
+    source.troop_origins = current.retained_origins.duplicate(true)
+    if current.retained_combined_number > 0:
+        source.combined_number = current.retained_combined_number
+    else:
+        source.erase("combined_number")
+    _invalidate_army_orders(actor, [source_id])
+    var next_id := _next_army_id
+    if current.departing_combined_number > 0:
+        detached.combined_number = current.departing_combined_number
+    _store_army(actor, detached)
+    var new_id := next_id
+    if detached.heroes.size() > 1:
+        detached.combined_number = current.departing_combined_number
+    _selected_armies[actor] = source_id
+    _selected_armies[actor] = new_id
+    _arrival(destination)
+    _selected_armies[actor] = source_id
+    _update_scouting(actor)
+    _evaluate_victory()
+    var response := _management_success(actor, [source_id, new_id], before_orders)
+    response.new_army_id = new_id
+    return response
+
+func suggest_split_distribution(actor: int, source_id: int, departing_hero_ids: Array,
+        destination: Vector2i) -> Dictionary:
+    if actor != player or not factions.has(actor) or not factions[actor].armies.has(source_id):
+        return {"available": false, "reason": "unavailable"}
+    var source: Dictionary = factions[actor].armies[source_id]
+    var capacity := leadership({"heroes": source.heroes.filter(func(h): return departing_hero_ids.has(h.id))})
+    var total_capacity := leadership(source)
+    var total_used := Movement.leadership_used(source.troops)
+    var target := int(floor(float(total_used * capacity) / maxf(1.0, float(total_capacity))))
+    var best := {}
+    var best_distance := 2147483647
+    var best_used := 2147483647
+    var totals := {0: {}}
+    for troop: String in Movement.TROOPS:
+        var weight: int = Movement.TROOPS[troop].get("leadership", 0)
+        if weight <= 0:
+            continue
+        var expanded := {}
+        var flies: bool = Movement.TROOPS[troop].flies
+        for encoded: int in totals:
+            var used: int = encoded / 16
+            var mask: int = encoded % 16
+            for quantity in range(0, mini(source.troops.get(troop, 0), capacity / weight) + 1):
+                var next_used := used + quantity * weight
+                if next_used > capacity:
+                    continue
+                var next_mask := mask
+                if quantity > 0:
+                    next_mask |= 2 if flies else 1
+                if source.troops.get(troop, 0) - quantity > 0:
+                    next_mask |= 8 if flies else 4
+                var key := next_used * 16 + next_mask
+                if expanded.has(key):
+                    continue
+                var allocation: Dictionary = totals[encoded].duplicate()
+                if quantity > 0:
+                    allocation[troop] = quantity
+                expanded[key] = allocation
+        totals = expanded
+    var retained_has_ground := not Movement.is_ground_passable(terrain, source.tile)
+    var departing_has_ground := not Movement.is_ground_passable(terrain, destination)
+    for encoded: int in totals:
+        var used: int = encoded / 16
+        var mask: int = encoded % 16
+        if retained_has_ground and mask & 4 != 0:
+            continue
+        if departing_has_ground and mask & 1 != 0:
+            continue
+        if retained_has_ground and mask & 8 == 0:
+            continue
+        if departing_has_ground and mask & 2 == 0:
+            continue
+        var distance: int = abs(used - target)
+        if distance < best_distance or (distance == best_distance and used < best_used):
+            best_distance = distance
+            best_used = used
+            best = totals[encoded]
+    var batches := TroopRoster.select_counts(army_origins(source), best)
+    return preview_split(actor, source_id, departing_hero_ids, batches, destination)
+
+func fill_split_side(actor: int, source_id: int, departing_hero_ids: Array, troop_origin_quantities: Dictionary,
+        destination: Vector2i, departing_side: bool) -> Dictionary:
+    var current := preview_split(actor, source_id, departing_hero_ids, troop_origin_quantities, destination)
+    if not current.available:
+        return current
+    var source: Dictionary = factions.get(actor, {}).get("armies", {}).get(source_id, {})
+    if source.is_empty():
+        return {"available": false, "reason": "unavailable"}
+    var origin_pool := army_origins(source)
+    var departing: Dictionary = current.departing_origins.duplicate(true)
+    var available := origin_pool.duplicate(true)
+    TroopRoster.remove(available, departing)
+    for troop: String in Movement.TROOPS:
+        for origin: String in TroopRoster.ORIGINS:
+            var stock: int = available.get(troop, {}).get(origin, 0)
+            for _unit in range(stock):
+                var candidate: Dictionary = departing.duplicate(true)
+                var one := {troop: {origin: 1}}
+                if departing_side:
+                    candidate = TroopRoster.combine(candidate, one)
+                else:
+                    TroopRoster.remove(candidate, one)
+                var candidate_preview := preview_split(actor, source_id, departing_hero_ids, candidate, destination)
+                if candidate_preview.available:
+                    departing = candidate
+                else:
+                    break
+    return preview_split(actor, source_id, departing_hero_ids, departing, destination)
+
 func merge_with_army(acting_player: int, target_id: int) -> bool:
     if not _can_act(acting_player) or target_id == _selected_armies[player]:
         return false
-    var armies: Dictionary = factions[player].armies
-    if not armies.has(target_id):
-        return false
-    var source := selected_army(player)
-    if source.is_empty():
-        return false
-    var target: Dictionary = armies[target_id]
-    var cost := Movement.army_step_cost(terrain, source.tile, target.tile, source, _wall_access)
-    if cost == 0 or cost > movement_left(player) or locations.get(target.tile, {}).get("guarded", false):
-        return false
-    var combined: Dictionary = target.troops.duplicate()
-    for troop: String in source.troops:
-        combined[troop] = combined.get(troop, 0) + source.troops[troop]
-    var used := Movement.leadership_used(combined)
-    if source.heroes.size() + target.heroes.size() > ARMY_HERO_LIMIT or used < 0 \
-            or used > leadership(source) + leadership(target) or not _can_stop_at(target.tile, combined):
-        return false
-    var arrival := Movement.spend(source, cost)
-    target.movement_spent = Movement.greater_spent(target.movement_spent, arrival)
-    target.troop_origins = TroopRoster.combine(army_origins(target), army_origins(source))
-    target.troops = combined
     var source_id: int = _selected_armies[player]
-    if source.has("combined_number"):
-        target.combined_number = source.combined_number
-    target.heroes.append_array(source.heroes)
-    _ensure_army_number(player, target)
-    _invalidate_army_orders(player, [source_id, target_id])
-    armies.erase(_selected_armies[player])
-    _selected_armies[player] = target_id
-    _arrival(target.tile)
-    _update_scouting(player)
-    _evaluate_victory()
-    return true
+    var preview := preview_merge(acting_player, source_id, target_id)
+    return preview.available and merge(acting_player, source_id, target_id, preview).success
 
 func split_army(acting_player: int, hero_id: int, troops: Dictionary, destination: Vector2i) -> bool:
     if not _can_act(acting_player):
@@ -1553,48 +1825,15 @@ func split_army(acting_player: int, hero_id: int, troops: Dictionary, destinatio
     var source := selected_army(player)
     if source.is_empty() or source.heroes.size() < 2:
         return false
-    var remaining_heroes: Array = source.heroes.duplicate()
-    var hero_index := remaining_heroes.find_custom(func(member: Dictionary) -> bool: return member.id == hero_id)
-    if hero_index == -1:
-        return false
-    var departing: Dictionary = remaining_heroes.pop_at(hero_index)
-    var retained: Dictionary = source.troops.duplicate()
-    for troop: String in troops:
-        if typeof(troops[troop]) != TYPE_INT or troops[troop] <= 0 or troops[troop] > retained.get(troop, 0):
+    var roster := army_origins(source)
+    for troop: Variant in troops:
+        if not troop is String or not troops[troop] is int or troops[troop] <= 0 \
+                or troops[troop] > source.troops.get(troop, 0):
             return false
-        _remove_troops(retained, troop, troops[troop])
-    var detached := {
-        "tile": destination, "heroes": [departing],
-        "troops": troops.duplicate(), "movement_spent": source.movement_spent,
-    }
-    var used := Movement.leadership_used(troops)
-    var remaining_used := Movement.leadership_used(retained)
-    if used < 0 or used > leadership(detached) or remaining_used < 0 \
-            or remaining_used > leadership({"heroes": remaining_heroes}):
-        return false
-    if not _can_stop_at(source.tile, retained) or not _is_free_army_tile(player, destination, troops):
-        return false
-    var cost := Movement.army_step_cost(terrain, source.tile, destination, detached, _wall_access)
-    if cost == 0 or cost > Movement.army_remaining(detached):
-        return false
-    detached.movement_spent = Movement.spend(detached, cost)
-    var retained_origins := army_origins(source)
-    detached.troop_origins = TroopRoster.select_counts(retained_origins, troops)
-    TroopRoster.remove(retained_origins, detached.troop_origins)
-    source.troop_origins = retained_origins
-    source.heroes = remaining_heroes
-    if remaining_heroes.size() == 1:
-        source.erase("combined_number")
-    _invalidate_army_orders(player, [_selected_armies[player]])
-    source.troops = retained
-    _store_army(player, detached)
-    var original: int = _selected_armies[player]
-    _selected_armies[player] = _next_army_id - 1
-    _arrival(destination)
-    _selected_armies[player] = original
-    _update_scouting(player)
-    _evaluate_victory()
-    return true
+    var batches := TroopRoster.select_counts(roster, troops)
+    var source_id: int = _selected_armies[player]
+    var preview := preview_split(acting_player, source_id, [hero_id], batches, destination)
+    return preview.available and split(acting_player, source_id, [hero_id], batches, destination, preview).success
 
 func _ensure_army_number(faction_id: int, army: Dictionary) -> void:
     if army.heroes.size() < 2:
@@ -1917,6 +2156,28 @@ func _management_success(actor: int, affected: Array, previous_orders: Array) ->
     return {"success": true, "reason": "", "affected": affected,
         "selection_successor": _selected_armies[actor], "invalidated_orders": invalidated,
         "refreshed": refreshed}
+
+func _management_tile_state(first: Vector2i, second: Vector2i) -> Dictionary:
+    var tiles := [first, second]
+    var offset := second - first
+    if offset.x != 0 and offset.y != 0:
+        tiles.append(first + Vector2i(offset.x, 0))
+        tiles.append(first + Vector2i(0, offset.y))
+    var state := {}
+    for tile: Vector2i in tiles:
+        var settlement := settlement_at(tile)
+        state[tile] = {"terrain": terrain.get(tile, -1), "wall": _wall_access.get(tile, -1),
+            "occupant": _army_faction_at(tile), "guarded": locations.get(tile, {}).get("guarded", false),
+            "owner": settlement.get("owner", 0)}
+    return state
+
+func _combined_number_state(faction_id: int) -> Dictionary:
+    var state := {}
+    for army_id: int in factions[faction_id].armies:
+        var army: Dictionary = factions[faction_id].armies[army_id]
+        if army.has("combined_number"):
+            state[army_id] = army.combined_number
+    return state
 
 # Origin batches are explicit so a partial transfer cannot silently change provenance.
 func preview_troops(actor: int, source_id: int, target_id: int, batches: Dictionary, viewer_id := 0) -> Dictionary:
