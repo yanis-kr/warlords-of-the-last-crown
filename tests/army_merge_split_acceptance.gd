@@ -80,6 +80,17 @@ static func run(check: Callable) -> void:
 	over_limit._next_hero_id = 6
 	check.call(over_limit.preview_merge(1, 1, over_limit_id).reason == "hero_limit",
 		"merge preview enforces the three-hero combined-army limit")
+	var over_capacity := Game.new()
+	var capacity_source: Dictionary = over_capacity.selected_army(1)
+	capacity_source.troops = {"spearmen": 100}
+	capacity_source.troop_origins = Roster.from_counts(capacity_source.troops, "Human")
+	var capacity_target := Game.Scenario.create_warlord_army(3, capacity_source.tile + Vector2i(1, 0), {})
+	over_capacity.add_scenario_army(1, capacity_target)
+	capacity_target = over_capacity.factions[1].armies[3]
+	capacity_target.troops = {"spearmen": 100}
+	capacity_target.troop_origins = Roster.from_counts(capacity_target.troops, "Human")
+	check.call(over_capacity.preview_merge(1, 1, 3).reason == "capacity",
+		"merge preview rejects combined troops beyond all participating heroes' leadership")
 	var relay := Game.new()
 	var relay_source: Dictionary = relay.selected_army(1)
 	relay_source.heroes.append(Heroes.create(3, "Warlord", "Warlord 3"))
@@ -89,6 +100,31 @@ static func run(check: Callable) -> void:
 	relay_source.movement_spent = Vector2i(relay_budget - 1, relay_budget)
 	check.call(relay.preview_split(1, 1, [3], {}, relay_destination).reason == "insufficient_movement",
 		"an adjacent split cannot relay a group with less than one normal step remaining")
+	var split_capacity := Game.new()
+	var split_capacity_source: Dictionary = split_capacity.selected_army(1)
+	split_capacity_source.heroes.append(Heroes.create(3, "Warlord", "Warlord 3"))
+	split_capacity._next_hero_id = 4
+	split_capacity_source.troops = {"spearmen": 100}
+	split_capacity_source.troop_origins = Roster.from_counts(split_capacity_source.troops, "Human")
+	check.call(split_capacity.preview_split(1, 1, [3], {"spearmen": {"Human": 70}},
+			split_capacity_source.tile + Vector2i(1, 0)).reason == "capacity",
+		"split preview rejects a troop allocation beyond either resulting hero's leadership")
+	var gate_split := Game.new()
+	var gate_source: Dictionary = gate_split.selected_army(1)
+	gate_source.tile = gate_split.factions[1].capital.tile
+	gate_source.heroes.append(Heroes.create(3, "Warlord", "Warlord 3"))
+	gate_split._next_hero_id = 4
+	var gate_destination := Vector2i.ZERO
+	for direction: Vector2i in Movement.DIRECTIONS:
+		var candidate: Vector2i = gate_source.tile + direction
+		if gate_split._is_free_army_tile(1, candidate, gate_source.troops) \
+				and Movement.army_step_cost(gate_split.terrain, gate_source.tile, candidate, gate_source,
+					gate_split._wall_access) > 0:
+			gate_destination = candidate
+			break
+	var gate_preview := gate_split.preview_split(1, 1, [3], {}, gate_destination)
+	check.call(gate_destination != Vector2i.ZERO and gate_preview.available,
+		"a legal split can depart through the owned settlement gate")
 
 	game = Game.new()
 	source_id = game.army_roster(1, 1).front()
