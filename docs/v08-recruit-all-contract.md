@@ -14,6 +14,10 @@ result unchanged to `recruit_all(actor, gate, destination_army_id, accepted)`.
 The command recomputes the preview and rejects changed state before mutation.
 It also rejects mandatory decisions. A valid commit returns `success` and
 `total_cost`; a stale result returns `state_changed` and a fresh preview.
+Each line's exclusion is empty when eligible, or `production_unavailable`,
+`no_reserve`, `capacity`, or `gold` when that constraint prevents recruitment.
+An all-zero allocation previews normally but the command rejects it with
+`empty_allocation` and makes no changes.
 
 The deterministic acceptance fixture is `tests/recruit_all_acceptance.gd`.
 This contract is provisional until independent review and integration complete.
