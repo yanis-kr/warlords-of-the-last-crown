@@ -155,6 +155,9 @@ var queue_completion: HBoxContainer
 var queue_done_button: Button
 var queue_wait_button: Button
 var kingdom_detail := false
+var return_to_artifacts_after_troops := false
+var artifact_return_hero_id := 0
+var artifact_return_id := ""
 var formation := Formation.NONE
 var formation_cancel: Button
 var split_hero_id: int
@@ -801,6 +804,12 @@ func _open_troops() -> void:
 
 func _close_troops() -> void:
     troop_panel.hide()
+    if return_to_artifacts_after_troops:
+        return_to_artifacts_after_troops = false
+        artifact_panel.open(state, artifact_return_hero_id, artifact_return_id)
+        artifact_return_hero_id = 0
+        artifact_return_id = ""
+        return
     if kingdom_detail:
         kingdom_detail = false
         kingdom_overview.open(state)
@@ -888,6 +897,10 @@ func _close_artifacts() -> void:
     _refresh()
 
 func _manage_troops_from_artifacts() -> void:
+    return_to_artifacts_after_troops = true
+    artifact_return_hero_id = artifact_panel.hero_picker.get_selected_id()
+    var selected_item: Dictionary = artifact_panel.items.get_selected_metadata()
+    artifact_return_id = str(selected_item.get("id", ""))
     artifact_panel.hide()
     troop_panel.open(state)
 
