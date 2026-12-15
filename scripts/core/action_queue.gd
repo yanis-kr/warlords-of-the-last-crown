@@ -88,6 +88,11 @@ func _city_events(game, player: int, city: Dictionary) -> Dictionary:
         "buildings": city.buildings.duplicate(), "legal": legal}
 
 func city_opportunities(game, player: int, city: Dictionary) -> Array:
+    if not game._can_act(player) or not city.get("tile") is Vector2i:
+        return []
+    var actual: Dictionary = game.settlement_at(city.tile)
+    if actual.get("owner") != player or not is_same(actual, city):
+        return []
     var now := _city_events(game, player, city)
     var result := []
     var dismissed: Dictionary = _city_dismissals.get(city.tile, {})
@@ -108,7 +113,10 @@ func city_opportunities(game, player: int, city: Dictionary) -> Array:
     return result
 
 func city_opportunity_state(game, player: int, city: Dictionary) -> Dictionary:
-    if not game._can_act(player) or city.get("owner") != player:
+    if not game._can_act(player) or not city.get("tile") is Vector2i:
+        return {"available": false}
+    var actual: Dictionary = game.settlement_at(city.tile)
+    if actual.get("owner") != player or not is_same(actual, city):
         return {"available": false}
     var visitor: int = game.visiting_army_id(city.tile)
     return {"available": true, "actionable": city_opportunities(game, player, city),
@@ -118,6 +126,11 @@ func city_opportunity_state(game, player: int, city: Dictionary) -> Dictionary:
         "updates": city.get("turn_updates", {}).duplicate(true)}
 
 func dismiss_city(game, player: int, city: Dictionary) -> void:
+    if not game._can_act(player) or not city.get("tile") is Vector2i:
+        return
+    var actual: Dictionary = game.settlement_at(city.tile)
+    if actual.get("owner") != player or not is_same(actual, city):
+        return
     var generations: Dictionary = _city_generations.get(city.tile, {})
     var dismissed := {}
     for key: String in _city_events(game, player, city).legal:

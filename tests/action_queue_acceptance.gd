@@ -10,6 +10,12 @@ static func run(check: Callable) -> void:
     var city: Dictionary = g.factions[1].capital
     var gate: Vector2i = city.tile
     var before := g.snapshot()
+    var forged: Dictionary = g.factions[2].capital.duplicate(true)
+    forged.owner = 1
+    check.call(q.city_opportunity_state(g, 1, forged) == {"available": false}
+        and q.city_opportunities(g, 1, forged).is_empty(), "city opportunity queries reject forged enemy gates")
+    q.dismiss_city(g, 1, forged)
+    check.call(g.snapshot() == before, "forged city dismissal leaves state unchanged")
     check.call(q.status(g, 1).entries == [1, gate] and g.snapshot() == before,
         "queue reads start with the visitor and preserve the entire campaign")
     check.call(q.navigate(g, 2).blocked == "inactive" and not q.select(g, 1, g.factions[2].capital.tile),
