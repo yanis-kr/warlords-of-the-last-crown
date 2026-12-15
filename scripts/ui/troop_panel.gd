@@ -3,6 +3,7 @@ extends MarginContainer
 signal finished
 signal merge_requested
 signal split_requested
+signal ally_meeting_requested(target_id: int)
 signal recruitment_requested
 signal construction_requested
 signal tavern_requested
@@ -32,6 +33,7 @@ var feedback: Label
 var to_army: Button
 var to_garrison: Button
 var to_ally: Button
+var meet_ally: Button
 var ally_option: OptionButton
 var disband_button: Button
 var confirmation: ConfirmationDialog
@@ -107,6 +109,7 @@ func _ready() -> void:
     transfer_details.add_child(ally_option)
     shell.track_action(ally_option)
     to_ally = _add_button(transfer_details, "ToAlly", tr("To Ally"), _transfer_to_ally)
+    meet_ally = _add_button(transfer_details, "MeetAlly", tr("Meet / Exchange"), _meet_with_ally)
     to_ally.custom_minimum_size.x = 104
     var actions := GridContainer.new()
     actions.columns = 2
@@ -432,6 +435,7 @@ func _refresh_transfer_recipients(armies: Dictionary) -> void:
     var recipients: Array[int] = state.adjacent_transfer_armies(state.player)
     ally_option.visible = not recipients.is_empty()
     to_ally.visible = ally_option.visible
+    meet_ally.visible = ally_option.visible
     for army_id: int in recipients:
         var army: Dictionary = armies[army_id]
         var hero: Dictionary = army.heroes.front()
@@ -451,6 +455,11 @@ func _transfer_to_ally() -> void:
         _refresh()
     else:
         feedback.text = tr("Check troop count, capacity and terrain.")
+
+func _meet_with_ally() -> void:
+    if ally_option.selected < 0:
+        return
+    ally_meeting_requested.emit(ally_option.get_selected_id())
 
 func _request_disband() -> void:
     if troop_option.selected < 0:

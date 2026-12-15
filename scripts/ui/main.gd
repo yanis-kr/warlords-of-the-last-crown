@@ -10,6 +10,7 @@ const TerrainBoard = preload("res://scripts/ui/terrain_board.gd")
 const TroopPanel = preload("res://scripts/ui/troop_panel.gd")
 const CommandPanel = preload("res://scripts/ui/command_panel.gd")
 const ArmySplitPanel = preload("res://scripts/ui/army_split_panel.gd")
+const ArmyMeetingPreview = preload("res://scripts/ui/army_meeting_preview.gd")
 const BattleReport = preload("res://scripts/ui/battle_report.gd")
 const AttackConfirmation = preload("res://scripts/ui/attack_confirmation.gd")
 const NeutralOfferConfirmation = preload("res://scripts/ui/neutral_offer_confirmation.gd")
@@ -133,6 +134,9 @@ var preview_destination := Vector2i(-1, -1)
 var troop_button: Button
 var troop_panel: TroopPanel
 var split_panel: ArmySplitPanel
+var meeting_panel: ArmyMeetingPreview
+var meeting_source_id := 0
+var meeting_target_id := 0
 var battle_report: BattleReport
 var attack_confirmation: AttackConfirmation
 var neutral_confirmation: NeutralOfferConfirmation
@@ -500,6 +504,7 @@ func _ready() -> void:
     troop_panel.finished.connect(_close_troops)
     troop_panel.merge_requested.connect(_begin_merge)
     troop_panel.split_requested.connect(_begin_split)
+    troop_panel.ally_meeting_requested.connect(_open_ally_meeting)
     troop_panel.recruitment_requested.connect(_open_recruitment)
     troop_panel.construction_requested.connect(_open_construction)
     troop_panel.tavern_requested.connect(_open_tavern)
@@ -513,6 +518,14 @@ func _ready() -> void:
     split_panel.canceled.connect(_cancel_split_setup)
     layout.add_child(split_panel)
     split_panel.hide()
+    meeting_panel = ArmyMeetingPreview.new()
+    meeting_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    meeting_panel.canceled.connect(_close_ally_meeting)
+    meeting_panel.meeting_requested.connect(_commit_meeting_approach)
+    meeting_panel.exchange_preview_requested.connect(_preview_ally_exchange)
+    meeting_panel.troop_exchange_requested.connect(_commit_ally_exchange)
+    layout.add_child(meeting_panel)
+    meeting_panel.hide()
     battle_report = BattleReport.new()
     battle_report.size_flags_vertical = Control.SIZE_EXPAND_FILL
     battle_report.finished.connect(_close_battle_report)
@@ -802,6 +815,139 @@ func _open_troops() -> void:
             kingdom_overview.open_settlement(state, map_focus_tile)
         else:
             troop_panel.open(state)
+
+func _open_ally_meeting(target_id: int) -> void:
+    var selected: Dictionary = state.selected_army(state.player)
+    meeting_source_id = state.army_id_at(state.player, selected.get("tile", TerrainBoard.NO_FOCUS))
+    meeting_target_id = target_id
+    var fixture := _ally_meeting_fixture()
+    if fixture.is_empty():
+        troop_panel.feedback.text = tr("That army is no longer available for a meeting.")
+        return
+    troop_panel.hide()
+    meeting_panel.open_preview(fixture)
+
+func _ally_meeting_fixture() -> Dictionary:
+    var armies: Dictionary = state.factions[state.player].armies
+    if not armies.has(meeting_source_id) or not armies.has(meeting_target_id):
+        return {}
+    var source: Dictionary = armies[meeting_source_id]
+    var target: Dictionary = armies[meeting_target_id]
+    var meeting := state.preview_meet(state.player, meeting_source_id, meeting_target_id)
+    var source_origins: Dictionary = state.army_origins(source)
+    var transfers: Array[Dictionary] = []
+    for troop: String in source_origins:
+        for origin: String in TroopRoster.ORIGINS:
+            var maximum: int = source_origins[troop].get(origin, 0)
+            if maximum == 0:
+                continue
+            transfers.append({"type": troop, "origin": origin, "label": troop.capitalize(),
+                "maximum": maximum, "quantity": 0, "from_side": "actor", "to_side": "target"})
+    var source_name := state.army_display_name(state.player, meeting_source_id, state.player)
+    var target_name := state.army_display_name(state.player, meeting_target_id, state.player)
+    var source_strength: Dictionary = state.army_strength(state.player, meeting_source_id, state.player, "field")
+    var target_strength: Dictionary = state.army_strength(state.player, meeting_target_id, state.player, "field")
+    var contact_available := false
+    for approach: Dictionary in meeting.get("approaches", []):
+        if approach.cost == 0 and approach.tile == source.tile:
+            contact_available = true
+            break
+    return {
+        "actor": {"id": meeting_source_id, "label": source_name,
+            "strength": str(source_strength.get("value", "—")),
+            "movement": _meeting_movement_text(meeting_source_id),
+            "capacity": "%d / %d" % [Movement.leadership_used(source.troops), state.leadership(source)]},
+        "target": {"id": meeting_target_id, "label": target_name,
+            "strength": str(target_strength.get("value", "—")),
+            "movement": _meeting_movement_text(meeting_target_id),
+            "capacity": "%d / %d" % [Movement.leadership_used(target.troops), state.leadership(target)]},
+        "active_side": "actor",
+        "meeting": {"can_meet": contact_available, "approach_available": false,
+            "summary": tr("Already in contact. Troops can be exchanged without spending movement.") if contact_available
+                else tr("A legal meeting contact is unavailable."),
+            "reasons": [] if contact_available else [tr("No legal contact is currently available.")]},
+        "exchange": {"valid": false, "pending": false, "transfers": transfers, "reasons": []},
+        "artifacts": {"transfers": []},
+    }
+
+func _meeting_movement_text(army_id: int) -> String:
+    var movement: Dictionary = state.army_movement(state.player, army_id, state.player)
+    var available: float = float(movement.get("spendable_units", 0)) / Movement.UNITS_PER_POINT
+    var maximum: float = float(movement.get("maximum_units", 0)) / Movement.UNITS_PER_POINT
+    return "%.1f / %.1f MP" % [available, maximum]
+
+func _preview_ally_exchange(actor_id: int, target_id: int, quantities: Array) -> void:
+    if actor_id != meeting_source_id or target_id != meeting_target_id:
+        return
+    var batches := _meeting_batches(quantities)
+    var preview := state.preview_troops(state.player, actor_id, target_id, batches)
+    var fixture := _ally_meeting_fixture()
+    if fixture.is_empty():
+        return
+    var transfers: Array = fixture.exchange.transfers
+    for index in mini(transfers.size(), quantities.size()):
+        transfers[index].quantity = int(quantities[index].get("quantity", 0))
+    fixture.exchange.transfers = transfers
+    fixture.exchange.valid = bool(preview.get("available", false))
+    fixture.exchange.pending = false
+    fixture.exchange.reasons = [] if fixture.exchange.valid else [_meeting_reason(str(preview.get("reason", "invalid_quantity")))]
+    meeting_panel.update_preview(fixture)
+
+func _commit_ally_exchange(actor_id: int, target_id: int, quantities: Array) -> void:
+    if actor_id != meeting_source_id or target_id != meeting_target_id:
+        return
+    var batches := _meeting_batches(quantities)
+    var preview := state.preview_troops(state.player, actor_id, target_id, batches)
+    var result := state.transfer_troops(state.player, actor_id, target_id, batches, preview)
+    if result.get("success", false):
+        meeting_panel.hide()
+        _refresh(tr("Troops exchanged."))
+        troop_panel.open(state)
+    else:
+        _preview_ally_exchange(actor_id, target_id, quantities)
+        var fixture := meeting_panel.fixture.duplicate(true)
+        fixture.exchange.valid = false
+        fixture.exchange.reasons = [_meeting_reason(str(result.get("reason", "unavailable")))]
+        meeting_panel.update_preview(fixture)
+
+func _meeting_batches(quantities: Array) -> Dictionary:
+    var batches := {}
+    for entry: Dictionary in quantities:
+        var quantity: int = int(entry.get("quantity", 0))
+        if quantity <= 0:
+            continue
+        var troop: String = str(entry.get("type", ""))
+        var origin: String = str(entry.get("origin", ""))
+        var cohort: Dictionary = batches.get(troop, {})
+        cohort[origin] = quantity
+        batches[troop] = cohort
+    return batches
+
+func _meeting_reason(reason: String) -> String:
+    match reason:
+        "capacity": return tr("The receiving army does not have enough leadership capacity.")
+        "terrain": return tr("This exchange would leave an army unable to remain on this terrain.")
+        "not_adjacent": return tr("The armies are no longer in contact.")
+        "mandatory_decision": return tr("Resolve the pending decision before exchanging troops.")
+        "state_changed": return tr("Army state changed. Review the exchange and try again.")
+        "invalid_quantity": return tr("Choose troops that are still available to exchange.")
+        _: return tr("The troop exchange is unavailable.")
+
+func _commit_meeting_approach(actor_id: int, target_id: int) -> void:
+    if actor_id != meeting_source_id or target_id != meeting_target_id:
+        return
+    var preview := state.preview_meet(state.player, actor_id, target_id)
+    for approach: Dictionary in preview.get("approaches", []):
+        if approach.cost == 0:
+            state.approach_meet(state.player, actor_id, target_id, approach.tile, preview)
+            meeting_panel.update_preview(_ally_meeting_fixture())
+            return
+
+func _close_ally_meeting() -> void:
+    meeting_panel.hide()
+    meeting_source_id = 0
+    meeting_target_id = 0
+    troop_panel.open(state)
 
 func _close_troops(restore_artifacts := true) -> void:
     troop_panel.hide()

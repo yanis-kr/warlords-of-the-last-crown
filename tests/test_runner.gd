@@ -2847,6 +2847,21 @@ func _test_adjacent_army_transfer_scene() -> void:
     check(panel.get_viewport_rect().encloses(panel.to_ally.get_global_rect())
         and panel.get_viewport_rect().encloses(panel.ally_option.get_global_rect()),
         "landscape shows both the recipient and transfer controls")
+    check(panel.meet_ally.visible and panel.get_viewport_rect().encloses(panel.meet_ally.get_global_rect()),
+        "landscape keeps the shared meeting entry touch-visible beside direct transfer")
+    panel.meet_ally.pressed.emit()
+    check(instance.meeting_panel.visible and instance.meeting_panel.fixture.meeting.can_meet
+        and instance.meeting_panel.fixture.actor.id == game.army_id_at(1, source.tile)
+        and instance.meeting_panel.fixture.target.id == allied_id,
+        "shared exchange opens from the adjacent army using the authoritative meeting preview")
+    var origins: Dictionary = game.army_origins(source)
+    var archer_count: int = origins.get("archers", {}).get("Human", 0)
+    check(instance.meeting_panel.fixture.exchange.transfers.any(
+        func(row: Dictionary) -> bool: return row.type == "archers" and row.origin == "Human" and row.maximum == archer_count),
+        "shared exchange exposes fixture quantities with troop origin preserved")
+    instance.meeting_panel.canceled.emit()
+    check(panel.visible and not instance.meeting_panel.visible,
+        "cancel returns from shared exchange to troop management")
     if added:
         var target: Dictionary = game.factions[1].armies[allied_id]
         panel.quantity.value = 2
