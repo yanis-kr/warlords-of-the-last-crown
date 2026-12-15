@@ -8,4 +8,5 @@ func check(value: bool, description: String) -> void:
         print("PASS: ", description)
 func _initialize() -> void:
     preload("res://tests/recruit_all_acceptance.gd").run(check)
+    preload("res://tests/action_queue_acceptance.gd").run(check)
     quit(1 if failed else 0)

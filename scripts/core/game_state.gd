@@ -350,6 +350,8 @@ func _process_settlement_turns(settlements_for_turn: Array[Dictionary]) -> void:
         settlement.turn_updates = {}
         if not project.is_empty() and not settlement.has("pending_construction"):
             settlement.turn_updates.building = project.building
+            actions.record_city_event(settlement.tile, "construction")
+            actions.record_city_event(settlement.tile, "recruitment")
     for settlement in settlements_for_turn:
         var recruit := _complete_hero_recruitment(settlement)
         if not recruit.is_empty():
@@ -362,6 +364,8 @@ func _process_settlement_turns(settlements_for_turn: Array[Dictionary]) -> void:
             restocked.append(first_batch)
         if not restocked.is_empty():
             settlement.turn_updates.restocked = restocked
+            for troop: String in restocked:
+                actions.record_city_event(settlement.tile, "stock:" + troop)
 
 func daily_income(acting_player: int) -> int:
     if acting_player != player:
@@ -1181,6 +1185,8 @@ func attack_settlement(acting_player: int, tile: Vector2i) -> Dictionary:
             result.capture_experience_by_hero = _share_experience(selected_army(player).heroes, FIRST_CAPTURE_XP)
             result.capture_experience = FIRST_CAPTURE_XP
         capital.owner = player
+        for kind in ["recruitment", "construction", "tavern", "visitor"]:
+            actions.record_city_event(tile, kind)
         capital.occupation_turns = 1
         for stock: Dictionary in capital.production.values():
             stock.reserve = 0
@@ -1980,7 +1986,7 @@ func navigate_settlement(faction_id: int, current: Vector2i, direction: int, act
         index = -1 if direction == 1 else 0
     for offset in range(1, gates.size() + 1):
         var gate: Vector2i = gates[posmod(index + direction * offset, gates.size())]
-        if not actionable_only or (not actions._done.has(gate) and actions._city(self, faction_id, settlement_at(gate))):
+        if not actionable_only or (not actions.city_dismissed(self, faction_id, settlement_at(gate)) and actions._city(self, faction_id, settlement_at(gate))):
             return gate
     return null
 
@@ -3219,6 +3225,8 @@ func _take_step(tile: Vector2i, cost: int) -> void:
     var army := selected_army(player)
     _mark_meet_moved(player, _selected_armies[player])
     army.tile = tile
+    if settlement_at(tile).get("owner") == player:
+        actions.record_city_event(tile, "visitor")
     army.movement_spent = Movement.spend(army, cost)
     _arrival(tile)
     _update_scouting(player)

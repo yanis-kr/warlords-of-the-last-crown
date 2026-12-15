@@ -7,13 +7,18 @@ const Production = preload("res://scripts/core/production.gd")
 # Stable entity keys are army IDs and gate coordinates. Never retain game references.
 var focus: Variant = null
 var _done := {}
+var _city_dismissals := {}
+var _city_generations := {}
 
 func reset() -> void:
     focus = null
     _done.clear()
+    _city_dismissals.clear()
+    _city_generations.clear()
 
 func snapshot() -> Dictionary:
-    return {"focus": focus, "done": _done.keys()}
+    return {"focus": focus, "done": _done.keys(), "city_dismissals": _city_dismissals.duplicate(true),
+        "city_generations": _city_generations.duplicate(true)}
 
 func restore(data: Variant) -> void:
     if data is Dictionary and data.get("done") is Array:
@@ -22,6 +27,76 @@ func restore(data: Variant) -> void:
         for key in data.done:
             if typeof(key) in [TYPE_INT, TYPE_VECTOR2I]:
                 _done[key] = true
+        if data.get("city_dismissals") is Dictionary:
+            _city_dismissals = data.city_dismissals.duplicate(true)
+        if data.get("city_generations") is Dictionary:
+            _city_generations = data.city_generations.duplicate(true)
+
+func record_city_event(tile: Vector2i, kind: String) -> void:
+    if kind not in ["recruitment", "construction", "tavern", "visitor"] and not kind.begins_with("stock:"):
+        return
+    if not _city_generations.has(tile):
+        _city_generations[tile] = {}
+    _city_generations[tile][kind] = _city_generations[tile].get(kind, 0) + 1
+
+# Snapshot the distinct legal actions and events present when a city is skipped.
+# Querying the queue does not update this baseline, so redraws remain pure.
+func _city_events(game, player: int, city: Dictionary) -> Dictionary:
+    var legal := {}
+    for building in Construction.BUILDINGS:
+        if game.construction_restriction(player, city.tile, building).is_empty():
+            legal["build:" + building] = true
+    if game.hero_recruitment_restriction(player, city.tile).is_empty() \
+            and not game.tavern_status(player, city.tile).candidates.is_empty():
+        legal["tavern"] = true
+    var visitor: int = game.visiting_army_id(city.tile)
+    var reserves := {}
+    for troop in city.production:
+        reserves[troop] = city.production[troop].reserve
+        if game.recruitment_quote(player, city.tile, troop, false).get("maximum", 0) > 0:
+            legal["garrison:" + troop] = true
+        var army: Dictionary = game.factions[player].armies.get(visitor, {})
+        if not army.is_empty() and not game.Economy.is_occupied(city) \
+                and city.buildings.has(Production.LINES[troop].building) \
+                and game._recruitment_capacity(troop, army.troops, game.leadership(army),
+                    reserves[troop], Production.LINES[troop].price).maximum > 0:
+            legal["visitor:" + troop] = true
+    return {"owner": city.owner, "visitor": visitor, "reserves": reserves,
+        "buildings": city.buildings.duplicate(), "legal": legal}
+
+func city_opportunities(game, player: int, city: Dictionary) -> Array:
+    var now := _city_events(game, player, city)
+    var result := []
+    var dismissed: Dictionary = _city_dismissals.get(city.tile, {})
+    var generations: Dictionary = _city_generations.get(city.tile, {})
+    var keys: Array = now.legal.keys()
+    keys.sort()
+    for key: String in keys:
+        var kind := "recruitment" if key.begins_with("garrison:") or key.begins_with("visitor:") \
+            else ("construction" if key.begins_with("build:") else "tavern")
+        var version: int = generations.get(kind, 0)
+        if kind == "recruitment":
+            version += int(generations.get("stock:" + key.get_slice(":", 1), 0))
+        if key.begins_with("visitor:"):
+            version += int(generations.get("visitor", 0))
+        if not _done.has(city.tile) or (_city_dismissals.has(city.tile) and dismissed.get(key, -1) != version):
+            result.append(key)
+    return result
+
+func dismiss_city(game, player: int, city: Dictionary) -> void:
+    var generations: Dictionary = _city_generations.get(city.tile, {})
+    var dismissed := {}
+    for key: String in _city_events(game, player, city).legal:
+        var kind := "recruitment" if key.begins_with("garrison:") or key.begins_with("visitor:") \
+            else ("construction" if key.begins_with("build:") else "tavern")
+        dismissed[key] = int(generations.get(kind, 0)) \
+            + (int(generations.get("stock:" + key.get_slice(":", 1), 0)) if kind == "recruitment" else 0) \
+            + (int(generations.get("visitor", 0)) if key.begins_with("visitor:") else 0)
+    _done[city.tile] = true
+    _city_dismissals[city.tile] = dismissed
+
+func city_dismissed(game, player: int, city: Dictionary) -> bool:
+    return city_opportunities(game, player, city).is_empty()
 
 func _city(game, player: int, city: Dictionary) -> bool:
     for building in Construction.BUILDINGS:
@@ -102,7 +177,7 @@ func status(game, player: int, modal := "") -> Dictionary:
             result.entries.append(id)
     var gates := []
     for city in game.owned_settlements(player):
-        if not _done.has(city.tile) and _city(game, player, city):
+        if not city_dismissed(game, player, city) and _city(game, player, city):
             gates.append(city.tile)
     gates.sort()
     result.entries.append_array(gates)
@@ -128,6 +203,7 @@ func select(game, player: int, key: Variant, modal := "") -> bool:
     if not _select(game, player, key):
         return false
     _done.erase(key)
+    _city_dismissals.erase(key)
     return true
 
 func navigate(game, player: int, command := "refresh", modal := "") -> Dictionary:
@@ -142,6 +218,8 @@ func navigate(game, player: int, command := "refresh", modal := "") -> Dictionar
     elif command in ["done", "wait", "refresh"]:
         if command != "refresh" and focus != null:
             _done[focus] = true
+            if focus is Vector2i:
+                dismiss_city(game, player, game.settlement_at(focus))
             entries.erase(focus)
             focus = null
         if not entries.has(focus):

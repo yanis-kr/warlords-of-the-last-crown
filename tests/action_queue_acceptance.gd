@@ -37,6 +37,34 @@ static func run(check: Callable) -> void:
     _multiple(check)
     _blocking(check)
     _resume(check)
+    _city_events(check)
+
+static func _city_events(check: Callable) -> void:
+    var g := Game.new()
+    var q := g.actions
+    var city: Dictionary = g.factions[1].capital
+    var gate: Vector2i = city.tile
+    q.select(g, 1, gate)
+    q.navigate(g, 1, "done")
+    var dismissed := g.snapshot()
+    check.call(not q.status(g, 1).entries.has(gate) and g.snapshot() == dismissed,
+        "city dismissal survives repeated pure queries")
+    var loaded := Game.new()
+    check.call(loaded.restore_snapshot(dismissed) and not loaded.actions.status(loaded, 1).entries.has(gate),
+        "city event dismissal survives snapshot restoration")
+    city.production.spearmen.reserve += 1
+    q.record_city_event(gate, "stock:spearmen")
+    check.call(q.status(g, 1).entries.has(gate), "new reserve event restores a dismissed city")
+    var reopened: Array = q.city_opportunities(g, 1, city)
+    check.call(reopened.has("garrison:spearmen") and not reopened.has("tavern"),
+        "new recruitment event leaves unrelated dismissed opportunity types suppressed")
+    q.dismiss_city(g, 1, city)
+    var save := g.snapshot()
+    q.record_city_event(gate, "visitor")
+    check.call(q.city_opportunities(g, 1, city).has("visitor:spearmen"),
+        "new visitor generation reopens visitor recruitment")
+    check.call(g.restore_snapshot(save) and g.actions.city_opportunities(g, 1, g.settlement_at(gate)).is_empty(),
+        "restoring saved generations restores dismissals")
 
 static func _blocking(check: Callable) -> void:
     var g := Game.new()
