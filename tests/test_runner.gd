@@ -29,6 +29,7 @@ func _initialize() -> void:
 
 func _run_tests() -> void:
     preload("res://tests/management_query_acceptance.gd").run(check)
+    preload("res://tests/meeting_acceptance.gd").run(check)
     preload("res://tests/movement_plan_acceptance.gd").run(check)
     preload("res://tests/guardian_acceptance.gd").run(check)
     preload("res://tests/forge_frontier_acceptance.gd").run(check)
@@ -979,9 +980,11 @@ func _test_artifact_equipment() -> void:
         and companion.backpack == [crown], "manual equip moves the displaced artifact to the backpack")
     check(game.exchange_artifact(1, 3, 1, crown) and owner.equipment.helmet == crown
         and companion.backpack.is_empty(), "transferring from a backpack fills an empty matching slot")
-    check(game.exchange_artifact(1, 1, 3, crown) and companion.equipment.helmet == crown
-        and companion.backpack == [iron] and owner.equipment.is_empty(),
-        "a received Crown Relic automatically replaces a lesser artifact in the same slot")
+    check(game.exchange_artifact(1, 1, 3, crown) and companion.equipment.helmet == iron
+        and companion.backpack == [crown] and owner.equipment.is_empty(),
+        "an incomparable Crown Relic stays in the backpack instead of replacing the helmet")
+    check(game.equip_artifact(1, 3, crown, true) and companion.equipment.helmet == crown
+        and companion.backpack == [iron], "manual equip replaces an incomparable item")
     check(game.equip_artifact(1, 3, crown, false) and companion.equipment.is_empty()
         and companion.backpack == [iron, crown] and not game.equip_artifact(1, 3, crown, false),
         "unequip preserves the item and rejects an already empty slot")
