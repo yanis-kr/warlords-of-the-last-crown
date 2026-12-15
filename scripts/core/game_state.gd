@@ -862,7 +862,7 @@ func attack_neutral(acting_player: int, tile: Vector2i) -> Dictionary:
     _after_combat(tile, result)
     _update_scouting(player)
     _evaluate_victory()
-    return result
+    return Battle.finalize_report(result)
 
 # Remote inspection uses the same disclosure and knowledge-only planner as combat.
 func inspect_neutral_offer(acting_player: int, tile: Vector2i) -> Dictionary:
@@ -1051,7 +1051,7 @@ func attack_army(acting_player: int, tile: Vector2i) -> Dictionary:
     _update_scouting(player)
     _update_scouting(enemy_id)
     _evaluate_victory()
-    return result
+    return Battle.finalize_report(result)
 
 func attack_settlement(acting_player: int, tile: Vector2i) -> Dictionary:
     if not can_attack_settlement(acting_player, tile):
@@ -1105,7 +1105,7 @@ func attack_settlement(acting_player: int, tile: Vector2i) -> Dictionary:
         var captured: Dictionary = factions[player].captured_settlements
         if not captured.has(tile):
             captured[tile] = true
-            _share_experience(selected_army(player).heroes, FIRST_CAPTURE_XP)
+            result.capture_experience_by_hero = _share_experience(selected_army(player).heroes, FIRST_CAPTURE_XP)
             result.capture_experience = FIRST_CAPTURE_XP
         capital.owner = player
         capital.occupation_turns = 1
@@ -1123,7 +1123,7 @@ func attack_settlement(acting_player: int, tile: Vector2i) -> Dictionary:
     _after_combat(tile, result)
     _update_scouting(player)
     _evaluate_victory()
-    return result
+    return Battle.finalize_report(result)
 
 func _settlement_defense(capital: Dictionary, defender_id: int) -> Dictionary:
     var defender: Dictionary = {"troops": {}, "heroes": []}
@@ -1142,7 +1142,7 @@ func _resolve_battle(tile: Vector2i, defender: Dictionary, defender_faction := 0
         walls := 0, at_settlement := false, intercept := false) -> Dictionary:
     var attacker := selected_army(player)
     var result := Battle.resolve_encounter(attacker, defender, match_seed + battle_count, walls, at_settlement,
-        not is_wall(tile) and Movement.is_ground_passable(terrain, tile))
+        not is_wall(tile) and Movement.is_ground_passable(terrain, tile), true)
     if result.is_empty():
         return {}
     result.defender_faction = defender_faction
@@ -1221,6 +1221,9 @@ func _arrival(tile: Vector2i) -> bool:
     if not is_wall(tile) and not last_interceptions.back().attacker.heroes.is_empty() \
             and campaign_outcome == CampaignOutcome.ONGOING:
         _explore_arrival(player, moving)
+    for index in last_interceptions.size():
+        last_interceptions[index] = Battle.finalize_report(last_interceptions[index])
+    last_interceptions.make_read_only()
     return true
 
 func _award_battle_rewards(attacker: Dictionary, defender: Dictionary,
@@ -1267,11 +1270,12 @@ func _reward_victor(faction_id: int, heroes: Array, defeated: Dictionary,
         return
     factions[faction_id].gold += gold
     result.rewards = {"gold": gold, "experience": experience}
-    if experience == 0:
-        return
-    _share_experience(heroes, experience)
+    result.reward_faction = faction_id
+    if experience > 0:
+        result.reward_experience_by_hero = _share_experience(heroes, experience)
 
-func _share_experience(heroes: Array, experience: int) -> void:
+func _share_experience(heroes: Array, experience: int) -> Dictionary:
+    var awarded := {}
     var recipients := heroes.duplicate()
     recipients.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.id < b.id)
     @warning_ignore("integer_division")
@@ -1279,7 +1283,10 @@ func _share_experience(heroes: Array, experience: int) -> void:
     var remainder := experience % recipients.size()
     for index in recipients.size():
         var hero: Dictionary = recipients[index]
-        Heroes.add_experience(hero, share + int(index < remainder), match_seed)
+        var points := share + int(index < remainder)
+        Heroes.add_experience(hero, points, match_seed)
+        awarded[hero.id] = points
+    return awarded
 
 func _recover_battle_artifacts(tile: Vector2i, attackers: Array, defenders: Array, result: Dictionary) -> void:
     var fallen := Artifacts.fallen_items(attackers, result.attacker.heroes)
@@ -1295,11 +1302,16 @@ func _recover_battle_artifacts(tile: Vector2i, attackers: Array, defenders: Arra
     if winners.is_empty():
         var bag: Array = artifact_bags.get_or_add(tile, [])
         bag.append_array(fallen)
+        result.artifact_drop = {"tile": tile, "items": fallen}
     else:
         var faction_id: int = player if result.outcome == Battle.Outcome.ATTACKER_WINS else result.defender_faction
         var recipient := Artifacts.first_hero(winners)
+        result.artifact_recovery = {"hero_id": recipient.id, "items": fallen}
         for artifact_id: String in fallen:
-            _recover_artifact(faction_id, recipient, artifact_id, winners, tile)
+            var award := _recover_artifact(faction_id, recipient, artifact_id, winners, tile)
+            if not award.is_empty():
+                var by_relic: Dictionary = result.artifact_recovery.get_or_add("experience_by_relic", {})
+                by_relic[artifact_id] = award
 
 func _record_fallen(faction_id: int, tile: Vector2i, original: Array, survivors: Array) -> void:
     for hero: Dictionary in original:
@@ -2268,14 +2280,14 @@ func _explore_arrival(faction_id: int, army: Dictionary) -> void:
         artifact_bags.erase(army.tile)
 
 func _recover_artifact(faction_id: int, recipient: Dictionary, artifact_id: String, heroes: Array,
-        tile: Vector2i) -> void:
+        tile: Vector2i) -> Dictionary:
     Artifacts.receive(recipient, artifact_id)
     _record_hero_event(recipient, "Artifact acquired", tile, Artifacts.ITEMS[artifact_id].name)
     var recovered: Dictionary = factions[faction_id].recovered_relics
     if not Artifacts.ITEMS[artifact_id].ultimate or recovered.has(artifact_id):
-        return
+        return {}
     recovered[artifact_id] = true
-    _share_experience(heroes, CROWN_RELIC_XP)
+    return _share_experience(heroes, CROWN_RELIC_XP)
 
 func _discover_fragment(faction_id: int, army: Dictionary) -> void:
     var tile: Vector2i = army.tile

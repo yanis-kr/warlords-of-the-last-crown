@@ -23,9 +23,11 @@ const COMMANDERS := {
 const HERO_ATTACK := 10
 const HERO_DEFENSE := 10
 const HERO_HP := Heroes.BASE_HP
+const PLAYBACK_VERSION := 1
+const DETAIL_ROUND_LIMIT := 128
 
 static func resolve(attacker: Dictionary, defender: Dictionary, battle_seed: int,
-        wall_defense := 0, at_settlement := false) -> Dictionary:
+        wall_defense := 0, at_settlement := false, record_details := false) -> Dictionary:
     if not _supported(attacker) or not _supported(defender):
         return {}
     var rng := RandomNumberGenerator.new()
@@ -36,18 +38,27 @@ static func resolve(attacker: Dictionary, defender: Dictionary, battle_seed: int
     while not attacking.is_empty() and not defending.is_empty():
         var attacker_multiplier := rng.randf_range(0.8, 1.2)
         var defender_multiplier := rng.randf_range(0.8, 1.2)
-        var attack_raw := _attack(attacking, at_settlement) * attacker_multiplier
-        var defense_raw := _attack(defending) * defender_multiplier
-        var attacker_loss := _damage(attacking, defense_raw, 0)
-        var defender_loss := _damage(defending, attack_raw, wall_defense, at_settlement)
-        rounds.append({
+        var detail: Dictionary = {}
+        if record_details and rounds.size() < DETAIL_ROUND_LIMIT:
+            detail = {
+                "attacker_attack": {}, "defender_attack": {},
+                "attacker_defense": {}, "defender_defense": {},
+            }
+        var attack_raw := _attack(attacking, at_settlement, detail.get("attacker_attack")) * attacker_multiplier
+        var defense_raw := _attack(defending, false, detail.get("defender_attack")) * defender_multiplier
+        var attacker_loss := _damage(attacking, defense_raw, 0, false, detail.get("attacker_defense"))
+        var defender_loss := _damage(defending, attack_raw, wall_defense, at_settlement, detail.get("defender_defense"))
+        var round := {
             "attacker_raw": attack_raw,
             "defender_raw": defense_raw,
             "attacker_multiplier": attacker_multiplier,
             "defender_multiplier": defender_multiplier,
             "attacker_loss": attacker_loss,
             "defender_loss": defender_loss,
-        })
+        }
+        if not detail.is_empty():
+            round.details = detail
+        rounds.append(round)
     var outcome := Outcome.MUTUAL_ELIMINATION
     if not attacking.is_empty():
         outcome = Outcome.ATTACKER_WINS
@@ -62,8 +73,8 @@ static func resolve(attacker: Dictionary, defender: Dictionary, battle_seed: int
     }
 
 static func resolve_encounter(attacker: Dictionary, defender: Dictionary, battle_seed: int,
-        walls: int, at_settlement: bool, ground: bool) -> Dictionary:
-    var result := resolve(attacker, defender, battle_seed, walls, at_settlement)
+        walls: int, at_settlement: bool, ground: bool, record_details := false) -> Dictionary:
+    var result := resolve(attacker, defender, battle_seed, walls, at_settlement, record_details)
     if result.is_empty():
         return {}
     if not ground and not Movement.can_fly(result.attacker.troops):
@@ -83,6 +94,25 @@ static func resolve_encounter(attacker: Dictionary, defender: Dictionary, battle
     if not saved.is_empty():
         result.saved_troops = saved
     return result
+
+# Only committed campaign reports are detached and frozen. Resolver and
+# preview results remain internal builders, with no playback version.
+static func finalize_report(result: Dictionary) -> Dictionary:
+    var report := result.duplicate(true)
+    report.playback_version = PLAYBACK_VERSION
+    report.detailed_rounds = mini(report.rounds.size(), DETAIL_ROUND_LIMIT)
+    _freeze(report)
+    return report
+
+static func _freeze(container: Variant) -> void:
+    if container is Dictionary:
+        for value: Variant in container.values():
+            _freeze(value)
+        container.make_read_only()
+    elif container is Array:
+        for value: Variant in container:
+            _freeze(value)
+        container.make_read_only()
 
 static func _strand_heroes(army: Dictionary) -> void:
     var stranded: Array[int] = []
@@ -157,34 +187,66 @@ static func _weaker_hero(first: Dictionary, second: Dictionary) -> bool:
         return first_attack < second_attack
     return first.id < second.id
 
-static func _attack(units: Array[Dictionary], siege := false) -> float:
+static func _attack(units: Array[Dictionary], siege := false, detail: Variant = null) -> float:
     var ordinary := 0
     var personal := 0
+    if detail != null:
+        detail.hero_attacks = {}
     for unit: Dictionary in units:
         if unit.has("hero"):
             personal += unit.attack
+            if detail != null:
+                var artifact := int(Artifacts.bonus(unit.hero, "attack"))
+                detail.hero_attacks[unit.hero.id] = {"base_attack": unit.attack - artifact,
+                    "artifact_attack": artifact}
         else:
             ordinary += unit.attack
-    return ordinary * (1.0 + _bonus(units, "attack_bonus", "siege_attack" if siege else "")) + personal
+    var bonus := _bonus(units, "attack_bonus", "siege_attack" if siege else "", detail)
+    if detail != null:
+        detail.ordinary_base = ordinary
+        detail.hero_attack = personal
+    return ordinary * (1.0 + bonus) + personal
 
-static func _bonus(units: Array[Dictionary], stat: String, siege_stat := "") -> float:
+static func _bonus(units: Array[Dictionary], stat: String, siege_stat := "", detail: Variant = null) -> float:
     var highest := 0.0
     for unit: Dictionary in units:
         if unit.has("hero"):
-            var bonus: float = COMMANDERS[unit.hero.class][stat] + unit.hero.get(stat, 0.0)
-            bonus += Artifacts.bonus(unit.hero, stat) + Heroes.milestone_bonus(unit.hero, stat)
-            if not siege_stat.is_empty():
-                bonus += Heroes.milestone_bonus(unit.hero, siege_stat)
-            highest = maxf(highest, bonus)
+            var hero: Dictionary = unit.hero
+            var class_bonus: float = COMMANDERS[hero.class][stat]
+            var learned: float = hero.get(stat, 0.0)
+            var artifact := Artifacts.bonus(hero, stat)
+            var milestone := Heroes.milestone_bonus(hero, stat)
+            var siege := 0.0 if siege_stat.is_empty() else Heroes.milestone_bonus(hero, siege_stat)
+            var bonus := class_bonus + learned + (artifact + milestone)
+            bonus += siege
+            if bonus > highest:
+                highest = bonus
+                if detail != null:
+                    detail.commander = {"hero_id": hero.id, "class_bonus": class_bonus,
+                        "learned_bonus": learned, "artifact_bonus": artifact, "milestone_bonus": milestone,
+                        "siege_bonus": siege}
+    if detail != null:
+        detail.troop_bonus = highest
     return highest
 
-static func _damage(units: Array[Dictionary], raw: float, wall_defense: int, in_settlement := false) -> Dictionary:
-    var defense_bonus := _bonus(units, "defense_bonus", "siege_defense" if in_settlement else "")
+static func _damage(units: Array[Dictionary], raw: float, wall_defense: int, in_settlement := false,
+        detail: Variant = null) -> Dictionary:
+    var defense_bonus := _bonus(units, "defense_bonus", "siege_defense" if in_settlement else "", detail)
+    if detail != null:
+        detail.wall_defense = wall_defense
+        detail.targets = {}
     var loss := {"hp": 0.0, "troops": {}, "hero_ids": []}
     while raw > 0.0 and not units.is_empty():
         var unit: Dictionary = units.front()
         var durability_factor := _durability_factor(unit, defense_bonus, wall_defense)
         var required: float = unit.hp * durability_factor
+        if detail != null:
+            var key: Variant = unit.hero.id if unit.has("hero") else unit.troop
+            if not detail.targets.has(key):
+                var artifact := int(Artifacts.bonus(unit.hero, "defense")) if unit.has("hero") else 0
+                detail.targets[key] = {"base_defense": unit.defense - artifact, "artifact_defense": artifact,
+                    "durability_factor": durability_factor, "raw_consumed": 0.0}
+            detail.targets[key].raw_consumed += minf(raw, required)
         if raw < required:
             var injury := raw / durability_factor
             unit.hp -= injury

@@ -34,6 +34,7 @@ func _run_tests() -> void:
     preload("res://tests/action_queue_acceptance.gd").run(check)
     preload("res://tests/footprint_acceptance.gd").run(check)
     preload("res://tests/prediction_acceptance.gd").run(check)
+    preload("res://tests/battle_events_acceptance.gd").run(check)
     preload("res://tests/targeted_attack_acceptance.gd").run(check)
     preload("res://tests/neutral_offer_acceptance.gd").run(check)
     preload("res://tests/tutorial_acceptance.gd").run(check)
@@ -2967,7 +2968,7 @@ func _test_grand_guardian() -> void:
     attacker.troops = {"spearmen": 16, "archers": 16}
     attacker.troop_origins = {"spearmen": {"Human": 8, "Orc": 8}, "archers": {"Human": 8, "Orc": 8}}
     defender.troops = {"spearmen": 14, "archers": 8}
-    var expected := Battle.resolve(attacker, defender, 42)
+    var expected := Battle.resolve(attacker, defender, 42, 0, false, true)
     var lost := 0
     for troop: String in attacker.troops:
         lost += attacker.troops[troop] - expected.attacker.troops.get(troop, 0)
@@ -3482,7 +3483,10 @@ func _test_saved_combat() -> void:
         "the saved battle stream and active turn resume")
     var first := game.attack_army(1, target)
     var replay := resumed.attack_army(1, target)
-    check(first == replay and resumed.snapshot() == game.snapshot() and resumed.battle_count == 10
+    check(first == replay and first.playback_version == Battle.PLAYBACK_VERSION
+        and first.artifact_recovery.hero_id == 1 and first.artifact_recovery.items == [GameState.Artifacts.HELM]
+        and first.artifact_recovery.experience_by_relic[GameState.Artifacts.HELM] == {1: GameState.CROWN_RELIC_XP}
+        and resumed.snapshot() == game.snapshot() and resumed.battle_count == 10
         and resumed.campaign_outcome == GameState.CampaignOutcome.STEEL
         and resumed.fallen_heroes.has(2) and resumed.victory_progress(1).relics == 1,
         "load cannot reroll combat and preserves its casualties, recovery and campaign result")
