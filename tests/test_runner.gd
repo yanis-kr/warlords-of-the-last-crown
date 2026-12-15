@@ -30,6 +30,7 @@ func _initialize() -> void:
 func _run_tests() -> void:
     preload("res://tests/management_query_acceptance.gd").run(check)
     preload("res://tests/meeting_acceptance.gd").run(check)
+    preload("res://tests/army_merge_split_acceptance.gd").run(check)
     preload("res://tests/movement_plan_acceptance.gd").run(check)
     preload("res://tests/guardian_acceptance.gd").run(check)
     preload("res://tests/forge_frontier_acceptance.gd").run(check)
