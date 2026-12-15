@@ -39,6 +39,7 @@ var recruitment_sort: OptionButton
 var action: Button
 var map_button: Button
 var next_army: Button
+var next_city: Button
 var previous_entity: Button
 var next_entity: Button
 var navigation_row: HBoxContainer
@@ -119,6 +120,7 @@ func _ready() -> void:
     action = _button(actions, "Recruit", _perform_action)
     map_button = _button(actions, "Show on Map", _show_selected_location)
     next_army = _button(actions, "Next Available Army", _next_available)
+    next_city = _button(actions, "Next Actionable City", func() -> void: _navigate_current(1, true))
     tavern = _button(actions, "Tavern", _open_tavern)
     done = _button(actions, "Done", func() -> void: finished.emit())
     tabs.tab_changed.connect(func(_tab: int) -> void: _refresh())
@@ -170,6 +172,7 @@ func _refresh() -> void:
         action.hide()
         map_button.hide()
         next_army.hide()
+        next_city.hide()
         tavern.hide()
         _update_portrait(history_faction)
         return
@@ -201,10 +204,11 @@ func _refresh() -> void:
     action.disabled = targets.item_count == 0
     targets.visible = not action.disabled
     next_army.visible = tabs.current_tab == Tab.HEROES
+    next_city.visible = tabs.current_tab == Tab.SETTLEMENTS
     previous_entity.visible = tabs.current_tab != Tab.RECRUITMENT
     next_entity.visible = tabs.current_tab != Tab.RECRUITMENT
     navigation_row.visible = tabs.current_tab != Tab.RECRUITMENT
-    next_entity.tooltip_text = "Next Actionable City" if tabs.current_tab == Tab.SETTLEMENTS else "Next Army"
+    next_entity.tooltip_text = "Next City" if tabs.current_tab == Tab.SETTLEMENTS else "Next Army"
     map_button.visible = targets.item_count > 0
     map_button.text = "Show on Map"
     _update_selection_details()
@@ -518,8 +522,7 @@ func _navigate_current(direction: int, actionable_only: bool) -> void:
                 if targets.get_item_metadata(index).tile == tile:
                     targets.select(index)
                     _update_selection_details()
-                    location_selected.emit(tile)
                     return
 
 func _navigate_next() -> void:
-    _navigate_current(1, tabs.current_tab == Tab.SETTLEMENTS)
+    _navigate_current(1, false)

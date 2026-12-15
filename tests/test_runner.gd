@@ -5091,7 +5091,7 @@ func _test_responsive_kingdom_layout() -> void:
             await process_frame
             await process_frame
             var controls: Array[Control] = [overview.tabs, overview.details_scroll, overview.done]
-            for control: Control in [overview.action, overview.map_button, overview.next_army, overview.tavern,
+            for control: Control in [overview.action, overview.map_button, overview.next_army, overview.next_city, overview.tavern,
                     overview.targets, overview.recruitment_filter, overview.recruitment_sort]:
                 if control.is_visible_in_tree():
                     controls.append(control)
@@ -5140,10 +5140,23 @@ func _test_kingdom_overview() -> void:
     overview.tabs.current_tab = overview.Tab.SETTLEMENTS
     overview.tabs.tab_changed.emit(overview.Tab.SETTLEMENTS)
     var selected_city: Dictionary = overview.targets.get_selected_metadata()
-    var expected_city: Variant = game.navigate_settlement(1, selected_city.tile, 1, true)
+    var expected_city: Variant = game.navigate_settlement(1, selected_city.tile, 1, false)
+    var focus_before: Vector2i = instance.map_focus_tile
     overview.next_entity.pressed.emit()
-    check(expected_city is Vector2i and overview.targets.get_selected_metadata().tile == expected_city,
-        "Next Actionable City uses the engine roster navigation and selects its returned gate")
+    check(expected_city is Vector2i and overview.targets.get_selected_metadata().tile == expected_city
+        and overview.visible and overview.tabs.current_tab == overview.Tab.SETTLEMENTS
+        and instance.map_focus_tile == focus_before,
+        "Next City selects the next owned city while preserving the overview tab and map focus")
+    var prior_city: Vector2i = overview.targets.get_selected_metadata().tile
+    var expected_actionable: Variant = game.navigate_settlement(1, prior_city, 1, true)
+    overview.next_city.pressed.emit()
+    check((expected_actionable == null and overview.targets.get_selected_metadata().tile == prior_city
+        or expected_actionable is Vector2i and overview.targets.get_selected_metadata().tile == expected_actionable)
+        and overview.visible and instance.map_focus_tile == focus_before,
+        "Next Actionable City uses engine navigation without closing the overview or moving the camera")
+    overview.previous_entity.pressed.emit()
+    check(overview.visible and overview.tabs.current_tab == overview.Tab.SETTLEMENTS,
+        "Previous City preserves the active settlement tab")
     overview.tabs.current_tab = overview.Tab.RECRUITMENT
     overview.tabs.tab_changed.emit(overview.Tab.RECRUITMENT)
     overview.targets.select(1)
