@@ -2225,6 +2225,7 @@ func _test_excavation_scene() -> void:
     var army: Dictionary = instance.state.selected_army(1)
     army.tile = Scenario.BURIAL_TILE
     army.heroes.append(GameState.Heroes.create(3, "Ranger", "Lysa"))
+    instance.state._ensure_army_number(1, army)
     instance._on_tile_pressed(army.tile)
     instance.excavate_button.pressed.emit()
     check(instance.excavation_panel.visible and instance.excavator.item_count == 2,
@@ -4848,6 +4849,15 @@ func _test_kingdom_overview() -> void:
     overview.open(game)
     check(overview.targets.item_count == 2 and overview.details.text.contains("Total available · 24 Spearmen"),
         "centralized recruitment summarizes both owned capitals")
+    overview.tabs.current_tab = overview.Tab.SETTLEMENTS
+    overview.tabs.tab_changed.emit(overview.Tab.SETTLEMENTS)
+    var selected_city: Dictionary = overview.targets.get_selected_metadata()
+    var expected_city: Variant = game.navigate_settlement(1, selected_city.tile, 1, true)
+    overview.next_entity.pressed.emit()
+    check(expected_city is Vector2i and overview.targets.get_selected_metadata().tile == expected_city,
+        "Next Actionable City uses the engine roster navigation and selects its returned gate")
+    overview.tabs.current_tab = overview.Tab.RECRUITMENT
+    overview.tabs.tab_changed.emit(overview.Tab.RECRUITMENT)
     overview.targets.select(1)
     overview.action.pressed.emit()
     var recruitment = instance.recruitment_panel
@@ -4897,6 +4907,7 @@ func _test_kingdom_overview() -> void:
     var other_army_id: int = game.army_id_at(1, other_tile)
     game.factions[1].armies[other_army_id].heroes.append(
         GameState.Heroes.create(6, "Ranger", "Scout"))
+    game._ensure_army_number(1, game.factions[1].armies[other_army_id])
     game.factions[1].armies[other_army_id].troops = {"archers": 3}
     for index in overview.targets.item_count:
         if overview.targets.get_item_metadata(index).army_id == other_army_id:

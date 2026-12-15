@@ -10,7 +10,6 @@ signal finished
 
 const Construction = preload("res://scripts/core/construction.gd")
 const Movement = preload("res://scripts/core/movement.gd")
-const MovementRing = preload("res://scripts/ui/movement_ring.gd")
 const Battle = preload("res://scripts/core/battle.gd")
 const Economy = preload("res://scripts/core/economy.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
@@ -40,6 +39,8 @@ var recruitment_sort: OptionButton
 var action: Button
 var map_button: Button
 var next_army: Button
+var previous_entity: Button
+var next_entity: Button
 var tavern: Button
 var done: Button
 var shell: ResponsiveShell
@@ -101,6 +102,8 @@ func _ready() -> void:
     action = _button(actions, "Recruit", _perform_action)
     map_button = _button(actions, "Show on Map", _show_selected_location)
     next_army = _button(actions, "Next Available Army", _next_available)
+    previous_entity = _button(actions, "Previous", func() -> void: _navigate_current(-1, false))
+    next_entity = _button(actions, "Next", _navigate_next)
     tavern = _button(actions, "Tavern", _open_tavern)
     done = _button(actions, "Done", func() -> void: finished.emit())
     tabs.tab_changed.connect(func(_tab: int) -> void: _refresh())
@@ -182,6 +185,9 @@ func _refresh() -> void:
     action.disabled = targets.item_count == 0
     targets.visible = not action.disabled
     next_army.visible = tabs.current_tab == Tab.HEROES
+    previous_entity.visible = tabs.current_tab != Tab.RECRUITMENT
+    next_entity.visible = tabs.current_tab != Tab.RECRUITMENT
+    next_entity.text = "Next Actionable City" if tabs.current_tab == Tab.SETTLEMENTS else "Next Army"
     map_button.visible = targets.item_count > 0
     map_button.text = "Show on Map"
     _update_selection_details()
@@ -265,6 +271,9 @@ func _show_settlements(settlements: Array, selected_tile: Vector2i) -> void:
         else:
             lines.append_array(SettlementSummary.development(settlement, state.day))
         lines.append("")
+        var defense: Dictionary = state.settlement_defense_strength(state.player, settlement.tile, state.player)
+        if defense.get("available", false):
+            lines.append("Defense strength · %d" % defense.value)
     if rows.is_empty():
         lines.append("No settlements match this filter")
     if recruiting:
@@ -333,13 +342,12 @@ func _show_armies(armies: Dictionary, faction_id: int) -> void:
     action.text = "Manage"
     var mobile := false
     var active: Dictionary = state.selected_army(faction_id)
-    var ids: Array = armies.keys()
-    ids.sort()
+    var ids: Array = state.army_roster(faction_id, faction_id)
     for army_id: int in ids:
         var army: Dictionary = armies[army_id]
         var tile: Vector2i = army.tile
-        var name := _army_name(army)
-        var movement := _army_movement(army_id, army, faction_id)
+        var name: String = state.army_display_name(faction_id, army_id, faction_id)
+        var movement := _army_movement(army_id, faction_id)
         var entry := "%s · Tile %d, %d · Movement %s MP · %d / %d leadership" % [
             name, tile.x + 1, tile.y + 1, movement.remaining,
             Movement.leadership_used(army.troops), state.leadership(army),
@@ -370,7 +378,7 @@ func _show_armies(armies: Dictionary, faction_id: int) -> void:
                 lines.append("  Backpack: %s" % Artifacts.ITEMS[artifact_id].name)
             lines.append_array(_hero_history_lines(hero))
         lines.append("")
-        mobile = mobile or state.army_can_move(state.player, army_id)
+        mobile = mobile or state.army_movement(faction_id, army_id, faction_id).spendable_units > 0
     if lines.is_empty():
         lines.append("No living heroes")
     var fallen := PackedStringArray()
@@ -388,29 +396,18 @@ func _show_armies(armies: Dictionary, faction_id: int) -> void:
     next_army.disabled = not mobile
     details.text = "\n".join(lines)
 
-func _army_name(army: Dictionary) -> String:
-    if army.heroes.size() == 1:
-        return str(army.heroes.front().name)
-    var number: Variant = army.get("combined_number", army.get("army_number", null))
-    return "Army %d" % int(number) if number is int and int(number) > 0 else tr("Combined army")
-
-func _army_movement(army_id: int, army: Dictionary, faction_id: int) -> Dictionary:
-    if state.has_method("army_movement"):
-        var query: Dictionary = state.call("army_movement", faction_id, army_id, faction_id)
-        if query.get("available", false):
-            var query_denominator: int = query.remaining_denominator * Movement.UNITS_PER_POINT
-            var numerator: int = query.remaining_numerator
-            var query_divisor := _gcd(numerator, query_denominator)
-            var result := {"remaining": "%d/%d" % [numerator / query_divisor, query_denominator / query_divisor]}
-            if state.has_method("army_strength"):
-                var strength: Dictionary = state.call("army_strength", faction_id, army_id, faction_id, "field")
-                if strength.get("available", false):
-                    result.strength = strength.value
-            return result
-    var ring := MovementRing.describe(army)
-    var ring_denominator: int = ring.denominator * Movement.UNITS_PER_POINT
-    var ring_divisor := _gcd(ring.remaining_numerator, ring_denominator)
-    return {"remaining": "%d/%d" % [ring.remaining_numerator / ring_divisor, ring_denominator / ring_divisor]}
+func _army_movement(army_id: int, faction_id: int) -> Dictionary:
+    var query: Dictionary = state.army_movement(faction_id, army_id, faction_id)
+    if not query.get("available", false):
+        return {"remaining": "—"}
+    var denominator: int = query.remaining_denominator * Movement.UNITS_PER_POINT
+    var numerator: int = query.remaining_numerator
+    var divisor := _gcd(numerator, denominator)
+    var result := {"remaining": "%d/%d" % [numerator / divisor, denominator / divisor]}
+    var strength: Dictionary = state.army_strength(faction_id, army_id, faction_id, "field")
+    if strength.get("available", false):
+        result.strength = strength.value
+    return result
 
 func _gcd(a: int, b: int) -> int:
     if a == 0:
@@ -485,14 +482,27 @@ func _show_selected_location() -> void:
         location_selected.emit(target.tile)
 
 func _next_available() -> void:
-    var armies: Dictionary = state.factions[state.player].armies
-    var ids := armies.keys()
-    ids.sort()
-    var active := ids.find(armies.find_key(state.selected_army(state.player)))
-    if ids.is_empty():
-        return
-    for offset in range(1, ids.size() + 1):
-        var army_id: int = ids[(active + offset) % ids.size()]
-        if state.army_can_move(state.player, army_id):
+    var current: int = state.army_id_at(state.player, state.selected_army(state.player).tile)
+    var army_id: int = state.navigate_army(state.player, current, 1, true)
+    if army_id != 0:
+        army_selected.emit(army_id)
+
+func _navigate_current(direction: int, actionable_only: bool) -> void:
+    if tabs.current_tab == Tab.HEROES:
+        var current: Dictionary = targets.get_selected_metadata() if targets.selected >= 0 else {}
+        var army_id: int = state.navigate_army(state.player, int(current.get("army_id", 0)), direction, actionable_only)
+        if army_id != 0:
             army_selected.emit(army_id)
-            return
+    elif tabs.current_tab == Tab.SETTLEMENTS:
+        var current_tile: Vector2i = targets.get_selected_metadata().get("tile", Vector2i(-1, -1)) if targets.selected >= 0 else Vector2i(-1, -1)
+        var tile: Variant = state.navigate_settlement(state.player, current_tile, direction, actionable_only)
+        if tile is Vector2i:
+            for index in targets.item_count:
+                if targets.get_item_metadata(index).tile == tile:
+                    targets.select(index)
+                    _update_selection_details()
+                    location_selected.emit(tile)
+                    return
+
+func _navigate_next() -> void:
+    _navigate_current(1, tabs.current_tab == Tab.SETTLEMENTS)
