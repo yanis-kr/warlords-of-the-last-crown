@@ -297,7 +297,14 @@ func _test_army_meeting_preview_fixture() -> void:
     panel.troop_exchange_requested.connect(func(actor_id: int, target_id: int, quantities: Array) -> void: confirmed.assign([actor_id, target_id, quantities]))
     panel.quantity_inputs[0].value = 5
     check(requested_quantities.size() == 2 and requested_quantities[0].quantity == 5
-        and requested_quantities[0].origin == "Human", "troop exchange editing requests a new origin-aware preview")
+        and requested_quantities[0].origin == "Human" and panel.confirm_exchange.disabled
+        and panel.fixture.exchange.pending,
+        "troop exchange editing requests a new origin-aware preview and disables stale confirmation")
+    var refreshed_fixture: Dictionary = fixture.duplicate(true)
+    refreshed_fixture.exchange.transfers[0].quantity = 5
+    panel.update_preview(refreshed_fixture)
+    check(not panel.confirm_exchange.disabled,
+        "a fresh valid troop exchange preview re-enables confirmation")
     panel.confirm_exchange.pressed.emit()
     check(confirmed.size() == 3 and confirmed[0] == 41 and confirmed[1] == 82
         and confirmed[2][0].quantity == 5, "troop exchange confirmation carries the explicit preview quantities")

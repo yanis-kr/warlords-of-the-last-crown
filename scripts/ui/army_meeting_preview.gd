@@ -171,6 +171,8 @@ func _select_side(side: String) -> void:
 	_render()
 
 func _quantity_changed(_value: float) -> void:
+	fixture.exchange.pending = true
+	confirm_exchange.disabled = true
 	exchange_preview_requested.emit(int(fixture.get("actor", {}).get("id", 0)), int(fixture.get("target", {}).get("id", 0)), _quantities())
 
 func _quantities() -> Array:
