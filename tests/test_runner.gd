@@ -564,12 +564,15 @@ func _test_recruit_all_preview() -> void:
         await process_frame
         await process_frame
         var view := panel.get_viewport_rect()
-        var fits := view.encloses(panel.get_global_rect()) and view.encloses(panel.destination_label.get_global_rect())
+        var fits := view.encloses(panel.get_global_rect()) and view.encloses(panel.destination_label.get_global_rect()) \
+            and view.encloses(panel.total_label.get_global_rect())
         for action: Button in panel.shell.actions.get_children():
             fits = fits and action.visible and view.encloses(action.get_global_rect()) and action.size.y >= 44
         for quantity: SpinBox in panel.quantity_inputs:
             fits = fits and quantity.size.y >= 44 and quantity.get_global_rect().position.x >= view.position.x \
                 and quantity.get_global_rect().end.x <= view.end.x
+        for description: Label in panel.entry_labels:
+            fits = fits and description.size.x >= 120
         check(fits, "Recruit All destination, quantities and fixed actions fit at %s" % viewport_size)
     panel.queue_free()
     await process_frame

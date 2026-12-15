@@ -27,6 +27,7 @@ func _ready() -> void:
 	add_child(shell)
 	shell.heading.text = tr("Recruit All")
 	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_theme_constant_override("separation", 8)
 	shell.content.add_child(content)
 	destination_label = Label.new()
@@ -40,10 +41,11 @@ func _ready() -> void:
 	entries_box.add_theme_constant_override("separation", 4)
 	content.add_child(entries_box)
 	total_label = Label.new()
-	content.add_child(total_label)
+	total_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	shell.add_footer(total_label)
 	feedback = Label.new()
 	feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	content.add_child(feedback)
+	shell.add_footer(feedback)
 	var cancel_button := Button.new()
 	cancel_button.text = tr("Cancel")
 	cancel_button.pressed.connect(func() -> void: canceled.emit())

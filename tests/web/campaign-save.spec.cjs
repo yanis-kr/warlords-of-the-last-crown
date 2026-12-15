@@ -598,3 +598,32 @@ test.describe('army management in phone landscape', () => {
     expect(errors).toEqual([]);
   });
 });
+
+test('Recruit All previews and commits a garrison purchase in phone landscape', async ({ page, request, browserName }, testInfo) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  await request.get('/deploy');
+  await openGame(page);
+  await expect.poll(() => screenText(page, { x: 325, y: 139, width: 196, height: 22 })).toBeGreaterThan(160);
+  await page.mouse.click(423, 150);
+  await passIntroduction(page, 'skip');
+  await expect.poll(() => screenText(page, { x: 620, y: 52, width: 212, height: 33 })).toBeGreaterThan(200);
+  await page.mouse.click(765, browserName === 'webkit' ? 292 : 325);
+  await expect.poll(() => screenText(page, { x: 24, y: 55, width: 260, height: 35 })).toBeGreaterThan(120);
+  await page.mouse.click(150, 345);
+  await expect.poll(() => screenText(page, { x: 325, y: 67, width: 200, height: 24 })).toBeGreaterThan(100);
+  await page.mouse.move(700, 220);
+  await page.mouse.wheel(0, 600);
+  await expect.poll(() => screenText(page, { x: 330, y: 203, width: 180, height: 25 })).toBeGreaterThan(80);
+  const treasury = { x: 95, y: 100, width: 145, height: 22 };
+  const beforePurchase = await screenColumns(page, treasury);
+  await page.mouse.click(400, 217);
+  await expect.poll(() => screenText(page, { x: 345, y: 67, width: 160, height: 24 })).toBeGreaterThan(100);
+  await expect.poll(() => screenText(page, { x: 23, y: 268, width: 340, height: 22 })).toBeGreaterThan(150);
+  await page.screenshot({ path: testInfo.outputPath(`recruit-all-preview-${browserName}.png`) });
+  await page.mouse.click(620, 317);
+  await expect.poll(() => screenText(page, { x: 325, y: 67, width: 200, height: 24 })).toBeGreaterThan(100);
+  await expect.poll(async () => captionDifference(await screenColumns(page, treasury), beforePurchase)).toBeGreaterThan(10);
+  expect(errors).toEqual([]);
+});
