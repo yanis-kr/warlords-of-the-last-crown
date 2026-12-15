@@ -4905,6 +4905,15 @@ func _test_kingdom_overview() -> void:
     check(instance.troop_panel.hero_details.text.contains("Scout · Ranger")
         and instance.troop_panel.hero_details.text.contains("Scouting"),
         "selecting a hero tab shows that hero's management details")
+    var prior_viewport_size := root.size
+    root.size = Vector2i(844, 390)
+    await process_frame
+    instance.troop_panel._reorder_management_sections()
+    check(instance.troop_panel.hero_tabs.get_index() > instance.troop_panel.settlement_slots.get_index()
+        and instance.troop_panel.hero_details.get_index() > instance.troop_panel.hero_tabs.get_index(),
+        "phone landscape keeps settlement rosters ahead of optional hero details")
+    root.size = prior_viewport_size
+    instance.troop_panel._reorder_management_sections()
     instance._close_troops()
     check(overview.visible and overview.tabs.current_tab == overview.Tab.HEROES,
         "closing Army Management returns to the Armies tab")

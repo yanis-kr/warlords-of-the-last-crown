@@ -47,17 +47,21 @@ var shell: ResponsiveShell
 var settlement_slots: SettlementTroopSlots
 var hero_tabs: HFlowContainer
 var hero_details: Label
+var management_box: VBoxContainer
+var management_heading: HBoxContainer
 var selected_hero_id := -1
 
 func _ready() -> void:
     shell = ResponsiveShell.new()
     add_child(shell)
     shell.heading.text = tr("Army and Settlement")
-    var box := VBoxContainer.new()
+    management_box = VBoxContainer.new()
+    var box := management_box
     box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     box.add_theme_constant_override("separation", 5)
     shell.content.add_child(box)
-    var heading := HBoxContainer.new()
+    management_heading = HBoxContainer.new()
+    var heading := management_heading
     box.add_child(heading)
     summary_scroll = ScrollContainer.new()
     summary_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -137,6 +141,21 @@ func _ready() -> void:
     confirmation.confirmed.connect(_confirm_disband)
     confirmation.canceled.connect(func() -> void: pending_disband.clear())
     add_child(confirmation)
+    get_window().size_changed.connect(_reorder_management_sections)
+    _reorder_management_sections()
+
+func _reorder_management_sections() -> void:
+    if management_box == null or hero_tabs == null or hero_details == null or settlement_slots == null:
+        return
+    var viewport_size := get_viewport_rect().size
+    var compact_landscape := viewport_size.y < 500.0 \
+        and viewport_size.x / maxf(viewport_size.y, 1.0) > 1.7
+    if compact_landscape:
+        management_box.move_child(hero_tabs, settlement_slots.get_index() + 1)
+        management_box.move_child(hero_details, hero_tabs.get_index() + 1)
+    else:
+        management_box.move_child(hero_tabs, management_heading.get_index() + 1)
+        management_box.move_child(hero_details, hero_tabs.get_index() + 1)
 
 func open(game_state) -> void:
     state = game_state

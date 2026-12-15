@@ -558,7 +558,7 @@ test.describe('army management in phone landscape', () => {
     await page.screenshot({ path: testInfo.outputPath(`settlement-slots-${browserName}.png`) });
     await page.touchscreen.tap(620, 232);
     await page.screenshot({ path: testInfo.outputPath(`settlement-destination-${browserName}.png`) });
-    const roster = { x: 23, y: 118, width: 215, height: 20 };
+    const roster = { x: 23, y: 97, width: 215, height: 20 };
     const beforeTransfer = await screenColumns(page, roster);
     await page.touchscreen.tap(220, 185);
     await expect.poll(async () => captionDifference(await screenColumns(page, roster), beforeTransfer)).toBeGreaterThan(10);
