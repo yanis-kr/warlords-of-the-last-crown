@@ -28,6 +28,7 @@ func _initialize() -> void:
     call_deferred("_run_tests")
 
 func _run_tests() -> void:
+    preload("res://tests/management_query_acceptance.gd").run(check)
     preload("res://tests/movement_ring_acceptance.gd").run(check)
     preload("res://tests/movement_plan_acceptance.gd").run(check)
     preload("res://tests/guardian_acceptance.gd").run(check)
@@ -698,6 +699,8 @@ func _test_map_fragments() -> void:
     var companion := GameState.Heroes.create(3, "Ranger", "Lysa")
     var third_hero := GameState.Heroes.create(4, "Ranger", "Mira")
     human.heroes.push_front(companion)
+    game._next_hero_id = 5
+    game._ensure_army_number(1, human)
     check(Movement.is_ground_passable(game.terrain, burial) and not game.locations.has(burial)
         and game.revealed_burial_tile(1) == hidden, "the burial tile is accessible and initially unmarked")
     check(game.locations.values().filter(func(site: Dictionary) -> bool:
@@ -837,6 +840,8 @@ func _test_shared_excavation() -> void:
     army.tile = Scenario.BURIAL_TILE
     army.heroes.append(GameState.Heroes.create(3, "Ranger", "Lysa"))
     army.heroes.append(GameState.Heroes.create(4, "Warden", "Mara"))
+    game._next_hero_id = 5
+    game._ensure_army_number(1, army)
     check(game.start_excavation(1, 4) and game.end_turn(1) and game.end_turn(2),
         "the third hero can complete excavation for a full army")
     for hero: Dictionary in army.heroes:
@@ -2522,6 +2527,8 @@ func _test_multiple_armies() -> void:
         and merged.troops == {"spearmen": 10, "archers": 8} and game.leadership(merged) == 120
         and merged.movement_spent == Vector2i(1, 2),
         "merge preserves members and troops and adopts the greatest spent fraction")
+    check(merged.combined_number == 1 and game.army_display_name(1, second_id, 1) == "Army 1",
+        "merging single heroes assigns the lowest combined army number")
     var before: Dictionary = merged.duplicate(true)
     check(not game.split_army(1, 1, {"spearmen": 11}, Vector2i(5, 5))
         and not game.split_army(1, 1, {}, Vector2i(8, 4)) and merged == before,
@@ -2533,6 +2540,8 @@ func _test_multiple_armies() -> void:
         and detached.movement_spent == Vector2i(5, 8) and merged.movement_spent == Vector2i(1, 2)
         and merged.troops == {"spearmen": 6, "archers": 8},
         "split conserves troops and charges the departing army for its step")
+    check(not merged.has("combined_number") and not detached.has("combined_number"),
+        "splitting a pair releases the combined army number")
     game.end_turn(1)
     game.end_turn(2)
     check(detached.movement_spent == Vector2i(0, 1) and merged.movement_spent == Vector2i(0, 1),
@@ -2543,6 +2552,7 @@ func _test_adjacent_army_transfer() -> void:
     var source := game.selected_army(1)
     source.heroes.append(GameState.Heroes.create(100, "Warden", "A"))
     source.heroes.append(GameState.Heroes.create(101, "Ranger", "B"))
+    game._ensure_army_number(1, source)
     source.troops = {"spearmen": 8}
     source.troop_origins = {"spearmen": {"Human": 4, "Orc": 4}}
     source.movement_spent = Vector2i(3, 4)
@@ -3178,6 +3188,7 @@ func _test_resurrection() -> void:
     check(game.resurrect_hero(2, 2) and not game.resurrect_hero(2, 2) and game.factions[2].gold == 0
         and game.movement_left(2) == 0 and army.troops == {"spearmen": 3},
         "on-site resurrection pays once, uses remaining movement and adds no troops")
+    check(army.combined_number == 1, "resurrection into a single-hero army assigns a combined number")
     var restored: Dictionary = army.heroes[1]
     check(restored.id == 2 and restored.class == fallen.class and restored.level == 3
         and restored.experience == 600 and restored.level_options == pending and restored.hp == 60
@@ -3270,6 +3281,8 @@ func _test_campaign_victories() -> void:
     var relics := GameState.Artifacts
     var army := game.selected_army(1)
     army.heroes.append(GameState.Heroes.create(3, "Ranger", "Lysa"))
+    game._ensure_army_number(1, army)
+    game._next_hero_id = maxi(game._next_hero_id, 4)
     army.heroes[0].attack = 150
     var sword_tile := Vector2i(8, 10)
     var ring_tile := Vector2i(15, 13)
@@ -5187,6 +5200,7 @@ func _test_tavern_recruitment() -> void:
         and visitor.heroes.size() == 2 and visitor.movement_spent == Vector2i(1, 2)
         and not game.add_scenario_army(1, Scenario.create_warlord_army(9, Vector2i(6, 4), {})),
         "the third hero costs 1000 gold, joins the visitor and preserves shared movement spent")
+    check(visitor.combined_number == 1, "recruitment into a visiting army assigns its combined number")
     _advance_to_day(game, 2)
     check(game.active_hero_count(1) == 3 and game.hero_recruitment_restriction(1, home.tile) == "Faction hero limit reached.",
         "the recruitment cap prevents a fourth active hero")
