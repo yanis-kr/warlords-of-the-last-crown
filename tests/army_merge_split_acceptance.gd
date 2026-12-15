@@ -28,6 +28,18 @@ static func run(check: Callable) -> void:
 		and game.factions[1].armies[destination_id].troop_origins.spearmen.Human == 8
 		and game.factions[1].armies[destination_id].troop_origins.spearmen.Unknown == 2,
 		"merge conserves troop counts and origin cohorts")
+	var blocked_merge := Game.new()
+	var blocked_source: Dictionary = blocked_merge.selected_army(1)
+	blocked_source.heroes[0].level_options = ["attack_bonus"]
+	var blocked_target := Game.Scenario.create_warlord_army(3, blocked_source.tile + Vector2i(1, 0), {})
+	blocked_merge.add_scenario_army(1, blocked_target)
+	var blocked_target_id: int = blocked_merge.army_id_at(1, blocked_target.tile)
+	var blocked_preview := blocked_merge.preview_merge(1, 1, blocked_target_id)
+	var blocked_before := blocked_merge.snapshot()
+	var blocked_result := blocked_merge.merge(1, 1, blocked_target_id, blocked_preview)
+	check.call(not blocked_result.success and blocked_result.reason == "mandatory_decision"
+		and blocked_merge.snapshot() == blocked_before,
+		"merge rejects a pending mandatory decision atomically")
 	var invalid_merge := Game.new()
 	var invalid_source: Dictionary = invalid_merge.selected_army(1)
 	invalid_source.troops = {"spearmen": -1}
