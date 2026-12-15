@@ -28,6 +28,7 @@ func _initialize() -> void:
     call_deferred("_run_tests")
 
 func _run_tests() -> void:
+    preload("res://tests/management_query_acceptance.gd").run(check)
     preload("res://tests/movement_plan_acceptance.gd").run(check)
     preload("res://tests/guardian_acceptance.gd").run(check)
     preload("res://tests/forge_frontier_acceptance.gd").run(check)

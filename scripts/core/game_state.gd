@@ -1520,6 +1520,35 @@ func movement_left(faction_id: int) -> int:
     var army := selected_army(faction_id)
     return 0 if army.is_empty() else Movement.army_remaining(army)
 
+# Read-only explicit-ID queries. Non-owners receive the same unavailable result
+# regardless of whether an army exists, so this cannot probe hidden forces.
+func army_strength(faction_id: int, army_id: int, viewer_id: int, context := "field") -> Dictionary:
+    var result := {"available": false, "scale": 10, "context": context, "reason": "unavailable"}
+    if context != "field" or viewer_id != faction_id or not factions.has(faction_id):
+        return result
+    var army: Dictionary = factions[faction_id].armies.get(army_id, {})
+    if army.is_empty() or not Battle._supported(army):
+        return result
+    result.available = true
+    result.reason = ""
+    result.value = int(floor(Battle._power(Battle._combatants(army), 0, false, false) / 10.0 + 0.5))
+    return result
+
+func army_movement(faction_id: int, army_id: int, viewer_id: int) -> Dictionary:
+    var result := {"available": false, "reason": "unavailable"}
+    if viewer_id != faction_id or not factions.has(faction_id):
+        return result
+    var army: Dictionary = factions[faction_id].armies.get(army_id, {})
+    if army.is_empty():
+        return result
+    var spent: Vector2i = army.movement_spent
+    var maximum := Movement.army_allowance(army)
+    var numerator := maximum * (spent.y - spent.x)
+    result = {"available": true, "reason": "", "remaining_numerator": numerator,
+        "remaining_denominator": spent.y, "maximum_units": maximum,
+        "spendable_units": Movement.army_remaining(army)}
+    return result
+
 func managed_settlement(acting_player: int) -> Dictionary:
     if not _can_act(acting_player):
         return {}
