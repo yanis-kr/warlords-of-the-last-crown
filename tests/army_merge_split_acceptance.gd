@@ -27,6 +27,22 @@ static func run(check: Callable) -> void:
 		and game.factions[1].armies[destination_id].troop_origins.spearmen.Human == 8
 		and game.factions[1].armies[destination_id].troop_origins.spearmen.Unknown == 2,
 		"merge conserves troop counts and origin cohorts")
+	var invalid_merge := Game.new()
+	var invalid_source: Dictionary = invalid_merge.selected_army(1)
+	invalid_source.troops = {"spearmen": -1}
+	invalid_source.troop_origins = {}
+	var invalid_target := Game.Scenario.create_warlord_army(3, invalid_source.tile + Vector2i(1, 0), {})
+	invalid_merge.add_scenario_army(1, invalid_target)
+	check.call(invalid_merge.preview_merge(1, 1, invalid_merge.army_id_at(1, invalid_target.tile)).reason
+		== "invalid_quantity", "merge preview rejects the invalid leadership-use sentinel")
+	var invalid_split := Game.new()
+	var invalid_split_source: Dictionary = invalid_split.selected_army(1)
+	invalid_split_source.heroes.append(Heroes.create(3, "Warlord", "Warlord 3"))
+	invalid_split_source.troops = {"spearmen": -1}
+	invalid_split_source.troop_origins = {}
+	invalid_split._next_hero_id = 4
+	check.call(invalid_split.preview_split(1, 1, [3], {}, invalid_split_source.tile + Vector2i(1, 0)).reason
+		== "invalid_quantity", "split preview rejects invalid leadership use in either resulting group")
 
 	game = Game.new()
 	source_id = game.army_roster(1, 1).front()
@@ -65,12 +81,14 @@ static func run(check: Callable) -> void:
 		"split rejects a stale preview atomically")
 	source.troops.spearmen = 12
 	preview = game.preview_split(1, source_id, [3, 4], batches, target_tile)
+	game._targeted_attacks[1] = {"target": {"kind": "field", "faction": 1, "army": source_id}}
 	var result := game.split(1, source_id, [3, 4], batches, target_tile, preview)
 	check.call(result.success and result.new_army_id > source_id
 		and game.factions[1].armies[source_id].heroes.size() == 1
 		and game.factions[1].armies[result.new_army_id].heroes.size() == 2
 		and game.factions[1].armies[result.new_army_id].combined_number == 2,
 		"two selected heroes depart together with their identity and combined number")
+	check.call(not game._targeted_attacks.has(1), "split invalidates a pending order that targets the changed army")
 	check.call(game.factions[1].armies[source_id].troops.spearmen == 6
 		and game.factions[1].armies[result.new_army_id].troops.spearmen == 6
 		and game.factions[1].armies[source_id].troop_origins.spearmen.Human == 6
@@ -85,3 +103,19 @@ static func run(check: Callable) -> void:
 		and restored.factions[1].armies[result.new_army_id].combined_number == 2
 		and restored.factions[1].armies[result.new_army_id].troop_origins.spearmen.Human == 6,
 		"split identity and origin cohorts survive save snapshot restoration")
+
+	var flight_game := Game.new()
+	var flight_id: int = flight_game.army_roster(1, 1).front()
+	var flight_source: Dictionary = flight_game.factions[1].armies[flight_id]
+	flight_source.heroes.append(Heroes.create(3, "Warlord", "Warlord 3"))
+	flight_game._next_hero_id = 4
+	flight_source.troops = {"spearmen": 12, "giant_eagles": 2}
+	flight_source.troop_origins = Roster.from_counts(flight_source.troops, "Human")
+	var water_tile: Vector2i = flight_source.tile + Vector2i(1, 0)
+	flight_game.terrain[water_tile] = Movement.Terrain.WATER
+	var flight_suggestion := flight_game.suggest_split_distribution(1, flight_id, [3], water_tile)
+	check.call(flight_suggestion.available and flight_suggestion.departing_troops == {"giant_eagles": 2}
+		and flight_suggestion.retained_troops == {"spearmen": 12},
+		"auto-balance retains a flight-legal composition when an equal-capacity ground allocation is illegal")
+	check.call(flight_game.preview_split(1, flight_id, [3], {"spearmen": {"Human": 12}}, water_tile).reason
+		== "terrain", "split rejects a ground-only departing group on water")

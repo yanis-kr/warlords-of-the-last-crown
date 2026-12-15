@@ -1539,7 +1539,11 @@ func preview_merge(actor: int, source_id: int, destination_id: int) -> Dictionar
     if cost > Movement.army_remaining(source):
         result.reason = "insufficient_movement"
         return result
-    if Movement.leadership_used(troops) > leadership({"heroes": heroes}):
+    var used := Movement.leadership_used(troops)
+    if used < 0:
+        result.reason = "invalid_quantity"
+        return result
+    if used > leadership({"heroes": heroes}):
         result.reason = "capacity"
         return result
     if locations.get(destination.tile, {}).get("guarded", false) or not _can_stop_at(destination.tile, troops):
@@ -1638,8 +1642,12 @@ func preview_split(actor: int, source_id: int, departing_hero_ids: Array, troop_
         "movement_spent": source.movement_spent}
     var retained := {"tile": source.tile, "heroes": retained_heroes, "troops": retained_troops,
         "movement_spent": source.movement_spent}
-    if Movement.leadership_used(counts) > leadership(departed) \
-            or Movement.leadership_used(retained_troops) > leadership(retained):
+    var departing_used := Movement.leadership_used(counts)
+    var retained_used := Movement.leadership_used(retained_troops)
+    if departing_used < 0 or retained_used < 0:
+        result.reason = "invalid_quantity"
+        return result
+    if departing_used > leadership(departed) or retained_used > leadership(retained):
         result.reason = "capacity"
         return result
     if not _can_stop_at(source.tile, retained_troops) or not _is_free_army_tile(actor, destination, counts):
