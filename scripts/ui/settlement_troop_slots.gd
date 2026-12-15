@@ -2,10 +2,12 @@ extends VBoxContainer
 
 ## Presents the existing settlement transfer command as a source and destination.
 signal transfer_requested(troop: String, to_army: bool)
+signal recruitment_requested
 
 const PORTRAITS = preload("res://assets/troops/troop-portraits.png")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const TroopRoster = preload("res://scripts/core/troop_roster.gd")
+const Production = preload("res://scripts/core/production.gd")
 const CELLS := {
     "spearmen": [0, 5], "archers": [1, 6], "cavalry": [2, 7],
     "giant_eagles": [3, 8], "heavy_shooters": [4, 9], "dragons": [10, 10],
@@ -19,6 +21,9 @@ var army_slots: HFlowContainer
 var garrison_slots: HFlowContainer
 var army_destination: Button
 var garrison_destination: Button
+var reserves: HFlowContainer
+var reserves_heading: Label
+var open_recruitment: Button
 
 func _ready() -> void:
     hint = Label.new()
@@ -38,6 +43,16 @@ func _ready() -> void:
     garrison_destination = _destination(garrison_column, "Garrison", false)
     garrison_slots = HFlowContainer.new()
     garrison_column.add_child(garrison_slots)
+    reserves_heading = Label.new()
+    reserves_heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    reserves_heading.text = tr("Unpurchased reserves")
+    add_child(reserves_heading)
+    reserves = HFlowContainer.new()
+    add_child(reserves)
+    open_recruitment = Button.new()
+    open_recruitment.text = tr("Open recruitment")
+    open_recruitment.pressed.connect(func() -> void: recruitment_requested.emit())
+    add_child(open_recruitment)
     get_window().size_changed.connect(_resize_targets)
     _resize_targets()
     _update_hint()
@@ -55,6 +70,38 @@ func show_rosters(army: Dictionary, garrison: Dictionary, army_origins: Dictiona
     _show_slots(army_slots, army, army_origins, true)
     _show_slots(garrison_slots, garrison, garrison_origins, false)
     _update_hint()
+
+func show_reserves(stock: Dictionary, civilization: String, occupied: bool) -> void:
+    for child: Node in reserves.get_children():
+        reserves.remove_child(child)
+        child.queue_free()
+    reserves_heading.visible = not stock.is_empty()
+    reserves_heading.text = tr("Unpurchased reserves · recruitment paused during occupation") if occupied else tr("Unpurchased reserves")
+    open_recruitment.visible = not stock.is_empty()
+    open_recruitment.disabled = occupied
+    var keys := stock.keys()
+    keys.sort()
+    for troop: String in keys:
+        if not Production.LINES.has(troop):
+            continue
+        var slot := HBoxContainer.new()
+        slot.custom_minimum_size = Vector2(230, 56)
+        slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        var portrait := TextureRect.new()
+        portrait.texture = _portrait(troop, civilization)
+        portrait.custom_minimum_size = Vector2(54, 54)
+        portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        slot.add_child(portrait)
+        var description := Label.new()
+        description.custom_minimum_size.x = 160
+        description.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        description.text = tr("%s · %d in reserve\n%d gold each") % [
+            SettlementSummary.troop_name(troop, civilization), stock[troop].reserve, Production.LINES[troop].price,
+        ]
+        slot.add_child(description)
+        reserves.add_child(slot)
 
 func _show_slots(container: HFlowContainer, troops: Dictionary, origins: Dictionary, from_army: bool) -> void:
     for child: Node in container.get_children():
@@ -93,6 +140,8 @@ func _resize_targets() -> void:
     var target := maxf(44.0, ceilf(44.0 * get_viewport_rect().size.y / maxf(height, 1.0)))
     army_destination.custom_minimum_size.y = target
     garrison_destination.custom_minimum_size.y = target
+    if open_recruitment != null:
+        open_recruitment.custom_minimum_size.y = target
     for row: HFlowContainer in [army_slots, garrison_slots]:
         if row == null:
             continue

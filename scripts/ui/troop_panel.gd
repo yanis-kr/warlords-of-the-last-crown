@@ -93,6 +93,7 @@ func _ready() -> void:
     box.move_child(heading, actions.get_index() + 1)
     settlement_slots = SettlementTroopSlots.new()
     settlement_slots.transfer_requested.connect(_transfer_slot)
+    settlement_slots.recruitment_requested.connect(func() -> void: recruitment_requested.emit())
     box.add_child(settlement_slots)
     feedback = Label.new()
     feedback.text = " "
@@ -150,6 +151,7 @@ func _refresh() -> void:
     settlement_slots.visible = at_capital
     if at_capital:
         settlement_slots.show_rosters(troops_in_army, garrison, army_origins, garrison_origins)
+        settlement_slots.show_reserves(capital.get("production", {}), capital.civilization, Economy.is_occupied(capital))
     to_army.visible = at_capital
     to_garrison.visible = at_capital
     _refresh_transfer_recipients(faction.armies)
