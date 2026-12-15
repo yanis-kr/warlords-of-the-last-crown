@@ -477,11 +477,11 @@ func recruit_hero(acting_player: int, tile: Vector2i, candidate_id: int) -> bool
     var candidate: Dictionary = candidates.pop_at(index)
     var hero := Heroes.create(_next_hero_id, candidate.class, candidate.name)
     _next_hero_id += 1
-    var capital := settlement_at(tile)
-    capital.pending_recruits = [{"hero": hero, "completes_day": day + 1}]
     faction.tavern.last_recruit_day = day
     faction.tavern.previously_recruited = true
     faction.gold -= price
+    _place_recruited_hero(hero, tile)
+    _update_scouting(player)
     return true
 
 func _can_host_recruit(tile: Vector2i) -> bool:
@@ -497,21 +497,25 @@ func _complete_hero_recruitment(capital: Dictionary) -> String:
     var job: Dictionary = pending.front()
     if job.completes_day > day or not _can_host_recruit(capital.tile):
         return ""
-    var visitor := visiting_army_id(capital.tile)
-    if visitor != 0:
-        factions[player].armies[visitor].heroes.append(job.hero)
-    else:
-        _store_army(player, {
-            "tile": capital.tile, "heroes": [job.hero], "troops": {}, "movement_spent": Vector2i(0, 1),
-        })
-        if selected_army(player).is_empty():
-            _selected_armies[player] = army_id_at(player, capital.tile)
     capital.erase("pending_recruits")
-    _record_hero_event(job.hero, "Recruited", capital.tile)
-    var stationed: Dictionary = factions[player].armies[army_id_at(player, capital.tile)]
+    var stationed := _place_recruited_hero(job.hero, capital.tile)
     _explore_arrival(player, stationed)
     _update_scouting(player)
     return job.hero.name
+
+func _place_recruited_hero(hero: Dictionary, tile: Vector2i) -> Dictionary:
+    var visitor := visiting_army_id(tile)
+    if visitor == 0:
+        visitor = _next_army_id
+        _store_army(player, {
+            "tile": tile, "heroes": [hero], "troops": {}, "movement_spent": Vector2i(0, 1),
+        })
+        if selected_army(player).is_empty():
+            _selected_armies[player] = visitor
+    else:
+        factions[player].armies[visitor].heroes.append(hero)
+    _record_hero_event(hero, "Recruited", tile)
+    return factions[player].armies[visitor]
 
 func selected_army(faction_id: int) -> Dictionary:
     return factions[faction_id].armies.get(_selected_armies[faction_id], {})
