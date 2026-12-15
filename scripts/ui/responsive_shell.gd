@@ -52,6 +52,9 @@ func track_touch(control: Control) -> void:
     touch_actions.append(control)
     _resize_actions()
 
+func untrack_touch(control: Control) -> void:
+    touch_actions.erase(control)
+
 func _resize_actions() -> void:
     # Godot's web window size can be in device pixels. The iframe's innerHeight
     # is in CSS pixels, including when the enclosing page applies safe insets.

@@ -4,6 +4,7 @@ signal tile_pressed(tile: Vector2i)
 signal camera_adjusted
 
 const Movement = preload("res://scripts/core/movement.gd")
+const MovementRing = preload("res://scripts/ui/movement_ring.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
 const Visibility = GameState.Visibility
 const Landmark = GameState.Landmark
@@ -547,6 +548,9 @@ func _draw_faction(faction: Dictionary, color: Color, origin: Vector2, cell_size
         else:
             _draw_marker(Marker.ARMY, badge, radius * 2.0)
         draw_arc(badge, radius, 0, TAU, 24, color, 1.5, true)
+        if faction == state.factions[state.player] and cell_size >= 12.0:
+            MovementRing.draw(self, badge, radius + 3.0, MovementRing.describe(army),
+                clampf(cell_size * 0.04, 1.5, 2.5))
         if selected and army == active:
             draw_arc(marker, cell_size * 0.42, 0, TAU, 24, Color("fff4c2"), 2.0, true)
         if faction == state.factions[state.player] and army.heroes.any(func(hero: Dictionary) -> bool:

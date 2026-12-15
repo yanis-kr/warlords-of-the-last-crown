@@ -28,6 +28,7 @@ func _initialize() -> void:
     call_deferred("_run_tests")
 
 func _run_tests() -> void:
+    preload("res://tests/movement_ring_acceptance.gd").run(check)
     preload("res://tests/movement_plan_acceptance.gd").run(check)
     preload("res://tests/guardian_acceptance.gd").run(check)
     preload("res://tests/forge_frontier_acceptance.gd").run(check)
@@ -2616,6 +2617,7 @@ func _test_adjacent_army_transfer_scene() -> void:
     check(added and panel.visible and panel.to_ally.visible and panel.ally_option.get_selected_id() == allied_id,
         "Manage Army exposes the adjacent friendly recipient and the To Ally action")
     await process_frame
+    await process_frame
     check(panel.get_viewport_rect().encloses(panel.to_ally.get_global_rect())
         and panel.get_viewport_rect().encloses(panel.ally_option.get_global_rect()),
         "landscape shows both the recipient and transfer controls")
@@ -4877,6 +4879,33 @@ func _test_kingdom_overview() -> void:
     overview.next_army.pressed.emit()
     check(instance.board.is_visible_in_tree() and instance.board.selected
         and game.selected_army(1).tile == other_tile, "Next Available Army selects a friendly army on the map")
+    instance.kingdom_button.pressed.emit()
+    overview.tabs.current_tab = overview.Tab.HEROES
+    var other_army_id: int = game.army_id_at(1, other_tile)
+    game.factions[1].armies[other_army_id].heroes.append(
+        GameState.Heroes.create(6, "Ranger", "Scout"))
+    game.factions[1].armies[other_army_id].troops = {"archers": 3}
+    for index in overview.targets.item_count:
+        if overview.targets.get_item_metadata(index).army_id == other_army_id:
+            overview.targets.select(index)
+            overview.targets.item_selected.emit(index)
+            break
+    overview.action.pressed.emit()
+    check(instance.troop_panel.visible and instance.kingdom_detail
+        and game.army_id_at(1, other_tile) == other_army_id
+        and game.selected_army(1).tile == other_tile,
+        "Manage opens shared Army Management for the selected roster entry")
+    check(instance.troop_panel.hero_tabs.get_child_count() == 2
+        and instance.troop_panel.summary.text.contains("Archers · Army 3"),
+        "combined armies show one shared roster and individual hero tabs")
+    var scout_tab: Button = instance.troop_panel.hero_tabs.get_child(1)
+    scout_tab.pressed.emit()
+    check(instance.troop_panel.hero_details.text.contains("Scout · Ranger")
+        and instance.troop_panel.hero_details.text.contains("Scouting"),
+        "selecting a hero tab shows that hero's management details")
+    instance._close_troops()
+    check(overview.visible and overview.tabs.current_tab == overview.Tab.HEROES,
+        "closing Army Management returns to the Armies tab")
     instance.free()
 
 func _test_kingdom_recruitment_filters() -> void:
@@ -4990,7 +5019,7 @@ func _test_kingdom_world_actions() -> void:
         "hero overview displays portraits, progression choices and fallen resurrection prices")
     overview.targets.select(overview.targets.get_item_index(99))
     overview.targets.item_selected.emit(overview.targets.selected)
-    overview.action.pressed.emit()
+    overview.map_button.pressed.emit()
     check(instance.board.focus_tile == marker_tile and game.selected_army(1).heroes.has(hero),
         "a fallen hero can be centered without changing the living army selection")
     _resolve_level_decisions(instance)
