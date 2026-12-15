@@ -1,6 +1,7 @@
 extends CenterContainer
 
 signal finished
+signal manage_troops_requested
 
 const Artifacts = preload("res://scripts/core/artifacts.gd")
 
@@ -13,6 +14,7 @@ var equip_button: Button
 var transfer_button: Button
 var forge_button: Button
 var forge_confirmation: ConfirmationDialog
+var manage_troops_button: Button
 
 func _ready() -> void:
     var box := GridContainer.new()
@@ -32,6 +34,8 @@ func _ready() -> void:
     items.item_selected.connect(func(_index: int) -> void: _refresh_actions())
     equip_button = _button(box, "Equip", _toggle_equipment)
     transfer_button = _button(box, "Transfer", _exchange)
+    manage_troops_button = _button(box, "Manage Troops", func() -> void: manage_troops_requested.emit())
+    manage_troops_button.visible = false
     forge_button = _button(box, "Forge the Lost Crown", _ask_to_forge)
     forge_confirmation = ConfirmationDialog.new()
     forge_confirmation.title = "Ancient Forge"
@@ -70,6 +74,7 @@ func _button(parent: Container, label: String, pressed: Callable) -> Button:
     return button
 
 func _refresh_inventory() -> void:
+    manage_troops_button.visible = false
     items.clear()
     recipient.clear()
     var hero: Dictionary = hero_picker.get_selected_metadata()
@@ -107,20 +112,46 @@ func _toggle_equipment() -> void:
     if items.disabled:
         return
     var item: Dictionary = items.get_selected_metadata()
-    if state.equip_artifact(state.player, hero_picker.get_selected_id(), item.id, not item.equipped):
+    var hero_id := hero_picker.get_selected_id()
+    var slot: String = Artifacts.ITEMS[item.id].slot
+    var from_place := slot if item.equipped else "backpack"
+    var to_place := "backpack" if item.equipped else slot
+    var preview: Dictionary = state.preview_artifact(state.player, hero_id, from_place,
+        hero_id, to_place, item.id)
+    if not preview.available:
+        _show_artifact_error(preview)
+        return
+    var result: Dictionary = state.change_artifact(state.player, hero_id, from_place,
+        hero_id, to_place, item.id, preview)
+    if result.success:
         _refresh_inventory()
     else:
-        effect.text = "Needs more leadership"
+        effect.text = str(result.get("reason", "Artifact change failed."))
 
 func _exchange() -> void:
     if transfer_button.disabled:
         return
     var item: Dictionary = items.get_selected_metadata()
-    if state.exchange_artifact(state.player, hero_picker.get_selected_id(), recipient.get_selected_id(), item.id):
+    var from_id := hero_picker.get_selected_id()
+    var to_id := recipient.get_selected_id()
+    var slot: String = Artifacts.ITEMS[item.id].slot
+    var from_place := slot if item.equipped else "backpack"
+    var preview: Dictionary = state.preview_artifact(state.player, from_id, from_place,
+        to_id, "backpack", item.id)
+    if not preview.available:
+        _show_artifact_error(preview)
+        return
+    var result: Dictionary = state.change_artifact(state.player, from_id, from_place,
+        to_id, "backpack", item.id, preview)
+    if result.success:
         hero_picker.select(hero_picker.get_item_index(recipient.get_selected_id()))
         _refresh_inventory()
     else:
-        effect.text = "Needs more leadership"
+        effect.text = str(result.get("reason", "Artifact transfer failed."))
+
+func _show_artifact_error(result: Dictionary) -> void:
+    effect.text = str(result.get("message", result.get("reason", "Artifact change unavailable.")))
+    manage_troops_button.visible = result.get("reason", "") == "capacity"
 
 
 func _ask_to_forge() -> void:
