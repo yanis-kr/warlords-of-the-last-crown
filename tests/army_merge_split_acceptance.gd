@@ -171,8 +171,9 @@ static func run(check: Callable) -> void:
 	var disk_save: Dictionary = CampaignSave.read(save_path)
 	check.call(disk_save.error == OK
 		and disk_save.state.factions[1].armies[result.new_army_id].combined_number == 2
-		and disk_save.state.factions[1].armies[result.new_army_id].troop_origins.spearmen.Human == 6,
-		"split army identity and origins survive binary save and reload")
+		and disk_save.state.factions[1].armies[result.new_army_id].troop_origins.spearmen.Human == 6
+		and disk_save.state.factions[1].armies[result.new_army_id].heroes.has(departing_hero_before),
+		"split identity, progression, artifacts and origins survive binary save and reload")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 
 	var flight_game := Game.new()
