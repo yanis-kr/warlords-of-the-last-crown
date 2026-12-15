@@ -143,6 +143,7 @@ func _run_tests() -> void:
     await _test_kingdom_world_actions()
     await _test_tavern_scene()
     await _test_capital_selection_after_tavern()
+    await _test_capital_selection_after_immediate_tavern_at_empty_gate()
     await _test_unoccupied_capital_selection()
     await _test_treasure_scene()
     await _test_fragment_scene()
@@ -1744,6 +1745,13 @@ func _test_selected_hero_camera() -> void:
     instance._select_from_kingdom(current_id)
     check(board.selected and board.focus_tile == destination and not board.camera_is_adjusted and board._zoom == 1.0,
         "explicitly selecting the same hero from Kingdom recenters the camera")
+    board._adjust_camera(midpoint, midpoint + Vector2(18, 12), 1.4)
+    center = board._view_center
+    zoom = board._zoom
+    instance.troop_button.pressed.emit()
+    instance.troop_panel.find_child("TroopDone", true, false).pressed.emit()
+    check(board.selected and game.selected_army(1).tile == destination and board._view_center == center
+        and board._zoom == zoom, "closing Army management preserves the selected hero and adjusted camera")
     var other := destination + Vector2i.RIGHT
     check(game.add_scenario_army(1, Scenario.create_warlord_army(3, other, {"spearmen": 1})),
         "a second hero is available for explicit camera navigation")
@@ -5286,6 +5294,50 @@ func _test_capital_selection_after_tavern() -> void:
     instance.kingdom_overview.army_selected.emit(instance.state.army_id_at(1, home))
     check(instance.board.selected and instance.board.focus_tile == home and not instance.kingdom_overview.visible,
         "Kingdom navigation returns to the capital visitor")
+    DirAccess.remove_absolute(path)
+    instance.queue_free()
+    await process_frame
+
+func _test_capital_selection_after_immediate_tavern_at_empty_gate() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game: GameState = instance.state
+    _advance_to_day(game, 2)
+    var home: Vector2i = game.factions[1].capital.tile
+    instance._on_tile_pressed(home)
+    instance._step_direction(Vector2i.RIGHT)
+    check(game.visiting_army_id(home) == 0, "the immediate Tavern fixture leaves the capital gate empty")
+
+    instance.kingdom_button.pressed.emit()
+    instance.kingdom_overview.tabs.current_tab = 1
+    instance.kingdom_overview.tavern.pressed.emit()
+    var gold: int = game.factions[1].gold
+    instance.tavern_panel.recruit_button.pressed.emit()
+    var visitor_id: int = game.visiting_army_id(home)
+    check(game.factions[1].gold == gold - 500 and visitor_id != 0
+        and game.factions[1].armies[visitor_id].heroes.size() == 1,
+        "an immediate Tavern hire creates a new hero army at the empty capital gate")
+    instance.tavern_panel.done.pressed.emit()
+    instance.kingdom_overview.done.pressed.emit()
+    instance._on_tile_pressed(home)
+    check(instance.board.selected and game.army_id_at(1, home) == visitor_id
+        and game.selected_army(1).tile == home and game.managed_settlement(1).tile == home,
+        "the newly recruited capital visitor is selectable and manageable from the map")
+
+    var path: String = instance.campaign_path
+    check(CampaignSave.write(game, false, path) == OK, "the immediate Tavern visitor fixture saves")
+    instance._resume_campaign(false)
+    instance._on_tile_pressed(home)
+    check(instance.board.selected and instance.state.army_id_at(1, home) == visitor_id
+        and instance.state.managed_settlement(1).tile == home,
+        "the new capital visitor remains selectable after save and reload")
+    instance._clear_selection()
+    instance._open_kingdom()
+    instance.kingdom_overview.army_selected.emit(visitor_id)
+    check(instance.board.selected and instance.state.selected_army(1).tile == home
+        and instance.board.focus_tile == home and not instance.kingdom_overview.visible,
+        "Kingdom navigation selects the immediately recruited capital visitor after reload")
     DirAccess.remove_absolute(path)
     instance.queue_free()
     await process_frame
