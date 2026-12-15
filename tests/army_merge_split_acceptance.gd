@@ -80,6 +80,15 @@ static func run(check: Callable) -> void:
 	over_limit._next_hero_id = 6
 	check.call(over_limit.preview_merge(1, 1, over_limit_id).reason == "hero_limit",
 		"merge preview enforces the three-hero combined-army limit")
+	var relay := Game.new()
+	var relay_source: Dictionary = relay.selected_army(1)
+	relay_source.heroes.append(Heroes.create(3, "Warlord", "Warlord 3"))
+	relay._next_hero_id = 4
+	var relay_destination: Vector2i = relay_source.tile + Vector2i(1, 0)
+	var relay_budget: int = Movement.army_allowance(relay_source)
+	relay_source.movement_spent = Vector2i(relay_budget - 1, relay_budget)
+	check.call(relay.preview_split(1, 1, [3], {}, relay_destination).reason == "insufficient_movement",
+		"an adjacent split cannot relay a group with less than one normal step remaining")
 
 	game = Game.new()
 	source_id = game.army_roster(1, 1).front()
