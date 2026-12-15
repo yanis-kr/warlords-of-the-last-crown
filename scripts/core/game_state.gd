@@ -1104,8 +1104,8 @@ func accept_neutral_offer(acting_player: int, tile: Vector2i) -> bool:
     army.tile = tile
     factions[player].gold -= offer.price
     locations.erase(tile)
-    actions.observe_cities(self, acting_player)
     _arrival(tile)
+    actions.observe_cities(self, acting_player)
     _update_scouting(player)
     _evaluate_victory()
     return true
@@ -1593,8 +1593,8 @@ func merge(actor: int, source_id: int, destination_id: int, accepted: Dictionary
     armies.erase(source_id)
     _ensure_army_number(actor, destination)
     _selected_armies[actor] = destination_id
-    actions.observe_cities(self, actor)
     _arrival(destination.tile)
+    actions.observe_cities(self, actor)
     _update_scouting(actor)
     _evaluate_victory()
     return _management_success(actor, [source_id, destination_id], before_orders)
@@ -3000,6 +3000,7 @@ func claim_chest(acting_player: int, reward: ChestReward, hero_id: int = 0) -> b
         _:
             return false
     locations.erase(army.tile)
+    actions.observe_cities(self, acting_player)
     return true
 
 func _movement_plan(acting_player: int) -> MovementPlan:
@@ -3243,8 +3244,6 @@ func _take_step(tile: Vector2i, cost: int) -> void:
     var army := selected_army(player)
     _mark_meet_moved(player, _selected_armies[player])
     army.tile = tile
-    if settlement_at(tile).get("owner") == player:
-        actions.record_city_event(tile, "visitor")
     army.movement_spent = Movement.spend(army, cost)
     _arrival(tile)
     actions.observe_cities(self, player)

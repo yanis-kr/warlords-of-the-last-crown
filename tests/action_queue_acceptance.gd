@@ -65,6 +65,13 @@ static func _city_events(check: Callable) -> void:
         "new visitor generation reopens visitor recruitment")
     check.call(g.restore_snapshot(save) and g.actions.city_opportunities(g, 1, g.settlement_at(gate)).is_empty(),
         "restoring saved generations restores dismissals")
+    const CITY_PATH := "user://city-opportunities-test.save"
+    var write_result := Save.write(g, false, CITY_PATH)
+    var read_result := Save.read(CITY_PATH)
+    DirAccess.remove_absolute(CITY_PATH)
+    check.call(write_result == OK and read_result.error == OK
+        and read_result.state.actions.city_opportunities(read_result.state, 1,
+            read_result.state.settlement_at(gate)).is_empty(), "city dismissal survives binary save and reload")
     city = g.settlement_at(gate)
     var original_gold: int = g.factions[1].gold
     g.factions[1].gold = 0
@@ -73,6 +80,16 @@ static func _city_events(check: Callable) -> void:
     q.observe_cities(g, 1)
     check.call(q.city_opportunities(g, 1, city).has("garrison:spearmen"),
         "a legal action reappears after becoming unaffordable and affordable again")
+    var real := Game.new()
+    var real_city: Dictionary = real.factions[1].capital
+    real.factions[1].gold = 10
+    real.actions.dismiss_city(real, 1, real_city)
+    var bought := real.recruit_troops(1, real_city.tile, "spearmen", 1, false)
+    var army_tile: Vector2i = real.selected_army(1).tile
+    real.locations[army_tile] = {"guarded": false, "chest": {"gold": 100, "experience": 10}}
+    var claimed := real.claim_chest(1, Game.ChestReward.GOLD)
+    check.call(bought and claimed and real.actions.city_opportunities(real, 1, real_city).has("garrison:spearmen"),
+        "a chest restores an action made unaffordable by actual recruitment")
 
 static func _blocking(check: Callable) -> void:
     var g := Game.new()
