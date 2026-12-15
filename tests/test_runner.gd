@@ -4895,8 +4895,9 @@ func _test_kingdom_overview() -> void:
         and game.army_id_at(1, other_tile) == other_army_id
         and game.selected_army(1).tile == other_tile,
         "Manage opens shared Army Management for the selected roster entry")
-    check(instance.troop_panel.hero_tabs.get_child_count() == 2
-        and instance.troop_panel.summary.text.contains("Archers · Army 3"),
+    var shared_troop_entries := instance.troop_panel.summary.text.split("\n").filter(
+        func(line: String) -> bool: return line.begins_with("Archers · Army"))
+    check(instance.troop_panel.hero_tabs.get_child_count() == 2 and shared_troop_entries.size() == 1,
         "combined armies show one shared roster and individual hero tabs")
     var scout_tab: Button = instance.troop_panel.hero_tabs.get_child(1)
     scout_tab.pressed.emit()
