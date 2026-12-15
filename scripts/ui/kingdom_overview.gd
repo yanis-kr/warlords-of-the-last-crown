@@ -285,6 +285,7 @@ func _show_settlements(settlements: Array, selected_tile: Vector2i) -> void:
         ])
         if not row.visitors.is_empty():
             lines.append("Visiting · " + ", ".join(row.visitors))
+        lines.append_array(_opportunity_lines(settlement))
         for notice: String in state.settlement_notices(settlement):
             lines.append(notice)
         if recruiting:
@@ -305,6 +306,30 @@ func _show_settlements(settlements: Array, selected_tile: Vector2i) -> void:
         if not stock_summary.is_empty():
             lines.append("Total available · %s" % ", ".join(stock_summary))
     details.text = "\n".join(lines)
+
+func _opportunity_lines(settlement: Dictionary) -> PackedStringArray:
+    var result := PackedStringArray()
+    var opportunity: Dictionary = state.actions.city_opportunity_state(state, state.player, settlement)
+    if not opportunity.get("available", false):
+        return result
+    var categories := PackedStringArray()
+    for key: String in opportunity.actionable:
+        var label := ""
+        if key.begins_with("garrison:") or key.begins_with("visitor:"):
+            label = tr("Recruitment")
+        elif key.begins_with("build:"):
+            label = tr("Construction")
+        elif key == "tavern":
+            label = tr("Tavern")
+        if not label.is_empty() and not categories.has(label):
+            categories.append(label)
+    if not categories.is_empty():
+        result.append(tr("Action available · %s") % ", ".join(categories))
+    if opportunity.empty_garrison:
+        result.append(tr("Advisory · Empty garrison"))
+    if opportunity.visitor != 0:
+        result.append(tr("Advisory · Visiting army"))
+    return result
 
 func _settlement_row(settlement: Dictionary) -> Dictionary:
     var visitors := PackedStringArray()

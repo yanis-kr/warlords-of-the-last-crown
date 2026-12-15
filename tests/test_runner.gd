@@ -5326,6 +5326,18 @@ func _test_kingdom_overview() -> void:
     var game = instance.state
     instance.kingdom_button.pressed.emit()
     var overview = instance.kingdom_overview
+    var opportunity_game := GameState.new()
+    var opportunity_city: Dictionary = opportunity_game.factions[1].capital
+    opportunity_city.garrison.clear()
+    overview.state = opportunity_game
+    var before_dismissal: PackedStringArray = overview._opportunity_lines(opportunity_city)
+    opportunity_game.actions.dismiss_city(opportunity_game, 1, opportunity_city)
+    var after_dismissal: PackedStringArray = overview._opportunity_lines(opportunity_city)
+    check(" ".join(before_dismissal).contains("Action available")
+        and not " ".join(after_dismissal).contains("Action available")
+        and " ".join(after_dismissal).contains("Advisory · Empty garrison"),
+        "Settlement overview distinguishes authoritative actionable and advisory opportunities after dismissal")
+    overview.state = game
     check(overview.visible and not instance.board.is_visible_in_tree()
         and not instance.game_title.visible and not instance.game_version.visible
         and overview.details.text.contains("Human Capital") and not overview.details.text.contains("Orc Capital")
