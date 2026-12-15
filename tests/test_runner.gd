@@ -352,13 +352,16 @@ func _test_army_meeting_preview_fixture() -> void:
         and panel.artifact_rows.find_children("*", "Button", true, false).back().disabled,
         "artifact preview separates valid exchange from the exact leadership error")
     var approach_fixture: Dictionary = fixture.duplicate(true)
-    approach_fixture.meeting = {"can_meet": false, "approach_available": true, "destination": Vector2i(8, 6), "summary": "Route to the known gate", "reasons": []}
+    approach_fixture.meeting = {"can_meet": false, "approach_available": true, "destination": Vector2i(8, 6),
+        "approaches": [{"tile": Vector2i(8, 6), "cost": 6}, {"tile": Vector2i(8, 7), "cost": 10}],
+        "summary": "Route to the known gate", "reasons": []}
     panel.update_preview(approach_fixture)
     var approaches: Array = []
     panel.approach_requested.connect(func(actor_id: int, target_id: int, destination: Vector2i) -> void: approaches.assign([actor_id, target_id, destination]))
     panel.meeting_button.pressed.emit()
-    check(panel.meeting_button.text == "Approach" and approaches == [41, 82, Vector2i(8, 6)],
-        "distant meeting routes through the fixture-provided known destination")
+    check(panel.meeting_button.text == "Approach" and approaches == [41, 82, Vector2i(8, 6)]
+        and panel.approach_picker.visible and panel.approach_picker.get_item_text(0).contains("1.5 MP"),
+        "distant meeting shows costs in movement points and routes through the selected known destination")
     check(fixture.active_side == "actor" and fixture.meeting.can_meet
         and fixture.exchange.transfers[0].quantity == 3, "meeting preview requests leave their deterministic fixture unchanged")
     var prior_size := root.size

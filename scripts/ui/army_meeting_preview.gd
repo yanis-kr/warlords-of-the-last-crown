@@ -11,6 +11,7 @@ signal artifact_exchange_requested(actor_id: int, target_id: int, artifact_id: S
 signal canceled
 
 const ResponsiveShell = preload("res://scripts/ui/responsive_shell.gd")
+const Movement = preload("res://scripts/core/movement.gd")
 
 var shell: ResponsiveShell
 var side_buttons: HBoxContainer
@@ -112,7 +113,7 @@ func _render() -> void:
 	var approaches: Array = meeting.get("approaches", [])
 	for approach: Dictionary in approaches:
 		var tile: Vector2i = approach.get("tile", Vector2i.ZERO)
-		var cost: float = float(approach.get("cost", 0)) / 2.0
+		var cost: float = float(approach.get("cost", 0)) / Movement.UNITS_PER_POINT
 		approach_picker.add_item(tr("Contact at (%d, %d) · %.1f MP") % [tile.x, tile.y, cost])
 		approach_picker.set_item_metadata(approach_picker.item_count - 1, tile)
 	var selected_tile: Vector2i = meeting.get("destination", Vector2i.ZERO)
