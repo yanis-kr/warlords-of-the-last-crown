@@ -180,7 +180,56 @@ func _run_tests() -> void:
     await _test_distant_neutral_offer_scene()
     await _test_neutral_offer_layout()
     await _test_tutorial_neutral_offer_scene()
+    await _test_recruit_all_preview()
     quit(1 if failures else 0)
+
+func _test_recruit_all_preview() -> void:
+    var Preview = preload("res://scripts/ui/recruit_all_preview.gd")
+    var panel = Preview.new()
+    root.add_child(panel)
+    await process_frame
+    var fixture := {
+        "valid": true,
+        "gold": 100,
+        "destination": {"kind": "army", "id": 42, "label": "Northern Army", "used": 4, "capacity": 10},
+        "entries": [
+            {"troop": "human_knight", "label": "Knights", "available": 3, "quantity": 1, "unit_cost": 20, "capacity_per_troop": 2},
+            {"troop": "human_mage", "label": "Mages", "available": 2, "quantity": 0, "unit_cost": 15, "capacity_per_troop": 1, "exclusion": "Unavailable at this settlement."},
+        ],
+    }
+    panel.open_preview(fixture)
+    check(panel.destination_label.text.contains("Northern Army"), "Recruit All preview names its explicit destination")
+    check(panel.capacity_label.text.contains("4 / 10"), "Recruit All preview shows used and total destination capacity")
+    check(panel.total_label.text.contains("Recruit 1") and panel.total_label.text.contains("Cost 20 gold"),
+        "Recruit All preview totals the fixture quantities and cost")
+    check(not panel.quantity_inputs[1].editable, "Recruit All preview disables excluded troop entries")
+    panel.quantity_inputs[0].value = 3
+    check(not panel.confirm_button.disabled and panel.total_label.text.contains("Cost 60 gold"),
+        "Recruit All preview recalculates an affordable quantity")
+    panel.preview.destination.capacity = 9
+    panel.quantity_inputs[0].value = 3
+    panel._refresh_totals()
+    check(panel.confirm_button.disabled and panel.feedback.text.to_lower().contains("capacity"),
+        "Recruit All preview blocks quantities beyond destination capacity")
+    panel.quantity_inputs[0].value = 3
+    panel.preview.gold = 80
+    panel.preview.destination.capacity = 20
+    panel.quantity_inputs[1].editable = true
+    panel.quantity_inputs[1].value = 2
+    check(panel.confirm_button.disabled and panel.feedback.text.to_lower().contains("gold"),
+        "Recruit All preview blocks quantities beyond available gold")
+    var emitted: Array = []
+    panel.confirm_requested.connect(func(kind: String, id: int, quantities: Dictionary) -> void:
+        emitted.assign([kind, id, quantities])
+    )
+    panel.quantity_inputs[1].value = 0
+    panel.confirm_button.emit_signal("pressed")
+    check(emitted.size() == 3 and emitted[0] == "army" and emitted[1] == 42
+        and emitted[2] == {"human_knight": 3},
+        "Recruit All confirmation emits explicit destination and selected quantities")
+    check(fixture.entries[0].quantity == 1, "Recruit All editing leaves the supplied preview fixture unchanged")
+    panel.queue_free()
+    await process_frame
 
 func _check_opening(game) -> void:
     check(game.map_size == Vector2i(24, 24), "Extra Small is 24 × 24")
