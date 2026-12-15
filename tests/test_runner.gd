@@ -1011,8 +1011,9 @@ func _test_artifact_equipment_scene() -> void:
     check(panel.equip_button.text == "Equip" and panel.items.get_item_text(0).contains("Backpack"),
         "unequipping refreshes the item location")
     panel.transfer_button.pressed.emit()
-    check(panel.hero_picker.get_selected_id() == 3 and companion.equipment.helmet == GameState.Artifacts.HELM,
-        "transferring updates the selected hero and their equipment in the game scene")
+    var updated_companion: Dictionary = instance.state._owned_hero_location(1, 3).hero
+    check(panel.hero_picker.get_selected_id() == 3 and updated_companion.backpack.has(GameState.Artifacts.HELM),
+        "transferring updates the selected hero and their backpack in the game scene")
     panel.finished.emit()
     check(instance.troop_panel.visible and not panel.visible, "leaving artifacts returns to army management")
     instance._close_troops()

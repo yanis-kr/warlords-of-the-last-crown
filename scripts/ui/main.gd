@@ -555,6 +555,7 @@ func _ready() -> void:
     artifact_panel = ArtifactPanel.new()
     artifact_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
     artifact_panel.finished.connect(_close_artifacts)
+    artifact_panel.manage_troops_requested.connect(_manage_troops_from_artifacts)
     layout.add_child(artifact_panel)
     artifact_panel.hide()
     var version = Label.new()
@@ -884,7 +885,11 @@ func _close_artifacts() -> void:
         troop_panel.open(state)
     else:
         board_and_controls.show()
-        _refresh()
+    _refresh()
+
+func _manage_troops_from_artifacts() -> void:
+    artifact_panel.hide()
+    troop_panel.open(state)
 
 func _open_tavern() -> void:
     var capital: Dictionary = state.managed_settlement(state.player)
