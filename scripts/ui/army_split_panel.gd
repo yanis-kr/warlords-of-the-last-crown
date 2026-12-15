@@ -1,9 +1,10 @@
 extends CenterContainer
 
-signal plotted(hero_id: int, troops: Dictionary)
+signal plotted_multi(hero_ids: Array, troops: Dictionary)
 signal canceled
 
 var hero_option: OptionButton
+var second_hero_option: OptionButton
 var troop_rows: GridContainer
 var quantities: Dictionary
 
@@ -15,8 +16,12 @@ func _ready() -> void:
     hero_option = OptionButton.new()
     hero_option.custom_minimum_size.y = 44
     box.add_child(hero_option)
+    second_hero_option = OptionButton.new()
+    second_hero_option.custom_minimum_size.y = 44
+    second_hero_option.tooltip_text = "Optional second departing hero"
+    box.add_child(second_hero_option)
     var troop_label := Label.new()
-    troop_label.text = "Troops to take with this hero"
+    troop_label.text = "Troops departing with the selected heroes"
     box.add_child(troop_label)
     var scroll := ScrollContainer.new()
     scroll.custom_minimum_size.y = 130
@@ -33,8 +38,11 @@ func _ready() -> void:
 
 func open(army: Dictionary) -> void:
     hero_option.clear()
+    second_hero_option.clear()
+    second_hero_option.add_item("No second hero", 0)
     for hero: Dictionary in army.heroes:
         hero_option.add_item("%s · Hero %d" % [hero.class, hero.id], hero.id)
+        second_hero_option.add_item("%s · Hero %d" % [hero.class, hero.id], hero.id)
     for child in troop_rows.get_children():
         troop_rows.remove_child(child)
         child.queue_free()
@@ -67,4 +75,8 @@ func _plot() -> void:
         var amount: int = int(quantities[troop].value)
         if amount > 0:
             troops[troop] = amount
-    plotted.emit(hero_option.get_selected_id(), troops)
+    var hero_ids: Array = [hero_option.get_selected_id()]
+    if second_hero_option.get_selected_id() > 0 \
+            and second_hero_option.get_selected_id() != hero_option.get_selected_id():
+        hero_ids.append(second_hero_option.get_selected_id())
+    plotted_multi.emit(hero_ids, troops)

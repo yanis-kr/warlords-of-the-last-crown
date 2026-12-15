@@ -54,6 +54,8 @@ func open(game_state, preferred_hero_id := 0, preferred_artifact_id := "") -> vo
         if hero.id == preferred_hero_id or (preferred_hero_id == 0
                 and (not hero.equipment.is_empty() or not hero.backpack.is_empty())):
             hero_picker.select(hero_picker.item_count - 1)
+    if hero_picker.selected < 0 and hero_picker.item_count > 0:
+        hero_picker.select(0)
     _refresh_inventory()
     if not preferred_artifact_id.is_empty():
         for index in items.item_count:

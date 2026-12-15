@@ -183,9 +183,32 @@ func _run_tests() -> void:
     await _test_distant_neutral_offer_scene()
     await _test_neutral_offer_layout()
     await _test_tutorial_neutral_offer_scene()
+    await _test_army_split_panel_multi_hero()
     await _test_army_split_preview_fixture()
     await _test_army_meeting_preview_fixture()
     quit(1 if failures else 0)
+
+func _test_army_split_panel_multi_hero() -> void:
+    var SplitPanel = preload("res://scripts/ui/army_split_panel.gd")
+    var panel = SplitPanel.new()
+    root.add_child(panel)
+    await process_frame
+    panel.open({"heroes": [
+        {"id": 1, "class": "Warlord"},
+        {"id": 2, "class": "Warden"},
+        {"id": 3, "class": "Ranger"},
+    ], "troops": {"spearmen": 8}})
+    panel.hero_option.select(1)
+    panel.second_hero_option.select(3)
+    panel.quantities.spearmen.value = 4
+    var plotted: Array = []
+    panel.plotted_multi.connect(func(hero_ids: Array, troops: Dictionary) -> void:
+        plotted.assign([hero_ids, troops]))
+    panel._plot()
+    check(plotted.size() == 2 and plotted[0] == [2, 3] and plotted[1] == {"spearmen": 4},
+        "Army Management can explicitly split two selected heroes with their troop allocation")
+    panel.queue_free()
+    await process_frame
 
 func _test_army_split_preview_fixture() -> void:
     var Preview = preload("res://scripts/ui/army_split_preview.gd")

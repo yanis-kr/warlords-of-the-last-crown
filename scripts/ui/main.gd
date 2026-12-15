@@ -4,6 +4,7 @@ const Tutorial = preload("res://scripts/ui/tutorial.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
 const ComputerOpponent = preload("res://scripts/core/computer_opponent.gd")
 const Movement = preload("res://scripts/core/movement.gd")
+const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const Outcome = GameState.Battle.Outcome
 const TerrainBoard = preload("res://scripts/ui/terrain_board.gd")
 const TroopPanel = preload("res://scripts/ui/troop_panel.gd")
@@ -160,7 +161,7 @@ var artifact_return_hero_id := 0
 var artifact_return_id := ""
 var formation := Formation.NONE
 var formation_cancel: Button
-var split_hero_id: int
+var split_hero_ids: Array = []
 var split_troops: Dictionary
 var encounter_ids: Array[Vector2i] = []
 var encounter_step := TerrainBoard.NO_FOCUS
@@ -508,7 +509,7 @@ func _ready() -> void:
     troop_panel.hide()
     split_panel = ArmySplitPanel.new()
     split_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    split_panel.plotted.connect(_plot_split)
+    split_panel.plotted_multi.connect(_plot_split)
     split_panel.canceled.connect(_cancel_split_setup)
     layout.add_child(split_panel)
     split_panel.hide()
@@ -1079,8 +1080,8 @@ func _cancel_split_setup() -> void:
     split_panel.hide()
     troop_panel.open(state)
 
-func _plot_split(hero_id: int, troops: Dictionary) -> void:
-    split_hero_id = hero_id
+func _plot_split(hero_ids: Array, troops: Dictionary) -> void:
+    split_hero_ids = hero_ids.duplicate()
     split_troops = troops
     formation = Formation.SPLIT
     board.selected = true
@@ -1089,6 +1090,7 @@ func _plot_split(hero_id: int, troops: Dictionary) -> void:
 
 func _cancel_formation() -> void:
     formation = Formation.NONE
+    split_hero_ids.clear()
     split_troops.clear()
     _refresh()
 
@@ -1097,6 +1099,7 @@ func _finish_formation(tile: Vector2i) -> void:
         var status: Dictionary = state.actions.status(state, state.player, "")
         if not status.blocked.is_empty():
             formation = Formation.NONE
+            split_hero_ids.clear()
             split_troops.clear()
             if status.required is int:
                 _focus_queue_requirement()
@@ -1104,11 +1107,20 @@ func _finish_formation(tile: Vector2i) -> void:
                 _refresh(tr("Resolve the pending decision before reorganizing."))
             return
     var merged := formation == Formation.MERGE
-    var succeeded: bool
+    var result: Dictionary
     if merged:
-        succeeded = state.merge_with_army(state.player, state.army_id_at(state.player, tile))
+        var source: Dictionary = state.selected_army(state.player)
+        var source_id: int = state.army_id_at(state.player, source.tile)
+        var target_id: int = state.army_id_at(state.player, tile)
+        var preview: Dictionary = state.preview_merge(state.player, source_id, target_id)
+        result = state.merge(state.player, source_id, target_id, preview)
     else:
-        succeeded = state.split_army(state.player, split_hero_id, split_troops, tile)
+        var source: Dictionary = state.selected_army(state.player)
+        var source_id: int = state.army_id_at(state.player, source.tile)
+        var batches: Dictionary = TroopRoster.select_counts(state.army_origins(source), split_troops)
+        var preview: Dictionary = state.preview_split(state.player, source_id, split_hero_ids, batches, tile)
+        result = state.split(state.player, source_id, split_hero_ids, batches, tile, preview)
+    var succeeded := bool(result.get("success", false))
     if succeeded:
         # A merge replaces the selected army ID while retaining its heroes.
         # Keep the existing camera attached to the resulting army.
@@ -1117,10 +1129,25 @@ func _finish_formation(tile: Vector2i) -> void:
         if merged and not tutorial:
             state.actions.select(state, state.player, state.army_id_at(state.player, tile), "")
         formation = Formation.NONE
+        split_hero_ids.clear()
         split_troops.clear()
         _after_movement("Armies merged." if merged else "Army split.")
     else:
-        _refresh("Cannot merge here." if merged else "Cannot split here.")
+        _refresh(_formation_failure(merged, str(result.get("reason", "unavailable"))))
+
+func _formation_failure(merged: bool, reason: String) -> String:
+    var action := "merge" if merged else "split"
+    var explanations := {
+        "not_adjacent": "the armies are not at a legal meeting tile",
+        "hero_limit": "the result would exceed three heroes",
+        "insufficient_movement": "the final step costs more movement than remains",
+        "capacity": "the resulting troops exceed leadership capacity",
+        "terrain": "the resulting army cannot occupy that tile",
+        "hero_selection": "choose one or two heroes and leave at least one behind",
+        "state_changed": "the army changed; review the action and try again",
+        "mandatory_decision": "resolve the pending decision before reorganizing",
+    }
+    return "Cannot %s: %s." % [action, explanations.get(reason, "the action is unavailable")]
 
 func _build_commit() -> String:
     if FileAccess.file_exists("res://build_commit.txt"):
@@ -2109,6 +2136,7 @@ func _clear_selection() -> void:
     board.selected = false
     board.reachable = {}
     formation = Formation.NONE
+    split_hero_ids.clear()
     split_troops.clear()
 
 func _clear_encounter_preview() -> void:
