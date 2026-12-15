@@ -24,6 +24,7 @@ var confirm_button: Button
 var allocation_inputs: Dictionary = {}
 var hero_inputs: Dictionary = {}
 var fixture: Dictionary = {}
+var draft_allocations: Dictionary = {}
 
 func _ready() -> void:
 	shell = ResponsiveShell.new()
@@ -109,7 +110,8 @@ func _render() -> void:
 		if int(destination_option.get_item_metadata(index)) == selected_destination:
 			destination_option.select(index)
 	_build_heroes(source.get("heroes", []))
-	_build_allocations(source.get("troops", []), fixture.get("preview", {}).get("allocations", {}))
+	draft_allocations = fixture.get("preview", {}).get("allocations", {}).duplicate(true)
+	_build_allocations(source.get("troops", []), draft_allocations)
 	_refresh_side_labels()
 	var result: Dictionary = fixture.get("preview", {})
 	var errors: Array = result.get("reasons", [])
@@ -145,17 +147,19 @@ func _build_allocations(troops: Array, allocations: Dictionary) -> void:
 		allocation_rows.add_child(heading)
 		var origins: Dictionary = troop.get("origins", {})
 		var split_origins: Dictionary = allocations.get(type_id, {})
+		var active_side: String = str(fixture.get("active_side", "left"))
 		for origin: String in origins:
 			var quantity_row := HBoxContainer.new()
 			allocation_rows.add_child(quantity_row)
 			var label := Label.new()
-			label.text = tr("%s · %d available") % [origin, int(origins[origin])]
+			label.text = tr("%s · %s") % [origin, tr("Stays") if active_side == "left" else tr("Departs")]
 			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			quantity_row.add_child(label)
 			var amount := SpinBox.new()
 			amount.min_value = 0
 			amount.max_value = int(origins[origin])
-			amount.value = clampi(int(split_origins.get(origin, 0)), 0, int(amount.max_value))
+			var departing := clampi(int(split_origins.get(origin, 0)), 0, int(amount.max_value))
+			amount.value = int(amount.max_value) - departing if active_side == "left" else departing
 			amount.custom_minimum_size.x = 104
 			amount.value_changed.connect(_allocation_changed)
 			quantity_row.add_child(amount)
@@ -228,7 +232,10 @@ func _selected_allocations() -> Dictionary:
 		var parts := key.split("|", false, 1)
 		if not allocations.has(parts[0]):
 			allocations[parts[0]] = {}
-		allocations[parts[0]][parts[1]] = int(allocation_inputs[key].value)
+		var amount := int(allocation_inputs[key].value)
+		if str(fixture.get("active_side", "left")) == "left":
+			amount = int(allocation_inputs[key].max_value) - amount
+		allocations[parts[0]][parts[1]] = amount
 	return allocations
 
 func _selected_destination() -> int:
@@ -243,11 +250,15 @@ func _confirm() -> void:
 		_selected_heroes(), _selected_allocations(), _selected_destination())
 
 func _show_left() -> void:
+	draft_allocations = _selected_allocations()
 	fixture.active_side = "left"
+	_build_allocations(fixture.get("source", {}).get("troops", []), draft_allocations)
 	_refresh_side_labels()
 
 func _show_right() -> void:
+	draft_allocations = _selected_allocations()
 	fixture.active_side = "right"
+	_build_allocations(fixture.get("source", {}).get("troops", []), draft_allocations)
 	_refresh_side_labels()
 
 func _clear_children(parent: Node) -> void:

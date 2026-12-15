@@ -211,15 +211,19 @@ func _test_army_split_preview_fixture() -> void:
         "split preview shows the explicit source and selected destination")
     check(panel.other_summary.text.contains("Departing") and panel.side_summary.text.contains("Staying"),
         "split preview keeps both side summaries visible")
-    check(panel.allocation_inputs["spearmen|Human"].value == 2
+    check(panel.allocation_inputs["spearmen|Human"].value == 4
         and panel.allocation_inputs["spearmen|Neutral"].value == 1,
-        "split preview renders engine supplied origin-aware allocations")
+        "left-side split preview renders engine allocations as retained origin quantities")
     check(panel.confirm_button.disabled == false and not panel.hero_inputs[34].button_pressed
         and panel.hero_inputs[34].disabled, "split preview enables only the supplied legal hero choices")
     var preview_request: Array = []
     panel.preview_requested.connect(func(source_id: int, heroes: Array, allocations: Dictionary, destination_id: int) -> void:
         preview_request.assign([source_id, heroes, allocations, destination_id])
     )
+    panel._show_right()
+    check(panel.allocation_inputs["spearmen|Human"].value == 2,
+        "switching to the departing side shows its engine supplied origin quantity")
+    panel._show_left()
     panel.allocation_inputs["spearmen|Human"].value = 3
     check(panel.confirm_button.disabled and preview_request.size() == 4
         and preview_request[0] == 101 and preview_request[1] == [23]
