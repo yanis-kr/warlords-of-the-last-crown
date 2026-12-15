@@ -6,7 +6,8 @@ const PATH := "user://campaign.save"
 const MAGIC := 0x574c5443
 const FOOTPRINT_VERSION := 7
 const TARGETED_ATTACK_VERSION := 8
-const VERSION := TARGETED_ATTACK_VERSION
+const ARMY_IDENTITY_VERSION := 9
+const VERSION := ARMY_IDENTITY_VERSION
 const FIRST_VERSION := 1
 const HAMLET_VERSION := 2
 const SCENARIO_VERSION := 3
@@ -18,6 +19,9 @@ const MAX_BYTES := 2 * 1024 * 1024
 
 static func write(state: GameState, awaiting_handoff: bool, path := PATH) -> Error:
     var campaign := state.snapshot()
+    var validated := GameState.new()
+    if not validated.restore_snapshot(campaign, false):
+        return ERR_INVALID_DATA
     var cells := GameState.Footprints.build(campaign, state.scenario_id, state.map_size)
     if cells.is_empty() or not GameState.Footprints.valid_positions(campaign, cells) \
             or not GameState.Footprints.connected(campaign.terrain, cells):
@@ -85,7 +89,7 @@ static func read(path := PATH) -> Dictionary:
     elif not data.campaign.has("targeted_attacks"):
         return {"error": ERR_FILE_CORRUPT}
     var restored := GameState.new()
-    if not restored.restore_snapshot(data.campaign):
+    if not restored.restore_snapshot(data.campaign, version < ARMY_IDENTITY_VERSION):
         if version < FOOTPRINT_VERSION:
             return {"error": ERR_UNAVAILABLE}
         return {"error": ERR_FILE_CORRUPT}

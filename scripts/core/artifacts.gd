@@ -50,11 +50,31 @@ static func receive(hero: Dictionary, artifact_id: String) -> void:
     var current: String = equipped.get(item.slot, "")
     if current.is_empty():
         equipped[item.slot] = artifact_id
-    elif item.ultimate and not ITEMS[current].ultimate:
+    elif _strictly_better(item.bonuses, ITEMS[current].bonuses):
         hero.backpack.append(current)
         equipped[item.slot] = artifact_id
     else:
         hero.backpack.append(artifact_id)
+
+# An automatic replacement is allowed only when every effect is at least as
+# beneficial and some effect is strictly better; rarity is not a comparison.
+static func _strictly_better(candidate: Dictionary, current: Dictionary) -> bool:
+    var attributes := current.keys()
+    for attribute in candidate:
+        if attribute not in attributes:
+            attributes.append(attribute)
+    var improved := false
+    for attribute in attributes:
+        var next: Variant = candidate.get(attribute, 0)
+        var previous: Variant = current.get(attribute, 0)
+        if typeof(next) not in [TYPE_INT, TYPE_FLOAT] or typeof(previous) not in [TYPE_INT, TYPE_FLOAT]:
+            if next != previous:
+                return false
+        elif next < previous:
+            return false
+        elif next > previous:
+            improved = true
+    return improved
 
 static func equip(hero: Dictionary, artifact_id: String) -> bool:
     var index: int = hero.backpack.find(artifact_id)
