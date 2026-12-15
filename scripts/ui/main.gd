@@ -802,9 +802,9 @@ func _open_troops() -> void:
         else:
             troop_panel.open(state)
 
-func _close_troops() -> void:
+func _close_troops(restore_artifacts := true) -> void:
     troop_panel.hide()
-    if return_to_artifacts_after_troops:
+    if restore_artifacts and return_to_artifacts_after_troops:
         return_to_artifacts_after_troops = false
         artifact_panel.open(state, artifact_return_hero_id, artifact_return_id)
         artifact_return_hero_id = 0
@@ -1065,7 +1065,7 @@ func _show_full_map() -> void:
 func _begin_merge() -> void:
     formation = Formation.MERGE
     board.selected = true
-    _close_troops()
+    _close_troops(false)
 
 func _begin_split() -> void:
     troop_panel.hide()
@@ -1081,7 +1081,7 @@ func _plot_split(hero_id: int, troops: Dictionary) -> void:
     formation = Formation.SPLIT
     board.selected = true
     split_panel.hide()
-    _close_troops()
+    _close_troops(false)
 
 func _cancel_formation() -> void:
     formation = Formation.NONE
