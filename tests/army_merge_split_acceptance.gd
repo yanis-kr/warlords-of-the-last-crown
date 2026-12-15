@@ -4,6 +4,7 @@ const Game = preload("res://scripts/core/game_state.gd")
 const Heroes = preload("res://scripts/core/heroes.gd")
 const Roster = preload("res://scripts/core/troop_roster.gd")
 const Movement = preload("res://scripts/core/movement.gd")
+const CampaignSave = preload("res://scripts/core/campaign_save.gd")
 
 static func run(check: Callable) -> void:
 	var game := Game.new()
@@ -35,6 +36,11 @@ static func run(check: Callable) -> void:
 	invalid_merge.add_scenario_army(1, invalid_target)
 	check.call(invalid_merge.preview_merge(1, 1, invalid_merge.army_id_at(1, invalid_target.tile)).reason
 		== "invalid_quantity", "merge preview rejects the invalid leadership-use sentinel")
+	invalid_source.troops = {"spearmen": 8}
+	invalid_source.troop_origins = Roster.from_counts(invalid_source.troops, "Human")
+	invalid_source.movement_spent = Vector2i(1, 1)
+	check.call(invalid_merge.preview_merge(1, 1, invalid_merge.army_id_at(1, invalid_target.tile)).reason
+		== "insufficient_movement", "merge preview rejects an unaffordable normal final step")
 	var invalid_split := Game.new()
 	var invalid_split_source: Dictionary = invalid_split.selected_army(1)
 	invalid_split_source.heroes.append(Heroes.create(3, "Warlord", "Warlord 3"))
@@ -43,6 +49,17 @@ static func run(check: Callable) -> void:
 	invalid_split._next_hero_id = 4
 	check.call(invalid_split.preview_split(1, 1, [3], {}, invalid_split_source.tile + Vector2i(1, 0)).reason
 		== "invalid_quantity", "split preview rejects invalid leadership use in either resulting group")
+	var over_limit := Game.new()
+	var over_limit_source: Dictionary = over_limit.selected_army(1)
+	over_limit_source.heroes.append(Heroes.create(3, "Warlord", "Warlord 3"))
+	var over_limit_target := Game.Scenario.create_warlord_army(4,
+		over_limit_source.tile + Vector2i(1, 0), {})
+	over_limit.add_scenario_army(1, over_limit_target)
+	var over_limit_id: int = over_limit.army_id_at(1, over_limit_target.tile)
+	over_limit.factions[1].armies[over_limit_id].heroes.append(Heroes.create(5, "Warlord", "Warlord 5"))
+	over_limit._next_hero_id = 6
+	check.call(over_limit.preview_merge(1, 1, over_limit_id).reason == "hero_limit",
+		"merge preview enforces the three-hero combined-army limit")
 
 	game = Game.new()
 	source_id = game.army_roster(1, 1).front()
@@ -63,7 +80,17 @@ static func run(check: Callable) -> void:
 	check.call(filled_left.available and filled_left.departing_troops.is_empty()
 		and filled_left.retained_troops.spearmen == 12,
 		"Fill Left moves the maximum legal troop quantity while keeping both groups legal")
+	var filled_right := game.fill_split_side(1, source_id, [3, 4], batches, target_tile, true)
+	check.call(filled_right.available and filled_right.departing_troops.spearmen == 12
+		and filled_right.retained_troops.is_empty(),
+		"Fill Right moves the maximum legal troop quantity while keeping both groups legal")
 	var preview := game.preview_split(1, source_id, [3, 4], batches, target_tile)
+	check.call(game.preview_split(1, source_id, [3, 3], batches, target_tile).reason == "hero_selection"
+		and game.preview_split(1, source_id, [99], batches, target_tile).reason == "hero_selection"
+		and game.preview_split(1, source_id, [1, 3, 4], batches, target_tile).reason == "hero_selection",
+		"split rejects duplicate, unknown and all-departing hero selections")
+	check.call(game.preview_split(1, source_id, [3], {}, source.tile).reason == "terrain",
+		"split rejects a destination that is not a legal adjacent tile")
 	check.call(preview.available and preview.departing_hero_ids == [3, 4]
 		and preview.retained_hero_ids == [1] and preview.departing_combined_number == 2
 		and preview.retained_combined_number == 0,
@@ -103,6 +130,15 @@ static func run(check: Callable) -> void:
 		and restored.factions[1].armies[result.new_army_id].combined_number == 2
 		and restored.factions[1].armies[result.new_army_id].troop_origins.spearmen.Human == 6,
 		"split identity and origin cohorts survive save snapshot restoration")
+	var save_path := "user://agent1-1-split-roundtrip.save"
+	check.call(CampaignSave.write(game, false, save_path) == OK,
+		"split campaign writes through the versioned save format")
+	var disk_save: Dictionary = CampaignSave.read(save_path)
+	check.call(disk_save.error == OK
+		and disk_save.state.factions[1].armies[result.new_army_id].combined_number == 2
+		and disk_save.state.factions[1].armies[result.new_army_id].troop_origins.spearmen.Human == 6,
+		"split army identity and origins survive binary save and reload")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 
 	var flight_game := Game.new()
 	var flight_id: int = flight_game.army_roster(1, 1).front()
@@ -119,3 +155,31 @@ static func run(check: Callable) -> void:
 		"auto-balance retains a flight-legal composition when an equal-capacity ground allocation is illegal")
 	check.call(flight_game.preview_split(1, flight_id, [3], {"spearmen": {"Human": 12}}, water_tile).reason
 		== "terrain", "split rejects a ground-only departing group on water")
+
+	var successive := Game.new()
+	var successive_id: int = successive.army_roster(1, 1).front()
+	var successive_source: Dictionary = successive.factions[1].armies[successive_id]
+	successive_source.heroes.append(Heroes.create(3, "Warlord", "Warlord 3"))
+	successive_source.heroes.append(Heroes.create(4, "Warlord", "Warlord 4"))
+	successive_source.combined_number = 2
+	successive._next_hero_id = 5
+	var split_tiles: Array[Vector2i] = []
+	for direction: Vector2i in Movement.DIRECTIONS:
+		var candidate: Vector2i = successive_source.tile + direction
+		if successive._is_free_army_tile(1, candidate, {}) and Movement.army_step_cost(successive.terrain,
+			successive_source.tile, candidate, {"heroes": [successive_source.heroes[1]], "troops": {}},
+			successive._wall_access) > 0:
+			split_tiles.append(candidate)
+			if split_tiles.size() == 2:
+				break
+	var first_preview := successive.preview_split(1, successive_id, [3], {}, split_tiles[0])
+	var first_split := successive.split(1, successive_id, [3], {}, split_tiles[0], first_preview)
+	var second_preview := successive.preview_split(1, successive_id, [4], {}, split_tiles[1])
+	var second_split := successive.split(1, successive_id, [4], {}, split_tiles[1], second_preview)
+	check.call(first_split.success and second_split.success
+		and successive.factions[1].armies[successive_id].heroes.size() == 1
+		and successive.factions[1].armies[first_split.new_army_id].heroes.size() == 1
+		and successive.factions[1].armies[second_split.new_army_id].heroes.size() == 1,
+		"two successive explicit-ID splits can separate a combined army into three legal groups")
+	check.call(not successive.factions[1].armies[successive_id].has("combined_number"),
+		"the final split releases the combined-army number when only one hero remains")
