@@ -405,9 +405,9 @@ test('capital visitor can be selected after requesting a Tavern hire in phone la
   await expect.poll(() => screenText(page, tabs)).toBeGreaterThan(120);
   await page.screenshot({ path: testInfo.outputPath(`kingdom-overview-${browserName}.png`) });
   await page.touchscreen.tap(165, 70);
-  await expect.poll(() => screenText(page, { x: 480, y: 330, width: 80, height: 28 })).toBeGreaterThan(80);
+  await expect.poll(() => screenText(page, { x: 360, y: 330, width: 80, height: 28 })).toBeGreaterThan(80);
   await page.screenshot({ path: testInfo.outputPath(`kingdom-settlement-${browserName}.png`) });
-  await page.touchscreen.tap(520, 345);
+  await page.touchscreen.tap(400, 345);
   const hire = { x: 290, y: 238, width: 130, height: 35 };
   await expect.poll(() => screenText(page, hire)).toBeGreaterThan(80);
   const hireBefore = await screenColumns(page, { x: 288, y: 175, width: 245, height: 70 });
