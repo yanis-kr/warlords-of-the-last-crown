@@ -9,16 +9,18 @@ var focus: Variant = null
 var _done := {}
 var _city_dismissals := {}
 var _city_generations := {}
+var _city_observed := {}
 
 func reset() -> void:
     focus = null
     _done.clear()
     _city_dismissals.clear()
     _city_generations.clear()
+    _city_observed.clear()
 
 func snapshot() -> Dictionary:
     return {"focus": focus, "done": _done.keys(), "city_dismissals": _city_dismissals.duplicate(true),
-        "city_generations": _city_generations.duplicate(true)}
+        "city_generations": _city_generations.duplicate(true), "city_observed": _city_observed.duplicate(true)}
 
 func restore(data: Variant) -> void:
     if data is Dictionary and data.get("done") is Array:
@@ -31,13 +33,34 @@ func restore(data: Variant) -> void:
             _city_dismissals = data.city_dismissals.duplicate(true)
         if data.get("city_generations") is Dictionary:
             _city_generations = data.city_generations.duplicate(true)
+        if data.get("city_observed") is Dictionary:
+            _city_observed = data.city_observed.duplicate(true)
 
 func record_city_event(tile: Vector2i, kind: String) -> void:
-    if kind not in ["recruitment", "construction", "tavern", "visitor"] and not kind.begins_with("stock:"):
+    if kind not in ["recruitment", "construction", "tavern", "visitor"] \
+            and not kind.begins_with("stock:") and not kind.begins_with("action:"):
         return
     if not _city_generations.has(tile):
         _city_generations[tile] = {}
     _city_generations[tile][kind] = _city_generations[tile].get(kind, 0) + 1
+
+func observe_cities(game, player: int) -> void:
+    if not game._can_act(player):
+        return
+    for city: Dictionary in game.owned_settlements(player):
+        if not _city_observed.has(city.tile):
+            continue
+        var before: Dictionary = _city_observed[city.tile]
+        var after := _city_events(game, player, city)
+        for key: String in after.legal:
+            if not before.get("legal", {}).has(key):
+                record_city_event(city.tile, "action:" + key)
+        if after.visitor != 0 and before.get("visitor", 0) != after.visitor:
+            record_city_event(city.tile, "visitor")
+        for troop: String in after.reserves:
+            if after.reserves[troop] > before.get("reserves", {}).get(troop, 0):
+                record_city_event(city.tile, "stock:" + troop)
+        _city_observed[city.tile] = after
 
 # Snapshot the distinct legal actions and events present when a city is skipped.
 # Querying the queue does not update this baseline, so redraws remain pure.
@@ -75,6 +98,7 @@ func city_opportunities(game, player: int, city: Dictionary) -> Array:
         var kind := "recruitment" if key.begins_with("garrison:") or key.begins_with("visitor:") \
             else ("construction" if key.begins_with("build:") else "tavern")
         var version: int = generations.get(kind, 0)
+        version += int(generations.get("action:" + key, 0))
         if kind == "recruitment":
             version += int(generations.get("stock:" + key.get_slice(":", 1), 0))
         if key.begins_with("visitor:"):
@@ -90,10 +114,12 @@ func dismiss_city(game, player: int, city: Dictionary) -> void:
         var kind := "recruitment" if key.begins_with("garrison:") or key.begins_with("visitor:") \
             else ("construction" if key.begins_with("build:") else "tavern")
         dismissed[key] = int(generations.get(kind, 0)) \
+            + int(generations.get("action:" + key, 0)) \
             + (int(generations.get("stock:" + key.get_slice(":", 1), 0)) if kind == "recruitment" else 0) \
             + (int(generations.get("visitor", 0)) if key.begins_with("visitor:") else 0)
     _done[city.tile] = true
     _city_dismissals[city.tile] = dismissed
+    _city_observed[city.tile] = _city_events(game, player, city)
 
 func city_dismissed(game, player: int, city: Dictionary) -> bool:
     return city_opportunities(game, player, city).is_empty()

@@ -65,6 +65,14 @@ static func _city_events(check: Callable) -> void:
         "new visitor generation reopens visitor recruitment")
     check.call(g.restore_snapshot(save) and g.actions.city_opportunities(g, 1, g.settlement_at(gate)).is_empty(),
         "restoring saved generations restores dismissals")
+    city = g.settlement_at(gate)
+    var original_gold: int = g.factions[1].gold
+    g.factions[1].gold = 0
+    q.observe_cities(g, 1)
+    g.factions[1].gold = original_gold
+    q.observe_cities(g, 1)
+    check.call(q.city_opportunities(g, 1, city).has("garrison:spearmen"),
+        "a legal action reappears after becoming unaffordable and affordable again")
 
 static func _blocking(check: Callable) -> void:
     var g := Game.new()

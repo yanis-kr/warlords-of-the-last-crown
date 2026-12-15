@@ -554,6 +554,7 @@ func recruit_hero(acting_player: int, tile: Vector2i, candidate_id: int) -> bool
     faction.tavern.previously_recruited = true
     faction.gold -= price
     _place_recruited_hero(hero, tile)
+    actions.observe_cities(self, acting_player)
     _update_scouting(player)
     return true
 
@@ -1103,6 +1104,7 @@ func accept_neutral_offer(acting_player: int, tile: Vector2i) -> bool:
     army.tile = tile
     factions[player].gold -= offer.price
     locations.erase(tile)
+    actions.observe_cities(self, acting_player)
     _arrival(tile)
     _update_scouting(player)
     _evaluate_victory()
@@ -1254,6 +1256,7 @@ func _after_combat(tile: Vector2i, result: Dictionary) -> void:
     if not result.attacker.heroes.is_empty():
         _arrival(tile)
         result.interceptions = last_interceptions
+    actions.observe_cities(self, player)
 
 func known_interceptors(acting_player: int, tile: Vector2i) -> Array[Vector2i]:
     var ids: Array[Vector2i] = []
@@ -1454,6 +1457,7 @@ func resurrect_hero(acting_player: int, hero_id: int) -> bool:
         army.movement_spent = Vector2i(1, 1)
         factions[player].gold -= option.cost
         fallen_heroes.erase(hero_id)
+        actions.observe_cities(self, acting_player)
         _update_scouting(player)
         return true
     return false
@@ -1589,6 +1593,7 @@ func merge(actor: int, source_id: int, destination_id: int, accepted: Dictionary
     armies.erase(source_id)
     _ensure_army_number(actor, destination)
     _selected_armies[actor] = destination_id
+    actions.observe_cities(self, actor)
     _arrival(destination.tile)
     _update_scouting(actor)
     _evaluate_victory()
@@ -1723,6 +1728,7 @@ func split(actor: int, source_id: int, departing_hero_ids: Array, troop_origin_q
     _selected_armies[actor] = new_id
     _arrival(destination)
     _selected_armies[actor] = source_id
+    actions.observe_cities(self, actor)
     _update_scouting(actor)
     _evaluate_victory()
     var response := _management_success(actor, [source_id, new_id], before_orders)
@@ -2250,6 +2256,7 @@ func transfer_troops(actor: int, source_id: int, target_id: int, batches: Dictio
     target.troop_origins = current.target_origins.duplicate(true)
     target.movement_spent = current.target_spent
     _invalidate_army_orders(actor, [source_id, target_id])
+    actions.observe_cities(self, actor)
     _update_scouting(actor)
     return _management_success(actor, [source_id, target_id], previous_orders)
 
@@ -2326,6 +2333,7 @@ func transfer_garrison(actor: int, army_id: int, gate: Vector2i, to_army: bool, 
     city.garrison = current.city_troops.duplicate(true)
     city.garrison_origins = current.city_origins.duplicate(true)
     city.garrison_fatigue = current.fatigue.duplicate(true)
+    actions.observe_cities(self, actor)
     _invalidate_army_orders(actor, [army_id])
     _update_scouting(actor)
     return _management_success(actor, [army_id, gate], previous_orders)
@@ -2415,6 +2423,7 @@ func change_artifact(actor: int, from_id: int, from_place: String, to_id: int, t
     if target.army_id != source.army_id:
         affected.append(target.army_id)
     _invalidate_army_orders(actor, affected)
+    actions.observe_cities(self, actor)
     _update_scouting(actor)
     return _management_success(actor, affected, previous_orders)
 
@@ -2629,6 +2638,7 @@ func recruit_all(actor: int, tile: Vector2i, destination_army_id: int, accepted:
     else:
         army.troop_origins = roster
         _invalidate_army_orders(actor, [destination_army_id])
+    actions.observe_cities(self, actor)
     return {"success": true, "reason": "", "total_cost": current.total_cost}
 
 func recruit_troops(acting_player: int, tile: Vector2i, troop: String, quantity: int, into_army: bool) -> bool:
@@ -2650,6 +2660,7 @@ func recruit_troops(acting_player: int, tile: Vector2i, troop: String, quantity:
     pool[troop] = pool.get(troop, 0) + quantity
     source.production[troop].reserve -= quantity
     factions[player].gold -= quantity * line.price
+    actions.observe_cities(self, acting_player)
     return true
 
 func neutral_recruitment_site(acting_player: int) -> Dictionary:
@@ -2683,6 +2694,7 @@ func start_construction(acting_player: int, tile: Vector2i, building: String) ->
     var capital := settlement_at(tile)
     capital.pending_construction = {"building": building, "completes_day": day + plan.days}
     factions[player].gold -= plan.cost
+    actions.observe_cities(self, acting_player)
     return true
 
 func adjacent_transfer_armies(acting_player: int) -> Array[int]:
@@ -2723,6 +2735,7 @@ func transfer_to_army(acting_player: int, target_id: int, troop: String, quantit
     target.troops = received
     target.movement_spent = Movement.greater_spent(target.movement_spent, source.movement_spent)
     _invalidate_army_orders(player, [_selected_armies[player], target_id])
+    actions.observe_cities(self, acting_player)
     return true
 
 func transfer_at_capital(acting_player: int, troop: String, quantity: int,
@@ -2764,6 +2777,7 @@ func transfer_at_capital(acting_player: int, troop: String, quantity: int,
     _remove_troops(source, troop, quantity)
     destination[troop] = destination.get(troop, 0) + quantity
     _invalidate_army_orders(player, [_selected_armies[player]])
+    actions.observe_cities(self, acting_player)
     return true
 
 func _take_garrison_batches(fatigue: Dictionary, troop: String, quantity: int, stock: int) -> Vector2i:
@@ -2835,6 +2849,7 @@ func level_up_hero(acting_player: int, hero_id: int, target_level: int, attribut
     var milestone: Dictionary = Heroes.MILESTONES.get(hero.class, {}).get(hero.level, {})
     if not milestone.is_empty():
         _record_hero_event(hero, "Class milestone", selected_army(player).tile, milestone.title)
+    actions.observe_cities(self, acting_player)
     _update_scouting(player)
     return true
 
@@ -2849,6 +2864,7 @@ func equip_artifact(acting_player: int, hero_id: int, artifact_id: String, equip
     if not changed or not _can_change_equipment([hero], [updated]):
         return false
     _apply_equipment(hero, updated)
+    actions.observe_cities(self, acting_player)
     _update_scouting(player)
     return true
 
@@ -2866,6 +2882,7 @@ func exchange_artifact(acting_player: int, from_id: int, to_id: int, artifact_id
         return false
     _apply_equipment(source, updated_source)
     _apply_equipment(recipient, updated_recipient)
+    actions.observe_cities(self, acting_player)
     _update_scouting(player)
     return true
 
@@ -2914,6 +2931,7 @@ func collect_artifact(acting_player: int, hero_id: int) -> bool:
     var army := selected_army(player)
     _recover_artifact(player, hero, artifact_id, army.heroes, army.tile)
     locations.erase(army.tile)
+    actions.observe_cities(self, acting_player)
     _update_scouting(player)
     _evaluate_victory()
     return true
@@ -3229,6 +3247,7 @@ func _take_step(tile: Vector2i, cost: int) -> void:
         actions.record_city_event(tile, "visitor")
     army.movement_spent = Movement.spend(army, cost)
     _arrival(tile)
+    actions.observe_cities(self, player)
     _update_scouting(player)
     _evaluate_victory()
 
