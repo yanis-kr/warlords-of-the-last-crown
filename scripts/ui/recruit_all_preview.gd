@@ -1,9 +1,6 @@
 extends MarginContainer
 
-## Renders the deterministic preview returned by the Recruit All engine command.
-## This view only emits the selected destination and quantities; it never edits
-## campaign state or tries to recreate recruitment legality locally.
-signal confirm_requested(destination_kind: String, destination_id: int, quantities: Dictionary)
+## Renders authoritative Recruit All previews and emits the accepted preview.
 signal canceled
 signal authoritative_confirm_requested(accepted: Dictionary)
 
@@ -55,13 +52,6 @@ func _ready() -> void:
 	confirm_button.text = tr("Confirm Recruit All")
 	confirm_button.pressed.connect(_confirm)
 	shell.add_action(confirm_button)
-
-func open_preview(preview_result: Dictionary) -> void:
-	authoritative_state = null
-	preview = preview_result.duplicate(true)
-	_render()
-	show()
-	shell.content.scroll_vertical = 0
 
 func open_authoritative(game_state, gate: Vector2i, destination_id: int, label: String, quantities = null) -> void:
 	authoritative_state = game_state
@@ -157,7 +147,7 @@ func _render() -> void:
 		quantity.max_value = maxi(0, int(entry.get("available", 0)))
 		quantity.value = clampi(int(entry.get("quantity", 0)), 0, int(quantity.max_value))
 		quantity.custom_minimum_size.x = 104
-		quantity.editable = quantity.max_value > 0 and (authoritative_state != null or exclusion.is_empty())
+		quantity.editable = quantity.max_value > 0
 		quantity.value_changed.connect(_refresh_totals)
 		row.add_child(quantity)
 		shell.track_touch(quantity)
@@ -165,55 +155,8 @@ func _render() -> void:
 	_refresh_totals()
 
 func _refresh_totals(_value: float = 0.0) -> void:
-	if authoritative_state != null:
-		_authoritative_totals()
-		return
-	var entries: Array = preview.get("entries", [])
-	var total_cost := 0
-	var projected_used := int(preview.get("destination", {}).get("used", 0))
-	var recruit_count := 0
-	var quantities: Array[int] = []
-	for index in quantity_inputs.size():
-		var amount := int(quantity_inputs[index].value)
-		var entry: Dictionary = entries[index]
-		quantities.append(amount)
-		recruit_count += amount
-		total_cost += amount * int(entry.get("unit_cost", 0))
-		projected_used += amount * int(entry.get("capacity_per_troop", 0))
-	var treasury := int(preview.get("gold", 0))
-	var capacity := int(preview.get("destination", {}).get("capacity", 0))
-	total_label.text = tr("Recruit %d · Cost %d gold · Gold remaining %d") % [
-		recruit_count, total_cost, treasury - total_cost,
-	]
-	var errors: PackedStringArray = []
-	var engine_reason: String = str(preview.get("reason", ""))
-	if not engine_reason.is_empty():
-		errors.append(engine_reason)
-	if total_cost > treasury:
-		errors.append(tr("The selected quantities exceed available gold."))
-	if projected_used > capacity:
-		errors.append(tr("The selected quantities exceed destination capacity."))
-	feedback.text = "\n".join(errors)
-	feedback.visible = not errors.is_empty()
-	confirm_button.disabled = not bool(preview.get("valid", true)) or not errors.is_empty() or recruit_count == 0
+	_authoritative_totals()
 
 func _confirm() -> void:
-	if confirm_button.disabled:
-		return
-	if authoritative_state != null:
+	if not confirm_button.disabled:
 		authoritative_confirm_requested.emit(accepted_preview.duplicate(true))
-		return
-	var destination: Dictionary = preview.get("destination", {})
-	var entries: Array = preview.get("entries", [])
-	var quantities: Dictionary = {}
-	for index in quantity_inputs.size():
-		var amount := int(quantity_inputs[index].value)
-		if amount > 0:
-			var troop_id: String = str(entries[index].get("troop", ""))
-			if not troop_id.is_empty():
-				quantities[troop_id] = amount
-	confirm_requested.emit(
-		str(destination.get("kind", "")),
-		int(destination.get("id", 0)),
-		quantities,
-	)
