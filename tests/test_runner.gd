@@ -1010,6 +1010,26 @@ func _test_artifact_equipment_scene() -> void:
     instance._close_troops()
     check(instance.board.selected and instance.state.selected_army(1) == army,
         "artifact management and closing the panel retain the selected army")
+    army.heroes[0].leadership = 30
+    companion.leadership = 0
+    army.troops = {"spearmen": 36}
+    instance._open_troops()
+    instance.troop_panel.artifacts_button.pressed.emit()
+    panel.hero_picker.select(panel.hero_picker.get_item_index(companion.id))
+    panel._refresh_inventory()
+    panel.equip_button.pressed.emit()
+    check(panel.validation.text == "Cannot remove Helm of Sovereignty. Removing this artifact reduces leadership capacity to 30, but your army currently uses 36. Transfer troops out of the army to free at least 6 leadership capacity first."
+        and panel.manage_troops_button.visible,
+        "leadership artifact removal explains the exact capacity shortfall and offers troop management")
+    panel.manage_troops_button.pressed.emit()
+    check(not panel.visible and instance.troop_panel.visible,
+        "artifact validation opens the same Army Management screen directly")
+    instance._close_troops()
+    check(panel.visible and panel.hero_picker.get_selected_id() == companion.id
+        and panel.items.get_selected_metadata().id == GameState.Artifacts.HELM,
+        "returning from troop management preserves artifact and hero context")
+    panel.finished.emit()
+    instance._close_troops()
     instance.queue_free()
     await process_frame
 
@@ -4895,9 +4915,10 @@ func _test_kingdom_overview() -> void:
         and game.army_id_at(1, other_tile) == other_army_id
         and game.selected_army(1).tile == other_tile,
         "Manage opens shared Army Management for the selected roster entry")
-    var shared_troop_entries := instance.troop_panel.summary.text.split("\n").filter(
-        func(line: String) -> bool: return line.begins_with("Archers · Army"))
-    check(instance.troop_panel.hero_tabs.get_child_count() == 2 and shared_troop_entries.size() == 1,
+    var shared_troop_entries := 0
+    for line: String in instance.troop_panel.summary.text.split("\n"):
+        shared_troop_entries += 1 if line.begins_with("Archers · Army") else 0
+    check(instance.troop_panel.hero_tabs.get_child_count() == 2 and shared_troop_entries == 1,
         "combined armies show one shared roster and individual hero tabs")
     var scout_tab: Button = instance.troop_panel.hero_tabs.get_child(1)
     scout_tab.pressed.emit()
