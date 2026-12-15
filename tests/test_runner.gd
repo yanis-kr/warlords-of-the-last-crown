@@ -2040,7 +2040,8 @@ func _test_queue_end_turn_scene() -> void:
     instance._end_turn()
     var list: Label = instance.reward_choices.find_child("UnfinishedActions", true, false)
     check(instance.reward_panel.visible and game.player == 1 and game.snapshot() == before
-        and list != null and list.text.contains("Hero:") and list.text.contains("City:"),
+        and list != null and list.text.contains("Hero:") and list.text.contains("City:")
+        and list.text.contains("Recruitment"),
         "End Turn lists unfinished heroes and cities without advancing")
     instance._end_turn()
     check(game.snapshot() == before and instance.reward_panel.visible,

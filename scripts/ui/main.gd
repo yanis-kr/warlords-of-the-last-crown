@@ -1447,7 +1447,13 @@ func _show_end_turn_warning(entries: Array) -> void:
             var label := str(heroes[0].get("name", tr("Army"))) if not heroes.is_empty() else tr("Army")
             descriptions.append(tr("Hero: %s") % label)
         elif entry is Vector2i:
-            descriptions.append(tr("City: %s") % state.settlement_name(state.settlement_at(entry)))
+            var city: Dictionary = state.settlement_at(entry)
+            var opportunity: Dictionary = state.actions.city_opportunity_state(state, state.player, city)
+            var categories: PackedStringArray = kingdom_overview._actionable_categories(opportunity) if opportunity.get("available", false) else PackedStringArray()
+            var description := tr("City: %s") % state.settlement_name(city)
+            if not categories.is_empty():
+                description += " · " + ", ".join(categories)
+            descriptions.append(description)
     var scroll := ScrollContainer.new()
     scroll.custom_minimum_size = Vector2(300, 120)
     scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

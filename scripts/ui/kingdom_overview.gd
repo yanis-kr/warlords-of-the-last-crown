@@ -312,6 +312,16 @@ func _opportunity_lines(settlement: Dictionary) -> PackedStringArray:
     var opportunity: Dictionary = state.actions.city_opportunity_state(state, state.player, settlement)
     if not opportunity.get("available", false):
         return result
+    var categories := _actionable_categories(opportunity)
+    if not categories.is_empty():
+        result.append(tr("Action available · %s") % ", ".join(categories))
+    if opportunity.empty_garrison:
+        result.append(tr("Advisory · Empty garrison"))
+    if opportunity.visitor != 0:
+        result.append(tr("Advisory · Visiting army"))
+    return result
+
+func _actionable_categories(opportunity: Dictionary) -> PackedStringArray:
     var categories := PackedStringArray()
     for key: String in opportunity.actionable:
         var label := ""
@@ -323,13 +333,7 @@ func _opportunity_lines(settlement: Dictionary) -> PackedStringArray:
             label = tr("Tavern")
         if not label.is_empty() and not categories.has(label):
             categories.append(label)
-    if not categories.is_empty():
-        result.append(tr("Action available · %s") % ", ".join(categories))
-    if opportunity.empty_garrison:
-        result.append(tr("Advisory · Empty garrison"))
-    if opportunity.visitor != 0:
-        result.append(tr("Advisory · Visiting army"))
-    return result
+    return categories
 
 func _settlement_row(settlement: Dictionary) -> Dictionary:
     var visitors := PackedStringArray()
