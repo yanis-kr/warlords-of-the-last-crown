@@ -804,6 +804,10 @@ func _open_troops() -> void:
 
 func _close_troops(restore_artifacts := true) -> void:
     troop_panel.hide()
+    if not restore_artifacts:
+        return_to_artifacts_after_troops = false
+        artifact_return_hero_id = 0
+        artifact_return_id = ""
     if restore_artifacts and return_to_artifacts_after_troops:
         return_to_artifacts_after_troops = false
         artifact_panel.open(state, artifact_return_hero_id, artifact_return_id)
