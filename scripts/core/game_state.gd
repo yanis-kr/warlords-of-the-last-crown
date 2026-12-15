@@ -1567,7 +1567,7 @@ func merge(actor: int, source_id: int, destination_id: int, accepted: Dictionary
         return {"success": false, "reason": "state_changed", "preview": current}
     if not current.available:
         return {"success": false, "reason": current.reason}
-    if not _can_act(actor) or actions.status(self, actor).blocked != "":
+    if not _can_act(actor):
         return {"success": false, "reason": "mandatory_decision"}
     var before_orders := _management_orders(actor)
     var armies: Dictionary = factions[actor].armies
