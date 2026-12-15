@@ -1,0 +1,19 @@
+# Recruit All contract (provisional)
+
+`preview_recruit_all(actor, gate, destination_army_id, quantities = null)` returns
+an authoritative, side-effect-free proposal. Destination ID `0` selects the owned
+garrison; a positive ID selects the army visiting that gate. `null` quantities
+requests the default order: heavy shooters, giant eagles, cavalry, archers, then
+spearmen. A dictionary selects manual quantities, with omitted types set to zero.
+
+A successful result includes `available`, `reason`, `tile`, `destination_army_id`,
+`quantities`, `lines` (troop, reserve, selected, price, exclusion), `total_cost`,
+`gold`, `gold_remaining`, `capacity`, `capacity_used`, `capacity_remaining` and
+`state`. Treat `state` as an opaque part of the preview, and return the complete
+result unchanged to `recruit_all(actor, gate, destination_army_id, accepted)`.
+The command recomputes the preview and rejects changed state before mutation.
+It also rejects mandatory decisions. A valid commit returns `success` and
+`total_cost`; a stale result returns `state_changed` and a fresh preview.
+
+The deterministic acceptance fixture is `tests/recruit_all_acceptance.gd`.
+This contract is provisional until independent review and integration complete.
