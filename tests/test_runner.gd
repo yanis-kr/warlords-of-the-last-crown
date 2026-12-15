@@ -181,7 +181,120 @@ func _run_tests() -> void:
     await _test_neutral_offer_layout()
     await _test_tutorial_neutral_offer_scene()
     await _test_recruit_all_preview()
+    await _test_settlement_management_preview_fixture()
     quit(1 if failures else 0)
+
+func _test_settlement_management_preview_fixture() -> void:
+    var Preview = preload("res://scripts/ui/settlement_management_preview.gd")
+    var panel = Preview.new()
+    root.add_child(panel)
+    panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    await process_frame
+    var fixture := {
+        "settlement": {"id": 52, "label": "Northhold"},
+        "active_tab": "Troops", "active_side": "garrison",
+        "sides": {
+            "garrison": {"summary": "20 / 40", "label": "Northhold Garrison", "troops": [{"label": "Spearmen", "quantity": 20, "origin_summary": "Human"}]},
+            "visitor": {"present": true, "summary": "Army 7 · 12 / 30", "label": "Visiting Army", "troops": [{"label": "Archers", "quantity": 6, "origin_summary": "Neutral"}]},
+        },
+        "reserves": [{"label": "Cavalry", "available": 4}],
+        "recruitment_destinations": [{"kind": "garrison", "id": 52, "label": "Garrison"}, {"kind": "army", "id": 71, "label": "Army 7"}],
+        "construction": [{"label": "Archery Range", "status": "Completes on Day 3"}],
+        "tavern": {"summary": "Candidates refresh on Day 5", "candidates": [{"name": "Lisa", "class": "Ranger"}]},
+        "opportunities": [
+            {"id": "tavern_offer", "label": "Hire Lisa", "actionable": true},
+            {"id": "visitor_advice", "label": "A visitor is not required for recruitment.", "actionable": false},
+        ],
+        "end_turn_warning": {"open": false},
+    }
+    panel.open_fixture(fixture)
+    check(panel.entity_label.text == "Northhold" and panel.sticky_summary.text.contains("20 / 40")
+        and panel.sticky_summary.text.contains("Army 7 · 12 / 30")
+        and panel.sticky_summary.text.contains("Unpurchased reserves · 1"),
+        "settlement preview keeps identity, garrison, visitor and reserve summaries visible")
+    var side_changes: Array[String] = []
+    panel.side_requested.connect(func(side: String) -> void: side_changes.append(side))
+    panel.side_option.select(1)
+    panel.side_option.item_selected.emit(1)
+    check(side_changes == ["visitor"] and panel.fixture.active_side == "visitor"
+        and _has_descendant_label_containing(panel.content_box, "Archers")
+        and _has_descendant_label_containing(panel.content_box, "Neutral"),
+        "settlement preview switches between garrison and visiting army rows")
+    var requested_destination: Array = []
+    panel.recruit_all_requested.connect(func(kind: String, id: int) -> void: requested_destination.assign([kind, id]))
+    panel.tab_bar.current_tab = 1
+    panel.tab_bar.tab_changed.emit(1)
+    check(_has_child_label_containing(panel.content_box, "Cavalry"),
+        "settlement Recruitment tab renders available reserve rows")
+    var army_recruit_button: Button
+    for child: Node in panel.content_box.get_children():
+        if child is Button and child.text.contains("Army 7"):
+            army_recruit_button = child
+    if army_recruit_button != null:
+        army_recruit_button.pressed.emit()
+    check(requested_destination == ["army", 71], "Recruit All request preserves the explicit visiting-army destination")
+    panel.tab_bar.current_tab = 2
+    panel.tab_bar.tab_changed.emit(2)
+    check(_has_child_label_containing(panel.content_box, "Archery Range"),
+        "settlement Construction tab renders supplied building state")
+    panel.tab_bar.current_tab = 3
+    panel.tab_bar.tab_changed.emit(3)
+    check(_has_child_label_containing(panel.content_box, "Lisa"),
+        "settlement Tavern tab renders supplied hero candidate")
+    var managed: Array[String] = []
+    var dismissed: Array[String] = []
+    panel.opportunity_requested.connect(func(id: String) -> void: managed.append(id))
+    panel.dismiss_opportunity_requested.connect(func(id: String) -> void: dismissed.append(id))
+    for button: Button in panel.opportunities_box.find_children("*", "Button", true, false):
+        if button.text == "Manage": button.pressed.emit()
+        if button.text == "Later": button.pressed.emit()
+    check(managed == ["tavern_offer"] and dismissed == ["tavern_offer"]
+        and panel.opportunities_box.get_child_count() == 2
+        and (panel.opportunities_box.get_child(1) as HBoxContainer).get_child_count() == 1,
+        "actionable and advisory city opportunities have distinct controls")
+    var warning_fixture: Dictionary = fixture.duplicate(true)
+    warning_fixture.end_turn_warning = {"open": true, "message": "Optional actions remain", "items": ["Northhold · Hire Lisa"]}
+    panel.update_fixture(warning_fixture)
+    var decisions: Array = []
+    panel.end_turn_warning_requested.connect(func(decision: String) -> void: decisions.append(decision))
+    for action: Button in panel.shell.actions.get_children():
+        if action.text == "End Turn": action.pressed.emit()
+    check(_has_child_label(panel.content_box, "Optional actions remain")
+        and decisions == ["end"], "remaining optional city actions produce a single explicit end-turn warning")
+    check(fixture.active_tab == "Troops" and fixture.end_turn_warning.open == false,
+        "settlement preview navigation and warning requests leave their fixture unchanged")
+    var prior_size := root.size
+    for viewport_size: Vector2i in [Vector2i(320, 568), Vector2i(844, 390), Vector2i(390, 844), Vector2i(768, 1024), Vector2i(1280, 720)]:
+        root.size = viewport_size
+        await process_frame
+        await process_frame
+        var view := panel.get_viewport_rect()
+        var fits := view.encloses(panel.get_global_rect()) and view.encloses(panel.entity_label.get_global_rect())
+        for action: Button in panel.shell.actions.get_children():
+            if action.visible:
+                fits = fits and view.encloses(action.get_global_rect()) and action.size.y >= 44
+        check(fits, "settlement management keeps identity and footer actions visible at %s" % viewport_size)
+    panel.queue_free()
+    await process_frame
+    root.size = prior_size
+
+func _has_child_label(parent: Node, exact_text: String) -> bool:
+    for child: Node in parent.get_children():
+        if child is Label and child.text == exact_text:
+            return true
+    return false
+
+func _has_child_label_containing(parent: Node, text_fragment: String) -> bool:
+    for child: Node in parent.get_children():
+        if child is Label and str(child.text).contains(text_fragment):
+            return true
+    return false
+
+func _has_descendant_label_containing(parent: Node, text_fragment: String) -> bool:
+    for child: Label in parent.find_children("*", "Label", true, false):
+        if str(child.text).contains(text_fragment):
+            return true
+    return false
 
 func _test_recruit_all_preview() -> void:
     var Preview = preload("res://scripts/ui/recruit_all_preview.gd")
