@@ -45,15 +45,25 @@ func _ready() -> void:
     add_child(forge_confirmation)
     _button(box, "Back", func() -> void: finished.emit())
 
-func open(game_state) -> void:
+func open(game_state, preferred_hero_id := 0, preferred_artifact_id := "") -> void:
     state = game_state
     hero_picker.clear()
     for hero: Dictionary in state.selected_army(state.player).heroes:
         hero_picker.add_item(hero.name, hero.id)
         hero_picker.set_item_metadata(hero_picker.item_count - 1, hero)
-        if not hero.equipment.is_empty() or not hero.backpack.is_empty():
+        if hero.id == preferred_hero_id or (preferred_hero_id == 0
+                and (not hero.equipment.is_empty() or not hero.backpack.is_empty())):
             hero_picker.select(hero_picker.item_count - 1)
+    if hero_picker.selected < 0 and hero_picker.item_count > 0:
+        hero_picker.select(0)
     _refresh_inventory()
+    if not preferred_artifact_id.is_empty():
+        for index in items.item_count:
+            var item: Dictionary = items.get_item_metadata(index)
+            if item.get("id", "") == preferred_artifact_id:
+                items.select(index)
+                break
+        _refresh_actions()
     show()
 
 func _picker(parent: Container, label: String) -> OptionButton:
