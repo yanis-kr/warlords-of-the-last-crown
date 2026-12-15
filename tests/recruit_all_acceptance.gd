@@ -1,0 +1,64 @@
+extends RefCounted
+
+const Game = preload("res://scripts/core/game_state.gd")
+
+static func run(check: Callable) -> void:
+    var game := Game.new()
+    var city: Dictionary = game.factions[1].capital
+    city.buildings = ["Barracks", "Archery Range", "Stables", "Aerie", "Siege Workshop"]
+    for troop: String in Game.Production.RECRUIT_ALL_ORDER:
+        city.production[troop] = {"reserve": 2, "days_remaining": 1}
+    city.garrison = {}
+    city.garrison_origins = {}
+    city.garrison_capacity = 100
+    game.factions[1].gold = 400
+    var before := game.snapshot()
+    var proposal := game.preview_recruit_all(1, city.tile, 0)
+    check.call(proposal.available and proposal.quantities.heavy_shooters == 1
+        and proposal.quantities.archers == 1 and proposal.total_cost == 400,
+        "Recruit All proposes highest tiers within gold and capacity")
+    check.call(proposal.lines[0].excluded == 1 and proposal.lines[0].exclusions.has("gold"),
+        "Recruit All explains a partially affordable troop line")
+    check.call(game.snapshot() == before, "Recruit All preview does not mutate state")
+    var stale := proposal.duplicate(true)
+    game.factions[1].gold = 401
+    var stale_before := game.snapshot()
+    check.call(not game.recruit_all(1, city.tile, 0, stale).success and game.snapshot() == stale_before,
+        "Recruit All rejects a stale preview atomically")
+    game.factions[1].gold = 400
+    var result := game.recruit_all(1, city.tile, 0, proposal)
+    check.call(result.success and city.garrison.heavy_shooters == 1 and city.garrison.archers == 1
+        and city.garrison_origins.heavy_shooters[city.civilization] == 1 and game.factions[1].gold == 0,
+        "Recruit All commits garrison quantities, cost and origin")
+    check.call(not game.preview_recruit_all(1, city.tile, 999).available,
+        "Recruit All rejects a remote or unknown army")
+    game.factions[1].gold = 1000
+    var manual := game.preview_recruit_all(1, city.tile, 0, {"spearmen": 2})
+    check.call(manual.available and manual.total_cost == 20 and manual.quantities.spearmen == 2,
+        "Recruit All supports manual quantities")
+    check.call(not game.preview_recruit_all(1, city.tile, 0, {"spearmen": -1}).available
+        and not game.preview_recruit_all(1, city.tile, 0, {"spearmen": 99}).available,
+        "Recruit All rejects invalid quantities")
+    var visitor_game := Game.new()
+    var visitor_city: Dictionary = visitor_game.factions[1].capital
+    var visitor_id := visitor_game.visiting_army_id(visitor_city.tile)
+    var visitor_before: Dictionary = visitor_game.factions[1].armies[visitor_id].troops.duplicate(true)
+    var visitor_quote := visitor_game.preview_recruit_all(1, visitor_city.tile, visitor_id, {"spearmen": 1})
+    var visitor_result := visitor_game.recruit_all(1, visitor_city.tile, visitor_id, visitor_quote)
+    check.call(visitor_result.success and visitor_game.factions[1].armies[visitor_id].troops.spearmen
+        == visitor_before.spearmen + 1, "Recruit All commits to the specified visiting army")
+    var blocked := Game.new()
+    var blocked_city: Dictionary = blocked.factions[1].capital
+    blocked_city.occupied_this_turn = true
+    check.call(not blocked.preview_recruit_all(1, blocked_city.tile, 0).available,
+        "Recruit All rejects occupied settlements")
+    blocked_city.occupied_this_turn = false
+    var blocked_quote := blocked.preview_recruit_all(1, blocked_city.tile, 0, {"spearmen": 1})
+    blocked.selected_army(1).heroes[0].level_options = ["attack_bonus"]
+    var blocked_before := blocked.snapshot()
+    var blocked_result := blocked.recruit_all(1, blocked_city.tile, 0, blocked_quote)
+    check.call(not blocked_result.success and blocked_result.reason == "mandatory_decision"
+        and blocked.snapshot() == blocked_before, "Recruit All preserves mandatory decisions atomically")
+    var empty_quote := game.preview_recruit_all(1, city.tile, 0, {})
+    check.call(game.recruit_all(1, city.tile, 0, empty_quote).reason == "empty_allocation",
+        "Recruit All rejects a no-op commit")
