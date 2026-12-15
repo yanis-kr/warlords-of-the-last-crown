@@ -5,6 +5,7 @@ const Heroes = preload("res://scripts/core/heroes.gd")
 const Roster = preload("res://scripts/core/troop_roster.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const CampaignSave = preload("res://scripts/core/campaign_save.gd")
+const Artifacts = preload("res://scripts/core/artifacts.gd")
 
 static func run(check: Callable) -> void:
 	var game := Game.new()
@@ -12,6 +13,11 @@ static func run(check: Callable) -> void:
 	var source: Dictionary = game.factions[1].armies[source_id]
 	var target_tile: Vector2i = source.tile + Vector2i(1, 0)
 	var target := Game.Scenario.create_warlord_army(3, target_tile, {"spearmen": 2})
+	source.heroes[0].level = 6
+	source.heroes[0].experience = 2100
+	source.heroes[0].equipment = {"weapon": Artifacts.SWORD}
+	source.heroes[0].backpack = [Artifacts.RING]
+	var merged_hero_before: Dictionary = source.heroes[0].duplicate(true)
 	check.call(game.add_scenario_army(1, target), "merge contract fixture adds adjacent army")
 	var destination_id: int = game.army_id_at(1, target_tile)
 	var before := game.snapshot()
@@ -28,6 +34,8 @@ static func run(check: Callable) -> void:
 		and game.factions[1].armies[destination_id].troop_origins.spearmen.Human == 8
 		and game.factions[1].armies[destination_id].troop_origins.spearmen.Unknown == 2,
 		"merge conserves troop counts and origin cohorts")
+	check.call(game.factions[1].armies[destination_id].heroes.has(merged_hero_before),
+		"merge preserves hero identity, progression, equipped artifacts and backpack contents")
 	var blocked_merge := Game.new()
 	var blocked_source: Dictionary = blocked_merge.selected_army(1)
 	blocked_source.heroes[0].level_options = ["attack_bonus"]
@@ -82,6 +90,11 @@ static func run(check: Callable) -> void:
 	source.combined_number = 2
 	source.troops = {"spearmen": 12}
 	source.troop_origins = Roster.from_counts(source.troops, "Human")
+	source.heroes[1].level = 4
+	source.heroes[1].experience = 1200
+	source.heroes[1].equipment = {"weapon": Artifacts.SWORD}
+	source.heroes[1].backpack = [Artifacts.RING]
+	var departing_hero_before: Dictionary = source.heroes[1].duplicate(true)
 	target_tile = source.tile + Vector2i(1, 0)
 	var batches := {"spearmen": {"Human": 6}}
 	source.movement_spent = Vector2i(1, 2)
@@ -125,8 +138,9 @@ static func run(check: Callable) -> void:
 	check.call(result.success and result.new_army_id > source_id
 		and game.factions[1].armies[source_id].heroes.size() == 1
 		and game.factions[1].armies[result.new_army_id].heroes.size() == 2
-		and game.factions[1].armies[result.new_army_id].combined_number == 2,
-		"two selected heroes depart together with their identity and combined number")
+		and game.factions[1].armies[result.new_army_id].combined_number == 2
+		and game.factions[1].armies[result.new_army_id].heroes.has(departing_hero_before),
+		"two selected heroes depart with identity, progression, artifacts and combined number")
 	check.call(not game._targeted_attacks.has(1), "split invalidates a pending order that targets the changed army")
 	check.call(game.factions[1].armies[source_id].troops.spearmen == 6
 		and game.factions[1].armies[result.new_army_id].troops.spearmen == 6
