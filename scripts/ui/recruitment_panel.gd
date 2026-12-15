@@ -250,7 +250,7 @@ func _confirm_recruit_all(accepted: Dictionary) -> void:
         return
     if result.get("reason", "") == "state_changed":
         recruit_all_panel.open_authoritative(state, tile, recruit_all_destination,
-            tr("Visiting Army") if recruit_all_destination != 0 else tr("Garrison"))
+            tr("Visiting Army") if recruit_all_destination != 0 else tr("Garrison"), accepted.get("quantities"))
         recruit_all_panel.feedback.text = tr("The settlement changed. Review the updated preview.")
     else:
         recruit_all_panel.feedback.text = tr("Recruitment unavailable: %s") % str(result.get("reason", "unknown"))

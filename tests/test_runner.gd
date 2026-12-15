@@ -509,17 +509,34 @@ func _test_authoritative_recruit_all_ui() -> void:
     check(preview.visible and not panel.shell.visible and game.snapshot() == before
         and preview.accepted_preview.available and preview.authoritative_destination == 0,
         "Recruit All opens an authoritative garrison preview without mutation")
+    for index in preview.quantity_inputs.size():
+        var troop: String = preview.preview.entries[index].troop
+        preview.quantity_inputs[index].value = 1 if troop == "spearmen" else 0
+    check(preview.accepted_preview.quantities.spearmen == 1
+        and preview.accepted_preview.total_cost == 10 and not preview.confirm_button.disabled,
+        "Editing Recruit All quantities refreshes the authoritative cost and allocation")
     var old_gold: int = game.factions[1].gold
     game.factions[1].gold = old_gold + 1
     var stale_before := game.snapshot()
     preview.confirm_button.pressed.emit()
     check(game.snapshot() == stale_before and preview.visible and preview.feedback.visible
-        and preview.feedback.text.contains("changed"),
-        "Recruit All rejects a stale preview and requests renewed review")
+        and preview.feedback.text.contains("changed") and preview.accepted_preview.quantities.spearmen == 1,
+        "Recruit All rejects a stale preview, preserves legal edits and requests renewed review")
     var expected_cost: int = preview.accepted_preview.total_cost
     preview.confirm_button.pressed.emit()
     check(not preview.visible and panel.shell.visible and game.factions[1].gold == old_gold + 1 - expected_cost,
         "Recruit All commits the reviewed engine preview through the atomic command")
+    panel.open(game, city.tile)
+    var visiting_id: int = game.visiting_army_id(city.tile)
+    panel.recruit_all_visitor.pressed.emit()
+    check(visiting_id != 0 and preview.authoritative_destination == visiting_id
+        and preview.accepted_preview.destination_army_id == visiting_id,
+        "Recruit All identifies the actual visiting army as its destination")
+    panel._close_recruit_all()
+    game.factions[1].armies[visiting_id].tile = Vector2i(0, 0)
+    panel.open(game, city.tile)
+    check(not panel.recruit_all_visitor.visible and panel.recruit_all_garrison.visible,
+        "Remote settlements offer garrison recruitment without a visiting-army destination")
     panel.queue_free()
     await process_frame
 

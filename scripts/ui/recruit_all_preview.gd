@@ -63,11 +63,13 @@ func open_preview(preview_result: Dictionary) -> void:
 	show()
 	shell.content.scroll_vertical = 0
 
-func open_authoritative(game_state, gate: Vector2i, destination_id: int, label: String) -> void:
+func open_authoritative(game_state, gate: Vector2i, destination_id: int, label: String, quantities = null) -> void:
 	authoritative_state = game_state
 	authoritative_tile = gate
 	authoritative_destination = destination_id
-	accepted_preview = game_state.preview_recruit_all(game_state.player, gate, destination_id)
+	accepted_preview = game_state.preview_recruit_all(game_state.player, gate, destination_id, quantities)
+	if quantities != null and not accepted_preview.get("available", false):
+		accepted_preview = game_state.preview_recruit_all(game_state.player, gate, destination_id)
 	var entries: Array = []
 	for line: Dictionary in accepted_preview.get("lines", []):
 		entries.append({"troop": line.troop, "label": line.troop.capitalize(),
