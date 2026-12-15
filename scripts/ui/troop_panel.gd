@@ -108,6 +108,7 @@ func _ready() -> void:
     ally_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     transfer_details.add_child(ally_option)
     shell.track_action(ally_option)
+    ally_option.item_selected.connect(_recipient_selected)
     to_ally = _add_button(transfer_details, "ToAlly", tr("To Ally"), _transfer_to_ally)
     meet_ally = _add_button(transfer_details, "MeetAlly", tr("Meet / Exchange"), _meet_with_ally)
     to_ally.custom_minimum_size.x = 104
@@ -432,9 +433,11 @@ func _transfer_slot(troop: String, to_army: bool) -> void:
 func _refresh_transfer_recipients(armies: Dictionary) -> void:
     var selected := ally_option.get_selected_id()
     ally_option.clear()
-    var recipients: Array[int] = state.adjacent_transfer_armies(state.player)
+    var adjacent: Array[int] = state.adjacent_transfer_armies(state.player)
+    var recipients: Array = state.army_roster(state.player, state.player)
+    var selected_army_id: int = state.army_id_at(state.player, state.selected_army(state.player).tile)
+    recipients.erase(selected_army_id)
     ally_option.visible = not recipients.is_empty()
-    to_ally.visible = ally_option.visible
     meet_ally.visible = ally_option.visible
     for army_id: int in recipients:
         var army: Dictionary = armies[army_id]
@@ -444,6 +447,12 @@ func _refresh_transfer_recipients(armies: Dictionary) -> void:
         if army_id == selected:
             ally_option.select(ally_option.item_count - 1)
     to_ally.disabled = state.selected_army(state.player).troops.is_empty()
+    _recipient_selected(ally_option.selected)
+
+func _recipient_selected(_index: int) -> void:
+    if to_ally == null or ally_option == null:
+        return
+    to_ally.visible = ally_option.visible and state.adjacent_transfer_armies(state.player).has(ally_option.get_selected_id())
 
 func _transfer_to_ally() -> void:
     if troop_option.selected < 0 or ally_option.selected < 0:

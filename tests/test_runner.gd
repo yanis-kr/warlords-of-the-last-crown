@@ -305,8 +305,8 @@ func _test_army_meeting_preview_fixture() -> void:
             {"type": "spearmen", "label": "Spearmen", "origin": "Neutral", "from_side": "target", "to_side": "actor", "maximum": 2, "quantity": 1},
         ]},
         "artifacts": {"transfers": [
-            {"id": "iron_helm", "label": "Iron Helm", "from_side": "actor", "to_side": "target", "allowed": true},
-            {"id": "helm_of_sovereignty", "label": "Helm of Sovereignty", "from_side": "target", "to_side": "actor", "allowed": false, "reason": "This hero needs the Helm to lead the current army."},
+            {"id": "iron_helm", "label": "Iron Helm", "from_side": "actor", "to_side": "target", "from_hero_id": 14, "from_place": "backpack", "to_hero_id": 24, "to_place": "backpack", "allowed": true},
+            {"id": "helm_of_sovereignty", "label": "Helm of Sovereignty", "from_side": "target", "to_side": "actor", "from_hero_id": 24, "from_place": "helmet", "to_hero_id": 14, "to_place": "backpack", "allowed": false, "reason": "This hero needs the Helm to lead the current army."},
         ]},
     }
     panel.open_preview(fixture)
@@ -322,7 +322,7 @@ func _test_army_meeting_preview_fixture() -> void:
     panel.exchange_preview_requested.connect(func(_actor: int, _target: int, quantities: Array) -> void: requested_quantities.assign(quantities))
     panel.troop_exchange_requested.connect(func(actor_id: int, target_id: int, quantities: Array) -> void: confirmed.assign([actor_id, target_id, quantities]))
     panel.quantity_inputs[0].value = 5
-    check(requested_quantities.size() == 2 and requested_quantities[0].quantity == 5
+    check(requested_quantities.size() == 1 and requested_quantities[0].quantity == 5
         and requested_quantities[0].origin == "Human" and panel.confirm_exchange.disabled
         and panel.fixture.exchange.pending,
         "troop exchange editing requests a new origin-aware preview and disables stale confirmation")
@@ -334,15 +334,20 @@ func _test_army_meeting_preview_fixture() -> void:
     panel.confirm_exchange.pressed.emit()
     check(confirmed.size() == 3 and confirmed[0] == 41 and confirmed[1] == 82
         and confirmed[2][0].quantity == 5, "troop exchange confirmation carries the explicit preview quantities")
+    panel._select_side("target")
+    check(panel.quantity_inputs.size() == 1 and panel.quantity_inputs[0].max_value == 2
+        and panel._quantities()[0].from_side == "target" and panel._quantities()[0].to_side == "actor",
+        "switching sides exposes target-origin troops for a separately directed atomic exchange")
     var artifact_request: Array = []
-    panel.artifact_exchange_requested.connect(func(actor_id: int, target_id: int, artifact_id: String, from_side: String, to_side: String) -> void:
-        artifact_request.assign([actor_id, target_id, artifact_id, from_side, to_side]))
+    panel.artifact_exchange_requested.connect(func(actor_id: int, target_id: int, artifact_id: String,
+            from_hero_id: int, from_place: String, to_hero_id: int, to_place: String) -> void:
+        artifact_request.assign([actor_id, target_id, artifact_id, from_hero_id, from_place, to_hero_id, to_place]))
     for button: Button in panel.artifact_rows.find_children("*", "Button", true, false):
         if button.text == "Transfer": button.pressed.emit()
     var helm_reason_visible := false
     for message: Label in panel.artifact_rows.find_children("*", "Label", true, false):
         helm_reason_visible = helm_reason_visible or message.text.contains("needs the Helm")
-    check(artifact_request == [41, 82, "iron_helm", "actor", "target"]
+    check(artifact_request == [41, 82, "iron_helm", 14, "backpack", 24, "backpack"]
         and helm_reason_visible
         and panel.artifact_rows.find_children("*", "Button", true, false).back().disabled,
         "artifact preview separates valid exchange from the exact leadership error")
@@ -2834,9 +2839,11 @@ func _test_adjacent_army_transfer_scene() -> void:
     await process_frame
     var game: GameState = instance.state
     var source := game.selected_army(1)
+    var original_archers: int = source.troops.get("archers", 0)
     var allied_tile: Vector2i = source.tile + Vector2i.RIGHT
     var ally := Scenario.create_warlord_army(3, allied_tile, {})
     var added := game.add_scenario_army(1, ally)
+    source.heroes.front().backpack.append("steel_blade")
     instance.troop_button.pressed.emit()
     var panel = instance.troop_panel
     var allied_id := game.army_id_at(1, allied_tile)
@@ -2864,6 +2871,54 @@ func _test_adjacent_army_transfer_scene() -> void:
         "cancel returns from shared exchange to troop management")
     if added:
         var target: Dictionary = game.factions[1].armies[allied_id]
+        panel.meet_ally.pressed.emit()
+        var exchange = instance.meeting_panel
+        var blade_transfer: Button
+        for action: Button in exchange.artifact_rows.find_children("*", "Button", true, false):
+            if action.text == "Transfer":
+                blade_transfer = action
+                break
+        if blade_transfer != null:
+            blade_transfer.pressed.emit()
+        check(blade_transfer != null and not source.heroes.front().backpack.has("steel_blade")
+            and target.heroes.front().backpack.has("steel_blade"),
+            "shared artifact exchange previews and commits a backpack transfer through the engine")
+        var actor_input := -1
+        var actor_row := 0
+        for transfer: Dictionary in exchange.fixture.exchange.transfers:
+            if transfer.from_side == "actor":
+                if transfer.type == "archers" and transfer.origin == "Human":
+                    actor_input = actor_row
+                    break
+                actor_row += 1
+        if actor_input >= 0:
+            exchange.quantity_inputs[actor_input].value = 1
+        check(actor_input >= 0 and not exchange.confirm_exchange.disabled,
+            "shared exchange previews an origin-aware actor-to-target batch with the engine")
+        if actor_input >= 0 and not exchange.confirm_exchange.disabled:
+            exchange.confirm_exchange.pressed.emit()
+        check(source.troops.archers == original_archers - 1 and target.troops.get("archers", 0) == 1
+            and game.army_origins(target).get("archers", {}).get("Human", 0) == 1,
+            "engine preview and commit move the selected troop and preserve its Human origin: source=%s target=%s origins=%s meeting_visible=%s" % [source.troops, target.troops, game.army_origins(target), exchange.visible])
+        panel.meet_ally.pressed.emit()
+        exchange = instance.meeting_panel
+        exchange._select_side("target")
+        var target_input := -1
+        var target_row := 0
+        for transfer: Dictionary in exchange.fixture.exchange.transfers:
+            if transfer.from_side == "target":
+                if transfer.type == "archers" and transfer.origin == "Human":
+                    target_input = target_row
+                    break
+                target_row += 1
+        if target_input >= 0:
+            exchange.quantity_inputs[target_input].value = 1
+        check(target_input >= 0 and not exchange.confirm_exchange.disabled,
+            "shared exchange previews a separately directed target-to-actor batch")
+        if target_input >= 0 and not exchange.confirm_exchange.disabled:
+            exchange.confirm_exchange.pressed.emit()
+        check(source.troops.archers == original_archers and target.troops.get("archers", 0) == 0,
+            "target-to-actor commit restores the original composition without merging: source=%s target=%s origins=%s" % [source.troops, target.troops, game.army_origins(target)])
         panel.quantity.value = 2
         panel.to_ally.pressed.emit()
         check(target.troops == {"archers": 2} and source.troops.archers == 6 and panel.feedback.text == "Troops transferred.",
