@@ -97,6 +97,7 @@ var _visible: Dictionary
 var _explored: Dictionary
 var _selected_armies: Dictionary
 var _targeted_attacks: Dictionary = {}
+var _neutral_approaches: Dictionary = {}
 var _next_army_id: int
 var _next_hero_id: int
 
@@ -110,6 +111,7 @@ func snapshot() -> Dictionary:
         data[field] = get(field)
     data.action_navigation = actions.snapshot()
     data.targeted_attacks = _targeted_attacks
+    data.neutral_approaches = _neutral_approaches
     return data.duplicate(true)
 
 func restore_snapshot(data: Dictionary) -> bool:
@@ -150,6 +152,8 @@ func restore_snapshot(data: Dictionary) -> bool:
     var intents: Variant = data.get("targeted_attacks", {})
     if not _valid_targeted_attacks(intents, data.factions):
         return false
+    if not _valid_neutral_approaches(data.get("neutral_approaches", {}), data.factions):
+        return false
     var cells := Footprints.build(data, data.scenario_id, data.map_size)
     if cells.is_empty() or not Guardians.valid(data, cells, false) \
             or not Footprints.valid_positions(data, cells) or not Footprints.connected(data.terrain, cells):
@@ -160,6 +164,7 @@ func restore_snapshot(data: Dictionary) -> bool:
     var restored := data.duplicate(true)
     actions.restore(restored.get("action_navigation", {}))
     _targeted_attacks = restored.get("targeted_attacks", {})
+    _neutral_approaches = restored.get("neutral_approaches", {})
     for field: String in SNAPSHOT_FIELDS:
         set(field, restored[field])
     _scenario = rules
@@ -341,6 +346,7 @@ func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
     _explored = {}
     _selected_armies = {}
     _targeted_attacks = {}
+    _neutral_approaches = {}
     _next_army_id = 1
     _next_hero_id = 1
     if not settings.is_empty():
@@ -854,8 +860,125 @@ func attack_neutral(acting_player: int, tile: Vector2i) -> Dictionary:
     _evaluate_victory()
     return result
 
+# Remote inspection uses the same disclosure and knowledge-only planner as combat.
+func inspect_neutral_offer(acting_player: int, tile: Vector2i) -> Dictionary:
+    if not _can_act(acting_player) or tile_visibility(acting_player, tile) != Visibility.VISIBLE:
+        return {}
+    var site: Dictionary = locations.get(tile, {})
+    if not site.get("neutral_encounter", false) or not site.get("guarded", false) \
+            or site.get("join_offer") not in ["free", "paid"] or site.get("guardians", {}).is_empty():
+        return {}
+    var observed := _observed_defense(acting_player, tile, true)
+    if observed.is_empty():
+        return {}
+    var price: Variant = null
+    if site.join_offer == "free":
+        price = [0, 0]
+    elif observed.tier != CombatPrediction.Tier.POOR:
+        price = [0, 0]
+        for troop: String in observed.known.troops:
+            var band: Array = observed.known.troops[troop]
+            price[0] += band[0] * Production.LINES[troop].price
+            price[1] += band[1] * Production.LINES[troop].price
+    var risks := known_interceptors(acting_player, tile)
+    var links: Array = scouted_landmarks(acting_player).get(tile, {}).get("known_guardians", [])
+    var result := {"status": "blocked", "target": tile, "army": _selected_armies[player],
+        "disclosure": {"tier": observed.tier, "troops": observed.known.troops,
+            "intention": site.join_offer, "price": price, "known_guardians": links.duplicate()},
+        "risks": risks, "route": {}, "force": _targeted_force(selected_army(player))}
+    var decision := actions.army_decision(self, selected_army(player))
+    if not decision.is_empty():
+        result.status = "pending"
+        result.reason = decision
+        return result
+    if not risks.is_empty() or not links.is_empty():
+        return result
+    var approach := _targeted_approach(_movement_plan(acting_player), tile, false)
+    if approach.is_empty():
+        return result
+    result.merge(approach, true)
+    if result.route.is_empty() and result.contact_day == day:
+        result.status = "contact"
+    elif not result.route.is_empty() and result.route.today > 0:
+        result.status = "approach"
+    else:
+        result.status = "insufficient"
+    return result
+
+func commit_neutral_approach(acting_player: int, tile: Vector2i, accepted: Dictionary) -> Dictionary:
+    if accepted.is_empty():
+        return {"status": "unconfirmed"}
+    var current := inspect_neutral_offer(acting_player, tile)
+    if current != accepted:
+        return {"status": "reconfirm", "preview": current}
+    return _execute_neutral_approach(acting_player, current)
+
+func neutral_approach_intent(acting_player: int) -> Dictionary:
+    if not _can_act(acting_player):
+        return {}
+    var order: Dictionary = _neutral_approaches.get(acting_player, {})
+    return {"army": order.army, "target": order.target} if not order.is_empty() else {}
+
+func cancel_neutral_approach(acting_player: int) -> bool:
+    return _can_act(acting_player) and _neutral_approaches.erase(acting_player)
+
+func continue_neutral_approach(acting_player: int) -> Dictionary:
+    var intent := neutral_approach_intent(acting_player)
+    if intent.is_empty():
+        return {"status": "no_intent"}
+    var order: Dictionary = _neutral_approaches[acting_player]
+    var current := inspect_neutral_offer(acting_player, order.target)
+    if current.get("status") == "pending":
+        return {"status": "pending", "reason": current.reason}
+    if order.reconfirm or current.get("army") != order.army \
+            or selected_army(acting_player).get("tile") != order.start \
+            or current.get("force") != order.force or current.get("disclosure") != order.disclosure \
+            or _targeted_route_signature(current) != order.route:
+        order.reconfirm = true
+        return {"status": "reconfirm", "preview": current}
+    return _execute_neutral_approach(acting_player, current)
+
+func _execute_neutral_approach(acting_player: int, current: Dictionary) -> Dictionary:
+    if current.status not in ["approach", "contact"]:
+        return {"status": current.status}
+    _neutral_approaches.erase(acting_player)
+    if current.status == "contact":
+        return {"status": "contact"}
+    var route: Dictionary = current.route
+    var end := _walk_route(route)
+    if not last_interceptions.is_empty():
+        return {"status": "intercepted", "tile": end, "reports": last_interceptions}
+    var fresh := inspect_neutral_offer(acting_player, current.target)
+    var signature := _targeted_route_signature(current, route.today)
+    var changed: bool = end != route.stops.front().tile or fresh.get("disclosure") != current.disclosure \
+        or fresh.get("force") != current.force or _targeted_route_signature(fresh) != signature
+    if not changed and fresh.status == "contact":
+        return {"status": "contact", "tile": end}
+    _neutral_approaches[acting_player] = {"army": current.army, "target": current.target,
+        "start": end, "route": signature, "force": current.force,
+        "disclosure": current.disclosure.duplicate(true),
+        "reconfirm": changed}
+    return {"status": "reconfirm" if changed else "day_stop", "tile": end, "preview": fresh}
+
+func _valid_neutral_approaches(intents: Variant, seats: Dictionary) -> bool:
+    if not intents is Dictionary:
+        return false
+    for seat: Variant in intents:
+        var order: Variant = intents[seat]
+        if not seat is int or not seats.has(seat) or not order is Dictionary \
+                or not order.get("target") is Vector2i or not order.get("start") is Vector2i \
+                or not order.get("army") is int or not order.get("route") is Dictionary \
+                or not order.get("force") is Dictionary or not order.get("disclosure") is Dictionary or not order.get("reconfirm") is bool:
+            return false
+    return true
+
+# Exact quote comparison keeps the approval scoped to the currently selected army.
+func confirm_neutral_recruitment(acting_player: int, tile: Vector2i, accepted: Dictionary) -> bool:
+    return not accepted.is_empty() and accepted == neutral_offer(acting_player, tile) \
+        and accept_neutral_offer(acting_player, tile)
+
 func neutral_offer(acting_player: int, tile: Vector2i) -> Dictionary:
-    if not _can_contact_neutral(acting_player, tile):
+    if not _can_contact_neutral(acting_player, tile) or not known_interceptors(acting_player, tile).is_empty():
         return {}
     var site: Dictionary = locations[tile]
     if not site.get("neutral_encounter", false) or not site.has("join_offer"):
@@ -871,18 +994,25 @@ func neutral_offer(acting_player: int, tile: Vector2i) -> Dictionary:
         combined[troop] = combined.get(troop, 0) + extra[troop]
     var used := Movement.leadership_used(combined)
     var restriction := ""
-    if used < 0 or used > leadership(army):
+    if not scouted_landmarks(acting_player).get(tile, {}).get("known_guardians", []).is_empty():
+        restriction = "Protected by a guardian"
+    elif used < 0 or used > leadership(army):
         restriction = "Not enough leadership"
     elif price > factions[player].gold:
         restriction = "Not enough gold"
     elif not _can_stop_at(tile, combined):
         restriction = "Cannot land with these troops"
-    return {"price": price, "troops": combined, "joining": extra.duplicate(), "restriction": restriction}
+    var cost := Movement.army_step_cost(terrain, army.tile, tile, army, _wall_access)
+    return {"target": tile, "army": _selected_armies[player], "start": army.tile, "cost": cost,
+        "price": price, "troops": combined, "joining": extra.duplicate(), "restriction": restriction}
 
 func accept_neutral_offer(acting_player: int, tile: Vector2i) -> bool:
     var offer := neutral_offer(acting_player, tile)
     if offer.is_empty() or not offer.restriction.is_empty():
         return false
+    for guardian: Vector2i in locations[tile].get("protected_by", []):
+        if Guardians.hostile(locations.get(guardian, {})):
+            return false
     var army := selected_army(player)
     var cost := Movement.army_step_cost(terrain, army.tile, tile, army, _wall_access)
     army.movement_spent = Movement.spend(army, cost)
@@ -2041,7 +2171,7 @@ func _observe_landmarks(memory: Dictionary, visible: Dictionary) -> void:
             }
             var reward_kind := Landmark.RECRUITMENT if site.has("production") else kind
             var previous: Dictionary = memory.get(tile, {})
-            if reward_kind != Landmark.OTHER and (observation.hostile or site.has("protected_by")
+            if (reward_kind != Landmark.OTHER or site.has("join_offer")) and (observation.hostile or site.has("protected_by")
                     or previous.has("known_guardians")):
                 var remembered: Array = []
                 if previous.get("reward_kind") == reward_kind and previous.get("ultimate") == observation.ultimate:
