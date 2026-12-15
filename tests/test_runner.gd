@@ -181,6 +181,7 @@ func _run_tests() -> void:
     await _test_neutral_offer_layout()
     await _test_tutorial_neutral_offer_scene()
     await _test_army_split_preview_fixture()
+    await _test_army_meeting_preview_fixture()
     quit(1 if failures else 0)
 
 func _test_army_split_preview_fixture() -> void:
@@ -258,6 +259,81 @@ func _test_army_split_preview_fixture() -> void:
         for action: Control in [panel.left_button, panel.right_button, panel.destination_option, panel.confirm_button]:
             fits = fits and view.encloses(action.get_global_rect()) and action.size.y >= 44
         check(fits, "split preview keeps navigation and confirmation visible at %s" % viewport_size)
+    panel.queue_free()
+    await process_frame
+    root.size = prior_size
+
+func _test_army_meeting_preview_fixture() -> void:
+    var Preview = preload("res://scripts/ui/army_meeting_preview.gd")
+    var panel = Preview.new()
+    root.add_child(panel)
+    panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    await process_frame
+    var fixture := {
+        "actor": {"id": 41, "label": "Army 4", "strength": "28", "movement": "1/4 MP", "capacity": "18 / 30"},
+        "target": {"id": 82, "label": "Eastford Garrison", "strength": "16", "movement": "—", "capacity": "12 / 24"},
+        "active_side": "actor",
+        "meeting": {"can_meet": true, "approach_available": false, "summary": "Adjacent · no movement spent", "reasons": []},
+        "exchange": {"valid": true, "pending": false, "transfers": [
+            {"type": "spearmen", "label": "Spearmen", "origin": "Human", "from_side": "actor", "to_side": "target", "maximum": 6, "quantity": 3},
+            {"type": "spearmen", "label": "Spearmen", "origin": "Neutral", "from_side": "target", "to_side": "actor", "maximum": 2, "quantity": 1},
+        ]},
+        "artifacts": {"transfers": [
+            {"id": "iron_helm", "label": "Iron Helm", "from_side": "actor", "to_side": "target", "allowed": true},
+            {"id": "helm_of_sovereignty", "label": "Helm of Sovereignty", "from_side": "target", "to_side": "actor", "allowed": false, "reason": "This hero needs the Helm to lead the current army."},
+        ]},
+    }
+    panel.open_preview(fixture)
+    check(panel.active_summary.text.contains("Army 4") and panel.other_summary.text.contains("Eastford")
+        and panel.meeting_button.text == "Meet" and not panel.meeting_button.disabled,
+        "meeting preview keeps both identities and uses fixture meeting eligibility")
+    var meetings: Array = []
+    panel.meeting_requested.connect(func(actor_id: int, target_id: int) -> void: meetings.assign([actor_id, target_id]))
+    panel.meeting_button.pressed.emit()
+    check(meetings == [41, 82], "adjacent Meet request carries explicit participant identities")
+    var requested_quantities: Array = []
+    var confirmed: Array = []
+    panel.exchange_preview_requested.connect(func(_actor: int, _target: int, quantities: Array) -> void: requested_quantities.assign(quantities))
+    panel.troop_exchange_requested.connect(func(actor_id: int, target_id: int, quantities: Array) -> void: confirmed.assign([actor_id, target_id, quantities]))
+    panel.quantity_inputs[0].value = 5
+    check(requested_quantities.size() == 2 and requested_quantities[0].quantity == 5
+        and requested_quantities[0].origin == "Human", "troop exchange editing requests a new origin-aware preview")
+    panel.confirm_exchange.pressed.emit()
+    check(confirmed.size() == 3 and confirmed[0] == 41 and confirmed[1] == 82
+        and confirmed[2][0].quantity == 5, "troop exchange confirmation carries the explicit preview quantities")
+    var artifact_request: Array = []
+    panel.artifact_exchange_requested.connect(func(actor_id: int, target_id: int, artifact_id: String, from_side: String, to_side: String) -> void:
+        artifact_request.assign([actor_id, target_id, artifact_id, from_side, to_side]))
+    for button: Button in panel.artifact_rows.find_children("*", "Button", true, false):
+        if button.text == "Transfer": button.pressed.emit()
+    var helm_reason_visible := false
+    for message: Label in panel.artifact_rows.find_children("*", "Label", true, false):
+        helm_reason_visible = helm_reason_visible or message.text.contains("needs the Helm")
+    check(artifact_request == [41, 82, "iron_helm", "actor", "target"]
+        and helm_reason_visible
+        and panel.artifact_rows.find_children("*", "Button", true, false).back().disabled,
+        "artifact preview separates valid exchange from the exact leadership error")
+    var approach_fixture: Dictionary = fixture.duplicate(true)
+    approach_fixture.meeting = {"can_meet": false, "approach_available": true, "destination": Vector2i(8, 6), "summary": "Route to the known gate", "reasons": []}
+    panel.update_preview(approach_fixture)
+    var approaches: Array = []
+    panel.approach_requested.connect(func(actor_id: int, target_id: int, destination: Vector2i) -> void: approaches.assign([actor_id, target_id, destination]))
+    panel.meeting_button.pressed.emit()
+    check(panel.meeting_button.text == "Approach" and approaches == [41, 82, Vector2i(8, 6)],
+        "distant meeting routes through the fixture-provided known destination")
+    check(fixture.active_side == "actor" and fixture.meeting.can_meet
+        and fixture.exchange.transfers[0].quantity == 3, "meeting preview requests leave their deterministic fixture unchanged")
+    var prior_size := root.size
+    for viewport_size: Vector2i in [Vector2i(320, 568), Vector2i(844, 390), Vector2i(390, 844), Vector2i(768, 1024), Vector2i(1280, 720)]:
+        root.size = viewport_size
+        await process_frame
+        await process_frame
+        var view := panel.get_viewport_rect()
+        var footer_cancel: Button = panel.shell.actions.get_child(0)
+        var fits := view.encloses(panel.get_global_rect()) and view.encloses(footer_cancel.get_global_rect())
+        for button: Button in [panel.meeting_button, panel.confirm_exchange, footer_cancel]:
+            fits = fits and button.custom_minimum_size.y >= 44
+        check(fits, "meeting and exchange controls stay in bounds with touch targets at %s" % viewport_size)
     panel.queue_free()
     await process_frame
     root.size = prior_size
