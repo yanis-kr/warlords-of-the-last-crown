@@ -106,7 +106,11 @@ test('portrait city Skip dismisses opportunities until a visitor creates a new o
   await page.screenshot({ path: testInfo.outputPath('opportunities-dismissed.png') });
   await page.touchscreen.tap(195, 625);
   await waitText({ x: 235, y: 545, width: 100, height: 30 });
-  await page.touchscreen.tap(75, 438);
+  // A wall tap previews the known gate; confirming moves the army into it.
+  await page.touchscreen.tap(145, 155);
+  await waitText({ x: 175, y: 485, width: 45, height: 25 }, 20);
+  await page.screenshot({ path: testInfo.outputPath('gate-wall-preview.png') });
+  await page.touchscreen.tap(195, 497);
   await page.waitForTimeout(1000);
   await page.touchscreen.tap(285, 558);
   // Kingdom retains the Settlements tab on return.
