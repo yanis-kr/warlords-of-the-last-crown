@@ -45,7 +45,13 @@ test('portrait city recruitment opens an authoritative garrison preview', async 
   await waitText({ x: 150, y: 15, width: 90, height: 30 });
   await waitText({ x: 20, y: 580, width: 220, height: 30 });
   await page.screenshot({ path: testInfo.outputPath('recruit-all-iphone-portrait.png') });
+  const modalHeader = await page.screenshot({ clip: { x: 140, y: 15, width: 110, height: 30 }, scale: 'css' });
+  await page.touchscreen.tap(285, 625);
+  await expect.poll(async () => (await page.screenshot({ clip: { x: 140, y: 15, width: 110, height: 30 }, scale: 'css' })).equals(modalHeader)).toBe(false);
+  await waitText({ x: 130, y: 350, width: 130, height: 30 });
+  await page.screenshot({ path: testInfo.outputPath('recruited-iphone-portrait.png') });
   expect(errors).toEqual([]);
 });
+
 
 
