@@ -66,7 +66,7 @@ var _rotated_castle_sprite: Texture2D
 func _ready() -> void:
     clip_contents = true
     var rotated_castle_image := CASTLE_SPRITE.get_image()
-    rotated_castle_image.rotate_90(true)
+    rotated_castle_image.rotate_90(ClockDirection.CLOCKWISE)
     _rotated_castle_sprite = ImageTexture.create_from_image(rotated_castle_image)
     resized.connect(queue_redraw)
     visibility_changed.connect(_cancel_pointers)
