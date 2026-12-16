@@ -45,6 +45,9 @@ func _ready() -> void:
     previous.pressed.connect(_navigate.bind(-1))
     navigation.add_child(previous)
     shell.track_action(previous)
+    shell.heading.reparent(navigation)
+    shell.heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    shell.heading.clip_text = true
     var next := Button.new()
     next.text = tr("Next City")
     next.pressed.connect(_navigate.bind(1))
@@ -151,6 +154,7 @@ func _refresh() -> void:
         confirm.hide()
         return
     shell.heading.text = state.settlement_name(city)
+    shell.heading.tooltip_text = shell.heading.text
     visitor_id = state.visiting_army_id(gate)
     var visitor: Dictionary = state.factions[state.player].armies.get(visitor_id, {})
     var visitor_troops: Dictionary = visitor.get("troops", {})
