@@ -1,4 +1,4 @@
-# Recruit All contract (provisional)
+# Recruit All contract
 
 `preview_recruit_all(actor, gate, destination_army_id, quantities = null)` returns
 an authoritative, side-effect-free proposal. Destination ID `0` selects the owned
@@ -22,4 +22,3 @@ An all-zero allocation previews normally but the command rejects it with
 `empty_allocation` and makes no changes.
 
 The deterministic acceptance fixture is `tests/recruit_all_acceptance.gd`.
-This contract is provisional until independent review and integration complete.
