@@ -16,6 +16,7 @@ const CELLS := {
 var selected_troop := ""
 var selected_description := ""
 var selected_from_army := false
+var transfer_available := true
 var hint: Label
 var army_slots: HFlowContainer
 var garrison_slots: HFlowContainer
@@ -71,6 +72,18 @@ func show_rosters(army: Dictionary, garrison: Dictionary, army_origins: Dictiona
     _show_slots(garrison_slots, garrison, garrison_origins, false)
     _update_hint()
 
+## A remote garrison remains visible but cannot transfer without a local visitor.
+func set_transfer_available(available: bool) -> void:
+    transfer_available = available
+    if not available:
+        clear_selection()
+    army_destination.disabled = not available
+    garrison_destination.disabled = not available
+    for row: HFlowContainer in [army_slots, garrison_slots]:
+        for button: Button in row.get_children():
+            button.disabled = not available
+    _update_hint()
+
 func show_reserves(stock: Dictionary, civilization: String, occupied: bool) -> void:
     for child: Node in reserves.get_children():
         reserves.remove_child(child)
@@ -111,6 +124,7 @@ func _show_slots(container: HFlowContainer, troops: Dictionary, origins: Diction
     keys.sort()
     for troop: String in keys:
         var button := Button.new()
+        button.disabled = not transfer_available
         var cohort: Dictionary = origins.get(troop, {})
         var description := PackedStringArray()
         for origin: String in TroopRoster.ORIGINS:
@@ -162,6 +176,8 @@ func _portrait(troop: String, origin: String) -> Texture2D:
     return portrait
 
 func _choose_source(troop: String, from_army: bool, description: String) -> void:
+    if not transfer_available:
+        return
     selected_troop = troop
     selected_from_army = from_army
     selected_description = description
@@ -175,7 +191,7 @@ func _start_drag(_position: Vector2, button: Button, troop: String, from_army: b
     return {"kind": "settlement_troop", "troop": troop, "from_army": from_army}
 
 func _can_drop(_position: Vector2, data: Variant, to_army: bool) -> bool:
-    return data is Dictionary and data.get("kind", "") == "settlement_troop" \
+    return transfer_available and data is Dictionary and data.get("kind", "") == "settlement_troop" \
         and data.get("troop", "") == selected_troop \
         and data.get("from_army", to_army) == selected_from_army and to_army != selected_from_army
 
@@ -184,7 +200,7 @@ func _drop(position: Vector2, data: Variant, to_army: bool) -> void:
         transfer_requested.emit(selected_troop, to_army)
 
 func _choose_destination(to_army: bool) -> void:
-    if selected_troop.is_empty() or to_army == selected_from_army:
+    if not transfer_available or selected_troop.is_empty() or to_army == selected_from_army:
         return
     transfer_requested.emit(selected_troop, to_army)
 
@@ -195,6 +211,9 @@ func clear_selection() -> void:
 
 func _update_hint() -> void:
     if hint == null:
+        return
+    if not transfer_available:
+        hint.text = tr("No visiting army. Garrison transfers are unavailable.")
         return
     hint.text = tr("Select a troop, choose a quantity above, then tap the other destination.") if selected_troop.is_empty() else \
         tr("Selected %s from %s. Tap the other destination.") % [selected_description, tr("army") if selected_from_army else tr("garrison")]

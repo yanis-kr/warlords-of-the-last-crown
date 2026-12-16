@@ -3141,6 +3141,17 @@ func _test_settlement_slot_transfer_scene() -> void:
     var garrison: Dictionary = game.factions[1].capital.garrison
     var before_army: int = army.troops.spearmen
     var before_garrison: int = garrison.spearmen
+    slots.set_transfer_available(false)
+    slots.show_rosters({}, garrison, {}, game.garrison_origins(game.factions[1].capital))
+    var remote_source: Button = slots.garrison_slots.get_child(0)
+    remote_source.pressed.emit()
+    slots._choose_destination(true)
+    check(remote_source.disabled and slots.army_destination.disabled and slots.garrison_destination.disabled
+        and slots.selected_troop.is_empty() and slots.hint.text.contains("No visiting army")
+        and army.troops.spearmen == before_army and garrison.spearmen == before_garrison,
+        "remote garrison slots remain visible and cannot transfer without a visitor")
+    slots.set_transfer_available(true)
+    panel._refresh()
     check(slots.visible and slots.army_destination.disabled and slots.garrison_destination.disabled,
         "settlement roster requires a source before choosing a destination")
     var source: Button = slots.garrison_slots.get_child(0)
