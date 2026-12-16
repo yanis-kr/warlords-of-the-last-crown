@@ -5972,7 +5972,7 @@ func _test_command_panel_layout() -> void:
         for direction: Vector2i in instance.DIRECTIONS:
             var direction_button: Button = instance.direction_buttons[direction]
             direction_controls.append(direction_button)
-            var button_connections: Array[Dictionary] = direction_button.pressed.get_connections()
+            var button_connections: Array = direction_button.pressed.get_connections()
             var bound_direction: Array = []
             if button_connections.size() == 1:
                 bound_direction = button_connections.front().callable.get_bound_arguments()
