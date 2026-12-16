@@ -3,6 +3,7 @@ extends MarginContainer
 signal recruitment_requested(tile: Vector2i)
 signal construction_requested(capital: Dictionary)
 signal tavern_requested(tile: Vector2i)
+signal settlement_manage_requested(tile: Vector2i)
 signal army_selected(army_id: int)
 signal army_manage_requested(army_id: int)
 signal location_selected(tile: Vector2i)
@@ -40,6 +41,7 @@ var action: Button
 var map_button: Button
 var next_army: Button
 var next_city: Button
+var skip_city: Button
 var previous_entity: Button
 var next_entity: Button
 var navigation_row: HBoxContainer
@@ -114,6 +116,13 @@ func _ready() -> void:
     next_entity.pressed.connect(_navigate_next)
     navigation_row.add_child(next_entity)
     shell.track_action(next_entity)
+    skip_city = Button.new()
+    skip_city.text = tr("Skip")
+    skip_city.tooltip_text = tr("Dismiss this city's optional actions for this turn")
+    skip_city.custom_minimum_size = Vector2(68, 44)
+    skip_city.pressed.connect(_skip_city)
+    navigation_row.add_child(skip_city)
+    shell.track_action(skip_city)
     var actions := HFlowContainer.new()
     shell.add_footer(actions)
     shell.actions.hide()
@@ -205,6 +214,7 @@ func _refresh() -> void:
     targets.visible = not action.disabled
     next_army.visible = tabs.current_tab == Tab.HEROES
     next_city.visible = tabs.current_tab == Tab.SETTLEMENTS
+    skip_city.visible = tabs.current_tab == Tab.SETTLEMENTS
     previous_entity.visible = tabs.current_tab != Tab.RECRUITMENT
     next_entity.visible = tabs.current_tab != Tab.RECRUITMENT
     navigation_row.visible = tabs.current_tab != Tab.RECRUITMENT
@@ -215,6 +225,9 @@ func _refresh() -> void:
 
 func _update_selection_details() -> void:
     _update_tavern_action()
+    if skip_city.visible:
+        var city: Dictionary = targets.get_selected_metadata() if targets.selected >= 0 else {}
+        skip_city.disabled = city.is_empty() or state.actions.city_opportunities(state, state.player, city).is_empty()
     _update_portrait(state.player if tabs.current_tab == Tab.HEROES else 0)
     if tabs.current_tab == Tab.HEROES and targets.selected >= 0:
         var selected: Dictionary = targets.get_selected_metadata()
@@ -254,7 +267,7 @@ func _open_tavern() -> void:
 
 func _show_settlements(settlements: Array, selected_tile: Vector2i) -> void:
     var recruiting := tabs.current_tab == Tab.RECRUITMENT
-    action.text = "Recruit" if recruiting else "Build"
+    action.text = "Recruit" if recruiting else "Manage City"
     if settlements.is_empty():
         details.text = "No controlled settlements"
         return
@@ -285,6 +298,7 @@ func _show_settlements(settlements: Array, selected_tile: Vector2i) -> void:
         ])
         if not row.visitors.is_empty():
             lines.append("Visiting · " + ", ".join(row.visitors))
+        lines.append_array(_opportunity_lines(settlement))
         for notice: String in state.settlement_notices(settlement):
             lines.append(notice)
         if recruiting:
@@ -305,6 +319,34 @@ func _show_settlements(settlements: Array, selected_tile: Vector2i) -> void:
         if not stock_summary.is_empty():
             lines.append("Total available · %s" % ", ".join(stock_summary))
     details.text = "\n".join(lines)
+
+func _opportunity_lines(settlement: Dictionary) -> PackedStringArray:
+    var result := PackedStringArray()
+    var opportunity: Dictionary = state.actions.city_opportunity_state(state, state.player, settlement)
+    if not opportunity.get("available", false):
+        return result
+    var categories := _actionable_categories(opportunity)
+    if not categories.is_empty():
+        result.append(tr("[!] Action available · %s") % ", ".join(categories))
+    if opportunity.empty_garrison:
+        result.append(tr("[i] Advisory · Empty garrison"))
+    if opportunity.visitor != 0:
+        result.append(tr("[i] Advisory · Visiting army"))
+    return result
+
+func _actionable_categories(opportunity: Dictionary) -> PackedStringArray:
+    var categories := PackedStringArray()
+    for key: String in opportunity.actionable:
+        var label := ""
+        if key.begins_with("garrison:") or key.begins_with("visitor:"):
+            label = tr("Recruitment")
+        elif key.begins_with("build:"):
+            label = tr("Construction")
+        elif key == "tavern":
+            label = tr("Tavern")
+        if not label.is_empty() and not categories.has(label):
+            categories.append(label)
+    return categories
 
 func _settlement_row(settlement: Dictionary) -> Dictionary:
     var visitors := PackedStringArray()
@@ -490,7 +532,7 @@ func _perform_action() -> void:
     if tabs.current_tab == Tab.RECRUITMENT:
         recruitment_requested.emit(capital.tile)
     else:
-        construction_requested.emit(capital)
+        settlement_manage_requested.emit(capital.tile)
 
 func _show_selected_location() -> void:
     if targets.selected < 0:
@@ -526,3 +568,10 @@ func _navigate_current(direction: int, actionable_only: bool) -> void:
 
 func _navigate_next() -> void:
     _navigate_current(1, false)
+
+func _skip_city() -> void:
+    if targets.selected < 0:
+        return
+    var city: Dictionary = targets.get_selected_metadata()
+    state.actions.dismiss_city(state, state.player, city)
+    _refresh()

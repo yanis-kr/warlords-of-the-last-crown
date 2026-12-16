@@ -3,6 +3,7 @@ extends VBoxContainer
 ## Presents the existing settlement transfer command as a source and destination.
 signal transfer_requested(troop: String, to_army: bool)
 signal recruitment_requested
+signal selection_changed
 
 const PORTRAITS = preload("res://assets/troops/troop-portraits.png")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
@@ -16,6 +17,7 @@ const CELLS := {
 var selected_troop := ""
 var selected_description := ""
 var selected_from_army := false
+var transfer_available := true
 var hint: Label
 var army_slots: HFlowContainer
 var garrison_slots: HFlowContainer
@@ -24,17 +26,34 @@ var garrison_destination: Button
 var reserves: HFlowContainer
 var reserves_heading: Label
 var open_recruitment: Button
+var compact_switching := false
+var selected_side := 0
+var side_switch: HBoxContainer
+var army_side_button: Button
+var garrison_side_button: Button
+var army_column: VBoxContainer
+var garrison_column: VBoxContainer
 
 func _ready() -> void:
     hint = Label.new()
     hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     add_child(hint)
+    side_switch = HBoxContainer.new()
+    add_child(side_switch)
+    army_side_button = Button.new()
+    army_side_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    army_side_button.pressed.connect(_select_side.bind(0))
+    side_switch.add_child(army_side_button)
+    garrison_side_button = Button.new()
+    garrison_side_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    garrison_side_button.pressed.connect(_select_side.bind(1))
+    side_switch.add_child(garrison_side_button)
     var rosters := HBoxContainer.new()
     add_child(rosters)
-    var army_column := VBoxContainer.new()
+    army_column = VBoxContainer.new()
     army_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     rosters.add_child(army_column)
-    var garrison_column := VBoxContainer.new()
+    garrison_column = VBoxContainer.new()
     garrison_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     rosters.add_child(garrison_column)
     army_destination = _destination(army_column, "Visiting army", true)
@@ -67,8 +86,47 @@ func _destination(parent: Container, label: String, to_army: bool) -> Button:
     return button
 
 func show_rosters(army: Dictionary, garrison: Dictionary, army_origins: Dictionary, garrison_origins: Dictionary) -> void:
+    var army_count := 0
+    var garrison_count := 0
+    for count: int in army.values():
+        army_count += count
+    for count: int in garrison.values():
+        garrison_count += count
+    army_side_button.text = tr("Army · %d") % army_count
+    garrison_side_button.text = tr("Garrison · %d") % garrison_count
     _show_slots(army_slots, army, army_origins, true)
     _show_slots(garrison_slots, garrison, garrison_origins, false)
+    _update_hint()
+
+func set_compact_switching(enabled: bool) -> void:
+    compact_switching = enabled
+    _update_side_layout()
+
+func _select_side(side: int) -> void:
+    selected_side = side
+    _update_side_layout()
+
+func _update_side_layout() -> void:
+    if side_switch == null:
+        return
+    var view := get_viewport_rect().size
+    var compact := compact_switching and view.x < view.y
+    side_switch.visible = compact
+    army_column.visible = not compact or selected_side == 0
+    garrison_column.visible = not compact or selected_side == 1
+    army_side_button.disabled = selected_side == 0
+    garrison_side_button.disabled = selected_side == 1
+
+## A remote garrison remains visible but cannot transfer without a local visitor.
+func set_transfer_available(available: bool) -> void:
+    transfer_available = available
+    if not available:
+        clear_selection()
+    army_destination.disabled = not available
+    garrison_destination.disabled = not available
+    for row: HFlowContainer in [army_slots, garrison_slots]:
+        for button: Button in row.get_children():
+            button.disabled = not available
     _update_hint()
 
 func show_reserves(stock: Dictionary, civilization: String, occupied: bool) -> void:
@@ -111,6 +169,7 @@ func _show_slots(container: HFlowContainer, troops: Dictionary, origins: Diction
     keys.sort()
     for troop: String in keys:
         var button := Button.new()
+        button.disabled = not transfer_available
         var cohort: Dictionary = origins.get(troop, {})
         var description := PackedStringArray()
         for origin: String in TroopRoster.ORIGINS:
@@ -138,6 +197,9 @@ func _resize_targets() -> void:
     if OS.has_feature("web"):
         height = float(JavaScriptBridge.eval("window.innerHeight"))
     var target := maxf(44.0, ceilf(44.0 * get_viewport_rect().size.y / maxf(height, 1.0)))
+    army_side_button.custom_minimum_size.y = target
+    garrison_side_button.custom_minimum_size.y = target
+    _update_side_layout()
     army_destination.custom_minimum_size.y = target
     garrison_destination.custom_minimum_size.y = target
     if open_recruitment != null:
@@ -147,6 +209,9 @@ func _resize_targets() -> void:
             continue
         for button: Button in row.get_children():
             button.custom_minimum_size.y = maxf(56.0, target)
+            if compact_switching:
+                var view := get_viewport_rect().size
+                button.custom_minimum_size.x = maxf(135.0, (view.x - 80.0) / (1.0 if view.x < view.y else 2.0))
 
 func _portrait(troop: String, origin: String) -> Texture2D:
     if not CELLS.has(troop) or origin not in ["Human", "Orc"]:
@@ -162,10 +227,13 @@ func _portrait(troop: String, origin: String) -> Texture2D:
     return portrait
 
 func _choose_source(troop: String, from_army: bool, description: String) -> void:
+    if not transfer_available:
+        return
     selected_troop = troop
     selected_from_army = from_army
     selected_description = description
     _update_hint()
+    selection_changed.emit()
 
 func _start_drag(_position: Vector2, button: Button, troop: String, from_army: bool) -> Dictionary:
     _choose_source(troop, from_army, button.text)
@@ -175,7 +243,7 @@ func _start_drag(_position: Vector2, button: Button, troop: String, from_army: b
     return {"kind": "settlement_troop", "troop": troop, "from_army": from_army}
 
 func _can_drop(_position: Vector2, data: Variant, to_army: bool) -> bool:
-    return data is Dictionary and data.get("kind", "") == "settlement_troop" \
+    return transfer_available and data is Dictionary and data.get("kind", "") == "settlement_troop" \
         and data.get("troop", "") == selected_troop \
         and data.get("from_army", to_army) == selected_from_army and to_army != selected_from_army
 
@@ -184,7 +252,7 @@ func _drop(position: Vector2, data: Variant, to_army: bool) -> void:
         transfer_requested.emit(selected_troop, to_army)
 
 func _choose_destination(to_army: bool) -> void:
-    if selected_troop.is_empty() or to_army == selected_from_army:
+    if not transfer_available or selected_troop.is_empty() or to_army == selected_from_army:
         return
     transfer_requested.emit(selected_troop, to_army)
 
@@ -192,9 +260,13 @@ func clear_selection() -> void:
     selected_troop = ""
     selected_description = ""
     _update_hint()
+    selection_changed.emit()
 
 func _update_hint() -> void:
     if hint == null:
+        return
+    if not transfer_available:
+        hint.text = tr("No visiting army. Garrison transfers are unavailable.")
         return
     hint.text = tr("Select a troop, choose a quantity above, then tap the other destination.") if selected_troop.is_empty() else \
         tr("Selected %s from %s. Tap the other destination.") % [selected_description, tr("army") if selected_from_army else tr("garrison")]

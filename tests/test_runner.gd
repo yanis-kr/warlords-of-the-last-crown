@@ -133,6 +133,7 @@ func _run_tests() -> void:
     await _test_formation_scene()
     await _test_adjacent_army_transfer_scene()
     await _test_settlement_slot_transfer_scene()
+    await _test_settlement_management_engine_scene()
     await _test_settlement_reserve_slots_scene()
     await _test_field_battle_scene()
     await _test_capital_capture_scene()
@@ -187,6 +188,9 @@ func _run_tests() -> void:
     await _test_army_split_panel_multi_hero()
     await _test_army_split_preview_fixture()
     await _test_army_meeting_preview_fixture()
+    await _test_recruit_all_preview()
+    await _test_authoritative_recruit_all_ui()
+    await _test_settlement_management_preview_fixture()
     quit(1 if failures else 0)
 
 func _test_army_split_panel_multi_hero() -> void:
@@ -376,6 +380,201 @@ func _test_army_meeting_preview_fixture() -> void:
         for button: Button in [panel.meeting_button, panel.confirm_exchange, footer_cancel]:
             fits = fits and button.custom_minimum_size.y >= 44
         check(fits, "meeting and exchange controls stay in bounds with touch targets at %s" % viewport_size)
+    panel.queue_free()
+    await process_frame
+    root.size = prior_size
+
+func _test_settlement_management_preview_fixture() -> void:
+    var Preview = preload("res://scripts/ui/settlement_management_preview.gd")
+    var panel = Preview.new()
+    root.add_child(panel)
+    panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    await process_frame
+    var fixture := {
+        "settlement": {"id": 52, "label": "Northhold"},
+        "active_tab": "Troops", "active_side": "garrison",
+        "sides": {
+            "garrison": {"summary": "20 / 40", "label": "Northhold Garrison", "troops": [{"label": "Spearmen", "quantity": 20, "origin_summary": "Human"}]},
+            "visitor": {"present": true, "summary": "Army 7 · 12 / 30", "label": "Visiting Army", "troops": [{"label": "Archers", "quantity": 6, "origin_summary": "Neutral"}]},
+        },
+        "reserves": [{"label": "Cavalry", "available": 4}],
+        "recruitment_destinations": [{"kind": "garrison", "id": 52, "label": "Garrison"}, {"kind": "army", "id": 71, "label": "Army 7"}],
+        "construction": [{"label": "Archery Range", "status": "Completes on Day 3"}],
+        "tavern": {"summary": "Candidates refresh on Day 5", "candidates": [{"name": "Lisa", "class": "Ranger"}]},
+        "opportunities": [
+            {"id": "tavern_offer", "label": "Hire Lisa", "actionable": true},
+            {"id": "visitor_advice", "label": "A visitor is not required for recruitment.", "actionable": false},
+        ],
+        "end_turn_warning": {"open": false},
+    }
+    panel.open_fixture(fixture)
+    check(panel.entity_label.text == "Northhold" and panel.sticky_summary.text.contains("20 / 40")
+        and panel.sticky_summary.text.contains("Army 7 · 12 / 30")
+        and panel.sticky_summary.text.contains("Unpurchased reserves · 1"),
+        "settlement preview keeps identity, garrison, visitor and reserve summaries visible")
+    var side_changes: Array[String] = []
+    panel.side_requested.connect(func(side: String) -> void: side_changes.append(side))
+    panel.side_option.select(1)
+    panel.side_option.item_selected.emit(1)
+    check(side_changes == ["visitor"] and panel.fixture.active_side == "visitor"
+        and _has_descendant_label_containing(panel.content_box, "Archers")
+        and _has_descendant_label_containing(panel.content_box, "Neutral"),
+        "settlement preview switches between garrison and visiting army rows")
+    var requested_destination: Array = []
+    panel.recruit_all_requested.connect(func(kind: String, id: int) -> void: requested_destination.assign([kind, id]))
+    panel.tab_bar.current_tab = 1
+    panel.tab_bar.tab_changed.emit(1)
+    check(_has_child_label_containing(panel.content_box, "Cavalry"),
+        "settlement Recruitment tab renders available reserve rows")
+    var army_recruit_button: Button
+    for child: Node in panel.content_box.get_children():
+        if child is Button and child.text.contains("Army 7"):
+            army_recruit_button = child
+    if army_recruit_button != null:
+        army_recruit_button.pressed.emit()
+    check(requested_destination == ["army", 71], "Recruit All request preserves the explicit visiting-army destination")
+    panel.tab_bar.current_tab = 2
+    panel.tab_bar.tab_changed.emit(2)
+    check(_has_child_label_containing(panel.content_box, "Archery Range"),
+        "settlement Construction tab renders supplied building state")
+    panel.tab_bar.current_tab = 3
+    panel.tab_bar.tab_changed.emit(3)
+    check(_has_child_label_containing(panel.content_box, "Lisa"),
+        "settlement Tavern tab renders supplied hero candidate")
+    var managed: Array[String] = []
+    var dismissed: Array[String] = []
+    panel.opportunity_requested.connect(func(id: String) -> void: managed.append(id))
+    panel.dismiss_opportunity_requested.connect(func(id: String) -> void: dismissed.append(id))
+    for button: Button in panel.opportunities_box.find_children("*", "Button", true, false):
+        if button.text == "Manage": button.pressed.emit()
+        if button.text == "Later": button.pressed.emit()
+    check(managed == ["tavern_offer"] and dismissed == ["tavern_offer"]
+        and panel.opportunities_box.get_child_count() == 2
+        and (panel.opportunities_box.get_child(1) as HBoxContainer).get_child_count() == 1,
+        "actionable and advisory city opportunities have distinct controls")
+    var warning_fixture: Dictionary = fixture.duplicate(true)
+    warning_fixture.end_turn_warning = {"open": true, "message": "Optional actions remain", "items": ["Northhold · Hire Lisa"]}
+    panel.update_fixture(warning_fixture)
+    var decisions: Array = []
+    panel.end_turn_warning_requested.connect(func(decision: String) -> void: decisions.append(decision))
+    for action: Button in panel.shell.actions.get_children():
+        if action.text == "End Turn": action.pressed.emit()
+    check(_has_child_label(panel.content_box, "Optional actions remain")
+        and decisions == ["end"], "remaining optional city actions produce a single explicit end-turn warning")
+    check(fixture.active_tab == "Troops" and fixture.end_turn_warning.open == false,
+        "settlement preview navigation and warning requests leave their fixture unchanged")
+    var prior_size := root.size
+    for viewport_size: Vector2i in [Vector2i(320, 568), Vector2i(844, 390), Vector2i(390, 844), Vector2i(768, 1024), Vector2i(1280, 720)]:
+        root.size = viewport_size
+        await process_frame
+        await process_frame
+        var view := panel.get_viewport_rect()
+        var fits := view.encloses(panel.get_global_rect()) and view.encloses(panel.entity_label.get_global_rect())
+        for action: Button in panel.shell.actions.get_children():
+            if action.visible:
+                fits = fits and view.encloses(action.get_global_rect()) and action.size.y >= 44
+        check(fits, "settlement management keeps identity and footer actions visible at %s" % viewport_size)
+    panel.queue_free()
+    await process_frame
+    root.size = prior_size
+
+func _has_child_label(parent: Node, exact_text: String) -> bool:
+    for child: Node in parent.get_children():
+        if child is Label and child.text == exact_text:
+            return true
+    return false
+
+func _has_child_label_containing(parent: Node, text_fragment: String) -> bool:
+    for child: Node in parent.get_children():
+        if child is Label and str(child.text).contains(text_fragment):
+            return true
+    return false
+
+func _has_descendant_label_containing(parent: Node, text_fragment: String) -> bool:
+    for child: Label in parent.find_children("*", "Label", true, false):
+        if str(child.text).contains(text_fragment):
+            return true
+    return false
+
+func _test_authoritative_recruit_all_ui() -> void:
+    var game := GameState.new()
+    var city: Dictionary = game.factions[1].capital
+    var panel = preload("res://scripts/ui/recruitment_panel.gd").new()
+    root.add_child(panel)
+    panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    await process_frame
+    panel.open(game, city.tile)
+    var before := game.snapshot()
+    panel.recruit_all_garrison.pressed.emit()
+    var preview = panel.recruit_all_panel
+    check(preview.visible and not panel.shell.visible and game.snapshot() == before
+        and preview.accepted_preview.available and preview.authoritative_destination == 0,
+        "Recruit All opens an authoritative garrison preview without mutation")
+    for index in preview.quantity_inputs.size():
+        var troop: String = preview.preview.entries[index].troop
+        preview.quantity_inputs[index].value = 1 if troop == "spearmen" else 0
+    check(preview.accepted_preview.quantities.spearmen == 1
+        and preview.accepted_preview.total_cost == 10 and not preview.confirm_button.disabled,
+        "Editing Recruit All quantities refreshes the authoritative cost and allocation")
+    var old_gold: int = game.factions[1].gold
+    game.factions[1].gold = old_gold + 1
+    var stale_before := game.snapshot()
+    preview.confirm_button.pressed.emit()
+    check(game.snapshot() == stale_before and preview.visible and preview.feedback.visible
+        and preview.feedback.text.contains("changed") and preview.accepted_preview.quantities.spearmen == 1,
+        "Recruit All rejects a stale preview, preserves legal edits and requests renewed review")
+    var expected_cost: int = preview.accepted_preview.total_cost
+    preview.confirm_button.pressed.emit()
+    check(not preview.visible and panel.shell.visible and game.factions[1].gold == old_gold + 1 - expected_cost,
+        "Recruit All commits the reviewed engine preview through the atomic command")
+    panel.open(game, city.tile)
+    var visiting_id: int = game.visiting_army_id(city.tile)
+    panel.recruit_all_visitor.pressed.emit()
+    check(visiting_id != 0 and preview.authoritative_destination == visiting_id
+        and preview.accepted_preview.destination_army_id == visiting_id,
+        "Recruit All identifies the actual visiting army as its destination")
+    panel._close_recruit_all()
+    game.factions[1].armies[visiting_id].tile = Vector2i(0, 0)
+    panel.open(game, city.tile)
+    check(not panel.recruit_all_visitor.visible and panel.recruit_all_garrison.visible,
+        "Remote settlements offer garrison recruitment without a visiting-army destination")
+    panel.queue_free()
+    await process_frame
+
+func _test_recruit_all_preview() -> void:
+    var Preview = preload("res://scripts/ui/recruit_all_preview.gd")
+    var panel = Preview.new()
+    root.add_child(panel)
+    panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    await process_frame
+    var game := GameState.new()
+    var city: Dictionary = game.factions[1].capital
+    var before := game.snapshot()
+    panel.open_authoritative(game, city.tile, 0, "Garrison")
+    check(panel.destination_label.text.contains("Garrison") and panel.accepted_preview.available,
+        "Recruit All names its destination and displays the engine preview")
+    check(game.snapshot() == before, "Recruit All preview does not mutate campaign state")
+    var emitted: Array = []
+    panel.authoritative_confirm_requested.connect(func(accepted: Dictionary) -> void: emitted.append(accepted))
+    panel.confirm_button.emit_signal("pressed")
+    check(emitted.size() == 1 and emitted[0] == panel.accepted_preview,
+        "Recruit All confirmation emits the complete authoritative preview")
+    var prior_size := root.size
+    for viewport_size: Vector2i in [Vector2i(320, 568), Vector2i(844, 390), Vector2i(390, 844), Vector2i(768, 1024), Vector2i(1280, 720)]:
+        root.size = viewport_size
+        await process_frame
+        await process_frame
+        var view := panel.get_viewport_rect()
+        var fits := view.encloses(panel.get_global_rect()) and view.encloses(panel.destination_label.get_global_rect()) \
+            and view.encloses(panel.total_label.get_global_rect())
+        for action: Button in panel.shell.actions.get_children():
+            fits = fits and action.visible and view.encloses(action.get_global_rect()) and action.size.y >= 44
+        for quantity: SpinBox in panel.quantity_inputs:
+            fits = fits and quantity.size.y >= 44 and quantity.get_global_rect().position.x >= view.position.x \
+                and quantity.get_global_rect().end.x <= view.end.x
+        for description: Label in panel.entry_labels:
+            fits = fits and description.size.x >= 120
+        check(fits, "Recruit All destination, quantities and fixed actions fit at %s" % viewport_size)
     panel.queue_free()
     await process_frame
     root.size = prior_size
@@ -1842,7 +2041,8 @@ func _test_queue_end_turn_scene() -> void:
     instance._end_turn()
     var list: Label = instance.reward_choices.find_child("UnfinishedActions", true, false)
     check(instance.reward_panel.visible and game.player == 1 and game.snapshot() == before
-        and list != null and list.text.contains("Hero:") and list.text.contains("City:"),
+        and list != null and list.text.contains("Hero:") and list.text.contains("City:")
+        and list.text.contains("Recruitment"),
         "End Turn lists unfinished heroes and cities without advancing")
     instance._end_turn()
     check(game.snapshot() == before and instance.reward_panel.visible,
@@ -1939,9 +2139,9 @@ func _test_queue_navigation_scene() -> void:
     check(instance.map_focus_tile == annex.tile and instance.troop_button.text.contains(annex.get("name", "Capital")),
         "Next City selects an unvisited owned settlement for management")
     instance.troop_button.pressed.emit()
-    check(instance.kingdom_overview.visible and instance.kingdom_overview.targets.get_selected_metadata().tile == annex.tile,
+    check(instance.settlement_management.visible and instance.settlement_management.gate == annex.tile,
         "Manage opens the navigated city rather than the previously selected army's city")
-    instance._close_kingdom()
+    instance._close_settlement_management()
     instance._on_tile_pressed(home)
     game.factions[1].armies[other_id].heroes[0].level_options = ["attack_bonus"]
     instance.next_city_button.pressed.emit()
@@ -2942,6 +3142,17 @@ func _test_settlement_slot_transfer_scene() -> void:
     var garrison: Dictionary = game.factions[1].capital.garrison
     var before_army: int = army.troops.spearmen
     var before_garrison: int = garrison.spearmen
+    slots.set_transfer_available(false)
+    slots.show_rosters({}, garrison, {}, game.garrison_origins(game.factions[1].capital))
+    var remote_source: Button = slots.garrison_slots.get_child(0)
+    remote_source.pressed.emit()
+    slots._choose_destination(true)
+    check(remote_source.disabled and slots.army_destination.disabled and slots.garrison_destination.disabled
+        and slots.selected_troop.is_empty() and slots.hint.text.contains("No visiting army")
+        and army.troops.spearmen == before_army and garrison.spearmen == before_garrison,
+        "remote garrison slots remain visible and cannot transfer without a visitor")
+    slots.set_transfer_available(true)
+    panel._refresh()
     check(slots.visible and slots.army_destination.disabled and slots.garrison_destination.disabled,
         "settlement roster requires a source before choosing a destination")
     var source: Button = slots.garrison_slots.get_child(0)
@@ -2978,6 +3189,145 @@ func _test_settlement_slot_transfer_scene() -> void:
         and game.garrison_origins(game.factions[1].capital).spearmen == {"Human": 1, "Orc": 8},
         "slot transfer preserves engine-apportioned mixed origin counts")
     instance.free()
+
+func _test_settlement_management_engine_scene() -> void:
+    var Panel = preload("res://scripts/ui/settlement_management.gd")
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game = instance.state
+    var city: Dictionary = game.factions[1].capital
+    var army: Dictionary = game.selected_army(1)
+    var selected_before: int = game.army_id_at(1, army.tile)
+    instance._open_kingdom()
+    instance.kingdom_overview.open_settlement(game, city.tile)
+    instance.kingdom_overview.action.pressed.emit()
+    check(instance.settlement_management.visible and instance.settlement_management.gate == city.tile,
+        "kingdom city management opens the chosen settlement")
+    check(instance.settlement_management.size_flags_vertical & Control.SIZE_EXPAND and not instance.game_title.visible
+        and not instance.game_version.visible, "settlement management uses the available screen area")
+    instance.settlement_management.tabs.current_tab = 1
+    var embedded_recruitment = instance.settlement_management.recruitment_view
+    check(embedded_recruitment.box.visible and instance.settlement_management.recruitment_actions.visible,
+        "settlement recruitment tab embeds the existing authoritative recruitment controls")
+    embedded_recruitment.recruit_all_garrison.pressed.emit()
+    check(embedded_recruitment.recruit_all_panel.visible and not instance.settlement_management.shell.visible,
+        "embedded Recruit All opens its authoritative preview over the settlement screen")
+    embedded_recruitment.recruit_all_panel.canceled.emit()
+    check(instance.settlement_management.shell.visible and instance.settlement_management.tabs.current_tab == 1
+        and game.army_id_at(1, game.selected_army(1).tile) == selected_before,
+        "canceling Recruit All preserves the settlement tab and selected army")
+    var gold_before: int = game.factions[1].gold
+    var garrison_before: int = city.garrison.spearmen
+    embedded_recruitment.recruit_all_garrison.pressed.emit()
+    var recruit_preview = embedded_recruitment.recruit_all_panel
+    for index in recruit_preview.quantity_inputs.size():
+        var troop: String = recruit_preview.preview.entries[index].troop
+        recruit_preview.quantity_inputs[index].value = 1 if troop == "spearmen" else 0
+    recruit_preview.confirm_button.pressed.emit()
+    check(instance.settlement_management.shell.visible and instance.settlement_management.tabs.current_tab == 1
+        and game.factions[1].gold == gold_before - 10 and city.garrison.spearmen == garrison_before + 1,
+        "embedded Recruit All commits the authoritative purchase and returns to the same city tab")
+    instance._close_settlement_management()
+    check(instance.kingdom_overview.visible, "settlement management returns to kingdom city context")
+    var panel = Panel.new()
+    instance.add_child(panel)
+    await process_frame
+    var before_army: int = army.troops.spearmen
+    var before_city: int = city.garrison.spearmen
+    panel.open(game, city.tile)
+    panel.quantity.value = 2
+    panel._preview_transfer("spearmen", true)
+    check(not panel.confirm.disabled and army.troops.spearmen == before_army and city.garrison.spearmen == before_city,
+        "settlement transfer preview does not mutate the visitor or garrison")
+    var annex: Dictionary = game.factions[2].capital
+    annex.owner = 1
+    panel._navigate(1)
+    panel.discard_dialog.canceled.emit()
+    check(panel.gate == city.tile and not panel.confirm.disabled,
+        "canceling city navigation keeps the unconfirmed transfer preview")
+    panel._navigate(1)
+    panel.discard_dialog.confirmed.emit()
+    check(panel.gate == annex.tile and panel.confirm.disabled and panel.tabs.current_tab == 0,
+        "confirming city navigation discards the preview and preserves the tab")
+    panel._navigate(-1)
+    panel._preview_transfer("spearmen", true)
+    panel.slots._choose_source("spearmen", true, "Spearmen")
+    check(panel.confirm.disabled, "changing the transfer source invalidates the previous preview")
+    panel._preview_transfer("spearmen", true)
+    panel._confirm_transfer()
+    check(army.troops.spearmen == before_army + 2 and city.garrison.spearmen == before_city - 2
+        and panel.slots.selected_troop.is_empty(),
+        "settlement management commits the explicit authoritative garrison transfer")
+    panel._preview_transfer("spearmen", true)
+    city.garrison.spearmen -= 1
+    panel._confirm_transfer()
+    check(panel.message.text.contains("state_changed") and army.troops.spearmen == before_army + 2,
+        "settlement management reports a stale transfer without moving troops")
+    panel.tabs.current_tab = 1
+    check(panel.recruitment_view.box.visible and panel.recruitment_actions.visible,
+        "settlement recruitment tab shows the existing recruitment controls")
+    panel.tabs.current_tab = 2
+    check(panel.construction_view.visible and panel.construction_view.summary.text.contains("Cost"),
+        "settlement construction tab exposes the existing construction controls")
+    panel.tabs.current_tab = 3
+    check(panel.tavern_view.visible or not panel.tab_details.text.is_empty(),
+        "settlement tavern tab shows its current offers or empty state")
+    army.tile = Vector2i(-1, -1)
+    panel.tabs.current_tab = 0
+    panel._refresh()
+    check(panel.slots.garrison_slots.get_child_count() > 0 and not panel.slots.transfer_available,
+        "settlement management keeps a remote garrison visible without enabling transfers")
+    panel.tabs.current_tab = 1
+    city.owner = 2
+    panel._refresh()
+    check(not panel.tab_details.visible and not panel.recruitment_view.box.visible
+        and not panel.recruitment_actions.visible and panel.summary.text.contains("no longer available"),
+        "a settlement that changes owner hides its former recruitment details")
+    instance.free()
+    var responsive = Panel.new()
+    root.add_child(responsive)
+    responsive.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    await process_frame
+    var responsive_game := GameState.new()
+    responsive.open(responsive_game, responsive_game.factions[1].capital.tile)
+    var prior_size := root.size
+    for viewport_size: Vector2i in [Vector2i(320, 568), Vector2i(844, 390), Vector2i(390, 844), Vector2i(768, 1024), Vector2i(1280, 720)]:
+        root.size = viewport_size
+        await process_frame
+        await process_frame
+        var view := responsive.get_viewport_rect()
+        var fits := view.encloses(responsive.get_global_rect()) and view.encloses(responsive.shell.heading.get_global_rect())
+        for action: Button in responsive.shell.actions.get_children():
+            if action.visible:
+                fits = fits and view.encloses(action.get_global_rect()) and action.size.y >= 44
+        check(fits, "engine-backed settlement header and footer stay visible at %s" % viewport_size)
+        if viewport_size == Vector2i(390, 844):
+            responsive.slots._choose_source("spearmen", true, "Spearmen")
+            responsive.slots._select_side(1)
+            check(responsive.slots.side_switch.visible and not responsive.slots.army_column.visible
+                and responsive.slots.garrison_column.visible and responsive.slots.selected_troop == "spearmen"
+                and not responsive.slots.garrison_destination.disabled,
+                "portrait settlement slots switch sides while retaining the transfer source")
+        responsive.tabs.current_tab = 1
+        await process_frame
+        var recruitment_fits := view.encloses(responsive.recruitment_actions.get_global_rect())
+        for action: Button in responsive.recruitment_actions.get_children():
+            if action.visible:
+                recruitment_fits = recruitment_fits and view.encloses(action.get_global_rect()) and action.size.y >= 44
+        check(recruitment_fits, "embedded recruitment actions stay visible at %s" % viewport_size)
+        for tab in [2, 3]:
+            responsive.tabs.current_tab = tab
+            await process_frame
+            var visible_panel: Control = responsive.construction_view if tab == 2 else responsive.tavern_view
+            if visible_panel.visible:
+                var rect := visible_panel.get_global_rect()
+                check(rect.position.x >= view.position.x and rect.end.x <= view.end.x,
+                    "settlement tab %d remains horizontally visible at %s" % [tab, viewport_size])
+        responsive.tabs.current_tab = 0
+    responsive.queue_free()
+    await process_frame
+    root.size = prior_size
 
 func _test_settlement_reserve_slots_scene() -> void:
     var instance = _new_main_scene()
@@ -5094,7 +5444,7 @@ func _test_responsive_kingdom_layout() -> void:
             await process_frame
             var controls: Array[Control] = [overview.tabs, overview.details_scroll, overview.done]
             for control: Control in [overview.action, overview.map_button, overview.next_army, overview.next_city, overview.tavern,
-                    overview.previous_entity, overview.next_entity, overview.targets, overview.recruitment_filter, overview.recruitment_sort]:
+                    overview.previous_entity, overview.next_entity, overview.skip_city, overview.targets, overview.recruitment_filter, overview.recruitment_sort]:
                 if control.is_visible_in_tree():
                     controls.append(control)
             var fits := true
@@ -5129,6 +5479,31 @@ func _test_kingdom_overview() -> void:
     var game = instance.state
     instance.kingdom_button.pressed.emit()
     var overview = instance.kingdom_overview
+    var opportunity_game := GameState.new()
+    var opportunity_city: Dictionary = opportunity_game.factions[1].capital
+    opportunity_city.garrison.clear()
+    overview.state = opportunity_game
+    var before_dismissal: PackedStringArray = overview._opportunity_lines(opportunity_city)
+    opportunity_game.actions.dismiss_city(opportunity_game, 1, opportunity_city)
+    var after_dismissal: PackedStringArray = overview._opportunity_lines(opportunity_city)
+    check(" ".join(before_dismissal).contains("[!] Action available")
+        and not " ".join(after_dismissal).contains("Action available")
+        and " ".join(after_dismissal).contains("[i] Advisory · Empty garrison"),
+        "Settlement overview distinguishes authoritative actionable and advisory opportunities after dismissal")
+    var skip_game := GameState.new()
+    overview.open(skip_game)
+    overview.tabs.current_tab = overview.Tab.SETTLEMENTS
+    var skipped_city: Dictionary = overview.targets.get_selected_metadata()
+    var gold_before: int = skip_game.factions[1].gold
+    var garrison_before: Dictionary = skipped_city.garrison.duplicate(true)
+    overview.skip_city.pressed.emit()
+    check(skip_game.actions.city_opportunities(skip_game, 1, skipped_city).is_empty()
+        and overview.skip_city.disabled and overview.visible
+        and overview.targets.get_selected_metadata().tile == skipped_city.tile
+        and skip_game.factions[1].gold == gold_before and skipped_city.garrison == garrison_before,
+        "Skip dismisses the selected city's opportunities without spending or changing its selection")
+    overview.tabs.current_tab = overview.Tab.RECRUITMENT
+    overview.open(game)
     check(overview.visible and not instance.board.is_visible_in_tree()
         and not instance.game_title.visible and not instance.game_version.visible
         and overview.details.text.contains("Human Capital") and not overview.details.text.contains("Orc Capital")
@@ -5179,7 +5554,8 @@ func _test_kingdom_overview() -> void:
     overview.tabs.current_tab = 1
     overview.targets.select(1)
     overview.action.pressed.emit()
-    var construction = instance.construction_panel
+    instance.settlement_management.tabs.current_tab = 2
+    var construction = instance.settlement_management.construction_view
     construction.building_option.select(1)
     construction.building_option.item_selected.emit(1)
     check(construction.illustration.civilization == "Orc" and construction.illustration.building == "Archery Range"
@@ -5188,7 +5564,7 @@ func _test_kingdom_overview() -> void:
     construction.start_button.pressed.emit()
     check(annex.pending_construction.building == "Archery Range" and game.factions[1].gold == 80,
         "overview can initiate construction remotely at the selected owned capital")
-    construction.done_button.pressed.emit()
+    instance._close_settlement_management()
     var other_tile := Vector2i(5, 4)
     game.add_scenario_army(1, Scenario.create_warlord_army(3, other_tile, {}))
     game.selected_army(1).heroes[0].history = [{"event": "Recruited"}]
@@ -5613,9 +5989,9 @@ func _test_unoccupied_capital_selection() -> void:
     check(instance.map_focus_tile == home and instance.inspecting_settlement and instance.troop_button.visible,
         "an unoccupied friendly capital can be selected from the map")
     instance.troop_button.pressed.emit()
-    check(instance.kingdom_overview.visible and instance.kingdom_overview.targets.get_selected_metadata().tile == home,
+    check(instance.settlement_management.visible and instance.settlement_management.gate == home,
         "managing the unoccupied capital opens that settlement")
-    instance._close_kingdom()
+    instance._close_settlement_management()
     var path: String = instance.campaign_path
     check(CampaignSave.write(game, false, path) == OK, "the unoccupied capital fixture saves")
     instance._resume_campaign(false)
@@ -5623,7 +5999,7 @@ func _test_unoccupied_capital_selection() -> void:
     check(instance.map_focus_tile == home and instance.inspecting_settlement and instance.troop_button.visible,
         "the unoccupied capital remains selectable after reload")
     instance.troop_button.pressed.emit()
-    check(instance.kingdom_overview.visible and instance.kingdom_overview.targets.get_selected_metadata().tile == home,
+    check(instance.settlement_management.visible and instance.settlement_management.gate == home,
         "management still targets the unoccupied capital after reload")
     DirAccess.remove_absolute(path)
     instance.queue_free()

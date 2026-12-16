@@ -17,6 +17,7 @@ const NeutralOfferConfirmation = preload("res://scripts/ui/neutral_offer_confirm
 const RecruitmentPanel = preload("res://scripts/ui/recruitment_panel.gd")
 const ConstructionPanel = preload("res://scripts/ui/construction_panel.gd")
 const KingdomOverview = preload("res://scripts/ui/kingdom_overview.gd")
+const SettlementManagement = preload("res://scripts/ui/settlement_management.gd")
 const TavernPanel = preload("res://scripts/ui/tavern_panel.gd")
 const ArtifactPanel = preload("res://scripts/ui/artifact_panel.gd")
 const CampaignSetup = preload("res://scripts/ui/campaign_setup.gd")
@@ -152,6 +153,10 @@ var construction_panel: ConstructionPanel
 var tavern_panel: TavernPanel
 var artifact_panel: ArtifactPanel
 var kingdom_overview: KingdomOverview
+var settlement_management: SettlementManagement
+var settlement_from_kingdom := false
+var settlement_title_was_visible := true
+var settlement_version_was_visible := true
 var kingdom_button: Button
 var queue_navigation: HBoxContainer
 var next_hero_button: Button
@@ -564,8 +569,14 @@ func _ready() -> void:
     kingdom_overview.army_selected.connect(_select_from_kingdom)
     kingdom_overview.army_manage_requested.connect(_manage_from_kingdom)
     kingdom_overview.location_selected.connect(_center_from_kingdom)
+    kingdom_overview.settlement_manage_requested.connect(_manage_city_from_kingdom)
     layout.add_child(kingdom_overview)
     kingdom_overview.hide()
+    settlement_management = SettlementManagement.new()
+    settlement_management.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    settlement_management.finished.connect(_close_settlement_management)
+    layout.add_child(settlement_management)
+    settlement_management.hide()
     tavern_panel = TavernPanel.new()
     tavern_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
     tavern_panel.finished.connect(_close_tavern)
@@ -814,7 +825,8 @@ func _open_troops() -> void:
     if not handoff.visible:
         board_and_controls.hide()
         if _inspected_friendly_settlement():
-            kingdom_overview.open_settlement(state, map_focus_tile)
+            settlement_from_kingdom = false
+            _show_settlement_management(map_focus_tile)
         else:
             troop_panel.open(state)
 
@@ -1220,6 +1232,29 @@ func _return_from_settlement() -> void:
     else:
         troop_panel.open(state)
 
+func _manage_city_from_kingdom(tile: Vector2i) -> void:
+    settlement_from_kingdom = true
+    kingdom_overview.hide()
+    _show_settlement_management(tile)
+
+func _show_settlement_management(tile: Vector2i) -> void:
+    settlement_title_was_visible = game_title.visible
+    settlement_version_was_visible = game_version.visible
+    game_title.hide()
+    game_version.hide()
+    settlement_management.open(state, tile)
+
+func _close_settlement_management() -> void:
+    settlement_management.hide()
+    game_title.visible = settlement_title_was_visible
+    game_version.visible = settlement_version_was_visible
+    if settlement_from_kingdom:
+        settlement_from_kingdom = false
+        kingdom_overview.open_settlement(state, settlement_management.gate)
+    else:
+        _refresh()
+        board_and_controls.show()
+
 func _select_from_kingdom(army_id: int) -> void:
     if (state.select_army(state.player, army_id) if tutorial else state.actions.select(state, state.player, army_id)):
         board.selected = true
@@ -1447,7 +1482,13 @@ func _show_end_turn_warning(entries: Array) -> void:
             var label := str(heroes[0].get("name", tr("Army"))) if not heroes.is_empty() else tr("Army")
             descriptions.append(tr("Hero: %s") % label)
         elif entry is Vector2i:
-            descriptions.append(tr("City: %s") % state.settlement_name(state.settlement_at(entry)))
+            var city: Dictionary = state.settlement_at(entry)
+            var opportunity: Dictionary = state.actions.city_opportunity_state(state, state.player, city)
+            var categories: PackedStringArray = kingdom_overview._actionable_categories(opportunity) if opportunity.get("available", false) else PackedStringArray()
+            var description := tr("City: %s") % state.settlement_name(city)
+            if not categories.is_empty():
+                description += " · " + ", ".join(categories)
+            descriptions.append(description)
     var scroll := ScrollContainer.new()
     scroll.custom_minimum_size = Vector2(300, 120)
     scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

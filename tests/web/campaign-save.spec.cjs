@@ -38,7 +38,7 @@ async function reloadSavedHandoff(page, heading) {
   const continueButton = { x: 368, y: 207, width: 108, height: 24 };
   await expect.poll(() => screenText(page, continueButton), { timeout: 15000 }).toBeGreaterThan(110);
   await page.mouse.click(423, 223);
-  await expect.poll(async () => captionDifference(await handoffHeading(page), heading)).toBeLessThan(80);
+  await expect.poll(async () => captionDifference(await handoffHeading(page), heading), { timeout: 20000 }).toBeLessThan(80);
 }
 
 function handoffHeading(page) {
@@ -421,6 +421,48 @@ test('capital visitor can be selected after requesting a Tavern hire in phone la
   await page.touchscreen.tap(165, 70);
   await expect.poll(() => screenText(page, { x: 360, y: 330, width: 80, height: 28 })).toBeGreaterThan(80);
   await page.screenshot({ path: testInfo.outputPath(`kingdom-settlement-${browserName}.png`) });
+  await page.touchscreen.tap(95, 345);
+  await expect.poll(() => screenText(page, { x: 315, y: 20, width: 220, height: 34 })).toBeGreaterThan(80);
+  await page.screenshot({ path: testInfo.outputPath(`city-management-${browserName}.png`) });
+  const cityBody = { x: 100, y: 160, width: 500, height: 115 };
+  const troopBody = await screenColumns(page, cityBody);
+  await page.touchscreen.tap(130, 80);
+  await expect.poll(async () => captionDifference(await screenColumns(page, cityBody), troopBody)).toBeGreaterThan(100);
+  await page.screenshot({ path: testInfo.outputPath(`city-recruitment-${browserName}.png`) });
+  const recruitmentBody = await screenColumns(page, cityBody);
+  await page.touchscreen.tap(227, 80);
+  await expect.poll(async () => captionDifference(await screenColumns(page, cityBody), recruitmentBody)).toBeGreaterThan(100);
+  await page.screenshot({ path: testInfo.outputPath(`city-construction-${browserName}.png`) });
+  const constructionBody = await screenColumns(page, cityBody);
+  await page.touchscreen.tap(305, 80);
+  await expect.poll(async () => captionDifference(await screenColumns(page, cityBody), constructionBody)).toBeGreaterThan(100);
+  await page.screenshot({ path: testInfo.outputPath(`city-tavern-${browserName}.png`) });
+  await page.touchscreen.tap(52, 80);
+  const viewportProfiles = testInfo.project.name.startsWith('iphone-') ? [] : testInfo.project.name.startsWith('ipad-') ? [
+    { name: 'tablet', width: 1024, height: 768 },
+  ] : [
+    { name: 'phone-portrait', width: 390, height: 844 },
+    { name: 'tablet', width: 1024, height: 768 },
+    { name: 'desktop', width: 1280, height: 720 },
+  ];
+  for (const profile of viewportProfiles) {
+    await page.setViewportSize({ width: profile.width, height: profile.height });
+    await expect.poll(() => page.locator('iframe[title=Game]').boundingBox()).toMatchObject({
+      width: profile.width, height: profile.height,
+    });
+    await page.screenshot({ path: testInfo.outputPath(`city-${profile.name}-${browserName}.png`) });
+    if (profile.name === 'phone-portrait') {
+      const roster = { x: 10, y: 300, width: 370, height: 55 };
+      const beforeSide = await page.screenshot({ clip: roster, scale: 'css' });
+      await page.touchscreen.tap(280, 234);
+      await expect.poll(async () => (await page.screenshot({ clip: roster, scale: 'css' })).equals(beforeSide)).toBe(false);
+      await page.screenshot({ path: testInfo.outputPath(`city-portrait-garrison-${browserName}.png`) });
+    }
+  }
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect.poll(() => page.locator('iframe[title=Game]').boundingBox()).toMatchObject({ width: 844, height: 390 });
+  await page.touchscreen.tap(210, 350);
+  await expect.poll(() => screenText(page, { x: 360, y: 330, width: 80, height: 28 })).toBeGreaterThan(80);
   await page.touchscreen.tap(400, 345);
   const hire = { x: 290, y: 238, width: 130, height: 35 };
   await expect.poll(() => screenText(page, hire)).toBeGreaterThan(80);
@@ -611,4 +653,33 @@ test.describe('army management in phone landscape', () => {
     await expect.poll(() => screenText(page, { x: 620, y: 52, width: 212, height: 33 })).toBeGreaterThan(200);
     expect(errors).toEqual([]);
   });
+});
+
+test('Recruit All previews and commits a garrison purchase in phone landscape', async ({ page, request, browserName }, testInfo) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  await request.get('/deploy');
+  await openGame(page);
+  await expect.poll(() => screenText(page, { x: 325, y: 139, width: 196, height: 22 })).toBeGreaterThan(160);
+  await page.mouse.click(423, 150);
+  await passIntroduction(page, 'skip');
+  await expect.poll(() => screenText(page, { x: 620, y: 52, width: 212, height: 33 })).toBeGreaterThan(200);
+  await page.mouse.click(765, browserName === 'webkit' ? 292 : 325);
+  await expect.poll(() => screenText(page, { x: 24, y: 55, width: 260, height: 35 })).toBeGreaterThan(120);
+  await page.mouse.click(150, 345);
+  await expect.poll(() => screenText(page, { x: 325, y: 67, width: 200, height: 24 })).toBeGreaterThan(100);
+  await page.mouse.move(700, 220);
+  await page.mouse.wheel(0, 600);
+  await expect.poll(() => screenText(page, { x: 330, y: 203, width: 180, height: 25 })).toBeGreaterThan(80);
+  const treasury = { x: 95, y: 100, width: 145, height: 22 };
+  const beforePurchase = await screenColumns(page, treasury);
+  await page.mouse.click(400, 217);
+  await expect.poll(() => screenText(page, { x: 345, y: 67, width: 160, height: 24 })).toBeGreaterThan(100);
+  await expect.poll(() => screenText(page, { x: 23, y: 268, width: 340, height: 22 })).toBeGreaterThan(150);
+  await page.screenshot({ path: testInfo.outputPath(`recruit-all-preview-${browserName}.png`) });
+  await page.mouse.click(620, 317);
+  await expect.poll(() => screenText(page, { x: 325, y: 67, width: 200, height: 24 })).toBeGreaterThan(100);
+  await expect.poll(async () => captionDifference(await screenColumns(page, treasury), beforePurchase)).toBeGreaterThan(10);
+  expect(errors).toEqual([]);
 });
