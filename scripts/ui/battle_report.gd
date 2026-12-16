@@ -30,7 +30,7 @@ func _ready() -> void:
     heading.add_theme_font_size_override("font_size", 24)
     box.add_child(heading)
     battle_scroll = ScrollContainer.new()
-    battle_scroll.custom_minimum_size = Vector2(0, 200)
+    battle_scroll.custom_minimum_size = Vector2(_report_width(get_viewport_rect().size.x), 200)
     battle_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     battle_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
     box.add_child(battle_scroll)
@@ -194,6 +194,9 @@ static func _xp_recipient_lines(result: Dictionary, field: String) -> PackedStri
         var label: String = hero_names.get(hero_id, "Hero %d" % int(hero_id))
         lines.append("%s · +%d XP" % [label, int(awards[hero_id])])
     return lines
+
+static func _report_width(viewport_width: float) -> float:
+    return min(420.0, max(0.0, viewport_width - 32.0))
 
 static func _artifact_report_lines(result: Dictionary) -> PackedStringArray:
     var lines := PackedStringArray()

@@ -87,7 +87,8 @@ static func run(check: Callable) -> void:
         "legacy battle reports safely omit unavailable progression and artifact details")
     var report_view = BattleReport.new()
     report_view._ready()
-    var compact_layout: bool = report_view.battle_scroll.custom_minimum_size.x == 0.0 \
+    var compact_layout: bool = BattleReport._report_width(390.0) == 358.0 \
+        and BattleReport._report_width(844.0) == 420.0 \
         and report_view.columns.size() == 2 and report_view.columns.all(
             func(column: Label) -> bool: return column.size_flags_horizontal == Control.SIZE_EXPAND_FILL)
     report_view.free()
