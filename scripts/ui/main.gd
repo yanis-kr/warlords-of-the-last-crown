@@ -1100,21 +1100,23 @@ func _refresh_adventure_carousel() -> void:
             var hero_row := HBoxContainer.new()
             group.add_child(hero_row)
             for hero: Dictionary in army.heroes:
-                var label := "%s\nLv %d" % [hero.name, hero.level]
-                if not hero.get("level_options", []).is_empty():
-                    label += "  !"
-                var button := _make_adventure_button(hero_row, "HeroCard%d_%d" % [army_id, hero.id], label,
+                var hero_card := VBoxContainer.new()
+                hero_card.name = "HeroPortraitCard%d_%d" % [army_id, hero.id]
+                hero_card.custom_minimum_size = Vector2(88, 64)
+                hero_card.add_theme_constant_override("separation", 0)
+                hero_row.add_child(hero_card)
+                var button := _make_adventure_button(hero_card, "HeroCard%d_%d" % [army_id, hero.id], "",
                     _focus_hero_from_carousel.bind(army_id, hero.id))
                 button.tooltip_text = "%s · %s · Level %d%s" % [hero.name, hero.class, hero.level,
                     " · Level-up pending" if not hero.get("level_options", []).is_empty() else ""]
                 button.icon = _hero_portrait(hero, faction.civilization)
                 button.expand_icon = true
-                button.custom_minimum_size = Vector2(88, 60)
+                button.custom_minimum_size = Vector2(52, 48)
                 button.button_pressed = hero.id == carousel_selected_hero_id
                 var portrait_ring: Control = load("res://scripts/ui/movement_ring_overlay.gd").new()
                 portrait_ring.name = "HeroMovementRing%d" % hero.id
-                portrait_ring.position = Vector2(1, 1)
-                portrait_ring.size = Vector2(44, 44)
+                portrait_ring.position = Vector2(3, 2)
+                portrait_ring.size = Vector2(46, 44)
                 portrait_ring.set_army(army)
                 button.add_child(portrait_ring)
                 portrait_ring.accessibility_name = "%s shared army movement" % hero.name
@@ -1123,6 +1125,15 @@ func _refresh_adventure_carousel() -> void:
                 button.tooltip_text = "%s · %s · Level %d%s\n%s" % [hero.name, hero.class, hero.level,
                     " · Level-up pending" if not hero.get("level_options", []).is_empty() else "",
                     _shared_movement_accessible_text(army)]
+                var hero_label := Label.new()
+                hero_label.name = "HeroCardLabel%d_%d" % [army_id, hero.id]
+                hero_label.text = "%s · %d%s" % [hero.name, hero.level,
+                    " !" if not hero.get("level_options", []).is_empty() else ""]
+                hero_label.tooltip_text = button.tooltip_text
+                hero_label.clip_text = true
+                hero_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+                hero_label.add_theme_font_size_override("font_size", 11)
+                hero_card.add_child(hero_label)
                 if army.tile == state.selected_army(state.player).get("tile", TerrainBoard.NO_FOCUS):
                     button.set_meta("selected_army", true)
     if not state.settlement_roster(state.player, state.player).is_empty():

@@ -6000,12 +6000,16 @@ func _test_adventure_carousel() -> void:
         and instance.carousel_items.find_child("HeroMovementRing%d" % second_hero_id, true, false) != null,
         "hero navigation preserves campaign state and shows the shared army movement rings")
     var hero_ring: Control = instance.carousel_items.find_child("HeroMovementRing%d" % second_hero_id, true, false)
+    var hero_button: Button = instance.carousel_items.find_child("HeroCard%d_%d" % [army_id, second_hero_id], true, false)
+    var hero_label: Label = instance.carousel_items.find_child("HeroCardLabel%d_%d" % [army_id, second_hero_id], true, false)
     var troop_ring: Control = instance.troop_strip_items.find_child("TroopSharedMovementRing_spearmen", true, false)
     var movement_description: Dictionary = MovementRing.describe(army)
     var expected_remaining: float = float(movement_description.remaining_numerator) \
         / movement_description.denominator / 4.0
     var expected_maximum: float = float(movement_description.allowance_units) / 4.0
     check(hero_ring.army == army and troop_ring != null and troop_ring.army == army
+        and hero_button.text.is_empty() and hero_ring.get_parent() == hero_button and hero_label != null
+        and hero_ring.position.distance_to((hero_button.size - hero_ring.size) * 0.5) <= 1.0
         and hero_ring.accessibility_description.contains("shared by all stacks")
         and troop_ring.accessibility_description.contains("shared by all stacks")
         and hero_ring.accessibility_description.contains("%.2f/%.2f" % [expected_remaining, expected_maximum]),
