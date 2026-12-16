@@ -2139,9 +2139,9 @@ func _test_queue_navigation_scene() -> void:
     check(instance.map_focus_tile == annex.tile and instance.troop_button.text.contains(annex.get("name", "Capital")),
         "Next City selects an unvisited owned settlement for management")
     instance.troop_button.pressed.emit()
-    check(instance.kingdom_overview.visible and instance.kingdom_overview.targets.get_selected_metadata().tile == annex.tile,
+    check(instance.settlement_management.visible and instance.settlement_management.gate == annex.tile,
         "Manage opens the navigated city rather than the previously selected army's city")
-    instance._close_kingdom()
+    instance._close_settlement_management()
     instance._on_tile_pressed(home)
     game.factions[1].armies[other_id].heroes[0].level_options = ["attack_bonus"]
     instance.next_city_button.pressed.emit()
@@ -3198,6 +3198,22 @@ func _test_settlement_management_engine_scene() -> void:
     var game = instance.state
     var city: Dictionary = game.factions[1].capital
     var army: Dictionary = game.selected_army(1)
+    var selected_before: int = game.army_id_at(1, army.tile)
+    instance._open_kingdom()
+    instance.kingdom_overview.open_settlement(game, city.tile)
+    instance.kingdom_overview.manage_city.pressed.emit()
+    check(instance.settlement_management.visible and instance.settlement_management.gate == city.tile,
+        "kingdom city management opens the chosen settlement")
+    instance.settlement_management.tabs.current_tab = 1
+    instance.settlement_management.open_action.pressed.emit()
+    check(instance.recruitment_panel.visible and not instance.settlement_management.visible,
+        "settlement recruitment tab opens the existing authoritative recruitment screen")
+    instance.recruitment_panel.done.pressed.emit()
+    check(instance.settlement_management.visible and instance.settlement_management.tabs.current_tab == 1
+        and game.army_id_at(1, game.selected_army(1).tile) == selected_before,
+        "return from recruitment preserves the settlement tab and selected army")
+    instance._close_settlement_management()
+    check(instance.kingdom_overview.visible, "settlement management returns to kingdom city context")
     var panel = Panel.new()
     instance.add_child(panel)
     await process_frame
@@ -3208,6 +3224,9 @@ func _test_settlement_management_engine_scene() -> void:
     panel._preview_transfer("spearmen", true)
     check(not panel.confirm.disabled and army.troops.spearmen == before_army and city.garrison.spearmen == before_city,
         "settlement transfer preview does not mutate the visitor or garrison")
+    panel.slots._choose_source("spearmen", true, "Spearmen")
+    check(panel.confirm.disabled, "changing the transfer source invalidates the previous preview")
+    panel._preview_transfer("spearmen", true)
     panel._confirm_transfer()
     check(army.troops.spearmen == before_army + 2 and city.garrison.spearmen == before_city - 2,
         "settlement management commits the explicit authoritative garrison transfer")
@@ -3230,6 +3249,26 @@ func _test_settlement_management_engine_scene() -> void:
     check(panel.slots.garrison_slots.get_child_count() > 0 and not panel.slots.transfer_available,
         "settlement management keeps a remote garrison visible without enabling transfers")
     instance.free()
+    var responsive = Panel.new()
+    root.add_child(responsive)
+    responsive.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    await process_frame
+    var responsive_game := GameState.new()
+    responsive.open(responsive_game, responsive_game.factions[1].capital.tile)
+    var prior_size := root.size
+    for viewport_size: Vector2i in [Vector2i(320, 568), Vector2i(844, 390), Vector2i(390, 844), Vector2i(768, 1024), Vector2i(1280, 720)]:
+        root.size = viewport_size
+        await process_frame
+        await process_frame
+        var view := responsive.get_viewport_rect()
+        var fits := view.encloses(responsive.get_global_rect()) and view.encloses(responsive.shell.heading.get_global_rect())
+        for action: Button in responsive.shell.actions.get_children():
+            if action.visible:
+                fits = fits and view.encloses(action.get_global_rect()) and action.size.y >= 44
+        check(fits, "engine-backed settlement header and footer stay visible at %s" % viewport_size)
+    responsive.queue_free()
+    await process_frame
+    root.size = prior_size
 
 func _test_settlement_reserve_slots_scene() -> void:
     var instance = _new_main_scene()
@@ -5889,9 +5928,9 @@ func _test_unoccupied_capital_selection() -> void:
     check(instance.map_focus_tile == home and instance.inspecting_settlement and instance.troop_button.visible,
         "an unoccupied friendly capital can be selected from the map")
     instance.troop_button.pressed.emit()
-    check(instance.kingdom_overview.visible and instance.kingdom_overview.targets.get_selected_metadata().tile == home,
+    check(instance.settlement_management.visible and instance.settlement_management.gate == home,
         "managing the unoccupied capital opens that settlement")
-    instance._close_kingdom()
+    instance._close_settlement_management()
     var path: String = instance.campaign_path
     check(CampaignSave.write(game, false, path) == OK, "the unoccupied capital fixture saves")
     instance._resume_campaign(false)
@@ -5899,7 +5938,7 @@ func _test_unoccupied_capital_selection() -> void:
     check(instance.map_focus_tile == home and instance.inspecting_settlement and instance.troop_button.visible,
         "the unoccupied capital remains selectable after reload")
     instance.troop_button.pressed.emit()
-    check(instance.kingdom_overview.visible and instance.kingdom_overview.targets.get_selected_metadata().tile == home,
+    check(instance.settlement_management.visible and instance.settlement_management.gate == home,
         "management still targets the unoccupied capital after reload")
     DirAccess.remove_absolute(path)
     instance.queue_free()

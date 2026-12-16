@@ -30,6 +30,8 @@ var accepted: Dictionary = {}
 var batches: Dictionary = {}
 var visitor_id := 0
 var transfer_to_army := false
+var discard_dialog: ConfirmationDialog
+var pending_direction := 0
 
 func _ready() -> void:
     shell = ResponsiveShell.new()
@@ -68,6 +70,7 @@ func _ready() -> void:
     shell.track_touch(quantity)
     slots = SettlementTroopSlots.new()
     slots.transfer_requested.connect(_preview_transfer)
+    slots.selection_changed.connect(_clear_preview)
     slots.recruitment_requested.connect(func() -> void: recruitment_requested.emit(gate))
     body.add_child(slots)
     tab_details = Label.new()
@@ -88,6 +91,14 @@ func _ready() -> void:
     confirm.text = tr("Confirm transfer")
     confirm.pressed.connect(_confirm_transfer)
     shell.add_action(confirm)
+    discard_dialog = ConfirmationDialog.new()
+    discard_dialog.title = tr("Discard transfer preview?")
+    discard_dialog.dialog_text = tr("Changing cities discards the unconfirmed transfer.")
+    discard_dialog.ok_button_text = tr("Discard")
+    discard_dialog.get_ok_button().custom_minimum_size = Vector2(84, 44)
+    discard_dialog.get_cancel_button().custom_minimum_size = Vector2(84, 44)
+    discard_dialog.confirmed.connect(_discard_and_navigate)
+    add_child(discard_dialog)
 
 func open(game_state, tile: Vector2i) -> void:
     state = game_state
@@ -150,6 +161,18 @@ func _tab_changed(_index: int) -> void:
         _apply_tab()
 
 func _navigate(direction: int) -> void:
+    if not accepted.is_empty():
+        pending_direction = direction
+        discard_dialog.popup_centered()
+        return
+    _change_city(direction)
+
+func _discard_and_navigate() -> void:
+    var direction := pending_direction
+    pending_direction = 0
+    _change_city(direction)
+
+func _change_city(direction: int) -> void:
     var next: Variant = state.navigate_settlement(state.player, gate, direction)
     if next is Vector2i:
         gate = next

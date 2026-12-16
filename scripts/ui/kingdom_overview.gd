@@ -3,6 +3,7 @@ extends MarginContainer
 signal recruitment_requested(tile: Vector2i)
 signal construction_requested(capital: Dictionary)
 signal tavern_requested(tile: Vector2i)
+signal settlement_manage_requested(tile: Vector2i)
 signal army_selected(army_id: int)
 signal army_manage_requested(army_id: int)
 signal location_selected(tile: Vector2i)
@@ -45,6 +46,7 @@ var previous_entity: Button
 var next_entity: Button
 var navigation_row: HBoxContainer
 var tavern: Button
+var manage_city: Button
 var done: Button
 var shell: ResponsiveShell
 
@@ -129,6 +131,7 @@ func _ready() -> void:
     map_button = _button(actions, "Show on Map", _show_selected_location)
     next_army = _button(actions, "Next Available Army", _next_available)
     tavern = _button(actions, "Tavern", _open_tavern)
+    manage_city = _button(actions, "Manage City", _manage_city)
     next_city = _button(actions, "Next Actionable City", func() -> void: _navigate_current(1, true))
     done = _button(actions, "Done", func() -> void: finished.emit())
     tabs.tab_changed.connect(func(_tab: int) -> void: _refresh())
@@ -182,6 +185,7 @@ func _refresh() -> void:
         next_army.hide()
         next_city.hide()
         tavern.hide()
+        manage_city.hide()
         _update_portrait(history_faction)
         return
     action.show()
@@ -214,6 +218,7 @@ func _refresh() -> void:
     next_army.visible = tabs.current_tab == Tab.HEROES
     next_city.visible = tabs.current_tab == Tab.SETTLEMENTS
     skip_city.visible = tabs.current_tab == Tab.SETTLEMENTS
+    manage_city.visible = tabs.current_tab == Tab.SETTLEMENTS and targets.item_count > 0
     previous_entity.visible = tabs.current_tab != Tab.RECRUITMENT
     next_entity.visible = tabs.current_tab != Tab.RECRUITMENT
     navigation_row.visible = tabs.current_tab != Tab.RECRUITMENT
@@ -263,6 +268,10 @@ func _open_tavern() -> void:
     if targets.selected >= 0:
         var capital: Dictionary = targets.get_selected_metadata()
         tavern_requested.emit(capital.tile)
+
+func _manage_city() -> void:
+    if targets.selected >= 0:
+        settlement_manage_requested.emit(targets.get_selected_metadata().tile)
 
 func _show_settlements(settlements: Array, selected_tile: Vector2i) -> void:
     var recruiting := tabs.current_tab == Tab.RECRUITMENT

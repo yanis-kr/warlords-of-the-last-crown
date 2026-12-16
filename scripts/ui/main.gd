@@ -17,6 +17,7 @@ const NeutralOfferConfirmation = preload("res://scripts/ui/neutral_offer_confirm
 const RecruitmentPanel = preload("res://scripts/ui/recruitment_panel.gd")
 const ConstructionPanel = preload("res://scripts/ui/construction_panel.gd")
 const KingdomOverview = preload("res://scripts/ui/kingdom_overview.gd")
+const SettlementManagement = preload("res://scripts/ui/settlement_management.gd")
 const TavernPanel = preload("res://scripts/ui/tavern_panel.gd")
 const ArtifactPanel = preload("res://scripts/ui/artifact_panel.gd")
 const CampaignSetup = preload("res://scripts/ui/campaign_setup.gd")
@@ -152,6 +153,9 @@ var construction_panel: ConstructionPanel
 var tavern_panel: TavernPanel
 var artifact_panel: ArtifactPanel
 var kingdom_overview: KingdomOverview
+var settlement_management: SettlementManagement
+var settlement_detail := false
+var settlement_from_kingdom := false
 var kingdom_button: Button
 var queue_navigation: HBoxContainer
 var next_hero_button: Button
@@ -564,8 +568,16 @@ func _ready() -> void:
     kingdom_overview.army_selected.connect(_select_from_kingdom)
     kingdom_overview.army_manage_requested.connect(_manage_from_kingdom)
     kingdom_overview.location_selected.connect(_center_from_kingdom)
+    kingdom_overview.settlement_manage_requested.connect(_manage_city_from_kingdom)
     layout.add_child(kingdom_overview)
     kingdom_overview.hide()
+    settlement_management = SettlementManagement.new()
+    settlement_management.finished.connect(_close_settlement_management)
+    settlement_management.recruitment_requested.connect(_recruit_from_settlement_management)
+    settlement_management.construction_requested.connect(_build_from_settlement_management)
+    settlement_management.tavern_requested.connect(_tavern_from_settlement_management)
+    layout.add_child(settlement_management)
+    settlement_management.hide()
     tavern_panel = TavernPanel.new()
     tavern_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
     tavern_panel.finished.connect(_close_tavern)
@@ -814,7 +826,8 @@ func _open_troops() -> void:
     if not handoff.visible:
         board_and_controls.hide()
         if _inspected_friendly_settlement():
-            kingdom_overview.open_settlement(state, map_focus_tile)
+            settlement_from_kingdom = false
+            settlement_management.open(state, map_focus_tile)
         else:
             troop_panel.open(state)
 
@@ -1214,11 +1227,43 @@ func _tavern_from_kingdom(tile: Vector2i) -> void:
     tavern_panel.open(state, tile)
 
 func _return_from_settlement() -> void:
-    if kingdom_detail:
+    if settlement_detail:
+        settlement_detail = false
+        settlement_management.open(state, settlement_management.gate)
+    elif kingdom_detail:
         kingdom_detail = false
         kingdom_overview.open(state)
     else:
         troop_panel.open(state)
+
+func _manage_city_from_kingdom(tile: Vector2i) -> void:
+    settlement_from_kingdom = true
+    kingdom_overview.hide()
+    settlement_management.open(state, tile)
+
+func _close_settlement_management() -> void:
+    settlement_management.hide()
+    if settlement_from_kingdom:
+        settlement_from_kingdom = false
+        kingdom_overview.open_settlement(state, settlement_management.gate)
+    else:
+        _refresh()
+        board_and_controls.show()
+
+func _recruit_from_settlement_management(tile: Vector2i) -> void:
+    settlement_detail = true
+    settlement_management.hide()
+    recruitment_panel.open(state, tile)
+
+func _build_from_settlement_management(city: Dictionary) -> void:
+    settlement_detail = true
+    settlement_management.hide()
+    construction_panel.open(state, city)
+
+func _tavern_from_settlement_management(tile: Vector2i) -> void:
+    settlement_detail = true
+    settlement_management.hide()
+    tavern_panel.open(state, tile)
 
 func _select_from_kingdom(army_id: int) -> void:
     if (state.select_army(state.player, army_id) if tutorial else state.actions.select(state, state.player, army_id)):

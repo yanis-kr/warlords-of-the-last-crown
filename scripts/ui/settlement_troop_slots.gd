@@ -3,6 +3,7 @@ extends VBoxContainer
 ## Presents the existing settlement transfer command as a source and destination.
 signal transfer_requested(troop: String, to_army: bool)
 signal recruitment_requested
+signal selection_changed
 
 const PORTRAITS = preload("res://assets/troops/troop-portraits.png")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
@@ -182,6 +183,7 @@ func _choose_source(troop: String, from_army: bool, description: String) -> void
     selected_from_army = from_army
     selected_description = description
     _update_hint()
+    selection_changed.emit()
 
 func _start_drag(_position: Vector2, button: Button, troop: String, from_army: bool) -> Dictionary:
     _choose_source(troop, from_army, button.text)
@@ -208,6 +210,7 @@ func clear_selection() -> void:
     selected_troop = ""
     selected_description = ""
     _update_hint()
+    selection_changed.emit()
 
 func _update_hint() -> void:
     if hint == null:
