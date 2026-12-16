@@ -1,13 +1,14 @@
 const { test, expect } = require('@playwright/test');
 
-test('portrait city recruitment opens an authoritative garrison preview', async ({ page, request }, testInfo) => {
+for (const remote of [false, true]) {
+test(`portrait ${remote ? 'remote' : 'visited'} city opens an authoritative garrison preview`, async ({ page, request }, testInfo) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   await request.get('/deploy');
   await page.goto('/game/');
   const frame = page.frameLocator('iframe[title=Game]');
-  await expect(frame.locator('#canvas')).toBeVisible();
+  await expect(frame.locator('#canvas')).toBeVisible({ timeout: 45000 });
   await expect(frame.locator('#status')).toBeHidden({ timeout: 45000 });
   async function brightness(clip) {
     const png = await page.screenshot({ clip, scale: 'css' });
@@ -31,6 +32,13 @@ test('portrait city recruitment opens an authoritative garrison preview', async 
   await page.touchscreen.tap(260, 403);
   await waitText({ x: 235, y: 545, width: 100, height: 30 });
   await page.waitForTimeout(1500);
+  if (remote) {
+    // Move the starting army away before opening the settlement from Kingdom.
+    await page.touchscreen.tap(92, 105);
+    await page.waitForTimeout(500);
+    await page.touchscreen.tap(314, 438);
+    await page.waitForTimeout(1000);
+  }
   await page.touchscreen.tap(285, 558);
   await waitText({ x: 25, y: 62, width: 65, height: 25 });
   await page.touchscreen.tap(140, 75);
@@ -41,7 +49,7 @@ test('portrait city recruitment opens an authoritative garrison preview', async 
   await page.touchscreen.tap(100, 90);
   await waitText({ x: 130, y: 350, width: 130, height: 30 });
   await page.screenshot({ path: testInfo.outputPath('recruitment-iphone-portrait.png') });
-  await page.touchscreen.tap(195, 364);
+  await page.touchscreen.tap(195, remote ? 380 : 364);
   await waitText({ x: 150, y: 15, width: 90, height: 30 });
   await waitText({ x: 20, y: 580, width: 220, height: 30 });
   await page.screenshot({ path: testInfo.outputPath('recruit-all-iphone-portrait.png') });
@@ -52,6 +60,5 @@ test('portrait city recruitment opens an authoritative garrison preview', async 
   await page.screenshot({ path: testInfo.outputPath('recruited-iphone-portrait.png') });
   expect(errors).toEqual([]);
 });
-
-
+}
 
