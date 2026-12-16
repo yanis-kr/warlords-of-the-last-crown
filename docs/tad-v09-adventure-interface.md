@@ -64,6 +64,8 @@ At 320 CSS pixels, the top bar may use two compact rows or shorten the gold/day 
 
 The prototype acceptance must record overlay bounds and assert no hit-target overlap at 320×568, 390×844, 844×390, 768×1024 and 1280×720. Preserve a useful contiguous map interaction region; primary controls remain visible and comfortably reachable. Avoid requiring all controls to fit within one narrow column.
 
+At every viewport profile, assert that all eight dial directions remain visible, independently reachable and dispatch only their intended direction. Assert that horizontal carousel scrolling never pans the map, changes its movement preview or activates an entity; an explicit tap on a carousel entry still performs that entry's selection/open action.
+
 ## 3. Permanent status, messages and carousel
 
 ### 3.1 Status bar
@@ -184,6 +186,10 @@ Once approved, these earlier presentation directions are replaced or revised:
 | v0.6/v0.7 tutorial navigation and screen sequence | Revise tutorial to final v0.9 controls; preserve isolated deterministic save and gameplay. |
 | TAD v0.8 engine and gameplay rules | Retained unless a verified contract gap is approved; no general gameplay mechanic is changed. |
 
+### 9.1 TAD sections 24–31 retained
+
+The v0.9 proposal does not revise the rules or campaign intent in TAD §§24, 27–31: exploration rewards and guardians, hero history, turn processing, campaign progression, strategic playstyles and balance requirements remain in force. §§25–26 continue to define the information and legal actions settlement and kingdom management must expose; v0.9 changes how players reach and arrange those actions, as summarized above, while preserving remote-construction and recruitment limits, reserve/garrison/visiting-army distinctions, capacity warnings and hero overview information. Any later rules change requires separate explicit approval and must retain the balance and regression requirements in §31.
+
 Historical requirements and issue evidence remain preserved. Do not reopen closed issues merely because their information is presented differently.
 
 ## 10. Engine contract gap analysis
@@ -203,13 +209,17 @@ Inspection confirms v0.8 engine work #328 and #330–#333 is closed and integrat
 | Artifact pickup/recipient/order continuation | Existing collect and artifact APIs, artifact panel and movement stop handling | Needs interaction-level verification; no missing rule proven. | Use current command; extend result only if eligible recipient or resumable order state is absent. |
 | Hot-seat and save/resume | `campaign_save.gd`, existing handoff and privacy tests | Verify report/scroll filtering and selection/camera restoration. | Versioned optional presentation state only if required; avoid save bump for transient state. |
 
-At present, no new Agent 2 issue is justified by source inspection. The v0.9 engine epic is a conditional bucket, not duplicate work. Contract changes require current behavior, reproducible example, missing contract, minimal field/command, compatibility and test evidence in a proposal before implementation.
+At present, no new engine implementation issue is justified by source inspection. The v0.9 engine epic is a conditional bucket, not duplicate work. Contract changes require current behavior, reproducible example, missing contract, minimal field/command, compatibility and test evidence in a proposal before implementation.
+
+Focused verification was run on baseline `e8e08f96d1194c3d7d4fdae17eb7cda2fed73a45` with Godot 4.7.2 after importing assets: `tests/test_runner.gd` completed with exit code 0. Relevant passing suites exercise management queries, exact movement fractions, merge/split, origin-aware troop and garrison previews, stale-preview rejection, Recruit All, settlement opportunity dismissal, and immutable battle reports. The inspected `GameState` entry points include `army_movement`, `preview_troops`/`transfer_troops`, `preview_garrison_transfer`/`transfer_garrison`, `preview_merge`/`preview_split`, `preview_recruit_all`/`recruit_all`, `recruitment_stock`, and `preview_route`; `ActionQueue` owns `city_opportunities`, `city_opportunity_state` and `dismiss_city`. These APIs support the proposed presentation; no additional v0.9 engine command is assumed.
 
 ## 11. Backlog review and reconciliation
 
-Snapshot: 27 open issues and 1 open draft PR (#340) were present through GitHub API at review time; the issue count excludes pull requests. PR #340 is draft; its latest observed validation check succeeded and deployment was correctly skipped for a draft. It has useful settlement-management screens, Recruit All integration and browser emulation evidence. It remains unmerged and requires independent review, completion of the issue's broader acceptance, and exact deployed acceptance after merge. Preserve its reusable code/tests; revise its scope to feed #336 / the v0.9 settlement slice. Do not require obsolete intermediate screens to finish.
+Snapshot: 28 open issues and 2 draft PRs (#340 and this documentation PR #355) were present through GitHub API on 2026-12-16; issue counts exclude pull requests. The additional #356 is Agent 2's review-only readiness task for this proposal, not an implementation backlog item. PR #340's latest observed validation check succeeded and deployment was correctly skipped for a draft. It has useful settlement-management screens, Recruit All integration and browser emulation evidence. It remains unmerged and requires independent review, completion of the issue's broader acceptance, and exact deployed acceptance after merge. Preserve its reusable code/tests; revise its scope to feed #336 / the v0.9 settlement slice. Do not require obsolete intermediate screens to finish.
 
 ### 11.1 Every open issue
+
+The following table covers the complete 28-issue snapshot, including the separate review task #356.
 
 “Current status” below distinguishes repository code, deployed SHA and the relevant implementation evidence. A verified closed issue stays closed; proposed supersession is never presented as completion.
 
@@ -242,6 +252,7 @@ Snapshot: 27 open issues and 1 open draft PR (#340) were present through GitHub 
 | [#298](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/298) | Open practice campaign/profile acceptance. | **Revise/retain** deterministic five-day+weekly boundary sequence and final v0.9 flows. | P0 Agent 1.1; A/B/C contract readiness and #237. |
 | [#329](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/329) | Open v0.8 presentation epic; #334/#335 closed, #336 open and PR #340 active. | **Supersede after migration**, map #336/#340 useful work to Epic B, #296/#298/#237 to D, retain current assignments until handoff. | Close as superseded after approval; replacements A-D. |
 | [#336](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/336) | Open Agent 1 settlement/recruit-all integration; PR #340 draft. | **Expand/retain** as primary Epic B settlement integration; take reusable PR components and finish against merged #333 contracts. | P0 Agent 1; #291/#293/#294/#297. |
+| [#356](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/356) | Open, Agent 2 in progress; scoped to readiness evidence for this design PR. | **Review-only, outside implementation backlog**; preserve assignment until its evidence and handoff are recorded, then close under its own acceptance. | Agent 2; no dependency for presentation work unless a reproducible contract gap is found. |
 
 PR [#340](https://github.com/yanis-kr/warlords-of-the-last-crown/pull/340) disposition: **retain and complete, revise to v0.9**. It contains fixture-backed and engine-integrated settlement presentation, two-way integration coverage and emulated phone/tablet/desktop evidence. Preserve its reusable screens/tests and work on its branch. Its latest observed validation succeeded and deployment was skipped because the PR is draft. Remaining items: independent review, full current issue acceptance, and post-merge deployed SHA verification. Relative rework is low to moderate: reposition/recompose the screens and extend interactions, not discard them. Do not modify the active branch as part of this planning PR.
 
@@ -253,7 +264,7 @@ Before closing any superseded epic, enumerate its children, distinguish complete
 
 ### 11.3 Proposed counts and new issues
 
-At snapshot: 27 open issues, plus draft PR #340. Proposed disposition: 1 candidate duplicate consolidation (#127 → #227); 3 epic closures through supersession (#225, #287, #329); 4 retained unchanged/deferred (#149, #227, #230, #239); 19 other issues retained/revised as the active work and visual/acceptance slices. No issue is recommended for closure as completed solely because of v0.9. No new implementation issue is presently justified by demonstrated engine contract gaps. The four proposed v0.9 epics are planning containers, not yet created/active; target after migration is four active epics with those 19 issue workstreams plus retained/deferred items as appropriate. Regenerate counts at migration and inventory all parent/child relations, including closed child #221 and full child trees of #225/#287/#329.
+At snapshot: 28 open issues, plus open PRs #340 and #355. Proposed disposition: 1 candidate duplicate consolidation (#127 → #227); 3 epic closures through supersession (#225, #287, #329); 4 retained unchanged/deferred (#149, #227, #230, #239); 19 other implementation issues retained/revised as the active work and visual/acceptance slices; and review-only #356, which is not part of the implementation backlog. No issue is recommended for closure as completed solely because of v0.9. No new implementation issue is presently justified by demonstrated engine contract gaps. The four proposed v0.9 epics are planning containers, not yet created/active; target after migration is four active epics with those 19 issue workstreams plus retained/deferred items as appropriate. Regenerate counts at migration and inventory all parent/child relations, including closed child #221 and full child trees of #225/#287/#329.
 
 ## 12. Epic, ownership and dependency plan
 
@@ -265,6 +276,53 @@ Keep four principal implementation epics after approval; do not split every cont
 | B — Settlement and army management | Agent 1; bounded Agent 1.1 presentation tasks | P0 | #336 primary integration; #293 transfers; #294 build/Tavern; #297 settlement art/footprint diagnosis. Shares common responsive primitives with A; Agent 2 only supplies verified contract corrections. |
 | C — Engine contracts and interaction safety | Agent 2 | P0 only for verified blockers | Conditional, initially no child issues. Existing #330–333 contracts are complete. A defect must cite current API behavior, minimal extension and deterministic test. |
 | D — Reports, rewards, tutorial and acceptance | Agent 1.1 where practical; Agent 1 integration | P0 reports/new-day; P1 artifact/message/tutorial | #296 reports; #189 tutorial; #237 profile harness; #298 scenario acceptance; #233/#234 functional art as dependencies. |
+
+The dependency graph below distinguishes completed contract foundations, work that can proceed in parallel and the required presentation integration order. A merged label means evidence already on the inspected baseline, not work to repeat.
+
+```mermaid
+flowchart TD
+  APPROVAL[Owner approves v0.9 and backlog migration]
+  C333[#333 contract merged and verified]
+  C330[#330 identity and roster contract merged]
+  C331[#331 meeting and exchange contract merged]
+  C332[#332 merge and split contract merged]
+  SHELL[#291 responsive shell]
+  MAP[#199 map-first entry, status and permanent dial]
+  ROSTER[Carousel and shared troop strip]
+  SETTLE[After approval: #293 transfers + #336 settlement + #294 construction/Tavern]
+  PR340[Existing #340 branch under #336; unchanged here]
+  BINTEGRATE[After approval: integrate reusable PR #340 work into B]
+  FOOTPRINT[#297 visual footprint diagnosis]
+  REPORT[#296 reports and new-day acknowledgment]
+  BROWSER[#237 profile automation]
+  CAMPAIGN[#298 deterministic campaign acceptance]
+  TUTORIAL[#189 final tutorial update]
+  CONTRACT[Agent 2: only a reproduced contract gap]
+
+  C330 --> C331 --> C332
+  C333 --> SETTLE
+  APPROVAL --> SHELL
+  APPROVAL --> FOOTPRINT
+  SHELL --> MAP --> ROSTER
+  SHELL --> SETTLE
+  APPROVAL --> BINTEGRATE --> SETTLE
+  PR340 --> BINTEGRATE
+  FOOTPRINT -. if visual defect confirmed .-> SETTLE
+  C332 --> ROSTER
+  C333 --> CONTRACT
+  SETTLE --> REPORT
+  ROSTER --> REPORT
+  SHELL --> BROWSER
+  MAP --> BROWSER
+  SETTLE --> BROWSER
+  REPORT --> CAMPAIGN
+  BROWSER --> CAMPAIGN
+  MAP --> TUTORIAL
+  SETTLE --> TUTORIAL
+  REPORT --> TUTORIAL
+```
+
+PR #340 is pre-existing work under #336 and is unchanged by this planning PR. It remains subject to its current issue authorization, independent review and checks; the v0.9 proposal does not authorize new work or merging it. After v0.9 approval, coordinate reuse of its components in the settlement slice. The #333 contract is already merged and is a prerequisite for settlement previews, not future Agent 2 implementation. #297 is a diagnostic workstream and blocks settlement integration only if a reproducible footprint/rendering defect affects layout or hit testing.
 
 Keep #200 visual workstream as the single artwork tracking line, not another UX epic. Functional readable hero/unit/settlement icons and interaction cues support A/B at P0/P1; scenery and animation remain P2. Agent 1 owns shared map, roster, shell and presentation integration. Agent 1.1 receives bounded work such as battle report component or deterministic Playwright scenarios on separate branch/worktree, using published fixtures and no simultaneous ownership of shared shell files. Agent 2 owns authoritative contracts and headless tests only. Record handoffs in issues; preserve established ownership until explicit recorded handover.
 
@@ -295,7 +353,7 @@ Battle cases assert event snapshot immutability after subsequent captures/deaths
 
 ### 13.3 Browser evidence
 
-Extend existing Godot headless rule suites and Playwright infrastructure. At baseline, `/tests/web` has profile smoke and save/upgrade coverage; it does not yet automate the complete map-first, modal/report or five-day sequence. Run local export and exact deployed commit on phone/tablet WebKit, Android Chromium and desktop Chromium; include 320×568, 390×844, 844×390, 768×1024 and 1280×720 profiles. Capture representative screens, browser console/network errors, engine/export and deployed SHA, state checkpoint IDs/hashes, and assert interaction semantics as well as bounds/hit targets. Screenshot comparison is supplementary evidence, not a substitute for state assertions. Label all results browser emulation. Physical-device and subjective playtesting remain optional in #227.
+Extend existing Godot headless rule suites and Playwright infrastructure. At baseline, `/tests/web` has profile smoke and save/upgrade coverage; it does not yet automate the complete map-first, modal/report or five-day sequence. Run local export and exact deployed commit on phone/tablet WebKit, Android Chromium and desktop Chromium; include 320×568, 390×844, 844×390, 768×1024 and 1280×720 profiles. At each profile assert all eight dial directions are visible, independently reachable and dispatch only their intended command; assert horizontal carousel scrolling does not pan the map, alter a movement preview or activate an entry, while direct entry taps still work. Capture representative screens, browser console/network errors, engine/export and deployed SHA, state checkpoint IDs/hashes, and assert interaction semantics as well as bounds/hit targets. Screenshot comparison is supplementary evidence, not a substitute for state assertions. Label all results browser emulation. Physical-device and subjective playtesting remain optional in #227.
 
 ## 14. Independent reviews and resolved findings
 
@@ -303,12 +361,13 @@ Reviewers were separately tasked to inspect current source, issue evidence and t
 
 | Review | Findings and severity | Resolution |
 | --- | --- | --- |
-| Architecture | High: avoid repeating completed v0.8 contracts; troop rings must represent shared movement; footprint issue is unproven; turn idempotency requires a demonstrated race; audit event payload before engine gap. | Incorporated in §10: no new engine issue justified currently, contract gap table is conditional; troop icons repeat shared movement; footprint first diagnosed; UI latch first. |
-| UX | P0: explicit layout budgets and gesture precedence required; current 260px command panel competes with map; permanent dial must be retained and given hit/feedback semantics. P1: carousel ordering and selection semantics, settlement portrait stacked layout, orientation preservation. | Incorporated in §2–5 with wireframes, tested viewport sizes, precedence, shared-ring labels and stacked settlement rows. |
-| QA | P0: current harness lacks v0.9 end-to-end sequences. Coverage needed for gestures, duplicate turn, immutable event reports, artifact loops, six-cell hit testing, privacy and reproducible state. | Incorporated in §13 with fixed seed, legal command sequence, state hashes and exact-build evidence. |
-| Backlog | Review confirmed all 27 open issues are covered once. It found that draft PR #340's latest validation succeeded and deploy was skipped, and that #225 references historical child #221. | Corrected PR status/count phrasing and added #221 plus mandatory full-tree inventory before epic supersession. No live ownership/dependency changes are made in this planning PR. |
+| Architecture | Avoid repeating completed v0.8 contracts; troop rings must represent shared movement; footprint issue is unproven; turn idempotency requires a demonstrated race; audit event payload before engine gap. | Incorporated in §10: conditional engine gap table, shared movement display, visual diagnosis before engine changes, and UI latch before unproven idempotency work. Final delta review found no remaining architecture or dependency blocker. |
+| Presentation / UX | Agent 1.1 found no material blocker; requested a per-profile assertion for all eight dial directions and carousel-scroll isolation from map input. | Added explicit per-profile visibility, reachability, command-target and gesture-isolation assertions in §§2.3 and 13.3. No browser result is claimed by this design review. |
+| QA | Independent QA reviewer found no other material gap and confirmed that §§24–31 remain preserved; full v0.9 browser coverage is correctly identified as future work. | Added the §§24–31 compatibility crosswalk in §9.1 and explicit dial/carousel checks to the browser acceptance plan. Final delta review found no QA blocker. |
+| Backlog | Architecture/backlog review found the count was stale and requested explicit graph edges for completed #333 and #291/#199/#336/#340 sequencing. A separate live backlog audit confirmed the corrected issue count, draft PR statuses, ownership and child-tree migration approach. | Recounted 28 open issues including review-only #356; added its disposition and explicit merged-contract/integration edges. Added #221 plus mandatory full-tree inventory before epic supersession. No live ownership/dependency changes are made in this planning PR. Final audit found no backlog mismatch. |
+| Engine contract readiness | Agent 2 recommended no new engine work and flagged API-level preview verification for completion. | Rechecked the v0.8 contract documents, source API entry points and focused headless runner on the latest-main baseline (§10). No new engine operation or implementation issue is proposed; #356 remains the separately assigned evidence handoff. |
 
-Review verdict: architecture, UX, QA and backlog findings are resolved in this revision. The four reviews found no material conflict with owner-approved decisions. Backlog migration remains approval-gated.
+Review verdict: architecture, presentation/UX, QA and backlog reviews found no remaining material blocker. Source and focused headless evidence show that the v0.8 engine contracts required for presentation are available; no v0.9 engine addition is justified. Issue #356 remains active on GitHub for Agent 2's formal handoff. Backlog migration and all production implementation remain approval-gated.
 
 ## 15. Recommended implementation order and token-efficient plan
 
@@ -321,7 +380,7 @@ Review verdict: architecture, UX, QA and backlog findings are resolved in this r
 7. Update #189 tutorial after final UI component behaviors stabilize. Add five-day deterministic scenario/checkpoints and expand #237 profiles in #298; do focused tests during slices and full CI/browser matrix at integration boundaries.
 8. Merge through independent review, required CI and deployed exact-SHA verification. Reevaluate dependencies after each merge under #239's current manual process.
 
-Current draft PR #340 should not wait for obsolete v0.8 screen boundaries: preserve it, finish/merge the usable settlement integration under the current authorized issue after its own review and checks, then adapt it in later v0.9 implementation. This limits duplicate effort and makes settlement commands available to test the new navigation. Do not alter its branch in this design task.
+Existing draft PR #340 remains under its current #336 authorization; this planning task neither edits nor approves its branch, review, merge or deployment. After owner approval of v0.9, coordinate reuse of its components in the settlement slice.
 
 ## 16. Owner decisions and risks
 
