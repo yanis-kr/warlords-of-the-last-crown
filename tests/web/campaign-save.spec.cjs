@@ -412,8 +412,12 @@ test('capital visitor can be selected after requesting a Tavern hire in phone la
   await page.screenshot({ path: testInfo.outputPath(`city-management-${browserName}.png`) });
   const cityBody = { x: 100, y: 160, width: 500, height: 115 };
   const troopBody = await screenColumns(page, cityBody);
-  await page.touchscreen.tap(227, 130);
+  await page.touchscreen.tap(130, 130);
   await expect.poll(async () => captionDifference(await screenColumns(page, cityBody), troopBody)).toBeGreaterThan(100);
+  await page.screenshot({ path: testInfo.outputPath(`city-recruitment-${browserName}.png`) });
+  const recruitmentBody = await screenColumns(page, cityBody);
+  await page.touchscreen.tap(227, 130);
+  await expect.poll(async () => captionDifference(await screenColumns(page, cityBody), recruitmentBody)).toBeGreaterThan(100);
   await page.screenshot({ path: testInfo.outputPath(`city-construction-${browserName}.png`) });
   const constructionBody = await screenColumns(page, cityBody);
   await page.touchscreen.tap(305, 130);
