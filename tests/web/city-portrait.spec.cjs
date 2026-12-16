@@ -45,6 +45,14 @@ test(`portrait ${remote ? 'remote' : 'visited'} city opens an authoritative garr
   await waitText({ x: 25, y: 565, width: 90, height: 30 });
   await page.touchscreen.tap(60, 578);
   await waitText({ x: 145, y: 25, width: 110, height: 30 });
+  // The starting visitor's first roster row has bright text here; the empty
+  // visitor roster has none. This distinguishes the two deterministic screens.
+  const visitorRow = { x: 180, y: 320, width: 90, height: 20 };
+  if (remote) {
+    await expect.poll(() => brightness(visitorRow)).toBeLessThan(20);
+  } else {
+    await waitText(visitorRow, 60);
+  }
   await page.screenshot({ path: testInfo.outputPath('city-iphone-portrait.png') });
   await page.touchscreen.tap(100, 90);
   await waitText({ x: 130, y: 350, width: 130, height: 30 });
