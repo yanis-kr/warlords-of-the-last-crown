@@ -3254,10 +3254,11 @@ func _test_settlement_management_engine_scene() -> void:
     check(panel.tab_details.text.contains("available") and panel.open_action.visible,
         "settlement recruitment tab shows the engine's reserve state")
     panel.tabs.current_tab = 2
-    check(panel.tab_details.text.contains("Income") and panel.open_action.visible,
-        "settlement construction tab shows the engine's development state")
+    check(panel.construction_view.visible and panel.construction_view.summary.text.contains("Cost"),
+        "settlement construction tab exposes the existing construction controls")
     panel.tabs.current_tab = 3
-    check(not panel.tab_details.text.is_empty(), "settlement tavern tab shows its current offers or empty state")
+    check(panel.tavern_view.visible or not panel.tab_details.text.is_empty(),
+        "settlement tavern tab shows its current offers or empty state")
     army.tile = Vector2i(-1, -1)
     panel.tabs.current_tab = 0
     panel._refresh()
@@ -3288,6 +3289,15 @@ func _test_settlement_management_engine_scene() -> void:
                 and responsive.slots.garrison_column.visible and responsive.slots.selected_troop == "spearmen"
                 and not responsive.slots.garrison_destination.disabled,
                 "portrait settlement slots switch sides while retaining the transfer source")
+        for tab in [2, 3]:
+            responsive.tabs.current_tab = tab
+            await process_frame
+            var visible_panel: Control = responsive.construction_view if tab == 2 else responsive.tavern_view
+            if visible_panel.visible:
+                var rect := visible_panel.get_global_rect()
+                check(rect.position.x >= view.position.x and rect.end.x <= view.end.x,
+                    "settlement tab %d remains horizontally visible at %s" % [tab, viewport_size])
+        responsive.tabs.current_tab = 0
     responsive.queue_free()
     await process_frame
     root.size = prior_size
@@ -5517,8 +5527,7 @@ func _test_kingdom_overview() -> void:
     overview.targets.select(1)
     overview.action.pressed.emit()
     instance.settlement_management.tabs.current_tab = 2
-    instance.settlement_management.open_action.pressed.emit()
-    var construction = instance.construction_panel
+    var construction = instance.settlement_management.construction_view
     construction.building_option.select(1)
     construction.building_option.item_selected.emit(1)
     check(construction.illustration.civilization == "Orc" and construction.illustration.building == "Archery Range"
@@ -5527,7 +5536,6 @@ func _test_kingdom_overview() -> void:
     construction.start_button.pressed.emit()
     check(annex.pending_construction.building == "Archery Range" and game.factions[1].gold == 80,
         "overview can initiate construction remotely at the selected owned capital")
-    construction.done_button.pressed.emit()
     instance._close_settlement_management()
     var other_tile := Vector2i(5, 4)
     game.add_scenario_army(1, Scenario.create_warlord_army(3, other_tile, {}))

@@ -577,8 +577,6 @@ func _ready() -> void:
     settlement_management.size_flags_vertical = Control.SIZE_EXPAND_FILL
     settlement_management.finished.connect(_close_settlement_management)
     settlement_management.recruitment_requested.connect(_recruit_from_settlement_management)
-    settlement_management.construction_requested.connect(_build_from_settlement_management)
-    settlement_management.tavern_requested.connect(_tavern_from_settlement_management)
     layout.add_child(settlement_management)
     settlement_management.hide()
     tavern_panel = TavernPanel.new()
@@ -1266,16 +1264,6 @@ func _recruit_from_settlement_management(tile: Vector2i) -> void:
     settlement_detail = true
     settlement_management.hide()
     recruitment_panel.open(state, tile)
-
-func _build_from_settlement_management(city: Dictionary) -> void:
-    settlement_detail = true
-    settlement_management.hide()
-    construction_panel.open(state, city)
-
-func _tavern_from_settlement_management(tile: Vector2i) -> void:
-    settlement_detail = true
-    settlement_management.hide()
-    tavern_panel.open(state, tile)
 
 func _select_from_kingdom(army_id: int) -> void:
     if (state.select_army(state.player, army_id) if tutorial else state.actions.select(state, state.player, army_id)):
