@@ -572,6 +572,7 @@ func _ready() -> void:
     layout.add_child(kingdom_overview)
     kingdom_overview.hide()
     settlement_management = SettlementManagement.new()
+    settlement_management.size_flags_vertical = Control.SIZE_EXPAND_FILL
     settlement_management.finished.connect(_close_settlement_management)
     settlement_management.recruitment_requested.connect(_recruit_from_settlement_management)
     settlement_management.construction_requested.connect(_build_from_settlement_management)
