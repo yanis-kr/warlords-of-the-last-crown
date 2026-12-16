@@ -6096,13 +6096,15 @@ func _test_carousel_swipe_isolation() -> void:
         army.heroes.append(GameState.Heroes.create(index, "Ranger", "Aster %d" % index))
     instance._refresh()
     await process_frame
+    await process_frame
     var overflows: bool = instance.carousel_items.size.x > instance.carousel_scroll.size.x
+    var content_width: float = instance.carousel_items.get_combined_minimum_size().x
     var snapshot_before: Dictionary = game.snapshot()
     var preview_before: Dictionary = instance.board.preview.duplicate(true)
     var origin_before: Vector2 = instance.board._origin(instance.board._cell_size())
     var selected_hero_before: int = instance.carousel_selected_hero_id
     var rect: Rect2 = instance.carousel_scroll.get_global_rect()
-    var touch_position: Vector2 = rect.get_center()
+    var touch_position: Vector2 = rect.position + Vector2(rect.size.x * 0.85, rect.size.y / 2.0)
     var press := InputEventScreenTouch.new()
     press.index = 0
     var input_scale: Vector2 = Vector2(root.size) / root.get_visible_rect().size
@@ -6112,8 +6114,8 @@ func _test_carousel_swipe_isolation() -> void:
     await process_frame
     var drag := InputEventScreenDrag.new()
     drag.index = 0
-    drag.position = (touch_position - Vector2(180, 0)) * input_scale
-    drag.relative = Vector2(-180, 0) * input_scale
+    drag.position = (touch_position - Vector2(120, 0)) * input_scale
+    drag.relative = Vector2(-120, 0) * input_scale
     drag.screen_relative = drag.relative
     Input.parse_input_event(drag)
     await process_frame
@@ -6123,6 +6125,8 @@ func _test_carousel_swipe_isolation() -> void:
     release.pressed = false
     Input.parse_input_event(release)
     await process_frame
+    print("Carousel swipe diagnostic: content=", content_width, " viewport=", instance.carousel_scroll.size.x,
+        " child=", instance.carousel_items.size.x, " offset=", instance.carousel_scroll.scroll_horizontal)
     check(overflows and instance.carousel_scroll.scroll_horizontal > 0,
         "a horizontal swipe scrolls the overflowing hero carousel at compact phone size")
     check(game.snapshot() == snapshot_before and instance.board.selected
