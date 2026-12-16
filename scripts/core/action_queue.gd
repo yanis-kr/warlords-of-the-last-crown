@@ -251,8 +251,8 @@ func select(game, player: int, key: Variant, modal := "") -> bool:
         return false
     if not _select(game, player, key):
         return false
-    _done.erase(key)
-    _city_dismissals.erase(key)
+    if key is int:
+        _done.erase(key)
     return true
 
 func navigate(game, player: int, command := "refresh", modal := "") -> Dictionary:

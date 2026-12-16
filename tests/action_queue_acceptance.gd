@@ -39,7 +39,7 @@ static func run(check: Callable) -> void:
     check.call(q.navigate(g, 1).focus == gate and g.factions[1].gold == 10 and g.player == 1,
         "movement exhaustion advances to a city without spending or ending")
     check.call(q.navigate(g, 1, "wait").entries.is_empty() and g.player == 1 and q.select(g, 1, gate)
-        and q.status(g, 1).entries == [gate], "Wait exhausts navigation and manual revisit reopens once")
+        and q.status(g, 1).entries.is_empty(), "Wait dismisses the city while allowing manual revisit")
     _multiple(check)
     _blocking(check)
     _resume(check)
@@ -52,12 +52,30 @@ static func _city_events(check: Callable) -> void:
     var gate: Vector2i = city.tile
     q.select(g, 1, gate)
     q.navigate(g, 1, "done")
+    check.call(q.select(g, 1, gate) and q.city_opportunities(g, 1, city).is_empty()
+        and not q.status(g, 1).entries.has(gate), "manual city selection preserves dismissal")
     var dismissed := g.snapshot()
     check.call(not q.status(g, 1).entries.has(gate) and g.snapshot() == dismissed,
         "city dismissal survives repeated pure queries")
     var loaded := Game.new()
     check.call(loaded.restore_snapshot(dismissed) and not loaded.actions.status(loaded, 1).entries.has(gate),
         "city event dismissal survives snapshot restoration")
+    check.call(loaded.actions.select(loaded, 1, gate)
+        and loaded.actions.city_opportunities(loaded, 1, loaded.settlement_at(gate)).is_empty(),
+        "manual selection after restore preserves dismissal")
+    var ending := Game.new()
+    var ending_gate: Vector2i = ending.factions[1].capital.tile
+    ending.actions.select(ending, 1, 1)
+    ending.actions.navigate(ending, 1, "done")
+    ending.actions.select(ending, 1, ending_gate)
+    ending.actions.navigate(ending, 1, "done")
+    ending.actions.select(ending, 1, ending_gate)
+    var end_result: Dictionary = ending.actions.request_end(ending, 1)
+    check.call(not end_result.warning and end_result.ended,
+        "manual revisit does not revive a dismissed end-turn warning")
+    check.call(ending.end_turn(2) and ending.player == 1
+        and ending.actions.status(ending, 1).entries.has(ending_gate),
+        "the next faction turn reopens actionable city opportunities")
     city.production.spearmen.reserve += 1
     q.record_city_event(gate, "stock:spearmen")
     check.call(q.status(g, 1).entries.has(gate), "new reserve event restores a dismissed city")

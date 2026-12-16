@@ -1,4 +1,4 @@
-# Recruit All contract (provisional)
+# Recruit All contract
 
 `preview_recruit_all(actor, gate, destination_army_id, quantities = null)` returns
 an authoritative, side-effect-free proposal. Destination ID `0` selects the owned
@@ -29,4 +29,3 @@ over capacity.
 Foreign and unknown settlements return the generic unavailable result.
 
 The deterministic acceptance fixture is `tests/recruit_all_acceptance.gd`.
-This contract is provisional until independent review and integration complete.
