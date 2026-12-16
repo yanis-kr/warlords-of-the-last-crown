@@ -86,9 +86,12 @@ static func run(check: Callable) -> void:
         and BattleReport._artifact_report_lines({}).is_empty(),
         "legacy battle reports safely omit unavailable progression and artifact details")
     var report_view = BattleReport.new()
-    report_view._ready()
+    var scene_tree := Engine.get_main_loop() as SceneTree
+    scene_tree.root.add_child(report_view)
     var compact_layout: bool = BattleReport._report_width(390.0) == 358.0 \
         and BattleReport._report_width(844.0) == 420.0 \
+        and report_view.battle_scroll.custom_minimum_size.x == BattleReport._report_width(
+            report_view.get_viewport_rect().size.x) \
         and report_view.columns.size() == 2 and report_view.columns.all(
             func(column: Label) -> bool: return column.size_flags_horizontal == Control.SIZE_EXPAND_FILL)
     report_view.free()
