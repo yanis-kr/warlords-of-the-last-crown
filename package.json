@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "test": "playwright test --workers=1",
-    "test:profiles": "playwright test --config=playwright.profiles.config.cjs"
+    "test:profiles": "playwright test --config=playwright.profiles.config.cjs",
+    "test:map-profiles": "playwright test --config=playwright.map-profiles.config.cjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0"

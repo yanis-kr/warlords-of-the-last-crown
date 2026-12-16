@@ -1,0 +1,18 @@
+extends Control
+
+const MovementRing = preload("res://scripts/ui/movement_ring.gd")
+
+var army: Dictionary = {}
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	queue_redraw()
+
+func set_army(value: Dictionary) -> void:
+	army = value
+	queue_redraw()
+
+func _draw() -> void:
+	if army.is_empty():
+		return
+	MovementRing.draw(self, size * 0.5, minf(size.x, size.y) * 0.42, MovementRing.describe(army), 2.0)
