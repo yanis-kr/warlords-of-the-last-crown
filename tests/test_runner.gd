@@ -6007,13 +6007,16 @@ func _test_adventure_carousel() -> void:
     var expected_remaining: float = float(movement_description.remaining_numerator) \
         / movement_description.denominator / 4.0
     var expected_maximum: float = float(movement_description.allowance_units) / 4.0
-    check(hero_ring.army == army and troop_ring != null and troop_ring.army == army
-        and hero_button.text.is_empty() and hero_ring.get_parent() == hero_button and hero_label != null
-        and hero_ring.position.distance_to((hero_button.size - hero_ring.size) * 0.5) <= 1.0
-        and hero_ring.accessibility_description.contains("shared by all stacks")
+    check(hero_ring.army == army and troop_ring != null and troop_ring.army == army,
+        "hero and troop movement rings share their army's authoritative movement state")
+    check(hero_button.text.is_empty() and hero_ring.get_parent() == hero_button and hero_label != null
+        and hero_button.custom_minimum_size == Vector2(52, 48)
+        and hero_ring.position == Vector2(3, 2) and hero_ring.size == Vector2(46, 44),
+        "the hero movement ring is centered on a separate graphical portrait button")
+    check(hero_ring.accessibility_description.contains("shared by all stacks")
         and troop_ring.accessibility_description.contains("shared by all stacks")
         and hero_ring.accessibility_description.contains("%.2f/%.2f" % [expected_remaining, expected_maximum]),
-        "hero and every troop portrait expose the exact shared movement fraction and accessibility label")
+        "hero and troop portraits expose the exact shared movement fraction accessibly")
     instance._open_selected_details()
     check(instance.troop_panel.visible and instance.troop_panel.selected_hero_id == second_hero_id
         and instance.troop_panel.hero_tabs.get_node("HeroTab%d" % second_hero_id).button_pressed,
