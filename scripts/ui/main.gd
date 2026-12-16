@@ -156,6 +156,8 @@ var kingdom_overview: KingdomOverview
 var settlement_management: SettlementManagement
 var settlement_detail := false
 var settlement_from_kingdom := false
+var settlement_title_was_visible := true
+var settlement_version_was_visible := true
 var kingdom_button: Button
 var queue_navigation: HBoxContainer
 var next_hero_button: Button
@@ -828,7 +830,7 @@ func _open_troops() -> void:
         board_and_controls.hide()
         if _inspected_friendly_settlement():
             settlement_from_kingdom = false
-            settlement_management.open(state, map_focus_tile)
+            _show_settlement_management(map_focus_tile)
         else:
             troop_panel.open(state)
 
@@ -1240,10 +1242,19 @@ func _return_from_settlement() -> void:
 func _manage_city_from_kingdom(tile: Vector2i) -> void:
     settlement_from_kingdom = true
     kingdom_overview.hide()
+    _show_settlement_management(tile)
+
+func _show_settlement_management(tile: Vector2i) -> void:
+    settlement_title_was_visible = game_title.visible
+    settlement_version_was_visible = game_version.visible
+    game_title.hide()
+    game_version.hide()
     settlement_management.open(state, tile)
 
 func _close_settlement_management() -> void:
     settlement_management.hide()
+    game_title.visible = settlement_title_was_visible
+    game_version.visible = settlement_version_was_visible
     if settlement_from_kingdom:
         settlement_from_kingdom = false
         kingdom_overview.open_settlement(state, settlement_management.gate)

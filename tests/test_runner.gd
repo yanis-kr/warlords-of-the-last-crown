@@ -3204,6 +3204,8 @@ func _test_settlement_management_engine_scene() -> void:
     instance.kingdom_overview.action.pressed.emit()
     check(instance.settlement_management.visible and instance.settlement_management.gate == city.tile,
         "kingdom city management opens the chosen settlement")
+    check(instance.settlement_management.size_flags_vertical & Control.SIZE_EXPAND and not instance.game_title.visible
+        and not instance.game_version.visible, "settlement management uses the available screen area")
     instance.settlement_management.tabs.current_tab = 1
     instance.settlement_management.open_action.pressed.emit()
     check(instance.recruitment_panel.visible and not instance.settlement_management.visible,

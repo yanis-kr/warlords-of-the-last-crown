@@ -407,6 +407,11 @@ test('capital visitor can be selected after requesting a Tavern hire in phone la
   await page.touchscreen.tap(165, 70);
   await expect.poll(() => screenText(page, { x: 360, y: 330, width: 80, height: 28 })).toBeGreaterThan(80);
   await page.screenshot({ path: testInfo.outputPath(`kingdom-settlement-${browserName}.png`) });
+  await page.touchscreen.tap(95, 345);
+  await expect.poll(() => screenText(page, { x: 315, y: 20, width: 220, height: 34 })).toBeGreaterThan(80);
+  await page.screenshot({ path: testInfo.outputPath(`city-management-${browserName}.png`) });
+  await page.touchscreen.tap(210, 350);
+  await expect.poll(() => screenText(page, { x: 360, y: 330, width: 80, height: 28 })).toBeGreaterThan(80);
   await page.touchscreen.tap(400, 345);
   const hire = { x: 290, y: 238, width: 130, height: 35 };
   await expect.poll(() => screenText(page, hire)).toBeGreaterThan(80);
