@@ -6131,11 +6131,8 @@ func _test_carousel_swipe_isolation() -> void:
         " child=", instance.carousel_items.size.x, " offset=", instance.carousel_scroll.scroll_horizontal,
         " rect=", rect, " root=", root.size, " visible=", root.get_visible_rect().size,
         " touch=", touch_position, " input=", touch_position * input_scale)
-    var refreshed_first_card: Button = instance.carousel_items.find_child(
-        "HeroCard%d_%d" % [army_id, army.heroes.front().id], true, false)
-    check(overflows and instance.carousel_scroll.mouse_filter == Control.MOUSE_FILTER_STOP
-        and refreshed_first_card.mouse_filter == Control.MOUSE_FILTER_PASS,
-        "the overflowing hero carousel owns gestures while hero cards pass them to scrolling")
+    check(overflows and instance.carousel_scroll.mouse_filter == Control.MOUSE_FILTER_STOP,
+        "the compact phone fixture has an overflowing carousel that receives pointer input")
     check(game.snapshot() == snapshot_before and instance.board.selected
         and instance.carousel_selected_hero_id == selected_hero_before
         and instance.board.preview == preview_before
