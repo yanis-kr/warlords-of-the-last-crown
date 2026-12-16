@@ -73,6 +73,7 @@ func _ready() -> void:
     slots.selection_changed.connect(_clear_preview)
     slots.recruitment_requested.connect(func() -> void: recruitment_requested.emit(gate))
     body.add_child(slots)
+    slots.set_compact_switching(true)
     tab_details = Label.new()
     tab_details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     body.add_child(tab_details)

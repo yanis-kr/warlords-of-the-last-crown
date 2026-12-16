@@ -26,17 +26,34 @@ var garrison_destination: Button
 var reserves: HFlowContainer
 var reserves_heading: Label
 var open_recruitment: Button
+var compact_switching := false
+var selected_side := 0
+var side_switch: HBoxContainer
+var army_side_button: Button
+var garrison_side_button: Button
+var army_column: VBoxContainer
+var garrison_column: VBoxContainer
 
 func _ready() -> void:
     hint = Label.new()
     hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     add_child(hint)
+    side_switch = HBoxContainer.new()
+    add_child(side_switch)
+    army_side_button = Button.new()
+    army_side_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    army_side_button.pressed.connect(_select_side.bind(0))
+    side_switch.add_child(army_side_button)
+    garrison_side_button = Button.new()
+    garrison_side_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    garrison_side_button.pressed.connect(_select_side.bind(1))
+    side_switch.add_child(garrison_side_button)
     var rosters := HBoxContainer.new()
     add_child(rosters)
-    var army_column := VBoxContainer.new()
+    army_column = VBoxContainer.new()
     army_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     rosters.add_child(army_column)
-    var garrison_column := VBoxContainer.new()
+    garrison_column = VBoxContainer.new()
     garrison_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     rosters.add_child(garrison_column)
     army_destination = _destination(army_column, "Visiting army", true)
@@ -69,9 +86,36 @@ func _destination(parent: Container, label: String, to_army: bool) -> Button:
     return button
 
 func show_rosters(army: Dictionary, garrison: Dictionary, army_origins: Dictionary, garrison_origins: Dictionary) -> void:
+    var army_count := 0
+    var garrison_count := 0
+    for count: int in army.values():
+        army_count += count
+    for count: int in garrison.values():
+        garrison_count += count
+    army_side_button.text = tr("Army · %d") % army_count
+    garrison_side_button.text = tr("Garrison · %d") % garrison_count
     _show_slots(army_slots, army, army_origins, true)
     _show_slots(garrison_slots, garrison, garrison_origins, false)
     _update_hint()
+
+func set_compact_switching(enabled: bool) -> void:
+    compact_switching = enabled
+    _update_side_layout()
+
+func _select_side(side: int) -> void:
+    selected_side = side
+    _update_side_layout()
+
+func _update_side_layout() -> void:
+    if side_switch == null:
+        return
+    var view := get_viewport_rect().size
+    var compact := compact_switching and view.x < view.y
+    side_switch.visible = compact
+    army_column.visible = not compact or selected_side == 0
+    garrison_column.visible = not compact or selected_side == 1
+    army_side_button.disabled = selected_side == 0
+    garrison_side_button.disabled = selected_side == 1
 
 ## A remote garrison remains visible but cannot transfer without a local visitor.
 func set_transfer_available(available: bool) -> void:
@@ -153,6 +197,9 @@ func _resize_targets() -> void:
     if OS.has_feature("web"):
         height = float(JavaScriptBridge.eval("window.innerHeight"))
     var target := maxf(44.0, ceilf(44.0 * get_viewport_rect().size.y / maxf(height, 1.0)))
+    army_side_button.custom_minimum_size.y = target
+    garrison_side_button.custom_minimum_size.y = target
+    _update_side_layout()
     army_destination.custom_minimum_size.y = target
     garrison_destination.custom_minimum_size.y = target
     if open_recruitment != null:

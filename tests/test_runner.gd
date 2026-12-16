@@ -3280,6 +3280,13 @@ func _test_settlement_management_engine_scene() -> void:
             if action.visible:
                 fits = fits and view.encloses(action.get_global_rect()) and action.size.y >= 44
         check(fits, "engine-backed settlement header and footer stay visible at %s" % viewport_size)
+        if viewport_size == Vector2i(390, 844):
+            responsive.slots._choose_source("spearmen", true, "Spearmen")
+            responsive.slots._select_side(1)
+            check(responsive.slots.side_switch.visible and not responsive.slots.army_column.visible
+                and responsive.slots.garrison_column.visible and responsive.slots.selected_troop == "spearmen"
+                and not responsive.slots.garrison_destination.disabled,
+                "portrait settlement slots switch sides while retaining the transfer source")
     responsive.queue_free()
     await process_frame
     root.size = prior_size
