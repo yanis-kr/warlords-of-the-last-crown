@@ -423,6 +423,25 @@ test('capital visitor can be selected after requesting a Tavern hire in phone la
   await page.touchscreen.tap(305, 80);
   await expect.poll(async () => captionDifference(await screenColumns(page, cityBody), constructionBody)).toBeGreaterThan(100);
   await page.screenshot({ path: testInfo.outputPath(`city-tavern-${browserName}.png`) });
+  await page.touchscreen.tap(52, 80);
+  for (const profile of [
+    { name: 'phone-portrait', width: 390, height: 844 },
+    { name: 'tablet', width: 1024, height: 768 },
+    { name: 'desktop', width: 1280, height: 720 },
+  ]) {
+    await page.setViewportSize({ width: profile.width, height: profile.height });
+    await expect.poll(() => page.locator('iframe[title=Game]').boundingBox()).toMatchObject({
+      width: profile.width, height: profile.height,
+    });
+    const beforeSide = await page.screenshot({ path: testInfo.outputPath(`city-${profile.name}-${browserName}.png`) });
+    if (profile.name === 'phone-portrait') {
+      await page.touchscreen.tap(280, 234);
+      const afterSide = await page.screenshot({ path: testInfo.outputPath(`city-portrait-garrison-${browserName}.png`) });
+      expect(afterSide.equals(beforeSide)).toBe(false);
+    }
+  }
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect.poll(() => page.locator('iframe[title=Game]').boundingBox()).toMatchObject({ width: 844, height: 390 });
   await page.touchscreen.tap(210, 350);
   await expect.poll(() => screenText(page, { x: 360, y: 330, width: 80, height: 28 })).toBeGreaterThan(80);
   await page.touchscreen.tap(400, 345);

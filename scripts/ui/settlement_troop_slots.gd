@@ -209,6 +209,9 @@ func _resize_targets() -> void:
             continue
         for button: Button in row.get_children():
             button.custom_minimum_size.y = maxf(56.0, target)
+            if compact_switching:
+                var view := get_viewport_rect().size
+                button.custom_minimum_size.x = maxf(135.0, (view.x - 80.0) / (1.0 if view.x < view.y else 2.0))
 
 func _portrait(troop: String, origin: String) -> Texture2D:
     if not CELLS.has(troop) or origin not in ["Human", "Orc"]:
