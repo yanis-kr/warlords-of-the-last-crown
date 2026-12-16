@@ -122,6 +122,19 @@ static func _bring_together(game: GameState, carrier: Dictionary, donor: Diction
     var target: Dictionary = armies[carrier.army_id]
     var source: Dictionary = armies[donor.army_id]
     if _range(target.tile, source.tile) == 1:
+        for hero: Dictionary in source.heroes:
+            if hero.id != donor.hero_id:
+                continue
+            for relic: String in game.carried_crown_relics(hero):
+                if carrier.relics.has(relic):
+                    continue
+                var slot: String = GameState.Artifacts.ITEMS[relic].slot
+                var place := slot if hero.equipment.get(slot) == relic else "backpack"
+                var proposal := game.preview_artifact(game.player, hero.id, place,
+                    carrier.hero_id, "backpack", relic)
+                if proposal.available and game.change_artifact(game.player, hero.id, place,
+                        carrier.hero_id, "backpack", relic, proposal).success:
+                    return true
         if target.heroes.size() + source.heroes.size() <= GameState.ARMY_HERO_LIMIT:
             game.select_army(game.player, donor.army_id)
             if game.merge_with_army(game.player, carrier.army_id):
