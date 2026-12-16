@@ -115,3 +115,30 @@ This reconciliation is consistent with the broader proposed disposition in #355 
 - [PR #340 integration, latest head and validation](https://github.com/yanis-kr/warlords-of-the-last-crown/pull/340)
 - [Deployed main workflow at e8e08f9](https://github.com/yanis-kr/warlords-of-the-last-crown/actions/runs/49722953154)
 - [Deployed application](https://yanis-kr.github.io/warlords-of-the-last-crown/)
+
+## Mobile regression and deployment follow-up (2026-12-16)
+
+The readiness handoff was merged as [PR #357](https://github.com/yanis-kr/warlords-of-the-last-crown/pull/357) at `4c542a1`. The approved design in PR #355 is now on main. The deployed game remains the exact Pages build `eeef0acfce082c222b79863a6f34237e86bd0588`; main's later `4c542a1` change is documentation only. Its validation and deployment completed successfully in [main workflow run 49825784912](https://github.com/yanis-kr/warlords-of-the-last-crown/actions/runs/49825784912).
+
+The existing five-profile suite was rerun against that exact deployed SHA using the single-worker `playwright.profiles.config.cjs` setup. Result: **7 passed, 3 expected non-phone safe-area skips** across iPhone 13 portrait/landscape WebKit, iPad Pro 11 WebKit, Pixel 7 Chromium and desktop Chromium. Manifest and SHA-scoped `.pck` requests matched; each profile recorded empty console-error and failed-request arrays. Captures are attached below. This is browser emulation, not physical-device acceptance.
+
+| Capture | Emulated profile | Evidence |
+|---|---|---|
+| ![iPhone portrait menu on deployed build eeef0acf](evidence/mobile-interaction/iphone-portrait-eeef0acf.png) | iPhone 13 portrait, WebKit | `eeef0acfce082c222b79863a6f34237e86bd0588`, profile smoke passed. |
+| ![iPhone landscape menu on deployed build eeef0acf](evidence/mobile-interaction/iphone-landscape-eeef0acf.png) | iPhone 13 landscape, WebKit | Same deployed SHA, profile smoke passed. |
+
+The existing full interaction suite can now target Pages through the same Playwright configuration by setting `WARLORDS_WEB_URL` and the required full `WARLORDS_EXPECTED_SHA`. Each campaign flow checks the deployed manifest before opening the app. The local service-worker migration specs remain local-only and are skipped in remote mode. Against deployed `eeef0acf`, the existing phone-landscape roster transfer flow passed in Chromium and WebKit (2/2), and the recruitment flow passed in Chromium and WebKit (2/2). These are current-interface compatibility runs; their coordinate and image assertions should be replaced with the stable accessibility/test hooks defined by #237 as the v0.9 map interface lands.
+
+### Regression boundary and renderer correction
+
+Existing Godot interaction acceptance asserts that touch drag/pinch do not issue tile actions, recenter preserves selection and restores the camera, known settlement walls route only to a known gate, troop transfer conserves quantities and origin cohorts, and duplicate engine commands leave state unchanged. The Playwright transfer path currently checks visible roster changes after tap and drag, not authoritative quantities; it does not replace those engine assertions. New browser checks for selection/camera restoration, gate targeting and transfer conservation should use #237's stable public UI contracts rather than current button coordinates or direct state access.
+
+The rotated castle rendering correction is isolated to `TerrainBoard`: fully explored 2×3 footprints use a clockwise-rotated copy of the existing 3×2 atlas so each source region stays square, while horizontal footprints continue to use the source atlas. Partially explored art continues using the same orientation-neutral fragment per known cell, so hidden footprint shape and gate position remain undisclosed. Neutral hamlets retain their compact village marker; all settlements still occupy six authoritative cells. The focused Godot regression now requires square source cells for all six rotated pieces. No footprint, collision, pathfinding, targeting or engine rule changed.
+
+Local Godot 4.7.2 is not installed at the repository's configured `C:\Tools\Godot\4.7.2` path or on `PATH`. The existing PR workflow installs pinned Godot 4.7.2, imports the project, runs the full headless test runner, exports Web and runs Playwright. Use that workflow to verify the rendering correction, then capture an exact-SHA deployed screenshot before merge.
+
+### Next assignments after this patch
+
+1. After renderer CI passes, verify a fully explored horizontal and rotated settlement screenshot with the same seed, plus the partial-fog fragment and gate hit behavior. Reuse #297; do not infer engine occupancy defects from sprite size.
+2. In #237, publish the stable map and roster accessibility/test-hook contract first. Then add browser tests for gesture isolation, selection and camera restoration, capital/hamlet gate targeting, exact troop/origin conservation and duplicate tap handling. Keep the same five-profile startup smoke and run semantic flows only where supported.
+3. Use #340/#336 for settlement management integration and transfer interaction once its current-head review and deployment evidence are ready. Do not copy its components into a second screen.
