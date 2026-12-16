@@ -32,7 +32,15 @@ const DIRECTIONS := [
 ]
 const DIRECTION_LABELS := ["NW", "N", "NE", "W", "Done", "E", "SW", "S", "SE"]
 const DIRECTION_NAMES := ["Northwest", "North", "Northeast", "West", "Done", "East", "Southwest", "South", "Southeast"]
+const DESTINATION_DOUBLE_TAP_MS := 480
 const CampaignSave = preload("res://scripts/core/campaign_save.gd")
+const HeroPortraitAtlas = preload("res://assets/heroes/hero-portraits.png")
+const TroopPortraitAtlas = preload("res://assets/troops/troop-portraits.png")
+const MovementRing = preload("res://scripts/ui/movement_ring.gd")
+const TroopPortraitCells := {
+    "spearmen": [0, 5], "archers": [1, 6], "cavalry": [2, 7],
+    "giant_eagles": [3, 8], "heavy_shooters": [4, 9], "dragons": [10, 10],
+}
 
 const CROWN_NARRATIVE := (
     "Across the land, ancient monuments awaken. "
@@ -80,6 +88,18 @@ var gold_label: Label
 var victory_progress_label: Label
 var first_player_option: OptionButton
 var board: TerrainBoard
+var status_bar: HFlowContainer
+var carousel_scroll: ScrollContainer
+var carousel_items: HBoxContainer
+var troop_strip: HBoxContainer
+var troop_strip_scroll: ScrollContainer
+var troop_strip_items: HBoxContainer
+var troop_strip_details: Button
+var troop_strip_artifacts: Button
+var carousel_selected_hero_id := 0
+var actions_button: Button
+var close_actions_button: Button
+var end_turn_button: Button
 var full_map_button: Button
 var movement_label: Label
 var movement_meter: ProgressBar
@@ -91,6 +111,7 @@ var map_focus_tile := TerrainBoard.NO_FOCUS
 var inspecting_settlement := false
 var move_hint: Label
 var board_and_controls: BoxContainer
+var map_shell: Control
 var command_frame: PanelContainer
 var command_scroll: ScrollContainer
 var command_box: VBoxContainer
@@ -131,6 +152,7 @@ var handoff_save: Button
 var handoff_feedback: Label
 var saving_campaign := false
 var preview_destination := Vector2i(-1, -1)
+var preview_tap_started_ms := 0
 var troop_button: Button
 var troop_panel: TroopPanel
 var split_panel: ArmySplitPanel
@@ -220,15 +242,51 @@ func _ready() -> void:
     tutorial_options.custom_minimum_size.y = 44
     tutorial_options.pressed.connect(_open_tutorial_options)
     tutorial_bar.add_child(tutorial_options)
+    status_bar = HFlowContainer.new()
+    status_bar.name = "AdventureStatusBar"
+    status_bar.add_theme_constant_override("separation", 8)
+    status_bar.add_theme_constant_override("h_separation", 5)
+    status_bar.add_theme_constant_override("v_separation", 4)
+    layout.add_child(status_bar)
+    player_label = Label.new()
+    player_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    player_label.add_theme_font_size_override("font_size", 18)
+    status_bar.add_child(player_label)
+    day_label = Label.new()
+    status_bar.add_child(day_label)
+    gold_label = Label.new()
+    gold_label.add_theme_color_override("font_color", Color("f1d8a1"))
+    status_bar.add_child(gold_label)
+    actions_button = Button.new()
+    actions_button.name = "AdventureActions"
+    actions_button.text = tr("Actions")
+    actions_button.custom_minimum_size = Vector2(64, 44)
+    actions_button.pressed.connect(_toggle_command_drawer)
+    status_bar.add_child(actions_button)
+    end_turn_button = Button.new()
+    end_turn_button.name = "EndTurn"
+    end_turn_button.text = tr("End Turn")
+    end_turn_button.custom_minimum_size = Vector2(86, 44)
+    end_turn_button.pressed.connect(_end_turn)
+    status_bar.add_child(end_turn_button)
     board_and_controls = BoxContainer.new()
+    board_and_controls.name = "AdventureMapShell"
     board_and_controls.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    board_and_controls.add_theme_constant_override("separation", 16)
+    board_and_controls.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     layout.add_child(board_and_controls)
+    map_shell = Control.new()
+    map_shell.name = "AdventureMapOverlay"
+    map_shell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    map_shell.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    board_and_controls.add_child(map_shell)
+    map_shell.resized.connect(_resize_board)
     var map_window := MarginContainer.new()
+    map_window.name = "AdventureMapViewport"
+    map_window.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     map_window.clip_contents = true
     map_window.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     map_window.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    board_and_controls.add_child(map_window)
+    map_shell.add_child(map_window)
     board = TerrainBoard.new()
     board.state = state
     board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -254,36 +312,77 @@ func _ready() -> void:
     board.camera_adjusted.connect(camera_recenter_button.show)
     camera_recenter_button.hide()
     command_frame = CommandPanel.new()
-    command_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    board_and_controls.add_child(command_frame)
+    command_frame.name = "AdventureActionDrawer"
+    command_frame.z_index = 10
+    command_frame.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+    command_frame.offset_left = -276
+    command_frame.offset_right = -8
+    command_frame.offset_top = -440
+    command_frame.offset_bottom = -8
+    map_shell.add_child(command_frame)
+    var close_actions_button := Button.new()
+    close_actions_button.name = "CloseActions"
+    close_actions_button.text = tr("Close")
+    close_actions_button.custom_minimum_size.y = 44
+    close_actions_button.pressed.connect(_toggle_command_drawer)
     var box := VBoxContainer.new()
     box.custom_minimum_size.x = 260
     box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     box.add_theme_constant_override("separation", 3)
     command_frame.add_child(box)
-    player_label = Label.new()
-    player_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    player_label.add_theme_font_size_override("font_size", 24)
-    box.add_child(player_label)
     var campaign_status := HFlowContainer.new()
     campaign_status.alignment = FlowContainer.ALIGNMENT_CENTER
     campaign_status.add_theme_constant_override("h_separation", 8)
     campaign_status.add_theme_constant_override("v_separation", 4)
     box.add_child(campaign_status)
-    day_label = Label.new()
-    day_label.add_theme_font_size_override("font_size", 16)
-    campaign_status.add_child(day_label)
-    gold_label = Label.new()
-    gold_label.add_theme_font_size_override("font_size", 16)
-    gold_label.add_theme_color_override("font_color", Color("f1d8a1"))
-    campaign_status.add_child(gold_label)
     victory_progress_label = Label.new()
     victory_progress_label.add_theme_font_size_override("font_size", 15)
     campaign_status.add_child(victory_progress_label)
     move_hint = Label.new()
+    move_hint.name = "AdventureMessage"
     move_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    move_hint.clip_text = true
-    box.add_child(move_hint)
+    move_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    move_hint.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+    move_hint.offset_left = 8
+    move_hint.offset_right = -8
+    move_hint.offset_top = 8
+    move_hint.offset_bottom = 56
+    move_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    map_shell.add_child(move_hint)
+    carousel_scroll = ScrollContainer.new()
+    carousel_scroll.name = "AdventureCarouselViewport"
+    carousel_scroll.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+    carousel_scroll.offset_left = 8
+    carousel_scroll.offset_right = -8
+    carousel_scroll.offset_top = 92
+    carousel_scroll.offset_bottom = 176
+    carousel_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+    carousel_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    carousel_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
+    map_shell.add_child(carousel_scroll)
+    carousel_items = HBoxContainer.new()
+    carousel_items.add_theme_constant_override("separation", 8)
+    carousel_scroll.add_child(carousel_items)
+    troop_strip_scroll = ScrollContainer.new()
+    troop_strip_scroll.name = "ContextualTroopStripViewport"
+    troop_strip_scroll.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+    troop_strip_scroll.offset_left = 8
+    troop_strip_scroll.offset_right = -8
+    troop_strip_scroll.offset_top = 178
+    troop_strip_scroll.offset_bottom = 226
+    troop_strip_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+    troop_strip_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    troop_strip_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
+    map_shell.add_child(troop_strip_scroll)
+    troop_strip = HBoxContainer.new()
+    troop_strip.name = "ContextualTroopStrip"
+    troop_strip.add_theme_constant_override("separation", 6)
+    troop_strip_scroll.add_child(troop_strip)
+    troop_strip_items = HBoxContainer.new()
+    troop_strip_items.add_theme_constant_override("separation", 6)
+    troop_strip.add_child(troop_strip_items)
+    troop_strip_artifacts = _make_adventure_button(troop_strip, "HeroArtifacts", "Artifacts", _open_selected_hero_artifacts)
+    troop_strip_details = _make_adventure_button(troop_strip, "EntityDetails", "Details", _open_selected_details)
     var movement_status := HBoxContainer.new()
     movement_status.alignment = BoxContainer.ALIGNMENT_CENTER
     movement_status.add_theme_constant_override("separation", 12)
@@ -313,6 +412,7 @@ func _ready() -> void:
     command_scroll.add_child(action_box)
     command_box = action_box
     command_box.minimum_size_changed.connect(_sync_command_height)
+    command_box.add_child(close_actions_button)
     box = action_box
     dial = GridContainer.new()
     dial.columns = 3
@@ -325,11 +425,23 @@ func _ready() -> void:
             direction_button.add_theme_font_size_override("font_size", 18)
             direction_button.add_theme_color_override("font_color", Color("e5d2a8"))
             direction_button.add_theme_color_override("font_disabled_color", Color("728295"))
-        direction_button.custom_minimum_size.y = 36
+        direction_button.custom_minimum_size = Vector2(48, 48)
         direction_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         direction_button.pressed.connect(_step_direction.bind(direction))
         dial.add_child(direction_button)
         direction_buttons[direction] = direction_button
+    command_box.remove_child(dial)
+    map_shell.add_child(dial)
+    dial.name = "PermanentDirectionDial"
+    dial.z_index = 12
+    dial.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+    dial.offset_left = 8
+    dial.offset_right = 164
+    dial.offset_top = -164
+    dial.offset_bottom = -8
+    _sync_adventure_message()
+    dial.add_theme_constant_override("h_separation", 3)
+    dial.add_theme_constant_override("v_separation", 3)
     encounter_actions = HBoxContainer.new()
     box.add_child(encounter_actions)
     follow_button = Button.new()
@@ -397,11 +509,6 @@ func _ready() -> void:
     formation_cancel.custom_minimum_size.y = 44
     formation_cancel.pressed.connect(_cancel_formation)
     box.add_child(formation_cancel)
-    var end_button = Button.new()
-    end_button.name = "EndTurn"
-    end_button.text = "End Turn"
-    end_button.custom_minimum_size.y = 56
-    end_button.pressed.connect(_end_turn)
     var turn_actions := HBoxContainer.new()
     box.add_child(turn_actions)
     excavate_button = Button.new()
@@ -419,8 +526,6 @@ func _ready() -> void:
     neutral_recruit_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     neutral_recruit_button.pressed.connect(_open_neutral_recruitment)
     turn_actions.add_child(neutral_recruit_button)
-    end_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    turn_actions.add_child(end_button)
     first_player_option = OptionButton.new()
     first_player_option.name = "FirstPlayer"
     first_player_option.add_item("Start as Human (Player 1)", 1)
@@ -585,6 +690,8 @@ func _ready() -> void:
     kingdom_overview.visibility_changed.connect(_sync_kingdom_chrome)
     resized.connect(_resize_board)
     resized.connect(_resize_main_menu)
+    board_and_controls.visibility_changed.connect(_sync_adventure_status)
+    command_frame.hide()
     _resize_board()
     for panel: Control in [troop_panel, tavern_panel, battle_report, kingdom_overview, reward_panel,
             artifact_panel, artifact_panel.forge_button]:
@@ -751,6 +858,10 @@ func _close_reward(hint := "") -> void:
 func _after_movement(hint: String, original_army_id := 0) -> void:
     if original_army_id != 0 and not state.factions[state.player].armies.has(original_army_id):
         _clear_selection()
+    elif camera_army_id != 0:
+        var current_army: Dictionary = state.selected_army(state.player)
+        if not current_army.is_empty() and state.army_id_at(state.player, current_army.tile) == camera_army_id:
+            board.follow_region(current_army.tile)
     _refresh(hint)
     pending_interceptions = state.last_interceptions.duplicate()
     if not _play_interception():
@@ -790,6 +901,8 @@ func _add_handoff(layout: VBoxContainer) -> void:
     handoff.hide()
 
 func _resize_board() -> void:
+    if map_shell == null or not is_instance_valid(map_shell):
+        return
     var portrait := size.x < size.y
     board_and_controls.vertical = portrait
     # The canvas is stretched to the available (safe-area adjusted) window.
@@ -802,13 +915,77 @@ func _resize_board() -> void:
         button.mouse_filter = Control.MOUSE_FILTER_PASS
         button.custom_minimum_size.y = touch_height
     map_view_button.custom_minimum_size.y = touch_height
-    command_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER if portrait else Control.SIZE_EXPAND_FILL
+    actions_button.custom_minimum_size.y = touch_height
+    end_turn_button.custom_minimum_size.y = touch_height
+    for button: Button in carousel_scroll.find_children("*", "Button", true, false):
+        button.custom_minimum_size.y = touch_height
+    for button: Button in troop_strip.find_children("*", "Button", true, false):
+        button.custom_minimum_size.y = touch_height
+    for direction: Vector2i in direction_buttons:
+        direction_buttons[direction].custom_minimum_size = Vector2(touch_height, touch_height)
+    var dial_extent := touch_height * 3.0 + 6.0
+    if portrait:
+        carousel_scroll.offset_top = 92.0
+        carousel_scroll.offset_bottom = 176.0
+        troop_strip_scroll.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+        troop_strip_scroll.offset_left = 8.0
+        troop_strip_scroll.offset_right = -8.0
+        troop_strip_scroll.offset_top = 178.0
+        troop_strip_scroll.offset_bottom = 226.0
+        command_frame.offset_left = -minf(360.0, map_shell.size.x - 16.0)
+        command_frame.offset_right = -8.0
+        command_frame.offset_top = -minf(440.0, map_shell.size.y - 16.0)
+        command_frame.offset_bottom = -8.0
+    else:
+        carousel_scroll.offset_top = 52.0
+        carousel_scroll.offset_bottom = 136.0
+        troop_strip_scroll.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+        troop_strip_scroll.offset_left = dial_extent + 16.0
+        troop_strip_scroll.offset_right = -8.0
+        troop_strip_scroll.offset_top = -56.0
+        troop_strip_scroll.offset_bottom = -8.0
+        command_frame.offset_left = -276.0
+        command_frame.offset_right = -8.0
+        command_frame.offset_top = -minf(440.0, map_shell.size.y - 16.0)
+        command_frame.offset_bottom = -8.0
+    dial.offset_left = 8.0
+    dial.offset_right = 8.0 + dial_extent
+    dial.offset_top = -(dial_extent + 8.0)
+    dial.offset_bottom = -8.0
     _sync_command_height()
 
 func _sync_command_height() -> void:
     if command_scroll == null or command_box == null:
         return
-    command_scroll.custom_minimum_size.y = command_box.get_combined_minimum_size().y if size.x < size.y else 0.0
+    command_scroll.custom_minimum_size.y = 0.0
+
+func _toggle_command_drawer() -> void:
+    if not board_and_controls.visible or handoff.visible:
+        return
+    command_frame.visible = not command_frame.visible
+    if command_frame.visible:
+        command_scroll.scroll_vertical = 0
+
+func _sync_adventure_status() -> void:
+    if status_bar == null:
+        return
+    var active_adventure: bool = board_and_controls.visible and state.day > 0 and not handoff.visible
+    status_bar.visible = active_adventure
+    if game_title != null and game_version != null:
+        if active_adventure:
+            game_title.hide()
+            game_version.hide()
+        elif state.day == 0:
+            game_title.show()
+            game_version.show()
+
+func _sync_adventure_message() -> void:
+    if move_hint == null or map_shell == null:
+        return
+    move_hint.offset_left = 8.0 if size.x < size.y else 360.0
+    move_hint.offset_right = -8.0 if size.x < size.y else -360.0
+    move_hint.offset_top = 8.0
+    move_hint.offset_bottom = 76.0 if size.x < size.y else 52.0
 
 func _open_troops() -> void:
     if not handoff.visible:
@@ -817,6 +994,283 @@ func _open_troops() -> void:
             kingdom_overview.open_settlement(state, map_focus_tile)
         else:
             troop_panel.open(state)
+
+func _show_hero_carousel() -> void:
+    carousel_scroll.scroll_horizontal = 0
+
+func _make_adventure_button(parent: Container, node_name: String, label: String, action: Callable) -> Button:
+    var button := Button.new()
+    button.name = node_name
+    button.text = label
+    button.custom_minimum_size.y = 44
+    button.focus_mode = Control.FOCUS_ALL
+    button.pressed.connect(action)
+    parent.add_child(button)
+    return button
+
+func _focus_hero_from_carousel(army_id: int, hero_id: int) -> void:
+    if not tutorial and not state.actions.select(state, state.player, army_id):
+        _focus_queue_requirement()
+        return
+    var army: Dictionary = state.factions[state.player].armies.get(army_id, {})
+    if army.is_empty():
+        return
+    state.select_army(state.player, army_id)
+    board.selected = true
+    focus_selected_army = true
+    map_focus_tile = TerrainBoard.NO_FOCUS
+    inspecting_settlement = false
+    camera_army_id = army_id
+    troop_panel.selected_hero_id = hero_id
+    carousel_selected_hero_id = hero_id
+    board.focus_region(army.tile, true)
+    _refresh()
+    call_deferred("_reveal_selected_hero_card")
+
+func _reveal_selected_hero_card() -> void:
+    if carousel_scroll == null or carousel_selected_hero_id <= 0:
+        return
+    var card: Control
+    for candidate: Button in carousel_items.find_children("HeroCard*", "Button", true, false):
+        if candidate.name.ends_with("_%d" % carousel_selected_hero_id):
+            card = candidate
+            break
+    if card != null:
+        carousel_scroll.ensure_control_visible(card)
+
+func _focus_settlement_from_carousel(tile: Vector2i) -> void:
+    var settlement: Dictionary = state.settlement_at(tile)
+    if settlement.is_empty():
+        return
+    if not state.actions.select(state, state.player, tile):
+        _focus_queue_requirement()
+        return
+    board.selected = false
+    map_focus_tile = tile
+    inspecting_settlement = true
+    camera_army_id = 0
+    board.focus_region(tile, true)
+    _refresh()
+
+func _open_settlement_from_carousel(tile: Vector2i) -> void:
+    _focus_settlement_from_carousel(tile)
+    if not map_focus_tile == tile:
+        return
+    board_and_controls.hide()
+    kingdom_overview.open_settlement(state, tile)
+
+func _open_selected_details() -> void:
+    if _inspected_friendly_settlement():
+        _open_troops()
+        return
+    if not state.selected_army(state.player).is_empty():
+        troop_panel.selected_hero_id = carousel_selected_hero_id
+        _open_troops()
+
+func _open_selected_hero_artifacts() -> void:
+    if carousel_selected_hero_id <= 0:
+        return
+    troop_panel.selected_hero_id = carousel_selected_hero_id
+    troop_panel.hide()
+    artifact_panel.open(state, carousel_selected_hero_id)
+
+func _refresh_adventure_carousel() -> void:
+    if carousel_items == null:
+        return
+    for child: Node in carousel_items.get_children():
+        carousel_items.remove_child(child)
+        child.queue_free()
+    var faction: Dictionary = state.factions[state.player]
+    for army_id: int in state.army_roster(state.player, state.player):
+            var army: Dictionary = faction.armies.get(army_id, {})
+            if army.is_empty() or army.heroes.is_empty():
+                continue
+            var group := VBoxContainer.new()
+            group.name = "ArmyGroup%d" % army_id
+            group.custom_minimum_size = Vector2(184, 80)
+            group.add_theme_constant_override("separation", 2)
+            carousel_items.add_child(group)
+            var identity: String = "Army %d · %d heroes" % [army.get("combined_number", army_id), army.heroes.size()] \
+                if army.heroes.size() > 1 else army.heroes.front().name
+            var title := Label.new()
+            title.text = identity
+            title.clip_text = true
+            title.tooltip_text = identity
+            group.add_child(title)
+            var hero_row := HBoxContainer.new()
+            group.add_child(hero_row)
+            for hero: Dictionary in army.heroes:
+                var label := "%s\nLv %d" % [hero.name, hero.level]
+                if not hero.get("level_options", []).is_empty():
+                    label += "  !"
+                var button := _make_adventure_button(hero_row, "HeroCard%d_%d" % [army_id, hero.id], label,
+                    _focus_hero_from_carousel.bind(army_id, hero.id))
+                button.tooltip_text = "%s · %s · Level %d%s" % [hero.name, hero.class, hero.level,
+                    " · Level-up pending" if not hero.get("level_options", []).is_empty() else ""]
+                button.icon = _hero_portrait(hero, faction.civilization)
+                button.expand_icon = true
+                button.custom_minimum_size = Vector2(88, 60)
+                button.button_pressed = hero.id == carousel_selected_hero_id
+                var portrait_ring: Control = load("res://scripts/ui/movement_ring_overlay.gd").new()
+                portrait_ring.name = "HeroMovementRing%d" % hero.id
+                portrait_ring.position = Vector2(1, 1)
+                portrait_ring.size = Vector2(44, 44)
+                portrait_ring.set_army(army)
+                button.add_child(portrait_ring)
+                portrait_ring.accessibility_name = "%s shared army movement" % hero.name
+                portrait_ring.accessibility_description = _shared_movement_accessible_text(army)
+                portrait_ring.tooltip_text = portrait_ring.accessibility_description
+                button.tooltip_text = "%s · %s · Level %d%s\n%s" % [hero.name, hero.class, hero.level,
+                    " · Level-up pending" if not hero.get("level_options", []).is_empty() else "",
+                    _shared_movement_accessible_text(army)]
+                if army.tile == state.selected_army(state.player).get("tile", TerrainBoard.NO_FOCUS):
+                    button.set_meta("selected_army", true)
+    if not state.settlement_roster(state.player, state.player).is_empty():
+        var separator := VBoxContainer.new()
+        separator.name = "SettlementRosterSeparator"
+        separator.custom_minimum_size = Vector2(88, 80)
+        separator.alignment = BoxContainer.ALIGNMENT_CENTER
+        carousel_items.add_child(separator)
+        var divider := HSeparator.new()
+        separator.add_child(divider)
+        var section := Label.new()
+        section.text = "Settlements"
+        section.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        section.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        separator.add_child(section)
+        for tile: Vector2i in state.settlement_roster(state.player, state.player):
+            var settlement: Dictionary = state.settlement_at(tile)
+            var card := VBoxContainer.new()
+            card.name = "SettlementGroup%d_%d" % [tile.x, tile.y]
+            card.custom_minimum_size = Vector2(164, 80)
+            card.add_theme_constant_override("separation", 2)
+            carousel_items.add_child(card)
+            var header := HBoxContainer.new()
+            card.add_child(header)
+            var icon := TextureRect.new()
+            icon.custom_minimum_size = Vector2(40, 40)
+            icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+            icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+            icon.texture = load("res://assets/map-markers/village.png") if state.hamlets.has(tile) \
+                else load("res://assets/map-markers/castle-v2.png")
+            header.add_child(icon)
+            var navigate := _make_adventure_button(header, "SettlementCard%d_%d" % [tile.x, tile.y],
+                state.settlement_name(settlement), _open_settlement_from_carousel.bind(tile))
+            navigate.tooltip_text = state.settlement_name(settlement)
+            navigate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+            var opportunity: Dictionary = state.actions.city_opportunity_state(state, state.player, settlement)
+            var cue := Label.new()
+            if not opportunity.get("actionable", []).is_empty():
+                cue.text = "● %d" % opportunity.actionable.size()
+                cue.tooltip_text = "%d settlement action(s) available" % opportunity.actionable.size()
+                cue.add_theme_color_override("font_color", Color("e8bb62"))
+            elif opportunity.get("available", false) and (opportunity.get("empty_garrison", false)
+                    or not opportunity.get("updates", {}).is_empty()):
+                cue.text = "i"
+                cue.tooltip_text = "Settlement update or advisory available"
+                cue.add_theme_color_override("font_color", Color("9bb6c8"))
+            if not cue.text.is_empty():
+                cue.name = "SettlementOpportunity%d_%d" % [tile.x, tile.y]
+                cue.accessibility_name = "Settlement opportunity"
+                cue.accessibility_description = cue.tooltip_text
+                cue.custom_minimum_size.x = 34
+                cue.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+                cue.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+                header.add_child(cue)
+    _refresh_contextual_troop_strip()
+
+func _hero_portrait(hero: Dictionary, civilization: String) -> Texture2D:
+    var classes := ["Warlord", "Warden", "Ranger"]
+    var column: int = classes.find(hero.get("class", ""))
+    if column < 0:
+        return null
+    var row := 1 if civilization == "Orc" else 0
+    var cell := Vector2(HeroPortraitAtlas.get_width() / 3.0, HeroPortraitAtlas.get_height() / 2.0)
+    var portrait := AtlasTexture.new()
+    portrait.atlas = HeroPortraitAtlas
+    portrait.region = Rect2(Vector2(column, row) * cell, cell)
+    return portrait
+
+func _refresh_contextual_troop_strip() -> void:
+    for child: Node in troop_strip_items.get_children():
+        troop_strip_items.remove_child(child)
+        child.queue_free()
+    var army: Dictionary = state.selected_army(state.player) if board.selected else {}
+    var settlement_selected := _inspected_friendly_settlement()
+    troop_strip.visible = not army.is_empty() or settlement_selected
+    troop_strip_artifacts.visible = not army.is_empty()
+    troop_strip_details.visible = not army.is_empty() or settlement_selected
+    if settlement_selected:
+        var settlement: Dictionary = state.settlement_at(map_focus_tile)
+        var title := Label.new()
+        var visitor_id: int = state.visiting_army_id(map_focus_tile)
+        var visitor: Dictionary = state.factions[state.player].armies.get(visitor_id, {})
+        title.text = "%s · %d visiting heroes" % [state.settlement_name(settlement), visitor.get("heroes", []).size()]
+        troop_strip_items.add_child(title)
+        troop_strip_details.text = "Manage settlement"
+        return
+    if army.is_empty():
+        return
+    troop_strip_details.text = "Hero and army details"
+    var selected_hero: Dictionary = {}
+    for hero: Dictionary in army.heroes:
+        if hero.id == carousel_selected_hero_id:
+            selected_hero = hero
+            break
+    if selected_hero.is_empty() and not army.heroes.is_empty():
+        selected_hero = army.heroes.front()
+        carousel_selected_hero_id = selected_hero.id
+    troop_strip_artifacts.text = "Artifacts %d" % selected_hero.get("artifacts", {}).size()
+    var ring: Control = load("res://scripts/ui/movement_ring_overlay.gd").new()
+    ring.name = "SharedArmyMovementRing"
+    ring.custom_minimum_size = Vector2(42, 42)
+    ring.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    ring.set_army(army)
+    troop_strip_items.add_child(ring)
+    var roster: Dictionary = army.troops
+    var keys: Array = roster.keys()
+    keys.sort()
+    for troop: String in keys:
+        var count: int = roster[troop]
+        if count <= 0 or not TroopPortraitCells.has(troop):
+            continue
+        var chip := HBoxContainer.new()
+        troop_strip_items.add_child(chip)
+        var portrait_frame := Control.new()
+        portrait_frame.custom_minimum_size = Vector2(42, 42)
+        chip.add_child(portrait_frame)
+        var portrait := TextureRect.new()
+        portrait.position = Vector2(4, 4)
+        portrait.size = Vector2(34, 34)
+        portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        var cell := TroopPortraitAtlas.get_size() / Vector2(4.0, 3.0)
+        var index: int = TroopPortraitCells[troop][1 if state.factions[state.player].civilization == "Orc" else 0]
+        var icon := AtlasTexture.new()
+        icon.atlas = TroopPortraitAtlas
+        icon.region = Rect2(Vector2(index % 4, index / 4) * cell, cell)
+        portrait.texture = icon
+        portrait_frame.add_child(portrait)
+        var troop_ring: Control = load("res://scripts/ui/movement_ring_overlay.gd").new()
+        troop_ring.name = "TroopSharedMovementRing_%s" % troop
+        troop_ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+        troop_ring.set_army(army)
+        troop_ring.accessibility_name = "%s shared army movement" % troop
+        troop_ring.accessibility_description = _shared_movement_accessible_text(army)
+        troop_ring.tooltip_text = troop_ring.accessibility_description
+        portrait_frame.add_child(troop_ring)
+        var quantity := Label.new()
+        quantity.text = str(count)
+        quantity.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+        chip.add_child(quantity)
+
+func _shared_movement_accessible_text(army: Dictionary) -> String:
+    var army_id: int = state.army_id_at(state.player, army.get("tile", TerrainBoard.NO_FOCUS))
+    var movement: Dictionary = state.army_movement(state.player, army_id, state.player)
+    var denominator: int = maxi(int(movement.get("remaining_denominator", 1)), 1)
+    var remaining: float = float(movement.get("remaining_numerator", 0)) / denominator / 4.0
+    var maximum: float = float(movement.get("maximum_units", 0)) / 4.0
+    return "Army movement %.2f/%.2f, shared by all stacks" % [remaining, maximum]
 
 func _open_ally_meeting(target_id: int) -> void:
     var selected: Dictionary = state.selected_army(state.player)
@@ -1324,6 +1778,8 @@ func _center_from_kingdom(tile: Vector2i) -> void:
 func _show_full_map() -> void:
     map_focus_tile = TerrainBoard.NO_FOCUS
     inspecting_settlement = false
+    focus_selected_army = false
+    board.focus_region(TerrainBoard.NO_FOCUS, true)
     _refresh()
 
 func _begin_merge() -> void:
@@ -1385,6 +1841,7 @@ func _finish_formation(tile: Vector2i) -> void:
         # Keep the existing camera attached to the resulting army.
         if merged and camera_army_id != 0:
             camera_army_id = state.army_id_at(state.player, tile)
+            board.follow_region(tile)
         if merged and not tutorial:
             state.actions.select(state, state.player, state.army_id_at(state.player, tile), "")
         formation = Formation.NONE
@@ -1525,6 +1982,8 @@ func _save_label() -> String:
 func _open_main_menu(feedback := "") -> void:
     _show_reward(tr("Many kingdoms. One throne."))
     menu_backdrop.show()
+    game_title.show()
+    game_version.show()
     var new_game := _add_reward_choice(tr("New Game"), _open_campaign_menu.bind(true))
     new_game.name = "OpenNewGame"
     var resume := _add_reward_choice(tr("Continue"), _resume_campaign.bind(true))
@@ -1812,6 +2271,7 @@ func _show_finished_campaign() -> void:
         return
     var ending: Dictionary = VICTORY_PRESENTATION[state.campaign_outcome]
     _show_reward(tr(ending.heading))
+    game_version.show()
     if state.winner != 0:
         var victor := Label.new()
         victor.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1959,6 +2419,9 @@ func _on_tile_pressed(tile: Vector2i) -> void:
         inspecting_settlement = false
         board.selected = true
         state.select_army(state.player, army_id)
+        camera_army_id = army_id
+        if not army.heroes.any(func(hero: Dictionary): return hero.id == carousel_selected_hero_id):
+            carousel_selected_hero_id = army.heroes.front().id if not army.heroes.is_empty() else 0
         preview_destination = Vector2i(-1, -1)
         _refresh()
     elif board.selected:
@@ -2002,10 +2465,12 @@ func _on_tile_pressed(tile: Vector2i) -> void:
             var original_id: int = state.army_id_at(state.player, army.tile)
             var moved: bool = state.move_hero(state.player, tile)
             _after_movement(_movement_result(army.tile != tile, moved), original_id)
-        elif tile == preview_destination and not board.preview.is_empty():
+        elif tile == preview_destination and not board.preview.is_empty() \
+                and Time.get_ticks_msec() - preview_tap_started_ms <= DESTINATION_DOUBLE_TAP_MS:
             _follow_preview()
         else:
             preview_destination = tile
+            preview_tap_started_ms = Time.get_ticks_msec()
             _refresh("No known route to that tile.")
     elif not tutorial:
         # A discovered wall may select its gate only when both cells are known.
@@ -2426,13 +2891,21 @@ func _movement_result(blocked := false, moved := true) -> String:
 
 func _toggle_map_view() -> void:
     focus_selected_army = not focus_selected_army
-    board.focus_region(board.focus_tile, true)
+    var army: Dictionary = state.selected_army(state.player)
+    if focus_selected_army and not army.is_empty():
+        board.focus_region(army.tile, true)
+    else:
+        board.focus_region(TerrainBoard.NO_FOCUS, true)
     _refresh()
 
 func _recenter_map() -> void:
-    if board.selected and map_focus_tile == TerrainBoard.NO_FOCUS:
+    if map_focus_tile != TerrainBoard.NO_FOCUS:
+        board.focus_region(map_focus_tile, true)
+    elif board.selected:
         focus_selected_army = true
-    board.focus_region(board.focus_tile, true)
+        board.focus_region(state.selected_army(state.player).tile, true)
+    else:
+        board.focus_region(TerrainBoard.NO_FOCUS, true)
     _refresh()
 
 func _refresh(hint: String = "") -> void:
@@ -2442,6 +2915,7 @@ func _refresh(hint: String = "") -> void:
     day_label.text = "Day %d" % state.day
     gold_label.visible = not tutorial
     gold_label.text = tr("%d gold") % faction.gold
+    _sync_adventure_status()
     var progress: Dictionary = state.victory_progress(state.player)
     var progress_format := tr("Crown Relics %d / %d · Rivals %d") if tutorial else tr("Relics %d/%d · Rivals %d")
     victory_progress_label.text = progress_format % [
@@ -2458,22 +2932,17 @@ func _refresh(hint: String = "") -> void:
             movement_meter.max_value / Movement.UNITS_PER_POINT,
         ]
     var ordinary_move := board.selected and formation == Formation.NONE
-    if not board.selected:
-        focus_selected_army = true
-    if map_focus_tile != TerrainBoard.NO_FOCUS:
-        board.focus_region(map_focus_tile)
-    elif board.selected and focus_selected_army and not army.is_empty():
-        var selected_id: int = state.army_id_at(state.player, army.tile)
-        if selected_id != 0 and selected_id == camera_army_id and board.focus_tile != TerrainBoard.NO_FOCUS:
-            board.follow_region(army.tile)
-        else:
+    if board.focus_tile == TerrainBoard.NO_FOCUS:
+        if map_focus_tile != TerrainBoard.NO_FOCUS:
+            board.focus_region(map_focus_tile)
+        elif board.selected and focus_selected_army and not army.is_empty():
             board.focus_region(army.tile)
-        camera_army_id = selected_id
-    else:
-        board.focus_region()
-    camera_recenter_button.visible = board.camera_is_adjusted
-    map_view_button.visible = ordinary_move and map_focus_tile == TerrainBoard.NO_FOCUS
-    map_view_button.text = "Map Overview" if focus_selected_army else "Focus Hero"
+            camera_army_id = state.army_id_at(state.player, army.tile)
+        else:
+            board.focus_region()
+    camera_recenter_button.visible = true
+    map_view_button.visible = ordinary_move
+    map_view_button.text = tr("Map Overview") if focus_selected_army else tr("Focus Hero")
     movement_meter.visible = ordinary_move
     board.reachable = state.reachable_tiles(state.player) if ordinary_move else {}
     board.preview = state.preview_route(state.player, preview_destination) if ordinary_move else {}
@@ -2486,7 +2955,11 @@ func _refresh(hint: String = "") -> void:
     visit_button.visible = formation == Formation.NONE and (has_marker or can_collect or can_visit)
     neutral_recruit_button.visible = formation == Formation.NONE and not state.neutral_recruitment_site(state.player).is_empty()
     excavate_button.visible = ordinary_move and state.can_excavate(state.player)
-    dial.visible = ordinary_move
+    dial.visible = true
+    direction_buttons[Vector2i.ZERO].disabled = not board.selected
+    for direction: Vector2i in direction_buttons:
+        if direction != Vector2i.ZERO:
+            direction_buttons[direction].disabled = not ordinary_move
     chest_button.visible = formation == Formation.NONE and not state.chest_rewards(state.player).is_empty()
     formation_cancel.visible = formation != Formation.NONE
     first_player_option.visible = not tutorial and not board.selected and state.factions.size() <= 2
@@ -2593,4 +3066,6 @@ func _refresh(hint: String = "") -> void:
     move_hint.clip_text = not show_inspection
     move_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if show_inspection else TextServer.AUTOWRAP_OFF
     move_hint.text = hint
+    _sync_adventure_message()
+    _refresh_adventure_carousel()
     _refresh_tutorial()

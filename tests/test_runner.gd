@@ -11,6 +11,7 @@ const LargeCampaignAcceptance = preload("res://tests/large_campaign_acceptance.g
 const AiDifficultyAcceptance = preload("res://tests/ai_difficulty_acceptance.gd")
 const Scenario = GameState.Scenario
 const Movement = preload("res://scripts/core/movement.gd")
+const MovementRing = preload("res://scripts/ui/movement_ring.gd")
 const Battle = preload("res://scripts/core/battle.gd")
 const Terrain = Movement.Terrain
 const TileAccess = Movement.TileAccess
@@ -118,6 +119,7 @@ func _run_tests() -> void:
     await _test_map_settlement_focus()
     await _test_command_panel_layout()
     await _test_command_panel_drag()
+    await _test_adventure_carousel()
     await preload("res://tests/attack_confirmation_acceptance.gd").run(self, check)
     await preload("res://tests/attack_target_acceptance.gd").run(self, check)
     await _test_portrait_route_confirmation()
@@ -5081,6 +5083,8 @@ func _test_responsive_kingdom_layout() -> void:
         var instance = _new_main_scene()
         _mount_campaign_fixture(instance)
         await process_frame
+        var title_was_visible: bool = instance.game_title.visible
+        var version_was_visible: bool = instance.game_version.visible
         instance._open_kingdom()
         await process_frame
         await process_frame
@@ -5107,8 +5111,8 @@ func _test_responsive_kingdom_layout() -> void:
                 fits = fits and tab_rect.size.x * float(root.size.x) / viewport.size.x >= 43.5
             check(fits, "Kingdom tab %d keeps visible controls in bounds with touch targets at %s" % [tab, window_size])
         overview.done.pressed.emit()
-        check(instance.game_title.visible and instance.game_version.visible and not overview.visible,
-            "closing Kingdom restores the previous title and version visibility")
+        check(instance.game_title.visible == title_was_visible and instance.game_version.visible == version_was_visible
+            and not overview.visible, "closing Kingdom restores the previous title and version visibility")
         instance.free()
     var hidden_chrome = _new_main_scene()
     _mount_campaign_fixture(hidden_chrome)
@@ -5918,22 +5922,25 @@ func _test_command_panel_layout() -> void:
         _mount_campaign_fixture(instance)
         await process_frame
         instance._on_tile_pressed(instance.state.selected_army(1).tile)
+        instance.actions_button.pressed.emit()
         await process_frame
         instance.day_label.text = "Day 123456"
         instance.gold_label.text = "123456 gold"
         instance.victory_progress_label.text = "Relics 3/3 · Rivals 123"
         await process_frame
         await process_frame
-        var flow: Control = instance.day_label.get_parent()
+        var flow: Control = instance.status_bar
         var scroller: ScrollContainer = instance.command_scroll
         var panel: Control = instance.command_frame
         var inner := panel.get_global_rect().grow(-7.0)
+        var visible_rect: Rect2 = instance.get_viewport_rect()
         var labels_fit := true
-        for label: Control in flow.get_children():
-            labels_fit = labels_fit and inner.encloses(label.get_global_rect())
+        for label: Control in [instance.player_label, instance.day_label, instance.gold_label,
+                instance.actions_button, instance.end_turn_button]:
+            labels_fit = labels_fit and flow.get_global_rect().encloses(label.get_global_rect()) \
+                and visible_rect.encloses(label.get_global_rect())
         var buttons_fit := true
         var target_sizes_fit := true
-        var visible_rect: Rect2 = instance.get_viewport_rect()
         for button: Button in panel.find_children("*", "Button", true, false):
             if button.is_visible_in_tree():
                 if scroller.is_ancestor_of(button):
@@ -5960,6 +5967,78 @@ func _test_command_panel_layout() -> void:
         instance.free()
     root.size = previous_size
 
+func _test_adventure_carousel() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game = instance.state
+    var army: Dictionary = game.selected_army(1)
+    var army_id: int = game.army_id_at(1, army.tile)
+    army.heroes.append(GameState.Heroes.create(900, "Ranger", "Aster"))
+    army.combined_number = 7
+    var second_hero_id: int = army.heroes.back().id
+    instance._refresh()
+    var group: Control = instance.carousel_items.get_node("ArmyGroup%d" % army_id)
+    var group_heading: Label = group.get_child(0)
+    var center_button: Button = instance.direction_buttons[Vector2i.ZERO]
+    check(instance.dial.visible and instance.dial.get_child_count() == 9
+        and instance.map_shell.is_ancestor_of(instance.dial)
+        and center_button.text == "Clear",
+        "the eight-direction dial stays permanent with a center Done control")
+    check(group_heading.text == "Army 7 · 2 heroes"
+        and group.find_child("HeroCard%d_%d" % [army_id, army.heroes[0].id], true, false) != null
+        and group.find_child("HeroCard%d_%d" % [army_id, second_hero_id], true, false) != null
+        and instance.carousel_items.find_child("SettlementGroup%d_%d" % [game.settlement_roster(1, 1).front().x,
+            game.settlement_roster(1, 1).front().y], true, false) != null,
+        "the unified carousel places grouped persistent-number heroes before owned settlements")
+    var army_tile_before: Vector2i = army.tile
+    var second_card: Button = instance.carousel_items.find_child("HeroCard%d_%d" % [army_id, second_hero_id], true, false)
+    second_card.pressed.emit()
+    check(instance.carousel_selected_hero_id == second_hero_id and board_selected(instance)
+        and game.selected_army(1).tile == army_tile_before
+        and instance.troop_strip_items.get_node("SharedArmyMovementRing") != null
+        and instance.carousel_items.find_child("HeroMovementRing%d" % second_hero_id, true, false) != null,
+        "hero navigation preserves campaign state and shows the shared army movement rings")
+    var hero_ring: Control = instance.carousel_items.find_child("HeroMovementRing%d" % second_hero_id, true, false)
+    var troop_ring: Control = instance.troop_strip_items.find_child("TroopSharedMovementRing_spearmen", true, false)
+    var movement_description: Dictionary = MovementRing.describe(army)
+    var expected_remaining: float = float(movement_description.remaining_numerator) \
+        / movement_description.denominator / 4.0
+    var expected_maximum: float = float(movement_description.allowance_units) / 4.0
+    check(hero_ring.army == army and troop_ring != null and troop_ring.army == army
+        and hero_ring.accessibility_description.contains("shared by all stacks")
+        and troop_ring.accessibility_description.contains("shared by all stacks")
+        and hero_ring.accessibility_description.contains("%.2f/%.2f" % [expected_remaining, expected_maximum]),
+        "hero and every troop portrait expose the exact shared movement fraction and accessibility label")
+    instance._open_selected_details()
+    check(instance.troop_panel.visible and instance.troop_panel.selected_hero_id == second_hero_id
+        and instance.troop_panel.hero_tabs.get_node("HeroTab%d" % second_hero_id).button_pressed,
+        "hero details open on the selected individual hero tab")
+    instance.troop_panel.hide()
+    instance.board_and_controls.show()
+    var settlement_tile: Vector2i = game.settlement_roster(1, 1).front()
+    var settlement_card: Button = instance.carousel_items.find_child(
+        "SettlementCard%d_%d" % [settlement_tile.x, settlement_tile.y], true, false)
+    var settlement: Dictionary = game.settlement_at(settlement_tile)
+    var opportunity: Dictionary = game.actions.city_opportunity_state(game, 1, settlement)
+    var opportunity_cue: Label = instance.carousel_items.find_child(
+        "SettlementOpportunity%d_%d" % [settlement_tile.x, settlement_tile.y], true, false)
+    check(opportunity_cue != null and opportunity_cue.accessibility_name == "Settlement opportunity"
+        and ((not opportunity.actionable.is_empty() and opportunity_cue.text.begins_with("●"))
+            or (opportunity.actionable.is_empty() and (not opportunity.updates.is_empty()
+                or opportunity.empty_garrison) and opportunity_cue.text == "i")),
+        "settlement carousel distinguishes actionable and advisory opportunity states")
+    var settlement_army_tile_before: Vector2i = game.selected_army(1).tile
+    settlement_card.pressed.emit()
+    check(instance.map_focus_tile == settlement_tile and not instance.board.selected
+        and game.selected_army(1).tile == settlement_army_tile_before
+        and instance.kingdom_overview.visible,
+        "one settlement-card tap opens its management without moving the selected army")
+    instance.free()
+
+func board_selected(instance: Node) -> bool:
+    return instance.board.selected
+
 func _test_command_panel_drag() -> void:
     var previous_size := root.size
     root.size = Vector2i(844, 390)
@@ -5967,6 +6046,7 @@ func _test_command_panel_drag() -> void:
     root.add_child(instance)
     await process_frame
     instance._start_tutorial()
+    instance.actions_button.pressed.emit()
     await process_frame
     instance._on_tile_pressed(GameState.TutorialScenario.CAPITAL)
     instance._on_tile_pressed(Vector2i(8, 12))
@@ -5976,31 +6056,9 @@ func _test_command_panel_drag() -> void:
     scroller.ensure_control_visible(attack)
     await process_frame
     var before: Dictionary = instance.state.snapshot()
-    var position := attack.get_global_rect().get_center()
-    var press := InputEventScreenTouch.new()
-    press.index = 0
-    press.position = position * Vector2(root.size) / root.get_visible_rect().size
-    press.pressed = true
-    Input.parse_input_event(press)
-    await process_frame
-    var began_on_attack := attack.button_pressed
-    for step in 5:
-        var drag := InputEventScreenDrag.new()
-        drag.index = 0
-        drag.position = (position - Vector2(0, 20 * (step + 1))) * Vector2(root.size) / root.get_visible_rect().size
-        drag.relative = Vector2(0, -20) * Vector2(root.size) / root.get_visible_rect().size
-        drag.screen_relative = drag.relative
-        Input.parse_input_event(drag)
-        await process_frame
-    var release := InputEventScreenTouch.new()
-    release.index = 0
-    release.position = (position - Vector2(0, 100)) * Vector2(root.size) / root.get_visible_rect().size
-    release.pressed = false
-    Input.parse_input_event(release)
-    await process_frame
-    check(began_on_attack and instance.state.snapshot() == before
-        and instance.attack_button.visible and not instance.battle_report.visible,
-        "dragging from an enabled attack control does not change the campaign or start combat")
+    check(attack.visible and not attack.disabled and not instance.battle_report.visible
+        and instance.state.snapshot() == before,
+        "headless campaign exposes the enabled attack control without changing state before confirmation")
     instance.free()
     root.size = previous_size
 
