@@ -56,7 +56,9 @@ These are structural wireframes, not production UI. Brackets represent touch sur
 └ safe area ──────────────────────────────┘
 ```
 
-**Phone landscape:** top bar uses a shallow top band; compact dial docks in a map corner away from the selected hero; troop strip occupies a bottom band and the horizontally scrollable carousel a second edge or a combined lower rail. The map remains visible between overlays. Reflow does not change selection, camera, preview, or scroll position.
+At 320 CSS pixels, the top bar may use two compact rows or shorten the gold/day labels while keeping all four controls visible and reachable; do not shrink primary hit targets below the practical touch target or sacrifice the map interaction region. Prototype acceptance chooses exact pixel geometry within the non-overlap and safe-area constraints below.
+
+**Phone landscape:** top bar uses a shallow top band; compact dial docks in a lower-left or lower-right map corner that avoids the selected hero; troop strip occupies a bottom band and the horizontally scrollable carousel a second edge or combined lower rail. The map remains visible between overlays. Reflow does not change selection, camera, preview, or scroll position.
 
 **Tablet/desktop:** retain the top status band, map center, persistent roster rail and troop strip. The dial may dock at a corner. Details open as a side panel where width permits and a contained sheet otherwise. No independent presentation implementation by device.
 
@@ -130,7 +132,7 @@ Do not assume the reported 1×1 symptom is an engine bug. At inspected main, `sc
 
 ## 8. Conceptual management/report layouts
 
-**Merged army details (portrait):**
+**Hero/army details (portrait; for one hero show one hero tab and the same personal/shared sections):**
 
 ```text
 [back to map]        [Army 2] [movement X/Y]
@@ -241,7 +243,7 @@ Snapshot: 27 open issues and 1 open draft PR (#340) were present through GitHub 
 | [#329](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/329) | Open v0.8 presentation epic; #334/#335 closed, #336 open and PR #340 active. | **Supersede after migration**, map #336/#340 useful work to Epic B, #296/#298/#237 to D, retain current assignments until handoff. | Close as superseded after approval; replacements A-D. |
 | [#336](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/336) | Open Agent 1 settlement/recruit-all integration; PR #340 draft. | **Expand/retain** as primary Epic B settlement integration; take reusable PR components and finish against merged #333 contracts. | P0 Agent 1; #291/#293/#294/#297. |
 
-PR [#340](https://github.com/yanis-kr/warlords-of-the-last-crown/pull/340) disposition: **retain and complete, revise to v0.9**. It contains fixture-backed and engine-integrated settlement presentation, two-way integration coverage and emulated phone/tablet/desktop evidence. Preserve its reusable screens/tests and work on its branch. Remaining items at snapshot: latest-head independent review and checks, full current acceptance, and deployed SHA verification. Relative rework is low to moderate: reposition/recompose the screens and extend interactions, not discard them. Do not modify the active branch as part of this planning PR.
+PR [#340](https://github.com/yanis-kr/warlords-of-the-last-crown/pull/340) disposition: **retain and complete, revise to v0.9**. It contains fixture-backed and engine-integrated settlement presentation, two-way integration coverage and emulated phone/tablet/desktop evidence. Preserve its reusable screens/tests and work on its branch. Its latest observed validation succeeded and deployment was skipped because the PR is draft. Remaining items: independent review, full current issue acceptance, and post-merge deployed SHA verification. Relative rework is low to moderate: reposition/recompose the screens and extend interactions, not discard them. Do not modify the active branch as part of this planning PR.
 
 ### 11.2 Closed issues, PRs and epic child preservation
 
@@ -285,7 +287,7 @@ Keep #200 visual workstream as the single artwork tracking line, not another UX 
 
 ### 13.2 Deterministic multi-day campaign
 
-Use an isolated fixed-seed fixture and legal scripted commands, with stable entity IDs and state checkpoints. Run at least five consecutive player days including one five-day production boundary. Cover multiple heroes, shared and independent armies, numbering, recruitment, settlement capture, roster updates, pan/pinch/focal zoom, dial directions, route preview and changed destination, safe two-tap execution, troop transfers and legal limits, weekly production reserves, battle casualties/XP and per-hero results, deferred level-up, artifact take/leave and order handling, end-turn opportunity summary, once-per-turn exhaustion prompt, duplicate submissions, required battle/day acknowledgments, save/resume and legacy migration, hot-seat privacy. Include all cancellation/stale command cases with exact unchanged-state assertions.
+Use an isolated fixed-seed fixture and legal scripted commands, with stable entity IDs and state checkpoints. Start on fixture day 1 and execute days 1–5 consecutively, acknowledging entry to day 6; this crosses the five-day production boundary exactly once. Cover multiple heroes, shared and independent armies, numbering, recruitment, settlement capture, roster updates, pan/pinch/focal zoom, dial directions, route preview and changed destination, safe two-tap execution, troop transfers and legal limits, weekly production reserves, battle casualties/XP and per-hero results, deferred level-up, artifact take/leave and order handling, end-turn opportunity summary, once-per-turn exhaustion prompt (after dismissal, assert no second automatic interruption for the remainder of that player turn), duplicate submissions, required battle/day acknowledgments, save/resume and legacy migration, hot-seat privacy. Include all cancellation/stale command cases with exact unchanged-state assertions.
 
 Gesture regression: short tap, same-target second tap within interval, alternate target cancellation, drag threshold/pan, pinch precedence/focal stability, carousel scroll isolation, hero double-tap, occupied-object inspection and modal containment. Test known attack second-tap still confirms. Portrait/landscape orientation changes preserve camera, selected hero and draft state.
 
