@@ -5965,7 +5965,7 @@ func _test_command_panel_layout() -> void:
         var rendered_width: float = dial_button.size.x * float(viewport_size.x) / visible_rect.size.x
         check(rendered_height >= 43.5 and rendered_width >= 43.5,
             "selected direction control reaches approximately 44 rendered px (%.1f x %.1f) at %s" % [rendered_width, rendered_height, viewport_size])
-        var dial_buttons_fit := instance.dial.visible and instance.map_shell.is_ancestor_of(instance.dial) \
+        var dial_buttons_fit: bool = instance.dial.visible and instance.map_shell.is_ancestor_of(instance.dial) \
             and not instance.command_frame.is_ancestor_of(instance.dial)
         var unique_targets := true
         var direction_controls: Array[Button] = []
