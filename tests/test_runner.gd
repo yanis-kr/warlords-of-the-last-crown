@@ -189,6 +189,10 @@ func _run_tests() -> void:
     await _test_army_split_panel_multi_hero()
     await _test_army_split_preview_fixture()
     await _test_army_meeting_preview_fixture()
+    # Drain queued carousel/control frees and their renderer resources before
+    # SceneTree shutdown so the checked Godot runner can detect real leaks.
+    await process_frame
+    await process_frame
     quit(1 if failures else 0)
 
 func _test_army_split_panel_multi_hero() -> void:
