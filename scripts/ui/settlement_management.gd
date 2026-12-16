@@ -3,16 +3,15 @@ extends MarginContainer
 ## Settlement identity and roster are explicit: inspecting a remote city never
 ## changes the selected army or permits a remote troop transfer.
 signal finished
-signal recruitment_requested(tile: Vector2i)
 
 const ResponsiveShell = preload("res://scripts/ui/responsive_shell.gd")
 const SettlementTroopSlots = preload("res://scripts/ui/settlement_troop_slots.gd")
 const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const Economy = preload("res://scripts/core/economy.gd")
-const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const ConstructionPanel = preload("res://scripts/ui/construction_panel.gd")
 const TavernPanel = preload("res://scripts/ui/tavern_panel.gd")
+const RecruitmentPanel = preload("res://scripts/ui/recruitment_panel.gd")
 
 var state
 var gate := Vector2i(-1, -1)
@@ -23,10 +22,11 @@ var summary: Label
 var slots: SettlementTroopSlots
 var quantity: SpinBox
 var message: Label
-var open_action: Button
 var tab_details: Label
 var construction_view: ConstructionPanel
 var tavern_view: TavernPanel
+var recruitment_view: RecruitmentPanel
+var recruitment_actions: HBoxContainer
 var confirm: Button
 var accepted: Dictionary = {}
 var batches: Dictionary = {}
@@ -73,7 +73,7 @@ func _ready() -> void:
     slots = SettlementTroopSlots.new()
     slots.transfer_requested.connect(_preview_transfer)
     slots.selection_changed.connect(_clear_preview)
-    slots.recruitment_requested.connect(func() -> void: recruitment_requested.emit(gate))
+    slots.recruitment_requested.connect(func() -> void: tabs.current_tab = 1)
     body.add_child(slots)
     slots.set_compact_switching(true)
     tab_details = Label.new()
@@ -91,10 +91,22 @@ func _ready() -> void:
     tavern_view.get_child(0).custom_minimum_size.x = 0
     tavern_view.summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     tavern_view.hide()
-    open_action = Button.new()
-    open_action.pressed.connect(_open_tab_action)
-    body.add_child(open_action)
-    shell.track_action(open_action)
+    recruitment_view = RecruitmentPanel.new()
+    add_child(recruitment_view)
+    recruitment_view.summary.custom_minimum_size.x = 0
+    recruitment_view.box.reparent(body)
+    recruitment_actions = recruitment_view.shell.actions
+    recruitment_actions.reparent(shell.column)
+    shell.column.move_child(recruitment_actions, shell.actions.get_index())
+    recruitment_view.done.hide()
+    recruitment_view.recruit_all_panel.reparent(self)
+    recruitment_view.recruit_all_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    recruitment_view.bulk_opened.connect(func() -> void: shell.hide())
+    recruitment_view.bulk_closed.connect(func() -> void: shell.show())
+    recruitment_view.purchase_completed.connect(_update_summary)
+    recruitment_view.hide()
+    recruitment_view.box.hide()
+    recruitment_actions.hide()
     message = Label.new()
     message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     shell.add_footer(message)
@@ -131,7 +143,8 @@ func _refresh() -> void:
         summary.text = tr("This settlement is no longer available.")
         slots.hide()
         quantity.hide()
-        open_action.hide()
+        recruitment_view.box.hide()
+        recruitment_actions.hide()
         tab_details.hide()
         construction_view.hide()
         tavern_view.hide()
@@ -142,14 +155,23 @@ func _refresh() -> void:
     var visitor: Dictionary = state.factions[state.player].armies.get(visitor_id, {})
     var visitor_troops: Dictionary = visitor.get("troops", {})
     var garrison: Dictionary = city.get("garrison", {})
-    summary.text = tr("Garrison · %d / %d leadership  |  Visiting army · %s") % [
-        Movement.leadership_used(garrison), city.garrison_capacity,
-        tr("none") if visitor.is_empty() else str(Movement.leadership_used(visitor_troops)) + " / " + str(state.leadership(visitor)),
-    ]
+    _update_summary()
     slots.set_transfer_available(not visitor.is_empty())
     slots.show_rosters(visitor_troops, garrison, state.army_origins(visitor) if not visitor.is_empty() else {}, state.garrison_origins(city))
     slots.show_reserves(city.get("production", {}), city.civilization, Economy.is_occupied(city))
     _apply_tab()
+
+func _update_summary() -> void:
+    var city: Dictionary = state.settlement_at(gate)
+    if city.is_empty() or city.get("owner", 0) != state.player:
+        _refresh()
+        return
+    var current_visitor: int = state.visiting_army_id(gate)
+    var visitor: Dictionary = state.factions[state.player].armies.get(current_visitor, {})
+    summary.text = tr("Garrison · %d / %d leadership  |  Visiting army · %s") % [
+        Movement.leadership_used(city.get("garrison", {})), city.garrison_capacity,
+        tr("none") if visitor.is_empty() else str(Movement.leadership_used(visitor.get("troops", {}))) + " / " + str(state.leadership(visitor)),
+    ]
 
 func _apply_tab() -> void:
     var city: Dictionary = state.settlement_at(gate)
@@ -161,15 +183,17 @@ func _apply_tab() -> void:
     quantity.visible = troops
     confirm.visible = troops
     confirm.disabled = accepted.is_empty()
-    open_action.visible = tabs.current_tab == 1
-    tab_details.visible = tabs.current_tab == 1 or tabs.current_tab == 3
+    recruitment_view.box.hide()
+    recruitment_actions.hide()
+    tab_details.visible = tabs.current_tab == 3
     construction_view.hide()
     tavern_view.hide()
     match tabs.current_tab:
         1:
-            open_action.text = tr("Open recruitment")
-            open_action.disabled = false
-            tab_details.text = "\n".join(SettlementSummary.stock(city))
+            recruitment_view.open(state, gate)
+            recruitment_view.hide()
+            recruitment_view.box.show()
+            recruitment_actions.show()
         2:
             construction_view.open(state, city)
         3:
@@ -204,14 +228,6 @@ func _change_city(direction: int) -> void:
         slots.clear_selection()
         _refresh()
         shell.content.scroll_vertical = 0
-
-func _open_tab_action() -> void:
-    var city: Dictionary = state.settlement_at(gate)
-    if city.is_empty() or city.get("owner", 0) != state.player:
-        _refresh()
-        return
-    if tabs.current_tab == 1:
-        recruitment_requested.emit(gate)
 
 func _preview_transfer(troop: String, to_army: bool) -> void:
     _clear_preview()

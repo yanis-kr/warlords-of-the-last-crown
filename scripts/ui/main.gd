@@ -154,7 +154,6 @@ var tavern_panel: TavernPanel
 var artifact_panel: ArtifactPanel
 var kingdom_overview: KingdomOverview
 var settlement_management: SettlementManagement
-var settlement_detail := false
 var settlement_from_kingdom := false
 var settlement_title_was_visible := true
 var settlement_version_was_visible := true
@@ -576,7 +575,6 @@ func _ready() -> void:
     settlement_management = SettlementManagement.new()
     settlement_management.size_flags_vertical = Control.SIZE_EXPAND_FILL
     settlement_management.finished.connect(_close_settlement_management)
-    settlement_management.recruitment_requested.connect(_recruit_from_settlement_management)
     layout.add_child(settlement_management)
     settlement_management.hide()
     tavern_panel = TavernPanel.new()
@@ -1228,10 +1226,7 @@ func _tavern_from_kingdom(tile: Vector2i) -> void:
     tavern_panel.open(state, tile)
 
 func _return_from_settlement() -> void:
-    if settlement_detail:
-        settlement_detail = false
-        settlement_management.open(state, settlement_management.gate)
-    elif kingdom_detail:
+    if kingdom_detail:
         kingdom_detail = false
         kingdom_overview.open(state)
     else:
@@ -1259,11 +1254,6 @@ func _close_settlement_management() -> void:
     else:
         _refresh()
         board_and_controls.show()
-
-func _recruit_from_settlement_management(tile: Vector2i) -> void:
-    settlement_detail = true
-    settlement_management.hide()
-    recruitment_panel.open(state, tile)
 
 func _select_from_kingdom(army_id: int) -> void:
     if (state.select_army(state.player, army_id) if tutorial else state.actions.select(state, state.player, army_id)):

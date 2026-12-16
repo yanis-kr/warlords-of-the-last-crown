@@ -1,6 +1,9 @@
 extends MarginContainer
 
 signal finished
+signal bulk_opened
+signal bulk_closed
+signal purchase_completed
 
 const Production = preload("res://scripts/core/production.gd")
 const Economy = preload("res://scripts/core/economy.gd")
@@ -221,6 +224,7 @@ func _buy(into_army: bool) -> void:
         count = state.recruitment_limit(state.player, tile, troop, into_army)
     if state.recruit_troops(state.player, tile, troop, count, into_army):
         feedback.text = "%d troops recruited." % count
+        purchase_completed.emit()
     else:
         feedback.text = "Recruitment unavailable."
     feedback.show()
@@ -235,16 +239,19 @@ func _open_recruit_all(visitor: bool) -> void:
     shell.hide()
     recruit_all_panel.open_authoritative(state, tile, recruit_all_destination,
         tr("Visiting Army") if visitor else tr("Garrison"))
+    bulk_opened.emit()
 
 func _close_recruit_all() -> void:
     recruit_all_panel.hide()
     shell.show()
     _refresh()
+    bulk_closed.emit()
 
 func _confirm_recruit_all(accepted: Dictionary) -> void:
     var result: Dictionary = state.recruit_all(state.player, tile, recruit_all_destination, accepted)
     if result.get("success", false):
         _close_recruit_all()
+        purchase_completed.emit()
         feedback.text = tr("Troops recruited for %d gold.") % int(result.total_cost)
         feedback.show()
         return

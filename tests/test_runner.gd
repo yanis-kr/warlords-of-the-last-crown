@@ -3207,13 +3207,27 @@ func _test_settlement_management_engine_scene() -> void:
     check(instance.settlement_management.size_flags_vertical & Control.SIZE_EXPAND and not instance.game_title.visible
         and not instance.game_version.visible, "settlement management uses the available screen area")
     instance.settlement_management.tabs.current_tab = 1
-    instance.settlement_management.open_action.pressed.emit()
-    check(instance.recruitment_panel.visible and not instance.settlement_management.visible,
-        "settlement recruitment tab opens the existing authoritative recruitment screen")
-    instance.recruitment_panel.done.pressed.emit()
-    check(instance.settlement_management.visible and instance.settlement_management.tabs.current_tab == 1
+    var embedded_recruitment = instance.settlement_management.recruitment_view
+    check(embedded_recruitment.box.visible and instance.settlement_management.recruitment_actions.visible,
+        "settlement recruitment tab embeds the existing authoritative recruitment controls")
+    embedded_recruitment.recruit_all_garrison.pressed.emit()
+    check(embedded_recruitment.recruit_all_panel.visible and not instance.settlement_management.shell.visible,
+        "embedded Recruit All opens its authoritative preview over the settlement screen")
+    embedded_recruitment.recruit_all_panel.canceled.emit()
+    check(instance.settlement_management.shell.visible and instance.settlement_management.tabs.current_tab == 1
         and game.army_id_at(1, game.selected_army(1).tile) == selected_before,
-        "return from recruitment preserves the settlement tab and selected army")
+        "canceling Recruit All preserves the settlement tab and selected army")
+    var gold_before: int = game.factions[1].gold
+    var garrison_before: int = city.garrison.spearmen
+    embedded_recruitment.recruit_all_garrison.pressed.emit()
+    var recruit_preview = embedded_recruitment.recruit_all_panel
+    for index in recruit_preview.quantity_inputs.size():
+        var troop: String = recruit_preview.preview.entries[index].troop
+        recruit_preview.quantity_inputs[index].value = 1 if troop == "spearmen" else 0
+    recruit_preview.confirm_button.pressed.emit()
+    check(instance.settlement_management.shell.visible and instance.settlement_management.tabs.current_tab == 1
+        and game.factions[1].gold == gold_before - 10 and city.garrison.spearmen == garrison_before + 1,
+        "embedded Recruit All commits the authoritative purchase and returns to the same city tab")
     instance._close_settlement_management()
     check(instance.kingdom_overview.visible, "settlement management returns to kingdom city context")
     var panel = Panel.new()
@@ -3251,8 +3265,8 @@ func _test_settlement_management_engine_scene() -> void:
     check(panel.message.text.contains("state_changed") and army.troops.spearmen == before_army + 2,
         "settlement management reports a stale transfer without moving troops")
     panel.tabs.current_tab = 1
-    check(panel.tab_details.text.contains("available") and panel.open_action.visible,
-        "settlement recruitment tab shows the engine's reserve state")
+    check(panel.recruitment_view.box.visible and panel.recruitment_actions.visible,
+        "settlement recruitment tab shows the existing recruitment controls")
     panel.tabs.current_tab = 2
     check(panel.construction_view.visible and panel.construction_view.summary.text.contains("Cost"),
         "settlement construction tab exposes the existing construction controls")
@@ -3267,7 +3281,8 @@ func _test_settlement_management_engine_scene() -> void:
     panel.tabs.current_tab = 1
     city.owner = 2
     panel._refresh()
-    check(not panel.tab_details.visible and not panel.open_action.visible and panel.summary.text.contains("no longer available"),
+    check(not panel.tab_details.visible and not panel.recruitment_view.box.visible
+        and not panel.recruitment_actions.visible and panel.summary.text.contains("no longer available"),
         "a settlement that changes owner hides its former recruitment details")
     instance.free()
     var responsive = Panel.new()
@@ -3294,6 +3309,13 @@ func _test_settlement_management_engine_scene() -> void:
                 and responsive.slots.garrison_column.visible and responsive.slots.selected_troop == "spearmen"
                 and not responsive.slots.garrison_destination.disabled,
                 "portrait settlement slots switch sides while retaining the transfer source")
+        responsive.tabs.current_tab = 1
+        await process_frame
+        var recruitment_fits := view.encloses(responsive.recruitment_actions.get_global_rect())
+        for action: Button in responsive.recruitment_actions.get_children():
+            if action.visible:
+                recruitment_fits = recruitment_fits and view.encloses(action.get_global_rect()) and action.size.y >= 44
+        check(recruitment_fits, "embedded recruitment actions stay visible at %s" % viewport_size)
         for tab in [2, 3]:
             responsive.tabs.current_tab = tab
             await process_frame
