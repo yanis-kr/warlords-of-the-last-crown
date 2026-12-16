@@ -132,6 +132,7 @@ func _refresh() -> void:
         slots.hide()
         quantity.hide()
         open_action.hide()
+        tab_details.hide()
         construction_view.hide()
         tavern_view.hide()
         confirm.hide()

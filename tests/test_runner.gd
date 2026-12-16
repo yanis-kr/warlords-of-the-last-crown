@@ -3264,6 +3264,11 @@ func _test_settlement_management_engine_scene() -> void:
     panel._refresh()
     check(panel.slots.garrison_slots.get_child_count() > 0 and not panel.slots.transfer_available,
         "settlement management keeps a remote garrison visible without enabling transfers")
+    panel.tabs.current_tab = 1
+    city.owner = 2
+    panel._refresh()
+    check(not panel.tab_details.visible and not panel.open_action.visible and panel.summary.text.contains("no longer available"),
+        "a settlement that changes owner hides its former recruitment details")
     instance.free()
     var responsive = Panel.new()
     root.add_child(responsive)
