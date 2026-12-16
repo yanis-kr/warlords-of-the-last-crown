@@ -3242,7 +3242,8 @@ func _test_settlement_management_engine_scene() -> void:
     check(panel.confirm.disabled, "changing the transfer source invalidates the previous preview")
     panel._preview_transfer("spearmen", true)
     panel._confirm_transfer()
-    check(army.troops.spearmen == before_army + 2 and city.garrison.spearmen == before_city - 2,
+    check(army.troops.spearmen == before_army + 2 and city.garrison.spearmen == before_city - 2
+        and panel.slots.selected_troop.is_empty(),
         "settlement management commits the explicit authoritative garrison transfer")
     panel._preview_transfer("spearmen", true)
     city.garrison.spearmen -= 1
@@ -5515,6 +5516,8 @@ func _test_kingdom_overview() -> void:
     overview.tabs.current_tab = 1
     overview.targets.select(1)
     overview.action.pressed.emit()
+    instance.settlement_management.tabs.current_tab = 2
+    instance.settlement_management.open_action.pressed.emit()
     var construction = instance.construction_panel
     construction.building_option.select(1)
     construction.building_option.item_selected.emit(1)
@@ -5525,6 +5528,7 @@ func _test_kingdom_overview() -> void:
     check(annex.pending_construction.building == "Archery Range" and game.factions[1].gold == 80,
         "overview can initiate construction remotely at the selected owned capital")
     construction.done_button.pressed.emit()
+    instance._close_settlement_management()
     var other_tile := Vector2i(5, 4)
     game.add_scenario_army(1, Scenario.create_warlord_army(3, other_tile, {}))
     game.selected_army(1).heroes[0].history = [{"event": "Recruited"}]

@@ -83,7 +83,7 @@ func _ready() -> void:
     shell.track_action(open_action)
     message = Label.new()
     message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    body.add_child(message)
+    shell.add_footer(message)
     var back := Button.new()
     back.text = tr("Back")
     back.pressed.connect(func() -> void: finished.emit())
@@ -105,6 +105,7 @@ func open(game_state, tile: Vector2i) -> void:
     state = game_state
     gate = tile
     _clear_preview()
+    slots.clear_selection()
     _refresh()
     show()
     shell.content.scroll_vertical = 0
@@ -178,6 +179,7 @@ func _change_city(direction: int) -> void:
     if next is Vector2i:
         gate = next
         _clear_preview()
+        slots.clear_selection()
         _refresh()
         shell.content.scroll_vertical = 0
 
@@ -220,6 +222,7 @@ func _confirm_transfer() -> void:
         return
     var result: Dictionary = state.transfer_garrison(state.player, visitor_id, gate, transfer_to_army, batches, accepted)
     _clear_preview()
+    slots.clear_selection()
     _refresh()
     message.text = tr("Troops transferred.") if result.get("success", false) else tr("Transfer unavailable: %s") % str(result.get("reason", "unavailable"))
 
