@@ -1,0 +1,37 @@
+{
+  "project": "phone-compact-chromium",
+  "viewport": {
+    "width": 320,
+    "height": 568
+  },
+  "deviceScaleFactor": 2.625,
+  "touchEmulation": true,
+  "exactDeployedSha": null,
+  "localExportPackageSha": "86b9acb11d9b0dea9359bfaea6ef05b479e117ba",
+  "verified": {
+    "state": "campaign map entered by visible UI input",
+    "directionLabelsVisible": 8,
+    "directionPressFeedback": 5,
+    "dialMove": "visible map change after dial input at row 1, column 3; hidden movement state NOT VERIFIED",
+    "carouselDrag": "PASS: roster crop changed and map crop stayed stable after horizontal drag",
+    "carouselOverflowObserved": true,
+    "blocked": [
+      "The deterministic campaign begins without overflow; this compact-profile evidence populates a second hero through the visible Tavern before testing horizontal scroll. Other profiles were not populated for overflow testing."
+    ],
+    "heroPortraitTap": "visible portrait target tapped; selected hero identity/state NOT VERIFIED from pixels",
+    "compactSettlementTapPixelChange": 56871,
+    "compactTavernPixelChange": 10974,
+    "compactRosterChangeAfterHire": 3471,
+    "trailingCardEdgePixelsBeforeHire": 0,
+    "trailingCardEdgePixelsAfterHire": 73,
+    "compactRosterChangeAfterDrag": 2410,
+    "compactMapChangeAfterDrag": 0,
+    "compactRosterOverflow": "visible after the second hero hire: trailing settlement card is clipped at the right edge",
+    "compactPopulatedRosterDrag": "PASS: roster crop changed and map crop stayed stable after horizontal drag"
+  },
+  "visiblePixelEvidenceLimit": "Canvas pixel changes supplement visible input. They do not prove selected entity IDs, authoritative movement state, or camera restoration.",
+  "mapCropDifferenceAfterCarouselDrag": 0,
+  "rosterCropDifferenceAfterCarouselDrag": 0,
+  "consoleErrors": [],
+  "failedRequests": []
+}

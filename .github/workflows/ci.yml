@@ -47,6 +47,7 @@ jobs:
           npx playwright install --with-deps chromium webkit
           npm test
           npm run test:profiles
+          npm run test:map-profiles
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v4
