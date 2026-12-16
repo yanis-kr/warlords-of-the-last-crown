@@ -2,6 +2,7 @@
   "name": "warlords-web-tests",
   "private": true,
   "scripts": {
+    "test:dependency-readiness": "node --test tests/dependency-readiness.test.cjs",
     "test": "playwright test --workers=1",
     "test:profiles": "playwright test --config=playwright.profiles.config.cjs",
     "test:map-profiles": "playwright test --config=playwright.map-profiles.config.cjs"
