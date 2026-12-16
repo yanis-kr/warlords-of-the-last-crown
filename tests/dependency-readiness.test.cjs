@@ -107,15 +107,28 @@ test('write-enabled workflow waits for successful main validation and has no PR 
 });
 
 test('epic summary is stable, sorted and reports native progress and blockers', () => {
-  const epic = { number: 361, title: 'Reports', subIssuesSummary: { completed: 2, total: 7 } };
+  const epic = {
+    number: 361,
+    title: 'Reports',
+    subIssuesSummary: { completed: 1, total: 4 },
+    subIssues: { nodes: [
+      { number: 189, title: 'Tutorial', state: 'OPEN', labels: { nodes: [{ name: 'blocked' }] }, assignees: { nodes: [] }, blockedBy: { nodes: [{ number: 293, state: 'OPEN' }, { number: 296, state: 'CLOSED' }] } },
+      { number: 298, title: 'Campaign', state: 'OPEN', labels: { nodes: [{ name: 'agent:1' }] }, assignees: { nodes: [{ login: 'yanis-kr' }] }, blockedBy: { nodes: [{ number: 359, state: 'OPEN' }] } },
+      { number: 290, title: 'Completed', state: 'CLOSED', labels: { nodes: [] }, assignees: { nodes: [] }, blockedBy: { nodes: [] } },
+      { number: 300, title: 'Untracked', state: 'OPEN', labels: { nodes: [] }, assignees: { nodes: [] }, blockedBy: { nodes: [] } },
+    ] },
+  };
   const children = [
     { issue: issue({ number: 298, title: 'Campaign', assignees: { nodes: [{ login: 'yanis-kr' }] } }), status: 'owned', openDependencies: [{ number: 359 }] },
     { issue: issue({ number: 189, title: 'Tutorial' }), status: 'blocked', openDependencies: [{ number: 293 }, { number: 296 }] },
   ];
   const body = renderEpicComment(epic, children, 'https://github.com/owner/repo/actions/runs/123');
-  assert.match(body, /2\/7 complete/);
+  assert.match(body, /1\/4 complete/);
   assert.ok(body.indexOf('#189') < body.indexOf('#298'));
-  assert.match(body, /waiting on #293, #296/);
+  assert.match(body, /#189 Tutorial: \*\*blocked\*\*; waiting on #293/);
+  assert.match(body, /#290 Completed: \*\*completed\*\*/);
+  assert.match(body, /#300 Untracked: \*\*untracked-open\*\*/);
+  assert.equal((body.match(/^- #/gm) || []).length, 4);
   assert.match(body, /owned by @yanis-kr/);
   assert.equal(body, renderEpicComment(epic, children, 'https://github.com/owner/repo/actions/runs/123'));
 });
@@ -146,6 +159,27 @@ test('rerunning unchanged input does not repeat label or epic-comment writes', a
   const fetchStub = async (url, init = {}) => {
     requests.push({ url, method: init.method || 'GET', body: init.body ? JSON.parse(init.body) : null });
     if (url.endsWith('/graphql')) {
+      const query = JSON.parse(init.body).query;
+      if (query.includes('issue(number:$number)')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: {
+              repository: {
+                issue: {
+                  number: 361,
+                  title: 'Reports',
+                  state: 'OPEN',
+                  url: 'https://github.com/owner/repository/issues/361',
+                  subIssuesSummary: { completed: 0, total: 1 },
+                  subIssues: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [currentIssue()] },
+                },
+              },
+            },
+          }),
+        };
+      }
       return {
         ok: true,
         status: 200,

@@ -59,17 +59,31 @@ function renderEpicComment(epic, evaluations, runUrl) {
     '## Dependency readiness snapshot',
     `Native sub-issue progress: **${completed}/${total} complete**.`,
     '',
-    'Opted-in open issues:',
+    'Direct child status:',
   ];
 
-  for (const evaluation of [...evaluations].sort((a, b) => a.issue.number - b.issue.number)) {
-    const issue = evaluation.issue;
-    const dependencyText = evaluation.openDependencies.length
-      ? `; waiting on ${evaluation.openDependencies.map((item) => `#${item.number}`).join(', ')}`
+  const evaluatedByNumber = new Map(evaluations.map((evaluation) => [evaluation.issue.number, evaluation]));
+  const children = epic.subIssues?.nodes || [];
+  for (const issue of [...children].sort((a, b) => a.number - b.number)) {
+    const evaluation = evaluatedByNumber.get(issue.number);
+    const labels = new Set((issue.labels?.nodes || []).map((label) => label.name));
+    const assignees = issue.assignees?.nodes || [];
+    let status;
+    if (issue.state === 'CLOSED') status = 'completed';
+    else if (evaluation) status = evaluation.status;
+    else if (assignees.length > 0) status = 'owned';
+    else if (labels.has(ACTIVE_LABEL)) status = 'in progress';
+    else if (labels.has(BLOCKED_LABEL)) status = 'manual-blocked';
+    else if (labels.has(READY_LABEL)) status = 'agent-ready';
+    else status = 'untracked-open';
+
+    const openDependencies = (issue.blockedBy?.nodes || []).filter((dependency) => dependency.state !== 'CLOSED');
+    const dependencyText = openDependencies.length
+      ? `; waiting on ${openDependencies.map((item) => `#${item.number}`).join(', ')}`
       : '';
-    const owners = (issue.assignees?.nodes || []).map((person) => `@${person.login}`).join(', ');
+    const owners = assignees.map((person) => `@${person.login}`).join(', ');
     const ownerText = owners ? `; owned by ${owners}` : '';
-    lines.push(`- #${issue.number} ${issue.title}: **${evaluation.status}**${dependencyText}${ownerText}`);
+    lines.push(`- #${issue.number} ${issue.title}: **${status}**${dependencyText}${ownerText}`);
   }
 
   lines.push('', `Last evaluated by [workflow run](${runUrl}).`);
@@ -125,6 +139,23 @@ async function main(env = process.env, fetchImpl = globalThis.fetch) {
     }
   }`;
 
+  const epicQuery = `query($owner:String!, $name:String!, $number:Int!, $cursor:String) {
+    repository(owner:$owner, name:$name) {
+      issue(number:$number) {
+        number title state url subIssuesSummary { completed total }
+        subIssues(first:100, after:$cursor) {
+          pageInfo { hasNextPage endCursor }
+          nodes {
+            number title state body url
+            labels(first:100) { nodes { name } }
+            assignees(first:20) { nodes { login } }
+            blockedBy(first:100) { nodes { number title state url } }
+          }
+        }
+      }
+    }
+  }`;
+
   const issues = [];
   let cursor = null;
   do {
@@ -168,7 +199,22 @@ async function main(env = process.env, fetchImpl = globalThis.fetch) {
   }
 
   for (const { parent, evaluations: children } of epics.values()) {
-    const commentBody = renderEpicComment(parent, children, runUrl);
+    let cursor = null;
+    let epic = null;
+    do {
+      const result = await request(`${config.apiUrl}/graphql`, {
+        method: 'POST',
+        body: JSON.stringify({ query: epicQuery, variables: { owner: config.owner, name: config.name, number: parent.number, cursor } }),
+      });
+      if (result.errors?.length) throw new Error(`GitHub GraphQL error: ${JSON.stringify(result.errors)}`);
+      const page = result.data.repository.issue;
+      if (!page) throw new Error(`Parent issue #${parent.number} was not found`);
+      if (!epic) epic = { ...page, subIssues: { nodes: [] } };
+      epic.subIssues.nodes.push(...page.subIssues.nodes);
+      cursor = page.subIssues.pageInfo.hasNextPage ? page.subIssues.pageInfo.endCursor : null;
+    } while (cursor);
+
+    const commentBody = renderEpicComment(epic, children, runUrl);
     let page = 1;
     let existing = null;
     while (!existing) {
