@@ -3,8 +3,22 @@ const { test, expect } = require('@playwright/test');
 test.use({ viewport: { width: 844, height: 390 } });
 test.setTimeout(90000);
 
+const remoteURL = process.env.WARLORDS_WEB_URL
+  ? new URL(process.env.WARLORDS_WEB_URL.endsWith('/') ? process.env.WARLORDS_WEB_URL : `${process.env.WARLORDS_WEB_URL}/`).href
+  : null;
+
+async function prepareTarget(request) {
+  if (!remoteURL) {
+    await request.get('/deploy');
+    return;
+  }
+  const manifest = await request.get(new URL('version.json', remoteURL).href, { headers: { 'Cache-Control': 'no-cache' } });
+  expect(manifest.ok()).toBeTruthy();
+  expect((await manifest.json()).commit).toBe(process.env.WARLORDS_EXPECTED_SHA);
+}
+
 async function openGame(page) {
-  await page.goto('/game/');
+  await page.goto(remoteURL || '/game/');
   const frame = await waitForGame(page);
   await expect.poll(() => screenText(page, { x: 368, y: 158, width: 108, height: 24 })).toBeGreaterThan(110);
   await page.mouse.click(423, 173);
@@ -96,7 +110,7 @@ async function readHandoffHeading(page) {
 }
 
 test('browser-confirmed saves survive immediate reload and keep the handoff private', async ({ page, request }) => {
-  await request.get('/deploy');
+  await prepareTarget(request);
   const frame = await openGame(page);
   const newCampaign = { x: 325, y: 139, width: 196, height: 22 };
   await expect.poll(() => screenText(page, newCampaign)).toBeGreaterThan(160);
@@ -138,7 +152,7 @@ test.describe('tutorial opening in landscape', () => {
   test.use({ hasTouch: true });
 
   test('menu remains usable within simulated landscape safe areas', async ({ page, request }) => {
-    await request.get('/deploy');
+    await prepareTarget(request);
     await page.goto('/game/');
     await page.evaluate(() => {
       const root = document.documentElement;
@@ -166,7 +180,7 @@ test.describe('tutorial opening in landscape', () => {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-    await request.get('/deploy');
+    await prepareTarget(request);
     await openGame(page);
 
     const startButton = { x: 285, y: 311, width: 120, height: 22 };
@@ -257,7 +271,7 @@ test.describe('Standard setup in landscape', () => {
   test.use({ hasTouch: true });
 
   test('chooses mixed factions and resumes the concealed handoff', async ({ page, request }) => {
-    await request.get('/deploy');
+    await prepareTarget(request);
     const frame = await openGame(page);
     const menuEntry = { x: 270, y: 266, width: 162, height: 22 };
     await expect.poll(() => screenText(page, menuEntry)).toBeGreaterThan(150);
@@ -288,7 +302,7 @@ test.describe('Large setup in landscape', () => {
   test.use({ hasTouch: true });
 
   test('reaches all six seats and resumes after a private Hard turn', async ({ page, request, browserName }) => {
-    await request.get('/deploy');
+    await prepareTarget(request);
     const frame = await openGame(page);
     const menuEntry = { x: 435, y: 266, width: 140, height: 22 };
     await expect.poll(() => screenText(page, menuEntry)).toBeGreaterThan(120);
@@ -362,7 +376,7 @@ async function verifyConfiguredHandoff(page, frame) {
 test.describe('capital selection in phone landscape', () => {
 test.use({ hasTouch: true });
 test('End Turn warning can be canceled or confirmed', async ({ page, request }, testInfo) => {
-  await request.get('/deploy');
+  await prepareTarget(request);
   await openGame(page);
   await expect.poll(() => screenText(page, { x: 325, y: 139, width: 196, height: 22 })).toBeGreaterThan(160);
   await page.touchscreen.tap(423, 150);
@@ -383,7 +397,7 @@ test('capital visitor can be selected after requesting a Tavern hire in phone la
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-  await request.get('/deploy');
+  await prepareTarget(request);
   const frame = await openGame(page);
   await expect.poll(() => screenText(page, { x: 325, y: 139, width: 196, height: 22 })).toBeGreaterThan(160);
   await page.touchscreen.tap(423, 150);
@@ -462,7 +476,7 @@ test.describe('action queue in phone landscape', () => {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-    await request.get('/deploy');
+    await prepareTarget(request);
     await openGame(page);
     await expect.poll(() => screenText(page, { x: 325, y: 139, width: 196, height: 22 })).toBeGreaterThan(160);
     await page.touchscreen.tap(423, 150);
@@ -509,7 +523,7 @@ test.describe('recruitment in phone landscape', () => {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-    await request.get('/deploy');
+    await prepareTarget(request);
     await openGame(page);
     await expect.poll(() => screenText(page, { x: 325, y: 139, width: 196, height: 22 })).toBeGreaterThan(160);
     await page.touchscreen.tap(423, 150);
@@ -538,7 +552,7 @@ test.describe('army management in phone landscape', () => {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-    await request.get('/deploy');
+    await prepareTarget(request);
     await openGame(page);
     await expect.poll(() => screenText(page, { x: 325, y: 139, width: 196, height: 22 })).toBeGreaterThan(160);
     await page.touchscreen.tap(423, 150);
