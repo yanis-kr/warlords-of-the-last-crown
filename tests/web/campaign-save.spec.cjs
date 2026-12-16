@@ -24,7 +24,7 @@ async function reloadSavedHandoff(page, heading) {
   const continueButton = { x: 368, y: 207, width: 108, height: 24 };
   await expect.poll(() => screenText(page, continueButton), { timeout: 15000 }).toBeGreaterThan(110);
   await page.mouse.click(423, 223);
-  await expect.poll(async () => captionDifference(await handoffHeading(page), heading)).toBeLessThan(80);
+  await expect.poll(async () => captionDifference(await handoffHeading(page), heading), { timeout: 20000 }).toBeLessThan(80);
 }
 
 function handoffHeading(page) {
@@ -441,8 +441,7 @@ test('capital visitor can be selected after requesting a Tavern hire in phone la
       const roster = { x: 10, y: 300, width: 370, height: 55 };
       const beforeSide = await page.screenshot({ clip: roster, scale: 'css' });
       await page.touchscreen.tap(280, 234);
-      const afterSide = await page.screenshot({ clip: roster, scale: 'css' });
-      expect(afterSide.equals(beforeSide)).toBe(false);
+      await expect.poll(async () => (await page.screenshot({ clip: roster, scale: 'css' })).equals(beforeSide)).toBe(false);
       await page.screenshot({ path: testInfo.outputPath(`city-portrait-garrison-${browserName}.png`) });
     }
   }

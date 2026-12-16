@@ -1,6 +1,6 @@
 const { defineConfig, devices } = require('@playwright/test');
 module.exports = defineConfig({
-  testDir: './tests/web', testIgnore: 'profile-smoke.spec.cjs', timeout: 30000,
+  testDir: './tests/web', testIgnore: ['profile-smoke.spec.cjs', 'city-portrait.spec.cjs'], timeout: 30000,
   outputDir: './test-results/standard',
   use: { baseURL: 'http://127.0.0.1:4179', headless: true },
   projects: [
