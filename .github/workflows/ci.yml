@@ -15,6 +15,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Test dependency readiness automation
+        run: npm run test:dependency-readiness
       - name: Install Godot and matching templates
         env:
           GH_TOKEN: ${{ github.token }}
