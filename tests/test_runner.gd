@@ -6102,17 +6102,18 @@ func _test_carousel_swipe_isolation() -> void:
     var origin_before: Vector2 = instance.board._origin(instance.board._cell_size())
     var selected_hero_before: int = instance.carousel_selected_hero_id
     var rect: Rect2 = instance.carousel_scroll.get_global_rect()
-    var touch_position: Vector2 = rect.get_center() * Vector2(root.size) / root.get_visible_rect().size
+    var touch_position: Vector2 = rect.get_center()
     var press := InputEventScreenTouch.new()
     press.index = 0
-    press.position = touch_position
+    var input_scale: Vector2 = Vector2(root.size) / root.get_visible_rect().size
+    press.position = touch_position * input_scale
     press.pressed = true
     Input.parse_input_event(press)
     await process_frame
     var drag := InputEventScreenDrag.new()
     drag.index = 0
-    drag.position = touch_position - Vector2(180, 0)
-    drag.relative = Vector2(-180, 0)
+    drag.position = (touch_position - Vector2(180, 0)) * input_scale
+    drag.relative = Vector2(-180, 0) * input_scale
     drag.screen_relative = drag.relative
     Input.parse_input_event(drag)
     await process_frame
