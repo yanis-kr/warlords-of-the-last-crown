@@ -1,0 +1,51 @@
+const { test, expect } = require('@playwright/test');
+
+test('portrait city recruitment opens an authoritative garrison preview', async ({ page, request }, testInfo) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  await request.get('/deploy');
+  await page.goto('/game/');
+  const frame = page.frameLocator('iframe[title=Game]');
+  await expect(frame.locator('#canvas')).toBeVisible();
+  await expect(frame.locator('#status')).toBeHidden({ timeout: 45000 });
+  async function brightness(clip) {
+    const png = await page.screenshot({ clip, scale: 'css' });
+    return page.evaluate(async encoded => {
+      const image = new Image(); image.src = 'data:image/png;base64,' + encoded; await image.decode();
+      const canvas = document.createElement('canvas'); canvas.width = image.width; canvas.height = image.height;
+      const context = canvas.getContext('2d', { willReadFrequently: true }); context.drawImage(image, 0, 0);
+      const pixels = context.getImageData(0, 0, image.width, image.height).data;
+      let count = 0; for (let i = 0; i < pixels.length; i += 4) if (pixels[i] > 180 && pixels[i + 1] > 180 && pixels[i + 2] > 180) count++;
+      return count;
+    }, png.toString('base64'));
+  }
+  async function waitText(clip, minimum = 60) {
+    await expect.poll(() => brightness(clip), { timeout: 20000 }).toBeGreaterThan(minimum);
+  }
+  await waitText({ x: 145, y: 286, width: 100, height: 30 });
+  await page.touchscreen.tap(195, 299);
+  await waitText({ x: 110, y: 283, width: 170, height: 25 });
+  await page.touchscreen.tap(195, 295);
+  await waitText({ x: 210, y: 390, width: 100, height: 30 });
+  await page.touchscreen.tap(260, 403);
+  await waitText({ x: 235, y: 545, width: 100, height: 30 });
+  await page.waitForTimeout(1500);
+  await page.touchscreen.tap(285, 558);
+  await waitText({ x: 25, y: 62, width: 65, height: 25 });
+  await page.touchscreen.tap(140, 75);
+  await waitText({ x: 25, y: 565, width: 90, height: 30 });
+  await page.touchscreen.tap(60, 578);
+  await waitText({ x: 145, y: 25, width: 110, height: 30 });
+  await page.screenshot({ path: testInfo.outputPath('city-iphone-portrait.png') });
+  await page.touchscreen.tap(100, 90);
+  await waitText({ x: 130, y: 350, width: 130, height: 30 });
+  await page.screenshot({ path: testInfo.outputPath('recruitment-iphone-portrait.png') });
+  await page.touchscreen.tap(195, 364);
+  await waitText({ x: 150, y: 15, width: 90, height: 30 });
+  await waitText({ x: 20, y: 580, width: 220, height: 30 });
+  await page.screenshot({ path: testInfo.outputPath('recruit-all-iphone-portrait.png') });
+  expect(errors).toEqual([]);
+});
+
+
