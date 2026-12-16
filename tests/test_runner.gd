@@ -6078,6 +6078,59 @@ func _test_adventure_carousel() -> void:
     await process_frame
     check(hero_portrait_resource.get_ref() == null and troop_portrait_resource.get_ref() == null,
         "hero and troop atlas region resources release with the adventure carousel")
+    await _test_carousel_swipe_isolation()
+
+func _test_carousel_swipe_isolation() -> void:
+    var previous_size := root.size
+    root.size = Vector2i(320, 568)
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game: GameState = instance.state
+    var army: Dictionary = game.selected_army(1)
+    var army_id: int = game.army_id_at(1, army.tile)
+    var first_card: Button = instance.carousel_items.find_child(
+        "HeroCard%d_%d" % [army_id, army.heroes.front().id], true, false)
+    first_card.pressed.emit()
+    for index: int in range(901, 913):
+        army.heroes.append(GameState.Heroes.create(index, "Ranger", "Aster %d" % index))
+    instance._refresh()
+    await process_frame
+    var overflows: bool = instance.carousel_items.size.x > instance.carousel_scroll.size.x
+    var snapshot_before: Dictionary = game.snapshot()
+    var preview_before: Dictionary = instance.board.preview.duplicate(true)
+    var origin_before: Vector2 = instance.board._origin(instance.board._cell_size())
+    var selected_hero_before: int = instance.carousel_selected_hero_id
+    var rect: Rect2 = instance.carousel_scroll.get_global_rect()
+    var touch_position: Vector2 = rect.get_center() * Vector2(root.size) / root.get_visible_rect().size
+    var press := InputEventScreenTouch.new()
+    press.index = 0
+    press.position = touch_position
+    press.pressed = true
+    Input.parse_input_event(press)
+    await process_frame
+    var drag := InputEventScreenDrag.new()
+    drag.index = 0
+    drag.position = touch_position - Vector2(180, 0)
+    drag.relative = Vector2(-180, 0)
+    drag.screen_relative = drag.relative
+    Input.parse_input_event(drag)
+    await process_frame
+    var release := InputEventScreenTouch.new()
+    release.index = 0
+    release.position = drag.position
+    release.pressed = false
+    Input.parse_input_event(release)
+    await process_frame
+    check(overflows and instance.carousel_scroll.scroll_horizontal > 0,
+        "a horizontal swipe scrolls the overflowing hero carousel at compact phone size")
+    check(game.snapshot() == snapshot_before and instance.board.selected
+        and instance.carousel_selected_hero_id == selected_hero_before
+        and instance.board.preview == preview_before
+        and instance.board._origin(instance.board._cell_size()).is_equal_approx(origin_before),
+        "carousel scrolling does not select an entity, change route preview, pan the map, or mutate campaign state")
+    instance.free()
+    root.size = previous_size
 
 func board_selected(instance: Node) -> bool:
     return instance.board.selected
