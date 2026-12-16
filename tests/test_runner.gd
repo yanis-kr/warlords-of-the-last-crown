@@ -6097,6 +6097,7 @@ func _test_carousel_swipe_isolation() -> void:
     instance._refresh()
     await process_frame
     await process_frame
+    instance._resize_board()
     var overflows: bool = instance.carousel_items.size.x > instance.carousel_scroll.size.x
     var content_width: float = instance.carousel_items.get_combined_minimum_size().x
     var snapshot_before: Dictionary = game.snapshot()
