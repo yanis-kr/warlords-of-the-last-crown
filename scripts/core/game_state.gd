@@ -1743,20 +1743,21 @@ func suggest_split_distribution(actor: int, source_id: int, departing_hero_ids: 
     var capacity := leadership({"heroes": source.heroes.filter(func(h): return departing_hero_ids.has(h.id))})
     var total_capacity := leadership(source)
     var total_used := Movement.leadership_used(source.troops)
-    var target := int(floor(float(total_used * capacity) / maxf(1.0, float(total_capacity))))
     var best := {}
     var best_distance := 2147483647
     var best_used := 2147483647
-    var totals := {0: {}}
+    # Keep departure speed alongside leadership and flight composition: equal
+    # weight allocations can have different remaining movement.
+    var totals := {Vector3i.ZERO: {}}
     for troop: String in Movement.TROOPS:
         var weight: int = Movement.TROOPS[troop].get("leadership", 0)
         if weight <= 0:
             continue
         var expanded := {}
         var flies: bool = Movement.TROOPS[troop].flies
-        for encoded: int in totals:
-            var used: int = encoded / 16
-            var mask: int = encoded % 16
+        for encoded: Vector3i in totals:
+            var used: int = encoded.x
+            var mask: int = encoded.y
             for quantity in range(0, mini(source.troops.get(troop, 0), capacity / weight) + 1):
                 var next_used := used + quantity * weight
                 if next_used > capacity:
@@ -1766,7 +1767,11 @@ func suggest_split_distribution(actor: int, source_id: int, departing_hero_ids: 
                     next_mask |= 2 if flies else 1
                 if source.troops.get(troop, 0) - quantity > 0:
                     next_mask |= 8 if flies else 4
-                var key := next_used * 16 + next_mask
+                var speed: int = encoded.z
+                if quantity > 0:
+                    var points: int = Movement.TROOPS[troop].points
+                    speed = points if speed == 0 else mini(speed, points)
+                var key := Vector3i(next_used, next_mask, speed)
                 if expanded.has(key):
                     continue
                 var allocation: Dictionary = totals[encoded].duplicate()
@@ -1776,9 +1781,9 @@ func suggest_split_distribution(actor: int, source_id: int, departing_hero_ids: 
         totals = expanded
     var retained_has_ground := not Movement.is_ground_passable(terrain, source.tile)
     var departing_has_ground := not Movement.is_ground_passable(terrain, destination)
-    for encoded: int in totals:
-        var used: int = encoded / 16
-        var mask: int = encoded % 16
+    for encoded: Vector3i in totals:
+        var used: int = encoded.x
+        var mask: int = encoded.y
         if retained_has_ground and mask & 4 != 0:
             continue
         if departing_has_ground and mask & 1 != 0:
@@ -1787,13 +1792,17 @@ func suggest_split_distribution(actor: int, source_id: int, departing_hero_ids: 
             continue
         if departing_has_ground and mask & 2 == 0:
             continue
-        var distance: int = abs(used - target)
-        if distance < best_distance or (distance == best_distance and used < best_used):
-            best_distance = distance
-            best_used = used
-            best = totals[encoded]
-    var batches := TroopRoster.select_counts(army_origins(source), best)
-    return preview_split(actor, source_id, departing_hero_ids, batches, destination)
+        var distance: int = abs(used * total_capacity - total_used * capacity)
+        if distance > best_distance or (distance == best_distance and used >= best_used):
+            continue
+        var batches := TroopRoster.select_counts(army_origins(source), totals[encoded])
+        var candidate := preview_split(actor, source_id, departing_hero_ids, batches, destination)
+        if not candidate.available:
+            continue
+        best_distance = distance
+        best_used = used
+        best = candidate
+    return best if not best.is_empty() else preview_split(actor, source_id, departing_hero_ids, {}, destination)
 
 func fill_split_side(actor: int, source_id: int, departing_hero_ids: Array, troop_origin_quantities: Dictionary,
         destination: Vector2i, departing_side: bool) -> Dictionary:
@@ -2551,7 +2560,7 @@ func preview_recruit_all(actor: int, tile: Vector2i, destination_army_id: int, q
     if not _can_act(actor) or not factions.has(actor):
         return result
     var settlement := settlement_at(tile)
-    if settlement.get("owner") != actor or Economy.is_occupied(settlement):
+    if settlement.get("owner") != actor:
         return result
     var army: Dictionary = {}
     if destination_army_id != 0:
@@ -2565,10 +2574,17 @@ func preview_recruit_all(actor: int, tile: Vector2i, destination_army_id: int, q
     var pool: Dictionary = settlement.garrison if army.is_empty() else army.troops
     var capacity: int = settlement.garrison_capacity if army.is_empty() else leadership(army)
     var used := Movement.leadership_used(pool)
-    if used < 0 or used > capacity:
+    if used < 0:
         result.reason = "capacity"
         return result
     var gold: int = factions[actor].gold
+    if Economy.is_occupied(settlement):
+        result.merge({"reason": "occupation", "gold": gold, "gold_remaining": gold,
+            "capacity": capacity, "capacity_used": used, "capacity_remaining": capacity - used}, true)
+        return result
+    if used > capacity:
+        result.reason = "capacity"
+        return result
     var remaining_gold := gold
     var remaining_capacity := capacity - used
     if quantities != null:

@@ -201,41 +201,16 @@ static func _clear_forge(game: GameState, army_id: int) -> bool:
     return false
 
 static func _detach_hero(game: GameState, army: Dictionary, departing: Dictionary) -> bool:
-    var capacity := game.leadership({"heroes": [departing]})
-    var retained := game.leadership(army) - capacity
-    var minimum := maxi(0, Movement.leadership_used(army.troops) - retained)
-    var troops := _split_troops(army.troops, minimum, capacity)
-    if troops.is_empty() and minimum > 0:
-        return false
+    var source_id: int = game.army_id_at(game.player, army.tile)
     for direction: Vector2i in Movement.DIRECTIONS:
         var tile: Vector2i = army.tile + direction
-        if game.tile_visibility(game.player, tile) != Visibility.UNEXPLORED \
-                and game.split_army(game.player, departing.id, troops, tile):
+        if game.tile_visibility(game.player, tile) == Visibility.UNEXPLORED:
+            continue
+        var proposal := game.suggest_split_distribution(game.player, source_id, [departing.id], tile)
+        if proposal.available and game.split(game.player, source_id, [departing.id],
+                proposal.departing_origins, tile, proposal).success:
             return true
     return false
-
-static func _split_troops(available: Dictionary, minimum: int, capacity: int) -> Dictionary:
-    if minimum == 0:
-        return {}
-    # The troop tiers are indivisible. Keep one composition for each attainable leadership total.
-    var totals := {0: {}}
-    for troop: String in Movement.TROOPS:
-        if not available.has(troop):
-            continue
-        var weight: int = Movement.TROOPS[troop].leadership
-        for used: int in totals.keys():
-            @warning_ignore("integer_division")
-            var limit := mini(available[troop], (capacity - used) / weight)
-            for quantity in range(1, limit + 1):
-                var next := used + quantity * weight
-                if not totals.has(next):
-                    var selection: Dictionary = totals[used].duplicate()
-                    selection[troop] = quantity
-                    totals[next] = selection
-    for total: int in range(minimum, capacity + 1):
-        if totals.has(total):
-            return totals[total]
-    return {}
 
 static func _play_army(game: GameState, army_id: int) -> void:
     _level_up(game)

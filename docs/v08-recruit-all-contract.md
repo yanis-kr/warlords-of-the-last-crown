@@ -21,4 +21,11 @@ or an empty string.
 An all-zero allocation previews normally but the command rejects it with
 `empty_allocation` and makes no changes.
 
+For an owned occupied settlement with a valid destination, the preview is
+unavailable with reason `occupation`, and reports the owner's current `gold`,
+`gold_remaining`, `capacity`, `capacity_used`, and `capacity_remaining`.
+The remaining capacity is negative when an involuntary loss leaves the destination
+over capacity.
+Foreign and unknown settlements return the generic unavailable result.
+
 The deterministic acceptance fixture is `tests/recruit_all_acceptance.gd`.
