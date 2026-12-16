@@ -1,8 +1,13 @@
 const { test, expect } = require('@playwright/test');
 const fs = require('node:fs');
-const commit = JSON.parse(fs.readFileSync('build/web/version.json')).commit;
+const remote = Boolean(process.env.WARLORDS_WEB_URL);
+const commit = remote ? process.env.WARLORDS_EXPECTED_SHA
+  : JSON.parse(fs.readFileSync('build/web/version.json')).commit;
 
-test.beforeEach(async ({ request }) => { await request.get('/reset'); });
+test.beforeEach(async ({ request }) => {
+  test.skip(remote, 'Service worker migration fixtures use the local simulated server.');
+  await request.get('/reset');
+});
 
 test('retires legacy worker and caches while preserving saved storage', async ({ page, request }) => {
   await page.goto('/game/');

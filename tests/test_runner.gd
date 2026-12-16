@@ -6098,8 +6098,12 @@ func _test_castle_art_knowledge() -> void:
             game._visible[1][tile] = true
             game._explored[1][tile] = true
     var rotated_plan: Array = board._castle_art_plan(rotated[0], rotated)
-    check(rotated_plan.size() == 6 and rotated_plan[0].source.size.x > rotated_plan[0].source.size.y,
-        "a fully observed rotated footprint divides artwork across two columns and three rows")
+    var rotated_cells_square := rotated_plan.size() == 6
+    for part: Dictionary in rotated_plan:
+        rotated_cells_square = rotated_cells_square and part.rotated \
+            and is_equal_approx(part.source.size.x, part.source.size.y)
+    check(rotated_cells_square,
+        "fully observed rotated castle artwork uses rotated square atlas cells without stretching")
     board.free()
 
 func _test_map_settlement_focus() -> void:

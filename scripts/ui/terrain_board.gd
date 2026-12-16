@@ -61,9 +61,13 @@ var _mouse_down := false
 var _touches: Dictionary[int, Vector2] = {}
 var _press_position := Vector2.ZERO
 var _dragging := false
+var _rotated_castle_sprite: Texture2D
 
 func _ready() -> void:
     clip_contents = true
+    var rotated_castle_image := CASTLE_SPRITE.get_image()
+    rotated_castle_image.rotate_90(ClockDirection.CLOCKWISE)
+    _rotated_castle_sprite = ImageTexture.create_from_image(rotated_castle_image)
     resized.connect(queue_redraw)
     visibility_changed.connect(_cancel_pointers)
 
@@ -493,7 +497,8 @@ func _known_castle_cells() -> Dictionary:
 func _draw_castle(gate: Vector2i, cells: Array, origin: Vector2, cell_size: float) -> void:
     for part: Dictionary in _castle_art_plan(gate, cells):
         var target := Rect2(origin + Vector2(part.tile) * cell_size, Vector2.ONE * cell_size)
-        draw_texture_rect_region(CASTLE_SPRITE, target, part.source, part.tint)
+        var sprite: Texture2D = _rotated_castle_sprite if part.rotated else CASTLE_SPRITE
+        draw_texture_rect_region(sprite, target, part.source, part.tint)
 
 func _castle_art_plan(gate: Vector2i, known_cells: Array) -> Array:
     var cells := known_cells.duplicate()
@@ -505,10 +510,12 @@ func _castle_art_plan(gate: Vector2i, known_cells: Array) -> Array:
         first = first.min(tile)
         last = last.max(tile)
     var span := Vector2(last - first + Vector2i.ONE)
-    var source_size := CASTLE_SPRITE.get_size() / span
     # Every castle has six footprint cells. The display choice depends only on
     # the number of observed cells, never on the geometry of hidden cells.
     var all_known := cells.size() == 6
+    var rotated := all_known and span.y > span.x
+    var atlas_size: Vector2 = Vector2(CASTLE_SPRITE.get_size().y, CASTLE_SPRITE.get_size().x) if rotated else CASTLE_SPRITE.get_size()
+    var source_size := atlas_size / span
     var parts := []
     for tile: Vector2i in cells:
         var visibility: int = state.tile_visibility(state.player, tile)
@@ -521,7 +528,7 @@ func _castle_art_plan(gate: Vector2i, known_cells: Array) -> Array:
         if not all_known:
             var fragment_size := CASTLE_SPRITE.get_size() / Vector2(3.0, 2.0)
             source = Rect2((CASTLE_SPRITE.get_size() - fragment_size) / 2.0, fragment_size)
-        parts.append({"tile": tile, "source": source, "tint": tint})
+        parts.append({"tile": tile, "source": source, "tint": tint, "rotated": rotated})
     return parts
 
 func _draw_notice(center: Vector2, cell_size: float) -> void:
