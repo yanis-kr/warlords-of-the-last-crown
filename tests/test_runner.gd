@@ -6114,11 +6114,12 @@ func _test_carousel_swipe_isolation() -> void:
     await process_frame
     var drag := InputEventScreenDrag.new()
     drag.index = 0
-    drag.position = (touch_position - Vector2(120, 0)) * input_scale
-    drag.relative = Vector2(-120, 0) * input_scale
-    drag.screen_relative = drag.relative
-    Input.parse_input_event(drag)
-    await process_frame
+    for step: int in range(1, 6):
+        drag.position = (touch_position - Vector2(24 * step, 0)) * input_scale
+        drag.relative = Vector2(-24, 0) * input_scale
+        drag.screen_relative = drag.relative
+        Input.parse_input_event(drag)
+        await process_frame
     var release := InputEventScreenTouch.new()
     release.index = 0
     release.position = drag.position
@@ -6126,7 +6127,9 @@ func _test_carousel_swipe_isolation() -> void:
     Input.parse_input_event(release)
     await process_frame
     print("Carousel swipe diagnostic: content=", content_width, " viewport=", instance.carousel_scroll.size.x,
-        " child=", instance.carousel_items.size.x, " offset=", instance.carousel_scroll.scroll_horizontal)
+        " child=", instance.carousel_items.size.x, " offset=", instance.carousel_scroll.scroll_horizontal,
+        " rect=", rect, " root=", root.size, " visible=", root.get_visible_rect().size,
+        " touch=", touch_position, " input=", touch_position * input_scale)
     check(overflows and instance.carousel_scroll.scroll_horizontal > 0,
         "a horizontal swipe scrolls the overflowing hero carousel at compact phone size")
     check(game.snapshot() == snapshot_before and instance.board.selected
