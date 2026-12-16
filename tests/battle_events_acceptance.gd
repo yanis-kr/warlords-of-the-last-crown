@@ -2,6 +2,7 @@ extends RefCounted
 
 const Game = preload("res://scripts/core/game_state.gd")
 const Battle = Game.Battle
+const BattleReport = preload("res://scripts/ui/battle_report.gd")
 
 static func run(check: Callable) -> void:
     var attacker := Game.Scenario.create_warlord_army(1, Vector2i.ZERO, {"spearmen": 8, "archers": 8})
@@ -61,6 +62,36 @@ static func run(check: Callable) -> void:
         "the finalized report records XP awarded to the actual surviving hero")
     check.call(game.disband_troops(1, "archers", 1) and game.end_turn(1) and report == before,
         "retained reports remain unchanged after later campaign mutations")
+
+    var progression_fixture := {
+        "attacker": {"heroes": [{"id": 1, "name": "Alda"}, {"id": 2, "name": "Beren"}]},
+        "defender": {"heroes": []},
+        "reward_experience_by_hero": {1: 101, 2: 100},
+        "capture_experience_by_hero": {1: 100, 2: 100},
+        "artifact_recovery": {"hero_id": 2, "items": [Game.Artifacts.SWORD],
+            "experience_by_relic": {Game.Artifacts.SWORD: 50}},
+        "artifact_drop": {"items": [Game.Artifacts.IRON_HELM]},
+    }
+    var xp_lines := BattleReport._xp_recipient_lines(progression_fixture, "reward_experience_by_hero")
+    var capture_lines := BattleReport._xp_recipient_lines(progression_fixture, "capture_experience_by_hero")
+    var artifact_lines := BattleReport._artifact_report_lines(progression_fixture)
+    check.call(xp_lines == PackedStringArray(["Alda · +101 XP", "Beren · +100 XP"])
+        and capture_lines.size() == 2 and capture_lines[0].contains("+100 XP")
+        and artifact_lines[0].contains("Beren") and artifact_lines[0].contains("Sword")
+        and artifact_lines[1].contains("Sword") and artifact_lines[1].contains("+50 XP")
+        and artifact_lines[artifact_lines.size() - 1].contains("Artifacts dropped")
+        and artifact_lines[artifact_lines.size() - 1].contains("Iron Helm"),
+        "battle presentation formats hero XP, capture XP, artifact recovery and drops from event receipts")
+    check.call(BattleReport._xp_recipient_lines({}, "reward_experience_by_hero").is_empty()
+        and BattleReport._artifact_report_lines({}).is_empty(),
+        "legacy battle reports safely omit unavailable progression and artifact details")
+    var report_view = BattleReport.new()
+    report_view._ready()
+    var compact_layout: bool = report_view.battle_scroll.custom_minimum_size.x == 0.0 \
+        and report_view.columns.size() == 2 and report_view.columns.all(
+            func(column: Label) -> bool: return column.size_flags_horizontal == Control.SIZE_EXPAND_FILL)
+    report_view.free()
+    check.call(compact_layout, "battle report columns flex to narrow mobile viewports without a fixed wide minimum")
 
     game = Game.new(1, 42)
     var capital: Dictionary = game.factions[2].capital
