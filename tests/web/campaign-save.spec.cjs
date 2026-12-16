@@ -433,11 +433,14 @@ test('capital visitor can be selected after requesting a Tavern hire in phone la
     await expect.poll(() => page.locator('iframe[title=Game]').boundingBox()).toMatchObject({
       width: profile.width, height: profile.height,
     });
-    const beforeSide = await page.screenshot({ path: testInfo.outputPath(`city-${profile.name}-${browserName}.png`) });
+    await page.screenshot({ path: testInfo.outputPath(`city-${profile.name}-${browserName}.png`) });
     if (profile.name === 'phone-portrait') {
+      const roster = { x: 10, y: 300, width: 370, height: 55 };
+      const beforeSide = await page.screenshot({ clip: roster, scale: 'css' });
       await page.touchscreen.tap(280, 234);
-      const afterSide = await page.screenshot({ path: testInfo.outputPath(`city-portrait-garrison-${browserName}.png`) });
+      const afterSide = await page.screenshot({ clip: roster, scale: 'css' });
       expect(afterSide.equals(beforeSide)).toBe(false);
+      await page.screenshot({ path: testInfo.outputPath(`city-portrait-garrison-${browserName}.png`) });
     }
   }
   await page.setViewportSize({ width: 844, height: 390 });

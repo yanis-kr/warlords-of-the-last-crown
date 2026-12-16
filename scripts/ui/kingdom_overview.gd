@@ -327,11 +327,11 @@ func _opportunity_lines(settlement: Dictionary) -> PackedStringArray:
         return result
     var categories := _actionable_categories(opportunity)
     if not categories.is_empty():
-        result.append(tr("Action available · %s") % ", ".join(categories))
+        result.append(tr("[!] Action available · %s") % ", ".join(categories))
     if opportunity.empty_garrison:
-        result.append(tr("Advisory · Empty garrison"))
+        result.append(tr("[i] Advisory · Empty garrison"))
     if opportunity.visitor != 0:
-        result.append(tr("Advisory · Visiting army"))
+        result.append(tr("[i] Advisory · Visiting army"))
     return result
 
 func _actionable_categories(opportunity: Dictionary) -> PackedStringArray:

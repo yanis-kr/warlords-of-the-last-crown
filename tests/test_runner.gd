@@ -5485,9 +5485,9 @@ func _test_kingdom_overview() -> void:
     var before_dismissal: PackedStringArray = overview._opportunity_lines(opportunity_city)
     opportunity_game.actions.dismiss_city(opportunity_game, 1, opportunity_city)
     var after_dismissal: PackedStringArray = overview._opportunity_lines(opportunity_city)
-    check(" ".join(before_dismissal).contains("Action available")
+    check(" ".join(before_dismissal).contains("[!] Action available")
         and not " ".join(after_dismissal).contains("Action available")
-        and " ".join(after_dismissal).contains("Advisory · Empty garrison"),
+        and " ".join(after_dismissal).contains("[i] Advisory · Empty garrison"),
         "Settlement overview distinguishes authoritative actionable and advisory opportunities after dismissal")
     var skip_game := GameState.new()
     overview.open(skip_game)
