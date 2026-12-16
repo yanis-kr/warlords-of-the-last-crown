@@ -5920,7 +5920,11 @@ func _test_map_camera() -> void:
 func _test_command_panel_layout() -> void:
     var previous_size := root.size
     # Include the usable canvas sizes after asymmetric phone safe-area insets.
-    for viewport_size: Vector2i in [Vector2i(844, 390), Vector2i(390, 844), Vector2i(761, 365), Vector2i(390, 763), Vector2i(412, 915), Vector2i(834, 1194)]:
+    for viewport_size: Vector2i in [
+        Vector2i(320, 568), Vector2i(390, 844), Vector2i(844, 390),
+        Vector2i(768, 1024), Vector2i(1280, 720),
+        Vector2i(761, 365), Vector2i(390, 763), Vector2i(412, 915), Vector2i(834, 1194),
+    ]:
         root.size = viewport_size
         var instance = _new_main_scene()
         _mount_campaign_fixture(instance)
@@ -5961,6 +5965,28 @@ func _test_command_panel_layout() -> void:
         var rendered_width: float = dial_button.size.x * float(viewport_size.x) / visible_rect.size.x
         check(rendered_height >= 43.5 and rendered_width >= 43.5,
             "selected direction control reaches approximately 44 rendered px (%.1f x %.1f) at %s" % [rendered_width, rendered_height, viewport_size])
+        var dial_buttons_fit := instance.dial.visible and instance.map_shell.is_ancestor_of(instance.dial) \
+            and not instance.command_frame.is_ancestor_of(instance.dial)
+        var unique_targets := true
+        var direction_controls: Array[Button] = []
+        for direction: Vector2i in instance.DIRECTIONS:
+            var direction_button: Button = instance.direction_buttons[direction]
+            direction_controls.append(direction_button)
+            var button_connections: Array[Dictionary] = direction_button.pressed.get_connections()
+            var bound_direction: Array = []
+            if button_connections.size() == 1:
+                bound_direction = button_connections.front().callable.get_bound_arguments()
+            var rendered_size: Vector2 = direction_button.size * Vector2(viewport_size) / visible_rect.size
+            dial_buttons_fit = dial_buttons_fit and direction_button.visible \
+                and visible_rect.encloses(direction_button.get_global_rect()) \
+                and rendered_size.x >= 43.5 and rendered_size.y >= 43.5 \
+                and bound_direction == [direction]
+        for first_index: int in direction_controls.size():
+            for second_index: int in range(first_index + 1, direction_controls.size()):
+                unique_targets = unique_targets and not direction_controls[first_index].get_global_rect().intersects(
+                    direction_controls[second_index].get_global_rect())
+        check(dial_buttons_fit and unique_targets,
+            "all eight permanent direction targets remain visible, separate, and touch-sized at %s" % viewport_size)
         check(target_sizes_fit, "all visible selected-army command buttons reach approximately 44 rendered px at %s" % viewport_size)
         var panel_on_screen := visible_rect.encloses(panel.get_global_rect())
         if not labels_fit or not panel_on_screen:
