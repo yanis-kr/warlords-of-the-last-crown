@@ -133,6 +133,7 @@ func _run_tests() -> void:
     await _test_formation_scene()
     await _test_adjacent_army_transfer_scene()
     await _test_settlement_slot_transfer_scene()
+    await _test_settlement_management_engine_scene()
     await _test_settlement_reserve_slots_scene()
     await _test_field_battle_scene()
     await _test_capital_capture_scene()
@@ -3187,6 +3188,47 @@ func _test_settlement_slot_transfer_scene() -> void:
     check(game.army_origins(army).spearmen == {"Human": 4, "Orc": 5}
         and game.garrison_origins(game.factions[1].capital).spearmen == {"Human": 1, "Orc": 8},
         "slot transfer preserves engine-apportioned mixed origin counts")
+    instance.free()
+
+func _test_settlement_management_engine_scene() -> void:
+    var Panel = preload("res://scripts/ui/settlement_management.gd")
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game = instance.state
+    var city: Dictionary = game.factions[1].capital
+    var army: Dictionary = game.selected_army(1)
+    var panel = Panel.new()
+    instance.add_child(panel)
+    await process_frame
+    var before_army: int = army.troops.spearmen
+    var before_city: int = city.garrison.spearmen
+    panel.open(game, city.tile)
+    panel.quantity.value = 2
+    panel._preview_transfer("spearmen", true)
+    check(not panel.confirm.disabled and army.troops.spearmen == before_army and city.garrison.spearmen == before_city,
+        "settlement transfer preview does not mutate the visitor or garrison")
+    panel._confirm_transfer()
+    check(army.troops.spearmen == before_army + 2 and city.garrison.spearmen == before_city - 2,
+        "settlement management commits the explicit authoritative garrison transfer")
+    panel._preview_transfer("spearmen", true)
+    city.garrison.spearmen -= 1
+    panel._confirm_transfer()
+    check(panel.message.text.contains("state_changed") and army.troops.spearmen == before_army + 2,
+        "settlement management reports a stale transfer without moving troops")
+    panel.tabs.current_tab = 1
+    check(panel.tab_details.text.contains("available") and panel.open_action.visible,
+        "settlement recruitment tab shows the engine's reserve state")
+    panel.tabs.current_tab = 2
+    check(panel.tab_details.text.contains("Income") and panel.open_action.visible,
+        "settlement construction tab shows the engine's development state")
+    panel.tabs.current_tab = 3
+    check(not panel.tab_details.text.is_empty(), "settlement tavern tab shows its current offers or empty state")
+    army.tile = Vector2i(-1, -1)
+    panel.tabs.current_tab = 0
+    panel._refresh()
+    check(panel.slots.garrison_slots.get_child_count() > 0 and not panel.slots.transfer_available,
+        "settlement management keeps a remote garrison visible without enabling transfers")
     instance.free()
 
 func _test_settlement_reserve_slots_scene() -> void:
