@@ -1,0 +1,117 @@
+# TAD v0.9 presentation and browser acceptance readiness
+
+**Planning handoff for the TAD v0.9 design lead.** Prepared against `main` at `e8e08f96d1194c3d7d4fdae17eb7cda2fed73a45` on 2026-12-16. This supplements [design PR #355](https://github.com/yanis-kr/warlords-of-the-last-crown/pull/355) and [engine readiness issue #356](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/356). It documents current evidence and recommendations; it does not approve or implement v0.9 presentation changes, change issue ownership, close issues, or alter game rules.
+
+## Readiness summary
+
+- **Integrated and deployed:** v0.8 roster/navigation presentation from #334 (PR #338) and meeting/exchange/merge/split presentation from #335 (PR #339), along with the engine contracts in PRs #337, #341, #342 and #344. Main and the deployed Pages manifest both identify SHA `e8e08f9…`.
+- **Reusable, not deployed:** settlement management and Recruit All in draft PR #340. Its current head is `9d2f011`; its `validate` check passes and deployment is skipped because it remains a draft. The UI now uses merged #333 previews/commands and contains map/Kingdom entry, garrison transfers, construction/Tavern tabs and Recruit All, but this work is not part of main or the deployed build. Keep its worktree and authorship intact.
+- **Footprints:** the engine assigns six cells to every capital and hamlet on all supported map sizes. Headless evidence in #297/#356 covers layouts, gates, wall collision and compatible legacy saves. The reported one-tile appearance can be explained by fog-safe partial drawing or the intentional one-cell village icon used for hamlets. A separate reproducible visual defect exists for rotated castles: six square target regions squeeze the 3:2 castle sprite into the 2:3 footprint.
+- **Browser baseline:** exact deployed build was verified. The latest main workflow at this SHA completed Godot import/tests, web export, browser upgrade/profile tests and Pages deployment. Existing five-project profile smoke is useful for start-up and layout; it does not establish full gameplay acceptance on all five profiles.
+- **Design dependency:** keep #237 as the one Playwright infrastructure and acceptance matrix. Expand its gameplay coverage by reusing the current specs and PR #340 tests; do not add another runner or represent emulation as physical-device testing.
+
+## 1. Existing presentation integration
+
+| Status | Functionality and evidence |
+|---|---|
+| Merged and deployed | #334 roster, stable hero/army navigation and movement rings via PR #338. #335 meeting, troop/artifact exchange, merge and split via PR #339. Their acceptance included engine-backed commands and responsive layout. |
+| Engine merged; presentation in draft | #333 settlement previews/atomic Recruit All and opportunity contracts via PR #344. These replace the old fixture-only/local calculation boundary described in early #340 updates. |
+| Open and reusable | PR #340 / #336: `settlement_management.gd`, `settlement_management_preview.gd`, `recruit_all_preview.gd`, existing recruitment and troop-slot widgets, plus their Godot/browser acceptance. Remote garrisons are visible; remote transfers remain unavailable; recruitment uses explicit destination identity. The current PR head `9d2f011` has a passing `validate` check; detailed device-flow screenshots/results are from earlier PR heads. |
+| Still a completion dependency | Verify applicable browser flows against the current #340 head and exact deployed acceptance after integration. The current main runtime does not include its settlement integration. Do not use older “blocked on #333” notes as current status. |
+
+**Behaviors to carry forward:** settlement opportunity indicators and selected-city Skip are driven by #333 dismissal state; Recruit All previews are authoritative and commits use explicit garrison/visitor destination; settlement tabs retain city context; remote garrisons permit only legal remote garrison actions; visitor armies and transfers must remain distinct. PR #340 reports browser coverage for recruitment, Skip opportunity changes, visiting/remote cities and gate targeting, including portrait WebKit and landscape Chromium/WebKit emulation. Its recorded gate case covers one friendly castle orientation; that is not all-gates/all-map-size acceptance.
+
+**Obsolete boundaries after approval:** fixture-local recruitment capacity/cost math in early PR #340 commits; screen-as-navigation concepts superseded by the v0.9 map-first carousel; separate per-stack movement; any engine footprint change inferred only from appearance. Keep the existing authoritative #331–#333 APIs and replace only a specifically reproduced missing contract, as #356 recommends.
+
+## 2. Settlement footprint investigation
+
+### Authoritative engine behavior
+
+- `Footprints.build` assigns each settlement six cells around its gate. The set includes capitals and hamlets. Normal plots are 3×2; tutorial placement includes a 2×3 neutral hamlet. Supported dimensions are Extra Small/Tutorial 24×24, Small/Seeded Small 40×40, Standard 64×64 and Large 96×96.
+- `tests/footprint_acceptance.gd` iterates every supported scenario, fixed-seed variants for generated maps, checks `settlements().size() * 6`, valid positions, reachable gates/locations, and nearby hamlet/rival constraints. It also covers wall movement, flight restrictions and legacy saves. Agent 2 reported the focused headless checks passing on this exact main SHA in the #297 handoff comment and expanded engine contract notes in #356.
+- `GameState.is_wall` treats mapped non-gate cells as walls; settlement resolution is keyed by the gate. Ground pathing/commands reject wall endpoints. Clicking a wall is only adapted to the gate in the applicable selected-map path and only when both hit cell and gate have been explored (current `main.gd` tap adapter). This is knowledge-gated presentation behavior, not evidence of a missing engine footprint.
+
+Source references pinned to the inspected SHA: [`Footprints.build`](https://github.com/yanis-kr/warlords-of-the-last-crown/blob/e8e08f96d1194c3d7d4fdae17eb7cda2fed73a45/scripts/core/footprints.gd#L46), [footprint fixtures](https://github.com/yanis-kr/warlords-of-the-last-crown/blob/e8e08f96d1194c3d7d4fdae17eb7cda2fed73a45/tests/footprint_acceptance.gd#L13), [`GameState.is_wall`](https://github.com/yanis-kr/warlords-of-the-last-crown/blob/e8e08f96d1194c3d7d4fdae17eb7cda2fed73a45/scripts/core/game_state.gd#L609), [tile hit test](https://github.com/yanis-kr/warlords-of-the-last-crown/blob/e8e08f96d1194c3d7d4fdae17eb7cda2fed73a45/scripts/ui/terrain_board.gd#L187), [tap adapter](https://github.com/yanis-kr/warlords-of-the-last-crown/blob/e8e08f96d1194c3d7d4fdae17eb7cda2fed73a45/scripts/ui/main.gd#L1935), [settlement drawing](https://github.com/yanis-kr/warlords-of-the-last-crown/blob/e8e08f96d1194c3d7d4fdae17eb7cda2fed73a45/scripts/ui/terrain_board.gd#L450), [fog filtering](https://github.com/yanis-kr/warlords-of-the-last-crown/blob/e8e08f96d1194c3d7d4fdae17eb7cda2fed73a45/scripts/ui/terrain_board.gd#L482), and [castle source-to-tile mapping](https://github.com/yanis-kr/warlords-of-the-last-crown/blob/e8e08f96d1194c3d7d4fdae17eb7cda2fed73a45/scripts/ui/terrain_board.gd#L498).
+
+### Rendering, fog, scale and hit-testing
+
+- Castle pieces are drawn one square target per known footprint cell. Unexplored cells are omitted; explored cells are tinted. When fewer than six cells are known, the same neutral fragment is repeated, so the renderer does not reveal hidden shape/ownership. A one-fragment view is therefore consistent with fog and must not be called an engine defect.
+- Neutral hamlets take a different drawing path: only the village sprite and outline are drawn in a 0.76-cell square at the gate. This intentionally compact marker does not visualize the other five engine footprint cells. It is the clearest source-level explanation for a neutral settlement that appears to occupy one tile; whether v0.9 should visualize those cells is a presentation decision.
+- **Reproducible graphical defect:** `castle-v2.png` is 384×256 (3:2). The fully-known horizontal 3×2 plan divides it into 128×128 source cells, which preserve square tile aspect. The rotated 2×3 plan divides it into 192×85.33 source cells but draws every piece into a square target. That compresses each source region horizontally and distorts the castle. Fix/rotate the artwork mapping in the presentation layer after review; do not alter the six-cell engine footprint or gate rules.
+- Camera overview uses the smaller of viewport width/map width and viewport height/map height; focus and pinch/wheel zoom scale the same square cell. All pieces use those cell bounds, so camera scaling changes visibility/size but not engine coordinates. At overview, large maps naturally make six-cell plots small in screen pixels.
+- Pointer hit testing floors the local map coordinate by the current cell size and resolves a tile. Gate targeting then follows the knowledge and selection rules above. Existing deterministic gate tests cover the route response, including a remembered wall with an unknown gate. Browser evidence in #340 verifies a friendly gate from a wall tap for one orientation only.
+
+### Captured visual evidence and limits
+
+The following is a screenshot of the deployed `e8e08f9…` build at 1280×720 CSS pixels after starting a Large Campaign and skipping its introduction. It shows a capital on the opening map. The campaign seed is not exposed in the setup screen and was not recorded, so use it as a visual observation, not as a deterministic fixture. It does not show a neutral hamlet or all six cells independently; source and headless evidence above cover those cases.
+
+![Large Campaign opening map, deployed e8e08f9, desktop viewport](evidence/tad-v09-readiness/large-campaign-capital-desktop-e8e08f9.png)
+
+**Reproducible follow-up for #297:** on a pinned main SHA and deterministic map seed, capture a fully explored capital and neutral hamlet at overview and focused zoom; repeat for horizontal and rotated plots, portrait and landscape viewports, and both visible and partially explored fog. Record tile-cell bounds and gate. Tap every visible footprint cell; verify wall hits resolve only to a known gate, an unexplored gate stays private, ground movement cannot end on walls, and a gate route/attack uses the authoritative gate. This distinguishes the current compact hamlet art and fog partials from a genuine fully-known castle rendering/anchor regression.
+
+## 3. Browser acceptance readiness
+
+**Exact build verification:** Playwright MCP opened the deployed Pages URL. `version.json` returned `e8e08f96d1194c3d7d4fdae17eb7cda2fed73a45`; its SHA-scoped `index.wasm` and `index.pck` returned HTTP 200. The live opening screenshot carries the same SHA prefix. The page console recorded one missing root `favicon.ico` (404); no Godot runtime error was observed. Treat this as a site shell cleanup item, not a game failure.
+
+The successful [main Actions run](https://github.com/yanis-kr/warlords-of-the-last-crown/actions/runs/49722953154) validated that SHA, exported web, ran browser upgrade tests and profile smoke, then deployed the same Pages artifact. Existing `playwright.profiles.config.cjs` runs one worker across iPhone 13 portrait/landscape WebKit, iPad Pro 11 WebKit, Pixel 7 Chromium and desktop Chromium. The two smoke tests yield 7 passes and 3 expected safe-inset skips (safe inset test is phone-only). They verify exact SHA, successful pack load, startup drawing, viewport bounds and phone safe insets; they are not full game-flow coverage on each profile.
+
+This investigation did not rerun Godot locally: no Godot executable or local web export is present in the readiness checkout. The footprint result is supported by the exact-SHA Agent 2 headless run recorded in #297/#356 and the successful exact-SHA Actions workflow, while the live browser check and screenshot used the deployed build.
+
+| Flow | Result at this checkpoint | Evidence boundary |
+|---|---|---|
+| Deployed startup and opening map | **PASS** | Playwright MCP verified the exact manifest and loaded build assets; Large Campaign opened and was screenshotted at `e8e08f9…`. This is a visual runtime check, not a full campaign acceptance. |
+| Five-profile smoke | **PASS, 7/3 expected skips** | Exact-SHA local export in main CI; startup/layout only. |
+| Save/reload, turn warning and private handoff | **PASS in local-export browser CI** | Existing Chromium/WebKit campaign-save scenarios at the exact main commit; not rerun against Pages in this investigation. |
+| Multi-hero meeting/exchange/merge/split | **NOT VERIFIED in browser** | Engine-backed and presentation acceptance exists in merged PR #339; current suite provides no equivalent cross-profile browser flow. |
+| Settlement, Recruit All, visitor and transfer | **Recorded PASS in PR #340 local emulations at cited historical heads; latest head CI passes; NOT VERIFIED on deployed SHA** | PR #340 records phone portrait/landscape, iPad and desktop scenarios. Main does not include PR #340, so this is not production acceptance. |
+| Battle resolution/report and artifact discovery | **NOT VERIFIED in browser** | Headless/scene tests exist; browser suite reaches the first battle prompt but does not complete and acknowledge a battle or discovery flow. |
+
+The existing `playwright.config.cjs` suite runs desktop Chromium and WebKit projects and includes touch-sized landscape flows for tutorial battle prompt, save/reload and private handoff, Standard/Large setup, end-turn warning, capital selection/Tavern, action queue, recruitment, and army troop-slot transfer. Headless Godot coverage is broader for multi-hero, merge/split, battle, artifacts, and engine state. PR #340 adds settlement-specific local browser scenarios and screenshot records, but those are still PR evidence, not deployed acceptance.
+
+| Flow | Current evidence | TAD v0.9 gap |
+|---|---|---|
+| Multi-hero, exchange, merge/split | Merged PR #339 Godot and existing integration checks; #340 browser is mainly settlement-oriented. | Add repeatable Playwright selection/detail and legal/illegal multi-hero operations, return focus and inventory conservation. |
+| Settlement, Recruit All, visitors, Skip, transfers | PR #340 local browser runs and headless tests; latest PR CI passes. | Run on exact deployed merge SHA. Extend transfer to explicit quantity/cancel/invalid/max and both visitors, both orientations, portrait/landscape. Add semantic state assertions alongside visual checks. |
+| Battle and battle report | Existing browser reaches first battle prompt; headless tests cover immutable outcomes/report interface. | Resolve battle through acknowledgment on WebKit/Chromium; verify report data, return focus, and no duplicate command on double tap. Mandatory acknowledgment is new coverage. |
+| Turn transition and new day | Browser save/handoff and end-turn warning; existing profile startup. | Assert production/restock receipts, current day/gold, report persistence/privacy, input lock until acknowledgment, and that production reserves are not added to garrison. |
+| Artifact discovery | Existing artifact panel and headless engine tests. | Browser discovery pause, Take/Leave, eligible recipient, View Hero, order stop/revalidation and repeat-tile trap behavior. |
+| Map/footprint/fog | Engine footprint fixtures; one gate browser flow in #340. | Deterministic screenshot/hit test of capital and neutral plots, all map sizes/orientations, partial fog and wall taps. |
+
+Keep #237 as the cross-profile harness and coverage matrix. Run interaction suites on profiles where the UI supports the flow, and retain the five-profile exact-SHA smoke. Do not treat a smoke pass, image-only transition check, local export, or emulated profile as deployed semantic acceptance or physical-device testing.
+
+## 4. Reusable presentation components and mergeable slices
+
+| Need | Reuse now | Bounded next slice |
+|---|---|---|
+| Garrison and visiting army rows | `settlement_troop_slots.gd`, `troop_panel.gd`, and #340 settlement management. Render garrison, visitor and reserves as distinct inventories; do not duplicate shared army troops per hero. | Finish/merge #340 after latest-head review and deployed acceptance. Keep the row implementation in settlement management files. |
+| Visiting hero tabs | `troop_panel.hero_tabs` and existing hero detail/artifact controls. | Reuse tabs in the visitor row context; switching personal detail must not create a second troop inventory. |
+| Troop quantity selection | Existing source/destination tap and drag affordance plus #331/#332 previews. #356 notes the engine lacks a legal maximum-stack query. | Presentation dialog can be authored independently in the settlement transfer slice, but must wait for a reviewed max contract or derive it only from a complete authoritative preview; show max, quantity, before/after and cancel. |
+| Settlement recruitment | Existing `recruitment_panel.gd`, `settlement_management.gd`, `recruit_all_preview.gd`, and merged #333 contract. | Complete #340 integration and regression. No new local affordability/capacity rules. |
+| Mandatory battle acknowledgment | Existing `battle_report.gd`, playback modes and immutable battle results. | Extend the same report's final state with one explicit acknowledgment and verified focus return; do not build a second battle system. |
+| New-day report | No equivalent dedicated, immutable receipt panel identified in current presentation. Existing handoff and settlement event surfaces are reusable framing. | Bounded report component once engine supplies required day-transition data (see #356); block gameplay input until acknowledgment. |
+| Artifact discovery | Existing `artifact_panel.gd`, artifact recipient picker, preview/commit and movement stop. | Extend this component to discovery Take/Leave and View Hero using existing commands; add order-stop and eligibility fixtures. |
+
+Suggested implementation order that stays out of Agent 1's adventure-interface files: (1) finish settlement row/recruitment integration in #340/#336; (2) add the settlement quantity dialog in the #293 file boundary after the max-contract decision; (3) correct and regression-test rotated castle artwork under #297 without engine changes; (4) extend `battle_report.gd` for acknowledgment under #296; (5) add the new-day report as a separate component after #356 receipt data is approved; (6) extend `artifact_panel.gd` for discovery. Treat hero tabs as reuse, not a parallel widget. Keep map carousel, overlay and shared navigation decisions with the approved design owner.
+
+## 5. Backlog reconciliation recommendation
+
+| Issue | Recommendation for v0.9 migration |
+|---|---|
+| #293 troop slots/transfers | **Retain and extend.** Keep origin/fatigue conservation and the existing slot row. Specify quantity default/max, before/after, cancel, invalid reasons and accessible tap path. Resolve the missing legal maximum with #356 before presenting a numeric max. |
+| #294 construction/Tavern | **Retain and integrate.** Reuse current building, Tavern and recruitment panels inside settlement management. Add responsive/regression coverage; do not create a second recruitment implementation. |
+| #296 battle playback/results | **Retain and extend.** Preserve four playback speeds and immutable results; add mandatory acknowledgment, private durable report content, per-hero XP/progression and focus return as approved. Coordinate the minimal engine receipt gaps in #356. |
+| #297 settlement art/footprints | **Retain and narrow to evidence.** Keep art provenance. Separate the six-cell authoritative engine contract from compact hamlet marker, fog-hidden fragments, and the rotated castle stretch defect. Add deterministic visual/hit evidence before changing art or hit adaptation. |
+| #298 campaign/profile acceptance | **Retain and extend.** Reuse the deterministic practice scenario and profile matrix; add v0.9 day report, battle acknowledgment, settlement visitor/quantity and artifact-discovery sequences. Do not duplicate #237 infrastructure. |
+| #336 unified settlement management | **Retain and transition into the v0.9 settlement slice.** Preserve PR #340 components and tests; refresh stale dependency/status text because #333 is merged. Keep it open until reviewed, merged and exact deployed acceptance passes. |
+| #237 browser acceptance | **Retain as harness owner.** Keep one local-export and deployed Pages Playwright system. Add a coverage matrix that separates five-profile smoke, desktop engine/interaction suites, and exact-SHA release checks. |
+
+This reconciliation is consistent with the broader proposed disposition in #355 and engine contract findings in #356. Do not close old issues solely because the interface changes; migrate unique acceptance criteria and ownership only after v0.9 approval and a recorded handoff.
+
+## Evidence links
+
+- [TAD v0.9 design PR #355](https://github.com/yanis-kr/warlords-of-the-last-crown/pull/355)
+- [Engine readiness issue #356](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/356)
+- [Settlement footprint issue #297 and Agent 2 handoff](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/297)
+- [PR #340 integration, latest head and validation](https://github.com/yanis-kr/warlords-of-the-last-crown/pull/340)
+- [Deployed main workflow at e8e08f9](https://github.com/yanis-kr/warlords-of-the-last-crown/actions/runs/49722953154)
+- [Deployed application](https://yanis-kr.github.io/warlords-of-the-last-crown/)
