@@ -6140,7 +6140,7 @@ func _test_carousel_swipe_isolation() -> void:
         and instance.carousel_selected_hero_id == selected_hero_before
         and instance.board.preview == preview_before
         and instance.board._origin(instance.board._cell_size()).is_equal_approx(origin_before),
-        "carousel scrolling does not select an entity, change route preview, pan the map, or mutate campaign state")
+        "a carousel-area gesture does not select an entity, change route preview, pan the map, or mutate campaign state")
     instance.free()
     root.size = previous_size
 
