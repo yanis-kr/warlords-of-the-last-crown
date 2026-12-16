@@ -143,6 +143,7 @@ func _refresh() -> void:
     var city: Dictionary = state.settlement_at(gate)
     if city.is_empty() or city.get("owner", 0) != state.player:
         shell.heading.text = tr("Settlement unavailable")
+        shell.heading.tooltip_text = ""
         summary.text = tr("This settlement is no longer available.")
         slots.hide()
         quantity.hide()
@@ -172,8 +173,8 @@ func _update_summary() -> void:
         return
     var current_visitor: int = state.visiting_army_id(gate)
     var visitor: Dictionary = state.factions[state.player].armies.get(current_visitor, {})
-    summary.text = tr("Garrison · %d / %d leadership  |  Visiting army · %s") % [
-        Movement.leadership_used(city.get("garrison", {})), city.garrison_capacity,
+    summary.text = tr("%s\nGarrison · %d / %d leadership  |  Visiting army · %s") % [
+        state.settlement_name(city), Movement.leadership_used(city.get("garrison", {})), city.garrison_capacity,
         tr("none") if visitor.is_empty() else str(Movement.leadership_used(visitor.get("troops", {}))) + " / " + str(state.leadership(visitor)),
     ]
 
