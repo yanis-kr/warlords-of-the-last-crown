@@ -92,26 +92,30 @@ async function confirmEndTurnWarning(page, touch = false) {
   else await page.mouse.click(423, 292);
 }
 
-async function requestEndTurn(page, touch = false) {
+async function requestEndTurn(page, touch = false, testInfo = null) {
   const { width } = page.viewportSize();
   const activate = (x, y) => touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
-  // The pre-v0.9 control lives in the lower-right action drawer. The v0.9
-  // status bar moves End Turn to the top edge. Try the legacy visible control
-  // first so this spec remains compatible with both main and the Epic A branch.
-  await activate(729, 175);
-  const warning = { x: 300, y: 55, width: Math.max(200, width - 340), height: 150 };
-  try {
-    await expect.poll(() => screenText(page, warning), { timeout: 1200 }).toBeGreaterThan(100);
-  } catch {
-    await activate(width - 52, 76);
-    await expect.poll(() => screenText(page, warning), { timeout: 5000 }).toBeGreaterThan(100);
+  const legacyStatus = await screenText(page, { x: 620, y: 52, width: 212, height: 33 });
+  const v09Status = await screenText(page, { x: 8, y: 14, width: 180, height: 42 });
+  // Select the coordinate from the rendered profile. This avoids treating
+  // unrelated map text as a successful warning after a stale coordinate tap.
+  if (v09Status > legacyStatus) await activate(width - 48, 35);
+  else await activate(729, 175);
+  if (testInfo) {
+    const screenshot = testInfo.outputPath('end-turn-warning.png');
+    await page.screenshot({ path: screenshot });
+    await testInfo.attach('end-turn-warning', { path: screenshot, contentType: 'image/png' });
   }
 }
 
-async function endTurn(page, touch = false) {
-  const currentPlayer = { x: 620, y: 52, width: 212, height: 33 };
-  await expect.poll(() => screenText(page, currentPlayer)).toBeGreaterThan(200);
-  await requestEndTurn(page, touch);
+async function endTurn(page, touch = false, testInfo = null) {
+  // Keep the assertion compatible with the old right-aligned HUD and the v0.9
+  // left-aligned persistent status strip.
+  await expect.poll(async () => Math.max(
+    await screenText(page, { x: 620, y: 52, width: 212, height: 33 }),
+    await screenText(page, { x: 8, y: 14, width: 180, height: 42 }),
+  )).toBeGreaterThan(200);
+  await requestEndTurn(page, touch, testInfo);
   await confirmEndTurnWarning(page, touch);
 }
 
@@ -124,14 +128,14 @@ async function readHandoffHeading(page) {
   return heading;
 }
 
-test('browser-confirmed saves survive immediate reload and keep the handoff private', async ({ page, request }) => {
+test('browser-confirmed saves survive immediate reload and keep the handoff private', async ({ page, request }, testInfo) => {
   await prepareTarget(request);
   const frame = await openGame(page);
   const newCampaign = { x: 325, y: 139, width: 196, height: 22 };
   await expect.poll(() => screenText(page, newCampaign)).toBeGreaterThan(160);
   await page.mouse.click(423, 150);
   await passIntroduction(page);
-  await endTurn(page);
+  await endTurn(page, false, testInfo);
   const orcHandoff = await readHandoffHeading(page);
   await page.mouse.click(470, 222);
   await expect(frame.locator('html')).toHaveAttribute('data-campaign-save', 'confirmed');
