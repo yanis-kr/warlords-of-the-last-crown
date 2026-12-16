@@ -23,6 +23,7 @@ static func _verify_flying_detachment(check: Callable) -> void:
         game._next_hero_id = 4
         army.troops = troops.duplicate()
         army.troop_origins = GameState.TroopRoster.from_counts(troops, "Human")
+        army.movement_spent = Vector2i(1, 4)
         for direction: Vector2i in GameState.Movement.DIRECTIONS:
             game.terrain[army.tile + direction] = GameState.Movement.Terrain.WATER
         game._update_scouting(1)
@@ -31,10 +32,64 @@ static func _verify_flying_detachment(check: Callable) -> void:
         var ids: Array = game.factions[1].armies.keys()
         ids.erase(source_id)
         var new_army: Dictionary = game.factions[1].armies[ids[0]] if ids.size() == 1 else {}
+        var departing_before := {"heroes": new_army.get("heroes", []), "troops": new_army.get("troops", {}),
+            "movement_spent": Vector2i(1, 4)}
+        var cost := GameState.Movement.army_step_cost(game.terrain, army.tile, new_army.get("tile", army.tile),
+            departing_before, game._wall_access)
         check.call(detached and not new_army.is_empty() and GameState.Movement.can_fly(new_army.troops)
             and new_army.troop_origins.get("giant_eagles", {}).get("Human", 0) > 0
+            and GameState.TroopRoster.combine(game.army_origins(army), game.army_origins(new_army))
+                == GameState.TroopRoster.from_counts(troops, "Human")
+            and army.movement_spent == Vector2i(1, 4)
+            and new_army.movement_spent == GameState.Movement.spend(departing_before, cost)
             and game._selected_armies[1] == source_id,
-            "AI detaches with a legal flying allocation and conserves origin and selection")
+            "AI detaches with legal flight, conserved origins, retained fatigue and charged movement")
+    var capacity_game := GameState.new()
+    var source: Dictionary = capacity_game.selected_army(1)
+    source.tile = Vector2i(8, 8)
+    source.heroes[0].leadership = 1
+    var departing := GameState.Heroes.create(3, "Warlord", "Departing")
+    departing.leadership = 2
+    source.heroes.append(departing)
+    capacity_game._next_hero_id = 4
+    source.troops = {"archers": 1}
+    source.troop_origins = GameState.TroopRoster.from_counts(source.troops, "Human")
+    capacity_game._update_scouting(1)
+    check.call(ComputerOpponent._detach_hero(capacity_game, source, departing)
+        and source.troops.is_empty(), "AI finds a legal split when the proportional tie fails retained capacity")
+    var proportion := GameState.new()
+    source = proportion.selected_army(1)
+    source.tile = Vector2i(8, 8)
+    source.heroes[0].leadership = 3
+    departing = GameState.Heroes.create(3, "Warlord", "Departing")
+    departing.leadership = 2
+    source.heroes.append(departing)
+    proportion._next_hero_id = 4
+    source.troops = {"spearmen": 4}
+    source.troop_origins = GameState.TroopRoster.from_counts(source.troops, "Human")
+    var proportional := proportion.suggest_split_distribution(1, 1, [3], source.tile + Vector2i.RIGHT)
+    check.call(proportional.available and proportional.departing_troops.get("spearmen", 0) == 2,
+        "split suggestion rounds the exact capacity proportion to the closest legal distribution")
+    var speed_game := GameState.new()
+    source = speed_game.selected_army(1)
+    source.tile = Vector2i(8, 8)
+    speed_game.terrain[source.tile] = GameState.Movement.Terrain.GRASSLAND
+    source.heroes[0].leadership = 12
+    departing = GameState.Heroes.create(3, "Warlord", "Departing")
+    departing.leadership = 12
+    source.heroes.append(departing)
+    speed_game._next_hero_id = 4
+    source.troops = {"spearmen": 12, "heavy_shooters": 1}
+    source.troop_origins = GameState.TroopRoster.from_counts(source.troops, "Human")
+    source.movement_spent = Vector2i(4, 5)
+    for direction: Vector2i in GameState.Movement.DIRECTIONS:
+        speed_game.terrain[source.tile + direction] = GameState.Movement.Terrain.WATER
+    speed_game.terrain[source.tile + Vector2i(-1, -1)] = GameState.Movement.Terrain.GRASSLAND
+    speed_game.terrain[source.tile + Vector2i(-1, 0)] = GameState.Movement.Terrain.GRASSLAND
+    speed_game._update_scouting(1)
+    check.call(ComputerOpponent._detach_hero(speed_game, source, departing)
+        and source.troops == {"heavy_shooters": 1},
+        "AI retains equal-weight alternatives with different movement allowances")
 
 static func _configured_game(seed_value: int, difficulty: int) -> GameState:
     var game := GameState.new(1, seed_value)
