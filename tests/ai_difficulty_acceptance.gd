@@ -12,6 +12,29 @@ static func run(check: Callable) -> void:
     _verify_rival_settlement_priority(check)
     _verify_opening_pressure(check)
     _verify_crown_goals(check)
+    _verify_flying_detachment(check)
+
+static func _verify_flying_detachment(check: Callable) -> void:
+    for troops: Dictionary in [{"giant_eagles": 1}, {"spearmen": 12, "giant_eagles": 2}]:
+        var game := GameState.new()
+        var army: Dictionary = game.selected_army(1)
+        army.tile = Vector2i(8, 8)
+        army.heroes.append(GameState.Heroes.create(3, "Warlord", "Warlord 3"))
+        game._next_hero_id = 4
+        army.troops = troops.duplicate()
+        army.troop_origins = GameState.TroopRoster.from_counts(troops, "Human")
+        for direction: Vector2i in GameState.Movement.DIRECTIONS:
+            game.terrain[army.tile + direction] = GameState.Movement.Terrain.WATER
+        game._update_scouting(1)
+        var source_id := game.army_id_at(1, army.tile)
+        var detached := ComputerOpponent._detach_hero(game, army, army.heroes[1])
+        var ids: Array = game.factions[1].armies.keys()
+        ids.erase(source_id)
+        var new_army: Dictionary = game.factions[1].armies[ids[0]] if ids.size() == 1 else {}
+        check.call(detached and not new_army.is_empty() and GameState.Movement.can_fly(new_army.troops)
+            and new_army.troop_origins.get("giant_eagles", {}).get("Human", 0) > 0
+            and game._selected_armies[1] == source_id,
+            "AI detaches with a legal flying allocation and conserves origin and selection")
 
 static func _configured_game(seed_value: int, difficulty: int) -> GameState:
     var game := GameState.new(1, seed_value)
