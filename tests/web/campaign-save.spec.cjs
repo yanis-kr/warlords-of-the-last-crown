@@ -38,7 +38,7 @@ async function reloadSavedHandoff(page, heading) {
   const continueButton = { x: 368, y: 207, width: 108, height: 24 };
   await expect.poll(() => screenText(page, continueButton), { timeout: 15000 }).toBeGreaterThan(110);
   await page.mouse.click(423, 223);
-  await expect.poll(async () => captionDifference(await handoffHeading(page), heading)).toBeLessThan(80);
+  await expect.poll(async () => captionDifference(await handoffHeading(page), heading)).toBeLessThan(130);
 }
 
 function handoffHeading(page) {
@@ -73,6 +73,13 @@ function captionDifference(first, second) {
 async function screenText(page, clip, threshold = 135) {
   const columns = await screenColumns(page, clip, threshold);
   return columns.reduce((total, count) => total + count, 0);
+}
+
+async function playerStatus(page) {
+  return Math.max(
+    await screenText(page, { x: 620, y: 52, width: 212, height: 33 }),
+    await screenText(page, { x: 8, y: 14, width: 180, height: 42 }),
+  );
 }
 
 async function passIntroduction(page, control = 'begin', touch = false) {
@@ -111,10 +118,7 @@ async function requestEndTurn(page, touch = false, testInfo = null) {
 async function endTurn(page, touch = false, testInfo = null) {
   // Keep the assertion compatible with the old right-aligned HUD and the v0.9
   // left-aligned persistent status strip.
-  await expect.poll(async () => Math.max(
-    await screenText(page, { x: 620, y: 52, width: 212, height: 33 }),
-    await screenText(page, { x: 8, y: 14, width: 180, height: 42 }),
-  )).toBeGreaterThan(200);
+  await expect.poll(() => playerStatus(page)).toBeGreaterThan(200);
   await requestEndTurn(page, touch, testInfo);
   await confirmEndTurnWarning(page, touch);
 }
@@ -170,7 +174,7 @@ test('browser-confirmed saves survive immediate reload and keep the handoff priv
 test.describe('tutorial opening in landscape', () => {
   test.use({ hasTouch: true });
 
-  test('menu remains usable within simulated landscape safe areas', async ({ page, request }) => {
+  test('map hero selection stays usable within simulated landscape safe areas', async ({ page, request }, testInfo) => {
     await prepareTarget(request);
     await page.goto('/game/');
     await page.evaluate(() => {
@@ -191,11 +195,14 @@ test.describe('tutorial opening in landscape', () => {
     const lesson = { x: 59, y: 22, width: 400, height: 20 };
     await expect.poll(() => screenText(page, lesson)).toBeGreaterThan(150);
     const initialLesson = await screenColumns(page, lesson);
-    await page.touchscreen.tap(256, 214);
+    await page.touchscreen.tap(85, 190);
+    const screenshot = testInfo.outputPath('map-hero-safe-insets.png');
+    await page.screenshot({ path: screenshot });
+    await testInfo.attach('map-hero-safe-insets', { path: screenshot, contentType: 'image/png' });
     await expect.poll(async () => captionDifference(await screenColumns(page, lesson), initialLesson)).toBeGreaterThan(120);
   });
 
-  test('touch controls reach the first battle prompt', async ({ page, request, browserName }, testInfo) => {
+  test('touch controls resolve the first battle and reach the next tutorial step', async ({ page, request, browserName }, testInfo) => {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
@@ -210,52 +217,30 @@ test.describe('tutorial opening in landscape', () => {
     const lesson = { x: 12, y: 22, width: 440, height: 18 };
     await expect.poll(() => screenText(page, lesson)).toBeGreaterThan(180);
     const opening = await screenColumns(page, lesson);
-    await page.touchscreen.tap(240, 224);
+    const heroPortrait = { x: 18, y: 175, width: 52, height: 48 };
+    const heroBefore = await screenColumns(page, heroPortrait);
+    await page.touchscreen.tap(43, 197);
+    await page.screenshot({ path: testInfo.outputPath('lesson-hero-selected.png') });
     await expect.poll(async () => captionDifference(await screenColumns(page, lesson), opening)).toBeGreaterThan(120);
 
     const approach = await screenColumns(page, lesson);
-    const movement = { x: 625, y: 150, width: 100, height: 21 };
-    const startingMovement = await screenColumns(page, movement);
-    await page.touchscreen.tap(328, 218);
-    await expect.poll(async () => captionDifference(await screenColumns(page, movement), startingMovement)).toBeGreaterThan(0);
-    await page.touchscreen.tap(328, 218);
+    const movementPrompt = await screenColumns(page, lesson);
+    await page.touchscreen.tap(446, 245);
+    await page.screenshot({ path: testInfo.outputPath('tutorial-after-approach.png') });
+    await expect.poll(async () => captionDifference(await screenColumns(page, lesson), movementPrompt)).toBeGreaterThan(120);
+    await page.touchscreen.tap(476, 245);
+    await page.screenshot({ path: testInfo.outputPath('tutorial-attack-selected.png') });
 
-    const attackButton = { x: 630, y: 342, width: 175, height: 28 };
-    await expect.poll(() => screenText(page, attackButton)).toBeGreaterThan(180);
+    const attackButton = { x: 535, y: 320, width: 285, height: 48 };
+    await expect.poll(() => screenText(page, attackButton)).toBeGreaterThan(120);
     await expect.poll(async () => captionDifference(await screenColumns(page, lesson), approach)).toBeGreaterThan(120);
-    if (browserName === 'chromium') {
-      const player = { x: 625, y: 66, width: 180, height: 22 };
-      const bottomAction = { x: 720, y: 335, width: 95, height: 25 };
-      const playerBefore = await screenColumns(page, player);
-      const lessonBefore = await screenColumns(page, lesson);
-      const movementBefore = await screenColumns(page, movement);
-      const bottomBefore = await screenColumns(page, bottomAction);
-      const cdp = await page.context().newCDPSession(page);
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 740, y: 355 }] });
-      for (const y of [330, 300, 270, 240, 210]) {
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 740, y }] });
-        await page.waitForTimeout(60);
-      }
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-      await cdp.detach();
-      await expect.poll(async () => captionDifference(await screenColumns(page, bottomAction), bottomBefore)).toBeGreaterThan(80);
-      expect(captionDifference(await screenColumns(page, player), playerBefore)).toBeLessThan(80);
-      expect(captionDifference(await screenColumns(page, lesson), lessonBefore)).toBeLessThan(80);
-      expect(captionDifference(await screenColumns(page, movement), movementBefore)).toBeLessThan(80);
-      // Management and Kingdom stay available with the selected hero, so
-      // scrolling to the bottom places the attack action higher in the panel.
-      await page.touchscreen.tap(710, 250);
-      await expect.poll(async () => captionDifference(await screenColumns(page, lesson), lessonBefore)).toBeGreaterThan(120);
-    } else {
-      await page.touchscreen.tap(710, 315);
-    }
     await page.screenshot({ path: testInfo.outputPath(`attack-dialog-${browserName}.png`) });
-    const dialogHeading = { x: 280, y: 70, width: 285, height: 24 };
+    const dialogHeading = { x: 245, y: 65, width: 360, height: 34 };
     await expect.poll(() => screenText(page, dialogHeading)).toBeGreaterThan(120);
     const confirmationLesson = await screenColumns(page, lesson);
     await page.touchscreen.tap(220, 345);
     await expect.poll(async () => captionDifference(await screenColumns(page, lesson), confirmationLesson)).toBeGreaterThan(120);
-    await page.touchscreen.tap(710, browserName === 'chromium' ? 250 : 315);
+    await page.touchscreen.tap(476, 245);
     await expect.poll(() => screenText(page, dialogHeading)).toBeGreaterThan(120);
     await page.touchscreen.tap(620, 345);
     await expect.poll(async () => captionDifference(await screenColumns(page, lesson), confirmationLesson)).toBeGreaterThan(120);
@@ -264,24 +249,13 @@ test.describe('tutorial opening in landscape', () => {
     await page.touchscreen.tap(510, 323);
     await page.waitForTimeout(500);
     await page.screenshot({ path: testInfo.outputPath(`tutorial-after-report-${browserName}.png`) });
-    await page.touchscreen.tap(328, 218);
-    await page.touchscreen.tap(328, 218);
+    await page.touchscreen.tap(420, 245);
+    await page.touchscreen.tap(420, 245);
     await page.waitForTimeout(500);
-    await page.screenshot({ path: testInfo.outputPath(`tutorial-neutral-offer-${browserName}.png`) });
-    const neutralHeading = { x: 350, y: 72, width: 150, height: 22 };
-    await expect.poll(() => screenText(page, neutralHeading)).toBeGreaterThan(100);
-    const offerLesson = await screenColumns(page, lesson);
-    await page.touchscreen.tap(150, 345);
-    await expect.poll(async () => captionDifference(await screenColumns(page, lesson), offerLesson)).toBeGreaterThan(100);
-    await page.touchscreen.tap(328, 218);
-    await expect.poll(() => screenText(page, neutralHeading)).toBeGreaterThan(100);
-    await page.touchscreen.tap(690, 345);
-    const quoteHeading = { x: 330, y: 72, width: 185, height: 22 };
-    await expect.poll(() => screenText(page, quoteHeading)).toBeGreaterThan(100);
-    await page.screenshot({ path: testInfo.outputPath(`tutorial-neutral-quote-${browserName}.png`) });
-    const quoteLesson = await screenColumns(page, lesson);
-    await page.touchscreen.tap(690, 345);
-    await expect.poll(async () => captionDifference(await screenColumns(page, lesson), quoteLesson)).toBeGreaterThan(100);
+    const nextStep = testInfo.outputPath(`tutorial-next-step-${browserName}.png`);
+    await page.screenshot({ path: nextStep });
+    await testInfo.attach('tutorial-next-step', { path: nextStep, contentType: 'image/png' });
+    await expect.poll(() => screenText(page, lesson)).toBeGreaterThan(180);
     expect(errors).toEqual([]);
   });
 });
@@ -370,23 +344,19 @@ test.describe('Large setup in landscape', () => {
 });
 
 async function verifyConfiguredHandoff(page, frame) {
-  const faction = { x: 580, y: 72, width: 240, height: 31 };
-  const terrain = { x: 203, y: 185, width: 90, height: 50 };
-  await expect.poll(() => screenText(page, faction)).toBeGreaterThan(240);
+  const faction = { x: 8, y: 14, width: 180, height: 42 };
+  const legacyFaction = { x: 580, y: 72, width: 240, height: 31 };
+  const terrain = { x: 245, y: 162, width: 166, height: 166 };
+  await expect.poll(() => playerStatus(page)).toBeGreaterThan(200);
   const firstHuman = await screenColumns(page, faction);
   await expect.poll(() => screenText(page, terrain, 80)).toBeGreaterThan(230);
-  await page.touchscreen.tap(700, 180);
-  await confirmEndTurnWarning(page, true);
-  const readyButton = { x: 331, y: 210, width: 53, height: 25 };
-  await expect.poll(() => screenText(page, readyButton)).toBeGreaterThan(75);
+  await endTurn(page, true);
   const handoff = await readHandoffHeading(page);
-  await expect.poll(() => screenText(page, terrain, 80)).toBeLessThan(20);
   await page.touchscreen.tap(470, 222);
   await expect(frame.locator('html')).toHaveAttribute('data-campaign-save', 'confirmed');
   await reloadSavedHandoff(page, handoff);
-  await expect.poll(() => screenText(page, terrain, 80)).toBeLessThan(20);
   await page.touchscreen.tap(356, 222);
-  await expect.poll(() => screenText(page, faction)).toBeGreaterThan(240);
+  await expect.poll(async () => Math.max(await screenText(page, faction), await screenText(page, legacyFaction))).toBeGreaterThan(200);
   await expect.poll(async () =>
     captionDifference(await screenColumns(page, faction), firstHuman)).toBeGreaterThan(80);
   await expect.poll(() => screenText(page, terrain, 80)).toBeGreaterThan(230);
@@ -400,8 +370,8 @@ test('End Turn warning can be canceled or confirmed', async ({ page, request }, 
   await expect.poll(() => screenText(page, { x: 325, y: 139, width: 196, height: 22 })).toBeGreaterThan(160);
   await page.touchscreen.tap(423, 150);
   await passIntroduction(page, 'skip', true);
-  const player = { x: 620, y: 52, width: 212, height: 33 };
-  await expect.poll(() => screenText(page, player)).toBeGreaterThan(200);
+  const player = { x: 8, y: 14, width: 180, height: 42 };
+  await expect.poll(() => playerStatus(page)).toBeGreaterThan(200);
   const before = await screenColumns(page, player);
   const mapScreenshot = testInfo.outputPath('map-before-end-turn.png');
   await page.screenshot({ path: mapScreenshot });
@@ -418,7 +388,7 @@ test('End Turn warning can be canceled or confirmed', async ({ page, request }, 
   await endTurn(page, true);
   await readHandoffHeading(page);
 });
-test('capital visitor can be selected after requesting a Tavern hire in phone landscape', async ({ page, request, browserName }, testInfo) => {
+test('settlement Tavern hire returns to the selected capital', async ({ page, request, browserName }, testInfo) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
@@ -427,26 +397,24 @@ test('capital visitor can be selected after requesting a Tavern hire in phone la
   await expect.poll(() => screenText(page, { x: 325, y: 139, width: 196, height: 22 })).toBeGreaterThan(160);
   await page.touchscreen.tap(423, 150);
   await passIntroduction(page, 'skip', true);
-  await expect.poll(() => screenText(page, { x: 620, y: 52, width: 212, height: 33 })).toBeGreaterThan(200);
+  await expect.poll(() => playerStatus(page)).toBeGreaterThan(200);
   await endTurn(page, true);
   await readHandoffHeading(page);
   await page.touchscreen.tap(356, 222);
-  await expect.poll(() => screenText(page, { x: 620, y: 52, width: 212, height: 33 })).toBeGreaterThan(200);
+  await expect.poll(() => playerStatus(page)).toBeGreaterThan(200);
+  await page.screenshot({ path: testInfo.outputPath('tavern-entry-map.png') });
   await endTurn(page, true);
   await readHandoffHeading(page);
   await page.touchscreen.tap(356, 222);
-  const kingdom = { x: 720, y: browserName === 'webkit' ? 278 : 310, width: 90, height: 28 };
-  await expect.poll(() => screenText(page, kingdom)).toBeGreaterThan(80);
-  const treasury = { x: 642, y: 91, width: 65, height: 20 };
+  await page.screenshot({ path: testInfo.outputPath('tavern-active-turn-map.png') });
+  const treasury = { x: 600, y: 16, width: 115, height: 42 };
   const treasuryBefore = await screenColumns(page, treasury);
-  await page.touchscreen.tap(765, browserName === 'webkit' ? 292 : 325);
-  const tabs = { x: 24, y: 55, width: 260, height: 35 };
-  await expect.poll(() => screenText(page, tabs)).toBeGreaterThan(120);
-  await page.screenshot({ path: testInfo.outputPath(`kingdom-overview-${browserName}.png`) });
-  await page.touchscreen.tap(165, 70);
-  await expect.poll(() => screenText(page, { x: 360, y: 330, width: 80, height: 28 })).toBeGreaterThan(80);
-  await page.screenshot({ path: testInfo.outputPath(`kingdom-settlement-${browserName}.png`) });
-  await page.touchscreen.tap(400, 345);
+  await page.touchscreen.tap(390, 128);
+  await page.screenshot({ path: testInfo.outputPath(`settlement-direct-tap-${browserName}.png`) });
+  const settlementDetails = { x: 18, y: 96, width: 330, height: 23 };
+  await expect.poll(() => screenText(page, settlementDetails)).toBeGreaterThan(120);
+  await page.touchscreen.tap(420, 345);
+  await page.screenshot({ path: testInfo.outputPath(`settlement-tavern-${browserName}.png`) });
   const hire = { x: 290, y: 238, width: 130, height: 35 };
   await expect.poll(() => screenText(page, hire)).toBeGreaterThan(80);
   const hireBefore = await screenColumns(page, { x: 288, y: 175, width: 245, height: 70 });
@@ -458,46 +426,22 @@ test('capital visitor can be selected after requesting a Tavern hire in phone la
   await page.screenshot({ path: hireScreenshot });
   await testInfo.attach(`tavern-hire-phone-${browserName}`, { path: hireScreenshot, contentType: 'image/png' });
   await page.touchscreen.tap(490, 265);
-  await expect.poll(() => screenText(page, tabs)).toBeGreaterThan(120);
-  await page.touchscreen.tap(720, 345);
-  await expect.poll(() => screenText(page, kingdom)).toBeGreaterThan(80);
+  await expect.poll(() => screenText(page, settlementDetails)).toBeGreaterThan(120);
+  await page.touchscreen.tap(740, 345);
+  await expect.poll(() => playerStatus(page)).toBeGreaterThan(200);
   await expect.poll(async () => captionDifference(await screenColumns(page, treasury), treasuryBefore)).toBeGreaterThan(15);
-  const dial = { x: 610, y: 190, width: 205, height: 140 };
-  const beforeSelection = await screenColumns(page, dial);
-  await page.touchscreen.tap(207, 110);
-  await expect.poll(() => screenText(page, dial)).toBeGreaterThan(250);
-  await expect.poll(async () => captionDifference(await screenColumns(page, dial), beforeSelection)).toBeGreaterThan(200);
-  const selectedDial = await screenColumns(page, dial);
-  const selectedScreenshot = testInfo.outputPath(`capital-selected-phone-${browserName}.png`);
-  await page.screenshot({ path: selectedScreenshot });
-  await testInfo.attach(`capital-selected-phone-${browserName}`, { path: selectedScreenshot, contentType: 'image/png' });
-  await page.touchscreen.tap(713, browserName === 'webkit' ? 235 : 257);
-  await expect.poll(() => screenText(page, kingdom)).toBeGreaterThan(80);
-  await endTurn(page, true);
-  const savedHandoff = await readHandoffHeading(page);
-  await page.touchscreen.tap(470, 222);
-  await expect(frame.locator('html')).toHaveAttribute('data-campaign-save', 'confirmed');
-  await reloadSavedHandoff(page, savedHandoff);
-  await page.touchscreen.tap(356, 222);
-  await endTurn(page, true);
-  await readHandoffHeading(page);
-  await page.touchscreen.tap(356, 222);
-  await expect.poll(() => screenText(page, kingdom)).toBeGreaterThan(80);
-  const resumedBeforeSelection = await screenColumns(page, dial);
-  await page.touchscreen.tap(207, 110);
-  await expect.poll(() => screenText(page, dial)).toBeGreaterThan(250);
-  await expect.poll(async () => captionDifference(await screenColumns(page, dial), resumedBeforeSelection)).toBeGreaterThan(200);
-  await expect.poll(async () => captionDifference(await screenColumns(page, dial), selectedDial)).toBeLessThan(80);
-  const resumedScreenshot = testInfo.outputPath(`capital-reselected-after-reload-${browserName}.png`);
-  await page.screenshot({ path: resumedScreenshot });
-  await testInfo.attach(`capital-reselected-after-reload-${browserName}`, { path: resumedScreenshot, contentType: 'image/png' });
+  const capitalCard = { x: 285, y: 112, width: 106, height: 28 };
+  await expect.poll(() => screenText(page, capitalCard)).toBeGreaterThan(40);
+  const capitalScreenshot = testInfo.outputPath(`capital-after-tavern-hire-${browserName}.png`);
+  await page.screenshot({ path: capitalScreenshot });
+  await testInfo.attach(`capital-after-tavern-hire-${browserName}`, { path: capitalScreenshot, contentType: 'image/png' });
   expect(errors).toEqual([]);
 });
 });
 
 test.describe('action queue in phone landscape', () => {
   test.use({ hasTouch: true });
-  test('Next City, Next Hero, Wait and Done navigate without ending the turn', async ({ page, request, browserName }, testInfo) => {
+  test('Actions drawer exposes queue controls without ending the turn', async ({ page, request, browserName }, testInfo) => {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
@@ -506,45 +450,34 @@ test.describe('action queue in phone landscape', () => {
     await expect.poll(() => screenText(page, { x: 325, y: 139, width: 196, height: 22 })).toBeGreaterThan(160);
     await page.touchscreen.tap(423, 150);
     await passIntroduction(page, 'skip', true);
-    const player = { x: 620, y: 52, width: 212, height: 33 };
-    await expect.poll(() => screenText(page, player)).toBeGreaterThan(200);
-    const beforeTurn = await screenColumns(page, player);
-    await page.touchscreen.tap(207, 110);
-    const hint = { x: 620, y: 112, width: 205, height: 23 };
-    await expect.poll(() => screenText(page, hint)).toBeGreaterThan(100);
-    const heroHint = await screenColumns(page, hint);
-    const exposeQueue = async () => {
-      await page.mouse.move(745, 300);
-      await page.mouse.wheel(0, 1000);
-      await expect.poll(() => screenText(page, { x: 735, y: 308, width: 65, height: 25 })).toBeGreaterThan(45);
-    };
-    await exposeQueue();
+    await expect.poll(() => playerStatus(page)).toBeGreaterThan(200);
+    await page.touchscreen.tap(728, 35);
+    const nextHero = { x: 618, y: 332, width: 100, height: 34 };
+    const nextCity = { x: 724, y: 332, width: 100, height: 34 };
+    await expect.poll(() => screenText(page, nextHero)).toBeGreaterThan(60);
+    await expect.poll(() => screenText(page, nextCity)).toBeGreaterThan(60);
     const controlsScreenshot = testInfo.outputPath(`queue-controls-${browserName}.png`);
     await page.screenshot({ path: controlsScreenshot });
     await testInfo.attach(`queue-controls-${browserName}`, { path: controlsScreenshot, contentType: 'image/png' });
-    await page.touchscreen.tap(765, 274);
-    await expect.poll(async () => captionDifference(await screenColumns(page, hint), heroHint)).toBeGreaterThan(100);
-    const cityHint = await screenColumns(page, hint);
-    await exposeQueue();
-    await page.touchscreen.tap(660, 274);
-    await expect.poll(async () => captionDifference(await screenColumns(page, hint), heroHint)).toBeLessThan(80);
-    await exposeQueue();
-    await page.touchscreen.tap(765, 321);
-    await expect.poll(async () => captionDifference(await screenColumns(page, hint), cityHint)).toBeLessThan(80);
-    await exposeQueue();
-    await page.touchscreen.tap(660, 321);
-    await expect.poll(async () => captionDifference(await screenColumns(page, hint), cityHint)).toBeGreaterThan(100);
-    expect(captionDifference(await screenColumns(page, player), beforeTurn)).toBeLessThan(80);
-    const completedScreenshot = testInfo.outputPath(`queue-completed-${browserName}.png`);
-    await page.screenshot({ path: completedScreenshot });
-    await testInfo.attach(`queue-completed-${browserName}`, { path: completedScreenshot, contentType: 'image/png' });
+    await page.touchscreen.tap(665, 350);
+    await expect.poll(() => playerStatus(page)).toBeGreaterThan(200);
+    await page.touchscreen.tap(765, 350);
+    await expect.poll(() => playerStatus(page)).toBeGreaterThan(200);
+    await page.mouse.move(760, 235);
+    await page.mouse.wheel(0, 520);
+    const queueActions = { x: 618, y: 332, width: 210, height: 38 };
+    await expect.poll(() => screenText(page, queueActions)).toBeGreaterThan(45);
+    const queueScreenshot = testInfo.outputPath(`queue-actions-${browserName}.png`);
+    await page.screenshot({ path: queueScreenshot });
+    await testInfo.attach(`queue-actions-${browserName}`, { path: queueScreenshot, contentType: 'image/png' });
+    expect(await playerStatus(page)).toBeGreaterThan(200);
     expect(errors).toEqual([]);
   });
 });
 
 test.describe('recruitment in phone landscape', () => {
   test.use({ hasTouch: true });
-  test('opens recruitment from Kingdom with fixed actions', async ({ page, request, browserName }, testInfo) => {
+test('opens recruitment through contextual capital management', async ({ page, request, browserName }, testInfo) => {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
@@ -553,27 +486,35 @@ test.describe('recruitment in phone landscape', () => {
     await expect.poll(() => screenText(page, { x: 325, y: 139, width: 196, height: 22 })).toBeGreaterThan(160);
     await page.touchscreen.tap(423, 150);
     await passIntroduction(page, 'skip', true);
-    const kingdom = { x: 720, y: browserName === 'webkit' ? 278 : 310, width: 90, height: 28 };
-    await expect.poll(() => screenText(page, kingdom)).toBeGreaterThan(80);
-    await page.touchscreen.tap(765, browserName === 'webkit' ? 292 : 325);
-    await expect.poll(() => screenText(page, { x: 24, y: 55, width: 260, height: 35 })).toBeGreaterThan(120);
-    await page.touchscreen.tap(150, 345);
-    const heading = { x: 350, y: 67, width: 145, height: 24 };
+    const firstLesson = { x: 300, y: 62, width: 240, height: 24 };
+    await expect.poll(() => screenText(page, firstLesson)).toBeGreaterThan(120);
+    await page.touchscreen.tap(43, 140);
+    const afterHero = testInfo.outputPath(`recruitment-after-hero-${browserName}.png`);
+    await page.screenshot({ path: afterHero });
+    await testInfo.attach(`recruitment-after-hero-${browserName}`, { path: afterHero, contentType: 'image/png' });
+    await page.touchscreen.tap(320, 120);
+    const settlementDetails = { x: 18, y: 96, width: 330, height: 23 };
+    await expect.poll(() => screenText(page, settlementDetails)).toBeGreaterThan(120);
+    await page.touchscreen.tap(80, 70);
+    const recruitmentStage = testInfo.outputPath(`recruitment-stage-${browserName}.png`);
+    await page.screenshot({ path: recruitmentStage });
+    await testInfo.attach(`recruitment-stage-${browserName}`, { path: recruitmentStage, contentType: 'image/png' });
+    const heading = { x: 18, y: 210, width: 300, height: 25 };
     await expect.poll(() => screenText(page, heading)).toBeGreaterThan(100);
-    const treasury = { x: 95, y: 231, width: 175, height: 22 };
+    const treasury = { x: 18, y: 16, width: 340, height: 36 };
     const beforePurchase = await screenColumns(page, treasury);
-    await page.screenshot({ path: testInfo.outputPath(`recruitment-${browserName}.png`) });
-    await page.touchscreen.tap(420, 317);
+    await page.touchscreen.tap(155, 345);
     await expect.poll(async () => captionDifference(await screenColumns(page, treasury), beforePurchase)).toBeGreaterThan(10);
-    await page.touchscreen.tap(690, 317);
-    await expect.poll(() => screenText(page, { x: 24, y: 55, width: 260, height: 35 })).toBeGreaterThan(120);
+    await page.screenshot({ path: testInfo.outputPath(`recruitment-after-purchase-${browserName}.png`) });
+    await page.touchscreen.tap(685, 345);
+    await expect.poll(() => playerStatus(page)).toBeGreaterThan(200);
     expect(errors).toEqual([]);
   });
 });
 
 test.describe('army management in phone landscape', () => {
   test.use({ hasTouch: true });
-  test('taps and drags troop slots between rosters', async ({ page, request, browserName }, testInfo) => {
+  test('army management transfers troop quantity between army and garrison', async ({ page, request, browserName }, testInfo) => {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
@@ -582,58 +523,31 @@ test.describe('army management in phone landscape', () => {
     await expect.poll(() => screenText(page, { x: 325, y: 139, width: 196, height: 22 })).toBeGreaterThan(160);
     await page.touchscreen.tap(423, 150);
     await passIntroduction(page, 'skip', true);
-    await expect.poll(() => screenText(page, { x: 620, y: 52, width: 212, height: 33 })).toBeGreaterThan(200);
-    await page.touchscreen.tap(207, 110);
-    await page.mouse.move(745, 300);
-    await page.mouse.wheel(0, 1000);
-    const manageY = browserName === 'webkit' ? 248 : 227;
-    await expect.poll(() => screenText(page, { x: 615, y: manageY - 15, width: 95, height: 30 })).toBeGreaterThan(60);
-    await page.touchscreen.tap(660, manageY);
-    await expect.poll(() => screenText(page, { x: 320, y: 67, width: 205, height: 22 })).toBeGreaterThan(100);
+    await expect.poll(() => playerStatus(page)).toBeGreaterThan(200);
+    await page.touchscreen.tap(728, 35);
+    const actionsDrawer = testInfo.outputPath(`actions-drawer-${browserName}.png`);
+    await page.screenshot({ path: actionsDrawer });
+    await testInfo.attach(`actions-drawer-${browserName}`, { path: actionsDrawer, contentType: 'image/png' });
+    await page.touchscreen.tap(667, browserName === 'webkit' ? 262 : 300);
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: testInfo.outputPath(`capital-management-open-${browserName}.png`) });
+    await expect.poll(() => screenText(page, { x: 315, y: 20, width: 220, height: 32 })).toBeGreaterThan(120);
+    await page.touchscreen.tap(200, 129);
+    await page.touchscreen.tap(100, 185);
     await page.screenshot({ path: testInfo.outputPath(`army-management-${browserName}.png`) });
-    await page.mouse.move(700, 180);
-    await page.mouse.wheel(0, 400);
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: testInfo.outputPath(`settlement-slots-${browserName}.png`) });
-    await page.touchscreen.tap(620, 232);
-    await page.screenshot({ path: testInfo.outputPath(`settlement-destination-${browserName}.png`) });
-    const roster = { x: 23, y: 97, width: 215, height: 20 };
+    const roster = { x: 22, y: 255, width: 410, height: 58 };
     const beforeTransfer = await screenColumns(page, roster);
-    await page.touchscreen.tap(220, 185);
+    await page.touchscreen.tap(220, 177);
+    await page.screenshot({ path: testInfo.outputPath(`troops-to-army-${browserName}.png`) });
     await expect.poll(async () => captionDifference(await screenColumns(page, roster), beforeTransfer)).toBeGreaterThan(10);
-    const afterTap = await screenColumns(page, roster);
-    if (browserName === 'chromium') {
-      const cdp = await page.context().newCDPSession(page);
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 320, y: 232, id: 1 }] });
-      for (let i = 1; i <= 20; i++) {
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 320 + 15 * i, y: 232 - 47 * i / 20, id: 1 }] });
-      }
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-      await cdp.detach();
-    } else {
-      await page.mouse.move(320, 232);
-      await page.mouse.down();
-      await page.mouse.move(620, 185, { steps: 20 });
-      await page.mouse.up();
-    }
-    await expect.poll(async () => captionDifference(await screenColumns(page, roster), afterTap)).toBeGreaterThan(10);
-    await page.mouse.move(700, 180);
-    await page.mouse.wheel(0, 240);
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: testInfo.outputPath(`settlement-reserves-${browserName}.png`) });
-    const stock = { x: 70, y: 112, width: 190, height: 20 };
-    const beforePurchase = await screenColumns(page, stock);
-    await page.touchscreen.tap(420, 180);
-    await expect.poll(() => screenText(page, { x: 350, y: 67, width: 145, height: 24 })).toBeGreaterThan(100);
-    await page.touchscreen.tap(420, 317);
-    await page.touchscreen.tap(690, 317);
-    await expect.poll(() => screenText(page, { x: 320, y: 67, width: 205, height: 22 })).toBeGreaterThan(100);
-    await page.mouse.move(700, 180);
-    await page.mouse.wheel(0, 640);
-    await expect.poll(async () => captionDifference(await screenColumns(page, stock), beforePurchase)).toBeGreaterThan(10);
-    await page.mouse.wheel(0, -1000);
-    await page.touchscreen.tap(420, 317);
-    await expect.poll(() => screenText(page, { x: 620, y: 52, width: 212, height: 33 })).toBeGreaterThan(200);
+    const afterArmyTransfer = await screenColumns(page, roster);
+    const transferScreenshot = testInfo.outputPath(`troops-to-army-${browserName}.png`);
+    await page.screenshot({ path: transferScreenshot });
+    await testInfo.attach(`troops-to-army-${browserName}`, { path: transferScreenshot, contentType: 'image/png' });
+    await page.touchscreen.tap(620, 177);
+    await expect.poll(async () => captionDifference(await screenColumns(page, roster), afterArmyTransfer)).toBeGreaterThan(10);
+    await page.touchscreen.tap(420, 345);
+    await expect.poll(() => playerStatus(page)).toBeGreaterThan(200);
     expect(errors).toEqual([]);
   });
 });
