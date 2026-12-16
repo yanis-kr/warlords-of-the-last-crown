@@ -6006,7 +6006,10 @@ func _test_adventure_carousel() -> void:
     var hero_ring: Control = instance.carousel_items.find_child("HeroMovementRing%d" % second_hero_id, true, false)
     var hero_button: Button = instance.carousel_items.find_child("HeroCard%d_%d" % [army_id, second_hero_id], true, false)
     var hero_label: Label = instance.carousel_items.find_child("HeroCardLabel%d_%d" % [army_id, second_hero_id], true, false)
+    var hero_portrait_resource: WeakRef = weakref(hero_button.icon)
     var troop_ring: Control = instance.troop_strip_items.find_child("TroopSharedMovementRing_spearmen", true, false)
+    var troop_portrait: TextureRect = instance.troop_strip_items.find_child("TroopSharedMovementRing_spearmen", true, false).get_parent().get_child(0)
+    var troop_portrait_resource: WeakRef = weakref(troop_portrait.texture)
     var movement_description: Dictionary = MovementRing.describe(army)
     var expected_remaining: float = float(movement_description.remaining_numerator) \
         / movement_description.denominator / 4.0
@@ -6046,6 +6049,9 @@ func _test_adventure_carousel() -> void:
         and instance.kingdom_overview.visible,
         "one settlement-card tap opens its management without moving the selected army")
     instance.free()
+    await process_frame
+    check(hero_portrait_resource.get_ref() == null and troop_portrait_resource.get_ref() == null,
+        "hero and troop atlas region resources release with the adventure carousel")
 
 func board_selected(instance: Node) -> bool:
     return instance.board.selected

@@ -1170,20 +1170,26 @@ func _refresh_adventure_carousel() -> void:
             navigate.tooltip_text = state.settlement_name(settlement)
             navigate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
             var opportunity: Dictionary = state.actions.city_opportunity_state(state, state.player, settlement)
-            var cue := Label.new()
+            var cue_text := ""
+            var cue_tooltip := ""
+            var cue_color := Color.WHITE
             if not opportunity.get("actionable", []).is_empty():
-                cue.text = "● %d" % opportunity.actionable.size()
-                cue.tooltip_text = "%d settlement action(s) available" % opportunity.actionable.size()
-                cue.add_theme_color_override("font_color", Color("e8bb62"))
+                cue_text = "● %d" % opportunity.actionable.size()
+                cue_tooltip = "%d settlement action(s) available" % opportunity.actionable.size()
+                cue_color = Color("e8bb62")
             elif opportunity.get("available", false) and (opportunity.get("empty_garrison", false)
                     or not opportunity.get("updates", {}).is_empty()):
-                cue.text = "i"
-                cue.tooltip_text = "Settlement update or advisory available"
-                cue.add_theme_color_override("font_color", Color("9bb6c8"))
-            if not cue.text.is_empty():
+                cue_text = "i"
+                cue_tooltip = "Settlement update or advisory available"
+                cue_color = Color("9bb6c8")
+            if not cue_text.is_empty():
+                var cue := Label.new()
+                cue.text = cue_text
+                cue.tooltip_text = cue_tooltip
+                cue.add_theme_color_override("font_color", cue_color)
                 cue.name = "SettlementOpportunity%d_%d" % [tile.x, tile.y]
                 cue.accessibility_name = "Settlement opportunity"
-                cue.accessibility_description = cue.tooltip_text
+                cue.accessibility_description = cue_tooltip
                 cue.custom_minimum_size.x = 34
                 cue.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
                 cue.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
