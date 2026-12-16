@@ -2551,7 +2551,7 @@ func preview_recruit_all(actor: int, tile: Vector2i, destination_army_id: int, q
     if not _can_act(actor) or not factions.has(actor):
         return result
     var settlement := settlement_at(tile)
-    if settlement.get("owner") != actor or Economy.is_occupied(settlement):
+    if settlement.get("owner") != actor:
         return result
     var army: Dictionary = {}
     if destination_army_id != 0:
@@ -2565,10 +2565,17 @@ func preview_recruit_all(actor: int, tile: Vector2i, destination_army_id: int, q
     var pool: Dictionary = settlement.garrison if army.is_empty() else army.troops
     var capacity: int = settlement.garrison_capacity if army.is_empty() else leadership(army)
     var used := Movement.leadership_used(pool)
-    if used < 0 or used > capacity:
+    if used < 0:
         result.reason = "capacity"
         return result
     var gold: int = factions[actor].gold
+    if Economy.is_occupied(settlement):
+        result.merge({"reason": "occupation", "gold": gold, "gold_remaining": gold,
+            "capacity": capacity, "capacity_used": used, "capacity_remaining": capacity - used}, true)
+        return result
+    if used > capacity:
+        result.reason = "capacity"
+        return result
     var remaining_gold := gold
     var remaining_capacity := capacity - used
     if quantities != null:

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Game = preload("res://scripts/core/game_state.gd")
+const Save = preload("res://scripts/core/campaign_save.gd")
 
 static func run(check: Callable) -> void:
     var game := Game.new()
@@ -62,3 +63,62 @@ static func run(check: Callable) -> void:
     var empty_quote := game.preview_recruit_all(1, city.tile, 0, {})
     check.call(game.recruit_all(1, city.tile, 0, empty_quote).reason == "empty_allocation",
         "Recruit All rejects a no-op commit")
+    _occupation_capture(check)
+
+static func _occupation_capture(check: Callable) -> void:
+    var game := Game.new()
+    var city: Dictionary = game.factions[2].capital
+    city.garrison.clear()
+    city.production.spearmen.days_remaining = 2
+    game.selected_army(1).tile = city.tile + Vector2i.LEFT
+    game.selected_army(2).tile = city.tile + Vector2i(-2, 0)
+    game._update_scouting(1)
+    var result := game.attack_settlement(1, city.tile)
+    var gate: Vector2i = city.tile
+    var before := game.snapshot()
+    var quote := game.preview_recruit_all(1, gate, 0)
+    check.call(result.captured and not quote.available and quote.reason == "occupation"
+        and quote.gold == game.factions[1].gold and quote.gold_remaining == quote.gold
+        and quote.capacity == city.garrison_capacity and quote.capacity_used == 0
+        and quote.capacity_remaining == city.garrison_capacity and game.snapshot() == before,
+        "captured occupied city reports owner treasury and capacity without mutation")
+    check.call(game.actions.city_opportunities(game, 1, city).is_empty(),
+        "occupation suppresses city recruitment and construction opportunities")
+    var visitor_id := game.visiting_army_id(gate)
+    var visitor_quote := game.preview_recruit_all(1, gate, visitor_id)
+    var visitor: Dictionary = game.factions[1].armies[visitor_id]
+    check.call(visitor_quote.reason == "occupation" and visitor_quote.capacity == game.leadership(visitor)
+        and visitor_quote.capacity_used == Game.Movement.leadership_used(visitor.troops)
+        and not game.recruit_all(1, gate, visitor_id, visitor_quote).success and game.snapshot() == before,
+        "occupied visitor capacity is accurate and recruitment cannot mutate state")
+    var previous_leadership: int = visitor.heroes[0].leadership
+    visitor.heroes[0].leadership = 0
+    var overflow := game.preview_recruit_all(1, gate, visitor_id)
+    check.call(overflow.reason == "occupation" and overflow.capacity_used > overflow.capacity
+        and overflow.capacity_remaining == overflow.capacity - overflow.capacity_used,
+        "occupation reports the actual shortfall for an over-capacity visitor")
+    visitor.heroes[0].leadership = previous_leadership
+    const PATH := "user://occupation-recruit-test.save"
+    var written := Save.write(game, false, PATH)
+    var loaded := Save.read(PATH)
+    DirAccess.remove_absolute(PATH)
+    check.call(written == OK and loaded.error == OK, "captured occupied city survives binary save")
+    if loaded.error != OK:
+        return
+    game = loaded.state
+    city = game.settlement_at(gate)
+    check.call(game.preview_recruit_all(1, gate, 0).reason == "occupation",
+        "occupation restriction survives reload")
+    game.end_turn(1)
+    game.end_turn(2)
+    check.call(game.preview_recruit_all(1, gate, 0).reason == "occupation"
+        and city.production.spearmen.days_remaining == 2, "occupation pauses production for the next owner turn")
+    game.end_turn(1)
+    game.end_turn(2)
+    check.call(game.preview_recruit_all(1, gate, 0).available
+        and city.production.spearmen.days_remaining == 1, "recruitment resumes with production after occupation")
+    var enemy: Vector2i = game.factions[2].capital.tile
+    var foreign := Game.new().preview_recruit_all(1, enemy, 0)
+    var unknown := Game.new().preview_recruit_all(1, Vector2i(-1, -1), 0)
+    foreign.tile = unknown.tile
+    check.call(foreign == unknown, "foreign and unknown settlements share generic disclosure")
