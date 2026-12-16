@@ -4,7 +4,7 @@
 
 ## Current implementation and backlog status (2026-12-16)
 
-This status was refreshed after PR #368 merged to `main` as `c224dcbbfb911d4e771d1d9e94125ef2e95a3ceb`. Its post-merge validation is still running in [run 49899528939](https://github.com/yanis-kr/warlords-of-the-last-crown/actions/runs/49899528939); the last completed Pages deployment is runtime SHA `5435279a6fea90cc42bcb4ee08d95140d4cc09df` from successful run [49889681163](https://github.com/yanis-kr/warlords-of-the-last-crown/actions/runs/49889681163). PR #368 changed documentation only, so the deployed game code is unchanged. Exact-build evidence for earlier releases is recorded below and in the settlement packet.
+This status was refreshed after PR #368 merged to `main` as `c224dcbbfb911d4e771d1d9e94125ef2e95a3ceb`. Post-merge run [49899528939](https://github.com/yanis-kr/warlords-of-the-last-crown/actions/runs/49899528939) timed out during Browser upgrade tests while `npx playwright install --with-deps chromium webkit` was still installing OS packages; no Pages artifact or deployment was produced. The last completed Pages deployment remains runtime SHA `5435279a6fea90cc42bcb4ee08d95140d4cc09df` from successful run [49889681163](https://github.com/yanis-kr/warlords-of-the-last-crown/actions/runs/49889681163). PR #368 changed documentation only, so the deployed game code is unchanged. Its refreshed PR-head validation passed in run [49901842606](https://github.com/yanis-kr/warlords-of-the-last-crown/actions/runs/49901842606). Exact-build evidence for earlier releases is recorded below and in the settlement packet.
 
 | Work item | Current disposition and evidence |
 |---|---|
