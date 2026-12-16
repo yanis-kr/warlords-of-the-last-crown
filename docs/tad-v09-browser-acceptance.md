@@ -26,3 +26,9 @@ When the Epic A shell provides a semantic test bridge or stable accessible DOM c
 - selection and camera focus survive orientation/reflow and modal return.
 
 Do not promote an interaction row to PASS based only on a screenshot that cannot distinguish the relevant control or state.
+
+## Latest local run
+
+The local profile run used the copied build packaged as `4c542a1eb4b9fbdff59434205bd216b071835a98` (not a deployed Pages build). All five startup/menu-to-Legend profile cases passed, with empty browser-console and failed-network arrays and per-profile screenshots/metadata attached under Playwright `test-results/profiles`. The combined run had one intermittent iPhone-landscape safe-inset failure because the local `/deploy` endpoint returned `ECONNREFUSED`; that same test passed when rerun alone. No remote build SHA was checked.
+
+Campaign-map acceptance remains NOT VERIFIED. The focused End Turn test reached the campaign but did not observe the warning after taps at the legacy lower-right coordinate or the current top-bar estimate. A screenshot locates the status bar at y≈55–99 in this build, so the test must be retried with the refreshed export and hidden title before making an interaction claim. Do not treat the profile menu screenshots as map evidence.

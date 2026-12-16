@@ -92,11 +92,26 @@ async function confirmEndTurnWarning(page, touch = false) {
   else await page.mouse.click(423, 292);
 }
 
+async function requestEndTurn(page, touch = false) {
+  const { width } = page.viewportSize();
+  const activate = (x, y) => touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+  // The pre-v0.9 control lives in the lower-right action drawer. The v0.9
+  // status bar moves End Turn to the top edge. Try the legacy visible control
+  // first so this spec remains compatible with both main and the Epic A branch.
+  await activate(729, 175);
+  const warning = { x: 300, y: 55, width: Math.max(200, width - 340), height: 150 };
+  try {
+    await expect.poll(() => screenText(page, warning), { timeout: 1200 }).toBeGreaterThan(100);
+  } catch {
+    await activate(width - 52, 76);
+    await expect.poll(() => screenText(page, warning), { timeout: 5000 }).toBeGreaterThan(100);
+  }
+}
+
 async function endTurn(page, touch = false) {
   const currentPlayer = { x: 620, y: 52, width: 212, height: 33 };
   await expect.poll(() => screenText(page, currentPlayer)).toBeGreaterThan(200);
-  if (touch) await page.touchscreen.tap(729, 175);
-  else await page.mouse.click(729, 175);
+  await requestEndTurn(page, touch);
   await confirmEndTurnWarning(page, touch);
 }
 
@@ -384,8 +399,14 @@ test('End Turn warning can be canceled or confirmed', async ({ page, request }, 
   const player = { x: 620, y: 52, width: 212, height: 33 };
   await expect.poll(() => screenText(page, player)).toBeGreaterThan(200);
   const before = await screenColumns(page, player);
-  await page.touchscreen.tap(729, 175);
+  const mapScreenshot = testInfo.outputPath('map-before-end-turn.png');
+  await page.screenshot({ path: mapScreenshot });
+  await testInfo.attach('map-before-end-turn', { path: mapScreenshot, contentType: 'image/png' });
+  await requestEndTurn(page, true);
   const warning = { x: 355, y: 88, width: 135, height: 22 };
+  const afterEndTurn = testInfo.outputPath('screen-after-end-turn-attempt.png');
+  await page.screenshot({ path: afterEndTurn });
+  await testInfo.attach('screen-after-end-turn-attempt', { path: afterEndTurn, contentType: 'image/png' });
   await expect.poll(() => screenText(page, warning)).toBeGreaterThan(100);
   await testInfo.attach('unfinished-actions-warning', { body: await page.screenshot(), contentType: 'image/png' });
   await page.touchscreen.tap(423, 240);
