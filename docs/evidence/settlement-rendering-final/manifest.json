@@ -1,0 +1,1519 @@
+{
+  "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+  "godot": "4.7.2-stable (official)",
+  "screenshots": [
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        4,
+        4
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        4,
+        4
+      ],
+      "map_size": [
+        24,
+        24
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 16.25,
+      "scenario": "extra_small",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/extra_small-capital-horizontal-portrait-4-4-full.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "capital",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "full",
+      "visible_footprint_cells_hit": 6
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        4,
+        4
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        4,
+        4
+      ],
+      "map_size": [
+        24,
+        24
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 16.25,
+      "scenario": "extra_small",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/extra_small-capital-horizontal-portrait-4-4-partial.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "capital",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "partial",
+      "visible_footprint_cells_hit": 2
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        4,
+        4
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        4,
+        4
+      ],
+      "map_size": [
+        24,
+        24
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 16.25,
+      "scenario": "extra_small",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/extra_small-capital-horizontal-portrait-4-4-fog.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "capital",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "fog",
+      "visible_footprint_cells_hit": 0
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        5,
+        5
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        5,
+        5
+      ],
+      "map_size": [
+        40,
+        40
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 9.75,
+      "scenario": "small",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/small-capital-horizontal-portrait-5-5-full.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "capital",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "full",
+      "visible_footprint_cells_hit": 6
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        5,
+        5
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        5,
+        5
+      ],
+      "map_size": [
+        40,
+        40
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 9.75,
+      "scenario": "small",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/small-capital-horizontal-portrait-5-5-partial.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "capital",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "partial",
+      "visible_footprint_cells_hit": 2
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        5,
+        5
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        5,
+        5
+      ],
+      "map_size": [
+        40,
+        40
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 9.75,
+      "scenario": "small",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/small-capital-horizontal-portrait-5-5-fog.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "capital",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "fog",
+      "visible_footprint_cells_hit": 0
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        9,
+        5
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        9,
+        5
+      ],
+      "map_size": [
+        40,
+        40
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 9.75,
+      "scenario": "small",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/small-neutral-horizontal-portrait-9-5-full.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "neutral",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "full",
+      "visible_footprint_cells_hit": 6
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        9,
+        5
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        9,
+        5
+      ],
+      "map_size": [
+        40,
+        40
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 9.75,
+      "scenario": "small",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/small-neutral-horizontal-portrait-9-5-partial.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "neutral",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "partial",
+      "visible_footprint_cells_hit": 2
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        9,
+        5
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        9,
+        5
+      ],
+      "map_size": [
+        40,
+        40
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 9.75,
+      "scenario": "small",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/small-neutral-horizontal-portrait-9-5-fog.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "neutral",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "fog",
+      "visible_footprint_cells_hit": 0
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        4,
+        6
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        4,
+        6
+      ],
+      "map_size": [
+        40,
+        40
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 9.75,
+      "scenario": "seeded_small",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/seeded_small-capital-horizontal-portrait-4-6-full.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "capital",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "full",
+      "visible_footprint_cells_hit": 6
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        4,
+        6
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        4,
+        6
+      ],
+      "map_size": [
+        40,
+        40
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 9.75,
+      "scenario": "seeded_small",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/seeded_small-capital-horizontal-portrait-4-6-partial.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "capital",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "partial",
+      "visible_footprint_cells_hit": 2
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        4,
+        6
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        4,
+        6
+      ],
+      "map_size": [
+        40,
+        40
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 9.75,
+      "scenario": "seeded_small",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/seeded_small-capital-horizontal-portrait-4-6-fog.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "capital",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "fog",
+      "visible_footprint_cells_hit": 0
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        8,
+        6
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        8,
+        6
+      ],
+      "map_size": [
+        40,
+        40
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 9.75,
+      "scenario": "seeded_small",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/seeded_small-neutral-horizontal-portrait-8-6-full.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "neutral",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "full",
+      "visible_footprint_cells_hit": 6
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        8,
+        6
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        8,
+        6
+      ],
+      "map_size": [
+        40,
+        40
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 9.75,
+      "scenario": "seeded_small",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/seeded_small-neutral-horizontal-portrait-8-6-partial.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "neutral",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "partial",
+      "visible_footprint_cells_hit": 2
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        8,
+        6
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        8,
+        6
+      ],
+      "map_size": [
+        40,
+        40
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 9.75,
+      "scenario": "seeded_small",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/seeded_small-neutral-horizontal-portrait-8-6-fog.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "neutral",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "fog",
+      "visible_footprint_cells_hit": 0
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        8,
+        8
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        8,
+        8
+      ],
+      "map_size": [
+        64,
+        64
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 6.09375,
+      "scenario": "standard",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/standard-capital-horizontal-portrait-8-8-full.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "capital",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "full",
+      "visible_footprint_cells_hit": 6
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        8,
+        8
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        8,
+        8
+      ],
+      "map_size": [
+        64,
+        64
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 6.09375,
+      "scenario": "standard",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/standard-capital-horizontal-landscape-8-8-full.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "capital",
+      "viewport": [
+        844,
+        390
+      ],
+      "visibility": "full",
+      "visible_footprint_cells_hit": 6
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        8,
+        8
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        8,
+        8
+      ],
+      "map_size": [
+        64,
+        64
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 6.09375,
+      "scenario": "standard",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/standard-capital-horizontal-portrait-8-8-partial.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "capital",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "partial",
+      "visible_footprint_cells_hit": 2
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        8,
+        8
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        8,
+        8
+      ],
+      "map_size": [
+        64,
+        64
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 6.09375,
+      "scenario": "standard",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/standard-capital-horizontal-landscape-8-8-partial.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "capital",
+      "viewport": [
+        844,
+        390
+      ],
+      "visibility": "partial",
+      "visible_footprint_cells_hit": 2
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        8,
+        8
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        8,
+        8
+      ],
+      "map_size": [
+        64,
+        64
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 6.09375,
+      "scenario": "standard",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/standard-capital-horizontal-portrait-8-8-fog.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "capital",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "fog",
+      "visible_footprint_cells_hit": 0
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        8,
+        8
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        8,
+        8
+      ],
+      "map_size": [
+        64,
+        64
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 6.09375,
+      "scenario": "standard",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/standard-capital-horizontal-landscape-8-8-fog.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "capital",
+      "viewport": [
+        844,
+        390
+      ],
+      "visibility": "fog",
+      "visible_footprint_cells_hit": 0
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        12,
+        8
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        12,
+        8
+      ],
+      "map_size": [
+        64,
+        64
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 6.09375,
+      "scenario": "standard",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/standard-neutral-horizontal-portrait-12-8-full.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "neutral",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "full",
+      "visible_footprint_cells_hit": 6
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        12,
+        8
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        12,
+        8
+      ],
+      "map_size": [
+        64,
+        64
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 6.09375,
+      "scenario": "standard",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/standard-neutral-horizontal-portrait-12-8-partial.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "neutral",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "partial",
+      "visible_footprint_cells_hit": 2
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        12,
+        8
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        12,
+        8
+      ],
+      "map_size": [
+        64,
+        64
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 6.09375,
+      "scenario": "standard",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/standard-neutral-horizontal-portrait-12-8-fog.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "neutral",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "fog",
+      "visible_footprint_cells_hit": 0
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        11,
+        11
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        11,
+        11
+      ],
+      "map_size": [
+        96,
+        96
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 4.0625,
+      "scenario": "large",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/large-capital-horizontal-portrait-11-11-full.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "capital",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "full",
+      "visible_footprint_cells_hit": 6
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        11,
+        11
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        11,
+        11
+      ],
+      "map_size": [
+        96,
+        96
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 4.0625,
+      "scenario": "large",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/large-capital-horizontal-portrait-11-11-partial.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "capital",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "partial",
+      "visible_footprint_cells_hit": 2
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        11,
+        11
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        11,
+        11
+      ],
+      "map_size": [
+        96,
+        96
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 4.0625,
+      "scenario": "large",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/large-capital-horizontal-portrait-11-11-fog.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "capital",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "fog",
+      "visible_footprint_cells_hit": 0
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        15,
+        11
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        15,
+        11
+      ],
+      "map_size": [
+        96,
+        96
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 4.0625,
+      "scenario": "large",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/large-neutral-horizontal-portrait-15-11-full.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "neutral",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "full",
+      "visible_footprint_cells_hit": 6
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        15,
+        11
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        15,
+        11
+      ],
+      "map_size": [
+        96,
+        96
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 4.0625,
+      "scenario": "large",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/large-neutral-horizontal-portrait-15-11-partial.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "neutral",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "partial",
+      "visible_footprint_cells_hit": 2
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        15,
+        11
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        15,
+        11
+      ],
+      "map_size": [
+        96,
+        96
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 4.0625,
+      "scenario": "large",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/large-neutral-horizontal-portrait-15-11-fog.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "neutral",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "fog",
+      "visible_footprint_cells_hit": 0
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        7,
+        12
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        7,
+        12
+      ],
+      "map_size": [
+        24,
+        24
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 16.25,
+      "scenario": "tutorial",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/tutorial-capital-horizontal-portrait-7-12-full.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "capital",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "full",
+      "visible_footprint_cells_hit": 6
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        7,
+        12
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        7,
+        12
+      ],
+      "map_size": [
+        24,
+        24
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 16.25,
+      "scenario": "tutorial",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/tutorial-capital-horizontal-portrait-7-12-partial.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "capital",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "partial",
+      "visible_footprint_cells_hit": 2
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        7,
+        12
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        3,
+        2
+      ],
+      "gate": [
+        7,
+        12
+      ],
+      "map_size": [
+        24,
+        24
+      ],
+      "orientation": "horizontal",
+      "overview_cell_size_px": 16.25,
+      "scenario": "tutorial",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/tutorial-capital-horizontal-portrait-7-12-fog.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "capital",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "fog",
+      "visible_footprint_cells_hit": 0
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        12,
+        12
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        2,
+        3
+      ],
+      "gate": [
+        12,
+        12
+      ],
+      "map_size": [
+        24,
+        24
+      ],
+      "orientation": "rotated",
+      "overview_cell_size_px": 16.25,
+      "scenario": "tutorial",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/tutorial-rotated-castle-fixture-rotated-portrait-12-12-full.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "rotated-castle-fixture",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "full",
+      "visible_footprint_cells_hit": 6
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        12,
+        12
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        2,
+        3
+      ],
+      "gate": [
+        12,
+        12
+      ],
+      "map_size": [
+        24,
+        24
+      ],
+      "orientation": "rotated",
+      "overview_cell_size_px": 16.25,
+      "scenario": "tutorial",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/tutorial-rotated-castle-fixture-rotated-landscape-12-12-full.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "rotated-castle-fixture",
+      "viewport": [
+        844,
+        390
+      ],
+      "visibility": "full",
+      "visible_footprint_cells_hit": 6
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        12,
+        12
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        2,
+        3
+      ],
+      "gate": [
+        12,
+        12
+      ],
+      "map_size": [
+        24,
+        24
+      ],
+      "orientation": "rotated",
+      "overview_cell_size_px": 16.25,
+      "scenario": "tutorial",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/tutorial-rotated-castle-fixture-rotated-portrait-12-12-partial.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "rotated-castle-fixture",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "partial",
+      "visible_footprint_cells_hit": 2
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        12,
+        12
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        2,
+        3
+      ],
+      "gate": [
+        12,
+        12
+      ],
+      "map_size": [
+        24,
+        24
+      ],
+      "orientation": "rotated",
+      "overview_cell_size_px": 16.25,
+      "scenario": "tutorial",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/tutorial-rotated-castle-fixture-rotated-landscape-12-12-partial.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "rotated-castle-fixture",
+      "viewport": [
+        844,
+        390
+      ],
+      "visibility": "partial",
+      "visible_footprint_cells_hit": 2
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        12,
+        12
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        2,
+        3
+      ],
+      "gate": [
+        12,
+        12
+      ],
+      "map_size": [
+        24,
+        24
+      ],
+      "orientation": "rotated",
+      "overview_cell_size_px": 16.25,
+      "scenario": "tutorial",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/tutorial-rotated-castle-fixture-rotated-portrait-12-12-fog.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "rotated-castle-fixture",
+      "viewport": [
+        390,
+        844
+      ],
+      "visibility": "fog",
+      "visible_footprint_cells_hit": 0
+    },
+    {
+      "build_sha": "3fd94d6ca25cb06b7a76565ccc958278ff06069b",
+      "camera_focus": [
+        12,
+        12
+      ],
+      "cell_size_px": 35.0,
+      "footprint_size": [
+        2,
+        3
+      ],
+      "gate": [
+        12,
+        12
+      ],
+      "map_size": [
+        24,
+        24
+      ],
+      "orientation": "rotated",
+      "overview_cell_size_px": 16.25,
+      "scenario": "tutorial",
+      "screenshot": "res://docs/evidence/settlement-rendering-final/tutorial-rotated-castle-fixture-rotated-landscape-12-12-fog.png",
+      "seed": 297,
+      "selected": true,
+      "settlement": "rotated-castle-fixture",
+      "viewport": [
+        844,
+        390
+      ],
+      "visibility": "fog",
+      "visible_footprint_cells_hit": 0
+    }
+  ],
+  "seed": 297,
+  "settlements": [
+    {
+      "footprint_size": [
+        3,
+        2
+      ],
+      "map_size": [
+        24,
+        24
+      ],
+      "orientation": "horizontal",
+      "placements": 2,
+      "scenario": "extra_small",
+      "seeds": [
+        297
+      ],
+      "settlement": "capital"
+    },
+    {
+      "footprint_size": [
+        3,
+        2
+      ],
+      "map_size": [
+        40,
+        40
+      ],
+      "orientation": "horizontal",
+      "placements": 2,
+      "scenario": "small",
+      "seeds": [
+        297
+      ],
+      "settlement": "capital"
+    },
+    {
+      "footprint_size": [
+        3,
+        2
+      ],
+      "map_size": [
+        40,
+        40
+      ],
+      "orientation": "horizontal",
+      "placements": 4,
+      "scenario": "small",
+      "seeds": [
+        297
+      ],
+      "settlement": "neutral"
+    },
+    {
+      "footprint_size": [
+        3,
+        2
+      ],
+      "map_size": [
+        40,
+        40
+      ],
+      "orientation": "horizontal",
+      "placements": 14,
+      "scenario": "seeded_small",
+      "seeds": [
+        1,
+        17,
+        23,
+        42,
+        8901,
+        9201,
+        297
+      ],
+      "settlement": "capital"
+    },
+    {
+      "footprint_size": [
+        3,
+        2
+      ],
+      "map_size": [
+        40,
+        40
+      ],
+      "orientation": "horizontal",
+      "placements": 28,
+      "scenario": "seeded_small",
+      "seeds": [
+        1,
+        17,
+        23,
+        42,
+        8901,
+        9201,
+        297
+      ],
+      "settlement": "neutral"
+    },
+    {
+      "footprint_size": [
+        3,
+        2
+      ],
+      "map_size": [
+        64,
+        64
+      ],
+      "orientation": "horizontal",
+      "placements": 28,
+      "scenario": "standard",
+      "seeds": [
+        1,
+        17,
+        23,
+        42,
+        8901,
+        9201,
+        297
+      ],
+      "settlement": "capital"
+    },
+    {
+      "footprint_size": [
+        3,
+        2
+      ],
+      "map_size": [
+        64,
+        64
+      ],
+      "orientation": "horizontal",
+      "placements": 84,
+      "scenario": "standard",
+      "seeds": [
+        1,
+        17,
+        23,
+        42,
+        8901,
+        9201,
+        297
+      ],
+      "settlement": "neutral"
+    },
+    {
+      "footprint_size": [
+        3,
+        2
+      ],
+      "map_size": [
+        96,
+        96
+      ],
+      "orientation": "horizontal",
+      "placements": 42,
+      "scenario": "large",
+      "seeds": [
+        1,
+        17,
+        23,
+        42,
+        8901,
+        9201,
+        297
+      ],
+      "settlement": "capital"
+    },
+    {
+      "footprint_size": [
+        3,
+        2
+      ],
+      "map_size": [
+        96,
+        96
+      ],
+      "orientation": "horizontal",
+      "placements": 168,
+      "scenario": "large",
+      "seeds": [
+        1,
+        17,
+        23,
+        42,
+        8901,
+        9201,
+        297
+      ],
+      "settlement": "neutral"
+    },
+    {
+      "footprint_size": [
+        3,
+        2
+      ],
+      "map_size": [
+        24,
+        24
+      ],
+      "orientation": "horizontal",
+      "placements": 2,
+      "scenario": "tutorial",
+      "seeds": [
+        297
+      ],
+      "settlement": "capital"
+    },
+    {
+      "footprint_size": [
+        2,
+        3
+      ],
+      "map_size": [
+        24,
+        24
+      ],
+      "orientation": "rotated",
+      "placements": 1,
+      "scenario": "tutorial",
+      "seeds": [
+        297
+      ],
+      "settlement": "neutral"
+    }
+  ]
+}
