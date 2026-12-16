@@ -12,6 +12,41 @@ static func run(check: Callable) -> void:
     _verify_rival_settlement_priority(check)
     _verify_opening_pressure(check)
     _verify_crown_goals(check)
+    _verify_adjacent_relic_exchange(check)
+
+static func _verify_adjacent_relic_exchange(check: Callable) -> void:
+    for equipped: bool in [false, true]:
+        var game := GameState.new()
+        var army: Dictionary = game.selected_army(1)
+        var donor_army := GameState.Scenario.create_warlord_army(3, Vector2i(5, 4), {})
+        game.add_scenario_army(1, donor_army)
+        var donor_id := game.army_id_at(1, donor_army.tile)
+        donor_army = game.factions[1].armies[donor_id]
+        army.heroes.append(GameState.Heroes.create(4, "Warlord", "Ally"))
+        army.heroes.append(GameState.Heroes.create(5, "Warlord", "Ally"))
+        donor_army.heroes.append(GameState.Heroes.create(6, "Warlord", "Ally"))
+        donor_army.heroes.append(GameState.Heroes.create(7, "Warlord", "Ally"))
+        game._next_hero_id = 8
+        army.movement_spent = Vector2i.ONE
+        donor_army.movement_spent = Vector2i.ONE
+        var carrier_hero: Dictionary = army.heroes[0]
+        var donor_hero: Dictionary = donor_army.heroes[0]
+        carrier_hero.equipment.helmet = GameState.Artifacts.HELM
+        var relic: String = game._scenario_relics.filter(func(item): return item != GameState.Artifacts.HELM).front()
+        var slot: String = GameState.Artifacts.ITEMS[relic].slot
+        if equipped:
+            donor_hero.equipment[slot] = relic
+        else:
+            donor_hero.backpack.append(relic)
+        var carrier := {"army_id": game.army_id_at(1, army.tile), "hero_id": carrier_hero.id,
+            "relics": game.carried_crown_relics(carrier_hero)}
+        var donor := {"army_id": donor_id, "hero_id": donor_hero.id}
+        var moved := ComputerOpponent._bring_together(game, carrier, donor)
+        check.call(moved and game.carried_crown_relics(carrier_hero).has(relic)
+            and not game.carried_crown_relics(donor_hero).has(relic)
+            and army.movement_spent == Vector2i.ONE and donor_army.movement_spent == Vector2i.ONE
+            and army.heroes.size() == 3 and donor_army.heroes.size() == 3,
+            "AI transfers an adjacent %s relic without merging or movement" % ("equipped" if equipped else "packed"))
 
 static func _configured_game(seed_value: int, difficulty: int) -> GameState:
     var game := GameState.new(1, seed_value)
