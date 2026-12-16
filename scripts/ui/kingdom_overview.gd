@@ -46,7 +46,6 @@ var previous_entity: Button
 var next_entity: Button
 var navigation_row: HBoxContainer
 var tavern: Button
-var manage_city: Button
 var done: Button
 var shell: ResponsiveShell
 
@@ -131,7 +130,6 @@ func _ready() -> void:
     map_button = _button(actions, "Show on Map", _show_selected_location)
     next_army = _button(actions, "Next Available Army", _next_available)
     tavern = _button(actions, "Tavern", _open_tavern)
-    manage_city = _button(actions, "Manage City", _manage_city)
     next_city = _button(actions, "Next Actionable City", func() -> void: _navigate_current(1, true))
     done = _button(actions, "Done", func() -> void: finished.emit())
     tabs.tab_changed.connect(func(_tab: int) -> void: _refresh())
@@ -185,7 +183,6 @@ func _refresh() -> void:
         next_army.hide()
         next_city.hide()
         tavern.hide()
-        manage_city.hide()
         _update_portrait(history_faction)
         return
     action.show()
@@ -218,7 +215,6 @@ func _refresh() -> void:
     next_army.visible = tabs.current_tab == Tab.HEROES
     next_city.visible = tabs.current_tab == Tab.SETTLEMENTS
     skip_city.visible = tabs.current_tab == Tab.SETTLEMENTS
-    manage_city.visible = tabs.current_tab == Tab.SETTLEMENTS and targets.item_count > 0
     previous_entity.visible = tabs.current_tab != Tab.RECRUITMENT
     next_entity.visible = tabs.current_tab != Tab.RECRUITMENT
     navigation_row.visible = tabs.current_tab != Tab.RECRUITMENT
@@ -269,13 +265,9 @@ func _open_tavern() -> void:
         var capital: Dictionary = targets.get_selected_metadata()
         tavern_requested.emit(capital.tile)
 
-func _manage_city() -> void:
-    if targets.selected >= 0:
-        settlement_manage_requested.emit(targets.get_selected_metadata().tile)
-
 func _show_settlements(settlements: Array, selected_tile: Vector2i) -> void:
     var recruiting := tabs.current_tab == Tab.RECRUITMENT
-    action.text = "Recruit" if recruiting else "Build"
+    action.text = "Recruit" if recruiting else "Manage City"
     if settlements.is_empty():
         details.text = "No controlled settlements"
         return
@@ -540,7 +532,7 @@ func _perform_action() -> void:
     if tabs.current_tab == Tab.RECRUITMENT:
         recruitment_requested.emit(capital.tile)
     else:
-        construction_requested.emit(capital)
+        settlement_manage_requested.emit(capital.tile)
 
 func _show_selected_location() -> void:
     if targets.selected < 0:

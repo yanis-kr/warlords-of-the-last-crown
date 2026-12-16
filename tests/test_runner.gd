@@ -3201,7 +3201,7 @@ func _test_settlement_management_engine_scene() -> void:
     var selected_before: int = game.army_id_at(1, army.tile)
     instance._open_kingdom()
     instance.kingdom_overview.open_settlement(game, city.tile)
-    instance.kingdom_overview.manage_city.pressed.emit()
+    instance.kingdom_overview.action.pressed.emit()
     check(instance.settlement_management.visible and instance.settlement_management.gate == city.tile,
         "kingdom city management opens the chosen settlement")
     instance.settlement_management.tabs.current_tab = 1
@@ -3224,6 +3224,18 @@ func _test_settlement_management_engine_scene() -> void:
     panel._preview_transfer("spearmen", true)
     check(not panel.confirm.disabled and army.troops.spearmen == before_army and city.garrison.spearmen == before_city,
         "settlement transfer preview does not mutate the visitor or garrison")
+    var annex: Dictionary = game.factions[2].capital
+    annex.owner = 1
+    panel._navigate(1)
+    panel.discard_dialog.canceled.emit()
+    check(panel.gate == city.tile and not panel.confirm.disabled,
+        "canceling city navigation keeps the unconfirmed transfer preview")
+    panel._navigate(1)
+    panel.discard_dialog.confirmed.emit()
+    check(panel.gate == annex.tile and panel.confirm.disabled and panel.tabs.current_tab == 0,
+        "confirming city navigation discards the preview and preserves the tab")
+    panel._navigate(-1)
+    panel._preview_transfer("spearmen", true)
     panel.slots._choose_source("spearmen", true, "Spearmen")
     check(panel.confirm.disabled, "changing the transfer source invalidates the previous preview")
     panel._preview_transfer("spearmen", true)
