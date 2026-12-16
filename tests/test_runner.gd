@@ -6067,9 +6067,31 @@ func _test_command_panel_drag() -> void:
     scroller.ensure_control_visible(attack)
     await process_frame
     var before: Dictionary = instance.state.snapshot()
-    check(attack.visible and not attack.disabled and not instance.battle_report.visible
-        and instance.state.snapshot() == before,
-        "headless campaign exposes the enabled attack control without changing state before confirmation")
+    var position := attack.get_global_rect().get_center()
+    var press := InputEventScreenTouch.new()
+    press.index = 0
+    press.position = position * Vector2(root.size) / root.get_visible_rect().size
+    press.pressed = true
+    Input.parse_input_event(press)
+    await process_frame
+    var began_on_attack := attack.button_pressed
+    for step in 5:
+        var drag := InputEventScreenDrag.new()
+        drag.index = 0
+        drag.position = (position - Vector2(0, 20 * (step + 1))) * Vector2(root.size) / root.get_visible_rect().size
+        drag.relative = Vector2(0, -20) * Vector2(root.size) / root.get_visible_rect().size
+        drag.screen_relative = drag.relative
+        Input.parse_input_event(drag)
+        await process_frame
+    var release := InputEventScreenTouch.new()
+    release.index = 0
+    release.position = (position - Vector2(0, 100)) * Vector2(root.size) / root.get_visible_rect().size
+    release.pressed = false
+    Input.parse_input_event(release)
+    await process_frame
+    check(began_on_attack and instance.state.snapshot() == before
+        and instance.attack_button.visible and not instance.battle_report.visible,
+        "dragging from an enabled attack control does not change the campaign or start combat")
     instance.free()
     root.size = previous_size
 
