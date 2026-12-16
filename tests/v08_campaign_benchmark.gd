@@ -53,11 +53,16 @@ func _campaign(scenario: String, seed_value: int, difficulty: int) -> Dictionary
             if restored.snapshot() != game.snapshot():
                 printerr("Snapshot mismatch: %s/%d" % [scenario, difficulty])
                 return {}
-            if not AI.play_turn(game) or not AI.play_turn(restored) or restored.snapshot() != game.snapshot():
+            var turn_start := Time.get_ticks_msec()
+            var played := AI.play_turn(game)
+            longest_turn_ms = maxi(longest_turn_ms, Time.get_ticks_msec() - turn_start)
+            if not played or not AI.play_turn(restored) or restored.snapshot() != game.snapshot():
                 printerr("Replay mismatch: %s/%d" % [scenario, difficulty])
                 return {}
             reload_days.append(day)
             turns += 1
+            if game.campaign_outcome != Game.CampaignOutcome.ONGOING:
+                checkpoints[day] = _checkpoint(game, seat_count)
             continue
         turns += 1
         var turn_start := Time.get_ticks_msec()
