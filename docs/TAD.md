@@ -1,15 +1,15 @@
 # Warlords of the Last Crown
 
-## TAD v0.8 — Consolidated Game Design Document
+## TAD v0.9 — Proposed consolidated Game Design Document
 
-- **Status:** Working game design
+- **Status:** Proposed new design baseline; awaiting owner approval. Until approval, v0.8 remains the approved baseline.
 - **Short name:** WTLC
 - **Tagline:** Many kingdoms. One throne.
 - **Genre:** Turn-based fantasy strategy
 - **Target platforms:** iPhone, iPad, desktop
 - **Initial implementation:** Two-player local hot-seat multiplayer
-- **Supersedes:** TAD v0.7
-- **Baseline:** TAD v0.7 at commit `e39c32977f1532e0b04382884e8ded627e4b30e2`.
+- **Supersedes on approval:** TAD v0.8 presentation provisions and earlier unfinished v0.6/v0.7 player-experience provisions. v0.8 gameplay rules and engine contracts remain authoritative unless explicitly changed here.
+- **Baseline inspected:** `e8e08f96d1194c3d7d4fdae17eb7cda2fed73a45`.
 
 All numerical balancing parameters must be configurable. Established gameplay decisions should be preserved unless playtesting identifies significant problems.
 
@@ -27,6 +27,9 @@ All numerical balancing parameters must be configurable. Established gameplay de
 | v0.6 | Consolidated mobile UX and 1995 graphical target; multi-tile settlements; neutral aggression and protected rewards; attack confirmation and scouting-based predictions; reachable terrain shading; action navigation; guided tutorial; engine/presentation agent ownership and validation. |
 | v0.7 | Mobile-first safe-area layouts, persistent selection, remote encounter inspection, improved combat and settlement presentation, immediate hero recruitment and migration, and deterministic player-driven regression. Unchanged v0.6 rules carry forward. |
 | v0.8 | Owner-approved unified hero, army and settlement management, explicit meetings and multi-hero splits, authoritative military strength, safe leadership artifact operations, navigation and opportunity handling. |
+| v0.9 proposal | Map-first mobile adventure interface, persistent hero focus, contextual management, direct carousel navigation, safe movement and turn flows, retained reports, responsive layouts and complete multi-day browser acceptance. No gameplay expansion. |
+
+**Approval state:** This document is a proposal under review. Do not use it as authorization for production implementation until the owner approves and merges the documentation PR. The detailed v0.9 interaction rules, architecture review, backlog reconciliation and post-approval migration checklist are in [TAD v0.9: Adventure Interface and Player Experience](tad-v09-adventure-interface.md).
 
 ---
 
@@ -3181,7 +3184,7 @@ These are working defaults, not immutable gameplay requirements.
 
 The original Extra Small fixture remains a complete playable campaign with two human-controlled factions. Its engineering acceptance uses automated checks and the [Extra Small POC plan](extra-small-poc.md). Human sessions, subjective approval, physical-device testing and human balance calibration are optional, non-blocking follow-ups in [Product Acceptance #227](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/227). Never represent emulation as physical testing.
 
-This consolidated TAD v0.8 is the single game-design source of truth. Unfinished v0.6 work in [graphics and player experience #225](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/225) carries forward where consistent with v0.7; completed engine work in #226 and ongoing engine hardening #279 remain preserved. Automated tests, reviewed merged PRs, satisfied interfaces, resolved release blockers, recorded evidence and applicable deployment complete engineering work. Online multiplayer remains deferred in #149.
+The approved TAD v0.8 remains the game-design source of truth until this v0.9 proposal is approved. On approval, the gameplay rules in this document continue unchanged except where v0.9 explicitly says otherwise; v0.9 presentation provisions in [the adventure interface design](tad-v09-adventure-interface.md) become the consolidated player-experience baseline. Preserve completed engine work and historical evidence while migrating unfinished compatible work. Online multiplayer remains deferred in #149.
 
 Use this fixture to validate the following parts of the game loop:
 
