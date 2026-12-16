@@ -67,6 +67,8 @@ async function backOutline(page, dataUrl) {
 }
 
 test('starts an exact build without browser errors or layout overflow', async ({ page, request, baseURL }, testInfo) => {
+  const viewport = page.viewportSize();
+  testInfo.annotations.push({ type: 'evidence', description: `Browser profile ${testInfo.project.name}; viewport ${viewport.width}x${viewport.height}; game UI state: menu and Legend only.` });
   const errors = [];
   const failures = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -132,12 +134,24 @@ test('starts an exact build without browser errors or layout overflow', async ({
   } finally {
     const screenshotPath = testInfo.outputPath('startup.png');
     const errorsPath = testInfo.outputPath('browser-errors.json');
+    const profilePath = testInfo.outputPath('profile.json');
     await fs.writeFile(errorsPath, JSON.stringify({ errors, failures }, null, 2));
+    await fs.writeFile(profilePath, JSON.stringify({
+      project: testInfo.project.name,
+      browserName: testInfo.project.use.browserName,
+      viewport,
+      deviceScaleFactor: testInfo.project.use.deviceScaleFactor,
+      touch: testInfo.project.use.hasTouch,
+      exactDeployedSha: remote ? process.env.WARLORDS_EXPECTED_SHA : null,
+      verifiedStates: ['startup menu', 'Legend'],
+      notVerified: ['map directional hit targets', 'carousel gesture ownership', 'selection identity and camera restoration'],
+    }, null, 2));
     await page.screenshot({ path: screenshotPath, fullPage: true }).catch(() => {});
     if (await fs.access(screenshotPath).then(() => true, () => false)) {
-      await testInfo.attach('startup', { path: screenshotPath, contentType: 'image/png' });
+      await testInfo.attach(`${testInfo.project.name}-startup`, { path: screenshotPath, contentType: 'image/png' });
     }
     await testInfo.attach('browser-errors', { path: errorsPath, contentType: 'application/json' });
+    await testInfo.attach('profile-metadata', { path: profilePath, contentType: 'application/json' });
   }
 });
 
