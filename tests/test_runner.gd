@@ -4410,6 +4410,7 @@ func _test_computer_crown_assembly() -> void:
     army.tile = forge + Vector2i(-4, 0)
     army.heroes.append(GameState.Heroes.create(100, "Warlord", "Hero 100"))
     army.heroes.append(GameState.Heroes.create(101, "Warlord", "Hero 101"))
+    large._ensure_army_number(1, army)
     for relic: String in [required[0], required[1], required[6]]:
         GameState.Artifacts.receive(army.heroes.front(), relic)
     army.troops = {"spearmen": large.leadership(army)}

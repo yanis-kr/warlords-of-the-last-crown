@@ -12,7 +12,66 @@ static func run(check: Callable) -> void:
     _verify_rival_settlement_priority(check)
     _verify_opening_pressure(check)
     _verify_crown_goals(check)
+    _verify_adjacent_relic_exchange(check)
     _verify_flying_detachment(check)
+
+static func _verify_adjacent_relic_exchange(check: Callable) -> void:
+    for equipped: bool in [false, true]:
+        var game := GameState.new()
+        var army: Dictionary = game.selected_army(1)
+        var donor_army := GameState.Scenario.create_warlord_army(3, Vector2i(5, 4), {})
+        game.add_scenario_army(1, donor_army)
+        var donor_id := game.army_id_at(1, donor_army.tile)
+        donor_army = game.factions[1].armies[donor_id]
+        army.heroes.append(GameState.Heroes.create(4, "Warlord", "Ally"))
+        army.heroes.append(GameState.Heroes.create(5, "Warlord", "Ally"))
+        donor_army.heroes.append(GameState.Heroes.create(6, "Warlord", "Ally"))
+        donor_army.heroes.append(GameState.Heroes.create(7, "Warlord", "Ally"))
+        game._next_hero_id = 8
+        game._ensure_army_number(1, army)
+        game._ensure_army_number(1, donor_army)
+        army.movement_spent = Vector2i.ONE
+        donor_army.movement_spent = Vector2i.ONE
+        var carrier_hero: Dictionary = army.heroes[0]
+        var donor_hero: Dictionary = donor_army.heroes[0]
+        carrier_hero.equipment.helmet = GameState.Artifacts.HELM
+        var relic: String = game._scenario_relics.filter(func(item): return item != GameState.Artifacts.HELM).front()
+        var slot: String = GameState.Artifacts.ITEMS[relic].slot
+        if equipped:
+            donor_hero.equipment[slot] = relic
+        else:
+            donor_hero.backpack.append(relic)
+        var carrier := {"army_id": game.army_id_at(1, army.tile), "hero_id": carrier_hero.id,
+            "relics": game.carried_crown_relics(carrier_hero)}
+        var donor := {"army_id": donor_id, "hero_id": donor_hero.id}
+        var replay := GameState.new()
+        var restored := replay.restore_snapshot(game.snapshot(), false)
+        var moved := ComputerOpponent._bring_together(game, carrier, donor)
+        var repeated := ComputerOpponent._bring_together(replay, carrier, donor) if restored else false
+        check.call(moved and game.carried_crown_relics(carrier_hero).has(relic)
+            and not game.carried_crown_relics(donor_hero).has(relic)
+            and army.movement_spent == Vector2i.ONE and donor_army.movement_spent == Vector2i.ONE
+            and army.heroes.size() == 3 and donor_army.heroes.size() == 3,
+            "AI transfers an adjacent %s relic without merging or movement" % ("equipped" if equipped else "packed"))
+        check.call(restored and repeated and replay.snapshot() == game.snapshot(),
+            "adjacent relic consolidation replays from a valid saved state")
+    var blocked := GameState.new()
+    var original: Dictionary = blocked.selected_army(1)
+    var remote := GameState.Scenario.create_warlord_army(3, Vector2i(8, 4), {})
+    blocked.add_scenario_army(1, remote)
+    var remote_id := blocked.army_id_at(1, remote.tile)
+    remote = blocked.factions[1].armies[remote_id]
+    original.movement_spent = Vector2i.ONE
+    remote.movement_spent = Vector2i.ONE
+    remote.heroes[0].backpack.append(blocked._scenario_relics.front())
+    var before := blocked.snapshot()
+    var no_exchange := ComputerOpponent._bring_together(blocked,
+        {"army_id": 1, "hero_id": original.heroes[0].id, "relics": []},
+        {"army_id": remote_id, "hero_id": remote.heroes[0].id})
+    check.call(not no_exchange and blocked.snapshot() == before,
+        "an unreachable exhausted donor leaves the entire campaign unchanged")
+
+
 
 static func _verify_flying_detachment(check: Callable) -> void:
     for troops: Dictionary in [{"giant_eagles": 1}, {"spearmen": 12, "giant_eagles": 2}]:
