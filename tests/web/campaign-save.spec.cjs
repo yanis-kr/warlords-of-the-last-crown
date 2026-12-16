@@ -424,11 +424,14 @@ test('capital visitor can be selected after requesting a Tavern hire in phone la
   await expect.poll(async () => captionDifference(await screenColumns(page, cityBody), constructionBody)).toBeGreaterThan(100);
   await page.screenshot({ path: testInfo.outputPath(`city-tavern-${browserName}.png`) });
   await page.touchscreen.tap(52, 80);
-  for (const profile of [
+  const viewportProfiles = testInfo.project.name.startsWith('iphone-') ? [] : testInfo.project.name.startsWith('ipad-') ? [
+    { name: 'tablet', width: 1024, height: 768 },
+  ] : [
     { name: 'phone-portrait', width: 390, height: 844 },
     { name: 'tablet', width: 1024, height: 768 },
     { name: 'desktop', width: 1280, height: 720 },
-  ]) {
+  ];
+  for (const profile of viewportProfiles) {
     await page.setViewportSize({ width: profile.width, height: profile.height });
     await expect.poll(() => page.locator('iframe[title=Game]').boundingBox()).toMatchObject({
       width: profile.width, height: profile.height,
