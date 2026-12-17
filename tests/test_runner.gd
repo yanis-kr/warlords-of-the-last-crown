@@ -6504,9 +6504,6 @@ func _test_castle_art_knowledge() -> void:
             game._visible[1][tile] = true
             game._explored[1][tile] = true
         game.footprint_cells = fixture_cells
-        var gate_facings: Dictionary = game._wall_access.get(Movement.GATE_FACING, {})
-        gate_facings[gate] = facing
-        game._wall_access[Movement.GATE_FACING] = gate_facings
         var oriented_plan: Array = board._castle_art_plan(gate, oriented_cells)
         var square_cells := oriented_plan.size() == 6
         for part: Dictionary in oriented_plan:
