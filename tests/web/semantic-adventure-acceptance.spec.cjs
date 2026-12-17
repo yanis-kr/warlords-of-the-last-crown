@@ -96,16 +96,23 @@ test('adventure semantic controls and known-target consent preserve visible disc
   expect(canvasBox).toBeTruthy();
   await expect(heroButton).toHaveAttribute('aria-pressed', 'true');
 
-  // Canvas map tiles remain visual controls; tap the fixture's known target at
-  // its measured center, then assert the accessible confirmation uses only the
-  // known Poor-disclosure forecast and supports visible cancellation. This runs
-  // in overview camera mode before the settlement flow centers the map.
+  // Canvas map tiles remain visual controls. Hero selection focuses the camera,
+  // so derive the known target's screen point from the visible map bounds and
+  // focused tile scale, then assert only the known Poor-disclosure forecast.
+  const focusedCell = Math.floor(Math.min(mapCrop.width, mapCrop.height) / 11);
+  const focusedMapCenter = {
+    x: mapCrop.x + mapCrop.width / 2,
+    y: mapCrop.y + mapCrop.height / 2,
+  };
+  const knownTarget = {
+    x: focusedMapCenter.x + (14 - 7) * focusedCell,
+    y: focusedMapCenter.y + (8 - 8) * focusedCell,
+  };
   const beforeTargetTap = await canvas.screenshot({ scale: 'css' });
-  await page.mouse.click(canvasBox.x + 454, canvasBox.y + 177);
-  await testInfo.attach('map-after-target-tap.png', {
-    body: await canvas.screenshot({ scale: 'css' }),
-    contentType: 'image/png',
-  });
+  await page.mouse.click(canvasBox.x + knownTarget.x, canvasBox.y + knownTarget.y);
+  const afterTargetTap = await canvas.screenshot({ scale: 'css' });
+  fs.writeFileSync(testInfo.outputPath('map-after-target-tap.png'), afterTargetTap);
+  await testInfo.attach('map-after-target-tap.png', { body: afterTargetTap, contentType: 'image/png' });
   const status = region.getByRole('status');
   await expect(status).toBeAttached({ timeout: 10000 });
   const disclosure = await status.innerText();
@@ -123,7 +130,7 @@ test('adventure semantic controls and known-target consent preserve visible disc
   const afterCancel = await canvas.screenshot({ scale: 'css' });
   expect(await changedPixels(page, beforeTargetTap, afterCancel, mapCrop)).toBeLessThan(250);
 
-  await page.mouse.click(canvasBox.x + 454, canvasBox.y + 177);
+  await page.mouse.click(canvasBox.x + knownTarget.x, canvasBox.y + knownTarget.y);
   await expect(status).toBeAttached({ timeout: 10000 });
   const confirm = region.getByRole('button', { name: /^(Approach and attack|Attack)$/ });
   await expect(confirm).toBeEnabled();
