@@ -119,6 +119,8 @@ var dial: GridContainer
 var direction_buttons: Dictionary
 var semantic_controls: Array[Button] = []
 var semantic_callback: JavaScriptObject
+var semantic_focus_callback: JavaScriptObject
+var semantic_sync_pending := false
 var campaign_button: Button
 var encounter_actions: HBoxContainer
 var follow_button: Button
@@ -362,8 +364,7 @@ func _ready() -> void:
     carousel_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
     carousel_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
     map_shell.add_child(carousel_scroll)
-    carousel_scroll.get_h_scroll_bar().value_changed.connect(func(_value: float) -> void:
-        _sync_web_semantics())
+    carousel_scroll.get_h_scroll_bar().value_changed.connect(_queue_web_semantics_sync)
     carousel_items = HBoxContainer.new()
     carousel_items.add_theme_constant_override("separation", 8)
     carousel_scroll.add_child(carousel_items)
@@ -2588,6 +2589,7 @@ func _open_neutral_preview(order: Dictionary) -> void:
     board_and_controls.hide()
     neutral_confirmation.open_preview(neutral_preview, state.can_attack_neutral(state.player, attack_tile))
     _refresh_tutorial()
+    _sync_web_semantics()
 
 func _open_neutral_quote(changed := false) -> void:
     var quote: Dictionary = state.neutral_offer(state.player, attack_tile)
@@ -2600,6 +2602,7 @@ func _open_neutral_quote(changed := false) -> void:
     board_and_controls.hide()
     neutral_confirmation.open_quote(neutral_quote, state.can_attack_neutral(state.player, attack_tile), changed)
     _refresh_tutorial()
+    _sync_web_semantics()
 
 func _cancel_neutral_confirmation() -> void:
     neutral_preview.clear()
@@ -2736,6 +2739,7 @@ func _open_attack_confirmation(order: Dictionary = {}) -> void:
     attack_confirmation.open(confirmed_attack_army, target_name, confirmed_attack_forecast,
         _known_protected_reward_labels(attack_tile), note, can_confirm, approaches)
     _refresh_tutorial()
+    _sync_web_semantics()
 
 func _known_protected_reward_labels(guardian: Vector2i) -> Array[String]:
     var labels: Array[String] = []
@@ -3106,6 +3110,8 @@ func _sync_web_semantics() -> void:
     if semantic_callback == null:
         semantic_callback = JavaScriptBridge.create_callback(_activate_semantic_control)
         window.set("wotlcActivateVisibleControl", semantic_callback)
+        semantic_focus_callback = JavaScriptBridge.create_callback(_focus_semantic_control)
+        window.set("wotlcFocusVisibleControl", semantic_focus_callback)
     semantic_controls.clear()
     var entries: Array[Dictionary] = []
     for direction: Vector2i in DIRECTIONS:
@@ -3115,29 +3121,23 @@ func _sync_web_semantics() -> void:
             var accessible_name := control.accessibility_name if direction != Vector2i.ZERO else control.text
             entries.append({"name": accessible_name, "label": control.text,
                 "disabled": control.disabled, "pressed_state": false, "selected": control.button_pressed})
-    for child in carousel_items.get_children():
-        if not child.visible or child.get_child_count() < 2:
+    for control: Button in carousel_items.find_children("*", "Button", true, false):
+        if not control.is_visible_in_tree():
             continue
-        var row := child.get_child(1)
-        if not row is HBoxContainer:
+        var visible_rect := control.get_global_rect().intersection(carousel_scroll.get_global_rect())
+        if visible_rect.size.x <= 0 or visible_rect.size.y <= 0:
             continue
-        for card in row.get_children():
-            if card.get_child_count() == 0:
-                continue
-            var control := card.get_child(0)
-            if not control is Button or not control.is_visible_in_tree():
-                continue
-            var visible_rect := control.get_global_rect().intersection(carousel_scroll.get_global_rect())
-            if visible_rect.size.x <= 0 or visible_rect.size.y <= 0:
-                continue
-            semantic_controls.append(control)
-            var label := ""
-            if card.get_child_count() > 1 and card.get_child(1) is Label:
-                label = card.get_child(1).text
-            var is_hero_card := control.name.begins_with("HeroCard")
+        var label := control.accessibility_name if not control.accessibility_name.is_empty() else control.text
+        if label.is_empty():
+            continue
+        semantic_controls.append(control)
+        if control.name.begins_with("HeroCard"):
             entries.append({"name": label, "label": label,
-                "disabled": control.disabled, "pressed_state": is_hero_card,
-                "selected": control.button_pressed if is_hero_card else false})
+                "disabled": control.disabled, "pressed_state": true,
+                "selected": control.button_pressed})
+        else:
+            entries.append({"name": label, "label": label,
+                "disabled": control.disabled, "pressed_state": false, "selected": false})
     for control: Button in [follow_button, attack_button, continue_attack_button,
             cancel_attack_order_button, continue_neutral_button, cancel_neutral_button,
             next_hero_button, next_city_button, queue_done_button, queue_wait_button,
@@ -3156,12 +3156,29 @@ func _sync_web_semantics() -> void:
     elif neutral_confirmation.visible:
         route_status = neutral_confirmation.heading.text + " " + neutral_confirmation.details.text
     var payload := JSON.stringify(entries)
-    var script := "(()=>{let r=document.getElementById('wotlc-visible-controls');if(!r){r=document.createElement('div');r.id='wotlc-visible-controls';r.setAttribute('role','region');r.setAttribute('aria-label','Adventure map');r.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';document.body.appendChild(r)};r.replaceChildren();JSON.parse(%s).forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label;b.setAttribute('aria-label',x.name);b.disabled=x.disabled;if(x.pressed_state)b.setAttribute('aria-pressed',String(x.selected));b.addEventListener('click',()=>window.wotlcActivateVisibleControl(i));r.appendChild(b)});if(%s){const s=document.createElement('div');s.setAttribute('role','status');s.setAttribute('aria-live','polite');s.textContent=%s;r.appendChild(s)}})()" % [JSON.stringify(payload), JSON.stringify(not route_status.is_empty()), JSON.stringify(route_status)]
+    var script := "(()=>{let r=document.getElementById('wotlc-visible-controls');if(!r){r=document.createElement('div');r.id='wotlc-visible-controls';r.setAttribute('role','region');r.setAttribute('aria-label','Adventure map');r.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';document.body.appendChild(r)};r.replaceChildren();JSON.parse(%s).forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label;b.setAttribute('aria-label',x.name);b.disabled=x.disabled;if(x.pressed_state)b.setAttribute('aria-pressed',String(x.selected));b.addEventListener('focus',()=>window.wotlcFocusVisibleControl(i));b.addEventListener('click',()=>window.wotlcActivateVisibleControl(i));r.appendChild(b)});if(%s){const s=document.createElement('div');s.setAttribute('role','status');s.setAttribute('aria-live','polite');s.textContent=%s;r.appendChild(s)}})()" % [JSON.stringify(payload), JSON.stringify(not route_status.is_empty()), JSON.stringify(route_status)]
     JavaScriptBridge.eval(script)
+
+func _queue_web_semantics_sync(_value: float) -> void:
+    if semantic_sync_pending:
+        return
+    semantic_sync_pending = true
+    call_deferred("_flush_web_semantics_sync")
+
+func _flush_web_semantics_sync() -> void:
+    semantic_sync_pending = false
+    _sync_web_semantics()
 
 func _activate_semantic_control(args: Array) -> void:
     var index := int(args[0]) if not args.is_empty() else -1
     if index >= 0 and index < semantic_controls.size():
         var control := semantic_controls[index]
-        if is_instance_valid(control) and control.visible and not control.disabled:
+        if is_instance_valid(control) and control.is_visible_in_tree() and not control.disabled:
             control.pressed.emit()
+
+func _focus_semantic_control(args: Array) -> void:
+    var index := int(args[0]) if not args.is_empty() else -1
+    if index >= 0 and index < semantic_controls.size():
+        var control := semantic_controls[index]
+        if is_instance_valid(control) and control.is_visible_in_tree() and control.focus_mode != Control.FOCUS_NONE:
+            control.grab_focus()
