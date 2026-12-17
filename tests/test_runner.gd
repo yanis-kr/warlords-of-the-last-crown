@@ -1951,9 +1951,9 @@ func _test_queue_navigation_scene() -> void:
     check(instance.map_focus_tile == annex.tile and instance.troop_button.text.contains(annex.get("name", "Capital")),
         "Next City selects an unvisited owned settlement for management")
     instance.troop_button.pressed.emit()
-    check(instance.kingdom_overview.visible and instance.kingdom_overview.targets.get_selected_metadata().tile == annex.tile,
+    check(instance.settlement_management.visible and instance.settlement_management.gate == annex.tile,
         "Manage opens the navigated city rather than the previously selected army's city")
-    instance._close_kingdom()
+    instance._close_settlement_management()
     instance._on_tile_pressed(home)
     game.factions[1].armies[other_id].heroes[0].level_options = ["attack_bonus"]
     instance.next_city_button.pressed.emit()
@@ -5167,6 +5167,20 @@ func _test_kingdom_overview() -> void:
         "centralized recruitment summarizes both owned capitals")
     overview.tabs.current_tab = overview.Tab.SETTLEMENTS
     overview.tabs.tab_changed.emit(overview.Tab.SETTLEMENTS)
+    overview.targets.select(0)
+    var managed_tile: Vector2i = overview.targets.get_selected_metadata().tile
+    overview.action.pressed.emit()
+    check(instance.settlement_management.visible and instance.settlement_management.gate == managed_tile
+        and not overview.visible
+        and instance.settlement_management.summary.text.contains("Income ·")
+        and instance.settlement_management.summary.text.contains("Defense strength ·")
+        and instance.settlement_management.summary.text.contains("available"),
+        "Kingdom settlement action opens the contextual management panel for the selected city")
+    instance.settlement_management.finished.emit()
+    check(overview.visible and overview.targets.get_selected_metadata().tile == managed_tile,
+        "closing settlement management returns to the same Kingdom city")
+    overview.tabs.current_tab = overview.Tab.SETTLEMENTS
+    overview.tabs.tab_changed.emit(overview.Tab.SETTLEMENTS)
     var selected_city: Dictionary = overview.targets.get_selected_metadata()
     var expected_city: Variant = game.navigate_settlement(1, selected_city.tile, 1, false)
     var focus_before: Vector2i = instance.map_focus_tile
@@ -5202,19 +5216,23 @@ func _test_kingdom_overview() -> void:
         and game.factions[1].gold == 280,
         "overview maximum purchase uses the same reserve and treasury command")
     recruitment.find_child("RecruitmentDone", true, false).pressed.emit()
-    overview.tabs.current_tab = 1
+    overview.tabs.current_tab = overview.Tab.SETTLEMENTS
+    overview.tabs.tab_changed.emit(overview.Tab.SETTLEMENTS)
     overview.targets.select(1)
+    var construction_city: Vector2i = overview.targets.get_selected_metadata().tile
     overview.action.pressed.emit()
-    var construction = instance.construction_panel
+    instance.settlement_management.tabs.current_tab = 2
+    instance.settlement_management.tabs.tab_changed.emit(2)
+    var construction = instance.settlement_management.construction_view
     construction.building_option.select(1)
     construction.building_option.item_selected.emit(1)
     check(construction.illustration.civilization == "Orc" and construction.illustration.building == "Archery Range"
-        and construction.summary.text.contains("Orc Capital") and construction.summary.text.contains("Cost · 200 gold"),
+        and construction.summary.text.contains("Cost · 200 gold"),
         "an Orc settlement keeps its architectural style and shared construction price under Human ownership")
     construction.start_button.pressed.emit()
-    check(annex.pending_construction.building == "Archery Range" and game.factions[1].gold == 80,
-        "overview can initiate construction remotely at the selected owned capital")
-    construction.done_button.pressed.emit()
+    check(game.settlement_at(construction_city).pending_construction.building == "Archery Range"
+        and game.factions[1].gold == 80,
+        "settlement management can initiate construction at the selected owned capital")
     var other_tile := Vector2i(5, 4)
     game.add_scenario_army(1, Scenario.create_warlord_army(3, other_tile, {}))
     game.selected_army(1).heroes[0].history = [{"event": "Recruited"}]
@@ -5639,9 +5657,9 @@ func _test_unoccupied_capital_selection() -> void:
     check(instance.map_focus_tile == home and instance.inspecting_settlement and instance.troop_button.visible,
         "an unoccupied friendly capital can be selected from the map")
     instance.troop_button.pressed.emit()
-    check(instance.kingdom_overview.visible and instance.kingdom_overview.targets.get_selected_metadata().tile == home,
+    check(instance.settlement_management.visible and instance.settlement_management.gate == home,
         "managing the unoccupied capital opens that settlement")
-    instance._close_kingdom()
+    instance._close_settlement_management()
     var path: String = instance.campaign_path
     check(CampaignSave.write(game, false, path) == OK, "the unoccupied capital fixture saves")
     instance._resume_campaign(false)
@@ -5649,7 +5667,7 @@ func _test_unoccupied_capital_selection() -> void:
     check(instance.map_focus_tile == home and instance.inspecting_settlement and instance.troop_button.visible,
         "the unoccupied capital remains selectable after reload")
     instance.troop_button.pressed.emit()
-    check(instance.kingdom_overview.visible and instance.kingdom_overview.targets.get_selected_metadata().tile == home,
+    check(instance.settlement_management.visible and instance.settlement_management.gate == home,
         "management still targets the unoccupied capital after reload")
     DirAccess.remove_absolute(path)
     instance.queue_free()
@@ -6103,7 +6121,7 @@ func _test_adventure_carousel() -> void:
     settlement_card.pressed.emit()
     check(instance.map_focus_tile == settlement_tile and not instance.board.selected
         and game.selected_army(1).tile == settlement_army_tile_before
-        and instance.kingdom_overview.visible,
+        and instance.settlement_management.visible and instance.settlement_management.gate == settlement_tile,
         "one settlement-card tap opens its management without moving the selected army")
     var selected_settlement_card: Button = instance.carousel_items.find_child(
         "SettlementCard%d_%d" % [settlement_tile.x, settlement_tile.y], true, false)
