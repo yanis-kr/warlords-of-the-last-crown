@@ -697,11 +697,15 @@ func _ready() -> void:
     resized.connect(_resize_board)
     resized.connect(_resize_main_menu)
     board_and_controls.visibility_changed.connect(_sync_adventure_status)
+    board_and_controls.visibility_changed.connect(_sync_web_semantics)
     command_frame.hide()
     _resize_board()
     for panel: Control in [troop_panel, tavern_panel, battle_report, kingdom_overview, reward_panel,
             artifact_panel, artifact_panel.forge_button]:
         panel.visibility_changed.connect(_refresh_tutorial)
+        panel.visibility_changed.connect(_sync_web_semantics)
+    attack_confirmation.visibility_changed.connect(_sync_web_semantics)
+    neutral_confirmation.visibility_changed.connect(_sync_web_semantics)
     _refresh()
     if state.is_computer_turn():
         _begin_handoff()
@@ -3150,6 +3154,18 @@ func _sync_web_semantics() -> void:
             semantic_controls.append(control)
             entries.append({"name": control.text, "label": control.text,
                 "disabled": control.disabled, "pressed_state": false, "selected": control.button_pressed})
+    for panel: Control in [troop_panel, kingdom_overview, artifact_panel, tavern_panel]:
+        if not panel.is_visible_in_tree():
+            continue
+        for control: Button in panel.find_children("*", "Button", true, false):
+            if not control.is_visible_in_tree() or semantic_controls.has(control):
+                continue
+            var label := control.accessibility_name if not control.accessibility_name.is_empty() else control.text
+            if label.is_empty():
+                continue
+            semantic_controls.append(control)
+            entries.append({"name": label, "label": label, "disabled": control.disabled,
+                "pressed_state": control.toggle_mode, "selected": control.button_pressed})
     var route_status := ""
     if follow_button.is_visible_in_tree():
         route_status = move_hint.text

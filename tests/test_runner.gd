@@ -6060,9 +6060,10 @@ func _test_adventure_carousel() -> void:
         and hero_ring.accessibility_description.contains("%.2f/%.2f" % [expected_remaining, expected_maximum]),
         "hero and troop portraits expose the exact shared movement fraction accessibly")
     instance._open_selected_details()
+    var selected_hero_tab: Button = instance.troop_panel.hero_tabs.get_node("HeroTab%d" % second_hero_id)
     check(instance.troop_panel.visible and instance.troop_panel.selected_hero_id == second_hero_id
-        and instance.troop_panel.hero_tabs.get_node("HeroTab%d" % second_hero_id).button_pressed,
-        "hero details open on the selected individual hero tab")
+        and selected_hero_tab.button_pressed and selected_hero_tab.accessibility_name == "Aster",
+        "hero details open on the accessibly named selected individual hero tab")
     instance.troop_panel.hide()
     instance.board_and_controls.show()
     var settlement_tile: Vector2i = game.settlement_roster(1, 1).front()
