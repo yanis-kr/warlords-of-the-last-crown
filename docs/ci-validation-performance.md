@@ -34,22 +34,28 @@ Feature mapping is deliberately small and explicit. Shared orchestration/layout,
 - Scheduled Full keeps engine/export logs and Playwright diagnostics. On failure it creates or comments on a single open nightly regression issue and includes commits since the last successful main validation as candidates. Failure alone remains diagnostic. After owner confirmation, apply the `release-blocking` issue label; the main-branch Pages promotion job fails while any open issue has that label. Remove the label/close the issue only after the critical regression is resolved. This is a narrow production promotion gate; it does not block routine PR validation or alter the required `validate` status.
 - Playwright retains screenshots and traces only for failed cases, allowing startup flakes to be diagnosed without adding retries or routine artifact volume.
 
-## Acceptance benchmark still required
+## GitHub Actions benchmarks
 
-Before merging the tiered implementation, record on GitHub Actions, from equivalent cache states where practical:
+| Measurement | Before | Tiered workflow, commit `7c1c67d` |
+| --- | --- | --- |
+| Latest-main Full wall / runner time | 20:01 / 20.00 min ([50136467838](https://github.com/yanis-kr/warlords-of-the-last-crown/actions/runs/50136467838)) | 10:39 / 25.20 min ([50148207813](https://github.com/yanis-kr/warlords-of-the-last-crown/actions/runs/50148207813)) |
+| Fast wall median / runner median | No prior tier | 3:48 / 11.93 min across three successful dispatch runs ([50148245993](https://github.com/yanis-kr/warlords-of-the-last-crown/actions/runs/50148245993), [50149102770](https://github.com/yanis-kr/warlords-of-the-last-crown/actions/runs/50149102770), [50149942670](https://github.com/yanis-kr/warlords-of-the-last-crown/actions/runs/50149942670)); individual wall times 3:36, 3:48 and 3:54 |
+| Extended settlement execution / runner time | No prior tier | 6:48 from first job start / 19.33 min ([50150129930](https://github.com/yanis-kr/warlords-of-the-last-crown/actions/runs/50150129930)); the run's end-to-end elapsed time was 9:44 because it waited 2:56 behind a previous manual run |
 
-1. Median of at least three successful Fast PR runs and the latest-main serial comparison above.
-2. An Extended feature run and Full/manual or nightly run, with end-to-end wall time and summed runner minutes.
-3. Exact test counts per browser/profile/engine tier and confirmation that Full enumerates every existing automated test.
-4. A docs-only PR check and a main Pages deployment gated on aggregate success.
-5. Retry/flaky outcomes and cache hit/miss state. The current evidence is insufficient to report reliability or weekly time saved; measure these after repeated production runs, and report PR-update volume over the same period rather than extrapolating one run.
+The Full wall time fell by 9:22 (46.8%) while summed runner time rose by 5.20 minutes (26.0%). Full retained all 70 browser test instances: Chromium standard 25 passed; WebKit standard 22 passed/3 expected skips; startup profiles 7 passed/3 expected skips; map profiles 5 passed/5 expected skips. Total: 59 passed, 11 existing project/browser skips. Engine validation and the single export both passed.
 
-Targets: Fast 2–4 minutes; Extended 5–8 minutes. Full prioritizes coverage and reliability. Parallel jobs may increase summed runner minutes while reducing elapsed time; report both.
+Each Fast run selected seven standard cases in each browser and startup smoke across the configured profiles: Chromium standard 7/7, WebKit standard 6 passed/1 expected skip, Chromium profiles 2 passed/2 project skips, and WebKit profiles 5 passed/1 project skip. All three Fast runs passed, with no retry policy enabled and no test failures.
+
+The settlement Extended run passed its three tagged feature cases in each browser, alongside Fast smoke and responsive map acceptance. Chromium executed four map-profile instances (2 passed/2 expected skips); WebKit executed six (3 passed/3 expected skips). The active workflow time met the 5–8 minute target; the reported end-to-end time includes manual-run queueing.
+
+On the seven-day baseline window, 32 successful PR validation runs on other branches had a median elapsed time of 11:34. If all 32 future runs were Fast, applying the 3:48 median implies an illustrative upper-bound saving of about 4.1 elapsed hours per week. If all were Extended at 6:48 active time, the comparable estimate is about 2.5 hours. Actual savings depend on the Full/Extended/Fast/docs mix and queueing; the sample was not retroactively classified by diff, so these are scenarios, not measured realized savings.
+
+Targets: Fast 2–4 minutes; Extended 5–8 minutes. Full prioritizes coverage and reliability. Parallel jobs lower elapsed time at the cost of additional runner minutes. Godot and npm caches were hits in the sampled Fast runs; Playwright setup completed on every run. No automated retries were introduced.
 
 ## Local Fast smoke evidence
 
 Using the locally exported Godot 4.7.2 build and generated deterministic campaign fixtures, the seven `@fast` standard cases passed in Chromium in 1.7 minutes on a clean rerun (the first combined local run had one transient recruitment-startup failure; running that case alone passed). WebKit passed six and explicitly skipped one case in 1.6 minutes. The runs were serial locally, so these are execution costs, not workflow wall time. This confirms the selectors exercise both engines but is not yet a GitHub Actions tier benchmark. No assertions were weakened and no retry was added.
 
-The first exact-head four-leg Fast run passed in 4:52 wall time / 10.78 runner-minutes, slightly over the 2–4 minute target. Its browser legs passed: standard Chromium 7/7, standard WebKit 6/7 (one existing expected skip), Chromium device smoke 2/4 (two existing project skips), and WebKit device smoke 5/6 (one existing skip). This is not the final DAG: engine tests and the single web export are being split into parallel isolated jobs to overlap engine work with browser validation. The exact-head Full PR run passed in 11:28 / 22.92 runner-minutes before that split; all suites ran, and this is not a final-topology benchmark.
+The earlier two-browser Fast run, pre-overlap, passed in 5:14 / 7.39 runner-minutes. The first four-leg run then passed in 4:52 / 10.78 runner-minutes; the engine/export split at `7c1c67d` brought the repeated Fast median to 3:48. The first broad Extended run selected every Extended tag and is not used for the changed-feature target; the final benchmark above used the settlement group.
 
-The earlier Extended run selected all Extended tags and took about 14 minutes on the two-browser topology, so it is a broad stress case rather than a representative changed-feature measurement. A feature-group input makes the Extended benchmark reproducible; use a settlement group and the final topology for the next measurement. Three final-topology Fast runs, final-topology Extended/Full timings, flake rate, cache state, docs-only behavior, Pages deployment, and weekly savings remain outstanding.
+Classifier unit tests verify documentation-only allowlists and fail-closed behavior. A manual `docs-check` dispatch exercises the aggregate's expected skipped-job state. A real docs-only PR run and the post-merge main Pages deployment remain the final hosted acceptance checks.

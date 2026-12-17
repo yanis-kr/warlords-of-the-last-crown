@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       tier:
-        description: Tier to benchmark (main always runs Full)
+        description: Validation tier (main always runs Full; docs-check verifies the docs skip gate)
         type: choice
-        options: [fast, extended, full]
+        options: [fast, extended, full, docs-check]
         default: full
         required: true
       feature_group:
@@ -46,8 +46,12 @@ jobs:
             git fetch --no-tags --depth=1 origin "$GITHUB_BASE_REF"
             git diff --no-renames --name-only "origin/$GITHUB_BASE_REF...HEAD" | node tools/classify-ci-scope.cjs
           elif [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$GITHUB_REF" != "refs/heads/main" ]]; then
-            echo "tier=${{ inputs.tier }}" >> "$GITHUB_OUTPUT"
-            if [[ "${{ inputs.tier }}" == "extended" ]]; then
+            if [[ "${{ inputs.tier }}" == "docs-check" ]]; then
+              echo "tier=docs" >> "$GITHUB_OUTPUT"
+              echo "groups=all" >> "$GITHUB_OUTPUT"
+              echo "responsive_maps=false" >> "$GITHUB_OUTPUT"
+            elif [[ "${{ inputs.tier }}" == "extended" ]]; then
+              echo "tier=extended" >> "$GITHUB_OUTPUT"
               echo "groups=${{ inputs.feature_group }}" >> "$GITHUB_OUTPUT"
               if [[ "${{ inputs.feature_group }}" == "settlement" || "${{ inputs.feature_group }}" == "movement" ]]; then
                 echo "responsive_maps=true" >> "$GITHUB_OUTPUT"
@@ -55,6 +59,7 @@ jobs:
                 echo "responsive_maps=false" >> "$GITHUB_OUTPUT"
               fi
             else
+              echo "tier=${{ inputs.tier }}" >> "$GITHUB_OUTPUT"
               echo "groups=all" >> "$GITHUB_OUTPUT"
               echo "responsive_maps=false" >> "$GITHUB_OUTPUT"
             fi
