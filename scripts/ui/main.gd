@@ -3141,7 +3141,9 @@ func _sync_web_semantics() -> void:
     for control: Button in [follow_button, attack_button, continue_attack_button,
             cancel_attack_order_button, continue_neutral_button, cancel_neutral_button,
             next_hero_button, next_city_button, queue_done_button, queue_wait_button,
-            troop_strip_details, troop_strip_artifacts]:
+            troop_strip_details, troop_strip_artifacts, attack_confirmation.confirm_button,
+            attack_confirmation.cancel_button, neutral_confirmation.confirm_button,
+            neutral_confirmation.cancel_button, neutral_confirmation.attack_button]:
         if control != null and control.is_visible_in_tree():
             semantic_controls.append(control)
             entries.append({"name": control.text, "label": control.text,
@@ -3151,6 +3153,8 @@ func _sync_web_semantics() -> void:
         route_status = move_hint.text
     if attack_confirmation.visible:
         route_status = attack_confirmation.title_label.text + " " + attack_confirmation.details.text
+    elif neutral_confirmation.visible:
+        route_status = neutral_confirmation.heading.text + " " + neutral_confirmation.details.text
     var payload := JSON.stringify(entries)
     var script := "(()=>{let r=document.getElementById('wotlc-visible-controls');if(!r){r=document.createElement('div');r.id='wotlc-visible-controls';r.setAttribute('role','region');r.setAttribute('aria-label','Adventure map');r.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';document.body.appendChild(r)};r.replaceChildren();JSON.parse(%s).forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label;b.setAttribute('aria-label',x.name);b.disabled=x.disabled;if(x.pressed_state)b.setAttribute('aria-pressed',String(x.selected));b.addEventListener('click',()=>window.wotlcActivateVisibleControl(i));r.appendChild(b)});if(%s){const s=document.createElement('div');s.setAttribute('role','status');s.setAttribute('aria-live','polite');s.textContent=%s;r.appendChild(s)}})()" % [JSON.stringify(payload), JSON.stringify(not route_status.is_empty()), JSON.stringify(route_status)]
     JavaScriptBridge.eval(script)
