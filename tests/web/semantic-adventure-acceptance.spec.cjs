@@ -92,43 +92,20 @@ test('adventure semantic controls and known-target consent preserve visible disc
   expect(await changedPixels(page, mapBeforeHeroSelection, mapAfterHeroSelection, mapCrop))
     .toBeGreaterThan(20);
 
-  const settlementName = allNames.find(name =>
-    !directions.includes(name) &&
-    !/^Move (North|South|East|West)/.test(name) &&
-    !/ · \d+(?: !)?$/.test(name) &&
-    !actionNames.has(name));
-  expect(settlementName, `Expected a visible settlement card among: ${allNames.join(' | ')}`).toBeTruthy();
-
-  const settlement = region.getByRole('button', { name: settlementName, exact: true });
   const canvasBox = await canvas.boundingBox();
   expect(canvasBox).toBeTruthy();
-  await activateByKeyboard(settlement);
-  await expect(region.getByRole('button', { name: 'Move North', exact: true })).toHaveCount(0);
-  // The unified carousel stays available while the map controls are hidden.
-  // The card stays available in the unified carousel while management is open.
-  // Verify visible navigation and panel controls, without inferring selection
-  // from settlement current-location metadata.
-  await expect(settlement).toBeAttached();
-  const showOnMap = region.getByRole('button', { name: 'Show on Map', exact: true });
-  await expect(showOnMap).toBeAttached();
-  const managementShot = await canvas.screenshot({ scale: 'css' });
-  await testInfo.attach('settlement-management.png', { body: managementShot, contentType: 'image/png' });
-
-  // Show on Map is the user-facing return action; it should restore map controls.
-  await activateByKeyboard(showOnMap);
-  await expect(region.getByRole('button', { name: 'Move North', exact: true })).toHaveCount(1);
-  const restoredSettlement = region.getByRole('button', { name: settlementName, exact: true });
-  await expect(restoredSettlement).toBeAttached();
-  const mapAfterReturn = await canvas.screenshot({ scale: 'css' });
-  expect(await changedPixels(page, managementShot, mapAfterReturn)).toBeGreaterThan(100);
-
   await expect(heroButton).toHaveAttribute('aria-pressed', 'true');
 
   // Canvas map tiles remain visual controls; tap the fixture's known target at
   // its measured center, then assert the accessible confirmation uses only the
-  // known Poor-disclosure forecast and supports visible cancellation.
+  // known Poor-disclosure forecast and supports visible cancellation. This runs
+  // in overview camera mode before the settlement flow centers the map.
   const beforeTargetTap = await canvas.screenshot({ scale: 'css' });
   await page.mouse.click(canvasBox.x + 454, canvasBox.y + 177);
+  await testInfo.attach('map-after-target-tap.png', {
+    body: await canvas.screenshot({ scale: 'css' }),
+    contentType: 'image/png',
+  });
   const status = region.getByRole('status');
   await expect(status).toBeAttached({ timeout: 10000 });
   const disclosure = await status.innerText();
@@ -154,5 +131,30 @@ test('adventure semantic controls and known-target consent preserve visible disc
   const afterConfirm = await canvas.screenshot({ scale: 'css' });
   await testInfo.attach('known-target-confirmed-outcome.png', { body: afterConfirm, contentType: 'image/png' });
   expect(await changedPixels(page, beforeTargetTap, afterConfirm, mapCrop)).toBeGreaterThan(20);
+
+  const settlementName = allNames.find(name =>
+    !directions.includes(name) &&
+    !/^Move (North|South|East|West)/.test(name) &&
+    !/ · \d+(?: !)?$/.test(name) &&
+    !actionNames.has(name));
+  expect(settlementName, `Expected a visible settlement card among: ${allNames.join(' | ')}`).toBeTruthy();
+  const settlement = region.getByRole('button', { name: settlementName, exact: true });
+  await activateByKeyboard(settlement);
+  await expect(region.getByRole('button', { name: 'Move North', exact: true })).toHaveCount(0);
+  // The settlement card stays available in the unified carousel during management.
+  await expect(settlement).toBeAttached();
+  const showOnMap = region.getByRole('button', { name: 'Show on Map', exact: true });
+  await expect(showOnMap).toBeAttached();
+  const managementShot = await canvas.screenshot({ scale: 'css' });
+  await testInfo.attach('settlement-management.png', { body: managementShot, contentType: 'image/png' });
+
+  // Show on Map is the user-facing return action; it should restore map controls.
+  await activateByKeyboard(showOnMap);
+  await expect(region.getByRole('button', { name: 'Move North', exact: true })).toHaveCount(1);
+  await expect(settlement).toBeAttached();
+  const mapAfterReturn = await canvas.screenshot({ scale: 'css' });
+  await testInfo.attach('map-after-settlement-return.png', { body: mapAfterReturn, contentType: 'image/png' });
+  expect(await changedPixels(page, managementShot, mapAfterReturn)).toBeGreaterThan(100);
+  await expect(heroButton).toHaveAttribute('aria-pressed', 'true');
   expect(errors).toEqual([]);
 });
