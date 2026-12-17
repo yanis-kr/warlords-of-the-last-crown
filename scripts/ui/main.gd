@@ -1210,6 +1210,15 @@ func _refresh_adventure_carousel() -> void:
                 cue.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
                 header.add_child(cue)
     _refresh_contextual_troop_strip()
+    _allow_scroll_drag_bubbling(carousel_items)
+    _allow_scroll_drag_bubbling(troop_strip)
+
+func _allow_scroll_drag_bubbling(content: Control) -> void:
+    # Let the ScrollContainer see pointer movement that starts on a card, label or icon.
+    content.mouse_filter = Control.MOUSE_FILTER_PASS
+    for control: Control in content.find_children("*", "Control", true, false):
+        if control.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+            control.mouse_filter = Control.MOUSE_FILTER_PASS
 
 func _hero_portrait(hero: Dictionary, civilization: String) -> Texture2D:
     var classes := ["Warlord", "Warden", "Ranger"]
