@@ -146,12 +146,16 @@ test('campaign map profile screenshots and visible direction/carousel input', as
 
     const menuShot = await canvas.screenshot({ scale: 'css' });
     await testInfo.attach(`${testInfo.project.name}-startup-menu`, { body: menuShot, contentType: 'image/png' });
-    await input(canvasBox.x + viewport.width * 0.5, canvasBox.y + viewport.height * (portrait ? 0.45 : 0.44));
-    await page.waitForTimeout(250);
+    // Browser touch emulation is unreliable for these two canvas-only startup
+    // dialogs in compact Chromium and landscape WebKit. Use a visible mouse
+    // click here; the compact profile still exercises real touch input below
+    // with its CDP roster drag.
+    await page.mouse.click(canvasBox.x + viewport.width * 0.5, canvasBox.y + viewport.height * (portrait ? 0.45 : 0.44));
+    await expect.poll(async () => imageDifference(page, menuShot, await canvas.screenshot({ scale: 'css' })), { timeout: 15000 }).toBeGreaterThan(800);
     const setupShot = await canvas.screenshot({ scale: 'css' });
     await testInfo.attach(`${testInfo.project.name}-campaign-setup`, { body: setupShot, contentType: 'image/png' });
-    await input(canvasBox.x + viewport.width * 0.5, canvasBox.y + viewport.height * (portrait ? 0.445 : 0.385));
-    await page.waitForTimeout(250);
+    await page.mouse.click(canvasBox.x + viewport.width * 0.5, canvasBox.y + viewport.height * (portrait ? 0.445 : 0.385));
+    await expect.poll(async () => imageDifference(page, setupShot, await canvas.screenshot({ scale: 'css' })), { timeout: 15000 }).toBeGreaterThan(800);
     const introShot = await canvas.screenshot({ scale: 'css' });
     await testInfo.attach(`${testInfo.project.name}-campaign-introduction`, { body: introShot, contentType: 'image/png' });
     const skipPoint = portrait
