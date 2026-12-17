@@ -11,6 +11,12 @@ on:
         options: [fast, extended, full]
         default: full
         required: true
+      feature_group:
+        description: Extended benchmark group (ignored for Fast and Full)
+        type: choice
+        options: [combat, mobile, movement, reports, settlement]
+        default: settlement
+        required: true
   schedule:
     - cron: '23 8 * * *'
 permissions:
@@ -24,6 +30,7 @@ jobs:
     outputs:
       tier: ${{ steps.scope.outputs.tier }}
       groups: ${{ steps.scope.outputs.groups }}
+      responsive_maps: ${{ steps.scope.outputs.responsive_maps }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,16 +47,28 @@ jobs:
             git diff --no-renames --name-only "origin/$GITHUB_BASE_REF...HEAD" | node tools/classify-ci-scope.cjs
           elif [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$GITHUB_REF" != "refs/heads/main" ]]; then
             echo "tier=${{ inputs.tier }}" >> "$GITHUB_OUTPUT"
-            echo "groups=all" >> "$GITHUB_OUTPUT"
+            if [[ "${{ inputs.tier }}" == "extended" ]]; then
+              echo "groups=${{ inputs.feature_group }}" >> "$GITHUB_OUTPUT"
+              if [[ "${{ inputs.feature_group }}" == "settlement" || "${{ inputs.feature_group }}" == "movement" ]]; then
+                echo "responsive_maps=true" >> "$GITHUB_OUTPUT"
+              else
+                echo "responsive_maps=false" >> "$GITHUB_OUTPUT"
+              fi
+            else
+              echo "groups=all" >> "$GITHUB_OUTPUT"
+              echo "responsive_maps=false" >> "$GITHUB_OUTPUT"
+            fi
           elif [[ "$GITHUB_EVENT_NAME" == "schedule" || "$GITHUB_EVENT_NAME" == "workflow_dispatch" || "$GITHUB_REF" == "refs/heads/main" ]]; then
             echo "tier=full" >> "$GITHUB_OUTPUT"
             echo "groups=all" >> "$GITHUB_OUTPUT"
+            echo "responsive_maps=false" >> "$GITHUB_OUTPUT"
           else
             echo "tier=full" >> "$GITHUB_OUTPUT"
             echo "groups=all" >> "$GITHUB_OUTPUT"
+            echo "responsive_maps=false" >> "$GITHUB_OUTPUT"
           fi
 
-  build-and-engine:
+  engine-validation:
     needs: changes
     if: needs.changes.outputs.tier != 'docs'
     runs-on: ubuntu-24.04
@@ -94,6 +113,52 @@ jobs:
           GODOT_BIN="$GODOT" node --test tests/godot-validation.test.cjs
           node tools/run-godot-checked.cjs "$GODOT" --headless --editor --import 2>&1 | tee import.log
           node tools/run-godot-checked.cjs "$GODOT" --headless --script res://tests/test_runner.gd 2>&1 | tee tests.log
+      - name: Upload engine logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: engine-validation-logs
+          path: '*.log'
+          if-no-files-found: ignore
+          retention-days: 14
+
+  web-export:
+    needs: changes
+    if: needs.changes.outputs.tier != 'docs'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/cache@v4
+        id: godot-cache
+        with:
+          path: ${{ runner.temp }}/wotlc-godot
+          key: godot-4.7.2-stable-${{ runner.os }}-v1
+      - name: Install Godot and matching templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          GODOT_HOME="$RUNNER_TEMP/wotlc-godot"
+          mkdir -p "$GODOT_HOME/downloads" "$GODOT_HOME/templates"
+          gh release download 4.7.2-stable --repo godotengine/godot --pattern 'Godot_v4.7.2-stable_linux.x86_64.zip' --pattern 'Godot_v4.7.2-stable_export_templates.tpz' --dir "$GODOT_HOME/downloads"
+          unzip -q "$GODOT_HOME/downloads/Godot_v4.7.2-stable_linux.x86_64.zip" -d "$GODOT_HOME"
+          unzip -q "$GODOT_HOME/downloads/Godot_v4.7.2-stable_export_templates.tpz" -d "$GODOT_HOME/templates"
+      - name: Configure Godot paths
+        run: |
+          set -euo pipefail
+          GODOT_HOME="$RUNNER_TEMP/wotlc-godot"
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          cp -a "$GODOT_HOME/templates/templates/." "$HOME/.local/share/godot/export_templates/4.7.2.stable/"
+          echo "$GODOT_HOME" >> "$GITHUB_PATH"
+      - name: Import assets for export
+        run: |
+          set -o pipefail
+          node tools/run-godot-checked.cjs Godot_v4.7.2-stable_linux.x86_64 --headless --editor --import 2>&1 | tee import.log
       - name: Export web build
         run: |
           set -o pipefail
@@ -122,16 +187,17 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: build/web
-      - name: Upload engine logs
+      - name: Upload export logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: engine-validation-logs
+          name: web-export-logs
           path: '*.log'
           if-no-files-found: ignore
+          retention-days: 14
 
   browser-tests:
-    needs: [changes, build-and-engine]
+    needs: [changes, web-export]
     if: needs.changes.outputs.tier != 'docs'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -191,7 +257,7 @@ jobs:
           GREP_PATTERN="$(node tools/ci-grep-groups.cjs "$CI_GROUPS")"
           npm test -- --project=${{ matrix.browser }} --grep "$GREP_PATTERN"
       - name: Run affected responsive map acceptance
-        if: matrix.suite == 'responsive' && needs.changes.outputs.tier == 'extended'
+        if: matrix.suite == 'responsive' && needs.changes.outputs.responsive_maps == 'true'
         run: npm run test:map-profiles -- ${{ matrix.map_projects }}
       - name: Run complete browser regression
         if: matrix.suite == 'standard' && needs.changes.outputs.tier == 'full'
@@ -212,27 +278,28 @@ jobs:
 
   validate:
     if: always()
-    needs: [changes, build-and-engine, browser-tests]
+    needs: [changes, engine-validation, web-export, browser-tests]
     runs-on: ubuntu-24.04
     steps:
       - name: Enforce the aggregate validation gate
         env:
           CHANGES_RESULT: ${{ needs.changes.result }}
           TIER: ${{ needs.changes.outputs.tier }}
-          ENGINE_RESULT: ${{ needs.build-and-engine.result }}
+          ENGINE_RESULT: ${{ needs.engine-validation.result }}
+          EXPORT_RESULT: ${{ needs.web-export.result }}
           BROWSER_RESULT: ${{ needs.browser-tests.result }}
         run: |
           set -euo pipefail
           test "$CHANGES_RESULT" = success
           case "$TIER" in
-            docs) test "$ENGINE_RESULT" = skipped; test "$BROWSER_RESULT" = skipped ;;
-            fast|extended|full) test "$ENGINE_RESULT" = success; test "$BROWSER_RESULT" = success ;;
+            docs) test "$ENGINE_RESULT" = skipped; test "$EXPORT_RESULT" = skipped; test "$BROWSER_RESULT" = skipped ;;
+            fast|extended|full) test "$ENGINE_RESULT" = success; test "$EXPORT_RESULT" = success; test "$BROWSER_RESULT" = success ;;
             *) echo "Unknown or missing validation tier: $TIER" >&2; exit 1 ;;
           esac
 
   nightly-regression:
     if: always() && github.event_name == 'schedule' && needs.validate.result != 'success'
-    needs: [changes, build-and-engine, browser-tests, validate]
+    needs: [changes, engine-validation, web-export, browser-tests, validate]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -283,8 +350,8 @@ jobs:
           fi
 
   deploy:
-    needs: [changes, validate, release-blocker-gate]
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'schedule' && needs.changes.outputs.tier == 'full' && needs.validate.result == 'success' && needs.release-blocker-gate.result == 'success'
+    needs: [changes, web-export, validate, release-blocker-gate]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'schedule' && needs.changes.outputs.tier == 'full' && needs.web-export.result == 'success' && needs.validate.result == 'success' && needs.release-blocker-gate.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

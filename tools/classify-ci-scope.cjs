@@ -38,14 +38,19 @@ function classify(paths) {
   return groups.size ? { tier: 'extended', groups: [...groups] } : { tier: 'full', groups: ['all'] };
 }
 
+function shouldRunResponsiveMaps(tier, groups) {
+  return tier === 'extended' && groups.some(group => group === 'settlement' || group === 'movement');
+}
+
 if (require.main === module) {
   const input = fs.readFileSync(0, 'utf8');
   const paths = input.split(/\r?\n/).filter(Boolean);
   const result = classify(paths);
   if (process.env.GITHUB_OUTPUT) {
-    fs.appendFileSync(process.env.GITHUB_OUTPUT, `tier=${result.tier}\ngroups=${result.groups.join(',')}\n`);
+    fs.appendFileSync(process.env.GITHUB_OUTPUT,
+      `tier=${result.tier}\ngroups=${result.groups.join(',')}\nresponsive_maps=${shouldRunResponsiveMaps(result.tier, result.groups)}\n`);
   }
   process.stdout.write(`${result.tier}: ${result.groups.join(',') || 'no game changes'}\n`);
 }
 
-module.exports = { classify };
+module.exports = { classify, shouldRunResponsiveMaps };

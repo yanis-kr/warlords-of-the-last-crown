@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { classify } = require('../tools/classify-ci-scope.cjs');
+const { classify, shouldRunResponsiveMaps } = require('../tools/classify-ci-scope.cjs');
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -31,6 +31,14 @@ test('known presentation changes add only the matching extended regression group
   assert.deepEqual(classify(['scripts/ui/army_split_panel.gd']).tier, 'full');
   assert.deepEqual(classify(['scripts/ui/battle_report.gd']), { tier: 'extended', groups: ['combat'] });
   assert.deepEqual(classify(['scripts/ui/movement_ring.gd']), { tier: 'extended', groups: ['movement'] });
+});
+
+test('responsive map profiles run only for Extended settlement and movement changes', () => {
+  assert.equal(shouldRunResponsiveMaps('extended', ['settlement']), true);
+  assert.equal(shouldRunResponsiveMaps('extended', ['movement']), true);
+  assert.equal(shouldRunResponsiveMaps('extended', ['combat']), false);
+  assert.equal(shouldRunResponsiveMaps('extended', ['reports']), false);
+  assert.equal(shouldRunResponsiveMaps('full', ['all']), false);
 });
 
 test('ambiguous multi-feature and unclassified files fail closed to full', () => {
