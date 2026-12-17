@@ -114,12 +114,8 @@ test('adventure semantic controls and known-target consent preserve visible disc
   const managementShot = await canvas.screenshot({ scale: 'css' });
   await testInfo.attach('settlement-management.png', { body: managementShot, contentType: 'image/png' });
 
-  // Show on Map recenters the board but leaves management open. Use the visible
-  // Done action to close the panel, then verify map-control and hero restoration.
+  // Show on Map is the user-facing return action; it should restore map controls.
   await activateByKeyboard(showOnMap);
-  const done = region.getByRole('button', { name: 'Done', exact: true });
-  await expect(done).toBeAttached();
-  await activateByKeyboard(done);
   await expect(region.getByRole('button', { name: 'Move North', exact: true })).toHaveCount(1);
   const restoredSettlement = region.getByRole('button', { name: settlementName, exact: true });
   await expect(restoredSettlement).toBeAttached();
