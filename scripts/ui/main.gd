@@ -1044,6 +1044,7 @@ func _toggle_command_drawer() -> void:
     command_frame.visible = not command_frame.visible
     if command_frame.visible:
         command_scroll.scroll_vertical = 0
+    _defer_web_semantics_sync()
 
 func _sync_adventure_status() -> void:
     if status_bar == null:
