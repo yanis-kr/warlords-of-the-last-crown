@@ -109,6 +109,10 @@ async function attachCanvas(testInfo, canvas, name) {
 }
 
 test('campaign map profile screenshots and visible direction/carousel input', async ({ page, request, baseURL }, testInfo) => {
+  // The compact phone run also exercises several visible end-turn/handoff and
+  // Tavern screens to create real carousel overflow; allow time for its extra
+  // canvas captures while keeping the other viewport budgets unchanged.
+  if (testInfo.project.name === 'phone-compact-chromium') test.setTimeout(180000);
   const errors = [], failures = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
