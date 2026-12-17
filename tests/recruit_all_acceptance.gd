@@ -126,15 +126,33 @@ static func _occupation_capture(check: Callable) -> void:
 
 static func _production_updates(check: Callable) -> void:
     for prior_reserve: int in [16, 31, 32]:
-        var game := Game.new()
+        var game := Game.new(1, 1, Game.SMALL)
         game.day = 5
         var city: Dictionary = game.factions[1].capital
         var enemy_city: Dictionary = game.factions[2].capital
         city.production.spearmen = {"reserve": prior_reserve, "days_remaining": 1}
         city.pending_construction = {"building": "Archery Range", "completes_day": 6}
+        var hamlet: Dictionary = game.hamlets.values().front()
+        hamlet.owner = 1
+        if "Barracks" not in hamlet.buildings:
+            hamlet.buildings.append("Barracks")
+        hamlet.production.spearmen = {"reserve": 30, "days_remaining": 1}
+        var army := game.selected_army(1)
+        army.movement_spent = Vector2i(1, 4)
+        var restored_units := Game.Movement.army_allowance(army) - Game.Movement.army_remaining(army)
+        var army_id := game.army_id_at(1, army.tile)
+        var incoming_scope := Vector2i(2, 5)
         var garrison: Dictionary = city.garrison.duplicate()
         check.call(game.end_turn(1) and game.end_turn(2) and game.day == 6,
             "new-day production fixture crosses the weekly boundary")
+        var scope := game.turn_scope()
+        check.call(game.daily_report(1, true).is_empty() and game.daily_report(2, false).is_empty(),
+            "daily report is hidden behind handoff and from the previous faction")
+        var receipt := game.daily_report(1, false)
+        var treasury: int = game.factions[1].gold
+        check.call(receipt.turn == scope and receipt.gold_received == game.daily_income(1)
+            and receipt.treasury == treasury and receipt.movement_restored == {army_id: restored_units},
+            "daily receipt records actual income and exact restored movement")
         var updates: Dictionary = game.actions.city_opportunity_state(game, 1, city).updates
         var expected := {"archers": 8}
         if prior_reserve < 32:
@@ -154,6 +172,19 @@ static func _production_updates(check: Callable) -> void:
         check.call(saved == OK and read.error == OK and read.awaiting_handoff
             and read.state.factions[1].capital.turn_updates.produced == expected,
             "exact production survives a save made before handoff acknowledgment")
+        check.call(receipt.settlements[city.tile].produced == expected
+            and receipt.settlements[city.tile].building == "Archery Range"
+            and receipt.settlements[hamlet.tile].produced == {"spearmen": 2},
+            "daily receipt captures exact production and construction")
+        if read.error == OK:
+            check.call(read.state.daily_report(1, false).is_empty(),
+                "saved handoff does not fabricate a transient receipt")
+        var stale := game.actions.request_end_for_turn(game, incoming_scope, true)
+        check.call(stale.blocked == "stale_turn" and game.daily_report(1, false) == receipt,
+            "a repeated scoped end turn cannot overwrite the incoming receipt")
+        receipt.settlements.clear()
+        check.call(not game.daily_report(1, false).settlements.is_empty(),
+            "reader mutation cannot change the daily receipt")
         var legacy := game.snapshot()
         legacy.factions[1].capital.turn_updates.erase("produced")
         check.call(game.restore_snapshot(legacy)
