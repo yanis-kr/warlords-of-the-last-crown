@@ -79,8 +79,8 @@ static func run(check: Callable) -> void:
         and capture_lines.size() == 2 and capture_lines[0].contains("+100 XP")
         and artifact_lines[0].contains("Beren") and artifact_lines[0].contains("Sword")
         and artifact_lines[1].contains("Sword") and artifact_lines[1].contains("+50 XP")
-        and artifact_lines[artifact_lines.size() - 1].contains("Artifacts dropped")
-        and artifact_lines[artifact_lines.size() - 1].contains("Iron Helm"),
+        and BattleReport._ground_drop_lines(progression_fixture).size() == 1
+        and BattleReport._ground_drop_lines(progression_fixture)[0].contains("Iron Helm"),
         "battle presentation formats hero XP, capture XP, artifact recovery and drops from event receipts")
     check.call(BattleReport._xp_recipient_lines({}, "reward_experience_by_hero").is_empty()
         and BattleReport._artifact_report_lines({}).is_empty(),
@@ -93,14 +93,18 @@ static func run(check: Callable) -> void:
     progression_fixture.artifact_recovery = {"hero_id": 3, "items": [Game.Artifacts.SWORD],
         "experience_by_relic": {Game.Artifacts.SWORD: 50}}
     progression_fixture.rounds = []
-    progression_fixture.initial = [{"troops": {}, "heroes": 2}, {"troops": {}, "heroes": 1}]
+    progression_fixture.initial = [
+        {"troops": {}, "heroes": 2, "damage": 0.0},
+        {"troops": {}, "heroes": 1, "damage": 0.0},
+    ]
     progression_fixture.attacker.troops = {}
     progression_fixture.attacker.heroes = [{"id": 1, "name": "Alda"}, {"id": 2, "name": "Beren"}]
     progression_fixture.defender.troops = {}
     progression_fixture.reward_faction = 2
     losing_view.report = progression_fixture
     losing_view.viewer_side = 0
-    losing_view.names = ["Attacker", "Defender"]
+    var fixture_names: Array[String] = ["Attacker", "Defender"]
+    losing_view.names = fixture_names
     losing_view.forces = progression_fixture.initial.duplicate(true)
     var losing_attacker_lines := losing_view._describe_force(0)
     var enemy_winner_lines := losing_view._describe_force(1)
@@ -118,7 +122,7 @@ static func run(check: Callable) -> void:
         "artifact_recovery": {}, "artifact_drop": {"items": [Game.Artifacts.IRON_HELM]},
         "rounds": [], "outcome": Battle.Outcome.DEFENDER_WINS, "captured": false,
     }, true)
-    report_view.names = ["Attacker", "Defender"]
+    report_view.names = fixture_names
     report_view.forces = report_view.report.initial.duplicate(true)
     report_view.round_index = 0
     report_view._render()
