@@ -1683,6 +1683,7 @@ func _close_kingdom() -> void:
     kingdom_overview.hide()
     _refresh()
     board_and_controls.show()
+    _sync_web_semantics()
 
 func _recruit_from_kingdom(tile: Vector2i) -> void:
     kingdom_detail = true
