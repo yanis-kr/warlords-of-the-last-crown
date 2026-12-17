@@ -6518,7 +6518,7 @@ func _test_castle_art_knowledge() -> void:
             Vector2i.RIGHT: clockwise_turns = 3
         for turn in clockwise_turns:
             expected_image.rotate_90(ClockDirection.CLOCKWISE)
-        var art_matches := board._castle_sprite_for_facing(facing).get_image().get_data() == expected_image.get_data()
+        var art_matches := _images_match(expected_image, board._castle_sprite_for_facing(facing).get_image())
         check(game.settlement_gate_facing(gate) == facing and square_cells and art_matches,
             "castle art rotates to %s gate facing and keeps atlas cells square" % facing)
     var visitor: Dictionary = game.selected_army(1)
@@ -6527,6 +6527,18 @@ func _test_castle_art_knowledge() -> void:
     check(visitor_center == board._tile_center(gate, Vector2.ZERO, 40.0),
         "gate visitor icon and selection/movement rings share the gate tile center")
     board.free()
+
+func _images_match(expected: Image, actual: Image) -> bool:
+    if expected.get_size() != actual.get_size():
+        return false
+    for y in expected.get_height():
+        for x in expected.get_width():
+            var first: Color = expected.get_pixel(x, y)
+            var second: Color = actual.get_pixel(x, y)
+            if not is_equal_approx(first.r, second.r) or not is_equal_approx(first.g, second.g) \
+                    or not is_equal_approx(first.b, second.b) or not is_equal_approx(first.a, second.a):
+                return false
+    return true
 
 func _test_map_settlement_focus() -> void:
     var previous_size := root.size
