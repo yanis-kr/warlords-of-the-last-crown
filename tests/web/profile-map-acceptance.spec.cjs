@@ -324,17 +324,18 @@ test('campaign map profile screenshots and visible direction/carousel input', as
       const compactSettlementPath = testInfo.outputPath('compact-settlement-tap-result.png');
       await fs.writeFile(compactSettlementPath, afterSettlementTap);
       await testInfo.attach('compact-settlement-tap-result', { path: compactSettlementPath, contentType: 'image/png' });
-      await input(canvasBox.x + 178, canvasBox.y + 488);
+      await input(canvasBox.x + 188, canvasBox.y + 84); // Tavern tab
       await page.waitForTimeout(250);
+      const compactInitialHire = frame.getByRole('button', { name: 'Hire Hero', exact: true });
+      await expect(compactInitialHire).toHaveCount(1);
       const compactTavernPath = testInfo.outputPath('compact-tavern-result.png');
       const compactTavernShot = await canvas.screenshot({ scale: 'css' });
       await fs.writeFile(compactTavernPath, compactTavernShot);
       await testInfo.attach('compact-tavern-result', { path: compactTavernPath, contentType: 'image/png' });
       verified.compactTavernPixelChange = await imageDifference(page, afterSettlementTap, compactTavernShot);
-      await input(canvasBox.x + 205, canvasBox.y + 324); // Tavern Done
+      await input(canvasBox.x + 160, canvasBox.y + 532); // Back while Tavern is selected
       await page.waitForTimeout(200);
-      await input(canvasBox.x + 180, canvasBox.y + 532); // settlement Done
-      await page.waitForTimeout(200);
+      await expect(frame.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0);
       await input(canvasBox.x + 288, canvasBox.y + 18); // End Turn
       await page.waitForTimeout(300);
       const compactEndTurnPath = testInfo.outputPath('compact-end-turn-result.png');
@@ -377,9 +378,12 @@ test('campaign map profile screenshots and visible direction/carousel input', as
       await page.waitForTimeout(200);
       await input(canvasBox.x + 188, canvasBox.y + 84); // Tavern tab
       await page.waitForTimeout(250);
+      const compactHire = frame.getByRole('button', { name: 'Hire Hero', exact: true });
+      await expect(compactHire).toHaveCount(1);
       await page.mouse.move(canvasBox.x + 160, canvasBox.y + 350);
       await page.mouse.wheel(0, 600);
       await page.waitForTimeout(250);
+      await expect(compactHire).toBeEnabled();
       const compactTavernDay2Path = testInfo.outputPath('compact-tavern-day2.png');
       const compactTavernDay2 = await canvas.screenshot({ scale: 'css' });
       await fs.writeFile(compactTavernDay2Path, compactTavernDay2);
@@ -390,8 +394,10 @@ test('campaign map profile screenshots and visible direction/carousel input', as
       const compactHireConfirm = await canvas.screenshot({ scale: 'css' });
       await fs.writeFile(compactHireConfirmPath, compactHireConfirm);
       await testInfo.attach('compact-hire-confirm', { path: compactHireConfirmPath, contentType: 'image/png' });
+      await expect(compactHire).toBeDisabled();
       await input(canvasBox.x + 160, canvasBox.y + 532); // Settlement Done
       await page.waitForTimeout(250);
+      await expect(frame.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0);
       const compactMapAfterHirePath = testInfo.outputPath('compact-map-after-second-hero.png');
       const compactMapAfterHire = await canvas.screenshot({ scale: 'css' });
       await fs.writeFile(compactMapAfterHirePath, compactMapAfterHire);
