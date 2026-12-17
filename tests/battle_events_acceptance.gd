@@ -2,6 +2,7 @@ extends RefCounted
 
 const Game = preload("res://scripts/core/game_state.gd")
 const Battle = Game.Battle
+const BattleReport = preload("res://scripts/ui/battle_report.gd")
 
 static func run(check: Callable) -> void:
     var attacker := Game.Scenario.create_warlord_army(1, Vector2i.ZERO, {"spearmen": 8, "archers": 8})
@@ -61,6 +62,82 @@ static func run(check: Callable) -> void:
         "the finalized report records XP awarded to the actual surviving hero")
     check.call(game.disband_troops(1, "archers", 1) and game.end_turn(1) and report == before,
         "retained reports remain unchanged after later campaign mutations")
+
+    var progression_fixture := {
+        "attacker": {"heroes": [{"id": 1, "name": "Alda"}, {"id": 2, "name": "Beren"}]},
+        "defender": {"heroes": [{"id": 3, "name": "Cyra"}]},
+        "reward_experience_by_hero": {1: 101, 2: 100},
+        "capture_experience_by_hero": {1: 100, 2: 100},
+        "artifact_recovery": {"hero_id": 2, "items": [Game.Artifacts.SWORD],
+            "experience_by_relic": {Game.Artifacts.SWORD: 50}},
+        "artifact_drop": {"items": [Game.Artifacts.IRON_HELM]},
+    }
+    var xp_lines := BattleReport._xp_recipient_lines(progression_fixture, "reward_experience_by_hero")
+    var capture_lines := BattleReport._xp_recipient_lines(progression_fixture, "capture_experience_by_hero")
+    var artifact_lines := BattleReport._artifact_report_lines(progression_fixture)
+    check.call(xp_lines == PackedStringArray(["Alda · +101 XP", "Beren · +100 XP"])
+        and capture_lines.size() == 2 and capture_lines[0].contains("+100 XP")
+        and artifact_lines[0].contains("Beren") and artifact_lines[0].contains("Sword")
+        and artifact_lines[1].contains("Sword") and artifact_lines[1].contains("+50 XP")
+        and BattleReport._ground_drop_lines(progression_fixture).size() == 1
+        and BattleReport._ground_drop_lines(progression_fixture)[0].contains("Iron Helm"),
+        "battle presentation formats hero XP, capture XP, artifact recovery and drops from event receipts")
+    check.call(BattleReport._xp_recipient_lines({}, "reward_experience_by_hero").is_empty()
+        and BattleReport._artifact_report_lines({}).is_empty(),
+        "legacy battle reports safely omit unavailable progression and artifact details")
+    var losing_view := BattleReport.new()
+    var scene_tree := Engine.get_main_loop() as SceneTree
+    scene_tree.root.add_child(losing_view)
+    progression_fixture.outcome = Battle.Outcome.DEFENDER_WINS
+    progression_fixture.reward_experience_by_hero = {3: 201}
+    progression_fixture.artifact_recovery = {"hero_id": 3, "items": [Game.Artifacts.SWORD],
+        "experience_by_relic": {Game.Artifacts.SWORD: 50}}
+    progression_fixture.rounds = []
+    progression_fixture.initial = [
+        {"troops": {}, "heroes": 2, "damage": 0.0},
+        {"troops": {}, "heroes": 1, "damage": 0.0},
+    ]
+    progression_fixture.attacker.troops = {}
+    progression_fixture.attacker.heroes = [{"id": 1, "name": "Alda"}, {"id": 2, "name": "Beren"}]
+    progression_fixture.defender.troops = {}
+    progression_fixture.reward_faction = 2
+    losing_view.report = progression_fixture
+    losing_view.viewer_side = 0
+    var fixture_names: Array[String] = ["Attacker", "Defender"]
+    losing_view.names = fixture_names
+    losing_view.forces = progression_fixture.initial.duplicate(true)
+    var losing_attacker_lines := losing_view._describe_force(0)
+    var enemy_winner_lines := losing_view._describe_force(1)
+    losing_view.free()
+    check.call(not losing_attacker_lines.contains("Alda · +101 XP")
+        and not enemy_winner_lines.contains("Cyra · +"),
+        "a losing participant sees no named personal XP for the opposing victorious faction")
+    check.call(BattleReport._artifact_report_lines(progression_fixture, 0).is_empty()
+        and BattleReport._ground_drop_lines({"artifact_drop": {"items": [Game.Artifacts.IRON_HELM]}})
+            == PackedStringArray(["Artifacts left on battlefield · Iron Helm"]),
+        "enemy recovery stays private while hero-less winner drops are reported as battlefield outcomes")
+    var report_view = BattleReport.new()
+    scene_tree.root.add_child(report_view)
+    report_view.report = progression_fixture.merged({
+        "artifact_recovery": {}, "artifact_drop": {"items": [Game.Artifacts.IRON_HELM]},
+        "rounds": [], "outcome": Battle.Outcome.DEFENDER_WINS, "captured": false,
+    }, true)
+    report_view.names = fixture_names
+    report_view.forces = report_view.report.initial.duplicate(true)
+    report_view.round_index = 0
+    report_view._render()
+    var ground_drop_is_shared_outcome: bool = report_view.heading.text.contains(
+        "Artifacts left on battlefield · Iron Helm")
+    var compact_layout: bool = BattleReport._report_width(390.0) == 358.0 \
+        and BattleReport._report_width(844.0) == 420.0 \
+        and report_view.battle_scroll.custom_minimum_size.x == BattleReport._report_width(
+            report_view.get_viewport_rect().size.x) \
+        and report_view.columns.size() == 2 and report_view.columns.all(
+            func(column: Label) -> bool: return column.size_flags_horizontal == Control.SIZE_EXPAND_FILL)
+    report_view.free()
+    check.call(compact_layout, "battle report columns flex to narrow mobile viewports without a fixed wide minimum")
+    check.call(ground_drop_is_shared_outcome,
+        "the final battle render places hero-less artifact drops in the shared battlefield outcome")
 
     game = Game.new(1, 42)
     var capital: Dictionary = game.factions[2].capital
