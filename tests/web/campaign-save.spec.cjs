@@ -400,6 +400,8 @@ test('settlement Tavern hire returns to the selected capital', async ({ page, re
   await readHandoffHeading(page);
   await page.touchscreen.tap(356, 222);
   await page.screenshot({ path: testInfo.outputPath('tavern-active-turn-map.png') });
+  const heroRoster = { x: 18, y: 112, width: 150, height: 72 };
+  const rosterBeforeHire = await screenColumns(page, heroRoster);
   const treasury = { x: 600, y: 16, width: 115, height: 42 };
   const treasuryBefore = await screenColumns(page, treasury);
   await page.touchscreen.tap(390, 128);
@@ -410,20 +412,22 @@ test('settlement Tavern hire returns to the selected capital', async ({ page, re
   // tapping the legacy panel coordinate would activate Back instead.
   await page.touchscreen.tap(305, 96);
   await page.screenshot({ path: testInfo.outputPath(`settlement-tavern-${browserName}.png`) });
-  const hire = { x: 290, y: 238, width: 130, height: 35 };
+  const hireControl = frame.getByRole('button', { name: 'Hire Hero' });
+  await expect(hireControl).toHaveCount(1);
+  await expect(hireControl).toBeEnabled();
+  // The contextual summary can push Tavern actions below the fold on this
+  // landscape profile. Scroll the actual game surface before the physical tap.
+  await page.mouse.move(500, 265);
+  await page.mouse.wheel(0, 144);
+  const hire = { x: 361, y: 256, width: 114, height: 36 };
   await expect.poll(() => screenText(page, hire)).toBeGreaterThan(80);
-  const hireBefore = await screenColumns(page, { x: 288, y: 175, width: 245, height: 70 });
-  await page.touchscreen.tap(350, 255);
-  const confirmation = { x: 288, y: 220, width: 245, height: 25 };
-  await expect.poll(() => screenText(page, confirmation)).toBeGreaterThan(100);
-  await expect.poll(async () => captionDifference(await screenColumns(page, { x: 288, y: 175, width: 245, height: 70 }), hireBefore)).toBeGreaterThan(100);
+  await page.touchscreen.tap(418, 274);
   const hireScreenshot = testInfo.outputPath(`tavern-hire-phone-${browserName}.png`);
   await page.screenshot({ path: hireScreenshot });
   await testInfo.attach(`tavern-hire-phone-${browserName}`, { path: hireScreenshot, contentType: 'image/png' });
-  await page.touchscreen.tap(490, 265);
-  await expect.poll(() => screenText(page, settlementDetails)).toBeGreaterThan(120);
-  await page.touchscreen.tap(740, 345);
+  await page.touchscreen.tap(423, 345);
   await expect.poll(() => playerStatus(page)).toBeGreaterThan(200);
+  await expect.poll(async () => captionDifference(await screenColumns(page, heroRoster), rosterBeforeHire)).toBeGreaterThan(30);
   await expect.poll(async () => captionDifference(await screenColumns(page, treasury), treasuryBefore)).toBeGreaterThan(15);
   const capitalCard = { x: 285, y: 112, width: 106, height: 28 };
   await expect.poll(() => screenText(page, capitalCard)).toBeGreaterThan(40);
