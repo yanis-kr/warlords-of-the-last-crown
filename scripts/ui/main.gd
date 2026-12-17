@@ -117,6 +117,8 @@ var command_scroll: ScrollContainer
 var command_box: VBoxContainer
 var dial: GridContainer
 var direction_buttons: Dictionary
+var semantic_controls: Array[Button] = []
+var semantic_callback: JavaScriptObject
 var campaign_button: Button
 var encounter_actions: HBoxContainer
 var follow_button: Button
@@ -360,6 +362,8 @@ func _ready() -> void:
     carousel_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
     carousel_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
     map_shell.add_child(carousel_scroll)
+    carousel_scroll.get_h_scroll_bar().value_changed.connect(func(_value: float) -> void:
+        _sync_web_semantics())
     carousel_items = HBoxContainer.new()
     carousel_items.add_theme_constant_override("separation", 8)
     carousel_scroll.add_child(carousel_items)
@@ -421,6 +425,7 @@ func _ready() -> void:
         var direction: Vector2i = DIRECTIONS[index]
         var direction_button := Button.new()
         direction_button.text = DIRECTION_LABELS[index]
+        direction_button.accessibility_name = "Move %s" % DIRECTION_NAMES[index].replace("Northwest", "North West").replace("Northeast", "North East").replace("Southwest", "South West").replace("Southeast", "South East")
         if direction != Vector2i.ZERO:
             direction_button.add_theme_font_size_override("font_size", 18)
             direction_button.add_theme_color_override("font_color", Color("e5d2a8"))
@@ -1129,6 +1134,7 @@ func _refresh_adventure_carousel() -> void:
                 hero_label.name = "HeroCardLabel%d_%d" % [army_id, hero.id]
                 hero_label.text = "%s · %d%s" % [hero.name, hero.level,
                     " !" if not hero.get("level_options", []).is_empty() else ""]
+                button.accessibility_name = hero_label.text
                 hero_label.tooltip_text = button.tooltip_text
                 hero_label.clip_text = true
                 hero_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1168,6 +1174,7 @@ func _refresh_adventure_carousel() -> void:
             var navigate := _make_adventure_button(header, "SettlementCard%d_%d" % [tile.x, tile.y],
                 state.settlement_name(settlement), _open_settlement_from_carousel.bind(tile))
             navigate.tooltip_text = state.settlement_name(settlement)
+            navigate.accessibility_name = state.settlement_name(settlement)
             navigate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
             var opportunity: Dictionary = state.actions.city_opportunity_state(state, state.player, settlement)
             var cue_text := ""
@@ -3086,3 +3093,71 @@ func _refresh(hint: String = "") -> void:
     _sync_adventure_message()
     _refresh_adventure_carousel()
     _refresh_tutorial()
+    _sync_web_semantics()
+
+func _sync_web_semantics() -> void:
+    if not OS.has_feature("web"):
+        return
+    if carousel_scroll == null or dial == null or direction_buttons.is_empty():
+        return
+    var window: JavaScriptObject = JavaScriptBridge.get_interface("window")
+    if window == null:
+        return
+    if semantic_callback == null:
+        semantic_callback = JavaScriptBridge.create_callback(_activate_semantic_control)
+        window.set("wotlcActivateVisibleControl", semantic_callback)
+    semantic_controls.clear()
+    var entries: Array[Dictionary] = []
+    for direction: Vector2i in DIRECTIONS:
+        var control: Button = direction_buttons[direction]
+        if control.is_visible_in_tree():
+            semantic_controls.append(control)
+            var accessible_name := control.accessibility_name if direction != Vector2i.ZERO else control.text
+            entries.append({"name": accessible_name, "label": control.text,
+                "disabled": control.disabled, "pressed_state": false, "selected": control.button_pressed})
+    for child in carousel_items.get_children():
+        if not child.visible or child.get_child_count() < 2:
+            continue
+        var row := child.get_child(1)
+        if not row is HBoxContainer:
+            continue
+        for card in row.get_children():
+            if card.get_child_count() == 0:
+                continue
+            var control := card.get_child(0)
+            if not control is Button or not control.is_visible_in_tree():
+                continue
+            var visible_rect := control.get_global_rect().intersection(carousel_scroll.get_global_rect())
+            if visible_rect.size.x <= 0 or visible_rect.size.y <= 0:
+                continue
+            semantic_controls.append(control)
+            var label := ""
+            if card.get_child_count() > 1 and card.get_child(1) is Label:
+                label = card.get_child(1).text
+            var is_hero_card := control.name.begins_with("HeroCard")
+            entries.append({"name": label, "label": label,
+                "disabled": control.disabled, "pressed_state": is_hero_card,
+                "selected": control.button_pressed if is_hero_card else false})
+    for control: Button in [follow_button, attack_button, continue_attack_button,
+            cancel_attack_order_button, continue_neutral_button, cancel_neutral_button,
+            next_hero_button, next_city_button, queue_done_button, queue_wait_button,
+            troop_strip_details, troop_strip_artifacts]:
+        if control != null and control.is_visible_in_tree():
+            semantic_controls.append(control)
+            entries.append({"name": control.text, "label": control.text,
+                "disabled": control.disabled, "pressed_state": false, "selected": control.button_pressed})
+    var route_status := ""
+    if follow_button.visible:
+        route_status = move_hint.text
+    if attack_confirmation.visible:
+        route_status = attack_confirmation.title_label.text + " " + attack_confirmation.details.text
+    var payload := JSON.stringify(entries)
+    var script := "(()=>{let r=document.getElementById('wotlc-visible-controls');if(!r){r=document.createElement('div');r.id='wotlc-visible-controls';r.setAttribute('role','region');r.setAttribute('aria-label','Adventure map');r.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';document.body.appendChild(r)};r.replaceChildren();JSON.parse(%s).forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label;b.setAttribute('aria-label',x.name);b.disabled=x.disabled;if(x.pressed_state)b.setAttribute('aria-pressed',String(x.selected));b.addEventListener('click',()=>window.wotlcActivateVisibleControl(i));r.appendChild(b)});if(%s){const s=document.createElement('div');s.setAttribute('role','status');s.setAttribute('aria-live','polite');s.textContent=%s;r.appendChild(s)}})()" % [JSON.stringify(payload), JSON.stringify(not route_status.is_empty()), JSON.stringify(route_status)]
+    JavaScriptBridge.eval(script)
+
+func _activate_semantic_control(args: Array) -> void:
+    var index := int(args[0]) if not args.is_empty() else -1
+    if index >= 0 and index < semantic_controls.size():
+        var control := semantic_controls[index]
+        if is_instance_valid(control) and control.visible and not control.disabled:
+            control.pressed.emit()

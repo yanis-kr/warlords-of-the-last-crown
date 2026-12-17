@@ -6013,7 +6013,10 @@ func _test_adventure_carousel() -> void:
     var center_button: Button = instance.direction_buttons[Vector2i.ZERO]
     check(instance.dial.visible and instance.dial.get_child_count() == 9
         and instance.map_shell.is_ancestor_of(instance.dial)
-        and center_button.text == "Clear",
+        and center_button.text == "Clear"
+        and center_button.accessibility_name == "Move Done"
+        and instance.direction_buttons[Vector2i(0, -1)].accessibility_name == "Move North"
+        and instance.direction_buttons[Vector2i(1, -1)].accessibility_name == "Move North East",
         "the eight-direction dial stays permanent with a center Done control")
     check(group_heading.text == "Army 7 · 2 heroes"
         and group.find_child("HeroCard%d_%d" % [army_id, army.heroes[0].id], true, false) != null
@@ -6023,6 +6026,9 @@ func _test_adventure_carousel() -> void:
         "the unified carousel places grouped persistent-number heroes before owned settlements")
     var army_tile_before: Vector2i = army.tile
     var second_card: Button = instance.carousel_items.find_child("HeroCard%d_%d" % [army_id, second_hero_id], true, false)
+    check(second_card.accessibility_name == "Aster · 1 !"
+        and second_card.button_pressed == (second_hero_id == instance.carousel_selected_hero_id),
+        "hero semantic name and pressed state mirror the visible card")
     second_card.pressed.emit()
     check(instance.carousel_selected_hero_id == second_hero_id and board_selected(instance)
         and game.selected_army(1).tile == army_tile_before
@@ -6060,6 +6066,8 @@ func _test_adventure_carousel() -> void:
     var settlement_card: Button = instance.carousel_items.find_child(
         "SettlementCard%d_%d" % [settlement_tile.x, settlement_tile.y], true, false)
     var settlement: Dictionary = game.settlement_at(settlement_tile)
+    check(settlement_card.accessibility_name == game.settlement_name(settlement),
+        "settlement carousel buttons expose the visible settlement name accessibly")
     var opportunity: Dictionary = game.actions.city_opportunity_state(game, 1, settlement)
     var opportunity_cue: Label = instance.carousel_items.find_child(
         "SettlementOpportunity%d_%d" % [settlement_tile.x, settlement_tile.y], true, false)
