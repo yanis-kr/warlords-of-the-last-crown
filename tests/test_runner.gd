@@ -6510,8 +6510,17 @@ func _test_castle_art_knowledge() -> void:
             square_cells = square_cells and part.facing == facing \
                 and part.rotated == (facing.x != 0) \
                 and is_equal_approx(part.source.size.x, part.source.size.y)
-        check(game.settlement_gate_facing(gate) == facing and square_cells,
-            "castle art uses authoritative %s gate facing and keeps atlas cells square" % facing)
+        var expected_image: Image = board._castle_sprite_for_facing(Vector2i.DOWN).get_image()
+        var clockwise_turns := 0
+        match facing:
+            Vector2i.LEFT: clockwise_turns = 1
+            Vector2i.UP: clockwise_turns = 2
+            Vector2i.RIGHT: clockwise_turns = 3
+        for turn in clockwise_turns:
+            expected_image.rotate_90(ClockDirection.CLOCKWISE)
+        var art_matches := board._castle_sprite_for_facing(facing).get_image().get_data() == expected_image.get_data()
+        check(game.settlement_gate_facing(gate) == facing and square_cells and art_matches,
+            "castle art rotates to %s gate facing and keeps atlas cells square" % facing)
     var visitor: Dictionary = game.selected_army(1)
     visitor.tile = gate
     var visitor_center: Vector2 = board._army_badge_center(game.factions[1], visitor, Vector2.ZERO, 40.0)
