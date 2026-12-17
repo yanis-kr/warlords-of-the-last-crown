@@ -997,7 +997,6 @@ func _test_fragment_scene() -> void:
     check(instance.kingdom_overview.heading.text.contains("Map fragments: 1 / 4"),
         "Kingdom Overview shows the active faction's progress")
     instance._close_kingdom()
-    _resolve_level_decisions(instance)
     instance._end_turn()
     _confirm_end_turn_warning(instance)
     instance._accept_handoff()
@@ -1784,13 +1783,13 @@ func _test_queue_merge_decisions() -> void:
     game.add_scenario_army(1, Scenario.create_warlord_army(4, required_tile, {"spearmen": 1}))
     var required_id: int = game.army_id_at(1, required_tile)
     instance._on_tile_pressed(home)
-    game.factions[1].armies[required_id].heroes[0].level_options = ["attack_bonus"]
+    game.locations[required_tile] = {"guarded": false, "chest": {"gold": 10, "experience": 10}}
     instance.formation = instance.Formation.MERGE
     instance._finish_formation(ally)
     check(game.factions[1].armies.size() == 3 and game.actions.focus == required_id
         and instance.board.focus_tile == required_tile and instance.formation == instance.Formation.NONE,
         "a different army's mandatory choice stops a merge and focuses that army")
-    game.factions[1].armies[required_id].heroes[0].level_options.clear()
+    game.locations.erase(required_tile)
     instance._on_tile_pressed(home)
     game.locations[ally] = {"name": "Treasure", "guarded": false, "chest": {"gold": 10, "experience": 10}}
     instance.formation = instance.Formation.MERGE
@@ -1838,7 +1837,7 @@ func _test_queue_completion_scene() -> void:
     instance._on_tile_pressed(home)
     check(game.actions.focus == army_id and game.actions.status(game, 1).entries.has(army_id),
         "manual selection revisits a skipped hero")
-    game.selected_army(1).heroes[0].level_options = ["attack_bonus"]
+    game.locations[game.selected_army(1).tile] = {"guarded": false, "chest": {"gold": 10, "experience": 10}}
     instance.queue_done_button.pressed.emit()
     check(game.actions.focus == army_id and instance.board.selected and game.player == 1,
         "Done cannot skip a mandatory hero decision")
@@ -1863,12 +1862,12 @@ func _test_queue_end_turn_scene() -> void:
     check(instance.board_and_controls.visible and not instance.reward_panel.visible and game.snapshot() == before,
         "canceling the warning leaves the campaign unchanged")
     instance._end_turn()
-    game.selected_army(1).heroes[0].level_options = ["attack_bonus"]
+    game.locations[game.selected_army(1).tile] = {"guarded": false, "chest": {"gold": 10, "experience": 10}}
     instance.reward_choices.find_child("EndTurnConfirm", true, false).pressed.emit()
     check(game.player == 1 and not instance.handoff.visible and instance.board.selected
-        and game.actions.status(game, 1).blocked == "level",
+        and game.actions.status(game, 1).blocked == "reward",
         "confirmation rechecks and focuses a newly required decision")
-    game.selected_army(1).heroes[0].level_options.clear()
+    game.locations.erase(game.selected_army(1).tile)
     instance._end_turn()
     instance.reward_choices.find_child("EndTurnConfirm", true, false).pressed.emit()
     check(game.player == 2 and instance.handoff.visible and not instance.board.is_visible_in_tree(),
@@ -1880,11 +1879,11 @@ func _test_queue_end_turn_scene() -> void:
     _mount_campaign_fixture(instance)
     await process_frame
     game = instance.state
-    game.selected_army(1).heroes[0].level_options = ["attack_bonus"]
+    game.locations[game.selected_army(1).tile] = {"guarded": false, "chest": {"gold": 10, "experience": 10}}
     instance._end_turn()
     check(game.player == 1 and not instance.reward_panel.visible and instance.board.selected,
         "an existing mandatory decision blocks End Turn and focuses its hero")
-    game.selected_army(1).heroes[0].level_options.clear()
+    game.locations.erase(game.selected_army(1).tile)
     game.actions.navigate(game, 1, "refresh")
     game.actions.navigate(game, 1, "done")
     game.actions.navigate(game, 1, "done")
@@ -1955,7 +1954,7 @@ func _test_queue_navigation_scene() -> void:
         "Manage opens the navigated city rather than the previously selected army's city")
     instance._close_kingdom()
     instance._on_tile_pressed(home)
-    game.factions[1].armies[other_id].heroes[0].level_options = ["attack_bonus"]
+    game.locations[other] = {"guarded": false, "chest": {"gold": 10, "experience": 10}}
     instance.next_city_button.pressed.emit()
     check(game.actions.focus == other_id and instance.board.focus_tile == other and instance.board.selected,
         "an off-screen mandatory decision redirects navigation to the required hero")
@@ -2560,21 +2559,6 @@ func _confirm_end_turn_warning(instance) -> void:
     var confirm: Button = instance.reward_choices.find_child("EndTurnConfirm", true, false)
     if instance.reward_panel.visible and confirm != null:
         confirm.pressed.emit()
-
-func _resolve_level_decisions(instance) -> void:
-    var game: GameState = instance.state
-    var status: Dictionary = game.actions.status(game, game.player)
-    while status.blocked == "level" and status.required is int:
-        check(game.actions.select(game, game.player, status.required), "the required hero can be selected for a level decision")
-        var heroes: Array[Dictionary] = game.level_up_heroes(game.player)
-        if heroes.is_empty():
-            check(false, "a required level decision has an eligible hero")
-            return
-        var hero: Dictionary = heroes.front()
-        if not game.level_up_hero(game.player, hero.id, hero.level + 1, hero.level_options.front()):
-            check(false, "the required level choice resolves")
-            return
-        status = game.actions.status(game, game.player)
 
 func _test_main_scene() -> void:
     var scene = load("res://scenes/main.tscn")
@@ -4673,7 +4657,6 @@ func _test_field_battle_scene() -> void:
         "playback displays the winner's gold and XP without replaying the payout")
     playback.done.pressed.emit()
     check(instance.board.selected, "closing battle results keeps the surviving hero selected")
-    _resolve_level_decisions(instance)
     instance.find_child("EndTurn", true, false).pressed.emit()
     _confirm_end_turn_warning(instance)
     instance.ready_button.pressed.emit()
@@ -5386,7 +5369,6 @@ func _test_kingdom_world_actions() -> void:
     overview.map_button.pressed.emit()
     check(instance.board.focus_tile == marker_tile and game.selected_army(1).heroes.has(hero),
         "a fallen hero can be centered without changing the living army selection")
-    _resolve_level_decisions(instance)
     instance._end_turn()
     _confirm_end_turn_warning(instance)
     check(instance.handoff.visible and not instance.board.is_centered()
@@ -6050,7 +6032,6 @@ func _test_adventure_carousel() -> void:
         and second_card.toggle_mode
         and second_card.button_pressed == (second_hero_id == instance.carousel_selected_hero_id),
         "hero semantic name and pressed state mirror the visible card")
-    army.heroes.back().level_options.clear()
     second_card.pressed.emit()
     check(instance.carousel_selected_hero_id == second_hero_id and board_selected(instance)
         and game.selected_army(1).tile == army_tile_before

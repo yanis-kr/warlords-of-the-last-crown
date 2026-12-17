@@ -247,7 +247,7 @@ static func run(check: Callable) -> void:
     source.troop_origins = {"spearmen": {"Human": 50}}
     offer = game.preview_troops(1, source_id, target_id, batches)
     check.call(offer.available, "an overcapacity army may transfer troops out to reduce overflow")
-    source.heroes[0].level_options = ["pending"]
+    game.locations[source.tile] = {"guarded": false, "chest": {"gold": 10, "experience": 10}}
     offer = game.preview_troops(1, source_id, target_id, batches)
     before = game.snapshot()
     check.call(game.transfer_troops(1, source_id, target_id, batches, offer).reason == "mandatory_decision"
