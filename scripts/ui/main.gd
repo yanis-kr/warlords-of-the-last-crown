@@ -12,6 +12,7 @@ const CommandPanel = preload("res://scripts/ui/command_panel.gd")
 const ArmySplitPanel = preload("res://scripts/ui/army_split_panel.gd")
 const ArmyMeetingPreview = preload("res://scripts/ui/army_meeting_preview.gd")
 const BattleReport = preload("res://scripts/ui/battle_report.gd")
+const NewDayReport = preload("res://scripts/ui/new_day_report.gd")
 const AttackConfirmation = preload("res://scripts/ui/attack_confirmation.gd")
 const NeutralOfferConfirmation = preload("res://scripts/ui/neutral_offer_confirmation.gd")
 const RecruitmentPanel = preload("res://scripts/ui/recruitment_panel.gd")
@@ -172,6 +173,10 @@ var meeting_panel: ArmyMeetingPreview
 var meeting_source_id := 0
 var meeting_target_id := 0
 var battle_report: BattleReport
+var new_day_report: NewDayReport
+var presented_daily_turn_scope := Vector2i(-1, -1)
+var pending_end_turn_scope := Vector2i(-1, -1)
+var pending_end_turn_state
 var attack_confirmation: AttackConfirmation
 var neutral_confirmation: NeutralOfferConfirmation
 var neutral_preview: Dictionary
@@ -725,6 +730,11 @@ func _ready() -> void:
     battle_report.finished.connect(_close_battle_report)
     layout.add_child(battle_report)
     battle_report.hide()
+    new_day_report = NewDayReport.new()
+    new_day_report.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    new_day_report.finished.connect(_close_new_day_report)
+    layout.add_child(new_day_report)
+    new_day_report.hide()
     attack_confirmation = AttackConfirmation.new()
     attack_confirmation.size_flags_vertical = Control.SIZE_EXPAND_FILL
     attack_confirmation.confirmed.connect(_confirm_attack)
@@ -952,6 +962,8 @@ func _claim_chest(reward: GameState.ChestReward, hero_id: int = 0) -> void:
 
 func _close_reward(hint := "") -> void:
     reward_panel.hide()
+    pending_end_turn_scope = Vector2i(-1, -1)
+    pending_end_turn_state = null
     _refresh(hint)
     board_and_controls.show()
 
@@ -2074,12 +2086,23 @@ func _end_turn() -> void:
     _request_queue_end(false)
 
 func _request_queue_end(confirmed: bool) -> void:
-    var result: Dictionary = state.actions.request_end(state, state.player, confirmed, "")
+    var scope: Vector2i = state.turn_scope()
+    if confirmed:
+        if pending_end_turn_state != state or pending_end_turn_scope == Vector2i(-1, -1):
+            return
+        scope = pending_end_turn_scope
+        pending_end_turn_scope = Vector2i(-1, -1)
+        pending_end_turn_state = null
+    var result: Dictionary = state.actions.request_end_for_turn(state, scope, confirmed, "")
     if result.ended:
         _begin_handoff()
+    elif result.blocked == "stale_turn":
+        return
     elif not result.blocked.is_empty():
         _focus_queue_requirement()
     elif result.warning:
+        pending_end_turn_scope = scope
+        pending_end_turn_state = state
         _show_end_turn_warning(result.entries)
 
 func _show_end_turn_warning(entries: Array) -> void:
@@ -2113,6 +2136,9 @@ func _show_end_turn_warning(entries: Array) -> void:
     confirm.custom_minimum_size.y = touch_height
 
 func _confirm_queue_end() -> void:
+    if pending_end_turn_state != state or pending_end_turn_scope == Vector2i(-1, -1) \
+            or pending_end_turn_scope != state.turn_scope():
+        return
     reward_panel.hide()
     board_and_controls.show()
     _request_queue_end(true)
@@ -2149,7 +2175,7 @@ func _show_handoff() -> void:
     ready_button.grab_focus()
 
 func _accept_handoff() -> void:
-    if state.is_computer_turn():
+    if state.is_computer_turn() or new_day_report.visible:
         return
     handoff.hide()
     var hint := ""
@@ -2162,7 +2188,21 @@ func _accept_handoff() -> void:
             hint = "Crown Relic recovered. Ancient Forge uncovered."
     _focus_large_campaign_region()
     _refresh(hint)
+    var receipt: Dictionary = state.daily_report(state.player, false)
+    var receipt_scope: Vector2i = receipt.get("turn", Vector2i(-1, -1))
+    if not receipt.is_empty() and receipt_scope != presented_daily_turn_scope:
+        presented_daily_turn_scope = receipt_scope
+        var settlement_names := {}
+        for settlement: Dictionary in state.owned_settlements(state.player):
+            settlement_names[settlement.tile] = state.settlement_name(settlement)
+        board_and_controls.hide()
+        new_day_report.open(receipt, state.faction_label(state.player), settlement_names)
+    else:
+        board_and_controls.show()
+
+func _close_new_day_report() -> void:
     board_and_controls.show()
+    _show_finished_campaign()
 
 func _save_label() -> String:
     return "Replace Save" if FileAccess.file_exists(campaign_path) else "Save Campaign"
@@ -2301,6 +2341,9 @@ func _start_configured_campaign(starter: int, seats: Array[Dictionary]) -> void:
         campaign_setup.show_error(tr("Check the faction settings before starting."))
         return
     state = candidate
+    presented_daily_turn_scope = Vector2i(-1, -1)
+    pending_end_turn_scope = Vector2i(-1, -1)
+    pending_end_turn_state = null
     board.state = state
     board.focus_region(TerrainBoard.NO_FOCUS, true)
     campaign_setup.hide()
@@ -2421,6 +2464,9 @@ func _resume_campaign(startup: bool) -> void:
         return
     menu_backdrop.hide()
     state = saved.state
+    presented_daily_turn_scope = Vector2i(-1, -1)
+    pending_end_turn_scope = Vector2i(-1, -1)
+    pending_end_turn_state = null
     board.state = state
     board.focus_region(TerrainBoard.NO_FOCUS, true)
     first_player_option.select(maxi(0, first_player_option.get_item_index(state.first_player())))
