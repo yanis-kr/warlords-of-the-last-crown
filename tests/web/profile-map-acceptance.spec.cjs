@@ -7,6 +7,28 @@ async function imageData(buffer) {
   return `data:image/png;base64,${buffer.toString('base64')}`;
 }
 
+async function brightTextPixels(page, clip, threshold = 135) {
+  const png = await page.screenshot({ clip, scale: 'css' });
+  return page.evaluate(async ({ encoded, threshold }) => {
+    const image = new Image(); image.src = `data:image/png;base64,${encoded}`; await image.decode();
+    const canvas = document.createElement('canvas'); canvas.width = image.width; canvas.height = image.height;
+    const context = canvas.getContext('2d', { willReadFrequently: true }); context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, image.width, image.height).data;
+    let count = 0;
+    for (let index = 0; index < pixels.length; index += 4) if (pixels[index] > threshold) count++;
+    return count;
+  }, { encoded: png.toString('base64'), threshold });
+}
+
+function centeredTextClip(viewport, point, width = 220, height = 40) {
+  return {
+    x: Math.max(0, Math.round(point.x - width / 2)),
+    y: Math.max(0, Math.round(point.y - height / 2)),
+    width: Math.min(width, viewport.width),
+    height: Math.min(height, viewport.height),
+  };
+}
+
 async function imageDifference(page, first, second, clip = null) {
   return page.evaluate(async ([firstUrl, secondUrl, clip]) => {
     const images = await Promise.all([firstUrl, secondUrl].map(async source => {
@@ -150,23 +172,36 @@ test('campaign map profile screenshots and visible direction/carousel input', as
 
     const menuShot = await canvas.screenshot({ scale: 'css' });
     await testInfo.attach(`${testInfo.project.name}-startup-menu`, { body: menuShot, contentType: 'image/png' });
+    const newGamePoint = {
+      x: viewport.width * 0.5,
+      y: viewport.height * (portrait ? 0.45 : 0.44),
+    };
+    await expect.poll(() => brightTextPixels(page, centeredTextClip(viewport, newGamePoint)))
+      .toBeGreaterThan(35);
     // Browser touch emulation is unreliable for these two canvas-only startup
     // dialogs in compact Chromium and landscape WebKit. Use a visible mouse
     // click here; the compact profile still exercises real touch input below
     // with its CDP roster drag.
-    await page.mouse.click(canvasBox.x + viewport.width * 0.5, canvasBox.y + viewport.height * (portrait ? 0.45 : 0.44));
-    await expect.poll(async () => imageDifference(page, menuShot, await canvas.screenshot({ scale: 'css' })), { timeout: 15000 }).toBeGreaterThan(800);
+    await page.mouse.click(canvasBox.x + newGamePoint.x, canvasBox.y + newGamePoint.y);
+    const extraSmallPoint = {
+      x: viewport.width * 0.5,
+      y: viewport.height * (portrait ? 0.445 : 0.385),
+    };
+    await expect.poll(() => brightTextPixels(page, centeredTextClip(viewport, extraSmallPoint, 270, 46)), { timeout: 15000 })
+      .toBeGreaterThan(80);
     const setupShot = await canvas.screenshot({ scale: 'css' });
     await testInfo.attach(`${testInfo.project.name}-campaign-setup`, { body: setupShot, contentType: 'image/png' });
-    await page.mouse.click(canvasBox.x + viewport.width * 0.5, canvasBox.y + viewport.height * (portrait ? 0.445 : 0.385));
-    await expect.poll(async () => imageDifference(page, setupShot, await canvas.screenshot({ scale: 'css' })), { timeout: 15000 }).toBeGreaterThan(800);
-    const introShot = await canvas.screenshot({ scale: 'css' });
-    await testInfo.attach(`${testInfo.project.name}-campaign-introduction`, { body: introShot, contentType: 'image/png' });
+    await page.mouse.click(canvasBox.x + extraSmallPoint.x, canvasBox.y + extraSmallPoint.y);
     const skipPoint = portrait
       ? { x: viewport.width * 0.67, y: viewport.height * (viewport.width > 600 ? 0.64 : 0.60) }
       : { x: viewport.width * 0.60, y: viewport.height * 0.74 };
+    await expect.poll(() => brightTextPixels(page, centeredTextClip(viewport, skipPoint, 220, 48)), { timeout: 15000 })
+      .toBeGreaterThan(60);
+    const introShot = await canvas.screenshot({ scale: 'css' });
+    await testInfo.attach(`${testInfo.project.name}-campaign-introduction`, { body: introShot, contentType: 'image/png' });
     await input(canvasBox.x + skipPoint.x, canvasBox.y + skipPoint.y);
-    await expect.poll(async () => imageDifference(page, introShot, await canvas.screenshot({ scale: 'css' })), { timeout: 30000 }).toBeGreaterThan(1000);
+    await expect.poll(async () => imageDifference(page, introShot, await canvas.screenshot({ scale: 'css' })), { timeout: 30000 })
+      .toBeGreaterThan(1000);
     verified.state = 'campaign map entered by visible UI input';
 
     // Derive dial cell centers from rendered label pixels. This accommodates
@@ -178,10 +213,17 @@ test('campaign map profile screenshots and visible direction/carousel input', as
       y: portrait ? (viewport.width > 600 ? 260 : Math.round(130 * viewport.width / 390)) : (viewport.height > 500 ? 260 : 150),
     };
     await input(canvasBox.x + heroPoint.x, canvasBox.y + heroPoint.y);
-    await page.waitForTimeout(150);
     const selectedMap = await canvas.screenshot({ scale: 'css' });
     await testInfo.attach(`${testInfo.project.name}-hero-selected`, { body: selectedMap, contentType: 'image/png' });
-    verified.heroPortraitTap = 'visible portrait target tapped; selected hero identity/state NOT VERIFIED from pixels';
+    const heroFeedbackCrop = {
+      x: Math.max(0, Math.round(heroPoint.x - 32)),
+      y: Math.max(0, Math.round(heroPoint.y - 32)),
+      width: Math.min(64, viewport.width),
+      height: Math.min(64, viewport.height),
+    };
+    expect(await imageDifference(page, map, selectedMap, heroFeedbackCrop)).toBeGreaterThan(0);
+    verified.heroPortraitTap = 'visible portrait tapped and local pixels changed; selected hero identity/state NOT VERIFIED';
+    verified.heroSemanticSelection = 'NOT VERIFIED: fresh-campaign map semantic region has no proxy children; aria-pressed identity is covered by the deterministic Continue fixture semantic suite.';
     const dialGrid = await detectDialGrid(page, selectedMap);
     // The wide layouts place the dial in a wider left rail. These centers are
     // calibrated against the attached rendered canvas screenshots at CSS scale.
@@ -453,7 +495,7 @@ test('campaign map profile screenshots and visible direction/carousel input', as
       exactDeployedSha: remote ? process.env.WARLORDS_EXPECTED_SHA : null,
       localExportPackageSha: remote ? null : '86b9acb11d9b0dea9359bfaea6ef05b479e117ba',
       verified,
-      visiblePixelEvidenceLimit: 'Canvas pixel changes supplement visible input. They do not prove selected entity IDs, authoritative movement state, or camera restoration.',
+      visiblePixelEvidenceLimit: 'Canvas pixel changes supplement visible input. They do not prove selected entity IDs, authoritative movement state, or camera restoration. Fresh-campaign profile entry did not expose semantic proxy children; hero identity is covered separately by the deterministic Continue fixture suite.',
       mapCropDifferenceAfterCarouselDrag: mapDragDifference,
       rosterCropDifferenceAfterCarouselDrag: rosterDragDifference,
       consoleErrors: errors,

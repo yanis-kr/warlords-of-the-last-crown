@@ -53,9 +53,14 @@ async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo
   await page.mouse.click(423, 173);
   await expect.poll(() => screenText(page, { x: 325, y: 139, width: 196, height: 22 })).toBeGreaterThan(160);
   await page.mouse.click(423, 150);
-  await page.waitForTimeout(300);
+  // Selecting the campaign opens the introduction screen asynchronously. Wait
+  // for its visible Skip Introduction button before sending that input; a
+  // fixed short delay races Chromium on the deployed Web export.
+  await expect.poll(() => screenText(page, { x: 428, y: 264, width: 165, height: 50 }), { timeout: 15000 })
+    .toBeGreaterThan(80);
   await page.mouse.click(510, 289);
   await expect.poll(() => playerStatus(page)).toBeGreaterThan(200);
+  await expect(frame.getByRole('region', { name: 'Adventure map' })).toBeAttached({ timeout: 15000 });
 
   await page.mouse.click(796, 36);
   await expect.poll(() => screenText(page, { x: 300, y: 80, width: 244, height: 35 })).toBeGreaterThan(120);
