@@ -56,7 +56,7 @@ static func run(check: Callable) -> void:
         "Recruit All rejects occupied settlements")
     blocked_city.occupied_this_turn = false
     var blocked_quote := blocked.preview_recruit_all(1, blocked_city.tile, 0, {"spearmen": 1})
-    blocked.selected_army(1).heroes[0].level_options = ["attack_bonus"]
+    blocked.locations[blocked_city.tile] = {"guarded": false, "chest": {"gold": 10, "experience": 10}}
     var blocked_before := blocked.snapshot()
     var blocked_result := blocked.recruit_all(1, blocked_city.tile, 0, blocked_quote)
     check.call(not blocked_result.success and blocked_result.reason == "mandatory_decision"

@@ -167,9 +167,6 @@ func _city(game, player: int, city: Dictionary) -> bool:
     return false
 
 func army_decision(game, army: Dictionary) -> String:
-    for hero in army.heroes:
-        if not hero.get("level_options", []).is_empty():
-            return "level"
     var site: Dictionary = game.locations.get(army.tile, {})
     if not game.Guardians.locked(game.locations, site) and not site.get("chest", {}).is_empty():
         return "reward"

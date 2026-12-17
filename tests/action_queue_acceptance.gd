@@ -42,6 +42,7 @@ static func run(check: Callable) -> void:
         and q.status(g, 1).entries.is_empty(), "Wait dismisses the city while allowing manual revisit")
     _multiple(check)
     _blocking(check)
+    _deferred_level(check)
     _resume(check)
     _scoped_end_turn(check)
     _city_events(check)
@@ -155,10 +156,6 @@ static func _blocking(check: Callable) -> void:
     for modal in ["playback", "choice", "reward"]:
         check.call(q.navigate(g, 1, "done", modal).focus == 1 and not q.select(g, 1, gate, modal)
             and not q.request_end(g, 1, true, modal).ended, "%s blocks even confirmed advancement" % modal)
-    army.heroes[0].level_options = ["attack_bonus"]
-    check.call(q.navigate(g, 1, "wait").required == 1 and not q.select(g, 1, gate)
-        and not q.request_end(g, 1, true).ended, "pending level choices lock navigation")
-    army.heroes[0].level_options.clear()
     g.locations[gate] = {"guarded": false, "chest": {"gold": 10, "experience": 10}}
     army.movement_spent = Vector2i.ONE
     check.call(q.navigate(g, 1).blocked == "reward" and g.claim_chest(1, Game.ChestReward.GOLD)
@@ -227,6 +224,45 @@ static func _multiple(check: Callable) -> void:
         and g.selected_army(1).tile == other.tile, "Next Hero cycles stable IDs before the city")
     check.call(q.navigate(g, 1, "next_city").focus == visitor.tile and g.selected_army(1) == visitor,
         "Next City reselects its visitor")
-    g.factions[1].armies[id].heroes[0].level_options = ["attack_bonus"]
+    g.locations[other.tile] = {"guarded": false, "chest": {"gold": 10, "experience": 10}}
     check.call(q.navigate(g, 1).required == id and q.select(g, 1, id)
         and g.selected_army(1).tile == other.tile, "a decision on another army permits focusing that army")
+
+static func _deferred_level(check: Callable) -> void:
+    const PATH := "user://deferred-level-test.save"
+    var g := Game.new(1, 42)
+    var army := g.selected_army(1)
+    var hero: Dictionary = army.heroes[0]
+    var gate: Vector2i = army.tile
+    var stats := hero.duplicate(true)
+    Game.Heroes.add_experience(hero, 100, g.match_seed)
+    stats.experience = hero.experience
+    stats.level_options = hero.level_options.duplicate()
+    check.call(not stats.level_options.is_empty() and hero == stats
+        and g.actions.status(g, 1).blocked.is_empty() and g.actions.select(g, 1, gate),
+        "pending level choices leave applied stats and queue navigation unchanged")
+    check.call(g.recruit_troops(1, gate, "spearmen", 1, true),
+        "a visitor with pending level choices can recruit")
+    var destination := gate + Vector2i.RIGHT
+    g.locations[destination] = {"guarded": false, "artifact": Game.Artifacts.IRON_HELM}
+    check.call(g.move_direction(1, Vector2i.RIGHT) and army.tile == destination
+        and g.collect_artifact(1, hero.id), "pending level choices allow movement and artifact pickup")
+    check.call(g.actions.request_end_for_turn(g, g.turn_scope(), true).ended
+        and g.actions.request_end_for_turn(g, g.turn_scope(), true).ended and g.day == 2,
+        "pending level choices survive confirmed End Turn and the next day")
+    var saved := Save.write(g, false, PATH)
+    var loaded := Save.read(PATH)
+    DirAccess.remove_absolute(PATH)
+    var ready: Array[Dictionary] = []
+    if loaded.error == OK:
+        ready = loaded.state.level_up_heroes(1)
+    check.call(saved == OK and ready.size() == 1 and ready[0].id == hero.id
+        and ready[0].level == stats.level and ready[0].level_options == stats.level_options,
+        "save and resume restore the same hero's pending upgrade choices")
+    if ready.size() == 1:
+        var restored: Dictionary = ready.front()
+        var option: String = restored.level_options.front()
+        var previous := float(restored[option])
+        check.call(loaded.state.level_up_hero(1, restored.id, 2, option) and restored.level == 2
+            and is_equal_approx(float(restored[option]), previous + Game.Heroes.IMPROVEMENTS[option].amount),
+            "only an explicit legal choice applies the deferred upgrade")
