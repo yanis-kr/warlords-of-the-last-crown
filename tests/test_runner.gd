@@ -44,6 +44,7 @@ func _run_tests() -> void:
     preload("res://tests/footprint_acceptance.gd").run(check)
     preload("res://tests/prediction_acceptance.gd").run(check)
     preload("res://tests/battle_events_acceptance.gd").run(check)
+    preload("res://tests/new_day_report_acceptance.gd").run(check)
     preload("res://tests/targeted_attack_acceptance.gd").run(check)
     preload("res://tests/neutral_offer_acceptance.gd").run(check)
     preload("res://tests/tutorial_acceptance.gd").run(check)
@@ -183,6 +184,7 @@ func _run_tests() -> void:
     await _test_queue_navigation_scene()
     await _test_queue_completion_scene()
     await _test_queue_end_turn_scene()
+    await _test_daily_report_and_scoped_confirmation()
     await _test_end_turn_warning_layout()
     await _test_queue_merge_decisions()
     await _test_neutral_recruitment_scene()
@@ -1871,7 +1873,10 @@ func _test_queue_end_turn_scene() -> void:
     game.locations.erase(game.selected_army(1).tile)
     instance._end_turn()
     instance.reward_choices.find_child("EndTurnConfirm", true, false).pressed.emit()
-    check(game.player == 2 and instance.handoff.visible and not instance.board.is_visible_in_tree(),
+    var player_after_valid_confirmation := game.player
+    instance._confirm_queue_end()
+    check(game.player == 2 and player_after_valid_confirmation == game.player
+        and instance.handoff.visible and not instance.board.is_visible_in_tree(),
         "confirmed End Turn advances once to a private handoff")
     instance.queue_free()
     await process_frame
@@ -1891,6 +1896,47 @@ func _test_queue_end_turn_scene() -> void:
     instance._end_turn()
     check(game.player == 2 and instance.handoff.visible and not instance.reward_panel.visible,
         "an empty queue ends the turn without a warning")
+    instance.queue_free()
+    await process_frame
+
+func _test_daily_report_and_scoped_confirmation() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game: GameState = instance.state
+    game.end_turn(game.player)
+    game.end_turn(game.player)
+    var receipt: Dictionary = game.daily_report(game.player, false)
+    instance._begin_handoff()
+    instance._accept_handoff()
+    var report_blocks_map: bool = instance.new_day_report.visible and not instance.board_and_controls.visible
+    var exact_receipt_display: bool = instance.new_day_report.details.text.contains("Treasury · %d" % receipt.treasury)
+    instance._accept_handoff()
+    check(not receipt.is_empty() and report_blocks_map and exact_receipt_display
+        and instance.new_day_report.visible,
+        "incoming turn presents its authoritative daily receipt before returning to the map")
+    instance.new_day_report.done.pressed.emit()
+    instance._accept_handoff()
+    check(instance.board_and_controls.visible and not instance.new_day_report.visible,
+        "one daily receipt acknowledgment restores the map without replaying the same receipt")
+    instance.queue_free()
+    await process_frame
+
+    instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    game = instance.state
+    instance._end_turn()
+    var warned_scope: Vector2i = instance.pending_end_turn_scope
+    game.end_turn(game.player)
+    var changed_scope: Vector2i = game.turn_scope()
+    var changed_day := game.day
+    instance._confirm_queue_end()
+    var player_after_stale_confirmation := game.player
+    instance._confirm_queue_end()
+    check(warned_scope != changed_scope and player_after_stale_confirmation == changed_scope.x
+        and game.player == player_after_stale_confirmation and game.day == changed_day,
+        "stale and duplicate End Turn confirmations cannot advance another faction turn")
     instance.queue_free()
     await process_frame
 
@@ -2474,10 +2520,14 @@ func _test_excavation_scene() -> void:
     instance._end_turn()
     _confirm_end_turn_warning(instance)
     instance._accept_handoff()
+    if instance.new_day_report.visible:
+        instance.new_day_report.done.pressed.emit()
     check(not instance.move_hint.text.contains("Excavation"), "the handoff hides the other faction's dig")
     instance._end_turn()
     _confirm_end_turn_warning(instance)
     instance._accept_handoff()
+    if instance.new_day_report.visible:
+        instance.new_day_report.done.pressed.emit()
     check(instance.move_hint.text == "Crown Relic recovered. Ancient Forge uncovered.", "the dig outcome appears only on the owner's turn")
     instance._open_kingdom()
     instance.kingdom_overview.tabs.current_tab = instance.kingdom_overview.Tab.HEROES
@@ -2673,6 +2723,9 @@ func _test_main_scene() -> void:
     instance.ready_button.pressed.emit()
     check(instance.player_label.text == "Player 1 · Human" and instance.day_label.text == "Day 1",
         "Ready hands off to the Human faction")
+    check(instance.new_day_report.visible and not instance.board_and_controls.visible,
+        "Ready presents the mandatory incoming-faction daily report")
+    instance.new_day_report.done.pressed.emit()
     check(instance.gold_label.is_visible_in_tree()
         and instance.gold_label.text == "%d gold" % instance.state.factions[1].gold
         and instance.state.factions[1].gold != instance.state.factions[2].gold,
@@ -2684,6 +2737,8 @@ func _test_main_scene() -> void:
     instance.ready_button.pressed.emit()
     check(instance.player_label.text == "Player 2 · Orc" and instance.day_label.text == "Day 2",
         "UI shows the next day with the Orc faction first")
+    if instance.new_day_report.visible:
+        instance.new_day_report.done.pressed.emit()
     check(orc_income > 0 and instance.gold_label.text == "%d gold" % (orc_gold + orc_income),
         "the map shows the Orc balance after the next day's income")
     instance.free()
@@ -4655,6 +4710,8 @@ func _test_computer_handoff_scene() -> void:
         and instance.state.day == 1 and instance.handoff.visible and instance.ready_button.visible,
         "computer can start the campaign independently and return control to the human")
     instance.ready_button.pressed.emit()
+    if instance.new_day_report.visible:
+        instance.new_day_report.done.pressed.emit()
     check(instance.board.is_visible_in_tree() and not instance.handoff.visible,
         "Ready reveals only the human faction's map after a computer turn")
     instance._end_turn()

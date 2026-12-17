@@ -132,6 +132,15 @@ async function readHandoffHeading(page) {
   return heading;
 }
 
+async function acknowledgeNewDayReport(page, testInfo, browserName, label) {
+  const screenshot = testInfo.outputPath(`daily-report-${label}-${browserName}.png`);
+  await page.screenshot({ path: screenshot });
+  await testInfo.attach(`daily-report-${label}-${browserName}`, { path: screenshot, contentType: 'image/png' });
+  // The report focuses its Continue button on open. Activate that focus target
+  // so the canvas acceptance does not encode the button's responsive position.
+  await page.keyboard.press('Enter');
+}
+
 test('browser-confirmed saves survive immediate reload and keep the handoff private', async ({ page, request }, testInfo) => {
   await prepareTarget(request);
   const frame = await openGame(page);
@@ -394,11 +403,13 @@ test('settlement Tavern hire returns to the selected capital', async ({ page, re
   await endTurn(page, true);
   await readHandoffHeading(page);
   await page.touchscreen.tap(356, 222);
+  await acknowledgeNewDayReport(page, testInfo, browserName, 'day-two');
   await expect.poll(() => playerStatus(page)).toBeGreaterThan(200);
   await page.screenshot({ path: testInfo.outputPath('tavern-entry-map.png') });
   await endTurn(page, true);
   await readHandoffHeading(page);
   await page.touchscreen.tap(356, 222);
+  await acknowledgeNewDayReport(page, testInfo, browserName, 'day-three');
   await page.screenshot({ path: testInfo.outputPath('tavern-active-turn-map.png') });
   const treasury = { x: 600, y: 16, width: 115, height: 42 };
   const treasuryBefore = await screenColumns(page, treasury);
