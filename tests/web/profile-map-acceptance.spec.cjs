@@ -696,8 +696,8 @@ test('campaign map profile screenshots and visible direction/carousel input', as
 
 test('compact populated carousel touch scroll preserves selection and selects a visible next hero', async ({ browser, request }, testInfo) => {
   test.skip(testInfo.project.name !== 'phone-compact-chromium', 'The deterministic overflow gesture is a compact phone acceptance case.');
+  test.skip(!remote, 'This exact-build production acceptance is run separately with WARLORDS_WEB_URL and WARLORDS_EXPECTED_SHA.');
   test.setTimeout(90000);
-  expect(remote, 'This focused acceptance requires a pinned deployed build.').toBe(true);
   expect(await fs.access(carouselFixturePath).then(() => true, () => false), 'Generate carousel-overflow.save before Playwright.').toBe(true);
   const fixtureBytes = await fs.readFile(carouselFixturePath);
   const context = await browser.newContext({
