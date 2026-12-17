@@ -122,7 +122,8 @@ static func run(check: Callable) -> void:
     report_view.forces = report_view.report.initial.duplicate(true)
     report_view.round_index = 0
     report_view._render()
-    var ground_drop_is_shared_outcome := report_view.heading.text.contains("Artifacts left on battlefield · Iron Helm")
+    var ground_drop_is_shared_outcome: bool = report_view.heading.text.contains(
+        "Artifacts left on battlefield · Iron Helm")
     var compact_layout: bool = BattleReport._report_width(390.0) == 358.0 \
         and BattleReport._report_width(844.0) == 420.0 \
         and report_view.battle_scroll.custom_minimum_size.x == BattleReport._report_width(
