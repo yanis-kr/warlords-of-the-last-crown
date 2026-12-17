@@ -6512,9 +6512,12 @@ func _test_castle_art_knowledge() -> void:
                 and is_equal_approx(part.source.size.x, part.source.size.y)
         var base_size: Vector2 = board._castle_sprite_for_facing(Vector2i.DOWN).get_size()
         var expected_sprite_size := Vector2(base_size.y, base_size.x) if facing.x != 0 else base_size
-        var sprite_matches := board._castle_sprite_for_facing(facing).get_size() == expected_sprite_size
-        check(game.settlement_gate_facing(gate) == facing and square_cells and sprite_matches,
-            "castle art rotates to %s gate facing and keeps atlas cells square" % facing)
+        var actual_sprite_size: Vector2 = board._castle_sprite_for_facing(facing).get_size()
+        check(game.settlement_gate_facing(gate) == facing,
+            "footprint index retains %s facing for presentation" % facing)
+        check(square_cells, "castle atlas plan keeps square cells for %s facing" % facing)
+        check(actual_sprite_size == expected_sprite_size,
+            "castle texture uses %s dimensions for %s facing" % [expected_sprite_size, facing])
     var visitor: Dictionary = game.selected_army(1)
     visitor.tile = gate
     var visitor_center: Vector2 = board._army_badge_center(game.factions[1], visitor, Vector2.ZERO, 40.0)
