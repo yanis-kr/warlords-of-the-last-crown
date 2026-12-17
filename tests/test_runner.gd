@@ -6004,7 +6004,9 @@ func _test_adventure_carousel() -> void:
     var game = instance.state
     var army: Dictionary = game.selected_army(1)
     var army_id: int = game.army_id_at(1, army.tile)
-    army.heroes.append(GameState.Heroes.create(900, "Ranger", "Aster"))
+    var second_hero: Dictionary = GameState.Heroes.create(900, "Ranger", "Aster")
+    second_hero.level_options = ["attack_bonus"]
+    army.heroes.append(second_hero)
     army.combined_number = 7
     var second_hero_id: int = army.heroes.back().id
     instance._refresh()
