@@ -20,6 +20,7 @@ var gate := Vector2i(-1, -1)
 var shell: ResponsiveShell
 var tabs: TabBar
 var navigation: HBoxContainer
+var roster_carousel: ScrollContainer
 var summary: Label
 var slots: SettlementTroopSlots
 var quantity: SpinBox
@@ -142,6 +143,34 @@ func open(game_state, tile: Vector2i) -> void:
     show()
     shell.content.scroll_vertical = 0
     presentation_changed.emit()
+
+func attach_roster_carousel(carousel: ScrollContainer) -> void:
+    if not is_instance_valid(carousel) or shell == null:
+        return
+    roster_carousel = carousel
+    if carousel.get_parent() != shell.content:
+        var previous_parent := carousel.get_parent()
+        if previous_parent != null:
+            previous_parent.remove_child(carousel)
+        shell.content.add_child(carousel)
+    carousel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+    carousel.offset_left = 0.0
+    carousel.offset_top = 0.0
+    carousel.offset_right = 0.0
+    carousel.offset_bottom = 0.0
+    carousel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    carousel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+    carousel.custom_minimum_size = Vector2(0, 84)
+    # Keep the city tabs in their established upper strip for touch controls;
+    # place roster navigation at the top of the scrollable management content.
+    shell.content.move_child(carousel, 0)
+
+func detach_roster_carousel() -> void:
+    if not is_instance_valid(roster_carousel):
+        return
+    if roster_carousel.get_parent() == shell.content:
+        shell.content.remove_child(roster_carousel)
+    roster_carousel = null
 
 func _refresh() -> void:
     var city: Dictionary = state.settlement_at(gate)
