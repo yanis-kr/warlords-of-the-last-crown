@@ -1413,6 +1413,27 @@ func _test_artifact_collection_scene() -> void:
     instance.queue_free()
     await process_frame
 
+    instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    army = instance.state.selected_army(1)
+    army.tile = Vector2i(2, 3)
+    instance.state._update_scouting(1)
+    instance._on_tile_pressed(army.tile)
+    instance._on_tile_pressed(Vector2i(2, 2))
+    instance.follow_button.pressed.emit()
+    var expected_artifact: String = instance.state.available_artifact(1)
+    instance.visit_button.pressed.emit()
+    var stale_take: Button = instance.reward_choices.get_child(1)
+    instance.state.locations[army.tile].artifact = GameState.Artifacts.SWORD
+    stale_take.pressed.emit()
+    check(expected_artifact == GameState.Artifacts.IRON_HELM
+        and instance.reward_panel.visible and instance.state.available_artifact(1) == GameState.Artifacts.SWORD
+        and army.heroes[0].equipment.is_empty(),
+        "an artifact Take callback cannot collect a different item after the target changes")
+    instance.queue_free()
+    await process_frame
+
 func _test_improvement_sites() -> void:
     var game = GameState.new()
     var visits := {}
