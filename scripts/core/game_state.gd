@@ -80,6 +80,7 @@ var computer_faction: int:
         if faction_id != 0:
             ai_difficulties[faction_id] = AiDifficulty.NORMAL
 var day: int
+var _daily_receipt := {}
 var last_interceptions: Array[Dictionary] = []
 var battle_count: int
 var campaign_outcome := CampaignOutcome.ONGOING
@@ -228,6 +229,7 @@ func restore_snapshot(data: Dictionary, migrate_army_numbers := true) -> bool:
     footprint_cells = cells
     actions.reset()
     last_interceptions = []
+    _daily_receipt = {}
     var restored := data.duplicate(true)
     actions.restore(restored.get("action_navigation", {}))
     _targeted_attacks = restored.get("targeted_attacks", {})
@@ -308,11 +310,18 @@ func _finish_victory(faction_id: int, outcome: CampaignOutcome) -> void:
 func turn_scope() -> Vector2i:
     return Vector2i(player, day)
 
+# Pass the existing hot-seat curtain state. Receipt details are transient.
+func daily_report(viewer: int, awaiting_handoff: bool) -> Dictionary:
+    if awaiting_handoff or viewer != player or _daily_receipt.get("turn") != turn_scope():
+        return {}
+    return _daily_receipt.duplicate(true)
+
 func end_turn(acting_player: int) -> bool:
     if not _can_act(acting_player):
         return false
 
     last_interceptions = []
+    _daily_receipt = {}
     actions.reset()
     var seats := factions.keys()
     seats.sort()
@@ -332,10 +341,25 @@ func end_turn(acting_player: int) -> bool:
         day += 1
         Production.advance_neutral(locations)
     var capitals := owned_settlements(player)
+    var starting_gold: int = factions[player].gold
+    var settlement_updates := {}
     if day > 1:
         _process_settlement_turns(capitals)
-    for army: Dictionary in factions[player].armies.values():
+        for capital in capitals:
+            var updates: Dictionary = capital.turn_updates
+            if updates.has("building") or updates.has("produced"):
+                settlement_updates[capital.tile] = updates.duplicate(true)
+    var restored_movement := {}
+    for army_id: int in factions[player].armies:
+        var army: Dictionary = factions[player].armies[army_id]
+        var previous := Movement.army_remaining(army)
         army.movement_spent = Vector2i(0, 1)
+        var restored := Movement.army_remaining(army) - previous
+        if restored > 0:
+            restored_movement[army_id] = restored
+    _daily_receipt = {"turn": turn_scope(), "gold_received": factions[player].gold - starting_gold,
+        "treasury": factions[player].gold, "settlements": settlement_updates,
+        "movement_restored": restored_movement}
     for capital in capitals:
         capital.garrison_fatigue.clear()
     _resolve_excavations()
@@ -411,6 +435,7 @@ func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
     _first_player = first_player if factions.has(first_player) else 1
     player = _first_player
     day = 1
+    _daily_receipt = {}
     last_interceptions = []
     battle_count = 0
     campaign_outcome = CampaignOutcome.ONGOING
@@ -1248,6 +1273,8 @@ func _resolve_battle(tile: Vector2i, defender: Dictionary, defender_faction := 0
     _record_fallen(player, drop, attacker.heroes, result.attacker.heroes)
     _record_fallen(defender_faction, drop, defender.heroes, result.defender.heroes)
     _apply_survivors(player, _selected_armies[player], result.attacker)
+    if not result.attacker.heroes.is_empty():
+        result.attacker_movement = {"faction": player, "units": Movement.army_remaining(attacker)}
     if not intercept and not result.attacker.heroes.is_empty():
         _mark_meet_moved(player, _selected_armies[player])
         attacker.tile = tile

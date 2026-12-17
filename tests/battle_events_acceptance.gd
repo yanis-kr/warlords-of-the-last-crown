@@ -43,6 +43,9 @@ static func run(check: Callable) -> void:
         "long battles explicitly limit detailed rounds while retaining the original casualty stream")
 
     var game := Game.new(1, 42)
+    var attacking_army := game.selected_army(1)
+    attacking_army.troops.cavalry = 1
+    attacking_army.movement_spent = Vector2i(1, 8)
     var enemy := game.selected_army(2)
     enemy.tile = Vector2i(5, 4)
     enemy.heroes.front().hp = 1
@@ -52,6 +55,15 @@ static func run(check: Callable) -> void:
         check.call(false, "field battle event fixture resolves through GameState")
         return
     var before := report.duplicate(true)
+    var remaining := game.movement_left(1)
+    check.call(remaining > 0 and remaining < Game.Movement.army_allowance(attacking_army)
+        and Battle.attacker_movement_units(report, 1) == remaining
+        and Battle.attacker_movement_units(report, 2) == null
+        and Battle.attacker_movement_units({}, 1) == null,
+        "post-battle movement uses surviving mixed-army allowance and is private to the attacker")
+    var restored_report: Dictionary = bytes_to_var(var_to_bytes(report))
+    check.call(Battle.attacker_movement_units(restored_report, 1) == remaining,
+        "retained receipt serialization preserves exact movement independently of live armies")
     check.call(report.playback_version == Battle.PLAYBACK_VERSION and report.is_read_only()
         and report.rounds.is_read_only() and report.rounds.front().details.is_read_only()
         and report.rounds.front().details.attacker_attack.hero_attacks.is_read_only()
@@ -147,3 +159,15 @@ static func run(check: Callable) -> void:
     check.call(siege.get("captured", false) and siege.playback_version == Battle.PLAYBACK_VERSION
         and siege.detailed_rounds == 0 and siege.capture_experience_by_hero[1] == Game.FIRST_CAPTURE_XP,
         "the undefended siege records capture and its reward with no fabricated round")
+
+    game = Game.new(1, 42)
+    var losing_army := game.selected_army(1)
+    losing_army.heroes.front().hp = 1
+    losing_army.troops = {}
+    enemy = game.selected_army(2)
+    enemy.tile = Vector2i(5, 4)
+    var loss := game.attack_army(1, enemy.tile)
+    check.call(not loss.is_empty() and game.selected_army(1).is_empty()
+        and Battle.attacker_movement_units(loss, 1) == null
+        and Battle.attacker_movement_units(loss, 2) == null,
+        "destroyed attackers have no movement receipt for either side")
