@@ -226,13 +226,15 @@ func _input(event: InputEvent) -> void:
             carousel_touch_dragging = false
             carousel_touch_button = null
             var horizontal_max: float = carousel_scroll.get_h_scroll_bar().max_value - carousel_scroll.get_h_scroll_bar().page
-            if carousel_scroll.get_global_rect().has_point(touch.position) and horizontal_max > 1.0:
+            var local_position := _carousel_local_point(touch.position)
+            if Rect2(Vector2.ZERO, carousel_scroll.size).has_point(local_position) and horizontal_max > 1.0:
                 carousel_touch_index = touch.index
-                carousel_touch_start = touch.position
+                carousel_touch_start = local_position
                 carousel_touch_scroll_start = carousel_scroll.scroll_horizontal
                 for candidate: Node in carousel_items.find_children("*", "BaseButton", true, false):
                     var button := candidate as BaseButton
-                    if button.get_global_rect().has_point(touch.position):
+                    var button_position := button.get_global_transform_with_canvas().affine_inverse() * touch.position
+                    if Rect2(Vector2.ZERO, button.size).has_point(button_position):
                         carousel_touch_button = button
                         break
         elif touch.index == carousel_touch_index:
@@ -248,7 +250,7 @@ func _input(event: InputEvent) -> void:
         var drag := event as InputEventScreenDrag
         if drag.index != carousel_touch_index:
             return
-        var delta := drag.position - carousel_touch_start
+        var delta := _carousel_local_point(drag.position) - carousel_touch_start
         if not carousel_touch_dragging:
             if absf(delta.y) > CAROUSEL_TOUCH_DEADZONE and absf(delta.y) > absf(delta.x):
                 carousel_touch_index = -1
@@ -264,6 +266,13 @@ func _input(event: InputEvent) -> void:
                 carousel_touch_button.disabled = true
         get_viewport().set_input_as_handled()
         carousel_scroll.scroll_horizontal = roundi(carousel_touch_scroll_start - delta.x)
+
+func _carousel_local_point(viewport_position: Vector2) -> Vector2:
+    # InputEvent positions are in viewport space; carousel geometry and scroll
+    # offsets are in Control space. The canvas transform differs substantially
+    # on compact portrait profiles, so compare and apply touch deltas in the
+    # carousel's local coordinates.
+    return carousel_scroll.get_global_transform_with_canvas().affine_inverse() * viewport_position
 
 func _ready() -> void:
     var background = ColorRect.new()
