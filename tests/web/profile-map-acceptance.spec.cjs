@@ -408,7 +408,7 @@ test('campaign map profile screenshots and visible direction/carousel input', as
       const beforeSettlementTap = await canvas.screenshot({ scale: 'css' });
       const settlementCard = adventure.getByRole('button', { name: 'Human Capital', exact: true });
       await activateByKeyboard(settlementCard);
-      await expect(adventure.getByRole('button', { name: 'Tavern', exact: true })).toBeVisible();
+      await expect(adventure.getByRole('button', { name: 'Back', exact: true })).toBeVisible();
       const afterSettlementTap = await canvas.screenshot({ scale: 'css' });
       verified.compactSettlementTapPixelChange = await imageDifference(page, beforeSettlementTap, afterSettlementTap);
       const compactSettlementPath = testInfo.outputPath('compact-settlement-tap-result.png');
