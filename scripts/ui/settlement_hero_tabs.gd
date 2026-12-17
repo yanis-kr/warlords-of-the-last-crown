@@ -51,9 +51,16 @@ func show_heroes(visitors: Array) -> void:
     _resize_tabs()
 
 func _select(hero_id: int) -> void:
-    selected_id = hero_id
-    show_heroes(heroes)
-    presentation_changed.emit()
+    for index in heroes.size():
+        if heroes[index].id != hero_id:
+            continue
+        selected_id = hero_id
+        details.text = HeroPresentation.details(heroes[index])
+        for tab_index in tabs.get_child_count():
+            var button: Button = tabs.get_child(tab_index)
+            button.button_pressed = tab_index == index
+        presentation_changed.emit()
+        return
 
 func _resize_tabs() -> void:
     var height := float(get_window().size.y)
