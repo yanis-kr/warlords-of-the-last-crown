@@ -65,13 +65,12 @@ var _mouse_down := false
 var _touches: Dictionary[int, Vector2] = {}
 var _press_position := Vector2.ZERO
 var _dragging := false
+var _castle_sprites: Dictionary = {}
 var _rotated_castle_sprite: Texture2D
 
 func _ready() -> void:
     clip_contents = true
-    var rotated_castle_image := CASTLE_SPRITE.get_image()
-    rotated_castle_image.rotate_90(ClockDirection.CLOCKWISE)
-    _rotated_castle_sprite = ImageTexture.create_from_image(rotated_castle_image)
+    _prepare_castle_sprites()
     resized.connect(queue_redraw)
     visibility_changed.connect(_cancel_pointers)
 
@@ -495,8 +494,9 @@ func _draw_settlement(settlement: Dictionary, origin: Vector2, cell_size: float,
         var tint := Color("828a92") if visibility == Visibility.EXPLORED else Color.WHITE
         draw_texture_rect(VILLAGE_SPRITE, bounds, false, tint)
     else:
-        # Mark the known gate at its authoritative cell; the art has no baked-in gate.
-        var gate_badge := center + Vector2(0.32, -0.32) * cell_size
+        # Reveal gate facing only after the full footprint is known.
+        var facing: Vector2i = state.settlement_gate_facing(settlement.tile) if cells.size() == 6 else Vector2i.ZERO
+        var gate_badge := center + Vector2(facing) * 0.32 * cell_size
         draw_circle(gate_badge, maxf(3.0, cell_size * 0.15), Color("25313b"))
         draw_circle(gate_badge, maxf(2.0, cell_size * 0.10), outline)
     draw_rect(bounds, outline, false, 2.0)
@@ -520,7 +520,7 @@ func _known_castle_cells() -> Dictionary:
 func _draw_castle(gate: Vector2i, cells: Array, origin: Vector2, cell_size: float) -> void:
     for part: Dictionary in _castle_art_plan(gate, cells):
         var target := Rect2(origin + Vector2(part.tile) * cell_size, Vector2.ONE * cell_size)
-        var sprite: Texture2D = _rotated_castle_sprite if part.rotated else CASTLE_SPRITE
+        var sprite: Texture2D = _castle_sprite_for_facing(part.facing)
         draw_texture_rect_region(sprite, target, part.source, part.tint)
 
 func _castle_art_plan(gate: Vector2i, known_cells: Array) -> Array:
@@ -536,7 +536,9 @@ func _castle_art_plan(gate: Vector2i, known_cells: Array) -> Array:
     # Every castle has six footprint cells. The display choice depends only on
     # the number of observed cells, never on the geometry of hidden cells.
     var all_known := cells.size() == 6
-    var rotated := all_known and span.y > span.x
+    # Keep partial art orientation-neutral to avoid exposing unseen footprint cells.
+    var facing: Vector2i = state.settlement_gate_facing(gate) if all_known else Vector2i.ZERO
+    var rotated := all_known and facing.x != 0
     var atlas_size: Vector2 = Vector2(CASTLE_SPRITE.get_size().y, CASTLE_SPRITE.get_size().x) if rotated else CASTLE_SPRITE.get_size()
     var source_size := atlas_size / span
     var parts := []
@@ -551,8 +553,31 @@ func _castle_art_plan(gate: Vector2i, known_cells: Array) -> Array:
         if not all_known:
             var fragment_size := CASTLE_SPRITE.get_size() / Vector2(3.0, 2.0)
             source = Rect2((CASTLE_SPRITE.get_size() - fragment_size) / 2.0, fragment_size)
-        parts.append({"tile": tile, "source": source, "tint": tint, "rotated": rotated})
+        parts.append({"tile": tile, "source": source, "tint": tint, "rotated": rotated, "facing": facing})
     return parts
+
+func _prepare_castle_sprites() -> void:
+    # The source artwork's opening faces DOWN; clockwise quarter-turns align it to the gate.
+    var clockwise_image := CASTLE_SPRITE.get_image().duplicate()
+    clockwise_image.rotate_90(ClockDirection.CLOCKWISE)
+    _rotated_castle_sprite = ImageTexture.create_from_image(clockwise_image)
+    var half_turn_image := CASTLE_SPRITE.get_image().duplicate()
+    half_turn_image.rotate_90(ClockDirection.CLOCKWISE)
+    half_turn_image.rotate_90(ClockDirection.CLOCKWISE)
+    var right_image := CASTLE_SPRITE.get_image().duplicate()
+    for turn in 3:
+        right_image.rotate_90(ClockDirection.CLOCKWISE)
+    _castle_sprites = {
+        Vector2i.DOWN: CASTLE_SPRITE,
+        Vector2i.LEFT: _rotated_castle_sprite,
+        Vector2i.UP: ImageTexture.create_from_image(half_turn_image),
+        Vector2i.RIGHT: ImageTexture.create_from_image(right_image),
+    }
+
+func _castle_sprite_for_facing(facing: Vector2i) -> Texture2D:
+    if _castle_sprites.is_empty():
+        _prepare_castle_sprites()
+    return _castle_sprites.get(facing, CASTLE_SPRITE)
 
 func _draw_notice(center: Vector2, cell_size: float) -> void:
     var radius := maxf(2.0, cell_size * 0.18)
@@ -565,10 +590,10 @@ func _draw_faction(faction: Dictionary, color: Color, origin: Vector2, cell_size
         if state.tile_visibility(state.player, army.tile) != Visibility.VISIBLE:
             continue
         var marker := _tile_center(army.tile, origin, cell_size)
-        var badge := marker
+        var badge := _army_badge_center(faction, army, origin, cell_size)
         var radius := cell_size * 0.37
-        if army.tile == faction.capital.tile:
-            badge += Vector2(-0.18, 0.18) * cell_size
+        var is_gate_visitor: bool = state.footprint_cells.get(army.tile, Vector2i(-1, -1)) == army.tile
+        if army.tile == faction.capital.tile and not is_gate_visitor:
             radius = cell_size * 0.26
         draw_circle(badge, radius, Color("25313b"), true, -1, true)
         var hero_art := _hero_marker_art(faction, army)
@@ -582,10 +607,17 @@ func _draw_faction(faction: Dictionary, color: Color, origin: Vector2, cell_size
             MovementRing.draw(self, badge, radius + 3.0, MovementRing.describe(army),
                 clampf(cell_size * 0.04, 1.5, 2.5))
         if selected and army == active:
-            draw_arc(marker, cell_size * 0.42, 0, TAU, 24, Color("fff4c2"), 2.0, true)
+            draw_arc(badge, cell_size * 0.42, 0, TAU, 24, Color("fff4c2"), 2.0, true)
         if faction == state.factions[state.player] and army.heroes.any(func(hero: Dictionary) -> bool:
                 return not hero.get("level_options", []).is_empty()):
             _draw_notice(marker + Vector2(0.35, -0.35) * cell_size, cell_size)
+
+func _army_badge_center(faction: Dictionary, army: Dictionary, origin: Vector2, cell_size: float) -> Vector2:
+    var center := _tile_center(army.tile, origin, cell_size)
+    var is_gate_visitor: bool = state.footprint_cells.get(army.tile, Vector2i(-1, -1)) == army.tile
+    if army.tile == faction.capital.tile and not is_gate_visitor:
+        center += Vector2(-0.18, 0.18) * cell_size
+    return center
 
 func _hero_marker_art(faction: Dictionary, army: Dictionary) -> Texture2D:
     if faction != state.factions[state.player] or army.heroes.is_empty():
