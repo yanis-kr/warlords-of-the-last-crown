@@ -6151,6 +6151,18 @@ func _test_carousel_swipe_isolation() -> void:
         " touch=", touch_position, " input=", touch_position * input_scale)
     check(overflows and instance.carousel_scroll.mouse_filter == Control.MOUSE_FILTER_STOP,
         "the compact phone fixture has an overflowing carousel that receives pointer input")
+    var blocking_carousel_controls: Array[Node] = []
+    for control: Control in instance.carousel_items.find_children("*", "Control", true, false):
+        if control.mouse_filter != Control.MOUSE_FILTER_PASS and control.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+            blocking_carousel_controls.append(control)
+    check(blocking_carousel_controls.is_empty(),
+        "carousel card controls pass pointer drags to the scroll viewport")
+    var blocking_troop_controls: Array[Node] = []
+    for control: Control in instance.troop_strip.find_children("*", "Control", true, false):
+        if control.mouse_filter != Control.MOUSE_FILTER_PASS and control.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+            blocking_troop_controls.append(control)
+    check(blocking_troop_controls.is_empty(),
+        "contextual troop controls pass pointer drags to the scroll viewport")
     check(game.snapshot() == snapshot_before and instance.board.selected
         and instance.carousel_selected_hero_id == selected_hero_before
         and instance.board.preview == preview_before
