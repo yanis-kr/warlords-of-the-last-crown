@@ -6510,7 +6510,7 @@ func _test_castle_art_knowledge() -> void:
             square_cells = square_cells and part.facing == facing \
                 and part.rotated == (facing.x != 0) \
                 and is_equal_approx(part.source.size.x, part.source.size.y)
-        var expected_image: Image = board._castle_sprite_for_facing(Vector2i.DOWN).get_image()
+        var expected_image: Image = board._castle_sprite_for_facing(Vector2i.DOWN).get_image().duplicate()
         var clockwise_turns := 0
         match facing:
             Vector2i.LEFT: clockwise_turns = 1
