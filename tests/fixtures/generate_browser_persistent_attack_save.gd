@@ -27,6 +27,14 @@ func _initialize() -> void:
 		printerr("The authoritative targeted-attack contract did not create the expected day-stop intent")
 		quit(4)
 		return
+	# Change the known target's force after saving the approach order. The
+	# authoritative continuation contract must pause and require new consent.
+	game.selected_army(2).troops = {"spearmen": 80}
+	var revalidation := game.continue_targeted_attack(1)
+	if revalidation.get("status") != "reconfirm" or game.targeted_attack_intent(1).is_empty():
+		printerr("Changed target force did not require fresh consent")
+		quit(7)
+		return
 	var write_error: Error = CampaignSave.write(game, false, output_path)
 	if write_error != OK:
 		printerr("Could not write campaign fixture: %s" % error_string(write_error))
@@ -37,7 +45,8 @@ func _initialize() -> void:
 		printerr("Generated campaign fixture did not round-trip through CampaignSave.read")
 		quit(6)
 		return
-	print(JSON.stringify({"fixture": "persistent-attack-day-stop", "path": output_path,
+	print(JSON.stringify({"fixture": "persistent-attack-day-stop-reconfirm", "path": output_path,
 		"bytes": FileAccess.get_file_as_bytes(output_path).size(), "save_version": CampaignSave.VERSION,
-		"status": committed.status, "intent": game.targeted_attack_intent(1), "round_trip": true}))
+		"status": committed.status, "revalidation": revalidation.status,
+		"intent": game.targeted_attack_intent(1), "round_trip": true}))
 	quit(0)
