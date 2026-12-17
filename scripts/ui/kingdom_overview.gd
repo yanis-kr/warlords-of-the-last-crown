@@ -2,6 +2,7 @@ extends MarginContainer
 
 signal recruitment_requested(tile: Vector2i)
 signal construction_requested(capital: Dictionary)
+signal settlement_manage_requested(tile: Vector2i)
 signal tavern_requested(tile: Vector2i)
 signal army_selected(army_id: int)
 signal army_manage_requested(army_id: int)
@@ -492,6 +493,8 @@ func _perform_action() -> void:
     var capital: Dictionary = targets.get_selected_metadata()
     if tabs.current_tab == Tab.RECRUITMENT:
         recruitment_requested.emit(capital.tile)
+    elif tabs.current_tab == Tab.SETTLEMENTS:
+        settlement_manage_requested.emit(capital.tile)
     else:
         construction_requested.emit(capital)
 

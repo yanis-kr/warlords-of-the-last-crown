@@ -63,4 +63,6 @@ func _resize_actions() -> void:
         window_height = float(JavaScriptBridge.eval("window.innerHeight"))
     var height := maxf(44.0, ceilf(44.0 * get_viewport_rect().size.y / maxf(window_height, 1.0)))
     for control: Control in touch_actions:
+        if not is_instance_valid(control):
+            continue
         control.custom_minimum_size.y = height
