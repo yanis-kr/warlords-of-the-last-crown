@@ -161,7 +161,9 @@ func attach_roster_carousel(carousel: ScrollContainer) -> void:
     carousel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     carousel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
     carousel.custom_minimum_size = Vector2(0, 84)
-    shell.column.move_child(carousel, navigation.get_index() + 1)
+    # Keep the city tabs in their established upper strip for touch controls;
+    # the roster remains pinned in the manager directly below the tabs.
+    shell.column.move_child(carousel, tabs.get_index() + 1)
 
 func detach_roster_carousel() -> void:
     if not is_instance_valid(roster_carousel):
