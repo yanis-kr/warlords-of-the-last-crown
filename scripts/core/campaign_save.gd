@@ -8,7 +8,8 @@ const FOOTPRINT_VERSION := 7
 const TARGETED_ATTACK_VERSION := 8
 const ARMY_IDENTITY_VERSION := 9
 const CENTERED_GATE_VERSION := 10
-const VERSION := CENTERED_GATE_VERSION
+const REPORT_HISTORY_VERSION := 11
+const VERSION := REPORT_HISTORY_VERSION
 const FIRST_VERSION := 1
 const HAMLET_VERSION := 2
 const SCENARIO_VERSION := 3
@@ -89,6 +90,11 @@ static func read(path := PATH) -> Dictionary:
         data.campaign.targeted_attacks = {}
     elif not data.campaign.has("targeted_attacks"):
         return {"error": ERR_FILE_CORRUPT}
+    if version < REPORT_HISTORY_VERSION:
+        data.campaign.report_history = {}
+        data.campaign.next_report_id = 1
+    elif not data.campaign.has("report_history") or not data.campaign.has("next_report_id"):
+        return {"error": ERR_FILE_CORRUPT}
     if version < CENTERED_GATE_VERSION:
         var campaign: Dictionary = data.campaign
         for field in ["factions", "hamlets", "locations", "terrain"]:
@@ -109,6 +115,8 @@ static func read(path := PATH) -> Dictionary:
         return {"error": ERR_FILE_CORRUPT}
     if version >= CENTERED_GATE_VERSION and data.get("footprint_cells") != restored.footprint_cells:
         return {"error": ERR_FILE_CORRUPT}
+    if data.awaiting_handoff:
+        restored.restore_handoff_report()
     return {"error": OK, "state": restored, "awaiting_handoff": data.awaiting_handoff}
 
 static func _digest(payload: PackedByteArray) -> PackedByteArray:
