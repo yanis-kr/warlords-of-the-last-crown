@@ -363,12 +363,13 @@ func _process_settlement_turns(settlements_for_turn: Array[Dictionary]) -> void:
     factions[player].gold += daily_income(player)
     for settlement in settlements_for_turn:
         var first_batch: String = newly_completed[settlement.tile]
-        var restocked := Production.advance(settlement, first_batch)
+        var produced := Production.advance(settlement, first_batch)
         if not first_batch.is_empty():
-            restocked.append(first_batch)
-        if not restocked.is_empty():
-            settlement.turn_updates.restocked = restocked
-            for troop: String in restocked:
+            produced[first_batch] = settlement.production[first_batch].reserve
+        if not produced.is_empty():
+            settlement.turn_updates.restocked = PackedStringArray(produced.keys())
+            settlement.turn_updates.produced = produced
+            for troop: String in produced:
                 actions.record_city_event(settlement.tile, "stock:" + troop)
 
 func daily_income(acting_player: int) -> int:
