@@ -7,6 +7,7 @@ signal army_selected(army_id: int)
 signal army_manage_requested(army_id: int)
 signal location_selected(tile: Vector2i)
 signal finished
+signal presentation_changed
 
 const Construction = preload("res://scripts/core/construction.gd")
 const Movement = preload("res://scripts/core/movement.gd")
@@ -175,6 +176,7 @@ func _refresh() -> void:
         next_city.hide()
         tavern.hide()
         _update_portrait(history_faction)
+        presentation_changed.emit()
         return
     action.show()
     var capitals: Array = state.owned_settlements(state.player)
@@ -212,6 +214,7 @@ func _refresh() -> void:
     map_button.visible = targets.item_count > 0
     map_button.text = "Show on Map"
     _update_selection_details()
+    presentation_changed.emit()
 
 func _update_selection_details() -> void:
     _update_tavern_action()

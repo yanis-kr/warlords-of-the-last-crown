@@ -675,6 +675,7 @@ func _ready() -> void:
     kingdom_overview.army_selected.connect(_select_from_kingdom)
     kingdom_overview.army_manage_requested.connect(_manage_from_kingdom)
     kingdom_overview.location_selected.connect(_center_from_kingdom)
+    kingdom_overview.presentation_changed.connect(_sync_web_semantics)
     layout.add_child(kingdom_overview)
     kingdom_overview.hide()
     tavern_panel = TavernPanel.new()
