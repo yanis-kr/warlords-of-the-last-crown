@@ -6031,6 +6031,7 @@ func _test_adventure_carousel() -> void:
     check(second_card.accessibility_name == "Aster · 1 !"
         and second_card.button_pressed == (second_hero_id == instance.carousel_selected_hero_id),
         "hero semantic name and pressed state mirror the visible card")
+    army.heroes.back().level_options.clear()
     second_card.pressed.emit()
     check(instance.carousel_selected_hero_id == second_hero_id and board_selected(instance)
         and game.selected_army(1).tile == army_tile_before
