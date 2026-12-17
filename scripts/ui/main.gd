@@ -1025,8 +1025,9 @@ func _resize_board() -> void:
         direction_buttons[direction].custom_minimum_size = Vector2(touch_height, touch_height)
     var dial_extent := touch_height * 3.0 + 6.0
     if portrait:
-        carousel_scroll.offset_top = 92.0
-        carousel_scroll.offset_bottom = 176.0
+        if carousel_scroll.get_parent() == map_shell:
+            carousel_scroll.offset_top = 92.0
+            carousel_scroll.offset_bottom = 176.0
         troop_strip_scroll.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
         troop_strip_scroll.offset_left = 8.0
         troop_strip_scroll.offset_right = -8.0
@@ -1037,8 +1038,9 @@ func _resize_board() -> void:
         command_frame.offset_top = -minf(440.0, map_shell.size.y - 16.0)
         command_frame.offset_bottom = -8.0
     else:
-        carousel_scroll.offset_top = 52.0
-        carousel_scroll.offset_bottom = 136.0
+        if carousel_scroll.get_parent() == map_shell:
+            carousel_scroll.offset_top = 52.0
+            carousel_scroll.offset_bottom = 136.0
         troop_strip_scroll.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
         troop_strip_scroll.offset_left = dial_extent + 16.0
         troop_strip_scroll.offset_right = -8.0
@@ -1810,6 +1812,7 @@ func _close_kingdom() -> void:
 func _show_settlement_management(tile: Vector2i, return_to_kingdom: bool) -> void:
     kingdom_detail = return_to_kingdom
     kingdom_overview.hide()
+    settlement_management.attach_roster_carousel(carousel_scroll)
     settlement_management.open(state, tile)
     _sync_web_semantics()
 
@@ -1818,6 +1821,17 @@ func _manage_settlement_from_kingdom(tile: Vector2i) -> void:
 
 func _close_settlement_management() -> void:
     settlement_management.hide()
+    settlement_management.detach_roster_carousel()
+    if carousel_scroll.get_parent() != map_shell:
+        var previous_parent := carousel_scroll.get_parent()
+        if previous_parent != null:
+            previous_parent.remove_child(carousel_scroll)
+        map_shell.add_child(carousel_scroll)
+        carousel_scroll.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+        carousel_scroll.offset_left = 8.0
+        carousel_scroll.offset_right = -8.0
+        carousel_scroll.custom_minimum_size = Vector2.ZERO
+        _resize_board()
     _refresh()
     if kingdom_detail:
         kingdom_detail = false
