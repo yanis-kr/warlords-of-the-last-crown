@@ -67,10 +67,15 @@ test('adventure semantic controls and known-target consent preserve visible disc
   for (const name of directions) {
     await expect(region.getByRole('button', { name, exact: true })).toHaveCount(1);
   }
-  const selectedHero = region.locator('button[aria-pressed="true"]');
-  await expect(selectedHero).toHaveCount(1);
   const allNames = await region.getByRole('button').evaluateAll(buttons =>
     buttons.map(button => button.getAttribute('aria-label') || button.textContent || '').map(name => name.trim()));
+  const heroName = allNames.find(name => / · \d+(?: !)?$/.test(name));
+  expect(heroName, `Expected a visible hero card among: ${allNames.join(' | ')}`).toBeTruthy();
+  const heroButton = region.getByRole('button', { name: heroName, exact: true });
+  await expect(heroButton).toHaveAttribute('aria-pressed', 'false');
+  await activateByKeyboard(heroButton);
+  await expect(heroButton).toHaveAttribute('aria-pressed', 'true');
+
   const settlementName = allNames.find(name =>
     !directions.includes(name) &&
     !/^Move (North|South|East|West)/.test(name) &&
