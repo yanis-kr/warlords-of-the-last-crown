@@ -478,7 +478,7 @@ test('campaign map profile screenshots and visible direction/carousel input', as
       const compactTavernDay2 = await canvas.screenshot({ scale: 'css' });
       await fs.writeFile(compactTavernDay2Path, compactTavernDay2);
       await testInfo.attach('compact-tavern-day2', { path: compactTavernDay2Path, contentType: 'image/png' });
-      await input(canvasBox.x + 160, canvasBox.y + 332); // Hire Hero center from compact Tavern capture
+      await input(canvasBox.x + 160, canvasBox.y + 480); // Hire Hero center after scrolling the expanded settlement summary
       await page.waitForTimeout(250);
       const compactHireConfirmPath = testInfo.outputPath('compact-hire-confirm.png');
       const compactHireConfirm = await canvas.screenshot({ scale: 'css' });
