@@ -675,6 +675,7 @@ func _ready() -> void:
     kingdom_overview.army_selected.connect(_select_from_kingdom)
     kingdom_overview.army_manage_requested.connect(_manage_from_kingdom)
     kingdom_overview.location_selected.connect(_center_from_kingdom)
+    kingdom_overview.presentation_changed.connect(_sync_web_semantics)
     layout.add_child(kingdom_overview)
     kingdom_overview.hide()
     tavern_panel = TavernPanel.new()
@@ -1122,6 +1123,7 @@ func _refresh_adventure_carousel() -> void:
                 button.icon = _hero_portrait(hero, faction.civilization)
                 button.expand_icon = true
                 button.custom_minimum_size = Vector2(52, 48)
+                button.toggle_mode = true
                 button.button_pressed = hero.id == carousel_selected_hero_id
                 var portrait_ring: Control = load("res://scripts/ui/movement_ring_overlay.gd").new()
                 portrait_ring.name = "HeroMovementRing%d" % hero.id
