@@ -28,6 +28,7 @@ const NEUTRAL_MONSTERS = preload("res://assets/map-markers/neutral-monsters-v1.p
 const REWARD_CELLS := [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]
 const ARTIFACT_ATLAS = preload("res://assets/map-markers/artifact-rewards.png")
 const ARTIFACT_ATLAS_REGIONS := [Rect2(0, 0, 128, 128), Rect2(128, 0, 128, 128)]
+const CHEST_REWARD = preload("res://assets/map-markers/treasure-chest.png")
 const MARKER_ATLAS = preload("res://assets/map-markers/extra-small.webp")
 const VILLAGE_SPRITE = preload("res://assets/map-markers/village.png")
 const CASTLE_SPRITE = preload("res://assets/map-markers/castle-v2.png")
@@ -388,7 +389,7 @@ func _draw_locations(origin: Vector2, cell_size: float) -> void:
                 _draw_marker(Marker.OBELISK, center, cell_size * 0.80,
                     dimmed or state.has_fragment(state.player, tile))
             Landmark.CHEST:
-                _draw_marker(Marker.CHEST, center, cell_size * 0.80, dimmed)
+                _draw_chest_marker(center, cell_size * 0.80, dimmed)
             Landmark.IMPROVEMENT:
                 _draw_reward_marker(RewardMarker.IMPROVEMENT, center, cell_size, dimmed)
             Landmark.ARTIFACT:
@@ -440,6 +441,11 @@ func _draw_artifact_marker(ultimate: bool, center: Vector2, size_px: float, dimm
     var tint := Color("828a92") if dimmed else Color.WHITE
     draw_texture_rect_region(ARTIFACT_ATLAS, Rect2(center - extent / 2.0, extent),
         _artifact_marker_region(ultimate), tint)
+
+func _draw_chest_marker(center: Vector2, size_px: float, dimmed: bool) -> void:
+    var extent := Vector2.ONE * size_px
+    var tint := Color("828a92") if dimmed else Color.WHITE
+    draw_texture_rect(CHEST_REWARD, Rect2(center - extent / 2.0, extent), false, tint)
 
 func _artifact_marker_region(ultimate: bool) -> Rect2:
     return ARTIFACT_ATLAS_REGIONS[1 if ultimate else 0]
