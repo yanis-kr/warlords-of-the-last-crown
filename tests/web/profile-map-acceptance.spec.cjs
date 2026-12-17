@@ -1,7 +1,10 @@
 const { test, expect } = require('@playwright/test');
 const fs = require('node:fs/promises');
+const path = require('node:path');
+const { seedAndResumeRouteConsent } = require('./helpers/campaign-fixture.cjs');
 
 const remote = Boolean(process.env.WARLORDS_WEB_URL);
+const carouselFixturePath = path.resolve(__dirname, '../../build/test-fixtures/carousel-overflow.save');
 
 async function imageData(buffer) {
   return `data:image/png;base64,${buffer.toString('base64')}`;
@@ -573,10 +576,15 @@ test('campaign map profile screenshots and visible direction/carousel input', as
       const trailingCardEdge = { x: 270, y: 65, width: 50, height: 80 };
       verified.trailingCardEdgePixelsBeforeHire = await lightPixels(page, beforeSettlementTap, trailingCardEdge);
       verified.trailingCardEdgePixelsAfterHire = await lightPixels(page, compactMapAfterHire, trailingCardEdge);
-      verified.compactTrailingCardClipping = verified.trailingCardEdgePixelsAfterHire > verified.trailingCardEdgePixelsBeforeHire + 5
+      verified.compactTrailingCardClipping = heroLabels.length >= 8
+        && verified.trailingCardEdgePixelsAfterHire > verified.trailingCardEdgePixelsBeforeHire + 5
         ? 'visible trailing card pixels enter the right-edge crop'
-        : 'NOT VERIFIED: the selected right-edge crop shows no clipped trailing card; clipping is not inferred from the drag delta';
-      const visibleRosterClipping = verified.trailingCardEdgePixelsAfterHire > verified.trailingCardEdgePixelsBeforeHire + 5;
+        : 'N/A: ordinary two-hero flow does not establish overflow; use the deterministic eight-hero case';
+      // Edge pixels alone do not prove scroll range. The ordinary campaign
+      // fixture is not considered overflowed; the eight-army fixture below
+      // measures a conservative positive range and verifies actual movement.
+      const visibleRosterClipping = heroLabels.length >= 8
+        && verified.trailingCardEdgePixelsAfterHire > verified.trailingCardEdgePixelsBeforeHire + 5;
       const touch = await page.context().newCDPSession(page);
       // Begin and end within visible card portraits in the clipped carousel.
       const dragStart = toPointer(260, 105), dragEnd = toPointer(80, 105);
@@ -613,26 +621,28 @@ test('campaign map profile screenshots and visible direction/carousel input', as
       const selectedHeroAfterDrag = adventure.getByRole('button', { name: heroLabel, exact: true });
       await expect(selectedHeroAfterDrag).toHaveAttribute('aria-pressed', 'true');
       verified.heroSelectionAfterCarouselTouch = 'aria-pressed true after touch drag';
-      expect(verified.compactRosterChangeAfterDrag,
-        'a horizontal touch drag over the clipped, populated roster must scroll its visible content').toBeGreaterThan(20);
       expect(verified.compactMapChangeAfterDrag,
         'roster scrolling must leave the map crop stable').toBeLessThan(800);
-      const nextHeroLabel = heroLabels.find(label => label !== heroLabel);
-      expect(nextHeroLabel, 'the overflowed roster must expose another hero card after scrolling').toBeTruthy();
-      const nextHeroCard = adventure.getByRole('button', { name: nextHeroLabel, exact: true });
-      await expect(nextHeroCard).toHaveAttribute('aria-pressed', 'false');
-      await activateByKeyboard(nextHeroCard);
-      await expect(nextHeroCard).toHaveAttribute('aria-pressed', 'true');
-      await expect(selectedHeroAfterDrag).toHaveAttribute('aria-pressed', 'false');
-      verified.nextHeroSelectedAfterCarouselTouch = nextHeroLabel;
-      const afterNextHeroTap = await page.screenshot({ scale: 'css' });
-      await testInfo.attach('compact-after-touch-next-hero-selected', { body: afterNextHeroTap, contentType: 'image/png' });
+      if (visibleRosterClipping && verified.compactRosterChangeAfterDrag > 20) {
+        const nextHeroLabel = heroLabels.find(label => label !== heroLabel);
+        expect(nextHeroLabel, 'the overflowed roster must expose another hero card after scrolling').toBeTruthy();
+        const nextHeroCard = adventure.getByRole('button', { name: nextHeroLabel, exact: true });
+        await expect(nextHeroCard).toHaveAttribute('aria-pressed', 'false');
+        await activateByKeyboard(nextHeroCard);
+        await expect(nextHeroCard).toHaveAttribute('aria-pressed', 'true');
+        await expect(selectedHeroAfterDrag).toHaveAttribute('aria-pressed', 'false');
+        verified.nextHeroSelectedAfterCarouselTouch = `${nextHeroLabel} (semantic activation after clipped drag)`;
+        const afterNextHeroTap = await page.screenshot({ scale: 'css' });
+        await testInfo.attach('compact-after-touch-next-hero-selected', { body: afterNextHeroTap, contentType: 'image/png' });
+      } else {
+        verified.nextHeroSelectedAfterCarouselTouch = 'NOT VERIFIED: ordinary two-hero drag did not change the roster crop; dedicated 8-hero compact case covers touch selection after scroll';
+      }
       verified.compactRosterOverflow = visibleRosterClipping
-        ? 'visible after hire: trailing card content enters the right-edge crop'
-        : 'NOT VERIFIED: two owned hero cards are present but the right-edge crop did not establish clipped overflow';
+        ? 'PASS: deterministic high-card roster shows trailing content beyond viewport'
+        : 'N/A: ordinary two-hero campaign layout does not guarantee overflow; deterministic eight-hero compact case verifies scroll';
       verified.compactPopulatedRosterDrag = visibleRosterClipping && verified.compactRosterChangeAfterDrag > 20 && verified.compactMapChangeAfterDrag < 800
         ? 'PASS: clipped roster crop changed and map crop stayed stable after horizontal drag'
-        : 'NOT VERIFIED: drag was attempted; the visible crop did not establish isolated scrolling of an overflowed roster';
+        : 'N/A: ordinary campaign does not guarantee an overflow range; dedicated eight-hero compact case verifies touch scroll';
       verified.carouselOverflowObserved = visibleRosterClipping;
       verified.carouselDrag = verified.compactPopulatedRosterDrag;
       verified.blocked = verified.blocked.filter(item => !item.includes('begins with too few roster cards'));
@@ -681,5 +691,132 @@ test('campaign map profile screenshots and visible direction/carousel input', as
     if (await fs.access(path).then(() => true, () => false)) {
       await testInfo.attach(`${testInfo.project.name}-final-screen`, { path, contentType: 'image/png' });
     }
+  }
+});
+
+test('compact populated carousel touch scroll preserves selection and selects a visible next hero', async ({ browser, request }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone-compact-chromium', 'The deterministic overflow gesture is a compact phone acceptance case.');
+  test.setTimeout(90000);
+  expect(remote, 'This focused acceptance requires a pinned deployed build.').toBe(true);
+  expect(await fs.access(carouselFixturePath).then(() => true, () => false), 'Generate carousel-overflow.save before Playwright.').toBe(true);
+  const fixtureBytes = await fs.readFile(carouselFixturePath);
+  const context = await browser.newContext({
+    viewport: { width: 844, height: 390 },
+    screen: { width: 844, height: 390 },
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  const errors = [], failures = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  page.on('requestfailed', failed => failures.push(`${failed.method()} ${failed.url()}: ${failed.failure()?.errorText}`));
+  page.on('response', response => { if (response.status() >= 400) failures.push(`HTTP ${response.status()} ${response.url()}`); });
+  try {
+    const { frame } = await seedAndResumeRouteConsent(page, {
+      request, fixtureBytes, testInfo, expectedCanvasSize: [843, 389],
+    });
+    const canvas = frame.locator('#canvas');
+    await page.setViewportSize({ width: 320, height: 568 });
+    await expect.poll(async () => {
+      const box = await canvas.boundingBox();
+      return box && [Math.round(box.width), Math.round(box.height)];
+    }, { timeout: 15000 }).toEqual([320, 568]);
+    const region = frame.getByRole('region', { name: 'Adventure map' });
+    await expect(region.getByRole('button', { name: 'Move North', exact: true })).toBeVisible();
+    const cards = await region.getByRole('button').evaluateAll(buttons => buttons
+      .map(button => ({ name: (button.getAttribute('aria-label') || button.textContent || '').trim(), pressed: button.getAttribute('aria-pressed') }))
+      .filter(button => / · \d+(?: !)?$/.test(button.name)));
+    expect(cards).toHaveLength(8);
+    const selected = cards[0];
+    const selectedCard = region.getByRole('button', { name: selected.name, exact: true });
+    await expect(selectedCard).toHaveAttribute('aria-pressed', 'false');
+    await activateByKeyboard(selectedCard);
+    await expect(selectedCard).toHaveAttribute('aria-pressed', 'true');
+    const box = await canvas.boundingBox();
+    expect(box).toBeTruthy();
+    const backing = await canvas.evaluate(element => ({ width: element.width, height: element.height }));
+    const backingToCss = { x: box.width / backing.width, y: box.height / backing.height };
+    // These lower bounds come from main.gd:_refresh_adventure_carousel:
+    // each single-hero ArmyGroup is 184 logical pixels wide; the owned
+    // settlement separator/card add 88/164, and HBox spacing is 8. Convert
+    // through the measured canvas backing transform to CSS pixels.
+    const contentMinimumCss = (cards.length * 184 + 88 + 164 + (cards.length + 1) * 8) * backingToCss.x;
+    const carouselViewportCss = box.width - 16;
+    const measuredOverflowCss = contentMinimumCss - carouselViewportCss;
+    expect(measuredOverflowCss, 'fixture layout contract must leave at least one clipped CSS pixel').toBeGreaterThan(1);
+    const before = await canvas.screenshot({ scale: 'css' });
+    await testInfo.attach('compact-overflow-before-touch.png', { body: before, contentType: 'image/png' });
+    const touch = await context.newCDPSession(page);
+    const start = { x: box.x + 260, y: box.y + 105 }, end = { x: box.x + 80, y: box.y + 105 };
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, x: start.x, y: start.y, radiusX: 2, radiusY: 2, force: 1 }] });
+    for (let step = 1; step <= 12; step++) {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{
+        id: 1, x: start.x + (end.x - start.x) * step / 12, y: start.y, radiusX: 2, radiusY: 2, force: 1,
+      }] });
+      await page.waitForTimeout(20);
+    }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await touch.detach();
+    await page.waitForTimeout(250);
+    const afterScroll = await canvas.screenshot({ scale: 'css' });
+    await fs.writeFile(testInfo.outputPath('compact-overflow-after-touch.png'), afterScroll);
+    await testInfo.attach('compact-overflow-after-touch.png', { body: afterScroll, contentType: 'image/png' });
+    const rosterCrop = { x: 0, y: 82, width: 320, height: 92 };
+    const mapCrop = { x: 100, y: 145, width: 160, height: 150 };
+    const rosterDelta = await imageDifference(page, before, afterScroll, rosterCrop);
+    const mapDelta = await imageDifference(page, before, afterScroll, mapCrop);
+    expect(rosterDelta, `measured overflow ${measuredOverflowCss.toFixed(1)} CSS px; roster crop must change after drag`).toBeGreaterThan(20);
+    expect(mapDelta, 'carousel drag must not move the map crop').toBeLessThan(800);
+    await expect(selectedCard).toHaveAttribute('aria-pressed', 'true');
+
+    const beforeTap = await canvas.screenshot({ scale: 'css' });
+    await fs.writeFile(testInfo.outputPath('compact-before-next-hero-tap.png'), beforeTap);
+    let nextHero = null;
+    // Tap candidate centers in the visible roster band after the drag. This is
+    // still real touchscreen input; semantic state identifies which visible
+    // hero card received it, avoiding a hard-coded card index/offset assumption.
+    for (const x of [36, 66, 96, 126, 156, 186, 216, 246, 276]) {
+      await page.touchscreen.tap(box.x + x, box.y + 105);
+      await page.waitForTimeout(120);
+      const currentCards = await region.getByRole('button').evaluateAll(buttons => buttons
+        .map(button => ({ name: (button.getAttribute('aria-label') || button.textContent || '').trim(), pressed: button.getAttribute('aria-pressed') }))
+        .filter(button => / · \d+(?: !)?$/.test(button.name)));
+      nextHero = currentCards.find(card => card.pressed === 'true' && card.name !== selected.name) || null;
+      if (nextHero) break;
+    }
+    expect(nextHero, 'a visible post-scroll canvas tap should select a different hero').toBeTruthy();
+    const nextHeroCard = region.getByRole('button', { name: nextHero.name, exact: true });
+    await expect(nextHeroCard).toHaveAttribute('aria-pressed', 'true');
+    await expect(selectedCard).toHaveAttribute('aria-pressed', 'false');
+    const afterTap = await canvas.screenshot({ scale: 'css' });
+    await fs.writeFile(testInfo.outputPath('compact-after-touch-next-hero-selected.png'), afterTap);
+    await testInfo.attach('compact-after-touch-next-hero-selected.png', { body: afterTap, contentType: 'image/png' });
+    expect(await imageDifference(page, beforeTap, afterTap, mapCrop)).toBeGreaterThan(0);
+    expect(errors).toEqual([]);
+    expect(failures).toEqual([]);
+    const evidence = {
+        expectedSha: process.env.WARLORDS_EXPECTED_SHA,
+        viewport: { width: 320, height: 568 },
+        fixtureHeroes: cards.map(card => card.name),
+        selectedHeroBeforeAndAfterDrag: selected.name,
+        selectedHeroAfterTap: nextHero.name,
+        backingToCss,
+        contentMinimumCss,
+        carouselViewportCss,
+        measuredOverflowCss,
+        rosterDelta,
+        mapDelta,
+        consoleErrors: errors,
+        failedRequests: failures,
+        evidenceLimit: 'Layout lower bound and canvas pixel deltas prove visible overflow/scroll; aria-pressed proves selected hero identity.',
+      };
+    const evidenceJson = JSON.stringify(evidence, null, 2);
+    await fs.writeFile(testInfo.outputPath('compact-overflow-evidence.json'), evidenceJson);
+    await testInfo.attach('compact-overflow-evidence.json', {
+      body: Buffer.from(evidenceJson),
+      contentType: 'application/json',
+    });
+  } finally {
+    await context.close();
   }
 });

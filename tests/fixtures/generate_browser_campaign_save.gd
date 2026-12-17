@@ -39,7 +39,8 @@ func _initialize() -> void:
 		printerr("Paired hidden-force fixture did not round-trip through CampaignSave.read")
 		quit(9)
 		return
-	if not _write_gate_fixtures(output_path.get_base_dir()) or not _write_queue_fixture(output_path.get_base_dir()):
+	if not _write_gate_fixtures(output_path.get_base_dir()) or not _write_queue_fixture(output_path.get_base_dir()) \
+			or not _write_carousel_overflow_fixture(output_path.get_base_dir()):
 		quit(10)
 		return
 	var write_error: Error = CampaignSave.write(game, false, output_path)
@@ -93,6 +94,46 @@ func _write_gate_fixtures(directory: String) -> bool:
 		return false
 	metadata_file.store_string(JSON.stringify(metadata))
 	metadata_file.close()
+	return true
+
+func _write_carousel_overflow_fixture(directory: String) -> bool:
+	# Large scenario supports eight owned hero identities. Use distinct armies so
+	# each contributes its 184-logical-pixel minimum carousel group width.
+	var game = Game.new(1, 42, Game.LARGE)
+	var home: Vector2i = game.selected_army(1).tile
+	var added := 0
+	for y in range(home.y - 8, home.y + 9):
+		for x in range(home.x - 8, home.x + 9):
+			if added >= 7:
+				break
+			var tile := Vector2i(x, y)
+			if tile == home or not game._is_free_army_tile(1, tile, {"spearmen": 1}):
+				continue
+			var army = Game.Scenario.create_warlord_army(20 + added, tile, {"spearmen": 1})
+			if not game.add_scenario_army(1, army):
+				printerr("Could not add carousel overflow army %d at %s" % [20 + added, tile])
+				return false
+			added += 1
+		if added >= 7:
+			break
+	var owned_armies: Array = game.army_roster(1, 1)
+	var hero_count := 0
+	for army_id in owned_armies:
+		hero_count += game.factions[1].armies[army_id].heroes.size()
+	if added != 7 or owned_armies.size() != 8 or hero_count != 8:
+		printerr("Carousel fixture must contain eight owned one-hero cards: armies=%d heroes=%d" % [owned_armies.size(), hero_count])
+		return false
+	var output_path := directory.path_join("carousel-overflow.save")
+	var write_error: Error = CampaignSave.write(game, false, output_path)
+	if write_error != OK:
+		printerr("Could not write carousel overflow fixture: %s" % error_string(write_error))
+		return false
+	var loaded: Dictionary = CampaignSave.read(output_path)
+	if loaded.get("error") != OK or loaded.state.snapshot() != game.snapshot():
+		printerr("Carousel overflow fixture did not round-trip through CampaignSave.read")
+		return false
+	print(JSON.stringify({"fixture": "carousel-overflow", "path": output_path,
+		"owned_armies": owned_armies.size(), "hero_cards": hero_count, "round_trip": true}))
 	return true
 
 func _write_queue_fixture(directory: String) -> bool:

@@ -32,7 +32,7 @@ async function playerStatus(page) {
   );
 }
 
-async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo }) {
+async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo, expectedCanvasSize = [844, 390] }) {
   const errors = [];
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   page.on('pageerror', error => errors.push(error.message));
@@ -52,7 +52,7 @@ async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo
   await expect.poll(async () => {
     const box = await canvas.boundingBox();
     return box && [Math.round(box.width), Math.round(box.height)];
-  }, { timeout: 45000 }).toEqual([844, 390]);
+  }, { timeout: 45000 }).toEqual(expectedCanvasSize);
   const canvasBox = await canvas.boundingBox();
   expect(canvasBox).toBeTruthy();
   const clickCanvas = (x, y) => page.mouse.click(canvasBox.x + x, canvasBox.y + y);
@@ -82,7 +82,10 @@ async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo
   await expect(frame.locator('html')).toHaveAttribute('data-campaign-save', 'confirmed');
 
   // Replace only the save bytes; keep the game's ordinary IDBFS metadata and path.
-  const storedBytes = await frame.locator('body').evaluate(async (_body, { fixtureBytes, savePath }) => {
+  const fixtureBase64 = fixtureBytes.toString('base64');
+  const storedBytes = await frame.locator('body').evaluate(async (_body, { fixtureBase64, savePath }) => {
+    const binary = atob(fixtureBase64);
+    const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
     const db = await new Promise((resolve, reject) => {
       const request = indexedDB.open('/userfs');
       request.onsuccess = () => resolve(request.result);
@@ -97,15 +100,15 @@ async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo
         request.onerror = () => reject(request.error);
       });
       if (!existing) throw new Error(`Ordinary save did not create ${savePath}`);
-      store.put({ ...existing, timestamp: new Date().toISOString(), contents: new Uint8Array(fixtureBytes) }, savePath);
+      store.put({ ...existing, timestamp: new Date().toISOString(), contents: bytes }, savePath);
       await new Promise((resolve, reject) => {
         transaction.oncomplete = resolve;
         transaction.onabort = () => reject(transaction.error || new Error('Fixture replacement aborted'));
         transaction.onerror = () => reject(transaction.error);
       });
-      return fixtureBytes.length;
+      return bytes.length;
     } finally { db.close(); }
-  }, { fixtureBytes, savePath: SAVE_PATH });
+  }, { fixtureBase64, savePath: SAVE_PATH });
   expect(storedBytes).toBe(fixtureBytes.length);
 
   await page.reload();
