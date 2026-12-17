@@ -2520,10 +2520,14 @@ func _test_excavation_scene() -> void:
     instance._end_turn()
     _confirm_end_turn_warning(instance)
     instance._accept_handoff()
+    if instance.new_day_report.visible:
+        instance.new_day_report.done.pressed.emit()
     check(not instance.move_hint.text.contains("Excavation"), "the handoff hides the other faction's dig")
     instance._end_turn()
     _confirm_end_turn_warning(instance)
     instance._accept_handoff()
+    if instance.new_day_report.visible:
+        instance.new_day_report.done.pressed.emit()
     check(instance.move_hint.text == "Crown Relic recovered. Ancient Forge uncovered.", "the dig outcome appears only on the owner's turn")
     instance._open_kingdom()
     instance.kingdom_overview.tabs.current_tab = instance.kingdom_overview.Tab.HEROES
@@ -2719,6 +2723,9 @@ func _test_main_scene() -> void:
     instance.ready_button.pressed.emit()
     check(instance.player_label.text == "Player 1 · Human" and instance.day_label.text == "Day 1",
         "Ready hands off to the Human faction")
+    check(instance.new_day_report.visible and not instance.board_and_controls.visible,
+        "Ready presents the mandatory incoming-faction daily report")
+    instance.new_day_report.done.pressed.emit()
     check(instance.gold_label.is_visible_in_tree()
         and instance.gold_label.text == "%d gold" % instance.state.factions[1].gold
         and instance.state.factions[1].gold != instance.state.factions[2].gold,
@@ -2730,6 +2737,8 @@ func _test_main_scene() -> void:
     instance.ready_button.pressed.emit()
     check(instance.player_label.text == "Player 2 · Orc" and instance.day_label.text == "Day 2",
         "UI shows the next day with the Orc faction first")
+    if instance.new_day_report.visible:
+        instance.new_day_report.done.pressed.emit()
     check(orc_income > 0 and instance.gold_label.text == "%d gold" % (orc_gold + orc_income),
         "the map shows the Orc balance after the next day's income")
     instance.free()
