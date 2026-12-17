@@ -40,6 +40,9 @@ enum CampaignOutcome { ONGOING, STEEL, CROWN, STEEL_AND_CROWN, DRAW }
 const AiDifficulty = FactionSetup.AiDifficulty
 
 const ARMY_HERO_LIMIT := 3
+const ReportProjection = preload("res://scripts/core/report_projection.gd")
+const REPORT_HISTORY_LIMIT := 32
+const REPORT_HISTORY_BYTES := 128 * 1024
 const FRAGMENT_XP := 100
 const CROWN_RELIC_XP := 300
 const FIRST_CAPTURE_XP := 200
@@ -82,6 +85,8 @@ var computer_faction: int:
             ai_difficulties[faction_id] = AiDifficulty.NORMAL
 var day: int
 var _daily_receipt := {}
+var _report_history: Dictionary = {}
+var _next_report_id := 1
 var last_interceptions: Array[Dictionary] = []
 var battle_count: int
 var campaign_outcome := CampaignOutcome.ONGOING
@@ -116,10 +121,16 @@ func snapshot() -> Dictionary:
     data.targeted_attacks = _targeted_attacks
     data.neutral_approaches = _neutral_approaches
     data.meet_approaches = _meet_approaches
+    data.report_history = _report_history
+    data.next_report_id = _next_report_id
     return data.duplicate(true)
 
 func restore_snapshot(data: Dictionary, migrate_army_numbers := true) -> bool:
     data = data.duplicate(true)
+    var history: Variant = data.get("report_history", {})
+    var next_report_id: Variant = data.get("next_report_id", 1)
+    if not history is Dictionary or not next_report_id is int or next_report_id < 1:
+        return false
     for field: String in SNAPSHOT_FIELDS:
         if not data.has(field) or typeof(data[field]) != typeof(get(field)):
             return false
@@ -198,6 +209,28 @@ func restore_snapshot(data: Dictionary, migrate_army_numbers := true) -> bool:
     if data.factions.size() != rules.FACTION_COUNT or not data.factions.has(data.player) \
             or not data.factions.has(data._first_player):
         return false
+    for audience: Variant in history:
+        if not audience is int or not data.factions.has(audience) or not history[audience] is Array \
+                or history[audience].size() > REPORT_HISTORY_LIMIT \
+                or var_to_bytes(history[audience]).size() > REPORT_HISTORY_BYTES:
+            return false
+        var previous_id := 0
+        for entry: Variant in history[audience]:
+            if not entry is Dictionary or entry.get("kind") not in ["daily", "battle"] \
+                    or entry.size() != 3 or not entry.get("payload") is Dictionary \
+                    or not entry.get("id") is int or entry.id <= previous_id or entry.id >= next_report_id:
+                return false
+            previous_id = entry.id
+            if entry.payload == {"unavailable": true}:
+                continue
+            if entry.kind == "daily" and not ReportProjection.valid_daily(entry.payload, audience, data.day):
+                return false
+            if entry.kind == "battle" and not ReportProjection.valid_battle(entry.payload, audience):
+                return false
+            if entry.kind == "battle" and (not data.factions.has(entry.payload.attacker_faction) \
+                    or (entry.payload.defender_faction != 0 and not data.factions.has(entry.payload.defender_faction)) \
+                    or entry.payload.day > data.day or not data.terrain.has(entry.payload.tile)):
+                return false
     for seat: Variant in data.ai_difficulties:
         var difficulty: Variant = data.ai_difficulties[seat]
         if not seat is int or not data.factions.has(seat) or seat <= 0 \
@@ -232,6 +265,8 @@ func restore_snapshot(data: Dictionary, migrate_army_numbers := true) -> bool:
     actions.reset()
     last_interceptions = []
     _daily_receipt = {}
+    _report_history = history.duplicate(true)
+    _next_report_id = next_report_id
     var restored := data.duplicate(true)
     actions.restore(restored.get("action_navigation", {}))
     _targeted_attacks = restored.get("targeted_attacks", {})
@@ -318,6 +353,51 @@ func daily_report(viewer: int, awaiting_handoff: bool) -> Dictionary:
         return {}
     return _daily_receipt.duplicate(true)
 
+# A save made under the handoff curtain precedes the mandatory report.
+# Saves made after the handoff must not re-present an acknowledged report.
+func restore_handoff_report() -> void:
+    _daily_receipt = {}
+    var reports: Array = _report_history.get(player, [])
+    for index in range(reports.size() - 1, -1, -1):
+        var entry: Dictionary = reports[index]
+        if entry.kind == "daily" and entry.payload.get("turn") == turn_scope():
+            _daily_receipt = entry.payload.duplicate(true)
+            return
+
+func report_history(viewer: int, awaiting_handoff: bool) -> Array:
+    if awaiting_handoff or viewer != player:
+        return []
+    return _report_history.get(viewer, []).duplicate(true)
+
+func _remember_report(audience: int, id: int, kind: String, payload: Dictionary) -> void:
+    var reports: Array = _report_history.get_or_add(audience, [])
+    var retained := payload.duplicate(true)
+    if kind == "battle" and var_to_bytes(retained).size() > REPORT_HISTORY_BYTES / 2:
+        # Preserve the authoritative outcome and identify the missing playback.
+        retained.rounds = []
+        retained.detailed_rounds = 0
+        retained.rounds_unavailable = true
+    reports.append({"id": id, "kind": kind, "payload": retained})
+    while reports.size() > 1 and (reports.size() > REPORT_HISTORY_LIMIT \
+            or var_to_bytes(reports).size() > REPORT_HISTORY_BYTES):
+        reports.pop_front()
+    if var_to_bytes(reports).size() > REPORT_HISTORY_BYTES:
+        reports[0].payload = {"unavailable": true}
+
+func _remember_battle(result: Dictionary, tile: Vector2i) -> void:
+    var report := Battle.finalize_report(result)
+    var id := _next_report_id
+    _next_report_id += 1
+    var audiences := [player]
+    var defender: int = result.get("defender_faction", 0)
+    if defender != 0 and defender != player:
+        audiences.append(defender)
+    for audience: int in audiences:
+        var projection := ReportProjection.battle(report, player, audience)
+        projection.day = day
+        projection.tile = tile
+        _remember_report(audience, id, "battle", projection)
+
 func end_turn(acting_player: int) -> bool:
     if not _can_act(acting_player):
         return false
@@ -362,6 +442,8 @@ func end_turn(acting_player: int) -> bool:
     _daily_receipt = {"turn": turn_scope(), "gold_received": factions[player].gold - starting_gold,
         "treasury": factions[player].gold, "settlements": settlement_updates,
         "movement_restored": restored_movement}
+    _remember_report(player, _next_report_id, "daily", _daily_receipt)
+    _next_report_id += 1
     for capital in capitals:
         capital.garrison_fatigue.clear()
     _resolve_excavations()
@@ -441,6 +523,8 @@ func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
     player = _first_player
     day = 1
     _daily_receipt = {}
+    _report_history = {}
+    _next_report_id = 1
     last_interceptions = []
     battle_count = 0
     campaign_outcome = CampaignOutcome.ONGOING
@@ -973,6 +1057,7 @@ func attack_neutral(acting_player: int, tile: Vector2i) -> Dictionary:
     if result.is_empty():
         return {}
     Guardians.apply_result(locations, tile, result)
+    _remember_battle(result, tile)
     _after_combat(tile, result)
     _update_scouting(player)
     _evaluate_victory()
@@ -1163,6 +1248,7 @@ func attack_army(acting_player: int, tile: Vector2i) -> Dictionary:
         result.outcome = Battle.Outcome.ATTACKER_WINS
     else:
         result.outcome = Battle.Outcome.DEFENDER_WINS
+    _remember_battle(result, tile)
     _after_combat(tile, result)
     _update_scouting(player)
     _update_scouting(enemy_id)
@@ -1239,6 +1325,7 @@ func attack_settlement(acting_player: int, tile: Vector2i) -> Dictionary:
             var observed_owners: Dictionary = factions[owner].get_or_add("scouted_owners", {})
             observed_owners[tile] = capital.owner
         _update_scouting(owner)
+    _remember_battle(result, tile)
     _after_combat(tile, result)
     _update_scouting(player)
     _evaluate_victory()
@@ -1264,6 +1351,11 @@ func _resolve_battle(tile: Vector2i, defender: Dictionary, defender_faction := 0
         not is_wall(tile) and Movement.is_ground_passable(terrain, tile), true)
     if result.is_empty():
         return {}
+    result.report_initial_heroes = [[], []]
+    for index in 2:
+        var participants: Array = attacker.heroes if index == 0 else defender.heroes
+        for hero: Dictionary in participants:
+            result.report_initial_heroes[index].append({"id": hero.id, "name": hero.get("name", "")})
     result.defender_faction = defender_faction
     if not result.rounds.is_empty():
         battle_count += 1
@@ -1320,6 +1412,7 @@ func _arrival(tile: Vector2i) -> bool:
         var result := _resolve_battle(tile, _neutral_defense(id), 0, 0, false, true)
         Guardians.apply_result(locations, id, result)
         result.trigger_tile = tile
+        result.guardian_tile = id
         last_interceptions.append(result)
         _evaluate_victory()
         if result.attacker.heroes.is_empty() or campaign_outcome != CampaignOutcome.ONGOING:
@@ -1346,6 +1439,7 @@ func _arrival(tile: Vector2i) -> bool:
         _explore_arrival(player, moving)
     for index in last_interceptions.size():
         last_interceptions[index] = Battle.finalize_report(last_interceptions[index])
+        _remember_battle(last_interceptions[index], last_interceptions[index].guardian_tile)
     last_interceptions.make_read_only()
     return true
 

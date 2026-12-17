@@ -45,6 +45,7 @@ func _run_tests() -> void:
     preload("res://tests/prediction_acceptance.gd").run(check)
     preload("res://tests/battle_events_acceptance.gd").run(check)
     preload("res://tests/new_day_report_acceptance.gd").run(check)
+    preload("res://tests/report_history_acceptance.gd").run(check)
     preload("res://tests/targeted_attack_acceptance.gd").run(check)
     preload("res://tests/neutral_offer_acceptance.gd").run(check)
     preload("res://tests/tutorial_acceptance.gd").run(check)
@@ -4268,6 +4269,9 @@ func _test_save_resume_scene() -> void:
         and resumed.handoff_label.text.contains("Pass to Orc"),
         "resuming a saved handoff waits before revealing the correct player's board")
     resumed.ready_button.pressed.emit()
+    check(resumed.new_day_report.visible and not resumed.board.is_visible_in_tree(),
+        "restored handoff shows the mandatory daily report before revealing the map")
+    resumed.new_day_report.done.pressed.emit()
     check(resumed.board.is_visible_in_tree() and resumed.player_label.text.contains("Player 2")
         and resumed.state.selected_army(1).tile == Vector2i(5, 4)
         and not resumed.state.end_turn(1), "accepting the restored handoff preserves movement and turn ownership")
@@ -4465,6 +4469,9 @@ func _test_standard_start_scene() -> void:
     check(instance.handoff.visible and not instance.board.is_visible_in_tree()
         and instance.handoff_label.text.contains("Blue Human"), "Standard resumes with the next faction's map hidden")
     instance.ready_button.pressed.emit()
+    check(instance.new_day_report.visible and not instance.board.is_visible_in_tree(),
+        "Standard restored handoff requires daily report acknowledgment")
+    instance.new_day_report.done.pressed.emit()
     check(instance.board.is_visible_in_tree() and instance.board.is_centered() and instance.state.player == 1,
         "the resumed human sees their Standard region only after Ready")
     instance.state._finish_victory(1, GameState.CampaignOutcome.STEEL)
@@ -4538,6 +4545,9 @@ func _test_large_start_scene() -> void:
     check(instance.handoff.visible and not instance.board.is_visible_in_tree(),
         "Large resumes on the concealed handoff")
     instance.ready_button.pressed.emit()
+    check(instance.new_day_report.visible and not instance.board.is_visible_in_tree(),
+        "Large restored handoff requires daily report acknowledgment")
+    instance.new_day_report.done.pressed.emit()
     check(instance.board.is_visible_in_tree() and instance.board.is_centered() and instance.state.player == 1,
         "Ready reveals the incoming human's Large region")
     instance.free()

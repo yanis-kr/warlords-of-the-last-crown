@@ -1,0 +1,174 @@
+extends RefCounted
+
+const Game = preload("res://scripts/core/game_state.gd")
+const CampaignSave = preload("res://scripts/core/campaign_save.gd")
+const GuardianFixture = preload("res://tests/guardian_acceptance.gd")
+
+static func run(check: Callable) -> void:
+    var game := Game.new(1, 42)
+    var ended := game.end_turn(1)
+    var daily := game.daily_report(2, false)
+    var resumed := Game.new()
+    var restored := resumed.restore_snapshot(game.snapshot(), false)
+    if not resumed.has_method("report_history"):
+        check.call(false, "daily report history survives snapshot restore")
+        return
+    var history: Array = resumed.call("report_history", 2, false)
+    check.call(ended and not daily.is_empty() and restored and history.size() == 1
+        and history[0].get("kind") == "daily" and history[0].get("payload") == daily,
+        "daily report history survives snapshot restore")
+    check.call(resumed.call("report_history", 1, false).is_empty()
+        and resumed.call("report_history", 2, true).is_empty(),
+        "report history is private to the active seat and hidden during handoff")
+    if not history.is_empty():
+        history[0].payload.treasury = -1
+        var fresh: Array = resumed.call("report_history", 2, false)
+        check.call(fresh[0].payload == daily, "history accessor returns a detached copy")
+    var save_path := "user://report-history-acceptance.save"
+    var saved := CampaignSave.write(game, false, save_path)
+    var loaded := CampaignSave.read(save_path)
+    var saved_history: Array = loaded.state.call("report_history", 2, false) if loaded.error == OK else []
+    check.call(saved == OK and saved_history == resumed.call("report_history", 2, false),
+        "daily report history survives a campaign save and load")
+    check.call(CampaignSave.write(game, true, save_path) == OK, "handoff save is written")
+    var handoff := CampaignSave.read(save_path)
+    check.call(handoff.error == OK and handoff.awaiting_handoff
+        and handoff.state.daily_report(2, true).is_empty()
+        and handoff.state.daily_report(2, false) == daily,
+        "handoff save restores the incoming report only after the privacy curtain")
+    check.call(CampaignSave.write(handoff.state, false, save_path) == OK, "post-handoff save is written")
+    var after_ack := CampaignSave.read(save_path)
+    check.call(after_ack.error == OK and after_ack.state.daily_report(2, false).is_empty(),
+        "a later save does not re-present the daily report")
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
+    var legacy := game.snapshot()
+    legacy.erase("report_history")
+    legacy.erase("next_report_id")
+    var legacy_payload := var_to_bytes({"campaign": legacy, "awaiting_handoff": false,
+        "footprint_cells": game.footprint_cells})
+    var legacy_file := FileAccess.open(save_path, FileAccess.WRITE)
+    legacy_file.store_32(CampaignSave.MAGIC)
+    legacy_file.store_32(CampaignSave.CENTERED_GATE_VERSION)
+    legacy_file.store_buffer(CampaignSave._digest(legacy_payload))
+    legacy_file.store_buffer(legacy_payload)
+    legacy_file.close()
+    var legacy_loaded := CampaignSave.read(save_path)
+    check.call(legacy_loaded.error == OK and legacy_loaded.state.report_history(2, false).is_empty(),
+        "version 10 saves migrate to empty report history")
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
+    var malformed := game.snapshot()
+    malformed.report_history[2][0].payload = {"treasury": "invalid"}
+    check.call(not Game.new().restore_snapshot(malformed, false),
+        "malformed retained daily report is rejected")
+    var injected := game.snapshot()
+    injected.report_history[2][0].payload.opponent_secret = "hidden"
+    check.call(not Game.new().restore_snapshot(injected, false),
+        "retained daily report rejects unknown private fields")
+
+    var battle_game := Game.new(1, 42)
+    var opponent := battle_game.selected_army(2)
+    opponent.tile = Vector2i(5, 4)
+    opponent.heroes.front().hp = 1
+    opponent.troops = {}
+    var result := battle_game.attack_army(1, opponent.tile)
+    var attacker_records: Array = battle_game.call("report_history", 1, false)
+    check.call(not result.is_empty() and attacker_records.size() == 1
+        and attacker_records[0].kind == "battle"
+        and attacker_records[0].payload.get("playback_version") == Game.Battle.PLAYBACK_VERSION
+        and attacker_records[0].payload.get("rewards") == result.get("rewards")
+        and not attacker_records[0].payload.defender.heroes.any(func(h): return h.has("equipment")),
+        "attacker history retains its battle outcome and excludes opponent hero inventory")
+    battle_game.end_turn(1)
+    var defender_records: Array = battle_game.call("report_history", 2, false)
+    var enemy_report: Dictionary = defender_records[0].payload if not defender_records.is_empty() else {}
+    check.call(not defender_records.is_empty() and defender_records[0].id == attacker_records[0].id
+        and not enemy_report.has("rewards") and not enemy_report.has("attacker_movement")
+        and not enemy_report.has("reward_experience_by_hero"),
+        "defender history excludes attacker rewards and movement")
+    var round_trip := Game.new()
+    check.call(round_trip.restore_snapshot(battle_game.snapshot(), false)
+        and round_trip.report_history(2, false) == defender_records,
+        "both participants' projected battle reports survive snapshot restore")
+    var tampered := battle_game.snapshot()
+    tampered.report_history[2][0].payload.rewards = {"gold": 999}
+    check.call(not Game.new().restore_snapshot(tampered, false),
+        "restore rejects a private reward injected into the other participant's history")
+    tampered = battle_game.snapshot()
+    tampered.report_history[2][0].payload.attacker.heroes.append({"id": 1, "equipment": {"weapon": "secret"}})
+    check.call(not Game.new().restore_snapshot(tampered, false),
+        "restore rejects an opponent's private hero details in battle history")
+    tampered = battle_game.snapshot()
+    tampered.report_history[1][0].payload.reward_experience_by_hero = "invalid"
+    check.call(not Game.new().restore_snapshot(tampered, false),
+        "restore rejects malformed retained XP awards")
+    tampered = battle_game.snapshot()
+    tampered.report_history[1][0].payload.initial[0].troop_origins = "invalid"
+    check.call(not Game.new().restore_snapshot(tampered, false),
+        "restore rejects malformed retained troop origins")
+    tampered = battle_game.snapshot()
+    tampered.report_history[1][0].payload.rounds[0].attacker_loss.troops.invented = 1
+    check.call(not Game.new().restore_snapshot(tampered, false),
+        "restore rejects casualties absent from the original force")
+    var defeat := Game.new(1, 42)
+    var attacking := defeat.selected_army(1)
+    attacking.heroes.front().hp = 1
+    attacking.troops = {}
+    var defending := defeat.selected_army(2)
+    defending.tile = Vector2i(5, 4)
+    defending.troops = {"spearmen": 20}
+    var lost := defeat.attack_army(1, defending.tile)
+    var losing_view := defeat.report_history(1, false)
+    defeat.end_turn(1)
+    var winning_view := defeat.report_history(2, false)
+    check.call(lost.get("reward_faction") == 2 and not losing_view[0].payload.has("rewards")
+        and winning_view[0].payload.get("rewards") == lost.get("rewards")
+        and winning_view[0].id == losing_view[0].id
+        and losing_view[0].payload.own_participants[0].id == 1
+        and losing_view[0].payload.attacker.heroes.is_empty(),
+        "defender victory retains private rewards only for the winning participant")
+    var too_many := game.snapshot()
+    for i in 33:
+        too_many.report_history[2].append(too_many.report_history[2][0].duplicate(true))
+    check.call(not Game.new().restore_snapshot(too_many, false),
+        "restore rejects a history exceeding the retention count")
+    var bounded := Game.new(1, 42)
+    var huge := {"rounds": ["x".repeat(Game.REPORT_HISTORY_BYTES)]}
+    bounded._remember_report(1, 1, "battle", huge)
+    var shortened: Array = bounded.report_history(1, false)
+    check.call(var_to_bytes(shortened).size() <= Game.REPORT_HISTORY_BYTES
+        and shortened[0].payload.rounds_unavailable and shortened[0].payload.rounds.is_empty(),
+        "oversized battle playback is explicitly unavailable within the byte limit")
+    var long_report: Dictionary = attacker_records[0].payload.duplicate(true)
+    long_report.rounds = []
+    for i in 300:
+        long_report.rounds.append(result.rounds[0].duplicate(true))
+    bounded._report_history.clear()
+    bounded._next_report_id = 2
+    bounded._remember_report(1, 1, "battle", long_report)
+    var bounded_restore := Game.new()
+    check.call(bounded_restore.restore_snapshot(bounded.snapshot(), false)
+        and bounded_restore.report_history(1, false)[0].payload.rounds_unavailable,
+        "bounded battle history remains valid after snapshot restore")
+    var encounters := GuardianFixture._field()
+    var first := GuardianFixture.STEP + Vector2i.UP
+    var second := GuardianFixture.STEP + Vector2i.DOWN
+    encounters.locations[first] = GuardianFixture._guard()
+    encounters.locations[second] = GuardianFixture._guard()
+    var moved := encounters.move_direction(1, Vector2i.RIGHT)
+    var battle_history := encounters.report_history(1, false)
+    check.call(moved and battle_history.size() == 2 and battle_history[0].id < battle_history[1].id
+        and battle_history[0].payload.tile == first and battle_history[1].payload.tile == second,
+        "multiple guardian battles retain their authoritative order and locations")
+    var chained := GuardianFixture._field()
+    var target := chained.selected_army(2)
+    target.tile = GuardianFixture.STEP
+    target.heroes.front().hp = 1
+    target.troops = {}
+    chained.locations[first] = GuardianFixture._guard()
+    chained._update_scouting(1)
+    var attack := chained.attack_army(1, GuardianFixture.STEP)
+    var chained_history := chained.report_history(1, false)
+    check.call(not attack.is_empty() and chained_history.size() == 2
+        and chained_history[0].payload.tile == GuardianFixture.STEP
+        and chained_history[1].payload.tile == first and chained_history[0].id < chained_history[1].id,
+        "an attack is recorded before the guardian encounter caused by its arrival")
