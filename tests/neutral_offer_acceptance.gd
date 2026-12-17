@@ -76,6 +76,7 @@ static func run(check: Callable) -> void:
         check.call(limited.disclosure.tier == radius - 2 and limited.disclosure.price[0] < limited.disclosure.price[1],
             "intermediate scouting prices use disclosed count bands")
     army.heroes[0].scouting = 5
+    Game.Heroes.add_experience(army.heroes[0], 100, game.match_seed)
     remote = game.inspect_neutral_offer(1, Target)
     var quote := game.neutral_offer(1, Target)
     check.call(remote.status == "contact" and remote.disclosure.price == [quote.price, quote.price]
@@ -92,7 +93,7 @@ static func run(check: Callable) -> void:
     army.troops = {}
     check.call(game.confirm_neutral_recruitment(1, Target, quote) and army.tile == Target
         and not game.locations.has(Target) and game.factions[1].gold == 1000 - quote.price,
-        "explicit current recruitment consumes the offer and approved cost")
+        "pending level choices permit an explicit neutral offer and recruitment")
 
 static func _encounters(check: Callable) -> void:
     var game := Fixture._fixture()
