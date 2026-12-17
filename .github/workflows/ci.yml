@@ -140,10 +140,22 @@ jobs:
       matrix:
         include:
           - browser: chromium
-            fast_profiles: '--project=android-chromium --project=desktop-chromium'
+            suite: standard
+            profile_projects: '--project=android-chromium --project=desktop-chromium'
+            map_projects: '--project=phone-compact-chromium --project=desktop-chromium'
           - browser: webkit
-            fast_profiles: '--project=iphone-portrait-webkit --project=iphone-landscape-webkit --project=ipad-webkit'
-    name: Browser validation (${{ matrix.browser }})
+            suite: standard
+            profile_projects: '--project=iphone-portrait-webkit --project=iphone-landscape-webkit --project=ipad-webkit'
+            map_projects: '--project=phone-portrait-webkit --project=phone-landscape-webkit --project=tablet-webkit'
+          - browser: chromium
+            suite: responsive
+            profile_projects: '--project=android-chromium --project=desktop-chromium'
+            map_projects: '--project=phone-compact-chromium --project=desktop-chromium'
+          - browser: webkit
+            suite: responsive
+            profile_projects: '--project=iphone-portrait-webkit --project=iphone-landscape-webkit --project=ipad-webkit'
+            map_projects: '--project=phone-portrait-webkit --project=phone-landscape-webkit --project=tablet-webkit'
+    name: Browser validation (${{ matrix.browser }}, ${{ matrix.suite }})
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -165,36 +177,35 @@ jobs:
       - name: Verify artifact belongs to this commit
         run: test "$(cat build/build_commit.txt)" = "$(git rev-parse HEAD)"
       - name: Run fast browser acceptance
-        if: needs.changes.outputs.tier == 'fast' || needs.changes.outputs.tier == 'extended'
+        if: matrix.suite == 'standard' && (needs.changes.outputs.tier == 'fast' || needs.changes.outputs.tier == 'extended')
         run: npm test -- --project=${{ matrix.browser }} --grep @fast
       - name: Run fast device smoke
-        if: needs.changes.outputs.tier == 'fast' || needs.changes.outputs.tier == 'extended'
-        run: npm run test:profiles -- ${{ matrix.fast_profiles }} --grep @fast
+        if: matrix.suite == 'responsive' && (needs.changes.outputs.tier == 'fast' || needs.changes.outputs.tier == 'extended')
+        run: npm run test:profiles -- ${{ matrix.profile_projects }} --grep @fast
       - name: Run affected extended browser acceptance
-        if: needs.changes.outputs.tier == 'extended'
+        if: matrix.suite == 'standard' && needs.changes.outputs.tier == 'extended'
         env:
           CI_GROUPS: ${{ needs.changes.outputs.groups }}
         run: |
           set -euo pipefail
           GREP_PATTERN="$(node tools/ci-grep-groups.cjs "$CI_GROUPS")"
           npm test -- --project=${{ matrix.browser }} --grep "$GREP_PATTERN"
-          npm run test:map-profiles -- --project=${{ matrix.browser == 'chromium' && 'phone-compact-chromium' || 'phone-portrait-webkit' }}
+      - name: Run affected responsive map acceptance
+        if: matrix.suite == 'responsive' && needs.changes.outputs.tier == 'extended'
+        run: npm run test:map-profiles -- ${{ matrix.map_projects }}
       - name: Run complete browser regression
-        if: needs.changes.outputs.tier == 'full'
+        if: matrix.suite == 'standard' && needs.changes.outputs.tier == 'full'
+        run: npm test -- --project=${{ matrix.browser }}
+      - name: Run complete responsive browser regression
+        if: matrix.suite == 'responsive' && needs.changes.outputs.tier == 'full'
         run: |
-          npm test -- --project=${{ matrix.browser }}
-          if [[ "${{ matrix.browser }}" == chromium ]]; then
-            npm run test:profiles -- --project=android-chromium --project=desktop-chromium
-            npm run test:map-profiles -- --project=phone-compact-chromium --project=desktop-chromium
-          else
-            npm run test:profiles -- --project=iphone-portrait-webkit --project=iphone-landscape-webkit --project=ipad-webkit
-            npm run test:map-profiles -- --project=phone-portrait-webkit --project=phone-landscape-webkit --project=tablet-webkit
-          fi
+          npm run test:profiles -- ${{ matrix.profile_projects }}
+          npm run test:map-profiles -- ${{ matrix.map_projects }}
       - name: Upload browser diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: browser-evidence-${{ matrix.browser }}
+          name: browser-evidence-${{ matrix.browser }}-${{ matrix.suite }}
           path: test-results
           if-no-files-found: ignore
           retention-days: 14
