@@ -43,6 +43,7 @@ static func run(check: Callable) -> void:
     _multiple(check)
     _blocking(check)
     _resume(check)
+    _scoped_end_turn(check)
     _city_events(check)
 
 static func _city_events(check: Callable) -> void:
@@ -183,6 +184,35 @@ static func _resume(check: Callable) -> void:
     q.navigate(g, 1)
     check.call(g.restore_snapshot(legacy) and q.focus == null and q.status(g, 1).entries.has(1),
         "old snapshots restore with fresh navigation")
+
+static func _scoped_end_turn(check: Callable) -> void:
+    var g := Game.new()
+    var q := g.actions
+    q.navigate(g, g.player)
+    var outgoing := g.turn_scope()
+    var warning := q.request_end_for_turn(g, outgoing)
+    check.call(warning.warning and not warning.ended and g.turn_scope() == outgoing,
+        "scoped End Turn warns without advancing")
+    check.call(q.request_end_for_turn(g, outgoing, true, "playback").blocked == "playback"
+        and g.turn_scope() == outgoing, "scoped confirmation still respects mandatory blockers")
+    check.call(q.request_end_for_turn(g, outgoing, true).ended and g.player != outgoing.x
+        and g.day == outgoing.y, "scoped confirmation advances to the incoming faction once")
+
+    q.navigate(g, g.player)
+    var incoming := g.turn_scope()
+    var before := g.snapshot()
+    var duplicate := q.request_end_for_turn(g, outgoing, true)
+    check.call(duplicate == {"entries": [], "blocked": "stale_turn", "required": null,
+        "focus": null, "ended": false, "warning": false} and g.snapshot() == before,
+        "duplicate confirmation neither advances nor leaks the incoming faction's queue")
+
+    check.call(q.request_end_for_turn(g, incoming, true).ended and g.player == outgoing.x
+        and g.day == outgoing.y + 1, "the incoming faction can advance using its own scope")
+    before = g.snapshot()
+    check.call(q.request_end_for_turn(g, outgoing, true).blocked == "stale_turn"
+        and g.snapshot() == before, "delayed confirmation is stale even after the original faction returns")
+    check.call(q.request_end_for_turn(g, g.turn_scope(), true).ended,
+        "a fresh confirmation for the original faction succeeds on its new day")
 
 static func _multiple(check: Callable) -> void:
     var g := Game.new()
