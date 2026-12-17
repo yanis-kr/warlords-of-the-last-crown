@@ -9,7 +9,7 @@ if (remoteURL && !/^[0-9a-f]{40}$/i.test(process.env.WARLORDS_EXPECTED_SHA || ''
 module.exports = defineConfig({
   testDir: './tests/web', testIgnore: ['profile-smoke.spec.cjs', 'profile-map-acceptance.spec.cjs'], timeout: 30000,
   outputDir: './test-results/standard',
-  use: { baseURL, headless: true },
+  use: { baseURL, headless: true, screenshot: 'only-on-failure', trace: 'retain-on-failure' },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },

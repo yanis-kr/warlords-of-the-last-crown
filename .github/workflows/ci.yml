@@ -4,31 +4,113 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      tier:
+        description: Validation tier (main always runs Full; docs-check verifies the docs skip gate)
+        type: choice
+        options: [fast, extended, full, docs-check]
+        default: full
+        required: true
+      feature_group:
+        description: Extended benchmark group (ignored for Fast and Full)
+        type: choice
+        options: [combat, mobile, movement, reports, settlement]
+        default: settlement
+        required: true
+  schedule:
+    - cron: '23 8 * * *'
 permissions:
   contents: read
 concurrency:
-  group: validation-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: validation-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  validate:
+  changes:
     runs-on: ubuntu-24.04
-    # Keep browser suites sequential; the expanded map, startup and semantic
-    # acceptance suites together exceed the previous validation job limit.
+    outputs:
+      tier: ${{ steps.scope.outputs.tier }}
+      groups: ${{ steps.scope.outputs.groups }}
+      responsive_maps: ${{ steps.scope.outputs.responsive_maps }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Test tier classifier
+        run: node --test tests/ci-scope.test.cjs
+      - name: Classify changed paths
+        id: scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            git fetch --no-tags --depth=1 origin "$GITHUB_BASE_REF"
+            git diff --no-renames --name-only "origin/$GITHUB_BASE_REF...HEAD" | node tools/classify-ci-scope.cjs
+          elif [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$GITHUB_REF" != "refs/heads/main" ]]; then
+            if [[ "${{ inputs.tier }}" == "docs-check" ]]; then
+              echo "tier=docs" >> "$GITHUB_OUTPUT"
+              echo "groups=all" >> "$GITHUB_OUTPUT"
+              echo "responsive_maps=false" >> "$GITHUB_OUTPUT"
+            elif [[ "${{ inputs.tier }}" == "extended" ]]; then
+              echo "tier=extended" >> "$GITHUB_OUTPUT"
+              echo "groups=${{ inputs.feature_group }}" >> "$GITHUB_OUTPUT"
+              if [[ "${{ inputs.feature_group }}" == "settlement" || "${{ inputs.feature_group }}" == "movement" ]]; then
+                echo "responsive_maps=true" >> "$GITHUB_OUTPUT"
+              else
+                echo "responsive_maps=false" >> "$GITHUB_OUTPUT"
+              fi
+            else
+              echo "tier=${{ inputs.tier }}" >> "$GITHUB_OUTPUT"
+              echo "groups=all" >> "$GITHUB_OUTPUT"
+              echo "responsive_maps=false" >> "$GITHUB_OUTPUT"
+            fi
+          elif [[ "$GITHUB_EVENT_NAME" == "schedule" || "$GITHUB_EVENT_NAME" == "workflow_dispatch" || "$GITHUB_REF" == "refs/heads/main" ]]; then
+            echo "tier=full" >> "$GITHUB_OUTPUT"
+            echo "groups=all" >> "$GITHUB_OUTPUT"
+            echo "responsive_maps=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "tier=full" >> "$GITHUB_OUTPUT"
+            echo "groups=all" >> "$GITHUB_OUTPUT"
+            echo "responsive_maps=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  engine-validation:
+    needs: changes
+    if: needs.changes.outputs.tier != 'docs'
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install Node dependencies
+        run: npm ci
       - name: Test dependency readiness automation
         run: npm run test:dependency-readiness
+      - uses: actions/cache@v4
+        id: godot-cache
+        with:
+          path: ${{ runner.temp }}/wotlc-godot
+          key: godot-4.7.2-stable-${{ runner.os }}-v1
       - name: Install Godot and matching templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download 4.7.2-stable --repo godotengine/godot --pattern 'Godot_v4.7.2-stable_linux.x86_64.zip' --pattern 'Godot_v4.7.2-stable_export_templates.tpz' --dir /tmp/godot
-          unzip -q /tmp/godot/Godot_v4.7.2-stable_linux.x86_64.zip -d /tmp/godot
-          mkdir -p ~/.local/share/godot/export_templates/4.7.2.stable
-          unzip -q /tmp/godot/Godot_v4.7.2-stable_export_templates.tpz -d /tmp/godot/templates
-          cp -a /tmp/godot/templates/templates/. ~/.local/share/godot/export_templates/4.7.2.stable/
-          echo /tmp/godot >> "$GITHUB_PATH"
+          set -euo pipefail
+          GODOT_HOME="$RUNNER_TEMP/wotlc-godot"
+          mkdir -p "$GODOT_HOME/downloads" "$GODOT_HOME/templates"
+          gh release download 4.7.2-stable --repo godotengine/godot --pattern 'Godot_v4.7.2-stable_linux.x86_64.zip' --pattern 'Godot_v4.7.2-stable_export_templates.tpz' --dir "$GODOT_HOME/downloads"
+          unzip -q "$GODOT_HOME/downloads/Godot_v4.7.2-stable_linux.x86_64.zip" -d "$GODOT_HOME"
+          unzip -q "$GODOT_HOME/downloads/Godot_v4.7.2-stable_export_templates.tpz" -d "$GODOT_HOME/templates"
+      - name: Configure Godot paths
+        run: |
+          set -euo pipefail
+          GODOT_HOME="$RUNNER_TEMP/wotlc-godot"
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          cp -a "$GODOT_HOME/templates/templates/." "$HOME/.local/share/godot/export_templates/4.7.2.stable/"
+          echo "$GODOT_HOME" >> "$GITHUB_PATH"
       - name: Import and test
         run: |
           set -o pipefail
@@ -36,48 +118,245 @@ jobs:
           GODOT_BIN="$GODOT" node --test tests/godot-validation.test.cjs
           node tools/run-godot-checked.cjs "$GODOT" --headless --editor --import 2>&1 | tee import.log
           node tools/run-godot-checked.cjs "$GODOT" --headless --script res://tests/test_runner.gd 2>&1 | tee tests.log
+      - name: Upload engine logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: engine-validation-logs
+          path: '*.log'
+          if-no-files-found: ignore
+          retention-days: 14
+
+  web-export:
+    needs: changes
+    if: needs.changes.outputs.tier != 'docs'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/cache@v4
+        id: godot-cache
+        with:
+          path: ${{ runner.temp }}/wotlc-godot
+          key: godot-4.7.2-stable-${{ runner.os }}-v1
+      - name: Install Godot and matching templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          GODOT_HOME="$RUNNER_TEMP/wotlc-godot"
+          mkdir -p "$GODOT_HOME/downloads" "$GODOT_HOME/templates"
+          gh release download 4.7.2-stable --repo godotengine/godot --pattern 'Godot_v4.7.2-stable_linux.x86_64.zip' --pattern 'Godot_v4.7.2-stable_export_templates.tpz' --dir "$GODOT_HOME/downloads"
+          unzip -q "$GODOT_HOME/downloads/Godot_v4.7.2-stable_linux.x86_64.zip" -d "$GODOT_HOME"
+          unzip -q "$GODOT_HOME/downloads/Godot_v4.7.2-stable_export_templates.tpz" -d "$GODOT_HOME/templates"
+      - name: Configure Godot paths
+        run: |
+          set -euo pipefail
+          GODOT_HOME="$RUNNER_TEMP/wotlc-godot"
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          cp -a "$GODOT_HOME/templates/templates/." "$HOME/.local/share/godot/export_templates/4.7.2.stable/"
+          echo "$GODOT_HOME" >> "$GITHUB_PATH"
+      - name: Import assets for export
+        run: |
+          set -o pipefail
+          node tools/run-godot-checked.cjs Godot_v4.7.2-stable_linux.x86_64 --headless --editor --import 2>&1 | tee import.log
       - name: Export web build
         run: |
           set -o pipefail
           mkdir -p build/web
-          git rev-parse HEAD > build_commit.txt
+          git rev-parse HEAD > build/build_commit.txt
           node tools/run-godot-checked.cjs Godot_v4.7.2-stable_linux.x86_64 --headless --export-release Web build/web/index.html 2>&1 | tee export.log
-          test -s build/web/index.html
-          test -s build/web/index.wasm
+          test -s build/web/index.html && test -s build/web/index.wasm
           node tools/package-web.cjs build/web "$(git rev-parse HEAD)"
-      - name: Generate deterministic browser campaign fixture
+      - name: Generate deterministic browser campaign fixtures
         run: |
           mkdir -p build/test-fixtures
           node tools/run-godot-checked.cjs Godot_v4.7.2-stable_linux.x86_64 --headless --script res://tests/fixtures/generate_browser_campaign_save.gd -- "$GITHUB_WORKSPACE/build/test-fixtures/route-consent.save"
           node tools/run-godot-checked.cjs Godot_v4.7.2-stable_linux.x86_64 --headless --script res://tests/fixtures/generate_browser_persistent_attack_save.gd -- "$GITHUB_WORKSPACE/build/test-fixtures/persistent-attack-day-stop.save"
-      - name: Browser upgrade tests
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium webkit
-          npm test
-          npm run test:profiles
-          npm run test:map-profiles
-      - name: Upload logs
-        if: always()
+      - name: Upload exact web export and fixtures
         uses: actions/upload-artifact@v4
         with:
-          name: validation-logs
-          path: '*.log'
-      - name: Upload browser profile evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: browser-profile-evidence
-          path: test-results
-          if-no-files-found: ignore
+          name: validated-web-build
+          path: |
+            build/web/
+            build/test-fixtures/
+            build/build_commit.txt
+          if-no-files-found: error
+          retention-days: 1
       - name: Upload Pages artifact
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'schedule'
         uses: actions/upload-pages-artifact@v3
         with:
           path: build/web
+      - name: Upload export logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-export-logs
+          path: '*.log'
+          if-no-files-found: ignore
+          retention-days: 14
+
+  browser-tests:
+    needs: [changes, web-export]
+    if: needs.changes.outputs.tier != 'docs'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chromium
+            suite: standard
+            profile_projects: '--project=android-chromium --project=desktop-chromium'
+            map_projects: '--project=phone-compact-chromium --project=desktop-chromium'
+          - browser: webkit
+            suite: standard
+            profile_projects: '--project=iphone-portrait-webkit --project=iphone-landscape-webkit --project=ipad-webkit'
+            map_projects: '--project=phone-portrait-webkit --project=phone-landscape-webkit --project=tablet-webkit'
+          - browser: chromium
+            suite: responsive
+            profile_projects: '--project=android-chromium --project=desktop-chromium'
+            map_projects: '--project=phone-compact-chromium --project=desktop-chromium'
+          - browser: webkit
+            suite: responsive
+            profile_projects: '--project=iphone-portrait-webkit --project=iphone-landscape-webkit --project=ipad-webkit'
+            map_projects: '--project=phone-portrait-webkit --project=phone-landscape-webkit --project=tablet-webkit'
+    name: Browser validation (${{ matrix.browser }}, ${{ matrix.suite }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/cache@v4
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+      - name: Install browser and operating system dependencies
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: validated-web-build
+          path: build
+      - name: Verify artifact belongs to this commit
+        run: test "$(cat build/build_commit.txt)" = "$(git rev-parse HEAD)"
+      - name: Run fast browser acceptance
+        if: matrix.suite == 'standard' && (needs.changes.outputs.tier == 'fast' || needs.changes.outputs.tier == 'extended')
+        run: npm test -- --project=${{ matrix.browser }} --grep @fast
+      - name: Run fast device smoke
+        if: matrix.suite == 'responsive' && (needs.changes.outputs.tier == 'fast' || needs.changes.outputs.tier == 'extended')
+        run: npm run test:profiles -- ${{ matrix.profile_projects }} --grep @fast
+      - name: Run affected extended browser acceptance
+        if: matrix.suite == 'standard' && needs.changes.outputs.tier == 'extended'
+        env:
+          CI_GROUPS: ${{ needs.changes.outputs.groups }}
+        run: |
+          set -euo pipefail
+          GREP_PATTERN="$(node tools/ci-grep-groups.cjs "$CI_GROUPS")"
+          npm test -- --project=${{ matrix.browser }} --grep "$GREP_PATTERN"
+      - name: Run affected responsive map acceptance
+        if: matrix.suite == 'responsive' && needs.changes.outputs.responsive_maps == 'true'
+        run: npm run test:map-profiles -- ${{ matrix.map_projects }}
+      - name: Run complete browser regression
+        if: matrix.suite == 'standard' && needs.changes.outputs.tier == 'full'
+        run: npm test -- --project=${{ matrix.browser }}
+      - name: Run complete responsive browser regression
+        if: matrix.suite == 'responsive' && needs.changes.outputs.tier == 'full'
+        run: |
+          npm run test:profiles -- ${{ matrix.profile_projects }}
+          npm run test:map-profiles -- ${{ matrix.map_projects }}
+      - name: Upload browser diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-evidence-${{ matrix.browser }}-${{ matrix.suite }}
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 14
+
+  validate:
+    if: always()
+    needs: [changes, engine-validation, web-export, browser-tests]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Enforce the aggregate validation gate
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          TIER: ${{ needs.changes.outputs.tier }}
+          ENGINE_RESULT: ${{ needs.engine-validation.result }}
+          EXPORT_RESULT: ${{ needs.web-export.result }}
+          BROWSER_RESULT: ${{ needs.browser-tests.result }}
+        run: |
+          set -euo pipefail
+          test "$CHANGES_RESULT" = success
+          case "$TIER" in
+            docs) test "$ENGINE_RESULT" = skipped; test "$EXPORT_RESULT" = skipped; test "$BROWSER_RESULT" = skipped ;;
+            fast|extended|full) test "$ENGINE_RESULT" = success; test "$EXPORT_RESULT" = success; test "$BROWSER_RESULT" = success ;;
+            *) echo "Unknown or missing validation tier: $TIER" >&2; exit 1 ;;
+          esac
+
+  nightly-regression:
+    if: always() && github.event_name == 'schedule' && needs.validate.result != 'success'
+    needs: [changes, engine-validation, web-export, browser-tests, validate]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Create or update deduplicated regression issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TITLE='Nightly regression failure on main'
+          LAST_SUCCESS=$(gh run list --workflow ci.yml --branch main --status success --limit 20 --json headSha --jq '.[0].headSha // empty')
+          if [[ -n "$LAST_SUCCESS" ]]; then
+            CANDIDATE_COMMITS=$(git log --oneline -n 15 "$LAST_SUCCESS..$GITHUB_SHA")
+            if [[ -z "$CANDIDATE_COMMITS" ]]; then CANDIDATE_COMMITS='No commits differ from the last successful main validation.'; fi
+          else
+            CANDIDATE_COMMITS='No earlier successful main validation was found for comparison.'
+          fi
+          printf 'Nightly full validation failed for commit %s. Run: %s/%s/actions/runs/%s\n\nCandidate commits since last successful main validation (%s):\n%s\n\nInspect uploaded browser and engine artifacts before classifying the regression. Confirmed critical regressions must be labeled release-blocking and prevent release promotion.\n' "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "${LAST_SUCCESS:-unknown}" "$CANDIDATE_COMMITS" > "$RUNNER_TEMP/nightly-regression.md"
+          EXISTING=$(gh issue list --state open --search "in:title $TITLE" --json number --jq '.[0].number // empty')
+          if [[ -n "$EXISTING" ]]; then
+            gh issue comment "$EXISTING" --body-file "$RUNNER_TEMP/nightly-regression.md"
+          else
+            gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/nightly-regression.md" --label bug
+          fi
+
+  release-blocker-gate:
+    needs: [changes, validate]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'schedule' && needs.changes.outputs.tier == 'full' && needs.validate.result == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: read
+    steps:
+      - name: Block production promotion for confirmed critical regressions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          BLOCKERS=$(gh issue list --state open --label release-blocking --json number,title --jq '.[] | "#\(.number) \(.title)"')
+          if [[ -n "$BLOCKERS" ]]; then
+            echo "Resolve and close confirmed release-blocking issues before production promotion:" >&2
+            echo "$BLOCKERS" >&2
+            exit 1
+          fi
+
   deploy:
-    needs: validate
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [changes, web-export, validate, release-blocker-gate]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'schedule' && needs.changes.outputs.tier == 'full' && needs.web-export.result == 'success' && needs.validate.result == 'success' && needs.release-blocker-gate.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

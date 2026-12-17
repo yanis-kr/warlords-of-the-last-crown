@@ -30,7 +30,7 @@ module.exports = defineConfig({
   timeout: 120000,
   workers: 1,
   outputDir: './test-results/map-profiles',
-  use: { baseURL, headless: true },
+  use: { baseURL, headless: true, screenshot: 'only-on-failure', trace: 'retain-on-failure' },
   projects,
   webServer: remote ? undefined : {
     command: 'node tests/web/server.cjs',

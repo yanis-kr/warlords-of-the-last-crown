@@ -141,7 +141,7 @@ async function acknowledgeNewDayReport(page, testInfo, browserName, label) {
   await page.keyboard.press('Enter');
 }
 
-test('browser-confirmed saves survive immediate reload and keep the handoff private', async ({ page, request }, testInfo) => {
+test('@fast @save @turn browser-confirmed saves survive immediate reload and keep the handoff private', async ({ page, request }, testInfo) => {
   await prepareTarget(request);
   const frame = await openGame(page);
   const newCampaign = { x: 325, y: 139, width: 196, height: 22 };
@@ -204,7 +204,7 @@ test.describe('tutorial opening in landscape', () => {
     await testInfo.attach('landscape-safe-area-render', { path: screenshot, contentType: 'image/png' });
   });
 
-  test('touch controls resolve the first battle and reach the next tutorial step', async ({ page, request, browserName }, testInfo) => {
+  test('@fast @combat @mobile touch controls resolve the first battle and reach the next tutorial step', async ({ page, request, browserName }, testInfo) => {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
@@ -366,7 +366,7 @@ async function verifyConfiguredHandoff(page, frame) {
 
 test.describe('capital selection in phone landscape', () => {
 test.use({ hasTouch: true });
-test('End Turn warning can be canceled or confirmed', async ({ page, request }, testInfo) => {
+test('@fast @turn End Turn warning can be canceled or confirmed', async ({ page, request }, testInfo) => {
   await prepareTarget(request);
   await openGame(page);
   await expect.poll(() => screenText(page, { x: 325, y: 139, width: 196, height: 22 })).toBeGreaterThan(160);
@@ -390,7 +390,7 @@ test('End Turn warning can be canceled or confirmed', async ({ page, request }, 
   await endTurn(page, true);
   await readHandoffHeading(page);
 });
-test('settlement Tavern hire returns to the selected capital', async ({ page, request, browserName }, testInfo) => {
+test('@extended @reports @settlement settlement Tavern hire returns to the selected capital', async ({ page, request, browserName }, testInfo) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
@@ -487,7 +487,7 @@ test.describe('action queue in phone landscape', () => {
 
 test.describe('recruitment in phone landscape', () => {
   test.use({ hasTouch: true });
-test('opens recruitment through contextual capital management', async ({ page, request, browserName }, testInfo) => {
+test('@fast @settlement @mobile opens recruitment through contextual capital management', async ({ page, request, browserName }, testInfo) => {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
@@ -524,7 +524,7 @@ test('opens recruitment through contextual capital management', async ({ page, r
 
 test.describe('army management in phone landscape', () => {
   test.use({ hasTouch: true });
-  test('army management transfers troop quantity between army and garrison', async ({ page, request, browserName }, testInfo) => {
+test('@fast @army @settlement transfers troop quantity between army and garrison', async ({ page, request, browserName }, testInfo) => {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
