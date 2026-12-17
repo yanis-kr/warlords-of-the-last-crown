@@ -6510,8 +6510,8 @@ func _test_castle_art_knowledge() -> void:
             square_cells = square_cells and part.facing == facing \
                 and part.rotated == (facing.x != 0) \
                 and is_equal_approx(part.source.size.x, part.source.size.y)
-        var base_size: Vector2i = board._castle_sprite_for_facing(Vector2i.DOWN).get_size()
-        var expected_sprite_size := Vector2i(base_size.y, base_size.x) if facing.x != 0 else base_size
+        var base_size: Vector2 = board._castle_sprite_for_facing(Vector2i.DOWN).get_size()
+        var expected_sprite_size := Vector2(base_size.y, base_size.x) if facing.x != 0 else base_size
         var sprite_matches := board._castle_sprite_for_facing(facing).get_size() == expected_sprite_size
         check(game.settlement_gate_facing(gate) == facing and square_cells and sprite_matches,
             "castle art rotates to %s gate facing and keeps atlas cells square" % facing)
