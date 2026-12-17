@@ -66,7 +66,7 @@ async function backOutline(page, dataUrl) {
   }, dataUrl);
 }
 
-test('starts an exact build without browser errors or layout overflow', async ({ page, request, baseURL }, testInfo) => {
+test('@fast @startup @mobile starts an exact build without browser errors or layout overflow', async ({ page, request, baseURL }, testInfo) => {
   const viewport = page.viewportSize();
   testInfo.annotations.push({ type: 'evidence', description: `Browser profile ${testInfo.project.name}; viewport ${viewport.width}x${viewport.height}; game UI state: menu and Legend only.` });
   const errors = [];
@@ -155,7 +155,7 @@ test('starts an exact build without browser errors or layout overflow', async ({
   }
 });
 
-test('Legend respects simulated phone safe insets', async ({ page, request, baseURL }, testInfo) => {
+test('@fast @mobile Legend respects simulated phone safe insets', async ({ page, request, baseURL }, testInfo) => {
   test.skip(!testInfo.project.name.startsWith('iphone-'), 'Phone safe-area layout check');
   const errors = [], failures = [];
   page.on('pageerror', error => errors.push(error.message));

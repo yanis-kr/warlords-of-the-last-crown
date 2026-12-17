@@ -124,7 +124,7 @@ function tilePoint(tile, focus = { x: 7, y: 8 }) {
   };
 }
 
-test('route preview refresh and clear are visible on the map', async ({ page, request }, testInfo) => {
+test('@extended @movement route preview refresh and clear are visible on the map', async ({ page, request }, testInfo) => {
   const { region, canvas, errors, failedRequests } = await startFixture(page, request, testInfo, routeFixturePath);
   await selectFixtureHero(region);
   const before = await canvas.screenshot({ scale: 'css' });
@@ -186,7 +186,7 @@ test('route preview refresh and clear are visible on the map', async ({ page, re
   expect(failedRequests).toEqual([]);
 });
 
-test('paired hidden-force saves disclose the same visible target information', async ({ page, request, browserName }, testInfo) => {
+test('@extended @combat paired hidden-force saves disclose the same visible target information', async ({ page, request, browserName }, testInfo) => {
   test.skip(browserName !== 'chromium', 'Paired context pixel and status comparison is run once in Chromium.');
   const baseline = await startFixture(page, request, testInfo, routeFixturePath);
   await selectFixtureHero(baseline.region);
@@ -237,7 +237,7 @@ test('paired hidden-force saves disclose the same visible target information', a
   }
 });
 
-test('unchanged saved order resumes at handoff and continues directly without reconfirmation', async ({ page, request }, testInfo) => {
+test('@extended @save @turn unchanged saved order resumes at handoff and continues directly without reconfirmation', async ({ page, request }, testInfo) => {
   const { region, canvas, errors, failedRequests } = await startFixture(page, request, testInfo,
     unchangedPersistentFixturePath, { awaitingHandoff: true });
   await selectFixtureHero(region);
@@ -259,7 +259,7 @@ test('unchanged saved order resumes at handoff and continues directly without re
   expect(failedRequests).toEqual([]);
 });
 
-test('known castle wall offers a route; unknown gate stays private', async ({ page, request }, testInfo) => {
+test('@extended @settlement @movement known castle wall offers a route; unknown gate stays private', async ({ page, request }, testInfo) => {
   // This case boots two independent fixture campaigns and uses the deployed
   // site; allow for the extra web export startup while keeping a hard bound.
   test.setTimeout(240000);
@@ -314,7 +314,7 @@ test('known castle wall offers a route; unknown gate stays private', async ({ pa
   }
 });
 
-test('visible action queue advances between hero and settlement and returns to the map', async ({ page, request }, testInfo) => {
+test('@extended @settlement @mobile visible action queue advances between hero and settlement and returns to the map', async ({ page, request }, testInfo) => {
   const { region, canvas, errors, failedRequests } = await startFixture(page, request, testInfo, queueFixturePath);
   await selectFixtureHero(region);
   await openActionsDrawer(page, canvas, testInfo, 'queue-navigation');
@@ -363,7 +363,7 @@ test('visible action queue advances between hero and settlement and returns to t
   expect(failedRequests).toEqual([]);
 });
 
-test('saved attack order can be canceled or resumed into fresh visible consent', async ({ page, request }, testInfo) => {
+test('@extended @combat saved attack order can be canceled or resumed into fresh visible consent', async ({ page, request }, testInfo) => {
   const { region, canvas, errors, failedRequests } = await startFixture(page, request, testInfo, persistentFixturePath);
   await selectFixtureHero(region);
   await expect(region.getByRole('button', { name: 'Continue attack', exact: true })).toHaveCount(0);
@@ -386,7 +386,7 @@ test('saved attack order can be canceled or resumed into fresh visible consent',
   expect(failedRequests).toEqual([]);
 });
 
-test('saved attack order continuation asks for current target-specific consent', async ({ page, request }, testInfo) => {
+test('@extended @combat saved attack order continuation asks for current target-specific consent', async ({ page, request }, testInfo) => {
   const { region, canvas, errors, failedRequests } = await startFixture(page, request, testInfo, persistentFixturePath);
   await selectFixtureHero(region);
   await expect(region.getByRole('button', { name: 'Continue attack', exact: true })).toHaveCount(0);
@@ -418,7 +418,7 @@ test('saved attack order continuation asks for current target-specific consent',
   expect(failedRequests).toEqual([]);
 });
 
-test('map pan and zoom respond to pointer input without moving the carousel', async ({ page, request, browserName }, testInfo) => {
+test('@fast @mobile map pan and zoom respond to pointer input without moving the carousel', async ({ page, request, browserName }, testInfo) => {
   test.skip(browserName !== 'chromium', 'CDP touch emulation is Chromium-specific.');
   const { region, canvas, errors, failedRequests } = await startFixture(page, request, testInfo, routeFixturePath);
   const hero = await selectFixtureHero(region);
@@ -462,7 +462,7 @@ test('map pan and zoom respond to pointer input without moving the carousel', as
   expect(failedRequests).toEqual([]);
 });
 
-test('phone portrait map responds to real touch pan and two-finger pinch', async ({ page, request, browserName }, testInfo) => {
+test('@extended @mobile phone portrait map responds to real touch pan and two-finger pinch', async ({ page, request, browserName }, testInfo) => {
   test.skip(browserName !== 'chromium', 'Touch pinch evidence uses Chromium CDP input emulation.');
   const expectedSha = process.env.WARLORDS_EXPECTED_SHA;
   if (process.env.WARLORDS_WEB_URL) {

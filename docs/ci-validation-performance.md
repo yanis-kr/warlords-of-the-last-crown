@@ -1,28 +1,52 @@
-# CI validation performance
+# CI validation tiers and performance
 
-## Baseline
+## Current baseline evidence
 
-Run [50117199172](https://github.com/yanis-kr/warlords-of-the-last-crown/actions/runs/50117199172) took 20:01 end to end. At that revision, browser work was reported at roughly 17.5 minutes across the campaign, profile and map suites (about 88%); the Playwright commands used one worker.
+- Original successful run [50117199172](https://github.com/yanis-kr/warlords-of-the-last-crown/actions/runs/50117199172) took about 20 minutes end to end; the reported browser work was about 17.5 minutes (roughly 88%) with Playwright running serially.
+- Successful run [50127360965](https://github.com/yanis-kr/warlords-of-the-last-crown/actions/runs/50127360965) on the earlier main revision took 10:26 validation, including 8:53 for its combined browser suites; engine import/tests took 42 seconds, Godot/template installation 26 seconds, export 3 seconds and fixtures 1 second. This revision predated merged PR #379.
+- Same-main serial comparison [50136467838](https://github.com/yanis-kr/warlords-of-the-last-crown/actions/runs/50136467838) completed successfully at the current base. It took 20:01 end to end and 20.0 runner minutes: 50 standard browser cases (47 passed, 3 skipped) in 11.1m, 10 startup-profile cases (7 passed, 3 skipped) in 1.8m, and 10 map-profile cases (5 passed, 5 skipped) in 4.3m. The browser job took 18:20. Godot install plus import/engine/export/fixtures took about 1:32. This includes merged #379 and is the valid before measurement.
+- The first parallel workflow trial ran [50133118395](https://github.com/yanis-kr/warlords-of-the-last-crown/actions/runs/50133118395) in 9:37 total / 15.87 summed runner minutes, but was invalid as an acceptance benchmark: a Chromium profile project name was wrong, so Chromium profile and map acceptance did not run. WebKit completed. No coverage-equivalent speedup is claimed from that run.
 
-The newer successful main run [50127360965](https://github.com/yanis-kr/warlords-of-the-last-crown/actions/runs/50127360965) took 10:26 for validation. Its combined browser setup and suites step took 8:53. Dependency readiness took 5 seconds, Godot and templates 26 seconds, import and engine tests 42 seconds, export 3 seconds, and fixtures 1 second. Main uploaded Pages and deployed in another 18 seconds. The actual workflow state is the baseline for comparison because it includes the latest merged checks.
+## Test inventory and selection
 
-## Why the workflow was serial
+The browser corpus is purpose-tagged by behavior, not classified by filename. Current Full coverage executes 25 standard cases in each of Chromium and WebKit (50 total); five startup/safe-area profiles and five responsive map profiles, each with two cases (10 cases per profile file). The completed baseline had 59 passes and 11 intentional skips across its 70 enumerated browser cases. Standard tests run with one worker against a per-job local server. Keep that limit: `tests/web/server.cjs` exposes mutable deployment/reset state for service-worker migration tests, so same-process parallel workers can affect each other's responses. The Chromium and WebKit jobs are isolated and run concurrently.
 
-The standard Playwright command explicitly selected one worker; both profile configurations also set `workers: 1`. The local server in `tests/web/server.cjs` has process-wide mutable `legacy` state controlled by `/deploy` and `/reset`, which the service-worker migration tests use. Running those tests concurrently against one server can change which HTML or worker script another context receives. Browser-context storage is isolated, but server fixture state is not.
+The Godot runner is a monolithic engine acceptance suite and is not safely split by filename. It remains mandatory for every game-code tier and full on nightly/manual/major-risk changes. A new test file or any change under `tests/**` forces Full, ensuring tests cannot be added outside validation. No suite is removed from Full.
 
-The workflow therefore keeps one worker within each browser suite. It runs Chromium and WebKit in separate jobs, each with its own server process and workspace, then splits the mobile/profile projects by browser. This permits cross-browser parallelism without changing test assertions or sharing mutable fixture state.
+## Tier policy
 
-## Validation design
+| Tier | Trigger | Validation |
+| --- | --- | --- |
+| Fast | Every non-documentation PR update | Static/classifier checks, dependency readiness, Godot import/engine/save compatibility, one web export and deterministic fixtures, tagged startup/save/turn/combat/recruitment/transfer/navigation smoke in Chromium and WebKit, plus phone/tablet/desktop startup profiles. |
+| Extended | A single, explicitly mapped presentation component | Fast plus matching tagged feature regressions and responsive profile/map acceptance in the affected browser family. |
+| Full | Main, nightly, manual dispatch, tests/engine/contracts/save/assets/shared UI/CI/infrastructure, unknown files or multiple feature groups | Every existing automated engine and browser test, all configured Chromium and WebKit profiles, no grep or project filtering beyond the browser-specific matrix. |
+| Docs | Only `docs/**` and the explicit top-level project documentation allowlist | Classifier tests and the aggregate; runtime jobs must be skipped. Mixed, empty, renamed/unknown or unrecognized path lists fail closed to Full. |
 
-- `build-and-engine` runs the dependency readiness check, imports/tests the project, exports the game once, creates deterministic saves, and uploads that exact SHA export and fixtures for browser jobs. The main-branch Pages artifact comes from the same export.
-- `browser-tests` uses a Chromium/WebKit matrix. Each leg runs every existing standard test for its browser and the existing matching profile and map-profile projects. The artifact SHA is checked before tests start.
-- `validate` remains the sole aggregate required status. It succeeds only when change classification, engine/export/fixture work and both browser matrix legs succeed. The only exception is an explicitly classified documentation-only pull request, where runtime jobs are expected to be skipped.
-- Documentation-only classification is a fail-closed allowlist of `docs/**` and top-level project documentation files. Empty or unrecognized changes require full validation. Pushes, manual runs and any runtime/tooling/workflow changes run the full gate.
-- Same-PR runs supersede older runs using the PR number. Main and manual production runs are not canceled in progress; their existing branch concurrency group allows an active production deployment to finish.
-- Godot, npm and browser download caches are keyed by tool/browser versions or lockfile state. A cache miss changes setup time only, never whether a test runs.
+Feature mapping is deliberately small and explicit. Shared orchestration/layout, engine, scenes, assets, test, workflow, dependency, save, project configuration, unknown and cross-feature changes require Full. A mapping uncertainty must choose Full. Tests are selected by `@fast`, `@extended`, and feature tags such as `@combat`, `@settlement`, `@army`, `@movement`, `@reports`, and `@mobile`; selection is independent of spec filenames.
 
-## Benchmark record
+## Isolation, artifacts and merge safety
 
-Complete after the pull request has run on GitHub Actions. Record wall-clock validation time, summed runner minutes across jobs, cache-hit/miss state, all job conclusions, and compared test/project counts for the base and proposed workflow. Include a docs-only PR demonstration and verify that a main deployment still depends on the aggregate gate before merge.
+- One Godot web export and deterministic campaign fixtures are produced per commit and uploaded. Each isolated browser job verifies the artifact's recorded SHA before testing. Main Pages deployment consumes the same validated export.
+- The Chromium and WebKit jobs install/cache their own browser binaries and share only the immutable, commit-scoped build artifact. No browser sharding is performed against a shared mutable server.
+- Godot and Playwright caches affect setup only. Keys include the pinned Godot version, runner OS, browser and npm lockfile; cache misses never skip validation.
+- Same-PR updates cancel only older runs for that PR. Main/manual production runs are not canceled in progress.
+- `validate` is the single required aggregate. It checks exact results: Docs requires both game jobs to be `skipped`; Fast/Extended/Full require the engine job and both-browser matrix to be `success`; missing/unknown tiers or cancelled/failed jobs fail the gate.
+- Scheduled Full keeps engine logs and Playwright diagnostics. On failure it creates or comments on a single open nightly regression issue. Confirmed critical regressions must be release-blocking. This repository currently has no separate version-promotion workflow to enforce an issue-label gate; the main deployment remains gated by its Full validation. Do not change release policy without the design lead's approval.
 
-The target is 5–8 minutes for a normal PR. If runner-minute use rises, report the increase alongside the wall-time reduction and keep all existing coverage and required checks intact.
+## Acceptance benchmark still required
+
+Before merging the tiered implementation, record on GitHub Actions, from equivalent cache states where practical:
+
+1. Median of at least three successful Fast PR runs and the latest-main serial comparison above.
+2. An Extended feature run and Full/manual or nightly run, with end-to-end wall time and summed runner minutes.
+3. Exact test counts per browser/profile/engine tier and confirmation that Full enumerates every existing automated test.
+4. A docs-only PR check and a main Pages deployment gated on aggregate success.
+5. Retry/flaky outcomes and cache hit/miss state. The current evidence is insufficient to report reliability or weekly time saved; measure these after repeated production runs, and report PR-update volume over the same period rather than extrapolating one run.
+
+Targets: Fast 2–4 minutes; Extended 5–8 minutes. Full prioritizes coverage and reliability. Parallel jobs may increase summed runner minutes while reducing elapsed time; report both.
+
+## Local Fast smoke evidence
+
+Using the locally exported Godot 4.7.2 build and generated deterministic campaign fixtures, the seven `@fast` standard cases passed in Chromium in 1.7 minutes on a clean rerun (the first combined local run had one transient recruitment-startup failure; running that case alone passed). WebKit passed six and explicitly skipped one case in 1.6 minutes. The runs were serial locally, so these are execution costs, not workflow wall time. This confirms the selectors exercise both engines but is not yet a GitHub Actions tier benchmark. No assertions were weakened and no retry was added.
+
+Three successful Fast runs, Extended/Full measurements, flake rate, cache state, docs-only behavior, Pages deployment, and weekly PR-update savings remain unmeasured until the proposed workflow runs repeatedly on GitHub Actions.

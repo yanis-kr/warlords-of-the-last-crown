@@ -8,20 +8,44 @@ const documentationFiles = new Set([
   'SECURITY.md',
 ]);
 
-function requiresFullValidation(paths) {
-  if (!Array.isArray(paths) || paths.length === 0) return true;
-  return paths.some(file => typeof file !== 'string'
-    || !(file.startsWith('docs/') || documentationFiles.has(file)));
+const featureFiles = [
+  [/^scripts\/ui\/(?:settlement_(?:management|summary)|recruit(?:_all_preview|ment_panel)|construction_panel|tavern_panel)\./, 'settlement'],
+  [/^scripts\/ui\/(?:battle_report|attack_confirmation)\./, 'combat'],
+  [/^scripts\/ui\/(?:new_day_report|artifact_panel)\./, 'reports'],
+  [/^scripts\/ui\/movement_ring(?:_overlay)?\./, 'movement'],
+];
+
+function classify(paths) {
+  if (!Array.isArray(paths) || paths.length === 0) return { tier: 'full', groups: ['all'] };
+  if (paths.every(file => typeof file === 'string'
+    && (file.startsWith('docs/') || documentationFiles.has(file)))) {
+    return { tier: 'docs', groups: [] };
+  }
+
+  const groups = new Set();
+  for (const file of paths) {
+    if (typeof file !== 'string' || file.startsWith('tests/') || file.startsWith('.github/')
+      || file.startsWith('scripts/core/') || file.startsWith('assets/') || file.startsWith('scenes/')) {
+      return { tier: 'full', groups: ['all'] };
+    }
+    if (file === 'scripts/ui/main.gd' || file === 'scripts/ui/responsive_shell.gd'
+      || file === 'scripts/ui/settlement_troop_slots.gd') return { tier: 'full', groups: ['all'] };
+    const match = featureFiles.find(([pattern]) => pattern.test(file));
+    if (match) groups.add(match[1]);
+    else return { tier: 'full', groups: ['all'] };
+  }
+  if (groups.size > 1) return { tier: 'full', groups: ['all'] };
+  return groups.size ? { tier: 'extended', groups: [...groups] } : { tier: 'full', groups: ['all'] };
 }
 
 if (require.main === module) {
   const input = fs.readFileSync(0, 'utf8');
   const paths = input.split(/\r?\n/).filter(Boolean);
-  const fullValidation = requiresFullValidation(paths);
+  const result = classify(paths);
   if (process.env.GITHUB_OUTPUT) {
-    fs.appendFileSync(process.env.GITHUB_OUTPUT, `full_validation=${fullValidation}\n`);
+    fs.appendFileSync(process.env.GITHUB_OUTPUT, `tier=${result.tier}\ngroups=${result.groups.join(',')}\n`);
   }
-  process.stdout.write(`${fullValidation ? 'Full validation required' : 'Documentation-only change'}\n`);
+  process.stdout.write(`${result.tier}: ${result.groups.join(',') || 'no game changes'}\n`);
 }
 
-module.exports = { requiresFullValidation };
+module.exports = { classify };

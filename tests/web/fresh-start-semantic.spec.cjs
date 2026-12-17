@@ -56,7 +56,7 @@ async function lightPixels(page, buffer, clip) {
   }, [`data:image/png;base64,${buffer.toString('base64')}`, clip]);
 }
 
-test('fresh campaign publishes accessible map controls after Skip Introduction', async ({ page, request }, testInfo) => {
+test('@fast @startup fresh campaign publishes accessible map controls after Skip Introduction', async ({ page, request }, testInfo) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });

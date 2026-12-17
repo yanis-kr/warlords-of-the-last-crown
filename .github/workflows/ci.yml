@@ -4,6 +4,15 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      tier:
+        description: Tier to benchmark (main always runs Full)
+        type: choice
+        options: [fast, extended, full]
+        default: full
+        required: true
+  schedule:
+    - cron: '23 8 * * *'
 permissions:
   contents: read
 concurrency:
@@ -13,36 +22,46 @@ jobs:
   changes:
     runs-on: ubuntu-24.04
     outputs:
-      full_validation: ${{ steps.scope.outputs.full_validation }}
+      tier: ${{ steps.scope.outputs.tier }}
+      groups: ${{ steps.scope.outputs.groups }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Test documentation-only classifier
+      - name: Test tier classifier
         run: node --test tests/ci-scope.test.cjs
       - name: Classify changed paths
         id: scope
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_EVENT_NAME" != "pull_request" ]]; then
-            echo "full_validation=true" >> "$GITHUB_OUTPUT"
-            exit 0
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            git fetch --no-tags --depth=1 origin "$GITHUB_BASE_REF"
+            git diff --no-renames --name-only "origin/$GITHUB_BASE_REF...HEAD" | node tools/classify-ci-scope.cjs
+          elif [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "tier=${{ inputs.tier }}" >> "$GITHUB_OUTPUT"
+            echo "groups=all" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_EVENT_NAME" == "schedule" || "$GITHUB_EVENT_NAME" == "workflow_dispatch" || "$GITHUB_REF" == "refs/heads/main" ]]; then
+            echo "tier=full" >> "$GITHUB_OUTPUT"
+            echo "groups=all" >> "$GITHUB_OUTPUT"
+          else
+            echo "tier=full" >> "$GITHUB_OUTPUT"
+            echo "groups=all" >> "$GITHUB_OUTPUT"
           fi
-
-          git fetch --no-tags --depth=1 origin "$GITHUB_BASE_REF"
-          git diff --no-renames --name-only "origin/$GITHUB_BASE_REF...HEAD" \
-            | node tools/classify-ci-scope.cjs
 
   build-and-engine:
     needs: changes
-    if: needs.changes.outputs.full_validation == 'true'
+    if: needs.changes.outputs.tier != 'docs'
     runs-on: ubuntu-24.04
-    # Keep browser suites sequential; the expanded map, startup and semantic
-    # acceptance suites together exceed the previous validation job limit.
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install Node dependencies
+        run: npm ci
       - name: Test dependency readiness automation
         run: npm run test:dependency-readiness
       - uses: actions/cache@v4
@@ -58,10 +77,7 @@ jobs:
           set -euo pipefail
           GODOT_HOME="$RUNNER_TEMP/wotlc-godot"
           mkdir -p "$GODOT_HOME/downloads" "$GODOT_HOME/templates"
-          gh release download 4.7.2-stable --repo godotengine/godot \
-            --pattern 'Godot_v4.7.2-stable_linux.x86_64.zip' \
-            --pattern 'Godot_v4.7.2-stable_export_templates.tpz' \
-            --dir "$GODOT_HOME/downloads"
+          gh release download 4.7.2-stable --repo godotengine/godot --pattern 'Godot_v4.7.2-stable_linux.x86_64.zip' --pattern 'Godot_v4.7.2-stable_export_templates.tpz' --dir "$GODOT_HOME/downloads"
           unzip -q "$GODOT_HOME/downloads/Godot_v4.7.2-stable_linux.x86_64.zip" -d "$GODOT_HOME"
           unzip -q "$GODOT_HOME/downloads/Godot_v4.7.2-stable_export_templates.tpz" -d "$GODOT_HOME/templates"
       - name: Configure Godot paths
@@ -84,10 +100,9 @@ jobs:
           mkdir -p build/web
           git rev-parse HEAD > build/build_commit.txt
           node tools/run-godot-checked.cjs Godot_v4.7.2-stable_linux.x86_64 --headless --export-release Web build/web/index.html 2>&1 | tee export.log
-          test -s build/web/index.html
-          test -s build/web/index.wasm
+          test -s build/web/index.html && test -s build/web/index.wasm
           node tools/package-web.cjs build/web "$(git rev-parse HEAD)"
-      - name: Generate deterministic browser campaign fixture
+      - name: Generate deterministic browser campaign fixtures
         run: |
           mkdir -p build/test-fixtures
           node tools/run-godot-checked.cjs Godot_v4.7.2-stable_linux.x86_64 --headless --script res://tests/fixtures/generate_browser_campaign_save.gd -- "$GITHUB_WORKSPACE/build/test-fixtures/route-consent.save"
@@ -103,7 +118,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
       - name: Upload Pages artifact
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         uses: actions/upload-pages-artifact@v3
         with:
           path: build/web
@@ -117,19 +132,17 @@ jobs:
 
   browser-tests:
     needs: [changes, build-and-engine]
-    if: needs.changes.outputs.full_validation == 'true'
+    if: needs.changes.outputs.tier != 'docs'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         include:
           - browser: chromium
-            profile_projects: '--project=phone-compact-chromium --project=desktop-chromium'
-            map_projects: '--project=phone-compact-chromium --project=desktop-chromium'
+            fast_profiles: '--project=android-chromium --project=desktop-chromium'
           - browser: webkit
-            profile_projects: '--project=iphone-portrait-webkit --project=iphone-landscape-webkit --project=ipad-webkit'
-            map_projects: '--project=phone-portrait-webkit --project=phone-landscape-webkit --project=tablet-webkit'
+            fast_profiles: '--project=iphone-portrait-webkit --project=iphone-landscape-webkit --project=ipad-webkit'
     name: Browser validation (${{ matrix.browser }})
     steps:
       - uses: actions/checkout@v4
@@ -137,36 +150,54 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Restore Playwright browser cache
-        uses: actions/cache@v4
+      - uses: actions/cache@v4
+        id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('package-lock.json') }}
-      - name: Install Node dependencies
-        run: npm ci
+      - run: npm ci
       - name: Install browser and operating system dependencies
         run: npx playwright install --with-deps ${{ matrix.browser }}
-      - name: Download exact Godot web export and fixtures
-        uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
           name: validated-web-build
           path: build
       - name: Verify artifact belongs to this commit
         run: test "$(cat build/build_commit.txt)" = "$(git rev-parse HEAD)"
-      - name: Run standard browser acceptance
-        run: npm test -- --project=${{ matrix.browser }}
-      - name: Run mobile and desktop startup profiles
-        run: npm run test:profiles -- ${{ matrix.profile_projects }}
-      - name: Run responsive map profile acceptance
-        run: npm run test:map-profiles -- ${{ matrix.map_projects }}
-      - name: Upload browser evidence
+      - name: Run fast browser acceptance
+        if: needs.changes.outputs.tier == 'fast' || needs.changes.outputs.tier == 'extended'
+        run: npm test -- --project=${{ matrix.browser }} --grep @fast
+      - name: Run fast device smoke
+        if: needs.changes.outputs.tier == 'fast' || needs.changes.outputs.tier == 'extended'
+        run: npm run test:profiles -- ${{ matrix.fast_profiles }} --grep @fast
+      - name: Run affected extended browser acceptance
+        if: needs.changes.outputs.tier == 'extended'
+        env:
+          CI_GROUPS: ${{ needs.changes.outputs.groups }}
+        run: |
+          set -euo pipefail
+          GREP_PATTERN="$(node tools/ci-grep-groups.cjs "$CI_GROUPS")"
+          npm test -- --project=${{ matrix.browser }} --grep "$GREP_PATTERN"
+          npm run test:map-profiles -- --project=${{ matrix.browser == 'chromium' && 'phone-compact-chromium' || 'phone-portrait-webkit' }}
+      - name: Run complete browser regression
+        if: needs.changes.outputs.tier == 'full'
+        run: |
+          npm test -- --project=${{ matrix.browser }}
+          if [[ "${{ matrix.browser }}" == chromium ]]; then
+            npm run test:profiles -- --project=android-chromium --project=desktop-chromium
+            npm run test:map-profiles -- --project=phone-compact-chromium --project=desktop-chromium
+          else
+            npm run test:profiles -- --project=iphone-portrait-webkit --project=iphone-landscape-webkit --project=ipad-webkit
+            npm run test:map-profiles -- --project=phone-portrait-webkit --project=phone-landscape-webkit --project=tablet-webkit
+          fi
+      - name: Upload browser diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: browser-profile-evidence-${{ matrix.browser }}
+          name: browser-evidence-${{ matrix.browser }}
           path: test-results
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 14
 
   validate:
     if: always()
@@ -176,25 +207,54 @@ jobs:
       - name: Enforce the aggregate validation gate
         env:
           CHANGES_RESULT: ${{ needs.changes.result }}
-          FULL_VALIDATION: ${{ needs.changes.outputs.full_validation }}
+          TIER: ${{ needs.changes.outputs.tier }}
           ENGINE_RESULT: ${{ needs.build-and-engine.result }}
           BROWSER_RESULT: ${{ needs.browser-tests.result }}
         run: |
           set -euo pipefail
           test "$CHANGES_RESULT" = success
-          if [[ "$FULL_VALIDATION" == true ]]; then
-            test "$ENGINE_RESULT" = success
-            test "$BROWSER_RESULT" = success
+          case "$TIER" in
+            docs) test "$ENGINE_RESULT" = skipped; test "$BROWSER_RESULT" = skipped ;;
+            fast|extended|full) test "$ENGINE_RESULT" = success; test "$BROWSER_RESULT" = success ;;
+            *) echo "Unknown or missing validation tier: $TIER" >&2; exit 1 ;;
+          esac
+
+  nightly-regression:
+    if: always() && github.event_name == 'schedule' && needs.validate.result != 'success'
+    needs: [changes, build-and-engine, browser-tests, validate]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Create or update deduplicated regression issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TITLE='Nightly regression failure on main'
+          LAST_SUCCESS=$(gh run list --workflow ci.yml --branch main --status success --limit 20 --json headSha --jq '.[0].headSha // empty')
+          if [[ -n "$LAST_SUCCESS" ]]; then
+            CANDIDATE_COMMITS=$(git log --oneline -n 15 "$LAST_SUCCESS..$GITHUB_SHA")
+            if [[ -z "$CANDIDATE_COMMITS" ]]; then CANDIDATE_COMMITS='No commits differ from the last successful main validation.'; fi
           else
-            # Only the explicit docs-only PR classification may skip game jobs.
-            test "$FULL_VALIDATION" = false
-            test "$ENGINE_RESULT" = skipped
-            test "$BROWSER_RESULT" = skipped
+            CANDIDATE_COMMITS='No earlier successful main validation was found for comparison.'
+          fi
+          printf 'Nightly full validation failed for commit %s. Run: %s/%s/actions/runs/%s\n\nCandidate commits since last successful main validation (%s):\n%s\n\nInspect uploaded browser and engine artifacts before classifying the regression. Confirmed critical regressions must be labeled release-blocking and prevent release promotion.\n' "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "${LAST_SUCCESS:-unknown}" "$CANDIDATE_COMMITS" > "$RUNNER_TEMP/nightly-regression.md"
+          EXISTING=$(gh issue list --state open --search "in:title $TITLE" --json number --jq '.[0].number // empty')
+          if [[ -n "$EXISTING" ]]; then
+            gh issue comment "$EXISTING" --body-file "$RUNNER_TEMP/nightly-regression.md"
+          else
+            gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/nightly-regression.md" --label bug
           fi
 
   deploy:
     needs: validate
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.changes.outputs.tier == 'full' && needs.validate.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

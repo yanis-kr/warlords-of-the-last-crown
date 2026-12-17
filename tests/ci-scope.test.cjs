@@ -1,23 +1,60 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { requiresFullValidation } = require('../tools/classify-ci-scope.cjs');
+const { classify } = require('../tools/classify-ci-scope.cjs');
+const { spawnSync } = require('node:child_process');
+const path = require('node:path');
+const fs = require('node:fs');
 
 test('fails closed when the change list is missing or empty', () => {
-  assert.equal(requiresFullValidation([]), true);
-  assert.equal(requiresFullValidation(null), true);
+  assert.deepEqual(classify([]), { tier: 'full', groups: ['all'] });
+  assert.deepEqual(classify(null), { tier: 'full', groups: ['all'] });
 });
 
 test('allows only documentation paths to skip game validation', () => {
-  assert.equal(requiresFullValidation(['docs/TAD.md', 'README.md']), false);
-  assert.equal(requiresFullValidation(['CONTRIBUTING.md']), false);
+  assert.deepEqual(classify(['docs/TAD.md', 'README.md']), { tier: 'docs', groups: [] });
+  assert.deepEqual(classify(['CONTRIBUTING.md']), { tier: 'docs', groups: [] });
 });
 
 test('runtime, workflow and unknown paths require full validation', () => {
-  for (const file of ['scripts/core/game_state.gd', '.github/workflows/ci.yml', 'docs-helper.js']) {
-    assert.equal(requiresFullValidation([file]), true, file);
+  for (const file of ['scripts/core/game_state.gd', '.github/workflows/ci.yml', 'docs-helper.js', 'tests/new.spec.cjs']) {
+    assert.equal(classify([file]).tier, 'full', file);
   }
 });
 
 test('mixed documentation and runtime changes require full validation', () => {
-  assert.equal(requiresFullValidation(['docs/TAD.md', 'tests/test_runner.gd']), true);
+  assert.equal(classify(['docs/TAD.md', 'tests/test_runner.gd']).tier, 'full');
+});
+
+test('known presentation changes add only the matching extended regression group', () => {
+  assert.deepEqual(classify(['scripts/ui/settlement_management.gd']), { tier: 'extended', groups: ['settlement'] });
+  assert.deepEqual(classify(['scripts/ui/army_split_panel.gd']).tier, 'full');
+  assert.deepEqual(classify(['scripts/ui/battle_report.gd']), { tier: 'extended', groups: ['combat'] });
+  assert.deepEqual(classify(['scripts/ui/movement_ring.gd']), { tier: 'extended', groups: ['movement'] });
+});
+
+test('ambiguous multi-feature and unclassified files fail closed to full', () => {
+  assert.equal(classify(['scripts/ui/settlement_management.gd', 'scripts/ui/battle_report.gd']).tier, 'full');
+  assert.equal(classify(['scripts/ui/unknown_new_component.gd']).tier, 'full');
+  assert.equal(classify(['scripts/ui/main.gd']).tier, 'full');
+  assert.equal(classify(['project.godot']).tier, 'full');
+});
+
+test('extended group selection is explicit and rejects unknown group names', () => {
+  const helper = path.resolve(__dirname, '../tools/ci-grep-groups.cjs');
+  const selected = spawnSync(process.execPath, [helper, 'settlement,reports'], { encoding: 'utf8' });
+  assert.equal(selected.status, 0);
+  assert.equal(selected.stdout, '(?=.*@extended)(?=.*(?:@settlement|@reports))');
+  const unknown = spawnSync(process.execPath, [helper, 'not-a-group'], { encoding: 'utf8' });
+  assert.notEqual(unknown.status, 0);
+});
+
+test('each Extended classifier group has at least one tagged browser regression', () => {
+  const testRoot = path.resolve(__dirname, 'web');
+  const tests = fs.readdirSync(testRoot).filter(file => file.endsWith('.spec.cjs'))
+    .map(file => fs.readFileSync(path.join(testRoot, file), 'utf8'))
+    .join('\n');
+  for (const group of ['combat', 'mobile', 'movement', 'reports', 'settlement']) {
+    const tag = new RegExp(`test\\([^\\n]*@extended[^\\n]*@${group}\\b`);
+    assert.match(tests, tag, `Extended group @${group} must select an actual test`);
+  }
 });
