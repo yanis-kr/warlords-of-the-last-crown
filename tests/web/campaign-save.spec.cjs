@@ -417,7 +417,8 @@ test('settlement Tavern hire returns to the selected capital', async ({ page, re
   // landscape profile. Scroll the actual game surface before the physical tap.
   await page.mouse.move(500, 265);
   await page.mouse.wheel(0, 300);
-  const hire = { x: 361, y: 256, width: 114, height: 36 };
+  await page.mouse.wheel(0, 300);
+  const hire = { x: 361, y: 265, width: 114, height: 27 };
   await expect.poll(() => screenText(page, hire)).toBeGreaterThan(80);
   await page.touchscreen.tap(418, 274);
   const hireScreenshot = testInfo.outputPath(`tavern-hire-phone-${browserName}.png`);
