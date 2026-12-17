@@ -4,6 +4,7 @@ extends MarginContainer
 ## changes the selected army or permits a remote troop transfer.
 signal finished
 signal presentation_changed
+signal opportunities_changed
 
 const ResponsiveShell = preload("res://scripts/ui/responsive_shell.gd")
 const SettlementTroopSlots = preload("res://scripts/ui/settlement_troop_slots.gd")
@@ -21,7 +22,10 @@ var shell: ResponsiveShell
 var tabs: TabBar
 var navigation: HBoxContainer
 var roster_carousel: ScrollContainer
+var body: VBoxContainer
 var summary: Label
+var opportunity_details: Label
+var dismiss_opportunities: Button
 var slots: SettlementTroopSlots
 var quantity: SpinBox
 var message: Label
@@ -62,12 +66,25 @@ func _ready() -> void:
     tabs.tab_changed.connect(_tab_changed)
     shell.add_header(tabs)
     shell.track_touch(tabs)
-    var body := VBoxContainer.new()
+    body = VBoxContainer.new()
     body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     shell.content.add_child(body)
     summary = Label.new()
     summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     body.add_child(summary)
+    opportunity_details = Label.new()
+    opportunity_details.name = "SettlementOpportunityDetails"
+    opportunity_details.accessibility_name = tr("Settlement actions and updates")
+    opportunity_details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    body.add_child(opportunity_details)
+    dismiss_opportunities = Button.new()
+    dismiss_opportunities.name = "DismissSettlementOpportunities"
+    dismiss_opportunities.text = tr("Dismiss available actions")
+    dismiss_opportunities.accessibility_description = tr("Dismisses this settlement's current actionable opportunities without ending the turn.")
+    dismiss_opportunities.custom_minimum_size.y = 44
+    dismiss_opportunities.pressed.connect(_dismiss_opportunities)
+    body.add_child(dismiss_opportunities)
+    shell.track_touch(dismiss_opportunities)
     quantity = SpinBox.new()
     quantity.min_value = 1
     quantity.max_value = 9999
@@ -90,6 +107,7 @@ func _ready() -> void:
     construction_view.done_button.hide()
     construction_view.get_child(0).custom_minimum_size.x = 0
     construction_view.summary.custom_minimum_size.x = 0
+    construction_view.start_button.pressed.connect(_refresh)
     construction_view.hide()
     tavern_view = TavernPanel.new()
     body.add_child(tavern_view)
@@ -148,11 +166,11 @@ func attach_roster_carousel(carousel: ScrollContainer) -> void:
     if not is_instance_valid(carousel) or shell == null:
         return
     roster_carousel = carousel
-    if carousel.get_parent() != shell.content:
+    if carousel.get_parent() != body:
         var previous_parent := carousel.get_parent()
         if previous_parent != null:
             previous_parent.remove_child(carousel)
-        shell.content.add_child(carousel)
+        body.add_child(carousel)
     carousel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
     carousel.offset_left = 0.0
     carousel.offset_top = 0.0
@@ -163,13 +181,13 @@ func attach_roster_carousel(carousel: ScrollContainer) -> void:
     carousel.custom_minimum_size = Vector2(0, 84)
     # Keep the city tabs in their established upper strip for touch controls;
     # place roster navigation at the top of the scrollable management content.
-    shell.content.move_child(carousel, 0)
+    body.move_child(carousel, 0)
 
 func detach_roster_carousel() -> void:
     if not is_instance_valid(roster_carousel):
         return
-    if roster_carousel.get_parent() == shell.content:
-        shell.content.remove_child(roster_carousel)
+    if roster_carousel.get_parent() == body:
+        body.remove_child(roster_carousel)
     roster_carousel = null
 
 func _refresh() -> void:
@@ -186,6 +204,8 @@ func _refresh() -> void:
         construction_view.hide()
         tavern_view.hide()
         confirm.hide()
+        opportunity_details.hide()
+        dismiss_opportunities.hide()
         return
     shell.heading.text = state.settlement_name(city)
     shell.heading.tooltip_text = shell.heading.text
@@ -198,6 +218,7 @@ func _refresh() -> void:
     slots.show_rosters(visitor_troops, garrison, state.army_origins(visitor) if not visitor.is_empty() else {}, state.garrison_origins(city))
     slots.show_reserves(city.get("production", {}), city.civilization, Economy.is_occupied(city))
     _apply_tab()
+    opportunities_changed.emit()
     presentation_changed.emit()
 
 func _update_summary() -> void:
@@ -219,7 +240,57 @@ func _update_summary() -> void:
     var opportunity: Dictionary = state.actions.city_opportunity_state(state, state.player, city)
     if opportunity.get("available", false):
         lines.append(tr("City opportunities · %d available") % opportunity.get("actionable", []).size())
+    _update_opportunity_details(city, opportunity)
     summary.text = "\n".join(lines)
+
+func _update_opportunity_details(city: Dictionary, opportunity: Dictionary) -> void:
+    dismiss_opportunities.visible = opportunity.get("available", false)
+    var actionable: Array = opportunity.get("actionable", [])
+    dismiss_opportunities.disabled = actionable.is_empty()
+    var lines := PackedStringArray()
+    if not actionable.is_empty():
+        lines.append(tr("Available actions · %d") % actionable.size())
+        var kinds := {}
+        for key: String in actionable:
+            if key.begins_with("build:"):
+                kinds["Construction"] = true
+            elif key == "tavern":
+                kinds["Tavern"] = true
+            elif key.begins_with("garrison:"):
+                kinds["Garrison recruitment"] = true
+            elif key.begins_with("visitor:"):
+                kinds["Visiting army recruitment"] = true
+        var kind_names: Array = kinds.keys()
+        kind_names.sort()
+        for kind: String in kind_names:
+            lines.append("• " + tr(kind))
+    if opportunity.get("empty_garrison", false):
+        lines.append(tr("Advisory · Settlement garrison is empty"))
+    var updates: Dictionary = opportunity.get("updates", {})
+    if updates.has("building"):
+        lines.append(tr("Turn update · Completed %s") % str(updates.building))
+    if updates.has("recruit"):
+        lines.append(tr("Turn update · %s recruited") % str(updates.recruit))
+    var restocked: Variant = updates.get("restocked", [])
+    if not restocked.is_empty():
+        var troop_names := PackedStringArray()
+        for troop: String in restocked:
+            troop_names.append(SettlementSummary.troop_name(troop, city.civilization))
+        lines.append(tr("Turn update · Restocked %s") % ", ".join(troop_names))
+    opportunity_details.text = "\n".join(lines)
+    opportunity_details.visible = not lines.is_empty()
+
+func _dismiss_opportunities() -> void:
+    var city: Dictionary = state.settlement_at(gate)
+    if city.is_empty() or city.get("owner", 0) != state.player:
+        _refresh()
+        return
+    var opportunity: Dictionary = state.actions.city_opportunity_state(state, state.player, city)
+    if opportunity.get("actionable", []).is_empty():
+        _refresh()
+        return
+    state.actions.dismiss_city(state, state.player, city)
+    _refresh()
 
 func _apply_tab() -> void:
     var city: Dictionary = state.settlement_at(gate)
