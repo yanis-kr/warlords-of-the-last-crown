@@ -133,6 +133,7 @@ static func run(check: Callable) -> void:
     source_id = game.army_roster(1, 1).front()
     target_id = game.army_id_at(1, target.tile)
     source = game.selected_army(1)
+    source.tile = Vector2i(6, 4)
     source.troops = {"giant_eagles": 1}
     source.troop_origins = {"giant_eagles": {"Human": 1}}
     game._wall_access[Vector2i(5, 4)] = Game.TileAccess.WALL

@@ -62,6 +62,7 @@ var footprint_cells: Dictionary:
     set(cells):
         footprint_cells = cells
         _wall_access.clear()
+        _wall_access[Movement.GATE_FACING] = Footprints.orientations(cells)
         for cell in cells:
             if cells[cell] != cell:
                 _wall_access[cell] = TileAccess.WALL
@@ -227,6 +228,7 @@ func restore_snapshot(data: Dictionary, migrate_army_numbers := true) -> bool:
             or not Footprints.valid_positions(data, cells) or not Footprints.connected(data.terrain, cells):
         return false
     footprint_cells = cells
+    _record_gate_orientation(data.factions, data.hamlets)
     actions.reset()
     last_interceptions = []
     _daily_receipt = {}
@@ -418,10 +420,13 @@ func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
             return false
     var layout: Dictionary = rules.create_map(match_seed)
     var cells := Footprints.build(layout, selected_scenario, rules.MAP_SIZE)
+    if selected_scenario in [SEEDED_SMALL, STANDARD, LARGE]:
+        Footprints.clear_perimeter(layout.terrain, cells)
     if cells.is_empty() or not Guardians.valid(layout, cells, true) \
             or not Footprints.valid_positions(layout, cells) or not Footprints.connected(layout.terrain, cells):
         return false
     footprint_cells = cells
+    _record_gate_orientation(layout.factions, layout.hamlets)
     actions.reset()
     scenario_id = selected_scenario
     _scenario = rules
@@ -688,6 +693,7 @@ func _can_contact_neutral(acting_player: int, tile: Vector2i) -> bool:
 # Visible targets can be inspected before approach. Recompute at contact and
 # Use can_attack_* for command legality. Forecasts are calculated on demand.
 func attack_prediction(acting_player: int, tile: Vector2i, preview_seed := 0) -> Dictionary:
+    tile = _known_settlement_gate(tile)
     return _attack_prediction_at(acting_player, tile, preview_seed, tile)
 
 func _attack_prediction_at(acting_player: int, tile: Vector2i, preview_seed: int, battle_tile: Vector2i) -> Dictionary:
@@ -935,6 +941,7 @@ func _execute_targeted_attack(acting_player: int, tile: Vector2i, current: Dicti
     return {"status": "blocked"} if battle.is_empty() else {"status": "attacked", "battle": battle}
 
 func attack_estimate(acting_player: int, tile: Vector2i) -> String:
+    tile = _known_settlement_gate(tile)
     if not _can_attack_tile(acting_player, tile):
         return ""
     var target := _observed_defense(acting_player, tile, true)
@@ -1163,6 +1170,7 @@ func attack_army(acting_player: int, tile: Vector2i) -> Dictionary:
     return Battle.finalize_report(result)
 
 func attack_settlement(acting_player: int, tile: Vector2i) -> Dictionary:
+    tile = _known_settlement_gate(tile)
     if not can_attack_settlement(acting_player, tile):
         return {}
     var capital := settlement_at(tile)
@@ -2042,7 +2050,8 @@ func _meeting_contact(from: Vector2i, to: Vector2i, army: Dictionary, known: Dic
     var offset := to - from
     if offset not in Movement.DIRECTIONS or access.get(from) == TileAccess.WALL or access.get(to) == TileAccess.WALL:
         return false
-    if offset.x != 0 and offset.y != 0 and (access.get(from + Vector2i(offset.x, 0)) == TileAccess.WALL \
+    var gates: Dictionary = access.get(Movement.GATE_FACING, {})
+    if not gates.has(from) and not gates.has(to) and offset.x != 0 and offset.y != 0 and (access.get(from + Vector2i(offset.x, 0)) == TileAccess.WALL \
             or access.get(from + Vector2i(0, offset.y)) == TileAccess.WALL):
         return false
     return Movement.army_step_cost(known, from, to, army, access) > 0
@@ -2527,6 +2536,22 @@ func army_can_move(acting_player: int, army_id: int) -> bool:
         return false
     return not Movement.reachable(_known_terrain(player), army.tile, Movement.army_remaining(army),
         _known_access(army), Movement.can_fly(army.troops), Movement.terrain_relief(army.heroes)).is_empty()
+
+func settlement_gate_facing(gate: Vector2i) -> Vector2i:
+    return _wall_access.get(Movement.GATE_FACING, {}).get(gate, Vector2i.ZERO)
+
+func _record_gate_orientation(seats: Dictionary, neutral_settlements: Dictionary) -> void:
+    var cities := neutral_settlements.values()
+    for faction: Dictionary in seats.values():
+        cities.append(faction.capital)
+    for city: Dictionary in cities:
+        city.gate_facing = settlement_gate_facing(city.tile)
+
+func _known_settlement_gate(tile: Vector2i) -> Vector2i:
+    if tile_visibility(player, tile) == Visibility.UNEXPLORED:
+        return tile
+    var gate: Vector2i = footprint_cells.get(tile, tile)
+    return tile if tile_visibility(player, gate) == Visibility.UNEXPLORED else gate
 
 func settlement_at(tile: Vector2i) -> Dictionary:
     for faction: Dictionary in factions.values():
@@ -3080,6 +3105,7 @@ func reachable_tiles(acting_player: int) -> Dictionary:
     return tiles
 
 func move_hero(acting_player: int, destination: Vector2i) -> bool:
+    destination = _known_settlement_gate(destination)
     var costs := reachable_tiles(acting_player)
     if not costs.has(destination):
         return false
@@ -3104,6 +3130,7 @@ func move_direction(acting_player: int, direction: Vector2i) -> bool:
     return true
 
 func preview_route(acting_player: int, destination: Vector2i) -> Dictionary:
+    destination = _known_settlement_gate(destination)
     if not _can_act(acting_player) or tile_visibility(player, destination) == Visibility.UNEXPLORED:
         return {}
     var plan := _movement_plan(acting_player)
@@ -3116,6 +3143,7 @@ func preview_route(acting_player: int, destination: Vector2i) -> Dictionary:
     return route
 
 func inspect_destination(acting_player: int, destination: Vector2i) -> Dictionary:
+    destination = _known_settlement_gate(destination)
     var plan := _movement_plan(acting_player)
     if plan == null or not plan.terrain.has(destination):
         return {"status": "unreachable", "reason": "No known route."}
@@ -3144,6 +3172,7 @@ func _known_opponent(tile: Vector2i) -> bool:
 # Player-facing adapter. Recompute on commit, reject stale or missing consent
 # without spending any movement. Low-level follow_route is an explicit order.
 func commit_route(acting_player: int, destination: Vector2i, accepted := {}) -> Dictionary:
+    destination = _known_settlement_gate(destination)
     var preview := preview_route(acting_player, destination)
     if not accepted.is_empty() and accepted != preview:
         return {"status": "stale", "reason": "Review the updated route.", "route": preview}
@@ -3173,42 +3202,26 @@ func _walk_route(preview: Dictionary, confirm_encounter := Callable()) -> Vector
     last_interceptions = []
     if preview.is_empty() or preview.today == 0:
         return army.tile
-    # Keep the army on its last legal tile throughout transit. This reserves
-    # the fallback and avoids retriggering arrival if the landing is blocked.
-    var from: Vector2i = army.tile
     for index in preview.today:
         var tile: Vector2i = preview.path[index]
         # A newly scouted danger on a later step needs a new order. Detection
-        # on the step itself remains mandatory, including transit over walls.
+        # on the step itself remains mandatory.
         if index > 0:
             var expected: Array = preview.encounters if index == preview.path.size() - 1 else []
             if known_interceptors(player, tile) != expected:
                 break
         if confirm_encounter.is_valid() and index == preview.path.size() - 1 and not confirm_encounter.call():
             break
-        var cost := Movement.army_step_cost(terrain, from, tile, army, _wall_access)
+        var cost := Movement.army_step_cost(terrain, army.tile, tile, army, _wall_access)
         if cost == 0 or cost > movement_left(player):
             break
-        if is_wall(tile):
-            if not Movement.can_fly(army.troops) or footprint_cells.has(army.tile):
-                break
-            _mark_meet_moved(player, _selected_armies[player])
-            army.movement_spent = Movement.spend(army, cost)
-            from = tile
-            _update_scouting(player, tile)
-            if _arrival(tile):
-                break
-            continue
         if _is_hostile_settlement(player, tile) or _army_faction_at(tile) != 0 \
                 or locations.get(tile, {}).get("guarded", false):
             break
         var stop := _is_location_stop(player, tile)
         _take_step(tile, cost)
-        from = tile
         if not last_interceptions.is_empty() or stop or campaign_outcome != CampaignOutcome.ONGOING:
             break
-    if from != army.tile:
-        _update_scouting(player)
     return army.tile
 
 func tile_visibility(faction_id: int, tile: Vector2i) -> int:
@@ -3421,11 +3434,16 @@ func _known_access(selected := selected_army(player), landmarks := scouted_landm
         if marker.faction == viewer and tile_visibility(viewer, marker.tile) != Visibility.UNEXPLORED \
                 and not access.has(marker.tile):
             access[marker.tile] = TileAccess.STOP
-    for cell: Vector2i in _wall_access:
-        if tile_visibility(viewer, cell) != Visibility.UNEXPLORED:
+    for cell: Variant in _wall_access:
+        if cell is Vector2i and tile_visibility(viewer, cell) != Visibility.UNEXPLORED:
             access[cell] = TileAccess.WALL
+    var known_gates := {}
+    access[Movement.GATE_FACING] = known_gates
     for settlement in settlements():
         if tile_visibility(viewer, settlement.tile) != Visibility.UNEXPLORED:
+            var facing := settlement_gate_facing(settlement.tile)
+            if facing != Vector2i.ZERO:
+                known_gates[settlement.tile] = facing
             access[settlement.tile] = TileAccess.GATE
         if tile_visibility(viewer, settlement.tile) != Visibility.UNEXPLORED \
                 and scouted_settlement_owner(viewer, settlement) != viewer:
@@ -3447,7 +3465,7 @@ func _known_terrain(faction_id: int) -> Dictionary:
         result[tile] = terrain[tile]
     return result
 
-func _update_scouting(faction_id: int, flight_tile := Vector2i(-1, -1)) -> void:
+func _update_scouting(faction_id: int) -> void:
     var faction: Dictionary = factions[faction_id]
     var visible := {}
     for settlement in settlements():
@@ -3455,8 +3473,6 @@ func _update_scouting(faction_id: int, flight_tile := Vector2i(-1, -1)) -> void:
             visible[settlement.tile] = true
     for army: Dictionary in faction.armies.values():
         var center: Vector2i = army.tile
-        if flight_tile.x >= 0 and army == selected_army(faction_id):
-            center = flight_tile
         var radius := Heroes.highest(army.heroes, "scouting")
         for y in range(center.y - radius, center.y + radius + 1):
             for x in range(center.x - radius, center.x + radius + 1):

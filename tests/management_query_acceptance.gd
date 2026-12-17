@@ -55,7 +55,7 @@ static func run(check: Callable) -> void:
         == game.settlement_defense_strength(1, Vector2i(-1, -1), 2),
         "settlement strength cannot disclose hidden settlement state")
     var save_path := "user://identity-migration-%d.save" % Time.get_ticks_usec()
-    var payload := var_to_bytes({"campaign": legacy, "awaiting_handoff": false, "footprint_cells": game.footprint_cells})
+    var payload := var_to_bytes({"campaign": legacy, "awaiting_handoff": false, "footprint_cells": GameState.Footprints.build(legacy, game.scenario_id, game.map_size, true)})
     var file := FileAccess.open(save_path, FileAccess.WRITE)
     file.store_32(preload("res://scripts/core/campaign_save.gd").MAGIC)
     file.store_32(8)
@@ -212,7 +212,7 @@ static func run(check: Callable) -> void:
     multi_old._next_hero_id = 104
     multi_old.targeted_attacks = {1: {"army": multi_first, "target": {"kind": "field", "tile": Vector2i(1, 1)},
         "seed": 7, "start": visitor.tile, "route": {}, "force": {}, "prediction": {}, "needs_confirmation": false}}
-    payload = var_to_bytes({"campaign": multi_old, "awaiting_handoff": false, "footprint_cells": many.footprint_cells})
+    payload = var_to_bytes({"campaign": multi_old, "awaiting_handoff": false, "footprint_cells": GameState.Footprints.build(multi_old, many.scenario_id, many.map_size, true)})
     file = FileAccess.open(save_path, FileAccess.WRITE)
     file.store_32(preload("res://scripts/core/campaign_save.gd").MAGIC)
     file.store_32(8)

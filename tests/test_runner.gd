@@ -2526,8 +2526,11 @@ func _test_capital_transfers() -> void:
         and game.movement_left(1) == 42, "lone Warlord retains the spent fraction with its 12 MP allowance")
     check(game.transfer_at_capital(1, "spearmen", 8, true) and capital.garrison.is_empty()
         and game.movement_left(1) == 28, "reattaching troops restores zero movement")
-    game.move_direction(1, Vector2i.DOWN)
-    game.move_direction(1, Vector2i.UP)
+    var approach: Vector2i = capital.tile + Vector2i.RIGHT
+    game.terrain[approach] = Terrain.GRASSLAND
+    game.move_direction(1, Vector2i.RIGHT)
+    game.move_direction(1, Vector2i.LEFT)
+    game.terrain[approach] = Terrain.ROAD
     check(game.movement_left(1) == 22 and game.transfer_at_capital(1, "spearmen", 8, false)
         and game.movement_left(1) == 33, "spent fraction is preserved after further ground travel")
     check(game.move_direction(1, Vector2i.RIGHT) and game.movement_left(1) == 31,
@@ -2817,10 +2820,12 @@ func _test_adjacent_army_transfer() -> void:
     target.tile += Vector2i.RIGHT
     check(not game.adjacent_transfer_armies(1).has(target_id)
         and not game.transfer_to_army(1, target_id, "spearmen", 1), "remote troop handoffs are unavailable")
-    target.tile = source_tile + Vector2i.ONE
-    game.terrain[source_tile + Vector2i.RIGHT] = Terrain.WATER
-    game.terrain[source_tile + Vector2i.DOWN] = Terrain.MOUNTAINS
+    source.tile = source_tile + Vector2i.RIGHT * 2
+    target.tile = source.tile + Vector2i.ONE
+    game.terrain[source.tile + Vector2i.RIGHT] = Terrain.WATER
+    game.terrain[source.tile + Vector2i.DOWN] = Terrain.MOUNTAINS
     check(not game.adjacent_transfer_armies(1).has(target_id), "ground armies cannot hand off across a blocked corner")
+    source.tile = source_tile
     target.tile = target_tile
     target.troops = {"giant_eagles": 1}
     game.terrain[target_tile] = Terrain.GRASSLAND
@@ -3012,7 +3017,7 @@ func _test_garrison_relay() -> void:
     var donor: Dictionary = game.selected_army(1)
     donor.movement_spent = Vector2i(1, 2)
     check(game.transfer_at_capital(1, "spearmen", 2, false), "spent army deposits a garrison batch")
-    game.move_direction(1, Vector2i.DOWN)
+    game.move_direction(1, Vector2i.RIGHT)
     check(game.add_scenario_army(1, Scenario.create_warlord_army(3, capital.tile, {})),
         "second hero can visit the vacated capital")
     game.select_army(1, game.army_id_at(1, capital.tile))
@@ -4298,10 +4303,12 @@ func _test_computer_opponent() -> void:
         "a computer turn cannot run in a hot-seat campaign")
     var game := GameState.new(1, 42)
     game.computer_faction = 1
-    var site := Vector2i(5, 4)
+    game.locations.clear()
+    var site := Vector2i(8, 4)
     game.hamlets[site] = GameState.Scenario.Settlement.create(site, "Orc", 0, {"spearmen": 20})
     game.hamlets[site].name = "Bridge Hamlet"
     game.footprint_cells = GameState.Footprints.build(game.snapshot(), game.scenario_id, game.map_size)
+    game._record_gate_orientation(game.factions, game.hamlets)
     var legacy_opponent := GameState.new()
     check(legacy_opponent.restore_snapshot(game.snapshot()), "computer controller is included in the campaign snapshot")
     check(ComputerOpponent.play_turn(game) and game.player == 2 and game.day == 1
@@ -4726,16 +4733,23 @@ func _test_capital_capture() -> void:
 func _test_hamlet_capture() -> void:
     var settlement_factory = preload("res://scripts/core/settlement.gd")
     var game := GameState.new(1, 42)
-    var tile := Vector2i(5, 4)
+    var tile := Vector2i(8, 4)
+    game.locations.clear()
     var hamlet := settlement_factory.create(tile, "Orc", 0, {"spearmen": 20})
     hamlet.name = "Bridge Hamlet"
     game.hamlets[tile] = hamlet
+    game.footprint_cells = GameState.Footprints.build(game.snapshot(), game.scenario_id, game.map_size)
+    game._record_gate_orientation(game.factions, game.hamlets)
     var home: Dictionary = game.factions[1].capital
-    check(hamlet.buildings.is_empty() and hamlet.production.is_empty() and hamlet.garrison_capacity == 20
-        and game.owned_settlements(1).size() == 1 and not game.move_direction(1, Vector2i.RIGHT)
-        and game.can_attack_settlement(1, tile), "a neutral hamlet has only its defense garrison and blocks movement")
     check(game.recruit_troops(1, home.tile, "spearmen", 12, true) and game.factions[1].gold == 280
         and home.garrison == {"spearmen": 10}, "the day-one reinforcements come from stock, without garrison withdrawal")
+    game._update_scouting(1)
+    var outward := game.settlement_gate_facing(tile)
+    game.move_direction(1, Vector2i.RIGHT)
+    game.move_hero(1, tile + outward)
+    check(hamlet.buildings.is_empty() and hamlet.production.is_empty() and hamlet.garrison_capacity == 20
+        and game.owned_settlements(1).size() == 1 and not game.move_direction(1, -outward)
+        and game.can_attack_settlement(1, tile), "a neutral hamlet has only its defense garrison and blocks movement")
     var battle := game.attack_settlement(1, tile)
     check(battle.captured and battle.neutral_name == "Bridge Hamlet" and battle.capture_experience == 200
         and hamlet.owner == 1 and hamlet.civilization == "Orc" and hamlet.garrison.is_empty()
@@ -4765,6 +4779,7 @@ func _test_hamlet_capture() -> void:
         "a faction that owns only a hamlet survives for Victory of Steel")
 
     game = GameState.new(1, 42)
+    tile = Vector2i(5, 4)
     game.hamlets[tile] = settlement_factory.create(tile, "Orc", 0, {"spearmen": 20})
     game.selected_army(1).troops.clear()
     game.selected_army(1).heroes[0].hp = 1
@@ -5487,7 +5502,7 @@ func _test_tavern_recruitment() -> void:
         and not restored.recruit_hero(1, tile, remaining_offer.id) and restored.snapshot() == reloaded,
         "reload preserves the daily limit for an affordable remaining candidate")
     var new_army := restored.visiting_army_id(tile)
-    check(restored.select_army(1, new_army) and restored.move_direction(1, Vector2i.DOWN),
+    check(restored.select_army(1, new_army) and restored.move_direction(1, Vector2i.ONE),
         "a freshly recruited army can move on the same day")
     var annex: Dictionary = game.factions[2].capital
     annex.owner = 1
