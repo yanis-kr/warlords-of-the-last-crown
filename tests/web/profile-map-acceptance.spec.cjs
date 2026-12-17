@@ -617,6 +617,16 @@ test('campaign map profile screenshots and visible direction/carousel input', as
         'a horizontal touch drag over the clipped, populated roster must scroll its visible content').toBeGreaterThan(20);
       expect(verified.compactMapChangeAfterDrag,
         'roster scrolling must leave the map crop stable').toBeLessThan(800);
+      const nextHeroLabel = heroLabels.find(label => label !== heroLabel);
+      expect(nextHeroLabel, 'the overflowed roster must expose another hero card after scrolling').toBeTruthy();
+      const nextHeroCard = adventure.getByRole('button', { name: nextHeroLabel, exact: true });
+      await expect(nextHeroCard).toHaveAttribute('aria-pressed', 'false');
+      await activateByKeyboard(nextHeroCard);
+      await expect(nextHeroCard).toHaveAttribute('aria-pressed', 'true');
+      await expect(selectedHeroAfterDrag).toHaveAttribute('aria-pressed', 'false');
+      verified.nextHeroSelectedAfterCarouselTouch = nextHeroLabel;
+      const afterNextHeroTap = await page.screenshot({ scale: 'css' });
+      await testInfo.attach('compact-after-touch-next-hero-selected', { body: afterNextHeroTap, contentType: 'image/png' });
       verified.compactRosterOverflow = visibleRosterClipping
         ? 'visible after hire: trailing card content enters the right-edge crop'
         : 'NOT VERIFIED: two owned hero cards are present but the right-edge crop did not establish clipped overflow';
