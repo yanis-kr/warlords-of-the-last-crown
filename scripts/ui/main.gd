@@ -3129,9 +3129,9 @@ func _sync_web_semantics() -> void:
     for control: Button in carousel_items.find_children("*", "Button", true, false):
         if not control.is_visible_in_tree():
             continue
-        var visible_rect := control.get_global_rect().intersection(carousel_scroll.get_global_rect())
-        if visible_rect.size.x <= 0 or visible_rect.size.y <= 0:
-            continue
+        # Expose the complete owned roster to assistive technology. ScrollContainer
+        # clips offscreen cards visually, while these controls remain actionable and
+        # their callbacks scroll the requested hero or settlement into view.
         var label := control.accessibility_name if not control.accessibility_name.is_empty() else control.text
         if label.is_empty():
             continue
