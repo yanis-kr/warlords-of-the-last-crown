@@ -2,6 +2,7 @@ extends RefCounted
 
 const Game = preload("res://scripts/core/game_state.gd")
 const Battle = Game.Battle
+const Movement = preload("res://scripts/core/movement.gd")
 const BattleReport = preload("res://scripts/ui/battle_report.gd")
 
 static func run(check: Callable) -> void:
@@ -76,8 +77,12 @@ static func run(check: Callable) -> void:
         "retained reports remain unchanged after later campaign mutations")
 
     var progression_fixture := {
-        "attacker": {"heroes": [{"id": 1, "name": "Alda"}, {"id": 2, "name": "Beren"}]},
+        "attacker": {"heroes": [{"id": 1, "name": "Alda", "level_options": ["attack"]},
+            {"id": 2, "name": "Beren", "level_options": []}]},
         "defender": {"heroes": [{"id": 3, "name": "Cyra"}]},
+        "attacker_faction": 1,
+        "defender_faction": 2,
+        "attacker_movement": {"faction": 1, "units": Movement.UNITS_PER_POINT + 1},
         "reward_experience_by_hero": {1: 101, 2: 100},
         "capture_experience_by_hero": {1: 100, 2: 100},
         "artifact_recovery": {"hero_id": 2, "items": [Game.Artifacts.SWORD],
@@ -110,7 +115,8 @@ static func run(check: Callable) -> void:
         {"troops": {}, "heroes": 1, "damage": 0.0},
     ]
     progression_fixture.attacker.troops = {}
-    progression_fixture.attacker.heroes = [{"id": 1, "name": "Alda"}, {"id": 2, "name": "Beren"}]
+    progression_fixture.attacker.heroes = [{"id": 1, "name": "Alda", "level_options": ["attack"]},
+        {"id": 2, "name": "Beren", "level_options": []}]
     progression_fixture.defender.troops = {}
     progression_fixture.reward_faction = 2
     losing_view.report = progression_fixture
@@ -150,6 +156,45 @@ static func run(check: Callable) -> void:
     check.call(compact_layout, "battle report columns flex to narrow mobile viewports without a fixed wide minimum")
     check.call(ground_drop_is_shared_outcome,
         "the final battle render places hero-less artifact drops in the shared battlefield outcome")
+
+    var attacker_view := BattleReport.new()
+    scene_tree.root.add_child(attacker_view)
+    attacker_view.report = progression_fixture
+    attacker_view.viewer_side = 0
+    attacker_view.names = fixture_names
+    attacker_view.forces = progression_fixture.initial.duplicate(true)
+    attacker_view.round_index = progression_fixture.rounds.size()
+    var attacker_summary := attacker_view._describe_force(0)
+    var enemy_summary_for_attacker := attacker_view._describe_force(1)
+    attacker_view.free()
+    check.call(attacker_summary.contains("Alda · level-up available")
+        and attacker_summary.contains("Attacker movement remaining · 1.25")
+        and not enemy_summary_for_attacker.contains("Cyra · level-up available")
+        and not enemy_summary_for_attacker.contains("Attacker movement remaining"),
+        "battle results show receipt-backed pending upgrades and attacker movement only to the report viewer")
+
+    var defender_view := BattleReport.new()
+    scene_tree.root.add_child(defender_view)
+    defender_view.report = progression_fixture
+    defender_view.viewer_side = 1
+    defender_view.names = fixture_names
+    defender_view.forces = progression_fixture.initial.duplicate(true)
+    defender_view.round_index = progression_fixture.rounds.size()
+    var defender_summary := defender_view._describe_force(1)
+    defender_view.free()
+    check.call(not defender_summary.contains("Attacker movement remaining"),
+        "the opposing report viewer receives no attacker movement detail")
+
+    var acknowledgment := BattleReport.new()
+    scene_tree.root.add_child(acknowledgment)
+    var acknowledgment_count := [0]
+    acknowledgment.finished.connect(func() -> void: acknowledgment_count[0] += 1)
+    acknowledgment.open(progression_fixture, "Attacker", "Defender")
+    acknowledgment._finish()
+    acknowledgment._finish()
+    check.call(not acknowledgment.visible and acknowledgment_count[0] == 1,
+        "each battle report emits one acknowledgment despite repeated activation")
+    acknowledgment.free()
 
     game = Game.new(1, 42)
     var capital: Dictionary = game.factions[2].capital

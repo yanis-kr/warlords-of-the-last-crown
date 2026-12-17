@@ -3,6 +3,7 @@ extends CenterContainer
 signal finished
 
 const Battle = preload("res://scripts/core/battle.gd")
+const Movement = preload("res://scripts/core/movement.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
 const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
@@ -19,6 +20,7 @@ var forces: Array
 var names: Array[String]
 var viewer_side := 0
 var round_index: int
+var _finished_once := false
 
 func _ready() -> void:
     var box := VBoxContainer.new()
@@ -68,6 +70,7 @@ func _ready() -> void:
 
 func open(result: Dictionary, attacker_name: String, defender_name: String, reporting_side := 0) -> void:
     report = result
+    _finished_once = false
     names = [attacker_name, defender_name]
     viewer_side = clampi(reporting_side, 0, 1)
     forces = result.initial.duplicate(true)
@@ -184,8 +187,28 @@ func _describe_force(side: int) -> String:
         lines.append("First capture · %d XP" % report.capture_experience)
         lines.append_array(_xp_recipient_lines(report, "capture_experience_by_hero"))
     if side == viewer_side and round_index == report.rounds.size():
+        lines.append_array(_level_up_lines(report, side))
+        var viewer_faction := int(report.get("attacker_faction", -1)) if side == 0 \
+            else int(report.get("defender_faction", -1))
+        var movement_units: Variant = Battle.attacker_movement_units(report, viewer_faction)
+        if movement_units is int:
+            lines.append("Attacker movement remaining · %s" % _format_movement(movement_units))
         lines.append_array(_artifact_report_lines(report, viewer_side))
     return "\n".join(lines)
+
+static func _level_up_lines(result: Dictionary, side: int) -> PackedStringArray:
+    var side_name := "attacker" if side == 0 else "defender"
+    var heroes: Array = result.get(side_name, {}).get("heroes", [])
+    var lines := PackedStringArray()
+    for hero: Dictionary in heroes:
+        if not hero.get("level_options", []).is_empty():
+            lines.append("%s · level-up available" % hero.get("name", "Hero %d" % int(hero.get("id", 0))))
+    return lines
+
+static func _format_movement(units: int) -> String:
+    if units % Movement.UNITS_PER_POINT == 0:
+        return str(units / Movement.UNITS_PER_POINT)
+    return "%.2f" % (float(units) / Movement.UNITS_PER_POINT)
 
 static func _xp_recipient_lines(result: Dictionary, field: String) -> PackedStringArray:
     var lines := PackedStringArray()
@@ -248,6 +271,9 @@ static func _reported_hero_names(result: Dictionary) -> Dictionary:
     return names_by_id
 
 func _finish() -> void:
+    if _finished_once:
+        return
+    _finished_once = true
     timer.stop()
     hide()
     finished.emit()

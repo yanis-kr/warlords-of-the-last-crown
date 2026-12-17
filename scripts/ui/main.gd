@@ -907,14 +907,33 @@ func _resurrect_hero(hero_id: int, hero_name: String) -> void:
         _close_reward("%s returns. Army movement is spent." % hero_name)
 
 func _open_artifact_site(artifact_id: String) -> void:
+    var actor: int = state.player
+    var army: Dictionary = state.selected_army(actor)
+    if army.is_empty() or state.available_artifact(actor) != artifact_id:
+        return
+    var army_id: int = state.army_id_at(actor, army.tile)
+    if army_id == 0:
+        return
+    var campaign = state
+    var scope: Vector2i = state.turn_scope()
+    var tile: Vector2i = army.tile
     var item: Dictionary = GameState.Artifacts.ITEMS[artifact_id]
     _show_reward("%s · %s" % [item.name, item.description])
-    for hero: Dictionary in state.selected_army(state.player).heroes:
-        _add_reward_choice("Collect with %s" % hero.name, _collect_artifact.bind(artifact_id, hero.id))
+    for hero: Dictionary in army.heroes:
+        _add_reward_choice("Collect with %s" % hero.name,
+            _collect_artifact.bind(campaign, actor, scope, army_id, tile, artifact_id, hero.id))
     _add_reward_choice("Later", _close_reward)
 
-func _collect_artifact(artifact_id: String, hero_id: int) -> void:
-    if state.collect_artifact(state.player, hero_id):
+func _collect_artifact(campaign, actor: int, scope: Vector2i, army_id: int, tile: Vector2i,
+        artifact_id: String, hero_id: int) -> void:
+    if state != campaign or state.player != actor or state.turn_scope() != scope:
+        return
+    var army: Dictionary = state.selected_army(actor)
+    if army.is_empty() or army.tile != tile or state.army_id_at(actor, tile) != army_id \
+            or state.available_artifact(actor) != artifact_id \
+            or not army.heroes.any(func(hero: Dictionary) -> bool: return hero.id == hero_id):
+        return
+    if state.collect_artifact(actor, hero_id):
         _close_reward("Recovered %s." % GameState.Artifacts.ITEMS[artifact_id].name)
 
 func _open_improvement() -> void:
