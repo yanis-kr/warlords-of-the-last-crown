@@ -17,6 +17,7 @@ var done: Button
 var report: Dictionary
 var forces: Array
 var names: Array[String]
+var viewer_side := 0
 var round_index: int
 
 func _ready() -> void:
@@ -65,9 +66,10 @@ func _ready() -> void:
     timer.timeout.connect(_advance)
     add_child(timer)
 
-func open(result: Dictionary, attacker_name: String, defender_name: String) -> void:
+func open(result: Dictionary, attacker_name: String, defender_name: String, reporting_side := 0) -> void:
     report = result
     names = [attacker_name, defender_name]
+    viewer_side = clampi(reporting_side, 0, 1)
     forces = result.initial.duplicate(true)
     for force: Dictionary in forces:
         force.damage = 0.0
@@ -117,6 +119,9 @@ func _render() -> void:
     heading.text = "Battle begins" if round_index == 0 else "Round %d / %d" % [round_index, report.rounds.size()]
     if round_index == report.rounds.size():
         heading.text = _result_text()
+        var drops := _ground_drop_lines(report)
+        if not drops.is_empty():
+            heading.text += "\n" + "\n".join(drops)
     for side in range(2):
         columns[side].text = _describe_force(side)
 
@@ -162,7 +167,9 @@ func _describe_force(side: int) -> String:
     lines.append("Damage inflicted · %.1f" % remaining.damage)
     lines.append("Exposed · %s" % exposed)
     var winning_side := 0 if report.outcome == Battle.Outcome.ATTACKER_WINS else 1
-    if side == winning_side and round_index == report.rounds.size() and report.has("rewards"):
+    var viewer_is_reward_recipient := side == viewer_side and side == winning_side
+    if side == winning_side and viewer_is_reward_recipient \
+            and round_index == report.rounds.size() and report.has("rewards"):
         if report.rewards.gold > 0:
             lines.append("Battle reward · %d gold" % report.rewards.gold)
         if report.rewards.experience > 0:
@@ -173,13 +180,11 @@ func _describe_force(side: int) -> String:
         for quantity: int in report.saved_troops.values():
             saved += quantity
         lines.append("Grand Guardian · %d troops saved" % saved)
-    if side == 0 and round_index == report.rounds.size() and report.has("capture_experience"):
+    if side == viewer_side and round_index == report.rounds.size() and report.has("capture_experience"):
         lines.append("First capture · %d XP" % report.capture_experience)
         lines.append_array(_xp_recipient_lines(report, "capture_experience_by_hero"))
-    var artifact_report_side := 0 if report.has("artifact_drop") \
-        and report.outcome == Battle.Outcome.MUTUAL_ELIMINATION else winning_side
-    if round_index == report.rounds.size() and side == artifact_report_side:
-        lines.append_array(_artifact_report_lines(report))
+    if side == viewer_side and round_index == report.rounds.size():
+        lines.append_array(_artifact_report_lines(report, viewer_side))
     return "\n".join(lines)
 
 static func _xp_recipient_lines(result: Dictionary, field: String) -> PackedStringArray:
@@ -198,10 +203,10 @@ static func _xp_recipient_lines(result: Dictionary, field: String) -> PackedStri
 static func _report_width(viewport_width: float) -> float:
     return min(420.0, max(0.0, viewport_width - 32.0))
 
-static func _artifact_report_lines(result: Dictionary) -> PackedStringArray:
+static func _artifact_report_lines(result: Dictionary, reporting_side := 0) -> PackedStringArray:
     var lines := PackedStringArray()
     var recovery: Dictionary = result.get("artifact_recovery", {})
-    if not recovery.is_empty():
+    if not recovery.is_empty() and _hero_side(result, int(recovery.get("hero_id", -1))) == reporting_side:
         var names := _reported_hero_names(result)
         var recipient_id: int = int(recovery.get("hero_id", -1))
         var recipient: String = names.get(recipient_id, "Hero %d" % recipient_id)
@@ -216,14 +221,24 @@ static func _artifact_report_lines(result: Dictionary) -> PackedStringArray:
         for artifact_id: String in relic_ids:
             var artifact_name: String = Artifacts.ITEMS.get(artifact_id, {}).get("name", artifact_id)
             lines.append("%s · +%d XP" % [artifact_name, int(relic_awards[artifact_id])])
-    var dropped: Dictionary = result.get("artifact_drop", {})
-    if not dropped.is_empty():
-        var dropped_names: Array[String] = []
-        for artifact_id: String in dropped.get("items", []):
-            dropped_names.append(Artifacts.ITEMS.get(artifact_id, {}).get("name", artifact_id))
-        if not dropped_names.is_empty():
-            lines.append("Artifacts dropped · %s" % ", ".join(dropped_names))
     return lines
+
+static func _ground_drop_lines(result: Dictionary) -> PackedStringArray:
+    var dropped: Dictionary = result.get("artifact_drop", {})
+    var dropped_names: Array[String] = []
+    for artifact_id: String in dropped.get("items", []):
+        dropped_names.append(Artifacts.ITEMS.get(artifact_id, {}).get("name", artifact_id))
+    if dropped_names.is_empty():
+        return PackedStringArray()
+    return PackedStringArray(["Artifacts left on battlefield · %s" % ", ".join(dropped_names)])
+
+static func _hero_side(result: Dictionary, hero_id: int) -> int:
+    for side in 2:
+        var side_name := "attacker" if side == 0 else "defender"
+        for hero: Dictionary in result.get(side_name, {}).get("heroes", []):
+            if int(hero.get("id", -1)) == hero_id:
+                return side
+    return -1
 
 static func _reported_hero_names(result: Dictionary) -> Dictionary:
     var names_by_id := {}
