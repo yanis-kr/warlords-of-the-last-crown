@@ -2,6 +2,7 @@ extends SceneTree
 
 const CampaignSave = preload("res://scripts/core/campaign_save.gd")
 const AttackFixture = preload("res://tests/targeted_attack_acceptance.gd")
+const Game = preload("res://scripts/core/game_state.gd")
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -16,6 +17,32 @@ func _initialize() -> void:
 		quit(3)
 		return
 	var game = AttackFixture._fixture()
+	var hidden_variant = AttackFixture._fixture()
+	# This paired file differs only in the hostile force that the visible map
+	# does not disclose. Both use the same deterministic scouting/terrain setup.
+	hidden_variant.selected_army(2).troops = {"archers": 4}
+	hidden_variant.selected_army(2).heroes[0].level = 7
+	var base_preview: Dictionary = game.preview_targeted_attack(1, AttackFixture.Target, 13)
+	var hidden_preview: Dictionary = hidden_variant.preview_targeted_attack(1, AttackFixture.Target, 13)
+	if base_preview != hidden_preview:
+		printerr("Paired fog fixtures changed the public poor-disclosure preview")
+		quit(7)
+		return
+	var paired_path := output_path.get_basename() + "-hidden-force.save"
+	var paired_write: Error = CampaignSave.write(hidden_variant, false, paired_path)
+	if paired_write != OK:
+		printerr("Could not write paired hidden-force fixture: %s" % error_string(paired_write))
+		quit(8)
+		return
+	var paired_loaded: Dictionary = CampaignSave.read(paired_path)
+	if paired_loaded.get("error") != OK or paired_loaded.state.snapshot() != hidden_variant.snapshot():
+		printerr("Paired hidden-force fixture did not round-trip through CampaignSave.read")
+		quit(9)
+		return
+	if not _write_gate_fixtures(output_path.get_base_dir()) or not _write_queue_fixture(output_path.get_base_dir()) \
+			or not _write_carousel_overflow_fixture(output_path.get_base_dir()):
+		quit(10)
+		return
 	var write_error: Error = CampaignSave.write(game, false, output_path)
 	if write_error != OK:
 		printerr("Could not write campaign fixture: %s" % error_string(write_error))
@@ -30,3 +57,111 @@ func _initialize() -> void:
 		"bytes": FileAccess.get_file_as_bytes(output_path).size(), "save_version": CampaignSave.VERSION,
 		"round_trip": true}))
 	quit(0)
+
+func _write_gate_fixtures(directory: String) -> bool:
+	var gate_game := Game.new(1, 42)
+	var gate: Vector2i = gate_game.selected_army(1).tile
+	var wall := gate + Vector2i.LEFT
+	if not gate_game.move_direction(1, Vector2i.RIGHT):
+		printerr("Could not move the fixture army off its castle gate")
+		return false
+	gate_game._visible[1][wall] = true
+	gate_game._explored[1][wall] = true
+	gate_game._visible[1].erase(gate)
+	gate_game._explored[1].erase(gate)
+	var hidden_path := directory.path_join("gate-target-unknown.save")
+	var hidden_write: Error = CampaignSave.write(gate_game, false, hidden_path)
+	if hidden_write != OK:
+		printerr("Could not write unknown-gate fixture: %s" % error_string(hidden_write))
+		return false
+	gate_game._visible[1][gate] = true
+	gate_game._explored[1][gate] = true
+	var known_path := directory.path_join("gate-target-known.save")
+	var known_write: Error = CampaignSave.write(gate_game, false, known_path)
+	if known_write != OK:
+		printerr("Could not write known-gate fixture: %s" % error_string(known_write))
+		return false
+	for save_path in [hidden_path, known_path]:
+		var loaded: Dictionary = CampaignSave.read(save_path)
+		if loaded.get("error") != OK:
+			printerr("Gate fixture did not round-trip: %s" % save_path)
+			return false
+	var metadata := {"gate": {"x": gate.x, "y": gate.y}, "wall": {"x": wall.x, "y": wall.y},
+		"focus": {"x": gate_game.selected_army(1).tile.x, "y": gate_game.selected_army(1).tile.y}}
+	var metadata_file := FileAccess.open(directory.path_join("gate-target-fixture.json"), FileAccess.WRITE)
+	if metadata_file == null:
+		printerr("Could not write gate fixture metadata")
+		return false
+	metadata_file.store_string(JSON.stringify(metadata))
+	metadata_file.close()
+	return true
+
+func _write_carousel_overflow_fixture(directory: String) -> bool:
+	# Large scenario supports eight owned hero identities. Use distinct armies so
+	# each contributes its 184-logical-pixel minimum carousel group width.
+	var game = Game.new(1, 42, Game.LARGE)
+	var home: Vector2i = game.selected_army(1).tile
+	var added := 0
+	for y in range(home.y - 8, home.y + 9):
+		for x in range(home.x - 8, home.x + 9):
+			if added >= 7:
+				break
+			var tile := Vector2i(x, y)
+			if tile == home or not game._is_free_army_tile(1, tile, {"spearmen": 1}):
+				continue
+			var army = Game.Scenario.create_warlord_army(20 + added, tile, {"spearmen": 1})
+			if not game.add_scenario_army(1, army):
+				printerr("Could not add carousel overflow army %d at %s" % [20 + added, tile])
+				return false
+			added += 1
+		if added >= 7:
+			break
+	var owned_armies: Array = game.army_roster(1, 1)
+	var hero_count := 0
+	for army_id in owned_armies:
+		hero_count += game.factions[1].armies[army_id].heroes.size()
+	if added != 7 or owned_armies.size() != 8 or hero_count != 8:
+		printerr("Carousel fixture must contain eight owned one-hero cards: armies=%d heroes=%d" % [owned_armies.size(), hero_count])
+		return false
+	var output_path := directory.path_join("carousel-overflow.save")
+	var write_error: Error = CampaignSave.write(game, false, output_path)
+	if write_error != OK:
+		printerr("Could not write carousel overflow fixture: %s" % error_string(write_error))
+		return false
+	var loaded: Dictionary = CampaignSave.read(output_path)
+	if loaded.get("error") != OK or loaded.state.snapshot() != game.snapshot():
+		printerr("Carousel overflow fixture did not round-trip through CampaignSave.read")
+		return false
+	print(JSON.stringify({"fixture": "carousel-overflow", "path": output_path,
+		"owned_armies": owned_armies.size(), "hero_cards": hero_count, "round_trip": true}))
+	return true
+
+func _write_queue_fixture(directory: String) -> bool:
+	var game := Game.new(1, 42)
+	var home: Vector2i = game.selected_army(1).tile
+	var second := Game.Scenario.create_warlord_army(3, home + Vector2i.RIGHT, {"spearmen": 1})
+	if not game.add_scenario_army(1, second):
+		printerr("Could not add the second actionable hero for queue navigation at %s" % (home + Vector2i.RIGHT))
+		return false
+	var queue_status: Dictionary = game.actions.status(game, 1, "")
+	var hero_entries: Array = queue_status.entries.filter(func(key): return key is int)
+	if hero_entries.size() < 2:
+		printerr("Queue fixture does not expose two visible hero actions: %s" % JSON.stringify(queue_status))
+		return false
+	var output_path := directory.path_join("queue-navigation.save")
+	var write_error: Error = CampaignSave.write(game, false, output_path)
+	if write_error != OK:
+		printerr("Could not write queue-navigation fixture: %s" % error_string(write_error))
+		return false
+	var loaded: Dictionary = CampaignSave.read(output_path)
+	if loaded.get("error") != OK or loaded.state.snapshot() != game.snapshot():
+		printerr("Queue-navigation fixture did not round-trip through CampaignSave.read")
+		return false
+	var metadata := {"home": {"x": home.x, "y": home.y}, "other": {"x": home.x + 1, "y": home.y}}
+	var metadata_file := FileAccess.open(directory.path_join("queue-navigation-fixture.json"), FileAccess.WRITE)
+	if metadata_file == null:
+		printerr("Could not write queue-navigation fixture metadata")
+		return false
+	metadata_file.store_string(JSON.stringify(metadata))
+	metadata_file.close()
+	return true

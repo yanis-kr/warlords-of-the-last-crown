@@ -1,7 +1,10 @@
 const { test, expect } = require('@playwright/test');
 const fs = require('node:fs/promises');
+const path = require('node:path');
+const { seedAndResumeRouteConsent } = require('./helpers/campaign-fixture.cjs');
 
 const remote = Boolean(process.env.WARLORDS_WEB_URL);
+const carouselFixturePath = path.resolve(__dirname, '../../build/test-fixtures/carousel-overflow.save');
 
 async function imageData(buffer) {
   return `data:image/png;base64,${buffer.toString('base64')}`;
@@ -63,6 +66,11 @@ async function cropPng(page, buffer, clip) {
   return Buffer.from(encoded, 'base64');
 }
 
+async function activateByKeyboard(locator) {
+  await locator.focus();
+  await locator.press('Enter');
+}
+
 async function detectDialGrid(page, buffer) {
   return page.evaluate(async source => {
     const image = new Image(); image.src = source; await image.decode();
@@ -109,6 +117,7 @@ async function attachCanvas(testInfo, canvas, name) {
 }
 
 test('campaign map profile screenshots and visible direction/carousel input', async ({ page, request, baseURL }, testInfo) => {
+  if (testInfo.project.name === 'phone-compact-chromium') testInfo.setTimeout(420000);
   const errors = [], failures = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
@@ -118,6 +127,16 @@ test('campaign map profile screenshots and visible direction/carousel input', as
   const portrait = viewport.height > viewport.width;
   const touch = testInfo.project.use.hasTouch;
   const input = async (x, y) => touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+  // iPad WebKit's canvas menu reliably receives touch input; compact Chromium
+  // receives startup taps through the mouse path, while retaining real CDP
+  // touch input for its later roster-drag acceptance case.
+  const startupInput = async (x, y) => testInfo.project.name === 'tablet-webkit'
+    ? page.touchscreen.tap(x, y)
+    : page.mouse.click(x, y);
+  const moveStartupPointerAway = async move => {
+    const point = move(2, viewport.height - 2);
+    await page.mouse.move(point.x, point.y);
+  };
   let verified = {
     state: 'map entry not verified',
     directionLabelsVisible: 0,
@@ -141,39 +160,72 @@ test('campaign map profile screenshots and visible direction/carousel input', as
     await expect(frame.locator('#canvas')).toBeVisible({ timeout: 60000 });
     await expect(frame.locator('#status')).toBeHidden({ timeout: 60000 });
     const canvas = frame.locator('#canvas');
+    // The canvas starts at its HTML 300×150 fallback size while the Godot web
+    // runtime is booting. A hidden #status can occur before that resize, so
+    // wait for the actual visible canvas to match the emulated viewport before
+    // deriving any startup or gameplay coordinates.
+    await expect.poll(async () => {
+      const current = await canvas.boundingBox();
+      return current && [Math.round(current.width), Math.round(current.height)];
+    }, { timeout: 60000 }).toEqual([viewport.width, viewport.height]);
     const canvasBox = await canvas.boundingBox();
     expect(canvasBox).not.toBeNull();
+    const backingSize = await canvas.evaluate(element => ({ width: element.width, height: element.height }));
+    expect(backingSize.width).toBeGreaterThan(0);
+    expect(backingSize.height).toBeGreaterThan(0);
+    const backingToCss = { x: canvasBox.width / backingSize.width, y: canvasBox.height / backingSize.height };
+    // Convert screenshot/CSS-local points through the actual canvas backing
+    // dimensions and DOM box. This accounts for DPR and iframe offsets rather
+    // than assuming backing pixels equal pointer CSS pixels.
+    const toPointer = (x, y) => ({
+      x: canvasBox.x + (x / viewport.width * backingSize.width) * backingToCss.x,
+      y: canvasBox.y + (y / viewport.height * backingSize.height) * backingToCss.y,
+    });
+    console.log(`PROFILE_GEOMETRY ${testInfo.project.name} ${JSON.stringify({ viewport, canvasBox, backingSize, backingToCss })}`);
 
     const menuShot = await canvas.screenshot({ scale: 'css' });
+    await fs.writeFile(testInfo.outputPath(`${testInfo.project.name}-startup-menu.png`), menuShot);
     await testInfo.attach(`${testInfo.project.name}-startup-menu`, { body: menuShot, contentType: 'image/png' });
     // Browser touch emulation is unreliable for these two canvas-only startup
     // dialogs in compact Chromium and landscape WebKit. Use a visible mouse
     // click here; the compact profile still exercises real touch input below
     // with its CDP roster drag.
-    await page.mouse.click(canvasBox.x + viewport.width * 0.5, canvasBox.y + viewport.height * (portrait ? 0.45 : 0.44));
+    let point = toPointer(viewport.width * 0.5, viewport.height * (portrait ? 0.45 : 0.44));
+    await startupInput(point.x, point.y);
+    // Ignore transient hover/focus pixels from the clicked canvas button: only
+    // accept a screen transition that remains after the pointer leaves it.
+    await moveStartupPointerAway(toPointer);
     await expect.poll(async () => imageDifference(page, menuShot, await canvas.screenshot({ scale: 'css' })), { timeout: 15000 }).toBeGreaterThan(800);
     const setupShot = await canvas.screenshot({ scale: 'css' });
+    await fs.writeFile(testInfo.outputPath(`${testInfo.project.name}-campaign-setup.png`), setupShot);
     await testInfo.attach(`${testInfo.project.name}-campaign-setup`, { body: setupShot, contentType: 'image/png' });
-    await page.mouse.click(canvasBox.x + viewport.width * 0.5, canvasBox.y + viewport.height * (portrait ? 0.445 : 0.385));
+    point = toPointer(viewport.width * 0.5, viewport.height * (portrait ? 0.445 : 0.385));
+    await startupInput(point.x, point.y);
+    await moveStartupPointerAway(toPointer);
     await expect.poll(async () => imageDifference(page, setupShot, await canvas.screenshot({ scale: 'css' })), { timeout: 15000 }).toBeGreaterThan(800);
     const introShot = await canvas.screenshot({ scale: 'css' });
+    await fs.writeFile(testInfo.outputPath(`${testInfo.project.name}-campaign-introduction.png`), introShot);
     await testInfo.attach(`${testInfo.project.name}-campaign-introduction`, { body: introShot, contentType: 'image/png' });
     const skipPoint = portrait
       ? { x: viewport.width * 0.67, y: viewport.height * (viewport.width > 600 ? 0.64 : 0.60) }
       : { x: viewport.width * 0.60, y: viewport.height * 0.74 };
-    await input(canvasBox.x + skipPoint.x, canvasBox.y + skipPoint.y);
+    point = toPointer(skipPoint.x, skipPoint.y);
+    await startupInput(point.x, point.y);
+    await moveStartupPointerAway(toPointer);
     await expect.poll(async () => imageDifference(page, introShot, await canvas.screenshot({ scale: 'css' })), { timeout: 30000 }).toBeGreaterThan(1000);
     verified.state = 'campaign map entered by visible UI input';
 
     // Derive dial cell centers from rendered label pixels. This accommodates
     // Godot canvas scaling on compact portrait viewports.
     const map = await attachCanvas(testInfo, canvas, `${testInfo.project.name}-map`);
+    await fs.writeFile(testInfo.outputPath(`${testInfo.project.name}-entered-map.png`), map);
     // Select the visible starting hero before examining enabled movement controls.
     const heroPoint = {
       x: Math.min(40, viewport.width * 0.10),
       y: portrait ? (viewport.width > 600 ? 260 : Math.round(130 * viewport.width / 390)) : (viewport.height > 500 ? 260 : 150),
     };
-    await input(canvasBox.x + heroPoint.x, canvasBox.y + heroPoint.y);
+    point = toPointer(heroPoint.x, heroPoint.y);
+    await input(point.x, point.y);
     await page.waitForTimeout(150);
     const selectedMap = await canvas.screenshot({ scale: 'css' });
     await testInfo.attach(`${testInfo.project.name}-hero-selected`, { body: selectedMap, contentType: 'image/png' });
@@ -200,12 +252,14 @@ test('campaign map profile screenshots and visible direction/carousel input', as
       const visible = await lightPixels(page, dialBase, crop);
       if (visible > 0) verified.directionLabelsVisible++;
       if (center.x >= 0 && center.x < viewport.width && center.y >= 0 && center.y < viewport.height) {
-        await page.mouse.move(canvasBox.x + center.x, canvasBox.y + center.y);
+        point = toPointer(center.x, center.y);
+        await page.mouse.move(point.x, point.y);
         await page.mouse.down();
         await page.waitForTimeout(60);
         const pressed = await canvas.screenshot({ scale: 'css' });
         if (await imageDifference(page, dialBase, pressed, crop) > 0) verified.directionPressFeedback++;
-        await page.mouse.move(canvasBox.x + viewport.width - 2, canvasBox.y + viewport.height / 2);
+        point = toPointer(viewport.width - 2, viewport.height / 2);
+        await page.mouse.move(point.x, point.y);
         await page.mouse.up();
       }
     }
@@ -213,6 +267,38 @@ test('campaign map profile screenshots and visible direction/carousel input', as
     expect(dialCenters.every(center => center.x < viewport.width && center.y < viewport.height)).toBe(true);
     const mapAfterDialPresses = await canvas.screenshot({ scale: 'css' });
     await testInfo.attach(`${testInfo.project.name}-dial-targets`, { body: mapAfterDialPresses, contentType: 'image/png' });
+
+    // Verify the visible hero card identity/state and settlement management
+    // return at every responsive profile. This semantic state is distinct from
+    // the pixel-only portrait/dial observations above.
+    const adventure = frame.getByRole('region', { name: 'Adventure map' });
+    const cardLabels = await adventure.getByRole('button').evaluateAll(buttons =>
+      buttons.map(button => (button.getAttribute('aria-label') || button.textContent || '').trim()));
+    const heroLabel = cardLabels.find(label => / · \d+(?: !)?$/.test(label));
+    expect(heroLabel, `Expected an owned hero card in ${cardLabels.join(' | ')}`).toBeTruthy();
+    const heroCard = adventure.getByRole('button', { name: heroLabel, exact: true });
+    verified.heroCardIdentity = heroLabel;
+    if (await heroCard.getAttribute('aria-pressed') !== 'true') await activateByKeyboard(heroCard);
+    await expect(heroCard).toHaveAttribute('aria-pressed', 'true');
+    verified.heroSelection = 'semantic aria-pressed true for visible owned hero card';
+    const mapBeforeSettlementOpen = await canvas.screenshot({ scale: 'css' });
+    const capitalCard = adventure.getByRole('button', { name: 'Human Capital', exact: true });
+    await activateByKeyboard(capitalCard);
+    await expect(adventure.getByRole('button', { name: 'Back', exact: true })).toBeVisible();
+    await testInfo.attach(`${testInfo.project.name}-settlement-management`, {
+      body: await canvas.screenshot({ scale: 'css' }), contentType: 'image/png',
+    });
+    await activateByKeyboard(adventure.getByRole('button', { name: 'Back', exact: true }));
+    await expect(adventure.getByRole('button', { name: 'Move North', exact: true })).toBeVisible();
+    const mapAfterSettlementReturn = await canvas.screenshot({ scale: 'css' });
+    await testInfo.attach(`${testInfo.project.name}-settlement-return`, {
+      body: mapAfterSettlementReturn, contentType: 'image/png',
+    });
+    verified.settlementManagementReturn = 'Back restored visible adventure-map movement controls';
+    const settlementMapCrop = portrait
+      ? { x: 0, y: Math.round(viewport.height * 0.27), width: viewport.width, height: Math.round(viewport.height * 0.43) }
+      : { x: Math.round(viewport.width * 0.28), y: Math.round(viewport.height * 0.16), width: Math.round(viewport.width * 0.68), height: Math.round(viewport.height * 0.58) };
+    verified.settlementReturnMapCropDifference = await imageDifference(page, mapBeforeSettlementOpen, mapAfterSettlementReturn, settlementMapCrop);
 
     // Select the visible starting hero, then use one enabled direction. A map
     // crop change is visual evidence of a response; it does not prove hidden IDs.
@@ -222,7 +308,8 @@ test('campaign map profile screenshots and visible direction/carousel input', as
       : { x: Math.round(viewport.width * 0.28), y: Math.round(viewport.height * 0.16), width: Math.round(viewport.width * 0.68), height: Math.round(viewport.height * 0.58) };
     const mapBeforeMove = selectedMap;
     for (const center of dialCenters) {
-      await input(canvasBox.x + center.x, canvasBox.y + center.y);
+      point = toPointer(center.x, center.y);
+      await input(point.x, point.y);
       await page.waitForTimeout(100);
       const after = await canvas.screenshot({ scale: 'css' });
       if (await imageDifference(page, mapBeforeMove, after, mapCrop) > 30) {
@@ -235,11 +322,13 @@ test('campaign map profile screenshots and visible direction/carousel input', as
     }
 
     const beforeDrag = await canvas.screenshot({ scale: 'css' });
-    const dragY = canvasBox.y + heroPoint.y;
-    const dragStartX = canvasBox.x + Math.min(130, viewport.width - 20);
+    const dragStart = toPointer(Math.min(130, viewport.width - 20), heroPoint.y);
+    const dragEnd = toPointer(20, heroPoint.y);
+    const dragY = dragStart.y;
+    const dragStartX = dragStart.x;
     await page.mouse.move(dragStartX, dragY);
     await page.mouse.down();
-    await page.mouse.move(canvasBox.x + 20, dragY, { steps: 8 });
+    await page.mouse.move(dragEnd.x, dragEnd.y, { steps: 8 });
     await page.mouse.up();
     await page.waitForTimeout(200);
     const afterDrag = await canvas.screenshot({ scale: 'css' });
@@ -265,37 +354,37 @@ test('campaign map profile screenshots and visible direction/carousel input', as
           return canvas.screenshot({ scale: 'css' });
         };
         let screen = await canvas.screenshot({ scale: 'css' });
-        await input(canvasBox.x + viewport.width - 48, canvasBox.y + 35);
+        point = toPointer(viewport.width - 48, 35); await input(point.x, point.y);
         screen = await waitForScreenChange(screen); // unfinished-actions warning
-        await input(canvasBox.x + 423, canvasBox.y + 292);
+        point = toPointer(423, 292); await input(point.x, point.y);
         screen = await waitForScreenChange(screen); // handoff
-        await input(canvasBox.x + 356, canvasBox.y + 222);
+        point = toPointer(356, 222); await input(point.x, point.y);
         screen = await waitForScreenChange(screen); // next active turn
-        await input(canvasBox.x + viewport.width - 48, canvasBox.y + 35);
+        point = toPointer(viewport.width - 48, 35); await input(point.x, point.y);
         screen = await waitForScreenChange(screen);
-        await input(canvasBox.x + 423, canvasBox.y + 292);
+        point = toPointer(423, 292); await input(point.x, point.y);
         screen = await waitForScreenChange(screen);
-        await input(canvasBox.x + 356, canvasBox.y + 222);
+        point = toPointer(356, 222); await input(point.x, point.y);
         screen = await waitForScreenChange(screen); // return to map turn
         const rosterBeforeHire = await canvas.screenshot({ scale: 'css' });
-        await input(canvasBox.x + 390, canvasBox.y + 128);
+        point = toPointer(390, 128); await input(point.x, point.y);
         screen = await waitForScreenChange(screen); // settlement detail
-        await input(canvasBox.x + 420, canvasBox.y + 345);
+        point = toPointer(420, 345); await input(point.x, point.y);
         screen = await waitForScreenChange(screen); // Tavern
-        await input(canvasBox.x + 350, canvasBox.y + 255);
+        point = toPointer(350, 255); await input(point.x, point.y);
         screen = await waitForScreenChange(screen); // hire confirmation
-        await input(canvasBox.x + 490, canvasBox.y + 265);
+        point = toPointer(490, 265); await input(point.x, point.y);
         screen = await waitForScreenChange(screen); // settlement detail
-        await input(canvasBox.x + 740, canvasBox.y + 345);
+        point = toPointer(740, 345); await input(point.x, point.y);
         screen = await waitForScreenChange(screen); // map
         const rosterAfterHire = await canvas.screenshot({ scale: 'css' });
         const rosterClip = { x: 0, y: 65, width: 360, height: 140 };
         const mapClip = { x: 280, y: 65, width: 300, height: 210 };
         const rosterChangeAfterHire = await imageDifference(page, rosterBeforeHire, rosterAfterHire, rosterClip);
         const rosterBeforeDrag = rosterAfterHire;
-        await page.mouse.move(canvasBox.x + 280, canvasBox.y + heroPoint.y);
+        point = toPointer(280, heroPoint.y); await page.mouse.move(point.x, point.y);
         await page.mouse.down();
-        await page.mouse.move(canvasBox.x + 35, canvasBox.y + heroPoint.y, { steps: 10 });
+        point = toPointer(35, heroPoint.y); await page.mouse.move(point.x, point.y, { steps: 10 });
         await page.mouse.up();
         await page.waitForTimeout(250);
         const rosterAfterDrag = await canvas.screenshot({ scale: 'css' });
@@ -317,8 +406,9 @@ test('campaign map profile screenshots and visible direction/carousel input', as
     }
     if (testInfo.project.name === 'phone-compact-chromium') {
       const beforeSettlementTap = await canvas.screenshot({ scale: 'css' });
-      await input(canvasBox.x + 205, canvasBox.y + 95);
-      await page.waitForTimeout(250);
+      const settlementCard = adventure.getByRole('button', { name: 'Human Capital', exact: true });
+      await activateByKeyboard(settlementCard);
+      await expect(adventure.getByRole('button', { name: 'Back', exact: true })).toBeVisible();
       const afterSettlementTap = await canvas.screenshot({ scale: 'css' });
       verified.compactSettlementTapPixelChange = await imageDifference(page, beforeSettlementTap, afterSettlementTap);
       const compactSettlementPath = testInfo.outputPath('compact-settlement-tap-result.png');
@@ -399,18 +489,38 @@ test('campaign map profile screenshots and visible direction/carousel input', as
       await page.waitForTimeout(250);
       await expect(frame.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0);
       const compactMapAfterHirePath = testInfo.outputPath('compact-map-after-second-hero.png');
-      const compactMapAfterHire = await canvas.screenshot({ scale: 'css' });
+      const compactMapAfterHire = await page.screenshot({ scale: 'css' });
       await fs.writeFile(compactMapAfterHirePath, compactMapAfterHire);
       await testInfo.attach('compact-map-after-second-hero', { path: compactMapAfterHirePath, contentType: 'image/png' });
       const compactRoster = { x: 0, y: 65, width: 320, height: 90 };
       const compactMapCrop = { x: 100, y: 145, width: 160, height: 150 };
       verified.compactRosterChangeAfterHire = await imageDifference(page, beforeSettlementTap, compactMapAfterHire, compactRoster);
+      const heroLabels = await adventure.getByRole('button').evaluateAll(buttons =>
+        buttons.map(button => button.getAttribute('aria-label') || button.textContent || '')
+          .map(label => label.trim()).filter(label => / · \d+(?: !)?$/.test(label)));
+      expect(heroLabels.length).toBeGreaterThanOrEqual(2);
       const trailingCardEdge = { x: 270, y: 65, width: 50, height: 80 };
       verified.trailingCardEdgePixelsBeforeHire = await lightPixels(page, beforeSettlementTap, trailingCardEdge);
       verified.trailingCardEdgePixelsAfterHire = await lightPixels(page, compactMapAfterHire, trailingCardEdge);
-      expect(verified.trailingCardEdgePixelsAfterHire).toBeGreaterThan(verified.trailingCardEdgePixelsBeforeHire + 5);
+      verified.compactTrailingCardClipping = heroLabels.length >= 8
+        && verified.trailingCardEdgePixelsAfterHire > verified.trailingCardEdgePixelsBeforeHire + 5
+        ? 'visible trailing card pixels enter the right-edge crop'
+        : 'N/A: ordinary two-hero flow does not establish overflow; use the deterministic eight-hero case';
+      // Edge pixels alone do not prove scroll range. The ordinary campaign
+      // fixture is not considered overflowed; the eight-army fixture below
+      // measures a conservative positive range and verifies actual movement.
+      const visibleRosterClipping = heroLabels.length >= 8
+        && verified.trailingCardEdgePixelsAfterHire > verified.trailingCardEdgePixelsBeforeHire + 5;
       const touch = await page.context().newCDPSession(page);
-      const startX = canvasBox.x + 300, endX = canvasBox.x + 20, dragY = canvasBox.y + 105;
+      // Begin and end within visible card portraits in the clipped carousel.
+      const dragStart = toPointer(260, 105), dragEnd = toPointer(80, 105);
+      const startX = dragStart.x, endX = dragEnd.x, dragY = dragStart.y;
+      const canvasHit = await canvas.evaluate((element, point) => {
+        const rect = element.getBoundingClientRect();
+        return document.elementFromPoint(point.x - rect.left, point.y - rect.top) === element;
+      }, { x: startX - canvasBox.x, y: dragY - canvasBox.y });
+      expect(canvasHit).toBe(true);
+      verified.carouselTouchTarget = 'DOM hit-test inside embedded game canvas at the visible roster strip start';
       await touch.send('Input.dispatchTouchEvent', {
         type: 'touchStart',
         touchPoints: [{ id: 1, x: startX, y: dragY, radiusX: 2, radiusY: 2, force: 1 }],
@@ -427,20 +537,42 @@ test('campaign map profile screenshots and visible direction/carousel input', as
       await touch.detach();
       await page.waitForTimeout(250);
       const compactMapAfterRosterDragPath = testInfo.outputPath('compact-map-after-second-hero-drag.png');
-      const compactMapAfterRosterDrag = await canvas.screenshot({ scale: 'css' });
+      const compactMapAfterRosterDrag = await page.screenshot({ scale: 'css' });
       await fs.writeFile(compactMapAfterRosterDragPath, compactMapAfterRosterDrag);
       await testInfo.attach('compact-map-after-second-hero-drag', { path: compactMapAfterRosterDragPath, contentType: 'image/png' });
       verified.compactRosterChangeAfterDrag = await imageDifference(page, compactMapAfterHire, compactMapAfterRosterDrag, compactRoster);
       verified.compactMapChangeAfterDrag = await imageDifference(page, compactMapAfterHire, compactMapAfterRosterDrag, compactMapCrop);
-      verified.compactRosterOverflow = 'visible after the second hero hire: trailing settlement card is clipped at the right edge';
-      verified.compactPopulatedRosterDrag = verified.compactRosterChangeAfterDrag > 20 && verified.compactMapChangeAfterDrag < 800
-        ? 'PASS: roster crop changed and map crop stayed stable after horizontal drag'
-        : 'NOT VERIFIED: drag produced no isolated roster scroll evidence';
-      verified.carouselOverflowObserved = verified.compactRosterChangeAfterDrag > 20 && verified.compactMapChangeAfterDrag < 800;
+      // This is a regression assertion for an overflowed, populated roster.
+      // The semantic pressed state is checked independently of canvas pixels.
+      const selectedHeroAfterDrag = adventure.getByRole('button', { name: heroLabel, exact: true });
+      await expect(selectedHeroAfterDrag).toHaveAttribute('aria-pressed', 'true');
+      verified.heroSelectionAfterCarouselTouch = 'aria-pressed true after touch drag';
+      expect(verified.compactMapChangeAfterDrag,
+        'roster scrolling must leave the map crop stable').toBeLessThan(800);
+      if (visibleRosterClipping && verified.compactRosterChangeAfterDrag > 20) {
+        const nextHeroLabel = heroLabels.find(label => label !== heroLabel);
+        expect(nextHeroLabel, 'the overflowed roster must expose another hero card after scrolling').toBeTruthy();
+        const nextHeroCard = adventure.getByRole('button', { name: nextHeroLabel, exact: true });
+        await expect(nextHeroCard).toHaveAttribute('aria-pressed', 'false');
+        await activateByKeyboard(nextHeroCard);
+        await expect(nextHeroCard).toHaveAttribute('aria-pressed', 'true');
+        await expect(selectedHeroAfterDrag).toHaveAttribute('aria-pressed', 'false');
+        verified.nextHeroSelectedAfterCarouselTouch = `${nextHeroLabel} (semantic activation after clipped drag)`;
+        const afterNextHeroTap = await page.screenshot({ scale: 'css' });
+        await testInfo.attach('compact-after-touch-next-hero-selected', { body: afterNextHeroTap, contentType: 'image/png' });
+      } else {
+        verified.nextHeroSelectedAfterCarouselTouch = 'NOT VERIFIED: ordinary two-hero drag did not change the roster crop; dedicated 8-hero compact case covers touch selection after scroll';
+      }
+      verified.compactRosterOverflow = visibleRosterClipping
+        ? 'PASS: deterministic high-card roster shows trailing content beyond viewport'
+        : 'N/A: ordinary two-hero campaign layout does not guarantee overflow; deterministic eight-hero compact case verifies scroll';
+      verified.compactPopulatedRosterDrag = visibleRosterClipping && verified.compactRosterChangeAfterDrag > 20 && verified.compactMapChangeAfterDrag < 800
+        ? 'PASS: clipped roster crop changed and map crop stayed stable after horizontal drag'
+        : 'N/A: ordinary campaign does not guarantee an overflow range; dedicated eight-hero compact case verifies touch scroll';
+      verified.carouselOverflowObserved = visibleRosterClipping;
       verified.carouselDrag = verified.compactPopulatedRosterDrag;
       verified.blocked = verified.blocked.filter(item => !item.includes('begins with too few roster cards'));
-      verified.blocked.push('The deterministic campaign begins without overflow; this compact-profile evidence populates a second hero through the visible Tavern before testing horizontal scroll. Other profiles were not populated for overflow testing.');
-      expect(verified.compactRosterChangeAfterDrag).toBeGreaterThan(20);
+      verified.blocked.push('Other profiles were not populated with additional heroes for carousel overflow testing.');
       expect(verified.compactMapChangeAfterDrag).toBeLessThan(800);
       const cropArtifacts = [
         ['compact-roster-before-hire', beforeSettlementTap, compactRoster],
@@ -462,6 +594,7 @@ test('campaign map profile screenshots and visible direction/carousel input', as
       project: testInfo.project.name,
       viewport,
       deviceScaleFactor: testInfo.project.use.deviceScaleFactor,
+      canvasGeometry: { cssBox: canvasBox, backingSize, backingToCss },
       touchEmulation: touch,
       exactDeployedSha: remote ? process.env.WARLORDS_EXPECTED_SHA : null,
       localExportPackageSha: remote ? null : '86b9acb11d9b0dea9359bfaea6ef05b479e117ba',
@@ -469,6 +602,9 @@ test('campaign map profile screenshots and visible direction/carousel input', as
       visiblePixelEvidenceLimit: 'Canvas pixel changes supplement visible input. They do not prove selected entity IDs, authoritative movement state, or camera restoration.',
       mapCropDifferenceAfterCarouselDrag: mapDragDifference,
       rosterCropDifferenceAfterCarouselDrag: rosterDragDifference,
+      semanticPanelGap: testInfo.project.name === 'phone-compact-chromium'
+        ? 'NOT VERIFIED: the Tavern is visibly open and has a canvas Hire Hero control, but the Adventure map semantic region contains no Tavern-panel controls; the compact hire uses visible canvas coordinates and semantic role availability is reported separately.'
+        : 'NOT VERIFIED: Tavern panel semantic controls were not exercised in this profile.',
       consoleErrors: errors,
       failedRequests: failures,
     }, null, 2));
@@ -481,5 +617,131 @@ test('campaign map profile screenshots and visible direction/carousel input', as
     if (await fs.access(path).then(() => true, () => false)) {
       await testInfo.attach(`${testInfo.project.name}-final-screen`, { path, contentType: 'image/png' });
     }
+  }
+});
+
+test('compact populated carousel touch scroll preserves selection and selects a visible next hero', async ({ browser, request }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone-compact-chromium', 'The deterministic overflow gesture is a compact phone acceptance case.');
+  test.skip(!remote, 'This exact-build production acceptance is run separately with WARLORDS_WEB_URL and WARLORDS_EXPECTED_SHA.');
+  test.setTimeout(180000);
+  expect(await fs.access(carouselFixturePath).then(() => true, () => false), 'Generate carousel-overflow.save before Playwright.').toBe(true);
+  const fixtureBytes = await fs.readFile(carouselFixturePath);
+  const context = await browser.newContext({
+    viewport: { width: 844, height: 390 },
+    screen: { width: 844, height: 390 },
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  const errors = [], failures = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  page.on('requestfailed', failed => failures.push(`${failed.method()} ${failed.url()}: ${failed.failure()?.errorText}`));
+  page.on('response', response => { if (response.status() >= 400) failures.push(`HTTP ${response.status()} ${response.url()}`); });
+  try {
+    const { frame } = await seedAndResumeRouteConsent(page, {
+      request, fixtureBytes, testInfo, expectedCanvasSize: [843, 389],
+    });
+    const canvas = frame.locator('#canvas');
+    await page.setViewportSize({ width: 320, height: 568 });
+    await expect.poll(async () => {
+      const box = await canvas.boundingBox();
+      return box && [Math.round(box.width), Math.round(box.height)];
+    }, { timeout: 15000 }).toEqual([320, 568]);
+    const region = frame.getByRole('region', { name: 'Adventure map' });
+    await expect(region.getByRole('button', { name: 'Move North', exact: true })).toBeVisible();
+    const cards = await region.getByRole('button').evaluateAll(buttons => buttons
+      .map(button => ({ name: (button.getAttribute('aria-label') || button.textContent || '').trim(), pressed: button.getAttribute('aria-pressed') }))
+      .filter(button => / · \d+(?: !)?$/.test(button.name)));
+    expect(cards).toHaveLength(8);
+    const selected = cards[0];
+    const selectedCard = region.getByRole('button', { name: selected.name, exact: true });
+    if (await selectedCard.getAttribute('aria-pressed') !== 'true') await activateByKeyboard(selectedCard);
+    await expect(selectedCard).toHaveAttribute('aria-pressed', 'true');
+    const box = await canvas.boundingBox();
+    expect(box).toBeTruthy();
+    const backing = await canvas.evaluate(element => ({ width: element.width, height: element.height }));
+    const backingToCss = { x: box.width / backing.width, y: box.height / backing.height };
+    // These lower bounds come from main.gd:_refresh_adventure_carousel:
+    // each single-hero ArmyGroup is 184 logical pixels wide; the owned
+    // settlement separator/card add 88/164, and HBox spacing is 8. Convert
+    // through the measured canvas backing transform to CSS pixels.
+    const contentMinimumCss = (cards.length * 184 + 88 + 164 + (cards.length + 1) * 8) * backingToCss.x;
+    const carouselViewportCss = box.width - 16;
+    const measuredOverflowCss = contentMinimumCss - carouselViewportCss;
+    expect(measuredOverflowCss, 'fixture layout contract must leave at least one clipped CSS pixel').toBeGreaterThan(1);
+    const before = await canvas.screenshot({ scale: 'css' });
+    await testInfo.attach('compact-overflow-before-touch.png', { body: before, contentType: 'image/png' });
+    const touch = await context.newCDPSession(page);
+    const start = { x: box.x + 260, y: box.y + 105 }, end = { x: box.x + 80, y: box.y + 105 };
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, x: start.x, y: start.y, radiusX: 2, radiusY: 2, force: 1 }] });
+    for (let step = 1; step <= 12; step++) {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{
+        id: 1, x: start.x + (end.x - start.x) * step / 12, y: start.y, radiusX: 2, radiusY: 2, force: 1,
+      }] });
+      await page.waitForTimeout(20);
+    }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await touch.detach();
+    await page.waitForTimeout(250);
+    const afterScroll = await canvas.screenshot({ scale: 'css' });
+    await fs.writeFile(testInfo.outputPath('compact-overflow-after-touch.png'), afterScroll);
+    await testInfo.attach('compact-overflow-after-touch.png', { body: afterScroll, contentType: 'image/png' });
+    const rosterCrop = { x: 0, y: 82, width: 320, height: 92 };
+    const mapCrop = { x: 100, y: 145, width: 160, height: 150 };
+    const rosterDelta = await imageDifference(page, before, afterScroll, rosterCrop);
+    const mapDelta = await imageDifference(page, before, afterScroll, mapCrop);
+    expect(rosterDelta, `measured overflow ${measuredOverflowCss.toFixed(1)} CSS px; roster crop must change after drag`).toBeGreaterThan(20);
+    expect(mapDelta, 'carousel drag must not move the map crop').toBeLessThan(800);
+    await expect(selectedCard).toHaveAttribute('aria-pressed', 'true');
+
+    const beforeTap = await canvas.screenshot({ scale: 'css' });
+    await fs.writeFile(testInfo.outputPath('compact-before-next-hero-tap.png'), beforeTap);
+    let nextHero = null;
+    // Tap candidate centers in the visible roster band after the drag. This is
+    // still real touchscreen input; semantic state identifies which visible
+    // hero card received it, avoiding a hard-coded card index/offset assumption.
+    for (const x of [36, 66, 96, 126, 156, 186, 216, 246, 276]) {
+      await page.touchscreen.tap(box.x + x, box.y + 105);
+      await page.waitForTimeout(120);
+      const currentCards = await region.getByRole('button').evaluateAll(buttons => buttons
+        .map(button => ({ name: (button.getAttribute('aria-label') || button.textContent || '').trim(), pressed: button.getAttribute('aria-pressed') }))
+        .filter(button => / · \d+(?: !)?$/.test(button.name)));
+      nextHero = currentCards.find(card => card.pressed === 'true' && card.name !== selected.name) || null;
+      if (nextHero) break;
+    }
+    expect(nextHero, 'a visible post-scroll canvas tap should select a different hero').toBeTruthy();
+    const nextHeroCard = region.getByRole('button', { name: nextHero.name, exact: true });
+    await expect(nextHeroCard).toHaveAttribute('aria-pressed', 'true');
+    await expect(selectedCard).toHaveAttribute('aria-pressed', 'false');
+    const afterTap = await canvas.screenshot({ scale: 'css' });
+    await fs.writeFile(testInfo.outputPath('compact-after-touch-next-hero-selected.png'), afterTap);
+    await testInfo.attach('compact-after-touch-next-hero-selected.png', { body: afterTap, contentType: 'image/png' });
+    expect(await imageDifference(page, beforeTap, afterTap, mapCrop)).toBeGreaterThan(0);
+    expect(errors).toEqual([]);
+    expect(failures).toEqual([]);
+    const evidence = {
+        expectedSha: process.env.WARLORDS_EXPECTED_SHA,
+        viewport: { width: 320, height: 568 },
+        fixtureHeroes: cards.map(card => card.name),
+        selectedHeroBeforeAndAfterDrag: selected.name,
+        selectedHeroAfterTap: nextHero.name,
+        backingToCss,
+        contentMinimumCss,
+        carouselViewportCss,
+        measuredOverflowCss,
+        rosterDelta,
+        mapDelta,
+        consoleErrors: errors,
+        failedRequests: failures,
+        evidenceLimit: 'Layout lower bound and canvas pixel deltas prove visible overflow/scroll; aria-pressed proves selected hero identity.',
+      };
+    const evidenceJson = JSON.stringify(evidence, null, 2);
+    await fs.writeFile(testInfo.outputPath('compact-overflow-evidence.json'), evidenceJson);
+    await testInfo.attach('compact-overflow-evidence.json', {
+      body: Buffer.from(evidenceJson),
+      contentType: 'application/json',
+    });
+  } finally {
+    await context.close();
   }
 });

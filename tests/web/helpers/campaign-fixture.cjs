@@ -32,7 +32,7 @@ async function playerStatus(page) {
   );
 }
 
-async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo }) {
+async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo, expectedCanvasSize = [844, 390], awaitingHandoff = false }) {
   const errors = [];
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   page.on('pageerror', error => errors.push(error.message));
@@ -46,26 +46,45 @@ async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo
   }
   await page.goto(REMOTE_URL || '/game/');
   const frame = page.frameLocator('iframe[title="Game"]');
-  await expect(frame.locator('#canvas')).toBeVisible();
+  const canvas = frame.locator('#canvas');
+  await expect(canvas).toBeVisible();
   await expect(frame.locator('#status')).toBeHidden({ timeout: 45000 });
+  await expect.poll(async () => {
+    const box = await canvas.boundingBox();
+    return box && [Math.round(box.width), Math.round(box.height)];
+  }, { timeout: 45000 }).toEqual(expectedCanvasSize);
+  const canvasBox = await canvas.boundingBox();
+  expect(canvasBox).toBeTruthy();
+  const clickCanvas = (x, y) => page.mouse.click(canvasBox.x + x, canvasBox.y + y);
+  const screenAt = (x, y, width, height, threshold = 135) =>
+    screenText(page, { x: canvasBox.x + x, y: canvasBox.y + y, width, height }, threshold);
 
   // Use the ordinary game UI once to initialize Emscripten's IndexedDBFS tree.
-  await page.mouse.click(423, 173);
-  await expect.poll(() => screenText(page, { x: 325, y: 139, width: 196, height: 22 })).toBeGreaterThan(160);
-  await page.mouse.click(423, 150);
-  await page.waitForTimeout(300);
-  await page.mouse.click(510, 289);
-  await expect.poll(() => playerStatus(page)).toBeGreaterThan(200);
+  await clickCanvas(423, 173);
+  await expect.poll(() => screenAt(325, 139, 196, 22)).toBeGreaterThan(160);
+  await page.screenshot({ path: testInfo.outputPath('fixture-title-to-setup.png') });
+  await clickCanvas(423, 150);
+  // Selecting the campaign opens the introduction screen asynchronously. Wait
+  // for its visible Skip Introduction button before sending that input; a
+  // fixed short delay races Chromium on the deployed Web export.
+  await expect.poll(() => screenAt(428, 264, 165, 50), { timeout: 15000 })
+    .toBeGreaterThan(80);
+  await page.screenshot({ path: testInfo.outputPath('fixture-introduction.png') });
+  await clickCanvas(510, 289);
+  const adventure = frame.getByRole('region', { name: 'Adventure map' });
+  await expect(adventure.getByRole('button', { name: 'Move North', exact: true })).toBeVisible({ timeout: 15000 });
 
-  await page.mouse.click(796, 36);
-  await expect.poll(() => screenText(page, { x: 300, y: 80, width: 244, height: 35 })).toBeGreaterThan(120);
-  await page.mouse.click(422, 286);
-  await expect.poll(() => screenText(page, { x: 402, y: 194, width: 136, height: 43 })).toBeGreaterThan(100);
-  await page.mouse.click(470, 216);
+  await clickCanvas(796, 36);
+  await expect.poll(() => screenAt(300, 80, 244, 35)).toBeGreaterThan(120);
+  await clickCanvas(422, 286);
+  await expect.poll(() => screenAt(402, 194, 136, 43)).toBeGreaterThan(100);
+  await clickCanvas(470, 216);
   await expect(frame.locator('html')).toHaveAttribute('data-campaign-save', 'confirmed');
 
   // Replace only the save bytes; keep the game's ordinary IDBFS metadata and path.
-  const storedBytes = await frame.locator('body').evaluate(async (_body, { fixtureBytes, savePath }) => {
+  const fixtureData = Array.from(fixtureBytes);
+  const storedBytes = await frame.locator('body').evaluate(async (_body, { fixtureData, savePath }) => {
+    const bytes = Uint8Array.from(fixtureData);
     const db = await new Promise((resolve, reject) => {
       const request = indexedDB.open('/userfs');
       request.onsuccess = () => resolve(request.result);
@@ -80,25 +99,33 @@ async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo
         request.onerror = () => reject(request.error);
       });
       if (!existing) throw new Error(`Ordinary save did not create ${savePath}`);
-      store.put({ ...existing, timestamp: new Date().toISOString(), contents: new Uint8Array(fixtureBytes) }, savePath);
+      store.put({ ...existing, timestamp: new Date().toISOString(), contents: bytes }, savePath);
       await new Promise((resolve, reject) => {
         transaction.oncomplete = resolve;
         transaction.onabort = () => reject(transaction.error || new Error('Fixture replacement aborted'));
         transaction.onerror = () => reject(transaction.error);
       });
-      return fixtureBytes.length;
+      return bytes.length;
     } finally { db.close(); }
-  }, { fixtureBytes, savePath: SAVE_PATH });
+  }, { fixtureData, savePath: SAVE_PATH });
   expect(storedBytes).toBe(fixtureBytes.length);
 
   await page.reload();
   await expect(frame.locator('#canvas')).toBeVisible();
   await expect(frame.locator('#status')).toBeHidden({ timeout: 45000 });
-  await expect.poll(() => screenText(page, { x: 368, y: 202, width: 108, height: 26 }), { timeout: 15000 })
+  await expect.poll(() => screenAt(368, 202, 108, 26), { timeout: 15000 })
     .toBeGreaterThan(110);
   await page.screenshot({ path: testInfo.outputPath('fixture-continue-menu.png') });
-  await page.mouse.click(422, 215);
-  await expect.poll(() => playerStatus(page), { timeout: 15000 }).toBeGreaterThan(160);
+  await clickCanvas(422, 215);
+  if (awaitingHandoff) {
+    // Saves created at a player boundary resume through the normal visible
+    // Ready screen before the adventure map is exposed.
+    await expect.poll(() => screenAt(332, 185, 184, 76), { timeout: 15000 })
+      .toBeGreaterThan(120);
+    await page.screenshot({ path: testInfo.outputPath('fixture-resumed-handoff.png') });
+    await clickCanvas(356, 222);
+  }
+  await expect(adventure.getByRole('button', { name: 'Move North', exact: true })).toBeVisible({ timeout: 15000 });
   await page.screenshot({ path: testInfo.outputPath('fixture-resumed-map.png') });
   return { frame, errors };
 }
