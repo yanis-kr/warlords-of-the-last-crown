@@ -104,12 +104,14 @@ test('adventure semantic controls and known-target consent preserve visible disc
   expect(canvasBox).toBeTruthy();
   await activateByKeyboard(settlement);
   await expect(region.getByRole('button', { name: 'Move North', exact: true })).toHaveCount(0);
-  await expect(settlement).toHaveCount(0);
+  // The unified carousel stays available while the map controls are hidden.
+  // Its current-location state identifies which settlement is being managed.
+  await expect(settlement).toHaveAttribute('aria-current', 'location');
   const managementShot = await canvas.screenshot({ scale: 'css' });
   await testInfo.attach('settlement-management.png', { body: managementShot, contentType: 'image/png' });
 
   // The map controls leave the semantic region while settlement management is open.
-  // Return through the visible Show on Map action, then verify focus restoration.
+  // Return through the panel's visible Show on Map action, then verify focus restoration.
   const showOnMap = region.getByRole('button', { name: 'Show on Map', exact: true });
   await expect(showOnMap).toBeAttached();
   await activateByKeyboard(showOnMap);
