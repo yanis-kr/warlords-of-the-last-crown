@@ -126,5 +126,14 @@ test('adventure semantic controls and known-target consent preserve visible disc
   await expect(region.getByRole('status')).toHaveCount(0);
   const afterCancel = await canvas.screenshot({ scale: 'css' });
   expect(await changedPixels(page, beforeTargetTap, afterCancel, { x: 267, y: 67, width: 310, height: 310 })).toBeLessThan(250);
+
+  await page.mouse.click(canvasBox.x + 454, canvasBox.y + 177);
+  await expect(status).toBeAttached({ timeout: 10000 });
+  const confirm = region.getByRole('button', { name: /^(Approach and attack|Attack)$/ });
+  await expect(confirm).toBeEnabled();
+  await activateByKeyboard(confirm);
+  const afterConfirm = await canvas.screenshot({ scale: 'css' });
+  await testInfo.attach('known-target-confirmed-outcome.png', { body: afterConfirm, contentType: 'image/png' });
+  expect(await changedPixels(page, beforeTargetTap, afterConfirm, { x: 267, y: 67, width: 310, height: 310 })).toBeGreaterThan(20);
   expect(errors).toEqual([]);
 });
