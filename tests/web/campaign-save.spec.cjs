@@ -132,6 +132,12 @@ async function readHandoffHeading(page) {
   return heading;
 }
 
+async function acknowledgeNewDayReport(frame) {
+  const continueButton = frame.getByRole('button', { name: 'Continue', exact: true });
+  await expect(continueButton).toHaveCount(1);
+  await continueButton.tap();
+}
+
 test('browser-confirmed saves survive immediate reload and keep the handoff private', async ({ page, request }, testInfo) => {
   await prepareTarget(request);
   const frame = await openGame(page);
@@ -394,11 +400,13 @@ test('settlement Tavern hire returns to the selected capital', async ({ page, re
   await endTurn(page, true);
   await readHandoffHeading(page);
   await page.touchscreen.tap(356, 222);
+  await acknowledgeNewDayReport(frame);
   await expect.poll(() => playerStatus(page)).toBeGreaterThan(200);
   await page.screenshot({ path: testInfo.outputPath('tavern-entry-map.png') });
   await endTurn(page, true);
   await readHandoffHeading(page);
   await page.touchscreen.tap(356, 222);
+  await acknowledgeNewDayReport(frame);
   await page.screenshot({ path: testInfo.outputPath('tavern-active-turn-map.png') });
   const treasury = { x: 600, y: 16, width: 115, height: 42 };
   const treasuryBefore = await screenColumns(page, treasury);
