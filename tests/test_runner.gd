@@ -6122,11 +6122,16 @@ func _test_carousel_swipe_isolation() -> void:
     var preview_before: Dictionary = instance.board.preview.duplicate(true)
     var origin_before: Vector2 = instance.board._origin(instance.board._cell_size())
     var selected_hero_before: int = instance.carousel_selected_hero_id
+    var hero_toggle_states: Dictionary = {}
+    for candidate: Node in instance.carousel_items.find_children("*", "BaseButton", true, false):
+        var hero_button := candidate as BaseButton
+        if hero_button.toggle_mode:
+            hero_toggle_states[hero_button.get_instance_id()] = hero_button.button_pressed
     var rect: Rect2 = instance.carousel_scroll.get_global_rect()
     var touch_position: Vector2 = rect.position + Vector2(rect.size.x * 0.85, rect.size.y / 2.0)
+    var input_scale: Vector2 = Vector2(root.size) / root.get_visible_rect().size
     var press := InputEventScreenTouch.new()
     press.index = 0
-    var input_scale: Vector2 = Vector2(root.size) / root.get_visible_rect().size
     press.position = touch_position * input_scale
     press.pressed = true
     Input.parse_input_event(press)
@@ -6145,10 +6150,6 @@ func _test_carousel_swipe_isolation() -> void:
     release.pressed = false
     Input.parse_input_event(release)
     await process_frame
-    print("Carousel swipe diagnostic: content=", content_width, " viewport=", instance.carousel_scroll.size.x,
-        " child=", instance.carousel_items.size.x, " offset=", instance.carousel_scroll.scroll_horizontal,
-        " rect=", rect, " root=", root.size, " visible=", root.get_visible_rect().size,
-        " touch=", touch_position, " input=", touch_position * input_scale)
     check(overflows and instance.carousel_scroll.mouse_filter == Control.MOUSE_FILTER_STOP,
         "the compact phone fixture has an overflowing carousel that receives pointer input")
     var blocking_carousel_controls: Array[Node] = []
@@ -6163,11 +6164,23 @@ func _test_carousel_swipe_isolation() -> void:
             blocking_troop_controls.append(control)
     check(blocking_troop_controls.is_empty(),
         "contextual troop controls pass pointer drags to the scroll viewport")
+    check(instance.carousel_scroll.scroll_horizontal > 20,
+        "a horizontal touch drag advances the carousel scroll position")
     check(game.snapshot() == snapshot_before and instance.board.selected
         and instance.carousel_selected_hero_id == selected_hero_before
         and instance.board.preview == preview_before
         and instance.board._origin(instance.board._cell_size()).is_equal_approx(origin_before),
         "a carousel-area gesture does not select an entity, change route preview, pan the map, or mutate campaign state")
+    var toggle_state_changed := false
+    var disabled_hero_cards := 0
+    for candidate: Node in instance.carousel_items.find_children("*", "BaseButton", true, false):
+        var hero_button := candidate as BaseButton
+        if hero_toggle_states.has(hero_button.get_instance_id()) and hero_button.button_pressed != hero_toggle_states[hero_button.get_instance_id()]:
+            toggle_state_changed = true
+        if hero_button.disabled:
+            disabled_hero_cards += 1
+    check(disabled_hero_cards == 0, "carousel drag leaves hero cards enabled for the next tap")
+    check(not toggle_state_changed, "carousel drag preserves every hero-card toggle state")
     instance.free()
     root.size = previous_size
 
