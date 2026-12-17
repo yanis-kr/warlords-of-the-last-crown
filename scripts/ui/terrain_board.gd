@@ -557,19 +557,21 @@ func _castle_art_plan(gate: Vector2i, known_cells: Array) -> Array:
     return parts
 
 func _prepare_castle_sprites() -> void:
+    # The source artwork's opening faces DOWN; clockwise quarter-turns align it to the gate.
     var clockwise_image := CASTLE_SPRITE.get_image()
     clockwise_image.rotate_90(ClockDirection.CLOCKWISE)
     _rotated_castle_sprite = ImageTexture.create_from_image(clockwise_image)
-    var counterclockwise_image := CASTLE_SPRITE.get_image()
-    counterclockwise_image.rotate_90(ClockDirection.COUNTERCLOCKWISE)
     var half_turn_image := CASTLE_SPRITE.get_image()
     half_turn_image.rotate_90(ClockDirection.CLOCKWISE)
     half_turn_image.rotate_90(ClockDirection.CLOCKWISE)
+    var right_image := CASTLE_SPRITE.get_image()
+    for turn in 3:
+        right_image.rotate_90(ClockDirection.CLOCKWISE)
     _castle_sprites = {
         Vector2i.DOWN: CASTLE_SPRITE,
         Vector2i.LEFT: _rotated_castle_sprite,
         Vector2i.UP: ImageTexture.create_from_image(half_turn_image),
-        Vector2i.RIGHT: ImageTexture.create_from_image(counterclockwise_image),
+        Vector2i.RIGHT: ImageTexture.create_from_image(right_image),
     }
 
 func _castle_sprite_for_facing(facing: Vector2i) -> Texture2D:
