@@ -6491,21 +6491,61 @@ func _test_castle_art_knowledge() -> void:
     var complete: Array = board._castle_art_plan(gate, board._known_castle_cells()[gate])
     check(complete.size() == 6 and complete[0].source != complete[1].source,
         "fully observed castle cells display distinct portions of the illustration")
-    var rotated: Array = []
-    for y in range(3):
-        for x in range(2):
-            var tile := Vector2i(12 + x, 10 + y)
-            rotated.append(tile)
+    for facing: Vector2i in GameState.Footprints.SIDES:
+        var fixture_cells := game.footprint_cells.duplicate()
+        for tile: Vector2i in fixture_cells.keys():
+            if fixture_cells[tile] == gate:
+                fixture_cells.erase(tile)
+        var oriented_cells: Array = []
+        for offset: Vector2i in GameState.Footprints.centered(facing):
+            var tile := gate + offset
+            fixture_cells[tile] = gate
+            oriented_cells.append(tile)
             game._visible[1][tile] = true
             game._explored[1][tile] = true
-    var rotated_plan: Array = board._castle_art_plan(rotated[0], rotated)
-    var rotated_cells_square := rotated_plan.size() == 6
-    for part: Dictionary in rotated_plan:
-        rotated_cells_square = rotated_cells_square and part.rotated \
-            and is_equal_approx(part.source.size.x, part.source.size.y)
-    check(rotated_cells_square,
-        "fully observed rotated castle artwork uses rotated square atlas cells without stretching")
+        game.footprint_cells = fixture_cells
+        var oriented_plan: Array = board._castle_art_plan(gate, oriented_cells)
+        var square_cells := oriented_plan.size() == 6
+        for part: Dictionary in oriented_plan:
+            square_cells = square_cells and part.facing == facing \
+                and part.rotated == (facing.x != 0) \
+                and is_equal_approx(part.source.size.x, part.source.size.y)
+        var base_size: Vector2 = board._castle_sprite_for_facing(Vector2i.DOWN).get_size()
+        var expected_sprite_size := Vector2(base_size.y, base_size.x) if facing.x != 0 else base_size
+        var actual_sprite_size: Vector2 = board._castle_sprite_for_facing(facing).get_size()
+        check(game.settlement_gate_facing(gate) == facing,
+            "footprint index retains %s facing for presentation" % facing)
+        check(square_cells, "castle atlas plan keeps square cells for %s facing" % facing)
+        check(actual_sprite_size == expected_sprite_size,
+            "castle texture uses %s dimensions for %s facing" % [expected_sprite_size, facing])
+        var expected_image: Image = board._castle_sprite_for_facing(Vector2i.DOWN).get_image().duplicate()
+        var clockwise_turns := 0
+        match facing:
+            Vector2i.LEFT: clockwise_turns = 1
+            Vector2i.UP: clockwise_turns = 2
+            Vector2i.RIGHT: clockwise_turns = 3
+        for turn in clockwise_turns:
+            expected_image.rotate_90(ClockDirection.CLOCKWISE)
+        check(_images_match(expected_image, board._castle_sprite_for_facing(facing).get_image()),
+            "castle source pixels are rotated toward %s" % facing)
+    var visitor: Dictionary = game.selected_army(1)
+    visitor.tile = gate
+    var visitor_center: Vector2 = board._army_badge_center(game.factions[1], visitor, Vector2.ZERO, 40.0)
+    check(visitor_center == board._tile_center(gate, Vector2.ZERO, 40.0),
+        "gate visitor icon and selection/movement rings share the gate tile center")
     board.free()
+
+func _images_match(expected: Image, actual: Image) -> bool:
+    if expected.get_size() != actual.get_size():
+        return false
+    for y in expected.get_height():
+        for x in expected.get_width():
+            var first: Color = expected.get_pixel(x, y)
+            var second: Color = actual.get_pixel(x, y)
+            if not is_equal_approx(first.r, second.r) or not is_equal_approx(first.g, second.g) \
+                    or not is_equal_approx(first.b, second.b) or not is_equal_approx(first.a, second.a):
+                return false
+    return true
 
 func _test_map_settlement_focus() -> void:
     var previous_size := root.size
