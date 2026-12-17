@@ -252,9 +252,28 @@ jobs:
             gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/nightly-regression.md" --label bug
           fi
 
-  deploy:
-    needs: validate
+  release-blocker-gate:
+    needs: [changes, validate]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'schedule' && needs.changes.outputs.tier == 'full' && needs.validate.result == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: read
+    steps:
+      - name: Block production promotion for confirmed critical regressions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          BLOCKERS=$(gh issue list --state open --label release-blocking --json number,title --jq '.[] | "#\(.number) \(.title)"')
+          if [[ -n "$BLOCKERS" ]]; then
+            echo "Resolve and close confirmed release-blocking issues before production promotion:" >&2
+            echo "$BLOCKERS" >&2
+            exit 1
+          fi
+
+  deploy:
+    needs: [changes, validate, release-blocker-gate]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'schedule' && needs.changes.outputs.tier == 'full' && needs.validate.result == 'success' && needs.release-blocker-gate.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

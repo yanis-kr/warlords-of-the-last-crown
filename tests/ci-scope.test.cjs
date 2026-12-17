@@ -4,6 +4,7 @@ const { classify } = require('../tools/classify-ci-scope.cjs');
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 const fs = require('node:fs');
+const { buildGrep, groups } = require('../tools/ci-grep-groups.cjs');
 
 test('fails closed when the change list is missing or empty', () => {
   assert.deepEqual(classify([]), { tier: 'full', groups: ['all'] });
@@ -46,15 +47,19 @@ test('extended group selection is explicit and rejects unknown group names', () 
   assert.equal(selected.stdout, '(?=.*@extended)(?=.*(?:@settlement|@reports))');
   const unknown = spawnSync(process.execPath, [helper, 'not-a-group'], { encoding: 'utf8' });
   assert.notEqual(unknown.status, 0);
+  assert.throws(() => buildGrep([]), /At least one Extended group/);
 });
 
 test('each Extended classifier group has at least one tagged browser regression', () => {
   const testRoot = path.resolve(__dirname, 'web');
-  const tests = fs.readdirSync(testRoot).filter(file => file.endsWith('.spec.cjs'))
-    .map(file => fs.readFileSync(path.join(testRoot, file), 'utf8'))
-    .join('\n');
-  for (const group of ['combat', 'mobile', 'movement', 'reports', 'settlement']) {
-    const tag = new RegExp(`test\\([^\\n]*@extended[^\\n]*@${group}\\b`);
-    assert.match(tests, tag, `Extended group @${group} must select an actual test`);
+  const titles = fs.readdirSync(testRoot).filter(file => file.endsWith('.spec.cjs') && file !== 'profile-map-acceptance.spec.cjs')
+    .flatMap(file => [...fs.readFileSync(path.join(testRoot, file), 'utf8').matchAll(/test\(\s*(['"])(.*?)\1/g)]
+      .map(match => match[2]));
+  for (const [group, tag] of Object.entries(groups)) {
+    const expected = titles.filter(title => title.includes('@extended') && title.includes(tag));
+    const grep = new RegExp(buildGrep([group]));
+    const selected = titles.filter(title => grep.test(title));
+    assert.ok(expected.length > 0, `Extended group ${group} must have an explicit tagged regression`);
+    assert.deepEqual(selected, expected, `Extended group ${group} must select exactly its tagged cases`);
   }
 });

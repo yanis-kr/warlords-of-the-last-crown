@@ -1,4 +1,4 @@
-const groups = {
+const groupTags = {
   combat: '@combat',
   mobile: '@mobile',
   movement: '@movement',
@@ -7,10 +7,13 @@ const groups = {
 };
 
 const selected = (process.argv[2] || '').split(',').filter(Boolean);
-if (selected.includes('all')) {
-  process.stdout.write('@extended');
-} else {
-  const tags = selected.map(group => groups[group]);
-  if (tags.some(tag => !tag)) throw new Error(`Unknown CI regression group: ${selected.find(group => !groups[group])}`);
-  process.stdout.write(`(?=.*@extended)(?=.*(?:${tags.join('|')}))`);
+function buildGrep(selectedGroups) {
+  if (!Array.isArray(selectedGroups) || selectedGroups.length === 0) throw new Error('At least one Extended group is required');
+  if (selectedGroups.includes('all')) return '@extended';
+  const tags = selectedGroups.map(group => groupTags[group]);
+  if (tags.some(tag => !tag)) throw new Error(`Unknown CI regression group: ${selectedGroups.find(group => !groupTags[group])}`);
+  return `(?=.*@extended)(?=.*(?:${tags.join('|')}))`;
 }
+
+if (require.main === module) process.stdout.write(buildGrep(selected));
+module.exports = { buildGrep, groups: groupTags };
