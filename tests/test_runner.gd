@@ -3185,6 +3185,29 @@ func _test_settlement_management_engine_scene() -> void:
         and panel.summary.text.contains("no longer available"),
         "ownership change hides former recruitment details")
     instance.free()
+    var restock_scene = _new_main_scene()
+    _mount_campaign_fixture(restock_scene)
+    await process_frame
+    var restock_game: GameState = restock_scene.state
+    var restock_city: Dictionary = restock_game.factions[1].capital
+    restock_game.factions[1].gold = 10000
+    restock_city.production.spearmen.reserve = 1
+    restock_city.production.spearmen.days_remaining = 1
+    restock_scene._show_settlement_management(restock_city.tile, false)
+    var restock_panel = restock_scene.settlement_management
+    restock_panel.dismiss_opportunities.pressed.emit()
+    restock_game.day = 2
+    restock_game._process_settlement_turns([restock_city])
+    restock_panel._refresh()
+    var restock_card: Label = restock_scene.carousel_items.find_child(
+        "SettlementOpportunity%d_%d" % [restock_city.tile.x, restock_city.tile.y], true, false)
+    check(restock_game.actions.city_opportunities(restock_game, 1, restock_city).has("garrison:spearmen")
+        and restock_panel.opportunity_details.text.contains("Garrison recruitment")
+        and restock_panel.opportunity_details.text.contains("Restocked")
+        and not restock_panel.dismiss_opportunities.disabled
+        and restock_card != null and restock_card.text.begins_with("●"),
+        "production restock reopens recruitment in settlement details and carousel")
+    restock_scene.free()
     var responsive = Panel.new()
     root.add_child(responsive)
     responsive.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
