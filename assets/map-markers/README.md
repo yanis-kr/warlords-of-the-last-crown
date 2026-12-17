@@ -22,6 +22,11 @@ OpenAI ImageGen generated the original transparent chest artwork on December 17,
 
 > Original asset prompt: Create one original medieval-fantasy map reward sprite: a sturdy closed treasure chest, viewed from a high three-quarter overhead angle. Warm honey-brown oak planks, broad dark iron corner bands and a small brass lock, a little gold glint at the lock. Entire chest isolated, centered, with generous transparent margin and a clean silhouette. Rich hand-painted gouache with textured brushwork and strong natural highlights and shadows, matching the visual finish of a premium illustrated strategy map. Keep the silhouette bold, uncluttered, legible at 24 pixels, and approximately square. Transparent background. No ground, cast shadow, text, lettering, numbers, gems, people, props, border, UI, symbols, logos, brand marks, familiar character designs, or reference to any existing game. Original artwork only.
 
+## Obelisk fragment landmark
+
+OpenAI ImageGen generated the original transparent obelisk artwork on December 17, 2026, without reference images, third-party assets or protected game designs. The source was revised from the initial generated draft to make the carved blue-gray stone body and broad tiered base clearer at phone map scale, while preserving the turquoise crystal. The final generated source is [`obelisk-source.png`](obelisk-source.png). `tests/tools/prepare_obelisk_marker.gd` pads it to a square and resamples it to the 256 × 256 runtime sprite [`obelisk-reward.png`](obelisk-reward.png) without distorting proportions. The existing `Landmark.FRAGMENT` scouted-marker path still controls visibility and dimming, including the collected-fragment state; the marker remains centered on the same target tile and changes no engine rule.
+
+> Revised prompt: Widen the original transparent, upright carved blue-gray granite obelisk and its broad tiered base so the silhouette reads at 24 pixels. Keep the vivid turquoise crystal, clear stone planes, painterly medieval fantasy gouache style, full object centered on transparent background and modest margins. Preserve the established design; add no text, ground, cast shadow, scenery, border or interface elements.
 ## Village sites
 
 OpenAI ImageGen produced the original village sprite for [issue #219](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/219). The prompt requested two timber-framed cottages with broad thatched roofs in a compact overhead silhouette, using no reference images or third-party assets. The source is `exec-cb407b2a-ed78-49ff-be3d-ee7959041120.png`. The transparent margins were trimmed and the art was resampled to a 128 × 128 PNG.
@@ -44,6 +49,7 @@ The board shows the cottage silhouette at non-capital settlement sites. Ownershi
 `orc-hero-v1.png` is original artwork generated with built-in OpenAI ImageGen for #257, without reference images or third-party source assets. Source `exec-e4b70ba3-101e-4f3f-b648-7f2f02036003.png` was scaled to fit a transparent 128 x 128 image. It represents the active player's Orc armies containing a hero and is not a portrait of a particular character. Opponents and hero-less armies retain generic markers.
 
 > Create one original painted strategy-map sprite, side profile of a heroic green Orc mounted on a stocky pale sandy-tan boar with big ivory tusks. The Orc has bright lime green face and arms, pale bronze armor and an off-white fur mantle; strong, well separated color masses and generous luminous highlights keep both rider and mount recognizable at 24 pixels on a dark map badge. Entire figures fit the image. High three-quarter view, rich textured gouache medieval fantasy book illustration with simplified detail, serious and appealing, not a cartoon or flat icon. Transparent background; no text, banner, insignia, symbols, logos, faction colors, ground, drop shadow or interface. Original design without existing game references.
+
 
 ## Neutral monster band
 
