@@ -27,6 +27,19 @@ func _initialize() -> void:
 		printerr("The authoritative targeted-attack contract did not create the expected day-stop intent")
 		quit(4)
 		return
+	# Keep an unchanged-force copy for visible direct-continuation/handoff
+	# acceptance. The primary artifact below remains the changed-force case.
+	var unchanged_path := output_path.get_basename() + "-unchanged.save"
+	var unchanged_write: Error = CampaignSave.write(game, false, unchanged_path)
+	if unchanged_write != OK:
+		printerr("Could not write unchanged-force persistent-order fixture: %s" % error_string(unchanged_write))
+		quit(8)
+		return
+	var unchanged_loaded: Dictionary = CampaignSave.read(unchanged_path)
+	if unchanged_loaded.get("error") != OK or unchanged_loaded.state.snapshot() != game.snapshot():
+		printerr("Unchanged-force persistent-order fixture did not round-trip through CampaignSave.read")
+		quit(9)
+		return
 	# Change the known target's force after saving the approach order. The
 	# authoritative continuation contract must pause and require new consent.
 	game.selected_army(2).troops = {"spearmen": 80}

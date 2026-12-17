@@ -4,7 +4,14 @@ const path = require('node:path');
 const { seedAndResumeRouteConsent } = require('./helpers/campaign-fixture.cjs');
 
 const routeFixturePath = path.resolve(__dirname, '../../build/test-fixtures/route-consent.save');
+const fogVariantFixturePath = path.resolve(__dirname, '../../build/test-fixtures/route-consent-hidden-force.save');
 const persistentFixturePath = path.resolve(__dirname, '../../build/test-fixtures/persistent-attack-day-stop.save');
+const unchangedPersistentFixturePath = path.resolve(__dirname, '../../build/test-fixtures/persistent-attack-day-stop-unchanged.save');
+const gateUnknownFixturePath = path.resolve(__dirname, '../../build/test-fixtures/gate-target-unknown.save');
+const gateKnownFixturePath = path.resolve(__dirname, '../../build/test-fixtures/gate-target-known.save');
+const gateMetadataPath = path.resolve(__dirname, '../../build/test-fixtures/gate-target-fixture.json');
+const queueFixturePath = path.resolve(__dirname, '../../build/test-fixtures/queue-navigation.save');
+const queueMetadataPath = path.resolve(__dirname, '../../build/test-fixtures/queue-navigation-fixture.json');
 const directions = [
   'Move North', 'Move North East', 'Move East', 'Move South East',
   'Move South', 'Move South West', 'Move West', 'Move North West',
@@ -94,8 +101,10 @@ async function selectFixtureHero(region) {
 }
 
 function tilePoint(tile, focus = { x: 7, y: 8 }) {
-  // TerrainBoard.FOCUS_SPAN is 11 and _default_cell_size() floors the centered
-  // 310px board span / 11; the map crop is calibrated from fixture-resumed-map.
+  // Selecting a hero focuses TerrainBoard on that tile. _default_cell_size()
+  // then floors the centered 310px board span / FOCUS_SPAN (11), and _origin()
+  // places the selected tile at the board center. This is the post-selection
+  // state used by target taps in these browser scenarios.
   const cell = Math.floor(Math.min(mapCrop.width, mapCrop.height) / 11);
   return {
     x: mapCrop.x + mapCrop.width / 2 + (tile.x - focus.x) * cell,
@@ -153,6 +162,214 @@ test('route preview refresh and clear are visible on the map', async ({ page, re
   expect(await pixelDelta(page, mapBeforeSettlement, mapAfterReturn, mapCrop)).toBeGreaterThan(10);
   // This proves visible map framing changed on the user-facing return action;
   // it does not assert the hidden camera target or camera coordinates.
+  expect(errors).toEqual([]);
+  expect(failedRequests).toEqual([]);
+});
+
+test('paired hidden-force saves disclose the same visible target information', async ({ page, request, browserName }, testInfo) => {
+  test.skip(browserName !== 'chromium', 'Paired context pixel and status comparison is run once in Chromium.');
+  const baseline = await startFixture(page, request, testInfo, routeFixturePath);
+  await selectFixtureHero(baseline.region);
+  const selectedCanvas = await baseline.canvas.screenshot({ scale: 'css' });
+  await fs.promises.writeFile(testInfo.outputPath('paired-fog-before-target.png'), selectedCanvas);
+  const target = tilePoint({ x: 14, y: 8 });
+  const box = await baseline.canvas.boundingBox();
+  expect(box).toBeTruthy();
+  await page.mouse.click(box.x + target.x, box.y + target.y);
+  const targetCanvas = await baseline.canvas.screenshot({ scale: 'css' });
+  await fs.promises.writeFile(testInfo.outputPath('paired-fog-target-open.png'), targetCanvas);
+  // Target confirmation uses the visible action label chosen by the modal;
+  // the current poor-odds path labels its primary action "Approach and attack".
+  const baselineAttack = baseline.region.getByRole('button', { name: /^(Attack|Approach and attack)$/ });
+  await expect(baselineAttack).toBeVisible();
+  const baselineStatus = baseline.region.getByRole('status');
+  await expect(baselineStatus).toContainText(/Enemy information/);
+  const publicDisclosure = await baselineStatus.innerText();
+  const baselineImage = await baseline.canvas.screenshot({ scale: 'css' });
+  await testInfo.attach('paired-fog-baseline-target.png', { body: baselineImage, contentType: 'image/png' });
+  expect(baseline.errors).toEqual([]);
+  expect(baseline.failedRequests).toEqual([]);
+
+  const context = await page.context().browser().newContext({ viewport, screen: viewport, hasTouch: true, isMobile: true });
+  const pairedPage = await context.newPage();
+  try {
+    const paired = await startFixture(pairedPage, request, testInfo, fogVariantFixturePath);
+    await selectFixtureHero(paired.region);
+    const pairedBox = await paired.canvas.boundingBox();
+    expect(pairedBox).toBeTruthy();
+    await pairedPage.mouse.click(pairedBox.x + target.x, pairedBox.y + target.y);
+    await expect(paired.region.getByRole('button', { name: /^(Attack|Approach and attack)$/ })).toBeVisible();
+    const pairedStatus = paired.region.getByRole('status');
+    await expect(pairedStatus).toContainText(/Enemy information/);
+    const hiddenDisclosure = await pairedStatus.innerText();
+    expect(hiddenDisclosure).toBe(publicDisclosure);
+    const pairedImage = await paired.canvas.screenshot({ scale: 'css' });
+    await testInfo.attach('paired-fog-hidden-force-target.png', { body: pairedImage, contentType: 'image/png' });
+    // This comparison is about presented target/status pixels only. Identical
+    // visible output supplements the fixture's authoritative paired preview
+    // assertion; screenshots do not establish hidden world equality.
+    const targetCrop = { x: target.x - 38, y: target.y - 38, width: 76, height: 76 };
+    expect(await pixelDelta(pairedPage, baselineImage, pairedImage, targetCrop)).toBeLessThan(100);
+    expect(paired.errors).toEqual([]);
+    expect(paired.failedRequests).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
+test('unchanged saved order waits for visible turn handoff before direct continuation', async ({ page, request }, testInfo) => {
+  test.fixme(true,
+    'NOT VERIFIED: the normal two-player turn/Ready flow returns to the order owner without a visible saved-order control; need a deterministic inert-opponent fixture before deciding whether this is UI or fixture behavior. Local evidence: after two visible End Turn/confirmation/Ready cycles, Actions exposed only movement, Warlord cards, and Human Capital; no Continue attack.');
+  const { region, canvas, errors, failedRequests } = await startFixture(page, request, testInfo, unchangedPersistentFixturePath);
+  await selectFixtureHero(region);
+  await expect(region.getByRole('button', { name: 'Continue attack', exact: true })).toHaveCount(0);
+  await openActionsDrawer(page, canvas, testInfo, 'unchanged-order-before-handoff');
+  await expect(region.getByRole('button', { name: 'Continue attack', exact: true })).toBeVisible();
+  const beforeHandoff = await canvas.screenshot({ scale: 'css' });
+  const box = await canvas.boundingBox();
+  expect(box).toBeTruthy();
+  // The order belongs to Player 1. Exercise both visible turns: the first
+  // Ready action hands control to Player 2, whose End Turn/Ready returns to
+  // Player 1. This keeps campaign ownership grounded in the rendered UI.
+  for (const [turn, prefix] of [[1, 'first'], [2, 'second']]) {
+    const beforeTurn = await canvas.screenshot({ scale: 'css' });
+    await page.mouse.click(box.x + 796, box.y + 36);
+    const warning = await canvas.screenshot({ scale: 'css' });
+    await testInfo.attach(`unchanged-order-${prefix}-end-turn-warning.png`, { body: warning, contentType: 'image/png' });
+    expect(await pixelDelta(page, beforeTurn, warning, mapCrop)).toBeGreaterThan(20);
+    await page.mouse.click(box.x + 423, box.y + 292);
+    const handoff = await canvas.screenshot({ scale: 'css' });
+    await testInfo.attach(`unchanged-order-${prefix}-handoff.png`, { body: handoff, contentType: 'image/png' });
+    expect(await pixelDelta(page, warning, handoff, mapCrop)).toBeGreaterThan(20);
+    await expect(region.getByRole('button', { name: 'Continue attack', exact: true })).toHaveCount(0);
+    await page.mouse.click(box.x + 356, box.y + 222);
+    const returned = await canvas.screenshot({ scale: 'css' });
+    await testInfo.attach(`unchanged-order-${prefix}-ready-map.png`, { body: returned, contentType: 'image/png' });
+    expect(await pixelDelta(page, handoff, returned, mapCrop)).toBeGreaterThan(20);
+    if (turn === 1) await expect(region.getByRole('button', { name: /Warlord 2 · 1/ })).toBeVisible();
+  }
+  // The visible second Ready action returns the campaign to the saved-order
+  // owner; no hidden player/turn field is read by this browser assertion.
+  await expect(region.getByRole('button', { name: 'Move North', exact: true })).toBeVisible();
+  await selectFixtureHero(region);
+  await openActionsDrawer(page, canvas, testInfo, 'unchanged-order-after-handoff');
+  const continueOrder = region.getByRole('button', { name: 'Continue attack', exact: true });
+  const afterHandoffLabels = await region.getByRole('button').evaluateAll(buttons => buttons
+    .map(button => (button.getAttribute('aria-label') || button.textContent || '').trim()));
+  const afterHandoff = await canvas.screenshot({ scale: 'css' });
+  await testInfo.attach('unchanged-order-after-handoff-actions.png', { body: afterHandoff, contentType: 'image/png' });
+  expect(afterHandoffLabels, `Visible post-handoff actions: ${afterHandoffLabels.join(' | ')}`).toContain('Continue attack');
+  await expect(continueOrder).toBeVisible();
+  const beforeContinue = await canvas.screenshot({ scale: 'css' });
+  await activate(continueOrder);
+  const afterContinue = await canvas.screenshot({ scale: 'css' });
+  await testInfo.attach('unchanged-order-explicit-continuation.png', { body: afterContinue, contentType: 'image/png' });
+  expect(await pixelDelta(page, beforeContinue, afterContinue, mapCrop)).toBeGreaterThan(20);
+  await expect(region.getByRole('button', { name: 'Continue attack', exact: true })).toHaveCount(0);
+  expect(errors).toEqual([]);
+  expect(failedRequests).toEqual([]);
+});
+
+test('known castle wall previews and enters its visible gate; unknown gate stays private', async ({ page, request }, testInfo) => {
+  // This case boots two independent fixture campaigns and uses the deployed
+  // site; allow for the extra web export startup while keeping a hard bound.
+  test.setTimeout(240000);
+  expect(fs.existsSync(gateMetadataPath), 'Generate gate fixture metadata before Playwright').toBeTruthy();
+  const fixture = JSON.parse(fs.readFileSync(gateMetadataPath, 'utf8'));
+  const gate = fixture.gate, wall = fixture.wall, focus = fixture.focus;
+  const clickWall = async (targetPage, canvas) => {
+    const box = await canvas.boundingBox();
+    expect(box).toBeTruthy();
+    const tile = tilePoint(wall, focus);
+    await targetPage.mouse.click(box.x + tile.x, box.y + tile.y);
+  };
+  const unknown = await startFixture(page, request, testInfo, gateUnknownFixturePath);
+  await selectFixtureHero(unknown.region);
+  const hiddenBefore = await unknown.canvas.screenshot({ scale: 'css' });
+  await testInfo.attach('unknown-gate-before-wall-tap.png', { body: hiddenBefore, contentType: 'image/png' });
+  await clickWall(page, unknown.canvas);
+  const hiddenAfter = await unknown.canvas.screenshot({ scale: 'css' });
+  await testInfo.attach('unknown-gate-wall-tap.png', { body: hiddenAfter, contentType: 'image/png' });
+  await expect(unknown.region.getByRole('button', { name: /^(Move|Move to Today’s Stop)$/ })).toHaveCount(0);
+  const unknownStatus = unknown.region.getByRole('status');
+  if (await unknownStatus.count()) {
+    const text = (await unknownStatus.innerText()).toLowerCase();
+    expect(text).not.toContain('gate');
+    expect(text).not.toContain(`${gate.x}, ${gate.y}`);
+  }
+  expect(unknown.errors).toEqual([]);
+  expect(unknown.failedRequests).toEqual([]);
+
+  const context = await page.context().browser().newContext({ viewport, screen: viewport });
+  const knownPage = await context.newPage();
+  try {
+    const known = await startFixture(knownPage, request, testInfo, gateKnownFixturePath);
+    await selectFixtureHero(known.region);
+    await clickWall(knownPage, known.canvas);
+    const preview = await known.canvas.screenshot({ scale: 'css' });
+    await testInfo.attach('known-gate-wall-route-preview.png', { body: preview, contentType: 'image/png' });
+    await openActionsDrawer(knownPage, known.canvas, testInfo, 'known-gate-route-preview');
+    const gateMove = known.region.getByRole('button', { name: /^(Move|Move to Today’s Stop)$/ });
+    await expect(gateMove).toBeVisible();
+    expect(await pixelDelta(knownPage, hiddenBefore, preview, mapCrop)).toBeGreaterThan(10);
+    // The scouted wall exposes an explicit Move action; activate that visible
+    // control to follow the route through the known gate.
+    await activate(gateMove);
+    const entered = await known.canvas.screenshot({ scale: 'css' });
+    await testInfo.attach('known-gate-confirmed-entry.png', { body: entered, contentType: 'image/png' });
+    expect(await pixelDelta(knownPage, preview, entered, mapCrop)).toBeGreaterThan(10);
+    expect(known.errors).toEqual([]);
+    expect(known.failedRequests).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
+test('visible action queue advances between hero and settlement and returns to the map', async ({ page, request }, testInfo) => {
+  const { region, canvas, errors, failedRequests } = await startFixture(page, request, testInfo, queueFixturePath);
+  await selectFixtureHero(region);
+  await openActionsDrawer(page, canvas, testInfo, 'queue-navigation');
+  // Queue navigation follows the currently focused visible army. Select its
+  // map tile through canvas input, matching the normal user path and headless
+  // fixture setup (_on_tile_pressed(home)) before invoking Next Hero.
+  expect(fs.existsSync(queueMetadataPath), 'Generate queue fixture metadata before Playwright').toBeTruthy();
+  const { home } = JSON.parse(fs.readFileSync(queueMetadataPath, 'utf8'));
+  const canvasBox = await canvas.boundingBox();
+  expect(canvasBox).toBeTruthy();
+  const homePoint = tilePoint(home, home);
+  await page.mouse.click(canvasBox.x + homePoint.x, canvasBox.y + homePoint.y);
+  await expect(region.getByRole('button', { name: 'Move North', exact: true })).toBeVisible();
+  const heroLabels = await region.getByRole('button').evaluateAll(buttons => buttons
+    .map(button => (button.getAttribute('aria-label') || button.textContent || '').trim())
+    .filter(label => / · \d+(?: !)?$/.test(label)));
+  expect(heroLabels.length, 'fixture must expose multiple hero cards for queue navigation').toBeGreaterThan(1);
+  await expect(region.getByRole('button', { name: 'Next Hero', exact: true })).toBeVisible();
+  const beforeHero = await canvas.screenshot({ scale: 'css' });
+  await activate(region.getByRole('button', { name: 'Next Hero', exact: true }));
+  const afterHero = await canvas.screenshot({ scale: 'css' });
+  await testInfo.attach('queue-next-hero-visible-result.png', { body: afterHero, contentType: 'image/png' });
+  // Queue navigation moves the map focus to the next actionable army. Hero
+  // card aria-pressed tracks the explicitly selected hero card, so it is not
+  // used as a proxy for army queue focus.
+  expect(await pixelDelta(page, beforeHero, afterHero, mapCrop)).toBeGreaterThan(10);
+  const nextCity = region.getByRole('button', { name: 'Next City', exact: true });
+  await expect(nextCity).toBeVisible();
+  const beforeCity = await canvas.screenshot({ scale: 'css' });
+  await activate(nextCity);
+  const afterCity = await canvas.screenshot({ scale: 'css' });
+  await testInfo.attach('queue-next-city-visible-result.png', { body: afterCity, contentType: 'image/png' });
+  expect(await pixelDelta(page, beforeCity, afterCity, mapCrop)).toBeGreaterThan(10);
+  // Next City centers the owned settlement; direct selection of its visible
+  // carousel card opens management as the user-facing follow-up.
+  await activate(region.getByRole('button', { name: 'Human Capital', exact: true }));
+  await expect(region.getByRole('button', { name: 'Show on Map', exact: true })).toBeVisible();
+  const cityManagement = await canvas.screenshot({ scale: 'css' });
+  await testInfo.attach('queue-next-city-management.png', { body: cityManagement, contentType: 'image/png' });
+  await activate(region.getByRole('button', { name: 'Show on Map', exact: true }));
+  await expect(region.getByRole('button', { name: 'Move North', exact: true })).toBeVisible();
+  const returned = await canvas.screenshot({ scale: 'css' });
+  await testInfo.attach('queue-city-return-map.png', { body: returned, contentType: 'image/png' });
+  expect(await pixelDelta(page, afterHero, returned, mapCrop)).toBeGreaterThan(10);
   expect(errors).toEqual([]);
   expect(failedRequests).toEqual([]);
 });
