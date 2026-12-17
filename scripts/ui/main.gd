@@ -698,7 +698,7 @@ func _ready() -> void:
     resized.connect(_resize_board)
     resized.connect(_resize_main_menu)
     board_and_controls.visibility_changed.connect(_sync_adventure_status)
-    board_and_controls.visibility_changed.connect(_sync_web_semantics)
+    board_and_controls.visibility_changed.connect(_defer_web_semantics_sync)
     command_frame.hide()
     _resize_board()
     for panel: Control in [troop_panel, tavern_panel, battle_report, kingdom_overview, reward_panel,
@@ -3181,6 +3181,9 @@ func _sync_web_semantics() -> void:
     JavaScriptBridge.eval(script)
 
 func _queue_web_semantics_sync(_value: float) -> void:
+    _defer_web_semantics_sync()
+
+func _defer_web_semantics_sync() -> void:
     if semantic_sync_pending:
         return
     semantic_sync_pending = true
