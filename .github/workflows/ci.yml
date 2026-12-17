@@ -347,7 +347,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          BLOCKERS=$(gh issue list --state open --label release-blocking --json number,title --jq '.[] | "#\(.number) \(.title)"')
+          BLOCKERS=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label release-blocking --json number,title --jq '.[] | "#\(.number) \(.title)"')
           if [[ -n "$BLOCKERS" ]]; then
             echo "Resolve and close confirmed release-blocking issues before production promotion:" >&2
             echo "$BLOCKERS" >&2
