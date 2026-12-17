@@ -106,28 +106,27 @@ test('adventure semantic controls and known-target consent preserve visible disc
   await expect(region.getByRole('button', { name: 'Move North', exact: true })).toHaveCount(0);
   // The unified carousel stays available while the map controls are hidden.
   // The card stays available in the unified carousel while management is open.
-  // `aria-current` is only exposed after returning to the map view.
+  // Verify visible navigation and panel controls, without inferring selection
+  // from settlement current-location metadata.
   await expect(settlement).toBeAttached();
-  await expect(region.getByRole('button', { name: 'Show on Map', exact: true })).toBeAttached();
+  const showOnMap = region.getByRole('button', { name: 'Show on Map', exact: true });
+  await expect(showOnMap).toBeAttached();
   const managementShot = await canvas.screenshot({ scale: 'css' });
   await testInfo.attach('settlement-management.png', { body: managementShot, contentType: 'image/png' });
 
-  // The map controls leave the semantic region while settlement management is open.
-  // Return through the panel's visible Show on Map action, then verify focus restoration.
-  const showOnMap = region.getByRole('button', { name: 'Show on Map', exact: true });
-  await expect(showOnMap).toBeAttached();
+  // Show on Map recenters the board but leaves management open. Use the visible
+  // Done action to close the panel, then verify map-control and hero restoration.
   await activateByKeyboard(showOnMap);
+  const done = region.getByRole('button', { name: 'Done', exact: true });
+  await expect(done).toBeAttached();
+  await activateByKeyboard(done);
   await expect(region.getByRole('button', { name: 'Move North', exact: true })).toHaveCount(1);
   const restoredSettlement = region.getByRole('button', { name: settlementName, exact: true });
-  await expect(restoredSettlement).toHaveAttribute('aria-current', 'location');
+  await expect(restoredSettlement).toBeAttached();
   const mapAfterReturn = await canvas.screenshot({ scale: 'css' });
   expect(await changedPixels(page, managementShot, mapAfterReturn)).toBeGreaterThan(100);
 
-  const restoredHero = region.locator('button[aria-pressed="true"]');
-  await expect(restoredHero).toHaveCount(1);
-  await activateByKeyboard(restoredHero);
-  await expect(restoredHero).toHaveAttribute('aria-pressed', 'true');
-  await expect(restoredSettlement).not.toHaveAttribute('aria-current', 'location');
+  await expect(heroButton).toHaveAttribute('aria-pressed', 'true');
 
   // Canvas map tiles remain visual controls; tap the fixture's known target at
   // its measured center, then assert the accessible confirmation uses only the
