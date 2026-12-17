@@ -414,154 +414,80 @@ test('campaign map profile screenshots and visible direction/carousel input', as
       const compactSettlementPath = testInfo.outputPath('compact-settlement-tap-result.png');
       await fs.writeFile(compactSettlementPath, afterSettlementTap);
       await testInfo.attach('compact-settlement-tap-result', { path: compactSettlementPath, contentType: 'image/png' });
-      const settlementManagement = await canvas.screenshot({ scale: 'css' });
-      await testInfo.attach('compact-settlement-management.png', { body: settlementManagement, contentType: 'image/png' });
-      await activateByKeyboard(adventure.getByRole('button', { name: 'Tavern', exact: true }));
-      const tavernScreen = await canvas.screenshot({ scale: 'css' });
-      await fs.writeFile(testInfo.outputPath('compact-tavern-screen.png'), tavernScreen);
-      await testInfo.attach('compact-tavern-screen.png', { body: tavernScreen, contentType: 'image/png' });
-      const tavernButtons = await frame.locator('#wotlc-visible-controls button').evaluateAll(buttons => buttons.map(button => ({ name: button.getAttribute('aria-label'), disabled: button.disabled })));
-      verified.compactTavernControls = tavernButtons;
-      // The fresh campaign starts with 400 gold and this hire costs 500.
-      // Close the visibly rendered Tavern, earn the documented turn income
-      // through the ordinary End Turn/handoff UI, then retry the real hire.
-      let point = toPointer(202, 324); // Tavern Done, derived from the 320×568 CSS canvas screenshot.
-      await input(point.x, point.y);
-      point = toPointer(120, 486); // Show on Map in the visible settlement panel.
-      await input(point.x, point.y);
-      await expect(adventure.getByRole('button', { name: 'Move North', exact: true })).toBeVisible();
-      for (let turn = 0; turn < 2; turn++) {
-        const turnBefore = await canvas.screenshot({ scale: 'css' });
-        point = toPointer(viewport.width - 28, 18); // visible End Turn at the top-right of the compact map.
-        await input(point.x, point.y);
-        await expect.poll(async () => imageDifference(page, turnBefore, await canvas.screenshot({ scale: 'css' })), { timeout: 15000 }).toBeGreaterThan(500);
-        const warning = await canvas.screenshot({ scale: 'css' });
-        await testInfo.attach(`compact-end-turn-${turn}-warning`, { body: warning, contentType: 'image/png' });
-        point = toPointer(viewport.width * 0.5, viewport.height * 0.60); // visible End Turn action in the warning.
-        await input(point.x, point.y);
-        await expect.poll(async () => imageDifference(page, warning, await canvas.screenshot({ scale: 'css' })), { timeout: 15000 }).toBeGreaterThan(500);
-        const handoff = await canvas.screenshot({ scale: 'css' });
-        await testInfo.attach(`compact-end-turn-${turn}-handoff`, { body: handoff, contentType: 'image/png' });
-        point = toPointer(viewport.width * 0.375, viewport.height * 0.5); // Ready button on the visible handoff screen.
-        await input(point.x, point.y);
-        await expect(adventure.getByRole('button', { name: 'Move North', exact: true })).toBeVisible({ timeout: 15000 });
+      await input(canvasBox.x + 188, canvasBox.y + 84); // Tavern tab
+      await page.waitForTimeout(250);
+      const compactInitialHire = frame.getByRole('button', { name: 'Hire Hero', exact: true });
+      await expect(compactInitialHire).toHaveCount(1);
+      const compactTavernPath = testInfo.outputPath('compact-tavern-result.png');
+      const compactTavernShot = await canvas.screenshot({ scale: 'css' });
+      await fs.writeFile(compactTavernPath, compactTavernShot);
+      await testInfo.attach('compact-tavern-result', { path: compactTavernPath, contentType: 'image/png' });
+      verified.compactTavernPixelChange = await imageDifference(page, afterSettlementTap, compactTavernShot);
+      await input(canvasBox.x + 160, canvasBox.y + 532); // Back while Tavern is selected
+      await page.waitForTimeout(200);
+      await expect(frame.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0);
+      await input(canvasBox.x + 288, canvasBox.y + 18); // End Turn
+      await page.waitForTimeout(300);
+      const compactEndTurnPath = testInfo.outputPath('compact-end-turn-result.png');
+      const compactEndTurnShot = await canvas.screenshot({ scale: 'css' });
+      await fs.writeFile(compactEndTurnPath, compactEndTurnShot);
+      await testInfo.attach('compact-end-turn-result', { path: compactEndTurnPath, contentType: 'image/png' });
+      await input(canvasBox.x + 160, canvasBox.y + 340); // Confirm End Turn
+      await page.waitForTimeout(400);
+      const compactHandoffPath = testInfo.outputPath('compact-handoff-result.png');
+      const compactHandoffShot = await canvas.screenshot({ scale: 'css' });
+      await fs.writeFile(compactHandoffPath, compactHandoffShot);
+      await testInfo.attach('compact-handoff-result', { path: compactHandoffPath, contentType: 'image/png' });
+      await input(canvasBox.x + 120, canvasBox.y + 296); // Ready
+      await page.waitForTimeout(500);
+      const compactNextTurnPath = testInfo.outputPath('compact-next-turn-result.png');
+      const compactNextTurnShot = await canvas.screenshot({ scale: 'css' });
+      await fs.writeFile(compactNextTurnPath, compactNextTurnShot);
+      await testInfo.attach('compact-next-turn-result', { path: compactNextTurnPath, contentType: 'image/png' });
+      await input(canvasBox.x + 288, canvasBox.y + 18);
+      await page.waitForTimeout(250);
+      await input(canvasBox.x + 160, canvasBox.y + 340);
+      await page.waitForTimeout(400);
+      await input(canvasBox.x + 120, canvasBox.y + 296);
+      await page.waitForTimeout(500);
+      const compactFollowingTurnPath = testInfo.outputPath('compact-following-turn-result.png');
+      const compactFollowingTurnShot = await canvas.screenshot({ scale: 'css' });
+      await fs.writeFile(compactFollowingTurnPath, compactFollowingTurnShot);
+      await testInfo.attach('compact-following-turn-result', { path: compactFollowingTurnPath, contentType: 'image/png' });
+      // The compact campaign starts below the 500 gold Tavern price. Advance
+      // two income turns so this overflow fixture can buy the second hero.
+      for (let incomeTurn = 0; incomeTurn < 2; incomeTurn++) {
+        await input(canvasBox.x + 288, canvasBox.y + 18); // End Turn
+        await page.waitForTimeout(250);
+        await input(canvasBox.x + 160, canvasBox.y + 340); // Confirm End Turn
+        await page.waitForTimeout(400);
+        await input(canvasBox.x + 120, canvasBox.y + 296); // Ready
+        await page.waitForTimeout(500);
       }
-      // Reopen the capital and Tavern once the visible turn income is available.
-      await activateByKeyboard(settlementCard);
-      await expect(adventure.getByRole('button', { name: 'Tavern', exact: true })).toBeVisible();
-      await activateByKeyboard(adventure.getByRole('button', { name: 'Tavern', exact: true }));
-      const tavernNow = await canvas.screenshot({ scale: 'css' });
-      await fs.writeFile(testInfo.outputPath('compact-tavern-after-income.png'), tavernNow);
-      await testInfo.attach('compact-tavern-after-income', { body: tavernNow, contentType: 'image/png' });
-      const afterIncomeBeforeHire = await canvas.screenshot({ scale: 'css' });
-      point = toPointer(202, 324); // Tavern Done
-      point = toPointer(120, 324); // visible Hire Hero button, now after the normal income/handoff flow.
-      await input(point.x, point.y);
-      await expect.poll(async () => imageDifference(page, afterIncomeBeforeHire, await canvas.screenshot({ scale: 'css' })), { timeout: 12000 }).toBeGreaterThan(20);
-      const afterHireScreen = await canvas.screenshot({ scale: 'css' });
-      await fs.writeFile(testInfo.outputPath('compact-after-hire-screen.png'), afterHireScreen);
-      await testInfo.attach('compact-after-hire-screen', { body: afterHireScreen, contentType: 'image/png' });
-      point = toPointer(202, 324); // Tavern Done
-      await input(point.x, point.y);
-      point = toPointer(120, 486); // Show on Map in settlement management.
-      await input(point.x, point.y);
-      await expect(adventure.getByRole('button', { name: 'Move North', exact: true })).toBeVisible();
-      // A second hero plus the settlement still fits without clipping. Advance
-      // two more ordinary day boundaries so the day-4 Tavern refresh and income
-      // can establish whether a third hero makes this compact roster overflow.
-      for (let turn = 0; turn < 4; turn++) {
-        const turnBefore = await canvas.screenshot({ scale: 'css' });
-        point = toPointer(viewport.width - 28, 18);
-        await input(point.x, point.y);
-        await expect.poll(async () => imageDifference(page, turnBefore, await canvas.screenshot({ scale: 'css' })), { timeout: 15000 }).toBeGreaterThan(500);
-        const warning = await canvas.screenshot({ scale: 'css' });
-        point = toPointer(viewport.width * 0.5, viewport.height * 0.60);
-        await input(point.x, point.y);
-        await expect.poll(async () => imageDifference(page, warning, await canvas.screenshot({ scale: 'css' })), { timeout: 15000 }).toBeGreaterThan(500);
-        const handoff = await canvas.screenshot({ scale: 'css' });
-        await testInfo.attach(`compact-day4-turn-${turn}-handoff`, { body: handoff, contentType: 'image/png' });
-        point = toPointer(viewport.width * 0.375, viewport.height * 0.5);
-        await input(point.x, point.y);
-        await expect(adventure.getByRole('button', { name: 'Move North', exact: true })).toBeVisible({ timeout: 15000 });
-      }
-      await activateByKeyboard(settlementCard);
-      await expect(adventure.getByRole('button', { name: 'Tavern', exact: true })).toBeVisible();
-      await activateByKeyboard(adventure.getByRole('button', { name: 'Tavern', exact: true }));
-      const dayFourTavern = await canvas.screenshot({ scale: 'css' });
-      await fs.writeFile(testInfo.outputPath('compact-day4-tavern-before-third-hire.png'), dayFourTavern);
-      await testInfo.attach('compact-day4-tavern-before-third-hire', { body: dayFourTavern, contentType: 'image/png' });
-      const dayFourControls = await frame.locator('#wotlc-visible-controls button').evaluateAll(buttons => buttons.map(button => ({
-        name: button.getAttribute('aria-label'), disabled: button.disabled,
-      })));
-      verified.dayFourTavernControls = dayFourControls;
-      const dayFourBeforeHire = await canvas.screenshot({ scale: 'css' });
-      point = toPointer(120, 324); // visible Hire Hero action in the Tavern screenshot.
-      await input(point.x, point.y);
-      const dayFourAfterHire = await canvas.screenshot({ scale: 'css' });
-      verified.dayFourThirdHirePixelChange = await imageDifference(page, dayFourBeforeHire, dayFourAfterHire);
-      await fs.writeFile(testInfo.outputPath('compact-day4-tavern-after-third-hire-attempt.png'), dayFourAfterHire);
-      await testInfo.attach('compact-day4-tavern-after-third-hire-attempt', { body: dayFourAfterHire, contentType: 'image/png' });
-      if (verified.dayFourThirdHirePixelChange > 20) {
-        verified.thirdHeroHire = 'visible Tavern action changed its screen; confirm owned roster count below';
-        point = toPointer(202, 324);
-        await input(point.x, point.y);
-        point = toPointer(120, 486);
-        await input(point.x, point.y);
-        await expect(adventure.getByRole('button', { name: 'Move North', exact: true })).toBeVisible();
-        const thirdHeroCount = await adventure.getByRole('button').evaluateAll(buttons => buttons
-          .map(button => (button.getAttribute('aria-label') || button.textContent || '').trim())
-          .filter(label => / · \d+(?: !)?$/.test(label)).length);
-        verified.thirdHeroCount = thirdHeroCount;
-        if (thirdHeroCount >= 3) verified.thirdHeroHire = 'PASS: three owned hero cards visible';
-      } else {
-        verified.thirdHeroHire = 'NOT VERIFIED: the visible day-4 Tavern hire attempt did not change the canvas; inspect candidate affordability/daily limit before claiming overflow';
-        point = toPointer(202, 324); // close the visible Tavern panel.
-        await input(point.x, point.y);
-        point = toPointer(120, 486); // return from settlement management.
-        await input(point.x, point.y);
-        await expect(adventure.getByRole('button', { name: 'Move North', exact: true })).toBeVisible();
-      }
-      // Day 4 showed an authoritative 1000-gold price and a Day 7 refresh.
-      // Advance three further days through the normal UI, then retry once at
-      // the visible refresh boundary rather than inferring affordability.
-      for (let turn = 0; turn < 6; turn++) {
-        const turnBefore = await canvas.screenshot({ scale: 'css' });
-        point = toPointer(viewport.width - 28, 18);
-        await input(point.x, point.y);
-        await expect.poll(async () => imageDifference(page, turnBefore, await canvas.screenshot({ scale: 'css' })), { timeout: 15000 }).toBeGreaterThan(500);
-        const warning = await canvas.screenshot({ scale: 'css' });
-        point = toPointer(viewport.width * 0.5, viewport.height * 0.60);
-        await input(point.x, point.y);
-        await expect.poll(async () => imageDifference(page, warning, await canvas.screenshot({ scale: 'css' })), { timeout: 15000 }).toBeGreaterThan(500);
-        const handoff = await canvas.screenshot({ scale: 'css' });
-        await testInfo.attach(`compact-day7-turn-${turn}-handoff`, { body: handoff, contentType: 'image/png' });
-        point = toPointer(viewport.width * 0.375, viewport.height * 0.5);
-        await input(point.x, point.y);
-        await expect(adventure.getByRole('button', { name: 'Move North', exact: true })).toBeVisible({ timeout: 15000 });
-      }
-      await activateByKeyboard(settlementCard);
-      await expect(adventure.getByRole('button', { name: 'Tavern', exact: true })).toBeVisible();
-      await activateByKeyboard(adventure.getByRole('button', { name: 'Tavern', exact: true }));
-      const daySevenBeforeHire = await canvas.screenshot({ scale: 'css' });
-      await fs.writeFile(testInfo.outputPath('compact-day7-tavern-before-third-hire.png'), daySevenBeforeHire);
-      await testInfo.attach('compact-day7-tavern-before-third-hire', { body: daySevenBeforeHire, contentType: 'image/png' });
-      point = toPointer(120, 324);
-      await input(point.x, point.y);
-      const daySevenAfterHire = await canvas.screenshot({ scale: 'css' });
-      verified.daySevenThirdHirePixelChange = await imageDifference(page, daySevenBeforeHire, daySevenAfterHire);
-      await fs.writeFile(testInfo.outputPath('compact-day7-tavern-after-third-hire-attempt.png'), daySevenAfterHire);
-      await testInfo.attach('compact-day7-tavern-after-third-hire-attempt', { body: daySevenAfterHire, contentType: 'image/png' });
-      point = toPointer(202, 324);
-      await input(point.x, point.y);
-      point = toPointer(120, 486);
-      await input(point.x, point.y);
-      await expect(adventure.getByRole('button', { name: 'Move North', exact: true })).toBeVisible();
-      const daySevenHeroCount = await adventure.getByRole('button').evaluateAll(buttons => buttons
-        .map(button => (button.getAttribute('aria-label') || button.textContent || '').trim())
-        .filter(label => / · \d+(?: !)?$/.test(label)).length);
-      verified.daySevenHeroCount = daySevenHeroCount;
-      if (daySevenHeroCount >= 3) verified.thirdHeroHire = 'PASS: day-7 refreshed Tavern produced a third owned hero card';
-      else verified.thirdHeroHire = 'NOT VERIFIED: the day-7 refreshed candidate did not produce a third owned hero card';
+      await input(canvasBox.x + 205, canvasBox.y + 95); // Human Capital
+      await page.waitForTimeout(200);
+      await input(canvasBox.x + 188, canvasBox.y + 84); // Tavern tab
+      await page.waitForTimeout(250);
+      const compactHire = frame.getByRole('button', { name: 'Hire Hero', exact: true });
+      await expect(compactHire).toHaveCount(1);
+      await page.mouse.move(canvasBox.x + 160, canvasBox.y + 350);
+      await page.mouse.wheel(0, 600);
+      await page.waitForTimeout(250);
+      await expect(compactHire).toBeEnabled();
+      const compactTavernDay2Path = testInfo.outputPath('compact-tavern-day2.png');
+      const compactTavernDay2 = await canvas.screenshot({ scale: 'css' });
+      await fs.writeFile(compactTavernDay2Path, compactTavernDay2);
+      await testInfo.attach('compact-tavern-day2', { path: compactTavernDay2Path, contentType: 'image/png' });
+      await input(canvasBox.x + 160, canvasBox.y + 332); // Hire Hero center from compact Tavern capture
+      await page.waitForTimeout(250);
+      const compactHireConfirmPath = testInfo.outputPath('compact-hire-confirm.png');
+      const compactHireConfirm = await canvas.screenshot({ scale: 'css' });
+      await fs.writeFile(compactHireConfirmPath, compactHireConfirm);
+      await testInfo.attach('compact-hire-confirm', { path: compactHireConfirmPath, contentType: 'image/png' });
+      await expect(compactHire).toBeDisabled();
+      await input(canvasBox.x + 160, canvasBox.y + 532); // Settlement Done
+      await page.waitForTimeout(250);
+      await expect(frame.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0);
       const compactMapAfterHirePath = testInfo.outputPath('compact-map-after-second-hero.png');
       const compactMapAfterHire = await page.screenshot({ scale: 'css' });
       await fs.writeFile(compactMapAfterHirePath, compactMapAfterHire);

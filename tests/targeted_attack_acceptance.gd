@@ -75,13 +75,19 @@ static func _knowledge_and_consent(check: Callable) -> void:
     attacker.tile = Target + Vector2i.LEFT
     attacker.heroes[0].scouting = 2
     adjacent._update_scouting(1)
+    Game.Heroes.add_experience(attacker.heroes[0], 100, adjacent.match_seed)
     var consent := adjacent.preview_targeted_attack(1, Target)
+    check.call(consent.status == "ready" and not attacker.heroes[0].level_options.is_empty(),
+        "pending level choices allow a targeted attack preview")
     attacker.troops.dragons += 1
     before = adjacent.snapshot()
     check.call(consent.force.troops.dragons == 2
         and adjacent.attack_prediction(1, Target) == consent.prediction
         and adjacent.commit_targeted_attack(1, Target, consent).status == "stale"
         and adjacent.snapshot() == before, "a changed friendly army invalidates consent even within the same forecast bands")
+    attacker.troops.dragons -= 1
+    check.call(adjacent.commit_targeted_attack(1, Target, consent).status == "attacked",
+        "pending level choices allow a confirmed targeted attack")
 
 static func _approach_and_resume(check: Callable) -> void:
     var game := _fixture()
@@ -109,7 +115,7 @@ static func _approach_and_resume(check: Callable) -> void:
     var legacy := game.snapshot()
     legacy.erase("targeted_attacks")
     var payload := var_to_bytes({"campaign": legacy, "awaiting_handoff": true,
-        "footprint_cells": game.footprint_cells})
+        "footprint_cells": Game.Footprints.build(legacy, game.scenario_id, game.map_size, true)})
     var file := FileAccess.open(PATH, FileAccess.WRITE)
     file.store_32(Save.MAGIC)
     file.store_32(Save.FOOTPRINT_VERSION)

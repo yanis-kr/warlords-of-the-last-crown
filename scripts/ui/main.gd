@@ -17,6 +17,7 @@ const NeutralOfferConfirmation = preload("res://scripts/ui/neutral_offer_confirm
 const RecruitmentPanel = preload("res://scripts/ui/recruitment_panel.gd")
 const ConstructionPanel = preload("res://scripts/ui/construction_panel.gd")
 const KingdomOverview = preload("res://scripts/ui/kingdom_overview.gd")
+const SettlementManagement = preload("res://scripts/ui/settlement_management.gd")
 const TavernPanel = preload("res://scripts/ui/tavern_panel.gd")
 const ArtifactPanel = preload("res://scripts/ui/artifact_panel.gd")
 const CampaignSetup = preload("res://scripts/ui/campaign_setup.gd")
@@ -185,6 +186,7 @@ var construction_panel: ConstructionPanel
 var tavern_panel: TavernPanel
 var artifact_panel: ArtifactPanel
 var kingdom_overview: KingdomOverview
+var settlement_management: SettlementManagement
 var kingdom_button: Button
 var queue_navigation: HBoxContainer
 var next_hero_button: Button
@@ -750,6 +752,7 @@ func _ready() -> void:
     kingdom_overview.finished.connect(_close_kingdom)
     kingdom_overview.recruitment_requested.connect(_recruit_from_kingdom)
     kingdom_overview.construction_requested.connect(_build_from_kingdom)
+    kingdom_overview.settlement_manage_requested.connect(_manage_settlement_from_kingdom)
     kingdom_overview.tavern_requested.connect(_tavern_from_kingdom)
     kingdom_overview.army_selected.connect(_select_from_kingdom)
     kingdom_overview.army_manage_requested.connect(_manage_from_kingdom)
@@ -757,6 +760,13 @@ func _ready() -> void:
     kingdom_overview.presentation_changed.connect(_defer_web_semantics_sync)
     layout.add_child(kingdom_overview)
     kingdom_overview.hide()
+    settlement_management = SettlementManagement.new()
+    settlement_management.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    settlement_management.finished.connect(_close_settlement_management)
+    settlement_management.presentation_changed.connect(_defer_web_semantics_sync)
+    settlement_management.visibility_changed.connect(_sync_settlement_chrome)
+    layout.add_child(settlement_management)
+    settlement_management.hide()
     tavern_panel = TavernPanel.new()
     tavern_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
     tavern_panel.finished.connect(_close_tavern)
@@ -780,7 +790,7 @@ func _ready() -> void:
     board_and_controls.visibility_changed.connect(_defer_web_semantics_sync)
     command_frame.hide()
     _resize_board()
-    for panel: Control in [troop_panel, tavern_panel, battle_report, kingdom_overview, reward_panel,
+    for panel: Control in [troop_panel, tavern_panel, battle_report, kingdom_overview, settlement_management, reward_panel,
             artifact_panel, artifact_panel.forge_button]:
         panel.visibility_changed.connect(_refresh_tutorial)
         panel.visibility_changed.connect(_defer_web_semantics_sync)
@@ -1082,7 +1092,7 @@ func _open_troops() -> void:
     if not handoff.visible:
         board_and_controls.hide()
         if _inspected_friendly_settlement():
-            kingdom_overview.open_settlement(state, map_focus_tile)
+            _show_settlement_management(map_focus_tile, false)
         else:
             troop_panel.open(state)
 
@@ -1148,7 +1158,7 @@ func _open_settlement_from_carousel(tile: Vector2i) -> void:
     if not map_focus_tile == tile:
         return
     board_and_controls.hide()
-    kingdom_overview.open_settlement(state, tile)
+    _show_settlement_management(tile, false)
 
 func _open_selected_details() -> void:
     if _inspected_friendly_settlement():
@@ -1677,6 +1687,11 @@ func _close_recruitment() -> void:
         recruiting_at_neutral = false
         _refresh()
         board_and_controls.show()
+    elif settlement_management.visible:
+        _refresh()
+        settlement_management._refresh()
+        settlement_management.show()
+        _sync_web_semantics()
     else:
         _return_from_settlement()
 
@@ -1752,10 +1767,28 @@ func _open_tavern() -> void:
 
 func _close_tavern() -> void:
     tavern_panel.hide()
-    _return_from_settlement()
+    if settlement_management.visible:
+        _refresh()
+        settlement_management._refresh()
+        settlement_management.show()
+        _sync_web_semantics()
+    else:
+        _return_from_settlement()
 
 func _sync_kingdom_chrome() -> void:
     if kingdom_overview.visible:
+        kingdom_title_was_visible = game_title.visible
+        kingdom_version_was_visible = game_version.visible
+        game_title.hide()
+        game_version.hide()
+    else:
+        game_title.visible = kingdom_title_was_visible
+        game_version.visible = kingdom_version_was_visible
+
+func _sync_settlement_chrome() -> void:
+    if game_title == null or game_version == null:
+        return
+    if settlement_management.visible:
         kingdom_title_was_visible = game_title.visible
         kingdom_version_was_visible = game_version.visible
         game_title.hide()
@@ -1772,6 +1805,25 @@ func _close_kingdom() -> void:
     kingdom_overview.hide()
     _refresh()
     board_and_controls.show()
+    _sync_web_semantics()
+
+func _show_settlement_management(tile: Vector2i, return_to_kingdom: bool) -> void:
+    kingdom_detail = return_to_kingdom
+    kingdom_overview.hide()
+    settlement_management.open(state, tile)
+    _sync_web_semantics()
+
+func _manage_settlement_from_kingdom(tile: Vector2i) -> void:
+    _show_settlement_management(tile, true)
+
+func _close_settlement_management() -> void:
+    settlement_management.hide()
+    _refresh()
+    if kingdom_detail:
+        kingdom_detail = false
+        kingdom_overview.open_settlement(state, settlement_management.gate)
+    else:
+        board_and_controls.show()
     _sync_web_semantics()
 
 func _recruit_from_kingdom(tile: Vector2i) -> void:
@@ -3241,12 +3293,17 @@ func _sync_web_semantics() -> void:
             next_hero_button, next_city_button, queue_done_button, queue_wait_button,
             troop_strip_details, troop_strip_artifacts, attack_confirmation.confirm_button,
             attack_confirmation.cancel_button, neutral_confirmation.confirm_button,
-            neutral_confirmation.cancel_button, neutral_confirmation.attack_button]:
+            neutral_confirmation.cancel_button, neutral_confirmation.attack_button,
+            battle_report.done]:
         if control != null and control.is_visible_in_tree():
             semantic_controls.append(control)
-            entries.append({"name": control.text, "label": control.text,
-                "disabled": control.disabled, "pressed_state": false, "selected": control.button_pressed})
-    for panel: Control in [troop_panel, kingdom_overview, artifact_panel, tavern_panel]:
+            var entry := {"name": control.text, "label": control.text,
+                "disabled": control.disabled, "pressed_state": false, "selected": control.button_pressed}
+            var action_id := _semantic_action_id(control)
+            if not action_id.is_empty():
+                entry.action_id = action_id
+            entries.append(entry)
+    for panel: Control in [troop_panel, kingdom_overview, settlement_management, artifact_panel, tavern_panel]:
         if not panel.is_visible_in_tree():
             continue
         for control: Button in panel.find_children("*", "Button", true, false):
@@ -3266,8 +3323,13 @@ func _sync_web_semantics() -> void:
     elif neutral_confirmation.is_visible_in_tree():
         route_status = neutral_confirmation.heading.text + " " + neutral_confirmation.details.text
     var payload := JSON.stringify(entries)
-    var script := "(()=>{let r=document.getElementById('wotlc-visible-controls');if(!r){r=document.createElement('div');r.id='wotlc-visible-controls';r.setAttribute('role','region');r.setAttribute('aria-label','Adventure map');r.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%%);white-space:nowrap';document.body.appendChild(r)};r.replaceChildren();JSON.parse(%s).forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label;b.setAttribute('aria-label',x.name);b.disabled=x.disabled;if(x.pressed_state)b.setAttribute('aria-pressed',String(x.selected));if(x.current)b.setAttribute('aria-current','location');b.addEventListener('focus',()=>window.wotlcFocusVisibleControl(i));b.addEventListener('click',()=>window.wotlcActivateVisibleControl(i));r.appendChild(b)});if(%s){const s=document.createElement('div');s.setAttribute('role','status');s.setAttribute('aria-live','polite');s.textContent=%s;r.appendChild(s)}})()" % [JSON.stringify(payload), JSON.stringify(not route_status.is_empty()), JSON.stringify(route_status)]
+    var script := "(()=>{let r=document.getElementById('wotlc-visible-controls');if(!r){r=document.createElement('div');r.id='wotlc-visible-controls';r.setAttribute('role','region');r.setAttribute('aria-label','Adventure map');r.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%%);white-space:nowrap';document.body.appendChild(r)};r.replaceChildren();JSON.parse(%s).forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label;b.setAttribute('aria-label',x.name);if(x.action_id)b.setAttribute('data-game-action',x.action_id);b.disabled=x.disabled;if(x.pressed_state)b.setAttribute('aria-pressed',String(x.selected));if(x.current)b.setAttribute('aria-current','location');b.addEventListener('focus',()=>window.wotlcFocusVisibleControl(i));b.addEventListener('click',()=>window.wotlcActivateVisibleControl(i));r.appendChild(b)});if(%s){const s=document.createElement('div');s.setAttribute('role','status');s.setAttribute('aria-live','polite');s.textContent=%s;r.appendChild(s)}})()" % [JSON.stringify(payload), JSON.stringify(not route_status.is_empty()), JSON.stringify(route_status)]
     JavaScriptBridge.eval(script)
+
+func _semantic_action_id(control: Button) -> String:
+    if control == battle_report.done:
+        return "battle-report-acknowledge"
+    return ""
 
 func _queue_web_semantics_sync(_value: float) -> void:
     _defer_web_semantics_sync()

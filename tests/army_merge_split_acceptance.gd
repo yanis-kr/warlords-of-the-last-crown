@@ -38,7 +38,7 @@ static func run(check: Callable) -> void:
 		"merge preserves hero identity, progression, equipped artifacts and backpack contents")
 	var blocked_merge := Game.new()
 	var blocked_source: Dictionary = blocked_merge.selected_army(1)
-	blocked_source.heroes[0].level_options = ["attack_bonus"]
+	blocked_merge.locations[blocked_source.tile] = {"guarded": false, "chest": {"gold": 10, "experience": 10}}
 	var blocked_target := Game.Scenario.create_warlord_army(3, blocked_source.tile + Vector2i(1, 0), {})
 	blocked_merge.add_scenario_army(1, blocked_target)
 	var blocked_target_id: int = blocked_merge.army_id_at(1, blocked_target.tile)

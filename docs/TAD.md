@@ -372,7 +372,7 @@ Flying armies:
 - Ignore terrain movement penalties.
 - Cannot be attacked by ground armies while occupying inaccessible terrain.
 - Cannot bypass guardians protecting treasure or interactive locations.
-- May cross castle wall tiles in flight but may not end movement on them, enter a settlement through them or capture a settlement without using its entrance. A wall crossing requires a reachable legal stopping tile beyond the walls and a legal fallback tile (§6.7).
+- Castle and hamlet walls block flying armies. Flying armies use the gate approaches in §14.7.
 - Ground guardians cannot attack flying armies over terrain inaccessible to the guardian. A fully flying guardian may engage a flying army over such terrain within its aggression radius. Explicit protected-object restrictions still apply (section 24.4).
 
 If the last flying creature dies above impassable terrain, all remaining heroes perish.
@@ -422,16 +422,6 @@ Compute paths and reachable tiles using the same movement cost, occupancy, diago
 Known hostile aggression zones are dangerous rather than inherently impassable. Prefer a safe route for ordinary travel. If no safe route exists, show the dangerous route and require confirmation before entering a known encounter. Explicit selection of a hostile army, castle or guarded object authorizes only the named encounter after confirmation; other known encounters require separate confirmation. Unexplored dangers are not disclosed by the planner.
 
 Evaluate encounters on each traversed tile, not merely the destination. Stop movement at the first encounter, resolve it before further movement or object interaction, and recalculate the route afterward. Do not silently resume a route into a second known encounter. An undiscovered hostile guardian that detects an entering army triggers mandatory combat under section 24.4.
-
-During flight over castle walls, keep the last legal world-map stopping tile immediately before the crossing as the
-fallback. The fallback must be free at entry and reserved through the crossing. It may not be a gate, an internal
-visiting position or a tile occupied by another army. If a guardian intercepts a wall crossing, resolve detection and
-combat at the triggering cell, with movement charged through that step. After the required encounters resolve, return
-any surviving army that can still fly to the fallback and end the route. The forced return spends no additional
-movement and does not refund any spent movement. Losing the last flyer while over a wall triggers the existing
-stranding rule (§6.4). Place any fallen markers and dropped artifacts from wall interception on the fallback tile
-using the usual eligibility rules. Returning to the fallback does not trigger a new encounter, entry, reward or
-interaction. Saves and subsequent commands see a legal resting position or a defeated army.
 
 The engine must distinguish unreachable, insufficient movement, occupied, encounter-required and valid destinations and provide a player-readable reason. A rejected or canceled uncommitted command consumes no movement. Once movement is executed, spent movement is not refunded.
 
@@ -1281,9 +1271,9 @@ All settlements contribute to the same faction treasury.
 
 ## 14.7 Settlement footprint, entrance and internal occupancy
 
-The standard castle/settlement map object occupies a fixed 3 × 2 footprint, including its designated entrance cell. The provisional default gate is the middle cell of the southern edge. The remaining five cells are walls or occupied structures. Each scenario may configure a different gate orientation, provided it is valid and reachable. Initial settlements use this standard footprint; support configurable footprints for future objects without requiring new sizes now.
+A castle or hamlet occupies a 3 × 2 or 2 × 3 rectangle. Its single gate occupies the middle cell of a long edge and may face north, south, east or west. The remaining five cells are impassable, including to flying armies.
 
-Ground armies cannot cross wall cells. Flying armies may pass over walls but cannot stop there, interact through them or bypass the gate. An interrupted crossing follows the fallback and stranding rules in §6.7. Select the whole castle by tapping its artwork. Route entry, recruitment visits and hostile attacks to its designated gate. A friendly visiting army transitions to the settlement's internal visiting-army state, subject to the existing three-hero capacity and transfer rules. Garrison and visiting army containers remain distinct. Exiting uses the gate and a legal available map destination; entry/exit must not reset movement or permit stacking exploits.
+An army enters or leaves from the three outward-facing adjacent squares. A legal diagonal gate step bypasses generic corner blocking and retains ordinary movement costs. Select the whole castle by tapping its artwork. Movement and attack target its gate under the existing scouting and confirmation rules. Only an army on the gate counts as visiting. Draw its icon over the gate. Garrison and visiting troops remain distinct. Existing meeting, merge, exchange, recruitment, combat and capture rules apply.
 
 The gate is an interaction point, not an ordinary through-route. A hostile gate triggers settlement conquest rules; capture requires a surviving hero. A settlement's civilization, administrative level and constructed buildings affect appearance, not its logical footprint. A visual sprite may extend beyond its occupied cells without changing collision. Map validation prevents overlaps, out-of-bounds footprints and blocked gates.
 
@@ -2098,7 +2088,7 @@ A player selecting a known guardian or protected object receives the confirmatio
 
 Use existing battle gold and XP rules; protected rewards are separate interactions and are never granted twice. Persistent object eligibility rules (one-time faction or hero rewards, chest consumption, artifact ownership and shared recruitment reserves) remain unchanged. If the triggering tile is the object tile, resolve combat first and then offer the normal interaction to a surviving eligible hero. If the hero is elsewhere, require legal approach and interaction.
 
-Ground guardians cannot attack a flying army above terrain inaccessible to them. Fully flying guardians can engage such an army within their radius. Flying armies must still defeat required guardians before protected interaction. Apply existing stranded-hero and artifact recovery rules after combat, with legal fallback placement for interception over castle walls (§6.7).
+Ground guardians cannot attack a flying army above terrain inaccessible to them. Fully flying guardians can engage such an army within their radius. Flying armies must still defeat required guardians before protected interaction. Apply existing stranded-hero and artifact recovery rules after combat. Castle and hamlet walls cannot be entered (§14.7).
 
 ## 24.5 Provisional neutral army configurations
 
@@ -2424,7 +2414,7 @@ Maintain a deterministic per-faction-turn action queue. Present active mobile ar
 
 Keep the surviving selected hero or army selected when movement is exhausted and after ordinary movement, recruitment, combat, capture, rewards, artifact management, level-up and closing dialogs. Preserve camera position and zoom unless the player navigates or the target becomes invalid. Advance on explicit army or city navigation or Done/Skip; End Turn remains explicit. Any optional automatic-advancement setting must be opt-in and preserve mandatory decisions. Recompute eligibility without silently changing selection, spending gold, moving armies or constructing buildings. Rebind stable selection identities after state replacement; handle death, ownership changes and merges gracefully, and clear or replace selection at private handoff so another player's information cannot leak.
 
-Players may manually select owned entities and revisit skipped entities; never duplicate queue entries. Resolve mandatory decisions, encounter playback, level-up choices and reward selection before advancing.
+Players may manually select owned entities and revisit skipped entities; never duplicate queue entries. Resolve mandatory decisions, encounter playback and reward selection before advancing. Pending hero level-up choices persist across turns and saves. They do not block movement, attacks, offers, recruitment, artifact collection or End Turn. Commands use currently applied hero statistics until the player selects an upgrade.
 
 After the queue is exhausted, present End Turn. End Turn is an explicit faction action, with a concise warning for unfinished meaningful actions and an option to proceed. Never automatically end a faction turn merely because the queue is empty. Existing income, construction, production and victory processing are unchanged.
 
@@ -2959,8 +2949,8 @@ Verify:
 
 ## 33.9 Multi-tile objects and movement
 
-- All six standard castle cells have correct occupancy; five wall cells are blocked for ground armies and the gate is the only legal entry.
-- Friendly entry/exit, capacity, hostile capture, undefended capture and flight over walls follow shared rules.
+- All six standard castle cells have correct occupancy; five wall cells are blocked for ground and flying armies and the gate is the only legal entry.
+- Friendly entry/exit, capacity, hostile capture, undefended capture and flight restrictions follow shared rules.
 - Map load rejects overlaps, out-of-bounds footprints and inaccessible gates.
 - Reachable-tile results agree with legal movement for every terrain, diagonal cost, road, flying army, occupancy and remaining allowance.
 - Range refreshes after movement, combat, equipment, transfers and turn changes; no movement reset exploit.

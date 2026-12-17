@@ -49,7 +49,6 @@ static func run(check: Callable) -> void:
     _fog(check)
     _terrain(check)
     _flight(check)
-    _changed_crossing(check)
 
 static func _fog(check: Callable) -> void:
     var g := _field()
@@ -105,38 +104,16 @@ static func _terrain(check: Callable) -> void:
         and g.movement_left(1) == plan.balances.back(), "multi-day stops and remaining movement match actual handoffs")
 
 static func _flight(check: Callable) -> void:
-    var g := preload("res://tests/footprint_acceptance.gd")._flyer()
-    var guard := Vector2i(2, 2)
+    var g := _field()
+    var guard := START + Vector2i(1, -1)
+    var landing := START + Vector2i.RIGHT
+    g.locations.clear()
     g.locations[guard] = Guardians._guard({"giant_eagles": 1})
+    g.terrain[landing] = Terrain.WATER
+    g.selected_army(1).troops = {"giant_eagles": 8}
     g._update_scouting(1)
-    Guardians._restrict_crossing(g)
-    var landing := Vector2i(5, 3)
     var plan := g.preview_route(1, landing)
-    check.call(plan.encounters == [guard] and plan.stops.front().tile == plan.start and plan.today == 1
-        and g.commit_route(1, landing, plan).status == "intercepted" and g.movement_left(1) == 76,
-        "a predicted wall return can still commit the charged interception")
-
-static func _changed_crossing(check: Callable) -> void:
-    var fixture := preload("res://tests/footprint_acceptance.gd")
-    var landing := Vector2i(5, 3)
-    var g := fixture._flyer()
-    var start: Vector2i = g.selected_army(1).tile
-    var id := Vector2i(6, 2)
-    g.locations[id] = Guardians._guard({"giant_eagles": 1})
-    var result := g.commit_route(1, landing)
-    check.call(result.status == "blocked" and result.tile == start and g.battle_count == 0
-        and g.movement_left(1) == 68 and g.tile_visibility(1, id) == Game.Visibility.EXPLORED
-        and g.known_interceptors(1, landing).has(id),
-        "mid-flight scouting interrupts before a newly known encounter and restores fallback sight")
-    g = fixture._flyer()
-    id = Vector2i(2, 2)
-    g.locations[id] = Guardians._guard({"giant_eagles": 1})
-    g._update_scouting(1)
-    Guardians._restrict_crossing(g)
-    g._visible[1].erase(id)
-    g.locations.erase(id)
-    var preview := g.preview_route(1, landing)
-    result = g.commit_route(1, landing, preview)
-    check.call(preview.encounters == [id] and result.status == "blocked" and result.tile == start
-        and g.movement_left(1) == 76 and g.tile_visibility(1, landing) == Game.Visibility.EXPLORED
-        and g.battle_count == 0, "vanished interception never leaves a wall observation or a phantom day stop")
+    check.call(plan.get("encounters", []) == [guard] and plan.today == 1
+        and g.commit_route(1, landing, plan).status == "intercepted"
+        and g.selected_army(1).tile == landing and g.movement_left(1) == 76,
+        "a confirmed flying interception on water charges the scheduled step")

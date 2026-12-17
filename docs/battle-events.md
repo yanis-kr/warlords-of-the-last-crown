@@ -14,3 +14,12 @@ A report with `playback_version == 1` is a recursively read-only snapshot. Cinem
 - Treat missing or unsupported `playback_version` as a legacy report. Display its existing facts and mark absent details unavailable. Use the same fallback for a round beyond `detailed_rounds`. Do not derive missing detail from current campaign state.
 
 Reports stay transient. Campaign saves continue to record the seed, RNG progression and committed state with the existing format. A campaign saved before the attack regenerates an equivalent report when the same command is executed. A save after victory loads the committed results without replay or additional rewards.
+
+## Post-battle movement receipt
+
+`Battle.attacker_movement_units(report, viewer_faction)` returns the surviving
+attacking army's exact remaining movement in engine units at resolution, before
+any separate interception or later command. Use `Movement.UNITS_PER_POINT` to
+display movement points. The accessor returns null for other audiences, a
+destroyed attacker or a legacy receipt. Keep the existing report audience when
+rendering or retaining a report.

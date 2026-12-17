@@ -5,6 +5,9 @@ const Heroes = preload("res://scripts/core/heroes.gd")
 enum Terrain { GRASSLAND, ROAD, FOREST, HILLS, SWAMP, SNOW, MOUNTAINS, WATER }
 enum TileAccess { STOP, BLOCKED, GATE, WALL }
 
+# Metadata alongside tile access. An occupied gate retains its facing.
+const GATE_FACING := "gate_facing"
+
 const UNITS_PER_POINT := 4
 const INDEPENDENT_HERO_POINTS := 12
 const MAX_STEP_COST := 18
@@ -95,10 +98,19 @@ static func army_step_cost(terrain: Dictionary, from: Vector2i, to: Vector2i, ar
         access := {}) -> int:
     return step_cost(terrain, from, to, can_fly(army.troops), terrain_relief(army.heroes), access)
 
+static func is_gate_approach(offset: Vector2i, outward: Vector2i) -> bool:
+    return offset in DIRECTIONS and offset.x * outward.x + offset.y * outward.y == 1
+
 static func step_cost(terrain: Dictionary, from: Vector2i, to: Vector2i, flies := false, relief := 0,
         access := {}) -> int:
     var offset := to - from
     if not terrain.has(from) or not terrain.has(to) or not offset in DIRECTIONS:
+        return 0
+    if access.get(from) == TileAccess.WALL or access.get(to) == TileAccess.WALL:
+        return 0
+    var gates: Dictionary = access.get(GATE_FACING, {})
+    if (gates.has(from) and not is_gate_approach(offset, gates[from])) \
+            or (gates.has(to) and not is_gate_approach(-offset, gates[to])):
         return 0
     var kind: int = terrain[to]
     var cost: int = GROUND_COSTS[kind]
@@ -106,7 +118,8 @@ static func step_cost(terrain: Dictionary, from: Vector2i, to: Vector2i, flies :
         cost = UNITS_PER_POINT
     if offset.x == 0 or offset.y == 0:
         return cost
-    if not flies and _impassable(terrain, from + Vector2i(offset.x, 0), access) \
+    if not flies and not gates.has(from) and not gates.has(to) \
+            and _impassable(terrain, from + Vector2i(offset.x, 0), access) \
             and _impassable(terrain, from + Vector2i(0, offset.y), access):
         return 0
     return (cost * 3) >> 1
@@ -119,7 +132,7 @@ static func reachable(terrain: Dictionary, start: Vector2i, budget: int,
     var cheapest: Dictionary = _search(terrain, start, budget, access, start, flies, relief).costs
     cheapest.erase(start)
     for tile in access:
-        if access[tile] == TileAccess.WALL:
+        if tile is Vector2i and access[tile] == TileAccess.WALL:
             cheapest.erase(tile)
     return cheapest
 
@@ -160,9 +173,7 @@ static func _search(terrain: Dictionary, start: Vector2i, budget: int,
             for direction: Vector2i in DIRECTIONS:
                 var next := tile + direction
                 var target = access.get(next)
-                if target == TileAccess.BLOCKED or (target == TileAccess.WALL and (not flies \
-                        or access.get(tile) == TileAccess.GATE)) \
-                        or (target == TileAccess.GATE and access.get(tile) == TileAccess.WALL):
+                if target in [TileAccess.BLOCKED, TileAccess.WALL]:
                     continue
                 var step := step_cost(terrain, tile, next, flies, relief, access)
                 var total := spent + step

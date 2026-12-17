@@ -124,7 +124,7 @@ When an army reaches a collectible artifact, pause movement and show artwork, na
 
 After every resolved battle require one explicit acknowledgment. Extend #296's report, not a competing combat presentation system. Preserve Cinematic, Normal, Fast and Instant playback; mode never changes outcome. Show result, participants, ownership and significant consequences; for each side show unit type/icon, initial/killed/survivors and meaningful totals. Use immutable authoritative battle-result payloads, not reconstructed current armies, and maintain fog/scouting disclosure. For each participating friendly hero show actual XP gain, updated progress and pending level eligibility. Also show rewards, artifacts, captures and remaining movement when applicable. Retain report in history.
 
-Level-up eligibility gets a clear badge in carousel/details, not forced sequential level dialogs. Player chooses when to resolve pending legal choices. If engine requires immediate resolution, document the reproducible conflict and smallest compatibility change for owner review; current pending-level-choice contract is expected to suffice.
+Show level-up eligibility on the individual hero’s carousel portrait and in hero details. Pending choices persist across turns and save/load. Movement, attacks, offers, recruitment, artifact collection and End Turn use currently applied hero statistics until the player selects a legal upgrade. Mandatory battle acknowledgment and other required reward decisions still apply.
 
 ## 7. Settlement footprint investigation
 
@@ -205,7 +205,7 @@ Inspection confirms v0.8 engine work #328 and #330–#333 is closed and integrat
 | Recruitment reserves and production | #333, merged PR #344 and current production/recruit APIs | Existing reserve and recruitment contract. Event detail adequacy must be checked for report. | If no immutable per-settlement production event, smallest read-only event result attached to day transition; never infer from current reserve. |
 | Opportunities and end turn | #333 and `end_turn`/opportunity APIs; #309 history | Existing optional warning/dismissal contract. Duplicate transition race not demonstrated. | UI transition latch first. Engine idempotency only if command path admits repeated accepted transition. |
 | Battle casualties, XP and ownership/rewards | #295/#323 and `battle.gd`, `game_state.gd`; battle report UI | Authoritative event exists. Audit payload snapshots, per-hero XP and retained history against all required fields. | Add only absent immutable fields to event/result; preserve old-save fallback and fog filtering. |
-| Pending level-up | `level_up_heroes` and existing level panel | Current state appears discoverable; validate UI indicator and deferral path. | No engine issue unless progression currently blocks action or lacks serializable pending choices. |
+| Pending level-up | `level_up_heroes` and existing level panel | Existing choices persist in hero state; verify carousel/details indicators and deferral. | #404 removes level-up from mandatory action blockers. |
 | Artifact pickup/recipient/order continuation | Existing collect and artifact APIs, artifact panel and movement stop handling | Needs interaction-level verification; no missing rule proven. | Use current command; extend result only if eligible recipient or resumable order state is absent. |
 | Hot-seat and save/resume | `campaign_save.gd`, existing handoff and privacy tests | Verify report/scroll filtering and selection/camera restoration. | Versioned optional presentation state only if required; avoid save bump for transient state. |
 
@@ -410,3 +410,19 @@ Principal delivery risk is not engine readiness but integration across an existi
 12. Publish autonomous goals with acceptance, exact dependency/fixture contracts, branch/worktree boundaries and merge/deployment evidence requirements.
 
 No backlog issue is closed or reassigned by this documentation proposal. The post-approval migration is an explicit later action.
+
+## Owner amendment for settlement entrances
+
+[#406](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/406) supersedes
+the prior corner-gate and wall-flight provisions. A castle or hamlet occupies a
+3 × 2 or 2 × 3 rectangle. Exactly one gate lies inside the footprint at the
+center of a long edge, facing north, east, south or west. The other five cells
+are impassable, including in flight. The three outward adjacent squares are
+the only entry and exit directions. Legal diagonal gate steps bypass generic
+corner blocking and still pay their ordinary terrain and diagonal costs.
+
+Movement and attacks selected by settlement target its gate subject to existing
+scouting and confirmation rules. An army on the gate is the visitor. Artwork
+and visit controls use the authoritative footprint and gate, and the visitor
+icon draws over the gate. Meeting, exchange, merging, recruitment, combat and
+capture follow existing rules. Generation must validate a reachable approach.

@@ -1,0 +1,293 @@
+extends MarginContainer
+
+## Settlement identity and roster are explicit: inspecting a remote city never
+## changes the selected army or permits a remote troop transfer.
+signal finished
+signal presentation_changed
+
+const ResponsiveShell = preload("res://scripts/ui/responsive_shell.gd")
+const SettlementTroopSlots = preload("res://scripts/ui/settlement_troop_slots.gd")
+const TroopRoster = preload("res://scripts/core/troop_roster.gd")
+const Movement = preload("res://scripts/core/movement.gd")
+const Economy = preload("res://scripts/core/economy.gd")
+const ConstructionPanel = preload("res://scripts/ui/construction_panel.gd")
+const TavernPanel = preload("res://scripts/ui/tavern_panel.gd")
+const RecruitmentPanel = preload("res://scripts/ui/recruitment_panel.gd")
+const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
+
+var state
+var gate := Vector2i(-1, -1)
+var shell: ResponsiveShell
+var tabs: TabBar
+var navigation: HBoxContainer
+var summary: Label
+var slots: SettlementTroopSlots
+var quantity: SpinBox
+var message: Label
+var tab_details: Label
+var construction_view: ConstructionPanel
+var tavern_view: TavernPanel
+var recruitment_view: RecruitmentPanel
+var recruitment_actions: HBoxContainer
+var confirm: Button
+var accepted: Dictionary = {}
+var batches: Dictionary = {}
+var visitor_id := 0
+var transfer_to_army := false
+var discard_dialog: ConfirmationDialog
+var pending_direction := 0
+
+func _ready() -> void:
+    shell = ResponsiveShell.new()
+    add_child(shell)
+    navigation = HBoxContainer.new()
+    shell.add_header(navigation)
+    var previous := Button.new()
+    previous.text = tr("Previous City")
+    previous.pressed.connect(_navigate.bind(-1))
+    navigation.add_child(previous)
+    shell.track_action(previous)
+    shell.heading.reparent(navigation)
+    shell.heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    shell.heading.clip_text = true
+    var next := Button.new()
+    next.text = tr("Next City")
+    next.pressed.connect(_navigate.bind(1))
+    navigation.add_child(next)
+    shell.track_action(next)
+    tabs = TabBar.new()
+    for title: String in ["Troops", "Recruitment", "Construction", "Tavern"]:
+        tabs.add_tab(tr(title))
+    tabs.tab_changed.connect(_tab_changed)
+    shell.add_header(tabs)
+    shell.track_touch(tabs)
+    var body := VBoxContainer.new()
+    body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    shell.content.add_child(body)
+    summary = Label.new()
+    summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    body.add_child(summary)
+    quantity = SpinBox.new()
+    quantity.min_value = 1
+    quantity.max_value = 9999
+    quantity.value = 1
+    quantity.prefix = tr("Quantity")
+    quantity.value_changed.connect(func(_value: float) -> void: _clear_preview())
+    body.add_child(quantity)
+    shell.track_touch(quantity)
+    slots = SettlementTroopSlots.new()
+    slots.transfer_requested.connect(_preview_transfer)
+    slots.selection_changed.connect(_clear_preview)
+    slots.recruitment_requested.connect(func() -> void: tabs.current_tab = 1)
+    body.add_child(slots)
+    slots.set_compact_switching(true)
+    tab_details = Label.new()
+    tab_details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    body.add_child(tab_details)
+    construction_view = ConstructionPanel.new()
+    body.add_child(construction_view)
+    construction_view.done_button.hide()
+    construction_view.get_child(0).custom_minimum_size.x = 0
+    construction_view.summary.custom_minimum_size.x = 0
+    construction_view.hide()
+    tavern_view = TavernPanel.new()
+    body.add_child(tavern_view)
+    tavern_view.done.hide()
+    tavern_view.get_child(0).custom_minimum_size.x = 0
+    tavern_view.summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    tavern_view.recruit_button.pressed.connect(_refresh)
+    tavern_view.hide()
+    recruitment_view = RecruitmentPanel.new()
+    add_child(recruitment_view)
+    recruitment_view.summary.custom_minimum_size.x = 0
+    recruitment_view.box.reparent(body)
+    recruitment_actions = recruitment_view.shell.actions
+    recruitment_actions.reparent(shell.column)
+    shell.column.move_child(recruitment_actions, shell.actions.get_index())
+    recruitment_view.done.hide()
+    recruitment_view.recruit_all_panel.reparent(self)
+    recruitment_view.recruit_all_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    recruitment_view.bulk_opened.connect(func() -> void: shell.hide())
+    recruitment_view.bulk_closed.connect(func() -> void: shell.show())
+    recruitment_view.purchase_completed.connect(_refresh)
+    recruitment_view.hide()
+    recruitment_view.box.hide()
+    recruitment_actions.hide()
+    message = Label.new()
+    message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    shell.add_footer(message)
+    var back := Button.new()
+    back.text = tr("Back")
+    back.pressed.connect(func() -> void: finished.emit())
+    shell.add_action(back)
+    confirm = Button.new()
+    confirm.text = tr("Confirm transfer")
+    confirm.pressed.connect(_confirm_transfer)
+    shell.add_action(confirm)
+    discard_dialog = ConfirmationDialog.new()
+    discard_dialog.title = tr("Discard transfer preview?")
+    discard_dialog.dialog_text = tr("Changing cities discards the unconfirmed transfer.")
+    discard_dialog.ok_button_text = tr("Discard")
+    discard_dialog.get_ok_button().custom_minimum_size = Vector2(84, 44)
+    discard_dialog.get_cancel_button().custom_minimum_size = Vector2(84, 44)
+    discard_dialog.confirmed.connect(_discard_and_navigate)
+    add_child(discard_dialog)
+
+func open(game_state, tile: Vector2i) -> void:
+    state = game_state
+    gate = tile
+    _clear_preview()
+    slots.clear_selection()
+    _refresh()
+    show()
+    shell.content.scroll_vertical = 0
+    presentation_changed.emit()
+
+func _refresh() -> void:
+    var city: Dictionary = state.settlement_at(gate)
+    if city.is_empty() or city.get("owner", 0) != state.player:
+        shell.heading.text = tr("Settlement unavailable")
+        shell.heading.tooltip_text = ""
+        summary.text = tr("This settlement is no longer available.")
+        slots.hide()
+        quantity.hide()
+        recruitment_view.box.hide()
+        recruitment_actions.hide()
+        tab_details.hide()
+        construction_view.hide()
+        tavern_view.hide()
+        confirm.hide()
+        return
+    shell.heading.text = state.settlement_name(city)
+    shell.heading.tooltip_text = shell.heading.text
+    visitor_id = state.visiting_army_id(gate)
+    var visitor: Dictionary = state.factions[state.player].armies.get(visitor_id, {})
+    var visitor_troops: Dictionary = visitor.get("troops", {})
+    var garrison: Dictionary = city.get("garrison", {})
+    _update_summary()
+    slots.set_transfer_available(not visitor.is_empty())
+    slots.show_rosters(visitor_troops, garrison, state.army_origins(visitor) if not visitor.is_empty() else {}, state.garrison_origins(city))
+    slots.show_reserves(city.get("production", {}), city.civilization, Economy.is_occupied(city))
+    _apply_tab()
+    presentation_changed.emit()
+
+func _update_summary() -> void:
+    var city: Dictionary = state.settlement_at(gate)
+    if city.is_empty() or city.get("owner", 0) != state.player:
+        _refresh()
+        return
+    var current_visitor: int = state.visiting_army_id(gate)
+    var visitor: Dictionary = state.factions[state.player].armies.get(current_visitor, {})
+    var lines := PackedStringArray([tr("%s\nGarrison · %d / %d leadership  |  Visiting army · %s") % [
+        state.settlement_name(city), Movement.leadership_used(city.get("garrison", {})), city.garrison_capacity,
+        tr("none") if visitor.is_empty() else str(Movement.leadership_used(visitor.get("troops", {}))) + " / " + str(state.leadership(visitor)),
+    ]])
+    lines.append_array(SettlementSummary.development(city, state.day))
+    lines.append_array(SettlementSummary.stock(city))
+    var defense: Dictionary = state.settlement_defense_strength(state.player, gate, state.player)
+    if defense.get("available", false):
+        lines.append(tr("Defense strength · %d") % defense.value)
+    var opportunity: Dictionary = state.actions.city_opportunity_state(state, state.player, city)
+    if opportunity.get("available", false):
+        lines.append(tr("City opportunities · %d available") % opportunity.get("actionable", []).size())
+    summary.text = "\n".join(lines)
+
+func _apply_tab() -> void:
+    var city: Dictionary = state.settlement_at(gate)
+    if city.is_empty() or city.get("owner", 0) != state.player:
+        _refresh()
+        return
+    var troops := tabs.current_tab == 0
+    slots.visible = troops
+    quantity.visible = troops
+    confirm.visible = troops
+    confirm.disabled = accepted.is_empty()
+    recruitment_view.box.hide()
+    recruitment_actions.hide()
+    tab_details.visible = tabs.current_tab == 3
+    construction_view.hide()
+    tavern_view.hide()
+    match tabs.current_tab:
+        1:
+            recruitment_view.open(state, gate)
+            recruitment_view.hide()
+            recruitment_view.box.show()
+            recruitment_actions.show()
+        2:
+            construction_view.open(state, city)
+        3:
+            if city.get("buildings", {}).has("Tavern"):
+                tab_details.hide()
+                tavern_view.open(state, gate)
+            else:
+                tab_details.text = tr("No tavern is available here.")
+
+func _tab_changed(_index: int) -> void:
+    shell.show()
+    recruitment_view.recruit_all_panel.hide()
+    _clear_preview()
+    if state != null:
+        _apply_tab()
+    presentation_changed.emit()
+
+func _navigate(direction: int) -> void:
+    if not accepted.is_empty():
+        pending_direction = direction
+        discard_dialog.popup_centered()
+        return
+    _change_city(direction)
+
+func _discard_and_navigate() -> void:
+    var direction := pending_direction
+    pending_direction = 0
+    _change_city(direction)
+
+func _change_city(direction: int) -> void:
+    var next: Variant = state.navigate_settlement(state.player, gate, direction)
+    if next is Vector2i:
+        gate = next
+        _clear_preview()
+        slots.clear_selection()
+        _refresh()
+        shell.content.scroll_vertical = 0
+
+func _preview_transfer(troop: String, to_army: bool) -> void:
+    _clear_preview()
+    var city: Dictionary = state.settlement_at(gate)
+    var visitor: Dictionary = state.factions[state.player].armies.get(visitor_id, {})
+    if city.is_empty() or visitor.is_empty() or state.visiting_army_id(gate) != visitor_id:
+        message.text = tr("The visiting army is no longer available.")
+        _refresh()
+        return
+    var source: Dictionary = state.garrison_origins(city) if to_army else state.army_origins(visitor)
+    var available: int = (city.garrison if to_army else visitor.troops).get(troop, 0)
+    var count := int(quantity.value)
+    if count > available:
+        message.text = tr("Only %d are available in the selected source.") % available
+        return
+    batches = TroopRoster.select_counts(source, {troop: count})
+    transfer_to_army = to_army
+    var preview: Dictionary = state.preview_garrison_transfer(state.player, visitor_id, gate, to_army, batches)
+    if not preview.get("available", false):
+        message.text = tr("Transfer unavailable: %s") % str(preview.get("reason", "unavailable"))
+        return
+    accepted = preview
+    message.text = tr("Move %d %s to %s?") % [count, troop.capitalize(), tr("visiting army") if to_army else tr("garrison")]
+    confirm.disabled = false
+
+func _confirm_transfer() -> void:
+    if accepted.is_empty():
+        return
+    var result: Dictionary = state.transfer_garrison(state.player, visitor_id, gate, transfer_to_army, batches, accepted)
+    _clear_preview()
+    slots.clear_selection()
+    _refresh()
+    message.text = tr("Troops transferred.") if result.get("success", false) else tr("Transfer unavailable: %s") % str(result.get("reason", "unavailable"))
+
+func _clear_preview() -> void:
+    accepted.clear()
+    batches.clear()
+    if confirm != null:
+        confirm.disabled = true
+    if message != null:
+        message.text = ""

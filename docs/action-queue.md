@@ -13,3 +13,15 @@ For the incoming faction's new-day report, `city_opportunity_state(game, player,
 Eligibility is provisional. Count affordable construction, hiring and reserve recruitment including into a visitor. Skip passive timers. Count legal adjacent movement or combat, flight transit, levels and available site rewards, neutral recruitment, resurrection and forging. Inventory management and voluntary reorganization alone do not keep exhausted armies active. Focus and Done keys are optional snapshot metadata. Older saves rebuild the list without skips. Playback is transient.
 
 Headless fixture in `tests/action_queue_acceptance.gd` starts with GameState.new(), army 1 inside (4, 4). Run `godot --headless --script res://tests/test_runner.gd`.
+
+## Daily report receipt
+
+After the existing hot-seat curtain is acknowledged, call
+`GameState.daily_report(viewer_faction, awaiting_handoff)` with the actual
+curtain state. The result describes the current accepted turn transition only.
+It contains `turn` (the faction/day scope), `gold_received`, `treasury`,
+`settlements` (by gate, with existing turn updates for completed construction
+and exact reserve production), and `movement_restored` (by army ID, in engine
+units). Armies with no movement restored are omitted. The result is copied for
+each caller. It is empty when the viewer is out of scope, during the curtain,
+on a fresh campaign or after loading a save. Do not infer missing deltas.

@@ -146,6 +146,7 @@ func _run_tests() -> void:
     await _test_responsive_recruitment_layout()
     await _test_recruitment_capacity_warnings()
     await _test_local_settlement_details()
+    await _test_settlement_management_engine_scene()
     await _test_construction_scene()
     await _test_kingdom_overview()
     await _test_responsive_kingdom_layout()
@@ -997,7 +998,6 @@ func _test_fragment_scene() -> void:
     check(instance.kingdom_overview.heading.text.contains("Map fragments: 1 / 4"),
         "Kingdom Overview shows the active faction's progress")
     instance._close_kingdom()
-    _resolve_level_decisions(instance)
     instance._end_turn()
     _confirm_end_turn_warning(instance)
     instance._accept_handoff()
@@ -1535,6 +1535,9 @@ func _test_neutral_battle_scene() -> void:
     instance.attack_confirmation.confirm_button.pressed.emit()
     check(instance.battle_report.visible and instance.battle_report.columns[1].text.contains("Road Guardians"),
         "the existing combat report identifies the defending neutral army")
+    check(instance.battle_report.done.is_visible_in_tree()
+        and instance._semantic_action_id(instance.battle_report.done) == "battle-report-acknowledge",
+        "the visible battle acknowledgment has a stable browser action identity")
     instance.queue_free()
     await process_frame
 
@@ -1781,13 +1784,13 @@ func _test_queue_merge_decisions() -> void:
     game.add_scenario_army(1, Scenario.create_warlord_army(4, required_tile, {"spearmen": 1}))
     var required_id: int = game.army_id_at(1, required_tile)
     instance._on_tile_pressed(home)
-    game.factions[1].armies[required_id].heroes[0].level_options = ["attack_bonus"]
+    game.locations[required_tile] = {"guarded": false, "chest": {"gold": 10, "experience": 10}}
     instance.formation = instance.Formation.MERGE
     instance._finish_formation(ally)
     check(game.factions[1].armies.size() == 3 and game.actions.focus == required_id
         and instance.board.focus_tile == required_tile and instance.formation == instance.Formation.NONE,
         "a different army's mandatory choice stops a merge and focuses that army")
-    game.factions[1].armies[required_id].heroes[0].level_options.clear()
+    game.locations.erase(required_tile)
     instance._on_tile_pressed(home)
     game.locations[ally] = {"name": "Treasure", "guarded": false, "chest": {"gold": 10, "experience": 10}}
     instance.formation = instance.Formation.MERGE
@@ -1835,7 +1838,7 @@ func _test_queue_completion_scene() -> void:
     instance._on_tile_pressed(home)
     check(game.actions.focus == army_id and game.actions.status(game, 1).entries.has(army_id),
         "manual selection revisits a skipped hero")
-    game.selected_army(1).heroes[0].level_options = ["attack_bonus"]
+    game.locations[game.selected_army(1).tile] = {"guarded": false, "chest": {"gold": 10, "experience": 10}}
     instance.queue_done_button.pressed.emit()
     check(game.actions.focus == army_id and instance.board.selected and game.player == 1,
         "Done cannot skip a mandatory hero decision")
@@ -1860,12 +1863,12 @@ func _test_queue_end_turn_scene() -> void:
     check(instance.board_and_controls.visible and not instance.reward_panel.visible and game.snapshot() == before,
         "canceling the warning leaves the campaign unchanged")
     instance._end_turn()
-    game.selected_army(1).heroes[0].level_options = ["attack_bonus"]
+    game.locations[game.selected_army(1).tile] = {"guarded": false, "chest": {"gold": 10, "experience": 10}}
     instance.reward_choices.find_child("EndTurnConfirm", true, false).pressed.emit()
     check(game.player == 1 and not instance.handoff.visible and instance.board.selected
-        and game.actions.status(game, 1).blocked == "level",
+        and game.actions.status(game, 1).blocked == "reward",
         "confirmation rechecks and focuses a newly required decision")
-    game.selected_army(1).heroes[0].level_options.clear()
+    game.locations.erase(game.selected_army(1).tile)
     instance._end_turn()
     instance.reward_choices.find_child("EndTurnConfirm", true, false).pressed.emit()
     check(game.player == 2 and instance.handoff.visible and not instance.board.is_visible_in_tree(),
@@ -1877,11 +1880,11 @@ func _test_queue_end_turn_scene() -> void:
     _mount_campaign_fixture(instance)
     await process_frame
     game = instance.state
-    game.selected_army(1).heroes[0].level_options = ["attack_bonus"]
+    game.locations[game.selected_army(1).tile] = {"guarded": false, "chest": {"gold": 10, "experience": 10}}
     instance._end_turn()
     check(game.player == 1 and not instance.reward_panel.visible and instance.board.selected,
         "an existing mandatory decision blocks End Turn and focuses its hero")
-    game.selected_army(1).heroes[0].level_options.clear()
+    game.locations.erase(game.selected_army(1).tile)
     game.actions.navigate(game, 1, "refresh")
     game.actions.navigate(game, 1, "done")
     game.actions.navigate(game, 1, "done")
@@ -1948,11 +1951,11 @@ func _test_queue_navigation_scene() -> void:
     check(instance.map_focus_tile == annex.tile and instance.troop_button.text.contains(annex.get("name", "Capital")),
         "Next City selects an unvisited owned settlement for management")
     instance.troop_button.pressed.emit()
-    check(instance.kingdom_overview.visible and instance.kingdom_overview.targets.get_selected_metadata().tile == annex.tile,
+    check(instance.settlement_management.visible and instance.settlement_management.gate == annex.tile,
         "Manage opens the navigated city rather than the previously selected army's city")
-    instance._close_kingdom()
+    instance._close_settlement_management()
     instance._on_tile_pressed(home)
-    game.factions[1].armies[other_id].heroes[0].level_options = ["attack_bonus"]
+    game.locations[other] = {"guarded": false, "chest": {"gold": 10, "experience": 10}}
     instance.next_city_button.pressed.emit()
     check(game.actions.focus == other_id and instance.board.focus_tile == other and instance.board.selected,
         "an off-screen mandatory decision redirects navigation to the required hero")
@@ -2524,8 +2527,11 @@ func _test_capital_transfers() -> void:
         and game.movement_left(1) == 42, "lone Warlord retains the spent fraction with its 12 MP allowance")
     check(game.transfer_at_capital(1, "spearmen", 8, true) and capital.garrison.is_empty()
         and game.movement_left(1) == 28, "reattaching troops restores zero movement")
-    game.move_direction(1, Vector2i.DOWN)
-    game.move_direction(1, Vector2i.UP)
+    var approach: Vector2i = capital.tile + Vector2i.RIGHT
+    game.terrain[approach] = Terrain.GRASSLAND
+    game.move_direction(1, Vector2i.RIGHT)
+    game.move_direction(1, Vector2i.LEFT)
+    game.terrain[approach] = Terrain.ROAD
     check(game.movement_left(1) == 22 and game.transfer_at_capital(1, "spearmen", 8, false)
         and game.movement_left(1) == 33, "spent fraction is preserved after further ground travel")
     check(game.move_direction(1, Vector2i.RIGHT) and game.movement_left(1) == 31,
@@ -2557,21 +2563,6 @@ func _confirm_end_turn_warning(instance) -> void:
     var confirm: Button = instance.reward_choices.find_child("EndTurnConfirm", true, false)
     if instance.reward_panel.visible and confirm != null:
         confirm.pressed.emit()
-
-func _resolve_level_decisions(instance) -> void:
-    var game: GameState = instance.state
-    var status: Dictionary = game.actions.status(game, game.player)
-    while status.blocked == "level" and status.required is int:
-        check(game.actions.select(game, game.player, status.required), "the required hero can be selected for a level decision")
-        var heroes: Array[Dictionary] = game.level_up_heroes(game.player)
-        if heroes.is_empty():
-            check(false, "a required level decision has an eligible hero")
-            return
-        var hero: Dictionary = heroes.front()
-        if not game.level_up_hero(game.player, hero.id, hero.level + 1, hero.level_options.front()):
-            check(false, "the required level choice resolves")
-            return
-        status = game.actions.status(game, game.player)
 
 func _test_main_scene() -> void:
     var scene = load("res://scenes/main.tscn")
@@ -2830,10 +2821,12 @@ func _test_adjacent_army_transfer() -> void:
     target.tile += Vector2i.RIGHT
     check(not game.adjacent_transfer_armies(1).has(target_id)
         and not game.transfer_to_army(1, target_id, "spearmen", 1), "remote troop handoffs are unavailable")
-    target.tile = source_tile + Vector2i.ONE
-    game.terrain[source_tile + Vector2i.RIGHT] = Terrain.WATER
-    game.terrain[source_tile + Vector2i.DOWN] = Terrain.MOUNTAINS
+    source.tile = source_tile + Vector2i.RIGHT * 2
+    target.tile = source.tile + Vector2i.ONE
+    game.terrain[source.tile + Vector2i.RIGHT] = Terrain.WATER
+    game.terrain[source.tile + Vector2i.DOWN] = Terrain.MOUNTAINS
     check(not game.adjacent_transfer_armies(1).has(target_id), "ground armies cannot hand off across a blocked corner")
+    source.tile = source_tile
     target.tile = target_tile
     target.troops = {"giant_eagles": 1}
     game.terrain[target_tile] = Terrain.GRASSLAND
@@ -2988,6 +2981,146 @@ func _test_settlement_slot_transfer_scene() -> void:
         "slot transfer preserves engine-apportioned mixed origin counts")
     instance.free()
 
+func _test_settlement_management_engine_scene() -> void:
+    var Panel = preload("res://scripts/ui/settlement_management.gd")
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game: GameState = instance.state
+    var city: Dictionary = game.factions[1].capital
+    var army: Dictionary = game.selected_army(1)
+    instance._open_kingdom()
+    instance.kingdom_overview.open_settlement(game, city.tile)
+    instance.kingdom_overview.action.pressed.emit()
+    var managed = instance.settlement_management
+    check(managed.visible and managed.gate == city.tile
+        and not instance.game_title.visible and not instance.game_version.visible,
+        "Kingdom action opens full-screen management for the selected settlement")
+    managed.tabs.current_tab = 1
+    var embedded_recruitment = managed.recruitment_view
+    check(embedded_recruitment.box.visible and managed.recruitment_actions.visible,
+        "settlement recruitment tab embeds the existing authoritative controls")
+    embedded_recruitment.recruit_all_garrison.pressed.emit()
+    check(embedded_recruitment.recruit_all_panel.visible and not managed.shell.visible,
+        "embedded Recruit All opens its authoritative preview over settlement context")
+    embedded_recruitment.recruit_all_panel.canceled.emit()
+    check(managed.shell.visible and managed.tabs.current_tab == 1
+        and game.selected_army(1).tile == army.tile,
+        "canceling Recruit All preserves the settlement tab and selected army")
+    var gold_before: int = game.factions[1].gold
+    var garrison_before: int = city.garrison.spearmen
+    embedded_recruitment.recruit_all_garrison.pressed.emit()
+    var recruit_preview = embedded_recruitment.recruit_all_panel
+    for index in recruit_preview.quantity_inputs.size():
+        var troop: String = recruit_preview.preview.entries[index].troop
+        recruit_preview.quantity_inputs[index].value = 1 if troop == "spearmen" else 0
+    recruit_preview.confirm_button.pressed.emit()
+    check(managed.shell.visible and managed.tabs.current_tab == 1
+        and game.factions[1].gold == gold_before - 10 and city.garrison.spearmen == garrison_before + 1,
+        "embedded Recruit All commits an authoritative purchase and returns to the same city tab")
+    managed.finished.emit()
+    check(instance.kingdom_overview.visible
+        and instance.kingdom_overview.targets.get_selected_metadata().tile == city.tile,
+        "closing city management returns to the same Kingdom city")
+    var panel = Panel.new()
+    instance.add_child(panel)
+    await process_frame
+    var before_army: int = army.troops.spearmen
+    var before_city: int = city.garrison.spearmen
+    panel.open(game, city.tile)
+    panel.quantity.value = 2
+    panel._preview_transfer("spearmen", true)
+    check(not panel.confirm.disabled and army.troops.spearmen == before_army
+        and city.garrison.spearmen == before_city,
+        "settlement transfer preview does not mutate visitor or garrison")
+    var annex: Dictionary = game.factions[2].capital
+    annex.owner = 1
+    panel._navigate(1)
+    panel.discard_dialog.canceled.emit()
+    check(panel.gate == city.tile and not panel.confirm.disabled,
+        "canceling city navigation keeps its unconfirmed transfer preview")
+    panel._navigate(1)
+    panel.discard_dialog.confirmed.emit()
+    check(panel.gate == annex.tile and panel.confirm.disabled and panel.tabs.current_tab == 0,
+        "confirming city navigation discards preview and preserves the tab")
+    panel._navigate(-1)
+    panel._preview_transfer("spearmen", true)
+    panel.slots._choose_source("spearmen", true, "Spearmen")
+    check(panel.confirm.disabled, "changing transfer source invalidates the previous preview")
+    panel._preview_transfer("spearmen", true)
+    panel._confirm_transfer()
+    check(army.troops.spearmen == before_army + 2 and city.garrison.spearmen == before_city - 2
+        and panel.slots.selected_troop.is_empty(),
+        "settlement management commits the explicit authoritative garrison transfer")
+    panel._preview_transfer("spearmen", true)
+    city.garrison.spearmen -= 1
+    panel._confirm_transfer()
+    check(panel.message.text.contains("state_changed") and army.troops.spearmen == before_army + 2,
+        "settlement management rejects stale transfer without moving troops")
+    panel.tabs.current_tab = 1
+    check(panel.recruitment_view.box.visible and panel.recruitment_actions.visible,
+        "settlement recruitment tab retains existing controls")
+    panel.tabs.current_tab = 2
+    check(panel.construction_view.visible and panel.construction_view.summary.text.contains("Cost"),
+        "settlement construction tab exposes shared construction controls")
+    panel.tabs.current_tab = 3
+    check(panel.tavern_view.visible or not panel.tab_details.text.is_empty(),
+        "settlement Tavern tab shows offers or its empty state")
+    army.tile = Vector2i(-1, -1)
+    panel.tabs.current_tab = 0
+    panel._refresh()
+    check(panel.slots.garrison_slots.get_child_count() > 0 and not panel.slots.transfer_available,
+        "remote garrison remains visible with transfers disabled")
+    panel.tabs.current_tab = 1
+    city.owner = 2
+    panel._refresh()
+    check(not panel.recruitment_view.box.visible and not panel.recruitment_actions.visible
+        and panel.summary.text.contains("no longer available"),
+        "ownership change hides former recruitment details")
+    instance.free()
+    var responsive = Panel.new()
+    root.add_child(responsive)
+    responsive.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    await process_frame
+    var responsive_game := GameState.new()
+    responsive.open(responsive_game, responsive_game.factions[1].capital.tile)
+    var prior_size := root.size
+    for viewport_size: Vector2i in [Vector2i(320, 568), Vector2i(844, 390), Vector2i(390, 844), Vector2i(768, 1024), Vector2i(1280, 720)]:
+        root.size = viewport_size
+        await process_frame
+        await process_frame
+        var view := responsive.get_viewport_rect()
+        var fits := view.encloses(responsive.get_global_rect()) and view.encloses(responsive.shell.heading.get_global_rect())
+        for action: Button in responsive.shell.actions.get_children():
+            if action.visible:
+                fits = fits and view.encloses(action.get_global_rect()) and action.size.y >= 44
+        check(fits, "settlement header and footer stay visible at %s" % viewport_size)
+        if viewport_size == Vector2i(390, 844):
+            responsive.slots._choose_source("spearmen", true, "Spearmen")
+            responsive.slots._select_side(1)
+            check(responsive.slots.side_switch.visible and not responsive.slots.army_column.visible
+                and responsive.slots.garrison_column.visible and responsive.slots.selected_troop == "spearmen"
+                and not responsive.slots.garrison_destination.disabled,
+                "portrait slots switch roster sides while retaining transfer source")
+        responsive.tabs.current_tab = 1
+        await process_frame
+        var recruitment_fits := view.encloses(responsive.recruitment_actions.get_global_rect())
+        for action: Button in responsive.recruitment_actions.get_children():
+            if action.visible:
+                recruitment_fits = recruitment_fits and view.encloses(action.get_global_rect()) and action.size.y >= 44
+        check(recruitment_fits, "embedded recruitment actions stay visible at %s" % viewport_size)
+        for tab in [2, 3]:
+            responsive.tabs.current_tab = tab
+            await process_frame
+            var visible_panel: Control = responsive.construction_view if tab == 2 else responsive.tavern_view
+            if visible_panel.visible:
+                var rect := visible_panel.get_global_rect()
+                check(rect.position.x >= view.position.x and rect.end.x <= view.end.x,
+                    "settlement tab %d remains horizontally visible at %s" % [tab, viewport_size])
+    responsive.queue_free()
+    await process_frame
+    root.size = prior_size
+
 func _test_settlement_reserve_slots_scene() -> void:
     var instance = _new_main_scene()
     _mount_campaign_fixture(instance)
@@ -3025,7 +3158,7 @@ func _test_garrison_relay() -> void:
     var donor: Dictionary = game.selected_army(1)
     donor.movement_spent = Vector2i(1, 2)
     check(game.transfer_at_capital(1, "spearmen", 2, false), "spent army deposits a garrison batch")
-    game.move_direction(1, Vector2i.DOWN)
+    game.move_direction(1, Vector2i.RIGHT)
     check(game.add_scenario_army(1, Scenario.create_warlord_army(3, capital.tile, {})),
         "second hero can visit the vacated capital")
     game.select_army(1, game.army_id_at(1, capital.tile))
@@ -4311,10 +4444,12 @@ func _test_computer_opponent() -> void:
         "a computer turn cannot run in a hot-seat campaign")
     var game := GameState.new(1, 42)
     game.computer_faction = 1
-    var site := Vector2i(5, 4)
+    game.locations.clear()
+    var site := Vector2i(8, 4)
     game.hamlets[site] = GameState.Scenario.Settlement.create(site, "Orc", 0, {"spearmen": 20})
     game.hamlets[site].name = "Bridge Hamlet"
     game.footprint_cells = GameState.Footprints.build(game.snapshot(), game.scenario_id, game.map_size)
+    game._record_gate_orientation(game.factions, game.hamlets)
     var legacy_opponent := GameState.new()
     check(legacy_opponent.restore_snapshot(game.snapshot()), "computer controller is included in the campaign snapshot")
     check(ComputerOpponent.play_turn(game) and game.player == 2 and game.day == 1
@@ -4670,7 +4805,6 @@ func _test_field_battle_scene() -> void:
         "playback displays the winner's gold and XP without replaying the payout")
     playback.done.pressed.emit()
     check(instance.board.selected, "closing battle results keeps the surviving hero selected")
-    _resolve_level_decisions(instance)
     instance.find_child("EndTurn", true, false).pressed.emit()
     _confirm_end_turn_warning(instance)
     instance.ready_button.pressed.emit()
@@ -4740,16 +4874,23 @@ func _test_capital_capture() -> void:
 func _test_hamlet_capture() -> void:
     var settlement_factory = preload("res://scripts/core/settlement.gd")
     var game := GameState.new(1, 42)
-    var tile := Vector2i(5, 4)
+    var tile := Vector2i(8, 4)
+    game.locations.clear()
     var hamlet := settlement_factory.create(tile, "Orc", 0, {"spearmen": 20})
     hamlet.name = "Bridge Hamlet"
     game.hamlets[tile] = hamlet
+    game.footprint_cells = GameState.Footprints.build(game.snapshot(), game.scenario_id, game.map_size)
+    game._record_gate_orientation(game.factions, game.hamlets)
     var home: Dictionary = game.factions[1].capital
-    check(hamlet.buildings.is_empty() and hamlet.production.is_empty() and hamlet.garrison_capacity == 20
-        and game.owned_settlements(1).size() == 1 and not game.move_direction(1, Vector2i.RIGHT)
-        and game.can_attack_settlement(1, tile), "a neutral hamlet has only its defense garrison and blocks movement")
     check(game.recruit_troops(1, home.tile, "spearmen", 12, true) and game.factions[1].gold == 280
         and home.garrison == {"spearmen": 10}, "the day-one reinforcements come from stock, without garrison withdrawal")
+    game._update_scouting(1)
+    var outward := game.settlement_gate_facing(tile)
+    game.move_direction(1, Vector2i.RIGHT)
+    game.move_hero(1, tile + outward)
+    check(hamlet.buildings.is_empty() and hamlet.production.is_empty() and hamlet.garrison_capacity == 20
+        and game.owned_settlements(1).size() == 1 and not game.move_direction(1, -outward)
+        and game.can_attack_settlement(1, tile), "a neutral hamlet has only its defense garrison and blocks movement")
     var battle := game.attack_settlement(1, tile)
     check(battle.captured and battle.neutral_name == "Bridge Hamlet" and battle.capture_experience == 200
         and hamlet.owner == 1 and hamlet.civilization == "Orc" and hamlet.garrison.is_empty()
@@ -4779,6 +4920,7 @@ func _test_hamlet_capture() -> void:
         "a faction that owns only a hamlet survives for Victory of Steel")
 
     game = GameState.new(1, 42)
+    tile = Vector2i(5, 4)
     game.hamlets[tile] = settlement_factory.create(tile, "Orc", 0, {"spearmen": 20})
     game.selected_army(1).troops.clear()
     game.selected_army(1).heroes[0].hp = 1
@@ -4973,9 +5115,21 @@ func _test_recruitment_capacity_warnings() -> void:
     settlement.occupied_this_turn = true
     panel._refresh()
     check(panel.restrictions.text == "Recruitment paused during occupation."
+        and panel.recruit_all_garrison.disabled and panel.recruit_all_visitor.disabled
         and panel.summary.text.contains("Production paused · 16 per batch"),
         "occupation reports paused production and the shared recruitment restriction")
+    panel.recruit_all_panel.open_authoritative(game, settlement.tile, 0, "Garrison")
+    check(panel.recruit_all_panel.confirm_button.disabled and not panel.recruit_all_panel.treasury_label.visible
+        and not panel.recruit_all_panel.capacity_label.visible
+        and panel.recruit_all_panel.feedback.text.contains("Recruitment is unavailable"),
+        "an unavailable bulk preview does not present invented gold or capacity")
     settlement.occupied_this_turn = false
+    panel._refresh()
+    check(not panel.recruit_all_garrison.disabled, "Recruit All reopens after occupation ends")
+    panel.recruit_all_panel.open_authoritative(game, settlement.tile, 0, "Garrison")
+    check(panel.recruit_all_panel.treasury_label.visible and panel.recruit_all_panel.capacity_label.visible
+        and panel.recruit_all_panel.treasury_label.text.contains("380 gold"),
+        "a valid bulk preview restores authoritative treasury and capacity after an unavailable preview")
     settlement.garrison.spearmen = 10
     game.factions[1].gold = 5
     panel._refresh()
@@ -5152,6 +5306,20 @@ func _test_kingdom_overview() -> void:
         "centralized recruitment summarizes both owned capitals")
     overview.tabs.current_tab = overview.Tab.SETTLEMENTS
     overview.tabs.tab_changed.emit(overview.Tab.SETTLEMENTS)
+    overview.targets.select(0)
+    var managed_tile: Vector2i = overview.targets.get_selected_metadata().tile
+    overview.action.pressed.emit()
+    check(instance.settlement_management.visible and instance.settlement_management.gate == managed_tile
+        and not overview.visible
+        and instance.settlement_management.summary.text.contains("Income ·")
+        and instance.settlement_management.summary.text.contains("Defense strength ·")
+        and instance.settlement_management.summary.text.contains("available"),
+        "Kingdom settlement action opens the contextual management panel for the selected city")
+    instance.settlement_management.finished.emit()
+    check(overview.visible and overview.targets.get_selected_metadata().tile == managed_tile,
+        "closing settlement management returns to the same Kingdom city")
+    overview.tabs.current_tab = overview.Tab.SETTLEMENTS
+    overview.tabs.tab_changed.emit(overview.Tab.SETTLEMENTS)
     var selected_city: Dictionary = overview.targets.get_selected_metadata()
     var expected_city: Variant = game.navigate_settlement(1, selected_city.tile, 1, false)
     var focus_before: Vector2i = instance.map_focus_tile
@@ -5187,19 +5355,23 @@ func _test_kingdom_overview() -> void:
         and game.factions[1].gold == 280,
         "overview maximum purchase uses the same reserve and treasury command")
     recruitment.find_child("RecruitmentDone", true, false).pressed.emit()
-    overview.tabs.current_tab = 1
+    overview.tabs.current_tab = overview.Tab.SETTLEMENTS
+    overview.tabs.tab_changed.emit(overview.Tab.SETTLEMENTS)
     overview.targets.select(1)
+    var construction_city: Vector2i = overview.targets.get_selected_metadata().tile
     overview.action.pressed.emit()
-    var construction = instance.construction_panel
+    instance.settlement_management.tabs.current_tab = 2
+    instance.settlement_management.tabs.tab_changed.emit(2)
+    var construction = instance.settlement_management.construction_view
     construction.building_option.select(1)
     construction.building_option.item_selected.emit(1)
     check(construction.illustration.civilization == "Orc" and construction.illustration.building == "Archery Range"
-        and construction.summary.text.contains("Orc Capital") and construction.summary.text.contains("Cost · 200 gold"),
+        and construction.summary.text.contains("Cost · 200 gold"),
         "an Orc settlement keeps its architectural style and shared construction price under Human ownership")
     construction.start_button.pressed.emit()
-    check(annex.pending_construction.building == "Archery Range" and game.factions[1].gold == 80,
-        "overview can initiate construction remotely at the selected owned capital")
-    construction.done_button.pressed.emit()
+    check(game.settlement_at(construction_city).pending_construction.building == "Archery Range"
+        and game.factions[1].gold == 80,
+        "settlement management can initiate construction at the selected owned capital")
     var other_tile := Vector2i(5, 4)
     game.add_scenario_army(1, Scenario.create_warlord_army(3, other_tile, {}))
     game.selected_army(1).heroes[0].history = [{"event": "Recruited"}]
@@ -5371,7 +5543,6 @@ func _test_kingdom_world_actions() -> void:
     overview.map_button.pressed.emit()
     check(instance.board.focus_tile == marker_tile and game.selected_army(1).heroes.has(hero),
         "a fallen hero can be centered without changing the living army selection")
-    _resolve_level_decisions(instance)
     instance._end_turn()
     _confirm_end_turn_warning(instance)
     check(instance.handoff.visible and not instance.board.is_centered()
@@ -5490,7 +5661,7 @@ func _test_tavern_recruitment() -> void:
         and not restored.recruit_hero(1, tile, remaining_offer.id) and restored.snapshot() == reloaded,
         "reload preserves the daily limit for an affordable remaining candidate")
     var new_army := restored.visiting_army_id(tile)
-    check(restored.select_army(1, new_army) and restored.move_direction(1, Vector2i.DOWN),
+    check(restored.select_army(1, new_army) and restored.move_direction(1, Vector2i.ONE),
         "a freshly recruited army can move on the same day")
     var annex: Dictionary = game.factions[2].capital
     annex.owner = 1
@@ -5624,9 +5795,9 @@ func _test_unoccupied_capital_selection() -> void:
     check(instance.map_focus_tile == home and instance.inspecting_settlement and instance.troop_button.visible,
         "an unoccupied friendly capital can be selected from the map")
     instance.troop_button.pressed.emit()
-    check(instance.kingdom_overview.visible and instance.kingdom_overview.targets.get_selected_metadata().tile == home,
+    check(instance.settlement_management.visible and instance.settlement_management.gate == home,
         "managing the unoccupied capital opens that settlement")
-    instance._close_kingdom()
+    instance._close_settlement_management()
     var path: String = instance.campaign_path
     check(CampaignSave.write(game, false, path) == OK, "the unoccupied capital fixture saves")
     instance._resume_campaign(false)
@@ -5634,7 +5805,7 @@ func _test_unoccupied_capital_selection() -> void:
     check(instance.map_focus_tile == home and instance.inspecting_settlement and instance.troop_button.visible,
         "the unoccupied capital remains selectable after reload")
     instance.troop_button.pressed.emit()
-    check(instance.kingdom_overview.visible and instance.kingdom_overview.targets.get_selected_metadata().tile == home,
+    check(instance.settlement_management.visible and instance.settlement_management.gate == home,
         "management still targets the unoccupied capital after reload")
     DirAccess.remove_absolute(path)
     instance.queue_free()
@@ -6035,7 +6206,6 @@ func _test_adventure_carousel() -> void:
         and second_card.toggle_mode
         and second_card.button_pressed == (second_hero_id == instance.carousel_selected_hero_id),
         "hero semantic name and pressed state mirror the visible card")
-    army.heroes.back().level_options.clear()
     second_card.pressed.emit()
     check(instance.carousel_selected_hero_id == second_hero_id and board_selected(instance)
         and game.selected_army(1).tile == army_tile_before
@@ -6088,7 +6258,7 @@ func _test_adventure_carousel() -> void:
     settlement_card.pressed.emit()
     check(instance.map_focus_tile == settlement_tile and not instance.board.selected
         and game.selected_army(1).tile == settlement_army_tile_before
-        and instance.kingdom_overview.visible,
+        and instance.settlement_management.visible and instance.settlement_management.gate == settlement_tile,
         "one settlement-card tap opens its management without moving the selected army")
     var selected_settlement_card: Button = instance.carousel_items.find_child(
         "SettlementCard%d_%d" % [settlement_tile.x, settlement_tile.y], true, false)

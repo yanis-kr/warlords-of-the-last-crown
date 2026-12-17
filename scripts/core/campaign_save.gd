@@ -7,7 +7,8 @@ const MAGIC := 0x574c5443
 const FOOTPRINT_VERSION := 7
 const TARGETED_ATTACK_VERSION := 8
 const ARMY_IDENTITY_VERSION := 9
-const VERSION := ARMY_IDENTITY_VERSION
+const CENTERED_GATE_VERSION := 10
+const VERSION := CENTERED_GATE_VERSION
 const FIRST_VERSION := 1
 const HAMLET_VERSION := 2
 const SCENARIO_VERSION := 3
@@ -88,12 +89,25 @@ static func read(path := PATH) -> Dictionary:
         data.campaign.targeted_attacks = {}
     elif not data.campaign.has("targeted_attacks"):
         return {"error": ERR_FILE_CORRUPT}
+    if version < CENTERED_GATE_VERSION:
+        var campaign: Dictionary = data.campaign
+        for field in ["factions", "hamlets", "locations", "terrain"]:
+            if not campaign.get(field) is Dictionary:
+                return {"error": ERR_FILE_CORRUPT}
+        if not campaign.get("scenario_id") is String or not campaign.get("map_size") is Vector2i \
+                or not campaign.get("burial_tile") is Vector2i:
+            return {"error": ERR_FILE_CORRUPT}
+        var old_cells := GameState.Footprints.build(campaign, campaign.scenario_id, campaign.map_size, true)
+        if old_cells.is_empty() or not GameState.Footprints.valid_positions(campaign, old_cells):
+            return {"error": ERR_UNAVAILABLE}
+        if version >= FOOTPRINT_VERSION and data.get("footprint_cells") != old_cells:
+            return {"error": ERR_FILE_CORRUPT}
     var restored := GameState.new()
     if not restored.restore_snapshot(data.campaign, version < ARMY_IDENTITY_VERSION):
-        if version < FOOTPRINT_VERSION:
+        if version < CENTERED_GATE_VERSION:
             return {"error": ERR_UNAVAILABLE}
         return {"error": ERR_FILE_CORRUPT}
-    if version >= FOOTPRINT_VERSION and data.get("footprint_cells") != restored.footprint_cells:
+    if version >= CENTERED_GATE_VERSION and data.get("footprint_cells") != restored.footprint_cells:
         return {"error": ERR_FILE_CORRUPT}
     return {"error": OK, "state": restored, "awaiting_handoff": data.awaiting_handoff}
 
