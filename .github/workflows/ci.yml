@@ -118,7 +118,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
       - name: Upload Pages artifact
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'schedule'
         uses: actions/upload-pages-artifact@v3
         with:
           path: build/web
@@ -254,7 +254,7 @@ jobs:
 
   deploy:
     needs: validate
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.changes.outputs.tier == 'full' && needs.validate.result == 'success'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'schedule' && needs.changes.outputs.tier == 'full' && needs.validate.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
