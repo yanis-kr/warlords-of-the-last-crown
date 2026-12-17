@@ -135,11 +135,26 @@ test('adventure semantic controls and known-target consent preserve visible disc
   const confirm = region.getByRole('button', { name: /^(Approach and attack|Attack)$/ });
   await expect(confirm).toBeEnabled();
   await activateByKeyboard(confirm);
+  // Confirming the poor-information approach reveals the target and must ask
+  // again against the refreshed forecast before combat can proceed.
+  await expect(status).toBeAttached({ timeout: 10000 });
+  const refreshedDisclosure = await status.innerText();
+  expect(refreshedDisclosure).toContain('Spearmen: 3');
   const afterConfirm = await canvas.screenshot({ scale: 'css' });
+  fs.writeFileSync(testInfo.outputPath('known-target-reconfirmed.png'), afterConfirm);
   await testInfo.attach('known-target-confirmed-outcome.png', { body: afterConfirm, contentType: 'image/png' });
-  expect(await changedPixels(page, beforeTargetTap, afterConfirm, mapCrop)).toBeGreaterThan(20);
 
-  const settlementName = allNames.find(name =>
+  const cancelRefreshed = region.getByRole('button', { name: 'Cancel', exact: true });
+  await expect(cancelRefreshed).toBeEnabled();
+  await activateByKeyboard(cancelRefreshed);
+  await expect(region.getByRole('status')).toHaveCount(0);
+  const mapAfterReconfirmCancel = await canvas.screenshot({ scale: 'css' });
+  fs.writeFileSync(testInfo.outputPath('map-after-refreshed-consent-cancel.png'), mapAfterReconfirmCancel);
+  expect(await changedPixels(page, beforeTargetTap, mapAfterReconfirmCancel, mapCrop)).toBeGreaterThan(20);
+
+  const currentNames = await region.getByRole('button').evaluateAll(buttons =>
+    buttons.map(button => button.getAttribute('aria-label') || button.textContent || '').map(name => name.trim()));
+  const settlementName = currentNames.find(name =>
     !directions.includes(name) &&
     !/^Move (North|South|East|West)/.test(name) &&
     !/ · \d+(?: !)?$/.test(name) &&
