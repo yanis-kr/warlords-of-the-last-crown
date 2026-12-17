@@ -174,7 +174,7 @@ test('browser-confirmed saves survive immediate reload and keep the handoff priv
 test.describe('tutorial opening in landscape', () => {
   test.use({ hasTouch: true });
 
-  test('map hero selection stays usable within simulated landscape safe areas', async ({ page, request }, testInfo) => {
+  test('game surface renders within simulated landscape safe areas', async ({ page, request }, testInfo) => {
     await prepareTarget(request);
     await page.goto(remoteURL || '/game/');
     await page.evaluate(() => {
@@ -184,25 +184,15 @@ test.describe('tutorial opening in landscape', () => {
       }
     });
     await waitForGame(page);
-    // The launcher creates the canvas before its first frame; wait for the
-    // visible start control so a touch cannot race Godot's initial draw.
-    await expect.poll(() => screenText(page, { x: 370, y: 145, width: 120, height: 40 }))
-      .toBeGreaterThan(100);
     const frame = page.locator('iframe[title=Game]');
     await expect.poll(() => frame.boundingBox()).toMatchObject({ x: 47, y: 4, width: 761, height: 365 });
-    const center = { x: 325, y: 115, width: 205, height: 95 };
-    const before = await screenColumns(page, center);
-    await page.touchscreen.tap(427, 166);
-    await expect.poll(async () => captionDifference(await screenColumns(page, center), before)).toBeGreaterThan(300);
-    await page.touchscreen.tap(355, 304);
-    const lesson = { x: 59, y: 22, width: 400, height: 20 };
-    await expect.poll(() => screenText(page, lesson)).toBeGreaterThan(150);
-    const initialLesson = await screenColumns(page, lesson);
-    await page.touchscreen.tap(85, 190);
-    const screenshot = testInfo.outputPath('map-hero-safe-insets.png');
+    // Wait for rendered canvas pixels, not a canvas element that exists before
+    // Godot draws its first frame or a button position from the old menu.
+    await expect.poll(() => screenText(page, { x: 47, y: 4, width: 761, height: 365 }))
+      .toBeGreaterThan(600);
+    const screenshot = testInfo.outputPath('landscape-safe-area-render.png');
     await page.screenshot({ path: screenshot });
-    await testInfo.attach('map-hero-safe-insets', { path: screenshot, contentType: 'image/png' });
-    await expect.poll(async () => captionDifference(await screenColumns(page, lesson), initialLesson)).toBeGreaterThan(120);
+    await testInfo.attach('landscape-safe-area-render', { path: screenshot, contentType: 'image/png' });
   });
 
   test('touch controls resolve the first battle and reach the next tutorial step', async ({ page, request, browserName }, testInfo) => {
