@@ -95,6 +95,10 @@ static func resolve_encounter(attacker: Dictionary, defender: Dictionary, battle
         result.saved_troops = saved
     return result
 
+static func attacker_movement_units(report: Dictionary, viewer: int) -> Variant:
+    var movement: Dictionary = report.get("attacker_movement", {})
+    return movement.get("units") if movement.get("faction") == viewer else null
+
 # Only committed campaign reports are detached and frozen. Resolver and
 # preview results remain internal builders, with no playback version.
 static func finalize_report(result: Dictionary) -> Dictionary:
