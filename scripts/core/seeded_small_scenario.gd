@@ -24,8 +24,8 @@ static func create_map(seed: int) -> Dictionary:
     var terrain := _terrain(rng, home, near, second, crossing)
     var reserved := {}
     for gate: Vector2i in [home, near, second]:
-        var facing := -1 if gate == home else 1
-        for offset in Footprints.castle(facing, 1 if gate == second else -1):
+        var facing := Vector2i.RIGHT if gate == home else Vector2i.LEFT
+        for offset in Footprints.centered(facing):
             reserved[gate + offset] = true
     var cells := reserved.duplicate()
     for cell in reserved:

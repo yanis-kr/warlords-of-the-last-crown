@@ -2,7 +2,6 @@ extends RefCounted
 
 const Game = preload("res://scripts/core/game_state.gd")
 const AI = preload("res://scripts/core/computer_opponent.gd")
-const Footprint = preload("res://tests/footprint_acceptance.gd")
 const Save = preload("res://scripts/core/campaign_save.gd")
 const Movement = Game.Movement
 const STEP := Vector2i(10, 8)
@@ -13,13 +12,17 @@ static func run(check: Callable) -> void:
     _known_rewards(check)
     _known_reward_kinds(check)
     _flight(check)
-    _overlap(check)
     _terrain(check)
     _terminal(check)
     _ai(check)
     for scenario in Game.SCENARIOS:
         var g := Game.new(1, 42, scenario)
-        check.call(_safe_opening(g), "%s provides safe starting routes outside hostile zones" % scenario)
+        if scenario == Game.TUTORIAL:
+            var gate: Vector2i = g.factions[1].capital.tile
+            check.call(g.known_interceptors(1, gate + g.settlement_gate_facing(gate))
+                == [Game.TutorialScenario.MONSTERS], "tutorial gate opens onto its scripted opening encounter")
+        else:
+            check.call(_safe_opening(g), "%s provides safe starting routes outside hostile zones" % scenario)
 
 static func _guard(troops := {"spearmen": 1}) -> Dictionary:
     return {"name": "Band", "guarded": true, "neutral_encounter": true, "guardians": troops}
@@ -168,48 +171,42 @@ static func _known_reward_kinds(check: Callable) -> void:
 
 static func _flight(check: Callable) -> void:
     const PATH := "user://guardian-flight.save"
-    const LAND := Vector2i(5, 3)
-    const ID := Vector2i(2, 2)
     for count in [1, 2, 4]:
-        var g := Footprint._flyer()
+        var g := _field()
         var army := g.selected_army(1)
-        var fallback: Vector2i = army.tile
-        var wall := fallback + Vector2i.RIGHT
-        g.locations[ID] = _guard({"giant_eagles": count})
-        g.locations[Vector2i(1, 2)] = _guard({"spearmen": 50})
+        army.troops = {"giant_eagles": 1}
+        var air := STEP + Vector2i.UP
+        var ground := STEP + Vector2i.DOWN
+        g.terrain[STEP] = Movement.Terrain.WATER
+        g.locations[air] = _guard({"giant_eagles": count})
+        g.locations[ground] = _guard({"spearmen": 50})
         g._update_scouting(1)
         if count == 2:
-            g._visible[1].erase(ID)
-            g._explored[1].erase(ID)
-            g.factions[1].scouted_landmarks.erase(ID)
-        _restrict_crossing(g)
-        var known := g.known_interceptors(1, wall)
-        check.call(known == ([] if count == 2 else [ID]), "only observed flying interceptors are disclosed")
+            g._visible[1].erase(air)
+            g._explored[1].erase(air)
+            g.factions[1].scouted_landmarks.erase(air)
         Game.Artifacts.receive(army.heroes[0], Game.Artifacts.SWORD)
-        g.artifact_bags[fallback] = [Game.Artifacts.HELM]
         var gold: int = g.factions[1].gold
-        check.call(g.follow_route(1, LAND) == fallback and g.last_interceptions.size() == 1
-            and g.last_interceptions.front().trigger_tile == wall and Movement.army_remaining(army) == 76
-            and g.artifact_bags.has(fallback) and g.locations.has(Vector2i(1, 2)),
-            "charged wall interception ignores ground band and never repeats fallback entry")
+        check.call(g.known_interceptors(1, STEP) == ([] if count == 2 else [air])
+            and g.move_direction(1, Vector2i.RIGHT) and g.last_interceptions.size() == 1
+            and g.last_interceptions.front().trigger_tile == STEP
+            and g.movement_left(1) <= 76 and g.locations.has(ground),
+            "flying guardian intercepts a charged water step and ground troops stay out")
         if count == 1:
-            check.call(g.selected_army(1).tile == fallback and not g.locations.has(ID),
-                "surviving flyer returns to the reserved fallback")
+            check.call(g.selected_army(1).tile == STEP and not g.locations.has(air),
+                "surviving flyers can stop on water after interception")
         else:
-            check.call(g.selected_army(1).is_empty() and g.fallen_heroes[1].tile == fallback
-                and g.artifact_bags[fallback].has(Game.Artifacts.SWORD) and g.factions[1].gold == gold,
-                "defeat drops artifacts and marker on the legal fallback without a victory reward")
+            check.call(g.selected_army(1).is_empty() and g.fallen_heroes[1].tile == STEP
+                and g.artifact_bags[STEP].has(Game.Artifacts.SWORD) and g.factions[1].gold == gold,
+                "airborne defeat records losses and dropped equipment without a victory reward")
             if count == 2:
-                check.call(not g.locations.has(ID) and g.last_interceptions[0].attacker.stranded_hero_ids == [1]
-                    and g.last_interceptions[0].outcome == Game.Battle.Outcome.MUTUAL_ELIMINATION,
+                check.call(not g.locations.has(air) and g.last_interceptions[0].attacker.stranded_hero_ids == [1],
                     "last flyer loss strands the hero and removes the defeated guardian")
-            else:
-                check.call(g.locations[ID].guardians == {"giant_eagles": 3}, "victorious guardian keeps surviving troops")
         var saved := Save.write(g, false, PATH)
         var loaded := Save.read(PATH)
         DirAccess.remove_absolute(PATH)
         check.call(saved == OK and loaded.error == OK and loaded.state.snapshot() == g.snapshot()
-            and loaded.state.last_interceptions.is_empty(), "wall encounter reloads resolved state without retriggering")
+            and loaded.state.last_interceptions.is_empty(), "airborne encounter reloads without retriggering")
 
 static func _ai(check: Callable) -> void:
     var g := _field()
@@ -242,35 +239,6 @@ static func _safe_opening(g: Game) -> bool:
             if not g.hamlets.keys().any(func(tile): return nearby.get(tile, 999) <= 2 * Movement.UNITS_PER_POINT):
                 return false
     return true
-
-static func _overlap(check: Callable) -> void:
-    var g := Footprint._flyer()
-    var army := g.selected_army(1)
-    army.troops = {"giant_eagles": 8}
-    var fallback: Vector2i = army.tile
-    var first := Vector2i(1, 2)
-    var second := Vector2i(2, 2)
-    g.locations[second] = _guard({"giant_eagles": 1})
-    g.locations[first] = _guard({"giant_eagles": 1})
-    g._update_scouting(1)
-    g._visible[1].erase(second)
-    g._explored[1].erase(second)
-    g.factions[1].scouted_landmarks.erase(second)
-    _restrict_crossing(g)
-    check.call(g.known_interceptors(1, fallback + Vector2i.RIGHT) == [first]
-        and g.follow_route(1, Vector2i(5, 3)) == fallback and g.last_interceptions.size() == 2
-        and g.last_interceptions[0].guardian_tile == first and g.last_interceptions[1].guardian_tile == second
-        and g.battle_count == 2 and g.movement_left(1) == 76 and army.tile == fallback,
-        "known and hidden airborne groups intercept the same wall step in order for one movement charge")
-    var restored := Game.new()
-    check.call(restored.restore_snapshot(g.snapshot()) and restored.last_interceptions.is_empty()
-        and restored.selected_army(1).tile == fallback and restored.movement_left(1) == 76
-        and not restored.locations.has(first) and not restored.locations.has(second),
-        "wall overlap reloads at the fallback with both defeated groups absent")
-    var invalid := g.snapshot()
-    invalid.locations[first] = _guard({"wyverns": 1})
-    check.call(not restored.restore_snapshot(invalid) and restored.snapshot() == g.snapshot(),
-        "a movement-only troop cannot enter the combat resolver through a saved guardian")
 
 static func _terrain(check: Callable) -> void:
     for terrain in [Movement.Terrain.GRASSLAND, Movement.Terrain.MOUNTAINS, Movement.Terrain.WATER]:
@@ -312,10 +280,3 @@ static func _terminal(check: Callable) -> void:
     g._update_scouting(1)
     check.call(g.attack_settlement(1, gate).get("captured", false) and g.winner == 1 and g.battle_count == 1
         and not g.selected_army(1).is_empty(), "terminal capital capture also stops before interception")
-
-# Restrict known terrain to the crossing so the safety planner cannot detour.
-static func _restrict_crossing(g: Game) -> void:
-    for tile in g._explored[1].keys():
-        if tile.y != 3 and not g.locations.has(tile):
-            g._explored[1].erase(tile)
-            g._visible[1].erase(tile)

@@ -1,11 +1,30 @@
 # Settlement engine contract
 
-The stable key is the gate coordinate in the scenario. `GameState.footprint_cells` maps every castle cell to this anchor. The gate maps to itself. Other permanent sites use their existing coordinate keys. Use cell visibility before drawing or picking a castle. Keep ownership and interaction disclosure tied to faction knowledge. For #200, route a known castle selection to its gate. Artwork bounds do not determine movement.
+The stable key is the gate coordinate. `GameState.footprint_cells` maps each
+occupied cell to its gate, including the gate itself.
+`GameState.settlement_gate_facing(gate)` returns the outward cardinal direction.
+Use the existing cell visibility and scouting rules when drawing or picking the
+settlement. Draw the visiting army icon over the gate; artwork bounds do not
+determine legal movement.
 
-`Footprints.rectangle` supplies offsets relative to an entrance. Scenarios use six cells. Facing corner entrances preserve the four-step approach between opening gates. Roadwatch uses a rotated rectangle to keep the tutorial encounter and Steel approach open. Seeded Small reserves both plots and their mirrored copies before placing sites. Regional roads retain a ground bypass around walls. Standard's first lesser item stays three scouting tiles away on the open side of each mirrored capital.
+[#406](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/406)
+centers the one gate on a long edge of a 3 × 2 or 2 × 3 plot. Only the three
+outward cardinal or diagonal steps are legal. Legal diagonal gate steps bypass
+ordinary corner blocking and retain the usual costs. The other five cells
+block all movement, including flight. A path ends when it enters a gate, and
+hostile entry still requires conquest. The existing viewer-specific pathfinder
+and command revalidation share this step rule. Generated plots must have a
+reachable ground approach from the surrounding map.
 
-An army's saved tile is its location key. An owned gate denotes its single internal visiting slot. Use `visiting_army_id(gate)` for the visitor and `world_army_id_at(faction, tile)` for mobile map occupancy. The original `army_id_at` includes visitors for selection and management. Movement, merging, splitting, recruitment, capture and removal therefore cannot leave a separate visitor record behind. Garrisons remain separate.
+An army's saved tile determines occupancy. Use `visiting_army_id(gate)` for the
+visitor. `world_army_id_at(faction, tile)` excludes visitors, while `army_id_at`
+includes them for selection and management. Garrisons remain separate. Movement,
+merging, splitting, recruitment, capture and removal share the same occupancy.
 
-Gate entry stops movement along a route. Leaving spends normal movement. Only an attack can change hostile gate ownership. A flight crossing includes its landing in the turn budget. The army keeps its last legal world position reserved while each wall step spends movement and updates sight. A blocked landing restores sight from the fallback without replaying arrival. For #197, evaluate guardian interception at each traversed cell and retain the reserved fallback for the return, stranding and drops.
-
-Save version 7 records the cell-to-anchor index and checks it against the layout on load. Earlier compatible saves reconstruct it. Reject incompatible layouts, including buried sites, loot, fallen heroes or armies under walls, without rewriting the file. A rejected campaign is not automatically relocated or resaved.
+Version 10 records the centered orientation and checks the cell-to-gate index
+on load. Older saves with an index first validate it against the original plot.
+Migration keeps each gate, army, landmark, loot bag and fallen-hero position.
+Where it fits, it chooses another centered edge to avoid newly blocking a
+saved object. A legacy layout with no compatible validated placement reports
+the save as unavailable and leaves the file untouched. Affected movement
+previews still undergo normal revalidation.

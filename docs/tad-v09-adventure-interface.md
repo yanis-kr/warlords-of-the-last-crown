@@ -410,3 +410,19 @@ Principal delivery risk is not engine readiness but integration across an existi
 12. Publish autonomous goals with acceptance, exact dependency/fixture contracts, branch/worktree boundaries and merge/deployment evidence requirements.
 
 No backlog issue is closed or reassigned by this documentation proposal. The post-approval migration is an explicit later action.
+
+## Owner amendment for settlement entrances
+
+[#406](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/406) supersedes
+the prior corner-gate and wall-flight provisions. A castle or hamlet occupies a
+3 × 2 or 2 × 3 rectangle. Exactly one gate lies inside the footprint at the
+center of a long edge, facing north, east, south or west. The other five cells
+are impassable, including in flight. The three outward adjacent squares are
+the only entry and exit directions. Legal diagonal gate steps bypass generic
+corner blocking and still pay their ordinary terrain and diagonal costs.
+
+Movement and attacks selected by settlement target its gate subject to existing
+scouting and confirmation rules. An army on the gate is the visitor. Artwork
+and visit controls use the authoritative footprint and gate, and the visitor
+icon draws over the gate. Meeting, exchange, merging, recruitment, combat and
+capture follow existing rules. Generation must validate a reachable approach.

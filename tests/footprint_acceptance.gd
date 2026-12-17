@@ -6,16 +6,19 @@ const Movement = Game.Movement
 
 static func run(check: Callable) -> void:
     _layouts(check)
+    _oriented_steps(check)
     _visit(check)
     _flight(check)
     _persistence(check)
+    _legacy_occupant(check)
+    _incompatible_legacy_occupants(check)
 
 static func _layouts(check: Callable) -> void:
     for scenario: String in Game.SCENARIOS:
         var seeded := scenario in [Game.SEEDED_SMALL, Game.STANDARD, Game.LARGE]
         for seed_id in ([1, 17, 23, 42, 8901, 9201] if seeded else [42]):
             var g := Game.new(1, seed_id, scenario)
-            var access := {}
+            var access := g._wall_access.duplicate(true)
             var valid := g.player == 1 and g.footprint_cells.size() == g.settlements().size() * 6
             if not valid:
                 check.call(false, "%s seed %d loads all footprints" % [scenario, seed_id])
@@ -50,7 +53,7 @@ static func _visit(check: Callable) -> void:
     var gate: Vector2i = army.tile
     check.call(g.visiting_army_id(gate) == 1 and g.world_army_id_at(1, gate) == 0,
         "a starting visitor is inside the gate, not a second map occupant")
-    var wall := gate + Vector2i.LEFT
+    var wall := gate + Vector2i.UP
     check.call(not g.move_direction(1, Vector2i.LEFT) and g.preview_route(1, wall).is_empty()
         and not g.reachable_tiles(1).has(wall) and not g._is_free_army_tile(1, wall, {}),
         "ground armies cannot enter or split onto a wall")
@@ -58,68 +61,86 @@ static func _visit(check: Callable) -> void:
     var road: int = g.terrain[gate + Vector2i.RIGHT]
     g.terrain[gate + Vector2i.RIGHT] = Movement.Terrain.WATER
     army.movement_spent = Vector2i(3, 4)
-    check.call(not g.move_direction(1, Vector2i(1, -1)) and not g.reachable_tiles(1).has(corner)
-        and g.preview_route(1, corner).get("path", []) != [corner],
-        "water and a castle wall close the ground diagonal for commands and routes")
+    check.call(g.direction_cost(1, Vector2i(1, -1)) > 0 and g.reachable_tiles(1).has(corner)
+        and g.preview_route(1, corner).get("path", []) == [corner],
+        "legal outward diagonals bypass water and wall corner blocking")
     g.terrain[gate + Vector2i.RIGHT] = road
     army.movement_spent = Vector2i(0, 1)
     var allowance := g.movement_left(1)
     check.call(g.move_direction(1, Vector2i.RIGHT) and g.visiting_army_id(gate) == 0
-        and g.world_army_id_at(1, army.tile) == 1 and g.move_hero(1, gate)
+        and g.world_army_id_at(1, army.tile) == 1, "a gate departure returns the hero to world occupancy")
+    var visit := g.preview_route(1, wall)
+    check.call(visit.get("destination") == gate and g.commit_route(1, wall, visit).status == "arrived"
         and g.visiting_army_id(gate) == 1 and g.movement_left(1) == allowance - 4,
-        "departure and re-entry spend the two road steps without restoring movement")
+        "a route selected on a visible wall visits the gate and preserves ordinary movement cost")
     var enemy: Dictionary = g.factions[2].capital
-    g.selected_army(2).tile = enemy.tile + Vector2i.UP
+    g.selected_army(2).tile = enemy.tile + Vector2i(2, 0)
     enemy.garrison.clear()
     army.tile = enemy.tile + Vector2i.LEFT
     g._update_scouting(1)
     var before := g.movement_left(1)
-    check.call(not g.move_hero(1, enemy.tile) and g.attack_settlement(1, enemy.tile).get("captured", false)
+    var visible_wall: Vector2i = enemy.tile + Vector2i.UP
+    check.call(not g.can_attack_settlement(1, visible_wall) and g.can_attack_settlement(1, enemy.tile)
+        and not g.attack_prediction(1, visible_wall).is_empty()
+        and g.attack_prediction(1, visible_wall) == g.attack_prediction(1, enemy.tile),
+        "adjacent attack scans use the gate while selected artwork resolves to its prediction")
+    check.call(not g.move_hero(1, enemy.tile) and g.attack_settlement(1, enemy.tile + Vector2i.UP).get("captured", false)
         and g.visiting_army_id(enemy.tile) == 1 and g.movement_left(1) < before,
         "hostile gate requires conquest and the surviving attacker becomes its visitor")
 
-static func _flyer() -> Game:
-    var g := Game.new()
-    var army := g.selected_army(1)
-    army.tile = Vector2i(1, 3)
-    army.troops = {"giant_eagles": 1}
-    g._update_scouting(1)
-    g._explored[1][Vector2i(5, 3)] = true
-    return g
+static func _oriented_steps(check: Callable) -> void:
+    var gate := Vector2i(4, 4)
+    for outward: Vector2i in Game.Footprints.SIDES:
+        var cells := {}
+        var access := {Movement.GATE_FACING: {gate: outward}}
+        for offset: Vector2i in Game.Footprints.centered(outward):
+            cells[gate + offset] = gate
+            access[gate + offset] = Movement.TileAccess.GATE if offset == Vector2i.ZERO else Movement.TileAccess.WALL
+        var terrain := {gate: Movement.Terrain.ROAD}
+        for direction: Vector2i in Movement.DIRECTIONS:
+            terrain[gate + direction] = Movement.Terrain.ROAD
+        terrain[gate + outward] = Movement.Terrain.MOUNTAINS
+        var tangent := Vector2i(outward.y, outward.x)
+        var approaches := [outward, outward + tangent, outward - tangent]
+        for direction: Vector2i in Movement.DIRECTIONS:
+            var adjacent := gate + direction
+            var legal := direction in approaches
+            var ground := legal and direction != outward
+            check.call((Movement.step_cost(terrain, gate, adjacent, false, 0, access) == 3) == ground
+                and (Movement.step_cost(terrain, adjacent, gate, false, 0, access) > 0) == legal
+                and (Movement.step_cost(terrain, gate, adjacent, true, 0, access) > 0) == legal
+                and (Movement.step_cost(terrain, adjacent, gate, true, 0, access) > 0) == legal,
+                "gate %s agrees on entry, exit, flight, and diagonal costs for %s" % [outward, direction])
+        check.call(cells.size() == 6 and Game.Footprints.orientations(cells) == {gate: outward},
+            "rectangle has six cells and a single centered gate facing %s" % outward)
 
 static func _flight(check: Callable) -> void:
-    var g := _flyer()
+    var g := Game.new()
     var army := g.selected_army(1)
-    var landing := Vector2i(5, 3)
-    var fallback: Vector2i = army.tile
-    var wall := fallback + Vector2i.RIGHT
+    army.tile = Vector2i(2, 4)
+    army.troops = {"giant_eagles": 1}
+    var wall := Vector2i(3, 4)
+    g._update_scouting(1)
     check.call(g.is_wall(wall) and not g.move_direction(1, Vector2i.RIGHT)
-        and not g.reachable_tiles(1).has(wall) and g.preview_route(1, wall).is_empty()
-        and not g.move_hero(1, wall) and not g._is_free_army_tile(1, wall, army.troops),
-        "flight never offers a wall as an endpoint")
-    army.movement_spent = Vector2i(17, 20)
-    var route := g.preview_route(1, landing)
-    check.call(not route.is_empty() and route.stops.front().tile == fallback
-        and not g.reachable_tiles(1).has(landing) and g.follow_route(1, landing) == fallback
-        and g.movement_left(1) == 12, "flight waits before crossing if the landing is unaffordable")
-    army.movement_spent = Vector2i(0, 1)
-    check.call(g.reachable_tiles(1).get(landing) == 16 and g.move_hero(1, landing)
-        and army.tile == landing and g.movement_left(1) == 64, "flight pays for all three walls and landing")
-    g = _flyer()
-    g.selected_army(2).tile = landing
-    g.artifact_bags[fallback] = [Game.Artifacts.SWORD]
-    check.call(g.tile_visibility(1, landing) == Game.Visibility.EXPLORED
-        and g.follow_route(1, landing) == fallback and g.movement_left(1) == 68
-        and g.artifact_bags.has(fallback) and g.tile_visibility(1, landing) == Game.Visibility.EXPLORED,
-        "a newly detected blocker returns the flyer to the reserved fallback without pickup or refund")
-    var restored := Game.new()
-    check.call(restored.restore_snapshot(g.snapshot()) and restored.selected_army(1).tile == fallback
-        and restored.movement_left(1) == 68, "only the resolved flight position survives reload")
+        and not g.reachable_tiles(1).has(wall) and not g._is_free_army_tile(1, wall, army.troops),
+        "flying armies cannot enter walls with the dial, range, or deployment")
+    var target := Vector2i(5, 4)
+    for x in range(1, 7):
+        for y in range(1, 8):
+            g._explored[1][Vector2i(x, y)] = true
+    var route := g.preview_route(1, target)
+    check.call(not route.is_empty() and not route.path.any(func(tile: Vector2i) -> bool: return g.is_wall(tile))
+        and g.move_hero(1, target) and army.tile == target,
+        "flying routes go around walls even when a straight crossing is cheaper")
 
 static func _persistence(check: Callable) -> void:
     var g := Game.new()
     var original := g.snapshot()
     var invalid := original.duplicate(true)
+    invalid.factions[1].armies[1].erase("tile")
+    check.call(not g.restore_snapshot(invalid) and g.snapshot() == original,
+        "a malformed army position is rejected without changing the running campaign")
+    invalid = original.duplicate(true)
     invalid.factions[1].capital.tile = Vector2i.ZERO
     check.call(not g.restore_snapshot(invalid), "reject an out-of-bounds plot")
     invalid = original.duplicate(true)
@@ -171,11 +192,63 @@ static func _persistence(check: Callable) -> void:
         check.call(not legacy.restore_snapshot(data), "%s legacy landmark under a wall is rejected" % name)
     DirAccess.remove_absolute(path)
 
-static func _write_legacy(path: String, data: Dictionary) -> void:
-    var payload := var_to_bytes({"campaign":data, "awaiting_handoff":true})
+static func _legacy_occupant(check: Callable) -> void:
+    var game := Game.new()
+    var gate: Vector2i = game.factions[1].capital.tile
+    var old_position := gate + Vector2i.DOWN
+    var parking := gate + Vector2i.ONE
+    check.call(game.add_scenario_army(1, Game.Scenario.create_warlord_army(3, parking, {})),
+        "legacy gate migration fixture contains a second hero")
+    var id := game.army_id_at(1, parking)
+    if id == 0:
+        return
+    var legacy := game.snapshot()
+    for faction: Dictionary in legacy.factions.values():
+        faction.capital.erase("gate_facing")
+    legacy.factions[1].armies[id].tile = old_position
+    var old_cells := Game.Footprints.build(legacy, game.scenario_id, game.map_size, true)
+    var path := "user://legacy-gates-%d.save" % Time.get_ticks_usec()
+    _write_legacy(path, legacy, old_cells)
+    var restored := Save.read(path)
+    check.call(restored.error == OK and restored.awaiting_handoff
+        and restored.state.visiting_army_id(gate) == 1
+        and restored.state.world_army_id_at(1, old_position) == id
+        and restored.state.settlement_gate_facing(gate) != game.settlement_gate_facing(gate),
+        "version nine migration finds a compatible centered edge without moving either army")
+    if restored.error == OK:
+        check.call(Save.write(restored.state, true, path) == OK
+            and Save.read(path).state.snapshot() == restored.state.snapshot(),
+            "migrated gate orientation survives a current save round trip")
+    DirAccess.remove_absolute(path)
+
+static func _incompatible_legacy_occupants(check: Callable) -> void:
+    var game := Game.new()
+    var gate: Vector2i = game.factions[1].capital.tile
+    var parking := gate + Vector2i.ONE
+    if not game.add_scenario_army(1, Game.Scenario.create_warlord_army(3, parking, {})) \
+            or not game.add_scenario_army(1, Game.Scenario.create_warlord_army(4, gate + Vector2i.RIGHT, {})):
+        check.call(false, "conflicting legacy occupancy fixture can place both armies")
+        return
+    var legacy := game.snapshot()
+    for faction: Dictionary in legacy.factions.values():
+        faction.capital.erase("gate_facing")
+    legacy.factions[1].armies[game.army_id_at(1, parking)].tile = gate + Vector2i.DOWN
+    var old_cells := Game.Footprints.build(legacy, game.scenario_id, game.map_size, true)
+    var path := "user://legacy-gate-conflict-%d.save" % Time.get_ticks_usec()
+    _write_legacy(path, legacy, old_cells)
+    var original := FileAccess.get_file_as_bytes(path)
+    check.call(Save.read(path).error == ERR_UNAVAILABLE and FileAccess.get_file_as_bytes(path) == original,
+        "a valid old campaign with no free centered orientation is rejected without relocating armies or rewriting the file")
+    DirAccess.remove_absolute(path)
+
+static func _write_legacy(path: String, data: Dictionary, indexed_cells := {}) -> void:
+    var payload_data := {"campaign": data, "awaiting_handoff": true}
+    if not indexed_cells.is_empty():
+        payload_data.footprint_cells = indexed_cells
+    var payload := var_to_bytes(payload_data)
     var file := FileAccess.open(path, FileAccess.WRITE)
     file.store_32(Save.MAGIC)
-    file.store_32(6)
+    file.store_32(6 if indexed_cells.is_empty() else Save.ARMY_IDENTITY_VERSION)
     file.store_buffer(Save._digest(payload))
     file.store_buffer(payload)
     file.close()
