@@ -33,6 +33,7 @@ const DIRECTIONS := [
 const DIRECTION_LABELS := ["NW", "N", "NE", "W", "Done", "E", "SW", "S", "SE"]
 const DIRECTION_NAMES := ["Northwest", "North", "Northeast", "West", "Done", "East", "Southwest", "South", "Southeast"]
 const DESTINATION_DOUBLE_TAP_MS := 480
+const CAROUSEL_TOUCH_DEADZONE := 8.0
 const CampaignSave = preload("res://scripts/core/campaign_save.gd")
 const HeroPortraitAtlas = preload("res://assets/heroes/hero-portraits.png")
 const TroopPortraitAtlas = preload("res://assets/troops/troop-portraits.png")
@@ -91,6 +92,12 @@ var board: TerrainBoard
 var status_bar: HFlowContainer
 var carousel_scroll: ScrollContainer
 var carousel_items: HBoxContainer
+var carousel_touch_index := -1
+var carousel_touch_start := Vector2.ZERO
+var carousel_touch_scroll_start := 0.0
+var carousel_touch_dragging := false
+var suppress_carousel_emulated_release := false
+var carousel_touch_button: BaseButton
 var troop_strip: HBoxContainer
 var troop_strip_scroll: ScrollContainer
 var troop_strip_items: HBoxContainer
@@ -196,6 +203,67 @@ var split_troops: Dictionary
 var encounter_ids: Array[Vector2i] = []
 var encounter_step := TerrainBoard.NO_FOCUS
 var attack_tile := Vector2i(-1, -1)
+
+func _input(event: InputEvent) -> void:
+    if event is InputEventMouseButton and suppress_carousel_emulated_release:
+        var mouse_button := event as InputEventMouseButton
+        if mouse_button.device == InputEvent.DEVICE_ID_EMULATION and not mouse_button.pressed:
+            suppress_carousel_emulated_release = false
+            get_viewport().set_input_as_handled()
+            return
+    if carousel_scroll == null or not carousel_scroll.is_visible_in_tree():
+        carousel_touch_index = -1
+        carousel_touch_dragging = false
+        if is_instance_valid(carousel_touch_button):
+            carousel_touch_button.disabled = false
+        carousel_touch_button = null
+        suppress_carousel_emulated_release = false
+        return
+    if event is InputEventScreenTouch:
+        var touch := event as InputEventScreenTouch
+        if touch.pressed:
+            carousel_touch_index = -1
+            carousel_touch_dragging = false
+            carousel_touch_button = null
+            var horizontal_max: float = carousel_scroll.get_h_scroll_bar().max_value - carousel_scroll.get_h_scroll_bar().page
+            if carousel_scroll.get_global_rect().has_point(touch.position) and horizontal_max > 1.0:
+                carousel_touch_index = touch.index
+                carousel_touch_start = touch.position
+                carousel_touch_scroll_start = carousel_scroll.scroll_horizontal
+                for candidate: Node in carousel_items.find_children("*", "BaseButton", true, false):
+                    var button := candidate as BaseButton
+                    if button.get_global_rect().has_point(touch.position):
+                        carousel_touch_button = button
+                        break
+        elif touch.index == carousel_touch_index:
+            if carousel_touch_dragging:
+                suppress_carousel_emulated_release = true
+                get_viewport().set_input_as_handled()
+            if is_instance_valid(carousel_touch_button):
+                carousel_touch_button.disabled = false
+            carousel_touch_index = -1
+            carousel_touch_dragging = false
+            carousel_touch_button = null
+    elif event is InputEventScreenDrag:
+        var drag := event as InputEventScreenDrag
+        if drag.index != carousel_touch_index:
+            return
+        var delta := drag.position - carousel_touch_start
+        if not carousel_touch_dragging:
+            if absf(delta.y) > CAROUSEL_TOUCH_DEADZONE and absf(delta.y) > absf(delta.x):
+                carousel_touch_index = -1
+                return
+            if absf(delta.x) < CAROUSEL_TOUCH_DEADZONE:
+                return
+            carousel_touch_dragging = true
+            # Godot emits a compatibility mouse release after touch input. Once
+            # this gesture is a drag, do not let that release activate a card.
+            suppress_carousel_emulated_release = true
+            if is_instance_valid(carousel_touch_button):
+                # Cancel the compatibility mouse press captured by the card.
+                carousel_touch_button.disabled = true
+        get_viewport().set_input_as_handled()
+        carousel_scroll.scroll_horizontal = roundi(carousel_touch_scroll_start - delta.x)
 
 func _ready() -> void:
     var background = ColorRect.new()
