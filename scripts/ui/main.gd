@@ -675,7 +675,7 @@ func _ready() -> void:
     kingdom_overview.army_selected.connect(_select_from_kingdom)
     kingdom_overview.army_manage_requested.connect(_manage_from_kingdom)
     kingdom_overview.location_selected.connect(_center_from_kingdom)
-    kingdom_overview.presentation_changed.connect(_sync_web_semantics)
+    kingdom_overview.presentation_changed.connect(_defer_web_semantics_sync)
     layout.add_child(kingdom_overview)
     kingdom_overview.hide()
     tavern_panel = TavernPanel.new()
@@ -704,9 +704,9 @@ func _ready() -> void:
     for panel: Control in [troop_panel, tavern_panel, battle_report, kingdom_overview, reward_panel,
             artifact_panel, artifact_panel.forge_button]:
         panel.visibility_changed.connect(_refresh_tutorial)
-        panel.visibility_changed.connect(_sync_web_semantics)
-    attack_confirmation.visibility_changed.connect(_sync_web_semantics)
-    neutral_confirmation.visibility_changed.connect(_sync_web_semantics)
+        panel.visibility_changed.connect(_defer_web_semantics_sync)
+    attack_confirmation.visibility_changed.connect(_defer_web_semantics_sync)
+    neutral_confirmation.visibility_changed.connect(_defer_web_semantics_sync)
     _refresh()
     if state.is_computer_turn():
         _begin_handoff()
