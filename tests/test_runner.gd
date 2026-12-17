@@ -1535,6 +1535,9 @@ func _test_neutral_battle_scene() -> void:
     instance.attack_confirmation.confirm_button.pressed.emit()
     check(instance.battle_report.visible and instance.battle_report.columns[1].text.contains("Road Guardians"),
         "the existing combat report identifies the defending neutral army")
+    check(instance.battle_report.done.is_visible_in_tree()
+        and instance._semantic_action_id(instance.battle_report.done) == "battle-report-acknowledge",
+        "the visible battle acknowledgment has a stable browser action identity")
     instance.queue_free()
     await process_frame
 
