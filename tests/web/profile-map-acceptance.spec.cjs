@@ -363,22 +363,33 @@ test('campaign map profile screenshots and visible direction/carousel input', as
       const compactFollowingTurnShot = await canvas.screenshot({ scale: 'css' });
       await fs.writeFile(compactFollowingTurnPath, compactFollowingTurnShot);
       await testInfo.attach('compact-following-turn-result', { path: compactFollowingTurnPath, contentType: 'image/png' });
+      // The compact campaign starts below the 500 gold Tavern price. Advance
+      // two income turns so this overflow fixture can buy the second hero.
+      for (let incomeTurn = 0; incomeTurn < 2; incomeTurn++) {
+        await input(canvasBox.x + 288, canvasBox.y + 18); // End Turn
+        await page.waitForTimeout(250);
+        await input(canvasBox.x + 160, canvasBox.y + 340); // Confirm End Turn
+        await page.waitForTimeout(400);
+        await input(canvasBox.x + 120, canvasBox.y + 296); // Ready
+        await page.waitForTimeout(500);
+      }
       await input(canvasBox.x + 205, canvasBox.y + 95); // Human Capital
       await page.waitForTimeout(200);
-      await input(canvasBox.x + 178, canvasBox.y + 488); // Tavern
+      await input(canvasBox.x + 188, canvasBox.y + 84); // Tavern tab
+      await page.waitForTimeout(250);
+      await page.mouse.move(canvasBox.x + 160, canvasBox.y + 350);
+      await page.mouse.wheel(0, 600);
       await page.waitForTimeout(250);
       const compactTavernDay2Path = testInfo.outputPath('compact-tavern-day2.png');
       const compactTavernDay2 = await canvas.screenshot({ scale: 'css' });
       await fs.writeFile(compactTavernDay2Path, compactTavernDay2);
       await testInfo.attach('compact-tavern-day2', { path: compactTavernDay2Path, contentType: 'image/png' });
-      await input(canvasBox.x + 120, canvasBox.y + 324); // Hire Hero
+      await input(canvasBox.x + 160, canvasBox.y + 346); // Hire Hero
       await page.waitForTimeout(250);
       const compactHireConfirmPath = testInfo.outputPath('compact-hire-confirm.png');
       const compactHireConfirm = await canvas.screenshot({ scale: 'css' });
       await fs.writeFile(compactHireConfirmPath, compactHireConfirm);
       await testInfo.attach('compact-hire-confirm', { path: compactHireConfirmPath, contentType: 'image/png' });
-      await input(canvasBox.x + 201, canvasBox.y + 324); // Tavern Done
-      await page.waitForTimeout(200);
       await input(canvasBox.x + 160, canvasBox.y + 532); // Settlement Done
       await page.waitForTimeout(250);
       const compactMapAfterHirePath = testInfo.outputPath('compact-map-after-second-hero.png');
