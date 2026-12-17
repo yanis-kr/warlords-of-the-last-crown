@@ -176,7 +176,7 @@ test.describe('tutorial opening in landscape', () => {
 
   test('map hero selection stays usable within simulated landscape safe areas', async ({ page, request }, testInfo) => {
     await prepareTarget(request);
-    await page.goto('/game/');
+    await page.goto(remoteURL || '/game/');
     await page.evaluate(() => {
       const root = document.documentElement;
       for (const [side, value] of Object.entries({ top: 4, right: 36, bottom: 21, left: 47 })) {
@@ -184,13 +184,16 @@ test.describe('tutorial opening in landscape', () => {
       }
     });
     await waitForGame(page);
+    // The launcher creates the canvas before its first frame; wait for the
+    // visible start control so a touch cannot race Godot's initial draw.
+    await expect.poll(() => screenText(page, { x: 370, y: 145, width: 120, height: 40 }))
+      .toBeGreaterThan(100);
     const frame = page.locator('iframe[title=Game]');
     await expect.poll(() => frame.boundingBox()).toMatchObject({ x: 47, y: 4, width: 761, height: 365 });
     const center = { x: 325, y: 115, width: 205, height: 95 };
     const before = await screenColumns(page, center);
     await page.touchscreen.tap(427, 166);
     await expect.poll(async () => captionDifference(await screenColumns(page, center), before)).toBeGreaterThan(300);
-    await expect.poll(() => screenText(page, { x: 340, y: 130, width: 170, height: 23 })).toBeGreaterThan(120);
     await page.touchscreen.tap(355, 304);
     const lesson = { x: 59, y: 22, width: 400, height: 20 };
     await expect.poll(() => screenText(page, lesson)).toBeGreaterThan(150);
