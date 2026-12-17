@@ -164,10 +164,10 @@ test('route preview refresh and clear are visible on the map', async ({ page, re
   const mapBeforeSettlement = await canvas.screenshot({ scale: 'css' });
   const settlement = region.getByRole('button', { name: 'Human Capital', exact: true });
   await activate(settlement);
-  await expect(region.getByRole('button', { name: 'Show on Map', exact: true })).toBeVisible();
+  await expect(region.getByRole('button', { name: 'Back', exact: true })).toBeVisible();
   const management = await canvas.screenshot({ scale: 'css' });
   await testInfo.attach('settlement-camera-management.png', { body: management, contentType: 'image/png' });
-  await activate(region.getByRole('button', { name: 'Show on Map', exact: true }));
+  await activate(region.getByRole('button', { name: 'Back', exact: true }));
   await expect(region.getByRole('button', { name: 'Move North', exact: true })).toBeVisible();
   const mapAfterReturn = await canvas.screenshot({ scale: 'css' });
   await testInfo.attach('settlement-camera-return.png', { body: mapAfterReturn, contentType: 'image/png' });
@@ -175,13 +175,13 @@ test('route preview refresh and clear are visible on the map', async ({ page, re
   // Repeat the same no-world-change management round trip and compare only
   // stable map pixels. This is visible framing evidence, not a camera-state read.
   await activate(region.getByRole('button', { name: 'Human Capital', exact: true }));
-  await expect(region.getByRole('button', { name: 'Show on Map', exact: true })).toBeVisible();
-  await activate(region.getByRole('button', { name: 'Show on Map', exact: true }));
+  await expect(region.getByRole('button', { name: 'Back', exact: true })).toBeVisible();
+  await activate(region.getByRole('button', { name: 'Back', exact: true }));
   await expect(region.getByRole('button', { name: 'Move North', exact: true })).toBeVisible();
   const repeatedReturn = await captureStableMapCrop(page, canvas);
   await testInfo.attach('settlement-camera-repeated-return.png', { body: repeatedReturn, contentType: 'image/png' });
   const returnDelta = await pixelDelta(page, mapAfterReturn, repeatedReturn, mapCrop);
-  expect(returnDelta, 'Repeated Show on Map should restore the same visible map framing').toBeLessThanOrEqual(40);
+  expect(returnDelta, 'Repeated Back should restore the same visible map framing').toBeLessThanOrEqual(40);
   expect(errors).toEqual([]);
   expect(failedRequests).toEqual([]);
 });
@@ -259,7 +259,7 @@ test('unchanged saved order resumes at handoff and continues directly without re
   expect(failedRequests).toEqual([]);
 });
 
-test('known castle wall previews and enters its visible gate; unknown gate stays private', async ({ page, request }, testInfo) => {
+test('known castle wall offers a route; unknown gate stays private', async ({ page, request }, testInfo) => {
   // This case boots two independent fixture campaigns and uses the deployed
   // site; allow for the extra web export startup while keeping a hard bound.
   test.setTimeout(240000);
@@ -302,10 +302,10 @@ test('known castle wall previews and enters its visible gate; unknown gate stays
     await expect(gateMove).toBeVisible();
     expect(await pixelDelta(knownPage, hiddenBefore, preview, mapCrop)).toBeGreaterThan(10);
     // The scouted wall exposes an explicit Move action; activate that visible
-    // control to follow the route through the known gate.
+    // control. Pixel change is response evidence, not proof of gate occupancy.
     await activate(gateMove);
     const entered = await known.canvas.screenshot({ scale: 'css' });
-    await testInfo.attach('known-gate-confirmed-entry.png', { body: entered, contentType: 'image/png' });
+    await testInfo.attach('known-gate-movement-response.png', { body: entered, contentType: 'image/png' });
     expect(await pixelDelta(knownPage, preview, entered, mapCrop)).toBeGreaterThan(10);
     expect(known.errors).toEqual([]);
     expect(known.failedRequests).toEqual([]);
@@ -351,10 +351,10 @@ test('visible action queue advances between hero and settlement and returns to t
   // Next City centers the owned settlement; direct selection of its visible
   // carousel card opens management as the user-facing follow-up.
   await activate(region.getByRole('button', { name: 'Human Capital', exact: true }));
-  await expect(region.getByRole('button', { name: 'Show on Map', exact: true })).toBeVisible();
+  await expect(region.getByRole('button', { name: 'Back', exact: true })).toBeVisible();
   const cityManagement = await canvas.screenshot({ scale: 'css' });
   await testInfo.attach('queue-next-city-management.png', { body: cityManagement, contentType: 'image/png' });
-  await activate(region.getByRole('button', { name: 'Show on Map', exact: true }));
+  await activate(region.getByRole('button', { name: 'Back', exact: true }));
   await expect(region.getByRole('button', { name: 'Move North', exact: true })).toBeVisible();
   const returned = await canvas.screenshot({ scale: 'css' });
   await testInfo.attach('queue-city-return-map.png', { body: returned, contentType: 'image/png' });

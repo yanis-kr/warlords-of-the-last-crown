@@ -284,17 +284,17 @@ test('campaign map profile screenshots and visible direction/carousel input', as
     const mapBeforeSettlementOpen = await canvas.screenshot({ scale: 'css' });
     const capitalCard = adventure.getByRole('button', { name: 'Human Capital', exact: true });
     await activateByKeyboard(capitalCard);
-    await expect(adventure.getByRole('button', { name: 'Show on Map', exact: true })).toBeVisible();
+    await expect(adventure.getByRole('button', { name: 'Back', exact: true })).toBeVisible();
     await testInfo.attach(`${testInfo.project.name}-settlement-management`, {
       body: await canvas.screenshot({ scale: 'css' }), contentType: 'image/png',
     });
-    await activateByKeyboard(adventure.getByRole('button', { name: 'Show on Map', exact: true }));
+    await activateByKeyboard(adventure.getByRole('button', { name: 'Back', exact: true }));
     await expect(adventure.getByRole('button', { name: 'Move North', exact: true })).toBeVisible();
     const mapAfterSettlementReturn = await canvas.screenshot({ scale: 'css' });
     await testInfo.attach(`${testInfo.project.name}-settlement-return`, {
       body: mapAfterSettlementReturn, contentType: 'image/png',
     });
-    verified.settlementManagementReturn = 'Show on Map restored visible adventure-map movement controls';
+    verified.settlementManagementReturn = 'Back restored visible adventure-map movement controls';
     const settlementMapCrop = portrait
       ? { x: 0, y: Math.round(viewport.height * 0.27), width: viewport.width, height: Math.round(viewport.height * 0.43) }
       : { x: Math.round(viewport.width * 0.28), y: Math.round(viewport.height * 0.16), width: Math.round(viewport.width * 0.68), height: Math.round(viewport.height * 0.58) };

@@ -175,13 +175,13 @@ test('adventure semantic controls and known-target consent preserve visible disc
   await expect(region.getByRole('button', { name: 'Move North', exact: true })).toHaveCount(0);
   // The settlement card stays available in the unified carousel during management.
   await expect(settlement).toBeAttached();
-  const showOnMap = region.getByRole('button', { name: 'Show on Map', exact: true });
-  await expect(showOnMap).toBeAttached();
+  const backToMap = region.getByRole('button', { name: 'Back', exact: true });
+  await expect(backToMap).toBeAttached();
   const managementShot = await canvas.screenshot({ scale: 'css' });
   await testInfo.attach('settlement-management.png', { body: managementShot, contentType: 'image/png' });
 
-  // Show on Map is the user-facing return action; it should restore map controls.
-  await activateByKeyboard(showOnMap);
+  // Back is the user-facing return action; it should restore map controls.
+  await activateByKeyboard(backToMap);
   await expect(region.getByRole('button', { name: 'Move North', exact: true })).toHaveCount(1);
   await expect(settlement).toBeAttached();
   const mapAfterReturn = await canvas.screenshot({ scale: 'css' });
