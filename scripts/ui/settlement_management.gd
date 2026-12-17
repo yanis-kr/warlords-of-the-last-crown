@@ -148,11 +148,11 @@ func attach_roster_carousel(carousel: ScrollContainer) -> void:
     if not is_instance_valid(carousel) or shell == null:
         return
     roster_carousel = carousel
-    if carousel.get_parent() != shell.column:
+    if carousel.get_parent() != shell.content:
         var previous_parent := carousel.get_parent()
         if previous_parent != null:
             previous_parent.remove_child(carousel)
-        shell.column.add_child(carousel)
+        shell.content.add_child(carousel)
     carousel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
     carousel.offset_left = 0.0
     carousel.offset_top = 0.0
@@ -162,14 +162,14 @@ func attach_roster_carousel(carousel: ScrollContainer) -> void:
     carousel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
     carousel.custom_minimum_size = Vector2(0, 84)
     # Keep the city tabs in their established upper strip for touch controls;
-    # the roster remains pinned in the manager directly below the tabs.
-    shell.column.move_child(carousel, tabs.get_index() + 1)
+    # place roster navigation at the top of the scrollable management content.
+    shell.content.move_child(carousel, 0)
 
 func detach_roster_carousel() -> void:
     if not is_instance_valid(roster_carousel):
         return
-    if roster_carousel.get_parent() == shell.column:
-        shell.column.remove_child(roster_carousel)
+    if roster_carousel.get_parent() == shell.content:
+        shell.content.remove_child(roster_carousel)
     roster_carousel = null
 
 func _refresh() -> void:
