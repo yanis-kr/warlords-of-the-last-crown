@@ -4,6 +4,7 @@ const Game = preload("res://scripts/core/game_state.gd")
 const Save = preload("res://scripts/core/campaign_save.gd")
 
 static func run(check: Callable) -> void:
+    _production_updates(check)
     var game := Game.new()
     var city: Dictionary = game.factions[1].capital
     city.buildings = ["Barracks", "Archery Range", "Stables", "Aerie", "Siege Workshop"]
@@ -122,3 +123,39 @@ static func _occupation_capture(check: Callable) -> void:
     var unknown := Game.new().preview_recruit_all(1, Vector2i(-1, -1), 0)
     foreign.tile = unknown.tile
     check.call(foreign == unknown, "foreign and unknown settlements share generic disclosure")
+
+static func _production_updates(check: Callable) -> void:
+    for prior_reserve: int in [16, 31, 32]:
+        var game := Game.new()
+        game.day = 5
+        var city: Dictionary = game.factions[1].capital
+        var enemy_city: Dictionary = game.factions[2].capital
+        city.production.spearmen = {"reserve": prior_reserve, "days_remaining": 1}
+        city.pending_construction = {"building": "Archery Range", "completes_day": 6}
+        var garrison: Dictionary = city.garrison.duplicate()
+        check.call(game.end_turn(1) and game.end_turn(2) and game.day == 6,
+            "new-day production fixture crosses the weekly boundary")
+        var updates: Dictionary = game.actions.city_opportunity_state(game, 1, city).updates
+        var expected := {"archers": 8}
+        if prior_reserve < 32:
+            expected.spearmen = 32 - prior_reserve
+        check.call(updates.get("produced", {}) == expected
+            and updates.restocked == PackedStringArray(["spearmen", "archers"] if prior_reserve < 32 else ["archers"])
+            and updates.building == "Archery Range" and city.garrison == garrison,
+            "new-day updates record exact capped and first-batch reserve increases without recruiting")
+        check.call(game.actions.city_opportunity_state(game, 2, city) == {"available": false}
+            and game.actions.city_opportunity_state(game, 1, enemy_city) == {"available": false},
+            "new-day production is available only to the active settlement owner")
+
+        const PATH := "user://production-updates-test.save"
+        var saved := Save.write(game, true, PATH)
+        var read := Save.read(PATH)
+        DirAccess.remove_absolute(PATH)
+        check.call(saved == OK and read.error == OK and read.awaiting_handoff
+            and read.state.factions[1].capital.turn_updates.produced == expected,
+            "exact production survives a save made before handoff acknowledgment")
+        var legacy := game.snapshot()
+        legacy.factions[1].capital.turn_updates.erase("produced")
+        check.call(game.restore_snapshot(legacy)
+            and not game.factions[1].capital.turn_updates.has("produced"),
+            "older snapshots without the additive production receipt still load")
