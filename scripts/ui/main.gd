@@ -1122,6 +1122,7 @@ func _refresh_adventure_carousel() -> void:
                 button.icon = _hero_portrait(hero, faction.civilization)
                 button.expand_icon = true
                 button.custom_minimum_size = Vector2(52, 48)
+                button.toggle_mode = true
                 button.button_pressed = hero.id == carousel_selected_hero_id
                 var portrait_ring: Control = load("res://scripts/ui/movement_ring_overlay.gd").new()
                 portrait_ring.name = "HeroMovementRing%d" % hero.id

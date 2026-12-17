@@ -6029,6 +6029,7 @@ func _test_adventure_carousel() -> void:
     var army_tile_before: Vector2i = army.tile
     var second_card: Button = instance.carousel_items.find_child("HeroCard%d_%d" % [army_id, second_hero_id], true, false)
     check(second_card.accessibility_name == "Aster · 1 !"
+        and second_card.toggle_mode
         and second_card.button_pressed == (second_hero_id == instance.carousel_selected_hero_id),
         "hero semantic name and pressed state mirror the visible card")
     army.heroes.back().level_options.clear()
