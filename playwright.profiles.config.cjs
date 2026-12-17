@@ -7,7 +7,7 @@ if (remote && !/^[0-9a-f]{40}$/i.test(process.env.WARLORDS_EXPECTED_SHA || '')) 
 module.exports = defineConfig({
   testDir: './tests/web', testMatch: 'profile-smoke.spec.cjs', timeout: 90000, workers: 1,
   outputDir: './test-results/profiles',
-  use: { baseURL, headless: true },
+  use: { baseURL, headless: true, screenshot: 'only-on-failure', trace: 'retain-on-failure' },
   projects: [
     { name: 'iphone-portrait-webkit', use: { ...devices['iPhone 13'], browserName: 'webkit' } },
     { name: 'iphone-landscape-webkit', use: { ...devices['iPhone 13 landscape'], browserName: 'webkit' } },

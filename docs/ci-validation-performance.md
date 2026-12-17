@@ -32,6 +32,7 @@ Feature mapping is deliberately small and explicit. Shared orchestration/layout,
 - Same-PR updates cancel only older runs for that PR. Main/manual production runs are not canceled in progress.
 - `validate` is the single required aggregate. It checks exact results: Docs requires both game jobs to be `skipped`; Fast/Extended/Full require the engine job and both-browser matrix to be `success`; missing/unknown tiers or cancelled/failed jobs fail the gate.
 - Scheduled Full keeps engine logs and Playwright diagnostics. On failure it creates or comments on a single open nightly regression issue. Confirmed critical regressions must be release-blocking. This repository currently has no separate version-promotion workflow to enforce an issue-label gate; the main deployment remains gated by its Full validation. Do not change release policy without the design lead's approval.
+- Playwright retains screenshots and traces only for failed cases, allowing startup flakes to be diagnosed without adding retries or routine artifact volume.
 
 ## Acceptance benchmark still required
 
