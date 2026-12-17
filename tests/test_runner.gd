@@ -31,6 +31,7 @@ func _initialize() -> void:
 func _run_tests() -> void:
     preload("res://tests/artifact_marker_acceptance.gd").run(check)
     preload("res://tests/chest_marker_acceptance.gd").run(check)
+    preload("res://tests/obelisk_marker_acceptance.gd").run(check)
     preload("res://tests/recruit_all_acceptance.gd").run(check)
     preload("res://tests/management_query_acceptance.gd").run(check)
     preload("res://tests/movement_ring_acceptance.gd").run(check)
