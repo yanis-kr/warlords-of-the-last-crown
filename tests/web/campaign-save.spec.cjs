@@ -406,7 +406,9 @@ test('settlement Tavern hire returns to the selected capital', async ({ page, re
   await page.screenshot({ path: testInfo.outputPath(`settlement-direct-tap-${browserName}.png`) });
   const settlementDetails = { x: 18, y: 96, width: 330, height: 23 };
   await expect.poll(() => screenText(page, settlementDetails)).toBeGreaterThan(120);
-  await page.touchscreen.tap(420, 345);
+  // The map-first settlement manager places its tabs in the upper strip;
+  // tapping the legacy panel coordinate would activate Back instead.
+  await page.touchscreen.tap(305, 96);
   await page.screenshot({ path: testInfo.outputPath(`settlement-tavern-${browserName}.png`) });
   const hire = { x: 290, y: 238, width: 130, height: 35 };
   await expect.poll(() => screenText(page, hire)).toBeGreaterThan(80);
