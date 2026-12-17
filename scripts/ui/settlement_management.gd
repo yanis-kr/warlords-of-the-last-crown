@@ -126,8 +126,13 @@ func _ready() -> void:
     recruitment_view.done.hide()
     recruitment_view.recruit_all_panel.reparent(self)
     recruitment_view.recruit_all_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    recruitment_view.bulk_opened.connect(func() -> void: shell.hide())
-    recruitment_view.bulk_closed.connect(func() -> void: shell.show())
+    recruitment_view.bulk_opened.connect(func() -> void:
+        shell.hide()
+        presentation_changed.emit())
+    recruitment_view.bulk_closed.connect(func() -> void:
+        shell.show()
+        presentation_changed.emit())
+    recruitment_view.recruit_all_panel.presentation_changed.connect(func() -> void: presentation_changed.emit())
     recruitment_view.purchase_completed.connect(_refresh)
     recruitment_view.hide()
     recruitment_view.box.hide()
