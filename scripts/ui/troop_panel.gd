@@ -286,6 +286,8 @@ func _refresh_hero_management(army: Dictionary) -> void:
         button.name = "HeroTab%d" % hero.id
         button.text = "%s\n%s %d" % [hero.name, hero.class, hero.level]
         button.tooltip_text = "%s · %s · Level %d" % [hero.name, hero.class, hero.level]
+        button.accessibility_name = hero.name
+        button.accessibility_description = "%s · %s · Level %d" % [hero.name, hero.class, hero.level]
         button.toggle_mode = true
         button.button_pressed = hero.id == selected_hero_id
         button.custom_minimum_size = Vector2(104, 56)

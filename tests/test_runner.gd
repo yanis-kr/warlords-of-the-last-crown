@@ -6004,7 +6004,9 @@ func _test_adventure_carousel() -> void:
     var game = instance.state
     var army: Dictionary = game.selected_army(1)
     var army_id: int = game.army_id_at(1, army.tile)
-    army.heroes.append(GameState.Heroes.create(900, "Ranger", "Aster"))
+    var second_hero: Dictionary = GameState.Heroes.create(900, "Ranger", "Aster")
+    second_hero.level_options = ["attack_bonus"]
+    army.heroes.append(second_hero)
     army.combined_number = 7
     var second_hero_id: int = army.heroes.back().id
     instance._refresh()
@@ -6013,7 +6015,10 @@ func _test_adventure_carousel() -> void:
     var center_button: Button = instance.direction_buttons[Vector2i.ZERO]
     check(instance.dial.visible and instance.dial.get_child_count() == 9
         and instance.map_shell.is_ancestor_of(instance.dial)
-        and center_button.text == "Clear",
+        and center_button.text == "Clear"
+        and center_button.accessibility_name == "Move Done"
+        and instance.direction_buttons[Vector2i(0, -1)].accessibility_name == "Move North"
+        and instance.direction_buttons[Vector2i(1, -1)].accessibility_name == "Move North East",
         "the eight-direction dial stays permanent with a center Done control")
     check(group_heading.text == "Army 7 · 2 heroes"
         and group.find_child("HeroCard%d_%d" % [army_id, army.heroes[0].id], true, false) != null
@@ -6023,6 +6028,10 @@ func _test_adventure_carousel() -> void:
         "the unified carousel places grouped persistent-number heroes before owned settlements")
     var army_tile_before: Vector2i = army.tile
     var second_card: Button = instance.carousel_items.find_child("HeroCard%d_%d" % [army_id, second_hero_id], true, false)
+    check(second_card.accessibility_name == "Aster · 1 !"
+        and second_card.button_pressed == (second_hero_id == instance.carousel_selected_hero_id),
+        "hero semantic name and pressed state mirror the visible card")
+    army.heroes.back().level_options.clear()
     second_card.pressed.emit()
     check(instance.carousel_selected_hero_id == second_hero_id and board_selected(instance)
         and game.selected_army(1).tile == army_tile_before
@@ -6051,15 +6060,18 @@ func _test_adventure_carousel() -> void:
         and hero_ring.accessibility_description.contains("%.2f/%.2f" % [expected_remaining, expected_maximum]),
         "hero and troop portraits expose the exact shared movement fraction accessibly")
     instance._open_selected_details()
+    var selected_hero_tab: Button = instance.troop_panel.hero_tabs.get_node("HeroTab%d" % second_hero_id)
     check(instance.troop_panel.visible and instance.troop_panel.selected_hero_id == second_hero_id
-        and instance.troop_panel.hero_tabs.get_node("HeroTab%d" % second_hero_id).button_pressed,
-        "hero details open on the selected individual hero tab")
+        and selected_hero_tab.button_pressed and selected_hero_tab.accessibility_name == "Aster",
+        "hero details open on the accessibly named selected individual hero tab")
     instance.troop_panel.hide()
     instance.board_and_controls.show()
     var settlement_tile: Vector2i = game.settlement_roster(1, 1).front()
     var settlement_card: Button = instance.carousel_items.find_child(
         "SettlementCard%d_%d" % [settlement_tile.x, settlement_tile.y], true, false)
     var settlement: Dictionary = game.settlement_at(settlement_tile)
+    check(settlement_card.accessibility_name == game.settlement_name(settlement),
+        "settlement carousel buttons expose the visible settlement name accessibly")
     var opportunity: Dictionary = game.actions.city_opportunity_state(game, 1, settlement)
     var opportunity_cue: Label = instance.carousel_items.find_child(
         "SettlementOpportunity%d_%d" % [settlement_tile.x, settlement_tile.y], true, false)
@@ -6074,6 +6086,11 @@ func _test_adventure_carousel() -> void:
         and game.selected_army(1).tile == settlement_army_tile_before
         and instance.kingdom_overview.visible,
         "one settlement-card tap opens its management without moving the selected army")
+    var selected_settlement_card: Button = instance.carousel_items.find_child(
+        "SettlementCard%d_%d" % [settlement_tile.x, settlement_tile.y], true, false)
+    check(selected_settlement_card.accessibility_name == game.settlement_name(settlement)
+        and selected_settlement_card.get_meta("current_location", false),
+        "the selected settlement card exposes its current-location state")
     instance.free()
     await process_frame
     check(hero_portrait_resource.get_ref() == null and troop_portrait_resource.get_ref() == null,
