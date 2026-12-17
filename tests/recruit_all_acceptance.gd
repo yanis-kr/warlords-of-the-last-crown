@@ -177,8 +177,8 @@ static func _production_updates(check: Callable) -> void:
             and receipt.settlements[hamlet.tile].produced == {"spearmen": 2},
             "daily receipt captures exact production and construction")
         if read.error == OK:
-            check.call(read.state.daily_report(1, false).is_empty(),
-                "saved handoff does not fabricate a transient receipt")
+            check.call(read.state.daily_report(1, true).is_empty() and read.state.daily_report(1, false) == receipt,
+                "saved handoff preserves the actual receipt behind the privacy curtain")
         var stale := game.actions.request_end_for_turn(game, incoming_scope, true)
         check.call(stale.blocked == "stale_turn" and game.daily_report(1, false) == receipt,
             "a repeated scoped end turn cannot overwrite the incoming receipt")

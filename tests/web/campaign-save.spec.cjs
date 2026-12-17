@@ -154,6 +154,7 @@ test('@fast @save @turn browser-confirmed saves survive immediate reload and kee
   await expect(frame.locator('html')).toHaveAttribute('data-campaign-save', 'confirmed');
   await reloadSavedHandoff(page, orcHandoff);
   await page.mouse.click(356, 222);
+  await acknowledgeNewDayReport(page, testInfo, testInfo.project.name, 'resumed-orc');
 
   await endTurn(page);
   const humanHandoff = await readHandoffHeading(page);
@@ -163,6 +164,7 @@ test('@fast @save @turn browser-confirmed saves survive immediate reload and kee
   await reloadSavedHandoff(page, humanHandoff);
 
   await page.mouse.click(356, 222);
+  await acknowledgeNewDayReport(page, testInfo, testInfo.project.name, 'resumed-human');
   await endTurn(page);
   await readHandoffHeading(page);
   await frame.locator('body').evaluate(() => {
@@ -265,7 +267,7 @@ test.describe('tutorial opening in landscape', () => {
 test.describe('Standard setup in landscape', () => {
   test.use({ hasTouch: true });
 
-  test('chooses mixed factions and resumes the concealed handoff', async ({ page, request }) => {
+  test('chooses mixed factions and resumes the concealed handoff', async ({ page, request }, testInfo) => {
     await prepareTarget(request);
     const frame = await openGame(page);
     const menuEntry = { x: 270, y: 266, width: 162, height: 22 };
@@ -289,14 +291,14 @@ test.describe('Standard setup in landscape', () => {
       captionDifference(await screenColumns(page, fourthController), normal)).toBeGreaterThan(24);
     await page.touchscreen.tap(620, 328);
     await passIntroduction(page, 'begin', true);
-    await verifyConfiguredHandoff(page, frame);
+    await verifyConfiguredHandoff(page, frame, testInfo);
   });
 });
 
 test.describe('Large setup in landscape', () => {
   test.use({ hasTouch: true });
 
-  test('reaches all six seats and resumes after a private Hard turn', async ({ page, request, browserName }) => {
+  test('reaches all six seats and resumes after a private Hard turn', async ({ page, request, browserName }, testInfo) => {
     await prepareTarget(request);
     const frame = await openGame(page);
     const menuEntry = { x: 435, y: 266, width: 140, height: 22 };
@@ -341,11 +343,11 @@ test.describe('Large setup in landscape', () => {
       captionDifference(await screenColumns(page, sixthController), normal)).toBeGreaterThan(24);
     await page.touchscreen.tap(620, 328);
     await passIntroduction(page, 'skip', true);
-    await verifyConfiguredHandoff(page, frame);
+    await verifyConfiguredHandoff(page, frame, testInfo);
   });
 });
 
-async function verifyConfiguredHandoff(page, frame) {
+async function verifyConfiguredHandoff(page, frame, testInfo) {
   const faction = { x: 8, y: 14, width: 180, height: 42 };
   const legacyFaction = { x: 580, y: 72, width: 240, height: 31 };
   const terrain = { x: 245, y: 162, width: 166, height: 166 };
@@ -358,6 +360,7 @@ async function verifyConfiguredHandoff(page, frame) {
   await expect(frame.locator('html')).toHaveAttribute('data-campaign-save', 'confirmed');
   await reloadSavedHandoff(page, handoff);
   await page.touchscreen.tap(356, 222);
+  await acknowledgeNewDayReport(page, testInfo, testInfo.project.name, 'resumed-configured');
   await expect.poll(async () => Math.max(await screenText(page, faction), await screenText(page, legacyFaction))).toBeGreaterThan(200);
   await expect.poll(async () =>
     captionDifference(await screenColumns(page, faction), firstHuman)).toBeGreaterThan(80);
