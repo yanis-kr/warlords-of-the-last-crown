@@ -124,6 +124,9 @@ async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo
       .toBeGreaterThan(120);
     await page.screenshot({ path: testInfo.outputPath('fixture-resumed-handoff.png') });
     await clickCanvas(356, 222);
+    // The generated turn-boundary fixture retains the mandatory daily report.
+    await page.screenshot({ path: testInfo.outputPath('fixture-resumed-daily-report.png') });
+    await page.keyboard.press('Enter');
   }
   await expect(adventure.getByRole('button', { name: 'Move North', exact: true })).toBeVisible({ timeout: 15000 });
   await page.screenshot({ path: testInfo.outputPath('fixture-resumed-map.png') });
