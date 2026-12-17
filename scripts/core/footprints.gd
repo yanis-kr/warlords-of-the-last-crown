@@ -1,6 +1,26 @@
 extends RefCounted
 
 const Movement = preload("res://scripts/core/movement.gd")
+const SIDES := [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
+
+static func centered(outward: Vector2i) -> Array[Vector2i]:
+    match outward:
+        Vector2i.LEFT: return rectangle(Vector2i(2, 3), Vector2i(0, 1))
+        Vector2i.RIGHT: return rectangle(Vector2i(2, 3), Vector2i(1, 1))
+        Vector2i.UP: return rectangle(Vector2i(3, 2), Vector2i(1, 0))
+        Vector2i.DOWN: return rectangle(Vector2i(3, 2), Vector2i(1, 1))
+    return []
+
+static func orientations(cells: Dictionary) -> Dictionary:
+    var result := {}
+    for gate: Vector2i in cells:
+        if cells[gate] != gate:
+            continue
+        for side: Vector2i in SIDES:
+            if cells.get(gate + side) != gate:
+                result[gate] = side
+                break
+    return result
 
 # Every offset is relative to the interaction anchor. Facing the two opening
 # gates toward each other keeps the four-step road clear on mirrored maps.
@@ -18,7 +38,7 @@ static func rectangle(size: Vector2i, entrance: Vector2i) -> Array[Vector2i]:
             offsets.append(Vector2i(x, y) - entrance)
     return offsets
 
-static func _offsets(scenario: String, gate: Vector2i, homes: Array, size: Vector2i) -> Array[Vector2i]:
+static func _legacy_offsets(scenario: String, gate: Vector2i, homes: Array, size: Vector2i) -> Array[Vector2i]:
     if scenario == "tutorial":
         if gate not in homes:
             return castle(1, -1, true)
@@ -43,7 +63,7 @@ static func _offsets(scenario: String, gate: Vector2i, homes: Array, size: Vecto
 
 # The anchor is the settlement's stable key, independent of its owner and name.
 # Build on a fresh dictionary so failed validation cannot partially replace a map.
-static func build(layout: Dictionary, scenario: String, size: Vector2i) -> Dictionary:
+static func build(layout: Dictionary, scenario: String, size: Vector2i, legacy := false) -> Dictionary:
     var gates := {}
     for faction in layout.factions.values():
         if not faction is Dictionary or not faction.get("capital") is Dictionary or not faction.capital.has("owner"):
@@ -58,19 +78,59 @@ static func build(layout: Dictionary, scenario: String, size: Vector2i) -> Dicti
                 or layout.hamlets[gate].get("tile") != gate or not layout.hamlets[gate].has("owner"):
             return {}
         gates[gate] = layout.hamlets[gate]
+    var unavailable: Dictionary = layout.locations.duplicate()
+    unavailable[layout.burial_tile] = true
+    if not legacy:
+        unavailable.merge(layout.get("artifact_bags", {}))
+        for marker: Variant in layout.get("fallen_heroes", {}).values():
+            if not marker is Dictionary or not marker.get("tile") is Vector2i:
+                return {}
+            unavailable[marker.tile] = true
+        for faction: Dictionary in layout.factions.values():
+            if not faction.get("armies") is Dictionary:
+                return {}
+            for army: Variant in faction.armies.values():
+                if not army is Dictionary or not army.get("tile") is Vector2i:
+                    return {}
+                if not gates.has(army.tile):
+                    unavailable[army.tile] = true
     var cells := {}
     for gate: Vector2i in gates:
         if gates[gate].owner != 0 and not layout.factions.has(gates[gate].owner):
             return {}
-        var offsets := _offsets(scenario, gate, homes, size)
+        var offsets := _legacy_offsets(scenario, gate, homes, size)
         if not Movement.is_ground_passable(layout.terrain, gate):
             return {}
+        if not legacy:
+            # Prefer the opening side of the original plot, reusing its gate coordinate.
+            var old_side := Vector2i.ZERO
+            for side: Vector2i in SIDES:
+                if side not in offsets:
+                    old_side = side
+                    break
+            var preferred: Variant = gates[gate].get("gate_facing", old_side)
+            if not preferred is Vector2i or preferred not in SIDES:
+                return {}
+            var options := [preferred] if gates[gate].has("gate_facing") else [preferred] + SIDES
+            offsets = []
+            for side: Vector2i in options:
+                var candidate := centered(side)
+                if not candidate.is_empty() and candidate.all(func(offset: Vector2i) -> bool:
+                    var tile := gate + offset
+                    return Rect2i(Vector2i.ZERO, size).has_point(tile) and not cells.has(tile) \
+                        and (tile == gate or (not unavailable.has(tile) and not gates.has(tile)))):
+                    offsets = candidate
+                    break
+            if offsets.is_empty():
+                return {}
         for offset in offsets:
             var cell := gate + offset
             if not Rect2i(Vector2i.ZERO, size).has_point(cell) or cells.has(cell) \
                     or layout.locations.has(cell) or layout.burial_tile == cell:
                 return {}
             cells[cell] = gate
+    if not legacy:
+        return cells
     for gate: Vector2i in gates:
         var accessible := false
         for direction in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
@@ -129,9 +189,12 @@ static func connected(terrain: Dictionary, cells: Dictionary) -> bool:
     if gates.is_empty():
         return false
     var start: Vector2i = gates.keys().front()
+    var outward := orientations(cells)
     var visited := {}
-    for side in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+    for side in Movement.DIRECTIONS:
         var first: Vector2i = start + side
+        if not Movement.is_gate_approach(side, outward[start]):
+            continue
         if cells.has(first) or visited.has(first) or not Movement.is_ground_passable(terrain, first):
             continue
         var remaining := gates.duplicate()
@@ -141,13 +204,14 @@ static func connected(terrain: Dictionary, cells: Dictionary) -> bool:
         while index < queue.size():
             var tile := queue[index]
             index += 1
-            for direction in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+            for direction: Vector2i in Movement.DIRECTIONS:
                 var next: Vector2i = tile + direction
                 if cells.has(next):
-                    remaining.erase(next)
+                    if next == cells[next] and Movement.is_gate_approach(-direction, outward[next]):
+                        remaining.erase(next)
                     if remaining.is_empty():
                         return true
-                elif not visited.has(next) and Movement.is_ground_passable(terrain, next):
+                elif direction in SIDES and not visited.has(next) and Movement.is_ground_passable(terrain, next):
                     visited[next] = true
                     queue.append(next)
     return false

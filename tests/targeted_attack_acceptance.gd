@@ -115,7 +115,7 @@ static func _approach_and_resume(check: Callable) -> void:
     var legacy := game.snapshot()
     legacy.erase("targeted_attacks")
     var payload := var_to_bytes({"campaign": legacy, "awaiting_handoff": true,
-        "footprint_cells": game.footprint_cells})
+        "footprint_cells": Game.Footprints.build(legacy, game.scenario_id, game.map_size, true)})
     var file := FileAccess.open(PATH, FileAccess.WRITE)
     file.store_32(Save.MAGIC)
     file.store_32(Save.FOOTPRINT_VERSION)

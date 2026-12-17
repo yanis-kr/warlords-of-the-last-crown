@@ -35,9 +35,9 @@ func _init(known: Dictionary, occupancy: Dictionary, landmarks: Dictionary, army
             continue
         for direction in Movement.DIRECTIONS:
             var tile: Vector2i = id + direction
-            if not terrain.has(tile) or tile == source or access.get(tile) == Access.BLOCKED:
+            if not terrain.has(tile) or tile == source or access.get(tile) in [Access.BLOCKED, Access.WALL]:
                 continue
-            var air: bool = access.get(tile) == Access.WALL or not Movement.is_ground_passable(terrain, tile)
+            var air := not Movement.is_ground_passable(terrain, tile)
             if air and (not flies or not landmarks[id].flying):
                 continue
             zones.get_or_add(tile, []).append(id)
@@ -81,43 +81,26 @@ func _schedule(path: Array[Vector2i]) -> Dictionary:
     var balance := remaining
     var travel_day := day
     var previous := source
-    var segment := []
-    var segment_cost := 0
     for tile in path:
         var cost := Movement.step_cost(terrain, previous, tile, flies, relief, access)
-        segment.append({"tile": tile, "cost": cost})
-        segment_cost += cost
-        previous = tile
-        if access.get(tile) == Access.WALL:
-            continue
-        # Only enter a crossing if it can be completed, even when interception
-        # is expected. Charge through the trigger, never through the fallback.
-        if segment_cost > allowance:
+        if cost > allowance:
             return {}
-        if segment_cost > balance:
+        if cost > balance:
             plan.stops.append({"tile": rest, "day": travel_day})
             plan.balances.append(balance)
             travel_day += 1
             balance = allowance
-        for step in segment:
-            balance -= step.cost
-            step.day = travel_day
-            step.remaining = balance
-            plan.cost += step.cost
-            plan.path.append(step.tile)
-            plan.steps.append(step)
-            if travel_day == day:
-                plan.today += 1
-            if zones.has(step.tile):
-                plan.encounters = zones[step.tile]
-                if access.get(step.tile) != Access.WALL:
-                    rest = step.tile
-                break
-        if not plan.encounters.is_empty():
-            break
+        balance -= cost
+        plan.cost += cost
+        plan.path.append(tile)
+        plan.steps.append({"tile": tile, "cost": cost, "day": travel_day, "remaining": balance})
+        if travel_day == day:
+            plan.today += 1
         rest = tile
-        segment = []
-        segment_cost = 0
+        if zones.has(tile):
+            plan.encounters = zones[tile]
+            break
+        previous = tile
     plan.stops.append({"tile": rest, "day": travel_day})
     plan.balances.append(balance)
     return plan

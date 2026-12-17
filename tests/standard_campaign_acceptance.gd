@@ -131,7 +131,7 @@ static func verify_steel(check: Callable, scenario_id: String, starter: int) -> 
         var defender := game.selected_army(rival)
         defender.troops = {}
         defender.heroes[0].hp = 1
-        var approach: Vector2i = capital.tile + Vector2i.LEFT
+        var approach: Vector2i = capital.tile + game.settlement_gate_facing(capital.tile)
         game.terrain[approach] = Scenario.Terrain.ROAD
         attacker.tile = approach
         attacker.movement_spent = Vector2i(0, 1)
