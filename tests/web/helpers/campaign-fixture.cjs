@@ -82,10 +82,9 @@ async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo
   await expect(frame.locator('html')).toHaveAttribute('data-campaign-save', 'confirmed');
 
   // Replace only the save bytes; keep the game's ordinary IDBFS metadata and path.
-  const fixtureBase64 = fixtureBytes.toString('base64');
-  const storedBytes = await frame.locator('body').evaluate(async (_body, { fixtureBase64, savePath }) => {
-    const binary = atob(fixtureBase64);
-    const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+  const fixtureData = Array.from(fixtureBytes);
+  const storedBytes = await frame.locator('body').evaluate(async (_body, { fixtureData, savePath }) => {
+    const bytes = Uint8Array.from(fixtureData);
     const db = await new Promise((resolve, reject) => {
       const request = indexedDB.open('/userfs');
       request.onsuccess = () => resolve(request.result);
@@ -108,7 +107,7 @@ async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo
       });
       return bytes.length;
     } finally { db.close(); }
-  }, { fixtureBase64, savePath: SAVE_PATH });
+  }, { fixtureData, savePath: SAVE_PATH });
   expect(storedBytes).toBe(fixtureBytes.length);
 
   await page.reload();
