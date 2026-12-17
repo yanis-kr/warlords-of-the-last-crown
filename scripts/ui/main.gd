@@ -225,9 +225,11 @@ func _input(event: InputEvent) -> void:
             carousel_touch_index = -1
             carousel_touch_dragging = false
             carousel_touch_button = null
-            var horizontal_max: float = carousel_scroll.get_h_scroll_bar().max_value - carousel_scroll.get_h_scroll_bar().page
             var local_position := _carousel_local_point(touch.position)
-            if Rect2(Vector2.ZERO, carousel_scroll.size).has_point(local_position) and horizontal_max > 1.0:
+            # ScrollContainer's range can still be stale on the first input
+            # frame after roster reflow. Capture the gesture by viewport bounds;
+            # scrolling itself remains clamped by ScrollContainer as usual.
+            if Rect2(Vector2.ZERO, carousel_scroll.size).has_point(local_position):
                 carousel_touch_index = touch.index
                 carousel_touch_start = local_position
                 carousel_touch_scroll_start = carousel_scroll.scroll_horizontal
