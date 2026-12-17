@@ -1,5 +1,9 @@
 const { test, expect } = require('@playwright/test');
 
+const remoteURL = process.env.WARLORDS_WEB_URL
+  ? new URL(process.env.WARLORDS_WEB_URL.endsWith('/') ? process.env.WARLORDS_WEB_URL : `${process.env.WARLORDS_WEB_URL}/`).href
+  : null;
+
 test.use({ viewport: { width: 844, height: 390 } });
 test.setTimeout(90000);
 
@@ -52,22 +56,30 @@ async function lightPixels(page, buffer, clip) {
   }, [`data:image/png;base64,${buffer.toString('base64')}`, clip]);
 }
 
-test('fresh campaign publishes accessible map controls after Skip Introduction', async ({ page }, testInfo) => {
+test('fresh campaign publishes accessible map controls after Skip Introduction', async ({ page, request }, testInfo) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-  await page.goto('/game/');
+  if (remoteURL) {
+    const manifest = await request.get(new URL('version.json', remoteURL).href, { headers: { 'Cache-Control': 'no-cache' } });
+    expect(manifest.ok()).toBeTruthy();
+    expect((await manifest.json()).commit).toBe(process.env.WARLORDS_EXPECTED_SHA);
+  }
+  await page.goto(remoteURL || '/game/');
 
   const frame = page.frameLocator('iframe[title="Game"]');
   const canvas = frame.locator('#canvas');
   await expect(canvas).toBeVisible({ timeout: 60000 });
   const box = await canvas.boundingBox();
   expect(box).not.toBeNull();
+  const initialCanvasPath = testInfo.outputPath('fresh-start-initial-canvas.png');
+  const initialCanvas = await canvas.screenshot({ path: initialCanvasPath, scale: 'css' });
+  await testInfo.attach('fresh-start-initial-canvas.png', { path: initialCanvasPath, contentType: 'image/png' });
 
   // These canvas coordinates match the centered New Game / New Extra Small
   // Campaign / Skip Introduction controls in the 844×390 profile screenshots.
   await expect.poll(async () => lightPixels(page, await canvas.screenshot({ scale: 'css' }),
-    { x: 270, y: 134, width: 300, height: 42 })).toBeGreaterThan(30);
+    { x: 270, y: 134, width: 300, height: 42 }), { timeout: 15000 }).toBeGreaterThan(30);
   const menu = await canvas.screenshot({ scale: 'css' });
   await page.mouse.click(box.x + 422, box.y + 171);
   await expect.poll(async () => changedPixels(page, menu, await canvas.screenshot({ scale: 'css' })))
@@ -89,9 +101,9 @@ test('fresh campaign publishes accessible map controls after Skip Introduction',
   await expect(map).toBeVisible();
   await expect.poll(async () => changedPixels(page, introduction, await canvas.screenshot({ scale: 'css' })))
     .toBeGreaterThan(5000);
-  await testInfo.attach('fresh-campaign-map.png', {
-    body: await canvas.screenshot({ scale: 'css' }), contentType: 'image/png',
-  });
+  const mapPath = testInfo.outputPath('fresh-campaign-map.png');
+  await canvas.screenshot({ path: mapPath, scale: 'css' });
+  await testInfo.attach('fresh-campaign-map.png', { path: mapPath, contentType: 'image/png' });
 
   const directions = [
     'Move North', 'Move North East', 'Move East', 'Move South East',
