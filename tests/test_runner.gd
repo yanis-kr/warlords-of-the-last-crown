@@ -4976,9 +4976,21 @@ func _test_recruitment_capacity_warnings() -> void:
     settlement.occupied_this_turn = true
     panel._refresh()
     check(panel.restrictions.text == "Recruitment paused during occupation."
+        and panel.recruit_all_garrison.disabled and panel.recruit_all_visitor.disabled
         and panel.summary.text.contains("Production paused · 16 per batch"),
         "occupation reports paused production and the shared recruitment restriction")
+    panel.recruit_all_panel.open_authoritative(game, settlement.tile, 0, "Garrison")
+    check(panel.recruit_all_panel.confirm_button.disabled and not panel.recruit_all_panel.treasury_label.visible
+        and not panel.recruit_all_panel.capacity_label.visible
+        and panel.recruit_all_panel.feedback.text.contains("Recruitment is unavailable"),
+        "an unavailable bulk preview does not present invented gold or capacity")
     settlement.occupied_this_turn = false
+    panel._refresh()
+    check(not panel.recruit_all_garrison.disabled, "Recruit All reopens after occupation ends")
+    panel.recruit_all_panel.open_authoritative(game, settlement.tile, 0, "Garrison")
+    check(panel.recruit_all_panel.treasury_label.visible and panel.recruit_all_panel.capacity_label.visible
+        and panel.recruit_all_panel.treasury_label.text.contains("380 gold"),
+        "a valid bulk preview restores authoritative treasury and capacity after an unavailable preview")
     settlement.garrison.spearmen = 10
     game.factions[1].gold = 5
     panel._refresh()
