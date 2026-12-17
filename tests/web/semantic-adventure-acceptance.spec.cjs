@@ -62,6 +62,7 @@ test('adventure semantic controls and known-target consent preserve visible disc
   const fixtureBytes = [...fs.readFileSync(fixturePath)];
   const { frame, errors } = await seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo });
   const region = frame.getByRole('region', { name: 'Adventure map' });
+  const canvas = frame.locator('#canvas');
   await expect(region).toBeAttached();
 
   for (const name of directions) {
@@ -73,8 +74,23 @@ test('adventure semantic controls and known-target consent preserve visible disc
   expect(heroName, `Expected a visible hero card among: ${allNames.join(' | ')}`).toBeTruthy();
   const heroButton = region.getByRole('button', { name: heroName, exact: true });
   await expect(heroButton).toHaveAttribute('aria-pressed', 'false');
+  const mapCrop = { x: 267, y: 67, width: 310, height: 310 };
+  const mapBeforeHeroSelection = await canvas.screenshot({ scale: 'css' });
+  await testInfo.attach('map-before-hero-selection.png', {
+    body: mapBeforeHeroSelection,
+    contentType: 'image/png',
+  });
   await activateByKeyboard(heroButton);
   await expect(heroButton).toHaveAttribute('aria-pressed', 'true');
+  const mapAfterHeroSelection = await canvas.screenshot({ scale: 'css' });
+  await testInfo.attach('map-after-hero-selection.png', {
+    body: mapAfterHeroSelection,
+    contentType: 'image/png',
+  });
+  // This pixel diff documents visible map-focus feedback separately from the
+  // semantic pressed state, which is the authoritative selected-hero signal.
+  expect(await changedPixels(page, mapBeforeHeroSelection, mapAfterHeroSelection, mapCrop))
+    .toBeGreaterThan(20);
 
   const settlementName = allNames.find(name =>
     !directions.includes(name) &&
@@ -84,7 +100,6 @@ test('adventure semantic controls and known-target consent preserve visible disc
   expect(settlementName, `Expected a visible settlement card among: ${allNames.join(' | ')}`).toBeTruthy();
 
   const settlement = region.getByRole('button', { name: settlementName, exact: true });
-  const canvas = frame.locator('#canvas');
   const canvasBox = await canvas.boundingBox();
   expect(canvasBox).toBeTruthy();
   await activateByKeyboard(settlement);
@@ -130,7 +145,7 @@ test('adventure semantic controls and known-target consent preserve visible disc
   await activateByKeyboard(cancel);
   await expect(region.getByRole('status')).toHaveCount(0);
   const afterCancel = await canvas.screenshot({ scale: 'css' });
-  expect(await changedPixels(page, beforeTargetTap, afterCancel, { x: 267, y: 67, width: 310, height: 310 })).toBeLessThan(250);
+  expect(await changedPixels(page, beforeTargetTap, afterCancel, mapCrop)).toBeLessThan(250);
 
   await page.mouse.click(canvasBox.x + 454, canvasBox.y + 177);
   await expect(status).toBeAttached({ timeout: 10000 });
@@ -139,6 +154,6 @@ test('adventure semantic controls and known-target consent preserve visible disc
   await activateByKeyboard(confirm);
   const afterConfirm = await canvas.screenshot({ scale: 'css' });
   await testInfo.attach('known-target-confirmed-outcome.png', { body: afterConfirm, contentType: 'image/png' });
-  expect(await changedPixels(page, beforeTargetTap, afterConfirm, { x: 267, y: 67, width: 310, height: 310 })).toBeGreaterThan(20);
+  expect(await changedPixels(page, beforeTargetTap, afterConfirm, mapCrop)).toBeGreaterThan(20);
   expect(errors).toEqual([]);
 });
