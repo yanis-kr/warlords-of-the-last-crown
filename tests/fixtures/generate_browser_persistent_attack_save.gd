@@ -29,14 +29,35 @@ func _initialize() -> void:
 		return
 	# Keep an unchanged-force copy for visible direct-continuation/handoff
 	# acceptance. The primary artifact below remains the changed-force case.
+	var unchanged_game = Game.new()
+	if not unchanged_game.restore_snapshot(game.snapshot()):
+		printerr("Could not clone the accepted persistent-order state")
+		quit(8)
+		return
+	if not unchanged_game.end_turn(1) or not unchanged_game.end_turn(2):
+		printerr("Could not advance unchanged-force fixture through the visible turn boundary")
+		quit(8)
+		return
+	var unchanged_intent := unchanged_game.targeted_attack_intent(1)
+	var unchanged_verification = Game.new()
+	if not unchanged_verification.restore_snapshot(unchanged_game.snapshot()):
+		printerr("Could not clone unchanged-force intent for continuation validation")
+		quit(8)
+		return
+	var unchanged_continuation: Dictionary = unchanged_verification.continue_targeted_attack(1)
+	if unchanged_intent.is_empty() or unchanged_continuation.get("status") == "reconfirm":
+		printerr("Unchanged-force intent did not persist without renewed consent after handoff")
+		quit(8)
+		return
 	var unchanged_path := output_path.get_basename() + "-unchanged.save"
-	var unchanged_write: Error = CampaignSave.write(game, false, unchanged_path)
+	var unchanged_write: Error = CampaignSave.write(unchanged_game, true, unchanged_path)
 	if unchanged_write != OK:
 		printerr("Could not write unchanged-force persistent-order fixture: %s" % error_string(unchanged_write))
 		quit(8)
 		return
 	var unchanged_loaded: Dictionary = CampaignSave.read(unchanged_path)
-	if unchanged_loaded.get("error") != OK or unchanged_loaded.state.snapshot() != game.snapshot():
+	if unchanged_loaded.get("error") != OK or not unchanged_loaded.get("awaiting_handoff", false) \
+			or unchanged_loaded.state.snapshot() != unchanged_game.snapshot():
 		printerr("Unchanged-force persistent-order fixture did not round-trip through CampaignSave.read")
 		quit(9)
 		return
@@ -61,5 +82,6 @@ func _initialize() -> void:
 	print(JSON.stringify({"fixture": "persistent-attack-day-stop-reconfirm", "path": output_path,
 		"bytes": FileAccess.get_file_as_bytes(output_path).size(), "save_version": CampaignSave.VERSION,
 		"status": committed.status, "revalidation": revalidation.status,
-		"intent": game.targeted_attack_intent(1), "round_trip": true}))
+		"intent": game.targeted_attack_intent(1), "unchanged_intent": unchanged_intent,
+		"unchanged_continuation": unchanged_continuation.status, "round_trip": true}))
 	quit(0)

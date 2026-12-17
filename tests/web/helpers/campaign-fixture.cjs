@@ -32,7 +32,7 @@ async function playerStatus(page) {
   );
 }
 
-async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo, expectedCanvasSize = [844, 390] }) {
+async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo, expectedCanvasSize = [844, 390], awaitingHandoff = false }) {
   const errors = [];
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   page.on('pageerror', error => errors.push(error.message));
@@ -117,6 +117,14 @@ async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo
     .toBeGreaterThan(110);
   await page.screenshot({ path: testInfo.outputPath('fixture-continue-menu.png') });
   await clickCanvas(422, 215);
+  if (awaitingHandoff) {
+    // Saves created at a player boundary resume through the normal visible
+    // Ready screen before the adventure map is exposed.
+    await expect.poll(() => screenAt(332, 185, 184, 76), { timeout: 15000 })
+      .toBeGreaterThan(120);
+    await page.screenshot({ path: testInfo.outputPath('fixture-resumed-handoff.png') });
+    await clickCanvas(356, 222);
+  }
   await expect(adventure.getByRole('button', { name: 'Move North', exact: true })).toBeVisible({ timeout: 15000 });
   await page.screenshot({ path: testInfo.outputPath('fixture-resumed-map.png') });
   return { frame, errors };
