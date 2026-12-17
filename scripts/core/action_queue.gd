@@ -278,6 +278,12 @@ func navigate(game, player: int, command := "refresh", modal := "") -> Dictionar
     state.focus = focus
     return state
 
+func request_end_for_turn(game, scope: Vector2i, confirmed := false, modal := "") -> Dictionary:
+    if scope != game.turn_scope():
+        return {"entries": [], "blocked": "stale_turn", "required": null, "focus": null,
+            "ended": false, "warning": false}
+    return request_end(game, scope.x, confirmed, modal)
+
 func request_end(game, player: int, confirmed := false, modal := "") -> Dictionary:
     var state := status(game, player, modal)
     state.ended = false

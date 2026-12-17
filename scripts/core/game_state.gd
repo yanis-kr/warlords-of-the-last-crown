@@ -304,6 +304,10 @@ func _finish_victory(faction_id: int, outcome: CampaignOutcome) -> void:
         for hero: Dictionary in army.heroes:
             _record_hero_event(hero, "Campaign victory", army.tile)
 
+# Within a campaign timeline, a faction gets at most one turn per day.
+func turn_scope() -> Vector2i:
+    return Vector2i(player, day)
+
 func end_turn(acting_player: int) -> bool:
     if not _can_act(acting_player):
         return false
