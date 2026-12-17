@@ -10,6 +10,12 @@ OpenAI ImageGen produced the original transparent atlas in [issue #205](https://
 
 The game uses the atlas quadrants in that order and caps the imported size at 256 pixels. The guard crest can appear on its own or as a badge on an already known landmark. The board uses the active faction's scouted landmark data for the type and guard status, including the dimmed markers of previously explored tiles.
 
+## Artifact reward tiers
+
+[`artifact-rewards.png`](artifact-rewards.png) is an original two-cell transparent atlas generated with the built-in OpenAI ImageGen tool on December 17, 2026. It uses no reference images, third-party assets or protected game designs. The generated source is retained unchanged in [`artifact-rewards-source.png`](artifact-rewards-source.png); each square cell was cropped to 128 × 128 and packed into the runtime atlas. The first cell is a lesser silver-and-teal medallion, the second a golden crown relic. The map renderer selects between them using only the existing scouted `ultimate` tier boolean, never the hidden artifact identity. Remembered landmarks are tinted by the same fog-safe path as before.
+
+> Original asset prompt: Create an original transparent two-cell sprite atlas for a mobile medieval fantasy strategy map. Left: a lesser silver reliquary medallion with teal gem. Right: a distinct powerful gold crown relic with sapphire. Matching elevated three-quarter view, hand-painted gouache, readable at 24–48 pixels, transparent background; no labels, text, frames, protected symbols or copied game art.
+
 ## Village sites
 
 OpenAI ImageGen produced the original village sprite for [issue #219](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/219). The prompt requested two timber-framed cottages with broad thatched roofs in a compact overhead silhouette, using no reference images or third-party assets. The source is `exec-cb407b2a-ed78-49ff-be3d-ee7959041120.png`. The transparent margins were trimmed and the art was resampled to a 128 × 128 PNG.

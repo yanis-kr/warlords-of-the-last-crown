@@ -26,6 +26,8 @@ enum RewardMarker { ARTIFACT, IMPROVEMENT, ENCOUNTER, GUARD }
 const REWARD_ATLAS = preload("res://assets/map-markers/landmark-rewards.png")
 const NEUTRAL_MONSTERS = preload("res://assets/map-markers/neutral-monsters-v1.png")
 const REWARD_CELLS := [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]
+const ARTIFACT_ATLAS = preload("res://assets/map-markers/artifact-rewards.png")
+const ARTIFACT_ATLAS_REGIONS := [Rect2(0, 0, 128, 128), Rect2(128, 0, 128, 128)]
 const MARKER_ATLAS = preload("res://assets/map-markers/extra-small.webp")
 const VILLAGE_SPRITE = preload("res://assets/map-markers/village.png")
 const CASTLE_SPRITE = preload("res://assets/map-markers/castle-v2.png")
@@ -390,7 +392,7 @@ func _draw_locations(origin: Vector2, cell_size: float) -> void:
             Landmark.IMPROVEMENT:
                 _draw_reward_marker(RewardMarker.IMPROVEMENT, center, cell_size, dimmed)
             Landmark.ARTIFACT:
-                _draw_reward_marker(RewardMarker.ARTIFACT, center, cell_size, dimmed)
+                _draw_artifact_marker(marker.get("ultimate", false), center, cell_size, dimmed)
             _:
                 if _uses_neutral_monster(marker, visibility):
                     var extent := Vector2.ONE * cell_size * 0.92
@@ -432,6 +434,15 @@ func _draw_reward_marker(marker: RewardMarker, center: Vector2, size_px: float, 
     var extent := Vector2.ONE * size_px
     var tint := Color("828a92") if dimmed else Color.WHITE
     draw_texture_rect_region(REWARD_ATLAS, Rect2(center - extent / 2.0, extent), region, tint)
+
+func _draw_artifact_marker(ultimate: bool, center: Vector2, size_px: float, dimmed: bool) -> void:
+    var extent := Vector2.ONE * size_px
+    var tint := Color("828a92") if dimmed else Color.WHITE
+    draw_texture_rect_region(ARTIFACT_ATLAS, Rect2(center - extent / 2.0, extent),
+        _artifact_marker_region(ultimate), tint)
+
+func _artifact_marker_region(ultimate: bool) -> Rect2:
+    return ARTIFACT_ATLAS_REGIONS[1 if ultimate else 0]
 
 func _draw_route(origin: Vector2, cell_size: float) -> void:
     var color := Color("fff4c2")
