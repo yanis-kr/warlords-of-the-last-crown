@@ -59,6 +59,7 @@ async function changedPixels(page, first, second, clip = null) {
 
 test('adventure semantic controls and known-target consent preserve visible disclosure', async ({ page, request }, testInfo) => {
   expect(fs.existsSync(fixturePath), `Generate ${fixturePath} before Playwright`).toBeTruthy();
+  expect(page.viewportSize()).toEqual({ width: 844, height: 390 });
   const fixtureBytes = [...fs.readFileSync(fixturePath)];
   const { frame, errors } = await seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo });
   const region = frame.getByRole('region', { name: 'Adventure map' });
@@ -74,6 +75,11 @@ test('adventure semantic controls and known-target consent preserve visible disc
   expect(heroName, `Expected a visible hero card among: ${allNames.join(' | ')}`).toBeTruthy();
   const heroButton = region.getByRole('button', { name: heroName, exact: true });
   await expect(heroButton).toHaveAttribute('aria-pressed', 'false');
+  // This centered 310px square is calibrated from fixture-resumed-map.png for
+  // the fixed 844x390 project viewport; it is also min(TerrainBoard.size).
+  // TerrainBoard._default_cell_size() floors min(size) / FOCUS_SPAN (11), and
+  // _origin() centers focus_tile at size / 2. The fixture pins the focus and
+  // target tiles to Start=(7,8), Target=(14,8) in targeted_attack_acceptance.gd.
   const mapCrop = { x: 267, y: 67, width: 310, height: 310 };
   const mapBeforeHeroSelection = await canvas.screenshot({ scale: 'css' });
   await testInfo.attach('map-before-hero-selection.png', {
@@ -99,14 +105,17 @@ test('adventure semantic controls and known-target consent preserve visible disc
   // Canvas map tiles remain visual controls. Hero selection focuses the camera,
   // so derive the known target's screen point from the visible map bounds and
   // focused tile scale, then assert only the known Poor-disclosure forecast.
-  const focusedCell = Math.floor(Math.min(mapCrop.width, mapCrop.height) / 11);
+  const focusSpan = 11; // TerrainBoard.FOCUS_SPAN in scripts/ui/terrain_board.gd.
+  const focusedCell = Math.floor(Math.min(mapCrop.width, mapCrop.height) / focusSpan);
   const focusedMapCenter = {
     x: mapCrop.x + mapCrop.width / 2,
     y: mapCrop.y + mapCrop.height / 2,
   };
+  const focusTile = { x: 7, y: 8 };
+  const targetTile = { x: 14, y: 8 };
   const knownTarget = {
-    x: focusedMapCenter.x + (14 - 7) * focusedCell,
-    y: focusedMapCenter.y + (8 - 8) * focusedCell,
+    x: focusedMapCenter.x + (targetTile.x - focusTile.x) * focusedCell,
+    y: focusedMapCenter.y + (targetTile.y - focusTile.y) * focusedCell,
   };
   const beforeTargetTap = await canvas.screenshot({ scale: 'css' });
   await page.mouse.click(canvasBox.x + knownTarget.x, canvasBox.y + knownTarget.y);
@@ -116,6 +125,7 @@ test('adventure semantic controls and known-target consent preserve visible disc
   const status = region.getByRole('status');
   await expect(status).toBeAttached({ timeout: 10000 });
   const disclosure = await status.innerText();
+  expect(disclosure).toContain(`Army at ${targetTile.x}, ${targetTile.y}`);
   expect(disclosure).toMatch(/Unknown|1–20|Expected contact/i);
   expect(disclosure.toLowerCase()).not.toContain('spearmen');
   await testInfo.attach('known-target-consent.png', {
