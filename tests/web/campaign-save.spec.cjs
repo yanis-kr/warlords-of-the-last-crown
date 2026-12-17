@@ -186,10 +186,10 @@ test.describe('tutorial opening in landscape', () => {
     await waitForGame(page);
     const frame = page.locator('iframe[title=Game]');
     await expect.poll(() => frame.boundingBox()).toMatchObject({ x: 47, y: 4, width: 761, height: 365 });
-    // Wait for rendered canvas pixels, not a canvas element that exists before
-    // Godot draws its first frame or a button position from the old menu.
-    await expect.poll(() => screenText(page, { x: 47, y: 4, width: 761, height: 365 }))
-      .toBeGreaterThan(600);
+    // The launcher canvas appears before Godot has left its engine splash.
+    // This semantic region is emitted by the game scene after it initializes.
+    await expect(page.frameLocator('iframe[title=Game]').locator('#wotlc-visible-controls'))
+      .toBeAttached({ timeout: 45000 });
     const screenshot = testInfo.outputPath('landscape-safe-area-render.png');
     await page.screenshot({ path: screenshot });
     await testInfo.attach('landscape-safe-area-render', { path: screenshot, contentType: 'image/png' });
