@@ -83,16 +83,19 @@ test('adventure semantic controls and known-target consent preserve visible disc
   const canvasBox = await canvas.boundingBox();
   expect(canvasBox).toBeTruthy();
   await activateByKeyboard(settlement);
-  await expect(settlement).toHaveAttribute('aria-current', 'location');
   await expect(region.getByRole('button', { name: 'Move North', exact: true })).toHaveCount(0);
+  await expect(settlement).toHaveCount(0);
   const managementShot = await canvas.screenshot({ scale: 'css' });
   await testInfo.attach('settlement-management.png', { body: managementShot, contentType: 'image/png' });
 
-  // The map controls leave the accessibility region while settlement management is open.
-  // Close it through the visible canvas control, then verify focus restoration.
-  await page.mouse.click(canvasBox.x + 740, canvasBox.y + 345);
+  // The map controls leave the semantic region while settlement management is open.
+  // Return through the visible Show on Map action, then verify focus restoration.
+  const showOnMap = region.getByRole('button', { name: 'Show on Map', exact: true });
+  await expect(showOnMap).toBeAttached();
+  await activateByKeyboard(showOnMap);
   await expect(region.getByRole('button', { name: 'Move North', exact: true })).toHaveCount(1);
-  await expect(settlement).toHaveAttribute('aria-current', 'location');
+  const restoredSettlement = region.getByRole('button', { name: settlementName, exact: true });
+  await expect(restoredSettlement).toHaveAttribute('aria-current', 'location');
   const mapAfterReturn = await canvas.screenshot({ scale: 'css' });
   expect(await changedPixels(page, managementShot, mapAfterReturn)).toBeGreaterThan(100);
 
@@ -100,7 +103,7 @@ test('adventure semantic controls and known-target consent preserve visible disc
   await expect(restoredHero).toHaveCount(1);
   await activateByKeyboard(restoredHero);
   await expect(restoredHero).toHaveAttribute('aria-pressed', 'true');
-  await expect(settlement).not.toHaveAttribute('aria-current', 'location');
+  await expect(restoredSettlement).not.toHaveAttribute('aria-current', 'location');
 
   // Canvas map tiles remain visual controls; tap the fixture's known target at
   // its measured center, then assert the accessible confirmation uses only the
