@@ -3241,11 +3241,16 @@ func _sync_web_semantics() -> void:
             next_hero_button, next_city_button, queue_done_button, queue_wait_button,
             troop_strip_details, troop_strip_artifacts, attack_confirmation.confirm_button,
             attack_confirmation.cancel_button, neutral_confirmation.confirm_button,
-            neutral_confirmation.cancel_button, neutral_confirmation.attack_button]:
+            neutral_confirmation.cancel_button, neutral_confirmation.attack_button,
+            battle_report.done]:
         if control != null and control.is_visible_in_tree():
             semantic_controls.append(control)
-            entries.append({"name": control.text, "label": control.text,
-                "disabled": control.disabled, "pressed_state": false, "selected": control.button_pressed})
+            var entry := {"name": control.text, "label": control.text,
+                "disabled": control.disabled, "pressed_state": false, "selected": control.button_pressed}
+            var action_id := _semantic_action_id(control)
+            if not action_id.is_empty():
+                entry.action_id = action_id
+            entries.append(entry)
     for panel: Control in [troop_panel, kingdom_overview, artifact_panel, tavern_panel]:
         if not panel.is_visible_in_tree():
             continue
@@ -3266,8 +3271,13 @@ func _sync_web_semantics() -> void:
     elif neutral_confirmation.is_visible_in_tree():
         route_status = neutral_confirmation.heading.text + " " + neutral_confirmation.details.text
     var payload := JSON.stringify(entries)
-    var script := "(()=>{let r=document.getElementById('wotlc-visible-controls');if(!r){r=document.createElement('div');r.id='wotlc-visible-controls';r.setAttribute('role','region');r.setAttribute('aria-label','Adventure map');r.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%%);white-space:nowrap';document.body.appendChild(r)};r.replaceChildren();JSON.parse(%s).forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label;b.setAttribute('aria-label',x.name);b.disabled=x.disabled;if(x.pressed_state)b.setAttribute('aria-pressed',String(x.selected));if(x.current)b.setAttribute('aria-current','location');b.addEventListener('focus',()=>window.wotlcFocusVisibleControl(i));b.addEventListener('click',()=>window.wotlcActivateVisibleControl(i));r.appendChild(b)});if(%s){const s=document.createElement('div');s.setAttribute('role','status');s.setAttribute('aria-live','polite');s.textContent=%s;r.appendChild(s)}})()" % [JSON.stringify(payload), JSON.stringify(not route_status.is_empty()), JSON.stringify(route_status)]
+    var script := "(()=>{let r=document.getElementById('wotlc-visible-controls');if(!r){r=document.createElement('div');r.id='wotlc-visible-controls';r.setAttribute('role','region');r.setAttribute('aria-label','Adventure map');r.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%%);white-space:nowrap';document.body.appendChild(r)};r.replaceChildren();JSON.parse(%s).forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label;b.setAttribute('aria-label',x.name);if(x.action_id)b.setAttribute('data-game-action',x.action_id);b.disabled=x.disabled;if(x.pressed_state)b.setAttribute('aria-pressed',String(x.selected));if(x.current)b.setAttribute('aria-current','location');b.addEventListener('focus',()=>window.wotlcFocusVisibleControl(i));b.addEventListener('click',()=>window.wotlcActivateVisibleControl(i));r.appendChild(b)});if(%s){const s=document.createElement('div');s.setAttribute('role','status');s.setAttribute('aria-live','polite');s.textContent=%s;r.appendChild(s)}})()" % [JSON.stringify(payload), JSON.stringify(not route_status.is_empty()), JSON.stringify(route_status)]
     JavaScriptBridge.eval(script)
+
+func _semantic_action_id(control: Button) -> String:
+    if control == battle_report.done:
+        return "battle-report-acknowledge"
+    return ""
 
 func _queue_web_semantics_sync(_value: float) -> void:
     _defer_web_semantics_sync()
