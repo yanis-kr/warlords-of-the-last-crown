@@ -6082,6 +6082,11 @@ func _test_adventure_carousel() -> void:
         and game.selected_army(1).tile == settlement_army_tile_before
         and instance.kingdom_overview.visible,
         "one settlement-card tap opens its management without moving the selected army")
+    var selected_settlement_card: Button = instance.carousel_items.find_child(
+        "SettlementCard%d_%d" % [settlement_tile.x, settlement_tile.y], true, false)
+    check(selected_settlement_card.accessibility_name == game.settlement_name(settlement)
+        and selected_settlement_card.get_meta("current_location", false),
+        "the selected settlement card exposes its current-location state")
     instance.free()
     await process_frame
     check(hero_portrait_resource.get_ref() == null and troop_portrait_resource.get_ref() == null,

@@ -1176,6 +1176,7 @@ func _refresh_adventure_carousel() -> void:
                 state.settlement_name(settlement), _open_settlement_from_carousel.bind(tile))
             navigate.tooltip_text = state.settlement_name(settlement)
             navigate.accessibility_name = state.settlement_name(settlement)
+            navigate.set_meta("current_location", inspecting_settlement and map_focus_tile == tile)
             navigate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
             var opportunity: Dictionary = state.actions.city_opportunity_state(state, state.player, settlement)
             var cue_text := ""
@@ -3137,7 +3138,8 @@ func _sync_web_semantics() -> void:
                 "selected": control.button_pressed})
         else:
             entries.append({"name": label, "label": label,
-                "disabled": control.disabled, "pressed_state": false, "selected": false})
+                "disabled": control.disabled, "pressed_state": false, "selected": false,
+                "current": control.get_meta("current_location", false)})
     for control: Button in [follow_button, attack_button, continue_attack_button,
             cancel_attack_order_button, continue_neutral_button, cancel_neutral_button,
             next_hero_button, next_city_button, queue_done_button, queue_wait_button,
@@ -3149,14 +3151,14 @@ func _sync_web_semantics() -> void:
             entries.append({"name": control.text, "label": control.text,
                 "disabled": control.disabled, "pressed_state": false, "selected": control.button_pressed})
     var route_status := ""
-    if follow_button.visible:
+    if follow_button.is_visible_in_tree():
         route_status = move_hint.text
-    if attack_confirmation.visible:
+    if attack_confirmation.is_visible_in_tree():
         route_status = attack_confirmation.title_label.text + " " + attack_confirmation.details.text
-    elif neutral_confirmation.visible:
+    elif neutral_confirmation.is_visible_in_tree():
         route_status = neutral_confirmation.heading.text + " " + neutral_confirmation.details.text
     var payload := JSON.stringify(entries)
-    var script := "(()=>{let r=document.getElementById('wotlc-visible-controls');if(!r){r=document.createElement('div');r.id='wotlc-visible-controls';r.setAttribute('role','region');r.setAttribute('aria-label','Adventure map');r.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';document.body.appendChild(r)};r.replaceChildren();JSON.parse(%s).forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label;b.setAttribute('aria-label',x.name);b.disabled=x.disabled;if(x.pressed_state)b.setAttribute('aria-pressed',String(x.selected));b.addEventListener('focus',()=>window.wotlcFocusVisibleControl(i));b.addEventListener('click',()=>window.wotlcActivateVisibleControl(i));r.appendChild(b)});if(%s){const s=document.createElement('div');s.setAttribute('role','status');s.setAttribute('aria-live','polite');s.textContent=%s;r.appendChild(s)}})()" % [JSON.stringify(payload), JSON.stringify(not route_status.is_empty()), JSON.stringify(route_status)]
+    var script := "(()=>{let r=document.getElementById('wotlc-visible-controls');if(!r){r=document.createElement('div');r.id='wotlc-visible-controls';r.setAttribute('role','region');r.setAttribute('aria-label','Adventure map');r.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';document.body.appendChild(r)};r.replaceChildren();JSON.parse(%s).forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label;b.setAttribute('aria-label',x.name);b.disabled=x.disabled;if(x.pressed_state)b.setAttribute('aria-pressed',String(x.selected));if(x.current)b.setAttribute('aria-current','location');b.addEventListener('focus',()=>window.wotlcFocusVisibleControl(i));b.addEventListener('click',()=>window.wotlcActivateVisibleControl(i));r.appendChild(b)});if(%s){const s=document.createElement('div');s.setAttribute('role','status');s.setAttribute('aria-live','polite');s.textContent=%s;r.appendChild(s)}})()" % [JSON.stringify(payload), JSON.stringify(not route_status.is_empty()), JSON.stringify(route_status)]
     JavaScriptBridge.eval(script)
 
 func _queue_web_semantics_sync(_value: float) -> void:
