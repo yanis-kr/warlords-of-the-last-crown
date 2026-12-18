@@ -16,29 +16,39 @@ var exit_button: Button
 func _init() -> void:
     name = "GuidedTutorialBar"
     add_theme_constant_override("separation", 4)
-    progress_label = _label("GuidedProgress")
-    prompt_label = _label("GuidedPrompt")
-    result_label = _label("GuidedResult")
-    var buttons := HFlowContainer.new()
-    buttons.add_theme_constant_override("separation", 8)
-    add_child(buttons)
+    var row := HBoxContainer.new()
+    row.add_theme_constant_override("separation", 8)
+    add_child(row)
+    var text := VBoxContainer.new()
+    text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    text.add_theme_constant_override("separation", 0)
+    row.add_child(text)
+    progress_label = _label("GuidedProgress", text)
+    progress_label.add_theme_font_size_override("font_size", 13)
+    prompt_label = _label("GuidedPrompt", text)
+    result_label = _label("GuidedResult", text)
+    result_label.add_theme_font_size_override("font_size", 13)
+    var buttons := HBoxContainer.new()
+    buttons.add_theme_constant_override("separation", 6)
+    row.add_child(buttons)
     continue_button = _button(buttons, tr("Continue"), "GuidedContinue", continue_pressed)
-    restart_button = _button(buttons, tr("Restart Lesson"), "GuidedRestart", restart_pressed)
-    exit_button = _button(buttons, tr("Exit Lesson"), "GuidedExit", exit_pressed)
+    restart_button = _button(buttons, tr("Restart"), "GuidedRestart", restart_pressed)
+    exit_button = _button(buttons, tr("Exit"), "GuidedExit", exit_pressed)
 
-func _label(label_name: String) -> Label:
+func _label(label_name: String, parent: Control) -> Label:
     var label := Label.new()
     label.name = label_name
     label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    add_child(label)
+    parent.add_child(label)
     return label
 
 func _button(parent: Control, text: String, button_name: String, target: Signal) -> Button:
     var button := Button.new()
     button.name = button_name
     button.text = text
-    button.custom_minimum_size = Vector2(120, 44)
+    button.custom_minimum_size = Vector2(76, 44)
+    button.tooltip_text = text
     button.pressed.connect(func() -> void: target.emit())
     parent.add_child(button)
     return button

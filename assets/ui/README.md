@@ -8,4 +8,4 @@
 
 ## HUD icon set (#234)
 
-`hud-gold.svg`, `hud-day.svg`, `hud-crown.svg`, `hud-end-turn.svg` and `hud-actions.svg` are original 32 x 32 interface icons hand-authored as SVG paths for #234 by the release agent (Claude, claude-sonnet-5-5) for this repository. They were drawn from basic shapes in the palette of `attack-icon.svg` (dark umber outline, gold and bronze fills); no third-party artwork, tracing, reference images or generation tools were used. They are shown at 20 to 28 px beside the status text, which keeps its text labels for accessibility, and add no input surface. License: same as the repository.
+`hud-gold.svg`, `hud-day.svg` and `hud-crown.svg` are original 32 x 32 status-bar icons hand-authored as SVG paths for #234 by the release agent (Claude, claude-sonnet-5-5) for this repository. They were drawn from basic shapes in the palette of `attack-icon.svg` (dark umber outline, gold and bronze fills); no third-party artwork, tracing, reference images or generation tools were used. They are shown at 20 to 28 px beside the status text, which keeps its text labels for accessibility, and add no input surface. License: same as the repository.

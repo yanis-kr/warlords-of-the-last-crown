@@ -32,8 +32,6 @@ const ATTACK_ICON = preload("res://assets/ui/attack-icon.svg")
 const HUD_GOLD_ICON = preload("res://assets/ui/hud-gold.svg")
 const HUD_DAY_ICON = preload("res://assets/ui/hud-day.svg")
 const HUD_CROWN_ICON = preload("res://assets/ui/hud-crown.svg")
-const HUD_END_TURN_ICON = preload("res://assets/ui/hud-end-turn.svg")
-const HUD_ACTIONS_ICON = preload("res://assets/ui/hud-actions.svg")
 enum Formation { NONE, MERGE, SPLIT }
 const DIRECTIONS := [
     Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1),
@@ -373,14 +371,12 @@ func _ready() -> void:
     actions_button.text = tr("Actions")
     actions_button.custom_minimum_size = Vector2(64, 44)
     actions_button.pressed.connect(_toggle_command_drawer)
-    _add_button_icon(actions_button, HUD_ACTIONS_ICON)
     status_bar.add_child(actions_button)
     end_turn_button = Button.new()
     end_turn_button.name = "EndTurn"
     end_turn_button.text = tr("End Turn")
     end_turn_button.custom_minimum_size = Vector2(86, 44)
     end_turn_button.pressed.connect(_end_turn)
-    _add_button_icon(end_turn_button, HUD_END_TURN_ICON)
     status_bar.add_child(end_turn_button)
     board_and_controls = BoxContainer.new()
     board_and_controls.name = "AdventureMapShell"
@@ -2637,11 +2633,6 @@ func _hud_icon(texture: Texture2D, icon_name: String) -> TextureRect:
     icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
     icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     return icon
-
-func _add_button_icon(button: Button, texture: Texture2D) -> void:
-    button.icon = texture
-    button.expand_icon = true
-    button.add_theme_constant_override("icon_max_width", 22)
 
 func _start_guided_tutorial() -> void:
     _hide_tutorial_panels()
