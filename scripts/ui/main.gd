@@ -1,6 +1,8 @@
 extends Control
 
 const Tutorial = preload("res://scripts/ui/tutorial.gd")
+const GuidedTutorial = preload("res://scripts/core/guided_tutorial.gd")
+const GuidedTutorialBar = preload("res://scripts/ui/guided_tutorial_bar.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
 const ComputerOpponent = preload("res://scripts/core/computer_opponent.gd")
 const Movement = preload("res://scripts/core/movement.gd")
@@ -80,6 +82,9 @@ const VICTORY_PRESENTATION := {
 var state = GameState.new()
 var tutorial: Tutorial
 var tutorial_bar: HBoxContainer
+var guided: GuidedTutorial
+var guided_bar: GuidedTutorialBar
+var guided_completed := ""
 var tutorial_hint: Label
 var game_title: Label
 var game_version: Label
@@ -335,6 +340,12 @@ func _ready() -> void:
     tutorial_options.custom_minimum_size.y = 44
     tutorial_options.pressed.connect(_open_tutorial_options)
     tutorial_bar.add_child(tutorial_options)
+    guided_bar = GuidedTutorialBar.new()
+    guided_bar.hide()
+    guided_bar.continue_pressed.connect(_guided_continue)
+    guided_bar.restart_pressed.connect(_start_guided_tutorial)
+    guided_bar.exit_pressed.connect(_leave_tutorial)
+    layout.add_child(guided_bar)
     status_bar = HFlowContainer.new()
     status_bar.name = "AdventureStatusBar"
     status_bar.add_theme_constant_override("separation", 8)
@@ -2340,9 +2351,11 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
         reward_choices.add_child(navigation)
         var tutorial_button := _add_reward_choice(tr("Start Tutorial"), _start_tutorial, navigation)
         tutorial_button.name = "StartTutorial"
+        var guided_button := _add_reward_choice(tr("Guided Lesson"), _start_guided_tutorial, navigation)
+        guided_button.name = "StartGuidedTutorial"
         var back := _add_reward_choice(tr("Back"), _open_main_menu, navigation)
         back.name = "ReturnToMainMenu"
-        for button: Button in [tutorial_button, back]:
+        for button: Button in [tutorial_button, guided_button, back]:
             button.custom_minimum_size = Vector2(0, PRESENTATION_ACTION_MIN_HEIGHT)
             button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     else:
@@ -2603,6 +2616,56 @@ func _start_tutorial() -> void:
     tutorial_bar.show()
     _close_reward()
 
+func _start_guided_tutorial() -> void:
+    _hide_tutorial_panels()
+    reward_panel.hide()
+    tutorial = null
+    tutorial_bar.hide()
+    guided = GuidedTutorial.new()
+    guided_completed = ""
+    state = guided.game
+    board.state = state
+    _clear_selection()
+    game_title.hide()
+    game_version.hide()
+    guided_bar.show()
+    board_and_controls.show()
+    _close_reward()
+    _guided_present()
+
+func _guided_present() -> void:
+    if guided == null:
+        return
+    var step := guided.current()
+    if step.is_empty():
+        guided_bar.show_finished(guided_completed)
+        board.tutorial_target = TerrainBoard.NO_FOCUS
+    else:
+        guided_bar.show_step(step, guided_completed)
+        board.focus_region(step.camera, true)
+        board.tutorial_target = step.camera
+    _refresh()
+
+func _guided_continue() -> void:
+    if guided == null:
+        return
+    var token := guided.begin()
+    if token.is_empty():
+        return
+    guided_bar.continue_button.disabled = true
+    board.focus_region(token.camera, true)
+    var outcome := guided.execute(token)
+    state = guided.game
+    board.state = state
+    if outcome.is_empty():
+        return
+    if not outcome.ok:
+        guided_bar.show_failure(outcome.expected)
+        _refresh()
+        return
+    guided_completed = token.expected
+    _guided_present()
+
 func _open_tutorial_options() -> void:
     _hide_tutorial_panels()
     _show_reward(tr("Tutorial Options"))
@@ -2627,6 +2690,10 @@ func _hide_tutorial_panels() -> void:
 func _leave_tutorial() -> void:
     _hide_tutorial_panels()
     tutorial = null
+    if guided != null:
+        guided.exit_lesson()
+        guided = null
+    guided_bar.hide()
     tutorial_bar.hide()
     game_title.show()
     game_version.show()
@@ -2641,7 +2708,7 @@ func _refresh_tutorial() -> void:
     if tutorial:
         tutorial_hint.text = tutorial.instruction(self)
         board.tutorial_target = tutorial.target
-    else:
+    elif guided == null:
         board.tutorial_target = TerrainBoard.NO_FOCUS
     board.queue_redraw()
 
@@ -3204,7 +3271,7 @@ func _refresh(hint: String = "") -> void:
     victory_progress_label.text = progress_format % [
         progress.relics, progress.total_relics, progress.rivals,
     ]
-    if state.campaign_outcome != GameState.CampaignOutcome.ONGOING:
+    if state.campaign_outcome != GameState.CampaignOutcome.ONGOING and guided == null:
         _show_finished_campaign.call_deferred()
     movement_label.text = "No field armies"
     if not army.is_empty():

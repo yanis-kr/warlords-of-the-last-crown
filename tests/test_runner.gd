@@ -135,6 +135,7 @@ func _run_tests() -> void:
     _test_terrain_edge_knowledge()
     _test_castle_art_knowledge()
     await _test_tutorial_menu()
+    await _test_guided_tutorial_ui()
     await _test_legend_screen()
     await _test_startup_main_menu()
     await _test_tutorial_forge_scene()
@@ -7016,6 +7017,49 @@ func _test_startup_main_menu() -> void:
     instance.free()
     DirAccess.remove_absolute(path)
     root.size = previous_size
+
+func _test_guided_tutorial_ui() -> void:
+    var instance = _new_main_scene()
+    var path: String = instance.campaign_path
+    root.add_child(instance)
+    await process_frame
+    instance.reward_choices.get_node("OpenNewGame").pressed.emit()
+    var start: Button = instance.reward_choices.find_child("StartGuidedTutorial", true, false)
+    check(start != null, "the campaign chooser offers the Guided Lesson")
+    if start == null:
+        instance.free()
+        DirAccess.remove_absolute(path)
+        return
+    start.pressed.emit()
+    await process_frame
+    var bar = instance.guided_bar
+    var before := FileAccess.get_file_as_bytes(path)
+    check(bar.visible and instance.state.scenario_id == GameState.TUTORIAL and not instance.tutorial_bar.visible
+        and bar.progress_label.text.contains("Step 1 of") and not bar.continue_button.disabled,
+        "the Guided Lesson opens on step 1 in its isolated game with Continue enabled")
+    var total: int = instance.guided.current().total
+    var steps := 0
+    while not instance.guided.current().is_empty() and steps < total + 2:
+        var expected: String = instance.guided.current().expected
+        bar.continue_button.pressed.emit()
+        await process_frame
+        steps += 1
+        if instance.guided.index != steps:
+            check(false, "Continue advances exactly one scripted step (stuck at %s)" % expected)
+            break
+    check(steps == total and instance.guided.finished and bar.continue_button.disabled
+        and bar.progress_label.text == "Lesson complete" and not instance.reward_panel.visible,
+        "Continue replays every lesson step and ends on the completion prompt without a campaign-finished dialog")
+    bar.restart_button.pressed.emit()
+    await process_frame
+    check(instance.guided.index == 0 and bar.progress_label.text.contains("Step 1 of"),
+        "Restart Lesson starts a fresh seeded game")
+    bar.exit_button.pressed.emit()
+    await process_frame
+    check(instance.guided == null and not bar.visible and FileAccess.get_file_as_bytes(path) == before,
+        "Exit Lesson releases the lesson and leaves the campaign save untouched")
+    instance.free()
+    DirAccess.remove_absolute(path)
 
 func _test_tutorial_menu() -> void:
     var instance = _new_main_scene()
