@@ -49,6 +49,12 @@ After `tools/build-web.ps1`, install the browser suite (`npm ci` and `npx playwr
 
 To check an exact deployed Pages build in PowerShell, set `$env:WARLORDS_WEB_URL` to the deployed game root and `$env:WARLORDS_EXPECTED_SHA` to the full expected commit, then run `npm run test:profiles`. The test verifies the manifest before opening the game. Remove those environment variables to return to local-export mode. The smoke currently covers startup and browser layout only; #237 tracks full gameplay and visual-regression coverage.
 
+## Validation tiers
+
+- **Before opening a pull request (local):** `./tools/validate-fast.ps1` builds the web export, generates the save fixtures and runs `npm run test:iphone:fast`. Nothing more is required locally.
+- **Pull requests and pushes (CI):** the `Browser validation (iPhone, WebKit, fast)` job runs the same `@fast` tests with parallel workers, beside `engine-validation`, once `web-export` finishes.
+- **Nightly and manual dispatch (CI):** the full multi-profile regression (desktop Chromium and WebKit, Android, iPad, landscape map profiles).
+
 ## iPhone browser suite
 
 `npm run test:iphone` runs the web specs on emulated iPhone 13 WebKit (landscape for the main specs, portrait for the startup smoke), three tests at a time. `npm run test:iphone:fast` runs only the `@fast` tests. These are browser emulations, not physical device tests.
