@@ -149,6 +149,7 @@ func _run_tests() -> void:
     await _test_responsive_recruitment_layout()
     await _test_recruitment_capacity_warnings()
     await _test_local_settlement_details()
+    await _test_settlement_tavern_notice()
     await _test_settlement_management_engine_scene()
     await _test_construction_scene()
     await _test_kingdom_overview()
@@ -3089,6 +3090,29 @@ func _test_settlement_slot_transfer_scene() -> void:
         "slot transfer preserves engine-apportioned mixed origin counts")
     instance.free()
 
+func _test_settlement_tavern_notice() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game: GameState = instance.state
+    _advance_to_day(game, 2)
+    var city: Dictionary = game.factions[1].capital
+    instance._refresh()
+    instance._open_kingdom()
+    instance.kingdom_overview.open_settlement(game, city.tile)
+    instance.kingdom_overview.action.pressed.emit()
+    var managed = instance.settlement_management
+    await process_frame
+    managed.tabs.current_tab = 3
+    await process_frame
+    check(managed.tavern_view.visible and not managed.tavern_view.recruit_button.disabled,
+        "the settlement Tavern tab offers a hire")
+    managed.tavern_view.recruit_button.pressed.emit()
+    await process_frame
+    check(managed.tavern_view.summary.text.contains("available immediately"),
+        "the settlement Tavern tab keeps the immediate hire notice after its refresh")
+    instance.free()
+
 func _test_settlement_management_engine_scene() -> void:
     var Panel = preload("res://scripts/ui/settlement_management.gd")
     var instance = _new_main_scene()
@@ -5404,7 +5428,8 @@ func _test_construction_scene() -> void:
         and panel.summary.text.contains("+50 gold per day"), "selecting a building card displays its rule-derived effect")
     instance.state.factions[1].gold = 100
     panel._refresh()
-    check(panel.cards["Archery Range"].button.text.contains("Locked")
+    check(panel.cards["Archery Range"].button.text.contains("Unaffordable")
+        and not panel.cards["Archery Range"].button.text.contains("Locked")
         and panel.cards["Archery Range"].button.tooltip_text.contains("Insufficient gold"),
         "unaffordable building cards explain their restriction")
     instance.state.factions[1].gold = 400

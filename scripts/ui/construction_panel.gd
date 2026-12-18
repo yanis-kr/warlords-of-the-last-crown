@@ -162,8 +162,14 @@ func _refresh_cards(selected: String, pending: Dictionary) -> void:
             status = tr("Built")
         elif not pending.is_empty() and pending.get("building", "") == building:
             status = tr("In progress")
-        elif not restriction.is_empty():
+        elif restriction == "Insufficient gold.":
+            status = tr("Unaffordable")
+        elif restriction == "Construction already underway.":
+            status = tr("Queued")
+        elif restriction.begins_with("Requires "):
             status = tr("Locked")
+        elif not restriction.is_empty():
+            status = tr("Unavailable")
         var card: Dictionary = cards[building]
         card.art.show_building(building, capital.civilization)
         var button: Button = card.button
