@@ -63,6 +63,9 @@ func open(records: Array, viewer: int) -> void:
                 details.hide()
                 var toggle := Button.new()
                 toggle.text = "Show battle rounds"
+                # Stable, unique name so assistive focus survives the Show/Hide text change.
+                toggle.accessibility_name = "Battle rounds · Day %d · %d, %d" % [
+                    payload.get("day", 0), payload.get("tile", Vector2i.ZERO).x + 1, payload.get("tile", Vector2i.ZERO).y + 1]
                 toggle.custom_minimum_size.y = 48
                 toggle.pressed.connect(func() -> void:
                     details.visible = not details.visible
@@ -72,6 +75,13 @@ func open(records: Array, viewer: int) -> void:
                 entries.add_child(details)
     show()
     done.grab_focus()
+
+func visible_text() -> String:
+    var lines := PackedStringArray()
+    for child: Node in entries.get_children():
+        if child is Label and child.is_visible_in_tree():
+            lines.append(child.text)
+    return "\n".join(lines)
 
 static func describe(record: Dictionary, viewer: int) -> String:
     var payload: Dictionary = record.get("payload", {})

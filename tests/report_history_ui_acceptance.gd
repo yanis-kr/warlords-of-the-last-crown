@@ -45,4 +45,7 @@ static func run(check: Callable) -> void:
     toggle.pressed.emit()
     check.call(details.visible and details.text.contains("Round 1") and toggle.text == "Hide battle rounds",
         "retained rounds expand without replaying combat")
+    check.call(toggle.accessibility_name == "Battle rounds · Day 2 · 4, 5"
+        and panel.visible_text().contains("Round 1") and panel.visible_text().contains("Day 2"),
+        "round toggle keeps a stable accessible name and report text is exposed")
     panel.free()

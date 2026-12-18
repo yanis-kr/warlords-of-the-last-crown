@@ -3428,6 +3428,8 @@ func _sync_web_semantics() -> void:
         route_status = attack_confirmation.title_label.text + " " + attack_confirmation.details.text
     elif neutral_confirmation.is_visible_in_tree():
         route_status = neutral_confirmation.heading.text + " " + neutral_confirmation.details.text
+    elif report_history.is_visible_in_tree():
+        route_status = report_history.visible_text()
     # Only mirror text actually rendered by the currently open owned settlement
     # presentation. This makes the same values available to assistive technology
     # without exposing hidden game state or a parallel test-only data source.
