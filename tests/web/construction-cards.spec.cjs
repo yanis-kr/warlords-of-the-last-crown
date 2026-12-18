@@ -36,7 +36,12 @@ test('@extended @settlement construction cards expose state and update selection
   // The tab strip is canvas-drawn and not mirrored. Tap once, only after the settlement view has
   // published its mirrored details (proof that it is laid out and accepting input); no retry loop.
   await expect(map.getByRole('region', { name: 'Settlement details' })).toContainText('Garrison');
-  await click(220, 95); // Current settlement Construction tab in landscape.
+  // Godot derives the hovered control from motion events: hover first, let a frame render, then press.
+  await page.mouse.move(box.x + 220, box.y + 95);
+  await page.waitForTimeout(250);
+  await page.mouse.down();
+  await page.waitForTimeout(80);
+  await page.mouse.up(); // Current settlement Construction tab in landscape.
   await expect(map.getByRole('button', { name: 'Barracks · Built', exact: true })).toBeVisible();
   await expect(map.getByRole('button', { name: 'Stables · Locked', exact: true })).toBeVisible();
   const market = map.getByRole('button', { name: 'Market · Available', exact: true });
