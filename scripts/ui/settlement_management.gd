@@ -113,9 +113,11 @@ func _ready() -> void:
     construction_view.get_child(0).custom_minimum_size.x = 0
     construction_view.summary.custom_minimum_size.x = 0
     construction_view.start_button.pressed.connect(_refresh)
+    construction_view.presentation_changed.connect(func() -> void: presentation_changed.emit())
     construction_view.hide()
     tavern_view = TavernPanel.new()
     body.add_child(tavern_view)
+    tavern_view.presentation_changed.connect(func() -> void: presentation_changed.emit())
     tavern_view.done.hide()
     tavern_view.get_child(0).custom_minimum_size.x = 0
     tavern_view.summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

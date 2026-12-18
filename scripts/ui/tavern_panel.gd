@@ -1,6 +1,7 @@
 extends CenterContainer
 
 signal finished
+signal presentation_changed
 
 const Heroes = preload("res://scripts/core/heroes.gd")
 
@@ -10,6 +11,8 @@ var option: OptionButton
 var summary: Label
 var recruit_button: Button
 var done: Button
+var hire_notice := ""
+var notice_key: Array = []
 
 func _ready() -> void:
     var box := VBoxContainer.new()
@@ -18,7 +21,9 @@ func _ready() -> void:
     add_child(box)
     option = OptionButton.new()
     option.custom_minimum_size.y = 44
-    option.item_selected.connect(func(_index: int) -> void: _describe())
+    option.item_selected.connect(func(_index: int) -> void:
+        hire_notice = ""
+        _describe())
     box.add_child(option)
     summary = Label.new()
     box.add_child(summary)
@@ -30,6 +35,9 @@ func _ready() -> void:
 func open(game_state, capital_tile: Vector2i) -> void:
     state = game_state
     tile = capital_tile
+    # A settlement refresh re-opens the panel after a hire; keep that day's notice for the same tile.
+    if notice_key != [capital_tile, state.day, state.player]:
+        hire_notice = ""
     _refresh_candidates()
     show()
 
@@ -56,8 +64,11 @@ func _describe() -> void:
     recruit_button.disabled = option.item_count == 0 or not restriction.is_empty()
     if status.is_empty():
         summary.text = restriction
+        presentation_changed.emit()
         return
     var lines := PackedStringArray(["%d gold to hire" % status.price, "Candidates refresh on Day %d" % status.refresh_day])
+    if not hire_notice.is_empty():
+        lines.append(hire_notice)
     if option.selected >= 0:
         var attributes: Dictionary = Heroes.CLASSES[option.get_selected_metadata()]
         lines.append("%d leadership · %d MP alone · %d scouting" % [
@@ -69,8 +80,14 @@ func _describe() -> void:
     elif not restriction.is_empty():
         lines.append(restriction)
     summary.text = "\n".join(lines)
+    presentation_changed.emit()
 
 func _hire() -> void:
     if option.selected >= 0:
-        state.recruit_hero(state.player, tile, option.get_selected_id())
+        var candidate := option.get_item_text(option.selected)
+        if state.recruit_hero(state.player, tile, option.get_selected_id()):
+            hire_notice = tr("%s joined the visiting army and is available immediately.") % candidate
+            notice_key = [tile, state.day, state.player]
+        else:
+            hire_notice = state.hero_recruitment_restriction(state.player, tile)
     _refresh_candidates()
