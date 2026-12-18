@@ -89,7 +89,8 @@ static func load_playback_preference(path: String) -> int:
     var config := ConfigFile.new()
     if config.load(path) != OK:
         return 1
-    var index: int = int(config.get_value("battle_report", "playback", 1))
+    var saved = config.get_value("battle_report", "playback", 1)
+    var index: int = saved if typeof(saved) == TYPE_INT else 1
     return index if index >= 0 and index <= PLAYBACK_SECONDS.size() else 1
 
 func _choose_speed(index: int) -> void:

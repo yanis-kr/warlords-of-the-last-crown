@@ -88,6 +88,7 @@ var tutorial_bar: HBoxContainer
 var guided: GuidedTutorial
 var guided_bar: GuidedTutorialBar
 var guided_completed := ""
+var pre_lesson_state: GameState
 var tutorial_hint: Label
 var game_title: Label
 var game_version: Label
@@ -346,7 +347,7 @@ func _ready() -> void:
     guided_bar = GuidedTutorialBar.new()
     guided_bar.hide()
     guided_bar.continue_pressed.connect(_guided_continue)
-    guided_bar.restart_pressed.connect(_start_guided_tutorial)
+    guided_bar.restart_pressed.connect(_restart_guided_tutorial)
     guided_bar.exit_pressed.connect(_leave_tutorial)
     layout.add_child(guided_bar)
     status_bar = HFlowContainer.new()
@@ -1124,7 +1125,7 @@ func _sync_command_height() -> void:
     command_scroll.custom_minimum_size.y = 0.0
 
 func _toggle_command_drawer() -> void:
-    if not board_and_controls.visible or handoff.visible:
+    if not board_and_controls.visible or handoff.visible or guided != null:
         return
     command_frame.visible = not command_frame.visible
     if command_frame.visible:
@@ -2133,6 +2134,8 @@ func _build_commit() -> String:
     return "local build"
 
 func _end_turn() -> void:
+    if guided != null:
+        return
     if not board_and_controls.visible or handoff.visible or battle_report.visible or reward_panel.visible or campaign_setup.visible or excavation_panel.visible \
             or artifact_panel.visible or campaign_introduction.visible or legend_panel.visible:
         return
@@ -2302,6 +2305,8 @@ func _resize_main_menu() -> void:
         reward_choices.get_child(0).add_theme_font_size_override("font_size", 24 if portrait else 16)
 
 func _open_campaign_menu(startup := false, feedback := "") -> void:
+    if guided != null:
+        return
     if tutorial:
         _open_tutorial_options()
         return
@@ -2463,7 +2468,7 @@ func _add_save_feedback(message: String) -> void:
     reward_choices.add_child(label)
 
 func _save_campaign(awaiting_handoff: bool, show_feedback: Callable) -> void:
-    if tutorial:
+    if tutorial or guided != null:
         show_feedback.call(tr("Tutorial progress is separate from campaign saves."))
         return
     if saving_campaign:
@@ -2566,7 +2571,7 @@ func _close_battle_report() -> void:
         _open_chest()
 
 func _show_finished_campaign() -> void:
-    if handoff.visible or battle_report.visible or state.campaign_outcome == GameState.CampaignOutcome.ONGOING:
+    if guided != null or handoff.visible or battle_report.visible or state.campaign_outcome == GameState.CampaignOutcome.ONGOING:
         return
     var ending: Dictionary = VICTORY_PRESENTATION[state.campaign_outcome]
     _show_reward(tr(ending.heading))
@@ -2639,6 +2644,8 @@ func _start_guided_tutorial() -> void:
     reward_panel.hide()
     tutorial = null
     tutorial_bar.hide()
+    if guided == null:
+        pre_lesson_state = state
     guided = GuidedTutorial.new()
     guided_completed = ""
     state = guided.game
@@ -2649,6 +2656,17 @@ func _start_guided_tutorial() -> void:
     guided_bar.show()
     board_and_controls.show()
     _close_reward()
+    _guided_present()
+
+## Restart follows the engine contract: new seeded game, pending tokens invalidated.
+func _restart_guided_tutorial() -> void:
+    if guided == null:
+        return
+    guided.restart()
+    guided_completed = ""
+    state = guided.game
+    board.state = state
+    _clear_selection()
     _guided_present()
 
 func _guided_present() -> void:
@@ -2676,12 +2694,15 @@ func _guided_continue() -> void:
     state = guided.game
     board.state = state
     if outcome.is_empty():
+        guided_bar.continue_button.disabled = false
         return
     if not outcome.ok:
         guided_bar.show_failure(outcome.expected)
         _refresh()
         return
     guided_completed = token.expected
+    if state.campaign_outcome != GameState.CampaignOutcome.ONGOING:
+        guided_completed += " · " + tr("Victory achieved")
     _guided_present()
 
 func _open_tutorial_options() -> void:
@@ -2715,7 +2736,8 @@ func _leave_tutorial() -> void:
     tutorial_bar.hide()
     game_title.show()
     game_version.show()
-    state = GameState.new(first_player_option.get_selected_id())
+    state = pre_lesson_state if pre_lesson_state != null else GameState.new(first_player_option.get_selected_id())
+    pre_lesson_state = null
     board.state = state
     board.focus_region(TerrainBoard.NO_FOCUS, true)
     _clear_selection()
@@ -2758,7 +2780,7 @@ func _reset(next_scenario := "") -> void:
     _refresh()
 
 func _on_tile_pressed(tile: Vector2i) -> void:
-    if handoff.visible:
+    if handoff.visible or guided != null:
         return
     if formation != Formation.NONE:
         _finish_formation(tile)
@@ -3281,7 +3303,7 @@ func _refresh(hint: String = "") -> void:
     var army: Dictionary = state.selected_army(state.player)
     player_label.text = "Player %d · %s" % [state.player, state.faction_label(state.player)]
     day_label.text = "Day %d" % state.day
-    gold_label.visible = not tutorial
+    gold_label.visible = not tutorial and guided == null
     gold_label.text = tr("%d gold") % faction.gold
     _sync_adventure_status()
     var progress: Dictionary = state.victory_progress(state.player)
@@ -3289,7 +3311,7 @@ func _refresh(hint: String = "") -> void:
     victory_progress_label.text = progress_format % [
         progress.relics, progress.total_relics, progress.rivals,
     ]
-    if state.campaign_outcome != GameState.CampaignOutcome.ONGOING and guided == null:
+    if state.campaign_outcome != GameState.CampaignOutcome.ONGOING:
         _show_finished_campaign.call_deferred()
     movement_label.text = "No field armies"
     if not army.is_empty():
@@ -3331,7 +3353,7 @@ func _refresh(hint: String = "") -> void:
     chest_button.visible = formation == Formation.NONE and not state.chest_rewards(state.player).is_empty()
     formation_cancel.visible = formation != Formation.NONE
     first_player_option.visible = not tutorial and not board.selected and state.factions.size() <= 2
-    campaign_button.visible = not tutorial and not board.selected
+    campaign_button.visible = not tutorial and guided == null and not board.selected
     troop_button.visible = not army.is_empty() or _inspected_friendly_settlement()
     kingdom_button.visible = true
     queue_navigation.visible = not tutorial

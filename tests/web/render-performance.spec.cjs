@@ -11,7 +11,7 @@ test('@extended @performance illustrated menu renders continuously and fits the 
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   if (process.env.WARLORDS_WEB_URL) {
-    const manifest = await request.get(new URL('version.json', process.env.WARLORDS_WEB_URL).href, { headers: { 'Cache-Control': 'no-cache' } });
+    const manifest = await request.get(new URL('version.json', process.env.WARLORDS_WEB_URL.endsWith('/') ? process.env.WARLORDS_WEB_URL : `${process.env.WARLORDS_WEB_URL}/`).href, { headers: { 'Cache-Control': 'no-cache' } });
     expect((await manifest.json()).commit).toBe(process.env.WARLORDS_EXPECTED_SHA);
   } else {
     await request.get('/deploy');

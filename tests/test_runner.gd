@@ -7038,6 +7038,15 @@ func _test_guided_tutorial_ui() -> void:
     check(bar.visible and instance.state.scenario_id == GameState.TUTORIAL and not instance.tutorial_bar.visible
         and bar.progress_label.text.contains("Step 1 of") and not bar.continue_button.disabled,
         "the Guided Lesson opens on step 1 in its isolated game with Continue enabled")
+    var lesson_state: Dictionary = instance.state.snapshot()
+    instance.campaign_button.pressed.emit()
+    instance._on_tile_pressed(GameState.TutorialScenario.CAPITAL)
+    instance._end_turn()
+    instance._save_campaign(false, func(_message: String) -> void: pass)
+    await process_frame
+    check(not instance.campaign_button.visible and not instance.reward_panel.visible
+        and instance.state.snapshot() == lesson_state and FileAccess.get_file_as_bytes(path) == before,
+        "the Guided Lesson blocks the Campaign menu, Save, End Turn and board commands")
     var total: int = instance.guided.current().total
     var steps := 0
     while not instance.guided.current().is_empty() and steps < total + 2:
