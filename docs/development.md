@@ -10,7 +10,7 @@ Start from the [shared ownership rules](../AGENTS.md#shared-issue-ownership). On
 
 | Label | Meaning |
 | --- | --- |
-| `agent:1`, `agent:2` | The owning agent. Keep the label on completed issues for history. |
+| `agent:3` | The owning agent (Claude, sole active agent for now). `agent:1` and `agent:2` are inactive. Keep the label on completed issues for history. |
 | `agent-ready` | The issue is unowned and ready to claim. |
 | `in-progress` | The owner is implementing or validating the issue. |
 | `needs-review` | A PR or other evidence is ready for review. The label alone does not require human approval. |
