@@ -10,7 +10,7 @@ Install Godot 4.7.2 Standard and matching export templates, Git, and VS Code wit
 
 ```powershell
 ./tools/run.ps1
-./tools/test.ps1
+./tools/validate-fast.ps1
 ./tools/build-web.ps1
 ```
 

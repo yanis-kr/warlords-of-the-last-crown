@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./helpers/test.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const { playerStatus, seedAndResumeRouteConsent } = require('./helpers/campaign-fixture.cjs');

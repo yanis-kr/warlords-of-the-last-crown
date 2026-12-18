@@ -118,7 +118,7 @@ test('@fast @startup @mobile starts an exact build without browser errors or lay
     const activate = async (x, y) => testInfo.project.use.hasTouch
       ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
     await activate(width / 2, height * (height > width ? 0.61 : 0.68));
-    await expect.poll(async () => changedPixels(page, menu, await asData()), { timeout: 15000 }).toBeGreaterThan(1500);
+    await expect.poll(async () => changedPixels(page, menu, await asData()), { timeout: 40000 }).toBeGreaterThan(1500);
     const legend = await asData();
     const outline = await backOutline(page, legend);
     expect(outline).not.toBeNull();
@@ -127,8 +127,8 @@ test('@fast @startup @mobile starts an exact build without browser errors or lay
     await page.screenshot({ path: legendPath, fullPage: true });
     await testInfo.attach('legend', { path: legendPath, contentType: 'image/png' });
     await activate(width / 2, (outline.top + outline.bottom) / 2);
-    await expect.poll(async () => changedPixels(page, legend, await asData()), { timeout: 15000 }).toBeGreaterThan(1500);
-    await expect.poll(async () => changedPixels(page, menu, await asData()), { timeout: 15000 }).toBeLessThan(500);
+    await expect.poll(async () => changedPixels(page, legend, await asData()), { timeout: 40000 }).toBeGreaterThan(1500);
+    await expect.poll(async () => changedPixels(page, menu, await asData()), { timeout: 40000 }).toBeLessThan(500);
     expect(errors).toEqual([]);
     expect(failures).toEqual([]);
   } finally {
@@ -197,7 +197,7 @@ test('@fast @mobile Legend respects simulated phone safe insets', async ({ page,
   const menu = await asData();
   await page.touchscreen.tap(rect.x + rect.width / 2,
     rect.y + rect.height * (rect.height > rect.width ? 0.61 : 0.68));
-  await expect.poll(async () => changedPixels(page, menu, await asData()), { timeout: 15000 }).toBeGreaterThan(1500);
+  await expect.poll(async () => changedPixels(page, menu, await asData()), { timeout: 40000 }).toBeGreaterThan(1500);
   const legend = await asData();
   const outline = await backOutline(page, legend);
   expect(outline).not.toBeNull();
@@ -206,7 +206,7 @@ test('@fast @mobile Legend respects simulated phone safe insets', async ({ page,
   await page.screenshot({ path: screenshot });
   await testInfo.attach('legend-safe-insets', { path: screenshot, contentType: 'image/png' });
   await page.touchscreen.tap(rect.x + rect.width / 2, rect.y + (outline.top + outline.bottom) / 2);
-  await expect.poll(async () => changedPixels(page, menu, await asData()), { timeout: 15000 }).toBeLessThan(500);
+  await expect.poll(async () => changedPixels(page, menu, await asData()), { timeout: 40000 }).toBeLessThan(500);
   expect(errors).toEqual([]);
   expect(failures).toEqual([]);
   } finally {

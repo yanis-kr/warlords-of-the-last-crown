@@ -201,9 +201,47 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  browser-tests:
+  iphone-smoke:
     needs: [changes, web-export]
     if: needs.changes.outputs.tier != 'docs'
+    # Runs beside engine-validation as soon as the web export is ready; this is the browser gate for pull requests and pushes.
+    name: Browser validation (iPhone, WebKit, fast)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-webkit-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+      - name: Install headless WebKit and operating system dependencies
+        run: npx playwright install --with-deps webkit
+      - uses: actions/download-artifact@v4
+        with:
+          name: validated-web-build
+          path: build
+      - name: Verify artifact belongs to this commit
+        run: test "$(cat build/build_commit.txt)" = "$(git rev-parse HEAD)"
+      - name: Run iPhone fast acceptance (emulated, headless, parallel workers)
+        run: npm run test:iphone:fast
+      - name: Upload browser diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-evidence-iphone-fast
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 14
+
+  browser-tests:
+    needs: [changes, web-export]
+    # Full multi-profile regression runs nightly and on manual dispatch only; pull requests and pushes use iphone-smoke.
+    if: needs.changes.outputs.tier != 'docs' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -283,7 +321,7 @@ jobs:
 
   validate:
     if: always()
-    needs: [changes, engine-validation, web-export, browser-tests]
+    needs: [changes, engine-validation, web-export, iphone-smoke, browser-tests]
     runs-on: ubuntu-24.04
     steps:
       - name: Enforce the aggregate validation gate
@@ -292,19 +330,23 @@ jobs:
           TIER: ${{ needs.changes.outputs.tier }}
           ENGINE_RESULT: ${{ needs.engine-validation.result }}
           EXPORT_RESULT: ${{ needs.web-export.result }}
+          IPHONE_RESULT: ${{ needs.iphone-smoke.result }}
           BROWSER_RESULT: ${{ needs.browser-tests.result }}
+          EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
           test "$CHANGES_RESULT" = success
           case "$TIER" in
-            docs) test "$ENGINE_RESULT" = skipped; test "$EXPORT_RESULT" = skipped; test "$BROWSER_RESULT" = skipped ;;
-            fast|extended|full) test "$ENGINE_RESULT" = success; test "$EXPORT_RESULT" = success; test "$BROWSER_RESULT" = success ;;
+            docs) test "$ENGINE_RESULT" = skipped; test "$EXPORT_RESULT" = skipped; test "$IPHONE_RESULT" = skipped; test "$BROWSER_RESULT" = skipped ;;
+            fast|extended|full)
+              test "$ENGINE_RESULT" = success; test "$EXPORT_RESULT" = success; test "$IPHONE_RESULT" = success
+              if [[ "$EVENT" == "schedule" || "$EVENT" == "workflow_dispatch" ]]; then test "$BROWSER_RESULT" = success; else test "$BROWSER_RESULT" = skipped; fi ;;
             *) echo "Unknown or missing validation tier: $TIER" >&2; exit 1 ;;
           esac
 
   nightly-regression:
     if: always() && github.event_name == 'schedule' && needs.validate.result != 'success'
-    needs: [changes, engine-validation, web-export, browser-tests, validate]
+    needs: [changes, engine-validation, web-export, iphone-smoke, browser-tests, validate]
     runs-on: ubuntu-24.04
     permissions:
       contents: read

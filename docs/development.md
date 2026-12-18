@@ -48,3 +48,31 @@ Post-merge dependency reevaluation automation is tracked in #239; until it is im
 After `tools/build-web.ps1`, install the browser suite (`npm ci` and `npx playwright install chromium webkit`) and run `npm run test:profiles`. The existing suite separately covers local legacy-worker migration. The profile smoke uses phone-sized WebKit in portrait and landscape, iPad-sized WebKit, Android Chromium and desktop Chromium; it captures screenshots and browser errors under `test-results`. These are browser emulations, not physical device tests.
 
 To check an exact deployed Pages build in PowerShell, set `$env:WARLORDS_WEB_URL` to the deployed game root and `$env:WARLORDS_EXPECTED_SHA` to the full expected commit, then run `npm run test:profiles`. The test verifies the manifest before opening the game. Remove those environment variables to return to local-export mode. The smoke currently covers startup and browser layout only; #237 tracks full gameplay and visual-regression coverage.
+
+## Validation tiers
+
+- **Before opening a pull request (local):** `./tools/validate-fast.ps1` builds the web export, generates the save fixtures and runs `npm run test:iphone:fast`. Nothing more is required locally.
+- **Pull requests and pushes (CI):** the `Browser validation (iPhone, WebKit, fast)` job runs the same `@fast` tests with parallel workers, beside `engine-validation`, once `web-export` finishes.
+- **Nightly and manual dispatch (CI):** the full multi-profile regression (desktop Chromium and WebKit, Android, iPad, landscape map profiles).
+
+Accepted trade-off: there are no real users and the design is expected to change often, so a merge to main deploys after engine validation and the iPhone `@fast` tests only. The fast set does not cover map pan, zoom or pinch gestures (those tests run only on Chromium), and the nightly run can find a regression up to a day after it ships. The policy is to fix forward. Run the full suites with `npm run test:iphone` or a manual dispatch when you want more confidence. Add tests back as the design settles.
+
+## iPhone browser suite
+
+`npm run test:iphone` runs the web specs on emulated iPhone 13 WebKit (landscape for the main specs, portrait for the startup smoke), three tests at a time. `npm run test:iphone:fast` runs only the `@fast` tests. These are browser emulations, not physical device tests.
+
+Before running either command:
+
+1. Build the web export with `./tools/build-web.ps1`.
+2. Generate the save fixtures into `build/test-fixtures` with the commands in `.github/workflows/ci.yml` (`generate_browser_*_save.gd`, run through `tools/run-godot-checked.cjs`). Tests that need a fixture fail with a message naming the missing file.
+3. Install browsers once with `npx playwright install`.
+
+Measured on an 8-core Windows laptop: the full iPhone suite takes about 7 minutes (24 passed, 3 skipped); the `@fast` subset about 1.6 minutes (8 passed, 1 skipped). The earlier desktop Chromium plus desktop WebKit run took about 13 minutes. Set `PW_WORKERS` to change the number of parallel workers; four caused load-related timeouts.
+
+Specs import `test` and `expect` from `tests/web/helpers/test.cjs`. On mobile profiles it maps `page.mouse.click` to a touch tap and `page.mouse.wheel`, which mobile WebKit lacks, to a wheel event dispatched on the game canvas. Desktop profiles are unchanged. Three cases are skipped on WebKit because they need Chromium touch emulation: map pan and zoom, two-finger pinch, and the paired hidden-force comparison.
+
+The `iphone-upgrade` project runs last on its own because those specs switch global state on the local test server.
+
+### Where the time goes
+
+Each test boots the Web export (about 38 MB of WebAssembly), which takes roughly 7 to 17 seconds and more under parallel load. Serving the build with cache headers did not change this in a quick measurement, so the cost is engine start-up, not transfer. The largest remaining saving would be reusing one booted page for several tests, which needs a game-side hook to load a save without a page reload. That is not implemented.
