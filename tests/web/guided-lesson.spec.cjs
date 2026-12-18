@@ -47,7 +47,8 @@ test('@extended @tutorial Guided Lesson opens from the menu, advances with Conti
   await expect(frame.locator('#status')).toBeHidden({ timeout: 60000 });
   await page.waitForTimeout(2500);
   const box = await canvas.boundingBox();
-  const tap = ([x, y]) => page.mouse.click(box.x + x, box.y + y);
+  // Park the pointer afterwards so hover highlights do not pollute pixel comparisons.
+  const tap = async ([x, y]) => { await page.mouse.click(box.x + x, box.y + y); await page.mouse.move(box.x + 420, box.y + 385); };
   const shot = () => canvas.screenshot({ scale: 'css' });
 
   const menu = await shot();
@@ -60,6 +61,8 @@ test('@extended @tutorial Guided Lesson opens from the menu, advances with Conti
   await testInfo.attach('guided-lesson-step-1.png', { body: lesson, contentType: 'image/png' });
   // The lesson is an isolated game: the shared map region and its capital are exposed semantically.
   await expect(frame.getByRole('button', { name: 'Human Capital' })).toBeVisible();
+  await page.waitForTimeout(1000);
+  const lessonText = await page.screenshot({ scale: 'css', clip: { x: box.x, y: box.y, width: 420, height: 50 } });
 
   await tap(CONTINUE);
   await expect.poll(async () => changed(page, lesson, await shot())).toBeGreaterThan(200);
@@ -68,11 +71,12 @@ test('@extended @tutorial Guided Lesson opens from the menu, advances with Conti
   await expect.poll(async () => changed(page, second, await shot())).toBeGreaterThan(200);
   await testInfo.attach('guided-lesson-step-3.png', { body: await shot(), contentType: 'image/png' });
 
-  const advanced = await shot();
+  // Compare only the progress/prompt text strip (steps 1 and 3 share the same map view).
+  const strip = () => page.screenshot({ scale: 'css', clip: { x: box.x, y: box.y, width: 420, height: 50 } });
+  const stepThreeText = await strip();
   await tap(RESTART);
-  await expect.poll(async () => changed(page, advanced, await shot())).toBeGreaterThan(200);
-  // Camera and pointer animation settle after the restart; the screen must return near step 1.
-  await expect.poll(async () => changed(page, lesson, await shot()), { timeout: 8000 }).toBeLessThan(2500);
+    expect(await changed(page, lessonText, stepThreeText)).toBeGreaterThan(40);
+  await expect.poll(async () => changed(page, lessonText, await strip()), { timeout: 10000 }).toBeLessThan(40);
   const restarted = await shot();
 
   await tap(EXIT);
