@@ -774,6 +774,7 @@ func _ready() -> void:
     settlement_management.size_flags_vertical = Control.SIZE_EXPAND_FILL
     settlement_management.finished.connect(_close_settlement_management)
     settlement_management.presentation_changed.connect(_defer_web_semantics_sync)
+    settlement_management.opportunities_changed.connect(_refresh_adventure_carousel)
     settlement_management.visibility_changed.connect(_sync_settlement_chrome)
     layout.add_child(settlement_management)
     settlement_management.hide()

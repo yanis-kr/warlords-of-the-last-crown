@@ -3070,9 +3070,41 @@ func _test_settlement_management_engine_scene() -> void:
     instance.kingdom_overview.open_settlement(game, city.tile)
     instance.kingdom_overview.action.pressed.emit()
     var managed = instance.settlement_management
+    await process_frame
+    await process_frame
     check(managed.visible and managed.gate == city.tile
         and not instance.game_title.visible and not instance.game_version.visible,
         "Kingdom action opens full-screen management for the selected settlement")
+    check(managed.roster_carousel.get_parent() == managed.body
+        and managed.roster_carousel.get_global_rect().end.y <= managed.summary.get_global_rect().position.y,
+        "settlement carousel is laid out above the summary without overlap")
+    city["turn_updates"] = {"restocked": PackedStringArray(["spearmen"])}
+    var annex: Dictionary = game.factions[2].capital
+    annex.owner = 1
+    var annex_before: Dictionary = game.actions.city_opportunity_state(game, 1, annex)
+    managed._refresh()
+    var initial_opportunities: Dictionary = game.actions.city_opportunity_state(game, 1, city)
+    var day_before_dismissal: int = game.day
+    check(not initial_opportunities.get("actionable", []).is_empty()
+        and managed.dismiss_opportunities.visible and not managed.dismiss_opportunities.disabled
+        and managed.opportunity_details.text.contains("Restocked"),
+        "selected settlement exposes actionable categories and advisory turn updates")
+    managed.dismiss_opportunities.pressed.emit()
+    var dismissed_opportunities: Dictionary = game.actions.city_opportunity_state(game, 1, city)
+    var refreshed_city_card: Label = instance.carousel_items.find_child(
+        "SettlementOpportunity%d_%d" % [city.tile.x, city.tile.y], true, false)
+    check(game.day == day_before_dismissal and dismissed_opportunities.actionable.is_empty()
+        and managed.gate == city.tile and managed.opportunity_details.text.contains("Restocked")
+        and managed.dismiss_opportunities.disabled and refreshed_city_card != null and refreshed_city_card.text == "i"
+        and game.actions.city_opportunity_state(game, 1, annex) == annex_before,
+        "dismissing selected-city actions advances no turn, preserves advice, and refreshes its carousel cue")
+    var away_from_city := game.move_direction(1, Vector2i.RIGHT)
+    var returned_to_city := game.move_direction(1, Vector2i.LEFT)
+    managed._refresh()
+    var reappeared_opportunities: Dictionary = game.actions.city_opportunity_state(game, 1, city)
+    check(away_from_city and returned_to_city and game.day == day_before_dismissal
+        and reappeared_opportunities.actionable.any(func(key: String) -> bool: return key.begins_with("visitor:")),
+        "a new visitor generation reopens only current selected-city actions without advancing the turn")
     managed.tabs.current_tab = 1
     var embedded_recruitment = managed.recruitment_view
     check(embedded_recruitment.box.visible and managed.recruitment_actions.visible,
@@ -3110,8 +3142,6 @@ func _test_settlement_management_engine_scene() -> void:
     check(not panel.confirm.disabled and army.troops.spearmen == before_army
         and city.garrison.spearmen == before_city,
         "settlement transfer preview does not mutate visitor or garrison")
-    var annex: Dictionary = game.factions[2].capital
-    annex.owner = 1
     panel._navigate(1)
     panel.discard_dialog.canceled.emit()
     check(panel.gate == city.tile and not panel.confirm.disabled,
@@ -3155,6 +3185,29 @@ func _test_settlement_management_engine_scene() -> void:
         and panel.summary.text.contains("no longer available"),
         "ownership change hides former recruitment details")
     instance.free()
+    var restock_scene = _new_main_scene()
+    _mount_campaign_fixture(restock_scene)
+    await process_frame
+    var restock_game: GameState = restock_scene.state
+    var restock_city: Dictionary = restock_game.factions[1].capital
+    restock_game.factions[1].gold = 10000
+    restock_city.production.spearmen.reserve = 1
+    restock_city.production.spearmen.days_remaining = 1
+    restock_scene._show_settlement_management(restock_city.tile, false)
+    var restock_panel = restock_scene.settlement_management
+    restock_panel.dismiss_opportunities.pressed.emit()
+    restock_game.day = 2
+    restock_game._process_settlement_turns([restock_city])
+    restock_panel._refresh()
+    var restock_card: Label = restock_scene.carousel_items.find_child(
+        "SettlementOpportunity%d_%d" % [restock_city.tile.x, restock_city.tile.y], true, false)
+    check(restock_game.actions.city_opportunities(restock_game, 1, restock_city).has("garrison:spearmen")
+        and restock_panel.opportunity_details.text.contains("Garrison recruitment")
+        and restock_panel.opportunity_details.text.contains("Restocked")
+        and not restock_panel.dismiss_opportunities.disabled
+        and restock_card != null and restock_card.text.begins_with("●"),
+        "production restock reopens recruitment in settlement details and carousel")
+    restock_scene.free()
     var responsive = Panel.new()
     root.add_child(responsive)
     responsive.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
