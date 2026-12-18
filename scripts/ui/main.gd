@@ -18,6 +18,7 @@ const NeutralOfferConfirmation = preload("res://scripts/ui/neutral_offer_confirm
 const RecruitmentPanel = preload("res://scripts/ui/recruitment_panel.gd")
 const ConstructionPanel = preload("res://scripts/ui/construction_panel.gd")
 const KingdomOverview = preload("res://scripts/ui/kingdom_overview.gd")
+const ReportHistory = preload("res://scripts/ui/report_history.gd")
 const SettlementManagement = preload("res://scripts/ui/settlement_management.gd")
 const TavernPanel = preload("res://scripts/ui/tavern_panel.gd")
 const ArtifactPanel = preload("res://scripts/ui/artifact_panel.gd")
@@ -191,6 +192,8 @@ var construction_panel: ConstructionPanel
 var tavern_panel: TavernPanel
 var artifact_panel: ArtifactPanel
 var kingdom_overview: KingdomOverview
+var report_history: ReportHistory
+var report_history_button: Button
 var settlement_management: SettlementManagement
 var kingdom_button: Button
 var queue_navigation: HBoxContainer
@@ -645,6 +648,12 @@ func _ready() -> void:
     kingdom_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     kingdom_button.pressed.connect(_open_kingdom)
     administration.add_child(kingdom_button)
+    report_history_button = Button.new()
+    report_history_button.name = "MessageHistory"
+    report_history_button.text = "Messages"
+    report_history_button.custom_minimum_size.y = 44
+    report_history_button.pressed.connect(_open_report_history)
+    box.add_child(report_history_button)
     queue_navigation = HBoxContainer.new()
     box.add_child(queue_navigation)
     next_hero_button = Button.new()
@@ -770,6 +779,10 @@ func _ready() -> void:
     kingdom_overview.presentation_changed.connect(_defer_web_semantics_sync)
     layout.add_child(kingdom_overview)
     kingdom_overview.hide()
+    report_history = ReportHistory.new()
+    report_history.finished.connect(_close_report_history)
+    report_history.presentation_changed.connect(_defer_web_semantics_sync)
+    layout.add_child(report_history)
     settlement_management = SettlementManagement.new()
     settlement_management.size_flags_vertical = Control.SIZE_EXPAND_FILL
     settlement_management.finished.connect(_close_settlement_management)
@@ -802,7 +815,7 @@ func _ready() -> void:
     command_frame.hide()
     _resize_board()
     for panel: Control in [troop_panel, tavern_panel, battle_report, kingdom_overview, settlement_management, reward_panel,
-            artifact_panel, artifact_panel.forge_button]:
+            artifact_panel, artifact_panel.forge_button, report_history]:
         panel.visibility_changed.connect(_refresh_tutorial)
         panel.visibility_changed.connect(_defer_web_semantics_sync)
     attack_confirmation.visibility_changed.connect(_defer_web_semantics_sync)
@@ -1835,6 +1848,18 @@ func _open_kingdom() -> void:
     board_and_controls.hide()
     kingdom_overview.open(state)
 
+func _open_report_history() -> void:
+    if not board_and_controls.visible or handoff.visible:
+        return
+    var records: Array = state.report_history(state.player, handoff.visible)
+    board_and_controls.hide()
+    report_history.open(records, state.player)
+    _sync_web_semantics()
+
+func _close_report_history() -> void:
+    board_and_controls.show()
+    _sync_web_semantics()
+
 func _close_kingdom() -> void:
     kingdom_overview.hide()
     _refresh()
@@ -2183,6 +2208,7 @@ func _run_computer_turn() -> void:
         _show_finished_campaign()
 
 func _show_handoff() -> void:
+    report_history.hide()
     board_and_controls.hide()
     board.focus_region(TerrainBoard.NO_FOCUS, true)
     _clear_selection()
@@ -2593,7 +2619,7 @@ func _choose_tutorial_route(route: String) -> void:
 
 func _hide_tutorial_panels() -> void:
     for panel: Control in [troop_panel, split_panel, battle_report, recruitment_panel, construction_panel,
-            kingdom_overview, tavern_panel, artifact_panel, excavation_panel, handoff, neutral_confirmation]:
+            kingdom_overview, tavern_panel, artifact_panel, excavation_panel, handoff, neutral_confirmation, report_history]:
         panel.hide()
     recruiting_at_neutral = false
     kingdom_detail = false
@@ -3374,7 +3400,7 @@ func _sync_web_semantics() -> void:
             troop_strip_details, troop_strip_artifacts, attack_confirmation.confirm_button,
             attack_confirmation.cancel_button, neutral_confirmation.confirm_button,
             neutral_confirmation.cancel_button, neutral_confirmation.attack_button,
-            battle_report.done]:
+            battle_report.done, report_history_button]:
         if control != null and control.is_visible_in_tree():
             semantic_controls.append(control)
             var entry := {"name": control.text, "label": control.text,
@@ -3383,7 +3409,7 @@ func _sync_web_semantics() -> void:
             if not action_id.is_empty():
                 entry.action_id = action_id
             entries.append(entry)
-    for panel: Control in [troop_panel, kingdom_overview, settlement_management, artifact_panel, tavern_panel]:
+    for panel: Control in [troop_panel, kingdom_overview, settlement_management, artifact_panel, tavern_panel, report_history]:
         if not panel.is_visible_in_tree():
             continue
         for control: Button in panel.find_children("*", "Button", true, false):
@@ -3402,6 +3428,8 @@ func _sync_web_semantics() -> void:
         route_status = attack_confirmation.title_label.text + " " + attack_confirmation.details.text
     elif neutral_confirmation.is_visible_in_tree():
         route_status = neutral_confirmation.heading.text + " " + neutral_confirmation.details.text
+    elif report_history.is_visible_in_tree():
+        route_status = report_history.visible_text()
     # Only mirror text actually rendered by the currently open owned settlement
     # presentation. This makes the same values available to assistive technology
     # without exposing hidden game state or a parallel test-only data source.

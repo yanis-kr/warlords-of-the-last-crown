@@ -41,7 +41,8 @@ func _initialize() -> void:
 		return
 	if not _write_gate_fixtures(output_path.get_base_dir()) or not _write_queue_fixture(output_path.get_base_dir()) \
 			or not _write_carousel_overflow_fixture(output_path.get_base_dir()) \
-			or not _write_settlement_heroes_fixture(output_path.get_base_dir()):
+			or not _write_settlement_heroes_fixture(output_path.get_base_dir()) \
+			or not _write_report_history_fixture(output_path.get_base_dir()):
 		quit(10)
 		return
 	var write_error: Error = CampaignSave.write(game, false, output_path)
@@ -58,6 +59,31 @@ func _initialize() -> void:
 		"bytes": FileAccess.get_file_as_bytes(output_path).size(), "save_version": CampaignSave.VERSION,
 		"round_trip": true}))
 	quit(0)
+
+func _write_report_history_fixture(directory: String) -> bool:
+	# A real adjacent attack, so the retained battle record comes from the engine path.
+	var game = AttackFixture._fixture()
+	var attacker: Dictionary = game.selected_army(1)
+	attacker.tile = AttackFixture.Target + Vector2i.LEFT
+	attacker.heroes[0].scouting = 2
+	game._update_scouting(1)
+	var consent: Dictionary = game.preview_targeted_attack(1, AttackFixture.Target)
+	if consent.get("status") != "ready" or game.commit_targeted_attack(1, AttackFixture.Target, consent).get("status") != "attacked":
+		printerr("Report history fixture could not resolve its attack")
+		return false
+	if game.report_history(1, false).is_empty():
+		printerr("Report history fixture retained no battle record")
+		return false
+	var output_path := directory.path_join("report-history.save")
+	if CampaignSave.write(game, false, output_path) != OK:
+		printerr("Could not write report history fixture")
+		return false
+	var loaded: Dictionary = CampaignSave.read(output_path)
+	if loaded.get("error") != OK or loaded.state.snapshot() != game.snapshot() \
+			or loaded.state.report_history(1, false).is_empty():
+		printerr("Report history fixture did not round-trip")
+		return false
+	return true
 
 func _write_settlement_heroes_fixture(directory: String) -> bool:
 	var game := Game.new(1, 42)
