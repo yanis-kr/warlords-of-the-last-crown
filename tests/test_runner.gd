@@ -7054,10 +7054,7 @@ func _test_guided_tutorial_ui() -> void:
     await process_frame
     check(instance.guided.index == 1 and bar.progress_label.text.contains("Step 2 of"),
         "tapping the highlighted tile activates the current step exactly once")
-    instance.guided.restart()
-    instance.state = instance.guided.game
-    instance.board.state = instance.state
-    instance._guided_present()
+    instance._restart_guided_tutorial()
     var total: int = instance.guided.current().total
     var steps := 0
     while not instance.guided.current().is_empty() and steps < total + 2:
