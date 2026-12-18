@@ -1,4 +1,5 @@
 const { expect } = require('@playwright/test');
+const { decodeCampaignSave } = require('./godot-variant.cjs');
 
 const SAVE_PATH = '/userfs/godot/app_userdata/Turn-Based Strategy — POC/campaign.save';
 const REMOTE_URL = process.env.WARLORDS_WEB_URL
@@ -99,7 +100,7 @@ async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo
         request.onerror = () => reject(request.error);
       });
       if (!existing) throw new Error(`Ordinary save did not create ${savePath}`);
-      store.put({ ...existing, timestamp: new Date().toISOString(), contents: bytes }, savePath);
+      store.put({ ...existing, timestamp: new Date(), contents: bytes }, savePath);
       await new Promise((resolve, reject) => {
         transaction.oncomplete = resolve;
         transaction.onabort = () => reject(transaction.error || new Error('Fixture replacement aborted'));
@@ -133,4 +134,26 @@ async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo
   return { frame, errors };
 }
 
-module.exports = { SAVE_PATH, screenText, playerStatus, seedAndResumeRouteConsent };
+// Reads the browser-confirmed campaign save from the game's own IndexedDB file system and
+// decodes it, so specs can assert authoritative state instead of canvas pixels.
+async function readConfirmedSave(frame) {
+  const bytes = await frame.locator('body').evaluate(async (_body, savePath) => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('/userfs');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      const record = await new Promise((resolve, reject) => {
+        const request = db.transaction('FILE_DATA', 'readonly').objectStore('FILE_DATA').get(savePath);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      return record ? Array.from(record.contents) : null;
+    } finally { db.close(); }
+  }, SAVE_PATH);
+  expect(bytes, 'campaign save must exist in browser storage').toBeTruthy();
+  return decodeCampaignSave(Uint8Array.from(bytes));
+}
+
+module.exports = { readConfirmedSave, SAVE_PATH, screenText, playerStatus, seedAndResumeRouteConsent };
