@@ -29,6 +29,7 @@ const GUIDED_LESSON = [421, 320];
 const CONTINUE = [665, 37];
 const RESTART = [733, 37];
 const EXIT = [800, 37];
+const CAPITAL_TILE = [421, 250];
 
 test('@extended @tutorial Guided Lesson opens from the menu, advances with Continue, restarts and exits', async ({ page, request }, testInfo) => {
   const errors = [];
@@ -64,6 +65,10 @@ test('@extended @tutorial Guided Lesson opens from the menu, advances with Conti
   await page.waitForTimeout(1000);
   const lessonText = await page.screenshot({ scale: 'css', clip: { x: box.x, y: box.y, width: 420, height: 50 } });
 
+  // Step 1 targets the capital tile: tapping the highlighted tile is the real control for the step.
+  const firstStrip = await page.screenshot({ scale: 'css', clip: { x: box.x, y: box.y, width: 420, height: 50 } });
+  await tap(CAPITAL_TILE);
+  await expect.poll(async () => changed(page, firstStrip, await page.screenshot({ scale: 'css', clip: { x: box.x, y: box.y, width: 420, height: 50 } }))).toBeGreaterThan(40);
   await tap(CONTINUE);
   await expect.poll(async () => changed(page, lesson, await shot())).toBeGreaterThan(200);
   const second = await shot();

@@ -2780,7 +2780,13 @@ func _reset(next_scenario := "") -> void:
     _refresh()
 
 func _on_tile_pressed(tile: Vector2i) -> void:
-    if handoff.visible or guided != null:
+    if guided != null:
+        # The highlighted tile is the lesson's real control: tapping it activates the step once.
+        var step := guided.current()
+        if not step.is_empty() and not handoff.visible and tile == step.camera and not guided.running:
+            _guided_continue()
+        return
+    if handoff.visible:
         return
     if formation != Formation.NONE:
         _finish_formation(tile)

@@ -34,6 +34,7 @@ func _init() -> void:
     continue_button = _button(buttons, tr("Continue"), "GuidedContinue", continue_pressed)
     restart_button = _button(buttons, tr("Restart"), "GuidedRestart", restart_pressed)
     exit_button = _button(buttons, tr("Exit"), "GuidedExit", exit_pressed)
+    exit_button.tooltip_text = tr("Skip Tutorial / Exit")
 
 func _label(label_name: String, parent: Control) -> Label:
     var label := Label.new()
