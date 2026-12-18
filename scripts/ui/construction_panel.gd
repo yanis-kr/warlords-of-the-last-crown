@@ -162,6 +162,7 @@ func _refresh_cards(selected: String, pending: Dictionary) -> void:
             status = tr("Built")
         elif not pending.is_empty() and pending.get("building", "") == building:
             status = tr("In progress")
+        # The status words mirror Construction.restriction() messages; unknown text falls back to Unavailable.
         elif restriction == "Insufficient gold.":
             status = tr("Unaffordable")
         elif restriction == "Construction already underway.":

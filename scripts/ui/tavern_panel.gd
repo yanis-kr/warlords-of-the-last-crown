@@ -36,7 +36,7 @@ func open(game_state, capital_tile: Vector2i) -> void:
     state = game_state
     tile = capital_tile
     # A settlement refresh re-opens the panel after a hire; keep that day's notice for the same tile.
-    if notice_key != [capital_tile, state.day]:
+    if notice_key != [capital_tile, state.day, state.player]:
         hire_notice = ""
     _refresh_candidates()
     show()
@@ -87,7 +87,7 @@ func _hire() -> void:
         var candidate := option.get_item_text(option.selected)
         if state.recruit_hero(state.player, tile, option.get_selected_id()):
             hire_notice = tr("%s joined the visiting army and is available immediately.") % candidate
-            notice_key = [tile, state.day]
+            notice_key = [tile, state.day, state.player]
         else:
             hire_notice = state.hero_recruitment_restriction(state.player, tile)
     _refresh_candidates()

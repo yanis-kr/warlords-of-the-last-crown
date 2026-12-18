@@ -42,12 +42,12 @@ test('@extended @settlement construction cards expose state and update selection
   await expect(market).toHaveAttribute('aria-pressed', 'true');
   await expect(market).toBeFocused();
   await market.press('Tab');
-  await expect(map.getByRole('button', { name: 'Town Hall · Locked', exact: true })).toBeFocused();
+  await expect(map.getByRole('button', { name: 'Town Hall · Unaffordable', exact: true })).toBeFocused();
   await page.mouse.move(box.x + 700, box.y + 250);
   await page.mouse.wheel(0, 1100);
   await page.waitForTimeout(300);
   await page.screenshot({ path: testInfo.outputPath('construction-cards-landscape.png') });
   await click(320, 220); // Select the visible Town Hall card on the canvas.
-  await expect(map.getByRole('button', { name: 'Town Hall · Locked', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(map.getByRole('button', { name: 'Town Hall · Unaffordable', exact: true })).toHaveAttribute('aria-pressed', 'true');
   expect(errors).toEqual([]);
 });
