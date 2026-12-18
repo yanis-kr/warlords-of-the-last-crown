@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const fs = require('node:fs');
 const path = require('node:path');
-const { seedAndResumeRouteConsent, readConfirmedSave } = require('./helpers/campaign-fixture.cjs');
+const { seedAndResumeRouteConsent, readConfirmedSave, screenText } = require('./helpers/campaign-fixture.cjs');
 
 // #298/#237: a deterministic two-human campaign played through ordinary visible controls for a
 // full week. State is asserted from the browser-confirmed handoff saves, which are the game's own
@@ -39,8 +39,13 @@ async function darkFillAt(page, box, x, y) {
   }, png.toString('base64'));
   return green < 36 && blue < 45;
 }
-const warningVisible = (page, box) => darkFillAt(page, box, 500, 248);
-const handoffVisible = async (page, box) => !(await warningVisible(page, box)) && darkFillAt(page, box, 520, 200);
+const captionText = (page, box, x, y, width, height) =>
+  screenText(page, { x: box.x + x, y: box.y + y, width, height });
+// Caption text AND the button fill must both be present, so a dark frame or fade never matches.
+const warningVisible = async (page, box) => await darkFillAt(page, box, 500, 248)
+  && await captionText(page, box, 355, 88, 135, 22) > 60;
+const handoffVisible = async (page, box) => !(await warningVisible(page, box))
+  && await darkFillAt(page, box, 520, 200) && await captionText(page, box, 306, 140, 232, 40) > 150;
 
 async function waitForHandoffSave(frame, previousKey) {
   let save;
@@ -53,9 +58,9 @@ async function waitForHandoffSave(frame, previousKey) {
 
 test('@extended @turn @save two humans play a full week with authoritative state at every handoff', async ({ page, request }, testInfo) => {
   const fixtureBytes = fs.readFileSync(fixturePath);
-  const { frame, errors } = await seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo });
   const failedRequests = [];
   page.on('requestfailed', req => failedRequests.push(req.url()));
+  const { frame, errors } = await seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo });
   const region = frame.getByRole('region', { name: 'Adventure map' });
   const box = await frame.locator('#canvas').boundingBox();
 
@@ -79,17 +84,17 @@ test('@extended @turn @save two humans play a full week with authoritative state
   for (let turn = 0; turn < 14; turn++) {
     await tap(page, box, 796, 36); // End Turn
     // Unfinished actions raise a warning that the player confirms; the turn then ends at the
-    // concealed handoff screen. Each branch acts only on the state its visible caption proves.
+    // concealed handoff screen. Each branch requires both caption text and the button fill.
     let warned = false;
+    let warnings = 0;
     await expect.poll(async () => {
       if (await warningVisible(page, box)) {
-        if (!warned) { warned = true; await tap(page, box, 423, 292); } // Confirm End Turn
+        if (!warned) { warned = true; warnings++; await tap(page, box, 423, 292); } // Confirm End Turn
         return false;
       }
       return handoffVisible(page, box);
     }, { timeout: 20000, intervals: [300] }).toBeTruthy();
     await tap(page, box, 470, 200); // Replace Save: the player's explicit handoff save
-    await expect(frame.locator('html')).toHaveAttribute('data-campaign-save', 'confirmed', { timeout: 15000 });
     const save = await waitForHandoffSave(frame, previous);
     previous = turnKey(save);
     trail.push({
@@ -100,43 +105,39 @@ test('@extended @turn @save two humans play a full week with authoritative state
       spearmen: save.campaign.factions['1'].capital.garrison.spearmen,
       production: save.campaign.factions['1'].capital.production,
       tavern: save.campaign.factions['1'].tavern.generation,
+      army2: save.campaign.factions['2'].armies['2'].tile,
+      warned: warnings,
     });
     await tap(page, box, 356, 200); // Ready
-    await expect.poll(async () => {
-      if (await northEast.isVisible()) return true;
-      await page.keyboard.press('Enter'); // daily report Continue holds focus
-      return false;
-    }, { timeout: 15000, intervals: [300] }).toBeTruthy();
+    // The mandatory daily report holds focus on Continue: activate it exactly once.
+    await page.waitForTimeout(600);
+    await page.keyboard.press('Enter');
+    await expect(northEast).toBeVisible({ timeout: 15000 });
   }
   await testInfo.attach('week-trail.json', { body: JSON.stringify({ goldBefore, trail }, null, 1), contentType: 'application/json' });
   // Turn order: every handoff is the next seat of the next day, through the week boundary.
   expect(trail.map(entry => `${entry.day}.${entry.player}`)).toEqual(
     ['1.2', '2.1', '2.2', '3.1', '3.2', '4.1', '4.2', '5.1', '5.2', '6.1', '6.2', '7.1', '7.2', '8.1']);
-  // Movement persisted through every handoff, and the other seat's army never moved.
+  // Movement persisted through every handoff; the other hero army and the seat-2 army never moved.
   for (const entry of trail) {
     expect(entry.army1).toEqual({ x: startTile.x + 1, y: startTile.y - 1 });
     expect(entry.army3).toEqual(baseline.campaign.factions['1'].armies['3'].tile);
+    expect(entry.army2).toEqual(baseline.campaign.factions['2'].armies['2'].tile);
   }
-  // Income arrives once per day and equally for both seats: constant, positive and conserved.
-  const daily = trail.filter(entry => entry.player === 1);
-  const income = daily[0].gold1 - goldBefore;
-  expect(income).toBeGreaterThan(0);
-  daily.forEach((entry, index) => expect(entry.gold1).toBe(goldBefore + income * (index + 1)));
-  trail.filter(entry => entry.player === 2).forEach(entry =>
-    expect(entry.gold2).toBe(baseline.campaign.factions['2'].gold + income * (entry.day - 1)));
-  // Settlement production counts down once per day, then restocks at the production boundary.
-  const countdown = trail.filter(entry => entry.player === 1).map(entry => entry.production.spearmen.days_remaining);
-  const reserve = trail.filter(entry => entry.player === 1).map(entry => entry.production.spearmen.reserve);
-  const restock = countdown.findIndex((days, index) => index > 0 && days > countdown[index - 1]);
-  expect(restock, 'production must restock inside the week').toBeGreaterThan(0);
-  countdown.slice(0, restock).forEach((days, index) => expect(days).toBe(countdown[0] - index));
-  expect(reserve[restock]).toBeGreaterThan(reserve[restock - 1]);
-  // Tavern candidates refresh on their schedule and never regress.
-  const generations = trail.map(entry => entry.tavern);
-  expect(generations).toEqual([...generations].sort((a, b) => a - b));
-  expect(generations.at(-1)).toBeGreaterThan(generations[0]);
-  // The unrecruited garrison is conserved by production alone (no hidden creation or loss).
+  // Income: +200 gold per seat per day, seat 2 trailing by one seat-turn.
+  expect(trail.map(entry => [entry.gold1, entry.gold2])).toEqual(
+    [[400, 400], [600, 400], [600, 600], [800, 600], [800, 800], [1000, 800], [1000, 1000],
+      [1200, 1000], [1200, 1200], [1400, 1200], [1400, 1400], [1600, 1400], [1600, 1600], [1800, 1600]]);
+  // Production counts down daily from the fixture's {reserve 12, 5 days}, restocks on day 6.
+  expect(trail.map(entry => [entry.production.spearmen.days_remaining, entry.production.spearmen.reserve])).toEqual(
+    [[5, 12], [4, 12], [4, 12], [3, 12], [3, 12], [2, 12], [2, 12], [1, 12], [1, 12],
+      [5, 28], [5, 28], [4, 28], [4, 28], [3, 28]]);
+  // Tavern candidates refresh on day 4 and day 7.
+  expect(trail.map(entry => entry.tavern)).toEqual([1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 3]);
+  // The unrecruited garrison is conserved.
   trail.forEach(entry => expect(entry.spearmen).toBe(baseline.campaign.factions['1'].capital.garrison.spearmen));
+  // Both seats leave heroes unfinished at every turn end, so the warning is confirmed each time.
+  expect(trail.map(entry => entry.warned)).toEqual(Array(14).fill(1));
   expect(errors).toEqual([]);
   expect(failedRequests).toEqual([]);
 });

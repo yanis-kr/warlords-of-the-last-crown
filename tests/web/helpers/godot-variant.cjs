@@ -22,7 +22,7 @@ function decodeVariant(buffer, offset = 0) {
       case 0: return null;
       case 1: return u32() !== 0;
       case 2: {
-        if (wide) { const v = Number(view.getBigInt64(pos, true)); pos += 8; return v; }
+        if (wide) { const v = view.getBigInt64(pos, true); pos += 8; if (v > 9007199254740991n || v < -9007199254740991n) throw new Error('Int exceeds safe range'); return Number(v); }
         const v = view.getInt32(pos, true); pos += 4; return v;
       }
       case 3: {
@@ -31,14 +31,13 @@ function decodeVariant(buffer, offset = 0) {
       }
       case 4: case 21: return readString();
       case 5: { const v = [view.getFloat32(pos, true), view.getFloat32(pos + 4, true)]; pos += 8; return { x: v[0], y: v[1] }; }
-      case 7: { pos += 16; return null; }
       case 8: { const v = [0, 1, 2, 3].map(i => view.getInt32(pos + 4 * i, true)); pos += 16; return v; }
       case 6: { const v = { x: view.getInt32(pos, true), y: view.getInt32(pos + 4, true) }; pos += 8; return v; }
       case 27: {
         skipTypeInfo((header >> 16) & 3); skipTypeInfo((header >> 18) & 3);
         const count = u32() & 0x7fffffff;
         const out = {};
-        for (let i = 0; i < count; i++) { const key = read(); out[typeof key === 'object' ? JSON.stringify(key) : key] = read(); }
+        for (let i = 0; i < count; i++) { const key = read(); const name = typeof key === 'object' ? JSON.stringify(key) : key; if (name in out) throw new Error(`Duplicate dictionary key ${name}`); out[name] = read(); }
         return out;
       }
       case 28: {
@@ -60,12 +59,17 @@ function decodeVariant(buffer, offset = 0) {
       default: throw new Error(`Unsupported Godot variant type ${type} at byte ${pos - 4}`);
     }
   };
-  return read();
+  const value = read();
+  if (pos !== buffer.length) throw new Error(`Decoded ${pos} of ${buffer.length} bytes`);
+  return value;
 }
 
 function decodeCampaignSave(bytes) {
   const buffer = Buffer.from(bytes);
   if (buffer.readUInt32LE(0) !== 0x574c5443) throw new Error('Not a campaign save');
+  if (buffer.readUInt32LE(4) < 1) throw new Error('Bad save version');
+  const digest = require('node:crypto').createHash('sha256').update(buffer.subarray(HEADER_BYTES)).digest();
+  if (!digest.equals(buffer.subarray(8, HEADER_BYTES))) throw new Error('Save digest mismatch');
   return decodeVariant(buffer, HEADER_BYTES);
 }
 
