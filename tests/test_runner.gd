@@ -3278,6 +3278,9 @@ func _test_settlement_management_engine_scene() -> void:
                 var rect := visible_panel.get_global_rect()
                 check(rect.position.x >= view.position.x and rect.end.x <= view.end.x,
                     "settlement tab %d remains horizontally visible at %s" % [tab, viewport_size])
+                if tab == 2:
+                    check(visible_panel.get_child(0).size.x >= visible_panel.size.x - 1.0,
+                        "construction cards use the available settlement width at %s" % viewport_size)
     responsive.queue_free()
     await process_frame
     root.size = prior_size
@@ -5391,16 +5394,32 @@ func _test_construction_scene() -> void:
     instance.troop_button.pressed.emit()
     instance.troop_panel.build_button.pressed.emit()
     var panel = instance.construction_panel
+    check(panel.cards.size() == GameState.Construction.BUILDINGS.size()
+        and panel.cards["Barracks"].button.text.contains("Built")
+        and panel.cards["Archery Range"].button.text.contains("Available")
+        and panel.cards["Stables"].button.text.contains("Locked"),
+        "building cards distinguish built, available and prerequisite-locked structures")
+    panel.cards["Market"].button.pressed.emit()
+    check(panel.building_option.get_item_text(panel.building_option.selected) == "Market"
+        and panel.summary.text.contains("+50 gold per day"), "selecting a building card displays its rule-derived effect")
+    instance.state.factions[1].gold = 100
+    panel._refresh()
+    check(panel.cards["Archery Range"].button.text.contains("Locked")
+        and panel.cards["Archery Range"].button.tooltip_text.contains("Insufficient gold"),
+        "unaffordable building cards explain their restriction")
+    instance.state.factions[1].gold = 400
     panel.building_option.select(1)
     panel.building_option.item_selected.emit(1)
     check(panel.visible and panel.summary.text.contains("Cost · 200 gold")
-        and panel.summary.text.contains("Requires · Barracks"), "Build panel displays cost and prerequisite")
+        and panel.summary.text.contains("Requires · Barracks")
+        and panel.summary.text.contains("Production · 8 Archers every 5 days"), "Build panel displays cost, prerequisite and authoritative production")
     check(panel.illustration.building == "Archery Range" and panel.illustration.civilization == "Human"
         and panel.illustration.PLANS.size() == GameState.Construction.BUILDINGS.size(),
         "the construction panel displays the Human building and covers every shared building definition")
     panel.start_button.pressed.emit()
     check(panel.summary.text.contains("Archery Range completes on Day 2.")
-        and panel.start_button.disabled and instance.state.factions[1].gold == 200,
+        and panel.start_button.disabled and instance.state.factions[1].gold == 200
+        and panel.cards["Archery Range"].button.text.contains("In progress"),
         "Build panel starts a project and shows its scheduled completion")
     panel.done_button.pressed.emit()
     check(instance.troop_panel.visible and not panel.visible, "Done returns to the capital controls")
@@ -6078,7 +6097,8 @@ func _test_tavern_scene() -> void:
     check(tavern.visible and tavern.option.item_count == 2 and tavern.summary.text.contains("500 gold to hire"),
         "Kingdom Overview opens the operational Tavern and displays its candidates and price")
     tavern.recruit_button.pressed.emit()
-    check(tavern.recruit_button.disabled and tavern.option.item_count == 1,
+    check(tavern.recruit_button.disabled and tavern.option.item_count == 1
+        and tavern.summary.text.contains("joined the visiting army and is available immediately"),
         "the Tavern removes the hired candidate and blocks a second same-day hire")
     tavern.done.pressed.emit()
     instance.kingdom_overview.done.pressed.emit()
