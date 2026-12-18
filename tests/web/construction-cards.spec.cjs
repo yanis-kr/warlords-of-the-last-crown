@@ -40,6 +40,9 @@ test('@extended @settlement construction cards expose state and update selection
   await market.focus();
   await market.press('Enter');
   await expect(market).toHaveAttribute('aria-pressed', 'true');
+  await expect(market).toBeFocused();
+  await market.press('Tab');
+  await expect(map.getByRole('button', { name: 'Town Hall · Locked', exact: true })).toBeFocused();
   await page.mouse.move(box.x + 700, box.y + 250);
   await page.mouse.wheel(0, 1100);
   await page.waitForTimeout(300);
