@@ -45,6 +45,7 @@ func _run_tests() -> void:
     preload("res://tests/prediction_acceptance.gd").run(check)
     preload("res://tests/battle_events_acceptance.gd").run(check)
     preload("res://tests/new_day_report_acceptance.gd").run(check)
+    preload("res://tests/report_history_ui_acceptance.gd").run(check)
     preload("res://tests/report_history_acceptance.gd").run(check)
     preload("res://tests/targeted_attack_acceptance.gd").run(check)
     preload("res://tests/neutral_offer_acceptance.gd").run(check)
@@ -188,6 +189,7 @@ func _run_tests() -> void:
     await _test_queue_completion_scene()
     await _test_queue_end_turn_scene()
     await _test_daily_report_and_scoped_confirmation()
+    await _test_report_history_navigation()
     await _test_end_turn_warning_layout()
     await _test_queue_merge_decisions()
     await _test_neutral_recruitment_scene()
@@ -1961,6 +1963,28 @@ func _test_daily_report_and_scoped_confirmation() -> void:
     check(warned_scope != changed_scope and player_after_stale_confirmation == changed_scope.x
         and game.player == player_after_stale_confirmation and game.day == changed_day,
         "stale and duplicate End Turn confirmations cannot advance another faction turn")
+    instance.queue_free()
+    await process_frame
+
+func _test_report_history_navigation() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game: GameState = instance.state
+    game.end_turn(game.player)
+    game.end_turn(game.player)
+    instance._begin_handoff()
+    instance._open_report_history()
+    check(not instance.report_history.visible, "report history cannot open behind the handoff curtain")
+    instance._accept_handoff()
+    instance.new_day_report.done.pressed.emit()
+    instance._open_report_history()
+    check(instance.report_history.visible and not instance.board_and_controls.visible
+        and instance.report_history.entries.get_child_count() == game.report_history(game.player, false).size(),
+        "message history displays active audience records from the map")
+    instance.report_history.done.pressed.emit()
+    check(instance.board_and_controls.visible and not instance.report_history.visible,
+        "closing history restores the map")
     instance.queue_free()
     await process_frame
 

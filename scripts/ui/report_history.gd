@@ -1,0 +1,143 @@
+extends MarginContainer
+
+signal finished
+signal presentation_changed
+
+const NewDayReport = preload("res://scripts/ui/new_day_report.gd")
+
+var entries: VBoxContainer
+var done: Button
+
+func _ready() -> void:
+    size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    size_flags_vertical = Control.SIZE_EXPAND_FILL
+    var box := VBoxContainer.new()
+    box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    add_child(box)
+    var title := Label.new()
+    title.text = "Message History"
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title.add_theme_font_size_override("font_size", 23)
+    box.add_child(title)
+    var scroll := ScrollContainer.new()
+    scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    box.add_child(scroll)
+    entries = VBoxContainer.new()
+    entries.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    entries.add_theme_constant_override("separation", 18)
+    scroll.add_child(entries)
+    done = Button.new()
+    done.text = "Back"
+    done.custom_minimum_size.y = 48
+    done.pressed.connect(func() -> void: hide(); finished.emit())
+    box.add_child(done)
+    hide()
+
+func open(records: Array, viewer: int) -> void:
+    for child: Node in entries.get_children():
+        entries.remove_child(child)
+        child.queue_free()
+    if records.is_empty():
+        var empty := Label.new()
+        empty.text = "No messages yet."
+        entries.add_child(empty)
+    else:
+        # The engine supplies oldest first; present newest first without mutating it.
+        for index in range(records.size() - 1, -1, -1):
+            var record: Dictionary = records[index]
+            var label := Label.new()
+            label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+            label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+            label.text = describe(record, viewer)
+            entries.add_child(label)
+            var payload: Dictionary = record.get("payload", {})
+            if record.get("kind") == "battle" and not payload.get("unavailable", false) \
+                    and not payload.get("rounds_unavailable", false) and not payload.get("rounds", []).is_empty():
+                var details := Label.new()
+                details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+                details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+                details.text = describe_rounds(payload)
+                details.hide()
+                var toggle := Button.new()
+                toggle.text = "Show battle rounds"
+                toggle.custom_minimum_size.y = 48
+                toggle.pressed.connect(func() -> void:
+                    details.visible = not details.visible
+                    toggle.text = "Hide battle rounds" if details.visible else "Show battle rounds"
+                    presentation_changed.emit())
+                entries.add_child(toggle)
+                entries.add_child(details)
+    show()
+    done.grab_focus()
+
+static func describe(record: Dictionary, viewer: int) -> String:
+    var payload: Dictionary = record.get("payload", {})
+    if payload.get("unavailable", false):
+        return "Report unavailable"
+    if record.get("kind") == "daily":
+        var turn: Vector2i = payload.get("turn", Vector2i.ZERO)
+        return "Day %d\n%s" % [turn.y, "\n".join(NewDayReport.receipt_lines(payload))]
+    if record.get("kind") != "battle":
+        return "Report unavailable"
+    var tile: Vector2i = payload.get("tile", Vector2i.ZERO)
+    var outcome: int = payload.get("outcome", 2)
+    var own_attacker: bool = payload.get("attacker_faction", -1) == viewer
+    var result := "Mutual elimination" if outcome == 2 else ("Victory" if (outcome == 0) == own_attacker else "Defeat")
+    var lines := PackedStringArray(["Day %d · Battle at %d, %d · %s" % [payload.get("day", 0), tile.x + 1, tile.y + 1, result]])
+    for side in ["attacker", "defender"]:
+        var force: Dictionary = payload.get(side, {})
+        var troops: Dictionary = force.get("troops", {})
+        var troop_names: Array = troops.keys()
+        troop_names.sort()
+        var survivors := PackedStringArray()
+        for troop: Variant in troop_names:
+            if int(troops[troop]) > 0:
+                survivors.append("%s %d" % [str(troop).replace("_", " ").capitalize(), troops[troop]])
+        lines.append("%s survivors · %s · Heroes %d" % [side.capitalize(), ", ".join(survivors) if not survivors.is_empty() else "none", force.get("heroes", []).size()])
+    if payload.has("rewards"):
+        lines.append("Rewards · %d gold · %d experience" % [payload.rewards.get("gold", 0), payload.rewards.get("experience", 0)])
+    if payload.get("rounds_unavailable", false):
+        lines.append("Detailed rounds unavailable")
+    else:
+        lines.append("Recorded rounds · %d" % payload.get("rounds", []).size())
+    return "\n".join(lines)
+
+static func describe_rounds(payload: Dictionary) -> String:
+    var lines := PackedStringArray()
+    var rounds: Array = payload.get("rounds", [])
+    for index in rounds.size():
+        var round: Dictionary = rounds[index]
+        lines.append("Round %d" % (index + 1))
+        for side in ["attacker", "defender"]:
+            var loss: Dictionary = round.get(side + "_loss", {})
+            if round.has(side + "_raw") and round.has(side + "_multiplier") and loss.has("hp"):
+                lines.append("%s · attack %.1f · luck %.2f · damage received %.1f" % [
+                    side.capitalize(), round[side + "_raw"], round[side + "_multiplier"], loss.hp])
+            else:
+                lines.append("%s · damage or luck unavailable" % side.capitalize())
+            var counts: Dictionary = loss.get("troops", {})
+            var names: Array = counts.keys()
+            names.sort()
+            for troop: Variant in names:
+                if int(counts[troop]) > 0:
+                    lines.append("%s lost · %s %d" % [side.capitalize(), str(troop).replace("_", " ").capitalize(), counts[troop]])
+            var fallen: Array = loss.get("hero_ids", [])
+            if not fallen.is_empty():
+                lines.append("%s heroes lost · %d" % [side.capitalize(), fallen.size()])
+        if not round.has("details"):
+            lines.append("Detailed modifiers unavailable")
+        else:
+            var details: Dictionary = round.details
+            for side in ["attacker", "defender"]:
+                var attack: Dictionary = details.get(side + "_attack", {})
+                var defense: Dictionary = details.get(side + "_defense", {})
+                if attack.has("ordinary_base") and attack.has("troop_bonus") and attack.has("hero_attack") \
+                        and defense.has("troop_bonus") and defense.has("wall_defense"):
+                    lines.append("%s modifiers · troop attack %.2f · troop defense %.2f · walls %s · hero attack %.1f" % [
+                        side.capitalize(), attack.troop_bonus, defense.troop_bonus, str(defense.wall_defense), attack.hero_attack])
+                else:
+                    lines.append("%s modifiers unavailable" % side.capitalize())
+    return "\n".join(lines)
