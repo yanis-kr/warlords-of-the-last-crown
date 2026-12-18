@@ -5,7 +5,9 @@
     "test:dependency-readiness": "node --test tests/dependency-readiness.test.cjs",
     "test": "playwright test --workers=1",
     "test:profiles": "playwright test --config=playwright.profiles.config.cjs",
-    "test:map-profiles": "playwright test --config=playwright.map-profiles.config.cjs"
+    "test:map-profiles": "playwright test --config=playwright.map-profiles.config.cjs",
+    "test:iphone": "playwright test --config=playwright.iphone.config.cjs",
+    "test:iphone:fast": "playwright test --config=playwright.iphone.config.cjs --grep @fast"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0"

@@ -67,12 +67,12 @@ async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo
   // Selecting the campaign opens the introduction screen asynchronously. Wait
   // for its visible Skip Introduction button before sending that input; a
   // fixed short delay races Chromium on the deployed Web export.
-  await expect.poll(() => screenAt(428, 264, 165, 50), { timeout: 15000 })
+  await expect.poll(() => screenAt(428, 264, 165, 50), { timeout: 40000 })
     .toBeGreaterThan(80);
   await page.screenshot({ path: testInfo.outputPath('fixture-introduction.png') });
   await clickCanvas(510, 289);
   const adventure = frame.getByRole('region', { name: 'Adventure map' });
-  await expect(adventure.getByRole('button', { name: 'Move North', exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(adventure.getByRole('button', { name: 'Move North', exact: true })).toBeVisible({ timeout: 40000 });
 
   await clickCanvas(796, 36);
   await expect.poll(() => screenAt(300, 80, 244, 35)).toBeGreaterThan(120);
@@ -113,14 +113,14 @@ async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo
   await page.reload();
   await expect(frame.locator('#canvas')).toBeVisible();
   await expect(frame.locator('#status')).toBeHidden({ timeout: 45000 });
-  await expect.poll(() => screenAt(368, 202, 108, 26), { timeout: 15000 })
+  await expect.poll(() => screenAt(368, 202, 108, 26), { timeout: 40000 })
     .toBeGreaterThan(110);
   await page.screenshot({ path: testInfo.outputPath('fixture-continue-menu.png') });
   await clickCanvas(422, 215);
   if (awaitingHandoff) {
     // Saves created at a player boundary resume through the normal visible
     // Ready screen before the adventure map is exposed.
-    await expect.poll(() => screenAt(332, 185, 184, 76), { timeout: 15000 })
+    await expect.poll(() => screenAt(332, 185, 184, 76), { timeout: 40000 })
       .toBeGreaterThan(120);
     await page.screenshot({ path: testInfo.outputPath('fixture-resumed-handoff.png') });
     await clickCanvas(356, 222);
@@ -128,7 +128,7 @@ async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo
     await page.screenshot({ path: testInfo.outputPath('fixture-resumed-daily-report.png') });
     await page.keyboard.press('Enter');
   }
-  await expect(adventure.getByRole('button', { name: 'Move North', exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(adventure.getByRole('button', { name: 'Move North', exact: true })).toBeVisible({ timeout: 40000 });
   await page.screenshot({ path: testInfo.outputPath('fixture-resumed-map.png') });
   return { frame, errors };
 }

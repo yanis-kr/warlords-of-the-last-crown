@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./helpers/test.cjs');
 
 test.use({ viewport: { width: 844, height: 390 } });
 test.setTimeout(90000);
@@ -36,7 +36,7 @@ async function reloadSavedHandoff(page, heading) {
   await page.reload();
   await waitForGame(page);
   const continueButton = { x: 368, y: 207, width: 108, height: 24 };
-  await expect.poll(() => screenText(page, continueButton), { timeout: 15000 }).toBeGreaterThan(110);
+  await expect.poll(() => screenText(page, continueButton), { timeout: 40000 }).toBeGreaterThan(110);
   await page.mouse.click(423, 223);
   await expect.poll(async () => captionDifference(await handoffHeading(page), heading)).toBeLessThan(130);
 }
@@ -86,7 +86,7 @@ async function passIntroduction(page, control = 'begin', touch = false) {
   // A new campaign opens with the story; both Begin Campaign and Skip Introduction lead to the first turn.
   const begin = { x: 280, y: 281, width: 108, height: 17 };
   const skip = { x: 452, y: 281, width: 116, height: 17 };
-  await expect.poll(async () => Math.min(await screenText(page, begin), await screenText(page, skip)), { timeout: 15000 })
+  await expect.poll(async () => Math.min(await screenText(page, begin), await screenText(page, skip)), { timeout: 40000 })
     .toBeGreaterThan(200);
   const x = control === 'skip' ? 510 : 334;
   if (touch) await page.touchscreen.tap(x, 289);
@@ -142,6 +142,8 @@ async function acknowledgeNewDayReport(page, testInfo, browserName, label) {
 }
 
 test('@fast @save @turn browser-confirmed saves survive immediate reload and keep the handoff private', async ({ page, request }, testInfo) => {
+  // Boots the game four times (initial load plus three reloads); mobile WebKit needs more than the default budget.
+  test.setTimeout(240000);
   await prepareTarget(request);
   const frame = await openGame(page);
   const newCampaign = { x: 325, y: 139, width: 196, height: 22 };
@@ -214,7 +216,7 @@ test.describe('tutorial opening in landscape', () => {
     await openGame(page);
 
     const startButton = { x: 285, y: 311, width: 120, height: 22 };
-    await expect.poll(() => screenText(page, startButton), { timeout: 15000 }).toBeGreaterThan(120);
+    await expect.poll(() => screenText(page, startButton), { timeout: 40000 }).toBeGreaterThan(120);
     await page.touchscreen.tap(345, 323);
 
     // The exported Godot canvas exposes the lesson visually.

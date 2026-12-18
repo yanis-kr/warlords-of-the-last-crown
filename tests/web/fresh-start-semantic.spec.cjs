@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./helpers/test.cjs');
 
 const remoteURL = process.env.WARLORDS_WEB_URL
   ? new URL(process.env.WARLORDS_WEB_URL.endsWith('/') ? process.env.WARLORDS_WEB_URL : `${process.env.WARLORDS_WEB_URL}/`).href
@@ -70,6 +70,8 @@ test('@fast @startup fresh campaign publishes accessible map controls after Skip
   const frame = page.frameLocator('iframe[title="Game"]');
   const canvas = frame.locator('#canvas');
   await expect(canvas).toBeVisible({ timeout: 60000 });
+  // Wait for the engine to finish booting; under parallel load the menu paints well after the canvas appears.
+  await expect(frame.locator('#status')).toBeHidden({ timeout: 60000 });
   const box = await canvas.boundingBox();
   expect(box).not.toBeNull();
   const initialCanvasPath = testInfo.outputPath('fresh-start-initial-canvas.png');
@@ -79,7 +81,7 @@ test('@fast @startup fresh campaign publishes accessible map controls after Skip
   // These canvas coordinates match the centered New Game / New Extra Small
   // Campaign / Skip Introduction controls in the 844×390 profile screenshots.
   await expect.poll(async () => lightPixels(page, await canvas.screenshot({ scale: 'css' }),
-    { x: 270, y: 134, width: 300, height: 42 }), { timeout: 15000 }).toBeGreaterThan(30);
+    { x: 270, y: 134, width: 300, height: 42 }), { timeout: 40000 }).toBeGreaterThan(30);
   const menu = await canvas.screenshot({ scale: 'css' });
   await page.mouse.click(box.x + 422, box.y + 171);
   await expect.poll(async () => changedPixels(page, menu, await canvas.screenshot({ scale: 'css' })))
