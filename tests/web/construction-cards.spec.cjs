@@ -33,8 +33,12 @@ test('@extended @settlement construction cards expose state and update selection
   const city = map.getByRole('button', { name: 'Human Capital', exact: true });
   await city.focus();
   await city.press('Enter');
-  await click(220, 95); // Current settlement Construction tab in landscape.
-  await expect(map.getByRole('button', { name: 'Barracks · Built', exact: true })).toBeVisible();
+  await expect(map.getByRole('button', { name: 'Back', exact: true })).toBeVisible();
+  // The tab strip is canvas-drawn: retry the tap until the Construction tab is actually shown.
+  await expect(async () => {
+    await click(220, 95); // Current settlement Construction tab in landscape.
+    await expect(map.getByRole('button', { name: 'Barracks · Built', exact: true })).toBeVisible({ timeout: 3000 });
+  }).toPass({ timeout: 30000 });
   await expect(map.getByRole('button', { name: 'Stables · Locked', exact: true })).toBeVisible();
   const market = map.getByRole('button', { name: 'Market · Available', exact: true });
   await market.focus();
