@@ -49,3 +49,21 @@ static func run(check: Callable) -> void:
         and panel.visible_text().contains("Round 1") and panel.visible_text().contains("Day 2"),
         "round toggle keeps a stable accessible name and report text is exposed")
     panel.free()
+
+static func run_playback_preference(check: Callable) -> void:
+    var BattleReport = preload("res://scripts/ui/battle_report.gd")
+    var path := "user://test_preferences.cfg"
+    DirAccess.remove_absolute(path)
+    check.call(BattleReport.load_playback_preference(path) == 1, "playback defaults to Normal without a saved preference")
+    var panel := BattleReport.new()
+    panel.preference_path = path
+    (Engine.get_main_loop() as SceneTree).root.add_child(panel)
+    panel.speed.select(0)
+    panel._choose_speed(3)
+    check.call(BattleReport.load_playback_preference(path) == 3, "choosing a playback mode persists it")
+    var config := ConfigFile.new()
+    config.set_value("battle_report", "playback", 99)
+    config.save(path)
+    check.call(BattleReport.load_playback_preference(path) == 1, "an invalid saved playback mode falls back to Normal")
+    panel.free()
+    DirAccess.remove_absolute(path)
