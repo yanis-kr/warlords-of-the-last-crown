@@ -8,11 +8,13 @@ const Artifacts = preload("res://scripts/core/artifacts.gd")
 const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const PLAYBACK_SECONDS := [1.6, 0.8, 0.25]
+const DEFAULT_PREFERENCE_PATH := "user://preferences.cfg"
 
 var heading: Label
 var columns: Array[Label]
 var battle_scroll: ScrollContainer
 var speed: OptionButton
+var preference_path := DEFAULT_PREFERENCE_PATH
 var timer: Timer
 var done: Button
 var report: Dictionary
@@ -55,8 +57,8 @@ func _ready() -> void:
     speed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     for option in ["Cinematic", "Normal", "Fast", "Instant"]:
         speed.add_item(option)
-    speed.select(1)
-    speed.item_selected.connect(_set_speed)
+    speed.select(load_playback_preference(preference_path))
+    speed.item_selected.connect(_choose_speed)
     actions.add_child(speed)
     done = Button.new()
     done.text = "Done"
@@ -82,8 +84,25 @@ func open(result: Dictionary, attacker_name: String, defender_name: String, repo
     _render()
     _set_speed(speed.selected)
 
+## Saved playback mode (#296); falls back to Normal when missing or invalid.
+static func load_playback_preference(path: String) -> int:
+    var config := ConfigFile.new()
+    if config.load(path) != OK:
+        return 1
+    var index: int = int(config.get_value("battle_report", "playback", 1))
+    return index if index >= 0 and index <= PLAYBACK_SECONDS.size() else 1
+
+func _choose_speed(index: int) -> void:
+    var config := ConfigFile.new()
+    config.load(preference_path)
+    config.set_value("battle_report", "playback", index)
+    config.save(preference_path)
+    _set_speed(index)
+
 func _set_speed(index: int) -> void:
     timer.stop()
+    if report.is_empty():
+        return
     if index == PLAYBACK_SECONDS.size():
         while round_index < report.rounds.size():
             _record_round()

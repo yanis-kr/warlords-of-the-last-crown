@@ -46,6 +46,7 @@ func _run_tests() -> void:
     preload("res://tests/battle_events_acceptance.gd").run(check)
     preload("res://tests/new_day_report_acceptance.gd").run(check)
     preload("res://tests/report_history_ui_acceptance.gd").run(check)
+    preload("res://tests/report_history_ui_acceptance.gd").run_playback_preference(check)
     preload("res://tests/report_history_acceptance.gd").run(check)
     preload("res://tests/targeted_attack_acceptance.gd").run(check)
     preload("res://tests/neutral_offer_acceptance.gd").run(check)
