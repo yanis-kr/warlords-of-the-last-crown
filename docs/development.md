@@ -55,6 +55,8 @@ To check an exact deployed Pages build in PowerShell, set `$env:WARLORDS_WEB_URL
 - **Pull requests and pushes (CI):** the `Browser validation (iPhone, WebKit, fast)` job runs the same `@fast` tests with parallel workers, beside `engine-validation`, once `web-export` finishes.
 - **Nightly and manual dispatch (CI):** the full multi-profile regression (desktop Chromium and WebKit, Android, iPad, landscape map profiles).
 
+Accepted trade-off: there are no real users and the design is expected to change often, so a merge to main deploys after engine validation and the iPhone `@fast` tests only. The fast set does not cover map pan, zoom or pinch gestures (those tests run only on Chromium), and the nightly run can find a regression up to a day after it ships. The policy is to fix forward. Run the full suites with `npm run test:iphone` or a manual dispatch when you want more confidence. Add tests back as the design settles.
+
 ## iPhone browser suite
 
 `npm run test:iphone` runs the web specs on emulated iPhone 13 WebKit (landscape for the main specs, portrait for the startup smoke), three tests at a time. `npm run test:iphone:fast` runs only the `@fast` tests. These are browser emulations, not physical device tests.

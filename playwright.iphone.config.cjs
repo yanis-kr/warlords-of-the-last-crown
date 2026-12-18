@@ -32,6 +32,6 @@ module.exports = defineConfig({
       dependencies: ['iphone-landscape', 'iphone-portrait'] },
   ],
   webServer: remoteURL ? undefined : {
-    command: 'node tests/web/server.cjs', url: `${local}/game/`, reuseExistingServer: true,
+    command: 'node tests/web/server.cjs', url: `${local}/game/`, reuseExistingServer: !process.env.CI,
   },
 });
