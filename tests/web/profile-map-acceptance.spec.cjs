@@ -285,6 +285,12 @@ test('campaign map profile screenshots and visible direction/carousel input', as
     const capitalCard = adventure.getByRole('button', { name: 'Human Capital', exact: true });
     await activateByKeyboard(capitalCard);
     await expect(adventure.getByRole('button', { name: 'Back', exact: true })).toBeVisible();
+    const visitingHeroName = heroLabel.replace(/ · \d+(?: !)?$/, '');
+    const visitingHero = adventure.getByRole('button', { name: visitingHeroName, exact: true });
+    await expect(visitingHero).toHaveAttribute('aria-pressed', 'true');
+    await activateByKeyboard(visitingHero);
+    await expect(adventure.getByRole('button', { name: visitingHeroName, exact: true }))
+      .toHaveAttribute('aria-pressed', 'true');
     await testInfo.attach(`${testInfo.project.name}-settlement-management`, {
       body: await canvas.screenshot({ scale: 'css' }), contentType: 'image/png',
     });

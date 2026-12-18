@@ -140,6 +140,7 @@ func _run_tests() -> void:
     await _test_formation_scene()
     await _test_adjacent_army_transfer_scene()
     await _test_settlement_slot_transfer_scene()
+    await _test_settlement_visiting_hero_tabs_scene()
     await _test_settlement_reserve_slots_scene()
     await _test_field_battle_scene()
     await _test_capital_capture_scene()
@@ -3008,6 +3009,36 @@ func _test_adjacent_army_transfer_scene() -> void:
             "To Ally gives the selected troop and quantity without merging armies")
     instance.free()
     root.size = previous_size
+
+func _test_settlement_visiting_hero_tabs_scene() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game = instance.state
+    var army: Dictionary = game.selected_army(1)
+    var second: Dictionary = GameState.Heroes.create(71, "Warden", "Mira")
+    second.level = 10
+    second.equipment = {"boots": "boots_of_the_windwalker"}
+    army.heroes.append(second)
+    army.heroes.append(GameState.Heroes.create(72, "Ranger", "Rowan"))
+    var shared_troops: Dictionary = army.troops.duplicate(true)
+    var panel = instance.settlement_management
+    panel.open(game, game.factions[1].capital.tile)
+    var tabs = panel.hero_tabs
+    check(tabs.visible and tabs.tabs.get_child_count() == 3, "settlement exposes three visiting hero tabs")
+    tabs.tabs.get_child(1).pressed.emit()
+    check(tabs.details.text.contains("Mira") and tabs.details.text.contains("Sentinel")
+        and tabs.details.text.contains("Boots of the Windwalker"), "selected visiting hero shows personal details and equipment")
+    panel._refresh()
+    check(tabs.selected_id == 71 and army.troops == shared_troops, "refresh preserves hero selection and the shared troop roster")
+    tabs.tabs.get_child(2).pressed.emit()
+    check(tabs.details.text.contains("Rowan") and not tabs.details.text.contains("Boots of the Windwalker"),
+        "hero tabs keep equipment specific to the selected hero")
+    army.tile = Vector2i(-1, -1)
+    panel._refresh()
+    check(tabs.tabs.get_child_count() == 0 and tabs.details.text.contains("No visiting heroes"),
+        "a remote settlement does not expose the selected army's heroes")
+    instance.free()
 
 func _test_settlement_slot_transfer_scene() -> void:
     var instance = _new_main_scene()

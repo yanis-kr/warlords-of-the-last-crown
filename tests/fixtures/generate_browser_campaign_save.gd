@@ -40,7 +40,8 @@ func _initialize() -> void:
 		quit(9)
 		return
 	if not _write_gate_fixtures(output_path.get_base_dir()) or not _write_queue_fixture(output_path.get_base_dir()) \
-			or not _write_carousel_overflow_fixture(output_path.get_base_dir()):
+			or not _write_carousel_overflow_fixture(output_path.get_base_dir()) \
+			or not _write_settlement_heroes_fixture(output_path.get_base_dir()):
 		quit(10)
 		return
 	var write_error: Error = CampaignSave.write(game, false, output_path)
@@ -57,6 +58,27 @@ func _initialize() -> void:
 		"bytes": FileAccess.get_file_as_bytes(output_path).size(), "save_version": CampaignSave.VERSION,
 		"round_trip": true}))
 	quit(0)
+
+func _write_settlement_heroes_fixture(directory: String) -> bool:
+	var game := Game.new(1, 42)
+	var army: Dictionary = game.selected_army(1)
+	var second: Dictionary = Game.Heroes.create(game._next_hero_id, "Warden", "Mira")
+	game._next_hero_id += 1
+	second.equipment = {"boots": "boots_of_the_windwalker"}
+	var third: Dictionary = Game.Heroes.create(game._next_hero_id, "Ranger", "Rowan")
+	game._next_hero_id += 1
+	army.heroes.append(second)
+	army.heroes.append(third)
+	army.combined_number = 1
+	var output_path := directory.path_join("settlement-heroes.save")
+	if CampaignSave.write(game, false, output_path) != OK:
+		printerr("Could not write settlement heroes fixture")
+		return false
+	var loaded: Dictionary = CampaignSave.read(output_path)
+	if loaded.get("error") != OK or loaded.state.snapshot() != game.snapshot():
+		printerr("Settlement heroes fixture did not round-trip")
+		return false
+	return true
 
 func _write_gate_fixtures(directory: String) -> bool:
 	var gate_game := Game.new(1, 42)

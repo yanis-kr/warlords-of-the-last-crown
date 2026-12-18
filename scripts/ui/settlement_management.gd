@@ -8,6 +8,7 @@ signal opportunities_changed
 
 const ResponsiveShell = preload("res://scripts/ui/responsive_shell.gd")
 const SettlementTroopSlots = preload("res://scripts/ui/settlement_troop_slots.gd")
+const SettlementHeroTabs = preload("res://scripts/ui/settlement_hero_tabs.gd")
 const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const Economy = preload("res://scripts/core/economy.gd")
@@ -27,6 +28,7 @@ var summary: Label
 var opportunity_details: Label
 var dismiss_opportunities: Button
 var slots: SettlementTroopSlots
+var hero_tabs: SettlementHeroTabs
 var quantity: SpinBox
 var message: Label
 var tab_details: Label
@@ -99,6 +101,9 @@ func _ready() -> void:
     slots.recruitment_requested.connect(func() -> void: tabs.current_tab = 1)
     body.add_child(slots)
     slots.set_compact_switching(true)
+    hero_tabs = SettlementHeroTabs.new()
+    hero_tabs.presentation_changed.connect(func() -> void: presentation_changed.emit())
+    body.add_child(hero_tabs)
     tab_details = Label.new()
     tab_details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     body.add_child(tab_details)
@@ -202,6 +207,7 @@ func _refresh() -> void:
         shell.heading.tooltip_text = ""
         summary.text = tr("This settlement is no longer available.")
         slots.hide()
+        hero_tabs.hide()
         quantity.hide()
         recruitment_view.box.hide()
         recruitment_actions.hide()
@@ -221,6 +227,7 @@ func _refresh() -> void:
     _update_summary()
     slots.set_transfer_available(not visitor.is_empty())
     slots.show_rosters(visitor_troops, garrison, state.army_origins(visitor) if not visitor.is_empty() else {}, state.garrison_origins(city))
+    hero_tabs.show_heroes(visitor.get("heroes", []))
     slots.show_reserves(city.get("production", {}), city.civilization, Economy.is_occupied(city))
     _apply_tab()
     opportunities_changed.emit()
@@ -304,6 +311,7 @@ func _apply_tab() -> void:
         return
     var troops := tabs.current_tab == 0
     slots.visible = troops
+    hero_tabs.visible = troops
     quantity.visible = troops
     confirm.visible = troops
     confirm.disabled = accepted.is_empty()
