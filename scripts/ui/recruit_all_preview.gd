@@ -3,6 +3,7 @@ extends MarginContainer
 ## Renders authoritative Recruit All previews and emits the accepted preview.
 signal canceled
 signal authoritative_confirm_requested(accepted: Dictionary)
+signal presentation_changed
 
 const ResponsiveShell = preload("res://scripts/ui/responsive_shell.gd")
 
@@ -164,6 +165,7 @@ func _render() -> void:
 
 func _refresh_totals(_value: float = 0.0) -> void:
 	_authoritative_totals()
+	presentation_changed.emit()
 
 func _confirm() -> void:
 	if not confirm_button.disabled:

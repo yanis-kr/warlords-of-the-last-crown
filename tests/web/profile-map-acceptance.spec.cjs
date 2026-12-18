@@ -288,6 +288,23 @@ test('campaign map profile screenshots and visible direction/carousel input', as
     await testInfo.attach(`${testInfo.project.name}-settlement-management`, {
       body: await canvas.screenshot({ scale: 'css' }), contentType: 'image/png',
     });
+    const settlementDetails = adventure.getByRole('region', { name: 'Settlement details' });
+    await expect(settlementDetails).toContainText('Garrison · 10 / 30');
+    await expect(settlementDetails).toContainText('Visiting army · 24 / 60');
+    await activateByKeyboard(adventure.getByRole('button', { name: 'Open recruitment', exact: true }));
+    await expect(settlementDetails).toContainText('Available · 12 / 32');
+    await expect(settlementDetails).toContainText('Treasury · 400 gold');
+    await activateByKeyboard(adventure.getByRole('button', { name: 'Recruit All for Garrison', exact: true }));
+    await expect(settlementDetails).toContainText('Spearmen · Selected 12');
+    await expect(settlementDetails).toContainText('Recruit 12 · Cost 120 gold · Gold remaining 280');
+    await testInfo.attach(`${testInfo.project.name}-settlement-recruit-preview`, {
+      body: await canvas.screenshot({ scale: 'css' }), contentType: 'image/png',
+    });
+    await activateByKeyboard(adventure.getByRole('button', { name: 'Cancel', exact: true }));
+    await expect(settlementDetails).toContainText('Garrison · 10 / 30');
+    await expect(settlementDetails).toContainText('Available · 12 / 32');
+    await expect(settlementDetails).toContainText('Treasury · 400 gold');
+    verified.settlementRecruitPreview = 'semantic values and cancellation verified; browser profile emulation';
     await activateByKeyboard(adventure.getByRole('button', { name: 'Back', exact: true }));
     await expect(adventure.getByRole('button', { name: 'Move North', exact: true })).toBeVisible();
     const mapAfterSettlementReturn = await canvas.screenshot({ scale: 'css' });
