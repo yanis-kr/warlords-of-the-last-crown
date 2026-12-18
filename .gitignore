@@ -6,3 +6,6 @@
 /node_modules/
 /test-results/
 /playwright-report/
+
+# Godot import metadata for documentation evidence screenshots is not needed
+/docs/evidence/**/*.import
