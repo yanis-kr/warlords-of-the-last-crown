@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./helpers/test.cjs');
 const { screenText } = require('./helpers/campaign-fixture.cjs');
 
 test.use({ viewport: { width: 844, height: 390 } });
