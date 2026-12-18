@@ -16,6 +16,9 @@ test('@extended @reports retained battle history is readable and keeps focus whe
     request, fixtureBytes: [...fs.readFileSync(fixture)], testInfo,
   });
   const map = frame.getByRole('region', { name: 'Adventure map' });
+  // The status-bar Actions button is canvas-only in this landscape viewport; open the drawer by pointer.
+  const box = await frame.locator('#canvas').boundingBox();
+  await page.mouse.click(box.x + 730, box.y + 36);
   const messages = map.getByRole('button', { name: 'Messages', exact: true });
   await messages.focus();
   await messages.press('Enter');
