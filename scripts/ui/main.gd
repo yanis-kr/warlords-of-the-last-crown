@@ -29,6 +29,11 @@ const CampaignIntroduction = preload("res://scripts/ui/campaign_introduction.gd"
 const LegendPanel = preload("res://scripts/ui/legend_panel.gd")
 const MENU_BACKGROUND = preload("res://assets/backgrounds/menu-landscape-v1.png")
 const ATTACK_ICON = preload("res://assets/ui/attack-icon.svg")
+const HUD_GOLD_ICON = preload("res://assets/ui/hud-gold.svg")
+const HUD_DAY_ICON = preload("res://assets/ui/hud-day.svg")
+const HUD_CROWN_ICON = preload("res://assets/ui/hud-crown.svg")
+const HUD_END_TURN_ICON = preload("res://assets/ui/hud-end-turn.svg")
+const HUD_ACTIONS_ICON = preload("res://assets/ui/hud-actions.svg")
 enum Formation { NONE, MERGE, SPLIT }
 const DIRECTIONS := [
     Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1),
@@ -357,8 +362,10 @@ func _ready() -> void:
     player_label.add_theme_font_size_override("font_size", 18)
     status_bar.add_child(player_label)
     day_label = Label.new()
+    status_bar.add_child(_hud_icon(HUD_DAY_ICON, "DayIcon"))
     status_bar.add_child(day_label)
     gold_label = Label.new()
+    status_bar.add_child(_hud_icon(HUD_GOLD_ICON, "GoldIcon"))
     gold_label.add_theme_color_override("font_color", Color("f1d8a1"))
     status_bar.add_child(gold_label)
     actions_button = Button.new()
@@ -366,12 +373,14 @@ func _ready() -> void:
     actions_button.text = tr("Actions")
     actions_button.custom_minimum_size = Vector2(64, 44)
     actions_button.pressed.connect(_toggle_command_drawer)
+    _add_button_icon(actions_button, HUD_ACTIONS_ICON)
     status_bar.add_child(actions_button)
     end_turn_button = Button.new()
     end_turn_button.name = "EndTurn"
     end_turn_button.text = tr("End Turn")
     end_turn_button.custom_minimum_size = Vector2(86, 44)
     end_turn_button.pressed.connect(_end_turn)
+    _add_button_icon(end_turn_button, HUD_END_TURN_ICON)
     status_bar.add_child(end_turn_button)
     board_and_controls = BoxContainer.new()
     board_and_controls.name = "AdventureMapShell"
@@ -440,6 +449,7 @@ func _ready() -> void:
     campaign_status.add_theme_constant_override("v_separation", 4)
     box.add_child(campaign_status)
     victory_progress_label = Label.new()
+    campaign_status.add_child(_hud_icon(HUD_CROWN_ICON, "CrownIcon"))
     victory_progress_label.add_theme_font_size_override("font_size", 15)
     campaign_status.add_child(victory_progress_label)
     move_hint = Label.new()
@@ -2615,6 +2625,23 @@ func _start_tutorial() -> void:
     game_version.hide()
     tutorial_bar.show()
     _close_reward()
+
+## Decorative HUD icon beside a text label; never an input surface.
+func _hud_icon(texture: Texture2D, icon_name: String) -> TextureRect:
+    var icon := TextureRect.new()
+    icon.name = icon_name
+    icon.texture = texture
+    icon.custom_minimum_size = Vector2(22, 22)
+    icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    return icon
+
+func _add_button_icon(button: Button, texture: Texture2D) -> void:
+    button.icon = texture
+    button.expand_icon = true
+    button.add_theme_constant_override("icon_max_width", 22)
 
 func _start_guided_tutorial() -> void:
     _hide_tutorial_panels()
