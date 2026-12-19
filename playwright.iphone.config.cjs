@@ -1,6 +1,6 @@
 // Fast iPhone-only suite: `npm run test:iphone`.
-// - iphone-landscape: every web spec except the multi-device profile specs, run in parallel.
-// - iphone-portrait: startup/safe-area smoke in portrait.
+// - iphone-portrait: every web spec except the size smoke, iPhone 13 portrait, run in parallel.
+// - iphone-small / iphone-large: startup, safe-area and orientation smoke on iPhone SE and 14 Pro Max portrait.
 // - iphone-upgrade: service-worker migration specs; they toggle global state on the test
 //   server (/deploy, /reset), so they run alone after the parallel projects finish.
 // Set WARLORDS_WEB_URL + WARLORDS_EXPECTED_SHA to test a deployed build instead.
@@ -14,7 +14,14 @@ const rootURL = remoteURL ? new URL(remoteURL.endsWith('/') ? remoteURL : `${rem
 const gameURL = remoteURL ? rootURL : `${local}/game/`;
 const iphone = name => ({ ...devices[name], browserName: 'webkit' });
 const stateful = ['upgrade.spec.cjs'];
-const profileOnly = ['profile-smoke.spec.cjs'];
+const smokeOnly = ['profile-smoke.spec.cjs'];
+// Landscape-calibrated canvas-coordinate specs awaiting a portrait port. Each is ported together with the
+// redesign of the screen it exercises and removed from this list (tracked in #442; all must be gone before
+// release, #449). Gameplay coverage in the meantime: the headless Godot suite and the specs that do run.
+const awaitingPortraitPort = [
+  'campaign-multiday', 'campaign-save', 'construction-cards', 'epic-a-followup-acceptance', 'fresh-start-semantic',
+  'guided-lesson', 'report-history', 'semantic-adventure-acceptance', 'settlement-hero-tabs', 'settlement-semantic-acceptance',
+].map(name => `${name}.spec.cjs`);
 
 module.exports = defineConfig({
   testDir: './tests/web',
@@ -26,10 +33,13 @@ module.exports = defineConfig({
   reporter: [['list']],
   use: { baseURL: rootURL, headless: true, screenshot: 'only-on-failure', trace: 'off', video: 'off' },
   projects: [
-    { name: 'iphone-landscape', use: iphone('iPhone 13 landscape'), testIgnore: [...stateful, ...profileOnly] },
-    { name: 'iphone-portrait', use: { ...iphone('iPhone 13'), baseURL: gameURL }, testMatch: 'profile-smoke.spec.cjs' },
-    { name: 'iphone-upgrade', use: iphone('iPhone 13 landscape'), testMatch: stateful, fullyParallel: false,
-      dependencies: ['iphone-landscape', 'iphone-portrait'] },
+    // iPhone portrait is the only supported orientation (TAD v0.10 section 1).
+    { name: 'iphone-portrait', use: { ...iphone('iPhone 13'), baseURL: gameURL }, testIgnore: [...stateful, ...smokeOnly, ...awaitingPortraitPort] },
+    // Representative small and large iPhone portrait sizes (safe areas included by the device descriptors).
+    { name: 'iphone-small', use: { ...iphone('iPhone SE'), baseURL: gameURL }, testMatch: smokeOnly },
+    { name: 'iphone-large', use: { ...iphone('iPhone 14 Pro Max'), baseURL: gameURL }, testMatch: smokeOnly },
+    { name: 'iphone-upgrade', use: iphone('iPhone 13'), testMatch: stateful, fullyParallel: false,
+      dependencies: ['iphone-portrait', 'iphone-small', 'iphone-large'] },
   ],
   webServer: remoteURL ? undefined : {
     command: 'node tests/web/server.cjs', url: `${local}/game/`, reuseExistingServer: !process.env.CI,

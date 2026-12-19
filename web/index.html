@@ -6,9 +6,18 @@
   <title>Loading game</title>
   <style>
     html { background: #172438; color: #eef2f7; }
+    /* iPhone portrait only: Safari cannot lock orientation, so landscape shows a rotate message and blocks input. */
+    #rotate-notice { display: none; position: fixed; inset: 0; z-index: 2147483647; background: #172438;
+      color: #eef2f7; font: 600 20px/1.4 system-ui, sans-serif; text-align: center; align-items: center;
+      justify-content: center; padding: 24px; }
+    @media (orientation: landscape) {
+      #rotate-notice { display: flex; }
+      iframe { pointer-events: none; visibility: hidden; }
+    }
   </style>
 </head>
 <body>
+  <div id="rotate-notice" role="alert">Rotate your phone to portrait to play.</div>
   <p id="status">Loading the latest build…</p>
   <script src="bootstrap.js"></script>
 </body>

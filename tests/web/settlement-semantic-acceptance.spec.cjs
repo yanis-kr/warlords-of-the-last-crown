@@ -3,7 +3,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { screenText, seedAndResumeRouteConsent } = require('./helpers/campaign-fixture.cjs');
 
-test.use({ viewport: { width: 844, height: 390 } });
 test.setTimeout(90000);
 
 test('@extended @settlement visited settlement Recruit All preview, cancel and commit preserve visible values', async ({ page, request }, testInfo) => {

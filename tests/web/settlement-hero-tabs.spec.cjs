@@ -3,7 +3,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { seedAndResumeRouteConsent } = require('./helpers/campaign-fixture.cjs');
 
-test.use({ viewport: { width: 844, height: 390 } });
 test.setTimeout(90000);
 
 test('@extended @settlement visiting hero tabs preserve keyboard focus when switching', async ({ page, request }, testInfo) => {

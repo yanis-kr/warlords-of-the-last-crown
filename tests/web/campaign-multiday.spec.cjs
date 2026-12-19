@@ -10,7 +10,7 @@ const { seedAndResumeRouteConsent, readConfirmedSave, screenText } = require('./
 // week boundary. Recruitment/transfer and battle acknowledgment are covered by other specs; the
 // canvas-only Actions/End Turn/dialog taps use fixed coordinates in this 844x390 landscape profile.
 const fixturePath = path.resolve(__dirname, '../../build/test-fixtures/queue-navigation.save');
-const viewport = { width: 844, height: 390 };
+const viewport = { width: 390, height: 664 };
 test.use({ viewport });
 test.setTimeout(240000);
 

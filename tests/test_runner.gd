@@ -128,6 +128,7 @@ func _run_tests() -> void:
     await _test_command_panel_drag()
     await _test_adventure_carousel()
     await _test_adventure_ribbons()
+    await _test_portrait_hud_geometry()
     await _test_artifact_pickup_prompt()
     await preload("res://tests/attack_confirmation_acceptance.gd").run(self, check)
     await preload("res://tests/attack_target_acceptance.gd").run(self, check)
@@ -6457,6 +6458,9 @@ func _test_adventure_ribbons() -> void:
         and instance.troop_strip_items.find_child("TroopSharedMovementRing_*", true, false) != null,
         "the army ribbon above the map starts with the selected hero followed by the army's troops")
     city_card.pressed.emit()
+    check(not instance.settlement_management.visible and instance.inspecting_settlement,
+        "a single city tap selects and centers without opening City Details")
+    city_card.pressed.emit()
     check(instance.settlement_management.visible and instance.carousel_scroll.visible
         and not instance.hero_scroll.is_visible_in_tree(),
         "opening a city hands the horizontal roster to the settlement screen")
@@ -6466,6 +6470,44 @@ func _test_adventure_ribbons() -> void:
         and instance.city_scroll.is_visible_in_tree(),
         "closing the settlement screen restores the map ribbons")
     instance.free()
+
+func _test_portrait_hud_geometry() -> void:
+    # TAD v0.10 section 3: representative small, standard and large iPhone portrait sizes.
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var prior_size := root.size
+    for portrait_size: Vector2i in [Vector2i(375, 667), Vector2i(390, 664), Vector2i(390, 844), Vector2i(430, 932)]:
+        root.size = portrait_size
+        await process_frame
+        await process_frame
+        instance.board.selected = false
+        instance._refresh()
+        await process_frame
+        var view: Rect2 = instance.get_viewport_rect()
+        var menu_rect: Rect2 = instance.actions_button.get_global_rect()
+        var recenter_rect: Rect2 = instance.camera_recenter_button.get_global_rect()
+        var dial_rect: Rect2 = instance.dial.get_global_rect()
+        var empty_strip_height: float = instance.troop_strip_scroll.size.y
+        var map_before: Rect2 = instance.map_shell.get_global_rect()
+        instance.board.selected = true
+        instance._refresh()
+        await process_frame
+        await process_frame
+        var map_after: Rect2 = instance.map_shell.get_global_rect()
+        check(menu_rect.position.x < 60.0 and menu_rect.position.y < 60.0 and instance.actions_button.accessibility_name == "Menu",
+            "the hamburger menu sits in the upper-left corner at %s" % portrait_size)
+        check(recenter_rect.position.x > view.size.x / 2.0 and recenter_rect.position.y > view.size.y * 0.6
+            and view.encloses(recenter_rect), "Recenter sits in the bottom-right corner at %s" % portrait_size)
+        check(dial_rect.position.x < view.size.x / 3.0 and dial_rect.position.y > view.size.y * 0.5
+            and view.encloses(dial_rect), "the movement dial sits in the bottom-left corner at %s" % portrait_size)
+        check(view.encloses(instance.hero_scroll.get_global_rect()) and view.encloses(instance.city_scroll.get_global_rect())
+            and view.encloses(instance.control_cluster.get_global_rect()),
+            "the dial and both vertical ribbons fit the screen at %s" % portrait_size)
+        check(instance.troop_strip_scroll.visible and is_equal_approx(instance.troop_strip_scroll.size.y, empty_strip_height)
+            and map_before == map_after, "selecting a hero does not change the army ribbon or map dimensions at %s" % portrait_size)
+    root.size = prior_size
+    instance.queue_free()
 
 func _test_artifact_pickup_prompt() -> void:
     var instance = _new_main_scene()

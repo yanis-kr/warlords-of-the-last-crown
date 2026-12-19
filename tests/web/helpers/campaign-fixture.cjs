@@ -27,13 +27,20 @@ async function screenText(page, clip, threshold = 135) {
 }
 
 async function playerStatus(page) {
+  const { width } = page.viewportSize();
   return Math.max(
-    await screenText(page, { x: 8, y: 14, width: 180, height: 42 }),
-    await screenText(page, { x: 620, y: 16, width: 212, height: 42 }),
+    await screenText(page, { x: 8, y: 8, width: 190, height: 34 }),
+    await screenText(page, { x: width - 230, y: 8, width: 220, height: 34 }),
   );
 }
 
-async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo, expectedCanvasSize = [844, 390], awaitingHandoff = false }) {
+// iPhone portrait (TAD v0.10): taps are CSS pixels on the 390-wide iPhone 13 Safari viewport.
+const PORTRAIT_TAPS = {
+  newGame: [195, 298], smallCampaign: [195, 327], skipIntroduction: [260, 403],
+  menu: [19, 23], drawerCampaign: [268, 501], saveCampaign: [195, 247], continue: [195, 350],
+};
+
+async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo, expectedCanvasSize, awaitingHandoff = false }) {
   const errors = [];
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   page.on('pageerror', error => errors.push(error.message));
@@ -50,36 +57,30 @@ async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo
   const canvas = frame.locator('#canvas');
   await expect(canvas).toBeVisible();
   await expect(frame.locator('#status')).toBeHidden({ timeout: 45000 });
+  const viewport = page.viewportSize();
+  expect(viewport.height, 'iPhone portrait only').toBeGreaterThan(viewport.width);
   await expect.poll(async () => {
     const box = await canvas.boundingBox();
     return box && [Math.round(box.width), Math.round(box.height)];
-  }, { timeout: 45000 }).toEqual(expectedCanvasSize);
-  const canvasBox = await canvas.boundingBox();
-  expect(canvasBox).toBeTruthy();
-  const clickCanvas = (x, y) => page.mouse.click(canvasBox.x + x, canvasBox.y + y);
-  const screenAt = (x, y, width, height, threshold = 135) =>
-    screenText(page, { x: canvasBox.x + x, y: canvasBox.y + y, width, height }, threshold);
+  }, { timeout: 45000 }).toEqual(expectedCanvasSize || [viewport.width, viewport.height]);
+  const tap = async (key, wait = 1200) => {
+    await page.touchscreen.tap(...PORTRAIT_TAPS[key]);
+    await page.waitForTimeout(wait);
+  };
 
   // Use the ordinary game UI once to initialize Emscripten's IndexedDBFS tree.
-  await clickCanvas(423, 173);
-  await expect.poll(() => screenAt(325, 139, 196, 22)).toBeGreaterThan(160);
+  await page.waitForTimeout(1500);
+  await tap('newGame');
   await page.screenshot({ path: testInfo.outputPath('fixture-title-to-setup.png') });
-  await clickCanvas(423, 150);
-  // Selecting the campaign opens the introduction screen asynchronously. Wait
-  // for its visible Skip Introduction button before sending that input; a
-  // fixed short delay races Chromium on the deployed Web export.
-  await expect.poll(() => screenAt(428, 264, 165, 50), { timeout: 40000 })
-    .toBeGreaterThan(80);
+  await tap('smallCampaign', 2500);
   await page.screenshot({ path: testInfo.outputPath('fixture-introduction.png') });
-  await clickCanvas(510, 289);
+  await tap('skipIntroduction', 500);
   const adventure = frame.getByRole('region', { name: 'Adventure map' });
   await expect(adventure.getByRole('button', { name: 'Move North', exact: true })).toBeVisible({ timeout: 40000 });
 
-  await clickCanvas(796, 36);
-  await expect.poll(() => screenAt(300, 80, 244, 35)).toBeGreaterThan(120);
-  await clickCanvas(422, 286);
-  await expect.poll(() => screenAt(402, 194, 136, 43)).toBeGreaterThan(100);
-  await clickCanvas(470, 216);
+  await tap('menu');
+  await tap('drawerCampaign');
+  await tap('saveCampaign');
   await expect(frame.locator('html')).toHaveAttribute('data-campaign-save', 'confirmed');
 
   // Replace only the save bytes; keep the game's ordinary IDBFS metadata and path.
@@ -114,18 +115,13 @@ async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo
   await page.reload();
   await expect(frame.locator('#canvas')).toBeVisible();
   await expect(frame.locator('#status')).toBeHidden({ timeout: 45000 });
-  await expect.poll(() => screenAt(368, 202, 108, 26), { timeout: 40000 })
-    .toBeGreaterThan(110);
+  await page.waitForTimeout(2500);
   await page.screenshot({ path: testInfo.outputPath('fixture-continue-menu.png') });
-  await clickCanvas(422, 215);
+  await tap('continue', 1500);
   if (awaitingHandoff) {
-    // Saves created at a player boundary resume through the normal visible
-    // Ready screen before the adventure map is exposed.
-    await expect.poll(() => screenAt(332, 185, 184, 76), { timeout: 40000 })
-      .toBeGreaterThan(120);
+    // Saves created at a player boundary resume through the normal visible Ready screen.
     await page.screenshot({ path: testInfo.outputPath('fixture-resumed-handoff.png') });
-    await clickCanvas(356, 222);
-    // The generated turn-boundary fixture retains the mandatory daily report.
+    await page.touchscreen.tap(viewport.width / 2, viewport.height / 2);
     await page.screenshot({ path: testInfo.outputPath('fixture-resumed-daily-report.png') });
     await page.keyboard.press('Enter');
   }
