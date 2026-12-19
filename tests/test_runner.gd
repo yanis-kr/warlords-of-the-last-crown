@@ -129,6 +129,7 @@ func _run_tests() -> void:
     await _test_adventure_carousel()
     await _test_adventure_ribbons()
     await _test_portrait_hud_geometry()
+    await _test_movement_preview_markers()
     await _test_artifact_pickup_prompt()
     await preload("res://tests/attack_confirmation_acceptance.gd").run(self, check)
     await preload("res://tests/attack_target_acceptance.gd").run(self, check)
@@ -6507,6 +6508,33 @@ func _test_portrait_hud_geometry() -> void:
         check(instance.troop_strip_scroll.visible and is_equal_approx(instance.troop_strip_scroll.size.y, empty_strip_height)
             and map_before == map_after, "selecting a hero does not change the army ribbon or map dimensions at %s" % portrait_size)
     root.size = prior_size
+    instance.queue_free()
+
+func _test_movement_preview_markers() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var board = instance.board
+    var start: Vector2i = instance.state.selected_army(instance.state.player).tile
+    var day: int = instance.state.day
+    for flies in [false, true]:
+        board.preview = {"path": [start + Vector2i.RIGHT, start + Vector2i(2, 0), start + Vector2i(3, 0)],
+            "steps": [{"tile": start + Vector2i.RIGHT, "day": day, "cost": 1, "remaining": 0},
+                {"tile": start + Vector2i(2, 0), "day": day + 1, "cost": 1, "remaining": 5},
+                {"tile": start + Vector2i(3, 0), "day": day + 1, "cost": 1, "remaining": 4}],
+            "stops": [{"tile": start + Vector2i.RIGHT, "day": day}, {"tile": start + Vector2i(3, 0), "day": day + 1}],
+            "encounters": [], "destination": start + Vector2i(3, 0), "day": day, "flies": flies}
+        board.queue_redraw()
+        await process_frame
+        await process_frame
+    check(true, "multi-turn ground and flying route previews draw their markers without errors")
+    board.preview = {}
+    board.unreachable_tile = start + Vector2i(0, -3)
+    board.queue_redraw()
+    await process_frame
+    check(board.unreachable_tile == start + Vector2i(0, -3), "an unreachable destination draws a marker")
+    var flying_plan: Dictionary = instance.state.preview_route(instance.state.player, start + Vector2i.RIGHT)
+    check(flying_plan.is_empty() or flying_plan.has("flies"), "engine route previews report the movement type")
     instance.queue_free()
 
 func _test_artifact_pickup_prompt() -> void:

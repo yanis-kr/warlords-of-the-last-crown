@@ -57,6 +57,8 @@ var tutorial_target := NO_FOCUS
 var focus_tile := NO_FOCUS
 var reachable: Dictionary
 var preview: Dictionary
+# Tapped destination with no legal route: drawn as an unreachable marker (never color alone).
+var unreachable_tile := NO_FOCUS
 
 var camera_is_adjusted := false
 var _view_center := Vector2.ZERO
@@ -260,6 +262,8 @@ func _draw() -> void:
         _draw_settlement(settlement, origin, cell_size, cells_by_gate.get(settlement.tile, []))
     if not preview.is_empty():
         _draw_route(origin, cell_size)
+    elif unreachable_tile != NO_FOCUS:
+        _draw_unreachable_marker(origin, cell_size)
     for faction_id: int in state.factions:
         _draw_faction(state.factions[faction_id], state.faction_color(faction_id), origin, cell_size)
 
@@ -456,19 +460,91 @@ func _artifact_marker_region(ultimate: bool) -> Rect2:
     return ARTIFACT_ATLAS_REGIONS[1 if ultimate else 0]
 
 func _draw_route(origin: Vector2, cell_size: float) -> void:
-    var color := Color("fff4c2")
+    # TAD v0.10 section 4. Shapes differ by turn so the preview never relies on color alone:
+    # filled dots = reached this turn, hollow diamonds = later turns, labelled turn boundaries.
+    var today_color := Color("ffe08a")
+    var later_color := Color("9cc7ff")
+    var ink := Color("25313b")
     var start: Vector2i = state.selected_army(state.player).tile
+    var start_day: int = preview.get("day", 0)
     var previous := _tile_center(start, origin, cell_size)
-    for tile: Vector2i in preview.path:
-        var next := _tile_center(tile, origin, cell_size)
-        draw_line(previous, next, color, 2.0, true)
+    for step: Dictionary in preview.steps:
+        var next := _tile_center(step.tile, origin, cell_size)
+        if step.day == start_day:
+            draw_line(previous, next, today_color, 2.0, true)
+        else:
+            draw_dashed_line(previous, next, later_color, 2.0, cell_size * 0.12, true)
         previous = next
+    var last: int = preview.steps.size() - 1
+    for index in preview.steps.size():
+        var step: Dictionary = preview.steps[index]
+        if index == last:
+            break
+        var center := _tile_center(step.tile, origin, cell_size)
+        if step.day == start_day:
+            draw_circle(center, cell_size * 0.13, ink, true, -1, true)
+            draw_circle(center, cell_size * 0.09, today_color, true, -1, true)
+        else:
+            var r := cell_size * 0.15
+            var diamond := PackedVector2Array([center + Vector2(0, -r), center + Vector2(r, 0),
+                center + Vector2(0, r), center + Vector2(-r, 0), center + Vector2(0, -r)])
+            draw_colored_polygon(diamond, ink)
+            draw_polyline(diamond, later_color, 2.0, true)
+    var font := ThemeDB.fallback_font
+    var font_size := int(maxf(9.0, cell_size * 0.28))
     for stop: Dictionary in preview.stops:
-        if stop.tile == start:
+        if stop.tile == start or stop.day == preview.steps[last].day and stop.tile == preview.destination:
             continue
-        var center := _tile_center(stop.tile, origin, cell_size)
-        draw_circle(center, cell_size * 0.21, Color("25313b"), true, -1, true)
-        draw_arc(center, cell_size * 0.20, 0, TAU, 24, color, 1.5, true)
+        # A day ends here: mark the tile where the army will rest and label the next day.
+        var rest := _tile_center(stop.tile, origin, cell_size)
+        draw_arc(rest, cell_size * 0.26, 0, TAU, 24, later_color, 2.0, true)
+        var label := "Day +%d" % (stop.day - start_day + 1)
+        _draw_label(font, rest + Vector2(-cell_size * 0.45, -cell_size * 0.32), label, cell_size * 0.9, font_size)
+    var end: Dictionary = preview.steps[last]
+    var finish: bool = preview.encounters.is_empty()
+    var later: bool = end.day != start_day
+    var badge_color := later_color if later else today_color
+    var marker := _tile_center(end.tile, origin, cell_size)
+    draw_circle(marker, cell_size * 0.36, ink, true, -1, true)
+    draw_arc(marker, cell_size * 0.34, 0, TAU, 28, badge_color, 2.5, true)
+    if preview.get("flies", false):
+        _draw_wings_icon(marker, cell_size * 0.26, badge_color)
+    else:
+        _draw_boots_icon(marker, cell_size * 0.26, badge_color)
+    if later and finish:
+        _draw_label(font, marker + Vector2(-cell_size * 0.5, cell_size * 0.62), "Day +%d" % (end.day - start_day),
+            cell_size, font_size)
+
+func _draw_label(font: Font, at: Vector2, text: String, width: float, font_size: int) -> void:
+    draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, width, font_size, 4, Color("25313b"))
+    draw_string(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, width, font_size, Color.WHITE)
+
+func _draw_boots_icon(center: Vector2, extent: float, color: Color) -> void:
+    var points := PackedVector2Array([Vector2(-0.45, -0.9), Vector2(0.15, -0.9), Vector2(0.15, 0.1),
+        Vector2(0.95, 0.4), Vector2(0.95, 0.9), Vector2(-0.45, 0.9)])
+    for index in points.size():
+        points[index] = center + points[index] * extent
+    draw_colored_polygon(points, color)
+    var ink := Color("25313b")
+    draw_line(center + Vector2(-0.45, -0.55) * extent, center + Vector2(0.15, -0.55) * extent, ink, 2.0)  # cuff
+    draw_line(center + Vector2(-0.5, 0.6) * extent, center + Vector2(0.95, 0.6) * extent, ink, 2.0)  # sole
+
+func _draw_wings_icon(center: Vector2, extent: float, color: Color) -> void:
+    for side in [-1.0, 1.0]:
+        var points := PackedVector2Array([Vector2(0.05 * side, 0.7), Vector2(0.35 * side, -0.1),
+            Vector2(1.0 * side, -0.8), Vector2(0.85 * side, 0.1), Vector2(0.6 * side, 0.55)])
+        for index in points.size():
+            points[index] = center + points[index] * extent
+        draw_colored_polygon(points, color)
+
+func _draw_unreachable_marker(origin: Vector2, cell_size: float) -> void:
+    var center := _tile_center(unreachable_tile, origin, cell_size)
+    var red := Color("ff8a80")
+    draw_circle(center, cell_size * 0.34, Color("25313b"), true, -1, true)
+    draw_arc(center, cell_size * 0.33, 0, TAU, 28, red, 2.5, true)
+    var r := cell_size * 0.16
+    draw_line(center + Vector2(-r, -r), center + Vector2(r, r), red, 3.0, true)
+    draw_line(center + Vector2(-r, r), center + Vector2(r, -r), red, 3.0, true)
 
 func _tile_center(tile: Vector2i, origin: Vector2, cell_size: float) -> Vector2:
     return origin + (Vector2(tile) + Vector2(0.5, 0.5)) * cell_size

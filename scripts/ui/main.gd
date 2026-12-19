@@ -40,7 +40,6 @@ const DIRECTIONS := [
 ]
 const DIRECTION_LABELS := ["NW", "N", "NE", "W", "Done", "E", "SW", "S", "SE"]
 const DIRECTION_NAMES := ["Northwest", "North", "Northeast", "West", "Done", "East", "Southwest", "South", "Southeast"]
-const DESTINATION_DOUBLE_TAP_MS := 480
 const CAROUSEL_TOUCH_DEADZONE := 8.0
 const CampaignSave = preload("res://scripts/core/campaign_save.gd")
 const HeroPortraitAtlas = preload("res://assets/heroes/hero-portraits.png")
@@ -186,7 +185,6 @@ var handoff_save: Button
 var handoff_feedback: Label
 var saving_campaign := false
 var preview_destination := Vector2i(-1, -1)
-var preview_tap_started_ms := 0
 var troop_button: Button
 var troop_panel: TroopPanel
 var split_panel: ArmySplitPanel
@@ -3131,12 +3129,10 @@ func _on_tile_pressed(tile: Vector2i) -> void:
             var original_id: int = state.army_id_at(state.player, army.tile)
             var moved: bool = state.move_hero(state.player, tile)
             _after_movement(_movement_result(army.tile != tile, moved), original_id)
-        elif tile == preview_destination and not board.preview.is_empty() \
-                and Time.get_ticks_msec() - preview_tap_started_ms <= DESTINATION_DOUBLE_TAP_MS:
-            _follow_preview()
+        elif tile == preview_destination and not board.preview.is_empty():
+            _follow_preview()  # a second tap on the previewed destination confirms it (TAD v0.10 section 4)
         else:
             preview_destination = tile
-            preview_tap_started_ms = Time.get_ticks_msec()
             _refresh("No known route to that tile.")
     elif not tutorial:
         # A discovered wall may select its gate only when both cells are known.
@@ -3615,6 +3611,7 @@ func _refresh(hint: String = "") -> void:
     movement_meter.visible = ordinary_move
     board.reachable = state.reachable_tiles(state.player) if ordinary_move else {}
     board.preview = state.preview_route(state.player, preview_destination) if ordinary_move else {}
+    board.unreachable_tile = preview_destination if ordinary_move and board.preview.is_empty()         and preview_destination != Vector2i(-1, -1) else TerrainBoard.NO_FOCUS
     var visit: Dictionary = state.improvement_visit(state.player)
     var can_collect: bool = not state.available_artifact(state.player).is_empty()
     var can_visit: bool = not visit.get("heroes", []).is_empty()
