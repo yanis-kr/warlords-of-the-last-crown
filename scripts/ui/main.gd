@@ -404,10 +404,14 @@ func _ready() -> void:
     status_bar.add_child(gold_label)
     actions_button = Button.new()
     actions_button.name = "AdventureActions"
-    actions_button.text = tr("Actions")
-    actions_button.custom_minimum_size = Vector2(64, 44)
+    # Hamburger menu in the upper-left corner (TAD v0.10 section 3).
+    actions_button.icon = _hamburger_icon()
+    actions_button.accessibility_name = tr("Menu")
+    actions_button.tooltip_text = tr("Menu")
+    actions_button.custom_minimum_size = Vector2(52, 44)
     actions_button.pressed.connect(_toggle_command_drawer)
     status_bar.add_child(actions_button)
+    status_bar.move_child(actions_button, 0)
     end_turn_button = Button.new()
     end_turn_button.name = "EndTurn"
     end_turn_button.text = tr("End Turn")
@@ -454,11 +458,11 @@ func _ready() -> void:
     camera_recenter_button.text = "Recenter"
     camera_recenter_button.custom_minimum_size = Vector2(96, 56)
     board.add_child(camera_recenter_button)
-    camera_recenter_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+    camera_recenter_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
     camera_recenter_button.offset_left = -104
     camera_recenter_button.offset_right = -8
-    camera_recenter_button.offset_top = 8
-    camera_recenter_button.offset_bottom = 64
+    camera_recenter_button.offset_top = -64
+    camera_recenter_button.offset_bottom = -8
     camera_recenter_button.pressed.connect(_recenter_map)
     board.camera_adjusted.connect(camera_recenter_button.show)
     camera_recenter_button.hide()
@@ -520,7 +524,8 @@ func _ready() -> void:
     troop_strip_scroll = ScrollContainer.new()
     troop_strip_scroll.name = "ContextualTroopStripViewport"
     troop_strip_scroll.custom_minimum_size.y = 60
-    troop_strip_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+    # No scrollbar: it would change the ribbon's height and shift the map. Touch drag still scrolls.
+    troop_strip_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
     troop_strip_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
     troop_strip_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
     troop_strip_scroll.add_theme_stylebox_override("panel", _ribbon_style())
@@ -1142,6 +1147,8 @@ func _resize_board() -> void:
         button.custom_minimum_size.y = touch_height
     for button: Button in troop_strip.find_children("*", "Button", true, false):
         button.custom_minimum_size.y = touch_height
+    # Reserve the filled ribbon's height so selection never moves the map (TAD v0.10).
+    troop_strip_scroll.custom_minimum_size.y = maxf(56.0, touch_height) + 12.0
     # The pad grows with the touch scale but yields to the two ribbons on narrow screens.
     var touch_scale := touch_height / 44.0
     var spare := map_shell.size.x - 16.0 - 2.0 * (RIBBON_WIDTH + RIBBON_GAP) - 6.0
@@ -1475,6 +1482,44 @@ func _refresh_roster_ribbons() -> void:
     _allow_scroll_drag_bubbling(hero_items)
     _allow_scroll_drag_bubbling(city_items)
     _fit_ribbons(maxf(control_cluster.size.y, map_shell.size.y - 24.0))
+    call_deferred("_reveal_selected_ribbon_cards")
+
+# Keep the selected hero and city visible in their vertical carousels (TAD v0.10 section 3).
+# Single tap selects and centers; a second tap on the same entity within DOUBLE_TAP_MSEC opens its details.
+const DOUBLE_TAP_MSEC := 450
+var _last_tap_key := ""
+var _last_tap_msec := 0
+
+func _register_tap(key: String) -> bool:
+    var now := Time.get_ticks_msec()
+    var double := key == _last_tap_key and now - _last_tap_msec <= DOUBLE_TAP_MSEC
+    _last_tap_key = "" if double else key
+    _last_tap_msec = now
+    return double
+
+func _ribbon_hero_tapped(army_id: int, hero_id: int) -> void:
+    var double := _register_tap("hero%d" % hero_id)
+    _focus_hero_from_carousel(army_id, hero_id)
+    if double and carousel_selected_hero_id == hero_id:
+        _open_selected_details()
+
+func _ribbon_city_tapped(tile: Vector2i) -> void:
+    if _register_tap("city%d_%d" % [tile.x, tile.y]):
+        _open_settlement_from_carousel(tile)
+    else:
+        _focus_settlement_from_carousel(tile)
+
+func _reveal_selected_ribbon_cards() -> void:
+    if hero_scroll == null or not is_instance_valid(hero_scroll):
+        return
+    for card: Node in hero_items.find_children("HeroRibbonCard*", "Button", true, false):
+        if (card as Button).button_pressed:
+            hero_scroll.ensure_control_visible(card as Control)
+            break
+    for card: Node in city_items.find_children("CityRibbonCard*", "Button", true, false):
+        if (card as Button).button_pressed:
+            city_scroll.ensure_control_visible(card as Control)
+            break
 
 func _add_hero_ribbon_card(army_id: int, army: Dictionary, hero: Dictionary, civilization: String) -> void:
     var card := VBoxContainer.new()
@@ -1483,7 +1528,7 @@ func _add_hero_ribbon_card(army_id: int, army: Dictionary, hero: Dictionary, civ
     hero_items.add_child(card)
     var level_pending: bool = not hero.get("level_options", []).is_empty()
     var button := _make_adventure_button(card, "HeroRibbonCard%d_%d" % [army_id, hero.id], "",
-        _focus_hero_from_carousel.bind(army_id, hero.id))
+        _ribbon_hero_tapped.bind(army_id, hero.id))
     button.icon = _hero_portrait(hero, civilization)
     button.expand_icon = true
     button.custom_minimum_size = Vector2(RIBBON_WIDTH - 8.0, 52.0)
@@ -1517,7 +1562,7 @@ func _add_city_ribbon_card(tile: Vector2i) -> void:
     card.add_theme_constant_override("separation", 0)
     city_items.add_child(card)
     var button := _make_adventure_button(card, "CityRibbonCard%d_%d" % [tile.x, tile.y], "",
-        _open_settlement_from_carousel.bind(tile))
+        _ribbon_city_tapped.bind(tile))
     button.icon = load("res://assets/map-markers/village.png") if state.hamlets.has(tile) \
         else load("res://assets/map-markers/castle-v2.png")
     button.expand_icon = true
@@ -1562,6 +1607,12 @@ func _city_cue(settlement: Dictionary) -> Dictionary:
             or not opportunity.get("updates", {}).is_empty()):
         return {"text": "i", "color": Color("9bb6c8"), "tooltip": "Settlement update or advisory available"}
     return {}
+func _hamburger_icon() -> Texture2D:
+    var image := Image.create(24, 24, false, Image.FORMAT_RGBA8)
+    for bar_y: int in [5, 11, 17]:
+        image.fill_rect(Rect2i(3, bar_y, 18, 3), Color("eef2f7"))
+    return ImageTexture.create_from_image(image)
+
 func _allow_scroll_drag_bubbling(content: Control) -> void:
     # Let the ScrollContainer see pointer movement that starts on a card, label or icon.
     content.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -1588,8 +1639,8 @@ func _refresh_contextual_troop_strip() -> void:
     var army: Dictionary = state.selected_army(state.player) if board.selected else {}
     var settlement_selected := _inspected_friendly_settlement()
     troop_strip.visible = not army.is_empty() or settlement_selected
-    # Without a selection the ribbon gives its row back to the map.
-    troop_strip_scroll.visible = troop_strip.visible
+    # The ribbon keeps its row even when empty so selection never shifts the map (TAD v0.10).
+    troop_strip_scroll.visible = true
     troop_strip_artifacts.visible = not army.is_empty()
     troop_strip_details.visible = not army.is_empty() or settlement_selected
     if settlement_selected:
@@ -3010,6 +3061,17 @@ func _on_tile_pressed(tile: Vector2i) -> void:
     attack_tile = Vector2i(-1, -1)
     encounter_step = TerrainBoard.NO_FOCUS
     var army_id: int = state.army_id_at(state.player, tile)
+    var settlement_gate: Vector2i = state.footprint_cells.get(tile, tile)
+    var friendly_settlement: bool = state.settlement_at(settlement_gate).get("owner", -1) == state.player
+    if army_id == 0 and not friendly_settlement:
+        _last_tap_key = ""  # a move/attack tap ends any pending double-tap
+    if not tutorial and (army_id != 0 or friendly_settlement) and _register_tap("tile%d_%d" % [tile.x, tile.y]):
+        if army_id != 0 and board.selected and army.get("tile") == tile:
+            _open_selected_details()
+            return
+        if army_id == 0 and friendly_settlement and inspecting_settlement and map_focus_tile == settlement_gate:
+            _open_settlement_from_carousel(settlement_gate)
+            return
     if army_id != 0:
         if not tutorial and not state.actions.select(state, state.player, army_id):
             _focus_queue_requirement()
@@ -3721,7 +3783,7 @@ func _sync_web_semantics() -> void:
             entries.append({"name": label, "label": label,
                 "disabled": control.disabled, "pressed_state": false, "selected": false,
                 "current": control.get_meta("current_location", false)})
-    for control: Button in [follow_button, attack_button, continue_attack_button,
+    for control: Button in [actions_button, camera_recenter_button, end_turn_button, follow_button, attack_button, continue_attack_button,
             cancel_attack_order_button, continue_neutral_button, cancel_neutral_button,
             next_hero_button, next_city_button, queue_done_button, queue_wait_button,
             troop_strip_details, troop_strip_artifacts, attack_confirmation.confirm_button,
@@ -3730,7 +3792,8 @@ func _sync_web_semantics() -> void:
             battle_report.done, report_history_button]:
         if control != null and control.is_visible_in_tree():
             semantic_controls.append(control)
-            var entry := {"name": control.text, "label": control.text,
+            var control_label := control.accessibility_name if not control.accessibility_name.is_empty() else control.text
+            var entry := {"name": control_label, "label": control_label,
                 "disabled": control.disabled, "pressed_state": false, "selected": control.button_pressed}
             var action_id := _semantic_action_id(control)
             if not action_id.is_empty():

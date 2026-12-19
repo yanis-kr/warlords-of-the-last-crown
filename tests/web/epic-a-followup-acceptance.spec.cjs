@@ -16,7 +16,7 @@ const directions = [
   'Move North', 'Move North East', 'Move East', 'Move South East',
   'Move South', 'Move South West', 'Move West', 'Move North West',
 ];
-const viewport = { width: 844, height: 390 };
+const viewport = { width: 390, height: 664 };
 const mapCrop = { x: 267, y: 67, width: 310, height: 310 };
 
 test.use({ viewport });

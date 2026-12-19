@@ -1,34 +1,56 @@
-# TAD v0.10 — iPhone-first gameplay and interface redesign
+# TAD v0.10 — iPhone portrait gameplay and interface redesign
 
-Status: owner brief of 2026-12-19, consolidated by Agent 3. Where this document conflicts with TAD v0.9 or earlier, v0.10 wins. Engine and gameplay contracts from v0.8/v0.9 carry forward unless named here. Tracking epic: #441.
+Status: owner-approved (briefs of 2026-12-19 plus final corrections), consolidated by Agent 3. Where this document conflicts with TAD v0.9 or earlier, v0.10 wins. v0.8/v0.9 gameplay rules and engine contracts carry forward unless a section below changes them. Epic: #441.
 
-## Owner clarifications recorded (final)
-- **iPhone portrait is the only supported gameplay orientation.** Landscape is explicitly out of scope: no landscape layouts, breakpoints, UI adjustments or acceptance tests are built or maintained, and landscape-specific test failures are not fixed.
-- **Orientation handling:** lock portrait where Godot and the deployment platform support it (Godot `display/window/handheld/orientation` = portrait; PWA manifest `"orientation": "portrait"`). iPhone Safari cannot lock orientation, so in landscape the game shows a simple "Rotate your phone to portrait" message and pauses input.
-- **Validation targets:** emulated iPhone WebKit portrait at representative small (iPhone SE, 375x667) and large (iPhone 15 Pro Max, 430x932) sizes, with safe-area insets. Desktop, Chromium, Android, iPad and tablet validation is removed. Engine, save-compatibility, export and deployment validation are retained.
-- All screens (HUD, dialogues, carousels, dial, City Details, Hero/Army Details, tutorial) are designed exclusively for portrait.
-- Physical iPhone playtesting by the owner is the final usability acceptance. Emulated WebKit results are never reported as device validation.
+**Objective:** a genuinely playable, visually appealing iPhone game inspired by Heroes of Might and Magic, not a collection of completed engineering tasks.
 
-## Scope map
+| § | Section | Issue |
+| --- | --- | --- |
+| 1 | Platform: iPhone portrait only | #441, #442, #443 |
+| 2 | CI/CD | #442 |
+| 3 | Adventure HUD and touch | #443 |
+| 4 | Movement preview and camera | #444 |
+| 5 | Castles and maps | #445 |
+| 6 | Graphical City Details | #446 |
+| 7 | Hero and Army Details | #447 |
+| 8 | Guided tutorial | #448 |
+| 9 | Artifacts and dialogues | #443, #447 |
+| 10 | Release acceptance | #449 |
 
-| # | Requirement | Issue | Reuse / state |
-| --- | --- | --- | --- |
-| 1 | iPhone WebKit only CI; remove Chromium, desktop, Android, iPad, tablet gates | #442 (CI part done in PR #440 branch) | `playwright.iphone.config.cjs`, `@fast` tier, nightly/dispatch `npm run test:iphone` |
-| 2 | Portrait HUD: hamburger, compact gold/day/End Turn, reserved top army ribbon, bottom-left dial + hero ribbon + city ribbon, Recenter bottom-right, single/double-tap rules | #443 | Ribbons, dial, army ribbon, pickup prompt exist (PR #440, laid out for the old landscape view); need portrait layout, orientation lock + rotate message, reserved ribbon height, auto-scroll, menu |
-| 3 | Route preview dots, current/future turn markers, tap-to-confirm, pinch/pan safety | #444 | Existing movement plans (`docs/movement-plans.md`) and route preview |
-| 4 | 3x3 castles, any gate side, map rework | #445 | `scripts/core/footprints.gd`, `centered(side)`; supersedes #439 |
-| 5 | Graphical City Details | #446 | Settlement management panel, Recruit All, Tavern |
-| 6 | Unified Hero/Army Details | #447 | v0.8 management contracts |
-| 7 | Guided tutorial on production UI | #448 | `docs/guided-tutorial.md`, 43-step walk |
-| 8 | Full iPhone validation and release | #449 | |
+Superseded: #439 (3x2 castles) by #445. #438 (landscape HUD) by #443. Issue #437 (artifact pickup prompt) is a separate, completed fix (PR #440) and stays independent; its pickup behavior is re-validated in portrait under #443.
 
-Superseded: #439 (3x2 castles) by 3x3 castles (#445); #438 (landscape ribbon HUD) by #443 once portrait layout lands. #437 (artifact prompt) is complete in PR #440.
+## 1. Platform: iPhone portrait only
+- iPhone portrait is the only supported gameplay orientation. Landscape, desktop, mouse, keyboard, Android, iPad and tablet are out of scope and are not maintained or tested.
+- Lock portrait where supported (Godot handheld orientation, web manifest). Where locking is unavailable (iPhone Safari) show a simple "Rotate your phone to portrait" message and pause input.
+- Optimize every screen for portrait on representative small (375x667) and large (430x932) iPhones including safe areas.
+- Retain Godot and the web deployment for Safari playtesting. Remove platform-specific layouts, breakpoints, input implementations and tests that serve unsupported platforms.
+- Owner physical-iPhone playtesting is the final usability acceptance. Emulated WebKit is never reported as device validation.
 
-## Castle contract (3x3)
-Four corner towers, central keep, walls, exactly one entrance centered on a side (N/E/S/W). The gate tile is inside the footprint; occupants render over it. Direct and diagonal approaches to the gate remain legal; every other castle tile is impassable. Saves store `gate_facing`; old saves must still load. Map sizes change only where playtesting shows crowding. The owner supplied a reference sheet of the four gate directions.
+## 2. CI/CD
+Retain engine and gameplay tests, export, deployment and save-compatibility validation, and iPhone portrait WebKit touch acceptance. Remove Chromium, desktop, landscape, tablet and Android jobs and matrices. Targeted tests during development; comprehensive iPhone validation at release boundaries. Do not weaken gameplay assertions. Temporarily disabled iPhone tests are tracked in #442 and must be restored before release: **settlement Tavern hire (`campaign-save.spec.cjs`, fixme)**.
 
-## Risks the architecture review must settle first
-- Hard-coded CSS-pixel taps in Playwright specs break on every layout change; portrait work should add semantic or measured anchors rather than another recalibration.
-- Reserved ribbon height (no map jump) shifts map geometry; calibrate once, after the portrait layout settles.
-- 3x3 footprints change hamlet placement and the 2-MP-hamlet balance constraint; generator and fixtures change together.
-- Pinch/pan coverage was Chromium-only; on WebKit it needs a touch-emulation harness or physical-device checks.
+## 3. Adventure HUD and touch (#443)
+Top: hamburger menu (upper-left) with secondary actions; compact gold, day and End Turn; horizontal ribbon with the selected hero then its troops, each with movement indicators from authoritative engine values; ribbon space is always reserved so selection never moves the map.
+Bottom-left: large eight-direction dial, a vertical hero carousel beside it, a vertical owned-city carousel beside that; carousels auto-scroll to keep the selected entity visible; hero portraits show movement (green/yellow/red); city cards show opportunity/actionable cues. Bottom-right: Recenter, or removed if redundant. Maximize the map; touch targets comfortable, portraits readable.
+Interaction: single-tap hero (map or either ribbon) selects and centers; double-tap opens Hero/Army Details. Single-tap owned city (map or carousel) selects and centers; double-tap opens City Details under existing rules. The map is interactive immediately on entering gameplay (no initial double-tap). Reliable single/double-tap, pan and pinch distinction; UI taps and gestures never cause movement; selection persists after movement, combat and interaction; no automatic hero switching.
+
+## 4. Movement preview and camera (#444)
+Tap a destination to preview: boots or wings on the tile by movement type, route dots, current-turn versus future-turn distinct (shape/marker, not color alone), turn boundaries on long routes, clear unreachable indicator. Tap the same destination to confirm; another destination replaces the preview. Persistent multi-turn routes recalculate when obstacles or conditions change. Costs and terrain come from the engine. Attack, protected-reward and other consequential confirmations remain. Camera and selection persist across movement, combat and returning from details.
+
+## 5. Castles and maps (#445)
+3x3 castle: four corner towers, central keep, walls, exactly one gate centered on the N, E, S or W side; consistent perspective and lighting across orientations (owner supplied a four-orientation concept sheet). The gate tile stays inside the footprint; visiting heroes render over it; other castle tiles are impassable; legal direct and diagonal approaches preserved; tapping any castle tile targets the gate. Rework tutorial and campaign maps: evaluate size, density, roads, terrain, distances, resources and balance; enlarge only where beneficial; tutorial stays compact. Validate generation, handcrafted maps, gate reachability, navigation, fixtures and save compatibility (`gate_facing` in old saves). Validate all four orientations.
+
+## 6. Graphical City Details (#446)
+A graphical HoMM-style city scene, not a form with pictures: built buildings drawn in the scene, recognizable future construction sites, directly tappable; states completed/available/unavailable/under construction; costs, requirements and benefits on selection; direct recruitment and tavern access; Recruit All with preview and confirmation preserved; garrison and visiting army portraits at the bottom; transfers through the unified management interface; visiting hero portraits with per-hero tabs (up to three) while the troop roster is shared; remote recruitment into garrisons only, never remote transport to travelling heroes. Acceptance requires visually inspected portrait screenshots.
+
+## 7. Hero and Army Details (#447)
+Preserve all v0.8/v0.9 contracts (`tad-v08-management.md`, `v08-*` contract docs, `tad-v09-adventure-interface.md`). Hero portrait, attributes, class, level, XP, skills; equipped artifacts and backpack; pending level-ups (persist across turns and saves, never block play); leadership capacity and utilization; remaining movement; military strength; shared roster with per-hero tabs; up to three heroes per army; faction-local army numbering with stable internal ids; legal merge (charges final step), split (combined armies only, clear remaining/departing selection, auto-balance with manual adjustment), exchange (adjacent, no movement cost); artifact transfers rejected when leadership would be exceeded, stating the exact capacity to free. One reusable two-sided management UI for troops, merge, split, exchanges, garrison transfers and artifacts. Tap-based controls are mandatory; drag-and-drop may only supplement. Presentation calls engine calculations; it does not duplicate rules. No approved mechanic is simplified without an explicit owner decision.
+
+## 8. Guided tutorial (#448)
+Built on the production interface: concise modal instructions; after acknowledgment highlight the exact target with a prominent animated arrow; dim or disable unrelated controls; reject unauthorized gameplay taps; auto-advance on success; guide multi-step actions (preview then confirm); highlights track camera movement and zoom; save/resume progress; explicit exit; no deadlocks. Validated start to finish on the redesigned map in portrait.
+
+## 9. Artifacts and dialogues (#443, #447)
+Stepping onto an artifact opens the pickup dialogue immediately; afterwards Continue and View Hero. Retain battle results needing acknowledgment (initial, casualties, survivors, XP, level-up, remaining movement), new-day income/production/construction, recruitment availability and End Turn optional-action warnings. Concise, graphical, portrait-optimized.
+
+## 10. Release acceptance (#449)
+Complete iPhone-portrait validation of: guided tutorial; representative campaign; hero selection, movement and camera; all four gate orientations; combat and reports; artifact pickup and management; construction and recruitment; city and garrison management; hero and army management; merge, split, exchange; End Turn and new-day; save and resume. No temporarily disabled iPhone acceptance test remains. Representative portrait screenshots are captured and visually inspected. The deployed SHA is verified through `version.json`. All issues reconciled. Owner physical-device testing remains the final step.

@@ -5,7 +5,7 @@ const { playerStatus, seedAndResumeRouteConsent } = require('./helpers/campaign-
 
 const fixturePath = path.resolve(__dirname, '../../build/test-fixtures/route-consent.save');
 
-test.use({ viewport: { width: 844, height: 390 } });
+
 test.setTimeout(90000);
 
 test('deterministic route fixture resumes through the ordinary Continue menu', async ({ page, request }, testInfo) => {

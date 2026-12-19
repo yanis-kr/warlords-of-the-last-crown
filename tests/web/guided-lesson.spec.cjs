@@ -4,7 +4,6 @@ const remoteURL = process.env.WARLORDS_WEB_URL
   ? new URL(process.env.WARLORDS_WEB_URL.endsWith('/') ? process.env.WARLORDS_WEB_URL : `${process.env.WARLORDS_WEB_URL}/`).href
   : null;
 
-test.use({ viewport: { width: 844, height: 390 } });
 test.setTimeout(120000);
 
 async function changed(page, first, second) {

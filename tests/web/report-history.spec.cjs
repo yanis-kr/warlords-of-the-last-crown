@@ -3,7 +3,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { seedAndResumeRouteConsent } = require('./helpers/campaign-fixture.cjs');
 
-test.use({ viewport: { width: 844, height: 390 } });
 test.setTimeout(90000);
 
 test('@extended @reports retained battle history is readable and keeps focus when rounds expand', async ({ page, request }, testInfo) => {

@@ -1,6 +1,5 @@
 const { test, expect } = require('./helpers/test.cjs');
 
-test.use({ viewport: { width: 844, height: 390 } });
 test.setTimeout(90000);
 
 const remoteURL = process.env.WARLORDS_WEB_URL

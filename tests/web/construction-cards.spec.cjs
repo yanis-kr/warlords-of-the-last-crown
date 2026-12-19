@@ -1,7 +1,6 @@
 const { test, expect } = require('./helpers/test.cjs');
 const { screenText } = require('./helpers/campaign-fixture.cjs');
 
-test.use({ viewport: { width: 844, height: 390 } });
 test.setTimeout(90000);
 
 test('@extended @settlement construction cards expose state and update selection', async ({ page, request }, testInfo) => {

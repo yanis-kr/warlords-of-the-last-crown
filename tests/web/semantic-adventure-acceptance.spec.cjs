@@ -15,7 +15,6 @@ const actionNames = new Set([
   'Manage settlement', 'Artifacts 0', 'Wait', 'Next hero', 'Next settlement',
 ]);
 
-test.use({ viewport: { width: 844, height: 390 } });
 test.setTimeout(90000);
 
 async function activateByKeyboard(locator) {
@@ -59,7 +58,7 @@ async function changedPixels(page, first, second, clip = null) {
 
 test('adventure semantic controls and known-target consent preserve visible disclosure', async ({ page, request }, testInfo) => {
   expect(fs.existsSync(fixturePath), `Generate ${fixturePath} before Playwright`).toBeTruthy();
-  expect(page.viewportSize()).toEqual({ width: 844, height: 390 });
+  expect(page.viewportSize()).toEqual({ width: 390, height: 664 });
   const fixtureBytes = [...fs.readFileSync(fixturePath)];
   const { frame, errors } = await seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo });
   const region = frame.getByRole('region', { name: 'Adventure map' });
