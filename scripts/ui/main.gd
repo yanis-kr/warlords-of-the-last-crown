@@ -3645,12 +3645,17 @@ func _refresh(hint: String = "") -> void:
             movement_meter.max_value / Movement.UNITS_PER_POINT,
         ]
     var ordinary_move := board.selected and formation == Formation.NONE
+    if map_focus_tile != TerrainBoard.NO_FOCUS and board.focus_tile != map_focus_tile:
+        board.focus_region(map_focus_tile)
     if board.focus_tile == TerrainBoard.NO_FOCUS:
         if map_focus_tile != TerrainBoard.NO_FOCUS:
             board.focus_region(map_focus_tile)
         elif board.selected and focus_selected_army and not army.is_empty():
             board.focus_region(army.tile)
             camera_army_id = state.army_id_at(state.player, army.tile)
+        elif focus_selected_army and not army.is_empty() and tutorial == null and guided == null:
+            # Fogged campaign maps are unreadable when fitted whole on a phone: frame the current army.
+            board.focus_region(army.tile)
         else:
             board.focus_region()
     camera_recenter_button.visible = true
