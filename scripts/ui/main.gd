@@ -59,6 +59,10 @@ const CROWN_NARRATIVE := (
 )
 # 55 logical pixels stay at least 44 pixels tall in the 390-pixel landscape web canvas.
 const PRESENTATION_ACTION_MIN_HEIGHT := 55.0
+const RIBBON_WIDTH := 78.0
+const RIBBON_GAP := 6.0
+const DIAL_BUTTON_CSS_PX := 58.0
+const RIBBON_PANEL := Color(0.07, 0.11, 0.18, 0.82)
 const VICTORY_PRESENTATION := {
     GameState.CampaignOutcome.STEEL: {
         "heading": "Victory of Steel",
@@ -104,6 +108,13 @@ var board: TerrainBoard
 var status_bar: HFlowContainer
 var carousel_scroll: ScrollContainer
 var carousel_items: HBoxContainer
+var hero_scroll: ScrollContainer
+var hero_items: VBoxContainer
+var city_scroll: ScrollContainer
+var city_items: VBoxContainer
+var control_cluster: HBoxContainer
+var adventure_column: VBoxContainer
+var carousel_touch_scroll: ScrollContainer
 var carousel_touch_index := -1
 var carousel_touch_start := Vector2.ZERO
 var carousel_touch_scroll_start := 0.0
@@ -230,12 +241,14 @@ func _input(event: InputEvent) -> void:
             suppress_carousel_emulated_release = false
             get_viewport().set_input_as_handled()
             return
-    if carousel_scroll == null or not carousel_scroll.is_visible_in_tree():
+    var scrolls := _gesture_scrolls()
+    if scrolls.is_empty():
         carousel_touch_index = -1
         carousel_touch_dragging = false
         if is_instance_valid(carousel_touch_button):
             carousel_touch_button.disabled = false
         carousel_touch_button = null
+        carousel_touch_scroll = null
         suppress_carousel_emulated_release = false
         return
     if event is InputEventScreenTouch:
@@ -244,20 +257,26 @@ func _input(event: InputEvent) -> void:
             carousel_touch_index = -1
             carousel_touch_dragging = false
             carousel_touch_button = null
-            var local_position := _carousel_local_point(touch.position)
-            # ScrollContainer's range can still be stale on the first input
-            # frame after roster reflow. Capture the gesture by viewport bounds;
-            # scrolling itself remains clamped by ScrollContainer as usual.
-            if Rect2(Vector2.ZERO, carousel_scroll.size).has_point(local_position):
+            carousel_touch_scroll = null
+            for scroll: ScrollContainer in scrolls:
+                var local_position := _scroll_local_point(scroll, touch.position)
+                # ScrollContainer's range can still be stale on the first input
+                # frame after roster reflow. Capture the gesture by viewport bounds;
+                # scrolling itself remains clamped by ScrollContainer as usual.
+                if not Rect2(Vector2.ZERO, scroll.size).has_point(local_position):
+                    continue
+                carousel_touch_scroll = scroll
                 carousel_touch_index = touch.index
                 carousel_touch_start = local_position
-                carousel_touch_scroll_start = carousel_scroll.scroll_horizontal
-                for candidate: Node in carousel_items.find_children("*", "BaseButton", true, false):
+                carousel_touch_scroll_start = float(scroll.scroll_vertical if _scroll_is_vertical(scroll)
+                    else scroll.scroll_horizontal)
+                for candidate: Node in scroll.find_children("*", "BaseButton", true, false):
                     var button := candidate as BaseButton
                     var button_position := button.get_global_transform_with_canvas().affine_inverse() * touch.position
                     if Rect2(Vector2.ZERO, button.size).has_point(button_position):
                         carousel_touch_button = button
                         break
+                break
         elif touch.index == carousel_touch_index:
             if carousel_touch_dragging:
                 suppress_carousel_emulated_release = true
@@ -269,14 +288,17 @@ func _input(event: InputEvent) -> void:
             carousel_touch_button = null
     elif event is InputEventScreenDrag:
         var drag := event as InputEventScreenDrag
-        if drag.index != carousel_touch_index:
+        if drag.index != carousel_touch_index or carousel_touch_scroll == null:
             return
-        var delta := _carousel_local_point(drag.position) - carousel_touch_start
+        var vertical := _scroll_is_vertical(carousel_touch_scroll)
+        var delta := _scroll_local_point(carousel_touch_scroll, drag.position) - carousel_touch_start
+        var along := delta.y if vertical else delta.x
+        var across := delta.x if vertical else delta.y
         if not carousel_touch_dragging:
-            if absf(delta.y) > CAROUSEL_TOUCH_DEADZONE and absf(delta.y) > absf(delta.x):
+            if absf(across) > CAROUSEL_TOUCH_DEADZONE and absf(across) > absf(along):
                 carousel_touch_index = -1
                 return
-            if absf(delta.x) < CAROUSEL_TOUCH_DEADZONE:
+            if absf(along) < CAROUSEL_TOUCH_DEADZONE:
                 return
             carousel_touch_dragging = true
             # Godot emits a compatibility mouse release after touch input. Once
@@ -286,14 +308,27 @@ func _input(event: InputEvent) -> void:
                 # Cancel the compatibility mouse press captured by the card.
                 carousel_touch_button.disabled = true
         get_viewport().set_input_as_handled()
-        carousel_scroll.scroll_horizontal = roundi(carousel_touch_scroll_start - delta.x)
+        if vertical:
+            carousel_touch_scroll.scroll_vertical = roundi(carousel_touch_scroll_start - along)
+        else:
+            carousel_touch_scroll.scroll_horizontal = roundi(carousel_touch_scroll_start - along)
 
-func _carousel_local_point(viewport_position: Vector2) -> Vector2:
-    # InputEvent positions are in viewport space; carousel geometry and scroll
+func _gesture_scrolls() -> Array[ScrollContainer]:
+    var scrolls: Array[ScrollContainer] = []
+    for scroll: ScrollContainer in [carousel_scroll, hero_scroll, city_scroll]:
+        if scroll != null and scroll.is_visible_in_tree():
+            scrolls.append(scroll)
+    return scrolls
+
+func _scroll_is_vertical(scroll: ScrollContainer) -> bool:
+    return scroll == hero_scroll or scroll == city_scroll
+
+func _scroll_local_point(scroll: ScrollContainer, viewport_position: Vector2) -> Vector2:
+    # InputEvent positions are in viewport space; ribbon geometry and scroll
     # offsets are in Control space. The canvas transform differs substantially
     # on compact portrait profiles, so compare and apply touch deltas in the
-    # carousel's local coordinates.
-    return carousel_scroll.get_global_transform_with_canvas().affine_inverse() * viewport_position
+    # ribbon's local coordinates.
+    return scroll.get_global_transform_with_canvas().affine_inverse() * viewport_position
 
 func _ready() -> void:
     var background = ColorRect.new()
@@ -384,11 +419,17 @@ func _ready() -> void:
     board_and_controls.size_flags_vertical = Control.SIZE_EXPAND_FILL
     board_and_controls.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     layout.add_child(board_and_controls)
+    adventure_column = VBoxContainer.new()
+    adventure_column.name = "AdventureColumn"
+    adventure_column.add_theme_constant_override("separation", 4)
+    adventure_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    adventure_column.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    board_and_controls.add_child(adventure_column)
     map_shell = Control.new()
     map_shell.name = "AdventureMapOverlay"
     map_shell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     map_shell.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    board_and_controls.add_child(map_shell)
+    adventure_column.add_child(map_shell)
     map_shell.resized.connect(_resize_board)
     var map_window := MarginContainer.new()
     map_window.name = "AdventureMapViewport"
@@ -471,21 +512,20 @@ func _ready() -> void:
     carousel_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
     carousel_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
     map_shell.add_child(carousel_scroll)
+    carousel_scroll.hide()
     carousel_scroll.get_h_scroll_bar().value_changed.connect(_queue_web_semantics_sync)
     carousel_items = HBoxContainer.new()
     carousel_items.add_theme_constant_override("separation", 8)
     carousel_scroll.add_child(carousel_items)
     troop_strip_scroll = ScrollContainer.new()
     troop_strip_scroll.name = "ContextualTroopStripViewport"
-    troop_strip_scroll.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-    troop_strip_scroll.offset_left = 8
-    troop_strip_scroll.offset_right = -8
-    troop_strip_scroll.offset_top = 178
-    troop_strip_scroll.offset_bottom = 226
+    troop_strip_scroll.custom_minimum_size.y = 60
     troop_strip_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
     troop_strip_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
     troop_strip_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
-    map_shell.add_child(troop_strip_scroll)
+    troop_strip_scroll.add_theme_stylebox_override("panel", _ribbon_style())
+    adventure_column.add_child(troop_strip_scroll)
+    adventure_column.move_child(troop_strip_scroll, 0)
     troop_strip = HBoxContainer.new()
     troop_strip.name = "ContextualTroopStrip"
     troop_strip.add_theme_constant_override("separation", 6)
@@ -544,14 +584,23 @@ func _ready() -> void:
         dial.add_child(direction_button)
         direction_buttons[direction] = direction_button
     command_box.remove_child(dial)
-    map_shell.add_child(dial)
+    control_cluster = HBoxContainer.new()
+    control_cluster.name = "AdventureControlCluster"
+    control_cluster.z_index = 12
+    control_cluster.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    control_cluster.add_theme_constant_override("separation", int(RIBBON_GAP))
+    control_cluster.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+    control_cluster.grow_vertical = Control.GROW_DIRECTION_BEGIN
+    map_shell.add_child(control_cluster)
+    control_cluster.add_child(dial)
     dial.name = "PermanentDirectionDial"
-    dial.z_index = 12
-    dial.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-    dial.offset_left = 8
-    dial.offset_right = 164
-    dial.offset_top = -164
-    dial.offset_bottom = -8
+    dial.size_flags_vertical = Control.SIZE_SHRINK_END
+    hero_scroll = _make_ribbon("HeroRibbonViewport")
+    hero_items = _ribbon_items(hero_scroll, "HeroRibbon")
+    city_scroll = _make_ribbon("CityRibbonViewport")
+    city_items = _ribbon_items(city_scroll, "CityRibbon")
+    control_cluster.add_child(hero_scroll)
+    control_cluster.add_child(city_scroll)
     _sync_adventure_message()
     dial.add_theme_constant_override("h_separation", 3)
     dial.add_theme_constant_override("v_separation", 3)
@@ -950,9 +999,9 @@ func _open_artifact_site(artifact_id: String) -> void:
     var scope: Vector2i = state.turn_scope()
     var tile: Vector2i = army.tile
     var item: Dictionary = GameState.Artifacts.ITEMS[artifact_id]
-    _show_reward("%s · %s" % [item.name, item.description])
+    _show_reward("Pick up %s? %s" % [item.name, item.description])
     for hero: Dictionary in army.heroes:
-        _add_reward_choice("Collect with %s" % hero.name,
+        _add_reward_choice("Pick up with %s" % hero.name,
             _collect_artifact.bind(campaign, actor, scope, army_id, tile, artifact_id, hero.id))
     _add_reward_choice("Later", _close_reward)
 
@@ -1028,7 +1077,15 @@ func _after_movement(hint: String, original_army_id := 0) -> void:
     _refresh(hint)
     pending_interceptions = state.last_interceptions.duplicate()
     if not _play_interception():
-        _open_chest()
+        _offer_site_reward()
+
+# Standing on a chest or a relic asks the player straight away; "Later" keeps the
+# site for the Visit action in the drawer.
+func _offer_site_reward() -> void:
+    _open_chest()
+    if not reward_panel.visible and guided == null and state.campaign_outcome == GameState.CampaignOutcome.ONGOING \
+            and not state.available_artifact(state.player).is_empty():
+        _open_site()
 
 func _add_handoff(layout: VBoxContainer) -> void:
     handoff = CenterContainer.new()
@@ -1073,7 +1130,8 @@ func _resize_board() -> void:
     # smaller windows and inset landscape viewports receive the same target.
     var window_height := float(get_window().size.y)
     var logical_height := get_viewport_rect().size.y
-    var touch_height := maxf(44.0, ceilf(44.0 * logical_height / maxf(window_height, 1.0)))
+    # Cap the scale: an extreme canvas stretch must not let touch targets consume the map.
+    var touch_height := clampf(ceilf(44.0 * logical_height / maxf(window_height, 1.0)), 44.0, 96.0)
     for button: Button in command_box.find_children("*", "Button", true, false):
         button.mouse_filter = Control.MOUSE_FILTER_PASS
         button.custom_minimum_size.y = touch_height
@@ -1084,39 +1142,29 @@ func _resize_board() -> void:
         button.custom_minimum_size.y = touch_height
     for button: Button in troop_strip.find_children("*", "Button", true, false):
         button.custom_minimum_size.y = touch_height
+    # The pad grows with the touch scale but yields to the two ribbons on narrow screens.
+    var scale := touch_height / 44.0
+    var spare := map_shell.size.x - 16.0 - 2.0 * (RIBBON_WIDTH + RIBBON_GAP) - 6.0
+    var dial_button := clampf(floorf(spare / 3.0), touch_height, ceilf(DIAL_BUTTON_CSS_PX * scale))
     for direction: Vector2i in direction_buttons:
-        direction_buttons[direction].custom_minimum_size = Vector2(touch_height, touch_height)
-    var dial_extent := touch_height * 3.0 + 6.0
+        direction_buttons[direction].custom_minimum_size = Vector2(dial_button, dial_button)
+    var dial_extent := dial_button * 3.0 + 6.0
+    dial.custom_minimum_size = Vector2(dial_extent, dial_extent)
+    for button: Button in hero_scroll.find_children("*", "Button", true, false)             + city_scroll.find_children("*", "Button", true, false):
+        button.custom_minimum_size.y = maxf(52.0, touch_height)
+    var cluster_width := dial_extent + 2.0 * (RIBBON_WIDTH + RIBBON_GAP)
+    control_cluster.offset_left = 8.0
+    control_cluster.offset_right = 8.0 + cluster_width
+    control_cluster.offset_bottom = -8.0
+    control_cluster.offset_top = -(dial_extent + 8.0)
+    _fit_ribbons(maxf(dial_extent, map_shell.size.y - 24.0))
     if portrait:
-        if carousel_scroll.get_parent() == map_shell:
-            carousel_scroll.offset_top = 92.0
-            carousel_scroll.offset_bottom = 176.0
-        troop_strip_scroll.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-        troop_strip_scroll.offset_left = 8.0
-        troop_strip_scroll.offset_right = -8.0
-        troop_strip_scroll.offset_top = 178.0
-        troop_strip_scroll.offset_bottom = 226.0
         command_frame.offset_left = -minf(360.0, map_shell.size.x - 16.0)
-        command_frame.offset_right = -8.0
-        command_frame.offset_top = -minf(440.0, map_shell.size.y - 16.0)
-        command_frame.offset_bottom = -8.0
     else:
-        if carousel_scroll.get_parent() == map_shell:
-            carousel_scroll.offset_top = 52.0
-            carousel_scroll.offset_bottom = 136.0
-        troop_strip_scroll.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-        troop_strip_scroll.offset_left = dial_extent + 16.0
-        troop_strip_scroll.offset_right = -8.0
-        troop_strip_scroll.offset_top = -56.0
-        troop_strip_scroll.offset_bottom = -8.0
         command_frame.offset_left = -276.0
-        command_frame.offset_right = -8.0
-        command_frame.offset_top = -minf(440.0, map_shell.size.y - 16.0)
-        command_frame.offset_bottom = -8.0
-    dial.offset_left = 8.0
-    dial.offset_right = 8.0 + dial_extent
-    dial.offset_top = -(dial_extent + 8.0)
-    dial.offset_bottom = -8.0
+    command_frame.offset_right = -8.0
+    command_frame.offset_top = -minf(440.0, map_shell.size.y - 16.0)
+    command_frame.offset_bottom = -8.0
     _sync_command_height()
 
 func _sync_command_height() -> void:
@@ -1365,9 +1413,155 @@ func _refresh_adventure_carousel() -> void:
                 cue.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
                 header.add_child(cue)
     _refresh_contextual_troop_strip()
+    _refresh_roster_ribbons()
     _allow_scroll_drag_bubbling(carousel_items)
     _allow_scroll_drag_bubbling(troop_strip)
 
+func _ribbon_style() -> StyleBoxFlat:
+    var style := StyleBoxFlat.new()
+    style.bg_color = RIBBON_PANEL
+    style.set_corner_radius_all(6)
+    style.set_content_margin_all(3)
+    return style
+
+func _make_ribbon(node_name: String) -> ScrollContainer:
+    var scroll := ScrollContainer.new()
+    scroll.name = node_name
+    scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+    scroll.mouse_filter = Control.MOUSE_FILTER_STOP
+    scroll.size_flags_vertical = Control.SIZE_SHRINK_END
+    scroll.custom_minimum_size = Vector2(RIBBON_WIDTH, 0)
+    scroll.add_theme_stylebox_override("panel", _ribbon_style())
+    scroll.get_v_scroll_bar().value_changed.connect(_queue_web_semantics_sync)
+    scroll.hide()
+    return scroll
+
+func _ribbon_items(scroll: ScrollContainer, node_name: String) -> VBoxContainer:
+    var items := VBoxContainer.new()
+    items.name = node_name + "Items"
+    items.add_theme_constant_override("separation", 4)
+    items.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    scroll.add_child(items)
+    return items
+
+# Ribbons hug their content so empty space on the map stays tappable.
+func _fit_ribbons(max_height: float) -> void:
+    if hero_scroll == null:
+        return
+    for pair: Array in [[hero_scroll, hero_items], [city_scroll, city_items]]:
+        var scroll: ScrollContainer = pair[0]
+        var items: Control = pair[1]
+        scroll.visible = items.get_child_count() > 0
+        var wanted := items.get_combined_minimum_size().y + 6.0
+        scroll.custom_minimum_size = Vector2(RIBBON_WIDTH, minf(wanted, max_height))
+
+func _refresh_roster_ribbons() -> void:
+    if hero_items == null:
+        return
+    for container: Container in [hero_items, city_items]:
+        for child: Node in container.get_children():
+            container.remove_child(child)
+            child.queue_free()
+    var faction: Dictionary = state.factions[state.player]
+    for army_id: int in state.army_roster(state.player, state.player):
+        var army: Dictionary = faction.armies.get(army_id, {})
+        if army.is_empty():
+            continue
+        for hero: Dictionary in army.heroes:
+            _add_hero_ribbon_card(army_id, army, hero, faction.civilization)
+    for tile: Vector2i in state.settlement_roster(state.player, state.player):
+        _add_city_ribbon_card(tile)
+    _allow_scroll_drag_bubbling(hero_items)
+    _allow_scroll_drag_bubbling(city_items)
+    _fit_ribbons(maxf(control_cluster.size.y, map_shell.size.y - 24.0))
+
+func _add_hero_ribbon_card(army_id: int, army: Dictionary, hero: Dictionary, civilization: String) -> void:
+    var card := VBoxContainer.new()
+    card.name = "HeroRibbonGroup%d_%d" % [army_id, hero.id]
+    card.add_theme_constant_override("separation", 0)
+    hero_items.add_child(card)
+    var level_pending: bool = not hero.get("level_options", []).is_empty()
+    var button := _make_adventure_button(card, "HeroRibbonCard%d_%d" % [army_id, hero.id], "",
+        _focus_hero_from_carousel.bind(army_id, hero.id))
+    button.icon = _hero_portrait(hero, civilization)
+    button.expand_icon = true
+    button.custom_minimum_size = Vector2(RIBBON_WIDTH - 8.0, 52.0)
+    button.toggle_mode = true
+    button.button_pressed = hero.id == carousel_selected_hero_id
+    var ring: Control = load("res://scripts/ui/movement_ring_overlay.gd").new()
+    ring.name = "HeroRibbonMovementRing%d" % hero.id
+    ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    ring.set_army(army)
+    button.add_child(ring)
+    var movement_text := _shared_movement_accessible_text(army)
+    ring.accessibility_name = "%s shared army movement" % hero.name
+    ring.accessibility_description = movement_text
+    button.tooltip_text = "%s · %s · Level %d%s\n%s" % [hero.name, hero.class, hero.level,
+        " · Level-up pending" if level_pending else "", movement_text]
+    var label := Label.new()
+    label.name = "HeroRibbonLabel%d_%d" % [army_id, hero.id]
+    label.text = "%s · %d%s" % [hero.name, hero.level, " !" if level_pending else ""]
+    button.accessibility_name = label.text
+    label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+    label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    label.add_theme_font_size_override("font_size", 10)
+    label.tooltip_text = button.tooltip_text
+    card.add_child(label)
+
+func _add_city_ribbon_card(tile: Vector2i) -> void:
+    var settlement: Dictionary = state.settlement_at(tile)
+    var city_name: String = state.settlement_name(settlement)
+    var card := VBoxContainer.new()
+    card.name = "CityRibbonGroup%d_%d" % [tile.x, tile.y]
+    card.add_theme_constant_override("separation", 0)
+    city_items.add_child(card)
+    var button := _make_adventure_button(card, "CityRibbonCard%d_%d" % [tile.x, tile.y], "",
+        _open_settlement_from_carousel.bind(tile))
+    button.icon = load("res://assets/map-markers/village.png") if state.hamlets.has(tile) \
+        else load("res://assets/map-markers/castle-v2.png")
+    button.expand_icon = true
+    button.custom_minimum_size = Vector2(RIBBON_WIDTH - 8.0, 52.0)
+    button.toggle_mode = true
+    var current: bool = inspecting_settlement and map_focus_tile == tile
+    button.button_pressed = current
+    button.set_meta("current_location", current)
+    button.tooltip_text = city_name
+    button.accessibility_name = city_name
+    var cue := _city_cue(settlement)
+    if cue.has("text"):
+        var badge := Label.new()
+        badge.name = "CityRibbonOpportunity%d_%d" % [tile.x, tile.y]
+        badge.text = cue.text
+        badge.tooltip_text = cue.tooltip
+        badge.accessibility_name = "Settlement opportunity"
+        badge.accessibility_description = cue.tooltip
+        badge.add_theme_color_override("font_color", cue.color)
+        badge.add_theme_font_size_override("font_size", 12)
+        badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+        badge.offset_left = -26.0
+        badge.offset_top = 0.0
+        badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+        button.add_child(badge)
+    var label := Label.new()
+    label.name = "CityRibbonLabel%d_%d" % [tile.x, tile.y]
+    label.text = city_name
+    label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+    label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    label.add_theme_font_size_override("font_size", 10)
+    label.tooltip_text = city_name
+    card.add_child(label)
+
+func _city_cue(settlement: Dictionary) -> Dictionary:
+    var opportunity: Dictionary = state.actions.city_opportunity_state(state, state.player, settlement)
+    if not opportunity.get("actionable", []).is_empty():
+        return {"text": "● %d" % opportunity.actionable.size(), "color": Color("e8bb62"),
+            "tooltip": "%d settlement action(s) available" % opportunity.actionable.size()}
+    if opportunity.get("available", false) and (opportunity.get("empty_garrison", false)
+            or not opportunity.get("updates", {}).is_empty()):
+        return {"text": "i", "color": Color("9bb6c8"), "tooltip": "Settlement update or advisory available"}
+    return {}
 func _allow_scroll_drag_bubbling(content: Control) -> void:
     # Let the ScrollContainer see pointer movement that starts on a card, label or icon.
     content.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -1394,6 +1588,8 @@ func _refresh_contextual_troop_strip() -> void:
     var army: Dictionary = state.selected_army(state.player) if board.selected else {}
     var settlement_selected := _inspected_friendly_settlement()
     troop_strip.visible = not army.is_empty() or settlement_selected
+    # Without a selection the ribbon gives its row back to the map.
+    troop_strip_scroll.visible = troop_strip.visible
     troop_strip_artifacts.visible = not army.is_empty()
     troop_strip_details.visible = not army.is_empty() or settlement_selected
     if settlement_selected:
@@ -1417,12 +1613,25 @@ func _refresh_contextual_troop_strip() -> void:
         selected_hero = army.heroes.front()
         carousel_selected_hero_id = selected_hero.id
     troop_strip_artifacts.text = "Artifacts %d" % selected_hero.get("artifacts", {}).size()
+    var figure := Control.new()
+    figure.name = "SelectedHeroFigure"
+    figure.custom_minimum_size = Vector2(48, 48)
+    figure.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    var figure_art := TextureRect.new()
+    figure_art.texture = _hero_portrait(selected_hero, state.factions[state.player].civilization)
+    figure_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    figure_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    figure_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    figure_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    figure.add_child(figure_art)
+    figure.tooltip_text = "%s · %s · Level %d" % [selected_hero.get("name", ""), selected_hero.get("class", ""),
+        selected_hero.get("level", 1)]
+    troop_strip_items.add_child(figure)
     var ring: Control = load("res://scripts/ui/movement_ring_overlay.gd").new()
     ring.name = "SharedArmyMovementRing"
-    ring.custom_minimum_size = Vector2(42, 42)
-    ring.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     ring.set_army(army)
-    troop_strip_items.add_child(ring)
+    figure.add_child(ring)
     var roster: Dictionary = army.troops
     var keys: Array = roster.keys()
     keys.sort()
@@ -1888,6 +2097,7 @@ func _show_settlement_management(tile: Vector2i, return_to_kingdom: bool) -> voi
     kingdom_detail = return_to_kingdom
     kingdom_overview.hide()
     settlement_management.attach_roster_carousel(carousel_scroll)
+    carousel_scroll.show()
     settlement_management.open(state, tile)
     _sync_web_semantics()
 
@@ -1906,6 +2116,7 @@ func _close_settlement_management() -> void:
         carousel_scroll.offset_left = 8.0
         carousel_scroll.offset_right = -8.0
         carousel_scroll.custom_minimum_size = Vector2.ZERO
+        carousel_scroll.hide()
         _resize_board()
     _refresh()
     if kingdom_detail:
@@ -2568,7 +2779,7 @@ func _close_battle_report() -> void:
     _show_finished_campaign()
     if not state.last_interceptions.is_empty() and not state.is_wall(state.last_interceptions.back().trigger_tile) \
             and state.selected_army(state.player).get("tile") == state.last_interceptions.back().trigger_tile:
-        _open_chest()
+        _offer_site_reward()
 
 func _show_finished_campaign() -> void:
     if guided != null or handoff.visible or battle_report.visible or state.campaign_outcome == GameState.CampaignOutcome.ONGOING:
@@ -3489,7 +3700,10 @@ func _sync_web_semantics() -> void:
             var accessible_name := control.accessibility_name if direction != Vector2i.ZERO else control.text
             entries.append({"name": accessible_name, "label": control.text,
                 "disabled": control.disabled, "pressed_state": false, "selected": control.button_pressed})
-    for control: Button in carousel_items.find_children("*", "Button", true, false):
+    var roster_buttons: Array[Node] = carousel_items.find_children("*", "Button", true, false)
+    roster_buttons.append_array(hero_items.find_children("*", "Button", true, false))
+    roster_buttons.append_array(city_items.find_children("*", "Button", true, false))
+    for control: Button in roster_buttons:
         if not control.is_visible_in_tree():
             continue
         # Expose the complete owned roster to assistive technology. ScrollContainer
@@ -3499,7 +3713,7 @@ func _sync_web_semantics() -> void:
         if label.is_empty():
             continue
         semantic_controls.append(control)
-        if control.name.begins_with("HeroCard"):
+        if control.name.begins_with("HeroCard") or control.name.begins_with("HeroRibbonCard"):
             entries.append({"name": label, "label": label,
                 "disabled": control.disabled, "pressed_state": true,
                 "selected": control.button_pressed})
