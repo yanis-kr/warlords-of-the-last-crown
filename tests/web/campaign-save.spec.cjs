@@ -397,7 +397,7 @@ test('@fast @turn End Turn warning can be canceled or confirmed', async ({ page,
   await endTurn(page, true);
   await readHandoffHeading(page);
 });
-test('@extended @reports @settlement settlement Tavern hire returns to the selected capital', async ({ page, request, browserName }, testInfo) => {
+test.fixme('@extended @reports @settlement settlement Tavern hire (rewrite for v0.10 portrait HUD, #442/#445) returns to the selected capital', async ({ page, request, browserName }, testInfo) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });

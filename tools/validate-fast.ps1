@@ -1,5 +1,5 @@
 # Fast pre-PR validation: build the web export, generate fixtures, run the iPhone @fast browser tests.
-# Run this before opening a pull request. The full suites (npm run test:iphone, npm test, npm run test:profiles)
+# Run this before opening a pull request. The full suites (npm run test:iphone)
 # run on the nightly schedule in CI and on demand.
 . "$PSScriptRoot/common.ps1"
 & "$PSScriptRoot/build-web.ps1"

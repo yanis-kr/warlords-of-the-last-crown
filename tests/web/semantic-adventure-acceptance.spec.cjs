@@ -105,18 +105,11 @@ test('adventure semantic controls and known-target consent preserve visible disc
   // Canvas map tiles remain visual controls. Hero selection focuses the camera,
   // so derive the known target's screen point from the visible map bounds and
   // focused tile scale, then assert only the known Poor-disclosure forecast.
-  const focusSpan = 11; // TerrainBoard.FOCUS_SPAN in scripts/ui/terrain_board.gd.
-  const focusedCell = Math.floor(Math.min(mapCrop.width, mapCrop.height) / focusSpan);
-  const focusedMapCenter = {
-    x: mapCrop.x + mapCrop.width / 2,
-    y: mapCrop.y + mapCrop.height / 2,
-  };
-  const focusTile = { x: 7, y: 8 };
+  // With the hero selected the army ribbon sits above the map, so the focused
+  // cell is no longer min(map)/11. Measured from the 844x390 landscape capture:
+  // selected hero at css (422,244), target army (14,8) seven tiles east at (587,244).
   const targetTile = { x: 14, y: 8 };
-  const knownTarget = {
-    x: focusedMapCenter.x + (targetTile.x - focusTile.x) * focusedCell,
-    y: focusedMapCenter.y + (targetTile.y - focusTile.y) * focusedCell,
-  };
+  const knownTarget = { x: 587, y: 244 };
   const beforeTargetTap = await canvas.screenshot({ scale: 'css' });
   await page.mouse.click(canvasBox.x + knownTarget.x, canvasBox.y + knownTarget.y);
   const afterTargetTap = await canvas.screenshot({ scale: 'css' });

@@ -14,7 +14,7 @@ const rootURL = remoteURL ? new URL(remoteURL.endsWith('/') ? remoteURL : `${rem
 const gameURL = remoteURL ? rootURL : `${local}/game/`;
 const iphone = name => ({ ...devices[name], browserName: 'webkit' });
 const stateful = ['upgrade.spec.cjs'];
-const profileOnly = ['profile-smoke.spec.cjs', 'profile-map-acceptance.spec.cjs'];
+const profileOnly = ['profile-smoke.spec.cjs'];
 
 module.exports = defineConfig({
   testDir: './tests/web',
