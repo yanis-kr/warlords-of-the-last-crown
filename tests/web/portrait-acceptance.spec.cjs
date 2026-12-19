@@ -74,7 +74,7 @@ test('@fast @turn End Turn warning can be canceled or confirmed, and a saved han
   expect(errors).toEqual([]);
 });
 
-test('@extended @settlement city scene Tavern hire returns to the capital with the new hero', async ({ page, request }, testInfo) => {
+test('@extended @settlement @mobile city scene Tavern hire returns to the capital with the new hero', async ({ page, request }, testInfo) => {
   test.setTimeout(240000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -102,7 +102,7 @@ test('@extended @settlement city scene Tavern hire returns to the capital with t
   expect(errors).toEqual([]);
 });
 
-test('@extended @settlement city scene starts construction from a tapped building plot', async ({ page, request }, testInfo) => {
+test('@extended @settlement @mobile city scene starts construction from a tapped building plot', async ({ page, request }, testInfo) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   const frame = await openGame(page, request);
