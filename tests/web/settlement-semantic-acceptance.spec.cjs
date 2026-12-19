@@ -121,3 +121,58 @@ for (const commitRemote of [false, true]) test(`@extended @settlement remote set
   expect(errors).toEqual([]);
   expect(failedRequests).toEqual([]);
 });
+
+test('@extended @settlement duplicate Confirm Recruit All activations commit exactly once and conserve troops and gold', async ({ page, request }, testInfo) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  const remote = process.env.WARLORDS_WEB_URL;
+  if (remote) {
+    const manifest = await request.get(new URL('version.json', remote.endsWith('/') ? remote : `${remote}/`).href);
+    expect((await manifest.json()).commit).toBe(process.env.WARLORDS_EXPECTED_SHA);
+  } else await request.get('/deploy');
+  await page.goto(remote || '/game/');
+  const frame = page.frameLocator('iframe[title="Game"]');
+  const canvas = frame.locator('#canvas');
+  await expect(canvas).toBeVisible();
+  await expect(frame.locator('#status')).toBeHidden({ timeout: 60000 });
+  const box = await canvas.boundingBox();
+  const click = (x, y) => page.mouse.click(box.x + x, box.y + y);
+  const screenAt = (x, y, width, height) => screenText(page, { x: box.x + x, y: box.y + y, width, height });
+  await click(422, 165);
+  await expect.poll(() => screenAt(325, 139, 196, 22)).toBeGreaterThan(160);
+  await click(422, 146);
+  await expect.poll(() => screenAt(428, 264, 165, 50), { timeout: 15000 }).toBeGreaterThan(80);
+  await click(510, 289);
+  const map = frame.getByRole('region', { name: 'Adventure map' });
+  async function activate(name) {
+    const control = map.getByRole('button', { name, exact: true });
+    await expect(control).toBeEnabled();
+    await control.focus();
+    await control.press('Enter');
+  }
+  await activate('Human Capital');
+  const details = map.getByRole('region', { name: 'Settlement details' });
+  await expect(details).toContainText('Garrison · 10 / 30');
+  await activate('Open recruitment');
+  await expect(details).toContainText('Available · 12 / 32');
+  await expect(details).toContainText('Treasury · 400 gold');
+  await activate('Recruit All for Garrison');
+  const confirm = map.getByRole('button', { name: 'Confirm Recruit All', exact: true });
+  await expect(confirm).toBeEnabled();
+  await confirm.focus();
+  // Two activations in the same instant must still be one command.
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect(details).toContainText('Garrison · 22 / 30');
+  await expect(details).toContainText('Available · 0 / 32');
+  await expect(details).toContainText('Treasury · 280 gold');
+  // A late repeat after the commit is a no-op: troops (10 + 12 = 22) and gold (400 - 120 = 280) are conserved.
+  await page.waitForTimeout(500);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(300);
+  await expect(details).toContainText('Garrison · 22 / 30');
+  await expect(details).toContainText('Treasury · 280 gold');
+  await page.screenshot({ path: testInfo.outputPath('recruit-all-duplicate-activation.png') });
+  expect(errors).toEqual([]);
+});
