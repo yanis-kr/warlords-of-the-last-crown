@@ -52,6 +52,15 @@ var hero_tabs: HFlowContainer
 var hero_details: Label
 var management_box: VBoxContainer
 var management_heading: HBoxContainer
+var hero_card: HBoxContainer
+var card_portrait: TextureRect
+var card_title: Label
+var card_stats: Label
+var card_leadership: ProgressBar
+var card_actions: HBoxContainer
+var transfer_controls: HBoxContainer
+var action_grid: GridContainer
+var formation_grid: GridContainer
 var selected_hero_id := -1
 
 func _ready() -> void:
@@ -88,7 +97,9 @@ func _ready() -> void:
     hero_details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     hero_details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     box.add_child(hero_details)
+    _build_hero_card(box)
     var transfer_details := HBoxContainer.new()
+    transfer_controls = transfer_details
     transfer_details.name = "TroopTransferControls"
     box.add_child(transfer_details)
     troop_option = OptionButton.new()
@@ -115,11 +126,11 @@ func _ready() -> void:
     to_ally.custom_minimum_size.x = 104
     var actions := GridContainer.new()
     actions.columns = 2
+    action_grid = actions
     box.add_child(actions)
     to_army = _add_button(actions, "ToArmy", "To Army", _transfer.bind(true))
     to_garrison = _add_button(actions, "ToGarrison", "To Garrison", _transfer.bind(false))
     disband_button = _add_button(actions, "Disband", "Disband…", _request_disband)
-    box.move_child(heading, actions.get_index() + 1)
     settlement_slots = SettlementTroopSlots.new()
     settlement_slots.transfer_requested.connect(_transfer_slot)
     settlement_slots.recruitment_requested.connect(func() -> void: recruitment_requested.emit())
@@ -129,6 +140,7 @@ func _ready() -> void:
     box.add_child(feedback)
     var formation := GridContainer.new()
     formation.columns = 2
+    formation_grid = formation
     box.add_child(formation)
     merge_button = _add_button(formation, "MergeArmies", "Merge", func() -> void: merge_requested.emit())
     split_button = _add_button(formation, "SplitArmy", "Split", func() -> void: split_requested.emit())
@@ -149,18 +161,65 @@ func _ready() -> void:
     get_window().size_changed.connect(_reorder_management_sections)
     _reorder_management_sections()
 
+func _build_hero_card(box: VBoxContainer) -> void:
+    hero_card = HBoxContainer.new()
+    hero_card.name = "HeroCard"
+    hero_card.add_theme_constant_override("separation", 10)
+    box.add_child(hero_card)
+    card_portrait = TextureRect.new()
+    card_portrait.custom_minimum_size = Vector2(84, 84)
+    card_portrait.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+    card_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    card_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+    hero_card.add_child(card_portrait)
+    var column := VBoxContainer.new()
+    column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    column.add_theme_constant_override("separation", 2)
+    hero_card.add_child(column)
+    card_title = Label.new()
+    card_title.clip_text = true
+    card_title.add_theme_font_size_override("font_size", 18)
+    column.add_child(card_title)
+    card_leadership = ProgressBar.new()
+    card_leadership.custom_minimum_size.y = 14
+    card_leadership.show_percentage = false
+    column.add_child(card_leadership)
+    card_stats = Label.new()
+    column.add_child(card_stats)
+    card_actions = HBoxContainer.new()
+    column.add_child(card_actions)
+    artifacts_button.reparent(card_actions)
+    level_up_button.reparent(card_actions)
+    artifacts_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    level_up_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+func _refresh_hero_card(army: Dictionary, troops_in_army: Dictionary) -> void:
+    var hero: Dictionary = {}
+    for candidate: Dictionary in army.heroes:
+        if candidate.id == selected_hero_id:
+            hero = candidate
+    if hero.is_empty() and not army.heroes.is_empty():
+        hero = army.heroes.front()
+    card_portrait.texture = _hero_portrait(hero) if not hero.is_empty() else null
+    card_title.text = ("%s · %s %d" % [hero.name, hero.class, hero.level]) if not hero.is_empty() else _display_army_name(army)
+    var used := Movement.leadership_used(troops_in_army)
+    var limit: int = state.leadership(army)
+    card_leadership.max_value = maxf(limit, 1)
+    card_leadership.value = used
+    var movement := MovementRing.describe(army)
+    card_stats.text = "Leadership %d / %d · MP %s · Scouting %d · Atk %s · Def %s" % [
+        used, limit, _format_movement(movement), Heroes.highest(army.heroes, "scouting"),
+        _format_percent(_highest_commander_bonus(army.heroes, "attack_bonus")),
+        _format_percent(_highest_commander_bonus(army.heroes, "defense_bonus"))]
+
 func _reorder_management_sections() -> void:
-    if management_box == null or hero_tabs == null or hero_details == null or settlement_slots == null:
+    if management_box == null or hero_card == null or settlement_slots == null or management_heading == null:
         return
-    var viewport_size := get_viewport_rect().size
-    var compact_landscape := viewport_size.y < 500.0 \
-        and viewport_size.x / maxf(viewport_size.y, 1.0) > 1.7
-    if compact_landscape:
-        management_box.move_child(hero_tabs, settlement_slots.get_index() + 1)
-        management_box.move_child(hero_details, hero_tabs.get_index() + 1)
-    else:
-        management_box.move_child(hero_tabs, management_heading.get_index() + 1)
-        management_box.move_child(hero_details, hero_tabs.get_index() + 1)
+    # Portrait order: who is commanding, what they carry, the two-sided troop bar, then actions.
+    var order: Array[Control] = [hero_card, hero_tabs, hero_details, settlement_slots, feedback,
+        transfer_controls, troop_option, action_grid, formation_grid, management_heading]
+    for index in order.size():
+        management_box.move_child(order[index], index)
 
 func open(game_state) -> void:
     state = game_state
@@ -261,6 +320,7 @@ func _refresh() -> void:
         lines.append_array(_settlement_details(capital, army.heroes))
     summary.text = "\n".join(lines)
     _refresh_hero_management(army)
+    _refresh_hero_card(army, troops_in_army)
 
 func _display_army_name(army: Dictionary) -> String:
     if army.heroes.size() == 1:
@@ -306,6 +366,7 @@ func _refresh_hero_management(army: Dictionary) -> void:
         for button: Button in hero_tabs.get_children():
             button.button_pressed = button.name == "HeroTab%d" % selected_hero_id
     hero_details.text = HeroPresentation.details(selected)
+    hero_tabs.visible = army.heroes.size() > 1
 
 func _hero_portrait(hero: Dictionary) -> Texture2D:
     var column: int = HERO_CLASSES.find(hero.class)
