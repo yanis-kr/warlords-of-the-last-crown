@@ -3258,6 +3258,14 @@ func _test_settlement_management_engine_scene() -> void:
     panel.tabs.current_tab = 3
     check(panel.tavern_view.visible or not panel.tab_details.text.is_empty(),
         "settlement Tavern tab shows offers or its empty state")
+    panel.tabs.current_tab = 0
+    panel.scene.building_selected.emit("Market")
+    check(panel.tabs.current_tab == 2 and panel.construction_view.building_option.get_item_text(
+        panel.construction_view.building_option.selected) == "Market" and not panel.summary.visible,
+        "tapping a city scene building opens its construction card without the troop summary")
+    check(panel.scene.status_of("Barracks") == "built" and panel.scene.status_of("Stables") == "locked"
+        and panel.scene.status_of("Market") == "available",
+        "city scene reflects built, locked and available buildings")
     army.tile = Vector2i(-1, -1)
     panel.tabs.current_tab = 0
     panel._refresh()

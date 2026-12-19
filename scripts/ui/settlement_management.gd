@@ -16,6 +16,7 @@ const ConstructionPanel = preload("res://scripts/ui/construction_panel.gd")
 const TavernPanel = preload("res://scripts/ui/tavern_panel.gd")
 const RecruitmentPanel = preload("res://scripts/ui/recruitment_panel.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
+const CitySceneView = preload("res://scripts/ui/city_scene.gd")
 
 var state
 var gate := Vector2i(-1, -1)
@@ -25,6 +26,7 @@ var navigation: HBoxContainer
 var roster_carousel: ScrollContainer
 var body: VBoxContainer
 var summary: Label
+var scene: CitySceneView
 var opportunity_details: Label
 var dismiss_opportunities: Button
 var slots: SettlementTroopSlots
@@ -71,6 +73,10 @@ func _ready() -> void:
     body = VBoxContainer.new()
     body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     shell.content.add_child(body)
+    scene = CitySceneView.new()
+    scene.name = "CityScene"
+    scene.building_selected.connect(_building_tapped)
+    body.add_child(scene)
     summary = Label.new()
     summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     body.add_child(summary)
@@ -110,6 +116,9 @@ func _ready() -> void:
     construction_view = ConstructionPanel.new()
     body.add_child(construction_view)
     construction_view.done_button.hide()
+    # The city scene is the building picker here; the card grid and dropdown would duplicate it.
+    construction_view.building_option.hide()
+    construction_view.cards["Barracks"].button.get_parent().get_parent().hide()
     construction_view.get_child(0).custom_minimum_size.x = 0
     construction_view.summary.custom_minimum_size.x = 0
     construction_view.start_button.pressed.connect(_refresh)
@@ -226,6 +235,7 @@ func _refresh() -> void:
     var visitor: Dictionary = state.factions[state.player].armies.get(visitor_id, {})
     var visitor_troops: Dictionary = visitor.get("troops", {})
     var garrison: Dictionary = city.get("garrison", {})
+    scene.show_city(city)
     _update_summary()
     slots.set_transfer_available(not visitor.is_empty())
     slots.show_rosters(visitor_troops, garrison, state.army_origins(visitor) if not visitor.is_empty() else {}, state.garrison_origins(city))
@@ -312,6 +322,15 @@ func _apply_tab() -> void:
         _refresh()
         return
     var troops := tabs.current_tab == 0
+    if troops:
+        _update_summary()
+    else:
+        summary.hide()
+        opportunity_details.hide()
+        dismiss_opportunities.hide()
+    summary.visible = troops
+    if is_instance_valid(roster_carousel):
+        roster_carousel.visible = troops
     slots.visible = troops
     hero_tabs.visible = troops
     quantity.visible = troops
@@ -336,6 +355,16 @@ func _apply_tab() -> void:
                 tavern_view.open(state, gate)
             else:
                 tab_details.text = tr("No tavern is available here.")
+
+func _building_tapped(building: String) -> void:
+    var city: Dictionary = state.settlement_at(gate)
+    if city.is_empty():
+        return
+    if building == "Tavern" and scene.status_of(building) == "built":
+        tabs.current_tab = 3
+        return
+    tabs.current_tab = 2
+    construction_view._select_building(building)
 
 func _tab_changed(_index: int) -> void:
     shell.show()
