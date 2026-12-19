@@ -29,6 +29,14 @@ func restart() -> void:
     _output = {}
     _offer = false
 
+## Replays the already-completed steps without any presentation so a lesson can resume.
+func resume_to(step_index: int) -> bool:
+    while index < step_index and not finished:
+        var token := begin()
+        if token.is_empty() or not execute(token).get("ok", false):
+            return false
+    return index == step_index
+
 func exit_lesson() -> void:
     running = false
     finished = true

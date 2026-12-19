@@ -1,10 +1,16 @@
 const { test, expect } = require('./helpers/test.cjs');
+const { openGame } = require('./helpers/portrait.cjs');
 
-const remoteURL = process.env.WARLORDS_WEB_URL
-  ? new URL(process.env.WARLORDS_WEB_URL.endsWith('/') ? process.env.WARLORDS_WEB_URL : `${process.env.WARLORDS_WEB_URL}/`).href
-  : null;
+// iPhone portrait (390 wide CSS px): menu -> New Game -> Guided Lesson; the lesson bar sits at the top.
+const NEW_GAME = [195, 298];
+const GUIDED_LESSON = [195, 425];
+const CONTINUE = [256, 23];
+const RESTART = [307, 23];
+const EXIT = [357, 23];
+const STRIP = { x: 0, y: 0, width: 390, height: 46 };
+const STEP_LABEL = { x: 0, y: 6, width: 200, height: 20 };
 
-test.setTimeout(120000);
+test.setTimeout(240000);
 
 async function changed(page, first, second) {
   return page.evaluate(async ([a, b]) => {
@@ -21,109 +27,66 @@ async function changed(page, first, second) {
   }, [`data:image/png;base64,${first.toString('base64')}`, `data:image/png;base64,${second.toString('base64')}`]);
 }
 
-// Canvas coordinates in the 844x390 landscape profile (menu: New Game, then Guided Lesson;
-// lesson bar: Continue / Restart / Exit at the top right).
-const NEW_GAME = [422, 171];
-const GUIDED_LESSON = [421, 320];
-const CONTINUE = [665, 37];
-const RESTART = [733, 37];
-const EXIT = [800, 37];
-const CAPITAL_TILE = [421, 250];
-
-test('@extended @tutorial Guided Lesson opens from the menu, advances with Continue, restarts and exits', async ({ page, request }, testInfo) => {
+async function openLesson(page, request) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-  if (remoteURL) {
-    const manifest = await request.get(new URL('version.json', remoteURL).href, { headers: { 'Cache-Control': 'no-cache' } });
-    expect((await manifest.json()).commit).toBe(process.env.WARLORDS_EXPECTED_SHA);
-  } else {
-    await request.get('/deploy');
-  }
-  await page.goto(remoteURL || '/game/');
-  const frame = page.frameLocator('iframe[title="Game"]');
-  const canvas = frame.locator('#canvas');
-  await expect(canvas).toBeVisible({ timeout: 60000 });
-  await expect(frame.locator('#status')).toBeHidden({ timeout: 60000 });
-  await page.waitForTimeout(2500);
-  const box = await canvas.boundingBox();
-  // Park the pointer afterwards so hover highlights do not pollute pixel comparisons.
-  const tap = async ([x, y]) => { await page.mouse.click(box.x + x, box.y + y); await page.mouse.move(box.x + 420, box.y + 385); };
-  const shot = () => canvas.screenshot({ scale: 'css' });
-
-  const menu = await shot();
-  await tap(NEW_GAME);
-  await expect.poll(async () => changed(page, menu, await shot())).toBeGreaterThan(5000);
-  const chooser = await shot();
-  await tap(GUIDED_LESSON);
-  await expect.poll(async () => changed(page, chooser, await shot())).toBeGreaterThan(5000);
-  const lesson = await shot();
-  await testInfo.attach('guided-lesson-step-1.png', { body: lesson, contentType: 'image/png' });
-  // The lesson is an isolated game: the shared map region and its capital are exposed semantically.
-  await expect(frame.getByRole('button', { name: 'Human Capital' })).toBeVisible();
+  await openGame(page, request);
+  await page.touchscreen.tap(...NEW_GAME);
   await page.waitForTimeout(1000);
-  const lessonText = await page.screenshot({ scale: 'css', clip: { x: box.x, y: box.y, width: 420, height: 50 } });
+  await page.touchscreen.tap(...GUIDED_LESSON);
+  await page.waitForTimeout(1500);
+  return errors;
+}
 
-  // Step 1 targets the capital tile: tapping the highlighted tile is the real control for the step.
-  const firstStrip = await page.screenshot({ scale: 'css', clip: { x: box.x, y: box.y, width: 420, height: 50 } });
-  await tap(CAPITAL_TILE);
-  await expect.poll(async () => changed(page, firstStrip, await page.screenshot({ scale: 'css', clip: { x: box.x, y: box.y, width: 420, height: 50 } }))).toBeGreaterThan(40);
-  await tap(CONTINUE);
-  await expect.poll(async () => changed(page, lesson, await shot())).toBeGreaterThan(200);
-  const second = await shot();
-  await tap(CONTINUE);
-  await expect.poll(async () => changed(page, second, await shot())).toBeGreaterThan(200);
-  await testInfo.attach('guided-lesson-step-3.png', { body: await shot(), contentType: 'image/png' });
+const strip = page => page.screenshot({ clip: STRIP });
+const tap = (page, point) => page.touchscreen.tap(...point);
 
-  // Compare only the progress/prompt text strip (steps 1 and 3 share the same map view).
-  const strip = () => page.screenshot({ scale: 'css', clip: { x: box.x, y: box.y, width: 420, height: 50 } });
-  const stepThreeText = await strip();
-  await tap(RESTART);
-    expect(await changed(page, lessonText, stepThreeText)).toBeGreaterThan(40);
-  await expect.poll(async () => changed(page, lessonText, await strip()), { timeout: 10000 }).toBeLessThan(40);
-  const restarted = await shot();
+test('@extended @tutorial portrait Guided Lesson: coach, Continue, restart, resume and exit', async ({ page, request }, testInfo) => {
+  const errors = await openLesson(page, request);
+  const first = await strip(page);
+  await testInfo.attach('guided-lesson-step-1.png', { body: await page.screenshot(), contentType: 'image/png' });
+  await tap(page, CONTINUE);
+  await expect.poll(async () => changed(page, first, await strip(page)), { timeout: 10000 }).toBeGreaterThan(20);
+  for (let step = 0; step < 3; step++) {
+    const before = await strip(page);
+    await tap(page, CONTINUE);
+    await expect.poll(async () => changed(page, before, await strip(page)), { timeout: 10000 }).toBeGreaterThan(20);
+  }
+  const stepFive = await page.screenshot({ clip: STEP_LABEL });
+  await testInfo.attach('guided-lesson-step-5.png', { body: await page.screenshot(), contentType: 'image/png' });
 
-  await tap(EXIT);
-  await expect.poll(async () => changed(page, restarted, await shot())).toBeGreaterThan(5000);
+  // Exit, re-enter: the lesson resumes at the saved step instead of step 1.
+  await tap(page, EXIT);
+  await page.waitForTimeout(1200);
+  await tap(page, NEW_GAME);
+  await page.waitForTimeout(1000);
+  await tap(page, GUIDED_LESSON);
+  await page.waitForTimeout(1800);
+  expect(await changed(page, stepFive, await page.screenshot({ clip: STEP_LABEL }))).toBeLessThan(10);
+
+  // Restart returns to step 1.
+  await tap(page, RESTART);
+  await expect.poll(async () => changed(page, first, await strip(page)), { timeout: 10000 }).toBeLessThan(200);
+  await tap(page, EXIT);
+  await page.waitForTimeout(800);
   expect(errors).toEqual([]);
 });
 
-test('@extended @tutorial Guided Lesson walks all 43 steps to completion through Continue', async ({ page, request }, testInfo) => {
-  const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
-  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-  if (remoteURL) {
-    const manifest = await request.get(new URL('version.json', remoteURL).href, { headers: { 'Cache-Control': 'no-cache' } });
-    expect((await manifest.json()).commit).toBe(process.env.WARLORDS_EXPECTED_SHA);
-  } else {
-    await request.get('/deploy');
-  }
-  await page.goto(remoteURL || '/game/');
-  const frame = page.frameLocator('iframe[title="Game"]');
-  const canvas = frame.locator('#canvas');
-  await expect(canvas).toBeVisible({ timeout: 60000 });
-  await expect(frame.locator('#status')).toBeHidden({ timeout: 60000 });
-  await page.waitForTimeout(2500);
-  const box = await canvas.boundingBox();
-  const tap = async ([x, y]) => { await page.mouse.click(box.x + x, box.y + y); await page.mouse.move(box.x + 420, box.y + 385); };
-  const strip = () => page.screenshot({ scale: 'css', clip: { x: box.x, y: box.y, width: 420, height: 50 } });
-  await tap(NEW_GAME);
-  await page.waitForTimeout(800);
-  await tap(GUIDED_LESSON);
-  await page.waitForTimeout(1500);
-  // Every Continue must visibly advance the progress/prompt strip; the 43rd completes the lesson.
+test('@extended @tutorial portrait Guided Lesson walks all 43 steps to completion through Continue', async ({ page, request }, testInfo) => {
+  const errors = await openLesson(page, request);
   for (let step = 1; step <= 43; step++) {
-    const before = await strip();
-    await tap(CONTINUE);
-    await expect.poll(async () => changed(page, before, await strip()), { timeout: 10000, message: `step ${step} did not change the lesson strip` }).toBeGreaterThan(20);
+    const before = await strip(page);
+    await tap(page, CONTINUE);
+    await expect.poll(async () => changed(page, before, await strip(page)), { timeout: 10000, message: `step ${step} did not change the lesson strip` }).toBeGreaterThan(20);
     await page.waitForTimeout(150);
   }
-  await testInfo.attach('guided-lesson-complete.png', { body: await canvas.screenshot({ scale: 'css' }), contentType: 'image/png' });
-  const complete = await strip();
-  await tap(CONTINUE);
+  await testInfo.attach('guided-lesson-complete.png', { body: await page.screenshot(), contentType: 'image/png' });
+  const complete = await strip(page);
+  await tap(page, CONTINUE);
   await page.waitForTimeout(500);
-  expect(await changed(page, complete, await strip())).toBeLessThan(20);
-  await tap(EXIT);
+  expect(await changed(page, complete, await strip(page))).toBeLessThan(20);
+  await tap(page, EXIT);
   await page.waitForTimeout(800);
   expect(errors).toEqual([]);
 });

@@ -20,7 +20,7 @@ const smokeOnly = ['profile-smoke.spec.cjs'];
 // release, #449). Gameplay coverage in the meantime: the headless Godot suite and the specs that do run.
 const awaitingPortraitPort = [
   'campaign-multiday', 'campaign-save', 'construction-cards', 'epic-a-followup-acceptance', 'fresh-start-semantic',
-  'guided-lesson', 'report-history', 'semantic-adventure-acceptance', 'settlement-hero-tabs', 'settlement-semantic-acceptance',
+  'report-history', 'semantic-adventure-acceptance', 'settlement-hero-tabs', 'settlement-semantic-acceptance',
 ].map(name => `${name}.spec.cjs`);
 
 module.exports = defineConfig({

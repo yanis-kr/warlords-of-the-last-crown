@@ -107,6 +107,14 @@ func _default_cell_size() -> float:
 func _cell_size() -> float:
     return _default_cell_size() * _zoom
 
+## Global screen rectangle of a map tile (clipped to the board); Rect2() when off the map.
+func tile_screen_rect(tile: Vector2i) -> Rect2:
+    if state == null or not state.terrain.has(tile):
+        return Rect2()
+    var cell_size := _cell_size()
+    var rect := Rect2(get_global_rect().position + _origin(cell_size) + Vector2(tile) * cell_size, Vector2.ONE * cell_size)
+    return rect.intersection(get_global_rect())
+
 func _origin(cell_size: float) -> Vector2:
     var center := Vector2(state.map_size) / 2.0
     if camera_is_adjusted:

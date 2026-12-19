@@ -3,6 +3,9 @@ extends Control
 const Tutorial = preload("res://scripts/ui/tutorial.gd")
 const GuidedTutorial = preload("res://scripts/core/guided_tutorial.gd")
 const GuidedTutorialBar = preload("res://scripts/ui/guided_tutorial_bar.gd")
+const GuidedCoach = preload("res://scripts/ui/guided_coach.gd")
+const GuidedScenario = preload("res://scripts/core/guided_scenario.gd")
+const GUIDED_PROGRESS_PATH := "user://guided_progress.cfg"
 const GameState = preload("res://scripts/core/game_state.gd")
 const ComputerOpponent = preload("res://scripts/core/computer_opponent.gd")
 const Movement = preload("res://scripts/core/movement.gd")
@@ -90,6 +93,7 @@ var tutorial: Tutorial
 var tutorial_bar: HBoxContainer
 var guided: GuidedTutorial
 var guided_bar: GuidedTutorialBar
+var guided_coach: GuidedCoach
 var guided_completed := ""
 var pre_lesson_state: GameState
 var tutorial_hint: Label
@@ -383,6 +387,8 @@ func _ready() -> void:
     guided_bar.restart_pressed.connect(_restart_guided_tutorial)
     guided_bar.exit_pressed.connect(_leave_tutorial)
     layout.add_child(guided_bar)
+    guided_coach = GuidedCoach.new()
+    add_child(guided_coach)
     status_bar = HFlowContainer.new()
     status_bar.name = "AdventureStatusBar"
     status_bar.add_theme_constant_override("separation", 8)
@@ -2397,6 +2403,8 @@ func _build_commit() -> String:
 
 func _end_turn() -> void:
     if guided != null:
+        if guided.current().get("highlight", "") in ["end_turn", "confirm_end"]:
+            _guided_continue()
         return
     if not board_and_controls.visible or handoff.visible or battle_report.visible or reward_panel.visible or campaign_setup.visible or excavation_panel.visible \
             or artifact_panel.visible or campaign_introduction.visible or legend_panel.visible:
@@ -2911,6 +2919,12 @@ func _start_guided_tutorial() -> void:
         pre_lesson_state = state
     guided = GuidedTutorial.new()
     guided_completed = ""
+    var resumed := _saved_guided_step()
+    if resumed > 0 and resumed < GuidedScenario.STEPS.size():
+        if guided.resume_to(resumed):
+            guided_completed = tr("Resumed the lesson")
+        else:
+            guided.restart()
     state = guided.game
     board.state = state
     _clear_selection()
@@ -2939,11 +2953,40 @@ func _guided_present() -> void:
     if step.is_empty():
         guided_bar.show_finished(guided_completed)
         board.tutorial_target = TerrainBoard.NO_FOCUS
+        guided_coach.stop()
+        _store_guided_step(0)
     else:
         guided_bar.show_step(step, guided_completed)
+        guided_coach.start(_guided_target_rect)
+        _store_guided_step(guided.index)
         board.focus_region(step.camera, true)
         board.tutorial_target = step.camera
     _refresh()
+
+## Screen rectangle of the current step's target: a HUD control, otherwise the highlighted tile.
+func _guided_target_rect() -> Rect2:
+    if guided == null or reward_panel.visible or handoff.visible or battle_report.visible or kingdom_overview.visible \
+            or troop_panel.visible or recruitment_panel.visible or construction_panel.visible or tavern_panel.visible \
+            or artifact_panel.visible or excavation_panel.visible:
+        return Rect2()
+    var step := guided.current()
+    if step.is_empty():
+        return Rect2()
+    var controls := {"end_turn": end_turn_button, "confirm_end": end_turn_button, "next_hero": next_hero_button}
+    if controls.has(step.highlight):
+        var control: Control = controls[step.highlight]
+        return control.get_global_rect() if control.is_visible_in_tree() else Rect2()
+    guided_coach.top_inset = guided_bar.get_global_rect().end.y
+    return board.tile_screen_rect(step.camera)
+
+func _saved_guided_step() -> int:
+    var config := ConfigFile.new()
+    return int(config.get_value("guided", "step", 0)) if config.load(GUIDED_PROGRESS_PATH) == OK else 0
+
+func _store_guided_step(step_index: int) -> void:
+    var config := ConfigFile.new()
+    config.set_value("guided", "step", step_index)
+    config.save(GUIDED_PROGRESS_PATH)
 
 func _guided_continue() -> void:
     if guided == null:
@@ -2995,6 +3038,7 @@ func _leave_tutorial() -> void:
     if guided != null:
         guided.exit_lesson()
         guided = null
+    guided_coach.stop()
     guided_bar.hide()
     tutorial_bar.hide()
     game_title.show()
