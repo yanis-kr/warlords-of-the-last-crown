@@ -7,7 +7,8 @@ async function openGame(page, request) {
   await page.goto(process.env.WARLORDS_WEB_URL || '/game/');
   const frame = page.frameLocator('iframe[title="Game"]');
   await expect(frame.locator('#status')).toBeHidden({ timeout: 60000 });
-  await page.waitForTimeout(1500);
+  // A deployed build streams its assets; give the menu time to settle before the first tap.
+  await page.waitForTimeout(process.env.WARLORDS_WEB_URL ? 5000 : 1500);
   return frame;
 }
 
