@@ -21,7 +21,7 @@ module.exports = defineConfig({
   timeout: 90000,
   expect: { timeout: 10000 },
   fullyParallel: true,
-  workers: process.env.PW_WORKERS ? Number(process.env.PW_WORKERS) : 3,
+  workers: process.env.PW_WORKERS ? Number(process.env.PW_WORKERS) : (remoteURL ? 1 : 3),
   reporter: [['list']],
   use: { baseURL: rootURL, headless: true, screenshot: 'only-on-failure', trace: 'off', video: 'off' },
   projects: [

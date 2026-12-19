@@ -124,3 +124,101 @@ test('@extended @settlement @mobile city scene starts construction from a tapped
   await expect.poll(async () => changed(page, treasury, await page.screenshot({ clip: GOLD_CLIP }))).toBeGreaterThan(30);
   expect(errors).toEqual([]);
 });
+
+// Synthetic multi-touch on the Godot canvas (Playwright's touchscreen only taps).
+async function gesture(page, steps) {
+  const frame = page.frames().find(f => f !== page.mainFrame());
+  await frame.evaluate(async steps => {
+    const canvas = document.querySelector('canvas');
+    // Playwright's WebKit has no Touch constructor; Godot's web input only reads changedTouches (identifier, clientX/Y).
+    const send = (type, points) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'changedTouches', { value: points.map(([identifier, clientX, clientY]) => ({ identifier, clientX, clientY })) });
+      canvas.dispatchEvent(event);
+    };
+    for (const [type, points, wait] of steps) { send(type, points); await new Promise(r => setTimeout(r, wait || 30)); }
+  }, steps);
+}
+
+test('@extended @movement @mobile pinch zooms, one-finger pan moves the camera, a drag never moves the hero, Recenter restores', async ({ page, request }, testInfo) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const frame = await openGame(page, request);
+  const region = await startSmallCampaign(page, frame);
+  await page.waitForTimeout(2000);
+  const MAP = { x: 60, y: 255, width: 270, height: 270 };
+  const start = await page.screenshot({ clip: MAP });
+  const spread = [['touchstart', [[1, 175, 390], [2, 215, 390]]]];
+  for (let i = 1; i <= 8; i++) spread.push(['touchmove', [[1, 175 - i * 8, 390], [2, 215 + i * 8, 390]]]);
+  spread.push(['touchend', [[1, 111, 390], [2, 279, 390]], 400]);
+  await gesture(page, spread);
+  await page.waitForTimeout(600);
+  const zoomed = await page.screenshot({ clip: MAP });
+  await testInfo.attach('after-pinch.png', { body: await page.screenshot(), contentType: 'image/png' });
+  expect(await changed(page, start, zoomed)).toBeGreaterThan(3000);
+
+  const pan = [['touchstart', [[3, 250, 450]]]];
+  for (let i = 1; i <= 10; i++) pan.push(['touchmove', [[3, 250 - i * 8, 450 - i * 6]]]);
+  pan.push(['touchend', [[3, 170, 390]], 400]);
+  await gesture(page, pan);
+  await page.waitForTimeout(600);
+  const panned = await page.screenshot({ clip: MAP });
+  await testInfo.attach('after-pan.png', { body: await page.screenshot(), contentType: 'image/png' });
+  expect(await changed(page, zoomed, panned)).toBeGreaterThan(3000);
+  // The gestures must not have selected or moved anything: the End Turn warning still lists the unmoved hero and city.
+  await tap(page, [353, 23]);
+  await expect(mapVisible(region)).toBeHidden();
+  await tap(page, CONTINUE_PLAYING);
+  await expect(mapVisible(region)).toBeVisible();
+  await tap(page, [346, 633]);
+  await page.waitForTimeout(1200);
+  expect(await changed(page, start, await page.screenshot({ clip: MAP }))).toBeLessThan(2500);
+  expect(errors).toEqual([]);
+});
+
+for (const [choice, button, recovered] of [['Later leaves the relic', [195, 357], false], ['Pick up dismisses the prompt', [195, 326], true]]) {
+  test(`@extended @movement @mobile tapping a relic previews the route, confirms, and the prompt: ${choice}`, async ({ page, request }, testInfo) => {
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    const frame = await openGame(page, request);
+    const region = await startSmallCampaign(page, frame);
+    await page.waitForTimeout(2000);
+    const RELIC = [128, 305];
+    await tap(page, [195, 371]);
+    await tap(page, RELIC, 1200);
+    await testInfo.attach('relic-route-preview.png', { body: await page.screenshot(), contentType: 'image/png' });
+    await tap(page, RELIC, 1500);
+    await expect(mapVisible(region)).toBeHidden();
+    await testInfo.attach('relic-prompt.png', { body: await page.screenshot(), contentType: 'image/png' });
+    await tap(page, button, 1500);
+    await expect(mapVisible(region)).toBeVisible();
+    // The status line is canvas text; the equipment outcome itself is asserted by the headless relic-prompt test.
+    await testInfo.attach(recovered ? 'relic-picked-up.png' : 'relic-later.png', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(errors).toEqual([]);
+  });
+}
+
+test('@extended @settlement @mobile city Recruitment tab buys troops for the army and the garrison and the treasury drops', async ({ page, request }, testInfo) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const frame = await openGame(page, request);
+  const region = await startSmallCampaign(page, frame);
+  await page.waitForTimeout(1500);
+  const treasury = await page.screenshot({ clip: GOLD_CLIP });
+  await tap(page, CITY_CARD, 700);
+  await tap(page, CITY_CARD, 100);
+  await tap(page, CITY_CARD, 1500);
+  await tap(page, [97, 89], 1200);
+  const STOCK = { x: 70, y: 305, width: 300, height: 85 };
+  const before = await page.screenshot({ clip: STOCK });
+  await tap(page, [105, 557], 1200); // Buy for Army
+  const afterArmy = await page.screenshot({ clip: STOCK });
+  expect(await changed(page, before, afterArmy)).toBeGreaterThan(200);
+  await tap(page, [284, 557], 1200); // Buy for Garrison
+  expect(await changed(page, afterArmy, await page.screenshot({ clip: STOCK }))).toBeGreaterThan(200);
+  await testInfo.attach('city-recruitment-bought.png', { body: await page.screenshot(), contentType: 'image/png' });
+  await tap(page, CITY_BACK, 1500);
+  await expect(mapVisible(region)).toBeVisible();
+  await expect.poll(async () => changed(page, treasury, await page.screenshot({ clip: GOLD_CLIP }))).toBeGreaterThan(30);
+  expect(errors).toEqual([]);
+});
