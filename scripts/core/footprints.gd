@@ -65,7 +65,7 @@ static func _legacy_offsets(scenario: String, gate: Vector2i, homes: Array, size
 
 # The anchor is the settlement's stable key, independent of its owner and name.
 # Build on a fresh dictionary so failed validation cannot partially replace a map.
-static func build(layout: Dictionary, scenario: String, size: Vector2i, legacy := false) -> Dictionary:
+static func build(layout: Dictionary, scenario: String, size: Vector2i, legacy := false, migrate := false) -> Dictionary:
     var gates := {}
     for faction in layout.factions.values():
         if not faction is Dictionary or not faction.get("capital") is Dictionary or not faction.capital.has("owner"):
@@ -113,7 +113,8 @@ static func build(layout: Dictionary, scenario: String, size: Vector2i, legacy :
             var preferred: Variant = gates[gate].get("gate_facing", old_side)
             if not preferred is Vector2i or preferred not in SIDES:
                 return {}
-            var options := [preferred] if gates[gate].has("gate_facing") else [preferred] + SIDES
+            # Saves from before the 3x3 castles may move a gate to the nearest side that fits (migrate).
+            var options := [preferred] if gates[gate].has("gate_facing") and not migrate else [preferred] + SIDES
             offsets = []
             for side: Vector2i in options:
                 var candidate := centered(side)

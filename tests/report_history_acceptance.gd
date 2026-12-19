@@ -56,6 +56,24 @@ static func run(check: Callable) -> void:
     check.call(legacy_loaded.error == OK and legacy_loaded.state.report_history(2, false).is_empty(),
         "version 10 saves migrate to empty report history")
     DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
+    # Version 11 saves stored 3x2 plots. A site now under a wall moves the gate to a side that fits.
+    var old_plot := game.snapshot()
+    var old_gate: Vector2i = old_plot.factions[1].capital.tile
+    var old_facing: Vector2i = game.settlement_gate_facing(old_gate)
+    var old_tangent := Vector2i(old_facing.y, old_facing.x)
+    old_plot.locations[old_gate - old_facing * 2 + old_tangent] = Game.Scenario.chest_site("Small")
+    var old_payload := var_to_bytes({"campaign": old_plot, "awaiting_handoff": false, "footprint_cells": {}})
+    var old_file := FileAccess.open(save_path, FileAccess.WRITE)
+    old_file.store_32(CampaignSave.MAGIC)
+    old_file.store_32(CampaignSave.REPORT_HISTORY_VERSION)
+    old_file.store_buffer(CampaignSave._digest(old_payload))
+    old_file.store_buffer(old_payload)
+    old_file.close()
+    var migrated := CampaignSave.read(save_path)
+    check.call(migrated.error == OK and migrated.state.settlement_gate_facing(old_gate) != old_facing
+        and migrated.state.footprint_cells.size() == migrated.state.settlements().size() * 9,
+        "version 11 saves rebuild 3x3 castles and move a gate whose side no longer fits")
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
     var malformed := game.snapshot()
     malformed.report_history[2][0].payload = {"treasury": "invalid"}
     check.call(not Game.new().restore_snapshot(malformed, false),

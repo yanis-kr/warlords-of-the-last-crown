@@ -9,7 +9,8 @@ const TARGETED_ATTACK_VERSION := 8
 const ARMY_IDENTITY_VERSION := 9
 const CENTERED_GATE_VERSION := 10
 const REPORT_HISTORY_VERSION := 11
-const VERSION := REPORT_HISTORY_VERSION
+const CASTLE_3X3_VERSION := 12
+const VERSION := CASTLE_3X3_VERSION
 const FIRST_VERSION := 1
 const HAMLET_VERSION := 2
 const SCENARIO_VERSION := 3
@@ -109,11 +110,12 @@ static func read(path := PATH) -> Dictionary:
         if version >= FOOTPRINT_VERSION and data.get("footprint_cells") != old_cells:
             return {"error": ERR_FILE_CORRUPT}
     var restored := GameState.new()
-    if not restored.restore_snapshot(data.campaign, version < ARMY_IDENTITY_VERSION):
-        if version < CENTERED_GATE_VERSION:
+    if not restored.restore_snapshot(data.campaign, version < ARMY_IDENTITY_VERSION, version < CASTLE_3X3_VERSION):
+        if version < CASTLE_3X3_VERSION:
             return {"error": ERR_UNAVAILABLE}
         return {"error": ERR_FILE_CORRUPT}
-    if version >= CENTERED_GATE_VERSION and data.get("footprint_cells") != restored.footprint_cells:
+    # Saves before 3x3 castles stored 3x2 plots; they are rebuilt (and re-saved) as 3x3.
+    if version >= CASTLE_3X3_VERSION and data.get("footprint_cells") != restored.footprint_cells:
         return {"error": ERR_FILE_CORRUPT}
     if data.awaiting_handoff:
         restored.restore_handoff_report()
