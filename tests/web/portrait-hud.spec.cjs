@@ -20,7 +20,7 @@ test('@fast @mobile landscape shows only a rotate-to-portrait message and blocks
   await expect(page.locator('iframe[title="Game"]')).toBeVisible();
 });
 
-test('@fast @mobile portrait HUD: hamburger, dial, ribbons, recenter; single and double tap rules', async ({ page, request }, testInfo) => {
+test('@fast @mobile portrait HUD: hamburger, dial, ribbons; hero single/double tap and one-tap city', async ({ page, request }, testInfo) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   const frame = await openGame(page, request);
@@ -29,10 +29,9 @@ test('@fast @mobile portrait HUD: hamburger, dial, ribbons, recenter; single and
   expect(viewport.width).toBe(390); // iPhone 13 Safari viewport is 390x664 (browser chrome included)
   await page.screenshot({ path: testInfo.outputPath('hud-initial.png') });
 
-  // Geometry (hamburger, dial, ribbons, Recenter, reserved ribbon) is asserted at four iPhone sizes in the
+  // Geometry (hamburger, dial, ribbons, reserved ribbon) is asserted at four iPhone sizes in the
   // headless suite (_test_portrait_hud_geometry); here we verify the controls exist and respond to touch.
   await expect(frame.getByRole('button', { name: 'Menu', exact: true })).toBeVisible();
-  await expect(frame.getByRole('button', { name: 'Recenter', exact: true })).toBeVisible();
   await expect(frame.getByRole('button', { name: 'End Turn', exact: true })).toBeVisible();
   for (const name of ['Move North', 'Move South', 'Move East', 'Move West', 'Move North East', 'Move North West', 'Move South East', 'Move South West']) {
     await expect(region.getByRole('button', { name, exact: true })).toHaveCount(1);
@@ -60,12 +59,7 @@ test('@fast @mobile portrait HUD: hamburger, dial, ribbons, recenter; single and
   await frame.getByRole('button', { name: 'Done', exact: true }).evaluate(el => el.click());
   await expect(region.getByRole('button', { name: 'Move North', exact: true })).toBeVisible({ timeout: 10000 });
 
-  // City: single tap selects without opening City Details; double tap opens it.
-  await page.touchscreen.tap(CITY_CARD.x, CITY_CARD.y);
-  await expect(region.getByRole('button', { name: 'Move North', exact: true })).toBeVisible();
-  await page.waitForTimeout(700);
-  await page.touchscreen.tap(CITY_CARD.x, CITY_CARD.y);
-  await page.waitForTimeout(100);
+  // City: one tap opens City Details.
   await page.touchscreen.tap(CITY_CARD.x, CITY_CARD.y);
   await expect(region.getByRole('button', { name: 'Move North', exact: true })).toHaveCount(0, { timeout: 10000 });
   await page.screenshot({ path: testInfo.outputPath('hud-city-details.png') });

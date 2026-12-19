@@ -140,12 +140,14 @@ async function gesture(page, steps) {
   }, steps);
 }
 
-test('@extended @movement @mobile pinch zooms, one-finger pan moves the camera, a drag never moves the hero, Recenter restores', async ({ page, request }, testInfo) => {
+test('@extended @movement @mobile pinch zooms, one-finger pan moves the camera, a drag never moves the hero, tapping the hero card restores the view', async ({ page, request }, testInfo) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   const frame = await openGame(page, request);
   const region = await startSmallCampaign(page, frame);
   await page.waitForTimeout(2000);
+  await tap(page, [150, 623]); // select the hero: the baseline is the hero-centered view the hero card restores
+  await page.waitForTimeout(1200);
   const MAP = { x: 60, y: 255, width: 270, height: 270 };
   const start = await page.screenshot({ clip: MAP });
   const spread = [['touchstart', [[1, 175, 390], [2, 215, 390]]]];
@@ -170,7 +172,7 @@ test('@extended @movement @mobile pinch zooms, one-finger pan moves the camera, 
   await expect(mapVisible(region)).toBeHidden();
   await tap(page, CONTINUE_PLAYING);
   await expect(mapVisible(region)).toBeVisible();
-  await tap(page, [346, 633]);
+  await tap(page, [150, 623]);
   await page.waitForTimeout(1200);
   expect(await changed(page, start, await page.screenshot({ clip: MAP }))).toBeLessThan(2500);
   expect(errors).toEqual([]);
