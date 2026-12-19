@@ -1143,9 +1143,9 @@ func _resize_board() -> void:
     for button: Button in troop_strip.find_children("*", "Button", true, false):
         button.custom_minimum_size.y = touch_height
     # The pad grows with the touch scale but yields to the two ribbons on narrow screens.
-    var scale := touch_height / 44.0
+    var touch_scale := touch_height / 44.0
     var spare := map_shell.size.x - 16.0 - 2.0 * (RIBBON_WIDTH + RIBBON_GAP) - 6.0
-    var dial_button := clampf(floorf(spare / 3.0), touch_height, ceilf(DIAL_BUTTON_CSS_PX * scale))
+    var dial_button := clampf(floorf(spare / 3.0), touch_height, ceilf(DIAL_BUTTON_CSS_PX * touch_scale))
     for direction: Vector2i in direction_buttons:
         direction_buttons[direction].custom_minimum_size = Vector2(dial_button, dial_button)
     var dial_extent := dial_button * 3.0 + 6.0
