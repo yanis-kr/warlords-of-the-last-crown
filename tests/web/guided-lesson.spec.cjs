@@ -34,8 +34,11 @@ async function openLesson(page, request) {
   await openGame(page, request);
   await page.touchscreen.tap(...NEW_GAME);
   await page.waitForTimeout(1000);
+  const menuStrip = await page.screenshot({ clip: STRIP });
   await page.touchscreen.tap(...GUIDED_LESSON);
-  await page.waitForTimeout(1500);
+  // The lesson bar replaces the menu's top strip; wait for it (slow CI runners need far more than a fixed delay).
+  await expect.poll(async () => changed(page, menuStrip, await strip(page)), { timeout: 60000 }).toBeGreaterThan(200);
+  await page.waitForTimeout(2500);
   return errors;
 }
 
