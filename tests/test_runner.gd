@@ -2948,7 +2948,7 @@ func _test_adjacent_army_transfer() -> void:
 
 func _test_adjacent_army_transfer_scene() -> void:
     var previous_size := root.size
-    root.size = Vector2i(844, 390)
+    root.size = Vector2i(390, 664)
     var instance = _new_main_scene()
     _mount_campaign_fixture(instance)
     await process_frame
@@ -2966,11 +2966,11 @@ func _test_adjacent_army_transfer_scene() -> void:
         "Manage Army exposes the adjacent friendly recipient and the To Ally action")
     await process_frame
     await process_frame
-    check(panel.get_viewport_rect().encloses(panel.to_ally.get_global_rect())
-        and panel.get_viewport_rect().encloses(panel.ally_option.get_global_rect()),
-        "landscape shows both the recipient and transfer controls")
-    check(panel.meet_ally.visible and panel.get_viewport_rect().encloses(panel.meet_ally.get_global_rect()),
-        "landscape keeps the shared meeting entry touch-visible beside direct transfer")
+    check(panel.to_ally.is_visible_in_tree() and panel.ally_option.is_visible_in_tree()
+        and panel.to_ally.size.y >= 44 and panel.ally_option.size.y >= 44,
+        "portrait shows both the recipient and transfer controls at touch size")
+    check(panel.meet_ally.is_visible_in_tree() and panel.meet_ally.size.y >= 44,
+        "portrait keeps the shared meeting entry touch-sized beside direct transfer")
     panel.meet_ally.pressed.emit()
     check(instance.meeting_panel.visible and instance.meeting_panel.fixture.meeting.can_meet
         and instance.meeting_panel.fixture.actor.id == game.army_id_at(1, source.tile)
@@ -5669,15 +5669,14 @@ func _test_kingdom_overview() -> void:
     check(instance.troop_panel.hero_details.text.contains("Scout · Ranger")
         and instance.troop_panel.hero_details.text.contains("Scouting"),
         "selecting a hero tab shows that hero's management details")
-    var prior_viewport_size := root.size
-    root.size = Vector2i(844, 390)
-    await process_frame
-    instance.troop_panel._reorder_management_sections()
-    check(instance.troop_panel.hero_tabs.get_index() > instance.troop_panel.settlement_slots.get_index()
-        and instance.troop_panel.hero_details.get_index() > instance.troop_panel.hero_tabs.get_index(),
-        "phone landscape keeps settlement rosters ahead of optional hero details")
-    root.size = prior_viewport_size
-    instance.troop_panel._reorder_management_sections()
+    var troop_panel = instance.troop_panel
+    check(troop_panel.hero_card.get_index() < troop_panel.hero_tabs.get_index()
+        and troop_panel.hero_tabs.get_index() < troop_panel.hero_details.get_index()
+        and troop_panel.hero_details.get_index() < troop_panel.settlement_slots.get_index()
+        and troop_panel.settlement_slots.get_index() < troop_panel.management_heading.get_index(),
+        "portrait army details lead with the hero card, then tabs, details and the two-sided troop bar")
+    check(troop_panel.card_title.text.contains("Scout") and troop_panel.card_leadership.max_value > 0,
+        "the hero card shows the selected hero and a leadership bar")
     instance._close_troops()
     check(overview.visible and overview.tabs.current_tab == overview.Tab.HEROES,
         "closing Army Management returns to the Armies tab")
