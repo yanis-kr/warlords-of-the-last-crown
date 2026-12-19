@@ -51,6 +51,7 @@ test('@fast @mobile portrait HUD: hamburger, dial, ribbons, recenter; single and
   await page.screenshot({ path: testInfo.outputPath('hud-hero-selected.png') });
 
   // Double tap on the selected hero opens Hero/Army Details (the map is replaced).
+  await page.waitForTimeout(700); // outside the 450 ms double-tap window
   await page.touchscreen.tap(HERO_CARD.x, HERO_CARD.y);
   await page.waitForTimeout(100);
   await page.touchscreen.tap(HERO_CARD.x, HERO_CARD.y);
@@ -62,6 +63,7 @@ test('@fast @mobile portrait HUD: hamburger, dial, ribbons, recenter; single and
   // City: single tap selects without opening City Details; double tap opens it.
   await page.touchscreen.tap(CITY_CARD.x, CITY_CARD.y);
   await expect(region.getByRole('button', { name: 'Move North', exact: true })).toBeVisible();
+  await page.waitForTimeout(700);
   await page.touchscreen.tap(CITY_CARD.x, CITY_CARD.y);
   await page.waitForTimeout(100);
   await page.touchscreen.tap(CITY_CARD.x, CITY_CARD.y);

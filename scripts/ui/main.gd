@@ -3063,6 +3063,8 @@ func _on_tile_pressed(tile: Vector2i) -> void:
     var army_id: int = state.army_id_at(state.player, tile)
     var settlement_gate: Vector2i = state.footprint_cells.get(tile, tile)
     var friendly_settlement: bool = state.settlement_at(settlement_gate).get("owner", -1) == state.player
+    if army_id == 0 and not friendly_settlement:
+        _last_tap_key = ""  # a move/attack tap ends any pending double-tap
     if not tutorial and (army_id != 0 or friendly_settlement) and _register_tap("tile%d_%d" % [tile.x, tile.y]):
         if army_id != 0 and board.selected and army.get("tile") == tile:
             _open_selected_details()
