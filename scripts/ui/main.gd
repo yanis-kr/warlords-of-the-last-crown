@@ -2198,6 +2198,7 @@ func _return_from_settlement() -> void:
         troop_panel.open(state)
 
 func _select_from_kingdom(army_id: int) -> void:
+    preview_destination = Vector2i(-1, -1)
     if (state.select_army(state.player, army_id) if tutorial else state.actions.select(state, state.player, army_id)):
         board.selected = true
         focus_selected_army = true
@@ -2209,6 +2210,7 @@ func _select_from_kingdom(army_id: int) -> void:
         _focus_queue_requirement()
 
 func _manage_from_kingdom(army_id: int) -> void:
+    preview_destination = Vector2i(-1, -1)
     var selected: bool = state.select_army(state.player, army_id) if tutorial \
         else state.actions.select(state, state.player, army_id)
     if not selected:
@@ -2469,6 +2471,7 @@ func _confirm_queue_end() -> void:
     _request_queue_end(true)
 
 func _begin_handoff() -> void:
+    preview_destination = Vector2i(-1, -1)
     _show_handoff()
     if state.is_computer_turn():
         handoff_label.text = "Computer playing as %s" % state.faction_label(state.player)
@@ -3207,6 +3210,7 @@ func _follow_preview() -> void:
     var start: Vector2i = state.selected_army(state.player).tile
     var original_id: int = state.army_id_at(state.player, start)
     if today_stop == start:
+        _refresh(tr("Not enough movement left today. End the turn to continue."))
         return
     var reached: Vector2i = state.follow_route(state.player, preview_destination)
     preview_destination = Vector2i(-1, -1)
