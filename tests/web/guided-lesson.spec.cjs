@@ -73,7 +73,7 @@ test('@extended @tutorial portrait Guided Lesson: coach, Continue, restart, resu
   expect(errors).toEqual([]);
 });
 
-test('@extended @tutorial portrait Guided Lesson walks all 43 steps to completion through Continue', async ({ page, request }, testInfo) => {
+test('@extended @tutorial @combat @movement @reports portrait Guided Lesson walks all 43 steps to completion through Continue', async ({ page, request }, testInfo) => {
   const errors = await openLesson(page, request);
   for (let step = 1; step <= 43; step++) {
     const before = await strip(page);

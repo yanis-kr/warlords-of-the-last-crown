@@ -2711,7 +2711,7 @@ func _test_main_scene() -> void:
     check(instance.board.is_visible_in_tree() and not instance.troop_panel.visible,
         "Done returns to the board")
     var board = instance.board
-    var overview_cell: float = board._cell_size()
+    var overview_cell: float = board._overview_cell_size()
     _click_tile(board, Vector2i(4, 4))
     check(board.selected and board.reachable.has(Vector2i(5, 4)),
         "tapping the Human marker selects it and highlights destinations")
@@ -6957,7 +6957,7 @@ func _test_map_settlement_focus() -> void:
     var home := Vector2i(5, 5)
     var site := Vector2i(9, 5)
     _click_tile(board, site)
-    check(game.tile_visibility(1, site) == Visibility.UNEXPLORED and not board.is_centered(),
+    check(game.tile_visibility(1, site) == Visibility.UNEXPLORED and board.focus_tile != site,
         "tapping an undiscovered settlement does not reveal it")
 
     game.move_direction(1, Vector2i.RIGHT)
