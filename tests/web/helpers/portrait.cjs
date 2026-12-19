@@ -3,8 +3,8 @@
 const { expect } = require('@playwright/test');
 
 async function openGame(page, request) {
-  await request.get('/deploy');
-  await page.goto('/game/');
+  if (!process.env.WARLORDS_WEB_URL) await request.get('/deploy');
+  await page.goto(process.env.WARLORDS_WEB_URL || '/game/');
   const frame = page.frameLocator('iframe[title="Game"]');
   await expect(frame.locator('#status')).toBeHidden({ timeout: 60000 });
   await page.waitForTimeout(1500);
