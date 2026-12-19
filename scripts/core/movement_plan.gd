@@ -76,7 +76,7 @@ func route(goal: Vector2i) -> Dictionary:
 
 func _schedule(path: Array[Vector2i]) -> Dictionary:
     var plan := {"path": [], "steps": [], "stops": [], "balances": [], "encounters": [],
-        "army_id": army_id, "destination": path.back(), "start": source, "today": 0, "cost": 0, "day": day}
+        "army_id": army_id, "destination": path.back(), "start": source, "today": 0, "cost": 0, "day": day, "flies": flies}
     var rest := source
     var balance := remaining
     var travel_day := day
