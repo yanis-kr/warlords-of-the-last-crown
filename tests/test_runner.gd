@@ -7231,6 +7231,37 @@ func _test_guided_tutorial_ui() -> void:
     await process_frame
     check(instance.guided == null and not bar.visible and FileAccess.get_file_as_bytes(path) == before,
         "Exit Lesson releases the lesson and leaves the campaign save untouched")
+    instance._start_guided_tutorial()
+    await process_frame
+    for _step in range(4):
+        bar.continue_button.pressed.emit()
+        await process_frame
+    check(instance.guided.index == 4, "four lesson steps complete before exiting")
+    var gold_before: int = instance.state.factions[1].gold
+    var day_before: int = instance.state.day
+    bar.exit_button.pressed.emit()
+    await process_frame
+    instance._start_guided_tutorial()
+    await process_frame
+    check(instance.guided.index == 4 and instance.state.factions[1].gold == gold_before
+        and instance.state.day == day_before and bar.progress_label.text.contains("Step 5 of"),
+        "re-entering the Guided Lesson resumes at the saved step with the same game state")
+    while instance.guided.current().highlight != "map":
+        bar.continue_button.pressed.emit()
+        await process_frame
+    await process_frame
+    await process_frame
+    var coach_target: Rect2 = instance.guided_coach.current_target()
+    var tile_rect: Rect2 = instance.board.tile_screen_rect(instance.guided.current().camera)
+    check(instance.guided_coach.visible and coach_target.has_area() and coach_target == tile_rect,
+        "the coach rings the highlighted tile and follows the camera")
+    bar.restart_button.pressed.emit()
+    await process_frame
+    bar.exit_button.pressed.emit()
+    await process_frame
+    check(instance._saved_guided_step() == 0 and not instance.guided_coach.visible,
+        "restarting clears the resume point and exiting hides the coach")
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(instance.GUIDED_PROGRESS_PATH))
     instance.free()
     DirAccess.remove_absolute(path)
 
