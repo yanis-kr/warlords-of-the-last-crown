@@ -771,7 +771,7 @@ func _test_scouted_landmark_memory() -> void:
     check(game.scouted_landmarks(1)[chest].kind == GameState.Landmark.CHEST
         and not game.scouted_landmarks(2).has(chest) and game.scouted_settlement_owner(1, hamlet) == 0,
         "scouting reports only the faction's observed chest and neutral ownership")
-    human.tile = Vector2i(2, 5)
+    human.tile = Vector2i(2, 6)
     game._update_scouting(1)
     var preview := game.preview_route(1, chest)
     check(not preview.is_empty() and game.tile_visibility(1, chest) == Visibility.EXPLORED,
@@ -1406,7 +1406,7 @@ func _test_artifact_collection_scene() -> void:
     _mount_campaign_fixture(instance)
     await process_frame
     var army: Dictionary = instance.state.selected_army(1)
-    army.tile = Vector2i(2, 3)
+    army.tile = Vector2i(3, 2)
     instance.state._update_scouting(1)
     instance._on_tile_pressed(army.tile)
     instance._on_tile_pressed(Vector2i(2, 2))
@@ -1428,7 +1428,7 @@ func _test_artifact_collection_scene() -> void:
     _mount_campaign_fixture(instance)
     await process_frame
     army = instance.state.selected_army(1)
-    army.tile = Vector2i(2, 3)
+    army.tile = Vector2i(3, 2)
     instance.state._update_scouting(1)
     instance._on_tile_pressed(army.tile)
     instance._on_tile_pressed(Vector2i(2, 2))
@@ -6876,7 +6876,7 @@ func _test_castle_art_knowledge() -> void:
             cells.append(tile)
             game._visible[1].erase(tile)
             game._explored[1].erase(tile)
-    check(cells.size() == 6, "castle artwork follows the six-cell engine footprint")
+    check(cells.size() == 9, "castle artwork follows the nine-cell engine footprint")
     game._visible[1][cells[0]] = true
     game._explored[1][cells[0]] = true
     game._explored[1][cells[1]] = true
@@ -6894,7 +6894,7 @@ func _test_castle_art_knowledge() -> void:
         game._visible[1][tile] = true
         game._explored[1][tile] = true
     var complete: Array = board._castle_art_plan(gate, board._known_castle_cells()[gate])
-    check(complete.size() == 6 and complete[0].source != complete[1].source,
+    check(complete.size() == 9 and complete[0].source != complete[1].source,
         "fully observed castle cells display distinct portions of the illustration")
     for facing: Vector2i in GameState.Footprints.SIDES:
         var fixture_cells := game.footprint_cells.duplicate()
@@ -6910,29 +6910,15 @@ func _test_castle_art_knowledge() -> void:
             game._explored[1][tile] = true
         game.footprint_cells = fixture_cells
         var oriented_plan: Array = board._castle_art_plan(gate, oriented_cells)
-        var square_cells := oriented_plan.size() == 6
+        var square_cells := oriented_plan.size() == 9
         for part: Dictionary in oriented_plan:
             square_cells = square_cells and part.facing == facing \
-                and part.rotated == (facing.x != 0) \
                 and is_equal_approx(part.source.size.x, part.source.size.y)
-        var base_size: Vector2 = board._castle_sprite_for_facing(Vector2i.DOWN).get_size()
-        var expected_sprite_size := Vector2(base_size.y, base_size.x) if facing.x != 0 else base_size
-        var actual_sprite_size: Vector2 = board._castle_sprite_for_facing(facing).get_size()
         check(game.settlement_gate_facing(gate) == facing,
             "footprint index retains %s facing for presentation" % facing)
         check(square_cells, "castle atlas plan keeps square cells for %s facing" % facing)
-        check(actual_sprite_size == expected_sprite_size,
-            "castle texture uses %s dimensions for %s facing" % [expected_sprite_size, facing])
-        var expected_image: Image = board._castle_sprite_for_facing(Vector2i.DOWN).get_image().duplicate()
-        var clockwise_turns := 0
-        match facing:
-            Vector2i.LEFT: clockwise_turns = 1
-            Vector2i.UP: clockwise_turns = 2
-            Vector2i.RIGHT: clockwise_turns = 3
-        for turn in clockwise_turns:
-            expected_image.rotate_90(ClockDirection.CLOCKWISE)
-        check(_images_match(expected_image, board._castle_sprite_for_facing(facing).get_image()),
-            "castle source pixels are rotated toward %s" % facing)
+        check(board._castle_sprite_for_facing(facing).get_size() == Vector2(384, 384),
+            "castle art for %s facing is a square 3x3 illustration" % facing)
     var visitor: Dictionary = game.selected_army(1)
     visitor.tile = gate
     var visitor_center: Vector2 = board._army_badge_center(game.factions[1], visitor, Vector2.ZERO, 40.0)

@@ -19,7 +19,7 @@ static func _layouts(check: Callable) -> void:
         for seed_id in ([1, 17, 23, 42, 8901, 9201] if seeded else [42]):
             var g := Game.new(1, seed_id, scenario)
             var access := g._wall_access.duplicate(true)
-            var valid := g.player == 1 and g.footprint_cells.size() == g.settlements().size() * 6
+            var valid := g.player == 1 and g.footprint_cells.size() == g.settlements().size() * 9
             if not valid:
                 check.call(false, "%s seed %d loads all footprints" % [scenario, seed_id])
                 continue
@@ -111,22 +111,25 @@ static func _oriented_steps(check: Callable) -> void:
                 and (Movement.step_cost(terrain, gate, adjacent, true, 0, access) > 0) == legal
                 and (Movement.step_cost(terrain, adjacent, gate, true, 0, access) > 0) == legal,
                 "gate %s agrees on entry, exit, flight, and diagonal costs for %s" % [outward, direction])
-        check.call(cells.size() == 6 and Game.Footprints.orientations(cells) == {gate: outward},
-            "rectangle has six cells and a single centered gate facing %s" % outward)
+        check.call(cells.size() == 9 and Game.Footprints.orientations(cells) == {gate: outward},
+            "3x3 castle has nine cells and a single centered gate facing %s" % outward)
 
 static func _flight(check: Callable) -> void:
     var g := Game.new()
     var army := g.selected_army(1)
-    army.tile = Vector2i(2, 4)
+    var gate: Vector2i = g.factions[1].capital.tile
+    var facing: Vector2i = g.settlement_gate_facing(gate)
+    var tangent := Vector2i(facing.y, facing.x)
+    army.tile = gate + facing + tangent
     army.troops = {"giant_eagles": 1}
-    var wall := Vector2i(3, 4)
+    var wall := gate + tangent
     g._update_scouting(1)
-    check.call(g.is_wall(wall) and not g.move_direction(1, Vector2i.RIGHT)
+    check.call(g.is_wall(wall) and not g.move_direction(1, -facing)
         and not g.reachable_tiles(1).has(wall) and not g._is_free_army_tile(1, wall, army.troops),
         "flying armies cannot enter walls with the dial, range, or deployment")
-    var target := Vector2i(5, 4)
-    for x in range(1, 7):
-        for y in range(1, 8):
+    var target := gate - facing * 3 + tangent
+    for x in range(0, 12):
+        for y in range(0, 12):
             g._explored[1][Vector2i(x, y)] = true
     var route := g.preview_route(1, target)
     check.call(not route.is_empty() and not route.path.any(func(tile: Vector2i) -> bool: return g.is_wall(tile))

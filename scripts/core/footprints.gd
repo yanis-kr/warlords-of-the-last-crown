@@ -3,12 +3,14 @@ extends RefCounted
 const Movement = preload("res://scripts/core/movement.gd")
 const SIDES := [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
 
+# TAD v0.10 section 5: every castle is 3x3 with a single gate centered on the side it faces. Offsets are
+# relative to the gate, which stays inside the footprint and remains the settlement's stable key.
 static func centered(outward: Vector2i) -> Array[Vector2i]:
     match outward:
-        Vector2i.LEFT: return rectangle(Vector2i(2, 3), Vector2i(0, 1))
-        Vector2i.RIGHT: return rectangle(Vector2i(2, 3), Vector2i(1, 1))
-        Vector2i.UP: return rectangle(Vector2i(3, 2), Vector2i(1, 0))
-        Vector2i.DOWN: return rectangle(Vector2i(3, 2), Vector2i(1, 1))
+        Vector2i.LEFT: return rectangle(Vector2i(3, 3), Vector2i(0, 1))
+        Vector2i.RIGHT: return rectangle(Vector2i(3, 3), Vector2i(2, 1))
+        Vector2i.UP: return rectangle(Vector2i(3, 3), Vector2i(1, 0))
+        Vector2i.DOWN: return rectangle(Vector2i(3, 3), Vector2i(1, 2))
     return []
 
 static func orientations(cells: Dictionary) -> Dictionary:
@@ -63,7 +65,7 @@ static func _legacy_offsets(scenario: String, gate: Vector2i, homes: Array, size
 
 # The anchor is the settlement's stable key, independent of its owner and name.
 # Build on a fresh dictionary so failed validation cannot partially replace a map.
-static func build(layout: Dictionary, scenario: String, size: Vector2i, legacy := false) -> Dictionary:
+static func build(layout: Dictionary, scenario: String, size: Vector2i, legacy := false, migrate := false) -> Dictionary:
     var gates := {}
     for faction in layout.factions.values():
         if not faction is Dictionary or not faction.get("capital") is Dictionary or not faction.capital.has("owner"):
@@ -111,7 +113,8 @@ static func build(layout: Dictionary, scenario: String, size: Vector2i, legacy :
             var preferred: Variant = gates[gate].get("gate_facing", old_side)
             if not preferred is Vector2i or preferred not in SIDES:
                 return {}
-            var options := [preferred] if gates[gate].has("gate_facing") else [preferred] + SIDES
+            # Saves from before the 3x3 castles may move a gate to the nearest side that fits (migrate).
+            var options := [preferred] if gates[gate].has("gate_facing") and not migrate else [preferred] + SIDES
             offsets = []
             for side: Vector2i in options:
                 var candidate := centered(side)

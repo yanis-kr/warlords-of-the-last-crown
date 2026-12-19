@@ -125,7 +125,7 @@ func snapshot() -> Dictionary:
     data.next_report_id = _next_report_id
     return data.duplicate(true)
 
-func restore_snapshot(data: Dictionary, migrate_army_numbers := true) -> bool:
+func restore_snapshot(data: Dictionary, migrate_army_numbers := true, migrate_footprints := false) -> bool:
     data = data.duplicate(true)
     var history: Variant = data.get("report_history", {})
     var next_report_id: Variant = data.get("next_report_id", 1)
@@ -256,7 +256,7 @@ func restore_snapshot(data: Dictionary, migrate_army_numbers := true) -> bool:
     if not _valid_neutral_approaches(data.get("neutral_approaches", {}), data.factions) \
             or not _valid_meet_approaches(data.get("meet_approaches", {}), data.factions):
         return false
-    var cells := Footprints.build(data, data.scenario_id, data.map_size)
+    var cells := Footprints.build(data, data.scenario_id, data.map_size, false, migrate_footprints)
     if cells.is_empty() or not Guardians.valid(data, cells, false) \
             or not Footprints.valid_positions(data, cells) or not Footprints.connected(data.terrain, cells):
         return false
