@@ -3,12 +3,14 @@ extends RefCounted
 const Movement = preload("res://scripts/core/movement.gd")
 const SIDES := [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
 
+# TAD v0.10 section 5: every castle is 3x3 with a single gate centered on the side it faces. Offsets are
+# relative to the gate, which stays inside the footprint and remains the settlement's stable key.
 static func centered(outward: Vector2i) -> Array[Vector2i]:
     match outward:
-        Vector2i.LEFT: return rectangle(Vector2i(2, 3), Vector2i(0, 1))
-        Vector2i.RIGHT: return rectangle(Vector2i(2, 3), Vector2i(1, 1))
-        Vector2i.UP: return rectangle(Vector2i(3, 2), Vector2i(1, 0))
-        Vector2i.DOWN: return rectangle(Vector2i(3, 2), Vector2i(1, 1))
+        Vector2i.LEFT: return rectangle(Vector2i(3, 3), Vector2i(0, 1))
+        Vector2i.RIGHT: return rectangle(Vector2i(3, 3), Vector2i(2, 1))
+        Vector2i.UP: return rectangle(Vector2i(3, 3), Vector2i(1, 0))
+        Vector2i.DOWN: return rectangle(Vector2i(3, 3), Vector2i(1, 2))
     return []
 
 static func orientations(cells: Dictionary) -> Dictionary:

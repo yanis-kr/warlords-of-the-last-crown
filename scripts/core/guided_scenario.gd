@@ -80,7 +80,7 @@ const STEPS := [
     [11, "equip", "collect", SWORD, "collect_artifact", "Collect and equip the Sword.", "Weapon equipped"],
     [11, "obelisk", "travel", OBELISKS[0], "map", "Visit an obelisk for a map fragment.", "First fragment recorded"],
     [12, "fork", "checkpoint", OBELISKS[0], "end_turn", "Begin a fresh day and remember this position.", "Both endings available"],
-    [12, "road", "travel", Vector2i(14, 13), "map", "Take the road around Roadwatch.", "Rival capital in sight"],
+    [12, "road", "travel", Vector2i(14, 14), "map", "Take the road around Roadwatch.", "Rival capital in sight"],
     [12, "approach", "travel", APPROACH, "map", "Approach the rival capital from the south road.", "Siege in range"],
     [12, "steel", "siege", RIVAL, "attack", "Capture the last rival capital.", "Victory of Steel"],
     [12, "return", "restore", OBELISKS[0], "continue", "Return to the fork for the Crown route.", "Rival restored"],

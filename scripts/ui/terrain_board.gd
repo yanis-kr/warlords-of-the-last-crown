@@ -32,7 +32,14 @@ const CHEST_REWARD = preload("res://assets/map-markers/treasure-chest.png")
 const OBELISK_REWARD = preload("res://assets/map-markers/obelisk-reward.png")
 const MARKER_ATLAS = preload("res://assets/map-markers/extra-small.webp")
 const VILLAGE_SPRITE = preload("res://assets/map-markers/village.png")
-const CASTLE_SPRITE = preload("res://assets/map-markers/castle-v2.png")
+# 3x3 castle art, one illustration per gate orientation (owner concept sheet, TAD v0.10 section 5).
+const CASTLE_SPRITES := {
+    Vector2i.UP: preload("res://assets/map-markers/castle-3x3-north.png"),
+    Vector2i.RIGHT: preload("res://assets/map-markers/castle-3x3-east.png"),
+    Vector2i.DOWN: preload("res://assets/map-markers/castle-3x3-south.png"),
+    Vector2i.LEFT: preload("res://assets/map-markers/castle-3x3-west.png"),
+}
+const CASTLE_FOOTPRINT := 3
 const HUMAN_HERO_SPRITE = preload("res://assets/map-markers/human-hero-v1.png")
 const ORC_HERO_SPRITE = preload("res://assets/map-markers/orc-hero-v1.png")
 const MARKER_REGIONS := [
@@ -67,12 +74,9 @@ var _mouse_down := false
 var _touches: Dictionary[int, Vector2] = {}
 var _press_position := Vector2.ZERO
 var _dragging := false
-var _castle_sprites: Dictionary = {}
-var _rotated_castle_sprite: Texture2D
 
 func _ready() -> void:
     clip_contents = true
-    _prepare_castle_sprites()
     resized.connect(queue_redraw)
     visibility_changed.connect(_cancel_pointers)
 
@@ -551,7 +555,9 @@ func _tile_center(tile: Vector2i, origin: Vector2, cell_size: float) -> Vector2:
 
 func _draw_settlement(settlement: Dictionary, origin: Vector2, cell_size: float, cells: Array) -> void:
     var visibility: int = state.tile_visibility(state.player, settlement.tile)
-    var is_castle: bool = not state.hamlets.has(settlement.tile)
+    # Every settlement owns a 3x3 walled footprint (TAD v0.10 section 5); hamlets share the castle art so
+    # their impassable walls are never invisible.
+    var is_castle := true
     if is_castle:
         _draw_castle(settlement.tile, cells, origin, cell_size)
     if visibility == Visibility.UNEXPLORED:
@@ -571,7 +577,7 @@ func _draw_settlement(settlement: Dictionary, origin: Vector2, cell_size: float,
         draw_texture_rect(VILLAGE_SPRITE, bounds, false, tint)
     else:
         # Reveal gate facing only after the full footprint is known.
-        var facing: Vector2i = state.settlement_gate_facing(settlement.tile) if cells.size() == 6 else Vector2i.ZERO
+        var facing: Vector2i = state.settlement_gate_facing(settlement.tile) if cells.size() == 9 else Vector2i.ZERO
         var gate_badge := center + Vector2(facing) * 0.32 * cell_size
         draw_circle(gate_badge, maxf(3.0, cell_size * 0.15), Color("25313b"))
         draw_circle(gate_badge, maxf(2.0, cell_size * 0.10), outline)
@@ -604,56 +610,30 @@ func _castle_art_plan(gate: Vector2i, known_cells: Array) -> Array:
     if cells.is_empty():
         cells.append(gate)
     var first: Vector2i = cells[0]
-    var last: Vector2i = cells[0]
     for tile: Vector2i in cells:
         first = first.min(tile)
-        last = last.max(tile)
-    var span := Vector2(last - first + Vector2i.ONE)
-    # Every castle has six footprint cells. The display choice depends only on
-    # the number of observed cells, never on the geometry of hidden cells.
-    var all_known := cells.size() == 6
+    # Every castle has nine footprint cells. The display choice depends only on the number of
+    # observed cells, never on the geometry of hidden cells.
+    var all_known := cells.size() == CASTLE_FOOTPRINT * CASTLE_FOOTPRINT
     # Keep partial art orientation-neutral to avoid exposing unseen footprint cells.
     var facing: Vector2i = state.settlement_gate_facing(gate) if all_known else Vector2i.ZERO
-    var rotated := all_known and facing.x != 0
-    var atlas_size: Vector2 = Vector2(CASTLE_SPRITE.get_size().y, CASTLE_SPRITE.get_size().x) if rotated else CASTLE_SPRITE.get_size()
-    var source_size := atlas_size / span
+    var cell_px: Vector2 = _castle_sprite_for_facing(facing).get_size() / float(CASTLE_FOOTPRINT)
     var parts := []
     for tile: Vector2i in cells:
         var visibility: int = state.tile_visibility(state.player, tile)
         if visibility == Visibility.UNEXPLORED:
             continue
         var tint := Color("828a92") if visibility == Visibility.EXPLORED else Color.WHITE
-        # When any cell is unknown, show the same neutral wall fragment in
-        # each known cell so hidden bounds or gate position cannot be inferred.
-        var source := Rect2(Vector2(tile - first) * source_size, source_size)
+        var source := Rect2(Vector2(tile - first) * cell_px, cell_px)
         if not all_known:
-            var fragment_size := CASTLE_SPRITE.get_size() / Vector2(3.0, 2.0)
-            source = Rect2((CASTLE_SPRITE.get_size() - fragment_size) / 2.0, fragment_size)
-        parts.append({"tile": tile, "source": source, "tint": tint, "rotated": rotated, "facing": facing})
+            # When any cell is unknown, show the same plain wall fragment in each known cell so hidden
+            # bounds or the gate position cannot be inferred (the back wall of the south-gate art).
+            source = Rect2(Vector2(cell_px.x, 0.0), cell_px)
+        parts.append({"tile": tile, "source": source, "tint": tint, "facing": facing})
     return parts
 
-func _prepare_castle_sprites() -> void:
-    # The source artwork's opening faces DOWN; clockwise quarter-turns align it to the gate.
-    var clockwise_image := CASTLE_SPRITE.get_image().duplicate()
-    clockwise_image.rotate_90(ClockDirection.CLOCKWISE)
-    _rotated_castle_sprite = ImageTexture.create_from_image(clockwise_image)
-    var half_turn_image := CASTLE_SPRITE.get_image().duplicate()
-    half_turn_image.rotate_90(ClockDirection.CLOCKWISE)
-    half_turn_image.rotate_90(ClockDirection.CLOCKWISE)
-    var right_image := CASTLE_SPRITE.get_image().duplicate()
-    for turn in 3:
-        right_image.rotate_90(ClockDirection.CLOCKWISE)
-    _castle_sprites = {
-        Vector2i.DOWN: CASTLE_SPRITE,
-        Vector2i.LEFT: _rotated_castle_sprite,
-        Vector2i.UP: ImageTexture.create_from_image(half_turn_image),
-        Vector2i.RIGHT: ImageTexture.create_from_image(right_image),
-    }
-
 func _castle_sprite_for_facing(facing: Vector2i) -> Texture2D:
-    if _castle_sprites.is_empty():
-        _prepare_castle_sprites()
-    return _castle_sprites.get(facing, CASTLE_SPRITE)
+    return CASTLE_SPRITES.get(facing, CASTLE_SPRITES[Vector2i.DOWN])
 
 func _draw_notice(center: Vector2, cell_size: float) -> void:
     var radius := maxf(2.0, cell_size * 0.18)
