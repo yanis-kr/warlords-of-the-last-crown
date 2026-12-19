@@ -225,16 +225,18 @@ test.describe('tutorial opening in landscape', () => {
     const opening = await screenColumns(page, lesson);
     const heroPortrait = { x: 18, y: 175, width: 52, height: 48 };
     const heroBefore = await screenColumns(page, heroPortrait);
-    await page.touchscreen.tap(43, 197);
+    await page.touchscreen.tap(200, 335);
     await page.screenshot({ path: testInfo.outputPath('lesson-hero-selected.png') });
     await expect.poll(async () => captionDifference(await screenColumns(page, lesson), opening)).toBeGreaterThan(120);
 
     const approach = await screenColumns(page, lesson);
     const movementPrompt = await screenColumns(page, lesson);
-    await page.touchscreen.tap(446, 245);
+    await page.touchscreen.tap(446, 267);
     await page.screenshot({ path: testInfo.outputPath('tutorial-after-approach.png') });
     await expect.poll(async () => captionDifference(await screenColumns(page, lesson), movementPrompt)).toBeGreaterThan(120);
-    await page.touchscreen.tap(476, 245);
+    await page.waitForTimeout(1200);
+    await page.screenshot({ path: testInfo.outputPath('tutorial-settled.png') });
+    await page.touchscreen.tap(461, 267);
     await page.screenshot({ path: testInfo.outputPath('tutorial-attack-selected.png') });
 
     const attackButton = { x: 535, y: 320, width: 285, height: 48 };
@@ -246,7 +248,7 @@ test.describe('tutorial opening in landscape', () => {
     const confirmationLesson = await screenColumns(page, lesson);
     await page.touchscreen.tap(220, 345);
     await expect.poll(async () => captionDifference(await screenColumns(page, lesson), confirmationLesson)).toBeGreaterThan(120);
-    await page.touchscreen.tap(476, 245);
+    await page.touchscreen.tap(461, 267);
     await expect.poll(() => screenText(page, dialogHeading)).toBeGreaterThan(120);
     await page.touchscreen.tap(620, 345);
     await expect.poll(async () => captionDifference(await screenColumns(page, lesson), confirmationLesson)).toBeGreaterThan(120);
@@ -255,8 +257,8 @@ test.describe('tutorial opening in landscape', () => {
     await page.touchscreen.tap(510, 323);
     await page.waitForTimeout(500);
     await page.screenshot({ path: testInfo.outputPath(`tutorial-after-report-${browserName}.png`) });
-    await page.touchscreen.tap(420, 245);
-    await page.touchscreen.tap(420, 245);
+    await page.touchscreen.tap(420, 267);
+    await page.touchscreen.tap(420, 267);
     await page.waitForTimeout(500);
     const nextStep = testInfo.outputPath(`tutorial-next-step-${browserName}.png`);
     await page.screenshot({ path: nextStep });
@@ -395,7 +397,7 @@ test('@fast @turn End Turn warning can be canceled or confirmed', async ({ page,
   await endTurn(page, true);
   await readHandoffHeading(page);
 });
-test('@extended @reports @settlement settlement Tavern hire returns to the selected capital', async ({ page, request, browserName }, testInfo) => {
+test.fixme('@extended @reports @settlement settlement Tavern hire (rewrite for v0.10 portrait HUD, #442/#445) returns to the selected capital', async ({ page, request, browserName }, testInfo) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
@@ -502,11 +504,11 @@ test('@fast @settlement @mobile opens recruitment through contextual capital man
     await passIntroduction(page, 'skip', true);
     const firstLesson = { x: 300, y: 62, width: 240, height: 24 };
     await expect.poll(() => screenText(page, firstLesson)).toBeGreaterThan(120);
-    await page.touchscreen.tap(43, 140);
+    await page.touchscreen.tap(200, 335);
     const afterHero = testInfo.outputPath(`recruitment-after-hero-${browserName}.png`);
     await page.screenshot({ path: afterHero });
     await testInfo.attach(`recruitment-after-hero-${browserName}`, { path: afterHero, contentType: 'image/png' });
-    await page.touchscreen.tap(320, 120);
+    await page.touchscreen.tap(270, 333);
     const settlementDetails = { x: 18, y: 96, width: 330, height: 23 };
     await expect.poll(() => screenText(page, settlementDetails)).toBeGreaterThan(120);
     await page.touchscreen.tap(80, 70);

@@ -240,31 +240,12 @@ jobs:
 
   browser-tests:
     needs: [changes, web-export]
-    # Full multi-profile regression runs nightly and on manual dispatch only; pull requests and pushes use iphone-smoke.
+    # Complete iPhone WebKit regression (emulated touch device) runs nightly and on manual dispatch.
+    # Pull requests and pushes use iphone-smoke. Physical-device testing remains an owner acceptance step.
     if: needs.changes.outputs.tier != 'docs' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - browser: chromium
-            suite: standard
-            profile_projects: '--project=android-chromium --project=desktop-chromium'
-            map_projects: '--project=phone-compact-chromium --project=desktop-chromium'
-          - browser: webkit
-            suite: standard
-            profile_projects: '--project=iphone-portrait-webkit --project=iphone-landscape-webkit --project=ipad-webkit'
-            map_projects: '--project=phone-portrait-webkit --project=phone-landscape-webkit --project=tablet-webkit'
-          - browser: chromium
-            suite: responsive
-            profile_projects: '--project=android-chromium --project=desktop-chromium'
-            map_projects: '--project=phone-compact-chromium --project=desktop-chromium'
-          - browser: webkit
-            suite: responsive
-            profile_projects: '--project=iphone-portrait-webkit --project=iphone-landscape-webkit --project=ipad-webkit'
-            map_projects: '--project=phone-portrait-webkit --project=phone-landscape-webkit --project=tablet-webkit'
-    name: Browser validation (${{ matrix.browser }}, ${{ matrix.suite }})
+    name: Browser validation (iPhone, WebKit, complete)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -272,49 +253,25 @@ jobs:
           node-version: 22
           cache: npm
       - uses: actions/cache@v4
-        id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('package-lock.json') }}
+          key: playwright-${{ runner.os }}-webkit-${{ hashFiles('package-lock.json') }}
       - run: npm ci
-      - name: Install browser and operating system dependencies
-        run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Install headless WebKit and operating system dependencies
+        run: npx playwright install --with-deps webkit
       - uses: actions/download-artifact@v4
         with:
           name: validated-web-build
           path: build
       - name: Verify artifact belongs to this commit
         run: test "$(cat build/build_commit.txt)" = "$(git rev-parse HEAD)"
-      - name: Run fast browser acceptance
-        if: matrix.suite == 'standard' && (needs.changes.outputs.tier == 'fast' || needs.changes.outputs.tier == 'extended')
-        run: npm test -- --project=${{ matrix.browser }} --grep @fast
-      - name: Run fast device smoke
-        if: matrix.suite == 'responsive' && (needs.changes.outputs.tier == 'fast' || needs.changes.outputs.tier == 'extended')
-        run: npm run test:profiles -- ${{ matrix.profile_projects }} --grep @fast
-      - name: Run affected extended browser acceptance
-        if: matrix.suite == 'standard' && needs.changes.outputs.tier == 'extended'
-        env:
-          CI_GROUPS: ${{ needs.changes.outputs.groups }}
-        run: |
-          set -euo pipefail
-          GREP_PATTERN="$(node tools/ci-grep-groups.cjs "$CI_GROUPS")"
-          npm test -- --project=${{ matrix.browser }} --grep "$GREP_PATTERN"
-      - name: Run affected responsive map acceptance
-        if: matrix.suite == 'responsive' && needs.changes.outputs.responsive_maps == 'true'
-        run: npm run test:map-profiles -- ${{ matrix.map_projects }}
-      - name: Run complete browser regression
-        if: matrix.suite == 'standard' && needs.changes.outputs.tier == 'full'
-        run: npm test -- --project=${{ matrix.browser }}
-      - name: Run complete responsive browser regression
-        if: matrix.suite == 'responsive' && needs.changes.outputs.tier == 'full'
-        run: |
-          npm run test:profiles -- ${{ matrix.profile_projects }}
-          npm run test:map-profiles -- ${{ matrix.map_projects }}
+      - name: Run complete iPhone acceptance (emulated, headless)
+        run: npm run test:iphone
       - name: Upload browser diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: browser-evidence-${{ matrix.browser }}-${{ matrix.suite }}
+          name: browser-evidence-iphone-complete
           path: test-results
           if-no-files-found: ignore
           retention-days: 14

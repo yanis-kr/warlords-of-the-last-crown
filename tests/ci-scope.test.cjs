@@ -60,7 +60,7 @@ test('extended group selection is explicit and rejects unknown group names', () 
 
 test('each Extended classifier group has at least one tagged browser regression', () => {
   const testRoot = path.resolve(__dirname, 'web');
-  const titles = fs.readdirSync(testRoot).filter(file => file.endsWith('.spec.cjs') && file !== 'profile-map-acceptance.spec.cjs')
+  const titles = fs.readdirSync(testRoot).filter(file => file.endsWith('.spec.cjs'))
     .flatMap(file => [...fs.readFileSync(path.join(testRoot, file), 'utf8').matchAll(/test\(\s*(['"])(.*?)\1/g)]
       .map(match => match[2]));
   for (const [group, tag] of Object.entries(groups)) {

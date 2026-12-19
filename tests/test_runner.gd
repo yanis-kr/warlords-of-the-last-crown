@@ -127,6 +127,8 @@ func _run_tests() -> void:
     await _test_command_panel_layout()
     await _test_command_panel_drag()
     await _test_adventure_carousel()
+    await _test_adventure_ribbons()
+    await _test_artifact_pickup_prompt()
     await preload("res://tests/attack_confirmation_acceptance.gd").run(self, check)
     await preload("res://tests/attack_target_acceptance.gd").run(self, check)
     await _test_portrait_route_confirmation()
@@ -6414,6 +6416,96 @@ func _test_command_panel_layout() -> void:
         instance.free()
     root.size = previous_size
 
+func _test_adventure_ribbons() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game = instance.state
+    var army: Dictionary = game.selected_army(1)
+    var army_id: int = game.army_id_at(1, army.tile)
+    var hero_id: int = army.heroes.front().id
+    instance.board.selected = true
+    instance._refresh()
+    await process_frame
+    await process_frame
+    var settlement_tile: Vector2i = game.settlement_roster(1, 1).front()
+    var hero_card: Button = instance.hero_items.find_child("HeroRibbonCard%d_%d" % [army_id, hero_id], true, false)
+    var city_card: Button = instance.city_items.find_child(
+        "CityRibbonCard%d_%d" % [settlement_tile.x, settlement_tile.y], true, false)
+    check(hero_card != null and city_card != null and instance.hero_scroll.is_visible_in_tree()
+        and instance.city_scroll.is_visible_in_tree() and not instance.carousel_scroll.visible,
+        "the map shows vertical hero and city ribbons instead of the horizontal roster")
+    var cluster: Rect2 = instance.control_cluster.get_global_rect()
+    var map_rect: Rect2 = instance.map_shell.get_global_rect()
+    check(instance.control_cluster.is_ancestor_of(instance.dial)
+        and instance.dial.get_global_rect().position.x < instance.hero_scroll.get_global_rect().position.x
+        and instance.hero_scroll.get_global_rect().position.x < instance.city_scroll.get_global_rect().position.x
+        and cluster.position.x - map_rect.position.x < 16.0 and map_rect.end.y - cluster.end.y < 16.0,
+        "the dial, hero ribbon and city ribbon sit left to right in the bottom-left corner")
+    var touch_cells: Array = instance.direction_buttons.values()
+    check(touch_cells.all(func(button: Button) -> bool: return button.size.x >= 44.0 and button.size.y >= 44.0)
+        and instance.direction_buttons[Vector2i.RIGHT].size.x > 44.0 or instance.map_shell.size.x < 330.0,
+        "the dial buttons are larger than the minimum touch size when the screen is wide enough")
+    var ring: Control = hero_card.find_child("HeroRibbonMovementRing%d" % hero_id, true, false)
+    check(ring != null and ring.army == army and hero_card.text.is_empty() and hero_card.button_pressed
+        and hero_card.accessibility_name.begins_with(army.heroes.front().name),
+        "hero ribbon cards show the selected hero with the shared movement ring")
+    var strip: Rect2 = instance.troop_strip_scroll.get_global_rect()
+    check(strip.end.y <= map_rect.position.y + 1.0 and instance.troop_strip_scroll.is_visible_in_tree()
+        and instance.troop_strip_items.find_child("SelectedHeroFigure", true, false) != null
+        and instance.troop_strip_items.get_child(0).name == "SelectedHeroFigure"
+        and instance.troop_strip_items.find_child("TroopSharedMovementRing_*", true, false) != null,
+        "the army ribbon above the map starts with the selected hero followed by the army's troops")
+    city_card.pressed.emit()
+    check(instance.settlement_management.visible and instance.carousel_scroll.visible
+        and not instance.hero_scroll.is_visible_in_tree(),
+        "opening a city hands the horizontal roster to the settlement screen")
+    instance._close_settlement_management()
+    await process_frame
+    check(not instance.carousel_scroll.visible and instance.hero_scroll.is_visible_in_tree()
+        and instance.city_scroll.is_visible_in_tree(),
+        "closing the settlement screen restores the map ribbons")
+    instance.free()
+
+func _test_artifact_pickup_prompt() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game = instance.state
+    var army: Dictionary = game.selected_army(1)
+    var site := Vector2i(2, 2)
+    check(game.locations.get(site, {}).get("artifact", "") == GameState.Artifacts.IRON_HELM,
+        "the extra small map has an unguarded Iron Helm site")
+    army.tile = Vector2i(3, 2)
+    game._update_scouting(1)
+    instance.board.selected = true
+    instance._refresh()
+    check(not instance.reward_panel.visible, "standing next to a relic asks nothing")
+    instance._step_direction(Vector2i.LEFT)
+    var pick: Button
+    for button: Button in instance.reward_choices.find_children("*", "Button", true, false):
+        if button.text.begins_with("Pick up with"):
+            pick = button
+    check(game.selected_army(1).tile == site and instance.reward_panel.visible and pick != null,
+        "stepping onto a relic opens a pick-up prompt")
+    var later: Button
+    for button: Button in instance.reward_choices.find_children("*", "Button", true, false):
+        if button.text == "Later":
+            later = button
+    later.pressed.emit()
+    check(not instance.reward_panel.visible and game.locations.has(site) and instance.board_and_controls.visible,
+        "Later leaves the relic on the map and returns to the adventure")
+    instance._open_site()
+    pick = null
+    for button: Button in instance.reward_choices.find_children("*", "Button", true, false):
+        if button.text.begins_with("Pick up with"):
+            pick = button
+    pick.pressed.emit()
+    check(not game.locations.has(site) and not instance.reward_panel.visible
+        and game.selected_army(1).heroes.front().equipment.values().has(GameState.Artifacts.IRON_HELM),
+        "accepting the prompt gives the relic to the chosen hero")
+    instance.free()
+
 func _test_adventure_carousel() -> void:
     var instance = _new_main_scene()
     _mount_campaign_fixture(instance)
@@ -6452,7 +6544,7 @@ func _test_adventure_carousel() -> void:
     second_card.pressed.emit()
     check(instance.carousel_selected_hero_id == second_hero_id and board_selected(instance)
         and game.selected_army(1).tile == army_tile_before
-        and instance.troop_strip_items.get_node("SharedArmyMovementRing") != null
+        and instance.troop_strip_items.find_child("SharedArmyMovementRing", true, false) != null
         and instance.carousel_items.find_child("HeroMovementRing%d" % second_hero_id, true, false) != null,
         "hero navigation preserves campaign state and shows the shared army movement rings")
     var hero_ring: Control = instance.carousel_items.find_child("HeroMovementRing%d" % second_hero_id, true, false)
@@ -6512,9 +6604,9 @@ func _test_adventure_carousel() -> void:
     await process_frame
     check(hero_portrait_resource.get_ref() == null and troop_portrait_resource.get_ref() == null,
         "hero and troop atlas region resources release with the adventure carousel")
-    await _test_carousel_swipe_isolation()
+    await _test_ribbon_swipe_isolation()
 
-func _test_carousel_swipe_isolation() -> void:
+func _test_ribbon_swipe_isolation() -> void:
     var previous_size := root.size
     root.size = Vector2i(320, 568)
     var instance = _new_main_scene()
@@ -6523,8 +6615,8 @@ func _test_carousel_swipe_isolation() -> void:
     var game: GameState = instance.state
     var army: Dictionary = game.selected_army(1)
     var army_id: int = game.army_id_at(1, army.tile)
-    var first_card: Button = instance.carousel_items.find_child(
-        "HeroCard%d_%d" % [army_id, army.heroes.front().id], true, false)
+    var first_card: Button = instance.hero_items.find_child(
+        "HeroRibbonCard%d_%d" % [army_id, army.heroes.front().id], true, false)
     first_card.pressed.emit()
     for index: int in range(901, 913):
         army.heroes.append(GameState.Heroes.create(index, "Ranger", "Aster %d" % index))
@@ -6532,19 +6624,19 @@ func _test_carousel_swipe_isolation() -> void:
     await process_frame
     await process_frame
     instance._resize_board()
-    var overflows: bool = instance.carousel_items.size.x > instance.carousel_scroll.size.x
-    var content_width: float = instance.carousel_items.get_combined_minimum_size().x
+    var overflows: bool = instance.hero_items.size.y > instance.hero_scroll.size.y
+    var content_width: float = instance.hero_items.get_combined_minimum_size().y
     var snapshot_before: Dictionary = game.snapshot()
     var preview_before: Dictionary = instance.board.preview.duplicate(true)
     var origin_before: Vector2 = instance.board._origin(instance.board._cell_size())
     var selected_hero_before: int = instance.carousel_selected_hero_id
     var hero_toggle_states: Dictionary = {}
-    for candidate: Node in instance.carousel_items.find_children("*", "BaseButton", true, false):
+    for candidate: Node in instance.hero_items.find_children("*", "BaseButton", true, false):
         var hero_button := candidate as BaseButton
         if hero_button.toggle_mode:
             hero_toggle_states[hero_button.get_instance_id()] = hero_button.button_pressed
-    var rect: Rect2 = instance.carousel_scroll.get_global_rect()
-    var touch_position: Vector2 = rect.position + Vector2(rect.size.x * 0.85, rect.size.y / 2.0)
+    var rect: Rect2 = instance.hero_scroll.get_global_rect()
+    var touch_position: Vector2 = rect.position + Vector2(rect.size.x / 2.0, rect.size.y * 0.85)
     var input_scale: Vector2 = Vector2(root.size) / root.get_visible_rect().size
     var press := InputEventScreenTouch.new()
     press.index = 0
@@ -6555,8 +6647,8 @@ func _test_carousel_swipe_isolation() -> void:
     var drag := InputEventScreenDrag.new()
     drag.index = 0
     for step: int in range(1, 6):
-        drag.position = (touch_position - Vector2(24 * step, 0)) * input_scale
-        drag.relative = Vector2(-24, 0) * input_scale
+        drag.position = (touch_position - Vector2(0, 24 * step)) * input_scale
+        drag.relative = Vector2(0, -24) * input_scale
         drag.screen_relative = drag.relative
         Input.parse_input_event(drag)
         await process_frame
@@ -6566,37 +6658,37 @@ func _test_carousel_swipe_isolation() -> void:
     release.pressed = false
     Input.parse_input_event(release)
     await process_frame
-    check(overflows and instance.carousel_scroll.mouse_filter == Control.MOUSE_FILTER_STOP,
-        "the compact phone fixture has an overflowing carousel that receives pointer input")
-    var blocking_carousel_controls: Array[Node] = []
-    for control: Control in instance.carousel_items.find_children("*", "Control", true, false):
+    check(overflows and instance.hero_scroll.mouse_filter == Control.MOUSE_FILTER_STOP,
+        "the compact phone fixture has an overflowing ribbon that receives pointer input")
+    var blocking_ribbon_controls: Array[Node] = []
+    for control: Control in instance.hero_items.find_children("*", "Control", true, false):
         if control.mouse_filter != Control.MOUSE_FILTER_PASS and control.mouse_filter != Control.MOUSE_FILTER_IGNORE:
-            blocking_carousel_controls.append(control)
-    check(blocking_carousel_controls.is_empty(),
-        "carousel card controls pass pointer drags to the scroll viewport")
+            blocking_ribbon_controls.append(control)
+    check(blocking_ribbon_controls.is_empty(),
+        "ribbon card controls pass pointer drags to the scroll viewport")
     var blocking_troop_controls: Array[Node] = []
     for control: Control in instance.troop_strip.find_children("*", "Control", true, false):
         if control.mouse_filter != Control.MOUSE_FILTER_PASS and control.mouse_filter != Control.MOUSE_FILTER_IGNORE:
             blocking_troop_controls.append(control)
     check(blocking_troop_controls.is_empty(),
         "contextual troop controls pass pointer drags to the scroll viewport")
-    check(instance.carousel_scroll.scroll_horizontal > 20,
-        "a horizontal touch drag advances the carousel scroll position")
+    check(instance.hero_scroll.scroll_vertical > 20,
+        "a vertical touch drag advances the hero ribbon scroll position")
     check(game.snapshot() == snapshot_before and instance.board.selected
         and instance.carousel_selected_hero_id == selected_hero_before
         and instance.board.preview == preview_before
         and instance.board._origin(instance.board._cell_size()).is_equal_approx(origin_before),
-        "a carousel-area gesture does not select an entity, change route preview, pan the map, or mutate campaign state")
+        "a ribbon-area gesture does not select an entity, change route preview, pan the map, or mutate campaign state")
     var toggle_state_changed := false
     var disabled_hero_cards := 0
-    for candidate: Node in instance.carousel_items.find_children("*", "BaseButton", true, false):
+    for candidate: Node in instance.hero_items.find_children("*", "BaseButton", true, false):
         var hero_button := candidate as BaseButton
         if hero_toggle_states.has(hero_button.get_instance_id()) and hero_button.button_pressed != hero_toggle_states[hero_button.get_instance_id()]:
             toggle_state_changed = true
         if hero_button.disabled:
             disabled_hero_cards += 1
-    check(disabled_hero_cards == 0, "carousel drag leaves hero cards enabled for the next tap")
-    check(not toggle_state_changed, "carousel drag preserves every hero-card toggle state")
+    check(disabled_hero_cards == 0, "ribbon drag leaves hero cards enabled for the next tap")
+    check(not toggle_state_changed, "ribbon drag preserves every hero-card toggle state")
     instance.free()
     root.size = previous_size
 
