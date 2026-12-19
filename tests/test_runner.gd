@@ -129,6 +129,7 @@ func _run_tests() -> void:
     await _test_adventure_carousel()
     await _test_adventure_ribbons()
     await _test_portrait_hud_geometry()
+    await _test_touch_target_audit()
     await _test_movement_preview_markers()
     await _test_artifact_pickup_prompt()
     await preload("res://tests/attack_confirmation_acceptance.gd").run(self, check)
@@ -4470,8 +4471,8 @@ func _test_campaign_introduction() -> void:
         "after the introduction the computer's first turn plays behind the private handoff")
     for frame in range(6):
         await process_frame
-    check(instance.state.player == 2 and instance.handoff.visible and instance.ready_button.visible,
-        "the computer hands the first human turn over after the introduction")
+    check(instance.state.player == 2 and not instance.handoff.visible,
+        "the computer hands the first human turn over after the introduction without a pass-the-device screen")
     instance._save_at_handoff()
     var save_path: String = instance.campaign_path
     instance.free()
@@ -4481,7 +4482,7 @@ func _test_campaign_introduction() -> void:
     root.add_child(instance)
     await process_frame
     instance.reward_choices.find_child("ResumeCampaign", false, false).pressed.emit()
-    check(not instance.campaign_introduction.visible and instance.handoff.visible,
+    check(not instance.campaign_introduction.visible and not instance.handoff.visible,
         "resuming a saved campaign skips the introduction")
     instance.ready_button.pressed.emit()
     instance.campaign_button.pressed.emit()
@@ -4887,7 +4888,7 @@ func _test_computer_handoff_scene() -> void:
     for _frame in range(3):
         await process_frame
     check(instance.state.computer_faction == 2 and instance.state.first_player() == 2 and instance.state.player == 1
-        and instance.state.day == 1 and instance.handoff.visible and instance.ready_button.visible,
+        and instance.state.day == 1 and not instance.handoff.visible,
         "computer can start the campaign independently and return control to the human")
     instance.ready_button.pressed.emit()
     if instance.new_day_report.visible:
@@ -4913,7 +4914,7 @@ func _test_computer_handoff_scene() -> void:
         "loading a pending computer turn keeps the board private")
     for _frame in range(4):
         await process_frame
-    check(instance.state.day == 2 and instance.state.player == 1 and instance.ready_button.visible,
+    check(instance.state.day == 2 and instance.state.player == 1 and not instance.handoff.visible,
         "loading a pending computer turn runs it exactly once")
     DirAccess.remove_absolute(path)
     instance.queue_free()
@@ -4947,8 +4948,7 @@ func _test_consecutive_computer_turns() -> void:
         if game.player == 1:
             break
         await process_frame
-    check(saw_second_ai and game.player == 1 and game.day == 2 and instance.handoff.visible
-        and not instance.board.is_visible_in_tree() and instance.ready_button.visible,
+    check(saw_second_ai and game.player == 1 and game.day == 2 and not instance.handoff.visible,
         "consecutive computer turns are concealed and stop at the next human handoff")
     instance.queue_free()
     await process_frame
@@ -6278,13 +6278,10 @@ func _test_map_camera() -> void:
     check(board._origin(size_before).is_equal_approx(origin_before + drag.relative)
         and (board.selected and game.snapshot() == snapshot),
         "a desktop drag pans from a selected hero without issuing a tile action")
-    check(instance.camera_recenter_button.visible and instance.camera_recenter_button.size.y >= 56.0,
-        "camera gestures expose a touch-sized recenter control")
-    instance.camera_recenter_button.pressed.emit()
+    instance._focus_hero_from_carousel(game.army_id_at(1, game.selected_army(1).tile), game.selected_army(1).heroes.front().id)
     check(not board.camera_is_adjusted and board._origin(size_before).is_equal_approx(origin_before),
-        "recenter restores the selected hero camera without changing selection")
+        "tapping the hero card restores the selected hero camera without changing selection")
     await process_frame
-    # Recenter may change the available layout as its button disappears.
     # Take the pinch baseline after that layout has settled.
     position = board.size / 2.0
     size_before = board._cell_size()
@@ -6316,7 +6313,7 @@ func _test_map_camera() -> void:
     board._gui_input(second)
     check(board.selected and game.snapshot() == snapshot,
         "lifting fingers after a pinch does not select or move an army")
-    instance.camera_recenter_button.pressed.emit()
+    instance._focus_hero_from_carousel(game.army_id_at(1, game.selected_army(1).tile), game.selected_army(1).heroes.front().id)
     pointer.position = position
     pointer.pressed = true
     board._gui_input(pointer)
@@ -6466,9 +6463,6 @@ func _test_adventure_ribbons() -> void:
         and instance.troop_strip_items.find_child("TroopSharedMovementRing_*", true, false) != null,
         "the army ribbon above the map starts with the selected hero followed by the army's troops")
     city_card.pressed.emit()
-    check(not instance.settlement_management.visible and instance.inspecting_settlement,
-        "a single city tap selects and centers without opening City Details")
-    city_card.pressed.emit()
     check(instance.settlement_management.visible and instance.carousel_scroll.visible
         and not instance.hero_scroll.is_visible_in_tree(),
         "opening a city hands the horizontal roster to the settlement screen")
@@ -6478,6 +6472,33 @@ func _test_adventure_ribbons() -> void:
         and instance.city_scroll.is_visible_in_tree(),
         "closing the settlement screen restores the map ribbons")
     instance.free()
+
+func _test_touch_target_audit() -> void:
+    # Apple's 44 pt minimum: every visible button on the map and in the city screen at iPhone portrait size.
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var prior_size := root.size
+    root.size = Vector2i(390, 664)
+    await process_frame
+    await process_frame
+    var small := PackedStringArray()
+    var tile: Vector2i = instance.state.settlement_roster(1, 1).front()
+    for stage in ["map", "city"]:
+        if stage == "city":
+            instance._open_settlement_from_carousel(tile)
+            await process_frame
+            await process_frame
+        for node: Node in instance.find_children("*", "Button", true, false):
+            var button := node as Button
+            if button.is_visible_in_tree() and not button.disabled:
+                var rect := button.get_global_rect()
+                if rect.size.x < 43.0 or rect.size.y < 43.0:
+                    small.append("%s/%s %s" % [stage, button.name, rect.size])
+    print("TOUCH-AUDIT small targets: %s" % ", ".join(small))
+    check(small.is_empty(), "every visible button is at least 44 px at 390x664: %s" % ", ".join(small))
+    root.size = prior_size
+    instance.queue_free()
 
 func _test_portrait_hud_geometry() -> void:
     # TAD v0.10 section 3: representative small, standard and large iPhone portrait sizes.
@@ -6494,7 +6515,6 @@ func _test_portrait_hud_geometry() -> void:
         await process_frame
         var view: Rect2 = instance.get_viewport_rect()
         var menu_rect: Rect2 = instance.actions_button.get_global_rect()
-        var recenter_rect: Rect2 = instance.camera_recenter_button.get_global_rect()
         var dial_rect: Rect2 = instance.dial.get_global_rect()
         var empty_strip_height: float = instance.troop_strip_scroll.size.y
         var map_before: Rect2 = instance.map_shell.get_global_rect()
@@ -6505,8 +6525,6 @@ func _test_portrait_hud_geometry() -> void:
         var map_after: Rect2 = instance.map_shell.get_global_rect()
         check(menu_rect.position.x < 60.0 and menu_rect.position.y < 60.0 and instance.actions_button.accessibility_name == "Menu",
             "the hamburger menu sits in the upper-left corner at %s" % portrait_size)
-        check(recenter_rect.position.x > view.size.x / 2.0 and recenter_rect.position.y > view.size.y * 0.6
-            and view.encloses(recenter_rect), "Recenter sits in the bottom-right corner at %s" % portrait_size)
         check(dial_rect.position.x < view.size.x / 3.0 and dial_rect.position.y > view.size.y * 0.5
             and view.encloses(dial_rect), "the movement dial sits in the bottom-left corner at %s" % portrait_size)
         check(view.encloses(instance.hero_scroll.get_global_rect()) and view.encloses(instance.city_scroll.get_global_rect())

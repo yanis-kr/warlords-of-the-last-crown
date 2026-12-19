@@ -12,6 +12,7 @@ var result_label: Label
 var continue_button: Button
 var restart_button: Button
 var exit_button: Button
+var progress_bar: ProgressBar
 
 func _init() -> void:
     name = "GuidedTutorialBar"
@@ -35,6 +36,12 @@ func _init() -> void:
     restart_button = _button(buttons, tr("Restart"), "GuidedRestart", restart_pressed)
     exit_button = _button(buttons, tr("Exit"), "GuidedExit", exit_pressed)
     exit_button.tooltip_text = tr("Skip Tutorial / Exit")
+    progress_bar = ProgressBar.new()
+    progress_bar.name = "GuidedProgressBar"
+    progress_bar.show_percentage = false
+    progress_bar.custom_minimum_size = Vector2(0, 6)
+    progress_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(progress_bar)
 
 func _label(label_name: String, parent: Control) -> Label:
     var label := Label.new()
@@ -57,6 +64,8 @@ func _button(parent: Control, text: String, button_name: String, target: Signal)
 func show_step(step: Dictionary, completed := "") -> void:
     progress_label.text = tr("Step %d of %d · Chapter %d") % [step.number, step.total, step.chapter]
     prompt_label.text = step.explanation
+    progress_bar.max_value = step.total
+    progress_bar.value = step.number
     result_label.text = tr("Done: %s") % completed if not completed.is_empty() else ""
     continue_button.text = tr("Continue")
     continue_button.disabled = false
@@ -67,6 +76,7 @@ func show_failure(expected: String) -> void:
 
 func show_finished(completed: String) -> void:
     progress_label.text = tr("Lesson complete")
+    progress_bar.value = progress_bar.max_value
     prompt_label.text = tr("You have seen both the Steel and the Crown victories. Restart the lesson or exit to the main menu.")
     result_label.text = tr("Done: %s") % completed
     continue_button.disabled = true

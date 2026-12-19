@@ -137,7 +137,6 @@ var full_map_button: Button
 var movement_label: Label
 var movement_meter: ProgressBar
 var map_view_button: Button
-var camera_recenter_button: Button
 var focus_selected_army := true
 var camera_army_id := 0
 var map_focus_tile := TerrainBoard.NO_FOCUS
@@ -458,18 +457,6 @@ func _ready() -> void:
     full_map_button.custom_minimum_size = Vector2(88, 44)
     full_map_button.pressed.connect(_show_full_map)
     board.add_child(full_map_button)
-    camera_recenter_button = Button.new()
-    camera_recenter_button.text = "Recenter"
-    camera_recenter_button.custom_minimum_size = Vector2(96, 56)
-    board.add_child(camera_recenter_button)
-    camera_recenter_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-    camera_recenter_button.offset_left = -104
-    camera_recenter_button.offset_right = -8
-    camera_recenter_button.offset_top = -64
-    camera_recenter_button.offset_bottom = -8
-    camera_recenter_button.pressed.connect(_recenter_map)
-    board.camera_adjusted.connect(camera_recenter_button.show)
-    camera_recenter_button.hide()
     command_frame = CommandPanel.new()
     command_frame.name = "AdventureActionDrawer"
     command_frame.z_index = 10
@@ -508,6 +495,8 @@ func _ready() -> void:
     move_hint.offset_top = 8
     move_hint.offset_bottom = 56
     move_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    # Outcome messages (relic equipped, income, movement results) reach VoiceOver and browser tests as a live region.
+    move_hint.accessibility_live = AccessibilityServer.LIVE_POLITE
     map_shell.add_child(move_hint)
     carousel_scroll = ScrollContainer.new()
     carousel_scroll.name = "AdventureCarouselViewport"
@@ -1507,11 +1496,10 @@ func _ribbon_hero_tapped(army_id: int, hero_id: int) -> void:
     if double and carousel_selected_hero_id == hero_id:
         _open_selected_details()
 
+## One tap on a city card opens it: selecting and opening are the same intent for a city.
 func _ribbon_city_tapped(tile: Vector2i) -> void:
-    if _register_tap("city%d_%d" % [tile.x, tile.y]):
-        _open_settlement_from_carousel(tile)
-    else:
-        _focus_settlement_from_carousel(tile)
+    _last_tap_key = ""
+    _open_settlement_from_carousel(tile)
 
 func _reveal_selected_ribbon_cards() -> void:
     if hero_scroll == null or not is_instance_valid(hero_scroll):
@@ -2478,8 +2466,17 @@ func _confirm_queue_end() -> void:
     board_and_controls.show()
     _request_queue_end(true)
 
+## One human against computer seats has nobody to hide the map from, so the pass-the-device screen is skipped.
+func _sole_human_seat() -> bool:
+    return state.factions.size() - state.ai_difficulties.size() == 1
+
 func _begin_handoff() -> void:
     preview_destination = Vector2i(-1, -1)
+    if not state.is_computer_turn() and state.campaign_outcome == GameState.CampaignOutcome.ONGOING \
+            and _sole_human_seat() and not state.ai_difficulties.is_empty():
+        _clear_selection()
+        _accept_handoff()
+        return
     _show_handoff()
     if state.is_computer_turn():
         handoff_label.text = "Computer playing as %s" % state.faction_label(state.player)
@@ -3611,16 +3608,6 @@ func _toggle_map_view() -> void:
         board.focus_region(TerrainBoard.NO_FOCUS, true)
     _refresh()
 
-func _recenter_map() -> void:
-    if map_focus_tile != TerrainBoard.NO_FOCUS:
-        board.focus_region(map_focus_tile, true)
-    elif board.selected:
-        focus_selected_army = true
-        board.focus_region(state.selected_army(state.player).tile, true)
-    else:
-        board.focus_region(TerrainBoard.NO_FOCUS, true)
-    _refresh()
-
 func _refresh(hint: String = "") -> void:
     var faction: Dictionary = state.factions[state.player]
     var army: Dictionary = state.selected_army(state.player)
@@ -3658,7 +3645,6 @@ func _refresh(hint: String = "") -> void:
             board.focus_region(army.tile)
         else:
             board.focus_region()
-    camera_recenter_button.visible = true
     map_view_button.visible = ordinary_move
     map_view_button.text = tr("Map Overview") if focus_selected_army else tr("Focus Hero")
     movement_meter.visible = ordinary_move
@@ -3833,7 +3819,7 @@ func _sync_web_semantics() -> void:
             entries.append({"name": label, "label": label,
                 "disabled": control.disabled, "pressed_state": false, "selected": false,
                 "current": control.get_meta("current_location", false)})
-    for control: Button in [actions_button, camera_recenter_button, end_turn_button, follow_button, attack_button, continue_attack_button,
+    for control: Button in [actions_button, end_turn_button, follow_button, attack_button, continue_attack_button,
             cancel_attack_order_button, continue_neutral_button, cancel_neutral_button,
             next_hero_button, next_city_button, queue_done_button, queue_wait_button,
             troop_strip_details, troop_strip_artifacts, attack_confirmation.confirm_button,
