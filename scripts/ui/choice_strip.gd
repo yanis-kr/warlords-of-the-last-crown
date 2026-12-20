@@ -1,7 +1,7 @@
 class_name ChoiceStrip
-extends HFlowContainer
+extends VBoxContainer
 
-## Touch replacement for a dropdown (#473): every choice is a visible, framed toggle button, so a
+## Touch replacement for a dropdown (#473): every choice is a full-width, framed toggle row, so a
 ## stack, hero or approach is picked with one tap. It keeps the OptionButton API the panels and
 ## tests already use (add_item, select, selected, get_selected_id/metadata, item_selected, ...).
 
@@ -31,8 +31,7 @@ var _locked: Dictionary = {}
 var _group := ButtonGroup.new()
 
 func _init() -> void:
-    add_theme_constant_override("h_separation", 6)
-    add_theme_constant_override("v_separation", 6)
+    add_theme_constant_override("separation", 6)
     size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 func add_item(label: String, id: int = -1) -> void:
@@ -46,7 +45,7 @@ func add_icon_item(icon: Texture2D, label: String, id: int = -1) -> void:
     button.toggle_mode = true
     button.button_group = _group
     button.clip_text = true
-    button.custom_minimum_size = Vector2(96, TOUCH_HEIGHT)
+    button.custom_minimum_size = Vector2(0, TOUCH_HEIGHT)
     button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     button.focus_mode = Control.FOCUS_NONE
     button.disabled = disabled

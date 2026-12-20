@@ -141,7 +141,7 @@ func _ready() -> void:
     body.add_child(tavern_view)
     tavern_view.presentation_changed.connect(func() -> void: presentation_changed.emit())
     tavern_view.done.hide()
-    tavern_view.get_child(0).custom_minimum_size.x = 0
+    tavern_view.get_child(0).custom_minimum_size.x = 288  # wide enough for the candidate rows; fits a 320 px phone
     tavern_view.summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     tavern_view.recruit_button.pressed.connect(_refresh)
     tavern_view.hide()
