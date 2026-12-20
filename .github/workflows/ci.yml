@@ -31,6 +31,7 @@ jobs:
       tier: ${{ steps.scope.outputs.tier }}
       groups: ${{ steps.scope.outputs.groups }}
       responsive_maps: ${{ steps.scope.outputs.responsive_maps }}
+      run_extended: ${{ steps.scope.outputs.run_extended }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -241,6 +242,46 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  iphone-extended-pr:
+    needs: [changes, web-export]
+    # Pre-merge Extended browser groups for pull requests that touch shared UI, layout, touch handling,
+    # navigation or the browser tests (the fast suite cannot see regressions on screens it does not open).
+    if: github.event_name == 'pull_request' && needs.changes.outputs.run_extended == 'true'
+    name: Browser validation (iPhone, WebKit, extended, pre-merge)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-webkit-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+      - name: Install headless WebKit and operating system dependencies
+        run: npx playwright install --with-deps webkit
+      - uses: actions/download-artifact@v4
+        with:
+          name: validated-web-build
+          path: build
+      - name: Verify artifact belongs to this commit
+        run: test "$(cat build/build_commit.txt)" = "$(git rev-parse HEAD)"
+      - name: Run Extended iPhone groups for the changed area
+        env:
+          GROUPS_SELECTED: ${{ needs.changes.outputs.tier == 'extended' && needs.changes.outputs.groups || 'all' }}
+        run: npx playwright test --config=playwright.iphone.config.cjs --project=iphone-portrait --grep "$(node tools/ci-grep-groups.cjs "$GROUPS_SELECTED")"
+      - name: Upload browser diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-evidence-iphone-extended-pr
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 14
+
   browser-tests:
     needs: [changes, web-export]
     # Complete iPhone WebKit regression (emulated touch device) runs nightly and on manual dispatch.
@@ -281,7 +322,7 @@ jobs:
 
   validate:
     if: always()
-    needs: [changes, engine-validation, web-export, iphone-smoke, browser-tests]
+    needs: [changes, engine-validation, web-export, iphone-smoke, iphone-extended-pr, browser-tests]
     runs-on: ubuntu-24.04
     steps:
       - name: Enforce the aggregate validation gate
@@ -292,10 +333,13 @@ jobs:
           EXPORT_RESULT: ${{ needs.web-export.result }}
           IPHONE_RESULT: ${{ needs.iphone-smoke.result }}
           BROWSER_RESULT: ${{ needs.browser-tests.result }}
+          EXTENDED_PR_RESULT: ${{ needs.iphone-extended-pr.result }}
           EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
           test "$CHANGES_RESULT" = success
+          # The pre-merge Extended job runs only for UI-touching pull requests: skipped is fine, failed is not.
+          test "$EXTENDED_PR_RESULT" = success -o "$EXTENDED_PR_RESULT" = skipped
           case "$TIER" in
             docs) test "$ENGINE_RESULT" = skipped; test "$EXPORT_RESULT" = skipped; test "$IPHONE_RESULT" = skipped; test "$BROWSER_RESULT" = skipped ;;
             fast|extended|full)

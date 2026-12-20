@@ -59,3 +59,7 @@ Using the locally exported Godot 4.7.2 build and generated deterministic campaig
 The earlier two-browser Fast run, pre-overlap, passed in 5:14 / 7.39 runner-minutes. The first four-leg run then passed in 4:52 / 10.78 runner-minutes; the engine/export split at `7c1c67d` brought the repeated Fast median to 3:48. The first broad Extended run selected every Extended tag and is not used for the changed-feature target; the final benchmark above used the settlement group.
 
 Classifier unit tests verify documentation-only allowlists and fail-closed behavior. A manual `docs-check` dispatch exercises the aggregate's expected skipped-job state. A real docs-only PR run and the post-merge main Pages deployment remain the final hosted acceptance checks.
+
+## Pre-merge Extended gate (v0.11)
+
+Pull requests run the `@fast` browser suite only. That missed regressions on screens the fast suite never opens: a shared-control change (#492) and a layout change (#491) merged green and then failed the Extended suite at deploy time. A pull request that changes `scripts/ui/`, `scenes/`, `assets/` or `tests/web/` now also runs the Extended groups before merge: the matching group when the classifier selected one (`extended` tier), otherwise all `@extended` tests. Docs-only and engine-only (`scripts/core/`) pull requests keep the fast suite alone. The aggregate `validate` gate fails if this job fails and accepts it being skipped. The classifier output is `run_extended`; it is unit tested in `tests/ci-scope.test.cjs`.
