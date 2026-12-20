@@ -17,21 +17,52 @@ async function openGame(page, request) {
 // screen is ignored player input: it is a failure, never retried (a retry would hide a real touch defect,
 // #464). Responses slower than SLOW_RESPONSE_MS are logged so a slow-but-working menu stays visible.
 const TRANSITION_ALLOWANCE_MS = 10000;
+const STALLED_ALLOWANCE_MS = 45000;
 const SLOW_RESPONSE_MS = 2000;
+
+// Frames the page paints in one second: separates "the page is stalled/very slow" from "the page is
+// running normally and ignored the tap".
+async function framesPerSecond(page) {
+  return page.evaluate(() => new Promise(resolve => {
+    let frames = 0;
+    const start = performance.now();
+    const tick = () => {
+      frames++;
+      if (performance.now() - start >= 1000) resolve(frames);
+      else requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    setTimeout(() => resolve(frames), 3000);
+  }));
+}
+
+async function waitForChange(page, before, started, limitMs) {
+  while (Date.now() - started < limitMs) {
+    await page.waitForTimeout(150);
+    if (!before.equals(await page.screenshot())) return true;
+  }
+  return false;
+}
+
 async function tapAndExpectScreenChange(page, x, y, label, settleMs) {
   const before = await page.screenshot();
   const started = Date.now();
   await page.touchscreen.tap(x, y);
-  while (Date.now() - started < TRANSITION_ALLOWANCE_MS) {
-    await page.waitForTimeout(150);
-    if (!before.equals(await page.screenshot())) {
-      const elapsed = Date.now() - started;
-      if (elapsed > SLOW_RESPONSE_MS) console.warn(`[tap] ${label} responded after ${elapsed} ms`);
-      await page.waitForTimeout(settleMs);
-      return;
+  let responded = await waitForChange(page, before, started, TRANSITION_ALLOWANCE_MS);
+  if (!responded) {
+    const fps = await framesPerSecond(page);
+    if (fps < 5) {
+      // The page is stalled (loaded runner): input is queued, not dropped. Allow for it, and say so.
+      console.warn(`[tap] ${label}: page stalled (${fps} fps) after ${Date.now() - started} ms; waiting longer`);
+      responded = await waitForChange(page, before, started, STALLED_ALLOWANCE_MS);
+    }
+    if (!responded) {
+      throw new Error(`Tap at (${x}, ${y}) "${label}" was ignored: screen unchanged after ${Date.now() - started} ms with the page painting ${fps} fps`);
     }
   }
-  throw new Error(`Tap at (${x}, ${y}) "${label}" was ignored: the screen did not change within ${TRANSITION_ALLOWANCE_MS} ms`);
+  const elapsed = Date.now() - started;
+  if (elapsed > SLOW_RESPONSE_MS) console.warn(`[tap] ${label} responded after ${elapsed} ms`);
+  await page.waitForTimeout(settleMs);
 }
 
 // Menu -> New Game -> New Small Campaign -> Skip Introduction, then wait for the adventure map.
