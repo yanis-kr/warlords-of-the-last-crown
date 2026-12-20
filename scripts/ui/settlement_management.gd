@@ -27,6 +27,7 @@ var navigation: HBoxContainer
 var roster_carousel: ScrollContainer
 var body: VBoxContainer
 var summary: Label
+var chips: HFlowContainer
 var scene: CitySceneView
 var opportunity_details: Label
 var dismiss_opportunities: Button
@@ -78,6 +79,11 @@ func _ready() -> void:
     scene.name = "CityScene"
     scene.building_selected.connect(_building_tapped)
     body.add_child(scene)
+    chips = HFlowContainer.new()
+    chips.name = "CityChips"
+    chips.add_theme_constant_override("h_separation", 6)
+    chips.add_theme_constant_override("v_separation", 6)
+    body.add_child(chips)
     summary = Label.new()
     summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     body.add_child(summary)
@@ -111,7 +117,8 @@ func _ready() -> void:
     body.add_child(slots)
     slots.set_compact_switching(true)
     # Transfer controls come straight after the city scene; the long status text moves below them (#472).
-    body.move_child(slots, scene.get_index() + 1)
+    body.move_child(chips, scene.get_index() + 1)
+    body.move_child(slots, chips.get_index() + 1)
     body.move_child(quantity, slots.get_index() + 1)
     hero_tabs = SettlementHeroTabs.new()
     hero_tabs.presentation_changed.connect(func() -> void: presentation_changed.emit())
@@ -271,7 +278,42 @@ func _update_summary() -> void:
     if opportunity.get("available", false):
         lines.append(tr("City opportunities · %d available") % opportunity.get("actionable", []).size())
     _update_opportunity_details(city, opportunity)
+    _show_chips(city, visitor, defense)
     summary.text = "\n".join(lines)
+
+## Status chips under the city scene: garrison and visitor leadership, defense, income (#472).
+func _show_chips(city: Dictionary, visitor: Dictionary, defense: Dictionary) -> void:
+    for child: Node in chips.get_children():
+        chips.remove_child(child)
+        child.queue_free()
+    _add_chip(tr("Garrison"), "%d / %d" % [Movement.leadership_used(city.get("garrison", {})), city.garrison_capacity])
+    _add_chip(tr("Visiting army"), tr("none") if visitor.is_empty() else "%d / %d" % [
+        Movement.leadership_used(visitor.get("troops", {})), state.leadership(visitor)])
+    if defense.get("available", false):
+        _add_chip(tr("Defense"), str(defense.value))
+    for line: String in SettlementSummary.development(city, state.day):
+        if line.begins_with("Income"):
+            _add_chip(tr("Income"), line.get_slice("·", 1).strip_edges())
+
+func _add_chip(caption: String, value: String) -> void:
+    var panel := PanelContainer.new()
+    var frame := StyleBoxFlat.new()
+    frame.bg_color = Color("101b2b")
+    frame.border_color = Color("8d7a4a")
+    frame.set_border_width_all(1)
+    frame.set_corner_radius_all(8)
+    frame.content_margin_left = 8
+    frame.content_margin_right = 8
+    frame.content_margin_top = 3
+    frame.content_margin_bottom = 3
+    panel.add_theme_stylebox_override("panel", frame)
+    var label := Label.new()
+    label.text = "%s  %s" % [caption, value]
+    label.add_theme_font_size_override("font_size", 13)
+    label.add_theme_color_override("font_color", Color("e9c46a"))
+    label.accessibility_name = "%s %s" % [caption, value]
+    panel.add_child(label)
+    chips.add_child(panel)
 
 func _update_opportunity_details(city: Dictionary, opportunity: Dictionary) -> void:
     dismiss_opportunities.visible = opportunity.get("available", false)
