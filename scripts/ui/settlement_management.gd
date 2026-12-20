@@ -127,6 +127,7 @@ func _ready() -> void:
     hero_tabs = SettlementHeroTabs.new()
     hero_tabs.presentation_changed.connect(func() -> void: presentation_changed.emit())
     body.add_child(hero_tabs)
+    body.move_child(summary, body.get_child_count() - 1)  # details trail the scene, garrison strip and visiting card
     tab_details = Label.new()
     tab_details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     body.add_child(tab_details)

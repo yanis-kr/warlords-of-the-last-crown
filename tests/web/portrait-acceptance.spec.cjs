@@ -13,7 +13,7 @@ const TAB_TROOPS = [39, 89];
 const TAB_TAVERN = [229, 89];
 const HIRE_HERO = [195, 263];
 const CITY_BACK = [195, 625];
-const MARKET_PLOT = [148, 467];
+const MARKET_PLOT = [148, 423];
 const START_CONSTRUCTION = [195, 228];
 const GOLD_CLIP = { x: 215, y: 12, width: 112, height: 24 };
 
