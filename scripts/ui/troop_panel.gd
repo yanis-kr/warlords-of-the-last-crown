@@ -1,4 +1,5 @@
 extends MarginContainer
+const ChoiceStrip = preload("res://scripts/ui/choice_strip.gd")
 
 signal finished
 signal merge_requested
@@ -29,14 +30,14 @@ const HERO_CLASSES := ["Warlord", "Warden", "Ranger"]
 var state
 var summary: Label
 var summary_scroll: ScrollContainer
-var troop_option: OptionButton
+var troop_option: ChoiceStrip
 var quantity: QuantityPicker
 var feedback: Label
 var to_army: Button
 var to_garrison: Button
 var to_ally: Button
 var meet_ally: Button
-var ally_option: OptionButton
+var ally_option: ChoiceStrip
 var disband_button: Button
 var confirmation: ConfirmationDialog
 var pending_disband: Dictionary
@@ -127,10 +128,11 @@ func _ready() -> void:
     transfer_controls = transfer_details
     transfer_details.name = "TroopTransferControls"
     box.add_child(transfer_details)
-    troop_option = OptionButton.new()
+    troop_option = ChoiceStrip.new()
     troop_option.name = "TransferTroop"
+    troop_option.visible = false  # the stack tiles below are the selector (#473)
     box.add_child(troop_option)
-    shell.track_action(troop_option)
+    shell.track_touch(troop_option)
     quantity = QuantityPicker.new()
     quantity.name = "TransferQuantity"
     quantity.set_idle(true)
@@ -141,11 +143,11 @@ func _ready() -> void:
     quantity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     transfer_details.add_child(quantity)
     shell.track_touch(quantity)
-    ally_option = OptionButton.new()
+    ally_option = ChoiceStrip.new()
     ally_option.name = "TransferRecipient"
     ally_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     transfer_details.add_child(ally_option)
-    shell.track_action(ally_option)
+    shell.track_touch(ally_option)
     ally_option.item_selected.connect(_recipient_selected)
     to_ally = _add_button(transfer_details, "ToAlly", tr("To Ally"), _transfer_to_ally)
     meet_ally = _add_button(transfer_details, "MeetAlly", tr("Meet / Exchange"), _meet_with_ally)
@@ -245,8 +247,8 @@ func _reorder_management_sections() -> void:
     if management_box == null or hero_card == null or settlement_slots == null or management_heading == null:
         return
     # Portrait order: who is commanding, what they carry, the two-sided troop bar, then actions.
-    var order: Array[Control] = [hero_card, hero_tabs, hero_details, hero_xp, hero_sheet, hero_extras, settlement_slots, feedback,
-        transfer_controls, troop_option, action_grid, formation_grid, management_heading]
+    var order: Array[Control] = [hero_card, hero_tabs, hero_details, hero_xp, hero_sheet, hero_extras, feedback,
+        transfer_controls, troop_option, settlement_slots, action_grid, formation_grid, management_heading]
     for index in order.size():
         management_box.move_child(order[index], index)
 

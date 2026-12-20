@@ -1,4 +1,6 @@
 extends MarginContainer
+const ChoiceStrip = preload("res://scripts/ui/choice_strip.gd")
+const QuantityPicker = preload("res://scripts/ui/quantity_picker.gd")
 
 ## Fixture-backed meeting and exchange presentation. Eligibility, routes,
 ## capacity, artifact placement and errors are always supplied by the caller.
@@ -18,13 +20,13 @@ var side_buttons: HBoxContainer
 var active_summary: Label
 var other_summary: Label
 var meeting_summary: Label
-var approach_picker: OptionButton
+var approach_picker: ChoiceStrip
 var exchange_rows: VBoxContainer
 var artifact_rows: VBoxContainer
 var reason_label: Label
 var confirm_exchange: Button
 var meeting_button: Button
-var quantity_inputs: Array[SpinBox] = []
+var quantity_inputs: Array[QuantityPicker] = []
 var fixture: Dictionary = {}
 
 func _ready() -> void:
@@ -47,11 +49,11 @@ func _ready() -> void:
 	meeting_summary = Label.new()
 	meeting_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(meeting_summary)
-	approach_picker = OptionButton.new()
+	approach_picker = ChoiceStrip.new()
 	approach_picker.custom_minimum_size.y = 44
 	approach_picker.item_selected.connect(_approach_selected)
 	body.add_child(approach_picker)
-	shell.track_action(approach_picker)
+	shell.track_touch(approach_picker)
 	meeting_button = Button.new()
 	meeting_button.custom_minimum_size.y = 44
 	meeting_button.pressed.connect(_request_meeting)
@@ -144,11 +146,12 @@ func _render_exchange() -> void:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(label)
-		var amount := SpinBox.new()
+		var amount := QuantityPicker.new()
+		amount.compact = true
 		amount.min_value = 0
 		amount.max_value = int(transfer.get("maximum", 0))
 		amount.value = clampi(int(transfer.get("quantity", 0)), 0, int(amount.max_value))
-		amount.custom_minimum_size = Vector2(104, 44)
+		amount.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		amount.value_changed.connect(_quantity_changed)
 		row.add_child(amount)
 		shell.track_touch(amount)

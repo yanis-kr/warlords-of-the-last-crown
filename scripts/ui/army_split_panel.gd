@@ -1,10 +1,12 @@
 extends CenterContainer
+const ChoiceStrip = preload("res://scripts/ui/choice_strip.gd")
+const QuantityPicker = preload("res://scripts/ui/quantity_picker.gd")
 
 signal plotted_multi(hero_ids: Array, troops: Dictionary)
 signal canceled
 
-var hero_option: OptionButton
-var second_hero_option: OptionButton
+var hero_option: ChoiceStrip
+var second_hero_option: ChoiceStrip
 var troop_rows: GridContainer
 var quantities: Dictionary
 
@@ -13,10 +15,10 @@ func _ready() -> void:
     box.custom_minimum_size.x = 320
     box.add_theme_constant_override("separation", 8)
     add_child(box)
-    hero_option = OptionButton.new()
+    hero_option = ChoiceStrip.new()
     hero_option.custom_minimum_size.y = 44
     box.add_child(hero_option)
-    second_hero_option = OptionButton.new()
+    second_hero_option = ChoiceStrip.new()
     second_hero_option.custom_minimum_size.y = 44
     second_hero_option.tooltip_text = "Optional second departing hero"
     box.add_child(second_hero_option)
@@ -54,9 +56,11 @@ func open(army: Dictionary) -> void:
         label.text = troop.capitalize()
         label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         troop_rows.add_child(label)
-        var quantity := SpinBox.new()
+        var quantity := QuantityPicker.new()
+        quantity.compact = true
+        quantity.min_value = 0
         quantity.max_value = army.troops[troop]
-        quantity.custom_minimum_size.y = 40
+        quantity.value = 0
         troop_rows.add_child(quantity)
         quantities[troop] = quantity
     show()

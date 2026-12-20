@@ -1,4 +1,6 @@
 extends MarginContainer
+const ChoiceStrip = preload("res://scripts/ui/choice_strip.gd")
+const QuantityPicker = preload("res://scripts/ui/quantity_picker.gd")
 
 signal finished
 signal bulk_opened
@@ -23,9 +25,9 @@ var neutral_site_name: String
 var civilization: String
 var scroll: ScrollContainer
 var box: VBoxContainer
-var troop_option: OptionButton
+var troop_option: ChoiceStrip
 var troop_portrait: TextureRect
-var quantity: SpinBox
+var quantity: QuantityPicker
 var maximum: CheckButton
 var summary: Label
 var capacity: Label
@@ -49,10 +51,10 @@ func _ready() -> void:
     box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     box.add_theme_constant_override("separation", 5)
     scroll.add_child(box)
-    troop_option = OptionButton.new()
+    troop_option = ChoiceStrip.new()
     troop_option.item_selected.connect(func(_index: int) -> void: _refresh())
     box.add_child(troop_option)
-    shell.track_action(troop_option)
+    shell.track_touch(troop_option)
     var details := HBoxContainer.new()
     details.add_theme_constant_override("separation", 10)
     box.add_child(details)
@@ -69,7 +71,7 @@ func _ready() -> void:
     details.add_child(summary)
     var amount_controls := HBoxContainer.new()
     box.add_child(amount_controls)
-    quantity = SpinBox.new()
+    quantity = QuantityPicker.new()
     quantity.min_value = 1
     quantity.prefix = "Quantity"
     quantity.size_flags_horizontal = Control.SIZE_EXPAND_FILL

@@ -1,4 +1,5 @@
 extends Control
+const QuantityPicker = preload("res://scripts/ui/quantity_picker.gd")
 
 const Tutorial = preload("res://scripts/ui/tutorial.gd")
 const GuidedTutorial = preload("res://scripts/core/guided_tutorial.gd")
@@ -3908,7 +3909,7 @@ func _sync_web_semantics() -> void:
         var preview := settlement_management.recruitment_view.recruit_all_panel
         if preview.is_visible_in_tree():
             for index in preview.quantity_inputs.size():
-                var input: SpinBox = preview.quantity_inputs[index]
+                var input: QuantityPicker = preview.quantity_inputs[index]
                 if input.is_visible_in_tree():
                     settlement_text.append(tr("%s · Selected %d") % [
                         str(preview.preview.entries[index].label), int(input.value)])

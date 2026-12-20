@@ -1,6 +1,6 @@
 // iPhone portrait acceptance (TAD v0.10 #449). Canvas taps use CSS pixels on the iPhone 13 profile (390x664 viewport).
 const { test, expect } = require('./helpers/test.cjs');
-const { openGame, startSmallCampaign } = require('./helpers/portrait.cjs');
+const { openGame, startSmallCampaign, tapAndExpectScreenChange } = require('./helpers/portrait.cjs');
 
 const END_TURN = [353, 23];
 const CONFIRM_END = [195, 400];
@@ -66,10 +66,10 @@ test('@fast @turn End Turn warning can be canceled or confirmed, and a saved han
   await expect(reloaded.locator('#status')).toBeHidden({ timeout: 60000 });
   await page.waitForTimeout(2000);
   await testInfo.attach('menu-after-reload.png', { body: await page.screenshot(), contentType: 'image/png' });
-  await tap(page, [195, 350], 2000);
+  await tapAndExpectScreenChange(page, 195, 350, 'Continue saved campaign', 2000);
   await expect(mapVisible(reloaded.getByRole('region', { name: 'Adventure map' }))).toBeHidden();
-  await tap(page, READY, 1200);
-  await tap(page, DAY_REPORT_CONTINUE, 1200);
+  await tapAndExpectScreenChange(page, READY[0], READY[1], 'Ready (hot-seat handoff)', 1200);
+  await tapAndExpectScreenChange(page, DAY_REPORT_CONTINUE[0], DAY_REPORT_CONTINUE[1], 'Day report Continue', 1200);
   await expect(mapVisible(reloaded.getByRole('region', { name: 'Adventure map' }))).toBeVisible();
   expect(errors).toEqual([]);
 });
