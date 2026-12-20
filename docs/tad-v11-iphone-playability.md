@@ -1,0 +1,69 @@
+# TAD v0.11 — iPhone playability, visual quality and management redesign
+
+Status: **proposed, awaiting owner approval.** No implementation starts until the owner approves the scope and visual direction below. Where this document conflicts with TAD v0.10 or earlier it wins once approved; v0.8 to v0.10 engine rules carry forward unchanged unless a reproducible defect says otherwise. Epic: #462.
+
+**Why this release exists.** The owner played v0.10 on a physical iPhone and judges it insufficiently playable, even though every v0.10 engineering ticket was closed and CI passed. v0.11 therefore works from observed play, not from ticket completion, and it is accepted only by the owner's physical-iPhone session (#463).
+
+**Evidence on hand.** The owner's screenshots and castle artwork are referenced by the issues below; they are to be attached to epic #462 by the owner, and the observed defects in this document are taken from the owner's written playtest report. Defects are labeled *observed* (reported by the owner) and *suspected root cause* (a hypothesis to verify; none are confirmed yet). Every issue must first classify its defect as **engine**, **presentation**, **asset** or **deployment** and record the evidence.
+
+## 1. Platform and rules
+- iPhone portrait only: 375x667 (small) and 430x932 (large) including safe areas. No landscape, desktop, tablet or Android development, tests or acceptance.
+- Engine rules are preserved. A rule change needs a reproducible defect, written up in the issue, and owner agreement.
+- Automated tests assert behavior (game state before and after an action), not merely that a control exists. Screenshots must show coherent rendering and usable layouts, and are attached to the PR.
+- Emulated WebKit is never reported as physical-device validation. The release is not product-ready until the owner completes #463.
+
+## 2. Work breakdown
+
+| # | Issue | Area |
+| --- | --- | --- |
+| 1 | #464 Immediate map touch activation | Input |
+| 2 | #465 Tap-based movement, previews, recruitment and attacks without the dial | Input, engine contracts |
+| 3 | #466 Corrupted settlement sprites, texture regions, gate orientation | Asset, presentation |
+| 4 | #467 Village, town and castle art by development stage | Art |
+| 5 | #468 Tutorial and campaign map layout, roads, settlement placement | Engine, scenario |
+| 6 | #469 Visible guards, predictable encounters, battle results, post-battle position | Engine, presentation |
+| 7 | #470 Tutorial progression, modal instructions, arrows, interactive objects (fountain) | Tutorial |
+| 8 | #471 Graphical Hero and Army Details (**mockup gate**) | UI |
+| 9 | #472 Graphical City Details (**mockup gate**) | UI |
+| 10 | #473 Reusable graphical troop transfer (**mockup gate**) | UI |
+| 11 | #474 Map viewport optimization and compact HUD | UI |
+| 12 | #463 Physical iPhone product acceptance | Owner |
+
+## 3. Observed defects and suspected causes
+| Area | Observed (owner) | Suspected cause, unverified | Class to confirm |
+| --- | --- | --- | --- |
+| Touch | The map needs several taps before it reacts | Canvas or focus activation on Safari; `_register_tap` double-tap window; an overlay still catching input | deployment, presentation |
+| Movement | Only the dial works dependably; tap preview, recruit and attack are inconsistent | Separate code paths for dial and tap; lost preview state | presentation, engine contracts |
+| Settlements | Corrupted sprites, wrong texture regions, gates facing the wrong way | Atlas rectangles, import settings (four `.import` files are locally modified), orientation versus gate anchors, web texture bleed | asset, presentation, deployment |
+| Settlements | Village, town and castle look alike and ignore development | One shared sprite family, stage not mapped to art | art |
+| Maps | Roads do not connect settlements; awkward placement | Generation lacks a connectivity requirement | engine |
+| Encounters | Guards invisible, outcomes unclear, wrong hero position after battle | Fog or marker layering, missing prediction surface, post-battle step in the action queue | engine, presentation |
+| Tutorial | Hard to follow; fountain unusable | Non-modal coach, arrow lag, fountain exists only in scenario text | presentation, engine |
+| Management | Hero, City and troop transfer screens are text-driven and clumsy | v0.10 delivered functional, not game-like, screens | presentation |
+| HUD | Too much screen is chrome | Stacked ribbons and controls | presentation |
+
+## 4. Owner approval gates
+1. **Scope approval:** this document and the 12 issues. Nothing is implemented before the owner approves.
+2. **Mockup approval (required before implementation):** graphical mockups for **Hero and Army Details (#471)**, **City Details (#472)** and **troop transfer (#473)**, each at 375x667 and 430x932. They are posted as images in the issue and approved in writing. #471, #472 and #473 carry the `blocked` label until then.
+3. **Art sheet approval:** the village, town and castle stage sheet (#467) before bulk integration.
+4. **Physical iPhone acceptance (#463):** the only path to "product-ready".
+
+## 5. Proposed order
+1. Playability foundation: #464, #465, #474 (input and viewport), then #469 (encounters).
+2. Rendering and maps: #466, #467, #468.
+3. Tutorial: #470 (needs the fountain and tutorial map from #468).
+4. Management redesign after mockup approval: #473 first (shared component), then #471 and #472.
+5. #463 owner acceptance on the final deployed build.
+
+Targeted tests run during development; the comprehensive iPhone portrait suite runs at release boundaries (existing CI rules).
+
+## 6. Reconciliation of earlier issues
+- **#235 (animate and polish):** stays open as the home for animation and polish only. The illustrated settlement and Tavern card art it received from #436 is now owned by #472; the stage-based settlement art by #467. No animation work is duplicated in v0.11 slices.
+- **#227 (optional human and device follow-ups):** stays optional and separate. Physical-device checks that overlap this release are done once, in #463. #127 (tutorial observation) is exercised by #463 and stays open.
+- #200 and #436 are closed (see their reconciliation comments); #441 (v0.10) stays closed and is not reopened. Defects found here are new issues, not reopenings.
+- Related earlier work: #443, #444, #445, #446, #447, #448, #449, #461, #231, #256, #297, #219, #220, #294, #437, #442.
+
+## 7. Release criteria
+- Every child issue's acceptance list is met with behavior tests and coherent screenshot evidence on both phone sizes.
+- CI engine, export and iPhone portrait WebKit validation are green on the deployed commit, and the deployed `version.json` commit matches `main`.
+- The owner completes #463 on a physical iPhone and records device, iOS version, build SHA and outcomes. Until then the release is described as "candidate", never "product-ready".
