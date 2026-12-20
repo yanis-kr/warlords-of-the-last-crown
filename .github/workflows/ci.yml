@@ -329,7 +329,7 @@ jobs:
           else
             CANDIDATE_COMMITS='No earlier successful main validation was found for comparison.'
           fi
-          printf 'Nightly full validation failed for commit %s. Run: %s/%s/actions/runs/%s\n\nCandidate commits since last successful main validation (%s):\n%s\n\nInspect uploaded browser and engine artifacts before classifying the regression. Confirmed critical regressions must be labeled release-blocking and prevent release promotion.\n' "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "${LAST_SUCCESS:-unknown}" "$CANDIDATE_COMMITS" > "$RUNNER_TEMP/nightly-regression.md"
+          printf 'Nightly full validation failed for commit %s. Run: %s/%s/actions/runs/%s\n\nCandidate commits since last successful main validation (%s):\n%s\n\nInspect uploaded browser and engine artifacts before classifying the regression. Confirmed critical regressions must be labeled deploy-blocking and prevent Pages promotion.\n' "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "${LAST_SUCCESS:-unknown}" "$CANDIDATE_COMMITS" > "$RUNNER_TEMP/nightly-regression.md"
           EXISTING=$(gh issue list --state open --search "in:title $TITLE" --json number --jq '.[0].number // empty')
           if [[ -n "$EXISTING" ]]; then
             gh issue comment "$EXISTING" --body-file "$RUNNER_TEMP/nightly-regression.md"
@@ -344,14 +344,14 @@ jobs:
     permissions:
       issues: read
     steps:
-      - name: Block production promotion for confirmed critical regressions
+      - name: Block production promotion for confirmed critical engineering regressions (label deploy-blocking)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          BLOCKERS=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label release-blocking --json number,title --jq '.[] | "#\(.number) \(.title)"')
+          BLOCKERS=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label deploy-blocking --json number,title --jq '.[] | "#\(.number) \(.title)"')
           if [[ -n "$BLOCKERS" ]]; then
-            echo "Resolve and close confirmed release-blocking issues before production promotion:" >&2
+            echo "Resolve and close confirmed deploy-blocking issues before production promotion:" >&2
             echo "$BLOCKERS" >&2
             exit 1
           fi
