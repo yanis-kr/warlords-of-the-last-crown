@@ -35,12 +35,11 @@ async function tapUntilScreenChanges(page, x, y, settleMs) {
 async function startSmallCampaign(page, frame) {
   await tapUntilScreenChanges(page, 195, 298, 800);
   await tapUntilScreenChanges(page, 195, 327, 1000);
-  await page.touchscreen.tap(260, 403);
+  // Skip Introduction: retry only while the introduction screen is unchanged, never once the map is loading
+  // (a stray second tap would select the hero).
+  await tapUntilScreenChanges(page, 260, 403, 0);
   const region = frame.getByRole('region', { name: 'Adventure map' });
-  const north = region.getByRole('button', { name: 'Move North', exact: true });
-  // Skip Introduction is the last canvas tap; if it was lost the introduction is still showing.
-  if (!await north.isVisible({ timeout: 8000 }).catch(() => false)) await page.touchscreen.tap(260, 403);
-  await expect(north).toBeVisible({ timeout: 40000 });
+  await expect(region.getByRole('button', { name: 'Move North', exact: true })).toBeVisible({ timeout: 40000 });
   return region;
 }
 
