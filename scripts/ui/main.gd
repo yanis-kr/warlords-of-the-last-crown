@@ -148,6 +148,8 @@ var command_frame: PanelContainer
 var command_scroll: ScrollContainer
 var command_box: VBoxContainer
 var dial: GridContainer
+var dial_toggle: Button
+var dial_user_hidden := false
 var direction_buttons: Dictionary
 var semantic_controls: Array[Button] = []
 var semantic_callback: JavaScriptObject
@@ -602,6 +604,22 @@ func _ready() -> void:
     _sync_adventure_message()
     dial.add_theme_constant_override("h_separation", 3)
     dial.add_theme_constant_override("v_separation", 3)
+    dial_user_hidden = _load_dial_hidden()
+    dial_toggle = Button.new()
+    dial_toggle.name = "DialToggle"
+    dial_toggle.text = "Pad"
+    dial_toggle.accessibility_name = "Show or hide the direction pad"
+    dial_toggle.toggle_mode = true
+    dial_toggle.focus_mode = Control.FOCUS_NONE
+    dial_toggle.z_index = 13
+    dial_toggle.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+    dial_toggle.offset_left = 8.0
+    dial_toggle.offset_top = 8.0
+    dial_toggle.offset_right = 64.0
+    dial_toggle.offset_bottom = 52.0
+    dial_toggle.button_pressed = not dial_user_hidden
+    dial_toggle.toggled.connect(_on_dial_toggled)
+    map_shell.add_child(dial_toggle)
     encounter_actions = HBoxContainer.new()
     box.add_child(encounter_actions)
     follow_button = Button.new()
@@ -1118,6 +1136,19 @@ func _add_handoff(layout: VBoxContainer) -> void:
     content.add_child(handoff_feedback)
     handoff.hide()
 
+func _load_dial_hidden() -> bool:
+    var config := ConfigFile.new()
+    return config.load("user://preferences.cfg") == OK and bool(config.get_value("ui", "dial_hidden", false))
+
+func _on_dial_toggled(shown: bool) -> void:
+    dial_user_hidden = not shown
+    var config := ConfigFile.new()
+    config.load("user://preferences.cfg")
+    config.set_value("ui", "dial_hidden", dial_user_hidden)
+    config.save("user://preferences.cfg")
+    dial.visible = shown or tutorial != null
+    _resize_board()
+
 func _resize_board() -> void:
     if map_shell == null or not is_instance_valid(map_shell):
         return
@@ -1152,7 +1183,7 @@ func _resize_board() -> void:
     dial.custom_minimum_size = Vector2(dial_extent, dial_extent)
     for button: Button in hero_scroll.find_children("*", "Button", true, false)             + city_scroll.find_children("*", "Button", true, false):
         button.custom_minimum_size.y = maxf(52.0, touch_height)
-    var cluster_width := dial_extent + 2.0 * (RIBBON_WIDTH + RIBBON_GAP)
+    var cluster_width := (dial_extent if dial.visible else 0.0) + 2.0 * (RIBBON_WIDTH + RIBBON_GAP)
     control_cluster.offset_left = 8.0
     control_cluster.offset_right = 8.0 + cluster_width
     control_cluster.offset_bottom = -8.0
@@ -3670,7 +3701,7 @@ func _refresh(hint: String = "") -> void:
     visit_button.visible = formation == Formation.NONE and (has_marker or can_collect or can_visit)
     neutral_recruit_button.visible = formation == Formation.NONE and not state.neutral_recruitment_site(state.player).is_empty()
     excavate_button.visible = ordinary_move and state.can_excavate(state.player)
-    dial.visible = true
+    dial.visible = not dial_user_hidden or tutorial != null
     direction_buttons[Vector2i.ZERO].disabled = not board.selected
     for direction: Vector2i in direction_buttons:
         if direction != Vector2i.ZERO:

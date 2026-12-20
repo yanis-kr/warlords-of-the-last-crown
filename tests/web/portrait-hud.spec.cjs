@@ -65,3 +65,18 @@ test('@fast @mobile portrait HUD: hamburger, dial, ribbons; hero single/double t
   await page.screenshot({ path: testInfo.outputPath('hud-city-details.png') });
   expect(errors).toEqual([]);
 });
+
+test('@fast @mobile the direction pad is optional: Pad hides it and the ribbon takes its place', async ({ page, request }) => {
+  const frame = await openGame(page, request);
+  await startSmallCampaign(page, frame);
+  await page.waitForTimeout(800);
+  const before = await page.screenshot({ clip: { x: 0, y: 560, width: 150, height: 104 } });
+  await page.touchscreen.tap(32, 107); // Pad toggle, top-left of the map
+  await page.waitForTimeout(800);
+  const after = await page.screenshot({ clip: { x: 0, y: 560, width: 150, height: 104 } });
+  expect(Buffer.compare(before, after)).not.toBe(0);
+  // The hero card now sits where the pad's left column was.
+  await page.touchscreen.tap(35, 623);
+  await page.waitForTimeout(600);
+  await page.touchscreen.tap(32, 107); // restore
+});
