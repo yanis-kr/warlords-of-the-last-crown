@@ -383,7 +383,7 @@ jobs:
 
   release-blocker-gate:
     needs: [changes, validate]
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'schedule' && needs.changes.outputs.tier == 'full' && needs.validate.result == 'success'
+    if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'schedule' && needs.changes.outputs.tier == 'full' && needs.validate.result == 'success'
     runs-on: ubuntu-24.04
     permissions:
       issues: read
@@ -402,7 +402,7 @@ jobs:
 
   deploy:
     needs: [changes, web-export, validate, release-blocker-gate]
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'schedule' && needs.changes.outputs.tier == 'full' && needs.web-export.result == 'success' && needs.validate.result == 'success' && needs.release-blocker-gate.result == 'success'
+    if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'schedule' && needs.changes.outputs.tier == 'full' && needs.web-export.result == 'success' && needs.validate.result == 'success' && needs.release-blocker-gate.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
