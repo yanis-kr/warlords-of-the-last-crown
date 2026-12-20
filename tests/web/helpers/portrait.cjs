@@ -64,4 +64,4 @@ async function doubleTap(page, locator) {
   return c;
 }
 
-module.exports = { openGame, startSmallCampaign, centerOf, tap, doubleTap };
+module.exports = { openGame, startSmallCampaign, tapAndExpectScreenChange, centerOf, tap, doubleTap };
