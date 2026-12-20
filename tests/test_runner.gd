@@ -145,6 +145,7 @@ func _run_tests() -> void:
     await _test_map_camera()
     _test_terrain_edge_knowledge()
     _test_castle_art_knowledge()
+    _test_settlement_stage_art()
     await _test_tutorial_menu()
     await _test_guided_tutorial_ui()
     await _test_legend_screen()
@@ -7527,3 +7528,25 @@ func _test_quantity_picker() -> void:
     picker.set_available(2)
     check(picker.value == 2.0 and seen.size() > 0, "shrinking the stack pulls the quantity down and notifies listeners")
     picker.queue_free()
+
+func _test_settlement_stage_art() -> void:
+    var board := preload("res://scripts/ui/terrain_board.gd").new()
+    var game := GameState.new()
+    board.state = game
+    var capital: Dictionary = game.factions[1].capital
+    var nine: Array = []
+    for tile: Vector2i in game.footprint_cells:
+        if game.footprint_cells[tile] == capital.tile:
+            nine.append(tile)
+    check(board._settlement_stage(capital, 2, nine) == "castle", "a capital is always drawn as a castle")
+    var partial: Array = nine.slice(0, 3)
+    check(board._settlement_stage(capital, 2, partial) == "castle", "a partly seen settlement keeps the plain-ground plan")
+    var hamlet := {"tile": Vector2i(1, 1), "owner": 2, "buildings": []}
+    check(board._settlement_stage(hamlet, 2, nine) == "village", "a hamlet without buildings is a village")
+    hamlet.buildings = ["Barracks"]
+    check(board._settlement_stage(hamlet, 1, nine) == "village",
+        "an explored (not visible) foreign hamlet never reveals its buildings through its art")
+    check(board._settlement_stage(hamlet, 2, nine) == "town", "a hamlet in view with a building is a town")
+    hamlet.owner = game.player
+    check(board._settlement_stage(hamlet, 1, nine) == "town", "the owner always sees the town art")
+    board.free()
