@@ -415,7 +415,9 @@ func _draw_locations(origin: Vector2, cell_size: float) -> void:
             Landmark.CHEST:
                 _draw_chest_marker(center, cell_size * 0.80, dimmed)
             Landmark.IMPROVEMENT:
-                _draw_reward_marker(RewardMarker.IMPROVEMENT, center, cell_size, dimmed)
+                # A site every hero of the selected army has already used reads as spent (#470).
+                _draw_reward_marker(RewardMarker.IMPROVEMENT, center, cell_size,
+                    dimmed or _improvement_spent(tile))
             Landmark.ARTIFACT:
                 _draw_artifact_marker(marker.get("ultimate", false), center, cell_size, dimmed)
             _:
@@ -430,6 +432,15 @@ func _draw_locations(origin: Vector2, cell_size: float) -> void:
         if guarded:
             var badge := center + Vector2(0.24, -0.24) * cell_size
             _draw_reward_marker(RewardMarker.GUARD, badge, cell_size * 0.52, dimmed)
+
+func _improvement_spent(tile: Vector2i) -> bool:
+    var army: Dictionary = state.selected_army(state.player)
+    if army.is_empty() or army.heroes.is_empty():
+        return false
+    for hero: Dictionary in army.heroes:
+        if not hero.get("visited_improvements", {}).has(tile):
+            return false
+    return true
 
 func _uses_neutral_monster(marker: Dictionary, visibility: int) -> bool:
     return visibility != Visibility.UNEXPLORED and marker.get("kind") == Landmark.OTHER \
