@@ -493,6 +493,8 @@ func _refresh() -> void:
         troop_option.set_item_metadata(troop_option.item_count - 1, troop)
         if troop == selected:
             troop_option.select(troop_option.item_count - 1)
+    if not at_capital and army_stacks.selected_troop.is_empty():
+        troop_option.select(-1)  # no highlighted stack means nothing is chosen for disband or transfer
     if at_capital:
         lines.append_array(_settlement_details(capital, army.heroes))
     summary.text = "\n".join(lines)
@@ -736,6 +738,8 @@ func _army_stack_selected(troop: String) -> void:
 func _limit_quantity() -> void:
     if settlement_slots.selected_troop.is_empty():
         army_stacks.clear_selection()
+        if army_stacks.visible:
+            troop_option.select(-1)
         quantity.set_idle(true)
         quantity.set_available(99)
         return

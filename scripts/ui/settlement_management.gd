@@ -29,6 +29,8 @@ var body: VBoxContainer
 var summary: Label
 var chips: HFlowContainer
 var scene: CitySceneView
+var construction_grid: Control
+var picked_on_scene := false
 var opportunity_details: Label
 var dismiss_opportunities: Button
 var slots: SettlementTroopSlots
@@ -133,7 +135,8 @@ func _ready() -> void:
     construction_view.done_button.hide()
     # The city scene is the building picker here; the card grid and dropdown would duplicate it.
     construction_view.building_option.hide()
-    construction_view.cards["Barracks"].button.get_parent().get_parent().hide()
+    construction_grid = construction_view.cards["Barracks"].button.get_parent().get_parent()
+    construction_grid.hide()
     construction_view.get_child(0).custom_minimum_size.x = 0
     construction_view.summary.custom_minimum_size.x = 0
     construction_view.start_button.pressed.connect(_refresh)
@@ -407,6 +410,9 @@ func _apply_tab() -> void:
             recruitment_actions.show()
         2:
             construction_view.open(state, city)
+            # Opened from the tab strip the castle is not on screen, so the building cards pick the building.
+            construction_grid.visible = not picked_on_scene
+            picked_on_scene = false
         3:
             if city.get("buildings", {}).has("Tavern"):
                 tab_details.hide()
@@ -421,6 +427,7 @@ func _building_tapped(building: String) -> void:
     if building == "Tavern" and scene.status_of(building) == "built":
         tabs.current_tab = 3
         return
+    picked_on_scene = true
     tabs.current_tab = 2
     construction_view._select_building(building)
 

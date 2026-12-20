@@ -130,8 +130,8 @@ func set_transfer_available(available: bool) -> void:
     army_destination.disabled = not available
     garrison_destination.disabled = not available
     for row: HFlowContainer in [army_slots, garrison_slots]:
-        for button: Button in row.get_children():
-            button.disabled = not available
+        for button: StackTile in row.get_children():
+            button.disabled = button.empty_slot or not available
     _update_hint()
 
 func show_reserves(stock: Dictionary, civilization: String, occupied: bool) -> void:

@@ -3052,6 +3052,11 @@ func _test_adjacent_army_transfer_scene() -> void:
     instance.free()
     root.size = previous_size
 
+func _touch_press() -> InputEventScreenTouch:
+    var press := InputEventScreenTouch.new()
+    press.pressed = true
+    return press
+
 func _test_settlement_visiting_hero_tabs_scene() -> void:
     var instance = _new_main_scene()
     _mount_campaign_fixture(instance)
@@ -3076,6 +3081,22 @@ func _test_settlement_visiting_hero_tabs_scene() -> void:
     tabs.tabs.get_child(2).pressed.emit()
     check(tabs.details.text.contains("Rowan") and not tabs.details.text.contains("Boots of the Windwalker"),
         "hero tabs keep equipment specific to the selected hero")
+    # A card tap opens and closes the full sheet even when a lone visitor leaves no tab row (review finding).
+    tabs._card_input(_touch_press())
+    check(tabs.details.visible, "tapping the visiting hero card opens the full hero sheet")
+    tabs._card_input(_touch_press())
+    check(not tabs.details.visible, "tapping the card again closes the sheet")
+    # Opened from the tab strip, Construction offers the building cards; arriving from a plot hides them.
+    panel.tabs.current_tab = 2
+    check(panel.construction_grid.visible and not panel.scene.visible,
+        "the Construction tab opened directly shows the building cards in place of the hidden castle")
+    panel.tabs.current_tab = 0
+    panel._building_tapped("Market")
+    check(panel.tabs.current_tab == 2 and not panel.construction_grid.visible,
+        "choosing a plot on the castle opens Construction without duplicating the picker")
+    panel.tabs.current_tab = 0
+    check(panel.slots.army_slots.get_children().all(func(tile): return not tile.empty_slot or tile.disabled),
+        "empty stack slots stay disabled whether or not transfers are available")
     army.tile = Vector2i(-1, -1)
     panel._refresh()
     check(tabs.tabs.get_child_count() == 0 and tabs.details.text.contains("No visiting heroes"),

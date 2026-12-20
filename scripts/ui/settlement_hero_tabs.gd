@@ -39,6 +39,8 @@ func _ready() -> void:
     box.set_content_margin_all(8)
     card.add_theme_stylebox_override("panel", box)
     add_child(card)
+    card.mouse_filter = Control.MOUSE_FILTER_STOP
+    card.gui_input.connect(_card_input)
     var row := HBoxContainer.new()
     row.add_theme_constant_override("separation", 10)
     card.add_child(row)
@@ -115,6 +117,15 @@ func _show_card(hero: Dictionary) -> void:
     card_portrait.texture = HeroPresentation.portrait(hero, civilization)
     card_title.text = tr("%s is visiting") % hero.name
     card_troops.text = troop_line
+
+## Tapping the card toggles the selected hero's full sheet, so a lone visitor's details stay reachable.
+func _card_input(event: InputEvent) -> void:
+    var pressed: bool = (event is InputEventScreenTouch and event.pressed)         or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)
+    if pressed and selected_id >= 0:
+        details_open = not details_open
+        details.visible = details_open
+        presentation_changed.emit()
+        card.accept_event()
 
 func _select(hero_id: int) -> void:
     for index in heroes.size():
