@@ -35,7 +35,8 @@ func _init() -> void:
     continue_button = _button(buttons, tr("Continue"), "GuidedContinue", continue_pressed)
     restart_button = _button(buttons, tr("Restart"), "GuidedRestart", restart_pressed)
     exit_button = _button(buttons, tr("Exit"), "GuidedExit", exit_pressed)
-    exit_button.tooltip_text = tr("Skip Tutorial / Exit")
+    exit_button.tooltip_text = tr("Exit the tutorial and return to the main menu")
+    exit_button.accessibility_name = tr("Exit tutorial")
     progress_bar = ProgressBar.new()
     progress_bar.name = "GuidedProgressBar"
     progress_bar.show_percentage = false
