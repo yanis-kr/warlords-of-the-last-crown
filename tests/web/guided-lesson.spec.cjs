@@ -4,11 +4,11 @@ const { openGame } = require('./helpers/portrait.cjs');
 // iPhone portrait (390 wide CSS px): menu -> New Game -> Guided Lesson; the lesson bar sits at the top.
 const NEW_GAME = [195, 298];
 const GUIDED_LESSON = [195, 425];
-const CONTINUE = [256, 23];
-const RESTART = [307, 23];
-const EXIT = [357, 23];
-const STRIP = { x: 0, y: 0, width: 390, height: 46 };
-const STEP_LABEL = { x: 0, y: 6, width: 200, height: 20 };
+const CONTINUE = [256, 94];
+const RESTART = [74, 94];
+const EXIT = [355, 28];
+const STRIP = { x: 0, y: 0, width: 390, height: 112 };
+const STEP_LABEL = { x: 0, y: 16, width: 200, height: 24 };
 
 test.setTimeout(240000);
 
