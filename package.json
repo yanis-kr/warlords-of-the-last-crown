@@ -5,6 +5,7 @@
     "test:dependency-readiness": "node --test tests/dependency-readiness.test.cjs",
     "test": "playwright test --config=playwright.iphone.config.cjs",
     "test:iphone": "playwright test --config=playwright.iphone.config.cjs",
+    "test:acceptance": "playwright test --config=playwright.acceptance.config.cjs",
     "test:iphone:fast": "playwright test --config=playwright.iphone.config.cjs --grep @fast"
   },
   "devDependencies": {

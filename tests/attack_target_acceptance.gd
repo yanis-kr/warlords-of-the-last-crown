@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Tap = preload("res://tests/tap.gd")
+
 const Game = preload("res://scripts/core/game_state.gd")
 const FieldFixture = preload("res://tests/targeted_attack_acceptance.gd")
 
@@ -112,7 +114,7 @@ static func _distant_field(tree: SceneTree, check: Callable) -> void:
     instance._refresh()
     var game = instance.state
     var before: Dictionary = game.snapshot()
-    instance._on_tile_pressed(FieldFixture.Target)
+    Tap.press(instance, FieldFixture.Target)
     check.call(instance.attack_confirmation.visible and instance.targeted_attack_order.get("target", {}).get("tile") == FieldFixture.Target
         and instance.targeted_attack_order.get("prediction", {}).get("tier", -1) == Game.CombatPrediction.Tier.POOR
         and instance.attack_confirmation.details.text.contains("Unknown: 1–20") and game.snapshot() == before,
@@ -125,13 +127,13 @@ static func _distant_field(tree: SceneTree, check: Callable) -> void:
     var original_level: int = enemy.heroes[0].level
     enemy.troops = {"archers": 4}
     enemy.heroes[0].level = 7
-    instance._on_tile_pressed(FieldFixture.Target)
+    Tap.press(instance, FieldFixture.Target)
     check.call(instance.attack_confirmation.details.text == visible_details,
         "undisclosed field composition and hero levels cannot change the rendered Poor-tier preview")
     instance.attack_confirmation.cancel_button.pressed.emit()
     enemy.troops = original_troops
     enemy.heroes[0].level = original_level
-    instance._on_tile_pressed(FieldFixture.Target)
+    Tap.press(instance, FieldFixture.Target)
     game.selected_army(1).troops.dragons += 1
     var changed: Dictionary = game.snapshot()
     instance.attack_confirmation.confirm_button.pressed.emit()
@@ -139,7 +141,7 @@ static func _distant_field(tree: SceneTree, check: Callable) -> void:
         "a changed attacking force refreshes the confirmation without spending movement")
     instance.attack_confirmation.cancel_button.pressed.emit()
     game.selected_army(1).troops.dragons -= 1
-    instance._on_tile_pressed(FieldFixture.Target)
+    Tap.press(instance, FieldFixture.Target)
     instance.attack_confirmation.confirm_button.pressed.emit()
     check.call(game.selected_army(1).tile != FieldFixture.Start and game.battle_count == 0
         and instance.attack_confirmation.visible,
@@ -162,7 +164,7 @@ static func _distant_neutral(tree: SceneTree, check: Callable) -> void:
     instance.board.selected = true
     instance._refresh()
     var before: Dictionary = game.snapshot()
-    instance._on_tile_pressed(FieldFixture.Target)
+    Tap.press(instance, FieldFixture.Target)
     if not instance.attack_confirmation.visible or not instance.attack_confirmation.title_label.text.contains("Neutral army") \
             or instance.targeted_attack_order.get("prediction", {}).get("tier", -1) != Game.CombatPrediction.Tier.POOR \
             or game.snapshot() != before:
@@ -179,14 +181,14 @@ static func _distant_neutral(tree: SceneTree, check: Callable) -> void:
     instance.attack_confirmation.cancel_button.pressed.emit()
     game.locations[FieldFixture.Target].guardians = {"archers": 2}
     game.locations[FieldFixture.Target].name = "Hidden archer band"
-    instance._on_tile_pressed(FieldFixture.Target)
+    Tap.press(instance, FieldFixture.Target)
     check.call(instance.attack_confirmation.details.text == visible_details
         and instance.attack_confirmation.title_label.text == visible_heading,
         "undisclosed neutral composition and name cannot change the rendered Poor-tier preview")
     instance.attack_confirmation.cancel_button.pressed.emit()
     game.locations[FieldFixture.Target].guardians = {"spearmen": 1}
     game.locations[FieldFixture.Target].name = "Distant guard"
-    instance._on_tile_pressed(FieldFixture.Target)
+    Tap.press(instance, FieldFixture.Target)
     instance.attack_confirmation.confirm_button.pressed.emit()
     check.call(instance.attack_confirmation.visible and game.battle_count == 0,
         "a changed distant neutral forecast requests fresh consent before zone entry")

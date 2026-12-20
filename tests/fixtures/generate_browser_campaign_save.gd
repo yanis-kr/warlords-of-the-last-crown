@@ -43,6 +43,7 @@ func _initialize() -> void:
 			or not _write_carousel_overflow_fixture(output_path.get_base_dir()) \
 			or not _write_settlement_heroes_fixture(output_path.get_base_dir()) \
 			or not _write_showcase_fixture(output_path.get_base_dir()) \
+			or not _write_combat_preview_fixture(output_path.get_base_dir()) \
 			or not _write_report_history_fixture(output_path.get_base_dir()):
 		quit(10)
 		return
@@ -147,6 +148,34 @@ func _write_showcase_fixture(directory: String) -> bool:
 	var loaded: Dictionary = CampaignSave.read(output_path)
 	if loaded.get("error") != OK or loaded.state.snapshot() != game.snapshot():
 		printerr("Showcase fixture did not round-trip")
+		return false
+	return true
+
+func _write_combat_preview_fixture(directory: String) -> bool:
+	# #503: a lone hero with a neutral guard three squares east (direct attack), a guard two squares north-east whose
+	# zone squares are adjacent to it, a plain square for ordinary movement and a guard that nobody has scouted.
+	var game := Game.new(1, 42)
+	var gate: Vector2i = game.selected_army(1).tile
+	for dx in range(-9, 10):
+		for dy in range(-9, 10):
+			var cell := gate + Vector2i(dx, dy)
+			if game.terrain.has(cell) and not game.footprint_cells.has(cell) and absi(dx) + absi(dy) > 1:
+				game.terrain[cell] = Game.Movement.Terrain.GRASSLAND
+				game.locations.erase(cell)
+	var guards := {"East Guard": Vector2i(3, 0), "North Guard": Vector2i(3, -3), "Hidden Guard": Vector2i(-2, 7)}
+	for name: String in guards:
+		game.locations[gate + guards[name]] = {"name": name, "guarded": true, "guardians": {"spearmen": 2},
+			"neutral_encounter": true}
+	game._update_scouting(1)
+	game._visible[1].erase(gate + guards["Hidden Guard"])
+	game._explored[1].erase(gate + guards["Hidden Guard"])
+	var output_path := directory.path_join("combat-preview.save")
+	if CampaignSave.write(game, false, output_path) != OK:
+		printerr("Could not write combat preview fixture")
+		return false
+	var loaded: Dictionary = CampaignSave.read(output_path)
+	if loaded.get("error") != OK or loaded.state.snapshot() != game.snapshot():
+		printerr("Combat preview fixture did not round-trip")
 		return false
 	return true
 

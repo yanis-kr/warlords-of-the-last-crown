@@ -28,6 +28,7 @@ Status: **scope approved by the owner (2026-12-19).** Mockups for #471, #472, #4
 | 10 | #473 Reusable graphical troop transfer (**mockup gate**) | UI |
 | 11 | #474 Map viewport optimization and compact HUD | UI |
 | 12 | #463 Physical iPhone product acceptance | Owner |
+| 13 | #503 Crossed-swords combat preview on map taps (owner correction from #463) | Engine query, presentation |
 
 ## 3. Observed defects and suspected causes
 | Area | Observed (owner) | Suspected cause, unverified | Class to confirm |
@@ -62,6 +63,16 @@ Targeted tests run during development; the comprehensive iPhone portrait suite r
 - **#227 (optional human and device follow-ups):** stays optional and separate. Physical-device checks that overlap this release are done once, in #463. #127 (tutorial observation) is exercised by #463 and stays open.
 - #200 and #436 are closed (see their reconciliation comments); #441 (v0.10) stays closed and is not reopened. Defects found here are new issues, not reopenings.
 - Related earlier work: #443, #444, #445, #446, #447, #448, #449, #461, #231, #256, #297, #219, #220, #294, #437, #442.
+
+## 6a. Combat preview on map taps (#503, owner correction)
+Tapping a square with a hero or army selected previews the result before anything is spent:
+- A square that would trigger combat shows a crossed-swords marker (graphical asset `assets/map-markers/crossed-swords.png`) in place of the footsteps or wings. This applies to targeting an enemy directly and to entering a square beside a guarding enemy.
+- The planned path to the battle-triggering square is drawn. If combat interrupts a longer route, the swords mark where combat occurs and the route ends there.
+- First tap previews, second tap confirms. For a battle target the second tap opens the attack confirmation (forecast, Attack or Cancel); ordinary and guardian-zone routes follow the route on the second tap as before.
+- Combat is decided by the engine (`GameState.preview_combat_route`, built on the movement plan, scouted guardian zones and the targeted-attack approach). The UI never re-implements combat rules.
+- Fog of war: only scouted guardians and visible enemies produce a marker; hidden enemies never change the preview.
+- The tutorial scenario and the Guided Lesson keep their scripted tap handling. No change to combat rules.
+- Evidence: `tests/combat_preview_acceptance.gd` and `tests/web/acceptance/combat-preview.spec.cjs` (both phone sizes, authoritative save before and after).
 
 ## 7. Release criteria
 - Every child issue's acceptance list is met with behavior tests and coherent screenshot evidence on both phone sizes.

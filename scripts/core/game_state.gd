@@ -3259,6 +3259,41 @@ func inspect_destination(acting_player: int, destination: Vector2i) -> Dictionar
         return {"status": "insufficient", "reason": "More movement is needed to arrive.", "route": route}
     return {"status": "valid", "reason": "", "route": route}
 
+# Authoritative combat preview for a tapped tile (TAD v0.11 #503). Reuses the movement plan, the guardian zones the
+# viewer has scouted and the targeted-attack approach; the UI only draws the answer. Returns {} when the move would
+# not trigger combat or when the trigger is not known to the viewer (hidden enemies are never revealed).
+func preview_combat_route(acting_player: int, tile: Vector2i) -> Dictionary:
+    tile = _known_settlement_gate(tile)
+    if not _can_act(acting_player) or tile_visibility(player, tile) == Visibility.UNEXPLORED:
+        return {}
+    var plan := _movement_plan(acting_player)
+    if plan == null:
+        return {}
+    var target := _targeted_identity(acting_player, tile)
+    var settlement_target: bool = tile_visibility(player, tile) == Visibility.VISIBLE and _is_hostile_settlement(player, tile)
+    if not target.is_empty() or settlement_target:
+        var neutral: bool = not target.is_empty() and target.kind == "neutral"
+        var approach := _targeted_approach(plan, tile, neutral)
+        var path: Array[Vector2i] = []
+        var battle := tile
+        if not approach.is_empty():
+            var route: Dictionary = approach.route
+            if not route.is_empty():
+                path.assign(route.path)
+            if approach.get("enters_zone", false):
+                battle = approach.approach
+            else:
+                path.append(tile)
+        return {"combat": true, "kind": "target", "start": plan.source, "path": path, "battle_tile": battle,
+            "interrupted": false, "reachable": not approach.is_empty()}
+    var route := preview_route(acting_player, tile)
+    if route.is_empty() or route.encounters.is_empty():
+        return {}
+    var steps: Array[Vector2i] = []
+    steps.assign(route.path)
+    return {"combat": true, "kind": "zone", "start": plan.source, "path": steps, "battle_tile": steps.back(),
+        "interrupted": steps.back() != tile, "reachable": true}
+
 func _known_opponent(tile: Vector2i) -> bool:
     if tile_visibility(player, tile) == Visibility.VISIBLE and _army_faction_at(tile, player) != 0:
         return true
