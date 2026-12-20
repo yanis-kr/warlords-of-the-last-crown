@@ -8,15 +8,15 @@ const Construction = preload("res://scripts/core/construction.gd")
 const BuildingIllustration = preload("res://scripts/ui/building_illustration.gd")
 ## Building plots around the castle, as cell centres in a 350 x 332 design space (#472): two either side of the
 ## castle, a row of four beneath it and two more centred below that.
-const DESIGN := Vector2(350, 344)
-const CELL := Vector2(82, 78)
+const DESIGN := Vector2(350, 290)
+const CELL := Vector2(82, 66)
 const LAYOUT := [
-    ["City Walls", 44, 42], ["Barracks", 44, 126], ["Town Hall", 306, 42], ["Archery Range", 306, 126],
-    ["Stables", 44, 222], ["Tavern", 131, 222], ["Aerie", 219, 222], ["Siege Workshop", 306, 222],
-    ["Market", 131, 302], ["City Hall", 219, 302],
+    ["City Walls", 44, 36], ["Barracks", 44, 108], ["Town Hall", 306, 36], ["Archery Range", 306, 108],
+    ["Stables", 44, 188], ["Tavern", 131, 188], ["Aerie", 219, 188], ["Siege Workshop", 306, 188],
+    ["Market", 131, 258], ["City Hall", 219, 258],
 ]
 const CASTLE = preload("res://assets/map-markers/castle-3x3-south.png")
-const CASTLE_SIDE := 170.0
+const CASTLE_SIDE := 150.0
 
 var city: Dictionary = {}
 var plots: Dictionary = {}
@@ -62,7 +62,7 @@ func _layout() -> void:
         var rect := Rect2((Vector2(entry[1], entry[2]) - CELL * 0.5) * unit, CELL * unit)
         plots[entry[0]] = rect
         var illustration: Control = art[entry[0]]
-        var side := 56.0 * unit
+        var side := 46.0 * unit
         illustration.size = Vector2(side, side)
         illustration.position = rect.position + Vector2((rect.size.x - side) * 0.5, 2.0 * unit)
         var status := status_of(entry[0])
@@ -82,11 +82,11 @@ func _draw() -> void:
     for entry: Array in LAYOUT:
         var rect: Rect2 = plots.get(entry[0], Rect2())
         var status := status_of(entry[0])
-        var frame := Rect2(rect.position + Vector2((rect.size.x - 56.0 * unit) * 0.5, 2.0 * unit), Vector2(56.0, 56.0) * unit).grow(2.0)
+        var frame := Rect2(rect.position + Vector2((rect.size.x - 46.0 * unit) * 0.5, 2.0 * unit), Vector2(46.0, 46.0) * unit).grow(2.0)
         var border: Color = {"built": Color("8aa3c4"), "building": Color("ffd166"), "available": Color("e9c46a"),
             "locked": Color("4a4f57")}[status]
         var box := StyleBoxFlat.new()
-        box.bg_color = Color(0, 0, 0, 0)
+        box.bg_color = {"built": Color("2b4a73"), "building": Color("6b5320"), "available": Color("5e4a1f"), "locked": Color("2c2f34")}[status]
         box.border_color = border
         box.set_border_width_all(3 if entry[0] == selected else 2)
         box.set_corner_radius_all(10)
