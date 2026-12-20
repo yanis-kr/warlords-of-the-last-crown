@@ -1386,7 +1386,7 @@ func _refresh_adventure_carousel() -> void:
     if not state.settlement_roster(state.player, state.player).is_empty():
         var separator := VBoxContainer.new()
         separator.name = "SettlementRosterSeparator"
-        separator.custom_minimum_size = Vector2(88, 80)
+        separator.custom_minimum_size = Vector2(108, 80)
         separator.alignment = BoxContainer.ALIGNMENT_CENTER
         carousel_items.add_child(separator)
         var divider := HSeparator.new()
@@ -1394,7 +1394,7 @@ func _refresh_adventure_carousel() -> void:
         var section := Label.new()
         section.text = "Settlements"
         section.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-        section.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        section.add_theme_font_size_override("font_size", 14)
         separator.add_child(section)
         for tile: Vector2i in state.settlement_roster(state.player, state.player):
             var settlement: Dictionary = state.settlement_at(tile)

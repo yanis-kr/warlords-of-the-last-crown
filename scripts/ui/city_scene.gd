@@ -84,9 +84,27 @@ func _draw() -> void:
             rect.size.x - 4, 12, label_color)
         if entry[0] == selected:
             draw_rect(rect.grow(-2), Color("ffd166"), false, 2.0)
-        if status == "locked":
-            draw_string(font, rect.position + Vector2(0, rect.size.y * 0.45), "Locked", HORIZONTAL_ALIGNMENT_CENTER,
-                rect.size.x, 12, Color("c9c9c9"))
+        _draw_badge(Vector2(rect.end.x - 16.0, rect.position.y + 14.0), status)
+
+## Status badge in a plot corner: built tick, building hourglass, available plus, locked padlock (#472).
+func _draw_badge(center: Vector2, status: String) -> void:
+    var fill: Color = {"built": Color("2f8f4e"), "building": Color("c8941e"),
+        "available": Color("3a6ea5"), "locked": Color("4a4f57")}[status]
+    draw_circle(center, 11.0, Color(0, 0, 0, 0.55))
+    draw_circle(center, 9.5, fill)
+    draw_arc(center, 9.5, 0.0, TAU, 20, Color("e9dca8"), 1.5, true)
+    var ink := Color("fff6d6")
+    match status:
+        "built":
+            draw_polyline(PackedVector2Array([center + Vector2(-4, 0), center + Vector2(-1, 3.5), center + Vector2(4.5, -3.5)]), ink, 2.2, true)
+        "building":
+            draw_polyline(PackedVector2Array([center + Vector2(-3.5, -4.5), center + Vector2(3.5, -4.5), center + Vector2(-3.5, 4.5), center + Vector2(3.5, 4.5), center + Vector2(-3.5, -4.5)]), ink, 1.8, true)
+        "available":
+            draw_line(center + Vector2(-4.5, 0), center + Vector2(4.5, 0), ink, 2.2, true)
+            draw_line(center + Vector2(0, -4.5), center + Vector2(0, 4.5), ink, 2.2, true)
+        "locked":
+            draw_rect(Rect2(center + Vector2(-4, -0.5), Vector2(8, 6)), ink)
+            draw_arc(center + Vector2(0, -1.0), 3.0, PI, TAU, 8, ink, 1.8, true)
 
 func _gui_input(event: InputEvent) -> void:
     var pressed := false
