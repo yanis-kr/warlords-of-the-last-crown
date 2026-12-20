@@ -147,6 +147,7 @@ func _run_tests() -> void:
     _test_castle_art_knowledge()
     _test_settlement_stage_art()
     _test_improvement_spent_marker()
+    _test_improvement_site_art()
     await _test_tutorial_menu()
     await _test_guided_tutorial_ui()
     await _test_legend_screen()
@@ -7563,4 +7564,25 @@ func _test_improvement_spent_marker() -> void:
     for hero: Dictionary in army.heroes:
         hero.get_or_add("visited_improvements", {})[tile] = true
     check(board._improvement_spent(tile), "a site every selected hero has used is drawn as spent")
+    board.free()
+
+func _test_improvement_site_art() -> void:
+    var board := preload("res://scripts/ui/terrain_board.gd").new()
+    var game := GameState.new()
+    board.state = game
+    var kinds := {}
+    for tile: Vector2i in game.locations:
+        var site: Dictionary = game.locations[tile]
+        if not site.has("improvement"):
+            continue
+        var attribute := str(site.improvement.attribute)
+        check(board.SITE_ART.has(attribute), "%s (%s) has its own site illustration" % [site.name, attribute])
+        kinds[attribute] = board.SITE_ART[attribute]
+        game._visible[1][tile] = true
+        check(str(game.scouted_landmarks(1)[tile].improves) == attribute, "%s is observed as improving %s" % [site.name, attribute])
+    check(not kinds.is_empty(), "the default scenario contains at least one improvement site")
+    var textures := {}
+    for texture: Texture2D in board.SITE_ART.values():
+        textures[texture] = true
+    check(textures.size() == board.SITE_ART.size(), "every improvement kind uses a different illustration")
     board.free()

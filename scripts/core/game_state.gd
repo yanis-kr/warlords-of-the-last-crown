@@ -3376,6 +3376,8 @@ func _observe_landmarks(memory: Dictionary, visible: Dictionary) -> void:
                 "hostile": Guardians.hostile(site),
                 "flying": Guardians.hostile(site) and Movement.can_fly(site.guardians),
                 "ultimate": kind == Landmark.ARTIFACT and Artifacts.ITEMS[site.artifact].ultimate,
+                # What the visible building improves, so the map can draw the right kind of site (#470).
+                "improves": str(site.improvement.get("attribute", "")) if kind == Landmark.IMPROVEMENT else "",
             }
             var reward_kind := Landmark.RECRUITMENT if site.has("production") else kind
             var previous: Dictionary = memory.get(tile, {})
