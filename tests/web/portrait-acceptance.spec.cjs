@@ -11,10 +11,10 @@ const DAY_REPORT_CONTINUE = [195, 358];
 const CITY_CARD = [203, 623];
 const TAB_TROOPS = [39, 89];
 const TAB_TAVERN = [229, 89];
-const HIRE_HERO = [195, 403];
+const HIRE_HERO = [195, 424];
 const CITY_BACK = [195, 625];
 const MARKET_PLOT = [61, 288];
-const START_CONSTRUCTION = [195, 372];
+const START_CONSTRUCTION = [195, 389];
 const GOLD_CLIP = { x: 215, y: 12, width: 112, height: 24 };
 
 const tap = async (page, [x, y], wait = 900) => { await page.touchscreen.tap(x, y); await page.waitForTimeout(wait); };
