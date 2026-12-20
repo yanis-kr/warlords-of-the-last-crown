@@ -1834,7 +1834,7 @@ func _artifact_exchange_transfers(source: Dictionary, target: Dictionary, from_s
                 var preview: Dictionary = state.preview_artifact(state.player, source_hero.id, item.place,
                     target_hero.id, "backpack", artifact_id)
                 var reason: String = str(preview.get("message", _meeting_reason(str(preview.get("reason", "unavailable")))))
-                transfers.append({"id": artifact_id, "label": "%s · %s → %s" % [
+                transfers.append({"id": artifact_id, "label": "%s · %s to %s" % [
                     GameState.Artifacts.ITEMS[artifact_id].name, source_hero.name, target_hero.name],
                     "from_side": from_side, "to_side": to_side, "from_hero_id": source_hero.id,
                     "from_place": item.place, "to_hero_id": target_hero.id, "to_place": "backpack",

@@ -13,6 +13,9 @@ const GOLD := Color("e9c46a")
 const EDGE := Color("3f5876")
 const FILL := Color("101b2b")
 
+## A slot tile was tapped: equip the first fitting backpack item, or put the worn one back (#471).
+signal slot_pressed(slot: String)
+
 var tiles: Dictionary = {}
 var slot_tiles: Dictionary = {}
 var backpack_label: Label
@@ -42,12 +45,20 @@ func _init() -> void:
     add_child(_slots)
     for slot: Array in SLOTS:
         slot_tiles[slot[0]] = _slot_tile(slot[1])
+        var tapped: String = slot[0]
+        slot_tiles[slot[0]].panel.gui_input.connect(_slot_input.bind(tapped))
     backpack_label = Label.new()
     backpack_label.name = "HeroBackpack"
     backpack_label.add_theme_font_size_override("font_size", 12)
     backpack_label.add_theme_color_override("font_color", Color("9fb0c4"))
     backpack_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     add_child(backpack_label)
+
+func _slot_input(event: InputEvent, slot: String) -> void:
+    var mouse := event as InputEventMouseButton
+    var touch := event as InputEventScreenTouch
+    if (mouse != null and mouse.pressed and mouse.button_index == MOUSE_BUTTON_LEFT) or (touch != null and touch.pressed):
+        slot_pressed.emit(slot)
 
 func _frame(border: Color) -> StyleBoxFlat:
     var box := StyleBoxFlat.new()
@@ -82,13 +93,16 @@ func _stat_tile(caption: String) -> Dictionary:
 
 func _slot_tile(caption: String) -> Dictionary:
     var panel := PanelContainer.new()
-    panel.custom_minimum_size = Vector2(72, 62)
+    panel.custom_minimum_size = Vector2(72, 74)
+    panel.mouse_filter = Control.MOUSE_FILTER_STOP
+    panel.accessibility_name = caption
     var column := VBoxContainer.new()
     column.alignment = BoxContainer.ALIGNMENT_CENTER
     column.add_theme_constant_override("separation", 0)
     panel.add_child(column)
     var item := Label.new()
-    item.clip_text = true
+    item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    item.max_lines_visible = 2
     item.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     item.add_theme_font_size_override("font_size", 11)
     item.custom_minimum_size.x = 60

@@ -116,6 +116,7 @@ func _ready() -> void:
     hero_xp.add_child(hero_xp_label)
     box.add_child(hero_xp)
     hero_sheet = HeroSheet.new()
+    hero_sheet.slot_pressed.connect(_slot_pressed)
     box.add_child(hero_sheet)
     hero_extras = Label.new()
     hero_extras.name = "HeroAbilities"
@@ -272,6 +273,30 @@ func _add_button(parent: Container, node_name: String, label: String, action: Ca
     parent.add_child(button)
     shell.track_action(button)
     return button
+
+## Tap an artifact slot: wear the first fitting backpack item, or return the worn one (#471).
+func _slot_pressed(slot: String) -> void:
+    var army: Dictionary = state.selected_army(state.player)
+    for hero: Dictionary in army.heroes:
+        if hero.id != selected_hero_id:
+            continue
+        var worn: String = hero.get("equipment", {}).get(slot, "")
+        var wanted := worn
+        var equip := worn.is_empty()
+        if equip:
+            for candidate: String in hero.get("backpack", []):
+                if HeroSheet.Artifacts.ITEMS[candidate].slot == slot:
+                    wanted = candidate
+                    break
+            if wanted.is_empty():
+                feedback.text = tr("Nothing in the backpack fits the %s slot.") % slot
+                return
+        if state.equip_artifact(state.player, hero.id, wanted, equip):
+            feedback.text = tr("%s %s.") % [HeroSheet.Artifacts.ITEMS[wanted].name, tr("equipped") if equip else tr("returned to the backpack")]
+        else:
+            feedback.text = tr("That change is not allowed here.")
+        _refresh()
+        return
 
 func _refresh() -> void:
     var faction: Dictionary = state.factions[state.player]
@@ -442,7 +467,8 @@ func _format_movement(display: Dictionary) -> String:
     var numerator: int = display.remaining_numerator
     var denominator: int = display.denominator * Movement.UNITS_PER_POINT
     var divisor: int = _gcd(numerator, denominator)
-    return "%d/%d" % [numerator / divisor, denominator / divisor]
+    var reduced_denominator := denominator / divisor
+    return str(numerator / divisor) if reduced_denominator == 1 else "%d/%d" % [numerator / divisor, reduced_denominator]
 
 func _gcd(a: int, b: int) -> int:
     if a == 0:
