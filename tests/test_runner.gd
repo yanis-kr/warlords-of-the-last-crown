@@ -2291,8 +2291,8 @@ func _test_troop_origins() -> void:
     root.add_child(playback)
     playback.open(battle, "Human", "Orc")
     playback._set_speed(3)
-    check(playback.columns[0].text.contains("Spearmen · %d of 16" % cohorts.get("Human", 0))
-        and playback.columns[0].text.contains("Orc Spearmen · %d of 8" % cohorts.get("Orc", 0)),
+    check(playback.columns[0].text.contains("Spearmen · %d left of 16" % cohorts.get("Human", 0))
+        and playback.columns[0].text.contains("Orc Spearmen · %d left of 8" % cohorts.get("Orc", 0)),
         "the final combat report shows remaining troops separately by original civilization")
     playback.free()
     var roster = GameState.TroopRoster
@@ -5037,7 +5037,7 @@ func _test_field_battle_scene() -> void:
         "cinematic, normal and fast playback run at different rates")
     playback._set_speed(3)
     check(playback.round_index == playback.report.rounds.size()
-        and playback.columns[1].text.contains("Heroes · 0 of 1")
+        and playback.columns[1].text.contains("Heroes · 0 left of 1")
         and instance.state.battle_count == 1,
         "instant playback shows final losses without resolving another battle")
     check(playback.columns[0].text.contains("50 gold") and playback.columns[0].text.contains("125")
