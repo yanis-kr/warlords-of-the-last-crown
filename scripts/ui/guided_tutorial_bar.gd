@@ -1,10 +1,15 @@
-extends VBoxContainer
-## Presentation for the Guided Tutorial (#189): chapter progress, prompt, expected
-## result and Continue/Restart/Exit. Holds no rules; main.gd binds it to GuidedTutorial.
+extends MarginContainer
+## Presentation for the Guided Tutorial (#189, #470): a framed instruction card with the
+## chapter progress, a plain-language prompt, the expected result and Show me / Restart / Exit.
+## Holds no rules; main.gd binds it to GuidedTutorial.
 
 signal continue_pressed
 signal restart_pressed
 signal exit_pressed
+
+const FRAME_FILL := Color("1c2b3f")
+const FRAME_EDGE := Color("8d7a4a")
+const TITLE_COLOR := Color("e9c46a")
 
 var progress_label: Label
 var prompt_label: Label
@@ -13,28 +18,26 @@ var continue_button: Button
 var restart_button: Button
 var exit_button: Button
 var progress_bar: ProgressBar
+var _frame := StyleBoxFlat.new()
 
 func _init() -> void:
     name = "GuidedTutorialBar"
-    add_theme_constant_override("separation", 4)
-    var row := HBoxContainer.new()
-    row.add_theme_constant_override("separation", 8)
-    add_child(row)
-    var text := VBoxContainer.new()
-    text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    text.add_theme_constant_override("separation", 0)
-    row.add_child(text)
-    progress_label = _label("GuidedProgress", text)
-    progress_label.add_theme_font_size_override("font_size", 13)
-    prompt_label = _label("GuidedPrompt", text)
-    result_label = _label("GuidedResult", text)
-    result_label.add_theme_font_size_override("font_size", 13)
-    var buttons := HBoxContainer.new()
-    buttons.add_theme_constant_override("separation", 6)
-    row.add_child(buttons)
-    continue_button = _button(buttons, tr("Continue"), "GuidedContinue", continue_pressed)
-    restart_button = _button(buttons, tr("Restart"), "GuidedRestart", restart_pressed)
-    exit_button = _button(buttons, tr("Exit"), "GuidedExit", exit_pressed)
+    for side in ["left", "right", "top", "bottom"]:
+        add_theme_constant_override("margin_" + side, 12)
+    _frame.bg_color = FRAME_FILL
+    _frame.border_color = FRAME_EDGE
+    _frame.set_border_width_all(2)
+    _frame.set_corner_radius_all(10)
+    var inner := VBoxContainer.new()
+    inner.add_theme_constant_override("separation", 4)
+    add_child(inner)
+    var head := HBoxContainer.new()
+    inner.add_child(head)
+    progress_label = _label("GuidedProgress", head)
+    progress_label.add_theme_font_size_override("font_size", 12)
+    progress_label.add_theme_color_override("font_color", Color("9fb0c4"))
+    exit_button = _button(head, tr("Exit"), "GuidedExit", exit_pressed)
+    exit_button.custom_minimum_size = Vector2(64, 44)
     exit_button.tooltip_text = tr("Exit the tutorial and return to the main menu")
     exit_button.accessibility_name = tr("Exit tutorial")
     progress_bar = ProgressBar.new()
@@ -42,7 +45,23 @@ func _init() -> void:
     progress_bar.show_percentage = false
     progress_bar.custom_minimum_size = Vector2(0, 6)
     progress_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    add_child(progress_bar)
+    inner.add_child(progress_bar)
+    prompt_label = _label("GuidedPrompt", inner)
+    prompt_label.add_theme_font_size_override("font_size", 16)
+    prompt_label.add_theme_color_override("font_color", TITLE_COLOR)
+    result_label = _label("GuidedResult", inner)
+    result_label.add_theme_font_size_override("font_size", 13)
+    var buttons := HBoxContainer.new()
+    buttons.add_theme_constant_override("separation", 6)
+    inner.add_child(buttons)
+    restart_button = _button(buttons, tr("Restart"), "GuidedRestart", restart_pressed)
+    restart_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    continue_button = _button(buttons, tr("Show me"), "GuidedContinue", continue_pressed)
+    continue_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    continue_button.size_flags_stretch_ratio = 2.0
+
+func _draw() -> void:
+    draw_style_box(_frame, Rect2(Vector2(4, 4), size - Vector2(8, 8)))
 
 func _label(label_name: String, parent: Control) -> Label:
     var label := Label.new()
@@ -68,11 +87,11 @@ func show_step(step: Dictionary, completed := "") -> void:
     progress_bar.max_value = step.total
     progress_bar.value = step.number
     result_label.text = tr("Done: %s") % completed if not completed.is_empty() else ""
-    continue_button.text = tr("Continue")
+    continue_button.text = tr("Show me")
     continue_button.disabled = false
 
 func show_failure(expected: String) -> void:
-    result_label.text = tr("That did not work. Expected: %s. Try Continue again.") % expected
+    result_label.text = tr("That did not work. Expected: %s. Try Show me again.") % expected
     continue_button.disabled = false
 
 func show_finished(completed: String) -> void:
