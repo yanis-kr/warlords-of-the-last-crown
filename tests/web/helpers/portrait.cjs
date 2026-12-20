@@ -12,15 +12,35 @@ async function openGame(page, request) {
   return frame;
 }
 
+// Menu taps land on a canvas with no accessibility tree, so a tap that arrives while the screen is still
+// transitioning (or before the menu is interactive) is silently lost. That made the first-touch
+// menu flow intermittently fail under CI load (#464). Each menu tap now verifies that the screen changed
+// and retries a lost tap instead of relying on fixed sleeps alone.
+async function tapUntilScreenChanges(page, x, y, settleMs) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const before = await page.screenshot();
+    await page.touchscreen.tap(x, y);
+    const deadline = Date.now() + 5000;
+    while (Date.now() < deadline) {
+      await page.waitForTimeout(300);
+      if (!before.equals(await page.screenshot())) {
+        await page.waitForTimeout(settleMs);
+        return;
+      }
+    }
+  }
+}
+
 // Menu -> New Game -> New Small Campaign -> Skip Introduction, then wait for the adventure map.
 async function startSmallCampaign(page, frame) {
-  await page.touchscreen.tap(195, 298);
-  await page.waitForTimeout(1200);
-  await page.touchscreen.tap(195, 327);
-  await page.waitForTimeout(1500);
+  await tapUntilScreenChanges(page, 195, 298, 800);
+  await tapUntilScreenChanges(page, 195, 327, 1000);
   await page.touchscreen.tap(260, 403);
   const region = frame.getByRole('region', { name: 'Adventure map' });
-  await expect(region.getByRole('button', { name: 'Move North', exact: true })).toBeVisible({ timeout: 40000 });
+  const north = region.getByRole('button', { name: 'Move North', exact: true });
+  // Skip Introduction is the last canvas tap; if it was lost the introduction is still showing.
+  if (!await north.isVisible({ timeout: 8000 }).catch(() => false)) await page.touchscreen.tap(260, 403);
+  await expect(north).toBeVisible({ timeout: 40000 });
   return region;
 }
 
