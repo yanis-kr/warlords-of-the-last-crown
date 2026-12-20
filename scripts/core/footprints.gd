@@ -183,6 +183,72 @@ static func clear_perimeter(terrain: Dictionary, cells: Dictionary) -> void:
             if terrain.has(tile) and not cells.has(tile) and not Movement.is_ground_passable(terrain, tile):
                 terrain[tile] = Movement.Terrain.GRASSLAND
 
+# TAD v0.11 #468: every gate's approach cell is a road tile and all approaches join one road network, so roads
+# visibly lead to every settlement. Paths use only passable ground outside any footprint, never water or
+# mountains, reuse existing road for free, and run in sorted order so a map seed always yields the same roads.
+static func connect_roads(terrain: Dictionary, cells: Dictionary) -> void:
+    var Road: int = Movement.Terrain.ROAD
+    var facing := orientations(cells)
+    var access: Array[Vector2i] = []
+    for gate: Vector2i in facing:
+        var cell: Vector2i = gate + facing[gate]
+        if terrain.has(cell) and not cells.has(cell) and terrain[cell] != Movement.Terrain.WATER:
+            access.append(cell)
+    access.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y or (a.y == b.y and a.x < b.x))
+    if access.is_empty():
+        return
+    for cell: Vector2i in access:
+        terrain[cell] = Road
+    var network := _road_network(terrain, cells, access[0])
+    for target: Vector2i in access:
+        if network.has(target):
+            continue
+        var parents := {target: target}
+        var best := {target: 0}
+        var queue: Array[Vector2i] = [target]
+        var found := Vector2i(-1, -1)
+        while not queue.is_empty():
+            var tile: Vector2i = queue.pop_front()
+            if network.has(tile):
+                found = tile
+                break
+            for side: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]:
+                var next: Vector2i = tile + side
+                if not terrain.has(next) or cells.has(next):
+                    continue
+                var kind: int = terrain[next]
+                if kind == Movement.Terrain.WATER or kind == Movement.Terrain.MOUNTAINS:
+                    continue
+                var cost: int = best[tile] + (0 if kind == Road else 1)
+                if best.has(next) and best[next] <= cost:
+                    continue
+                best[next] = cost
+                parents[next] = tile
+                # 0-1 search: free road steps go to the front so cheaper routes are expanded first.
+                if kind == Road:
+                    queue.push_front(next)
+                else:
+                    queue.push_back(next)
+        if found.x < 0:
+            continue
+        var step: Vector2i = found
+        while step != target:
+            terrain[step] = Road
+            step = parents[step]
+        network = _road_network(terrain, cells, access[0])
+
+static func _road_network(terrain: Dictionary, cells: Dictionary, start: Vector2i) -> Dictionary:
+    var seen := {start: true}
+    var queue: Array[Vector2i] = [start]
+    while not queue.is_empty():
+        var tile: Vector2i = queue.pop_back()
+        for side: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]:
+            var next: Vector2i = tile + side
+            if not seen.has(next) and not cells.has(next) and terrain.get(next, -1) == Movement.Terrain.ROAD:
+                seen[next] = true
+                queue.append(next)
+    return seen
+
 # Interaction anchors are endpoints. Flood from the surrounding world, never
 # using a gate to connect otherwise isolated regions. Ignore mobile occupants.
 static func connected(terrain: Dictionary, cells: Dictionary) -> bool:
