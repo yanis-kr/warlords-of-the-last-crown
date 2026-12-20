@@ -1,6 +1,6 @@
 # TAD v0.11 — iPhone playability, visual quality and management redesign
 
-Status: **proposed, awaiting owner approval.** No implementation starts until the owner approves the scope and visual direction below. Where this document conflicts with TAD v0.10 or earlier it wins once approved; v0.8 to v0.10 engine rules carry forward unchanged unless a reproducible defect says otherwise. Epic: #462.
+Status: **scope approved by the owner (2026-12-19).** Mockups for #471, #472, #473 and the #467 art sheet still need separate owner approval before those redesigns are implemented. Where this document conflicts with TAD v0.10 or earlier it wins once approved; v0.8 to v0.10 engine rules carry forward unchanged unless a reproducible defect says otherwise. Epic: #462.
 
 **Why this release exists.** The owner played v0.10 on a physical iPhone and judges it insufficiently playable, even though every v0.10 engineering ticket was closed and CI passed. v0.11 therefore works from observed play, not from ticket completion, and it is accepted only by the owner's physical-iPhone session (#463).
 
@@ -43,7 +43,7 @@ Status: **proposed, awaiting owner approval.** No implementation starts until th
 | HUD | Too much screen is chrome | Stacked ribbons and controls | presentation |
 
 ## 4. Owner approval gates
-1. **Scope approval:** this document and the 12 issues. Nothing is implemented before the owner approves.
+1. **Scope approval:** granted by the owner on 2026-12-19 for this document and the 12 issues.
 2. **Mockup approval (required before implementation):** graphical mockups for **Hero and Army Details (#471)**, **City Details (#472)** and **troop transfer (#473)**, each at 375x667 and 430x932. They are posted as images in the issue and approved in writing. #471, #472 and #473 carry the `blocked` label until then.
 3. **Art sheet approval:** the village, town and castle stage sheet (#467) before bulk integration.
 4. **Physical iPhone acceptance (#463):** the only path to "product-ready".
@@ -67,3 +67,13 @@ Targeted tests run during development; the comprehensive iPhone portrait suite r
 - Every child issue's acceptance list is met with behavior tests and coherent screenshot evidence on both phone sizes.
 - CI engine, export and iPhone portrait WebKit validation are green on the deployed commit, and the deployed `version.json` commit matches `main`.
 - The owner completes #463 on a physical iPhone and records device, iOS version, build SHA and outcomes. Until then the release is described as "candidate", never "product-ready".
+
+## 8. Consistency with TAD v0.10
+v0.10 stays authoritative except where v0.11 and these amendments say otherwise:
+- Recenter was removed in #461 and is not restored; the hero ribbon card recenters the view.
+- One tap on an owned city opens City Details (v0.10 said single-tap select, double-tap details). The hero keeps single-tap select, double-tap details.
+- A sole human seat against AI seats skips the pass-device handoff.
+- The movement dial becomes optional (#465); v0.10 section 3 described it as the primary control.
+- The Guided Lesson has one exit control, no separate Skip (#436 closed).
+- The disabled Tavern hire test noted in v0.10 section 2 is restored by #472.
+- Landscape, desktop, tablet and Android remain out of scope.
