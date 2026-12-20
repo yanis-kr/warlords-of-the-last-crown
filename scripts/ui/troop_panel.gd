@@ -354,8 +354,11 @@ func _reorder_management_sections() -> void:
     # Portrait order: who is commanding, what they carry, the two-sided troop bar, then actions.
     var order: Array[Control] = [hero_card_frame, card_actions, hero_tabs, hero_details, hero_xp, hero_sheet, army_stacks, hero_extras, feedback,
         transfer_controls, troop_option, settlement_slots, action_grid, formation_grid, management_heading]
-    for index in order.size():
-        management_box.move_child(order[index], index)
+    var index := 0
+    for section: Control in order:
+        if section != null and section.get_parent() == management_box:  # the XP bar now lives inside the hero card
+            management_box.move_child(section, index)
+            index += 1
 
 func open(game_state) -> void:
     state = game_state

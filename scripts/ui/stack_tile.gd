@@ -47,6 +47,7 @@ static func placeholder() -> StackTile:
     var tile := StackTile.new()
     tile.empty_slot = true
     tile.disabled = true
+    tile.set_meta("troop", "")  # empty slots carry no troop, so roster loops can read the key safely
     tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
     return tile
 
