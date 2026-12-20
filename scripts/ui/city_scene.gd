@@ -6,13 +6,17 @@ signal building_selected(building: String)
 
 const Construction = preload("res://scripts/core/construction.gd")
 const BuildingIllustration = preload("res://scripts/ui/building_illustration.gd")
+## Building plots around the castle, as cell centres in a 350 x 332 design space (#472): two either side of the
+## castle, a row of four beneath it and two more centred below that.
+const DESIGN := Vector2(350, 344)
+const CELL := Vector2(82, 78)
 const LAYOUT := [
-    ["City Walls", 0, 0], ["Town Hall", 1, 0], ["Aerie", 2, 0], ["Siege Workshop", 3, 0],
-    ["Barracks", 0, 1], ["Archery Range", 1, 1], ["Stables", 2, 1], ["Tavern", 3, 1],
-    ["Market", 0, 2], ["City Hall", 1, 2],
+    ["City Walls", 44, 42], ["Barracks", 44, 126], ["Town Hall", 306, 42], ["Archery Range", 306, 126],
+    ["Stables", 44, 222], ["Tavern", 131, 222], ["Aerie", 219, 222], ["Siege Workshop", 306, 222],
+    ["Market", 131, 302], ["City Hall", 219, 302],
 ]
-const COLUMNS := 4
-const ROWS := 3
+const CASTLE = preload("res://assets/map-markers/castle-3x3-south.png")
+const CASTLE_SIDE := 170.0
 
 var city: Dictionary = {}
 var plots: Dictionary = {}
@@ -20,7 +24,7 @@ var art: Dictionary = {}
 var selected := ""
 
 func _ready() -> void:
-    custom_minimum_size = Vector2(0, 232)
+    custom_minimum_size = Vector2(0, 300)
     size_flags_horizontal = Control.SIZE_EXPAND_FILL
     for entry: Array in LAYOUT:
         var illustration := BuildingIllustration.new()
@@ -48,43 +52,61 @@ func status_of(building: String) -> String:
             return "locked"
     return "available"
 
+func _scale() -> float:
+    return maxf(size.x, 1.0) / DESIGN.x
+
 func _layout() -> void:
-    var cell := Vector2(size.x / COLUMNS, (size.y - 8.0) / ROWS)
+    var unit := _scale()
+    custom_minimum_size.y = DESIGN.y * unit
     for entry: Array in LAYOUT:
-        var rect := Rect2(Vector2(entry[1] * cell.x, entry[2] * cell.y + 4.0), cell)
+        var rect := Rect2((Vector2(entry[1], entry[2]) - CELL * 0.5) * unit, CELL * unit)
         plots[entry[0]] = rect
         var illustration: Control = art[entry[0]]
-        var side := minf(cell.x, cell.y - 16.0)
+        var side := 56.0 * unit
         illustration.size = Vector2(side, side)
-        illustration.position = rect.position + Vector2((cell.x - side) * 0.5, 0.0)
+        illustration.position = rect.position + Vector2((rect.size.x - side) * 0.5, 2.0 * unit)
         var status := status_of(entry[0])
-        illustration.modulate = Color.WHITE if status == "built" else Color(1, 1, 1, 0.9 if status == "building" else 0.32 if status == "locked" else 0.55)
+        illustration.modulate = Color.WHITE if status == "built" else Color(1, 1, 1, 0.9 if status == "building" else 0.4 if status == "locked" else 0.7)
 
 func _draw() -> void:
     var orc: bool = city.get("civilization", "Human") == "Orc"
-    draw_rect(Rect2(Vector2.ZERO, size), Color("3a2a22") if orc else Color("1f3b52"))
-    draw_rect(Rect2(0, size.y * 0.55, size.x, size.y * 0.45), Color("2c2a22") if orc else Color("23402f"))
-    for row in range(ROWS):
-        var y: float = 4.0 + (row + 1) * (size.y - 8.0) / ROWS - 14.0
-        draw_line(Vector2(0, y), Vector2(size.x, y), Color(0, 0, 0, 0.35), 2.0)
+    var unit := _scale()
+    var horizon := size.y * 0.47
+    draw_rect(Rect2(0, 0, size.x, horizon), Color("5a3b30") if orc else Color("7fb2d8"))
+    draw_rect(Rect2(0, horizon * 0.6, size.x, horizon * 0.4), Color("8a5a44") if orc else Color("a8cfe6"))
+    draw_rect(Rect2(0, horizon, size.x, size.y - horizon), Color("4a4028") if orc else Color("4c7a36"))
+    draw_circle(Vector2(size.x * 0.5, horizon + 30.0 * unit), 170.0 * unit, Color(0, 0, 0, 0.12))
+    var side := CASTLE_SIDE * unit
+    draw_texture_rect(CASTLE, Rect2(Vector2((size.x - side) * 0.5, 4.0 * unit), Vector2(side, side)), false)
     var font := get_theme_default_font()
     for entry: Array in LAYOUT:
         var rect: Rect2 = plots.get(entry[0], Rect2())
         var status := status_of(entry[0])
+        var frame := Rect2(rect.position + Vector2((rect.size.x - 56.0 * unit) * 0.5, 2.0 * unit), Vector2(56.0, 56.0) * unit).grow(2.0)
+        var border: Color = {"built": Color("8aa3c4"), "building": Color("ffd166"), "available": Color("e9c46a"),
+            "locked": Color("4a4f57")}[status]
+        var box := StyleBoxFlat.new()
+        box.bg_color = Color(0, 0, 0, 0)
+        box.border_color = border
+        box.set_border_width_all(3 if entry[0] == selected else 2)
+        box.set_corner_radius_all(10)
+        if entry[0] == selected:
+            box.border_color = Color("ffd166")
+            box.shadow_color = Color(1.0, 0.82, 0.4, 0.5)
+            box.shadow_size = 6
+        draw_style_box(box, frame)
         var label_color: Color = {"built": Color("f3e3a8"), "building": Color("ffd166"),
-            "available": Color("d8d8d8"), "locked": Color("8a8a8a")}[status]
+            "available": Color("f4f4f4"), "locked": Color("c9d0d8")}[status]
         var caption: String = entry[0]
         if status == "available":
-            caption += "  %dg" % Construction.BUILDINGS[entry[0]].cost
+            caption += " %dg" % Construction.BUILDINGS[entry[0]].cost
         elif status == "building":
-            caption += "  Day %d" % city.pending_construction.completes_day
-        elif status == "locked":
-            pass
-        draw_string(font, rect.position + Vector2(2, rect.size.y - 3), caption, HORIZONTAL_ALIGNMENT_CENTER,
-            rect.size.x - 4, 12, label_color)
-        if entry[0] == selected:
-            draw_rect(rect.grow(-2), Color("ffd166"), false, 2.0)
-        _draw_badge(Vector2(rect.end.x - 16.0, rect.position.y + 14.0), status)
+            caption += " Day %d" % city.pending_construction.completes_day
+        var shadow := Vector2(1, 1)
+        var origin := rect.position + Vector2(0, rect.size.y - 3)
+        draw_string(font, origin + shadow, caption, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 12, Color(0, 0, 0, 0.8))
+        draw_string(font, origin, caption, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 12, label_color)
+        _draw_badge(Vector2(frame.end.x - 9.0, frame.position.y + 9.0), status)
 
 ## Status badge in a plot corner: built tick, building hourglass, available plus, locked padlock (#472).
 func _draw_badge(center: Vector2, status: String) -> void:

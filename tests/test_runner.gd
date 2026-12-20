@@ -149,6 +149,7 @@ func _run_tests() -> void:
     _test_improvement_spent_marker()
     _test_improvement_site_art()
     await _test_artifact_slot_tap()
+    await _test_fountain_scene()
     await _test_tutorial_menu()
     await _test_guided_tutorial_ui()
     await _test_legend_screen()
@@ -3119,8 +3120,8 @@ func _test_settlement_slot_transfer_scene() -> void:
         if button.get_meta("troop") == "spearmen":
             mixed = button
     var orc: Button = slots.garrison_slots.get_child(0)
-    var orc_portrait: AtlasTexture = orc.icon
-    check(mixed != null and mixed.icon == null and mixed.text.contains("Human 5") and mixed.text.contains("Orc 5")
+    var orc_portrait: AtlasTexture = orc.portrait
+    check(mixed != null and mixed.portrait == null and mixed.text.contains("Human 5") and mixed.text.contains("Orc 5")
         and orc.text.contains("Orc Spearmen") and orc_portrait.region.position == orc_portrait.atlas.get_size() / Vector2(4, 3),
         "mixed troops show their cohorts without a misleading portrait and Orc troops use Orc artwork in a Human capital")
     mixed.pressed.emit()
@@ -7610,3 +7611,27 @@ func _test_artifact_slot_tap() -> void:
     check(hero.equipment.get("helmet", "") == GameState.Artifacts.IRON_HELM and hero.backpack.is_empty()
         and sheet.slot_tiles.helmet.item.text == "Iron Helm", "tapping an empty slot wears the fitting backpack item")
     instance.queue_free()
+
+func _test_fountain_scene() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var fountain := Vector2i(-1, -1)
+    for tile: Vector2i in instance.state.locations:
+        if instance.state.locations[tile].get("improvement", {}).get("attribute", "") == "hp":
+            fountain = tile
+    check(fountain != Vector2i(-1, -1), "the fixture campaign contains the Fountain of Endurance")
+    var army: Dictionary = instance.state.selected_army(1)
+    var hero: Dictionary = army.heroes[0]
+    var hp_before: int = hero.get("hp", GameState.Heroes.BASE_HP)
+    army.tile = fountain
+    instance._refresh()
+    check(instance.visit_button.visible, "the map offers a visit while standing at the Fountain")
+    instance.visit_button.pressed.emit()
+    check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text.contains("5"),
+        "the visit panel describes the +5 HP benefit")
+    instance.reward_choices.get_child(1).pressed.emit()
+    check(hero.hp == hp_before + 5 and not instance.visit_button.visible,
+        "visiting the Fountain adds 5 HP once and hides the spent option")
+    instance.queue_free()
+    await process_frame
