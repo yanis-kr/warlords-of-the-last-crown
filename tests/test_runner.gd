@@ -148,6 +148,7 @@ func _run_tests() -> void:
     _test_settlement_stage_art()
     _test_improvement_spent_marker()
     _test_improvement_site_art()
+    await _test_artifact_slot_tap()
     await _test_tutorial_menu()
     await _test_guided_tutorial_ui()
     await _test_legend_screen()
@@ -7586,3 +7587,26 @@ func _test_improvement_site_art() -> void:
         textures[texture] = true
     check(textures.size() == board.SITE_ART.size(), "every improvement kind uses a different illustration")
     board.free()
+
+func _test_artifact_slot_tap() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var army: Dictionary = instance.state.selected_army(1)
+    instance._on_tile_pressed(army.tile)
+    var hero: Dictionary = army.heroes[0]
+    GameState.Artifacts.receive(hero, GameState.Artifacts.IRON_HELM)
+    instance._open_troops()
+    var panel = instance.troop_panel
+    var sheet: HeroSheet = panel.hero_sheet
+    check(sheet.slot_tiles.helmet.item.text == "Iron Helm", "a received helm is worn and shown in its slot")
+    sheet.slot_pressed.emit("weapon")
+    check(hero.equipment.get("weapon", "").is_empty() and panel.feedback.text.contains("fits"),
+        "tapping an empty slot with nothing fitting explains why")
+    sheet.slot_pressed.emit("helmet")
+    check(not hero.equipment.has("helmet") and hero.backpack == [GameState.Artifacts.IRON_HELM]
+        and sheet.slot_tiles.helmet.item.text == "—", "tapping a filled slot returns the item to the backpack")
+    sheet.slot_pressed.emit("helmet")
+    check(hero.equipment.get("helmet", "") == GameState.Artifacts.IRON_HELM and hero.backpack.is_empty()
+        and sheet.slot_tiles.helmet.item.text == "Iron Helm", "tapping an empty slot wears the fitting backpack item")
+    instance.queue_free()

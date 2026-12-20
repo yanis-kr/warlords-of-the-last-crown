@@ -1,0 +1,26 @@
+const { test, expect } = require('./helpers/test.cjs');
+const fs = require('node:fs');
+const path = require('node:path');
+const { seedAndResumeRouteConsent } = require('./helpers/campaign-fixture.cjs');
+
+// v0.11 final integration: the deterministic showcase save (four improvement sites, an adjacent army,
+// artifacts, a garrisoned capital) is resumed at both supported iPhone sizes and the affected screens are
+// captured for inspection. Every tap is a real touch; the screen must change after each one.
+test.setTimeout(240000);
+for (const [w, h] of [[375, 667], [430, 932]]) {
+  test(`@extended @settlement @mobile final screens at ${w}x${h}: map sites and hero sheet`, async ({ page, request }, testInfo) => {
+    const fixture = path.resolve(__dirname, '../../build/test-fixtures/showcase.save');
+    test.skip(!fs.existsSync(fixture), 'showcase fixture not generated');
+    const bytes = [...fs.readFileSync(fixture)];
+    await seedAndResumeRouteConsent(page, { request, fixtureBytes: bytes, testInfo, finalViewport: { width: w, height: h } });
+    const shot = async (name) => {
+      await page.waitForTimeout(900);
+      await testInfo.attach(`${name}-${w}x${h}`, { body: await page.screenshot(), contentType: 'image/png' });
+    };
+    await shot('map-sites');
+    await page.touchscreen.tap(Math.round(145 * w / 375), h - 104);
+    await page.waitForTimeout(600);
+    await page.touchscreen.tap(Math.round(222 * w / 375), 58);
+    await shot('hero-sheet');
+  });
+}

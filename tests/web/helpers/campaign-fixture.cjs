@@ -40,7 +40,9 @@ const PORTRAIT_TAPS = {
   menu: [19, 23], drawerCampaign: [268, 501], saveCampaign: [195, 247], continue: [195, 350],
 };
 
-async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo, expectedCanvasSize, awaitingHandoff = false }) {
+// finalViewport: seed at the standard 390x664 profile, then resume the fixture at another iPhone portrait size
+// (the menu is centred, so a tap moves by half the size difference).
+async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo, expectedCanvasSize, awaitingHandoff = false, finalViewport = null }) {
   const errors = [];
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   page.on('pageerror', error => errors.push(error.message));
@@ -112,12 +114,18 @@ async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo
   }, { fixtureData, savePath: SAVE_PATH });
   expect(storedBytes).toBe(fixtureBytes.length);
 
+  if (finalViewport) await page.setViewportSize(finalViewport);
   await page.reload();
   await expect(frame.locator('#canvas')).toBeVisible();
   await expect(frame.locator('#status')).toBeHidden({ timeout: 45000 });
   await page.waitForTimeout(2500);
   await page.screenshot({ path: testInfo.outputPath('fixture-continue-menu.png') });
-  await tap('continue', 1500);
+  if (finalViewport) {
+    await page.touchscreen.tap(PORTRAIT_TAPS.continue[0] + (finalViewport.width - 390) / 2, PORTRAIT_TAPS.continue[1] + (finalViewport.height - 664) / 2);
+    await page.waitForTimeout(1500);
+  } else {
+    await tap('continue', 1500);
+  }
   if (awaitingHandoff) {
     // Saves created at a player boundary resume through the normal visible Ready screen.
     await page.screenshot({ path: testInfo.outputPath('fixture-resumed-handoff.png') });

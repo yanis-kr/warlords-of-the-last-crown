@@ -42,6 +42,7 @@ func _initialize() -> void:
 	if not _write_gate_fixtures(output_path.get_base_dir()) or not _write_queue_fixture(output_path.get_base_dir()) \
 			or not _write_carousel_overflow_fixture(output_path.get_base_dir()) \
 			or not _write_settlement_heroes_fixture(output_path.get_base_dir()) \
+			or not _write_showcase_fixture(output_path.get_base_dir()) \
 			or not _write_report_history_fixture(output_path.get_base_dir()):
 		quit(10)
 		return
@@ -103,6 +104,49 @@ func _write_settlement_heroes_fixture(directory: String) -> bool:
 	var loaded: Dictionary = CampaignSave.read(output_path)
 	if loaded.get("error") != OK or loaded.state.snapshot() != game.snapshot():
 		printerr("Settlement heroes fixture did not round-trip")
+		return false
+	return true
+
+## v0.11 screens fixture: the capital with a visiting hero and backpack artifacts, a friendly army beside the
+## gate for Meet and Exchange, and all four improvement sites in view (one already used by the hero).
+func _write_showcase_fixture(directory: String) -> bool:
+	var game := Game.new(1, 42)
+	var army: Dictionary = game.selected_army(1)
+	var gate: Vector2i = army.tile
+	var second: Dictionary = Game.Heroes.create(game._next_hero_id, "Warden", "Mira")
+	game._next_hero_id += 1
+	army.heroes.append(second)
+	army.combined_number = 1
+	army.heroes[0].backpack.append_array([Game.Artifacts.IRON_HELM, Game.Artifacts.SWORD])
+	army.heroes[0].equipment = {"boots": Game.Artifacts.BOOTS}
+	army.heroes[0].scouting = 6
+	var neighbour := gate + Vector2i(2, 0)
+	if not game.add_scenario_army(1, Game.Scenario.create_warlord_army(game._next_hero_id + 5, neighbour, {"spearmen": 6, "archers": 4})):
+		printerr("Showcase fixture could not add the neighbouring army")
+		return false
+	var sites := {
+		"hp": ["Fountain of Endurance", 5, "+5 hero HP", Vector2i(2, -3)],
+		"scouting": ["Ranger's Lodge", 1, "+1 scouting", Vector2i(3, -3)],
+		"experience": ["Library", 200, "+200 XP", Vector2i(4, -3)],
+		"leadership": ["Warrior's Academy", 5, "+5 leadership", Vector2i(5, -3)],
+	}
+	for attribute: String in sites:
+		var entry: Array = sites[attribute]
+		var tile: Vector2i = gate + entry[3]
+		game.terrain[tile] = Game.Movement.Terrain.GRASSLAND
+		game.locations[tile] = {"name": entry[0], "guarded": false,
+			"improvement": {"attribute": attribute, "bonus": entry[1], "description": entry[2]}}
+		game._visible[1][tile] = true
+		game._explored[1][tile] = true
+	army.heroes[0].visited_improvements[gate + sites.hp[3]] = true
+	game._update_scouting(1)
+	var output_path := directory.path_join("showcase.save")
+	if CampaignSave.write(game, false, output_path) != OK:
+		printerr("Could not write showcase fixture")
+		return false
+	var loaded: Dictionary = CampaignSave.read(output_path)
+	if loaded.get("error") != OK or loaded.state.snapshot() != game.snapshot():
+		printerr("Showcase fixture did not round-trip")
 		return false
 	return true
 
