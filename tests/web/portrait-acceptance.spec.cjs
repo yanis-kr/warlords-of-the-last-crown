@@ -11,10 +11,10 @@ const DAY_REPORT_CONTINUE = [195, 358];
 const CITY_CARD = [203, 623];
 const TAB_TROOPS = [39, 89];
 const TAB_TAVERN = [229, 89];
-const HIRE_HERO = [195, 424];
+const HIRE_HERO = [195, 263];
 const CITY_BACK = [195, 625];
-const MARKET_PLOT = [61, 288];
-const START_CONSTRUCTION = [195, 389];
+const MARKET_PLOT = [148, 467];
+const START_CONSTRUCTION = [195, 228];
 const GOLD_CLIP = { x: 215, y: 12, width: 112, height: 24 };
 
 const tap = async (page, [x, y], wait = 900) => { await page.touchscreen.tap(x, y); await page.waitForTimeout(wait); };
@@ -211,7 +211,7 @@ test('@extended @settlement @mobile city Recruitment tab buys troops for the arm
   await tap(page, CITY_CARD, 100);
   await tap(page, CITY_CARD, 1500);
   await tap(page, [97, 89], 1200);
-  const STOCK = { x: 70, y: 305, width: 300, height: 85 };
+  const STOCK = { x: 70, y: 165, width: 300, height: 85 };
   const before = await page.screenshot({ clip: STOCK });
   await tap(page, [105, 557], 1200); // Buy for Army
   const afterArmy = await page.screenshot({ clip: STOCK });

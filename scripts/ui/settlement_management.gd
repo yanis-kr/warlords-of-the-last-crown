@@ -388,6 +388,8 @@ func _apply_tab() -> void:
     if is_instance_valid(roster_carousel):
         roster_carousel.visible = troops
     slots.visible = troops
+    scene.visible = troops  # the castle is the Troops hub; other tabs open straight onto their own panel
+    chips.visible = troops
     hero_tabs.visible = troops
     quantity.visible = troops
     confirm.visible = troops
