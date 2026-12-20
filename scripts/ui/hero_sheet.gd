@@ -93,7 +93,7 @@ func _stat_tile(caption: String) -> Dictionary:
 
 func _slot_tile(caption: String) -> Dictionary:
     var panel := PanelContainer.new()
-    panel.custom_minimum_size = Vector2(72, 62)
+    panel.custom_minimum_size = Vector2(72, 74)
     panel.mouse_filter = Control.MOUSE_FILTER_STOP
     panel.accessibility_name = caption
     var column := VBoxContainer.new()
@@ -101,7 +101,8 @@ func _slot_tile(caption: String) -> Dictionary:
     column.add_theme_constant_override("separation", 0)
     panel.add_child(column)
     var item := Label.new()
-    item.clip_text = true
+    item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    item.max_lines_visible = 2
     item.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     item.add_theme_font_size_override("font_size", 11)
     item.custom_minimum_size.x = 60

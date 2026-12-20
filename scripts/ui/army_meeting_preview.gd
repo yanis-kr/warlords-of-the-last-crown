@@ -35,8 +35,10 @@ func _ready() -> void:
 	shell.heading.text = tr("Meet and Exchange")
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 8)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	shell.content.add_child(body)
 	side_buttons = HBoxContainer.new()
+	side_buttons.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_child(side_buttons)
 	_add_side_button("actor", side_buttons)
 	_add_side_button("target", side_buttons)
@@ -139,10 +141,10 @@ func _render_exchange() -> void:
 	for transfer: Dictionary in exchange.get("transfers", []):
 		if str(transfer.get("from_side", "actor")) != str(fixture.get("active_side", "actor")):
 			continue
-		var row := HBoxContainer.new()
+		var row := VBoxContainer.new()
 		exchange_rows.add_child(row)
 		var label := Label.new()
-		label.text = "%s · %s · %s → %s" % [str(transfer.get("label", transfer.get("type", "Troops"))), str(transfer.get("origin", "")), str(transfer.get("from_side", "actor")), str(transfer.get("to_side", "target"))]
+		label.text = "%s · %s · %s to %s" % [str(transfer.get("label", transfer.get("type", "Troops"))), str(transfer.get("origin", "")), str(transfer.get("from_side", "actor")), str(transfer.get("to_side", "target"))]
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(label)
@@ -166,7 +168,7 @@ func _render_artifacts() -> void:
 		var description := Label.new()
 		description.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		description.text = "%s · %s → %s" % [str(transfer.get("label", transfer.get("id", "Artifact"))), str(transfer.get("from_side", "actor")), str(transfer.get("to_side", "target"))]
+		description.text = "%s · %s to %s" % [str(transfer.get("label", transfer.get("id", "Artifact"))), str(transfer.get("from_side", "actor")), str(transfer.get("to_side", "target"))]
 		row.add_child(description)
 		var action := Button.new()
 		action.text = tr("Transfer") if bool(transfer.get("allowed", false)) else tr("Unavailable")
@@ -186,6 +188,7 @@ func _add_side_button(side: String, parent: Container) -> void:
 	button.text = tr("Actor") if side == "actor" else tr("Target")
 	button.custom_minimum_size.y = 44
 	button.toggle_mode = true
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.set_meta("side", side)
 	button.pressed.connect(_select_side.bind(side))
 	parent.add_child(button)
