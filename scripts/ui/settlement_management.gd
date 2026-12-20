@@ -110,6 +110,9 @@ func _ready() -> void:
     slots.recruitment_requested.connect(func() -> void: tabs.current_tab = 1)
     body.add_child(slots)
     slots.set_compact_switching(true)
+    # Transfer controls come straight after the city scene; the long status text moves below them (#472).
+    body.move_child(slots, scene.get_index() + 1)
+    body.move_child(quantity, slots.get_index() + 1)
     hero_tabs = SettlementHeroTabs.new()
     hero_tabs.presentation_changed.connect(func() -> void: presentation_changed.emit())
     body.add_child(hero_tabs)
