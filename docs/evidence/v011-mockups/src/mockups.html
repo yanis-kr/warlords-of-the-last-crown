@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TAD v0.11 mockups</title>
+<style>
+:root{--bg:#141f2e;--panel:#1c2b3f;--panel2:#22344d;--edge:#8d7a4a;--gold:#e9c46a;--ink:#eef2f7;--mute:#9fb0c4;--good:#6fcf7f;--bad:#e06c6c}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:var(--bg);color:var(--ink);font:600 14px/1.25 system-ui,"Segoe UI",sans-serif;overflow:hidden}
+#screen{position:relative;width:100%;height:100%;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 0 0;background:radial-gradient(120% 80% at 50% 0%,#233853 0,#141f2e 70%)}
+.top{display:flex;align-items:center;gap:8px;padding:8px 10px;min-height:46px;background:linear-gradient(#0e1722,#142031);border-bottom:2px solid var(--edge)}
+.top h1{flex:1;font:700 17px/1 Georgia,serif;letter-spacing:.5px;color:var(--gold);text-align:center}
+.btn{min-width:44px;min-height:44px;border-radius:10px;border:2px solid var(--edge);background:linear-gradient(#35506f,#223549);color:var(--ink);display:flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;font-weight:700}
+.btn.primary{background:linear-gradient(#c99a3c,#8a6420);color:#1b1206;border-color:#f0d27a}
+.btn.small{min-height:36px;padding:0 10px;font-size:13px}
+.frame{border:2px solid var(--edge);border-radius:12px;background:linear-gradient(#1f3149,#17243a);box-shadow:inset 0 0 0 1px #000a,0 2px 0 #0007}
+.row{display:flex;gap:6px}
+.col{display:flex;flex-direction:column;gap:6px}
+.pad{padding:8px}
+.lbl{color:var(--mute);font-size:11px;letter-spacing:.6px;text-transform:uppercase}
+.spacer{flex:1}
+.cap{position:absolute;left:0;right:0;bottom:0;background:#000b;color:#cfe;font:600 11px/1.3 system-ui;padding:3px 8px;text-align:center}
+/* portraits and troops cropped from the shipped atlases */
+.hero-art{background:url(../../../../assets/heroes/hero-portraits.png) no-repeat;background-size:300% 200%;border:2px solid var(--edge);border-radius:12px}
+.troop-art{background:url(../../../../assets/troops/troop-portraits.png) no-repeat;background-size:400% 300%;border-radius:8px}
+.stat{display:flex;align-items:center;gap:6px;padding:6px 8px;background:#0e1a2a;border:1px solid #3b5372;border-radius:10px;flex:1;min-width:0}
+.stat b{font-size:18px;color:var(--gold)}
+.stat small{display:block;color:var(--mute);font-size:10px;text-transform:uppercase;letter-spacing:.5px}
+svg.ic{width:26px;height:26px;flex:none}
+.bar{height:12px;border-radius:7px;background:#0a121d;border:1px solid #3b5372;overflow:hidden}
+.bar>i{display:block;height:100%;background:linear-gradient(90deg,#4aa3df,#7fd0ff)}
+.bar.gold>i{background:linear-gradient(90deg,#b5832a,#f1cf6b)}
+.bar.green>i{background:linear-gradient(90deg,#3e9d52,#7fe08f)}
+/* stacks and slots */
+.stack{position:relative;aspect-ratio:1;border-radius:10px;border:2px solid #4a6384;background:#0b1623;overflow:hidden;flex:1;min-width:0}
+.stack .troop-art{position:absolute;inset:0}
+.stack .n{position:absolute;right:3px;bottom:2px;background:#000c;border-radius:6px;padding:1px 5px;font-size:13px;color:#fff}
+.stack.sel{border-color:#ffe08a;box-shadow:0 0 0 2px #ffe08a88,0 0 14px #ffd16688}
+.stack.empty{border-style:dashed;background:#0b162277}
+.stack.empty::after{content:"+";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#4a6384;font-size:26px}
+.slot{position:relative;aspect-ratio:1;border-radius:10px;border:2px solid #4a6384;background:#0b1623;display:flex;align-items:center;justify-content:center;flex:1;min-width:0}
+.slot.on{border-color:var(--gold);background:radial-gradient(#3a2d12,#15100a)}
+.slot .t{position:absolute;bottom:1px;left:0;right:0;text-align:center;font-size:9px;color:var(--mute);text-transform:uppercase}
+/* city */
+.scene{position:relative;flex:1;min-height:0;border-bottom:2px solid var(--edge);overflow:hidden;background:linear-gradient(#5c8fc4 0,#a9cbe4 38%,#6c8f4e 38.2%,#4d7436 100%)}
+.hill{position:absolute;left:-10%;right:-10%;bottom:0;height:55%;background:radial-gradient(ellipse at 50% 100%,#3d6a2f 0,#4d7a3a 60%,transparent 61%)}
+.castle{position:absolute;left:50%;top:6%;transform:translateX(-50%);width:62%;aspect-ratio:1;background:url(../../../../assets/map-markers/castle-3x3-south.png) center/contain no-repeat;filter:drop-shadow(0 6px 4px #0007)}
+.bld{position:absolute;width:76px;text-align:center;font-size:11px;text-shadow:0 1px 2px #000}
+.bld .tile{width:62px;height:56px;margin:0 auto;border-radius:12px 12px 8px 8px;border:2px solid var(--edge);display:flex;align-items:center;justify-content:center;position:relative}
+.bld .tile.built{background:linear-gradient(#5a7fa6,#2c4560)}
+.bld .tile.can{background:linear-gradient(#c99a3c,#7a5516);border-color:#f0d27a;animation:none}
+.bld .tile.lock{background:linear-gradient(#3a3f47,#23272d);filter:saturate(.3)}
+.bld .badge{position:absolute;top:-8px;right:-8px;min-width:22px;height:22px;border-radius:11px;background:#e06c6c;border:2px solid #fff;font-size:12px;display:flex;align-items:center;justify-content:center;color:#fff}
+.bld .badge.coin{background:#e9c46a;color:#2a1b04;padding:0 5px;border-color:#2a1b04}
+.panel-bottom{padding:8px;background:linear-gradient(#142031,#0e1722)}
+/* transfer */
+.qty{display:flex;align-items:center;gap:8px}
+.qty .bar{flex:1;height:22px}
+.handle{width:28px;height:28px;border-radius:50%;background:radial-gradient(#ffe9a8,#c9962e);border:2px solid #3a2a07;position:absolute;top:-6px}
+.arrow{font-size:28px;color:var(--gold);text-align:center;line-height:1}
+.tip{padding:6px 10px;background:#0e1a2a;border:1px dashed #4a6384;border-radius:10px;color:var(--mute);font-size:12px}
+</style></head>
+<body><div id="screen"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const view = q.get('v') || 'hero';
+const S = document.getElementById('screen');
+const heroPos = i => `background-position:${(i%3)*50}% ${Math.floor(i/3)*100}%`;
+const troopPos = i => `background-position:${(i%4)*33.333}% ${Math.floor(i/4)*50}%`;
+const ic = {
+  sword:'<svg class="ic" viewBox="0 0 32 32"><path d="M6 26l14-14 3 3L9 29zM20 12l7-9 2 2-9 7z" fill="#e9c46a" stroke="#2a1b04"/></svg>',
+  shield:'<svg class="ic" viewBox="0 0 32 32"><path d="M16 3l11 4v8c0 7-5 12-11 14C10 27 5 22 5 15V7z" fill="#5b8bd0" stroke="#10223c" stroke-width="1.5"/></svg>',
+  crown:'<svg class="ic" viewBox="0 0 32 32"><path d="M4 24l2-14 7 7 3-9 3 9 7-7 2 14z" fill="#e9c46a" stroke="#2a1b04"/></svg>',
+  eye:'<svg class="ic" viewBox="0 0 32 32"><path d="M2 16c5-8 23-8 28 0-5 8-23 8-28 0z" fill="#dfe9f5" stroke="#10223c"/><circle cx="16" cy="16" r="5" fill="#3a78c2"/></svg>',
+  boot:'<svg class="ic" viewBox="0 0 32 32"><path d="M9 4h8v12l9 4v6H7z" fill="#8a5a2b" stroke="#2a1b04"/></svg>',
+  coin:'<svg class="ic" viewBox="0 0 32 32"><circle cx="16" cy="16" r="11" fill="#e9c46a" stroke="#2a1b04" stroke-width="2"/><path d="M16 9v14M12 13h8M12 19h8" stroke="#2a1b04" stroke-width="2"/></svg>',
+  mug:'<svg class="ic" viewBox="0 0 32 32"><path d="M7 8h14v16a3 3 0 01-3 3h-8a3 3 0 01-3-3z" fill="#c98a3c" stroke="#2a1b04"/><path d="M21 11h4a3 3 0 010 9h-4" fill="none" stroke="#2a1b04" stroke-width="2"/><path d="M7 8c0-3 14-3 14 0" fill="#fff"/></svg>',
+  flag:'<svg class="ic" viewBox="0 0 32 32"><path d="M8 3v26M8 5h16l-4 5 4 5H8z" fill="#c0392b" stroke="#2a1b04" stroke-width="1.5"/></svg>',
+  wall:'<svg class="ic" viewBox="0 0 32 32"><path d="M3 26V10h4v3h4v-3h4v3h4v-3h4v3h4v-3h2v16z" fill="#a8a190" stroke="#2a1b04"/></svg>',
+  horse:'<svg class="ic" viewBox="0 0 32 32"><path d="M8 28V12l6-8 4 4-2 4 8 4v12h-4v-6l-6-2v8z" fill="#b87b45" stroke="#2a1b04"/></svg>',
+  hammer:'<svg class="ic" viewBox="0 0 32 32"><path d="M4 10l10-6 6 6-4 3 12 14-3 3-14-12-3 5z" fill="#a8a190" stroke="#2a1b04"/></svg>',
+  ring:'<svg class="ic" viewBox="0 0 32 32"><circle cx="16" cy="19" r="8" fill="none" stroke="#e9c46a" stroke-width="4"/><path d="M12 8l4-4 4 4-4 5z" fill="#6fd3c2" stroke="#10223c"/></svg>',
+  helm:'<svg class="ic" viewBox="0 0 32 32"><path d="M5 20c0-9 5-15 11-15s11 6 11 15v5H5z" fill="#a9b5c4" stroke="#10223c" stroke-width="1.5"/><path d="M5 20h22" stroke="#10223c"/></svg>',
+  amulet:'<svg class="ic" viewBox="0 0 32 32"><path d="M8 4l8 14 8-14" fill="none" stroke="#e9c46a" stroke-width="2"/><circle cx="16" cy="23" r="5" fill="#6fd3c2" stroke="#10223c"/></svg>',
+  armor:'<svg class="ic" viewBox="0 0 32 32"><path d="M6 6l6-2 4 3 4-3 6 2-2 8-3-1v14H11V13l-3 1z" fill="#8b98a8" stroke="#10223c"/></svg>',
+};
+function header(title, right='✕'){return `<div class="top"><div class="btn">←</div><h1>${title}</h1><div class="btn">${right}</div></div>`}
+function stack(i,n,sel,empty){return empty?`<div class="stack empty"></div>`:`<div class="stack ${sel?'sel':''}"><div class="troop-art" style="${troopPos(i)}"></div><span class="n">${n}</span></div>`}
+
+if(view==='hero'){
+  S.innerHTML = header('Hero and Army') + `
+  <div class="col pad" style="flex:1;min-height:0;gap:8px">
+    <div class="row frame pad" style="align-items:center">
+      <div class="hero-art" style="width:96px;height:96px;${heroPos(0)}"></div>
+      <div class="col" style="flex:1;min-width:0;gap:5px">
+        <div class="row" style="align-items:baseline"><span style="font:700 19px Georgia,serif">Warlord 1</span><span class="spacer"></span><span class="lbl">Human Warlord</span></div>
+        <div class="row" style="align-items:center"><span style="color:var(--gold);font-weight:700">Lv 11</span><div class="bar gold" style="flex:1"><i style="width:64%"></i></div></div>
+        <div class="lbl" style="text-align:right">6,450 / 7,200 XP</div>
+        <div class="row" style="align-items:center">${ic.boot}<div class="bar green" style="flex:1"><i style="width:100%"></i></div><b>16</b></div>
+      </div>
+    </div>
+    <div class="row">
+      <div class="stat">${ic.sword}<div><b>10</b><small>Attack</small></div></div>
+      <div class="stat">${ic.shield}<div><b>10</b><small>Defense</small></div></div>
+    </div>
+    <div class="row">
+      <div class="stat">${ic.crown}<div><b>60/115</b><small>Leadership</small></div></div>
+      <div class="stat">${ic.eye}<div><b>3</b><small>Scouting</small></div></div>
+    </div>
+    <div class="frame pad col"><div class="row"><span class="lbl">Army</span><span class="spacer"></span><span class="lbl">Tap a stack for details · drag to rearrange</span></div>
+      <div class="row">${stack(2,13,true)}${stack(1,6)}${stack(0,12)}${stack(7,2)}${stack(0,0,false,true)}</div>
+      <div class="row" style="font-size:11px;color:var(--mute)"><span style="flex:1;text-align:center">Cavalry</span><span style="flex:1;text-align:center">Archers</span><span style="flex:1;text-align:center">Spearmen</span><span style="flex:1;text-align:center">Wolf Riders</span><span style="flex:1"></span></div>
+    </div>
+    <div class="frame pad col"><div class="row"><span class="lbl">Artifacts</span><span class="spacer"></span><span class="lbl">Tap a slot to equip</span></div>
+      <div class="row"><div class="slot on">${ic.helm}<span class="t">Helm</span></div><div class="slot on">${ic.sword}<span class="t">Weapon</span></div><div class="slot">${ic.armor}<span class="t">Armor</span></div><div class="slot on">${ic.ring}<span class="t">Ring</span></div><div class="slot">${ic.amulet}<span class="t">Amulet</span></div><div class="slot">${ic.boot}<span class="t">Boots</span></div></div>
+      <div class="row"><div class="slot on" style="max-width:15.5%">${ic.amulet}</div><div class="slot" style="max-width:15.5%"></div><div class="slot" style="max-width:15.5%"></div><span class="lbl" style="align-self:center;flex:1;padding-left:6px">Backpack 1 / 3</span></div>
+    </div>
+    <div class="spacer"></div>
+    <div class="row"><div class="btn" style="flex:1">Split army</div><div class="btn primary" style="flex:1">Done</div></div>
+  </div>`;
+} else if(view==='city'){
+  S.innerHTML = header('Human Capital') + `
+  <div class="row pad" style="background:#0e1722;gap:10px;align-items:center;padding:6px 10px"><span style="display:flex;align-items:center;gap:4px">${ic.coin}<b>650</b></span><span style="display:flex;align-items:center;gap:4px">${ic.crown}<b>Castle</b></span><span class="spacer"></span><span class="lbl">+90 gold / day</span></div>
+  <div class="scene"><div class="hill"></div><div class="castle"></div>
+    <div class="bld" style="left:3%;top:46%"><div class="tile built">${ic.flag}</div>Barracks</div>
+    <div class="bld" style="left:28%;top:66%"><div class="tile can">${ic.mug}<span class="badge">!</span></div>Tavern</div>
+    <div class="bld" style="right:28%;top:66%"><div class="tile built">${ic.horse}</div>Stables</div>
+    <div class="bld" style="right:3%;top:46%"><div class="tile can">${ic.wall}<span class="badge coin">300</span></div>Walls</div>
+    <div class="bld" style="left:3%;top:76%"><div class="tile lock">${ic.hammer}<span class="badge coin">500</span></div>Forge</div>
+    <div class="bld" style="right:3%;top:76%"><div class="tile built">${ic.coin}</div>Market</div>
+  </div>
+  <div class="panel-bottom col">
+    <div class="row" style="align-items:center"><span class="lbl">Garrison</span><span class="spacer"></span><span class="lbl">Tap a stack to move troops</span></div>
+    <div class="row">${stack(0,40)}${stack(1,22)}${stack(2,6)}${stack(0,0,false,true)}${stack(0,0,false,true)}</div>
+    <div class="row" style="align-items:center;gap:8px"><div class="hero-art" style="width:44px;height:44px;flex:none;${heroPos(0)}"></div><div style="flex:1"><b>Warlord 1</b> is visiting<div class="lbl">13 Cavalry · 6 Archers</div></div><div class="btn small primary">Transfer troops</div></div>
+  </div>`;
+} else if(view==='transfer'){
+  S.innerHTML = header('Move troops') + `
+  <div class="col pad" style="flex:1;min-height:0;gap:8px">
+    <div class="frame pad col"><div class="row" style="align-items:center"><div class="hero-art" style="width:34px;height:34px;background-size:300% 200%;${heroPos(0)}"></div><b>Human Capital garrison</b><span class="spacer"></span><span class="lbl">Capacity 68 / 100</span></div>
+      <div class="row">${stack(0,40)}${stack(1,22,true)}${stack(2,6)}${stack(0,0,false,true)}${stack(0,0,false,true)}</div></div>
+    <div class="row" style="justify-content:center;gap:24px"><div class="arrow">▲</div><div class="arrow">▼</div></div>
+    <div class="frame pad col"><div class="row" style="align-items:center"><div class="hero-art" style="width:34px;height:34px;${heroPos(0)}"></div><b>Warlord 1's army</b><span class="spacer"></span><span class="lbl">Leadership 60 / 115</span></div>
+      <div class="row">${stack(2,13)}${stack(1,6)}${stack(0,0,false,true)}${stack(0,0,false,true)}${stack(0,0,false,true)}</div></div>
+    <div class="frame pad col">
+      <div class="row" style="align-items:center"><span class="lbl">Selected</span><b>22 Archers</b><span class="spacer"></span><span style="font:700 22px Georgia,serif;color:var(--gold)">8</span><span class="lbl">to move</span></div>
+      <div class="qty"><div class="btn small">−</div><div class="bar" style="position:relative;overflow:visible"><i style="width:36%;border-radius:7px"></i><span class="handle" style="left:calc(36% - 14px)"></span></div><div class="btn small">+</div></div>
+      <div class="row"><div class="btn small" style="flex:1">1</div><div class="btn small" style="flex:1">Half</div><div class="btn small" style="flex:1">All</div></div>
+    </div>
+    <div class="tip">Move 8 Archers to the hero: leadership 60 → 76 of 115. Cavalry and Archers join the same army.</div>
+    <div class="spacer"></div>
+    <div class="row"><div class="btn" style="flex:1">Cancel</div><div class="btn primary" style="flex:2">Move 8 Archers ▼</div></div>
+  </div>`;
+}
+const cap = q.get('cap'); if(cap){const c=document.createElement('div');c.className='cap';c.textContent=cap;document.body.appendChild(c)}
+</script></body></html>
