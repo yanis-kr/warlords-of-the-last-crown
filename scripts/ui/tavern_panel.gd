@@ -1,4 +1,5 @@
 extends CenterContainer
+const ChoiceStrip = preload("res://scripts/ui/choice_strip.gd")
 
 signal finished
 signal presentation_changed
@@ -7,7 +8,7 @@ const Heroes = preload("res://scripts/core/heroes.gd")
 
 var state
 var tile: Vector2i
-var option: OptionButton
+var option: ChoiceStrip
 var summary: Label
 var recruit_button: Button
 var done: Button
@@ -19,7 +20,7 @@ func _ready() -> void:
     box.custom_minimum_size.x = 330
     box.add_theme_constant_override("separation", 8)
     add_child(box)
-    option = OptionButton.new()
+    option = ChoiceStrip.new()
     option.custom_minimum_size.y = 44
     option.item_selected.connect(func(_index: int) -> void:
         hire_notice = ""

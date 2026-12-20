@@ -1,4 +1,5 @@
 extends MarginContainer
+const QuantityPicker = preload("res://scripts/ui/quantity_picker.gd")
 
 ## Renders authoritative Recruit All previews and emits the accepted preview.
 signal canceled
@@ -15,7 +16,7 @@ var entries_box: VBoxContainer
 var total_label: Label
 var feedback: Label
 var confirm_button: Button
-var quantity_inputs: Array[SpinBox] = []
+var quantity_inputs: Array[QuantityPicker] = []
 var entry_labels: Array[Label] = []
 var preview: Dictionary = {}
 var authoritative_state
@@ -150,12 +151,13 @@ func _render() -> void:
 			description.text += "\n" + exclusion
 		row.add_child(description)
 		entry_labels.append(description)
-		var quantity := SpinBox.new()
+		var quantity := QuantityPicker.new()
+		quantity.compact = true
 		quantity.name = "RecruitAllQuantity%d" % index
 		quantity.min_value = 0
 		quantity.max_value = maxi(0, int(entry.get("available", 0)))
 		quantity.value = clampi(int(entry.get("quantity", 0)), 0, int(quantity.max_value))
-		quantity.custom_minimum_size.x = 104
+		quantity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		quantity.editable = quantity.max_value > 0
 		quantity.value_changed.connect(_refresh_totals)
 		row.add_child(quantity)

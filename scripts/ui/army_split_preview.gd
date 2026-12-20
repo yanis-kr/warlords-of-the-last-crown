@@ -1,4 +1,6 @@
 extends MarginContainer
+const ChoiceStrip = preload("res://scripts/ui/choice_strip.gd")
+const QuantityPicker = preload("res://scripts/ui/quantity_picker.gd")
 
 ## Presentation for the authoritative preview_split contract. This component
 ## never computes a legal allocation or mutates campaign state.
@@ -16,7 +18,7 @@ var left_button: Button
 var right_button: Button
 var other_summary: Label
 var side_summary: Label
-var destination_option: OptionButton
+var destination_option: ChoiceStrip
 var hero_rows: VBoxContainer
 var allocation_rows: VBoxContainer
 var reason_label: Label
@@ -57,10 +59,10 @@ func _ready() -> void:
 	var destination_heading := Label.new()
 	destination_heading.text = tr("Destination")
 	body.add_child(destination_heading)
-	destination_option = OptionButton.new()
+	destination_option = ChoiceStrip.new()
 	destination_option.item_selected.connect(_destination_changed)
 	body.add_child(destination_option)
-	shell.track_action(destination_option)
+	shell.track_touch(destination_option)
 	var heroes_heading := Label.new()
 	heroes_heading.text = tr("Heroes departing")
 	body.add_child(heroes_heading)
@@ -155,12 +157,13 @@ func _build_allocations(troops: Array, allocations: Dictionary) -> void:
 			label.text = tr("%s · %s") % [origin, tr("Stays") if active_side == "left" else tr("Departs")]
 			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			quantity_row.add_child(label)
-			var amount := SpinBox.new()
+			var amount := QuantityPicker.new()
+			amount.compact = true
 			amount.min_value = 0
 			amount.max_value = int(origins[origin])
 			var departing := clampi(int(split_origins.get(origin, 0)), 0, int(amount.max_value))
 			amount.value = int(amount.max_value) - departing if active_side == "left" else departing
-			amount.custom_minimum_size.x = 104
+			amount.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			amount.value_changed.connect(_allocation_changed)
 			quantity_row.add_child(amount)
 			shell.track_touch(amount)
