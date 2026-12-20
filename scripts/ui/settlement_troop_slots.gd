@@ -33,6 +33,7 @@ var army_side_button: Button
 var garrison_side_button: Button
 var army_column: VBoxContainer
 var garrison_column: VBoxContainer
+var rosters: BoxContainer
 
 func _ready() -> void:
     hint = Label.new()
@@ -48,7 +49,7 @@ func _ready() -> void:
     garrison_side_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     garrison_side_button.pressed.connect(_select_side.bind(1))
     side_switch.add_child(garrison_side_button)
-    var rosters := HBoxContainer.new()
+    rosters = BoxContainer.new()
     add_child(rosters)
     army_column = VBoxContainer.new()
     army_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -111,9 +112,12 @@ func _update_side_layout() -> void:
         return
     var view := get_viewport_rect().size
     var compact := compact_switching and view.x < view.y
-    side_switch.visible = compact
-    army_column.visible = not compact or selected_side == 0
-    garrison_column.visible = not compact or selected_side == 1
+    # Portrait stacks the visiting army above the garrison so both rows stay in view (#473);
+    # the side switch only remains as a fallback in the other orientations.
+    side_switch.visible = false
+    rosters.vertical = compact
+    army_column.visible = true
+    garrison_column.visible = true
     army_side_button.disabled = selected_side == 0
     garrison_side_button.disabled = selected_side == 1
 

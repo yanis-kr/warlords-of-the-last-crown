@@ -3328,11 +3328,12 @@ func _test_settlement_management_engine_scene() -> void:
         check(fits, "settlement header and footer stay visible at %s" % viewport_size)
         if viewport_size == Vector2i(390, 844):
             responsive.slots._choose_source("spearmen", true, "Spearmen")
-            responsive.slots._select_side(1)
-            check(responsive.slots.side_switch.visible and not responsive.slots.army_column.visible
-                and responsive.slots.garrison_column.visible and responsive.slots.selected_troop == "spearmen"
-                and not responsive.slots.garrison_destination.disabled,
-                "portrait slots switch roster sides while retaining transfer source")
+            check(responsive.slots.rosters.vertical and responsive.slots.army_column.visible
+                and responsive.slots.garrison_column.visible and not responsive.slots.side_switch.visible
+                and responsive.slots.selected_troop == "spearmen"
+                and not responsive.slots.garrison_destination.disabled
+                and responsive.slots.army_column.get_global_rect().end.y <= responsive.slots.garrison_column.get_global_rect().position.y + 1.0,
+                "portrait slots stack the army above the garrison, both visible, retaining the transfer source")
         responsive.tabs.current_tab = 1
         await process_frame
         var recruitment_fits := view.encloses(responsive.recruitment_actions.get_global_rect())
