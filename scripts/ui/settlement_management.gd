@@ -17,6 +17,7 @@ const ConstructionPanel = preload("res://scripts/ui/construction_panel.gd")
 const TavernPanel = preload("res://scripts/ui/tavern_panel.gd")
 const RecruitmentPanel = preload("res://scripts/ui/recruitment_panel.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
+const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const CitySceneView = preload("res://scripts/ui/city_scene.gd")
 
 var state
@@ -56,15 +57,25 @@ func _ready() -> void:
     navigation = HBoxContainer.new()
     shell.add_header(navigation)
     var previous := Button.new()
-    previous.text = tr("Previous City")
+    previous.text = "<"  # compact arrow like the mockup header; the full name stays for screen readers and tooltips
+    previous.accessibility_name = tr("Previous City")
+    previous.tooltip_text = tr("Previous City")
+    previous.custom_minimum_size = Vector2(52, 44)
+    UiStyle.steel_button(previous)
     previous.pressed.connect(_navigate.bind(-1))
     navigation.add_child(previous)
     shell.track_action(previous)
     shell.heading.reparent(navigation)
     shell.heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     shell.heading.clip_text = true
+    shell.heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    shell.heading.add_theme_color_override("font_color", Color("e9c46a"))
     var next := Button.new()
-    next.text = tr("Next City")
+    next.text = ">"
+    next.accessibility_name = tr("Next City")
+    next.tooltip_text = tr("Next City")
+    next.custom_minimum_size = Vector2(52, 44)
+    UiStyle.steel_button(next)
     next.pressed.connect(_navigate.bind(1))
     navigation.add_child(next)
     shell.track_action(next)
