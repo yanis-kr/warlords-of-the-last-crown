@@ -51,6 +51,8 @@ var shell: ResponsiveShell
 var settlement_slots: SettlementTroopSlots
 var hero_tabs: HFlowContainer
 var hero_details: Label
+var hero_xp: ProgressBar
+var hero_xp_label: Label
 var management_box: VBoxContainer
 var management_heading: HBoxContainer
 var hero_card: HBoxContainer
@@ -98,6 +100,18 @@ func _ready() -> void:
     hero_details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     hero_details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     box.add_child(hero_details)
+    hero_xp = ProgressBar.new()
+    hero_xp.name = "HeroExperienceBar"
+    hero_xp.custom_minimum_size = Vector2(0, 18)
+    hero_xp.accessibility_name = tr("Hero experience toward the next level")
+    hero_xp.show_percentage = false
+    hero_xp_label = Label.new()
+    hero_xp_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    hero_xp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    hero_xp_label.add_theme_font_size_override("font_size", 12)
+    hero_xp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    hero_xp.add_child(hero_xp_label)
+    box.add_child(hero_xp)
     _build_hero_card(box)
     var transfer_details := HBoxContainer.new()
     transfer_controls = transfer_details
@@ -219,7 +233,7 @@ func _reorder_management_sections() -> void:
     if management_box == null or hero_card == null or settlement_slots == null or management_heading == null:
         return
     # Portrait order: who is commanding, what they carry, the two-sided troop bar, then actions.
-    var order: Array[Control] = [hero_card, hero_tabs, hero_details, settlement_slots, feedback,
+    var order: Array[Control] = [hero_card, hero_tabs, hero_details, hero_xp, settlement_slots, feedback,
         transfer_controls, troop_option, action_grid, formation_grid, management_heading]
     for index in order.size():
         management_box.move_child(order[index], index)
@@ -341,9 +355,11 @@ func _refresh_hero_management(army: Dictionary) -> void:
         selected_hero_id = -1
         hero_tabs.hide()
         hero_details.hide()
+        hero_xp.hide()
         return
     hero_tabs.show()
     hero_details.show()
+    hero_xp.show()
     var selected: Dictionary = {}
     for hero: Dictionary in army.heroes:
         var button := Button.new()
@@ -369,6 +385,14 @@ func _refresh_hero_management(army: Dictionary) -> void:
         for button: Button in hero_tabs.get_children():
             button.button_pressed = button.name == "HeroTab%d" % selected_hero_id
     hero_details.text = HeroPresentation.details(selected)
+    var level: int = selected.level
+    var floor_xp := Heroes.experience_for_level(level)
+    var next_xp := Heroes.experience_for_level(level + 1)
+    hero_xp.min_value = floor_xp
+    hero_xp.max_value = next_xp
+    hero_xp.value = clampi(selected.get("experience", 0), floor_xp, next_xp)
+    hero_xp.tooltip_text = "%d XP to level %d" % [maxi(next_xp - selected.get("experience", 0), 0), level + 1]
+    hero_xp_label.text = hero_xp.tooltip_text
     hero_tabs.visible = army.heroes.size() > 1
 
 func _hero_portrait(hero: Dictionary) -> Texture2D:
