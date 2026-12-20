@@ -15,14 +15,17 @@ for (const [w, h] of [[375, 667], [430, 932]]) {
     await seedAndResumeRouteConsent(page, { request, fixtureBytes: bytes, testInfo, finalViewport: { width: w, height: h } });
     const shot = async (name) => {
       await page.waitForTimeout(900);
-      await testInfo.attach(`${name}-${w}x${h}`, { body: await page.screenshot(), contentType: 'image/png' });
+      const png = await page.screenshot();
+      fs.mkdirSync('test-results/final-screens', { recursive: true });
+      fs.writeFileSync(`test-results/final-screens/${name}-${w}x${h}.png`, png);
+      await testInfo.attach(`${name}-${w}x${h}`, { body: png, contentType: 'image/png' });
     };
     await shot('map-sites');
     await page.touchscreen.tap(Math.round(188 * w / 375), Math.round(372 * h / 667));
     await page.waitForTimeout(600);
     await page.touchscreen.tap(Math.round(222 * w / 375), 58);
     await shot('hero-sheet');
-    await page.touchscreen.tap(Math.round(298 * w / 375), Math.round(416 * h / 667));
+    await page.touchscreen.tap(Math.round(298 * w / 375), w === 375 ? 416 : 476);
     await shot('meet-and-exchange');
   });
 }

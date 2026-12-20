@@ -467,7 +467,8 @@ func _format_movement(display: Dictionary) -> String:
     var numerator: int = display.remaining_numerator
     var denominator: int = display.denominator * Movement.UNITS_PER_POINT
     var divisor: int = _gcd(numerator, denominator)
-    return "%d/%d" % [numerator / divisor, denominator / divisor]
+    var reduced_denominator := denominator / divisor
+    return str(numerator / divisor) if reduced_denominator == 1 else "%d/%d" % [numerator / divisor, reduced_denominator]
 
 func _gcd(a: int, b: int) -> int:
     if a == 0:
