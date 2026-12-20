@@ -1,0 +1,59 @@
+# Product acceptance (v0.11)
+
+Comprehensive, automated product acceptance for the iPhone portrait build. It is **separate from routine CI**: PR validation keeps the existing fast/extended tiers, and the iPhone CI config ignores `tests/web/acceptance`.
+
+**Scope:** iPhone portrait only, emulated WebKit at 375x667 and 430x932. Nothing here is physical-device acceptance. #463 (owner on a real iPhone) stays open until the owner records device, iOS version, build SHA and outcomes.
+
+## Running it
+
+```powershell
+powershell -NoProfile -File tools/build-web.ps1      # builds build/web and the fixtures' export
+npm run test:acceptance                              # both sizes, no retries
+node tools/acceptance-report.cjs                     # test-results/acceptance/report.md and report.html
+```
+
+Fixtures come from `tests/fixtures/generate_browser_campaign_save.gd` (the same generator CI already runs, now also writing `combat-preview.save`). Against the deployed site: set `WARLORDS_WEB_URL` and `WARLORDS_EXPECTED_SHA`. On GitHub: run the **product-acceptance** workflow (`workflow_dispatch`); it uploads the report and screenshots as an artifact.
+
+## What is covered
+
+| Spec | Covers | Authoritative assertions |
+| --- | --- | --- |
+| `campaign.spec.cjs` day 1 | recruitment (army and garrison), troop transfer, construction, tap movement with route preview, relic pickup (artifact), hero and army details | Menu > Campaign > Save Campaign writes the game's real browser save; it is decoded from IndexedDB before and after every action (gold, troops, garrison, reserves, queue, hero tile, equipment) |
+| `campaign.spec.cjs` multi-turn | five days through two-seat hot-seat turns, income per day, Tavern hire | day, gold (+200 per round), hero count, `previously_recruited` |
+| `tutorial.spec.cjs` | all 43 Guided Lesson steps by real touch, re-entry and restart | every tap must visibly advance the lesson |
+| `combat-preview.spec.cjs` | direct attack, adjacent guarded square, route interrupted by combat, ordinary movement (#503) | crossed-swords pixels at the battle square, save unchanged by previews, battle count, hero tile |
+| `touch-visual.spec.cjs` | first-tap response times, edge clipping, HUD contrast, terrain share | strict taps, pixel metrics |
+
+Combat, improvement sites and the showcase fixture (four sites, an adjacent army) are also exercised by the existing `final-screens` and `portrait-acceptance` suites and by the headless engine suite; the acceptance suite reuses those fixtures instead of duplicating them.
+
+## Design rules
+
+- **Two input layers on purpose.** Real touch (`page.touchscreen.tap`) for player-facing input, each followed by a strict check that the screen or state responded. Semantic activation through the game's accessibility mirror for flows whose point is the rules outcome, so a layout shift cannot mask an engine defect.
+- **Ignored taps fail.** `strictTap` taps once, requires a pixel change, and never retries. Playwright `retries` is 0.
+- **State before screenshots.** Screenshots are captured after the state assertion, at both sizes, into `test-results/acceptance/<size>/`.
+- **No gameplay changes.** The harness only drives and observes the game.
+
+## Independent visual review
+
+After a run, a separate reviewer (a fresh multimodal agent with no knowledge of the implementation) compares the captured screenshots with the approved mockups in `docs/evidence/v011-mockups/` and the TAD, and records findings in `docs/evidence/v011-acceptance/visual-review.md`, which the report embeds. It checks clipping, readability, touch-target size, map use, graphical consistency and mockup parity.
+
+## Physical iPhone automation: options (no purchase made)
+
+Playwright's WebKit is its own build; it cannot drive real iOS Safari. Real devices need WebDriver tooling.
+
+| Option | What it gives | Requirements and cost notes (verify before buying) |
+| --- | --- | --- |
+| **Appium + XCUITest on an owned iPhone** | Real Safari (web context via the WebKit inspector proxy) and native taps; W3C touch actions at coordinates | A Mac with Xcode, an Apple developer signing identity for WebDriverAgent, the device attached by cable. Software is free; needs Mac hardware and maintenance. |
+| **BrowserStack (Automate / Live)** | Real iPhones in the cloud, Appium or Selenium, screenshots and video | Paid subscription per parallel session; free trial exists. |
+| **Sauce Labs Real Device Cloud** | Same model, Appium | Paid; trial available. |
+| **LambdaTest real devices** | Same model, Appium | Paid; limited free minutes. |
+| **AWS Device Farm** | Real iOS devices, Appium tests, pay per device minute | Pay as you go with a small free-minute allowance; fits occasional release-candidate runs best. |
+| **Xcode Simulator + safaridriver** | Simulated iOS Safari only | Free, Mac only, **not** physical-device evidence. |
+
+**Fit for this project.** The game is a Godot canvas, but it already exposes a DOM accessibility mirror (`#wotlc-visible-controls`) and a browser-confirmed save in IndexedDB. A real-device run could therefore drive Safari through Appium, tap by coordinates (the acceptance layout tables already exist for both phone classes), and read the same authoritative save through the web context. The `campaign` day-1 flow and the tutorial are the best first candidates.
+
+**Recommendation.** Start with a short proof on one owned iPhone plus a Mac (free software), or an AWS Device Farm trial for occasional release-candidate runs. Decide on a paid cloud only after that proof. This needs owner approval before any account or purchase; none has been made.
+
+## Known limits
+
+See "Remaining uncertainties" in the generated report. In short: emulation only, synthetic touch events, canvas map share not directly measurable, and mirror-based activation for outcome-focused steps.

@@ -1,0 +1,88 @@
+{
+  "defects": [
+    {
+      "id": "A-1",
+      "severity": "medium",
+      "title": "Campaign entry is hidden from the Menu drawer while a hero is selected",
+      "status": "open",
+      "evidence": "campaign.spec: authoritative() must press Clear before Menu > Campaign"
+    },
+    {
+      "id": "A-2",
+      "severity": "medium",
+      "title": "The action drawer overlaps the bottom cards and can cover Done on the Hero and Army Details screen",
+      "status": "open",
+      "evidence": "375x667/13-hero-details.png"
+    },
+    {
+      "id": "A-3",
+      "severity": "low",
+      "title": "The Log panel renders empty at 430x932",
+      "status": "open",
+      "evidence": "observed during campaign calibration"
+    },
+    {
+      "id": "A-4",
+      "severity": "low",
+      "title": "At 375x667 the City garrison strip sits below the fold and needs a scroll",
+      "status": "open",
+      "evidence": "375x667/06-city-first-screen.png"
+    },
+    {
+      "id": "A-5",
+      "severity": "fixed",
+      "title": "Accessibility mirror went stale after settlement slot selection and transfer preview",
+      "status": "fixed in PR #504",
+      "evidence": "settlement_management.gd emits presentation_changed"
+    },
+    {
+      "id": "A-6",
+      "severity": "info",
+      "title": "A completed Guided Lesson restarts from step 1 on re-entry (no resume)",
+      "status": "documented behaviour",
+      "evidence": "tutorial.spec"
+    },
+    {
+      "id": "V-1",
+      "severity": "high",
+      "title": "City Details does not match the approved mockup (no gold/tier/income bar, no garrison strip or Transfer CTA; still tabbed and scrolls)",
+      "status": "open: reviewer-reported, needs owner triage against #472 mockup gate",
+      "evidence": "visual-review.md V-1, 06-city-first-screen"
+    },
+    {
+      "id": "V-2",
+      "severity": "high",
+      "title": "Troop transfer is inline in the Troops tab rather than the mockup's Move troops modal; garrison row below the fold at 375",
+      "status": "open: reviewer-reported, needs owner triage against #473",
+      "evidence": "visual-review.md V-2, 04-transfer-preview"
+    },
+    {
+      "id": "V-3",
+      "severity": "high",
+      "title": "Map takes roughly 47% (375) and 38% (430) of screen height versus the 70% target",
+      "status": "open: reviewer-reported, #474 target not met on visual estimate",
+      "evidence": "visual-review.md V-3, 01-map-start"
+    },
+    {
+      "id": "V-4",
+      "severity": "medium",
+      "title": "Hero screen partial mockup match; Recruitment and Tavern are plain default panels; tutorial step card sparse",
+      "status": "open: reviewer-reported",
+      "evidence": "visual-review.md, 13/02/21/30"
+    },
+    {
+      "id": "V-5",
+      "severity": "low",
+      "title": "Combat preview: Day +1 label hidden behind swords on interrupted routes; route colour differs between target (red) and zone (yellow) previews",
+      "status": "open: minor polish of #503",
+      "evidence": "53-interrupted-route-preview"
+    }
+  ],
+  "uncertainties": [
+    "All evidence is emulated WebKit (Playwright iPhone SE and iPhone 14 Pro Max descriptors). Nothing here is physical-device acceptance; #463 stays open.",
+    "#474 asks for a 70% map share; the canvas map panel has no DOM box so only terrain-row coverage is measured.",
+    "Touch tests use Playwright's synthetic touchscreen; real finger contact area, palm rejection and Safari gesture conflicts are not covered.",
+    "Most gameplay steps use the game's accessibility mirror for outcome-focused actions; real-touch coverage is limited to the strict-tap steps listed in the report.",
+    "Pixel-based marker detection (crossed swords) depends on the asset's steel tone and may need recalibration if the art changes."
+  ]
+}

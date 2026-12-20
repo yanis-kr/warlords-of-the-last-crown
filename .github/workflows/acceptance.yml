@@ -1,0 +1,64 @@
+name: product-acceptance
+
+# Comprehensive v0.11 product acceptance (emulated iPhone WebKit, 375x667 and 430x932). Deliberately separate from
+# routine CI: run it by hand before a release candidate or against the deployed site.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Deployed game URL to test (empty builds and tests this commit)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GODOT_VERSION: 4.7.2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps webkit
+      - name: Install Godot and export templates
+        if: ${{ inputs.url == '' }}
+        run: |
+          curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          chmod +x Godot_v${GODOT_VERSION}-stable_linux.x86_64
+          sudo mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 /usr/local/bin/godot
+          mkdir -p ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          curl -fsSL -o templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q templates.tpz -d templates
+          cp -r templates/templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
+      - name: Build web export and fixtures
+        if: ${{ inputs.url == '' }}
+        run: |
+          godot --headless --path . --editor --import || true
+          mkdir -p build/web build/test-fixtures
+          touch build/.gdignore
+          git rev-parse HEAD > build_commit.txt
+          godot --headless --path . --export-release Web build/web/index.html
+          godot --headless --path . --script res://tests/fixtures/generate_browser_campaign_save.gd -- "$GITHUB_WORKSPACE/build/test-fixtures/route-consent.save"
+      - name: Run product acceptance
+        env:
+          WARLORDS_WEB_URL: ${{ inputs.url }}
+        run: npm run test:acceptance
+      - name: Consolidated report
+        if: always()
+        run: node tools/acceptance-report.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: product-acceptance-report
+          path: |
+            test-results/acceptance/
+            !test-results/acceptance-raw/
+          retention-days: 30
