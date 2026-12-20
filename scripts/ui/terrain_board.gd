@@ -595,6 +595,13 @@ func _draw_settlement(settlement: Dictionary, origin: Vector2, cell_size: float,
         var gate_badge := center + Vector2(facing) * 0.32 * cell_size
         draw_circle(gate_badge, maxf(3.0, cell_size * 0.15), Color("25313b"))
         draw_circle(gate_badge, maxf(2.0, cell_size * 0.10), outline)
+        if cells.size() != 9:
+            # A settlement seen only in part is a banner on its stone footprint, never partial wall art.
+            var pole_base := center + Vector2(0.0, 0.28) * cell_size
+            var pole_top := center + Vector2(0.0, -0.30) * cell_size
+            draw_line(pole_base, pole_top, Color("2b2118"), maxf(2.0, cell_size * 0.05), true)
+            draw_colored_polygon(PackedVector2Array([pole_top, pole_top + Vector2(0.30, 0.10) * cell_size,
+                pole_top + Vector2(0.0, 0.22) * cell_size]), outline)
     draw_rect(bounds, outline, false, 2.0)
     if visibility == Visibility.VISIBLE and not state.settlement_notices(settlement).is_empty():
         _draw_notice(center + Vector2(-0.35, -0.35) * cell_size, cell_size)
@@ -616,6 +623,10 @@ func _known_castle_cells() -> Dictionary:
 func _draw_castle(gate: Vector2i, cells: Array, origin: Vector2, cell_size: float) -> void:
     for part: Dictionary in _castle_art_plan(gate, cells):
         var target := Rect2(origin + Vector2(part.tile) * cell_size, Vector2.ONE * cell_size)
+        if not part.source.has_area():
+            draw_rect(target, Color("8c8472") * part.tint)
+            draw_rect(target.grow(-cell_size * 0.08), Color("a39b86") * part.tint, false, maxf(1.0, cell_size * 0.02))
+            continue
         var sprite: Texture2D = _castle_sprite_for_facing(part.facing)
         draw_texture_rect_region(sprite, target, part.source, part.tint)
 
@@ -640,9 +651,10 @@ func _castle_art_plan(gate: Vector2i, known_cells: Array) -> Array:
         var tint := Color("828a92") if visibility == Visibility.EXPLORED else Color.WHITE
         var source := Rect2(Vector2(tile - first) * cell_px, cell_px)
         if not all_known:
-            # When any cell is unknown, show the same plain wall fragment in each known cell so hidden
-            # bounds or the gate position cannot be inferred (the back wall of the south-gate art).
-            source = Rect2(Vector2(cell_px.x, 0.0), cell_px)
+            # When any cell is unknown, paint no wall art at all: an empty source means plain paved ground
+            # in each known cell, so hidden bounds and the gate position cannot be inferred and no
+            # repeated wall fragments appear (owner playtest, TAD v0.11 #466).
+            source = Rect2()
         parts.append({"tile": tile, "source": source, "tint": tint, "facing": facing})
     return parts
 

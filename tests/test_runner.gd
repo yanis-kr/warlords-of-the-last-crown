@@ -132,6 +132,7 @@ func _run_tests() -> void:
     await _test_touch_target_audit()
     await _test_first_tap_acts_immediately()
     await _test_tap_and_dial_move_identically()
+    _test_settlement_roads_connected()
     await _test_movement_preview_markers()
     await _test_artifact_pickup_prompt()
     await preload("res://tests/attack_confirmation_acceptance.gd").run(self, check)
@@ -6911,7 +6912,7 @@ func _test_castle_art_knowledge() -> void:
     var partial: Array = board._castle_art_plan(gate, known)
     check(partial.size() == 2 and partial[0].source == partial[1].source
         and partial[0].tint != partial[1].tint,
-        "partial castle artwork uses the same fragment with observed fog tint")
+        "partial castle artwork paints plain ground (no wall art) with observed fog tint")
     game.footprint_cells[cells[2]] = Vector2i(99, 99)
     game.factions[1].capital.owner = 2
     var changed: Array = board._castle_art_plan(gate, board._known_castle_cells().get(gate, []))
@@ -7452,3 +7453,32 @@ func _test_tap_and_dial_move_identically() -> void:
     tapped.queue_free()
     dialed.queue_free()
     await process_frame
+
+func _test_settlement_roads_connected() -> void:
+    # TAD v0.11 #468: every settlement's gate approach is a road, and all approaches share one road network.
+    var Road: int = GameState.Movement.Terrain.ROAD
+    var cases := [[GameState.TUTORIAL, 1], [GameState.EXTRA_SMALL, 1], [GameState.SMALL, 1], [GameState.SMALL, 7]]
+    for seed_value in [1, 2, 3, 7, 11]:
+        cases.append([GameState.SEEDED_SMALL, seed_value])
+    for seed_value in [1, 2, 7]:
+        cases.append([GameState.STANDARD, seed_value])
+    cases.append([GameState.LARGE, 1])
+    for item: Array in cases:
+        var game := GameState.new(1, item[1], item[0])
+        var access: Array[Vector2i] = []
+        var all_roads := true
+        for settlement: Dictionary in game.settlements():
+            var cell: Vector2i = settlement.tile + game.settlement_gate_facing(settlement.tile)
+            access.append(cell)
+            all_roads = all_roads and game.terrain.get(cell, -1) == Road
+        var seen := {access[0]: true}
+        var queue: Array[Vector2i] = [access[0]]
+        while not queue.is_empty():
+            var tile: Vector2i = queue.pop_front()
+            for side: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+                var next: Vector2i = tile + side
+                if not seen.has(next) and game.terrain.get(next, -1) == Road and not game.footprint_cells.has(next):
+                    seen[next] = true
+                    queue.append(next)
+        var connected := access.all(func(cell: Vector2i) -> bool: return seen.has(cell))
+        check(all_roads and connected, "%s seed %d: every settlement gate opens onto one connected road network" % [item[0], item[1]])

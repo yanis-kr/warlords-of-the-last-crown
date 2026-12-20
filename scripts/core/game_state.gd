@@ -504,6 +504,8 @@ func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
     var cells := Footprints.build(layout, selected_scenario, rules.MAP_SIZE)
     if selected_scenario in [SEEDED_SMALL, STANDARD, LARGE]:
         Footprints.clear_perimeter(layout.terrain, cells)
+    if not cells.is_empty():
+        Footprints.connect_roads(layout.terrain, cells)
     if cells.is_empty() or not Guardians.valid(layout, cells, true) \
             or not Footprints.valid_positions(layout, cells) or not Footprints.connected(layout.terrain, cells):
         return false
