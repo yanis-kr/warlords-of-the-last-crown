@@ -4,7 +4,7 @@ Status: **proposed, awaiting owner approval.** No implementation starts until th
 
 **Why this release exists.** The owner played v0.10 on a physical iPhone and judges it insufficiently playable, even though every v0.10 engineering ticket was closed and CI passed. v0.11 therefore works from observed play, not from ticket completion, and it is accepted only by the owner's physical-iPhone session (#463).
 
-**Evidence on hand.** The owner's screenshots and castle artwork are referenced by the issues below; they are to be attached to epic #462 by the owner, and the observed defects in this document are taken from the owner's written playtest report. Defects are labeled *observed* (reported by the owner) and *suspected root cause* (a hypothesis to verify; none are confirmed yet). Every issue must first classify its defect as **engine**, **presentation**, **asset** or **deployment** and record the evidence.
+**Evidence on hand.** The owner's four physical-iPhone screenshots (tutorial steps, a battle report and the Army and Settlement screen) are stored in `docs/evidence/v011-owner-playtest` and linked from the issues below; the observed defects come from those images and the owner's written report. The separate castle reference artwork has not been supplied as a file yet and is needed for #466 and #467. Defects are labeled *observed* (reported by the owner) and *suspected root cause* (a hypothesis to verify; none are confirmed yet). Every issue must first classify its defect as **engine**, **presentation**, **asset** or **deployment** and record the evidence.
 
 ## 1. Platform and rules
 - iPhone portrait only: 375x667 (small) and 430x932 (large) including safe areas. No landscape, desktop, tablet or Android development, tests or acceptance.
