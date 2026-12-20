@@ -35,7 +35,7 @@ func _ready() -> void:
     heading.add_theme_font_size_override("font_size", 24)
     box.add_child(heading)
     battle_scroll = ScrollContainer.new()
-    battle_scroll.custom_minimum_size = Vector2(_report_width(get_viewport_rect().size.x), 200)
+    battle_scroll.custom_minimum_size = Vector2(_report_width(get_viewport_rect().size.x), clampf(get_viewport_rect().size.y * 0.45, 200.0, 420.0))
     battle_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     battle_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
     box.add_child(battle_scroll)
@@ -181,12 +181,12 @@ func _describe_force(side: int) -> String:
             var survivors: Dictionary = final_side.troop_origins.get(troop, {})
             for origin: String in TroopRoster.ORIGINS:
                 if cohorts.has(origin):
-                    lines.append("%s · %d of %d" % [SettlementSummary.cohort_name(troop, origin),
+                    lines.append("%s · %d left of %d" % [SettlementSummary.cohort_name(troop, origin),
                         survivors.get(origin, 0), cohorts[origin]])
         else:
-            lines.append("%s · %d of %d" % [troop.capitalize(), left, started])
-    lines.append("Heroes · %d of %d" % [remaining.heroes, initial.heroes])
-    lines.append("Troops lost · %d" % (initial_total - left_total))
+            lines.append("%s · %d left of %d" % [troop.capitalize(), left, started])
+    lines.append("Heroes · %d left of %d" % [remaining.heroes, initial.heroes])
+    lines.append("Troops lost in total · %d" % (initial_total - left_total))
     lines.append("Damage inflicted · %.1f" % remaining.damage)
     lines.append("Exposed · %s" % exposed)
     var winning_side := 0 if report.outcome == Battle.Outcome.ATTACKER_WINS else 1
