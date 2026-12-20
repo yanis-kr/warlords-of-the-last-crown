@@ -130,6 +130,7 @@ func _ready() -> void:
     box.add_child(transfer_details)
     troop_option = ChoiceStrip.new()
     troop_option.name = "TransferTroop"
+    troop_option.visible = false  # the stack tiles below are the selector (#473)
     box.add_child(troop_option)
     shell.track_touch(troop_option)
     quantity = QuantityPicker.new()
@@ -246,8 +247,8 @@ func _reorder_management_sections() -> void:
     if management_box == null or hero_card == null or settlement_slots == null or management_heading == null:
         return
     # Portrait order: who is commanding, what they carry, the two-sided troop bar, then actions.
-    var order: Array[Control] = [hero_card, hero_tabs, hero_details, hero_xp, hero_sheet, hero_extras, settlement_slots, feedback,
-        transfer_controls, troop_option, action_grid, formation_grid, management_heading]
+    var order: Array[Control] = [hero_card, hero_tabs, hero_details, hero_xp, hero_sheet, hero_extras, feedback,
+        transfer_controls, troop_option, settlement_slots, action_grid, formation_grid, management_heading]
     for index in order.size():
         management_box.move_child(order[index], index)
 
