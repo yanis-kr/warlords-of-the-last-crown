@@ -189,6 +189,8 @@ func _show_slots(container: HFlowContainer, troops: Dictionary, origins: Diction
         button.pressed.connect(_choose_source.bind(troop, from_army, detail))
         button.set_drag_forwarding(_start_drag.bind(button, troop, from_army), Callable(), Callable())
         container.add_child(button)
+    for _empty in range(keys.size(), 5):
+        container.add_child(StackTile.placeholder())
     _resize_targets()
 
 func _mark_selection() -> void:
@@ -196,6 +198,8 @@ func _mark_selection() -> void:
         if row == null:
             continue
         for tile: StackTile in row.get_children():
+            if not tile.has_meta("troop"):
+                continue
             tile.selected = not selected_troop.is_empty() and tile.get_meta("troop") == selected_troop                 and (row == army_slots) == selected_from_army
 
 func _resize_targets() -> void:

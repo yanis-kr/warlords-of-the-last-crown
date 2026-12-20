@@ -3130,6 +3130,15 @@ func _test_settlement_slot_transfer_scene() -> void:
     check(game.army_origins(army).spearmen == {"Human": 4, "Orc": 5}
         and game.garrison_origins(game.factions[1].capital).spearmen == {"Human": 1, "Orc": 8},
         "slot transfer preserves engine-apportioned mixed origin counts")
+    # Move-all empties the source stack (its tile disappears) and merging into an existing stack adds to it.
+    var troop_before: int = army.troops.spearmen + garrison.spearmen
+    var garrison_stack: int = garrison.spearmen
+    slots.garrison_slots.get_child(0).pressed.emit()
+    panel.quantity.value = garrison_stack
+    slots.army_destination.pressed.emit()
+    check(not garrison.has("spearmen") and army.troops.spearmen + 0 == troop_before
+        and slots.garrison_slots.get_children().all(func(tile): return not tile.has_meta("troop") or tile.get_meta("troop") != "spearmen"),
+        "move-all empties the garrison stack, merges into the army stack and removes its tile")
     instance.free()
 
 func _test_settlement_tavern_notice() -> void:
@@ -6544,6 +6553,8 @@ func _test_portrait_hud_geometry() -> void:
             "the dial and both vertical ribbons fit the screen at %s" % portrait_size)
         check(instance.troop_strip_scroll.visible and is_equal_approx(instance.troop_strip_scroll.size.y, empty_strip_height)
             and map_before == map_after, "selecting a hero does not change the army ribbon or map dimensions at %s" % portrait_size)
+        check(map_before.size.y / view.size.y >= 0.70,
+            "the map viewport is at least 70 percent of the screen height at %s (#474; %.1f percent)" % [portrait_size, 100.0 * map_before.size.y / view.size.y])
     root.size = prior_size
     instance.queue_free()
 
