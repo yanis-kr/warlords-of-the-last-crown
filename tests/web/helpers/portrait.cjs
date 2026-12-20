@@ -12,32 +12,33 @@ async function openGame(page, request) {
   return frame;
 }
 
-// Menu taps land on a canvas with no accessibility tree, so a tap that arrives while the screen is still
-// transitioning (or before the menu is interactive) is silently lost. That made the first-touch
-// menu flow intermittently fail under CI load (#464). Each menu tap now verifies that the screen changed
-// and retries a lost tap instead of relying on fixed sleeps alone.
-async function tapUntilScreenChanges(page, x, y, settleMs) {
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const before = await page.screenshot();
-    await page.touchscreen.tap(x, y);
-    const deadline = Date.now() + 5000;
-    while (Date.now() < deadline) {
-      await page.waitForTimeout(300);
-      if (!before.equals(await page.screenshot())) {
-        await page.waitForTimeout(settleMs);
-        return;
-      }
+// Menu taps land on a canvas with no accessibility tree, so the only observable response is a changed
+// frame. A screen transition may legitimately take a while under CI load, but a tap that never changes the
+// screen is ignored player input: it is a failure, never retried (a retry would hide a real touch defect,
+// #464). Responses slower than SLOW_RESPONSE_MS are logged so a slow-but-working menu stays visible.
+const TRANSITION_ALLOWANCE_MS = 10000;
+const SLOW_RESPONSE_MS = 2000;
+async function tapAndExpectScreenChange(page, x, y, label, settleMs) {
+  const before = await page.screenshot();
+  const started = Date.now();
+  await page.touchscreen.tap(x, y);
+  while (Date.now() - started < TRANSITION_ALLOWANCE_MS) {
+    await page.waitForTimeout(150);
+    if (!before.equals(await page.screenshot())) {
+      const elapsed = Date.now() - started;
+      if (elapsed > SLOW_RESPONSE_MS) console.warn(`[tap] ${label} responded after ${elapsed} ms`);
+      await page.waitForTimeout(settleMs);
+      return;
     }
   }
+  throw new Error(`Tap at (${x}, ${y}) "${label}" was ignored: the screen did not change within ${TRANSITION_ALLOWANCE_MS} ms`);
 }
 
 // Menu -> New Game -> New Small Campaign -> Skip Introduction, then wait for the adventure map.
 async function startSmallCampaign(page, frame) {
-  await tapUntilScreenChanges(page, 195, 298, 800);
-  await tapUntilScreenChanges(page, 195, 327, 1000);
-  // Skip Introduction: retry only while the introduction screen is unchanged, never once the map is loading
-  // (a stray second tap would select the hero).
-  await tapUntilScreenChanges(page, 260, 403, 0);
+  await tapAndExpectScreenChange(page, 195, 298, 'New Game', 800);
+  await tapAndExpectScreenChange(page, 195, 327, 'New Small Campaign', 1000);
+  await tapAndExpectScreenChange(page, 260, 403, 'Skip Introduction', 0);
   const region = frame.getByRole('region', { name: 'Adventure map' });
   await expect(region.getByRole('button', { name: 'Move North', exact: true })).toBeVisible({ timeout: 40000 });
   return region;
