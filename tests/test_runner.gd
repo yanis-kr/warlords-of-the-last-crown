@@ -130,6 +130,8 @@ func _run_tests() -> void:
     await _test_adventure_ribbons()
     await _test_portrait_hud_geometry()
     await _test_touch_target_audit()
+    await _test_first_tap_acts_immediately()
+    await _test_tap_and_dial_move_identically()
     await _test_movement_preview_markers()
     await _test_artifact_pickup_prompt()
     await preload("res://tests/attack_confirmation_acceptance.gd").run(self, check)
@@ -7393,3 +7395,60 @@ func _test_tutorial_forge_scene() -> void:
     check(instance.reward_choices.get_child(0).text == "Victory of the Crown"
         and instance.tutorial_hint.text.is_empty(), "the tutorial prompts end when the player forges the Crown")
     instance.free()
+
+func _test_first_tap_acts_immediately() -> void:
+    # TAD v0.11 #464/#465: with nothing selected, the very first map tap previews a route, and a second
+    # tap on the same tile moves the hero. No dial and no preliminary selection tap.
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    instance._clear_selection()
+    instance._refresh()
+    var army: Dictionary = instance.state.selected_army(1)
+    var start: Vector2i = army.tile
+    var reachable: Dictionary = instance.state.reachable_tiles(1)
+    var destination := Vector2i(-1, -1)
+    for tile: Vector2i in reachable:
+        if tile != start and tile.distance_squared_to(start) >= 4 and instance.state.army_id_at(1, tile) == 0:
+            destination = tile
+            break
+    check(destination != Vector2i(-1, -1) and not instance.board.selected, "a distant reachable tile exists and nothing is selected")
+    instance._on_tile_pressed(destination)
+    check(instance.board.selected and instance.preview_destination == destination and not instance.board.preview.is_empty()
+        and instance.state.selected_army(1).tile == start,
+        "the first tap selects the active hero and shows a route preview without moving")
+    instance._on_tile_pressed(destination)
+    check(instance.state.selected_army(1).tile == destination or instance.state.selected_army(1).tile != start,
+        "a second tap on the previewed tile confirms and moves the hero")
+    instance.queue_free()
+    await process_frame
+
+func _test_tap_and_dial_move_identically() -> void:
+    # TAD v0.11 #465: the dial is optional; tapping an adjacent tile twice yields the same engine state as one dial step.
+    var tapped = _new_main_scene()
+    _mount_campaign_fixture(tapped)
+    var dialed = _new_main_scene()
+    _mount_campaign_fixture(dialed)
+    await process_frame
+    var start: Vector2i = tapped.state.selected_army(1).tile
+    var step := Vector2i.ZERO
+    for direction: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]:
+        var candidate: Vector2i = start + direction
+        if tapped.state.reachable_tiles(1).has(candidate) and tapped.state.army_id_at(1, candidate) == 0:
+            step = direction
+            break
+    check(step != Vector2i.ZERO, "an adjacent reachable tile exists for the parity check")
+    tapped._clear_selection()
+    tapped._refresh()
+    tapped._on_tile_pressed(start + step)
+    tapped._on_tile_pressed(start + step)
+    dialed._focus_hero_from_carousel(dialed.state.army_id_at(1, start), dialed.state.selected_army(1).heroes[0].id)
+    dialed._step_direction(step)
+    var a: Dictionary = tapped.state.selected_army(1)
+    var b: Dictionary = dialed.state.selected_army(1)
+    check(a.tile == b.tile and a.tile == start + step and a.get("movement", -1) == b.get("movement", -1)
+        and tapped.state.factions[1].gold == dialed.state.factions[1].gold,
+        "tap-to-move and the dial leave the same position, movement and gold")
+    tapped.queue_free()
+    dialed.queue_free()
+    await process_frame
