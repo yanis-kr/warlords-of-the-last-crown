@@ -221,7 +221,7 @@ func attach_roster_carousel(carousel: ScrollContainer) -> void:
     carousel.custom_minimum_size = Vector2(0, 84)
     # Keep the city tabs in their established upper strip for touch controls;
     # place roster navigation at the top of the scrollable management content.
-    body.move_child(carousel, 0)
+    body.move_child(carousel, summary.get_index())  # after the castle, garrison strip and visiting card (#472)
 
 func detach_roster_carousel() -> void:
     if not is_instance_valid(roster_carousel):
