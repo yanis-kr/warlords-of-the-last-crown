@@ -48,6 +48,17 @@ test('ambiguous multi-feature and unclassified files fail closed to full', () =>
   assert.equal(classify(['project.godot']).tier, 'full');
 });
 
+test('shared UI, layout, touch and browser-test changes run Extended before merge; docs and engine changes do not', () => {
+  const { shouldRunExtendedBeforeMerge } = require('../tools/classify-ci-scope.cjs');
+  assert.equal(shouldRunExtendedBeforeMerge(['scripts/ui/choice_strip.gd']), true);
+  assert.equal(shouldRunExtendedBeforeMerge(['scripts/ui/settlement_management.gd']), true);
+  assert.equal(shouldRunExtendedBeforeMerge(['tests/web/helpers/portrait.cjs']), true);
+  assert.equal(shouldRunExtendedBeforeMerge(['assets/map-markers/site-lodge.png']), true);
+  assert.equal(shouldRunExtendedBeforeMerge(['scripts/core/game_state.gd']), false);
+  assert.equal(shouldRunExtendedBeforeMerge(['docs/TAD.md']), false);
+  assert.equal(shouldRunExtendedBeforeMerge([]), false);
+});
+
 test('extended group selection is explicit and rejects unknown group names', () => {
   const helper = path.resolve(__dirname, '../tools/ci-grep-groups.cjs');
   const selected = spawnSync(process.execPath, [helper, 'settlement,reports'], { encoding: 'utf8' });
