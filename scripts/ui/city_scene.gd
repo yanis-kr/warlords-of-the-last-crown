@@ -66,7 +66,7 @@ func _layout() -> void:
         illustration.size = Vector2(side, side)
         illustration.position = rect.position + Vector2((rect.size.x - side) * 0.5, 2.0 * unit)
         var status := status_of(entry[0])
-        illustration.modulate = Color.WHITE if status == "built" else Color(1, 1, 1, 0.9 if status == "building" else 0.4 if status == "locked" else 0.7)
+        illustration.visible = false  # plots draw the mockup's simple glyphs; the illustration nodes remain for the construction panel
 
 func _draw() -> void:
     var orc: bool = city.get("civilization", "Human") == "Orc"
@@ -95,6 +95,9 @@ func _draw() -> void:
             box.shadow_color = Color(1.0, 0.82, 0.4, 0.5)
             box.shadow_size = 6
         draw_style_box(box, frame)
+        var ink: Color = {"built": Color("f3e3a8"), "building": Color("ffd166"), "available": Color("f0c75e"),
+            "locked": Color("8a9099")}[status]
+        _draw_glyph(entry[0], frame.get_center(), frame.size.x / 50.0, ink)
         var label_color: Color = {"built": Color("f3e3a8"), "building": Color("ffd166"),
             "available": Color("f4f4f4"), "locked": Color("c9d0d8")}[status]
         var caption: String = entry[0]
@@ -107,6 +110,47 @@ func _draw() -> void:
         draw_string(font, origin + shadow, caption, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 12, Color(0, 0, 0, 0.8))
         draw_string(font, origin, caption, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 12, label_color)
         _draw_badge(Vector2(frame.end.x - 9.0, frame.position.y + 9.0), status)
+
+## Simple vector glyph per building, as in the approved City Details mockup (#472). c is the tile centre, k the scale.
+func _draw_glyph(building: String, c: Vector2, k: float, ink: Color) -> void:
+    var w := 2.4 * k
+    match building:
+        "City Walls":
+            draw_rect(Rect2(c + Vector2(-13, -2) * k, Vector2(26, 13) * k), ink)
+            for x: float in [-13.0, -5.0, 3.0]:
+                draw_rect(Rect2(c + Vector2(x, -9) * k, Vector2(5, 7) * k), ink)
+        "Barracks":
+            draw_line(c + Vector2(-8, 13) * k, c + Vector2(-8, -12) * k, ink, w)
+            draw_colored_polygon(PackedVector2Array([c + Vector2(-8, -12) * k, c + Vector2(12, -6) * k, c + Vector2(-8, 0) * k]), Color("d9534f"))
+        "Town Hall":
+            draw_colored_polygon(PackedVector2Array([c + Vector2(-14, -2) * k, c + Vector2(0, -13) * k, c + Vector2(14, -2) * k]), ink)
+            draw_rect(Rect2(c + Vector2(-11, -2) * k, Vector2(22, 14) * k), ink)
+            draw_rect(Rect2(c + Vector2(-3, 3) * k, Vector2(6, 9) * k), Color(0, 0, 0, 0.45))
+        "Archery Range":
+            for radius: float in [13.0, 8.0, 3.0]:
+                draw_arc(c, radius * k, 0.0, TAU, 24, ink, w)
+        "Stables":
+            draw_colored_polygon(PackedVector2Array([c + Vector2(-8, 13) * k, c + Vector2(-6, -2) * k, c + Vector2(-2, -12) * k,
+                c + Vector2(4, -13) * k, c + Vector2(12, -2) * k, c + Vector2(5, 0) * k, c + Vector2(4, 13) * k]), ink)
+        "Tavern":
+            draw_rect(Rect2(c + Vector2(-9, -8) * k, Vector2(16, 20) * k), ink)
+            draw_arc(c + Vector2(8, 2) * k, 6.0 * k, -PI / 2.0, PI / 2.0, 12, ink, w)
+        "Aerie":
+            draw_arc(c + Vector2(-7, 2) * k, 9.0 * k, PI * 1.05, PI * 1.9, 12, ink, w)
+            draw_arc(c + Vector2(7, 2) * k, 9.0 * k, PI * 1.1, PI * 1.95, 12, ink, w)
+            draw_circle(c + Vector2(0, 0) * k, 3.0 * k, ink)
+        "Siege Workshop":
+            draw_line(c + Vector2(-11, 11) * k, c + Vector2(7, -7) * k, ink, w * 1.4)
+            draw_rect(Rect2(c + Vector2(2, -13) * k, Vector2(12, 8) * k), ink)
+        "Market":
+            draw_circle(c, 12.0 * k, ink)
+            draw_line(c + Vector2(-5, -3) * k, c + Vector2(5, -3) * k, Color(0, 0, 0, 0.55), w)
+            draw_line(c + Vector2(-5, 3) * k, c + Vector2(5, 3) * k, Color(0, 0, 0, 0.55), w)
+            draw_line(c + Vector2(0, -7) * k, c + Vector2(0, 7) * k, Color(0, 0, 0, 0.55), w)
+        "City Hall":
+            draw_colored_polygon(PackedVector2Array([c + Vector2(-14, -4) * k, c + Vector2(0, -14) * k, c + Vector2(14, -4) * k]), ink)
+            for x: float in [-10.0, -3.0, 4.0]:
+                draw_rect(Rect2(c + Vector2(x, -2) * k, Vector2(6, 13) * k), ink)
 
 ## Status badge in a plot corner: built tick, building hourglass, available plus, locked padlock (#472).
 func _draw_badge(center: Vector2, status: String) -> void:
