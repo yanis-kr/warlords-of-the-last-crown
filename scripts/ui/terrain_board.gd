@@ -32,6 +32,8 @@ const CHEST_REWARD = preload("res://assets/map-markers/treasure-chest.png")
 const OBELISK_REWARD = preload("res://assets/map-markers/obelisk-reward.png")
 const MARKER_ATLAS = preload("res://assets/map-markers/extra-small.webp")
 const VILLAGE_SPRITE = preload("res://assets/map-markers/village.png")
+const VILLAGE_ART = preload("res://assets/map-markers/village-3x3.png")
+const TOWN_ART = preload("res://assets/map-markers/town-3x3.png")
 # 3x3 castle art, one illustration per gate orientation (owner concept sheet, TAD v0.10 section 5).
 const CASTLE_SPRITES := {
     Vector2i.UP: preload("res://assets/map-markers/castle-3x3-north.png"),
@@ -572,8 +574,11 @@ func _draw_settlement(settlement: Dictionary, origin: Vector2, cell_size: float,
     # Every settlement owns a 3x3 walled footprint (TAD v0.10 section 5); hamlets share the castle art so
     # their impassable walls are never invisible.
     var is_castle := true
-    if is_castle:
+    var stage := _settlement_stage(settlement, visibility, cells)
+    if stage == "castle":
         _draw_castle(settlement.tile, cells, origin, cell_size)
+    else:
+        _draw_stage_art(settlement, stage, cells, origin, cell_size, visibility)
     if visibility == Visibility.UNEXPLORED:
         return
     var center := _tile_center(settlement.tile, origin, cell_size)
@@ -605,6 +610,33 @@ func _draw_settlement(settlement: Dictionary, origin: Vector2, cell_size: float,
     draw_rect(bounds, outline, false, 2.0)
     if visibility == Visibility.VISIBLE and not state.settlement_notices(settlement).is_empty():
         _draw_notice(center + Vector2(-0.35, -0.35) * cell_size, cell_size)
+
+## Village, town or castle (#467). Capitals are castles. A hamlet is a village until it has a building;
+## its buildings only change the art for its owner or while it is in view, so fog never leaks development.
+func _settlement_stage(settlement: Dictionary, visibility: int, cells: Array) -> String:
+    if cells.size() != 9:
+        return "castle"  # partly seen: the plain-ground plan in _draw_castle applies
+    for faction: Dictionary in state.factions.values():
+        if faction.capital.tile == settlement.tile:
+            return "castle"
+    var may_see_buildings: bool = settlement.get("owner", -1) == state.player or visibility == Visibility.VISIBLE
+    if may_see_buildings and not settlement.get("buildings", []).is_empty():
+        return "town"
+    return "village"
+
+func _draw_stage_art(settlement: Dictionary, stage: String, cells: Array, origin: Vector2, cell_size: float, visibility: int) -> void:
+    var low: Vector2i = cells[0]
+    for tile: Vector2i in cells:
+        low = low.min(tile)
+    var side := cell_size * 3.0
+    var center := origin + (Vector2(low) + Vector2(1.5, 1.5)) * cell_size
+    var facing: Vector2i = state.settlement_gate_facing(settlement.tile)
+    # The sprites are drawn with the gate on the south edge; turn them to the engine's gate facing.
+    var angle := Vector2(facing).angle() - PI / 2.0 if facing != Vector2i.ZERO else 0.0
+    var tint := Color("828a92") if visibility == Visibility.EXPLORED else Color.WHITE
+    draw_set_transform(center, angle, Vector2.ONE)
+    draw_texture_rect(TOWN_ART if stage == "town" else VILLAGE_ART, Rect2(Vector2(-side, -side) * 0.5, Vector2(side, side)), false, tint)
+    draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 # Paint each footprint cell only at its own known visibility; an image must not
 # disclose a castle wall or its terrain through unexplored fog. The gate is the
