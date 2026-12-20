@@ -46,7 +46,10 @@ const MARKER_REGIONS := [
     Rect2(0, 0, 64, 64), Rect2(64, 0, 64, 64),
     Rect2(0, 64, 64, 64), Rect2(64, 64, 64, 64),
 ]
-const FOCUS_SPAN := 11.0
+const FOCUS_SPAN := 8.0
+const FOG_OUTSIDE := Color("070b11")
+const FOG_INSIDE := Color("1f3044")
+const MAP_EDGE := Color("8d7a4a")
 const CLOSE_SPAN := 5.5
 const DRAG_THRESHOLD := 8.0
 const WHEEL_ZOOM := 1.2
@@ -230,9 +233,11 @@ func _draw() -> void:
         return
     var origin := _origin(cell_size)
     var viewport := Rect2(Vector2.ZERO, size)
-    draw_rect(viewport, Color("1b2939") if is_centered() else Color("101b29"))
-    if not is_centered():
-        draw_rect(Rect2(origin, Vector2(state.map_size) * cell_size), Color("1b2939"))
+    # Beyond the map edge is near-black; unexplored ground inside the map is a visible fog, so the
+    # player can read where the world ends and where unexplored land begins.
+    draw_rect(viewport, FOG_OUTSIDE)
+    var map_rect := Rect2(origin, Vector2(state.map_size) * cell_size)
+    draw_rect(map_rect, FOG_INSIDE)
     var first := Vector2i((-origin / cell_size).floor()).max(Vector2i.ZERO)
     var limit := Vector2i(((size - origin) / cell_size).ceil()).min(state.map_size)
     for y in range(first.y, limit.y):
@@ -245,6 +250,7 @@ func _draw() -> void:
             _draw_terrain(tile, cell, visibility)
             if selected and visibility == Visibility.VISIBLE and cell_size >= 10.0:
                 draw_rect(cell, Color("111b2326"), false, 1.0)
+    draw_rect(map_rect, MAP_EDGE, false, 2.0)
     _draw_movement_boundary(origin, cell_size)
     _draw_locations(origin, cell_size)
     for tile: Vector2i in state.artifact_bags:

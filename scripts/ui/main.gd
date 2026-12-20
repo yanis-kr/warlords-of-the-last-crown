@@ -3114,6 +3114,16 @@ func _on_tile_pressed(tile: Vector2i) -> void:
         if army_id == 0 and friendly_settlement and inspecting_settlement and map_focus_tile == settlement_gate:
             _open_settlement_from_carousel(settlement_gate)
             return
+    if army_id == 0 and state.settlement_at(settlement_gate).is_empty() and not board.selected and not tutorial \
+            and not inspecting_settlement and not army.is_empty():
+        # The map responds to the very first touch (TAD v0.11 #464): with nothing selected, the active
+        # hero is engaged implicitly so a destination tap previews, attacks or recruits immediately.
+        var active_id: int = state.army_id_at(state.player, army.tile)
+        if active_id != 0 and state.actions.select(state, state.player, active_id):
+            board.selected = true
+            camera_army_id = active_id
+            if not army.heroes.any(func(hero: Dictionary): return hero.id == carousel_selected_hero_id):
+                carousel_selected_hero_id = army.heroes.front().id if not army.heroes.is_empty() else 0
     if army_id != 0:
         if not tutorial and not state.actions.select(state, state.player, army_id):
             _focus_queue_requirement()

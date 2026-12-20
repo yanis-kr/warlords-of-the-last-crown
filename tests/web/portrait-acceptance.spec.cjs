@@ -185,7 +185,7 @@ for (const [choice, button, recovered] of [['Later leaves the relic', [195, 357]
     const frame = await openGame(page, request);
     const region = await startSmallCampaign(page, frame);
     await page.waitForTimeout(2000);
-    const RELIC = [128, 305];
+    const RELIC = [103, 277]; // measured from the portrait relic-route-preview screenshot (8-tile focus span)
     await tap(page, [195, 371]);
     await tap(page, RELIC, 1200);
     await testInfo.attach('relic-route-preview.png', { body: await page.screenshot(), contentType: 'image/png' });
@@ -222,5 +222,18 @@ test('@extended @settlement @mobile city Recruitment tab buys troops for the arm
   await tap(page, CITY_BACK, 1500);
   await expect(mapVisible(region)).toBeVisible();
   await expect.poll(async () => changed(page, treasury, await page.screenshot({ clip: GOLD_CLIP }))).toBeGreaterThan(30);
+  expect(errors).toEqual([]);
+});
+
+test('@fast @movement @mobile first touch acts: with nothing selected, two taps on a relic walk the hero there and open its prompt', async ({ page, request }, testInfo) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const frame = await openGame(page, request);
+  const region = await startSmallCampaign(page, frame);
+  await page.waitForTimeout(2000);
+  await tap(page, [103, 277], 1200); // first touch after entering the game: previews the route immediately
+  await testInfo.attach('first-tap-preview.png', { body: await page.screenshot(), contentType: 'image/png' });
+  await tap(page, [103, 277], 1500); // second tap confirms; arriving opens the relic prompt
+  await expect(mapVisible(region)).toBeHidden();
   expect(errors).toEqual([]);
 });
