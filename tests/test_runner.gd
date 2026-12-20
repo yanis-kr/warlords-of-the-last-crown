@@ -146,6 +146,7 @@ func _run_tests() -> void:
     _test_terrain_edge_knowledge()
     _test_castle_art_knowledge()
     _test_settlement_stage_art()
+    _test_improvement_spent_marker()
     await _test_tutorial_menu()
     await _test_guided_tutorial_ui()
     await _test_legend_screen()
@@ -7550,4 +7551,16 @@ func _test_settlement_stage_art() -> void:
     check(board._settlement_stage(hamlet, 2, nine) == "town", "a hamlet in view with a building is a town")
     hamlet.owner = game.player
     check(board._settlement_stage(hamlet, 1, nine) == "town", "the owner always sees the town art")
+    board.free()
+
+func _test_improvement_spent_marker() -> void:
+    var board := preload("res://scripts/ui/terrain_board.gd").new()
+    var game := GameState.new()
+    board.state = game
+    var army: Dictionary = game.selected_army(1)
+    var tile := Vector2i(13, 20)
+    check(not board._improvement_spent(tile), "an unused improvement site is not drawn as spent")
+    for hero: Dictionary in army.heroes:
+        hero.get_or_add("visited_improvements", {})[tile] = true
+    check(board._improvement_spent(tile), "a site every selected hero has used is drawn as spent")
     board.free()

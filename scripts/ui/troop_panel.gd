@@ -52,6 +52,8 @@ var settlement_slots: SettlementTroopSlots
 var hero_tabs: HFlowContainer
 var hero_details: Label
 var hero_xp: ProgressBar
+var hero_sheet: HeroSheet
+var hero_extras: Label
 var hero_xp_label: Label
 var management_box: VBoxContainer
 var management_heading: HBoxContainer
@@ -112,6 +114,14 @@ func _ready() -> void:
     hero_xp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
     hero_xp.add_child(hero_xp_label)
     box.add_child(hero_xp)
+    hero_sheet = HeroSheet.new()
+    box.add_child(hero_sheet)
+    hero_extras = Label.new()
+    hero_extras.name = "HeroAbilities"
+    hero_extras.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    hero_extras.add_theme_color_override("font_color", Color("e9c46a"))
+    box.add_child(hero_extras)
+    hero_details.hide()  # the sheet shows the same facts as tiles; the text stays for assistive tools and tests
     _build_hero_card(box)
     var transfer_details := HBoxContainer.new()
     transfer_controls = transfer_details
@@ -152,6 +162,7 @@ func _ready() -> void:
     settlement_slots.selection_changed.connect(_limit_quantity)
     settlement_slots.recruitment_requested.connect(func() -> void: recruitment_requested.emit())
     box.add_child(settlement_slots)
+    settlement_slots.set_compact_switching(true)  # portrait: army above garrison, full-width stacks
     feedback = Label.new()
     feedback.text = " "
     box.add_child(feedback)
@@ -218,14 +229,15 @@ func _refresh_hero_card(army: Dictionary, troops_in_army: Dictionary) -> void:
     if hero.is_empty() and not army.heroes.is_empty():
         hero = army.heroes.front()
     card_portrait.texture = _hero_portrait(hero) if not hero.is_empty() else null
-    card_title.text = ("%s · %s %d" % [hero.name, hero.class, hero.level]) if not hero.is_empty() else _display_army_name(army)
+    card_title.text = ((("%s · Level %d" % [hero.name, hero.level]) if str(hero.name).begins_with(str(hero.class)) else ("%s · %s %d" % [hero.name, hero.class, hero.level])) if not hero.is_empty() else _display_army_name(army))
     var used := Movement.leadership_used(troops_in_army)
     var limit: int = state.leadership(army)
     card_leadership.max_value = maxf(limit, 1)
     card_leadership.value = used
     var movement := MovementRing.describe(army)
-    card_stats.text = "Leadership %d / %d · MP %s · Scouting %d · Atk %s · Def %s" % [
-        used, limit, _format_movement(movement), Heroes.highest(army.heroes, "scouting"),
+    # Leadership and scouting have their own tiles below; the card keeps what is not tiled.
+    card_stats.text = "Movement %s · Troop attack %s · Troop defense %s" % [
+        _format_movement(movement),
         _format_percent(_highest_commander_bonus(army.heroes, "attack_bonus")),
         _format_percent(_highest_commander_bonus(army.heroes, "defense_bonus"))]
 
@@ -233,7 +245,7 @@ func _reorder_management_sections() -> void:
     if management_box == null or hero_card == null or settlement_slots == null or management_heading == null:
         return
     # Portrait order: who is commanding, what they carry, the two-sided troop bar, then actions.
-    var order: Array[Control] = [hero_card, hero_tabs, hero_details, hero_xp, settlement_slots, feedback,
+    var order: Array[Control] = [hero_card, hero_tabs, hero_details, hero_xp, hero_sheet, hero_extras, settlement_slots, feedback,
         transfer_controls, troop_option, action_grid, formation_grid, management_heading]
     for index in order.size():
         management_box.move_child(order[index], index)
@@ -356,10 +368,14 @@ func _refresh_hero_management(army: Dictionary) -> void:
         hero_tabs.hide()
         hero_details.hide()
         hero_xp.hide()
+        hero_sheet.hide()
+        hero_extras.hide()
         return
     hero_tabs.show()
     hero_details.show()
     hero_xp.show()
+    hero_sheet.show()
+    hero_details.hide()
     var selected: Dictionary = {}
     for hero: Dictionary in army.heroes:
         var button := Button.new()
@@ -393,6 +409,15 @@ func _refresh_hero_management(army: Dictionary) -> void:
     hero_xp.value = clampi(selected.get("experience", 0), floor_xp, next_xp)
     hero_xp.tooltip_text = "%d XP to level %d" % [maxi(next_xp - selected.get("experience", 0), 0), level + 1]
     hero_xp_label.text = hero_xp.tooltip_text
+    hero_sheet.show_hero(selected, Movement.leadership_used(army.troops))
+    var extra := PackedStringArray()
+    for line: String in hero_details.text.split("
+"):
+        if line.begins_with("Abilities") or line.begins_with("Level-up"):
+            extra.append(line)
+    hero_extras.text = "
+".join(extra)
+    hero_extras.visible = not extra.is_empty()
     hero_tabs.visible = army.heroes.size() > 1
 
 func _hero_portrait(hero: Dictionary) -> Texture2D:
