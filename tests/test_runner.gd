@@ -73,6 +73,7 @@ func _run_tests() -> void:
     _test_shared_excavation()
     _test_interrupted_excavation()
     _test_artifact_recovery()
+    _test_post_battle_position()
     _test_artifact_equipment()
     _test_artifact_sites()
     _test_artifact_bonuses()
@@ -7482,3 +7483,19 @@ func _test_settlement_roads_connected() -> void:
                     queue.append(next)
         var connected := access.all(func(cell: Vector2i) -> bool: return seen.has(cell))
         check(all_roads and connected, "%s seed %d: every settlement gate opens onto one connected road network" % [item[0], item[1]])
+
+func _test_post_battle_position() -> void:
+    var tile := Vector2i(5, 4)
+    var game := _field_battle_fixture(42, tile)
+    var start: Vector2i = game.selected_army(1).tile
+    var result := game.attack_army(1, tile)
+    check(result.outcome == Battle.Outcome.ATTACKER_WINS and game.selected_army(1).tile == tile
+        and game.selected_army(2).is_empty(),
+        "a winning attacker ends the battle standing on the defeated army's tile (started at %s)" % start)
+    game = _field_battle_fixture(42, tile)
+    game.selected_army(1).troops.clear()
+    game.selected_army(1).heroes[0].hp = 1
+    game.selected_army(2).troops = {"archers": 30}
+    result = game.attack_army(1, tile)
+    check(result.outcome == Battle.Outcome.DEFENDER_WINS and game.selected_army(1).is_empty()
+        and game.selected_army(2).tile == tile, "a defeated attacker leaves the map and the defender holds its tile")
