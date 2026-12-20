@@ -21,6 +21,12 @@ const MIN_BLEND_CELL := 8.0
 const CARDINAL_DIRECTIONS := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const BRIDGE_AXES := [Vector2i.RIGHT, Vector2i.DOWN]
 enum Marker { ARMY, CAPITAL, CHEST, OBELISK }
+const SITE_ART := {
+    "hp": preload("res://assets/map-markers/site-fountain.png"),
+    "scouting": preload("res://assets/map-markers/site-lodge.png"),
+    "experience": preload("res://assets/map-markers/site-library.png"),
+    "leadership": preload("res://assets/map-markers/site-academy.png"),
+}
 enum RewardMarker { ARTIFACT, IMPROVEMENT, ENCOUNTER, GUARD }
 
 const REWARD_ATLAS = preload("res://assets/map-markers/landmark-rewards.png")
@@ -416,8 +422,7 @@ func _draw_locations(origin: Vector2, cell_size: float) -> void:
                 _draw_chest_marker(center, cell_size * 0.80, dimmed)
             Landmark.IMPROVEMENT:
                 # A site every hero of the selected army has already used reads as spent (#470).
-                _draw_reward_marker(RewardMarker.IMPROVEMENT, center, cell_size,
-                    dimmed or _improvement_spent(tile))
+                _draw_improvement_site(str(marker.get("improves", "")), center, cell_size, dimmed, _improvement_spent(tile))
             Landmark.ARTIFACT:
                 _draw_artifact_marker(marker.get("ultimate", false), center, cell_size, dimmed)
             _:
@@ -432,6 +437,27 @@ func _draw_locations(origin: Vector2, cell_size: float) -> void:
         if guarded:
             var badge := center + Vector2(0.24, -0.24) * cell_size
             _draw_reward_marker(RewardMarker.GUARD, badge, cell_size * 0.52, dimmed)
+
+## One recognisable building per kind of improvement (#470): fountain (hit points), lodge (scouting),
+## library (experience), academy (leadership). Full colour while available; once every hero of the selected
+## army has used it, or while only remembered, it is greyed and a tick marks it spent.
+func _draw_improvement_site(improves: String, center: Vector2, cell_size: float, remembered: bool, spent: bool) -> void:
+    var art: Texture2D = SITE_ART.get(improves)
+    if art == null:
+        _draw_reward_marker(RewardMarker.IMPROVEMENT, center, cell_size, remembered or spent)
+        return
+    var extent := Vector2.ONE * cell_size * 0.96
+    var tint := Color.WHITE
+    if remembered or spent:
+        tint = Color("7f858c")
+    draw_texture_rect(art, Rect2(center - extent / 2.0, extent), false, tint)
+    if spent and not remembered:
+        var tick := center + Vector2(0.28, -0.28) * cell_size
+        draw_circle(tick, cell_size * 0.16, Color("25313b"), true, -1, true)
+        draw_circle(tick, cell_size * 0.13, Color("5fbf6e"), true, -1, true)
+        var r := cell_size * 0.07
+        draw_polyline(PackedVector2Array([tick + Vector2(-r, 0.0), tick + Vector2(-r * 0.2, r * 0.8), tick + Vector2(r, -r * 0.7)]),
+            Color.WHITE, maxf(1.5, cell_size * 0.035), true)
 
 func _improvement_spent(tile: Vector2i) -> bool:
     var army: Dictionary = state.selected_army(state.player)
@@ -641,13 +667,10 @@ func _draw_stage_art(settlement: Dictionary, stage: String, cells: Array, origin
         low = low.min(tile)
     var side := cell_size * 3.0
     var center := origin + (Vector2(low) + Vector2(1.5, 1.5)) * cell_size
-    var facing: Vector2i = state.settlement_gate_facing(settlement.tile)
-    # The sprites are drawn with the gate on the south edge; turn them to the engine's gate facing.
-    var angle := Vector2(facing).angle() - PI / 2.0 if facing != Vector2i.ZERO else 0.0
+    # Always upright: the viewing perspective stays the same for every settlement (a rotated building would
+    # lean sideways). The gate side is shown by the gate badge; castles carry four authored facings instead.
     var tint := Color("828a92") if visibility == Visibility.EXPLORED else Color.WHITE
-    draw_set_transform(center, angle, Vector2.ONE)
-    draw_texture_rect(TOWN_ART if stage == "town" else VILLAGE_ART, Rect2(Vector2(-side, -side) * 0.5, Vector2(side, side)), false, tint)
-    draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+    draw_texture_rect(TOWN_ART if stage == "town" else VILLAGE_ART, Rect2(center - Vector2(side, side) * 0.5, Vector2(side, side)), false, tint)
 
 # Paint each footprint cell only at its own known visibility; an image must not
 # disclose a castle wall or its terrain through unexplored fog. The gate is the
