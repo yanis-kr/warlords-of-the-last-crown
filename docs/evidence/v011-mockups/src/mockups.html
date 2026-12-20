@@ -150,6 +150,21 @@ if(view==='hero'){
     <div class="spacer"></div>
     <div class="row"><div class="btn" style="flex:1">Cancel</div><div class="btn primary" style="flex:2">Move 8 Archers ▼</div></div>
   </div>`;
+} else if(view==='tutorial'){
+  S.innerHTML = `
+  <div class="top"><div class="btn">&#9776;</div><h1>Player 1 &middot; Human</h1><div class="btn">End Turn</div></div>
+  <div style="position:relative;flex:1;min-height:0;background:linear-gradient(#5f8a3f,#4d7433)">
+    <div style="position:absolute;left:38%;top:44%;width:24%;aspect-ratio:1;background:url(../../../../assets/map-markers/castle-3x3-south.png) center/cover;border-radius:6px"></div>
+    <div style="position:absolute;left:44%;top:30%;width:12%;text-align:center;font-size:34px;color:#ffd166;text-shadow:0 2px 0 #3a2a10">&#11015;</div>
+    <div style="position:absolute;inset:0;background:#0a121d66"></div>
+    <div class="frame" style="position:absolute;left:10px;right:10px;bottom:10px;padding:10px;background:linear-gradient(#22344d,#17243a)">
+      <div class="row" style="align-items:center"><span class="lbl">Step 17 of 43 &middot; Chapter 9</span><span class="spacer"></span><span class="lbl">Exit tutorial &#10005;</span></div>
+      <div class="bar gold" style="margin:6px 0"><i style="width:40%"></i></div>
+      <div style="font:700 18px Georgia,serif;color:#e9c46a">Hire four archers</div>
+      <div style="margin:4px 0 8px;font-weight:500;color:#dfe9f5">Walk your Warlord into the castle gate, open Recruit, and add four Archers to the garrison.</div>
+      <div class="row"><div class="btn" style="flex:1">Restart</div><div class="btn primary" style="flex:2">Show me</div></div>
+    </div>
+  </div>`;
 }
 const cap = q.get('cap'); if(cap){const c=document.createElement('div');c.className='cap';c.textContent=cap;document.body.appendChild(c)}
 </script></body></html>
