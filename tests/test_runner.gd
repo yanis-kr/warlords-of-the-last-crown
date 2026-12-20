@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Tap = preload("res://tests/tap.gd")
+
 const GameState = preload("res://scripts/core/game_state.gd")
 const CampaignSave = preload("res://scripts/core/campaign_save.gd")
 const ComputerOpponent = preload("res://scripts/core/computer_opponent.gd")
@@ -139,6 +141,7 @@ func _run_tests() -> void:
     await _test_artifact_pickup_prompt()
     await preload("res://tests/attack_confirmation_acceptance.gd").run(self, check)
     await preload("res://tests/attack_target_acceptance.gd").run(self, check)
+    await preload("res://tests/combat_preview_acceptance.gd").run(self, check)
     await _test_portrait_route_confirmation()
     _test_hero_marker_privacy()
     await _test_castle_wall_route()
@@ -989,9 +992,9 @@ func _test_treasure_scene() -> void:
     var instance = _new_main_scene()
     _mount_campaign_fixture(instance)
     await process_frame
-    instance._on_tile_pressed(Vector2i(4, 4))
+    Tap.press(instance, Vector2i(4, 4))
     instance._step_direction(Vector2i.RIGHT)
-    instance._on_tile_pressed(Vector2i(8, 7))
+    Tap.press(instance, Vector2i(8, 7))
     instance.follow_button.pressed.emit()
     check(instance.reward_panel.visible and not instance.board_and_controls.visible
         and instance.reward_choices.get_child(1).text == "Take 150 gold"
@@ -1015,7 +1018,7 @@ func _test_fragment_scene() -> void:
     var tile: Vector2i = Scenario.FRAGMENT_SITES.front()
     var human: Dictionary = instance.state.selected_army(1)
     human.tile = tile + Vector2i.DOWN
-    instance._on_tile_pressed(human.tile)
+    Tap.press(instance, human.tile)
     instance._step_direction(Vector2i.UP)
     check(instance.move_hint.text == "Map fragments: 1 / 4", "arrival tells the player the faction's fragment count")
     instance._open_kingdom()
@@ -1226,7 +1229,7 @@ func _test_artifact_equipment_scene() -> void:
     _mount_campaign_fixture(instance)
     await process_frame
     var army: Dictionary = instance.state.selected_army(1)
-    instance._on_tile_pressed(army.tile)
+    Tap.press(instance, army.tile)
     var companion := GameState.Heroes.create(3, "Ranger", "Lysa")
     army.heroes.append(companion)
     GameState.Artifacts.receive(army.heroes[0], GameState.Artifacts.HELM)
@@ -1419,8 +1422,8 @@ func _test_artifact_collection_scene() -> void:
     var army: Dictionary = instance.state.selected_army(1)
     army.tile = Vector2i(3, 2)
     instance.state._update_scouting(1)
-    instance._on_tile_pressed(army.tile)
-    instance._on_tile_pressed(Vector2i(2, 2))
+    Tap.press(instance, army.tile)
+    Tap.press(instance, Vector2i(2, 2))
     instance.follow_button.pressed.emit()
     check(instance.visit_button.visible and instance.visit_button.text == "Collect",
         "arriving at an artifact opens the collection action")
@@ -1441,8 +1444,8 @@ func _test_artifact_collection_scene() -> void:
     army = instance.state.selected_army(1)
     army.tile = Vector2i(3, 2)
     instance.state._update_scouting(1)
-    instance._on_tile_pressed(army.tile)
-    instance._on_tile_pressed(Vector2i(2, 2))
+    Tap.press(instance, army.tile)
+    Tap.press(instance, Vector2i(2, 2))
     instance.follow_button.pressed.emit()
     var expected_artifact: String = instance.state.available_artifact(1)
     instance.visit_button.pressed.emit()
@@ -1573,8 +1576,8 @@ func _test_neutral_battle_scene() -> void:
     var tile := Vector2i(5, 4)
     instance.state.locations[tile] = {"name": "Road Guardians", "guarded": true,
         "neutral_encounter": true, "guardians": {"spearmen": 1}}
-    instance._on_tile_pressed(Vector2i(4, 4))
-    instance._on_tile_pressed(tile)
+    Tap.press(instance, Vector2i(4, 4))
+    Tap.press(instance, tile)
     check(instance.attack_confirmation.visible and instance.attack_confirmation.title_label.text.contains("Road Guardians")
         and instance.state.battle_count == 0, "the map requests confirmation before fighting a neutral army")
     instance.attack_confirmation.confirm_button.pressed.emit()
@@ -1601,9 +1604,9 @@ func _test_protected_reward_confirmation_scene() -> void:
     game.locations[hidden] = {"name": "Hidden", "guarded": false,
         "chest": {"gold": 100, "experience": 5}, "protected_by": [guardian]}
     game._update_scouting(1)
-    instance._on_tile_pressed(Vector2i(4, 4))
+    Tap.press(instance, Vector2i(4, 4))
     var before := game.snapshot()
-    instance._on_tile_pressed(guardian)
+    Tap.press(instance, guardian)
     var details: String = instance.attack_confirmation.details.text
     check(instance.attack_confirmation.visible and details.contains("Treasure chest at 6, 4")
         and not details.contains("16, 16") and game.snapshot() == before,
@@ -1611,18 +1614,18 @@ func _test_protected_reward_confirmation_scene() -> void:
     instance.attack_confirmation.cancel_button.pressed.emit()
     game.locations[hidden].chest.gold = 900
     game.locations[hidden].protected_by.clear()
-    instance._on_tile_pressed(guardian)
+    Tap.press(instance, guardian)
     check(instance.attack_confirmation.details.text == details and game.battle_count == 0,
         "undiscovered reward contents and links do not alter the confirmation")
     instance.attack_confirmation.cancel_button.pressed.emit()
     game._visible[1].erase(chest)
     game.locations.erase(chest)
-    instance._on_tile_pressed(guardian)
+    Tap.press(instance, guardian)
     check(instance.attack_confirmation.details.text.contains("Treasure chest at 6, 4 (last seen)"),
         "a remembered protected reward is marked last seen despite an unseen removal")
     instance.attack_confirmation.cancel_button.pressed.emit()
     game.factions[1].scouted_landmarks[chest].known_guardians.clear()
-    instance._on_tile_pressed(guardian)
+    Tap.press(instance, guardian)
     check(not instance.attack_confirmation.details.text.contains("Known protected rewards"),
         "an unknown reward relationship does not appear in the confirmation")
     instance.queue_free()
@@ -1783,8 +1786,8 @@ func _test_selection_after_defeat() -> void:
     instance.state = game
     _mount_campaign_fixture(instance)
     await process_frame
-    instance._on_tile_pressed(attacker.tile)
-    instance._on_tile_pressed(fixture.Target)
+    Tap.press(instance, attacker.tile)
+    Tap.press(instance, fixture.Target)
     instance.attack_confirmation.confirm_button.pressed.emit()
     check(game.battle_count == 1 and not instance.board.selected and not game.selected_army(1).is_empty(),
         "defeat clears selection instead of silently selecting the surviving fallback army")
@@ -1828,7 +1831,7 @@ func _test_queue_merge_decisions() -> void:
     game.add_scenario_army(1, Scenario.create_warlord_army(3, ally, {"spearmen": 1}))
     game.add_scenario_army(1, Scenario.create_warlord_army(4, required_tile, {"spearmen": 1}))
     var required_id: int = game.army_id_at(1, required_tile)
-    instance._on_tile_pressed(home)
+    Tap.press(instance, home)
     game.locations[required_tile] = {"guarded": false, "chest": {"gold": 10, "experience": 10}}
     instance.formation = instance.Formation.MERGE
     instance._finish_formation(ally)
@@ -1836,7 +1839,7 @@ func _test_queue_merge_decisions() -> void:
         and instance.board.focus_tile == required_tile and instance.formation == instance.Formation.NONE,
         "a different army's mandatory choice stops a merge and focuses that army")
     game.locations.erase(required_tile)
-    instance._on_tile_pressed(home)
+    Tap.press(instance, home)
     game.locations[ally] = {"name": "Treasure", "guarded": false, "chest": {"gold": 10, "experience": 10}}
     instance.formation = instance.Formation.MERGE
     instance._finish_formation(ally)
@@ -1844,7 +1847,7 @@ func _test_queue_merge_decisions() -> void:
         and game.actions.status(game, 1).required == game.army_id_at(1, ally),
         "a reward under the destination army blocks the merge and focuses its required decision")
     check(game.claim_chest(1, GameState.ChestReward.GOLD), "the destination army resolves its reward")
-    instance._on_tile_pressed(home)
+    Tap.press(instance, home)
     instance.formation = instance.Formation.MERGE
     instance._finish_formation(ally)
     var merged_id: int = game.army_id_at(1, ally)
@@ -1860,7 +1863,7 @@ func _test_queue_completion_scene() -> void:
     var game: GameState = instance.state
     var home: Vector2i = game.selected_army(1).tile
     var army_id: int = game.army_id_at(1, home)
-    instance._on_tile_pressed(home)
+    Tap.press(instance, home)
     var gold: int = game.factions[1].gold
     var movement: int = game.movement_left(1)
     instance._step_direction(Vector2i.ZERO)
@@ -1872,7 +1875,7 @@ func _test_queue_completion_scene() -> void:
     instance.queue_wait_button.pressed.emit()
     check(game.actions.focus == army_id and game.actions.status(game, 1).entries.has(army_id),
         "Wait does not skip the old hero while viewing an unrelated location")
-    instance._on_tile_pressed(home)
+    Tap.press(instance, home)
     instance.queue_wait_button.pressed.emit()
     check(game.actions.focus == home and instance.map_focus_tile == home and game.player == 1
         and game.factions[1].gold == gold and game.movement_left(1) == movement,
@@ -1880,7 +1883,7 @@ func _test_queue_completion_scene() -> void:
     instance.queue_done_button.pressed.emit()
     check(game.actions.focus == null and not instance.board.selected and game.player == 1,
         "Done skips the selected city and leaves End Turn explicit when the queue is empty")
-    instance._on_tile_pressed(home)
+    Tap.press(instance, home)
     check(game.actions.focus == army_id and game.actions.status(game, 1).entries.has(army_id),
         "manual selection revisits a skipped hero")
     game.locations[game.selected_army(1).tile] = {"guarded": false, "chest": {"gold": 10, "experience": 10}}
@@ -2039,7 +2042,7 @@ func _test_queue_navigation_scene() -> void:
     check(game.add_scenario_army(1, Scenario.create_warlord_army(3, other, {"spearmen": 1})),
         "queue navigation fixture has another army")
     var other_id: int = game.army_id_at(1, other)
-    instance._on_tile_pressed(home)
+    Tap.press(instance, home)
     var before := game.snapshot()
     instance.next_hero_button.pressed.emit()
     check(instance.board.selected and game.selected_army(1).tile == other
@@ -2051,7 +2054,7 @@ func _test_queue_navigation_scene() -> void:
     check(game.actions.focus == home and instance.map_focus_tile == home
         and instance.board.focus_tile == home and not instance.board.selected,
         "Next City centers the queue's owned settlement")
-    instance._on_tile_pressed(other)
+    Tap.press(instance, other)
     check(game.actions.focus == other_id and instance.board.selected,
         "manual army selection updates queue focus")
     var annex: Dictionary = game.factions[2].capital
@@ -2065,7 +2068,7 @@ func _test_queue_navigation_scene() -> void:
     check(instance.settlement_management.visible and instance.settlement_management.gate == annex.tile,
         "Manage opens the navigated city rather than the previously selected army's city")
     instance._close_settlement_management()
-    instance._on_tile_pressed(home)
+    Tap.press(instance, home)
     game.locations[other] = {"guarded": false, "chest": {"gold": 10, "experience": 10}}
     instance.next_city_button.pressed.emit()
     check(game.actions.focus == other_id and instance.board.focus_tile == other and instance.board.selected,
@@ -2079,7 +2082,7 @@ func _test_selected_hero_camera() -> void:
     await process_frame
     var game: GameState = instance.state
     var start: Vector2i = game.selected_army(1).tile
-    instance._on_tile_pressed(start)
+    Tap.press(instance, start)
     var board = instance.board
     var midpoint: Vector2 = board.size / 2.0
     board._adjust_camera(midpoint, midpoint + Vector2(30, 10), 1.5)
@@ -2090,7 +2093,7 @@ func _test_selected_hero_camera() -> void:
     check(destination != start and board.selected and board.camera_is_adjusted
         and board._view_center == center and board._zoom == zoom,
         "ordinary movement keeps a manually panned and zoomed camera and the hero selected")
-    instance._on_tile_pressed(destination)
+    Tap.press(instance, destination)
     check(board.selected and board._view_center == center and board._zoom == zoom,
         "tapping the selected hero again retains selection, camera and zoom")
     var current_id: int = game.army_id_at(1, destination)
@@ -2109,7 +2112,7 @@ func _test_selected_hero_camera() -> void:
     check(game.add_scenario_army(1, Scenario.create_warlord_army(3, other, {"spearmen": 1})),
         "a second hero is available for explicit camera navigation")
     board._adjust_camera(midpoint, midpoint + Vector2(20, 0), 1.5)
-    instance._on_tile_pressed(other)
+    Tap.press(instance, other)
     check(board.selected and game.selected_army(1).tile == other and board.focus_tile == other
         and not board.camera_is_adjusted and board._zoom == 1.0,
         "selecting a different hero explicitly recenters the camera")
@@ -2331,8 +2334,8 @@ func _test_neutral_recruitment_scene() -> void:
     var army: Dictionary = instance.state.selected_army(1)
     army.tile = tile + Vector2i.UP
     instance.state._update_scouting(1)
-    instance._on_tile_pressed(army.tile)
-    instance._on_tile_pressed(tile)
+    Tap.press(instance, army.tile)
+    Tap.press(instance, tile)
     instance.attack_confirmation.confirm_button.pressed.emit()
     instance.battle_report.finished.emit()
     check(instance.neutral_recruit_button.visible, "the map offers recruitment after defeating the guardian")
@@ -2424,8 +2427,8 @@ func _test_neutral_offer_scene() -> void:
     var army: Dictionary = instance.state.selected_army(1)
     army.tile = tile + Vector2i.LEFT
     instance.state._update_scouting(1)
-    instance._on_tile_pressed(army.tile)
-    instance._on_tile_pressed(tile)
+    Tap.press(instance, army.tile)
+    Tap.press(instance, tile)
     var panel = instance.neutral_confirmation
     check(panel.visible and panel.attack_button.visible and panel.details.text.contains("Offer: paid")
         and instance.state.locations.has(tile), "contact preview offers recruitment and battle as separate choices")
@@ -2433,11 +2436,11 @@ func _test_neutral_offer_scene() -> void:
     check(instance.attack_confirmation.visible and instance.state.locations.has(tile) and army.tile != tile,
         "choosing battle opens a separate attack confirmation without recruiting")
     instance.attack_confirmation.cancel_button.pressed.emit()
-    instance._on_tile_pressed(tile)
+    Tap.press(instance, tile)
     panel.hide()
     panel.canceled.emit()
     check(instance.state.locations.has(tile) and army.tile != tile, "canceling the offer does not recruit or move")
-    instance._on_tile_pressed(tile)
+    Tap.press(instance, tile)
     panel.confirm_button.pressed.emit()
     check(panel.visible and panel.heading.text == "Confirm recruitment" and panel.details.text.contains("Price: 165 gold")
         and instance.state.locations.has(tile), "contact opens an exact quote before any recruitment")
@@ -2471,9 +2474,9 @@ func _test_distant_neutral_offer_scene() -> void:
     instance.state = game
     _mount_campaign_fixture(instance)
     await process_frame
-    instance._on_tile_pressed(army.tile)
+    Tap.press(instance, army.tile)
     var before := game.snapshot()
-    instance._on_tile_pressed(fixture.Target)
+    Tap.press(instance, fixture.Target)
     var panel = instance.neutral_confirmation
     check(panel.visible and panel.details.text.contains("Unknown · 1–20") \
         and panel.details.text.contains("Price: unknown") and not panel.details.text.contains("Archers")
@@ -2482,7 +2485,7 @@ func _test_distant_neutral_offer_scene() -> void:
     panel.hide()
     panel.canceled.emit()
     check(game.snapshot() == before, "canceling a distant offer leaves movement and campaign state unchanged")
-    instance._on_tile_pressed(fixture.Target)
+    Tap.press(instance, fixture.Target)
     panel.confirm_button.pressed.emit()
     check(not panel.visible and not game.neutral_approach_intent(1).is_empty() \
         and instance.continue_neutral_button.visible and instance.cancel_neutral_button.visible \
@@ -2528,8 +2531,8 @@ func _test_neutral_offer_layout() -> void:
         var army: Dictionary = instance.state.selected_army(1)
         army.tile = tile + Vector2i.LEFT
         instance.state._update_scouting(1)
-        instance._on_tile_pressed(army.tile)
-        instance._on_tile_pressed(tile)
+        Tap.press(instance, army.tile)
+        Tap.press(instance, tile)
         await process_frame
         await process_frame
         var panel = instance.neutral_confirmation
@@ -2553,8 +2556,8 @@ func _test_tutorial_neutral_offer_scene() -> void:
     instance.state.locations.erase(map.MONSTERS)
     army.tile = map.MONSTERS
     instance.state._update_scouting(1)
-    instance._on_tile_pressed(army.tile)
-    instance._on_tile_pressed(map.RIDERS)
+    Tap.press(instance, army.tile)
+    Tap.press(instance, map.RIDERS)
     check(instance.neutral_confirmation.visible and instance.tutorial_hint.text.contains("Review offer"),
         "tutorial explains the neutral offer preview")
     instance.neutral_confirmation.confirm_button.pressed.emit()
@@ -2573,7 +2576,7 @@ func _test_excavation_scene() -> void:
     army.tile = Scenario.BURIAL_TILE
     army.heroes.append(GameState.Heroes.create(3, "Ranger", "Lysa"))
     instance.state._ensure_army_number(1, army)
-    instance._on_tile_pressed(army.tile)
+    Tap.press(instance, army.tile)
     instance.excavate_button.pressed.emit()
     check(instance.excavation_panel.visible and instance.excavator.item_count == 2,
         "the excavation panel lets the player choose the digger")
@@ -3443,7 +3446,7 @@ func _test_formation_scene() -> void:
     var game = instance.state
     var ally_tile := Vector2i(5, 4)
     game.add_scenario_army(1, Scenario.create_warlord_army(3, ally_tile, {"spearmen": 2}))
-    instance._on_tile_pressed(game.selected_army(1).tile)
+    Tap.press(instance, game.selected_army(1).tile)
     var board = instance.board
     var midpoint: Vector2 = board.size / 2.0
     board._adjust_camera(midpoint, midpoint + Vector2(20, 10), 1.5)
@@ -4066,7 +4069,7 @@ func _test_forge_scene() -> void:
     instance.state._update_scouting(1)
     _mount_campaign_fixture(instance)
     await process_frame
-    instance._on_tile_pressed(start)
+    Tap.press(instance, start)
     instance._step_direction(Vector2i.RIGHT)
     await process_frame
     var hint: Label = instance.move_hint
@@ -4077,7 +4080,7 @@ func _test_forge_scene() -> void:
     var hero: Dictionary = army.heroes[0]
     for relic: String in Scenario.crown_relics():
         GameState.Artifacts.receive(hero, relic)
-    instance._on_tile_pressed(forge)
+    Tap.press(instance, forge)
     check(hint.text == "Ancient Forge · Open Artifacts",
         "selecting the army with the complete hoard directs the player to Artifacts")
     instance._refresh("Route blocked.")
@@ -4111,8 +4114,8 @@ func _test_campaign_victory_scene() -> void:
     check(instance.victory_progress_label.text.contains("Relics 0/3")
         and instance.victory_progress_label.text.contains("Rivals 1"),
         "the map displays both progress counters")
-    instance._on_tile_pressed(Vector2i(4, 4))
-    instance._on_tile_pressed(tile)
+    Tap.press(instance, Vector2i(4, 4))
+    Tap.press(instance, tile)
     instance.attack_confirmation.confirm_button.pressed.emit()
     await process_frame
     check(instance.battle_report.visible and not instance.reward_panel.visible,
@@ -4215,8 +4218,8 @@ func _test_campaign_draw_scene() -> void:
     instance.state = _mutual_campaign_fixture()
     _mount_campaign_fixture(instance)
     await process_frame
-    instance._on_tile_pressed(Vector2i(4, 4))
-    instance._on_tile_pressed(Vector2i(5, 4))
+    Tap.press(instance, Vector2i(4, 4))
+    Tap.press(instance, Vector2i(5, 4))
     instance.attack_confirmation.confirm_button.pressed.emit()
     instance.battle_report.done.pressed.emit()
     check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text == "Campaign Draw"
@@ -5020,7 +5023,7 @@ func _test_level_up_scene() -> void:
     _mount_campaign_fixture(instance)
     await process_frame
     var army: Dictionary = instance.state.selected_army(1)
-    instance._on_tile_pressed(army.tile)
+    Tap.press(instance, army.tile)
     var hero: Dictionary = army.heroes[0]
     GameState.Heroes.add_experience(hero, 100, instance.state.match_seed)
     instance._open_troops()
@@ -6082,11 +6085,11 @@ func _test_unoccupied_capital_selection() -> void:
     await process_frame
     var game: GameState = instance.state
     var home: Vector2i = game.factions[1].capital.tile
-    instance._on_tile_pressed(home)
+    Tap.press(instance, home)
     instance._step_direction(Vector2i.RIGHT)
     check(game.visiting_army_id(home) == 0, "the capital selection fixture moves its visitor away")
     instance._step_direction(Vector2i.ZERO)
-    instance._on_tile_pressed(home)
+    Tap.press(instance, home)
     check(instance.map_focus_tile == home and instance.inspecting_settlement and instance.troop_button.visible,
         "an unoccupied friendly capital can be selected from the map")
     instance.troop_button.pressed.emit()
@@ -6096,7 +6099,7 @@ func _test_unoccupied_capital_selection() -> void:
     var path: String = instance.campaign_path
     check(CampaignSave.write(game, false, path) == OK, "the unoccupied capital fixture saves")
     instance._resume_campaign(false)
-    instance._on_tile_pressed(home)
+    Tap.press(instance, home)
     check(instance.map_focus_tile == home and instance.inspecting_settlement and instance.troop_button.visible,
         "the unoccupied capital remains selectable after reload")
     instance.troop_button.pressed.emit()
@@ -6113,7 +6116,7 @@ func _test_capital_selection_after_tavern() -> void:
     var game: GameState = instance.state
     _advance_to_day(game, 2)
     var home: Vector2i = game.factions[1].capital.tile
-    instance._on_tile_pressed(home)
+    Tap.press(instance, home)
     check(instance.board.selected and game.managed_settlement(1).tile == home,
         "the capital visitor is selectable before a Tavern hire")
     instance._open_kingdom()
@@ -6125,13 +6128,13 @@ func _test_capital_selection_after_tavern() -> void:
     instance.tavern_panel.done.pressed.emit()
     instance.kingdom_overview.done.pressed.emit()
     instance._step_direction(Vector2i.ZERO)
-    instance._on_tile_pressed(home)
+    Tap.press(instance, home)
     check(instance.board.selected and game.managed_settlement(1).tile == home,
         "the capital visitor is selectable immediately after requesting a Tavern hire")
     var path: String = instance.campaign_path
     check(CampaignSave.write(game, false, path) == OK, "the Tavern selection fixture saves")
     instance._resume_campaign(false)
-    instance._on_tile_pressed(home)
+    Tap.press(instance, home)
     check(instance.board.selected and instance.state.managed_settlement(1).tile == home,
         "the capital visitor is selectable after save and reload")
     instance._clear_selection()
@@ -6150,7 +6153,7 @@ func _test_capital_selection_after_immediate_tavern_at_empty_gate() -> void:
     var game: GameState = instance.state
     _advance_to_day(game, 2)
     var home: Vector2i = game.factions[1].capital.tile
-    instance._on_tile_pressed(home)
+    Tap.press(instance, home)
     instance._step_direction(Vector2i.RIGHT)
     check(game.visiting_army_id(home) == 0, "the immediate Tavern fixture leaves the capital gate empty")
 
@@ -6165,7 +6168,7 @@ func _test_capital_selection_after_immediate_tavern_at_empty_gate() -> void:
         "an immediate Tavern hire creates a new hero army at the empty capital gate")
     instance.tavern_panel.done.pressed.emit()
     instance.kingdom_overview.done.pressed.emit()
-    instance._on_tile_pressed(home)
+    Tap.press(instance, home)
     check(instance.board.selected and game.army_id_at(1, home) == visitor_id
         and game.selected_army(1).tile == home and game.managed_settlement(1).tile == home,
         "the newly recruited capital visitor is selectable and manageable from the map")
@@ -6173,7 +6176,7 @@ func _test_capital_selection_after_immediate_tavern_at_empty_gate() -> void:
     var path: String = instance.campaign_path
     check(CampaignSave.write(game, false, path) == OK, "the immediate Tavern visitor fixture saves")
     instance._resume_campaign(false)
-    instance._on_tile_pressed(home)
+    Tap.press(instance, home)
     check(instance.board.selected and instance.state.army_id_at(1, home) == visitor_id
         and instance.state.managed_settlement(1).tile == home,
         "the new capital visitor remains selectable after save and reload")
@@ -6247,16 +6250,16 @@ func _test_castle_wall_route() -> void:
     game._explored[1].erase(gate)
     game._visible[1][wall] = true
     game._explored[1][wall] = true
-    instance._on_tile_pressed(wall)
+    Tap.press(instance, wall)
     check(instance.preview_destination == wall and instance.board.preview.is_empty(),
         "a known wall with an unknown gate does not expose the gate as a route")
     game._visible[1][gate] = true
     game._explored[1][gate] = true
     var snapshot: Dictionary = game.snapshot()
-    instance._on_tile_pressed(wall)
+    Tap.press(instance, wall)
     check(instance.preview_destination == gate and not instance.board.preview.is_empty()
         and game.snapshot() == snapshot, "tapping a known wall previews its known gate without moving")
-    instance._on_tile_pressed(wall)
+    Tap.press(instance, wall)
     check(game.selected_army(1).tile == gate, "confirming a wall preview enters through the gate")
     var enemy_gate: Vector2i = game.factions[2].capital.tile
     var enemy_wall := Vector2i(-1, -1)
@@ -6277,16 +6280,16 @@ func _test_castle_wall_route() -> void:
     instance.board.selected = true
     instance._refresh()
     var before_attack: Dictionary = game.snapshot()
-    instance._on_tile_pressed(enemy_wall)
+    Tap.press(instance, enemy_wall)
     check(instance.attack_tile == enemy_gate and instance.attack_confirmation.visible
         and game.snapshot() == before_attack, "a visible hostile wall opens gate attack confirmation without attacking")
     instance.attack_confirmation.cancel_button.pressed.emit()
     game._visible[1].erase(enemy_gate)
-    instance._on_tile_pressed(enemy_wall)
+    Tap.press(instance, enemy_wall)
     var remembered_hint: String = instance.move_hint.text
     var remembered_route: Dictionary = instance.board.preview.duplicate(true)
     game.factions[2].capital.owner = 1
-    instance._on_tile_pressed(enemy_wall)
+    Tap.press(instance, enemy_wall)
     check(not instance.attack_button.visible and instance.move_hint.text == remembered_hint
         and instance.board.preview == remembered_route,
         "an unseen ownership change does not alter a remembered castle wall response")
@@ -6396,7 +6399,7 @@ func _test_command_panel_layout() -> void:
         var instance = _new_main_scene()
         _mount_campaign_fixture(instance)
         await process_frame
-        instance._on_tile_pressed(instance.state.selected_army(1).tile)
+        Tap.press(instance, instance.state.selected_army(1).tile)
         instance.actions_button.pressed.emit()
         await process_frame
         instance.day_label.text = "Day 123456"
@@ -6843,8 +6846,8 @@ func _test_command_panel_drag() -> void:
     instance._start_tutorial()
     instance.actions_button.pressed.emit()
     await process_frame
-    instance._on_tile_pressed(GameState.TutorialScenario.CAPITAL)
-    instance._on_tile_pressed(Vector2i(8, 12))
+    Tap.press(instance, GameState.TutorialScenario.CAPITAL)
+    Tap.press(instance, Vector2i(8, 12))
     await process_frame
     var attack: Button = instance.attack_button
     var scroller: ScrollContainer = instance.command_scroll
@@ -7076,11 +7079,11 @@ func _test_map_settlement_focus() -> void:
     game._explored[1][wall] = true
     game._visible[1].erase(home)
     game._explored[1].erase(home)
-    instance._on_tile_pressed(wall)
+    Tap.press(instance, wall)
     check(not board.is_centered(), "a known wall does not expose an unknown gate")
     game._explored[1][home] = true
     var gate_snapshot: Dictionary = game.snapshot()
-    instance._on_tile_pressed(wall)
+    Tap.press(instance, wall)
     check(board.focus_tile == home and instance.move_hint.text.contains("last seen")
         and game.snapshot() == gate_snapshot, "a known wall selects its known gate without changing the campaign")
     instance.free()
@@ -7119,7 +7122,14 @@ func _test_portrait_route_confirmation() -> void:
 
 func _click_tile(board: Control, tile: Vector2i) -> void:
     var cell_size: float = board._cell_size()
-    _click_board_position(board, board._origin(cell_size) + (Vector2(tile) + Vector2(0.5, 0.5)) * cell_size)
+    var position: Vector2 = board._origin(cell_size) + (Vector2(tile) + Vector2(0.5, 0.5)) * cell_size
+    _click_board_position(board, position)
+    # A battle target first previews crossed swords (#503); the player's next tap opens the confirmation.
+    var node: Node = board
+    while node != null and not "combat_preview_tile" in node:
+        node = node.get_parent()
+    if node != null and node.combat_preview_tile != Vector2i(-1, -1):
+        _click_board_position(board, position)
 
 
 func _click_board_position(board: Control, position: Vector2) -> void:
@@ -7257,7 +7267,7 @@ func _test_guided_tutorial_ui() -> void:
         "the Guided Lesson opens on step 1 in its isolated game with Continue enabled")
     var lesson_state: Dictionary = instance.state.snapshot()
     instance.campaign_button.pressed.emit()
-    instance._on_tile_pressed(Vector2i.ZERO)
+    Tap.press(instance, Vector2i.ZERO)
     instance._end_turn()
     instance._save_campaign(false, func(_message: String) -> void: pass)
     await process_frame
@@ -7265,9 +7275,9 @@ func _test_guided_tutorial_ui() -> void:
         and instance.state.snapshot() == lesson_state and FileAccess.get_file_as_bytes(path) == before,
         "the Guided Lesson blocks the Campaign menu, Save, End Turn and board commands")
     var off_target: Vector2i = instance.guided.current().camera + Vector2i(5, 5)
-    instance._on_tile_pressed(off_target)
+    Tap.press(instance, off_target)
     check(instance.guided.index == 0, "tapping a tile other than the highlighted one does not activate the step")
-    instance._on_tile_pressed(instance.guided.current().camera)
+    Tap.press(instance, instance.guided.current().camera)
     await process_frame
     check(instance.guided.index == 1 and bar.progress_label.text.contains("Step 2 of"),
         "tapping the highlighted tile activates the current step exactly once")
@@ -7371,8 +7381,8 @@ func _test_tutorial_menu() -> void:
     var second := Vector2i(9, 13)
     instance.state.locations[second] = {"name": "Patrol", "guarded": true, "guardians": {"spearmen": 1},
         "neutral_encounter": true}
-    instance._on_tile_pressed(GameState.TutorialScenario.CAPITAL)
-    instance._on_tile_pressed(Vector2i(8, 12))
+    Tap.press(instance, GameState.TutorialScenario.CAPITAL)
+    Tap.press(instance, Vector2i(8, 12))
     var initial: Dictionary = instance.state.snapshot()
     instance.attack_button.pressed.emit()
     instance.attack_confirmation.confirm_button.pressed.emit()
@@ -7421,7 +7431,7 @@ func _test_tutorial_forge_scene() -> void:
     check(instance.tutorial_hint.text.contains("Press Merge"), "the lesson prompts for Merge beside the forge")
     instance.troop_panel.merge_button.pressed.emit()
     check(instance.tutorial_hint.text.contains("Tap the Ranger"), "the Merge prompt identifies the Ranger")
-    instance._on_tile_pressed(map.BURIAL_TILE)
+    Tap.press(instance, map.BURIAL_TILE)
     instance._open_troops()
     instance.troop_panel.artifacts_button.pressed.emit()
     check(instance.tutorial_hint.text.contains("transfer the Crown Relics"),
@@ -7455,11 +7465,11 @@ func _test_first_tap_acts_immediately() -> void:
             destination = tile
             break
     check(destination != Vector2i(-1, -1) and not instance.board.selected, "a distant reachable tile exists and nothing is selected")
-    instance._on_tile_pressed(destination)
+    Tap.press(instance, destination)
     check(instance.board.selected and instance.preview_destination == destination and not instance.board.preview.is_empty()
         and instance.state.selected_army(1).tile == start,
         "the first tap selects the active hero and shows a route preview without moving")
-    instance._on_tile_pressed(destination)
+    Tap.press(instance, destination)
     check(instance.state.selected_army(1).tile == destination or instance.state.selected_army(1).tile != start,
         "a second tap on the previewed tile confirms and moves the hero")
     instance.queue_free()
@@ -7626,7 +7636,7 @@ func _test_artifact_slot_tap() -> void:
     _mount_campaign_fixture(instance)
     await process_frame
     var army: Dictionary = instance.state.selected_army(1)
-    instance._on_tile_pressed(army.tile)
+    Tap.press(instance, army.tile)
     var hero: Dictionary = army.heroes[0]
     GameState.Artifacts.receive(hero, GameState.Artifacts.IRON_HELM)
     instance._open_troops()

@@ -36,6 +36,7 @@ const ARTIFACT_ATLAS = preload("res://assets/map-markers/artifact-rewards.png")
 const ARTIFACT_ATLAS_REGIONS := [Rect2(0, 0, 128, 128), Rect2(128, 0, 128, 128)]
 const CHEST_REWARD = preload("res://assets/map-markers/treasure-chest.png")
 const OBELISK_REWARD = preload("res://assets/map-markers/obelisk-reward.png")
+const CROSSED_SWORDS = preload("res://assets/map-markers/crossed-swords.png")
 const MARKER_ATLAS = preload("res://assets/map-markers/extra-small.webp")
 const VILLAGE_SPRITE = preload("res://assets/map-markers/village.png")
 const VILLAGE_ART = preload("res://assets/map-markers/village-3x3.png")
@@ -75,6 +76,8 @@ var tutorial_target := NO_FOCUS
 var focus_tile := NO_FOCUS
 var reachable: Dictionary
 var preview: Dictionary
+# Authoritative combat preview (GameState.preview_combat_route): route up to the battle tile, drawn with crossed swords.
+var combat_preview: Dictionary
 # Tapped destination with no legal route: drawn as an unreachable marker (never color alone).
 var unreachable_tile := NO_FOCUS
 
@@ -286,7 +289,9 @@ func _draw() -> void:
     var cells_by_gate := _known_castle_cells()
     for settlement: Dictionary in state.settlements():
         _draw_settlement(settlement, origin, cell_size, cells_by_gate.get(settlement.tile, []))
-    if not preview.is_empty():
+    if not combat_preview.is_empty():
+        _draw_combat_route(origin, cell_size)
+    elif not preview.is_empty():
         _draw_route(origin, cell_size)
     elif unreachable_tile != NO_FOCUS:
         _draw_unreachable_marker(origin, cell_size)
@@ -564,13 +569,39 @@ func _draw_route(origin: Vector2, cell_size: float) -> void:
     var marker := _tile_center(end.tile, origin, cell_size)
     draw_circle(marker, cell_size * 0.36, ink, true, -1, true)
     draw_arc(marker, cell_size * 0.34, 0, TAU, 28, badge_color, 2.5, true)
-    if preview.get("flies", false):
+    if not finish:
+        _draw_combat_marker(marker, cell_size)  # the route ends where a guardian zone triggers combat
+    elif preview.get("flies", false):
         _draw_wings_icon(marker, cell_size * 0.26, badge_color)
     else:
         _draw_boots_icon(marker, cell_size * 0.26, badge_color)
     if later and finish:
         _draw_label(font, marker + Vector2(-cell_size * 0.5, cell_size * 0.62), "Day +%d" % (end.day - start_day),
             cell_size, font_size)
+
+func _draw_combat_marker(center: Vector2, cell_size: float) -> void:
+    var extent := Vector2.ONE * cell_size * 0.95
+    draw_circle(center, cell_size * 0.4, Color("25313bd0"), true, -1, true)
+    draw_arc(center, cell_size * 0.4, 0, TAU, 28, Color("ff8a80"), 2.5, true)
+    draw_texture_rect(CROSSED_SWORDS, Rect2(center - extent / 2.0, extent), false)
+
+# Path to the battle tile: dots along the way, crossed swords where combat will occur (never colour alone).
+func _draw_combat_route(origin: Vector2, cell_size: float) -> void:
+    var red := Color("ff8a80")
+    var ink := Color("25313b")
+    var previous := _tile_center(combat_preview.start, origin, cell_size)
+    var path: Array = combat_preview.path
+    for tile: Vector2i in path:
+        var next := _tile_center(tile, origin, cell_size)
+        draw_line(previous, next, red, 2.5, true)
+        previous = next
+    for index in path.size():
+        if path[index] == combat_preview.battle_tile:
+            break
+        var center := _tile_center(path[index], origin, cell_size)
+        draw_circle(center, cell_size * 0.13, ink, true, -1, true)
+        draw_circle(center, cell_size * 0.09, red, true, -1, true)
+    _draw_combat_marker(_tile_center(combat_preview.battle_tile, origin, cell_size), cell_size)
 
 func _draw_label(font: Font, at: Vector2, text: String, width: float, font_size: int) -> void:
     draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, width, font_size, 4, Color("25313b"))

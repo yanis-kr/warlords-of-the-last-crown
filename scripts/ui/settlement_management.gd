@@ -127,6 +127,7 @@ func _ready() -> void:
     slots = SettlementTroopSlots.new()
     slots.transfer_requested.connect(_preview_transfer)
     slots.selection_changed.connect(_clear_preview)
+    slots.selection_changed.connect(func() -> void: presentation_changed.emit())  # keep the accessibility mirror current
     slots.selection_changed.connect(_limit_quantity)
     slots.recruitment_requested.connect(func() -> void: tabs.current_tab = 1)
     body.add_child(slots)
@@ -495,6 +496,7 @@ func _preview_transfer(troop: String, to_army: bool) -> void:
     accepted = preview
     message.text = tr("Move %d %s to %s?") % [count, troop.capitalize(), tr("visiting army") if to_army else tr("garrison")]
     confirm.disabled = false
+    presentation_changed.emit()
 
 func _confirm_transfer() -> void:
     if accepted.is_empty():

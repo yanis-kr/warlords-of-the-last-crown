@@ -1,0 +1,188 @@
+// Product acceptance helpers (iPhone portrait only). Two layers are used on purpose:
+//  - REAL TOUCH (page.touchscreen.tap) for the player-facing input paths, each followed by a strict check that the
+//    authoritative state or the screen responded. An ignored tap fails the test; nothing is retried.
+//  - SEMANTIC ACTIVATION (the game's own accessibility mirror) for flows where the point is the game outcome, so a
+//    viewport-specific coordinate cannot mask a rules or state defect.
+// Authoritative state is the game's own confirmed campaign save, decoded from the browser file system.
+const fs = require('node:fs');
+const path = require('node:path');
+const { expect } = require('../helpers/test.cjs');
+const { SAVE_PATH } = require('../helpers/campaign-fixture.cjs');
+const { decodeCampaignSave } = require('../helpers/godot-variant.cjs');
+const { openGame } = require('../helpers/portrait.cjs');
+
+const OUT = path.resolve(__dirname, '../../../test-results/acceptance');
+// Layout of the adventure map after a fresh small campaign (hero tile 5,5 centred), measured per size and verified by
+// the acceptance tests themselves (a wrong value makes the movement assertion fail).
+const MAP = {
+  375: { tile: 44.45, cx: 187.5, cy: 371, menu: [19, 23], drawerCampaign: [257, 510], campaignBack: [187.5, 434.5], heroCard: [145, 632], cityCard: [195, 632] },
+  430: { tile: 51.25, cx: 215, cy: 509, menu: [19, 23], drawerCampaign: [296, 752], campaignBack: [215, 589], heroCard: [167, 891], cityCard: [224, 891] },
+};
+const START_TILE = { x: 5, y: 5 };
+
+function sizeOf(page) {
+  const { width, height } = page.viewportSize();
+  expect(height, 'iPhone portrait only').toBeGreaterThan(width);
+  expect([375, 430], `unsupported width ${width}`).toContain(width);
+  return { width, height, layout: MAP[width], dx: (width - 390) / 2, dy: (height - 664) / 2 };
+}
+
+// Centered menu screens use the 390x664 reference coordinates shifted by half the size difference.
+const centeredTap = async (page, [x, y], wait = 900) => {
+  const s = sizeOf(page);
+  await page.touchscreen.tap(x + s.dx, y + s.dy);
+  await page.waitForTimeout(wait);
+};
+const absoluteTap = async (page, [x, y], wait = 900) => { await page.touchscreen.tap(x, y); await page.waitForTimeout(wait); };
+
+function tileXY(page, tile) {
+  const { layout } = sizeOf(page);
+  return [layout.cx + (tile.x - START_TILE.x) * layout.tile, layout.cy + (tile.y - START_TILE.y) * layout.tile];
+}
+
+async function start(page, request, testInfo) {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  const frame = await openGame(page, request);
+  const size = sizeOf(page);
+  await centeredTap(page, [195, 298], 800);
+  await centeredTap(page, [195, 327], 2500);
+  await centeredTap(page, [260, 403], 3000);
+  const region = frame.getByRole('region', { name: 'Adventure map' });
+  await expect(region.getByRole('button', { name: 'Move North', exact: true })).toBeVisible({ timeout: 40000 });
+  await page.waitForTimeout(1500);
+  return { page, frame, region, errors, size, testInfo, shots: [] };
+}
+
+// ---- semantic layer -------------------------------------------------------------------------------------------
+const visibleControls = s => s.frame.locator('#wotlc-visible-controls button').evaluateAll(
+  buttons => buttons.map(b => ({ name: b.getAttribute('aria-label'), disabled: b.disabled })));
+async function press(s, name, { wait = 900 } = {}) {
+  const found = await s.frame.locator('#wotlc-visible-controls button').evaluateAll((buttons, wanted) => {
+    const match = buttons.find(b => b.getAttribute('aria-label') === wanted);
+    if (!match) return 'missing';
+    if (match.disabled) return 'disabled';
+    match.click();
+    return 'ok';
+  }, name);
+  expect(found, `control "${name}" must be present and enabled; visible: ${JSON.stringify((await visibleControls(s)).map(c => c.name))}`).toBe('ok');
+  await s.page.waitForTimeout(wait);
+}
+const settlementText = s => s.frame.locator('#wotlc-visible-controls [aria-label="Settlement details"] p').allTextContents();
+
+// ---- authoritative state --------------------------------------------------------------------------------------
+async function readSave(frame) {
+  const record = await frame.locator('body').evaluate(async (_body, savePath) => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('/userfs');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      const value = await new Promise((resolve, reject) => {
+        const request = db.transaction('FILE_DATA', 'readonly').objectStore('FILE_DATA').get(savePath);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      return value ? { stamp: new Date(value.timestamp).getTime(), bytes: Array.from(value.contents) } : null;
+    } finally { db.close(); }
+  }, SAVE_PATH);
+  return record && { stamp: record.stamp, state: decodeCampaignSave(Uint8Array.from(record.bytes)) };
+}
+
+// Drives the ordinary Menu > Campaign > Save Campaign flow and returns the decoded, browser-confirmed snapshot.
+// The menu buttons are activated through the game's accessibility mirror so a layout shift cannot change which
+// button is hit; the save itself is the game's real browser save.
+async function authoritative(s) {
+  const before = await readSave(s.frame);
+  // The Campaign entry is hidden while a hero is selected, so deselect first (the dial's Clear is enabled only then).
+  const controls = await visibleControls(s);
+  if (controls.some(c => c.name === 'Clear' && !c.disabled)) await press(s, 'Clear', { wait: 600 });
+  await press(s, 'Menu', { wait: 900 });
+  await press(s, 'Campaign', { wait: 1000 });
+  const saveName = (await visibleControls(s)).map(c => c.name).find(n => n === 'Save Campaign' || n === 'Replace Save');
+  expect(saveName, 'campaign menu must offer a save control').toBeTruthy();
+  await press(s, saveName, { wait: 800 });
+  await expect.poll(async () => { const now = await readSave(s.frame); return Boolean(now) && (!before || now.stamp !== before.stamp); },
+    { timeout: 15000, message: 'Save Campaign did not produce a new confirmed save' }).toBe(true);
+  const after = await readSave(s.frame);
+  await press(s, 'Back', { wait: 1000 });
+  const open = (await visibleControls(s)).map(c => c.name);
+  if (open.includes('Close')) await press(s, 'Close', { wait: 700 }); // the action drawer is still open after Back
+  await expect(s.region.getByRole('button', { name: 'Move North', exact: true })).toBeVisible({ timeout: 10000 });
+  const c = after.state.campaign;
+  const mine = c.factions[String(c.player)];
+  const heroes = Object.values(mine.armies).flatMap(a => a.heroes.map(h => ({ ...h, army: a })));
+  const capital = mine.capital;
+  const settlements = [capital, ...Object.values(mine.captured_settlements || {})];
+  return { raw: after.state, c, mine, gold: mine.gold, day: c.day, armies: mine.armies, heroes, hero: heroes[0], capital, settlements, tile: heroes[0] && heroes[0].army.tile };
+}
+
+// ---- screenshots ----------------------------------------------------------------------------------------------
+async function shot(s, name) {
+  await s.page.waitForTimeout(500);
+  const dir = path.join(OUT, `${s.size.width}x${s.size.height}`);
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `${name}.png`);
+  const png = await s.page.screenshot();
+  fs.writeFileSync(file, png);
+  s.shots.push({ name, file });
+  fs.appendFileSync(path.join(dir, 'manifest.jsonl'), JSON.stringify({ test: s.testInfo.title, name, file: path.relative(OUT, file), at: new Date().toISOString() }) + '\n');
+  await s.testInfo.attach(`${name}-${s.size.width}x${s.size.height}`, { body: png, contentType: 'image/png' });
+  return png;
+}
+
+// Strict tap: the tap must change the screen; an unresponsive tap fails the test and is never retried.
+async function screenDiff(page, a, b) {
+  return page.evaluate(async ([x, y]) => {
+    const imgs = await Promise.all([x, y].map(async src => { const i = new Image(); i.src = src; await i.decode(); return i; }));
+    const c = document.createElement('canvas'); c.width = imgs[0].width; c.height = imgs[0].height;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    const px = imgs.map(i => { ctx.drawImage(i, 0, 0); return ctx.getImageData(0, 0, c.width, c.height).data; });
+    let n = 0;
+    for (let i = 0; i < px[0].length; i += 4) if (Math.abs(px[0][i] - px[1][i]) + Math.abs(px[0][i + 1] - px[1][i + 1]) + Math.abs(px[0][i + 2] - px[1][i + 2]) > 60) n++;
+    return n;
+  }, [a, b].map(buf => `data:image/png;base64,${buf.toString('base64')}`));
+}
+async function strictTap(s, point, label, { minChange = 300, timeout = 6000 } = {}) {
+  const before = await s.page.screenshot();
+  const started = Date.now();
+  await s.page.touchscreen.tap(point[0], point[1]);
+  let changed = 0;
+  while (Date.now() - started < timeout) {
+    await s.page.waitForTimeout(150);
+    changed = await screenDiff(s.page, before, await s.page.screenshot());
+    if (changed >= minChange) { await s.page.waitForTimeout(500); return Date.now() - started; }
+  }
+  throw new Error(`Tap "${label}" at (${Math.round(point[0])}, ${Math.round(point[1])}) was ignored: only ${changed} pixels changed in ${timeout} ms (never retried)`);
+}
+
+// One human turn at the table: End Turn (confirming the unfinished-actions warning), pass the device (Ready), read the
+// day report. Every canvas tap must change the screen; the day/gold effects are asserted by the callers from the save.
+async function passTurn(s) {
+  await press(s, 'End Turn', { wait: 1200 });
+  const warning = (await visibleControls(s)).map(c => c.name);
+  if (warning.includes('Continue playing')) await press(s, 'End Turn', { wait: 1500 });
+  const { dx, dy } = s.size;
+  await strictTap(s, [145 + dx, 347 + dy], 'Ready (hot-seat handoff)', { minChange: 100 });
+  await strictTap(s, [195 + dx, 358 + dy], 'Day report Continue', { minChange: 100 });
+  await expect(s.region.getByRole('button', { name: 'Menu', exact: true })).toBeVisible({ timeout: 15000 });
+}
+// City tabs are canvas tabs: a real touch on the tab, then the tab's own control must appear (strict, no retry).
+const CITY_TABS = {
+  375: { Troops: [38, 88], Recruitment: [94, 88], Construction: [163, 88], Tavern: [220, 88] },
+  430: { Troops: [43, 91], Recruitment: [108, 91], Construction: [187, 91], Tavern: [252, 91] },
+};
+const TAB_MARKER = { Troops: 'Open recruitment', Recruitment: 'Buy for Army', Construction: 'Previous City', Tavern: 'Hire Hero' };
+async function openCityTab(s, tab) {
+  await s.page.touchscreen.tap(...CITY_TABS[s.size.width][tab]);
+  await s.page.waitForTimeout(1000);
+  const seen = (await visibleControls(s)).map(c => c.name);
+  expect(seen, `tapping the ${tab} tab must show its content`).toContain(TAB_MARKER[tab]);
+  if (tab === 'Construction') expect(seen.some(n => /· (Built|Available|Locked|Queued|In progress|Unaffordable)$/.test(n))).toBe(true);
+}
+const absoluteTapBack = s => absoluteTap(s.page, [s.size.width / 2, s.size.height - 39], 1200); // city/hero Back (bottom anchored)
+
+module.exports = { openCityTab, passTurn, absoluteTapBack, OUT, MAP, START_TILE, sizeOf, centeredTap, absoluteTap, tileXY, start, visibleControls, press, settlementText,
+  authoritative, readSave, shot, strictTap, screenDiff };

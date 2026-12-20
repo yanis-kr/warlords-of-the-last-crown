@@ -205,6 +205,8 @@ var pending_end_turn_state
 var attack_confirmation: AttackConfirmation
 var neutral_confirmation: NeutralOfferConfirmation
 var neutral_preview: Dictionary
+# Tile whose battle is previewed on the map (crossed swords); the next tap on it opens the attack confirmation.
+var combat_preview_tile := Vector2i(-1, -1)
 var neutral_quote: Dictionary
 var confirmed_attack_forecast: Dictionary
 var confirmed_attack_army: Dictionary
@@ -1058,6 +1060,7 @@ func _show_reward(heading: String) -> void:
     reward_choices.add_child(title)
     board_and_controls.hide()
     reward_panel.show()
+    _defer_web_semantics_sync()
 
 func _add_reward_choice(label: String, action: Callable, container: Container = null) -> Button:
     var button := Button.new()
@@ -3173,8 +3176,17 @@ func _on_tile_pressed(tile: Vector2i) -> void:
         if not army.heroes.any(func(hero: Dictionary): return hero.id == carousel_selected_hero_id):
             carousel_selected_hero_id = army.heroes.front().id if not army.heroes.is_empty() else 0
         preview_destination = Vector2i(-1, -1)
+        combat_preview_tile = Vector2i(-1, -1)
         _refresh()
     elif board.selected:
+        # First tap on a battle target previews the route with crossed swords; the second tap confirms (#503).
+        var combat: Dictionary = {} if tutorial else state.preview_combat_route(state.player, tile)
+        if combat.get("kind", "") == "target" and combat_preview_tile != tile:
+            combat_preview_tile = tile
+            preview_destination = Vector2i(-1, -1)
+            _refresh(tr("Combat ahead. Tap again to attack."))
+            return
+        combat_preview_tile = Vector2i(-1, -1)
         var neutral_order: Dictionary = state.inspect_neutral_offer(state.player, tile)
         if neutral_order.has("target"):
             preview_destination = Vector2i(-1, -1)
@@ -3621,6 +3633,7 @@ func _clear_encounter_preview() -> void:
     board.preview = {}
     preview_destination = Vector2i(-1, -1)
     attack_tile = Vector2i(-1, -1)
+    combat_preview_tile = Vector2i(-1, -1)
 
 func _movement_result(blocked := false, moved := true) -> String:
     var army: Dictionary = state.selected_army(state.player)
@@ -3692,6 +3705,7 @@ func _refresh(hint: String = "") -> void:
     movement_meter.visible = ordinary_move
     board.reachable = state.reachable_tiles(state.player) if ordinary_move else {}
     board.preview = state.preview_route(state.player, preview_destination) if ordinary_move else {}
+    board.combat_preview = state.preview_combat_route(state.player, combat_preview_tile)         if ordinary_move and combat_preview_tile != Vector2i(-1, -1) else {}
     board.unreachable_tile = preview_destination if ordinary_move and board.preview.is_empty()         and preview_destination != Vector2i(-1, -1) else TerrainBoard.NO_FOCUS
     var visit: Dictionary = state.improvement_visit(state.player)
     var can_collect: bool = not state.available_artifact(state.player).is_empty()
@@ -3877,7 +3891,8 @@ func _sync_web_semantics() -> void:
             if not action_id.is_empty():
                 entry.action_id = action_id
             entries.append(entry)
-    for panel: Control in [troop_panel, kingdom_overview, settlement_management, artifact_panel, tavern_panel, report_history]:
+    for panel: Control in [troop_panel, kingdom_overview, settlement_management, artifact_panel, tavern_panel, report_history,
+            reward_panel, command_box]:
         if not panel.is_visible_in_tree():
             continue
         for control: Button in panel.find_children("*", "Button", true, false):
