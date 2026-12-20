@@ -13,6 +13,7 @@ signal level_up_requested
 const Construction = preload("res://scripts/core/construction.gd")
 const Economy = preload("res://scripts/core/economy.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
+const QuantityPicker = preload("res://scripts/ui/quantity_picker.gd")
 const HeroPresentation = preload("res://scripts/ui/hero_presentation.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const Heroes = preload("res://scripts/core/heroes.gd")
@@ -29,7 +30,7 @@ var state
 var summary: Label
 var summary_scroll: ScrollContainer
 var troop_option: OptionButton
-var quantity: SpinBox
+var quantity: QuantityPicker
 var feedback: Label
 var to_army: Button
 var to_garrison: Button
@@ -106,8 +107,9 @@ func _ready() -> void:
     troop_option.name = "TransferTroop"
     box.add_child(troop_option)
     shell.track_action(troop_option)
-    quantity = SpinBox.new()
+    quantity = QuantityPicker.new()
     quantity.name = "TransferQuantity"
+    quantity.set_idle(true)
     quantity.min_value = 1
     quantity.max_value = 99
     quantity.value = 1
@@ -133,6 +135,7 @@ func _ready() -> void:
     disband_button = _add_button(actions, "Disband", "Disband…", _request_disband)
     settlement_slots = SettlementTroopSlots.new()
     settlement_slots.transfer_requested.connect(_transfer_slot)
+    settlement_slots.selection_changed.connect(_limit_quantity)
     settlement_slots.recruitment_requested.connect(func() -> void: recruitment_requested.emit())
     box.add_child(settlement_slots)
     feedback = Label.new()
@@ -522,3 +525,15 @@ func _confirm_disband() -> void:
         _refresh()
     else:
         feedback.text = "Cannot disband these troops here."
+
+## Cap the quantity picker at what the selected stack holds (#473).
+func _limit_quantity() -> void:
+    if settlement_slots.selected_troop.is_empty():
+        quantity.set_idle(true)
+        quantity.set_available(99)
+        return
+    var site: Dictionary = state.managed_settlement(state.player)
+    var army: Dictionary = state.selected_army(state.player)
+    var source: Dictionary = army.get("troops", {}) if settlement_slots.selected_from_army else site.get("garrison", {})
+    quantity.set_idle(false)
+    quantity.set_available(int(source.get(settlement_slots.selected_troop, 1)))

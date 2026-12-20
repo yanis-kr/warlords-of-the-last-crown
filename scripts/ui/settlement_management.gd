@@ -9,6 +9,7 @@ signal opportunities_changed
 const ResponsiveShell = preload("res://scripts/ui/responsive_shell.gd")
 const SettlementTroopSlots = preload("res://scripts/ui/settlement_troop_slots.gd")
 const SettlementHeroTabs = preload("res://scripts/ui/settlement_hero_tabs.gd")
+const QuantityPicker = preload("res://scripts/ui/quantity_picker.gd")
 const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const Economy = preload("res://scripts/core/economy.gd")
@@ -31,7 +32,7 @@ var opportunity_details: Label
 var dismiss_opportunities: Button
 var slots: SettlementTroopSlots
 var hero_tabs: SettlementHeroTabs
-var quantity: SpinBox
+var quantity: QuantityPicker
 var message: Label
 var tab_details: Label
 var construction_view: ConstructionPanel
@@ -93,8 +94,9 @@ func _ready() -> void:
     dismiss_opportunities.pressed.connect(_dismiss_opportunities)
     body.add_child(dismiss_opportunities)
     shell.track_touch(dismiss_opportunities)
-    quantity = SpinBox.new()
+    quantity = QuantityPicker.new()
     quantity.min_value = 1
+    quantity.set_idle(true)
     quantity.max_value = 9999
     quantity.value = 1
     quantity.prefix = tr("Quantity")
@@ -104,6 +106,7 @@ func _ready() -> void:
     slots = SettlementTroopSlots.new()
     slots.transfer_requested.connect(_preview_transfer)
     slots.selection_changed.connect(_clear_preview)
+    slots.selection_changed.connect(_limit_quantity)
     slots.recruitment_requested.connect(func() -> void: tabs.current_tab = 1)
     body.add_child(slots)
     slots.set_compact_switching(true)
@@ -435,3 +438,15 @@ func _clear_preview() -> void:
         confirm.disabled = true
     if message != null:
         message.text = ""
+
+## Cap the quantity picker at what the selected stack holds (#473).
+func _limit_quantity() -> void:
+    if slots.selected_troop.is_empty():
+        quantity.set_idle(true)
+        quantity.set_available(9999)
+        return
+    var city: Dictionary = state.settlement_at(gate)
+    var visitor: Dictionary = state.factions[state.player].armies.get(visitor_id, {})
+    var source: Dictionary = visitor.get("troops", {}) if slots.selected_from_army else city.get("garrison", {})
+    quantity.set_idle(false)
+    quantity.set_available(int(source.get(slots.selected_troop, 1)))

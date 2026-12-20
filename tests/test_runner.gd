@@ -74,6 +74,7 @@ func _run_tests() -> void:
     _test_interrupted_excavation()
     _test_artifact_recovery()
     _test_post_battle_position()
+    _test_quantity_picker()
     _test_artifact_equipment()
     _test_artifact_sites()
     _test_artifact_bonuses()
@@ -3097,6 +3098,7 @@ func _test_settlement_slot_transfer_scene() -> void:
     var drag := {"kind": "settlement_troop", "troop": "spearmen", "from_army": false}
     check(slots._can_drop(Vector2.ZERO, drag, true) and not slots._can_drop(Vector2.ZERO, drag, false)
         and not slots._can_drop(Vector2.ZERO, {"kind": "other"}, true), "drag accepts only the opposite settlement destination")
+    panel.quantity.max_value = 99  # the picker normally caps at the source stack; lift it to exercise the engine message
     panel.quantity.value = before_garrison + 1
     slots._drop(Vector2.ZERO, drag, true)
     check(army.troops.spearmen == before_army and garrison.spearmen == before_garrison
@@ -7499,3 +7501,29 @@ func _test_post_battle_position() -> void:
     result = game.attack_army(1, tile)
     check(result.outcome == Battle.Outcome.DEFENDER_WINS and game.selected_army(1).is_empty()
         and game.selected_army(2).tile == tile, "a defeated attacker leaves the map and the defender holds its tile")
+
+func _test_quantity_picker() -> void:
+    var picker := preload("res://scripts/ui/quantity_picker.gd").new()
+    root.add_child(picker)
+    var seen := []
+    picker.value_changed.connect(func(v: float) -> void: seen.append(v))
+    picker.set_available(10)
+    check(picker.max_value == 10.0 and picker.value == 1.0, "the picker caps at the selected stack")
+    picker.preset_all.pressed.emit()
+    check(picker.value == 10.0 and picker.plus.disabled and not picker.minus.disabled, "All moves the whole stack")
+    picker.preset_half.pressed.emit()
+    check(picker.value == 5.0 and picker.heading.text.begins_with("5 to move"), "Half moves half and the heading says so")
+    picker.plus.pressed.emit()
+    picker.plus.pressed.emit()
+    picker.minus.pressed.emit()
+    check(picker.value == 6.0, "plus and minus step by one")
+    picker.value = 99.0
+    check(picker.value == 10.0, "a typed or slid quantity can never exceed the stack")
+    picker.preset_one.pressed.emit()
+    picker.minus.pressed.emit()
+    check(picker.value == 1.0 and picker.minus.disabled, "one is the minimum")
+    picker.set_available(3)
+    picker.value = 3.0
+    picker.set_available(2)
+    check(picker.value == 2.0 and seen.size() > 0, "shrinking the stack pulls the quantity down and notifies listeners")
+    picker.queue_free()
