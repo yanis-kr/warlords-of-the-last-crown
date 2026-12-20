@@ -149,6 +149,7 @@ func _run_tests() -> void:
     _test_improvement_spent_marker()
     _test_improvement_site_art()
     await _test_artifact_slot_tap()
+    await _test_fountain_scene()
     await _test_tutorial_menu()
     await _test_guided_tutorial_ui()
     await _test_legend_screen()
@@ -3051,6 +3052,11 @@ func _test_adjacent_army_transfer_scene() -> void:
     instance.free()
     root.size = previous_size
 
+func _touch_press() -> InputEventScreenTouch:
+    var press := InputEventScreenTouch.new()
+    press.pressed = true
+    return press
+
 func _test_settlement_visiting_hero_tabs_scene() -> void:
     var instance = _new_main_scene()
     _mount_campaign_fixture(instance)
@@ -3075,6 +3081,22 @@ func _test_settlement_visiting_hero_tabs_scene() -> void:
     tabs.tabs.get_child(2).pressed.emit()
     check(tabs.details.text.contains("Rowan") and not tabs.details.text.contains("Boots of the Windwalker"),
         "hero tabs keep equipment specific to the selected hero")
+    # A card tap opens and closes the full sheet even when a lone visitor leaves no tab row (review finding).
+    tabs._card_input(_touch_press())
+    check(tabs.details.visible, "tapping the visiting hero card opens the full hero sheet")
+    tabs._card_input(_touch_press())
+    check(not tabs.details.visible, "tapping the card again closes the sheet")
+    # Opened from the tab strip, Construction offers the building cards; arriving from a plot hides them.
+    panel.tabs.current_tab = 2
+    check(panel.construction_grid.visible and not panel.scene.visible,
+        "the Construction tab opened directly shows the building cards in place of the hidden castle")
+    panel.tabs.current_tab = 0
+    panel._building_tapped("Market")
+    check(panel.tabs.current_tab == 2 and not panel.construction_grid.visible,
+        "choosing a plot on the castle opens Construction without duplicating the picker")
+    panel.tabs.current_tab = 0
+    check(panel.slots.army_slots.get_children().all(func(tile): return not tile.empty_slot or tile.disabled),
+        "empty stack slots stay disabled whether or not transfers are available")
     army.tile = Vector2i(-1, -1)
     panel._refresh()
     check(tabs.tabs.get_child_count() == 0 and tabs.details.text.contains("No visiting heroes"),
@@ -3119,8 +3141,8 @@ func _test_settlement_slot_transfer_scene() -> void:
         if button.get_meta("troop") == "spearmen":
             mixed = button
     var orc: Button = slots.garrison_slots.get_child(0)
-    var orc_portrait: AtlasTexture = orc.icon
-    check(mixed != null and mixed.icon == null and mixed.text.contains("Human 5") and mixed.text.contains("Orc 5")
+    var orc_portrait: AtlasTexture = orc.portrait
+    check(mixed != null and mixed.portrait == null and mixed.text.contains("Human 5") and mixed.text.contains("Orc 5")
         and orc.text.contains("Orc Spearmen") and orc_portrait.region.position == orc_portrait.atlas.get_size() / Vector2(4, 3),
         "mixed troops show their cohorts without a misleading portrait and Orc troops use Orc artwork in a Human capital")
     mixed.pressed.emit()
@@ -3129,6 +3151,15 @@ func _test_settlement_slot_transfer_scene() -> void:
     check(game.army_origins(army).spearmen == {"Human": 4, "Orc": 5}
         and game.garrison_origins(game.factions[1].capital).spearmen == {"Human": 1, "Orc": 8},
         "slot transfer preserves engine-apportioned mixed origin counts")
+    # Move-all empties the source stack (its tile disappears) and merging into an existing stack adds to it.
+    var troop_before: int = army.troops.spearmen + garrison.spearmen
+    var garrison_stack: int = garrison.spearmen
+    slots.garrison_slots.get_child(0).pressed.emit()
+    panel.quantity.value = garrison_stack
+    slots.army_destination.pressed.emit()
+    check(not garrison.has("spearmen") and army.troops.spearmen + 0 == troop_before
+        and slots.garrison_slots.get_children().all(func(tile): return not tile.has_meta("troop") or tile.get_meta("troop") != "spearmen"),
+        "move-all empties the garrison stack, merges into the army stack and removes its tile")
     instance.free()
 
 func _test_settlement_tavern_notice() -> void:
@@ -6543,6 +6574,8 @@ func _test_portrait_hud_geometry() -> void:
             "the dial and both vertical ribbons fit the screen at %s" % portrait_size)
         check(instance.troop_strip_scroll.visible and is_equal_approx(instance.troop_strip_scroll.size.y, empty_strip_height)
             and map_before == map_after, "selecting a hero does not change the army ribbon or map dimensions at %s" % portrait_size)
+        check(map_before.size.y / view.size.y >= 0.70,
+            "the map viewport is at least 70 percent of the screen height at %s (#474; %.1f percent)" % [portrait_size, 100.0 * map_before.size.y / view.size.y])
     root.size = prior_size
     instance.queue_free()
 
@@ -7610,3 +7643,27 @@ func _test_artifact_slot_tap() -> void:
     check(hero.equipment.get("helmet", "") == GameState.Artifacts.IRON_HELM and hero.backpack.is_empty()
         and sheet.slot_tiles.helmet.item.text == "Iron Helm", "tapping an empty slot wears the fitting backpack item")
     instance.queue_free()
+
+func _test_fountain_scene() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var fountain := Vector2i(-1, -1)
+    for tile: Vector2i in instance.state.locations:
+        if instance.state.locations[tile].get("improvement", {}).get("attribute", "") == "hp":
+            fountain = tile
+    check(fountain != Vector2i(-1, -1), "the fixture campaign contains the Fountain of Endurance")
+    var army: Dictionary = instance.state.selected_army(1)
+    var hero: Dictionary = army.heroes[0]
+    var hp_before: int = hero.get("hp", GameState.Heroes.BASE_HP)
+    army.tile = fountain
+    instance._refresh()
+    check(instance.visit_button.visible, "the map offers a visit while standing at the Fountain")
+    instance.visit_button.pressed.emit()
+    check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text.contains("5"),
+        "the visit panel describes the +5 HP benefit")
+    instance.reward_choices.get_child(1).pressed.emit()
+    check(hero.hp == hp_before + 5 and not instance.visit_button.visible,
+        "visiting the Fountain adds 5 HP once and hides the spent option")
+    instance.queue_free()
+    await process_frame

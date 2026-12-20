@@ -5,6 +5,20 @@ const Heroes = preload("res://scripts/core/heroes.gd")
 const Battle = preload("res://scripts/core/battle.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
 
+const HERO_PORTRAITS = preload("res://assets/heroes/hero-portraits.png")
+const HERO_CLASSES := ["Warlord", "Warden", "Ranger"]
+
+## Class portrait from the shared sheet: Human on the top row, Orc below.
+static func portrait(hero: Dictionary, civilization: String) -> Texture2D:
+    var column: int = HERO_CLASSES.find(hero.get("class", ""))
+    if column < 0:
+        return null
+    var cell := Vector2(HERO_PORTRAITS.get_width() / 3.0, HERO_PORTRAITS.get_height() / 2.0)
+    var art := AtlasTexture.new()
+    art.atlas = HERO_PORTRAITS
+    art.region = Rect2(Vector2(column, 1 if civilization == "Orc" else 0) * cell, cell)
+    return art
+
 static func details(hero: Dictionary) -> String:
     var title: String = hero.class
     var milestones := Heroes.unlocked_milestones(hero)

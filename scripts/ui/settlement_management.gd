@@ -29,6 +29,8 @@ var body: VBoxContainer
 var summary: Label
 var chips: HFlowContainer
 var scene: CitySceneView
+var construction_grid: Control
+var picked_on_scene := false
 var opportunity_details: Label
 var dismiss_opportunities: Button
 var slots: SettlementTroopSlots
@@ -86,6 +88,8 @@ func _ready() -> void:
     body.add_child(chips)
     summary = Label.new()
     summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    summary.add_theme_font_size_override("font_size", 12)
+    summary.add_theme_color_override("font_color", Color("9fb0c4"))
     body.add_child(summary)
     opportunity_details = Label.new()
     opportunity_details.name = "SettlementOpportunityDetails"
@@ -131,7 +135,8 @@ func _ready() -> void:
     construction_view.done_button.hide()
     # The city scene is the building picker here; the card grid and dropdown would duplicate it.
     construction_view.building_option.hide()
-    construction_view.cards["Barracks"].button.get_parent().get_parent().hide()
+    construction_grid = construction_view.cards["Barracks"].button.get_parent().get_parent()
+    construction_grid.hide()
     construction_view.get_child(0).custom_minimum_size.x = 0
     construction_view.summary.custom_minimum_size.x = 0
     construction_view.start_button.pressed.connect(_refresh)
@@ -252,7 +257,13 @@ func _refresh() -> void:
     _update_summary()
     slots.set_transfer_available(not visitor.is_empty())
     slots.show_rosters(visitor_troops, garrison, state.army_origins(visitor) if not visitor.is_empty() else {}, state.garrison_origins(city))
-    hero_tabs.show_heroes(visitor.get("heroes", []))
+    var troop_names := PackedStringArray()
+    var visitor_origins: Dictionary = state.army_origins(visitor) if not visitor.is_empty() else {}
+    for troop: String in visitor_troops.keys():
+        var cohort: Dictionary = visitor_origins.get(troop, {})
+        var origin: String = cohort.keys().front() if cohort.size() == 1 else ""
+        troop_names.append("%d %s" % [visitor_troops[troop], (SettlementSummary.cohort_name(troop, origin) if not origin.is_empty() else troop.capitalize()).to_upper()])
+    hero_tabs.show_heroes(visitor.get("heroes", []), city.get("civilization", "Human"), " · ".join(troop_names))
     slots.show_reserves(city.get("production", {}), city.civilization, Economy.is_occupied(city))
     _apply_tab()
     opportunities_changed.emit()
@@ -380,6 +391,8 @@ func _apply_tab() -> void:
     if is_instance_valid(roster_carousel):
         roster_carousel.visible = troops
     slots.visible = troops
+    scene.visible = troops  # the castle is the Troops hub; other tabs open straight onto their own panel
+    chips.visible = troops
     hero_tabs.visible = troops
     quantity.visible = troops
     confirm.visible = troops
@@ -397,6 +410,9 @@ func _apply_tab() -> void:
             recruitment_actions.show()
         2:
             construction_view.open(state, city)
+            # Opened from the tab strip the castle is not on screen, so the building cards pick the building.
+            construction_grid.visible = not picked_on_scene
+            picked_on_scene = false
         3:
             if city.get("buildings", {}).has("Tavern"):
                 tab_details.hide()
@@ -411,6 +427,7 @@ func _building_tapped(building: String) -> void:
     if building == "Tavern" and scene.status_of(building) == "built":
         tabs.current_tab = 3
         return
+    picked_on_scene = true
     tabs.current_tab = 2
     construction_view._select_building(building)
 

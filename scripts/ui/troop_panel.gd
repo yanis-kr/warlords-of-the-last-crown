@@ -24,6 +24,7 @@ const MovementRing = preload("res://scripts/ui/movement_ring.gd")
 const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const ResponsiveShell = preload("res://scripts/ui/responsive_shell.gd")
 const SettlementTroopSlots = preload("res://scripts/ui/settlement_troop_slots.gd")
+const ArmyStacksPanel = preload("res://scripts/ui/army_stacks.gd")
 const HERO_PORTRAITS = preload("res://assets/heroes/hero-portraits.png")
 const HERO_CLASSES := ["Warlord", "Warden", "Ranger"]
 
@@ -54,17 +55,23 @@ var hero_tabs: HFlowContainer
 var hero_details: Label
 var hero_xp: ProgressBar
 var hero_sheet: HeroSheet
+var army_stacks: ArmyStacksPanel
 var hero_extras: Label
 var hero_xp_label: Label
 var management_box: VBoxContainer
 var management_heading: HBoxContainer
 var hero_card: HBoxContainer
 var card_portrait: TextureRect
+var card_class: Label
+var card_level: Label
+var card_movement: ProgressBar
+var card_movement_value: Label
+var hero_card_frame: PanelContainer
 var card_title: Label
 var card_stats: Label
 var card_leadership: ProgressBar
 var card_actions: HBoxContainer
-var transfer_controls: HBoxContainer
+var transfer_controls: VBoxContainer
 var action_grid: GridContainer
 var formation_grid: GridContainer
 var selected_hero_id := -1
@@ -117,7 +124,11 @@ func _ready() -> void:
     box.add_child(hero_xp)
     hero_sheet = HeroSheet.new()
     hero_sheet.slot_pressed.connect(_slot_pressed)
+    hero_sheet.backpack_pressed.connect(_backpack_pressed)
     box.add_child(hero_sheet)
+    army_stacks = ArmyStacksPanel.new()
+    army_stacks.stack_selected.connect(_army_stack_selected)
+    box.add_child(army_stacks)
     hero_extras = Label.new()
     hero_extras.name = "HeroAbilities"
     hero_extras.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -125,7 +136,7 @@ func _ready() -> void:
     box.add_child(hero_extras)
     hero_details.hide()  # the sheet shows the same facts as tiles; the text stays for assistive tools and tests
     _build_hero_card(box)
-    var transfer_details := HBoxContainer.new()
+    var transfer_details := VBoxContainer.new()
     transfer_controls = transfer_details
     transfer_details.name = "TroopTransferControls"
     box.add_child(transfer_details)
@@ -150,8 +161,13 @@ func _ready() -> void:
     transfer_details.add_child(ally_option)
     shell.track_touch(ally_option)
     ally_option.item_selected.connect(_recipient_selected)
-    to_ally = _add_button(transfer_details, "ToAlly", tr("To Ally"), _transfer_to_ally)
-    meet_ally = _add_button(transfer_details, "MeetAlly", tr("Meet / Exchange"), _meet_with_ally)
+    var ally_buttons := HBoxContainer.new()
+    ally_buttons.add_theme_constant_override("separation", 8)
+    transfer_details.add_child(ally_buttons)
+    to_ally = _add_button(ally_buttons, "ToAlly", tr("To Ally"), _transfer_to_ally)
+    meet_ally = _add_button(ally_buttons, "MeetAlly", tr("Meet / Exchange"), _meet_with_ally)
+    UiStyle.steel_button(to_ally)
+    UiStyle.steel_button(meet_ally)
     to_ally.custom_minimum_size.x = 104
     var actions := GridContainer.new()
     actions.columns = 2
@@ -174,11 +190,12 @@ func _ready() -> void:
     formation_grid = formation
     box.add_child(formation)
     merge_button = _add_button(formation, "MergeArmies", "Merge", func() -> void: merge_requested.emit())
-    split_button = _add_button(formation, "SplitArmy", "Split", func() -> void: split_requested.emit())
+    split_button = _add_button(formation, "SplitArmy", "Split army", func() -> void: split_requested.emit())
+    UiStyle.steel_button(split_button)
     recruit_button = _add_button(formation, "RecruitTroops", "Recruit", func() -> void: recruitment_requested.emit())
     build_button = _add_button(formation, "BuildCapital", "Build", func() -> void: construction_requested.emit())
     tavern_button = _add_button(formation, "OpenTavern", "Tavern", func() -> void: tavern_requested.emit())
-    _add_button(shell.actions, "TroopDone", "Done", func() -> void: finished.emit())
+    UiStyle.gold_button(_add_button(shell.actions, "TroopDone", "Done", func() -> void: finished.emit()))
     confirmation = ConfirmationDialog.new()
     confirmation.title = "Disband troops"
     confirmation.ok_button_text = "Disband"
@@ -192,37 +209,118 @@ func _ready() -> void:
     get_window().size_changed.connect(_reorder_management_sections)
     _reorder_management_sections()
 
+func _bar_style(fill: Color) -> Array[StyleBoxFlat]:
+    var background := StyleBoxFlat.new()
+    background.bg_color = Color("0a1220")
+    background.set_corner_radius_all(6)
+    var bar := StyleBoxFlat.new()
+    bar.bg_color = fill
+    bar.set_corner_radius_all(6)
+    return [background, bar]
+
+func _style_bar(bar: ProgressBar, fill: Color) -> void:
+    var styles := _bar_style(fill)
+    bar.add_theme_stylebox_override("background", styles[0])
+    bar.add_theme_stylebox_override("fill", styles[1])
+
 func _build_hero_card(box: VBoxContainer) -> void:
+    var frame := PanelContainer.new()
+    frame.name = "HeroCardFrame"
+    var frame_style := StyleBoxFlat.new()
+    frame_style.bg_color = Color("101b2b")
+    frame_style.border_color = Color("a68b3f")
+    frame_style.set_border_width_all(2)
+    frame_style.set_corner_radius_all(12)
+    frame_style.set_content_margin_all(10)
+    frame.add_theme_stylebox_override("panel", frame_style)
+    box.add_child(frame)
+    hero_card_frame = frame
     hero_card = HBoxContainer.new()
     hero_card.name = "HeroCard"
-    hero_card.add_theme_constant_override("separation", 10)
-    box.add_child(hero_card)
+    hero_card.add_theme_constant_override("separation", 12)
+    frame.add_child(hero_card)
+    var portrait_frame := PanelContainer.new()
+    var portrait_style := StyleBoxFlat.new()
+    portrait_style.bg_color = Color("0a1220")
+    portrait_style.border_color = Color("a68b3f")
+    portrait_style.set_border_width_all(3)
+    portrait_style.set_corner_radius_all(8)
+    portrait_style.set_content_margin_all(2)
+    portrait_style.set_expand_margin_all(0)
+    portrait_frame.add_theme_stylebox_override("panel", portrait_style)
+    portrait_frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+    hero_card.add_child(portrait_frame)
     card_portrait = TextureRect.new()
     card_portrait.custom_minimum_size = Vector2(84, 84)
-    card_portrait.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
     card_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     card_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-    hero_card.add_child(card_portrait)
+    portrait_frame.add_child(card_portrait)
     var column := VBoxContainer.new()
     column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    column.add_theme_constant_override("separation", 2)
+    column.add_theme_constant_override("separation", 3)
     hero_card.add_child(column)
     card_title = Label.new()
     card_title.clip_text = true
-    card_title.add_theme_font_size_override("font_size", 18)
+    card_title.add_theme_font_size_override("font_size", 20)
     column.add_child(card_title)
+    card_class = Label.new()
+    card_class.add_theme_font_size_override("font_size", 11)
+    card_class.add_theme_color_override("font_color", Color("9fb0c4"))
+    column.add_child(card_class)
+    var level_row := HBoxContainer.new()
+    level_row.add_theme_constant_override("separation", 8)
+    column.add_child(level_row)
+    card_level = Label.new()
+    card_level.add_theme_color_override("font_color", Color("e9c46a"))
+    card_level.add_theme_font_size_override("font_size", 16)
+    level_row.add_child(card_level)
+    hero_xp.reparent(level_row)
+    hero_xp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    hero_xp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    hero_xp.custom_minimum_size = Vector2(0, 12)
+    _style_bar(hero_xp, Color("e9c46a"))
+    hero_xp_label.reparent(column)
+    hero_xp_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+    hero_xp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    hero_xp_label.add_theme_color_override("font_color", Color("9fb0c4"))
+    var movement_row := HBoxContainer.new()
+    movement_row.add_theme_constant_override("separation", 8)
+    column.add_child(movement_row)
+    var boots := HeroIcon.make("movement", 22.0)
+    boots.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    movement_row.add_child(boots)
+    card_movement = ProgressBar.new()
+    card_movement.name = "HeroMovementBar"
+    card_movement.show_percentage = false
+    card_movement.min_value = 0.0
+    card_movement.max_value = 1.0
+    card_movement.step = 0.001
+    card_movement.custom_minimum_size = Vector2(0, 12)
+    card_movement.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    card_movement.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    card_movement.accessibility_name = tr("Movement points remaining")
+    movement_row.add_child(card_movement)
+    card_movement_value = Label.new()
+    card_movement_value.add_theme_color_override("font_color", Color("e9c46a"))
+    card_movement_value.add_theme_font_size_override("font_size", 16)
+    movement_row.add_child(card_movement_value)
     card_leadership = ProgressBar.new()
-    card_leadership.custom_minimum_size.y = 14
+    card_leadership.visible = false  # leadership has its own tile; the bar stays as engine-facing state
     card_leadership.show_percentage = false
     column.add_child(card_leadership)
     card_stats = Label.new()
+    card_stats.add_theme_font_size_override("font_size", 12)
+    card_stats.add_theme_color_override("font_color", Color("9fb0c4"))
+    card_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     column.add_child(card_stats)
     card_actions = HBoxContainer.new()
-    column.add_child(card_actions)
+    box.add_child(card_actions)
     artifacts_button.reparent(card_actions)
     level_up_button.reparent(card_actions)
     artifacts_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     level_up_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    UiStyle.steel_button(artifacts_button)
+    UiStyle.gold_button(level_up_button)
 
 func _refresh_hero_card(army: Dictionary, troops_in_army: Dictionary) -> void:
     var hero: Dictionary = {}
@@ -232,12 +330,18 @@ func _refresh_hero_card(army: Dictionary, troops_in_army: Dictionary) -> void:
     if hero.is_empty() and not army.heroes.is_empty():
         hero = army.heroes.front()
     card_portrait.texture = _hero_portrait(hero) if not hero.is_empty() else null
-    card_title.text = ((("%s · Level %d" % [hero.name, hero.level]) if str(hero.name).begins_with(str(hero.class)) else ("%s · %s %d" % [hero.name, hero.class, hero.level])) if not hero.is_empty() else _display_army_name(army))
+    card_title.text = str(hero.name) if not hero.is_empty() else _display_army_name(army)
+    card_class.text = ("%s %s" % [state.factions[state.player].civilization, hero.class]).to_upper() if not hero.is_empty() else ""
+    card_level.text = "Lv %d" % hero.level if not hero.is_empty() else ""
     var used := Movement.leadership_used(troops_in_army)
     var limit: int = state.leadership(army)
     card_leadership.max_value = maxf(limit, 1)
     card_leadership.value = used
     var movement := MovementRing.describe(army)
+    var allowance_units: int = maxi(int(movement.allowance_units), 1)
+    card_movement.value = float(movement.remaining_numerator) / float(allowance_units * int(movement.denominator))
+    _style_bar(card_movement, movement.color)
+    card_movement_value.text = _format_movement(movement)
     # Leadership and scouting have their own tiles below; the card keeps what is not tiled.
     card_stats.text = "Movement %s · Troop attack %s · Troop defense %s" % [
         _format_movement(movement),
@@ -248,10 +352,13 @@ func _reorder_management_sections() -> void:
     if management_box == null or hero_card == null or settlement_slots == null or management_heading == null:
         return
     # Portrait order: who is commanding, what they carry, the two-sided troop bar, then actions.
-    var order: Array[Control] = [hero_card, hero_tabs, hero_details, hero_xp, hero_sheet, hero_extras, feedback,
+    var order: Array[Control] = [hero_card_frame, card_actions, hero_tabs, hero_details, hero_xp, hero_sheet, army_stacks, hero_extras, feedback,
         transfer_controls, troop_option, settlement_slots, action_grid, formation_grid, management_heading]
-    for index in order.size():
-        management_box.move_child(order[index], index)
+    var index := 0
+    for section: Control in order:
+        if section != null and section.get_parent() == management_box:  # the XP bar now lives inside the hero card
+            management_box.move_child(section, index)
+            index += 1
 
 func open(game_state) -> void:
     state = game_state
@@ -273,6 +380,18 @@ func _add_button(parent: Container, node_name: String, label: String, action: Ca
     parent.add_child(button)
     shell.track_action(button)
     return button
+
+## Tap a backpack item: wear it, replacing whatever occupies its slot (#471).
+func _backpack_pressed(artifact_id: String) -> void:
+    var army: Dictionary = state.selected_army(state.player)
+    for hero: Dictionary in army.heroes:
+        if hero.id == selected_hero_id:
+            if state.equip_artifact(state.player, hero.id, artifact_id, true):
+                feedback.text = tr("%s equipped.") % HeroSheet.Artifacts.ITEMS[artifact_id].name
+            else:
+                feedback.text = tr("That change is not allowed here.")
+            _refresh()
+            return
 
 ## Tap an artifact slot: wear the first fitting backpack item, or return the worn one (#471).
 func _slot_pressed(slot: String) -> void:
@@ -308,6 +427,8 @@ func _refresh() -> void:
     var army_origins: Dictionary = state.army_origins(army)
     var garrison_origins: Dictionary = state.garrison_origins(capital) if at_capital else {}
     settlement_slots.visible = at_capital
+    army_stacks.visible = not at_capital
+    army_stacks.show_army(troops_in_army, army_origins)
     if at_capital:
         settlement_slots.show_rosters(troops_in_army, garrison, army_origins, garrison_origins)
         settlement_slots.show_reserves(capital.get("production", {}), capital.civilization, Economy.is_occupied(capital))
@@ -372,6 +493,8 @@ func _refresh() -> void:
         troop_option.set_item_metadata(troop_option.item_count - 1, troop)
         if troop == selected:
             troop_option.select(troop_option.item_count - 1)
+    if not at_capital and army_stacks.selected_troop.is_empty():
+        troop_option.select(-1)  # no highlighted stack means nothing is chosen for disband or transfer
     if at_capital:
         lines.append_array(_settlement_details(capital, army.heroes))
     summary.text = "\n".join(lines)
@@ -407,7 +530,7 @@ func _refresh_hero_management(army: Dictionary) -> void:
     for hero: Dictionary in army.heroes:
         var button := Button.new()
         button.name = "HeroTab%d" % hero.id
-        button.text = "%s\n%s %d" % [hero.name, hero.class, hero.level]
+        button.text = "%s\n%s · Lv %d" % [hero.name, hero.class, hero.level]
         button.tooltip_text = "%s · %s · Level %d" % [hero.name, hero.class, hero.level]
         button.accessibility_name = hero.name
         button.accessibility_description = "%s · %s · Level %d" % [hero.name, hero.class, hero.level]
@@ -604,8 +727,19 @@ func _confirm_disband() -> void:
         feedback.text = "Cannot disband these troops here."
 
 ## Cap the quantity picker at what the selected stack holds (#473).
+func _army_stack_selected(troop: String) -> void:
+    for index in troop_option.item_count:
+        if troop_option.get_item_metadata(index) == troop:
+            troop_option.select(index)
+    var army: Dictionary = state.selected_army(state.player)
+    quantity.set_idle(false)
+    quantity.set_available(int(army.troops.get(troop, 1)))
+
 func _limit_quantity() -> void:
     if settlement_slots.selected_troop.is_empty():
+        army_stacks.clear_selection()
+        if army_stacks.visible:
+            troop_option.select(-1)
         quantity.set_idle(true)
         quantity.set_available(99)
         return

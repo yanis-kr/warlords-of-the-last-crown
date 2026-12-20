@@ -1,27 +1,78 @@
 extends VBoxContainer
 
-## A visiting army shares one roster; these tabs only inspect its heroes.
+## A visiting army shares one roster; these tabs only inspect its heroes. The framed card names the selected
+## hero and the troops they bring, as in the approved City Details mockup (#472).
 signal presentation_changed
 const HeroPresentation = preload("res://scripts/ui/hero_presentation.gd")
+const UiStyle = preload("res://scripts/ui/ui_style.gd")
 
 var tabs: HFlowContainer
 var details: Label
+var heading: Label
+var card: PanelContainer
+var card_portrait: TextureRect
+var card_title: Label
+var card_troops: Label
 var heroes: Array = []
 var selected_id := -1
+var civilization := "Human"
+var troop_line := ""
+var details_open := false
 
 func _ready() -> void:
-    var heading := Label.new()
+    heading = Label.new()
     heading.text = tr("Visiting heroes")
+    heading.add_theme_font_size_override("font_size", 12)
+    heading.add_theme_color_override("font_color", Color("9fb0c4"))
     add_child(heading)
     tabs = HFlowContainer.new()
+    tabs.add_theme_constant_override("h_separation", 8)
+    tabs.add_theme_constant_override("v_separation", 8)
     add_child(tabs)
+    card = PanelContainer.new()
+    card.name = "VisitingHeroCard"
+    var box := StyleBoxFlat.new()
+    box.bg_color = Color("101b2b")
+    box.border_color = Color("a68b3f")
+    box.set_border_width_all(2)
+    box.set_corner_radius_all(12)
+    box.set_content_margin_all(8)
+    card.add_theme_stylebox_override("panel", box)
+    add_child(card)
+    card.mouse_filter = Control.MOUSE_FILTER_STOP
+    card.gui_input.connect(_card_input)
+    var row := HBoxContainer.new()
+    row.add_theme_constant_override("separation", 10)
+    card.add_child(row)
+    card_portrait = TextureRect.new()
+    card_portrait.custom_minimum_size = Vector2(56, 56)
+    card_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    card_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+    row.add_child(card_portrait)
+    var column := VBoxContainer.new()
+    column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    column.alignment = BoxContainer.ALIGNMENT_CENTER
+    row.add_child(column)
+    card_title = Label.new()
+    card_title.add_theme_font_size_override("font_size", 18)
+    card_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    column.add_child(card_title)
+    card_troops = Label.new()
+    card_troops.add_theme_font_size_override("font_size", 12)
+    card_troops.add_theme_color_override("font_color", Color("9fb0c4"))
+    card_troops.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    column.add_child(card_troops)
     details = Label.new()
     details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    details.add_theme_font_size_override("font_size", 13)
+    details.visible = false  # tap the selected hero again to read the full sheet
     add_child(details)
     get_window().size_changed.connect(_resize_tabs)
 
-func show_heroes(visitors: Array) -> void:
+func show_heroes(visitors: Array, army_civilization: String = "Human", troops_summary: String = "") -> void:
     heroes = visitors
+    civilization = army_civilization
+    troop_line = troops_summary
     for child: Node in tabs.get_children():
         tabs.remove_child(child)
         child.queue_free()
@@ -33,6 +84,10 @@ func show_heroes(visitors: Array) -> void:
         button.toggle_mode = true
         button.custom_minimum_size = Vector2(104, 56)
         button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        button.icon = HeroPresentation.portrait(hero, civilization)
+        button.expand_icon = true
+        button.clip_text = true
+        button.add_theme_font_size_override("font_size", 13)
         button.pressed.connect(_select.bind(hero.id))
         tabs.add_child(button)
         if hero.id == selected_id:
@@ -43,22 +98,47 @@ func show_heroes(visitors: Array) -> void:
     if selected.is_empty():
         selected_id = -1
         details.text = tr("No visiting heroes.")
+        details.visible = true
     else:
         details.text = HeroPresentation.details(selected)
+        details.visible = details_open
     for index in tabs.get_child_count():
         var button: Button = tabs.get_child(index)
         button.button_pressed = heroes[index].id == selected_id
+    heading.visible = heroes.size() > 1
+    tabs.visible = heroes.size() > 1
+    _show_card(selected)
     _resize_tabs()
+
+func _show_card(hero: Dictionary) -> void:
+    card.visible = not hero.is_empty()
+    if hero.is_empty():
+        return
+    card_portrait.texture = HeroPresentation.portrait(hero, civilization)
+    card_title.text = tr("%s is visiting") % hero.name
+    card_troops.text = troop_line
+
+## Tapping the card toggles the selected hero's full sheet, so a lone visitor's details stay reachable.
+func _card_input(event: InputEvent) -> void:
+    var pressed: bool = (event is InputEventScreenTouch and event.pressed)         or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)
+    if pressed and selected_id >= 0:
+        details_open = not details_open
+        details.visible = details_open
+        presentation_changed.emit()
+        card.accept_event()
 
 func _select(hero_id: int) -> void:
     for index in heroes.size():
         if heroes[index].id != hero_id:
             continue
+        details_open = (details_open and selected_id == hero_id) if selected_id != hero_id else not details_open
         selected_id = hero_id
         details.text = HeroPresentation.details(heroes[index])
+        details.visible = details_open
         for tab_index in tabs.get_child_count():
             var button: Button = tabs.get_child(tab_index)
             button.button_pressed = tab_index == index
+        _show_card(heroes[index])
         presentation_changed.emit()
         return
 

@@ -6,6 +6,7 @@ signal recruitment_requested
 signal selection_changed
 
 const PORTRAITS = preload("res://assets/troops/troop-portraits.png")
+const StackTile = preload("res://scripts/ui/stack_tile.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const Production = preload("res://scripts/core/production.gd")
@@ -129,8 +130,8 @@ func set_transfer_available(available: bool) -> void:
     army_destination.disabled = not available
     garrison_destination.disabled = not available
     for row: HFlowContainer in [army_slots, garrison_slots]:
-        for button: Button in row.get_children():
-            button.disabled = not available
+        for button: StackTile in row.get_children():
+            button.disabled = button.empty_slot or not available
     _update_hint()
 
 func show_reserves(stock: Dictionary, civilization: String, occupied: bool) -> void:
@@ -172,7 +173,7 @@ func _show_slots(container: HFlowContainer, troops: Dictionary, origins: Diction
     var keys := troops.keys()
     keys.sort()
     for troop: String in keys:
-        var button := Button.new()
+        var button := StackTile.new()
         button.disabled = not transfer_available
         var cohort: Dictionary = origins.get(troop, {})
         var description := PackedStringArray()
@@ -181,18 +182,25 @@ func _show_slots(container: HFlowContainer, troops: Dictionary, origins: Diction
                 description.append("%s %d" % [origin, cohort[origin]])
         var single_origin: String = cohort.keys().front() if cohort.size() == 1 else ""
         var display_name := SettlementSummary.cohort_name(troop, single_origin) if not single_origin.is_empty() else troop.capitalize()
-        button.text = "%s · %d (%s)" % [display_name, troops[troop], ", ".join(description)]
-        button.tooltip_text = button.text
-        button.clip_text = true
-        button.custom_minimum_size = Vector2(135, 56)
-        button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-        button.expand_icon = true
-        button.icon = _portrait(troop, single_origin)
+        var detail := "%s · %d (%s)" % [display_name, troops[troop], ", ".join(description)]
+        button.setup(display_name.replace("Orc ", "").replace("Human ", ""), troops[troop], _portrait(troop, single_origin), detail)
+        button.selected = selected_troop == troop and selected_from_army == from_army
         button.set_meta("troop", troop)
-        button.pressed.connect(_choose_source.bind(troop, from_army, button.text))
+        button.pressed.connect(_choose_source.bind(troop, from_army, detail))
         button.set_drag_forwarding(_start_drag.bind(button, troop, from_army), Callable(), Callable())
         container.add_child(button)
+    for _empty in range(keys.size(), 5):
+        container.add_child(StackTile.placeholder())
     _resize_targets()
+
+func _mark_selection() -> void:
+    for row: HFlowContainer in [army_slots, garrison_slots]:
+        if row == null:
+            continue
+        for tile: StackTile in row.get_children():
+            if not tile.has_meta("troop"):
+                continue
+            tile.selected = not selected_troop.is_empty() and tile.get_meta("troop") == selected_troop                 and (row == army_slots) == selected_from_army
 
 func _resize_targets() -> void:
     if army_destination == null or garrison_destination == null:
@@ -208,16 +216,18 @@ func _resize_targets() -> void:
     garrison_destination.custom_minimum_size.y = target
     if open_recruitment != null:
         open_recruitment.custom_minimum_size.y = target
+    # Stack tiles keep a 44 px physical touch size when the canvas is scaled down on small windows.
+    var tile_scale := maxf(1.0, target / 44.0)
     for row: HFlowContainer in [army_slots, garrison_slots]:
         if row == null:
             continue
-        for button: Button in row.get_children():
-            button.custom_minimum_size.y = maxf(56.0, target)
-            if compact_switching:
-                var view := get_viewport_rect().size
-                button.custom_minimum_size.x = maxf(135.0, (view.x - 80.0) / (1.0 if view.x < view.y else 2.0))
+        for tile: Control in row.get_children():
+            tile.custom_minimum_size = StackTile.SIZE * tile_scale
 
 func _portrait(troop: String, origin: String) -> Texture2D:
+    return portrait_for(troop, origin)
+
+static func portrait_for(troop: String, origin: String) -> Texture2D:
     if not CELLS.has(troop) or origin not in ["Human", "Orc"]:
         return null
     var index: int = CELLS[troop][1 if origin == "Orc" else 0]
@@ -236,13 +246,14 @@ func _choose_source(troop: String, from_army: bool, description: String) -> void
     selected_troop = troop
     selected_from_army = from_army
     selected_description = description
+    _mark_selection()
     _update_hint()
     selection_changed.emit()
 
-func _start_drag(_position: Vector2, button: Button, troop: String, from_army: bool) -> Dictionary:
+func _start_drag(_position: Vector2, button: StackTile, troop: String, from_army: bool) -> Dictionary:
     _choose_source(troop, from_army, button.text)
     var preview := Label.new()
-    preview.text = button.text
+    preview.text = button.description
     button.set_drag_preview(preview)
     return {"kind": "settlement_troop", "troop": troop, "from_army": from_army}
 
@@ -263,6 +274,7 @@ func _choose_destination(to_army: bool) -> void:
 func clear_selection() -> void:
     selected_troop = ""
     selected_description = ""
+    _mark_selection()
     _update_hint()
     selection_changed.emit()
 
