@@ -87,6 +87,7 @@ func _init() -> void:
     slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     slider.custom_minimum_size = Vector2(80, TOUCH)
     slider.accessibility_name = "Quantity to move"
+    UiStyle.style_slider(slider)  # gold-ringed thumb and a gold fill, as in the approved Move troops mockup
     slider.value_changed.connect(func(new_value: float) -> void: value = new_value)
     row.add_child(slider)
     plus = _button(row, "+", "Move one more")

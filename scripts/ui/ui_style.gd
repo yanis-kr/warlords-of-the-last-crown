@@ -117,3 +117,36 @@ static func keep_touch_height(control: Control, base: float = 44.0) -> void:
             window.size_changed.disconnect(apply))
     if control.is_inside_tree():
         apply.call_deferred()
+
+## Gold-ringed round thumb with a navy centre, a navy track and a gold filled portion (approved Move troops mockup).
+static func style_slider(slider: HSlider) -> void:
+    var thumb := _thumb_texture(Color("e9c46a"), Color("14233a"), 30)
+    var dim := _thumb_texture(Color("6d6a58"), Color("14233a"), 30)
+    slider.add_theme_icon_override("grabber", thumb)
+    slider.add_theme_icon_override("grabber_highlight", thumb)
+    slider.add_theme_icon_override("grabber_disabled", dim)
+    var track := StyleBoxFlat.new()
+    track.bg_color = Color("0b1422")
+    track.border_color = Color("3f5876")
+    track.set_border_width_all(1)
+    track.set_corner_radius_all(6)
+    track.content_margin_top = 6
+    track.content_margin_bottom = 6
+    var fill := StyleBoxFlat.new()
+    fill.bg_color = Color("c9a24a")
+    fill.set_corner_radius_all(6)
+    fill.content_margin_top = 6
+    fill.content_margin_bottom = 6
+    slider.add_theme_stylebox_override("slider", track)
+    slider.add_theme_stylebox_override("grabber_area", fill)
+    slider.add_theme_stylebox_override("grabber_area_highlight", fill)
+
+static func _thumb_texture(ring: Color, centre: Color, diameter: int) -> ImageTexture:
+    var image := Image.create(diameter, diameter, false, Image.FORMAT_RGBA8)
+    var middle := (diameter - 1) / 2.0
+    for y in diameter:
+        for x in diameter:
+            var distance := Vector2(x, y).distance_to(Vector2(middle, middle))
+            if distance <= middle - 0.5:
+                image.set_pixel(x, y, ring if distance > middle - 5.0 else centre)
+    return ImageTexture.create_from_image(image)
