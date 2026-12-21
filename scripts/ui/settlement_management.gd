@@ -589,7 +589,8 @@ func _refresh() -> void:
         var cohort: Dictionary = visitor_origins.get(troop, {})
         var origin: String = cohort.keys().front() if cohort.size() == 1 else ""
         troop_names.append("%d %s" % [visitor_troops[troop], (SettlementSummary.cohort_name(troop, origin) if not origin.is_empty() else troop.capitalize()).to_upper()])
-    hero_tabs.show_heroes(visitor.get("heroes", []), city.get("civilization", "Human"), " · ".join(troop_names))
+    # A hero's portrait follows the hero's own kingdom, never the culture of the settlement visited (#529).
+    hero_tabs.show_heroes(visitor.get("heroes", []), state.factions[state.player].civilization, " · ".join(troop_names))
     slots.show_reserves(city.get("production", {}), city.civilization, Economy.is_occupied(city))
     _apply_tab()
     opportunities_changed.emit()
@@ -859,4 +860,8 @@ func _limit_quantity() -> void:
     var visitor: Dictionary = state.factions[state.player].armies.get(visitor_id, {})
     var source: Dictionary = visitor.get("troops", {}) if slots.selected_from_army else city.get("garrison", {})
     quantity.set_idle(false)
-    quantity.set_available(int(source.get(slots.selected_troop, 1)))
+    var limit: Dictionary = state.max_garrison_transfer(state.player, visitor_id, gate, not slots.selected_from_army, slots.selected_troop)
+    # The picker tops out at the largest move the destination accepts, never at what the source merely holds.
+    quantity.set_available(maxi(1, int(limit.max)) if int(limit.held) > 0 else int(source.get(slots.selected_troop, 1)))
+    if bool(limit.limited) and int(limit.held) > 0:
+        message.text = tr("Destination room limits this move to %d of %d.") % [int(limit.max), int(limit.held)]

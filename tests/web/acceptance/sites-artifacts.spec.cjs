@@ -83,10 +83,9 @@ test('@acceptance artifacts and improvement sites on the showcase campaign', asy
   };
   // Arriving at a site stops the hero; the player then taps Visit and chooses the hero (Warlord 1) to receive the bonus.
   const visit = async site => {
-    await H.press(s, 'Menu', { wait: 900 });  // site actions live in the Menu drawer
-    const names = (await H.visibleControls(s)).map(c => c.name);
-    expect(names, `a Visit action must be offered at ${site}`).toContain('Visit');
-    await H.press(s, 'Visit', { wait: 1000 });
+    // v0.12 (#538): arriving at a site opens the visit choice itself; the Menu path remains as a fallback.
+    let names = (await H.visibleControls(s)).map(c => c.name);
+    expect(names, `the visit choice must open on arrival at ${site}`).toContain('Visit with Warlord 1');
     await H.press(s, 'Visit with Warlord 1', { wait: 1200 });
     if ((await H.visibleControls(s)).some(c => c.name === 'Campaign')) await H.press(s, 'Menu', { wait: 700 });  // close the drawer if it stayed open
   };
@@ -96,6 +95,8 @@ test('@acceptance artifacts and improvement sites on the showcase campaign', asy
 
   await step('Fountain of Endurance is already visited: walking onto it changes no hero attribute', async () => {
     for (const d of ['Move North East', 'Move North East', 'Move North']) await go(d);
+    // The Fountain was already used by Warlord 1; arrival offers it to Mira, which this step declines.
+    if ((await H.visibleControls(s)).some(c => c.name === 'Back')) await H.press(s, 'Back', { wait: 900 });
     const { h, a } = await hero();
     expect(a.tile).toEqual({ x: before.a.tile.x + 2, y: before.a.tile.y - 3 });
     expect({ ...stat(h), tile: undefined }).toEqual({ ...start, tile: undefined });

@@ -26,6 +26,7 @@ const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const ResponsiveShell = preload("res://scripts/ui/responsive_shell.gd")
 const SettlementTroopSlots = preload("res://scripts/ui/settlement_troop_slots.gd")
 const ArmyStacksPanel = preload("res://scripts/ui/army_stacks.gd")
+const UnitStats = preload("res://scripts/core/unit_stats.gd")
 const HERO_PORTRAITS = preload("res://assets/heroes/hero-portraits.png")
 const HERO_CLASSES := ["Warlord", "Warden", "Ranger"]
 
@@ -57,6 +58,9 @@ var hero_details: Label
 var hero_xp: ProgressBar
 var hero_sheet: HeroSheet
 var army_stacks: ArmyStacksPanel
+var unit_card: PanelContainer
+var unit_card_art: TextureRect
+var unit_card_text: Label
 var hero_extras: Label
 var hero_xp_label: Label
 var management_box: VBoxContainer
@@ -131,6 +135,7 @@ func _ready() -> void:
     army_stacks = ArmyStacksPanel.new()
     army_stacks.stack_selected.connect(_army_stack_selected)
     box.add_child(army_stacks)
+    _build_unit_card(box)
     hero_extras = Label.new()
     hero_extras.name = "HeroAbilities"
     hero_extras.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -362,7 +367,7 @@ func _reorder_management_sections() -> void:
     if management_box == null or hero_card == null or settlement_slots == null or management_heading == null:
         return
     # Portrait order: who is commanding, what they carry, the two-sided troop bar, then actions.
-    var order: Array[Control] = [hero_card_frame, card_actions, hero_tabs, hero_details, hero_xp, hero_sheet, army_stacks, hero_extras, feedback,
+    var order: Array[Control] = [hero_card_frame, card_actions, hero_tabs, hero_details, hero_xp, hero_sheet, army_stacks, unit_card, hero_extras, feedback,
         transfer_controls, troop_option, settlement_slots, action_grid, formation_grid, management_heading]
     var index := 0
     for section: Control in order:
@@ -737,7 +742,49 @@ func _confirm_disband() -> void:
         feedback.text = "Cannot disband these troops here."
 
 ## Cap the quantity picker at what the selected stack holds (#473).
+func _build_unit_card(parent: VBoxContainer) -> void:
+    unit_card = PanelContainer.new()
+    unit_card.name = "UnitStatsCard"
+    unit_card.add_theme_stylebox_override("panel", UiStyle.card_style())
+    var row := HBoxContainer.new()
+    row.add_theme_constant_override("separation", 10)
+    unit_card.add_child(row)
+    unit_card_art = TextureRect.new()
+    unit_card_art.custom_minimum_size = Vector2(72, 72)
+    unit_card_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    unit_card_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    row.add_child(unit_card_art)
+    unit_card_text = Label.new()
+    unit_card_text.name = "UnitStatsText"
+    unit_card_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    unit_card_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    unit_card_text.add_theme_font_size_override("font_size", 14)
+    row.add_child(unit_card_text)
+    unit_card.hide()
+    parent.add_child(unit_card)
+
+## Graphical stats for the selected stack (#531). Movement is army-wide; the card says which stack sets the pace.
+func _show_unit_card(troop: String) -> void:
+    var army: Dictionary = state.selected_army(state.player)
+    var stats: Dictionary = UnitStats.describe(army, troop)
+    if stats.is_empty():
+        unit_card.hide()
+        return
+    var cohort: Dictionary = state.army_origins(army).get(troop, {})
+    var origin: String = SettlementTroopSlots.dominant_origin(cohort)
+    unit_card_art.texture = SettlementTroopSlots.portrait_for(troop, origin)
+    var lines := PackedStringArray()
+    lines.append("%s x%d" % [troop.replace("_", " ").capitalize(), stats.quantity])
+    lines.append("ATK %d  DEF %d  HP %d  ·  %s" % [stats.attack, stats.defense, stats.hp, "Flies" if stats.flies else "Walks"])
+    lines.append("Own pace %s  ·  Army %s" % [stats.base_text, stats.movement_text])
+    lines.append("Leadership %d (%d each)" % [stats.leadership_total, stats.leadership_each])
+    lines.append(str(stats.explanation))
+    unit_card_text.text = "
+".join(lines)
+    unit_card.show()
+
 func _army_stack_selected(troop: String) -> void:
+    _show_unit_card(troop)
     for index in troop_option.item_count:
         if troop_option.get_item_metadata(index) == troop:
             troop_option.select(index)
@@ -750,6 +797,7 @@ func _army_stack_selected(troop: String) -> void:
 func _limit_quantity() -> void:
     if settlement_slots.selected_troop.is_empty():
         army_stacks.clear_selection()
+        unit_card.hide()
         if army_stacks.visible:
             troop_option.select(-1)
         quantity.set_idle(true)

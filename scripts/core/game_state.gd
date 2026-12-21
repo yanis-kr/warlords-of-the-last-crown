@@ -88,6 +88,8 @@ var day: int
 var _daily_receipt := {}
 var _report_history: Dictionary = {}
 var _next_report_id := 1
+## Campaign Journal counters per faction (TAD v0.12 7). A save without them is "untracked" and shows no totals.
+var _campaign_stats: Dictionary = {}
 var last_interceptions: Array[Dictionary] = []
 var battle_count: int
 var campaign_outcome := CampaignOutcome.ONGOING
@@ -124,6 +126,7 @@ func snapshot() -> Dictionary:
     data.meet_approaches = _meet_approaches
     data.report_history = _report_history
     data.next_report_id = _next_report_id
+    data.campaign_stats = _campaign_stats
     return data.duplicate(true)
 
 func restore_snapshot(data: Dictionary, migrate_army_numbers := true, migrate_footprints := false) -> bool:
@@ -268,6 +271,8 @@ func restore_snapshot(data: Dictionary, migrate_army_numbers := true, migrate_fo
     _daily_receipt = {}
     _report_history = history.duplicate(true)
     _next_report_id = next_report_id
+    var stats: Variant = data.get("campaign_stats", {})
+    _campaign_stats = stats.duplicate(true) if stats is Dictionary else {}
     var restored := data.duplicate(true)
     actions.restore(restored.get("action_navigation", {}))
     _targeted_attacks = restored.get("targeted_attacks", {})
@@ -385,7 +390,45 @@ func _remember_report(audience: int, id: int, kind: String, payload: Dictionary)
     if var_to_bytes(reports).size() > REPORT_HISTORY_BYTES:
         reports[0].payload = {"unavailable": true}
 
+static func _empty_stats() -> Dictionary:
+    return {"captured": 0, "lost_settlements": 0, "battles_won": 0, "battles_lost": 0, "heroes_defeated": 0,
+        "artifacts_found": 0}
+
+func _count(faction_id: int, key: String, amount := 1) -> void:
+    if _campaign_stats.is_empty() or faction_id == 0 or not _campaign_stats.has(faction_id):
+        return
+    _campaign_stats[faction_id][key] = int(_campaign_stats[faction_id].get(key, 0)) + amount
+
+## Totals for the Campaign Journal. `tracked` is false for saves made before v0.12.
+func campaign_stats(viewer: int) -> Dictionary:
+    if _campaign_stats.is_empty() or not _campaign_stats.has(viewer):
+        return {"tracked": false}
+    var result: Dictionary = _campaign_stats[viewer].duplicate()
+    result.tracked = true
+    return result
+
+func _record_battle_stats(result: Dictionary) -> void:
+    var attacker: int = result.get("attacker_faction", 0)
+    var defender: int = result.get("defender_faction", 0)
+    var outcome: int = result.get("outcome", -1)
+    if outcome == Battle.Outcome.ATTACKER_WINS:
+        _count(attacker, "battles_won")
+        _count(defender, "battles_lost")
+    elif outcome == Battle.Outcome.DEFENDER_WINS:
+        _count(defender, "battles_won")
+        _count(attacker, "battles_lost")
+    var heroes_lost := [0, 0]
+    for round: Dictionary in result.get("rounds", []):
+        heroes_lost[0] += round.attacker_loss.hero_ids.size()
+        heroes_lost[1] += round.defender_loss.hero_ids.size()
+    _count(attacker, "heroes_defeated", heroes_lost[1])
+    _count(defender, "heroes_defeated", heroes_lost[0])
+    if result.get("captured", false):
+        _count(attacker, "captured")
+        _count(defender, "lost_settlements")
+
 func _remember_battle(result: Dictionary, tile: Vector2i) -> void:
+    _record_battle_stats(result)
     var report := Battle.finalize_report(result)
     var id := _next_report_id
     _next_report_id += 1
@@ -570,6 +613,9 @@ func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
     _daily_receipt = {}
     _report_history = {}
     _next_report_id = 1
+    _campaign_stats = {}
+    for seat: int in factions:
+        _campaign_stats[seat] = _empty_stats()
     last_interceptions = []
     battle_count = 0
     campaign_outcome = CampaignOutcome.ONGOING
@@ -2465,6 +2511,29 @@ func transfer_troops(actor: int, source_id: int, target_id: int, batches: Dictio
     _update_scouting(actor)
     return _management_success(actor, [source_id, target_id], previous_orders)
 
+## Largest legal move of one troop type between a visiting army and the garrison (TAD v0.12 4.2).
+## Capacity, leadership and terrain are checked by the same preview the confirmation uses, so the
+## displayed maximum can never disagree with what the transfer accepts.
+func max_garrison_transfer(actor: int, army_id: int, gate: Vector2i, to_army: bool, troop: String) -> Dictionary:
+    var city := settlement_at(gate)
+    var army: Dictionary = factions.get(actor, {}).get("armies", {}).get(army_id, {})
+    if city.is_empty() or army.is_empty():
+        return {"max": 0, "held": 0, "limited": false}
+    var held: int = (city.garrison if to_army else army.troops).get(troop, 0)
+    var source := garrison_origins(city) if to_army else army_origins(army)
+    var best := 0
+    var low := 1
+    var high := held
+    while low <= high:
+        var mid := (low + high) / 2
+        var preview := preview_garrison_transfer(actor, army_id, gate, to_army, TroopRoster.select_counts(source, {troop: mid}))
+        if preview.get("available", false):
+            best = mid
+            low = mid + 1
+        else:
+            high = mid - 1
+    return {"max": best, "held": held, "limited": best < held}
+
 func preview_garrison_transfer(actor: int, army_id: int, gate: Vector2i, to_army: bool,
         batches: Dictionary, viewer_id := 0) -> Dictionary:
     var viewer: int = player if viewer_id == 0 else viewer_id
@@ -3633,6 +3702,7 @@ func _explore_arrival(faction_id: int, army: Dictionary) -> void:
 func _recover_artifact(faction_id: int, recipient: Dictionary, artifact_id: String, heroes: Array,
         tile: Vector2i) -> Dictionary:
     Artifacts.receive(recipient, artifact_id)
+    _count(faction_id, "artifacts_found")
     _record_hero_event(recipient, "Artifact acquired", tile, Artifacts.ITEMS[artifact_id].name)
     var recovered: Dictionary = factions[faction_id].recovered_relics
     if not Artifacts.ITEMS[artifact_id].ultimate or recovered.has(artifact_id):

@@ -10,6 +10,7 @@ const StackTile = preload("res://scripts/ui/stack_tile.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const Production = preload("res://scripts/core/production.gd")
+const NEUTRAL_CELL := 11
 const CELLS := {
     "spearmen": [0, 5], "archers": [1, 6], "cavalry": [2, 7],
     "giant_eagles": [3, 8], "heavy_shooters": [4, 9], "dragons": [10, 10],
@@ -130,6 +131,12 @@ func set_card_headings(army_text: String, army_note: String, garrison_text: Stri
 func select_stack(troop: String, from_army: bool) -> void:
     for tile: StackTile in (army_slots if from_army else garrison_slots).get_children():
         if tile.has_meta("troop") and tile.get_meta("troop") == troop and not tile.disabled:
+            _choose_source(troop, from_army, tile.description)
+            return
+    # A stack the caller can see but whose tile is not yet built or is disabled must still become the selection,
+    # otherwise the sheet highlights nothing while the picker says SELECT A STACK (#530).
+    for tile: StackTile in (army_slots if from_army else garrison_slots).get_children():
+        if tile.has_meta("troop") and tile.get_meta("troop") == troop:
             _choose_source(troop, from_army, tile.description)
             return
 
@@ -287,10 +294,20 @@ func _resize_targets() -> void:
 func _portrait(troop: String, origin: String) -> Texture2D:
     return portrait_for(troop, origin)
 
+## The origin that decides the art of a mixed stack: the largest cohort, ties broken Human then Orc.
+static func dominant_origin(cohort: Dictionary) -> String:
+    var best := ""
+    var best_count := 0
+    for origin: String in ["Human", "Orc"]:
+        if int(cohort.get(origin, 0)) > best_count:
+            best = origin
+            best_count = int(cohort[origin])
+    return best
+
+## Never null (#530): neutral, unknown and mixed stacks fall back to the Human art of that troop, and an
+## unrecognised troop id shows the neutral-guard cell instead of an empty tile.
 static func portrait_for(troop: String, origin: String) -> Texture2D:
-    if not CELLS.has(troop) or origin not in ["Human", "Orc"]:
-        return null
-    var index: int = CELLS[troop][1 if origin == "Orc" else 0]
+    var index: int = NEUTRAL_CELL if not CELLS.has(troop) else CELLS[troop][1 if origin == "Orc" else 0]
     var cell := PORTRAITS.get_size() / Vector2(4, 3)
     @warning_ignore("integer_division")
     var position := Vector2(index % 4, index / 4)

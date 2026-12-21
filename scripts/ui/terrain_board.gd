@@ -699,8 +699,10 @@ func _draw_settlement(settlement: Dictionary, origin: Vector2, cell_size: float,
             draw_colored_polygon(PackedVector2Array([pole_top, pole_top + Vector2(0.30, 0.10) * cell_size,
                 pole_top + Vector2(0.0, 0.22) * cell_size]), outline)
     draw_rect(bounds, outline, false, 2.0)
-    if visibility == Visibility.VISIBLE and not state.settlement_notices(settlement).is_empty():
-        _draw_notice(center + Vector2(-0.35, -0.35) * cell_size, cell_size)
+    if visibility == Visibility.VISIBLE:
+        var kinds := _notice_kinds(state.settlement_notices(settlement))
+        for index in kinds.size():
+            _draw_settlement_glyph(center + Vector2(-0.35 + 0.30 * index, -0.35) * cell_size, cell_size, kinds[index])
 
 ## Village, town or castle (#467). Capitals are castles. A hamlet is a village until it has a building;
 ## its buildings only change the art for its owner or while it is in view, so fog never leaks development.
@@ -780,6 +782,34 @@ func _castle_art_plan(gate: Vector2i, known_cells: Array) -> Array:
 
 func _castle_sprite_for_facing(facing: Vector2i) -> Texture2D:
     return CASTLE_SPRITES.get(facing, CASTLE_SPRITES[Vector2i.DOWN])
+
+## Marker taxonomy (TAD v0.12 3.5): green tick = completed construction, gold pennant = troops ready,
+## red slashed shield = undefended. Colour is never the only signal; each has its own shape.
+static func _notice_kinds(notices: PackedStringArray) -> Array[String]:
+    var kinds: Array[String] = []
+    for text in notices:
+        var kind := "undefended" if text == "Undefended" else "completed" if text.ends_with("completed") else "troops"
+        if kind not in kinds:
+            kinds.append(kind)
+    return kinds
+
+func _draw_settlement_glyph(center: Vector2, cell_size: float, kind: String) -> void:
+    var radius := maxf(3.0, cell_size * 0.17)
+    draw_circle(center, radius + 1.0, Color("25313b"))
+    match kind:
+        "completed":
+            draw_circle(center, radius, Color("2f8f4e"))
+            draw_polyline(PackedVector2Array([center + Vector2(-0.5, 0.0) * radius, center + Vector2(-0.1, 0.45) * radius,
+                center + Vector2(0.55, -0.45) * radius]), Color.WHITE, maxf(1.5, radius * 0.28), true)
+        "undefended":
+            draw_circle(center, radius, Color("b23a3a"))
+            draw_line(center + Vector2(-0.55, 0.55) * radius, center + Vector2(0.55, -0.55) * radius, Color.WHITE,
+                maxf(1.5, radius * 0.28), true)
+        _:
+            draw_circle(center, radius, Color("d9a93c"))
+            draw_line(center + Vector2(-0.25, 0.6) * radius, center + Vector2(-0.25, -0.6) * radius, Color("2b2118"), maxf(1.2, radius * 0.2), true)
+            draw_colored_polygon(PackedVector2Array([center + Vector2(-0.25, -0.6) * radius, center + Vector2(0.6, -0.25) * radius,
+                center + Vector2(-0.25, 0.1) * radius]), Color("2b2118"))
 
 func _draw_notice(center: Vector2, cell_size: float) -> void:
     var radius := maxf(2.0, cell_size * 0.18)

@@ -10,14 +10,9 @@ signal purchase_completed
 const Production = preload("res://scripts/core/production.gd")
 const Economy = preload("res://scripts/core/economy.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
-const PORTRAITS = preload("res://assets/troops/troop-portraits.png")
-const PORTRAIT_GRID := Vector2(4, 3)
+const SettlementTroopSlots = preload("res://scripts/ui/settlement_troop_slots.gd")
 const ResponsiveShell = preload("res://scripts/ui/responsive_shell.gd")
 const RecruitAllPreview = preload("res://scripts/ui/recruit_all_preview.gd")
-const PORTRAIT_CELLS := {
-    "spearmen": [0, 5], "archers": [1, 6], "cavalry": [2, 7],
-    "giant_eagles": [3, 8], "heavy_shooters": [4, 9], "dragons": [10, 10],
-}
 
 var state
 var tile: Vector2i
@@ -196,15 +191,7 @@ func _refresh() -> void:
     restrictions.visible = not messages.is_empty()
 
 func _show_portrait(troop: String) -> void:
-    var index: int = PORTRAIT_CELLS[troop][1 if civilization == "Orc" else 0]
-    var cell := PORTRAITS.get_size() / PORTRAIT_GRID
-    @warning_ignore("integer_division")
-    var position := Vector2(index % int(PORTRAIT_GRID.x), index / int(PORTRAIT_GRID.x))
-    var portrait := AtlasTexture.new()
-    portrait.atlas = PORTRAITS
-    portrait.region = Rect2(position * cell, cell)
-    portrait.filter_clip = true
-    troop_portrait.texture = portrait
+    troop_portrait.texture = SettlementTroopSlots.portrait_for(troop, civilization)
     troop_portrait.show()
 
 func _purchase_warning(quote: Dictionary, requested: int, into_army: bool) -> String:
