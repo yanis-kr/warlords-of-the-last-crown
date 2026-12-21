@@ -58,6 +58,12 @@ test('@acceptance campaign day 1: recruitment, transfer, construction, movement,
     await H.press(s, 'Transfer troops', { wait: 1200 });
     await H.press(s, 'Archers · 8 (Human 8)', { wait: 1200 }); // choosing a stack previews the move at once
     await H.shot(s, '04-transfer-preview');
+    // Slider rendering at its minimum, midpoint and maximum (the presets drive the same slider value).
+    for (const [label, preset, amount] of [['max', 'Move all', 8], ['mid', 'Move half', 4], ['min', 'Move one', 1]]) {
+      await H.press(s, preset, { wait: 600 });
+      await H.shot(s, `04-transfer-slider-${label}`);
+      expect((await names(s)).some(n => new RegExp(`^Move ${amount} Archers?$`).test(n)), `slider at ${label} moves ${amount}`).toBe(true);
+    }
     expect((await names(s)).some(n => /^Move 1 Archers?$/.test(n)), 'the Move button names the previewed amount').toBe(true);
     await H.press(s, (await names(s)).find(n => /^Move 1 Archers?$/.test(n)), { wait: 1500 });
     await H.shot(s, '05-transfer-confirmed');

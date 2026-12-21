@@ -3471,6 +3471,7 @@ func _test_formation_scene() -> void:
         "the action queue follows the resulting army after a merge")
     _click_tile(instance.board, ally_tile)
     instance.troop_button.pressed.emit()
+    check(instance.troop_panel.split_button.visible and not instance.troop_panel.split_button.disabled, "Split army is enabled when a second hero can leave")
     instance.troop_panel.split_button.pressed.emit()
     check(instance.split_panel.visible and not instance.board.is_visible_in_tree(),
         "split controls open the hero and troop assignment screen")
