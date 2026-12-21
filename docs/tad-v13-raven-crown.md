@@ -1,6 +1,6 @@
 # TAD v0.13 — The Raven Crown
 
-Status: **PROPOSED. Not approved. No implementation starts until the owner approves this document.** Epic: see the epic issue linked from the PR. iPhone portrait only (375×667 and 430×932). Engine rules, save format and balance are unchanged except where a section says otherwise; v0.13 as scoped needs **no save version bump and no migration** (§13).
+Status: **APPROVED by the owner on 2026-12-21 with the stated defaults for decisions D1 to D10 (section 12).** Implementation of Milestone A starts only after v0.12 is merged and its live SHA verified. Epic: see the epic issue linked from the PR. iPhone portrait only (375×667 and 430×932). Engine rules, save format and balance are unchanged except where a section says otherwise; v0.13 as scoped needs **no save version bump and no migration** (§13).
 
 Where this document conflicts with TAD v0.12 or earlier it wins *for presentation*. Engine rules from v0.8 to v0.12 carry forward. The written geometry, data and interaction requirements win over any illustrative detail in the concept images.
 

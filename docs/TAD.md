@@ -3297,6 +3297,6 @@ Agent 1 owns presentation, mobile UX and browser acceptance; Agent 2 owns author
 
 **End of TAD v0.8**
 
-## 42. TAD v0.13 — The Raven Crown (proposed)
+## 42. TAD v0.13 — The Raven Crown (approved, implementation follows v0.12)
 
-Proposed, not approved. See [docs/tad-v13-raven-crown.md](tad-v13-raven-crown.md) (epic #541): illustrated theme, exact movement frame, 3x3 settlement art, fixed selection ribbon with six troop slots and vertical Heroes and Cities carousels. It changes presentation only and starts after v0.12 ships.
+Approved by the owner with default decisions D1 to D10. See [docs/tad-v13-raven-crown.md](tad-v13-raven-crown.md) (epic #541): illustrated theme, exact movement frame, 3x3 settlement art, fixed selection ribbon with six troop slots and vertical Heroes and Cities carousels. It changes presentation only and starts after v0.12 ships.
