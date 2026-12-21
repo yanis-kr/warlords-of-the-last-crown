@@ -3,11 +3,10 @@ const { test, expect } = require('./helpers/test.cjs');
 const { openGame, startSmallCampaign, tapAndExpectScreenChange } = require('./helpers/portrait.cjs');
 
 const END_TURN = [353, 23];
-const CONFIRM_END = [195, 400];
-const CONTINUE_PLAYING = [195, 362];
+const CONFIRM_END = [195, 444];
+const CONTINUE_PLAYING = [195, 406];
 const READY = [145, 347];
 const SAVE_CAMPAIGN = [231, 347];
-const DAY_REPORT_CONTINUE = [195, 358];
 // Ribbon cards sit at the left edge while nothing is selected (the direction pad shifts them right once it appears).
 const CITY_CARD = [91, 623];
 const HERO_CARD_IDLE = [38, 623];
@@ -40,11 +39,19 @@ async function changed(page, first, second) {
 }
 
 // One full human turn at the table: End Turn, confirm the unfinished-actions warning, pass the device, read the day report.
+// The Kingdom Report grows with its rows, so Continue is pressed by name through the accessibility mirror.
+async function pressReportContinue(page, wait = 1200) {
+  const frame = page.frameLocator('iframe[title="Game"]');
+  await expect.poll(() => frame.locator('#wotlc-visible-controls button[aria-label="Continue"]').count(), { timeout: 15000 }).toBeGreaterThan(0);
+  await frame.locator('#wotlc-visible-controls button[aria-label="Continue"]').evaluate(b => b.click());
+  await page.waitForTimeout(wait);
+}
+
 async function passTurn(page) {
   await tap(page, END_TURN);
   await tap(page, CONFIRM_END);
   await tap(page, READY, 1200);
-  await tap(page, DAY_REPORT_CONTINUE, 1200);
+  await pressReportContinue(page);
 }
 
 test('@fast @turn End Turn warning can be canceled or confirmed, and a saved handoff stays private after reload', async ({ page, request }, testInfo) => {
@@ -74,7 +81,7 @@ test('@fast @turn End Turn warning can be canceled or confirmed, and a saved han
   await tapAndExpectScreenChange(page, 195, 350, 'Continue saved campaign', 2000);
   await expect(mapVisible(reloaded.getByRole('region', { name: 'Adventure map' }))).toBeHidden();
   await tapAndExpectScreenChange(page, READY[0], READY[1], 'Ready (hot-seat handoff)', 1200);
-  await tapAndExpectScreenChange(page, DAY_REPORT_CONTINUE[0], DAY_REPORT_CONTINUE[1], 'Day report Continue', 1200);
+  await pressReportContinue(page);
   await expect(mapVisible(reloaded.getByRole('region', { name: 'Adventure map' }))).toBeVisible();
   expect(errors).toEqual([]);
 });

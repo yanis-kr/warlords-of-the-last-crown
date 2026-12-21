@@ -76,7 +76,8 @@ func open(receipt: Dictionary, incoming_faction_name: String, settlement_names :
     summary.text = "Week %d · Day %d of 5" % [week, week_day]
     details.text = "\n".join(receipt_lines(_receipt, settlement_names))
     _build_rows()
-    report_panel.custom_minimum_size = Vector2(_panel_width(get_viewport_rect().size.x), 0)
+    # A centered panel shrinks to its minimum, so reserve room for the rows or the scroll area collapses to nothing.
+    report_panel.custom_minimum_size = Vector2(_panel_width(get_viewport_rect().size.x), clampf(get_viewport_rect().size.y * 0.6, 160.0, 560.0))
     show()
     done.grab_focus()
 
