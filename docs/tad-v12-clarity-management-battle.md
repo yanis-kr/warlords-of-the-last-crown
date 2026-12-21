@@ -1,6 +1,6 @@
 # TAD v0.12 — Gameplay clarity, kingdom management and battle presentation
 
-Status: **scope approved by the owner (2026-12-21).** Epic: #521. Where this document conflicts with TAD v0.11 or earlier it wins; v0.8 to v0.11 engine rules carry forward unchanged unless a reproducible defect is recorded in the child issue first. iPhone portrait only (375x667 and 430x932, Safari safe areas). No multiplayer (#149 stays deferred), no new factions, no major combat balance change.
+Status: **scope approved by the owner in the v0.12 goal brief (2026-12-21); independent review recorded in the PR.** Epic: #521. Where this document conflicts with TAD v0.11 or earlier it wins; v0.8 to v0.11 engine rules carry forward unchanged unless a reproducible defect is recorded in the child issue first. iPhone portrait only (375x667 and 430x932, Safari safe areas). No multiplayer (#149 stays deferred), no new factions, no major combat balance change.
 
 **Why this release exists.** The owner physically played v0.11 on an iPhone through campaign victory on Day 15, including losing and recapturing the Human Capital, capturing the Orc Capital and defeating enemy heroes. The playtest exposed functional, visual and communication deficiencies. The owner's observations are recorded in #463; device model, iOS version and tested build SHA were **not reported** and are not asserted here. Nothing in v0.12 claims unconditional physical acceptance; the final physical session stays with the owner (#463).
 
@@ -63,10 +63,10 @@ Start-of-turn compact report from authoritative engine events: day/week, previou
 The persistent yellow circle is the settlement notice dot (completed/recruited/replenished/Undefended notices), previously cleared only at the owner's next turn. Marker taxonomy: selected (double gold ring with brackets), available action (gold pennant), completed construction (green tick), visiting army (blue shield with count), Undefended (own glyph). Opening or acknowledging the city clears completed/recruited notices. Markers never cover the gate or intercept taps.
 
 ### 3.6 Movement points (#527)
-Movement is stored in quarter points; fractional MP is real. Display is always `remaining / maximum MP` in decimals (0.75 / 10 MP). Previews show available, required and remaining-after-confirmation; refusal always states the reason ("Attack requires 1 MP. You have 0.75 MP remaining."). Rules unchanged.
+Movement is stored in quarter points; fractional MP is real. Display is always `remaining / maximum MP` in decimals (0.75 / 8 MP). Previews show available, required and remaining-after-confirmation; refusal always states the reason ("Attack requires 1 MP. You have 0.75 MP remaining."). Rules unchanged.
 
 ### 3.7 Capture economy (#528)
-TAD 18.2 occupation is retained: capture sets a one-turn occupation with zero income and suspended production, then income and production resume automatically. The UI shows normal income, current income, resume day and the production countdown state.
+TAD 18.2 occupation is retained: capture sets a one-turn occupation with zero income and suspended production, then income and production resume automatically. During occupation new recruitment and construction stay provisionally disabled (TAD 18.2), and the UI must say so rather than offer them. The UI shows normal income, current income, resume day and the production countdown state.
 
 ## 4. Milestone B — Hero, settlement, troop and scouting presentation
 
@@ -80,13 +80,13 @@ Hero portraits derive from persistent hero identity, never from the visited sett
 The engine tracks one movement fraction per army; all stacks share the slowest allowance. The unit panel shows base, remaining and effective movement and names the limiting stack. **Documented gap and proposed semantics:** per-stack accounting does not exist. If ever required, track a spent fraction per troop cohort, merge with the *higher* spent fraction, split by copying, and keep garrison fatigue per batch. This is a proposal only; fundamental movement rules do not change in v0.12. Tests prove split, merge and exchange never restore spent movement.
 
 ### 4.4 Graphical scouting (#532)
-A reusable troop card shows ranges (e.g. Spearmen 20-30), strength, threat and confidence. Ranges are deterministic (seeded from match seed plus target tile) and never reveal hidden exact values; repeated inspection reveals nothing more.
+A reusable troop card shows ranges (e.g. Spearmen 20-30), strength, threat and confidence. Ranges follow the TAD 9.10 tier (Poor to Excellent; the radius-to-tier mapping stays provisional) and show exact numbers only where that tier permits (Excellent). Ranges are deterministic (seeded from match seed plus target tile); a test must show that repeated inspection, and the range edges as true counts change over time, do not leak more than the tier allows.
 
 ## 5. Visual direction (#533)
 Original medieval fantasy cohesion: shared panel styles, ornamental frames, readable typography, recognizable building icons. HoMM I/II, Warlords and King's Bounty are references for usability and atmosphere only; no protected artwork is copied. Reuse approved assets, record provenance, prioritize clarity over decoration.
 
 ## 6. Milestone C — Animated battle (#534)
-The combat engine already resolves simultaneous rounds with a seeded RNG and applies rewards before presentation. v0.12 adds a **pure, read-only event stream** (battle_start, round_start, hit, collapse, round_end, adjust, battle_end), aggregated per stack per round and capped like existing round details. Events are not saved. Recording never consumes RNG, changes order, runs combat twice or grants rewards twice. The presenter shows both armies on one portrait screen with Normal, Double, Skip and Replay; it folds the same events whether animated or skipped, so final state is identical. Reduced motion (`prefers-reduced-motion`) steps per round without tweens. Reports without events keep the existing view.
+The combat engine already resolves simultaneous rounds with a seeded RNG and applies rewards before presentation. v0.12 adds a **pure, read-only event stream** (battle_start, round_start, hit, collapse, round_end, adjust, battle_end), aggregated per stack per round and capped like existing round details. `adjust` records post-resolution engine corrections (saved troops, stranded heroes) so folded events equal the engine result. Events are not saved; a test asserts saved-game bytes and the `report_history` projection are unchanged by recording. Recording never consumes RNG, changes order, runs combat twice or grants rewards twice. The presenter shows both armies on one portrait screen with Normal, Double, Skip and Replay; it folds the same events whether animated or skipped, so final state is identical. Reduced motion (`prefers-reduced-motion`) steps per round without tweens. Reports without events keep the existing view.
 
 ## 7. Campaign journal (#535)
 A new saved `campaign_stats` per faction (captured, lost, won, lost battles, heroes defeated, artifacts found) feeds a graphical Victory/Defeat summary and an expandable day-grouped timeline; detailed history remains a secondary view. Old saves default to zero and are labeled untracked.
