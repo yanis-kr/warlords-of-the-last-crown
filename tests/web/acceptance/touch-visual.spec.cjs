@@ -100,8 +100,15 @@ test('@acceptance visual metrics: edge clipping, readability, map utilisation, t
     if (gold > 8) { if (top < 0) top = y; bottom = y; }
   }
   const endTurnPt = (bottom - top + 1) / pxPerPt;
-  record(s, 'End Turn button touch height', endTurnPt >= 42 ? 'pass' : 'fail', `${endTurnPt.toFixed(1)}pt (target 44pt)`);
-  expect(endTurnPt, 'the End Turn button must be about 44pt tall').toBeGreaterThanOrEqual(42);
+  // The drawn gold face is a pixel estimate (borders and shadow blur it), so it is informational; the 44pt touch rule is
+  // asserted from the game's own geometry in touch-targets.spec.cjs and here for End Turn.
+  record(s, 'End Turn drawn gold face', 'info', `${endTurnPt.toFixed(1)}pt measured from pixels`);
+  const endTurn = await H.touchRegions(s);
+  const end = endTurn.find(c => c.name === 'End Turn');
+  expect(end, 'End Turn must publish its touch region').toBeTruthy();
+  record(s, 'End Turn touch region', end.w >= 43.5 && end.h >= 43.5 ? 'pass' : 'fail', `${end.w.toFixed(1)} x ${end.h.toFixed(1)}pt (target 44 x 44)`);
+  expect(end.h, 'End Turn touch height').toBeGreaterThanOrEqual(43.5);
+  expect(end.w, 'End Turn touch width').toBeGreaterThanOrEqual(43.5);
   await H.shot(s, '40-visual-metrics-map');
   expect(s.errors).toEqual([]);
 });

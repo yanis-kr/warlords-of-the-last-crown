@@ -125,6 +125,20 @@
       "title": "Army stack tiles were about 42pt wide at 375x667 and the Artifacts Back/Close about 42pt wide",
       "status": "fixed",
       "evidence": "fixed: both use keep_touch_height with width; verified in the final acceptance run screenshots"
+    },
+    {
+      "id": "F-3",
+      "severity": "medium",
+      "title": "Final audit: the browser suite never measured effective touch regions (End Turn passed at 42pt) and many buttons were only 25.8-43pt: roster cards (42.2pt wide), Start Construction (25.8pt tall), Cancel and Artifacts (43.4pt wide), hero Done",
+      "status": "fixed",
+      "evidence": "fixed: every button is held to 44pt both ways by keep_touch_height on roster cards, construction buttons and Cancel move. New geometry assertion touch-targets.spec.cjs reads the game's published post-scaling rectangles (data-rect) on the map, menu, city, move troops, recruitment, construction, tavern, hero map and hero details screens at both sizes; touch-visual asserts End Turn at 44 x 44"
+    },
+    {
+      "id": "F-4",
+      "severity": "low",
+      "title": "Final audit: Pick up relic prompt is unstyled text on a flat screen; Pad and Max toggles looked about 26-33pt",
+      "status": "fixed: touch size via the global 44pt rule. The unstyled prompt look is a decorative deferral to #235",
+      "evidence": "touch-targets.spec hero-selected map audit covers the Pad dial controls"
     }
   ],
   "uncertainties": [
@@ -133,8 +147,10 @@
     "Touch tests use Playwright's synthetic touchscreen; real finger contact area, palm rejection and Safari gesture conflicts are not covered.",
     "Most gameplay steps use the game's accessibility mirror for outcome-focused actions; real-touch coverage is limited to the strict-tap steps listed in the report.",
     "Pixel-based marker detection (crossed swords) depends on the asset's steel tone and may need recalibration if the art changes.",
-    "Minor residue from the independent review, not v0.11 blockers: 430x932 management screens leave empty lower areas; Recruitment Max toggle is small; HUD Menu/End Turn are about 40pt",
-    "Final independent review (visual-review-final.md): CONDITIONAL PASS with all MAJOR findings fixed; remaining MINOR polish is Tavern/Hero/transfer empty space at 430, flat top-bar buttons, and site dialogs not captured in screenshots"
+    "Final independent review (visual-review-final.md): CONDITIONAL PASS with all MAJOR findings fixed; remaining MINOR polish is Tavern/Hero/transfer empty space at 430, flat top-bar buttons, and site dialogs not captured in screenshots",
+    "Minor residue from the independent review (not v0.11 blockers): 430x932 management screens leave empty lower areas; the Recruitment, Tavern, Artifacts and relic-prompt screens are plain text and button layouts (decorative, #235).",
+    "Final audit coverage notes (not defects): most gameplay steps activate controls through the accessibility mirror rather than real touch, so the touch-targets spec measures the game's published rectangles instead; strict taps use a pixel-change oracle; PR CI does not run the acceptance suite (workflow_dispatch only).",
+    "Final audit requirement gaps recorded for follow-up, not v0.11 blockers: first tap after load / return from details, battle-win reward and loss assertions, tutorial-site road connectivity, settlement spacing and save compatibility, atlas bleed image check, owner art-sheet approval record. Tutorial in-map hint can disagree with the coach text on a few steps."
   ],
   "physical_device_only": [
     "Real finger contact area, palm rejection and Safari gesture conflicts on iPhone hardware",

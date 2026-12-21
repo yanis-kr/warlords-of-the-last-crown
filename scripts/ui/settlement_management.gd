@@ -436,6 +436,7 @@ func _build_transfer_sheet() -> void:
     cancel_transfer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     cancel_transfer.size_flags_stretch_ratio = 0.8
     UiStyle.steel_button(cancel_transfer)
+    UiStyle.keep_touch_height(cancel_transfer, 44.0, true)
     cancel_transfer.pressed.connect(_close_sheet)
     footer.add_child(cancel_transfer)
     confirm.size_flags_horizontal = Control.SIZE_EXPAND_FILL

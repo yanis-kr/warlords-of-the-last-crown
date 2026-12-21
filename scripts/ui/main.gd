@@ -155,6 +155,7 @@ var direction_buttons: Dictionary
 var semantic_controls: Array[Button] = []
 var semantic_callback: JavaScriptObject
 var semantic_focus_callback: JavaScriptObject
+var semantic_refresh_callback
 var semantic_sync_pending := false
 var campaign_button: Button
 var encounter_actions: HBoxContainer
@@ -1268,6 +1269,7 @@ func _make_adventure_button(parent: Container, node_name: String, label: String,
     button.text = label
     button.custom_minimum_size.y = 44
     button.focus_mode = Control.FOCUS_ALL
+    UiStyle.keep_touch_height(button, 44.0, true)  # roster cards and carousel buttons reach 44pt wide on small phones
     button.pressed.connect(action)
     parent.add_child(button)
     return button
@@ -3859,6 +3861,17 @@ func _map_viewport_fraction() -> String:
     return "%.4f,%.4f,%.4f,%.4f" % [rect.position.x / window_size.x, rect.position.y / window_size.y,
         rect.size.x / window_size.x, rect.size.y / window_size.y]
 
+## The part of a control a finger can actually reach: its rectangle clipped by every scrolling or clipping ancestor.
+func _visible_touch_rect(control: Control) -> Rect2:
+    var box := control.get_global_rect()
+    var node := control.get_parent()
+    while node is Control:
+        var parent: Control = node
+        if parent is ScrollContainer or parent.clip_contents:
+            box = box.intersection(parent.get_global_rect())
+        node = parent.get_parent()
+    return box
+
 func _sync_web_semantics() -> void:
     if not OS.has_feature("web"):
         return
@@ -3872,6 +3885,9 @@ func _sync_web_semantics() -> void:
         window.set("wotlcActivateVisibleControl", semantic_callback)
         semantic_focus_callback = JavaScriptBridge.create_callback(_focus_semantic_control)
         window.set("wotlcFocusVisibleControl", semantic_focus_callback)
+        # Acceptance tests ask for a fresh mirror once layout has settled, so published rectangles are final geometry.
+        semantic_refresh_callback = JavaScriptBridge.create_callback(_refresh_semantic_rects)
+        window.set("wotlcRefreshTouchRects", semantic_refresh_callback)
     semantic_controls.clear()
     var entries: Array[Dictionary] = []
     for direction: Vector2i in DIRECTIONS:
@@ -3956,9 +3972,21 @@ func _sync_web_semantics() -> void:
                 if input.is_visible_in_tree():
                     settlement_text.append(tr("%s · Selected %d") % [
                         str(preview.preview.entries[index].label), int(input.value)])
+    # Publish each control's drawn rectangle (fractions of the window) so acceptance tests can assert the effective touch
+    # target after canvas scaling from authoritative geometry (#463 touch targets).
+    var window_size := Vector2(get_viewport_rect().size)
+    if window_size.x > 0.0 and window_size.y > 0.0:
+        for index in mini(entries.size(), semantic_controls.size()):
+            var full := semantic_controls[index].get_global_rect()
+            var box := _visible_touch_rect(semantic_controls[index])
+            entries[index].rect = "%.5f,%.5f,%.5f,%.5f,%d" % [box.position.x / window_size.x, box.position.y / window_size.y,
+                box.size.x / window_size.x, box.size.y / window_size.y, 0 if box.size.is_equal_approx(full.size) else 1]
     var payload := JSON.stringify(entries)
-    var script := "(()=>{let r=document.getElementById('wotlc-visible-controls');if(!r){r=document.createElement('div');r.id='wotlc-visible-controls';r.setAttribute('role','region');r.setAttribute('aria-label','Adventure map');r.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%%);white-space:nowrap';document.body.appendChild(r)};const focused=document.activeElement,focusIndex=[...r.children].indexOf(focused),focusName=focused?.getAttribute('aria-label');r.replaceChildren();r.setAttribute('data-map-viewport',%s);JSON.parse(%s).forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label;b.setAttribute('aria-label',x.name);if(x.action_id)b.setAttribute('data-game-action',x.action_id);b.disabled=x.disabled;if(x.pressed_state)b.setAttribute('aria-pressed',String(x.selected));if(x.current)b.setAttribute('aria-current','location');b.addEventListener('focus',()=>window.wotlcFocusVisibleControl(i));b.addEventListener('click',()=>window.wotlcActivateVisibleControl(i));r.appendChild(b)});if(focusIndex>=0&&r.children[focusIndex]?.getAttribute('aria-label')===focusName)r.children[focusIndex].focus();const t=JSON.parse(%s);if(t.length){const s=document.createElement('div');s.setAttribute('role','region');s.setAttribute('aria-label','Settlement details');t.forEach(v=>{const p=document.createElement('p');p.textContent=v;s.appendChild(p)});r.appendChild(s)}if(%s){const s=document.createElement('div');s.setAttribute('role','status');s.setAttribute('aria-live','polite');s.textContent=%s;r.appendChild(s)}})()" % [JSON.stringify(_map_viewport_fraction()), JSON.stringify(payload), JSON.stringify(JSON.stringify(settlement_text)), JSON.stringify(not route_status.is_empty()), JSON.stringify(route_status)]
+    var script := "(()=>{let r=document.getElementById('wotlc-visible-controls');if(!r){r=document.createElement('div');r.id='wotlc-visible-controls';r.setAttribute('role','region');r.setAttribute('aria-label','Adventure map');r.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%%);white-space:nowrap';document.body.appendChild(r)};const focused=document.activeElement,focusIndex=[...r.children].indexOf(focused),focusName=focused?.getAttribute('aria-label');r.replaceChildren();r.setAttribute('data-map-viewport',%s);JSON.parse(%s).forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label;b.setAttribute('aria-label',x.name);if(x.action_id)b.setAttribute('data-game-action',x.action_id);b.disabled=x.disabled;if(x.rect)b.setAttribute('data-rect',x.rect);if(x.pressed_state)b.setAttribute('aria-pressed',String(x.selected));if(x.current)b.setAttribute('aria-current','location');b.addEventListener('focus',()=>window.wotlcFocusVisibleControl(i));b.addEventListener('click',()=>window.wotlcActivateVisibleControl(i));r.appendChild(b)});if(focusIndex>=0&&r.children[focusIndex]?.getAttribute('aria-label')===focusName)r.children[focusIndex].focus();const t=JSON.parse(%s);if(t.length){const s=document.createElement('div');s.setAttribute('role','region');s.setAttribute('aria-label','Settlement details');t.forEach(v=>{const p=document.createElement('p');p.textContent=v;s.appendChild(p)});r.appendChild(s)}if(%s){const s=document.createElement('div');s.setAttribute('role','status');s.setAttribute('aria-live','polite');s.textContent=%s;r.appendChild(s)}})()" % [JSON.stringify(_map_viewport_fraction()), JSON.stringify(payload), JSON.stringify(JSON.stringify(settlement_text)), JSON.stringify(not route_status.is_empty()), JSON.stringify(route_status)]
     JavaScriptBridge.eval(script)
+
+func _refresh_semantic_rects(_args: Array) -> void:
+    _sync_web_semantics()
 
 func _semantic_action_id(control: Button) -> String:
     if control == battle_report.done:
