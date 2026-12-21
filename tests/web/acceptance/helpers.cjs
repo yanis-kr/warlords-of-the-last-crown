@@ -193,5 +193,17 @@ async function openCityTab(s, tab) {
 }
 const absoluteTapBack = s => press(s, 'Back', { wait: 1000 });
 
-module.exports = { PLOTS, openCityTab, passTurn, absoluteTapBack, OUT, MAP, START_TILE, sizeOf, centeredTap, absoluteTap, tileXY, start, visibleControls, press, settlementText,
+// Effective touch regions in points, from the rectangles the game publishes (data-rect = fraction of the window, so
+// canvas stretch is already applied): { name, disabled, x, y, w, h } for every mirrored control that has a rectangle.
+async function touchRegions(s) {
+  const { width, height } = s.size;
+  await s.frame.locator('body').evaluate(() => window.wotlcRefreshTouchRects && window.wotlcRefreshTouchRects());
+  await s.page.waitForTimeout(400);
+  return s.frame.locator('#wotlc-visible-controls button[data-rect]').evaluateAll((buttons, [W, H]) => buttons.map(b => {
+    const [x, y, w, h, clipped] = b.getAttribute('data-rect').split(',').map(Number);
+    return { name: b.getAttribute('aria-label'), disabled: b.disabled, clipped: clipped === 1, x: x * W, y: y * H, w: w * W, h: h * H };
+  }), [width, height]);
+}
+
+module.exports = { touchRegions, PLOTS, openCityTab, passTurn, absoluteTapBack, OUT, MAP, START_TILE, sizeOf, centeredTap, absoluteTap, tileXY, start, visibleControls, press, settlementText,
   authoritative, readSave, shot, strictTap, screenDiff };
