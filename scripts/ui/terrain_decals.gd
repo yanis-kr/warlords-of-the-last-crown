@@ -170,3 +170,56 @@ static func _rock(image: Image, kind: int) -> void:
     _stroke(image, kind, center + Vector2(-2, 1), center + Vector2(4, -3), 0.9, Color("4d4c45"))
     for moss in [Vector2(5.5, 5.0), Vector2(7.5, 1.0), Vector2(2.5, 7.5)]:
         _disc(image, kind, center + moss, 2.0, Color("6e8f3c"))
+
+# ---- seamless painted ground ----------------------------------------------------------------------------------------
+
+const MEADOW_SIZE := 256
+const MEADOW_WINDOWS := 2
+static var _meadow: ImageTexture
+
+## A seamless 256 px painted-grass swatch (mottled olive and sun-yellow patches with fine blade strokes). Each grass
+## tile samples one 128 px window chosen by its coordinate parity, so neighbouring tiles continue each other.
+static func meadow() -> ImageTexture:
+    if _meadow == null:
+        _meadow = ImageTexture.create_from_image(_paint_meadow())
+    return _meadow
+
+static func meadow_region(tile: Vector2i) -> Rect2:
+    var window := MEADOW_SIZE / MEADOW_WINDOWS
+    return Rect2(Vector2(posmod(tile.x, MEADOW_WINDOWS), posmod(tile.y, MEADOW_WINDOWS)) * window, Vector2(window, window))
+
+static func _paint_meadow() -> Image:
+    var patches := FastNoiseLite.new()
+    patches.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+    patches.frequency = 0.018
+    patches.seed = 7
+    var fine := FastNoiseLite.new()
+    fine.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+    fine.frequency = 0.09
+    fine.seed = 19
+    var big := patches.get_seamless_image(MEADOW_SIZE, MEADOW_SIZE)
+    var small := fine.get_seamless_image(MEADOW_SIZE, MEADOW_SIZE)
+    var image := Image.create(MEADOW_SIZE, MEADOW_SIZE, false, Image.FORMAT_RGBA8)
+    var deep := Color("55782a")
+    var mid := Color("7a9a35")
+    var sun := Color("a7ae45")
+    for y in MEADOW_SIZE:
+        for x in MEADOW_SIZE:
+            var a := big.get_pixel(x, y).r
+            var b := small.get_pixel(x, y).r
+            var color := deep.lerp(mid, clampf(a * 1.6, 0.0, 1.0))
+            color = color.lerp(sun, clampf((a - 0.55) * 2.4, 0.0, 1.0) * 0.8)
+            var shade := (b - 0.5) * 0.22
+            image.set_pixel(x, y, Color(color.r + shade, color.g + shade, color.b + shade * 0.6, 1.0))
+    var greens := [Color("3f6a22"), Color("4f7e2a"), Color("8fb445"), Color("b6c862"), Color("34571c")]
+    for blade in 1500:
+        var x := int(hash01(Vector2i(blade, 3), 91) * MEADOW_SIZE)
+        var y := int(hash01(Vector2i(blade, 5), 92) * MEADOW_SIZE)
+        var lean := (hash01(Vector2i(blade, 7), 93) - 0.5) * 4.0
+        var length := 3 + int(hash01(Vector2i(blade, 9), 94) * 4.0)
+        var tone: Color = greens[blade % greens.size()]
+        for step in length:
+            var px := posmod(x + int(lean * float(step) / float(length)), MEADOW_SIZE)
+            var py := posmod(y - step, MEADOW_SIZE)
+            image.set_pixel(px, py, image.get_pixel(px, py).lerp(tone, 0.75 - float(step) * 0.08))
+    return image
