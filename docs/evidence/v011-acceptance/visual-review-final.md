@@ -79,3 +79,51 @@ New defects:
 - MINOR: The label column width and the Equip/Unequip button width change with the content ("Unequip" is wider than "Equip"). The dropdowns and Transfer button therefore shift horizontally between states, and "Unequip" has tight padding.
 - MINOR: At 375 the controls are about 39pt, just under 40pt. This is borderline but acceptable.
 - No MAJOR defects found.
+
+
+## Final-build review (acbfc42)
+
+Image-only review of CI screenshots at 375x667 (2x, 750x1334) and 430x932 (3x, 1290x2796), compared with the v011 mockups. No source or tests were read. Screens opened at both sizes: 01, 04, 06, 13, 21, 30, 60, 63. Point sizes are measured from pixels (px / 2 at 375, px / 2.76 at 430 in the displayed image).
+
+**Verdict: CONDITIONAL PASS.** No blocking layout break, clipping or unreachable control. The condition is F-1 (Tavern candidate and Hire Hero buttons are about 25-29pt high, under the 44pt rule). The Move troops spacing at 430 is acceptable, not a MAJOR defect.
+
+### Specific checks
+- **Top bar (new steel Menu / gold End Turn):** confirmed in 01, 60-era map and 63 at both sizes. Menu is steel with a light border, End Turn is solid gold with dark text. This resolves A-4 as to styling and contrast. It is also dimmed correctly in tutorial mode (30). Caveat: the visible button height is about 25pt at 375 and about 29pt at 430 (Menu about 29-34pt wide, End Turn about 59-69pt wide). That is under 44pt visually. The hit area cannot be judged from an image. See F-2.
+- **Tavern "Not now":** confirmed in 21 at both sizes. The label reads "Not now", is full-width and about 44pt high. The old "Dismiss available actions" wording is gone.
+- **Move troops at 430 (04):** the content is distributed in three roughly equal gaps (about 14% of the height each) between the army panel, the Selected panel, the confirm line and the CTA row. Header, both panels and the CTA row are anchored, and there is no large dead block. The earlier 45% single empty area is gone. It reads as a deliberate, evenly spaced layout, not a defect. Verdict: acceptable, MINOR at most (the spacing is airier than the mockup). At 375 it is tight and well composed.
+- **Map utilisation (01):** viewport is about 86% of the height at 375 and about 88% at 430. Both exceed 70%.
+
+### Per-screen table
+| Screen | 375x667 | 430x932 |
+|---|---|---|
+| 01 Map | PASS. Steel Menu and gold End Turn, 86% viewport, castle, hero, chest and amulet readable. Blank dark ribbon under the top bar. Bottom chips about 90x80px (40pt) | PASS. 88% viewport, same top bar. Lit terrain is about 40%, the rest is fog. Chips about 47pt wide |
+| 04 Transfer | PASS. Matches the mockup structure, Cancel and Move are about 44pt, gold CTA. No serif title | PASS (MINOR). Even spacing, see above. Sans title and no portrait chips versus the mockup |
+| 06 City | PASS. 11 plots, garrison strip and Transfer CTA fit. Plot labels about 11px | MINOR. Plots are fine, but large green gaps and an off-centre last row (N-3, unchanged) |
+| 13 Hero | MINOR. Stats, slots with icons, army and gold Done all fit. Stray full-width "Artifacts" button and no Split army. Slot labels about 9px | MINOR. Same, and the lower 40% is empty with Done pinned |
+| 21 Tavern | MINOR plus F-1. "Not now" is fixed. Narrow centred column, text-only candidates, Hire Hero about 25pt | MINOR plus F-1. Same, and 64% of the screen is empty |
+| 30 Tutorial step 1 | MINOR. Gold-bordered bottom card with step line, progress bar, Exit, Restart and gold Show me. Step text is one plain line with no title. HUD dimmed, gold amount hidden. Stacked Warlord chips overlap terrain | MINOR. Same. Large dead band at the bottom of the card |
+| 60 Artifacts | PASS. Header pinned, controls about 39-40pt, consistent steel and gold styling. Lower 58% empty | PASS. Controls about 45pt. Lower 65% empty |
+| 63 Site fountain | MINOR (A-2). Map only. Cabin, house, guard castle and amulet tiles are readable. No site panel visible | MINOR (A-2). Same. Tiles are larger and clearer |
+
+### Status of previous MINOR findings
+| ID | Status |
+|---|---|
+| A-2 site screenshots show no dialog (63, 64, 66) | Open. 63 still shows only the map. Site dialog styling is unverifiable from these images |
+| A-3 dimmed HUD hides gold in tutorial | Open. 30 shows only a coin icon after "Day 1" at both sizes |
+| A-4 flat top-bar buttons | Resolved as to styling (steel Menu, gold End Turn). A size concern remains, see F-2 |
+| A-5 stray Artifacts button, no Split army, small slot labels | Open. Unchanged in 13 |
+| N-2 tutorial card parity | Open, MINOR. No serif title or two-line body. Step 1 is one line |
+| N-3 city plot spacing at 430 | Open, MINOR |
+| N-4 empty lower areas at 430 | Partly resolved for Transfer (spacing now even). Still open for Hero (40% empty), Tavern (64% empty) and Artifacts. MINOR |
+| Tavern wording | Resolved ("Not now") |
+| Artifacts A-1 | Remains resolved |
+
+### Defects
+| ID | Sev | Screens | Description |
+|---|---|---|---|
+| F-1 | MAJOR (conditional) | 21 at both sizes | Tavern candidate buttons ("Lysa / Elin") are about 27pt high and the primary gold "Hire Hero" is about 25pt at 375 (about 29pt at 430). That is well under the 44pt rule on the screen's key action. The buttons also sit in a narrow centred column while "Not now" is full-width, so the screen is internally inconsistent. The earlier review's "about 44pt" claim for Hire Hero does not match the pixels. Fix: make candidate and Hire Hero buttons at least 44pt and full-width like Not now, ideally with hero portraits |
+| F-2 | MINOR | 01, 30, 60-era map screens at both sizes | Top-bar Menu and End Turn are visually about 25pt (375) to 29pt (430) high. Hit areas could not be verified from images. If the hit areas match the visuals they fail 44pt. Recommend a taller hit box |
+| F-3 | MINOR | 04 at 430 | Spacing is even but airy compared with the mockup. No action needed |
+| F-4 | MINOR | 30 | Tutorial step 1 has no title or secondary line, and the gold amount stays hidden in the dimmed HUD |
+
+No other MAJOR defects were found. Final call: CONDITIONAL PASS, with F-1 as the single item to fix or consciously accept.
