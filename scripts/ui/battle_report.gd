@@ -1,13 +1,17 @@
 extends CenterContainer
 
 signal finished
+## Emitted after every redraw so the web accessibility mirror can republish the battle text and controls.
+signal presented
 
 const Battle = preload("res://scripts/core/battle.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
 const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
+const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const BattleStage = preload("res://scripts/ui/battle_stage.gd")
+const BattleEvents = preload("res://scripts/core/battle_events.gd")
 const PLAYBACK_SECONDS := [1.6, 0.8, 0.25]
 const DEFAULT_PREFERENCE_PATH := "user://preferences.cfg"
 
@@ -29,6 +33,9 @@ var forces: Array
 var names: Array[String]
 var viewer_side := 0
 var round_index: int
+## The one authoritative playback path: every mode (animated, 2x, skip, replay, instant) applies these events in order.
+var events: Array[Dictionary] = []
+var _cursor := 0
 var _finished_once := false
 
 func _ready() -> void:
@@ -72,6 +79,7 @@ func _ready() -> void:
     box.add_child(actions)
     speed = OptionButton.new()
     speed.custom_minimum_size.y = 44
+    UiStyle.keep_touch_height(speed, 44)
     speed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     for option in ["Cinematic", "Normal", "Fast", "Instant"]:
         speed.add_item(option)
@@ -81,6 +89,7 @@ func _ready() -> void:
     done = Button.new()
     done.text = "Done"
     done.custom_minimum_size.y = 44
+    UiStyle.keep_touch_height(done, 44)
     done.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     done.pressed.connect(_finish)
     actions.add_child(done)
@@ -92,6 +101,7 @@ func _playback_button(parent: Container, label: String, handler: Callable) -> Bu
     var button := Button.new()
     button.text = label
     button.custom_minimum_size.y = 44
+    UiStyle.keep_touch_height(button, 44)
     button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     button.pressed.connect(handler)
     parent.add_child(button)
@@ -105,8 +115,7 @@ func _toggle_double() -> void:
 func _skip() -> void:
     timer.stop()
     _last_hit = []
-    while round_index < report.rounds.size():
-        _record_round()
+    _play_until(report.rounds.size())
     _last_hit = []
     _render()
 
@@ -126,6 +135,10 @@ func open(result: Dictionary, attacker_name: String, defender_name: String, repo
     for force: Dictionary in forces:
         force.damage = 0.0
     round_index = 0
+    events = BattleEvents.from_report(result)
+    _cursor = 1 if not events.is_empty() else 0  # event 0 is battle_start, already shown as the initial forces
+    if events.is_empty():
+        round_index = result.get("rounds", []).size()  # a stored report without usable round data: nothing to play back
     battle_scroll.scroll_vertical = 0
     show()
     _render()
@@ -152,8 +165,7 @@ func _set_speed(index: int) -> void:
     if report.is_empty():
         return
     if index == PLAYBACK_SECONDS.size():
-        while round_index < report.rounds.size():
-            _record_round()
+        _play_until(report.rounds.size())
         _render()
     elif round_index < report.rounds.size():
         timer.start(PLAYBACK_SECONDS[index] * (0.5 if double_speed else 1.0))
@@ -162,33 +174,45 @@ func _advance() -> void:
     if round_index >= report.rounds.size():
         timer.stop()
         return
-    _record_round()
+    _play_until(round_index + 1)
     if round_index == report.rounds.size():
         timer.stop()
     _render()
 
-func _record_round() -> void:
-    var round: Dictionary = report.rounds[round_index]
-    _record_losses(forces[0], round.attacker_loss)
-    _record_losses(forces[1], round.defender_loss)
-    _last_hit = []
-    if not round.attacker_loss.troops.is_empty() or not round.attacker_loss.hero_ids.is_empty():
-        _last_hit.append(0)
-    if not round.defender_loss.troops.is_empty() or not round.defender_loss.hero_ids.is_empty():
-        _last_hit.append(1)
-    forces[0].damage += round.defender_loss.hp
-    forces[1].damage += round.attacker_loss.hp
-    round_index += 1
-    if round_index == report.rounds.size():
-        forces[0].troops = report.attacker.troops
-        forces[1].troops = report.defender.troops
-        forces[0].heroes = report.attacker.heroes.size()
-        forces[1].heroes = report.defender.heroes.size()
+## Apply events until `target` rounds have been shown; after the last round the closing events (casualty recovery,
+## battle_end) are applied too. Nothing here runs combat: counts come from the frozen event snapshots.
+func _play_until(target: int) -> void:
+    while round_index < target and _cursor < events.size():
+        _apply(events[_cursor])
+        _cursor += 1
+    if round_index >= report.rounds.size():
+        while _cursor < events.size():
+            _apply(events[_cursor])
+            _cursor += 1
 
-func _record_losses(force: Dictionary, loss: Dictionary) -> void:
-    force.heroes -= loss.hero_ids.size()
-    for troop: String in loss.troops:
-        force.troops[troop] -= loss.troops[troop]
+func _apply(event: Dictionary) -> void:
+    match event.type:
+        "collapse":
+            var side := 0 if event.side == "attacker" else 1
+            if not _last_hit.has(side):
+                _last_hit.append(side)
+        "round_end":
+            _take_counts(event)
+            forces[0].damage += float(event.hp_lost.defender)
+            forces[1].damage += float(event.hp_lost.attacker)
+            round_index += 1
+        "adjust", "battle_end":
+            _take_counts(event)
+
+func _take_counts(event: Dictionary) -> void:
+    for side in 2:
+        var counts: Dictionary = event["attacker" if side == 0 else "defender"]
+        var troops := {}
+        for troop: String in counts.troops:
+            if int(counts.troops[troop]) > 0:
+                troops[troop] = int(counts.troops[troop])  # survivors only, exactly like the committed report
+        forces[side].troops = troops
+        forces[side].heroes = int(counts.heroes)
 
 func _render() -> void:
     heading.text = "Battle begins" if round_index == 0 else "Round %d / %d" % [round_index, report.rounds.size()]
@@ -201,6 +225,7 @@ func _render() -> void:
         columns[side].text = _describe_force(side)
     stage.show_state(names, forces, report.initial, _last_hit)
     _last_hit = []
+    presented.emit()
 
 func _result_text() -> String:
     if report.get("captured", false):

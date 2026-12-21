@@ -16,6 +16,7 @@ static func run(check: Callable) -> void:
     _notices(check)
     _end_turn(check)
     _chest(check)
+    _queue_reasons(check)
     _attack_movement(check)
     _kingdom_report(check)
     _site_visits(check)
@@ -130,6 +131,26 @@ static func _chest(check: Callable) -> void:
     check.call(g.claim_chest(1, Game.ChestReward.GOLD) and g.factions[1].gold == gold + 100, "v0.12 chest: claiming grants the gold")
     check.call(not g.claim_chest(1, Game.ChestReward.GOLD) and g.factions[1].gold == gold + 100
         and not g.chest_status(1).present, "v0.12 chest: no duplicate reward and the chest is spent")
+
+## The End Turn explanation names the real reason an army is listed, not always "can still move".
+static func _queue_reasons(check: Callable) -> void:
+    var g := Game.new()
+    var army: Dictionary = g.selected_army(1)
+    var army_id: int = g.factions[1].armies.keys()[0]
+    var tile: Vector2i = army.tile
+    g.locations[tile] = {"name": "Small Treasure Chest", "chest": {"gold": 100, "experience": 10}}
+    var chest := g.actions.status(g, 1)
+    check.call(chest.blocked == "reward" and "chest" in str(chest.reasons[army_id][0]).to_lower() and "move" not in str(chest.reasons[army_id][0]).to_lower(),
+        "v0.12 end turn: a pending chest decision is explained as a chest, not as movement")
+    g.locations[tile] = {"name": "Library", "improvement": {"kind": "library"}}
+    army.heroes[0].erase("visited_improvements")
+    var visit: Dictionary = g.actions.status(g, 1)
+    check.call(not visit.reasons.is_empty() and "visited" in str(visit.reasons[army_id][0]),
+        "v0.12 end turn: an unvisited improvement is explained as a visit")
+    g.locations.erase(tile)
+    var moving := g.actions.status(g, 1)
+    check.call(str(moving.reasons.get(army_id, [""])[0]).begins_with("Can still move"),
+        "v0.12 end turn: an army that can only move is explained by its remaining movement")
 
 static func _attack_movement(check: Callable) -> void:
     var g := Game.new()

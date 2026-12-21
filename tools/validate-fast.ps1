@@ -13,5 +13,7 @@ foreach ($fixture in $fixtures) {
     node "$repo/tools/run-godot-checked.cjs" $godot --headless --path $repo --script "res://tests/fixtures/$($fixture[0])" -- "$repo/build/test-fixtures/$($fixture[1])"
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
+node "$repo/tools/run-godot-checked.cjs" $godot --headless --path $repo --script res://tests/fixtures/generate_browser_presentation_saves.gd -- "$repo/build/test-fixtures"
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 npm run test:iphone:fast
 exit $LASTEXITCODE

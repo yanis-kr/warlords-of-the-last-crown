@@ -181,6 +181,7 @@ jobs:
           mkdir -p build/test-fixtures
           node tools/run-godot-checked.cjs Godot_v4.7.2-stable_linux.x86_64 --headless --script res://tests/fixtures/generate_browser_campaign_save.gd -- "$GITHUB_WORKSPACE/build/test-fixtures/route-consent.save"
           node tools/run-godot-checked.cjs Godot_v4.7.2-stable_linux.x86_64 --headless --script res://tests/fixtures/generate_browser_persistent_attack_save.gd -- "$GITHUB_WORKSPACE/build/test-fixtures/persistent-attack-day-stop.save"
+          node tools/run-godot-checked.cjs Godot_v4.7.2-stable_linux.x86_64 --headless --script res://tests/fixtures/generate_browser_presentation_saves.gd -- "$GITHUB_WORKSPACE/build/test-fixtures"
       - name: Upload exact web export and fixtures
         uses: actions/upload-artifact@v4
         with:

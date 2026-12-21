@@ -42,7 +42,7 @@ const PORTRAIT_TAPS = {
 
 // finalViewport: seed at the standard 390x664 profile, then resume the fixture at another iPhone portrait size
 // (the menu is centred, so a tap moves by half the size difference).
-async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo, expectedCanvasSize, awaitingHandoff = false, finalViewport = null }) {
+async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo, expectedCanvasSize, awaitingHandoff = false, finalViewport = null, expectMap = true }) {
   const errors = [];
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   page.on('pageerror', error => errors.push(error.message));
@@ -133,7 +133,7 @@ async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo
     await page.screenshot({ path: testInfo.outputPath('fixture-resumed-daily-report.png') });
     await page.keyboard.press('Enter');
   }
-  await expect(adventure.getByRole('button', { name: /Capital/ }).first()).toBeVisible({ timeout: 40000 });
+  if (expectMap) await expect(adventure.getByRole('button', { name: /Capital/ }).first()).toBeVisible({ timeout: 40000 });
   await page.screenshot({ path: testInfo.outputPath('fixture-resumed-map.png') });
   return { frame, errors };
 }
