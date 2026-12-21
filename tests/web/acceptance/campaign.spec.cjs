@@ -135,7 +135,7 @@ test('@acceptance multi-turn campaign: day progression, income, Tavern hire', as
   // A-3: Message History is empty on a fresh campaign ("No messages yet.") and must list entries once turns have passed.
   const history = async () => {
     await H.press(s, 'Menu', { wait: 900 });
-    await H.press(s, 'Messages', { wait: 1500 });
+    await H.press(s, 'Journal', { wait: 1500 });
     const shot = await page.screenshot();
     await H.press(s, 'Back', { wait: 900 });
     await H.press(s, 'Close', { wait: 700 });

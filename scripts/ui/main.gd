@@ -742,7 +742,7 @@ func _ready() -> void:
     administration.add_child(kingdom_button)
     report_history_button = Button.new()
     report_history_button.name = "MessageHistory"
-    report_history_button.text = "Messages"
+    report_history_button.text = "Journal"
     report_history_button.custom_minimum_size.y = 44
     report_history_button.pressed.connect(_open_report_history)
     box.add_child(report_history_button)
@@ -834,6 +834,8 @@ func _ready() -> void:
     new_day_report = NewDayReport.new()
     new_day_report.size_flags_vertical = Control.SIZE_EXPAND_FILL
     new_day_report.finished.connect(_close_new_day_report)
+    new_day_report.settlement_selected.connect(_report_open_settlement)
+    new_day_report.hero_selected.connect(_report_open_hero)
     layout.add_child(new_day_report)
     new_day_report.hide()
     attack_confirmation = AttackConfirmation.new()
@@ -967,6 +969,7 @@ func _close_excavation(hint := "") -> void:
 
 const CHEST_ART := preload("res://assets/map-markers/treasure-chest.png")
 
+## Puts the chest illustration above the heading without shifting the choice buttons' child indices.
 func _add_chest_art() -> void:
     var art := TextureRect.new()
     art.texture = CHEST_ART
@@ -974,7 +977,14 @@ func _add_chest_art() -> void:
     art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    reward_choices.add_child(art)
+    var title: Node = reward_choices.get_child(0)
+    var header := VBoxContainer.new()
+    header.name = "RewardHeader"
+    reward_choices.remove_child(title)
+    header.add_child(art)
+    header.add_child(title)
+    reward_choices.add_child(header)
+    reward_choices.move_child(header, 0)
 
 func _open_chest() -> void:
     var status: Dictionary = state.chest_status(state.player)
@@ -2640,9 +2650,31 @@ func _accept_handoff() -> void:
         for settlement: Dictionary in state.owned_settlements(state.player):
             settlement_names[settlement.tile] = state.settlement_name(settlement)
         board_and_controls.hide()
-        new_day_report.open(receipt, state.faction_label(state.player), settlement_names)
+        var hero_names := {}
+        for army: Dictionary in state.factions[state.player].armies.values():
+            for hero: Dictionary in army.heroes:
+                hero_names[hero.id] = hero.name
+        new_day_report.open(receipt, state.faction_label(state.player), settlement_names, hero_names)
     else:
         board_and_controls.show()
+
+func _report_open_settlement(tile: Vector2i) -> void:
+    new_day_report.hide()
+    board_and_controls.show()
+    var settlement: Dictionary = state.settlement_at(tile)
+    if not settlement.is_empty() and settlement.owner == state.player:
+        _show_settlement_management(tile, false)
+    else:
+        board.focus_region(tile, true)
+
+func _report_open_hero(hero_id: int) -> void:
+    new_day_report.hide()
+    board_and_controls.show()
+    for army_id: int in state.factions[state.player].armies:
+        for hero: Dictionary in state.factions[state.player].armies[army_id].heroes:
+            if hero.id == hero_id and state.actions.select(state, state.player, army_id, ""):
+                _focus_queue_army(army_id)
+    _refresh()
 
 func _close_new_day_report() -> void:
     board_and_controls.show()
@@ -3547,7 +3579,7 @@ func _open_attack_confirmation(order: Dictionary = {}) -> void:
     elif encounter_step == TerrainBoard.NO_FOCUS and not _is_adjacent_hostile(attack_tile):
         can_confirm = false
         var reach: Dictionary = state.attack_movement(state.player, attack_tile)
-        note = reach.reason if not reach.reason.is_empty() else tr("Not enough movement or terrain prevents this attack.")
+        note = (tr("Not enough movement. ") + reach.reason if reach.required_units > 0 else reach.reason) if not reach.reason.is_empty() else tr("Not enough movement or terrain prevents this attack.")
     attack_confirmation.open(confirmed_attack_army, target_name, confirmed_attack_forecast,
         _known_protected_reward_labels(attack_tile), note, can_confirm, approaches)
     _refresh_tutorial()

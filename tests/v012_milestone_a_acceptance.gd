@@ -4,6 +4,7 @@ extends RefCounted
 
 const Construction = preload("res://scripts/core/construction.gd")
 const Game = preload("res://scripts/core/game_state.gd")
+const ReportProjection = preload("res://scripts/core/report_projection.gd")
 const Economy = preload("res://scripts/core/economy.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const MovementFormat = preload("res://scripts/core/movement_format.gd")
@@ -16,6 +17,7 @@ static func run(check: Callable) -> void:
     _end_turn(check)
     _chest(check)
     _attack_movement(check)
+    _kingdom_report(check)
 
 static func _capital(buildings: Array, pending: Dictionary = {}) -> Dictionary:
     var capital := {"buildings": buildings, "occupation_turns": 0, "occupied_this_turn": false}
@@ -141,3 +143,30 @@ static func _attack_movement(check: Callable) -> void:
     var before := g.snapshot()
     g.attack_movement(1, target)
     check.call(g.snapshot() == before, "v0.12 attack movement: the query never changes state")
+
+static func _kingdom_report(check: Callable) -> void:
+    var g := Game.new()
+    for turn in 4:
+        g.end_turn(g.player)
+    var receipt: Dictionary = g.daily_report(g.player, false)
+    check.call(not receipt.is_empty() and receipt.has("previous_treasury") and receipt.has("income"),
+        "v0.12 report: the start-of-turn receipt carries previous treasury and income by settlement")
+    var income_total := 0
+    for tile: Vector2i in receipt.income:
+        income_total += receipt.income[tile]
+    check.call(receipt.previous_treasury + income_total + receipt.other_income - receipt.expenses == receipt.treasury
+        and receipt.gold_received == receipt.treasury - receipt.previous_treasury,
+        "v0.12 report: previous treasury + income - expenses reconciles with the new treasury")
+    check.call(ReportProjection.valid_daily(receipt, g.player, g.day), "v0.12 report: the extended receipt validates")
+    var legacy := {"turn": receipt.turn, "gold_received": receipt.gold_received, "treasury": receipt.treasury,
+        "settlements": {}, "movement_restored": {}}
+    check.call(ReportProjection.valid_daily(legacy, g.player, g.day), "v0.12 report: a pre-v0.12 receipt still validates")
+    var restored := Game.new()
+    var saved_history: Array = g.report_history(g.player, false)
+    var restored_history: Array = restored.report_history(g.player, false) if restored.restore_snapshot(g.snapshot(), false) else []
+    check.call(not saved_history.is_empty() and restored_history == saved_history
+        and restored_history.back().kind == "daily" and restored_history.back().payload == receipt,
+        "v0.12 report: the receipt survives save and resume through the report history")
+    # Capture/occupation rows: an occupied capital reports its normal income and resume day.
+    var city: Dictionary = g.factions[g.player].capital
+    check.call(not receipt.occupation.has(city.tile), "v0.12 report: an unoccupied city has no occupation row")

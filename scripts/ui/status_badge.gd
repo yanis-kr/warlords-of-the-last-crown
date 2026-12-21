@@ -8,7 +8,7 @@ extends Control
 const COLORS := {
     "built": Color("2f8f4e"), "available": Color("d9a93c"), "building": Color("3a6ea5"),
     "need_gold": Color("e08a2e"), "locked": Color("8a9099"), "busy": Color("6e7681"),
-    "occupied": Color("6e7681"),
+    "occupied": Color("6e7681"), "battle": Color("b23a3a"), "levelup": Color("7a4fb0"), "troops": Color("3a8f8f"),
 }
 const INK := Color("0b1422")
 
@@ -56,6 +56,14 @@ func _draw() -> void:
         "locked":
             draw_rect(Rect2(_p(0.32, 0.46), Vector2(0.36, 0.28) * side), ink)
             draw_arc(_p(0.5, 0.46), side * 0.14, PI, TAU, 16, ink, w, true)
+        "battle":
+            draw_line(_p(0.28, 0.72), _p(0.72, 0.28), ink, w, true)
+            draw_line(_p(0.28, 0.28), _p(0.72, 0.72), ink, w, true)
+        "levelup":
+            draw_colored_polygon(PackedVector2Array([_p(0.5, 0.2), _p(0.76, 0.5), _p(0.6, 0.5), _p(0.6, 0.78), _p(0.4, 0.78), _p(0.4, 0.5), _p(0.24, 0.5)]), ink)
+        "troops":
+            draw_circle(_p(0.5, 0.36), side * 0.12, ink)
+            draw_colored_polygon(PackedVector2Array([_p(0.28, 0.76), _p(0.34, 0.54), _p(0.66, 0.54), _p(0.72, 0.76)]), ink)
         _:
             # Clock (busy / occupied).
             draw_arc(_p(0.5, 0.5), side * 0.26, 0.0, TAU, 24, ink, w * 0.8, true)

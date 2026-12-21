@@ -426,6 +426,9 @@ func end_turn(acting_player: int) -> bool:
     var capitals := owned_settlements(player)
     var starting_gold: int = factions[player].gold
     var settlement_updates := {}
+    var occupied_before := {}
+    for capital in capitals:
+        occupied_before[capital.tile] = Economy.is_occupied(capital)
     if day > 1:
         _process_settlement_turns(capitals)
         for capital in capitals:
@@ -443,6 +446,7 @@ func end_turn(acting_player: int) -> bool:
     _daily_receipt = {"turn": turn_scope(), "gold_received": factions[player].gold - starting_gold,
         "treasury": factions[player].gold, "settlements": settlement_updates,
         "movement_restored": restored_movement}
+    _daily_receipt.merge(_kingdom_report_extras(capitals, starting_gold, occupied_before))
     _remember_report(player, _next_report_id, "daily", _daily_receipt)
     _next_report_id += 1
     for capital in capitals:
@@ -453,6 +457,43 @@ func end_turn(acting_player: int) -> bool:
     _update_scouting(player)
     _evaluate_victory()
     return true
+
+## Extra authoritative facts for the start-of-turn Kingdom Report (TAD v0.12 3.4). Every value
+## is read from state already computed this turn; nothing here changes the campaign.
+func _kingdom_report_extras(capitals: Array[Dictionary], starting_gold: int, occupied_before: Dictionary) -> Dictionary:
+    var income := {}
+    var occupation := {}
+    var settlement_total := 0
+    for capital in capitals:
+        var yielded := Economy.settlement_income(capital) if day > 1 else 0
+        income[capital.tile] = yielded
+        settlement_total += yielded
+        if Economy.is_occupied(capital):
+            occupation[capital.tile] = {"state": "occupied", "normal": Economy.normal_income(capital),
+                "resumes": Economy.resume_day(capital, day)}
+        elif occupied_before.get(capital.tile, false):
+            occupation[capital.tile] = {"state": "resumed", "normal": Economy.normal_income(capital), "resumes": day}
+    var received: int = factions[player].gold - starting_gold
+    var levelups: Array = []
+    for army: Dictionary in factions[player].armies.values():
+        for hero: Dictionary in army.heroes:
+            if not hero.get("level_options", []).is_empty():
+                levelups.append(hero.id)
+    levelups.sort()
+    # Battles since this faction's previous report: defensive fights and captures happen on other turns.
+    var events: Array = []
+    var reports: Array = _report_history.get(player, [])
+    for index in range(reports.size() - 1, -1, -1):
+        var entry: Dictionary = reports[index]
+        if entry.kind == "daily":
+            break
+        var payload: Dictionary = entry.payload
+        if entry.kind == "battle" and payload.get("tile") is Vector2i:
+            events.push_front({"id": entry.id, "tile": payload.tile, "outcome": int(payload.get("outcome", 0)),
+                "captured": bool(payload.get("captured", false)), "attacker": int(payload.get("attacker_faction", 0)),
+                "defender": int(payload.get("defender_faction", 0)), "day": int(payload.get("day", day))})
+    return {"previous_treasury": starting_gold, "income": income, "other_income": received - settlement_total,
+        "expenses": 0, "occupation": occupation, "levelups": levelups, "events": events}
 
 func _process_settlement_turns(settlements_for_turn: Array[Dictionary]) -> void:
     var newly_completed := {}
