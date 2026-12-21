@@ -2491,6 +2491,8 @@ func _build_commit() -> String:
     return "local build"
 
 func _end_turn() -> void:
+    if enemy_turn_running:
+        return
     if guided != null:
         if guided.current().get("highlight", "") in ["end_turn", "confirm_end"]:
             _guided_continue()
@@ -2670,12 +2672,17 @@ func _run_visible_computer_turn() -> void:
     handoff.hide()
     var cues: Array = []
     var watcher := func(kind: String, data: Dictionary) -> void:
-        var seen: bool = state.tile_visibility(human, data.tile if kind == "attack" else data.to) == GameState.Visibility.VISIBLE             or state.tile_visibility(human, data.from) == GameState.Visibility.VISIBLE
-        if seen:
-            cues.append({"kind": kind, "from": data.from, "to": data.tile if kind == "attack" else data.to,
-                "color": state.faction_color(state.player)})
-    # No frame is drawn while the Orc is the active seat, so the human never sees the Orc's own map.
-    while state.is_computer_turn():
+        # Only what the human can see now: the destination (or struck tile) must be in sight. An army that walks
+        # into fog, or a strike on a hidden tile, shows nothing; one that walks into sight shows only its arrival.
+        var landing: Vector2i = data.tile if kind == "attack" else data.to
+        if state.tile_visibility(human, landing) != GameState.Visibility.VISIBLE or cues.size() >= ENEMY_CUE_LIMIT:
+            return
+        var origin: Vector2i = data.from if state.tile_visibility(human, data.from) == GameState.Visibility.VISIBLE else landing
+        cues.append({"kind": kind, "from": origin, "to": landing, "color": state.faction_color(state.player)})
+    # One pass round the seats at most; anything left (the human was eliminated) continues on the deferred path.
+    for _seat in range(state.factions.size()):
+        if not state.is_computer_turn():
+            break
         ComputerOpponent.play_turn(state, watcher)
     if state.campaign_outcome != GameState.CampaignOutcome.ONGOING:
         _show_finished_campaign()
