@@ -69,6 +69,7 @@ test('@extended @tutorial portrait Guided Lesson: coach, Continue, restart, resu
   await tap(page, EXIT);
   await page.waitForTimeout(1200);
   await tap(page, SETTINGS);
+  await page.waitForTimeout(900);
   await tap(page, ADVANCED_SETUP);
   await page.waitForTimeout(1000);
   await tap(page, GUIDED_LESSON);
