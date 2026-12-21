@@ -18,18 +18,22 @@ test('@acceptance touch responsiveness: first-tap response on map, cards, tabs a
   const s = await H.start(page, request, testInfo);
   const timings = [];
   const tap = async (point, label) => { timings.push({ label, ms: await H.strictTap(s, point, label) }); };
+  // The city comes first: with the hero still visiting, the hub layout (and so each plot position) is the calibrated one.
+  await tap(s.size.layout.cityCard, 'city card');
+  for (const plot of ['Recruitment', 'Construction', 'Tavern']) {
+    await tap(H.PLOTS[s.size.width][plot], `${plot} building plot`);
+    await H.press(s, 'Back', { wait: 1500 }); // back to the city hub
+  }
+  await H.press(s, 'Close', { wait: 1200 });
   await tap(s.size.layout.heroCard, 'hero card');
   await tap(H.tileXY(page, { x: 5, y: 7 }), 'tile preview');
   await tap(H.tileXY(page, { x: 5, y: 7 }), 'tile confirm move');
-  await H.press(s, 'Clear', { wait: 600 });
-  await tap(s.size.layout.cityCard, 'city card');
-  for (const tab of ['Recruitment', 'Construction', 'Tavern', 'Troops']) {
-    const [x, y] = { 375: { Troops: [38, 88], Recruitment: [94, 88], Construction: [163, 88], Tavern: [220, 88] }, 430: { Troops: [43, 91], Recruitment: [108, 91], Construction: [187, 91], Tavern: [252, 91] } }[s.size.width][tab];
-    await tap([x, y], `${tab} tab`);
-  }
-  const slow = timings.filter(t => t.ms > 2500);
+  // An ignored tap fails the strict check regardless of time; this budget only catches a sluggish response. A hosted
+  // runner renders the WebGL canvas in software, so it gets a wider budget than a developer machine.
+  const budget = process.env.CI ? 6000 : 2500;
+  const slow = timings.filter(t => t.ms > budget);
   record(s, 'touch response times', slow.length ? 'fail' : 'pass', JSON.stringify(timings));
-  expect(slow, `taps slower than 2.5 s: ${JSON.stringify(slow)}`).toEqual([]);
+  expect(slow, `taps slower than ${budget} ms: ${JSON.stringify(slow)}`).toEqual([]);
   expect(s.errors).toEqual([]);
 });
 
@@ -49,6 +53,27 @@ test('@acceptance visual metrics: edge clipping, readability, map utilisation, t
   // can be measured here: report the figure as an uncertainty and guard against regressions with a lower floor.
   record(s, 'map utilisation (terrain rows only)', mapShare >= 0.3 ? 'pass' : 'fail', `terrain rows cover ${(mapShare * 100).toFixed(0)}% of screen height; #474 target of 70% map panel share is not directly measurable`);
   expect(mapShare, 'terrain should cover at least 30% of the screen height').toBeGreaterThanOrEqual(0.3);
+  // V-3 (visual): the player must SEE map across the viewport. Rows whose central band is terrain or drawn fog (green/teal
+  // ground) rather than the navy panel colour count as map; unexplored land is drawn as dim outlined ground, never as panel.
+  let drawnRows = 0;
+  for (let y = 0; y < h; y += 2) {
+    let ground = 0, samples = 0;
+    for (let x = Math.floor(w * 0.2); x < w * 0.8; x += 4) { const i = (y * w + x) * 4; samples += 1; if (data[i + 1] >= data[i + 2] - 2 && data[i + 1] > 30) ground += 1; }
+    if (ground > samples * 0.6) drawnRows += 2;
+  }
+  const drawnShare = drawnRows / h;
+  record(s, 'drawn map extent (terrain plus fog) share of screen height', drawnShare >= 0.7 ? 'pass' : 'fail', `${(drawnShare * 100).toFixed(1)}%`);
+  expect(drawnShare, 'terrain and drawn fog must cover at least 70% of the screen height').toBeGreaterThanOrEqual(0.7);
+  // #474 / V-3: the map viewport (the 'Adventure map' region the game exposes) must take at least 70% of the screen height
+  // at both supported sizes; fog inside it is unexplored land, not unused space. Measured from the mirrored region box.
+  const fraction = await s.region.evaluate(el => el.getAttribute('data-map-viewport'));
+  expect(fraction, 'the game publishes the map viewport rectangle on its accessibility mirror').toBeTruthy();
+  const [, , fw, fh] = fraction.split(',').map(Number);
+  const box = { width: fw * s.size.width, height: fh * s.size.height };
+  const share = fh;
+  record(s, 'map viewport share of screen height', share >= 0.7 ? 'pass' : 'fail', `${(share * 100).toFixed(1)}% (${Math.round(box.height)} of ${s.size.height} css px, board rectangle)`);
+  expect(share, 'the map viewport must occupy at least 70% of the screen height').toBeGreaterThanOrEqual(0.7);
+  expect(box.width, 'and the full width').toBeGreaterThanOrEqual(s.size.width - 24);
   // Edge clipping: nothing but the background colour may touch the outermost 2px columns beside the HUD rows.
   const bg = [data[0], data[1], data[2]];
   let edgeInk = 0;

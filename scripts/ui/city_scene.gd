@@ -24,8 +24,9 @@ var art: Dictionary = {}
 var selected := ""
 
 func _ready() -> void:
-    custom_minimum_size = Vector2(0, 300)
+    custom_minimum_size = Vector2(0, 220)
     size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    size_flags_vertical = Control.SIZE_EXPAND_FILL
     for entry: Array in LAYOUT:
         var illustration := BuildingIllustration.new()
         illustration.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -52,14 +53,18 @@ func status_of(building: String) -> String:
             return "locked"
     return "available"
 
+## Uniform scale for art and plots; the plots spread over whatever height the screen leaves (#472).
 func _scale() -> float:
-    return maxf(size.x, 1.0) / DESIGN.x
+    return minf(maxf(size.x, 1.0) / DESIGN.x, maxf(size.y, 1.0) / DESIGN.y)
+
+func _spread() -> Vector2:
+    return Vector2(maxf(size.x, 1.0) / DESIGN.x, maxf(size.y, 1.0) / DESIGN.y)
 
 func _layout() -> void:
     var unit := _scale()
-    custom_minimum_size.y = DESIGN.y * unit
+    var spread := _spread()
     for entry: Array in LAYOUT:
-        var rect := Rect2((Vector2(entry[1], entry[2]) - CELL * 0.5) * unit, CELL * unit)
+        var rect := Rect2(Vector2(entry[1], entry[2]) * spread - CELL * unit * 0.5, CELL * unit)
         plots[entry[0]] = rect
         var illustration: Control = art[entry[0]]
         var side := 46.0 * unit
@@ -77,7 +82,7 @@ func _draw() -> void:
     draw_rect(Rect2(0, horizon, size.x, size.y - horizon), Color("4a4028") if orc else Color("4c7a36"))
     draw_circle(Vector2(size.x * 0.5, horizon + 30.0 * unit), 170.0 * unit, Color(0, 0, 0, 0.12))
     var side := CASTLE_SIDE * unit
-    draw_texture_rect(CASTLE, Rect2(Vector2((size.x - side) * 0.5, 4.0 * unit), Vector2(side, side)), false)
+    draw_texture_rect(CASTLE, Rect2(Vector2((size.x - side) * 0.5, 4.0 * _spread().y), Vector2(side, side)), false)
     var font := get_theme_default_font()
     for entry: Array in LAYOUT:
         var rect: Rect2 = plots.get(entry[0], Rect2())

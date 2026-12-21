@@ -79,7 +79,8 @@ var selected_hero_id := -1
 func _ready() -> void:
     shell = ResponsiveShell.new()
     add_child(shell)
-    shell.heading.text = tr("Army and Settlement")
+    shell.heading.text = tr("Hero and Army")
+    shell.use_mockup_header(func() -> void: finished.emit())
     management_box = VBoxContainer.new()
     var box := management_box
     box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -195,7 +196,15 @@ func _ready() -> void:
     recruit_button = _add_button(formation, "RecruitTroops", "Recruit", func() -> void: recruitment_requested.emit())
     build_button = _add_button(formation, "BuildCapital", "Build", func() -> void: construction_requested.emit())
     tavern_button = _add_button(formation, "OpenTavern", "Tavern", func() -> void: tavern_requested.emit())
+    # Bottom row as in the hero mockup: Split army (when a second hero can leave) and Done.
+    split_button.reparent(shell.actions)
+    merge_button.reparent(shell.actions)
+    shell.actions.move_child(merge_button, 0)
+    UiStyle.steel_button(merge_button)
     UiStyle.gold_button(_add_button(shell.actions, "TroopDone", "Done", func() -> void: finished.emit()))
+    management_heading.hide()  # the tiles carry the stats; the text summary stays for assistive tools and tests
+    quantity.hide()
+    action_grid.hide()
     confirmation = ConfirmationDialog.new()
     confirmation.title = "Disband troops"
     confirmation.ok_button_text = "Disband"
@@ -733,6 +742,8 @@ func _army_stack_selected(troop: String) -> void:
             troop_option.select(index)
     var army: Dictionary = state.selected_army(state.player)
     quantity.set_idle(false)
+    quantity.show()
+    action_grid.show()
     quantity.set_available(int(army.troops.get(troop, 1)))
 
 func _limit_quantity() -> void:
@@ -741,8 +752,12 @@ func _limit_quantity() -> void:
         if army_stacks.visible:
             troop_option.select(-1)
         quantity.set_idle(true)
+        quantity.hide()
+        action_grid.hide()
         quantity.set_available(99)
         return
+    quantity.show()
+    action_grid.show()
     var site: Dictionary = state.managed_settlement(state.player)
     var army: Dictionary = state.selected_army(state.player)
     var source: Dictionary = army.get("troops", {}) if settlement_slots.selected_from_army else site.get("garrison", {})

@@ -22,9 +22,21 @@ Fixtures come from `tests/fixtures/generate_browser_campaign_save.gd` (the same 
 | `campaign.spec.cjs` multi-turn | five days through two-seat hot-seat turns, income per day, Tavern hire | day, gold (+200 per round), hero count, `previously_recruited` |
 | `tutorial.spec.cjs` | all 43 Guided Lesson steps by real touch, re-entry and restart | every tap must visibly advance the lesson |
 | `combat-preview.spec.cjs` | direct attack, adjacent guarded square, route interrupted by combat, ordinary movement (#503) | crossed-swords pixels at the battle square, save unchanged by previews, battle count, hero tile |
-| `touch-visual.spec.cjs` | first-tap response times, edge clipping, HUD contrast, terrain share | strict taps, pixel metrics |
+| `touch-visual.spec.cjs` | first-tap response times (strict taps on the city card, three building plots, hero card and tiles), edge clipping, HUD contrast, terrain share, **map viewport share >= 70% of screen height** | strict taps, pixel metrics, the board rectangle the game publishes on its accessibility mirror (`data-map-viewport`) |
 
 Combat, improvement sites and the showcase fixture (four sites, an adjacent army) are also exercised by the existing `final-screens` and `portrait-acceptance` suites and by the headless engine suite; the acceptance suite reuses those fixtures instead of duplicating them.
+
+## Skipped tests
+
+The earlier report showed two skips. They came from `combat-preview.spec.cjs` generating one test per iPhone size in every project and calling `test.skip` for the non-matching size, so each project skipped one test that never applied to it. The spec now generates one test per project and reads the size from that project's viewport; a missing fixture is an assertion failure, not a skip. The report lists skips explicitly and expects none.
+
+## Requirement status in the report
+
+The generated report separates **passed**, **failed**, **skipped**, **open defects** and **physical-device-only** requirements (`findings.json`, `physical_device_only`). A green workflow is not acceptance: any open defect makes the report FAIL, and physical-device items are listed but never claimed.
+
+## Map share and the larger phone
+
+The `Adventure map` mirror region is a 1 px accessibility node, so its box says nothing about layout. The game therefore publishes the terrain board's rectangle as fractions of the window in `data-map-viewport`, and `touch-visual` asserts the height fraction is at least 0.70 at both sizes (measured 0.86 at 375x667 and 0.88 at 430x932). The direction pad appears only once a hero or city is selected, so the map owns the space until then. The extra height of the larger phone becomes more rows of map and larger touch targets; terrain inside the viewport can be fog (unexplored land), which looks empty on a fresh campaign.
 
 ## Design rules
 

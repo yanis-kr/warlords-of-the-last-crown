@@ -19,6 +19,8 @@ var selected := false:
         selected = value
         queue_redraw()
 var empty_slot := false
+## Roster strips and the transfer sheet draw square tiles without the caption line (approved mockups).
+var show_caption := true
 
 func _init() -> void:
     custom_minimum_size = SIZE
@@ -84,5 +86,6 @@ func _draw() -> void:
     badge_box.set_corner_radius_all(7)
     draw_style_box(badge_box, badge)
     draw_string(font, badge.position + Vector2(0, 17), badge_text, HORIZONTAL_ALIGNMENT_CENTER, badge_width, 16, Color.WHITE)
-    draw_string(font, Vector2(0, size.y - 6), caption, HORIZONTAL_ALIGNMENT_CENTER, size.x, 13,
-        GOLD if selected else Color("c5d0de"))
+    if show_caption:
+        draw_string(font, Vector2(0, size.y - 6), caption, HORIZONTAL_ALIGNMENT_CENTER, size.x, 13,
+            GOLD if selected else Color("c5d0de"))

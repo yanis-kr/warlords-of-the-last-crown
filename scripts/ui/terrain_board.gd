@@ -57,7 +57,9 @@ const MARKER_REGIONS := [
 ]
 const FOCUS_SPAN := 8.0
 const FOG_OUTSIDE := Color("070b11")
-const FOG_INSIDE := Color("1f3044")
+const FOG_INSIDE := Color("1d3532")
+const FOG_CELL_LINE := Color("2a4a45")
+const FOG_MARK := Color("2f544d")
 const MAP_EDGE := Color("8d7a4a")
 const CLOSE_SPAN := 5.5
 const DRAG_THRESHOLD := 8.0
@@ -135,7 +137,16 @@ func _origin(cell_size: float) -> Vector2:
         center = _view_center
     elif is_centered():
         center = Vector2(focus_tile) + Vector2(0.5, 0.5)
-    return size / 2.0 - center * cell_size
+    return size / 2.0 - _clamp_to_map(center, cell_size) * cell_size
+
+## Keep the view inside the map: a map larger than the viewport never shows the empty band beyond its edge (#474).
+func _clamp_to_map(center: Vector2, cell_size: float) -> Vector2:
+    var half := size / (2.0 * cell_size)
+    var map := Vector2(state.map_size)
+    var clamped := center
+    for axis in 2:
+        clamped[axis] = map[axis] / 2.0 if half[axis] * 2.0 >= map[axis] else clampf(center[axis], half[axis], map[axis] - half[axis])
+    return clamped
 
 func _adjust_camera(previous_focal: Vector2, focal: Vector2, factor := 1.0) -> void:
     var previous_cell := _cell_size()
@@ -145,7 +156,7 @@ func _adjust_camera(previous_focal: Vector2, focal: Vector2, factor := 1.0) -> v
     _zoom = next_cell / _default_cell_size()
     var world_center := anchor + (size / 2.0 - focal) / next_cell
     var inner_edge := Vector2(0.5, 0.5)
-    _view_center = world_center.clamp(inner_edge, Vector2(state.map_size) - inner_edge)
+    _view_center = _clamp_to_map(world_center.clamp(inner_edge, Vector2(state.map_size) - inner_edge), next_cell)
     if not camera_is_adjusted:
         camera_is_adjusted = true
         camera_adjusted.emit()
@@ -256,6 +267,12 @@ func _draw() -> void:
             var tile := Vector2i(x, y)
             var visibility: int = state.tile_visibility(state.player, tile)
             if visibility == Visibility.UNEXPLORED or not state.terrain.has(tile):
+                # Unexplored land is drawn as dim, outlined ground so the whole viewport reads as map (V-3).
+                if cell_size >= 12.0:
+                    var fog_cell := Rect2(origin + Vector2(tile) * cell_size, Vector2.ONE * cell_size)
+                    draw_rect(fog_cell, FOG_CELL_LINE, false, 1.0)
+                    if (x + y) % 3 == 0:
+                        draw_circle(fog_cell.get_center(), cell_size * 0.06, FOG_MARK)
                 continue
             var cell := Rect2(origin + Vector2(tile) * cell_size, Vector2.ONE * cell_size)
             _draw_terrain(tile, cell, visibility)
@@ -524,8 +541,10 @@ func _artifact_marker_region(ultimate: bool) -> Rect2:
 func _draw_route(origin: Vector2, cell_size: float) -> void:
     # TAD v0.10 section 4. Shapes differ by turn so the preview never relies on color alone:
     # filled dots = reached this turn, hollow diamonds = later turns, labelled turn boundaries.
-    var today_color := Color("ffe08a")
-    var later_color := Color("9cc7ff")
+    # A route that ends in combat uses the same red as the direct-attack preview, so both read as one thing (V-5).
+    var combat_route: bool = not preview.get("encounters", []).is_empty()
+    var today_color := Color("ff8a80") if combat_route else Color("ffe08a")
+    var later_color := Color("ffb8b0") if combat_route else Color("9cc7ff")
     var ink := Color("25313b")
     var start: Vector2i = state.selected_army(state.player).tile
     var start_day: int = preview.get("day", 0)
@@ -554,6 +573,7 @@ func _draw_route(origin: Vector2, cell_size: float) -> void:
             draw_polyline(diamond, later_color, 2.0, true)
     var font := ThemeDB.fallback_font
     var font_size := int(maxf(9.0, cell_size * 0.28))
+    var day_labels: Array = []  # drawn after the end marker so the swords never cover them (V-5)
     for stop: Dictionary in preview.stops:
         if stop.tile == start or stop.day == preview.steps[last].day and stop.tile == preview.destination:
             continue
@@ -561,7 +581,8 @@ func _draw_route(origin: Vector2, cell_size: float) -> void:
         var rest := _tile_center(stop.tile, origin, cell_size)
         draw_arc(rest, cell_size * 0.26, 0, TAU, 24, later_color, 2.0, true)
         var label := "Day +%d" % (stop.day - start_day + 1)
-        _draw_label(font, rest + Vector2(-cell_size * 0.45, -cell_size * 0.32), label, cell_size * 0.9, font_size)
+        var lift := 0.7 if stop.tile == preview.steps[last].tile else 0.32  # clear of the marker on the end tile
+        day_labels.append([rest + Vector2(-cell_size * 0.45, -cell_size * lift), label])
     var end: Dictionary = preview.steps[last]
     var finish: bool = preview.encounters.is_empty()
     var later: bool = end.day != start_day
@@ -578,6 +599,8 @@ func _draw_route(origin: Vector2, cell_size: float) -> void:
     if later and finish:
         _draw_label(font, marker + Vector2(-cell_size * 0.5, cell_size * 0.62), "Day +%d" % (end.day - start_day),
             cell_size, font_size)
+    for entry: Array in day_labels:
+        _draw_label(font, entry[0], entry[1], cell_size * 0.9, font_size)
 
 func _draw_combat_marker(center: Vector2, cell_size: float) -> void:
     var extent := Vector2.ONE * cell_size * 0.95

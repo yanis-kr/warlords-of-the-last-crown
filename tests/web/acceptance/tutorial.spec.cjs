@@ -8,8 +8,8 @@ const { record } = require('./report.cjs');
 const { openGame } = require('../helpers/portrait.cjs');
 
 const BUTTONS = {
-  375: { action: [245, 92], restart: [72, 92], exit: [340, 30], strip: { x: 0, y: 0, width: 375, height: 112 } },
-  430: { action: [281, 106], restart: [83, 106], exit: [390, 34], strip: { x: 0, y: 0, width: 430, height: 127 } },
+  375: { action: [245, 638], restart: [72, 638], exit: [340, 557], strip: { x: 0, y: 550, width: 375, height: 117 } },
+  430: { action: [281, 899], restart: [83, 899], exit: [390, 806], strip: { x: 0, y: 798, width: 430, height: 134 } },
 };
 
 test('@acceptance tutorial: Guided Lesson walks all 43 steps, resumes after exit, restarts', async ({ page, request }, testInfo) => {
@@ -22,17 +22,19 @@ test('@acceptance tutorial: Guided Lesson walks all 43 steps, resumes after exit
   const b = BUTTONS[size.width];
   const s = { page, frame, size, testInfo, shots: [] };
   const strip = () => page.screenshot({ clip: b.strip });
+  // The step heading and prompt (not the buttons, whose pressed/focus styling differs after a tap) identify the step.
+  const head = () => page.screenshot({ clip: { ...b.strip, y: b.strip.y + 8, height: Math.round(b.strip.height * 0.5) } });
   const step = async (title, body) => { try { const out = await test.step(title, body); record(s, title, 'pass'); return out; } catch (e) { record(s, title, 'fail', String(e.message).split('\n')[0]); throw e; } };
 
   let firstStrip;
   await step('open the Guided Lesson from the New Game menu', async () => {
-    const menuStrip = await strip();
+    const menuStrip = await strip();  // the lesson card now sits at the bottom edge, as in the mockup
     await H.centeredTap(page, [195, 298], 1000);
     await H.centeredTap(page, [195, 425], 1000);
     await expect.poll(async () => H.screenDiff(page, menuStrip, await strip()), { timeout: 60000, message: 'lesson coach never appeared' }).toBeGreaterThan(200);
     await page.waitForTimeout(2500);
     await H.shot(s, '30-lesson-step-1');
-    firstStrip = await strip();
+    firstStrip = await head();
   });
 
   await step('walk steps 1 to 43, each tap advancing the lesson', async () => {
@@ -56,7 +58,7 @@ test('@acceptance tutorial: Guided Lesson walks all 43 steps, resumes after exit
     await H.centeredTap(page, [195, 298], 1000);
     await H.centeredTap(page, [195, 425], 3000);
     await H.shot(s, '33-lesson-reentered');
-    expect(await H.screenDiff(page, firstStrip, await strip()), 'a fresh lesson should show step 1').toBeLessThan(400);
+    expect(await H.screenDiff(page, firstStrip, await head()), 'a fresh lesson should show step 1').toBeLessThan(400);
   });
 
   await step('restart after progress returns to step 1', async () => {
@@ -70,7 +72,7 @@ test('@acceptance tutorial: Guided Lesson walks all 43 steps, resumes after exit
     await expect.poll(async () => H.screenDiff(page, advanced, await strip()), { timeout: 10000, message: 'Restart tap ignored' }).toBeGreaterThan(20);
     await page.waitForTimeout(1500);
     await H.shot(s, '34-lesson-restarted');
-    expect(await H.screenDiff(page, firstStrip, await strip())).toBeLessThan(400);
+    expect(await H.screenDiff(page, firstStrip, await head())).toBeLessThan(400);
     await page.touchscreen.tap(...b.exit);
     await page.waitForTimeout(800);
   });

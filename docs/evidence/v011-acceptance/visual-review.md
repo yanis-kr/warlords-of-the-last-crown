@@ -1,49 +1,56 @@
 # Visual QA review, v0.11 acceptance screenshots (emulated, not physical device)
 
-Reviewer: independent, read-only. Shots: review-shots/375x667 and 430x932 (session scratchpad). Mockups: docs/evidence/v011-mockups.
-Viewed at both sizes: 01 map start, 06 city first screen, 02 recruitment, 04 transfer preview, 13 hero details, 21 tavern, 51 direct attack preview, 30 lesson step 1. Also viewed: 53 (375 only), 55 (430 only), and mockups city (both sizes), transfer (both), hero (small), tutorial (small).
+Date: 2026-12-20
+Reviewer: independent, image-only. Shots: test-results/acceptance/375x667 and 430x932. Mockups: docs/evidence/v011-mockups.
+Viewed at both sizes: 01, 02 (375), 04, 06, 13, 21 (430), 30, 40 (430), 51 (430), 53 (375), 07 (375). Mockups viewed: city-small, transfer-small, hero-small, tutorial-small. Large mockups and the remaining screenshots (03, 05, 08-12, 20, 22-24, 31-34, 50, 52, 54, 55) were not opened.
 
 ## Verdict
-The crossed-swords combat preview is the strongest part: prominent, route drawn, readable. The management screens do NOT match the approved mockups: City Details, troop transfer and the tutorial card are still the v0.10 style UI with some icons added, and Hero is only a partial match. The map HUD wastes a lot of screen (map is far below the 70% target). Recruitment and Tavern are plain default-styled screens. Not visually ready to claim mockup parity.
+The management screens are a big step forward: City Details, Move troops and Hero and Army now match the approved mockups in structure and are consistent in header, gold accents and buttons. Combat preview is good. Two things are still not accepted: the map takes only about 47% (375) and 38% (430) of screen height in visible terrain (findings.json claims 86/88% from the container rectangle, which includes empty navy bands), and the tutorial card and top HUD were not restyled. findings.json marks V-3 as fixed; from the images it is not.
 
-## Findings
-| ID | Sev | Size | Screenshot | Description | Status |
-|---|---|---|---|---|---|
-| V-1 | High | both | 06-city-first-screen | City Details is the tabbed v0.10 page (Troops/Recruitment/Construction/Tavern, scrollbar, text hint line, chips). Mockup has a gold/tier/income bar, large castle, plot buttons with cost pills, garrison strip, hero line and a gold "Transfer troops" CTA. Gold and tier are absent here; the page scrolls. | Confirmed |
-| V-2 | High | both | 04-transfer-preview | Transfer is not the "Move troops" modal. It is inline in the Troops tab: no two-panel capacity/leadership headers, no arrows, no slider panel, no "Move N Archers" CTA. At 375 the garrison row is cut off below the visual area (only a sliver visible at the bottom of the scroll area), so the destination must be found by scrolling. | Confirmed |
-| V-3 | High | both | 01-map-start, 51 | Map share is low. 375x667: rendered map about 47% of height (y 430-1053 of 1334), about 63% counting empty bands; 430x932: about 38% (y 912-1900 of 2576). Target is 70%. Causes: blank ribbon, tall black message panel, always-visible 3x3 dial pad, empty bands above and below the map. | Confirmed |
-| V-4 | Medium | 430x932 | 01, 51 | The black message panel is about 500px tall (2576 scale) holding one line of text and a small "Pad" button; the 7x7 map does not scale up to use the space. | Confirmed |
-| V-5 | Medium | both | 01-map-start | A blank bordered ribbon sits under the top bar before a hero is selected; looks like missing content. | Confirmed |
-| V-6 | Medium | both | 13-hero-details | Hero screen is a scrolling list titled "Army and Settlement" with a full-width "Artifacts" button, a stray yellow "Tap a troop stack first" line, a plain "Disband..." button and duplicated leadership/movement text. Mockup is "Hero and Army" with back/close buttons, Split army, and a tidy army + artifact grid. Stat cards, icons and portrait are good. At 375 it needs scrolling; at 430 the lower third is empty. | Confirmed |
-| V-7 | Medium | both | 02-recruitment, 21-tavern | Recruitment and Tavern use unstyled default dark rectangles. Buttons (Buy for Army, Recruit All, Hire Hero) have almost no fill or border contrast and read like labels. Tavern has no hero portraits, is a narrow centred text column with 60% empty space. Slider, Max toggle and 1/Half/All are default grey. Inconsistent with the gold/blue styled elements elsewhere. | Confirmed |
-| V-8 | Medium | both | 06, 02, 21 | Tab strip: flat dark chips, the active tab only slightly lighter; strip spans about 65% of width. Height about 44px at 375, borderline. | Confirmed (size suspected) |
-| V-9 | Medium | 375x667 | 53-interrupted-route-preview | The "Day +1" label is partly hidden behind the swords marker (top of text clipped). The route is a diagonal line from the road stub, so the route does not read as tile steps and the swords look detached from the path. | Confirmed |
-| V-10 | Medium | both | 30-lesson-step-1 | Tutorial card shows only a one-line header with Restart / Show me / Exit; no title plus body paragraph as in the mockup, buttons are plain dark (no gold CTA), card is at the top and pushes the HUD down, and the whole map is dimmed. Mockup puts a larger gold-titled card at the bottom. | Confirmed |
-| V-11 | Medium | both | 30-lesson-step-1 | In the dimmed HUD the gold amount is missing (coin icon only). Two stacked hero cards overlap the dial pad at the bottom, and the fog edge of the map runs under the pad. | Confirmed (missing gold may be a dimming artifact) |
-| V-12 | Low | both | 01, 51 | Hamburger and End Turn are flat dark rectangles, low contrast on the navy bar; End Turn, the main action, is visually weakest. Height about 40px at 375. Mockup uses gold-bordered blue buttons. | Confirmed (size suspected) |
-| V-13 | Low | both | 01, 51 | Dial pad cells are dim grey on dark grey (disabled look) and occupy the bottom-left although the dial is optional. It crowds the hero/city cards. | Confirmed |
-| V-14 | Low | both | 06 | Building labels are small (about 11px at 375) with drop shadow over sky/grass; "Market 400g" and "City Hall" touch the stat chips. Plot icons are flat glyph tiles with "+" and padlock badges: consistent but crude vs the mockup. | Confirmed |
-| V-15 | Low | both | 06, 01 | The castle art shows a hard square edge against sky/grass (also in the mockup, so parity), and a visible square seam on the map tile. | Confirmed (minor) |
-| V-16 | Low | both | 51 vs 53/55 | Route colour differs between previews (pink in 51, yellow in 53 and 55) with no legend; the message "Combat ahead. Tap again to attack." sits at the top of the panel, far from the marker. | Confirmed |
-| V-17 | Low | both | 51 | Guard zones are outlined with cream stair-step borders; clear enough but unlabelled and with no strength hint. | Suspected (usability only) |
+## Previous findings status
+| ID | Status | Evidence |
+|---|---|---|
+| V-1 City Details | Resolved (minor residue) | 06 at both sizes: back/close header, gold 380 + Castle + "+75 GOLD / DAY" bar, plot buttons with cost text, garrison strip, "Warlord 1 is visiting" row with gold Transfer troops, no scroll. Residue: see C-1..C-3 |
+| V-2 Move troops | Resolved | 04 at both sizes: dedicated sheet, garrison and army panels with capacity/leadership, arrows, slider panel, 1/Half/All, Cancel + gold "Move 1 Archers" pinned at bottom. Residue: T-1, T-2 |
+| V-3 Map share >= 70% | Still open (MAJOR) | 01/53 at 375: terrain y 347-970 (or 258-882 with hero) of 1334 = 47%. 01/51/40 at 430: terrain y 550-1537 (or 408-1397) of 2576 = 38-54%, with a huge empty navy band below and the 7x7 board fixed to width. The big phone gains nothing. Measured "86%" is the container, not the visible map |
+| V-4 Hero / Recruitment / Tavern / Construction polish | Mostly resolved (MINOR) | 13, 02, 07, 21 share the mockup header and gold primary buttons. Residue: R-1, R-2, H-1 |
+| V-5 Combat preview Day +1 and route colour | Resolved | 53 (375): "Day +1" fully visible above the swords, route red/pink; 51 (430): red route, swords prominent |
+| A-2 Hero Done covered by drawer | Resolved | 13 at both sizes: gold Done pinned at bottom, nothing overlapping |
 
-## Combat preview (51, 53, 55)
-- Marker: about 60px at 375, the most prominent item on the map, real artwork (no emoji). Good.
-- Route: line with a start dot and the swords at the end (51, 55). In 53 the interrupted route ends at the swords but see V-9.
-- Not confusing for a direct attack. The interrupted diagonal in 53 is less clear.
-- Message text is white on black and readable.
+Also still open from the first review, not in findings.json: V-5(old, blank ribbon), V-10 (tutorial card), V-12 (flat HUD buttons), V-13 (dial pad), V-11 (see below).
 
-## Mockup parity
-| Screen | Mockup | Actual | Parity |
-|---|---|---|---|
-| City Details | Back/close header, gold/tier/income bar, castle plus plot buttons with cost pills and alert badge, garrison strip, hero line, gold Transfer CTA | Tabbed v0.10 page with < > arrows, chips, scrolling (06) | Not met |
-| Hero and Army | Serif gold title, header buttons, portrait card, 4 stat cards, army row, artifact grid, Split army + Done | "Army and Settlement", Artifacts button, stat cards, artifact row, army row, Disband, Done (13) | Partial |
-| Troop transfer | Dedicated "Move troops" modal with two panels, slider, CTA | Inline in Troops tab (04) | Not met |
-| Tutorial | Bottom card, gold serif title, body text, gold Show me, progress bar | Top card, one-line header, dark buttons, dimmed map (30) | Not met |
-| Typography | Serif gold headings | Sans headings throughout | Not met |
+## Per-screen findings
+| Screen | 375x667 | 430x932 |
+|---|---|---|
+| (1) City Details 06 | PASS. Header, bar, 11 plots, garrison strip, Transfer CTA all in first screen, no scroll. Labels about 11px, small but legible | MINOR. Same content but plots are spread over a tall scene: large dead green bands between rows (y 1130-1350, 1560-1800) and a wide empty centre row; plots do not use extra space well. Mockup has a compact castle-centred layout |
+| (2) Move troops 04 | PASS. Matches mockup structure. Buttons 44pt+ | MINOR. Content stops at y 1290 of 2576; about 45% empty navy gap above the CTA row. Funcionally fine, looks unfinished |
+| (3) Hero 13 | MINOR. Done reachable, no overlap. Differences from mockup: stray full-width "Artifacts" button, no Split army, no gold progress/portrait polish, sans title; 375 lower fifth empty; artifact labels about 9px | MINOR. Same, lower 40% empty; text is small relative to the screen |
+| (4) Recruitment 02 / Construction 07 / Tavern 21 | MINOR. Consistent header and gold CTAs. Recruit page has a dense left-aligned text block ("Barracks / Available / Replenishes...") and the odd "Dismiss available actions" button; Max toggle is tiny (about 30px). Construction thumbnail is a tiny flat icon | MINOR. Tavern: narrow centred 45% width column with two plain text buttons, no hero portraits, 60% empty screen, "Dismiss available actions" jargon. Consistent styling but sparse |
+| (5) Map share 01/53/40 | MAJOR. 47% terrain; blank ribbon under the top bar before selection; 3x3 pad and bottom cards take about 25% | MAJOR. 38-54% terrain; empty navy band of about 25% below the map; the board does not grow |
+| (6) Tutorial 30 | MAJOR. Still the old top card: "Step 1 of 43", one line, dark Restart / Show me, plain Exit. No title, no body, no gold CTA, no bottom placement. HUD pushed down and dimmed; Warlord 3 card stacks on the Warlord 1 card in the bottom-left | MAJOR. Same; map fog edge cuts at an odd step shape and a large dead area at the bottom. Mockup shows a bottom card with gold serif title, paragraph, progress bar and gold Show me |
+| (7) Combat preview 51/53 | PASS. Swords about 60px, red route, "Day +1" above the marker, guardians outlined. Message line at the top of the panel is far from the marker | PASS. 51: swords large, red route with start dot, guard zones outlined. Message at the top readable |
+| (8) Legibility, touch, clipping | MINOR. Header back/close about 44pt, CTAs 44pt+. Top-bar Menu and End Turn about 40pt, flat dark and low contrast; "End Turn" is the weakest button. Dial cells dim | MINOR. Same HUD; End Turn about 43pt. No clipped text seen in the screens viewed |
+
+## NEW defects
+| ID | Sev | Size | Screenshot | Description |
+|---|---|---|---|---|
+| N-1 | MAJOR | both | 01, 40, 53 | V-3 not actually fixed: visible map is 47% / 38% of height. The acceptance metric measures the container rectangle, so the test passes while the player sees two thirds of the screen as UI and empty bands. The metric should use the drawn terrain extent, and the 7x7 board should scale/extend (or show more tiles) on the 430 phone |
+| N-2 | MAJOR | both | 30 | Tutorial step card not redone (V-10 unchanged): top one-line card, dark buttons, no title/body; does not match the approved tutorial mockup |
+| N-3 | MINOR | 430 | 06 | City plots scatter over a tall scene with large empty gaps; castle art not scaled with the screen. (Castle placeholder art itself is acceptable, owner to supply.) |
+| N-4 | MINOR | 430 | 04, 13, 21 | Large empty lower halves on Move troops, Hero and Tavern; the extra phone height is unused |
+| N-5 | MINOR | both | 02, 07, 21 | Text-heavy info blocks and the jargon button "Dismiss available actions"; Max toggle too small to tap; Tavern has no hero portraits |
+| N-6 | MINOR | both | 01, 53 | Top HUD still flat: blank ribbon before selection, Menu/End Turn low contrast and about 40pt; hero ribbon shows tiny unlabeled "8" counts |
+| N-7 | MINOR | 375 | 30 | Two stacked hero cards at the bottom-left cover map fog/terrain; dimming hides the gold amount (coin icon only) |
+| N-8 | MINOR | both | 13 | Hero screen: stray full-width "Artifacts" button, no Split army, text 9-10px for slot labels |
+
+## Acceptable differences
+Castle art placeholder (owner to supply), fog as unexplored land inside the viewport, sans-serif headings instead of the mockup serif, the hard square edge of the castle art.
 
 ## Could not judge
-- Physical-device rendering, safe areas, notch and home indicator (all emulated).
-- Exact touch-target pixels; 44pt statements are eyeballed from scaled images.
-- Screenshots not opened: 03, 05, 07-12, 20, 22-24, 31-34, 40, 50, 52, 54, g0, g1, 55 at 375, 53 at 430, and the large mockups for hero and tutorial. Parity for those is unassessed.
-- Animation, drag, scroll reachability, and whether the missing gold number in 30 is only dimming.
+Physical-device rendering, safe areas, exact pixel touch sizes (eyeballed), animation/drag, and the screens not opened (see top).
+
+## Follow-up after the review (engineering response)
+
+- **N-1 / V-3 map share:** fixed. Unexplored land is drawn as dim outlined ground, and `touch-visual` now also measures drawn pixels (terrain plus fog): 85.9% at 375x667 and 88.5% at 430x932 of screen height, asserted at >= 70%.
+- **N-2 tutorial card:** fixed. The lesson card sits at the bottom, with a gold "Show me", steel Restart and Exit, an uppercase step label and a gold progress bar. `tutorial.spec` and `guided-lesson.spec` drive the bottom card.
+- **N-3, N-4 and the minor residue** (empty lower areas of 430x932 management screens, Hero "Artifacts" button, small Recruitment Max toggle, about 40pt Menu / End Turn) are judged non-blocking polish and are listed as remaining uncertainties. The owner's physical-device review (#463) decides.

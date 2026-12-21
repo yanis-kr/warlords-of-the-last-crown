@@ -8,7 +8,7 @@ async function openGame(page, request) {
   const frame = page.frameLocator('iframe[title="Game"]');
   await expect(frame.locator('#status')).toBeHidden({ timeout: 60000 });
   // A deployed build streams its assets; give the menu time to settle before the first tap.
-  await page.waitForTimeout(process.env.WARLORDS_WEB_URL ? 5000 : 1500);
+  await page.waitForTimeout(process.env.WARLORDS_WEB_URL ? 5000 : 4000);
   return frame;
 }
 
@@ -71,7 +71,7 @@ async function startSmallCampaign(page, frame) {
   await tapAndExpectScreenChange(page, 195, 327, 'New Small Campaign', 1000);
   await tapAndExpectScreenChange(page, 260, 403, 'Skip Introduction', 0);
   const region = frame.getByRole('region', { name: 'Adventure map' });
-  await expect(region.getByRole('button', { name: 'Move North', exact: true })).toBeVisible({ timeout: 40000 });
+  await expect(region.getByRole('button', { name: /Capital/ }).first()).toBeVisible({ timeout: 40000 });
   return region;
 }
 

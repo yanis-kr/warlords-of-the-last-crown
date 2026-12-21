@@ -40,11 +40,24 @@ if (sha === 'unknown') {
 const ran = tests.filter(t => t.status !== 'skipped');
 const passed = ran.filter(t => ['passed', 'expected'].includes(t.status)).length;
 const failed = ran.length - passed;
-const ok = failed === 0 && ran.length > 0;
+const skipped = tests.length - ran.length;
+const openDefects = findings.defects.filter(d => !['fixed', 'not a defect', 'info', 'documented behaviour'].some(k => String(d.status).startsWith(k)));
+const ok = failed === 0 && ran.length > 0 && openDefects.length === 0;
+const physicalOnly = findings.physical_device_only || [];
 
 let md = `# WotLC v0.11 product acceptance report\n\nBuild: \`${sha}\` · emulated iPhone WebKit only · generated ${new Date().toISOString()}\n\n`;
-md += `**Result: ${ok ? 'PASS' : 'FAIL'}** — ${passed} passed, ${failed} failed, ${tests.length - ran.length} skipped. Physical-device acceptance (#463) is NOT claimed.\n\n## Test results\n\n| Test | Project | Status | Seconds |\n| --- | --- | --- | --- |\n`;
+md += `**Result: ${ok ? 'PASS' : 'FAIL'}** — ${passed} passed, ${failed} failed, ${skipped} skipped, ${openDefects.length} open defects, ${physicalOnly.length} physical-device-only requirements. A green workflow alone is not acceptance: open defects fail this report. Physical-device acceptance (#463) is NOT claimed.\n\n## Test results\n\n| Test | Project | Status | Seconds |\n| --- | --- | --- | --- |\n`;
 for (const t of tests) md += `| ${t.title} | ${t.project} | ${t.status}${t.error ? ' — ' + t.error : ''} | ${(t.ms / 1000).toFixed(0)} |\n`;
+md += `
+## Requirement status
+
+- **Passed:** ${passed} automated tests
+- **Failed:** ${failed}${failed ? ': ' + tests.filter(t => !['passed', 'expected', 'skipped'].includes(t.status)).map(t => t.title).join('; ') : ''}
+- **Skipped:** ${skipped}${skipped ? ': ' + tests.filter(t => t.status === 'skipped').map(t => t.title + ' [' + t.project + ']').join('; ') : ' (none; the former per-size skips were removed by generating one test per project)'}
+- **Open defects:** ${openDefects.length ? openDefects.map(d => d.id).join(', ') : 'none'}
+- **Physical-device only (not automatable; owner acceptance #463):**
+${physicalOnly.map(r => '  - ' + r).join('\n')}
+`;
 for (const size of sizes) {
   md += `\n## Steps at ${size}\n\n| Test | Step | Status | Detail |\n| --- | --- | --- | --- |\n`;
   for (const r of steps[size]) md += `| ${r.test.replace(/^@acceptance /, '')} | ${r.step} | ${r.status} | ${r.detail || ''} |\n`;

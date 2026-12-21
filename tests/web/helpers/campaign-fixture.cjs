@@ -78,7 +78,7 @@ async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo
   await page.screenshot({ path: testInfo.outputPath('fixture-introduction.png') });
   await tap('skipIntroduction', 500);
   const adventure = frame.getByRole('region', { name: 'Adventure map' });
-  await expect(adventure.getByRole('button', { name: 'Move North', exact: true })).toBeVisible({ timeout: 40000 });
+  await expect(adventure.getByRole('button', { name: /Capital/ }).first()).toBeVisible({ timeout: 40000 });
 
   await tap('menu');
   await tap('drawerCampaign');
@@ -133,7 +133,7 @@ async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo
     await page.screenshot({ path: testInfo.outputPath('fixture-resumed-daily-report.png') });
     await page.keyboard.press('Enter');
   }
-  await expect(adventure.getByRole('button', { name: 'Move North', exact: true })).toBeVisible({ timeout: 40000 });
+  await expect(adventure.getByRole('button', { name: /Capital/ }).first()).toBeVisible({ timeout: 40000 });
   await page.screenshot({ path: testInfo.outputPath('fixture-resumed-map.png') });
   return { frame, errors };
 }

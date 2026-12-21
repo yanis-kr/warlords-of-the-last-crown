@@ -431,6 +431,7 @@ func _ready() -> void:
     board_and_controls.size_flags_vertical = Control.SIZE_EXPAND_FILL
     board_and_controls.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     layout.add_child(board_and_controls)
+    layout.move_child(guided_bar, board_and_controls.get_index() + 1)  # the lesson card sits at the bottom, as in the mockup
     adventure_column = VBoxContainer.new()
     adventure_column.name = "AdventureColumn"
     adventure_column.add_theme_constant_override("separation", 4)
@@ -455,6 +456,7 @@ func _ready() -> void:
     board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     board.size_flags_vertical = Control.SIZE_EXPAND_FILL
     board.tile_pressed.connect(_on_tile_pressed)
+    board.resized.connect(_defer_web_semantics_sync)  # the mirror publishes the board rectangle
     map_window.add_child(board)
     full_map_button = Button.new()
     full_map_button.text = "Full Map"
@@ -1150,7 +1152,7 @@ func _on_dial_toggled(shown: bool) -> void:
     config.load("user://preferences.cfg")
     config.set_value("ui", "dial_hidden", dial_user_hidden)
     config.save("user://preferences.cfg")
-    dial.visible = shown or tutorial != null
+    dial.visible = (shown and board.selected) or tutorial != null
     _resize_board()
 
 func _resize_board() -> void:
@@ -3008,7 +3010,7 @@ func _guided_target_rect() -> Rect2:
     if controls.has(step.highlight):
         var control: Control = controls[step.highlight]
         return control.get_global_rect() if control.is_visible_in_tree() else Rect2()
-    guided_coach.top_inset = guided_bar.get_global_rect().end.y
+    guided_coach.bottom_inset = maxf(0.0, guided_coach.size.y - guided_bar.get_global_rect().position.y) if guided_bar.is_visible_in_tree() else 0.0
     return board.tile_screen_rect(step.camera)
 
 func _saved_guided_step() -> int:
@@ -3716,7 +3718,9 @@ func _refresh(hint: String = "") -> void:
     visit_button.visible = formation == Formation.NONE and (has_marker or can_collect or can_visit)
     neutral_recruit_button.visible = formation == Formation.NONE and not state.neutral_recruitment_site(state.player).is_empty()
     excavate_button.visible = ordinary_move and state.can_excavate(state.player)
-    dial.visible = not dial_user_hidden or tutorial != null
+    # The pad and its toggle are only useful with a hero selected; unselected they were a dead, dimmed block (#474).
+    dial.visible = (board.selected and not dial_user_hidden) or tutorial != null
+    dial_toggle.visible = board.selected or tutorial != null
     direction_buttons[Vector2i.ZERO].disabled = not board.selected
     for direction: Vector2i in direction_buttons:
         if direction != Vector2i.ZERO:
@@ -3724,7 +3728,7 @@ func _refresh(hint: String = "") -> void:
     chest_button.visible = formation == Formation.NONE and not state.chest_rewards(state.player).is_empty()
     formation_cancel.visible = formation != Formation.NONE
     first_player_option.visible = not tutorial and not board.selected and state.factions.size() <= 2
-    campaign_button.visible = not tutorial and guided == null and not board.selected
+    campaign_button.visible = not tutorial and guided == null
     troop_button.visible = not army.is_empty() or _inspected_friendly_settlement()
     kingdom_button.visible = true
     queue_navigation.visible = not tutorial
@@ -3832,6 +3836,16 @@ func _refresh(hint: String = "") -> void:
     _refresh_tutorial()
     _sync_web_semantics()
 
+## The terrain board's rectangle as fractions of the window (x, y, width, height), published on the accessibility mirror
+## so acceptance tests can assert the map's share of the screen from authoritative geometry (#474).
+func _map_viewport_fraction() -> String:
+    var window_size := Vector2(get_viewport_rect().size)
+    if board == null or not board.is_visible_in_tree() or window_size.x <= 0.0 or window_size.y <= 0.0:
+        return ""
+    var rect := board.get_global_rect()
+    return "%.4f,%.4f,%.4f,%.4f" % [rect.position.x / window_size.x, rect.position.y / window_size.y,
+        rect.size.x / window_size.x, rect.size.y / window_size.y]
+
 func _sync_web_semantics() -> void:
     if not OS.has_feature("web"):
         return
@@ -3929,7 +3943,7 @@ func _sync_web_semantics() -> void:
                     settlement_text.append(tr("%s · Selected %d") % [
                         str(preview.preview.entries[index].label), int(input.value)])
     var payload := JSON.stringify(entries)
-    var script := "(()=>{let r=document.getElementById('wotlc-visible-controls');if(!r){r=document.createElement('div');r.id='wotlc-visible-controls';r.setAttribute('role','region');r.setAttribute('aria-label','Adventure map');r.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%%);white-space:nowrap';document.body.appendChild(r)};const focused=document.activeElement,focusIndex=[...r.children].indexOf(focused),focusName=focused?.getAttribute('aria-label');r.replaceChildren();JSON.parse(%s).forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label;b.setAttribute('aria-label',x.name);if(x.action_id)b.setAttribute('data-game-action',x.action_id);b.disabled=x.disabled;if(x.pressed_state)b.setAttribute('aria-pressed',String(x.selected));if(x.current)b.setAttribute('aria-current','location');b.addEventListener('focus',()=>window.wotlcFocusVisibleControl(i));b.addEventListener('click',()=>window.wotlcActivateVisibleControl(i));r.appendChild(b)});if(focusIndex>=0&&r.children[focusIndex]?.getAttribute('aria-label')===focusName)r.children[focusIndex].focus();const t=JSON.parse(%s);if(t.length){const s=document.createElement('div');s.setAttribute('role','region');s.setAttribute('aria-label','Settlement details');t.forEach(v=>{const p=document.createElement('p');p.textContent=v;s.appendChild(p)});r.appendChild(s)}if(%s){const s=document.createElement('div');s.setAttribute('role','status');s.setAttribute('aria-live','polite');s.textContent=%s;r.appendChild(s)}})()" % [JSON.stringify(payload), JSON.stringify(JSON.stringify(settlement_text)), JSON.stringify(not route_status.is_empty()), JSON.stringify(route_status)]
+    var script := "(()=>{let r=document.getElementById('wotlc-visible-controls');if(!r){r=document.createElement('div');r.id='wotlc-visible-controls';r.setAttribute('role','region');r.setAttribute('aria-label','Adventure map');r.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%%);white-space:nowrap';document.body.appendChild(r)};const focused=document.activeElement,focusIndex=[...r.children].indexOf(focused),focusName=focused?.getAttribute('aria-label');r.replaceChildren();r.setAttribute('data-map-viewport',%s);JSON.parse(%s).forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label;b.setAttribute('aria-label',x.name);if(x.action_id)b.setAttribute('data-game-action',x.action_id);b.disabled=x.disabled;if(x.pressed_state)b.setAttribute('aria-pressed',String(x.selected));if(x.current)b.setAttribute('aria-current','location');b.addEventListener('focus',()=>window.wotlcFocusVisibleControl(i));b.addEventListener('click',()=>window.wotlcActivateVisibleControl(i));r.appendChild(b)});if(focusIndex>=0&&r.children[focusIndex]?.getAttribute('aria-label')===focusName)r.children[focusIndex].focus();const t=JSON.parse(%s);if(t.length){const s=document.createElement('div');s.setAttribute('role','region');s.setAttribute('aria-label','Settlement details');t.forEach(v=>{const p=document.createElement('p');p.textContent=v;s.appendChild(p)});r.appendChild(s)}if(%s){const s=document.createElement('div');s.setAttribute('role','status');s.setAttribute('aria-live','polite');s.textContent=%s;r.appendChild(s)}})()" % [JSON.stringify(_map_viewport_fraction()), JSON.stringify(payload), JSON.stringify(JSON.stringify(settlement_text)), JSON.stringify(not route_status.is_empty()), JSON.stringify(route_status)]
     JavaScriptBridge.eval(script)
 
 func _semantic_action_id(control: Button) -> String:

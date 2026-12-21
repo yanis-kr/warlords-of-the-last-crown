@@ -23,7 +23,7 @@ function stepper(s) {
 test('@acceptance campaign day 1: recruitment, transfer, construction, movement, artifact', async ({ page, request }, testInfo) => {
   const s = await H.start(page, request, testInfo);
   const step = stepper(s);
-  const archeryPlot = s.size.width === 375 ? [311, 211] : [358, 229];
+  const archeryPlot = s.size.width === 375 ? [315, 233] : [361, 335];
 
   const s0 = await step('fresh campaign state', async () => {
     const a = await H.authoritative(s);
@@ -44,7 +44,7 @@ test('@acceptance campaign day 1: recruitment, transfer, construction, movement,
     await H.press(s, 'Buy for Army', { wait: 1200 });
     await H.press(s, 'Buy for Garrison', { wait: 1200 });
     await H.shot(s, '03-recruited');
-    await H.press(s, 'Back', { wait: 1500 });
+    await H.press(s, 'Close', { wait: 1500 });
     const a = await H.authoritative(s);
     expect(a.gold).toBe(s0.gold - 20);
     expect(a.hero.army.troops.spearmen).toBe(s0.hero.army.troops.spearmen + 1);
@@ -55,12 +55,13 @@ test('@acceptance campaign day 1: recruitment, transfer, construction, movement,
 
   const s2 = await step('troop transfer: army archer to the garrison, previewed then confirmed', async () => {
     await open(s, 'Troops');
-    await H.press(s, 'Archers · 8 (Human 8)', { wait: 900 });
-    await H.press(s, 'Garrison', { wait: 1500 });
+    await H.press(s, 'Transfer troops', { wait: 1200 });
+    await H.press(s, 'Archers · 8 (Human 8)', { wait: 1200 }); // choosing a stack previews the move at once
     await H.shot(s, '04-transfer-preview');
-    await H.press(s, 'Confirm transfer', { wait: 1500 });
+    expect((await names(s)).some(n => /^Move 1 Archers?$/.test(n)), 'the Move button names the previewed amount').toBe(true);
+    await H.press(s, (await names(s)).find(n => /^Move 1 Archers?$/.test(n)), { wait: 1500 });
     await H.shot(s, '05-transfer-confirmed');
-    await H.press(s, 'Back', { wait: 1500 });
+    await H.press(s, 'Close', { wait: 1500 });
     const a = await H.authoritative(s);
     expect(a.hero.army.troops.archers).toBe(s1.hero.army.troops.archers - 1);
     expect(a.capital.garrison.archers).toBe(1);
@@ -77,7 +78,7 @@ test('@acceptance campaign day 1: recruitment, transfer, construction, movement,
     expect(await names(s)).toContain('Start Construction');
     await H.press(s, 'Start Construction', { wait: 1500 });
     await H.shot(s, '08-construction-started');
-    await H.press(s, 'Back', { wait: 1500 });
+    await H.press(s, 'Close', { wait: 1500 });
     const a = await H.authoritative(s);
     expect(a.gold).toBe(s2.gold - 200);
     expect(a.capital.pending_construction).toMatchObject({ building: 'Archery Range' });
@@ -87,6 +88,7 @@ test('@acceptance campaign day 1: recruitment, transfer, construction, movement,
 
   const s4 = await step('touch movement: select hero, preview route, confirm, pick up the relic', async () => {
     const relic = H.tileXY(page, { x: 3, y: 3 });
+    await H.shot(s, '08b-map-before-hero-select');
     await H.strictTap(s, s.size.layout.heroCard, 'hero card (select)');
     await H.shot(s, '09-hero-selected');
     await H.strictTap(s, relic, 'relic tile (route preview)');
@@ -124,6 +126,16 @@ test('@acceptance multi-turn campaign: day progression, income, Tavern hire', as
     expect(a.heroes.length).toBe(1);
     return a;
   });
+  // A-3: Message History is empty on a fresh campaign ("No messages yet.") and must list entries once turns have passed.
+  const history = async () => {
+    await H.press(s, 'Menu', { wait: 900 });
+    await H.press(s, 'Messages', { wait: 1500 });
+    const shot = await page.screenshot();
+    await H.press(s, 'Back', { wait: 900 });
+    await H.press(s, 'Close', { wait: 700 });
+    return shot;
+  };
+  const freshHistory = await history();
   for (let round = 1; round <= 2; round += 1) {
     previous = await step(`round ${round}: both players end their turn; the day advances and income is paid`, async () => {
       await H.passTurn(s);
@@ -137,12 +149,17 @@ test('@acceptance multi-turn campaign: day progression, income, Tavern hire', as
       return a;
     });
   }
+  await step('Message History lists entries after turns have passed (A-3)', async () => {
+    const later = await history();
+    await H.shot(s, '20b-message-history');
+    expect(await H.screenDiff(page, freshHistory, later), 'the history must show messages once play has happened').toBeGreaterThan(400);
+  });
   const hired = await step('Tavern: hire a hero for 500 gold', async () => {
     await open(s, 'Tavern');
     await H.shot(s, '21-tavern');
     await H.press(s, 'Hire Hero', { wait: 1500 });
     await H.shot(s, '22-tavern-hired');
-    await H.press(s, 'Back', { wait: 1500 });
+    await H.press(s, 'Close', { wait: 1500 });
     const a = await H.authoritative(s);
     expect(a.gold).toBe(previous.gold - 500);
     expect(a.heroes.length).toBe(2);
