@@ -139,6 +139,8 @@ func _row(icon_id: String, text: String, target: Variant = null) -> void:
     var row: Control = Button.new() if target != null else PanelContainer.new()
     row.custom_minimum_size.y = 44
     UiStyle.keep_touch_height(row, 44.0)
+    if row is PanelContainer:
+        row.add_theme_stylebox_override("panel", UiStyle.card_style(Color("26364d")))
     row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     var line := HBoxContainer.new()
     line.add_theme_constant_override("separation", 8)
