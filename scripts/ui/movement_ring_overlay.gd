@@ -15,4 +15,4 @@ func set_army(value: Dictionary) -> void:
 func _draw() -> void:
 	if army.is_empty():
 		return
-	MovementRing.draw(self, size * 0.5, minf(size.x, size.y) * 0.42, MovementRing.describe(army), 2.0)
+	MovementRing.draw(self, size * 0.5, minf(size.x, size.y) * 0.5, MovementRing.describe(army), 3.0)

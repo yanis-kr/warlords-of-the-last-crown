@@ -16,6 +16,7 @@ const Outcome = GameState.Battle.Outcome
 const TerrainBoard = preload("res://scripts/ui/terrain_board.gd")
 const TroopPanel = preload("res://scripts/ui/troop_panel.gd")
 const CommandPanel = preload("res://scripts/ui/command_panel.gd")
+const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
 const ArmySplitPanel = preload("res://scripts/ui/army_split_panel.gd")
 const ArmyMeetingPreview = preload("res://scripts/ui/army_meeting_preview.gd")
 const BattleReport = preload("res://scripts/ui/battle_report.gd")
@@ -67,6 +68,7 @@ const PRESENTATION_ACTION_MIN_HEIGHT := 55.0
 const RIBBON_WIDTH := 78.0
 const RIBBON_GAP := 6.0
 const DIAL_BUTTON_CSS_PX := 58.0
+const TROOP_SLOTS := 6
 const RIBBON_PANEL := Color(0.07, 0.11, 0.18, 0.82)
 const VICTORY_PRESENTATION := {
     GameState.CampaignOutcome.STEEL: {
@@ -340,8 +342,9 @@ func _scroll_local_point(scroll: ScrollContainer, viewport_position: Vector2) ->
     return scroll.get_global_transform_with_canvas().affine_inverse() * viewport_position
 
 func _ready() -> void:
+    theme = RavenTheme.build()
     var background = ColorRect.new()
-    background.color = Color("182438")
+    background.color = RavenTheme.WOOD_DARK
     background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     add_child(background)
     menu_backdrop = Control.new()
@@ -1242,7 +1245,7 @@ func _resize_board() -> void:
     for button: Button in troop_strip.find_children("*", "Button", true, false):
         button.custom_minimum_size.y = touch_height
     # Reserve the filled ribbon's height so selection never moves the map (TAD v0.10).
-    troop_strip_scroll.custom_minimum_size.y = maxf(56.0, touch_height) + 12.0
+    troop_strip_scroll.custom_minimum_size.y = maxf(56.0, touch_height) + 16.0
     # The pad grows with the touch scale but yields to the two ribbons on narrow screens.
     var touch_scale := touch_height / 44.0
     var spare := map_shell.size.x - 16.0 - 2.0 * (RIBBON_WIDTH + RIBBON_GAP) - 6.0
@@ -1519,11 +1522,9 @@ func _refresh_adventure_carousel() -> void:
     _allow_scroll_drag_bubbling(carousel_items)
     _allow_scroll_drag_bubbling(troop_strip)
 
-func _ribbon_style() -> StyleBoxFlat:
-    var style := StyleBoxFlat.new()
-    style.bg_color = RIBBON_PANEL
-    style.set_corner_radius_all(6)
-    style.set_content_margin_all(3)
+func _ribbon_style() -> StyleBox:
+    var style: StyleBoxTexture = RavenTheme.panel_style("navy").duplicate()
+    style.set_content_margin_all(6.0)
     return style
 
 func _make_ribbon(node_name: String) -> ScrollContainer:
@@ -1777,6 +1778,7 @@ func _refresh_contextual_troop_strip() -> void:
     ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     ring.set_army(army)
     figure.add_child(ring)
+    var shown_stacks := 0
     var roster: Dictionary = army.troops
     var keys: Array = roster.keys()
     keys.sort()
@@ -1786,9 +1788,11 @@ func _refresh_contextual_troop_strip() -> void:
             continue
         var chip := HBoxContainer.new()
         troop_strip_items.add_child(chip)
+        shown_stacks += 1
         var portrait_frame := Control.new()
         portrait_frame.custom_minimum_size = Vector2(42, 42)
         chip.add_child(portrait_frame)
+        portrait_frame.add_child(_troop_slot_frame())
         var portrait := TextureRect.new()
         portrait.position = Vector2(4, 4)
         portrait.size = Vector2(34, 34)
@@ -1813,6 +1817,20 @@ func _refresh_contextual_troop_strip() -> void:
         quantity.text = str(count)
         quantity.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
         chip.add_child(quantity)
+    # Six fixed slots (TAD v0.13): unused ones stay visible as empty recesses so the army's capacity reads at a glance.
+    for _empty in range(maxi(0, TROOP_SLOTS - shown_stacks)):
+        var empty_slot := Control.new()
+        empty_slot.custom_minimum_size = Vector2(42, 42)
+        empty_slot.add_child(_troop_slot_frame())
+        troop_strip_items.add_child(empty_slot)
+
+func _troop_slot_frame() -> Panel:
+    var frame := Panel.new()
+    frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    frame.show_behind_parent = true
+    frame.add_theme_stylebox_override("panel", RavenTheme.panel_style("slot"))
+    return frame
 
 func _shared_movement_accessible_text(army: Dictionary) -> String:
     var army_id: int = state.army_id_at(state.player, army.get("tile", TerrainBoard.NO_FOCUS))

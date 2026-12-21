@@ -6741,7 +6741,7 @@ func _test_adventure_carousel() -> void:
     var hero_label: Label = instance.carousel_items.find_child("HeroCardLabel%d_%d" % [army_id, second_hero_id], true, false)
     var hero_portrait_resource: WeakRef = weakref(hero_button.icon)
     var troop_ring: Control = instance.troop_strip_items.find_child("TroopSharedMovementRing_spearmen", true, false)
-    var troop_portrait: TextureRect = instance.troop_strip_items.find_child("TroopSharedMovementRing_spearmen", true, false).get_parent().get_child(0)
+    var troop_portrait: TextureRect = instance.troop_strip_items.find_child("TroopSharedMovementRing_spearmen", true, false).get_parent().get_child(1)
     var troop_portrait_resource: WeakRef = weakref(troop_portrait.texture)
     var movement_description: Dictionary = MovementRing.describe(army)
     var expected_remaining: float = float(movement_description.remaining_numerator) \
