@@ -3296,3 +3296,7 @@ Use contextual icons for affordable recruitment/construction/Tavern, newly reple
 Agent 1 owns presentation, mobile UX and browser acceptance; Agent 2 owns authoritative engine, persistence and deterministic tests. Implement independently deliverable slices against the shared explicit-ID contracts and fixtures. Validate naming, conservation, fatigue, terrain, meetings, artifacts, strength, fog, persistence, selection, recruitment and warnings as specified in the [implementation design](tad-v08-management.md). Automated browser profiles are engineering evidence; physical-device testing is valuable and non-blocking. No graphical or gameplay implementation is authorized by this design draft.
 
 **End of TAD v0.8**
+
+## 42. TAD v0.13 — The Raven Crown (proposed)
+
+Proposed, not approved. See [docs/tad-v13-raven-crown.md](tad-v13-raven-crown.md) (epic #541): illustrated theme, exact movement frame, 3x3 settlement art, fixed selection ribbon with six troop slots and vertical Heroes and Cities carousels. It changes presentation only and starts after v0.12 ships.
