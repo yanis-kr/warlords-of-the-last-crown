@@ -751,9 +751,11 @@ func _draw_settlement(settlement: Dictionary, origin: Vector2, cell_size: float,
     else:
         # Reveal gate facing only after the full footprint is known.
         var facing: Vector2i = state.settlement_gate_facing(settlement.tile) if cells.size() == 9 else Vector2i.ZERO
-        var gate_badge := center + Vector2(facing) * 0.32 * cell_size
-        draw_circle(gate_badge, maxf(3.0, cell_size * 0.15), Color("25313b"))
-        draw_circle(gate_badge, maxf(2.0, cell_size * 0.10), outline)
+        # The painted gate shows the facing, so a complete castle carries no extra gate badge.
+        if cells.size() != 9:
+            var gate_badge := center + Vector2(facing) * 0.32 * cell_size
+            draw_circle(gate_badge, maxf(3.0, cell_size * 0.15), Color("25313b"))
+            draw_circle(gate_badge, maxf(2.0, cell_size * 0.10), outline)
         if cells.size() != 9:
             # A settlement seen only in part is a banner on its stone footprint, never partial wall art.
             var pole_base := center + Vector2(0.0, 0.28) * cell_size
@@ -761,7 +763,7 @@ func _draw_settlement(settlement: Dictionary, origin: Vector2, cell_size: float,
             draw_line(pole_base, pole_top, Color("2b2118"), maxf(2.0, cell_size * 0.05), true)
             draw_colored_polygon(PackedVector2Array([pole_top, pole_top + Vector2(0.30, 0.10) * cell_size,
                 pole_top + Vector2(0.0, 0.22) * cell_size]), outline)
-    draw_rect(bounds, outline, false, 2.0)
+    draw_rect(bounds, Color(outline, 0.45) if is_castle else outline, false, 1.5 if is_castle else 2.0)
     if visibility == Visibility.VISIBLE:
         var kinds := _notice_kinds(state.settlement_notices(settlement))
         for index in kinds.size():
