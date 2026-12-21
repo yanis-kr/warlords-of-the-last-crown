@@ -62,3 +62,20 @@ A-1: the Artifacts screens (60, 61, both sizes) fail the touch-target requiremen
 - **A-1 (MAJOR, Artifacts screen floating sheet and small targets): fixed.** The Artifacts screen is now pinned under the top of the screen with the Back / Close header, and its pickers and buttons are about 68 logical px tall (about 40pt on a phone). Re-verified: sites-artifacts.spec passes at 375x667 and 430x932; headless suite 2301 checks pass.
 - **N-3 and N-4:** the reviewer classed both as MINOR polish, not blocking. They remain in `findings.json` uncertainties for the owner's physical-device review (#463).
 - Other MINOR items (Hero Artifacts button, Tavern jargon, flat top-bar buttons, tutorial step 1 title) are recorded as uncertainties; none blocks the v0.11 acceptance criteria.
+
+## Re-check of A-1 on the final deployed build
+
+Verdict: RESOLVED (image-only review of 375x667 and 430x932 screenshots 60-artifacts-screen and 61-artifacts-equip, compared with mockup-hero-small.png).
+
+Evidence:
+- Header is pinned at the top on both viewports. The back arrow is at the top-left, the gold "Artifacts" title is centered, and the close X is at the top-right. Nothing floats mid-screen any more.
+- Control height is about 39-40pt at 375x667 (about 78px at 2x) for the back/close buttons, the three dropdowns, Transfer and Equip/Unequip. At 430x932 it is about 45pt (about 136px at 3x).
+- Styling is consistent: steel-blue controls with light-steel borders, gold title and bonus text, gold primary action (Equip/Unequip), and a gold-bordered form card. This matches the palette of the Hero mockup.
+- No clipping or overlap. The long label "Boots of the Windwalker (Equipped)" fits inside its dropdown at both sizes. Text is readable and has good contrast.
+
+New defects:
+- MINOR: Parity with the Hero mockup is incomplete. The mockup has a serif gold title, a gold divider line under the header, and gold-rimmed back/close buttons. Here the title is sans-serif, there is no divider, and the buttons have steel borders.
+- MINOR: The lower 55-60% of the screen is empty and there is no bottom "Done" action as on the Hero screen. The content is top-aligned, which is acceptable, but it looks sparse.
+- MINOR: The label column width and the Equip/Unequip button width change with the content ("Unequip" is wider than "Equip"). The dropdowns and Transfer button therefore shift horizontally between states, and "Unequip" has tight padding.
+- MINOR: At 375 the controls are about 39pt, just under 40pt. This is borderline but acceptable.
+- No MAJOR defects found.
