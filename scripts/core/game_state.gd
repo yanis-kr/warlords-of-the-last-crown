@@ -460,6 +460,7 @@ func _process_settlement_turns(settlements_for_turn: Array[Dictionary]) -> void:
         var project: Dictionary = settlement.get("pending_construction", {})
         newly_completed[settlement.tile] = Construction.complete_due(settlement, day)
         settlement.turn_updates = {}
+        settlement.erase("notices_acknowledged")
         if not project.is_empty() and not settlement.has("pending_construction"):
             settlement.turn_updates.building = project.building
             actions.record_city_event(settlement.tile, "construction")
@@ -2609,11 +2610,19 @@ func military_completion_day(settlement: Dictionary, building: String) -> int:
         return 1
     return 0
 
+## Records that the owner has seen this settlement's turn updates; only the notice dot is affected.
+func acknowledge_settlement_notices(tile: Vector2i) -> void:
+    var settlement: Dictionary = settlement_at(tile)
+    if not settlement.is_empty() and settlement.owner == player:
+        settlement.notices_acknowledged = true
+
 func settlement_notices(settlement: Dictionary) -> PackedStringArray:
     var notices := PackedStringArray()
     if settlement.owner != player:
         return notices
-    var updates: Dictionary = settlement.get("turn_updates", {})
+    # Completed/recruited/replenished notices end when the owner opens the settlement (TAD v0.12 3.5);
+    # "Undefended" is a standing condition and stays until it is resolved.
+    var updates: Dictionary = {} if settlement.get("notices_acknowledged", false) else settlement.get("turn_updates", {})
     for troop: String in updates.get("restocked", []):
         notices.append(troop.capitalize() + " replenished")
     if updates.has("building"):

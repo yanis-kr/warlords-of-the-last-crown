@@ -2192,6 +2192,7 @@ func _show_settlement_management(tile: Vector2i, return_to_kingdom: bool) -> voi
     kingdom_overview.hide()
     settlement_management.attach_roster_carousel(carousel_scroll)
     carousel_scroll.show()
+    state.acknowledge_settlement_notices(tile)
     settlement_management.open(state, tile)
     _sync_web_semantics()
 
@@ -2477,37 +2478,68 @@ func _request_queue_end(confirmed: bool) -> void:
     elif result.warning:
         pending_end_turn_scope = scope
         pending_end_turn_state = state
-        _show_end_turn_warning(result.entries)
+        _show_end_turn_warning(result)
 
-func _show_end_turn_warning(entries: Array) -> void:
-    _show_reward(tr("Unfinished actions"))
-    var descriptions := PackedStringArray()
-    for entry in entries:
+func _show_end_turn_warning(result: Dictionary) -> void:
+    _show_reward(tr("Before you end the turn"))
+    # Only decisions that would be lost are listed (TAD v0.12 3.3); optional advice never blocks.
+    var blocking: Array = result.get("blocking", result.entries)
+    var reasons: Dictionary = result.get("reasons", {})
+    var frame := PanelContainer.new()
+    frame.name = "UnfinishedFrame"
+    var style := StyleBoxFlat.new()
+    style.bg_color = Color("101b2b")
+    style.border_color = Color("e9c46a")
+    style.set_border_width_all(2)
+    style.set_corner_radius_all(12)
+    style.set_content_margin_all(12)
+    frame.add_theme_stylebox_override("panel", style)
+    frame.custom_minimum_size.x = 300
+    reward_choices.add_child(frame)
+    var list := Label.new()
+    list.name = "UnfinishedActions"
+    list.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    frame.add_child(list)
+    var first_entry: Variant = null
+    var lines := PackedStringArray()
+    for entry in blocking:
+        var heading := ""
         if entry is int:
             var army: Dictionary = state.factions[state.player].armies.get(entry, {})
             var heroes: Array = army.get("heroes", [])
-            var label := str(heroes[0].get("name", tr("Army"))) if not heroes.is_empty() else tr("Army")
-            descriptions.append(tr("Hero: %s") % label)
+            heading = tr("Hero: %s") % (str(heroes[0].get("name", tr("Army"))) if not heroes.is_empty() else tr("Army"))
         elif entry is Vector2i:
-            descriptions.append(tr("City: %s") % state.settlement_name(state.settlement_at(entry)))
-    var scroll := ScrollContainer.new()
-    scroll.custom_minimum_size = Vector2(300, 120)
-    scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-    reward_choices.add_child(scroll)
-    var list := Label.new()
-    list.name = "UnfinishedActions"
-    list.text = "\n".join(descriptions)
-    list.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    scroll.add_child(list)
+            heading = tr("City: %s") % state.settlement_name(state.settlement_at(entry))
+        if first_entry == null:
+            first_entry = entry
+        lines.append("%s · %s" % [heading, "; ".join(PackedStringArray(reasons.get(entry, [])))])
+    list.text = "
+".join(lines)
     var touch_height := maxf(PRESENTATION_ACTION_MIN_HEIGHT,
         ceilf(44.0 * get_viewport_rect().size.y / maxf(float(get_window().size.y), 1.0)))
+    if first_entry != null:
+        var go := _add_reward_choice(tr("Go there"), _go_to_unfinished.bind(first_entry))
+        go.name = "EndTurnGo"
+        go.custom_minimum_size.y = touch_height
     var cancel := _add_reward_choice(tr("Continue playing"), _close_reward)
     cancel.name = "EndTurnCancel"
     cancel.custom_minimum_size.y = touch_height
     var confirm := _add_reward_choice(tr("End Turn"), _confirm_queue_end)
     confirm.name = "EndTurnConfirm"
     confirm.custom_minimum_size.y = touch_height
+
+func _go_to_unfinished(entry: Variant) -> void:
+    reward_panel.hide()
+    pending_end_turn_scope = Vector2i(-1, -1)
+    pending_end_turn_state = null
+    board_and_controls.show()
+    if entry is int:
+        if state.actions.select(state, state.player, entry, ""):
+            _focus_queue_army(entry)
+        _refresh()
+    elif entry is Vector2i:
+        _show_settlement_management(entry, false)
 
 func _confirm_queue_end() -> void:
     if pending_end_turn_state != state or pending_end_turn_scope == Vector2i(-1, -1) \

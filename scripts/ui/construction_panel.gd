@@ -129,6 +129,8 @@ func _refresh() -> void:
     else:
         lines.append("Cost · %d gold · %d %s" % [plan.cost, plan.days, "day" if plan.days == 1 else "days"])
         lines.append("Treasury · %d gold" % state.factions[state.player].gold)
+    if status.id != "locked" and not plan.requires.is_empty():
+        lines.append("Requires · %s" % ", ".join(plan.requires))
     lines.append_array(_building_effects(building))
     for troop: String in Production.LINES:
         var line: Dictionary = Production.LINES[troop]

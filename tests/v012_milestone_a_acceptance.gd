@@ -3,11 +3,17 @@ extends RefCounted
 ## TAD v0.12 Milestone A regression (#522 construction status, #527 movement formatting).
 
 const Construction = preload("res://scripts/core/construction.gd")
+const Game = preload("res://scripts/core/game_state.gd")
+const Economy = preload("res://scripts/core/economy.gd")
+const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const MovementFormat = preload("res://scripts/core/movement_format.gd")
 
 static func run(check: Callable) -> void:
     _construction_status(check)
     _movement_format(check)
+    _occupation(check)
+    _notices(check)
+    _end_turn(check)
 
 static func _capital(buildings: Array, pending: Dictionary = {}) -> Dictionary:
     var capital := {"buildings": buildings, "occupation_turns": 0, "occupied_this_turn": false}
@@ -47,3 +53,56 @@ static func _movement_format(check: Callable) -> void:
         "v0.12 movement: a tiny fraction rounds to two decimals")
     check.call(MovementFormat.shortfall("Attack", 4, 3) == "Attack requires 1 MP. You have 0.75 MP remaining.",
         "v0.12 movement: refusal states required and remaining MP")
+
+static func _occupation(check: Callable) -> void:
+    # TAD 18.2 worked example: captured on Day 3, nothing on Day 4, normal on Day 5.
+    var city := {"buildings": ["Market"], "occupation_turns": 1, "occupied_this_turn": false,
+        "production": {}, "civilization": "Human"}
+    var normal: int = Economy.normal_income(city)
+    check.call(normal > 0 and Economy.settlement_income(city) == 0, "v0.12 occupation: income is 0 while normal income stays known")
+    check.call(Economy.resume_day(city, 3) == 5, "v0.12 occupation: captured on Day 3 resumes on Day 5")
+    var lines := SettlementSummary.development(city, 3)
+    check.call(lines[0] == "Under occupation" and lines[1] == "Normal income · +%d gold/day" % normal
+        and lines[2] == "Current income · 0" and lines[3] == "Income and production resume · Day 5",
+        "v0.12 occupation: summary shows normal income, current income and resume day")
+    Economy.begin_turn(city)
+    check.call(Economy.settlement_income(city) == 0 and Economy.resume_day(city, 4) == 5,
+        "v0.12 occupation: Day 4 is still occupied and still resumes on Day 5")
+    Economy.begin_turn(city)
+    check.call(Economy.settlement_income(city) == normal and Economy.resume_day(city, 5) == 0,
+        "v0.12 occupation: income resumes on Day 5 automatically")
+    check.call(SettlementSummary.development(city, 5)[0] == "Income · %d gold/day" % normal,
+        "v0.12 occupation: no occupation text once income resumes")
+
+static func _notices(check: Callable) -> void:
+    var g := Game.new()
+    var city: Dictionary = g.factions[1].capital
+    city.turn_updates = {"building": "Market"}
+    check.call("Market completed" in g.settlement_notices(city), "v0.12 marker: a completed building raises a notice")
+    g.acknowledge_settlement_notices(city.tile)
+    check.call(not ("Market completed" in g.settlement_notices(city)), "v0.12 marker: opening the settlement clears the completed notice")
+    var restored := Game.new()
+    check.call(restored.restore_snapshot(g.snapshot(), false), "v0.12 marker: snapshot restores")
+    check.call(not ("Market completed" in restored.settlement_notices(restored.factions[1].capital)),
+        "v0.12 marker: acknowledgement survives save and resume")
+    city.garrison = {}
+    g.factions[1].armies.clear()
+    check.call("Undefended" in g.settlement_notices(city), "v0.12 marker: Undefended persists after acknowledgement")
+
+static func _end_turn(check: Callable) -> void:
+    var g := Game.new()
+    var q := g.actions
+    var city: Dictionary = g.factions[1].capital
+    # Move the army out of the way of the check: exhaust every hero so only the city matters.
+    for army: Dictionary in g.factions[1].armies.values():
+        army.movement_spent = Vector2i(1, 1)
+    g.factions[1].gold = 1000
+    var open := q.request_end(g, 1)
+    check.call(open.warning and city.tile in open.blocking and not open.reasons[city.tile].is_empty()
+        and "No construction underway" in open.reasons[city.tile][0],
+        "v0.12 end turn: an idle construction slot with an affordable building is a justified warning with its reason")
+    city.pending_construction = {"building": "Market", "completes_day": g.day + 2}
+    var covered := q.status(g, 1)
+    check.call(city.tile not in covered.blocking, "v0.12 end turn: a project already underway is not an unfinished action")
+    var ended := q.request_end(g, 1)
+    check.call(not ended.warning and ended.ended, "v0.12 end turn: ends without a warning when only optional recruiting advice remains")

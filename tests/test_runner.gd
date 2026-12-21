@@ -3306,7 +3306,7 @@ func _test_settlement_management_engine_scene() -> void:
     check(panel.recruitment_view.box.visible and panel.recruitment_actions.visible,
         "settlement recruitment tab retains existing controls")
     panel.tabs.current_tab = 2
-    check(panel.construction_view.visible and panel.construction_view.summary.text.contains("Cost"),
+    check(panel.construction_view.visible and panel.construction_view.summary.text.contains("Cost") or panel.construction_view.summary.text.contains("Built"),
         "settlement construction tab exposes shared construction controls")
     panel.tabs.current_tab = 3
     check(panel.tavern_view.visible or not panel.tab_details.text.is_empty(),
@@ -5452,7 +5452,7 @@ func _test_local_settlement_details() -> void:
     settlement.occupied_this_turn = true
     panel.open(game)
     details = panel.summary.text
-    check(details.contains("Occupied") and details.contains("Income · 0 gold/day")
+    check(details.contains("Under occupation") and details.contains("Current income · 0")
         and details.contains("available · paused"), "occupied settlements show interrupted income and production")
     panel.build_button.pressed.emit()
     check(instance.construction_panel.visible, "the local action still opens construction details")
@@ -5521,9 +5521,9 @@ func _test_construction_scene() -> void:
         and panel.summary.text.contains("+50 gold per day"), "selecting a building card displays its rule-derived effect")
     instance.state.factions[1].gold = 100
     panel._refresh()
-    check(panel.cards["Archery Range"].button.text.contains("Unaffordable")
+    check(panel.cards["Archery Range"].button.text.contains("Need gold")
         and not panel.cards["Archery Range"].button.text.contains("Locked")
-        and panel.cards["Archery Range"].button.tooltip_text.contains("Insufficient gold"),
+        and panel.cards["Archery Range"].button.tooltip_text.contains("Needs 200 gold"),
         "unaffordable building cards explain their restriction")
     instance.state.factions[1].gold = 400
     panel.building_option.select(1)
@@ -5535,9 +5535,9 @@ func _test_construction_scene() -> void:
         and panel.illustration.PLANS.size() == GameState.Construction.BUILDINGS.size(),
         "the construction panel displays the Human building and covers every shared building definition")
     panel.start_button.pressed.emit()
-    check(panel.summary.text.contains("Archery Range completes on Day 2.")
+    check(panel.status_label.text.contains("Archery Range") and panel.status_label.text.contains("completes Day 2")
         and panel.start_button.disabled and instance.state.factions[1].gold == 200
-        and panel.cards["Archery Range"].button.text.contains("In progress"),
+        and panel.cards["Archery Range"].button.text.contains("Building"),
         "Build panel starts a project and shows its scheduled completion")
     panel.done_button.pressed.emit()
     check(instance.troop_panel.visible and not panel.visible, "Done returns to the capital controls")

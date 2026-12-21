@@ -11,6 +11,20 @@ static func begin_turn(capital: Dictionary) -> void:
     if capital.occupied_this_turn:
         capital.occupation_turns -= 1
 
+## Income the settlement yields once occupation ends (TAD 18.2 shows it while it is zero).
+static func normal_income(capital: Dictionary) -> int:
+    var normal := capital.duplicate()
+    normal.occupation_turns = 0
+    normal.occupied_this_turn = false
+    return settlement_income(normal)
+
+## First day normal income and production resume: the occupied faction turns follow the
+## current day, then one normal turn. Returns 0 when the settlement is not occupied.
+static func resume_day(capital: Dictionary, day: int) -> int:
+    if not is_occupied(capital):
+        return 0
+    return day + int(capital.occupation_turns) + 1
+
 static func settlement_income(capital: Dictionary) -> int:
     if is_occupied(capital):
         return 0

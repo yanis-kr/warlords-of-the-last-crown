@@ -3,6 +3,7 @@ extends RefCounted
 const Movement = preload("res://scripts/core/movement.gd")
 const Construction = preload("res://scripts/core/construction.gd")
 const Production = preload("res://scripts/core/production.gd")
+const MovementFormat = preload("res://scripts/core/movement_format.gd")
 
 # Stable entity keys are army IDs and gate coordinates. Never retain game references.
 var focus: Variant = null
@@ -166,6 +167,38 @@ func _city(game, player: int, city: Dictionary) -> bool:
             return true
     return false
 
+## Why a settlement is listed, as {text, actionable} rows (TAD v0.12 3.3). Actionable rows are
+## decisions that can be lost by ending the turn; the rest is optional advice that never blocks.
+func city_reasons(game, player: int, city: Dictionary) -> Array:
+    var reasons := []
+    if not city.get("pending_construction", {}).is_empty():
+        return _optional_city_reasons(game, player, city)
+    var buildable := []
+    for building in Construction.BUILDINGS:
+        if game.construction_restriction(player, city.tile, building).is_empty():
+            buildable.append(building)
+    if not buildable.is_empty():
+        reasons.append({"text": "No construction underway · can build %s" % buildable[0]
+            + ("" if buildable.size() == 1 else " and %d more" % (buildable.size() - 1)), "actionable": true})
+    reasons.append_array(_optional_city_reasons(game, player, city))
+    return reasons
+
+func _optional_city_reasons(game, player: int, city: Dictionary) -> Array:
+    var reasons := []
+    if game.hero_recruitment_restriction(player, city.tile).is_empty()             and not game.tavern_status(player, city.tile).candidates.is_empty():
+        reasons.append({"text": "A hero can be hired", "actionable": false})
+    for troop in city.production:
+        var quote: Dictionary = game.recruitment_quote(player, city.tile, troop, false)
+        if quote.get("maximum", 0) > 0:
+            reasons.append({"text": "Can recruit %d %s" % [quote.maximum, str(troop).capitalize()], "actionable": false})
+    return reasons
+
+func city_actionable(game, player: int, city: Dictionary) -> bool:
+    for reason: Dictionary in city_reasons(game, player, city):
+        if reason.actionable:
+            return true
+    return false
+
 func army_decision(game, army: Dictionary) -> String:
     var site: Dictionary = game.locations.get(army.tile, {})
     if not game.Guardians.locked(game.locations, site) and not site.get("chest", {}).is_empty():
@@ -207,7 +240,8 @@ func _army(game, player: int, army: Dictionary) -> bool:
         army.tile, budget, game._known_access(army), true, Movement.terrain_relief(army.heroes)).is_empty()
 
 func status(game, player: int, modal := "") -> Dictionary:
-    var result := {"entries": [], "blocked": modal, "required": null, "focus": focus}
+    var result := {"entries": [], "blocked": modal, "required": null, "focus": focus,
+        "reasons": {}, "blocking": []}
     if not game._can_act(player):
         result.blocked = "inactive"
         return result
@@ -221,10 +255,18 @@ func status(game, player: int, modal := "") -> Dictionary:
             result.required = id
         if not decision.is_empty() or (not _done.has(id) and _army(game, player, armies[id])):
             result.entries.append(id)
+            result.blocking.append(id)
+            result.reasons[id] = ["Can still move · %s MP left" % MovementFormat.from_units(Movement.army_remaining(armies[id]))]
     var gates := []
     for city in game.owned_settlements(player):
         if not city_dismissed(game, player, city) and _city(game, player, city):
             gates.append(city.tile)
+            var texts := PackedStringArray()
+            for reason: Dictionary in city_reasons(game, player, city):
+                texts.append(reason.text)
+            result.reasons[city.tile] = texts
+            if city_actionable(game, player, city):
+                result.blocking.append(city.tile)
     gates.sort()
     result.entries.append_array(gates)
     return result
@@ -284,7 +326,7 @@ func request_end_for_turn(game, scope: Vector2i, confirmed := false, modal := ""
 func request_end(game, player: int, confirmed := false, modal := "") -> Dictionary:
     var state := status(game, player, modal)
     state.ended = false
-    state.warning = state.blocked == "" and not state.entries.is_empty()
+    state.warning = state.blocked == "" and not state.blocking.is_empty()
     if state.blocked == "" and (confirmed or not state.warning):
         state.ended = game.end_turn(player)
     return state

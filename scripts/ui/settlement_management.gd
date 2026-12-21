@@ -324,6 +324,8 @@ func _update_info_bar(city: Dictionary) -> void:
         tier = "Town" if not city.get("buildings", []).is_empty() else "Village"
     info_tier.text = tr(tier)
     info_income.text = tr("+%d GOLD / DAY") % Economy.settlement_income(city)
+    if Economy.is_occupied(city):
+        info_income.text = tr("OCCUPIED · DAY %d") % Economy.resume_day(city, state.day)
 
 func _card_style() -> StyleBoxFlat:
     var box := StyleBoxFlat.new()

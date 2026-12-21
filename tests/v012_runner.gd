@@ -10,4 +10,5 @@ func check(value: bool, description: String) -> void:
 
 func _initialize() -> void:
     preload("res://tests/v012_milestone_a_acceptance.gd").run(check)
+    preload("res://tests/action_queue_acceptance.gd").run(check)
     quit(1 if failed > 0 else 0)
