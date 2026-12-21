@@ -48,8 +48,10 @@ async function start(page, request, testInfo) {
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   const frame = await openGame(page, request);
   const size = sizeOf(page);
-  // v0.13 default flow: New Campaign starts Extra Small (Human vs Orc) at once, then Skip Introduction.
-  await centeredTap(page, [195, 323], 2500);
+  // Legacy Small campaign (compatibility specs): Settings > Advanced Setup > New Small Campaign.
+  await centeredTap(page, [195, 426], 900);
+  await centeredTap(page, [195, 346], 900);
+  await centeredTap(page, [195, 327], 2500);
   await centeredTap(page, [260, 403], 3000);
   const region = frame.getByRole('region', { name: 'Adventure map' });
   await expect(frame.getByRole('button', { name: 'End Turn', exact: true })).toBeVisible({ timeout: 90000 });

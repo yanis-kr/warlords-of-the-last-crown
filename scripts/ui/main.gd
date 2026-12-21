@@ -2893,8 +2893,14 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
 func _start_default_campaign() -> void:
     _start_configured_game(GameState.EXTRA_SMALL, 1, 2)
 
+func _show_menu_backdrop() -> void:
+    menu_backdrop.show()
+    game_title.show()
+    game_version.show()
+
 func _open_how_to_play() -> void:
     _show_reward(tr("How to Play"))
+    _show_menu_backdrop()
     var guided_button := _add_reward_choice(tr("Guided Lesson"), _start_guided_tutorial)
     guided_button.name = "StartGuidedTutorial"
     var tutorial_button := _add_reward_choice(tr("Start Tutorial"), _start_tutorial)
@@ -2910,6 +2916,7 @@ func _open_how_to_play() -> void:
 
 func _open_settings() -> void:
     _show_reward(tr("Settings"))
+    _show_menu_backdrop()
     var motion := _add_reward_choice(tr("Reduced motion: %s") % ReducedMotion.LABELS[_saved_motion_mode()], func() -> void:
         ReducedMotion.save_mode((_saved_motion_mode() + 1) % 3)
         _open_settings())

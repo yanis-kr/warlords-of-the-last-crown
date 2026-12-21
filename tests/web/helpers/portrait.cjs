@@ -67,7 +67,9 @@ async function tapAndExpectScreenChange(page, x, y, label, settleMs) {
 
 // Menu -> New Game -> New Small Campaign -> Skip Introduction, then wait for the adventure map.
 async function startSmallCampaign(page, frame) {
-  await tapAndExpectScreenChange(page, 195, 298, 'New Game', 800);
+  // v0.13 menu: the hot-seat Small campaign lives under Settings > Advanced Setup.
+  await tapAndExpectScreenChange(page, 195, 426, 'Settings', 800);
+  await tapAndExpectScreenChange(page, 195, 346, 'Advanced Setup', 800);
   await tapAndExpectScreenChange(page, 195, 327, 'New Small Campaign', 1000);
   await tapAndExpectScreenChange(page, 260, 403, 'Skip Introduction', 0);
   const region = frame.getByRole('region', { name: 'Adventure map' });

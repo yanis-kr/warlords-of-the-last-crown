@@ -2,7 +2,8 @@ const { test, expect } = require('./helpers/test.cjs');
 const { openGame } = require('./helpers/portrait.cjs');
 
 // iPhone portrait (390x664 CSS px): menu -> New Game -> Guided Lesson; the lesson card sits at the bottom edge.
-const NEW_GAME = [195, 298];
+const SETTINGS = [195, 426];
+const ADVANCED_SETUP = [195, 346];
 const GUIDED_LESSON = [195, 425];
 const CONTINUE = [256, 623];
 const RESTART = [74, 623];
@@ -33,7 +34,9 @@ async function openLesson(page, request) {
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   await openGame(page, request);
-  await page.touchscreen.tap(...NEW_GAME);
+  await page.touchscreen.tap(...SETTINGS);
+  await page.waitForTimeout(900);
+  await page.touchscreen.tap(...ADVANCED_SETUP);
   await page.waitForTimeout(1000);
   const menuStrip = await page.screenshot({ clip: STRIP });
   await page.touchscreen.tap(...GUIDED_LESSON);
@@ -65,7 +68,8 @@ test('@extended @tutorial portrait Guided Lesson: coach, Continue, restart, resu
   // Exit, re-enter: the lesson resumes at the saved step instead of step 1.
   await tap(page, EXIT);
   await page.waitForTimeout(1200);
-  await tap(page, NEW_GAME);
+  await tap(page, SETTINGS);
+  await tap(page, ADVANCED_SETUP);
   await page.waitForTimeout(1000);
   await tap(page, GUIDED_LESSON);
   await page.waitForTimeout(1800);

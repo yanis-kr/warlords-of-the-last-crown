@@ -29,7 +29,8 @@ test('@acceptance tutorial: Guided Lesson walks all 43 steps, resumes after exit
   let firstStrip;
   await step('open the Guided Lesson from the New Game menu', async () => {
     const menuStrip = await strip();  // the lesson card now sits at the bottom edge, as in the mockup
-    await H.centeredTap(page, [195, 298], 1000);
+    await H.centeredTap(page, [195, 426], 900);
+    await H.centeredTap(page, [195, 346], 1000);
     await H.centeredTap(page, [195, 425], 1000);
     await expect.poll(async () => H.screenDiff(page, menuStrip, await strip()), { timeout: 60000, message: 'lesson coach never appeared' }).toBeGreaterThan(200);
     await page.waitForTimeout(2500);
@@ -55,7 +56,8 @@ test('@acceptance tutorial: Guided Lesson walks all 43 steps, resumes after exit
   await step('exit and re-enter: a completed lesson starts again from step 1', async () => {
     await page.touchscreen.tap(...b.exit);
     await page.waitForTimeout(1500);
-    await H.centeredTap(page, [195, 298], 1000);
+    await H.centeredTap(page, [195, 426], 900);
+    await H.centeredTap(page, [195, 346], 1000);
     await H.centeredTap(page, [195, 425], 3000);
     await H.shot(s, '33-lesson-reentered');
     expect(await H.screenDiff(page, firstStrip, await head()), 'a fresh lesson should show step 1').toBeLessThan(400);

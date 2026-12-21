@@ -117,8 +117,12 @@ test('@fast @startup @mobile starts an exact build without browser errors or lay
     const { width, height } = page.viewportSize();
     const activate = async (x, y) => testInfo.project.use.hasTouch
       ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
-    await activate(width / 2, height * (height > width ? 0.61 : 0.68));
-    await expect.poll(async () => changedPixels(page, menu, await asData()), { timeout: 40000 }).toBeGreaterThan(1500);
+    // v0.13: the Legend sits under How to Play (offsets from screen centre scale with the width).
+    await activate(width / 2, height / 2 + width * 0.110);
+    await expect.poll(async () => changedPixels(page, menu, await asData()), { timeout: 40000 }).toBeGreaterThan(40);
+    const howTo = await asData();
+    await activate(width / 2, height / 2 + width * 0.087);
+    await expect.poll(async () => changedPixels(page, howTo, await asData()), { timeout: 40000 }).toBeGreaterThan(1500);
     const legend = await asData();
     const outline = await backOutline(page, legend);
     expect(outline).not.toBeNull();
@@ -128,6 +132,8 @@ test('@fast @startup @mobile starts an exact build without browser errors or lay
     await testInfo.attach('legend', { path: legendPath, contentType: 'image/png' });
     await activate(width / 2, (outline.top + outline.bottom) / 2);
     await expect.poll(async () => changedPixels(page, legend, await asData()), { timeout: 40000 }).toBeGreaterThan(1500);
+    await expect.poll(async () => changedPixels(page, howTo, await asData()), { timeout: 40000 }).toBeLessThan(500);
+    await activate(width / 2, height / 2 + width * 0.185);
     await expect.poll(async () => changedPixels(page, menu, await asData()), { timeout: 40000 }).toBeLessThan(500);
     expect(errors).toEqual([]);
     expect(failures).toEqual([]);
@@ -195,9 +201,12 @@ test('@fast @mobile Legend respects simulated phone safe insets', async ({ page,
   const asData = async () => 'data:image/png;base64,' + (await canvas.screenshot({ scale: 'css' })).toString('base64');
   await expect.poll(async () => page.evaluate(menuInkEdges, await asData()), { timeout: 30000 }).toBeGreaterThan(20);
   const menu = await asData();
-  await page.touchscreen.tap(rect.x + rect.width / 2,
-    rect.y + rect.height * (rect.height > rect.width ? 0.61 : 0.68));
-  await expect.poll(async () => changedPixels(page, menu, await asData()), { timeout: 40000 }).toBeGreaterThan(1500);
+  // v0.13: the Legend sits under How to Play (offsets from screen centre scale with the width).
+  await page.touchscreen.tap(rect.x + rect.width / 2, rect.y + rect.height / 2 + rect.width * 0.110);
+  await expect.poll(async () => changedPixels(page, menu, await asData()), { timeout: 40000 }).toBeGreaterThan(40);
+  const howTo = await asData();
+  await page.touchscreen.tap(rect.x + rect.width / 2, rect.y + rect.height / 2 + rect.width * 0.087);
+  await expect.poll(async () => changedPixels(page, howTo, await asData()), { timeout: 40000 }).toBeGreaterThan(1500);
   const legend = await asData();
   const outline = await backOutline(page, legend);
   expect(outline).not.toBeNull();
@@ -206,6 +215,8 @@ test('@fast @mobile Legend respects simulated phone safe insets', async ({ page,
   await page.screenshot({ path: screenshot });
   await testInfo.attach('legend-safe-insets', { path: screenshot, contentType: 'image/png' });
   await page.touchscreen.tap(rect.x + rect.width / 2, rect.y + (outline.top + outline.bottom) / 2);
+  await expect.poll(async () => changedPixels(page, howTo, await asData()), { timeout: 40000 }).toBeLessThan(500);
+  await page.touchscreen.tap(rect.x + rect.width / 2, rect.y + rect.height / 2 + rect.width * 0.185);
   await expect.poll(async () => changedPixels(page, menu, await asData()), { timeout: 40000 }).toBeLessThan(500);
   expect(errors).toEqual([]);
   expect(failures).toEqual([]);
