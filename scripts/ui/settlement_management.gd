@@ -281,6 +281,7 @@ func _header_button(kind: String, accessible: String) -> Button:
     button.accessibility_name = accessible
     button.tooltip_text = accessible
     button.custom_minimum_size = Vector2(56, 44)
+    UiStyle.keep_touch_height(button, 44.0, true)
     UiStyle.steel_button(button)
     shell.track_action(button)
     return button

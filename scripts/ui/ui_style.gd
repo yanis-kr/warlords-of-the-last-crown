@@ -93,13 +93,15 @@ static func touch_px(node: Node) -> float:
     return clampf(ceilf(44.0 / canvas_scale(node)), 44.0, 96.0)  # capped like the map HUD so an extreme stretch cannot swallow the screen
 
 ## Keeps a control at least `base` logical px tall and at least 44 CSS px, following window size changes.
-static func keep_touch_height(control: Control, base: float = 44.0) -> void:
+static func keep_touch_height(control: Control, base: float = 44.0, with_width := false) -> void:
     # Capture the instance id, not the node: a freed control must not leave a dead capture in a queued or connected call.
     var id := control.get_instance_id()
     var apply := func() -> void:
         var target := instance_from_id(id) as Control
         if target != null and target.is_inside_tree():
             target.custom_minimum_size.y = maxf(base, touch_px(target))
+            if with_width:
+                target.custom_minimum_size.x = maxf(target.custom_minimum_size.x, touch_px(target))
     control.tree_entered.connect(func() -> void:
         var target := instance_from_id(id) as Control
         if target == null:
