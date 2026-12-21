@@ -1,5 +1,7 @@
 extends Control
 
+const TerrainDecals = preload("res://scripts/ui/terrain_decals.gd")
+
 signal tile_pressed(tile: Vector2i)
 signal camera_adjusted
 
@@ -56,10 +58,10 @@ const MARKER_REGIONS := [
     Rect2(0, 64, 64, 64), Rect2(64, 64, 64, 64),
 ]
 const FOCUS_SPAN := 8.0
-const FOG_OUTSIDE := Color("070b11")
-const FOG_INSIDE := Color("1d3532")
-const FOG_CELL_LINE := Color("2a4a45")
-const FOG_MARK := Color("2f544d")
+const FOG_OUTSIDE := Color("160f09")
+const FOG_INSIDE := Color("2a2217")
+const FOG_CELL_LINE := Color("41351f")
+const FOG_MARK := Color("54452a")
 const MAP_EDGE := Color("8d7a4a")
 const CLOSE_SPAN := 5.5
 const DRAG_THRESHOLD := 8.0
@@ -278,8 +280,8 @@ func _draw() -> void:
                 continue
             var cell := Rect2(origin + Vector2(tile) * cell_size, Vector2.ONE * cell_size)
             _draw_terrain(tile, cell, visibility)
-            if selected and visibility == Visibility.VISIBLE and cell_size >= 10.0:
-                draw_rect(cell, Color("111b2326"), false, 1.0)
+            if visibility != Visibility.UNEXPLORED and cell_size >= 10.0:
+                draw_rect(cell, Color(0.10, 0.14, 0.04, 0.30 if visibility == Visibility.VISIBLE else 0.18), false, 1.0)
     draw_rect(map_rect, MAP_EDGE, false, 2.0)
     _draw_movement_boundary(origin, cell_size)
     _draw_locations(origin, cell_size)
@@ -347,6 +349,8 @@ func _draw_terrain(tile: Vector2i, cell: Rect2, visibility: int) -> void:
     var decorated := kind == Terrain.FOREST and posmod(tile.x * 31 + tile.y * 17, 7) < 3
     if kind != Terrain.ROAD:
         _draw_ground(cell, kind)
+        if kind == Terrain.GRASSLAND:
+            _draw_meadow(tile, cell)
         if cell.size.x >= MIN_BLEND_CELL and kind in SOFT_TERRAIN:
             for direction: Vector2i in CARDINAL_DIRECTIONS:
                 var neighbor := _blend_neighbor(tile + direction, visibility)
@@ -370,6 +374,18 @@ func _draw_terrain(tile: Vector2i, cell: Rect2, visibility: int) -> void:
         draw_texture_rect(MOUNTAIN_SCENERY, cell, false)
     if visibility == Visibility.EXPLORED:
         draw_rect(cell, Color(0.04, 0.07, 0.11, 0.45))
+
+# Painted meadow detail (TAD v0.13 A4): a faint per-tile tone shift plus deterministic tufts, flowers and stones.
+func _draw_meadow(tile: Vector2i, cell: Rect2) -> void:
+    var tone := TerrainDecals.hash01(tile, 2)
+    draw_rect(cell, Color(0.95, 0.9, 0.35, 0.07) if tone > 0.5 else Color(0.05, 0.2, 0.1, 0.07))
+    if cell.size.x < 20.0:
+        return
+    for decal: Dictionary in TerrainDecals.scatter(tile):
+        var extent: float = cell.size.x * decal.scale
+        var center: Vector2 = cell.position + decal.offset * cell.size
+        draw_texture_rect_region(TerrainDecals.atlas(), Rect2(center - Vector2(extent, extent) * 0.5, Vector2(extent, extent)),
+            TerrainDecals.region(decal.kind))
 
 func _draw_ground(cell: Rect2, kind: int) -> void:
     draw_texture_rect_region(TERRAIN_ATLAS, cell, Rect2(_ground_atlas_origin(kind), Vector2.ONE * ATLAS_CELL))

@@ -1,6 +1,8 @@
 class_name UiStyle
 extends RefCounted
 
+const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
+
 ## Shared button looks from the approved mockups (#471/#472): gold primary action, steel secondary action.
 
 static func _box(fill: Color, border: Color, radius: int = 12) -> StyleBoxFlat:
@@ -14,12 +16,14 @@ static func _box(fill: Color, border: Color, radius: int = 12) -> StyleBoxFlat:
 
 ## One framed card look for new v0.12 panels (unit stats, report rows): dark slate fill, steel border.
 static func card_style(accent := Color("3f5876")) -> StyleBoxFlat:
-    var style := _box(Color("101b2b"), accent, 10)
+    var style := _box(Color("22160d"), RavenTheme.BRASS_DARK, 6)
     style.set_border_width_all(2)
     style.set_content_margin_all(8)
     return style
 
 static func gold_button(button: Button) -> void:
+    RavenTheme.apply_brass_button(button)
+    return
     button.add_theme_stylebox_override("normal", _box(Color("d9a93c"), Color("f4d27a")))
     button.add_theme_stylebox_override("hover", _box(Color("e6b94d"), Color("f4d27a")))
     button.add_theme_stylebox_override("pressed", _box(Color("b98a2a"), Color("f4d27a")))
@@ -47,6 +51,8 @@ static func skin_buttons(root: Node, primary_prefixes: PackedStringArray) -> voi
         button.add_theme_font_size_override("font_size", 18)
 
 static func steel_button(button: Button) -> void:
+    RavenTheme.apply_wood_button(button)
+    return
     button.add_theme_stylebox_override("normal", _box(Color("2c4262"), Color("6e87a8")))
     button.add_theme_stylebox_override("hover", _box(Color("35507a"), Color("8aa3c4")))
     button.add_theme_stylebox_override("pressed", _box(Color("22344e"), Color("8aa3c4")))

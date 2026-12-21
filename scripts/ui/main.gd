@@ -16,6 +16,7 @@ const Outcome = GameState.Battle.Outcome
 const TerrainBoard = preload("res://scripts/ui/terrain_board.gd")
 const TroopPanel = preload("res://scripts/ui/troop_panel.gd")
 const CommandPanel = preload("res://scripts/ui/command_panel.gd")
+const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
 const ArmySplitPanel = preload("res://scripts/ui/army_split_panel.gd")
 const ArmyMeetingPreview = preload("res://scripts/ui/army_meeting_preview.gd")
 const BattleReport = preload("res://scripts/ui/battle_report.gd")
@@ -340,8 +341,9 @@ func _scroll_local_point(scroll: ScrollContainer, viewport_position: Vector2) ->
     return scroll.get_global_transform_with_canvas().affine_inverse() * viewport_position
 
 func _ready() -> void:
+    theme = RavenTheme.build()
     var background = ColorRect.new()
-    background.color = Color("182438")
+    background.color = RavenTheme.WOOD_DARK
     background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     add_child(background)
     menu_backdrop = Control.new()
@@ -1242,7 +1244,7 @@ func _resize_board() -> void:
     for button: Button in troop_strip.find_children("*", "Button", true, false):
         button.custom_minimum_size.y = touch_height
     # Reserve the filled ribbon's height so selection never moves the map (TAD v0.10).
-    troop_strip_scroll.custom_minimum_size.y = maxf(56.0, touch_height) + 12.0
+    troop_strip_scroll.custom_minimum_size.y = maxf(56.0, touch_height) + 16.0
     # The pad grows with the touch scale but yields to the two ribbons on narrow screens.
     var touch_scale := touch_height / 44.0
     var spare := map_shell.size.x - 16.0 - 2.0 * (RIBBON_WIDTH + RIBBON_GAP) - 6.0
@@ -1519,11 +1521,9 @@ func _refresh_adventure_carousel() -> void:
     _allow_scroll_drag_bubbling(carousel_items)
     _allow_scroll_drag_bubbling(troop_strip)
 
-func _ribbon_style() -> StyleBoxFlat:
-    var style := StyleBoxFlat.new()
-    style.bg_color = RIBBON_PANEL
-    style.set_corner_radius_all(6)
-    style.set_content_margin_all(3)
+func _ribbon_style() -> StyleBox:
+    var style: StyleBoxTexture = RavenTheme.panel_style("navy").duplicate()
+    style.set_content_margin_all(6.0)
     return style
 
 func _make_ribbon(node_name: String) -> ScrollContainer:
