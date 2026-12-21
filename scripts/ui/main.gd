@@ -10,6 +10,7 @@ const GUIDED_PROGRESS_PATH := "user://guided_progress.cfg"
 const GameState = preload("res://scripts/core/game_state.gd")
 const ComputerOpponent = preload("res://scripts/core/computer_opponent.gd")
 const Movement = preload("res://scripts/core/movement.gd")
+const MovementFormat = preload("res://scripts/core/movement_format.gd")
 const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const Outcome = GameState.Battle.Outcome
 const TerrainBoard = preload("res://scripts/ui/terrain_board.gd")
@@ -1863,9 +1864,7 @@ func _artifact_exchange_transfers(source: Dictionary, target: Dictionary, from_s
 
 func _meeting_movement_text(army_id: int) -> String:
     var movement: Dictionary = state.army_movement(state.player, army_id, state.player)
-    var available: float = float(movement.get("spendable_units", 0)) / Movement.UNITS_PER_POINT
-    var maximum: float = float(movement.get("maximum_units", 0)) / Movement.UNITS_PER_POINT
-    return "%.1f / %.1f MP" % [available, maximum]
+    return MovementFormat.remaining_of_max(int(movement.get("spendable_units", 0)), int(movement.get("maximum_units", 0)))
 
 func _meeting_exchange_direction(quantities: Array) -> Array:
     var source_id := 0
@@ -3699,10 +3698,7 @@ func _refresh(hint: String = "") -> void:
     if not army.is_empty():
         movement_meter.max_value = Movement.army_allowance(army)
         movement_meter.value = state.movement_left(state.player)
-        movement_label.text = "%s / %d MP" % [
-            movement_meter.value / Movement.UNITS_PER_POINT,
-            movement_meter.max_value / Movement.UNITS_PER_POINT,
-        ]
+        movement_label.text = MovementFormat.remaining_of_max(int(movement_meter.value), int(movement_meter.max_value))
     var ordinary_move := board.selected and formation == Formation.NONE
     if map_focus_tile != TerrainBoard.NO_FOCUS and board.focus_tile != map_focus_tile:
         board.focus_region(map_focus_tile)

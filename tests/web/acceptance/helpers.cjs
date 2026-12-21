@@ -189,7 +189,7 @@ async function openCityTab(s, tab) {
   }
   const seen = (await visibleControls(s)).map(c => c.name);
   if (TAB_MARKER[tab]) expect(seen, `opening ${tab} must show its content`).toContain(TAB_MARKER[tab]);
-  if (tab === 'Construction') expect(seen.some(n => /· (Built|Available|Locked|Queued|In progress|Unaffordable)$/.test(n)), `Construction lists buildings: ${seen}`).toBe(true);
+  if (tab === 'Construction') expect(seen.some(n => /· (Built|Available|Locked|Building|Busy|Need gold|Paused)$/.test(n)), `Construction lists buildings: ${seen}`).toBe(true);
 }
 const absoluteTapBack = s => press(s, 'Back', { wait: 1000 });
 

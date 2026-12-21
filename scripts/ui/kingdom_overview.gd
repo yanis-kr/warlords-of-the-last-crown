@@ -12,6 +12,7 @@ signal presentation_changed
 
 const Construction = preload("res://scripts/core/construction.gd")
 const Movement = preload("res://scripts/core/movement.gd")
+const MovementFormat = preload("res://scripts/core/movement_format.gd")
 const Battle = preload("res://scripts/core/battle.gd")
 const Economy = preload("res://scripts/core/economy.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
@@ -425,10 +426,9 @@ func _army_movement(army_id: int, faction_id: int) -> Dictionary:
     var query: Dictionary = state.army_movement(faction_id, army_id, faction_id)
     if not query.get("available", false):
         return {"remaining": "—"}
-    var denominator: int = query.remaining_denominator * Movement.UNITS_PER_POINT
-    var numerator: int = query.remaining_numerator
-    var divisor := _gcd(numerator, denominator)
-    var result := {"remaining": "%d/%d" % [numerator / divisor, denominator / divisor]}
+    var result := {"remaining": "%s / %s" % [
+        MovementFormat.fraction_points(int(query.remaining_numerator), int(query.remaining_denominator)),
+        MovementFormat.from_units(int(query.maximum_units))]}
     var strength: Dictionary = state.army_strength(faction_id, army_id, faction_id, "field")
     if strength.get("available", false):
         result.strength = strength.value

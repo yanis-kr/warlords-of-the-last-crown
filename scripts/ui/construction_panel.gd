@@ -23,6 +23,10 @@ var illustration: BuildingIllustration
 var start_button: Button
 var done_button: Button
 var cards: Dictionary = {}
+var status_row: HBoxContainer
+var status_badge: StatusBadge
+var status_label: Label
+var project_bar: ProgressBar
 
 func _ready() -> void:
     size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -50,6 +54,20 @@ func _ready() -> void:
     summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     details.add_child(summary)
+    status_row = HBoxContainer.new()
+    status_row.add_theme_constant_override("separation", 8)
+    box.add_child(status_row)
+    status_badge = StatusBadge.make("available", 32.0)
+    status_row.add_child(status_badge)
+    status_label = Label.new()
+    status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    status_row.add_child(status_label)
+    project_bar = ProgressBar.new()
+    project_bar.custom_minimum_size.y = 14
+    project_bar.show_percentage = false
+    project_bar.max_value = 1.0
+    box.add_child(project_bar)
     var grid := HFlowContainer.new()
     grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     box.add_child(grid)
@@ -62,13 +80,16 @@ func _ready() -> void:
         art.custom_minimum_size = Vector2(80, 80)
         art.mouse_filter = Control.MOUSE_FILTER_IGNORE
         card.add_child(art)
+        var badge := StatusBadge.make("available", 26.0)
+        badge.position = Vector2(54, 0)
+        art.add_child(badge)
         var button := Button.new()
         button.custom_minimum_size = Vector2(145, 68)
         button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         button.toggle_mode = true
         button.pressed.connect(_select_building.bind(building))
         card.add_child(button)
-        cards[building] = {"art": art, "button": button}
+        cards[building] = {"art": art, "button": button, "badge": badge}
     get_window().size_changed.connect(_resize_cards)
     _resize_cards()
     var controls := HBoxContainer.new()
@@ -97,15 +118,17 @@ func _refresh() -> void:
     var plan: Dictionary = Construction.BUILDINGS[building]
     var pending: Dictionary = capital.get("pending_construction", {})
     var restriction: String = state.construction_restriction(state.player, capital.tile, building)
+    var status: Dictionary = Construction.status(capital, building, state.factions[state.player].gold)
     var lines := PackedStringArray([
         "%s · %s" % [state.settlement_name(capital), capital.civilization],
         str(PURPOSES.get(building, "")),
-        "Cost · %d gold" % plan.cost,
-        "Duration · %d %s" % [plan.days, "day" if plan.days == 1 else "days"],
-        "Treasury · %d gold" % state.factions[state.player].gold,
     ])
-    if not plan.requires.is_empty():
-        lines.append("Requires · %s" % ", ".join(plan.requires))
+    if status.id == "built":
+        # Built buildings show what they provide instead of price and duration.
+        lines.append("Built · in service")
+    else:
+        lines.append("Cost · %d gold · %d %s" % [plan.cost, plan.days, "day" if plan.days == 1 else "days"])
+        lines.append("Treasury · %d gold" % state.factions[state.player].gold)
     lines.append_array(_building_effects(building))
     for troop: String in Production.LINES:
         var line: Dictionary = Production.LINES[troop]
@@ -114,10 +137,20 @@ func _refresh() -> void:
     var completed_day: int = state.military_completion_day(capital, building)
     if completed_day > 0:
         lines.append("Completed on Day %d." % completed_day)
+    # Requirements and refusal reasons are stated once, in the status line.
+    status_badge.status_id = status.id
+    var status_text: String = status.label
+    if not status.reason.is_empty():
+        status_text += " · " + status.reason
     if not pending.is_empty():
-        lines.append("%s completes on Day %d." % [pending.building, pending.completes_day])
-    elif not restriction.is_empty():
-        lines.append(restriction)
+        var remaining: int = maxi(int(pending.completes_day) - state.day, 0)
+        status_text = "Building %s · %d %s left · completes Day %d" % [
+            pending.building, remaining, "day" if remaining == 1 else "days", pending.completes_day]
+        status_badge.status_id = "building"
+        var total: int = maxi(int(Construction.BUILDINGS[pending.building].days), 1)
+        project_bar.value = clampf(1.0 - float(remaining) / total, 0.0, 1.0)
+    project_bar.visible = not pending.is_empty()
+    status_label.text = status_text
     summary.text = "\n".join(lines)
     start_button.disabled = not restriction.is_empty()
     _refresh_cards(building, pending)
@@ -156,27 +189,18 @@ func _select_building(building: String) -> void:
 func _refresh_cards(selected: String, pending: Dictionary) -> void:
     for building: String in Construction.BUILDINGS:
         var plan: Dictionary = Construction.BUILDINGS[building]
-        var restriction: String = state.construction_restriction(state.player, capital.tile, building)
-        var status := tr("Available")
-        if Construction._has_building(capital.buildings, building):
-            status = tr("Built")
-        elif not pending.is_empty() and pending.get("building", "") == building:
-            status = tr("In progress")
-        # The status words mirror Construction.restriction() messages; unknown text falls back to Unavailable.
-        elif restriction == "Insufficient gold.":
-            status = tr("Unaffordable")
-        elif restriction == "Construction already underway.":
-            status = tr("Queued")
-        elif restriction.begins_with("Requires "):
-            status = tr("Locked")
-        elif not restriction.is_empty():
-            status = tr("Unavailable")
+        var info: Dictionary = Construction.status(capital, building, state.factions[state.player].gold)
+        var status: String = tr(info.label)
         var card: Dictionary = cards[building]
         card.art.show_building(building, capital.civilization)
         var button: Button = card.button
-        button.text = "%s\n%s · %d gold · %d d" % [building, status, plan.cost, plan.days]
+        card.badge.status_id = info.id
+        if info.id == "built":
+            button.text = "%s\n%s" % [building, status]
+        else:
+            button.text = "%s\n%s · %d gold · %d d" % [building, status, plan.cost, plan.days]
         button.accessibility_name = "%s · %s" % [building, status]
-        button.tooltip_text = restriction if not restriction.is_empty() else str(PURPOSES.get(building, ""))
+        button.tooltip_text = info.reason if not info.reason.is_empty() else str(PURPOSES.get(building, ""))
         button.accessibility_description = "%d gold · %d days · %s" % [plan.cost, plan.days, button.tooltip_text]
         button.button_pressed = building == selected
 
