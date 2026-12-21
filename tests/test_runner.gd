@@ -1366,9 +1366,9 @@ func _test_artifact_bonuses() -> void:
     artifacts.receive(second, "guard_shield")
     artifacts.receive(second, artifacts.IRON_HELM)
     units = Battle._combatants(army)
-    check(is_equal_approx(Battle._attack(units), 8.0 * 1.30 + 22.0)
-        and units.back().defense == 12 and is_equal_approx(Battle._bonus(units, "defense_bonus"), 0.05),
-        "equipped blade, helm and shield affect the matching personal and troop combat stats")
+    check(is_equal_approx(Battle._attack(units), 8.0 * 1.30 + 20.0)
+        and units.back().defense == 10 and is_equal_approx(Battle._bonus(units, "defense_bonus"), 0.08),
+        "equipped blade, helm and shield are army bonuses and leave personal attack and defense unchanged")
 
     hero.equipment.erase("weapon")
     artifacts.receive(hero, "merchant_ring")
@@ -1401,10 +1401,10 @@ func _test_additional_crown_relics() -> void:
     var equipped := Battle._combatants(army)
     var defense_bonus := Battle._bonus(equipped, "defense_bonus")
     check(hero.equipment.shield == artifacts.SHIELD and hero.backpack.has("guard_shield")
-        and is_equal_approx(defense_bonus, baseline_defense_bonus + 0.15),
-        "Shield of Eternity replaces the lesser shield and adds 15% troop defense")
-    check(equipped.back().defense == baseline.back().defense + 4,
-        "Armor of the Immortal adds four personal defense")
+        and is_equal_approx(defense_bonus, baseline_defense_bonus + 0.25),
+        "Shield of Eternity replaces the lesser shield; with Armor of the Immortal the army gains 25% troop defense")
+    check(equipped.back().defense == baseline.back().defense,
+        "Armor of the Immortal is an army bonus and leaves the hero's personal defense unchanged")
     check(game.movement_left(1) == baseline_movement + 2 * Movement.UNITS_PER_POINT
         and game.equip_artifact(1, 1, artifacts.BOOTS, false)
         and game.movement_left(1) == baseline_movement and hero.backpack.has(artifacts.BOOTS),
@@ -1433,7 +1433,7 @@ func _test_artifact_collection_scene() -> void:
     check(instance.visit_button.visible and instance.visit_button.text == "Collect",
         "arriving at an artifact opens the collection action")
     instance.visit_button.pressed.emit()
-    check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text.contains("+2 personal defense"),
+    check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text.contains("+3% troop defense"),
         "the collection panel shows the item's equipped effect")
     instance.reward_choices.get_child(1).pressed.emit()
     check(not instance.reward_panel.visible and not instance.visit_button.visible

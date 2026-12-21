@@ -3214,6 +3214,26 @@ func visit_improvement(acting_player: int, hero_id: int) -> bool:
     _update_scouting(player)
     return true
 
+## Explains a non-chest, non-artifact site under the selected army so stepping on it never feels
+## dead (v0.12 owner addendum). Empty when nothing is worth saying or an action is offered instead.
+func site_feedback(acting_player: int) -> String:
+    if not _can_act(acting_player):
+        return ""
+    var army := selected_army(player)
+    if army.is_empty():
+        return ""
+    var site: Dictionary = locations.get(army.tile, {})
+    if site.is_empty():
+        return ""
+    if site.has("improvement"):
+        if Guardians.locked(locations, site):
+            return "%s is guarded. Defeat the guards to use it." % site.name
+        if improvement_visit(acting_player).get("heroes", []).is_empty():
+            return "%s: every hero here has already visited (%s)." % [site.name, site.improvement.description]
+    elif site.has("production") and Guardians.locked(locations, site):
+        return "%s is guarded. Defeat the guards to recruit here." % site.name
+    return ""
+
 func chest_rewards(acting_player: int) -> Dictionary:
     if not _can_act(acting_player):
         return {}

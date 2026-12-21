@@ -1149,9 +1149,19 @@ func _after_movement(hint: String, original_army_id := 0) -> void:
 # site for the Visit action in the drawer.
 func _offer_site_reward() -> void:
     _open_chest()
-    if not reward_panel.visible and guided == null and state.campaign_outcome == GameState.CampaignOutcome.ONGOING \
-            and not state.available_artifact(state.player).is_empty():
+    if reward_panel.visible or guided != null or tutorial != null \
+            or state.campaign_outcome != GameState.CampaignOutcome.ONGOING:
+        return
+    if not state.available_artifact(state.player).is_empty():
         _open_site()
+    elif not state.improvement_visit(state.player).get("heroes", []).is_empty():
+        _open_improvement()
+    elif not state.neutral_recruitment_site(state.player).is_empty():
+        _open_neutral_recruitment()
+    else:
+        var note: String = state.site_feedback(state.player)
+        if not note.is_empty():
+            _refresh(note)
 
 func _add_handoff(layout: VBoxContainer) -> void:
     handoff = CenterContainer.new()

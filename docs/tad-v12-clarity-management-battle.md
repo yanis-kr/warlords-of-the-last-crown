@@ -17,6 +17,8 @@ Status: **scope approved by the owner in the v0.12 goal brief (2026-12-21); inde
 | | #526 Settlement markers and notifications | presentation, notice lifecycle |
 | | #527 Movement points display and attack eligibility | presentation |
 | | #528 Capture economy and occupation display | presentation |
+| | Site visits that appear to do nothing (Library, Mercenary Camp) | presentation (owner addendum) |
+| | Army-bonus artifacts replace personal hero bonuses | engine data (owner addendum) |
 | B Hero, settlement, troop, scouting presentation | #529 Hero identity and faction portraits | presentation (wrong key) |
 | | #530 Troop artwork and transfer usability | presentation, asset mapping |
 | | #531 Individual troop movement and unit statistics | presentation, documented engine gap |
@@ -67,6 +69,12 @@ Movement is stored in quarter points; fractional MP is real. Display is always `
 
 ### 3.7 Capture economy (#528)
 TAD 18.2 occupation is retained: capture sets a one-turn occupation with zero income and suspended production, then income and production resume automatically. During occupation new recruitment and construction stay provisionally disabled (TAD 18.2), and the UI must say so rather than offer them. The UI shows normal income, current income, resume day and the production countdown state.
+
+### 3.8 Site visits (owner addendum)
+**Cause (investigation, read from code):** standing on a chest or artifact opens its prompt automatically, but an unguarded Library (`improvement`) and a cleared Mercenary Camp (`production`) only reveal a small drawer button ("Visit" / "Recruit"). Nothing opens and nothing is said, so the tile looks dead; a Library already used by every hero in the army, or a still-guarded site, also gave no explanation. **Rule:** arriving on a usable site opens its dialog; an unusable one states why (`GameState.site_feedback`). Not reproduced on a device.
+
+### 3.9 Army-bonus artifacts (owner addendum)
+Artifacts no longer grant personal hero attack or defense. Armor of the Immortal becomes +10% troop defense, Iron Helm +3% troop defense and Steel Blade +5% troop attack, using the existing army bonus channels (highest commander applies, no stacking across heroes). Item ids are unchanged so saves load. Leadership, income, movement and scouting artifacts are already army or kingdom effects and stay.
 
 ## 4. Milestone B — Hero, settlement, troop and scouting presentation
 

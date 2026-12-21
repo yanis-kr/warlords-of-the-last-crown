@@ -18,6 +18,8 @@ static func run(check: Callable) -> void:
     _chest(check)
     _attack_movement(check)
     _kingdom_report(check)
+    _site_visits(check)
+    _army_artifacts(check)
 
 static func _capital(buildings: Array, pending: Dictionary = {}) -> Dictionary:
     var capital := {"buildings": buildings, "occupation_turns": 0, "occupied_this_turn": false}
@@ -170,3 +172,38 @@ static func _kingdom_report(check: Callable) -> void:
     # Capture/occupation rows: an occupied capital reports its normal income and resume day.
     var city: Dictionary = g.factions[g.player].capital
     check.call(not receipt.occupation.has(city.tile), "v0.12 report: an unoccupied city has no occupation row")
+
+static func _site_visits(check: Callable) -> void:
+    var g := Game.new()
+    var army: Dictionary = g.selected_army(g.player)
+    if army.is_empty():
+        g.actions.select(g, g.player, g.factions[g.player].armies.keys()[0], "")
+        army = g.selected_army(g.player)
+    var tile: Vector2i = army.tile
+    g.locations[tile] = {"name": "Library", "guarded": false,
+        "improvement": {"attribute": "experience", "bonus": 200, "description": "+200 XP"}}
+    check.call(not g.improvement_visit(g.player).get("heroes", []).is_empty() and g.site_feedback(g.player).is_empty(),
+        "v0.12 sites: an unused Library offers a visit and needs no explanation")
+    for hero: Dictionary in army.heroes:
+        g.visit_improvement(g.player, hero.id)
+    check.call(g.site_feedback(g.player).contains("already visited"),
+        "v0.12 sites: a used Library says why nothing happens")
+    g.locations[tile] = {"name": "Mercenary Camp", "guarded": false,
+        "production": {"spearmen": {"reserve": 4, "days_remaining": 3}}}
+    check.call(not g.neutral_recruitment_site(g.player).is_empty(),
+        "v0.12 sites: a cleared Mercenary Camp offers recruitment (the UI now opens it on arrival)")
+    g.locations[tile].guarded = true
+    check.call(g.neutral_recruitment_site(g.player).is_empty(), "v0.12 sites: a guarded camp stays closed")
+
+static func _army_artifacts(check: Callable) -> void:
+    var personal := ["attack", "defense"]
+    var offenders := []
+    for id: String in Game.Artifacts.ITEMS:
+        for key: String in Game.Artifacts.ITEMS[id].bonuses:
+            if key in personal:
+                offenders.append(id)
+    check.call(offenders.is_empty(), "v0.12 artifacts: no artifact grants personal hero attack or defense")
+    check.call(Game.Artifacts.ITEMS["steel_blade"].bonuses.has("attack_bonus")
+        and Game.Artifacts.ITEMS[Game.Artifacts.ARMOR].bonuses.has("defense_bonus")
+        and Game.Artifacts.ITEMS[Game.Artifacts.IRON_HELM].bonuses.has("defense_bonus"),
+        "v0.12 artifacts: the former personal-bonus items now give army (troop) bonuses")
