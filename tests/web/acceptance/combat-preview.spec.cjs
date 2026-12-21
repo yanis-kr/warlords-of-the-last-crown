@@ -56,7 +56,7 @@ async function colorPixels(page, rect, [r, g, b], tolerance = 18) {
     s.region = s.frame.getByRole('region', { name: 'Adventure map' });
     const step = async (title, body) => { try { const out = await test.step(title, body); record(s, title, 'pass'); return out; } catch (e) { record(s, title, 'fail', String(e.message).split('\n')[0]); throw e; } };
     // The camera stays inside this fixture's map, so the hero is not at the screen centre; measured per size.
-    const heroY = { 375: 285, 430: 327 }[w];
+    const heroY = { 375: 315, 430: 349 }[w];
     const at = (dx, dy) => [size.layout.cx + dx * size.layout.tile, heroY + dy * size.layout.tile];
     const heroTile = at(0, 0);
     const names = async () => (await H.visibleControls(s)).map(c => c.name);

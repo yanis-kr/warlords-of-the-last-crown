@@ -904,6 +904,9 @@ func _ready() -> void:
     board_and_controls.visibility_changed.connect(_defer_web_semantics_sync)
     command_frame.hide()
     _resize_board()
+    # The canvas reaches its real phone size after startup (and on rotation), so touch targets must follow it.
+    get_window().size_changed.connect(_resize_board)
+    _resize_board.call_deferred()
     for panel: Control in [troop_panel, tavern_panel, battle_report, kingdom_overview, settlement_management, reward_panel,
             artifact_panel, artifact_panel.forge_button, report_history]:
         panel.visibility_changed.connect(_refresh_tutorial)
@@ -1166,9 +1169,16 @@ func _resize_board() -> void:
     # Convert the CSS-pixel target to the logical coordinate system so that
     # smaller windows and inset landscape viewports receive the same target.
     var window_height := float(get_window().size.y)
-    var logical_height := get_viewport_rect().size.y
+    var window_width := float(get_window().size.x)
+    if OS.has_feature("web"):
+        # CSS pixels; the window size is in device pixels on retina phones
+        window_height = float(JavaScriptBridge.eval("window.innerHeight"))
+        window_width = float(JavaScriptBridge.eval("window.innerWidth"))
+    # The canvas scale is the smaller of the two axis ratios, so 44 CSS px is 44 / scale logical px.
+    var view := get_viewport_rect().size
+    var canvas_scale := maxf(minf(window_height / maxf(view.y, 1.0), window_width / maxf(view.x, 1.0)), 0.01)  # CSS px per logical px
     # Cap the scale: an extreme canvas stretch must not let touch targets consume the map.
-    var touch_height := clampf(ceilf(44.0 * logical_height / maxf(window_height, 1.0)), 44.0, 96.0)
+    var touch_height := clampf(ceilf(44.0 / canvas_scale), 44.0, 96.0)
     for button: Button in command_box.find_children("*", "Button", true, false):
         button.mouse_filter = Control.MOUSE_FILTER_PASS
         button.custom_minimum_size.y = touch_height

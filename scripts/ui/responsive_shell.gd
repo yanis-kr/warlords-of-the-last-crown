@@ -89,9 +89,13 @@ func _resize_actions() -> void:
     # Godot's web window size can be in device pixels. The iframe's innerHeight
     # is in CSS pixels, including when the enclosing page applies safe insets.
     var window_height := float(get_window().size.y)
+    var window_width := float(get_window().size.x)
     if OS.has_feature("web"):
         window_height = float(JavaScriptBridge.eval("window.innerHeight"))
-    var height := maxf(44.0, ceilf(44.0 * get_viewport_rect().size.y / maxf(window_height, 1.0)))
+        window_width = float(JavaScriptBridge.eval("window.innerWidth"))
+    var view := get_viewport_rect().size
+    var scale := maxf(minf(window_height / maxf(view.y, 1.0), window_width / maxf(view.x, 1.0)), 0.01)  # CSS px per logical px
+    var height := maxf(44.0, ceilf(44.0 / scale))
     for control: Control in touch_actions:
         if not is_instance_valid(control):
             continue
