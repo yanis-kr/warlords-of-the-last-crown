@@ -123,6 +123,7 @@ func _run_tests() -> void:
     StandardCampaignAcceptance.run(check)
     LargeCampaignAcceptance.run(check)
     AiDifficultyAcceptance.run(check)
+    preload("res://tests/v013_ai_audit.gd").run(check)
     BalanceAcceptance.run(check)
     _test_first_capture_experience()
     _test_capital_capture()
