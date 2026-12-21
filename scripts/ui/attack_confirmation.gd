@@ -11,6 +11,9 @@ var scroll: ScrollContainer
 var confirm_button: Button
 var cancel_button: Button
 const ResponsiveShell = preload("res://scripts/ui/responsive_shell.gd")
+const SettlementTroopSlots = preload("res://scripts/ui/settlement_troop_slots.gd")
+const TIER_NAMES := ["Poor", "Basic", "Good", "Excellent"]
+var enemy_cards: VBoxContainer
 
 func _ready() -> void:
     var shell := ResponsiveShell.new()
@@ -18,10 +21,18 @@ func _ready() -> void:
     title_label = shell.heading
     title_label.text = tr("Confirm attack")
     scroll = shell.content
+    var content := VBoxContainer.new()
+    content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    content.add_theme_constant_override("separation", 8)
+    scroll.add_child(content)
+    enemy_cards = VBoxContainer.new()
+    enemy_cards.name = "EnemyCards"
+    enemy_cards.add_theme_constant_override("separation", 4)
+    content.add_child(enemy_cards)
     details = Label.new()
     details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    scroll.add_child(details)
+    content.add_child(details)
     cancel_button = Button.new()
     cancel_button.text = tr("Cancel")
     cancel_button.pressed.connect(func() -> void: hide(); canceled.emit())
@@ -99,11 +110,42 @@ func open(attacker: Dictionary, target_name: String, prediction: Dictionary, kno
                     break
             lines.append(tr("%s survival estimate: %s") % [hero_name, _estimate_text(prediction.hero_survival[hero_id])])
     details.text = "\n".join(lines)
+    _build_enemy_cards(prediction)
     scroll.scroll_vertical = 0
     confirm_button.disabled = not can_confirm
     confirm_button.text = tr("Approach and attack") if approaches else tr("Attack")
     show()
     cancel_button.grab_focus()
+
+## Scouted enemy as troop cards (#532). Only what the engine already disclosed for this scouting tier is drawn:
+## a range per troop type and a confidence name; nothing is read from the defender.
+func _build_enemy_cards(prediction: Dictionary) -> void:
+    for child in enemy_cards.get_children():
+        enemy_cards.remove_child(child)
+        child.queue_free()
+    var known: Dictionary = prediction.get("enemy", {})
+    if known.get("troops", {}).is_empty():
+        return
+    var tier := int(prediction.get("tier", 0))
+    var heading := Label.new()
+    heading.text = tr("Scouted forces · confidence %s") % TIER_NAMES[clampi(tier, 0, TIER_NAMES.size() - 1)]
+    heading.add_theme_font_size_override("font_size", 14)
+    heading.add_theme_color_override("font_color", Color("e9c46a"))
+    enemy_cards.add_child(heading)
+    for troop: String in known.troops:
+        var row := HBoxContainer.new()
+        row.add_theme_constant_override("separation", 10)
+        var art := TextureRect.new()
+        art.custom_minimum_size = Vector2(44, 44)
+        art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        art.texture = SettlementTroopSlots.portrait_for(troop, "")
+        row.add_child(art)
+        var label := Label.new()
+        label.text = "%s  %s" % [troop.replace("_", " ").capitalize(), _range_text(known.troops[troop])]
+        label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        row.add_child(label)
+        enemy_cards.add_child(row)
 
 func _range_text(values: Array) -> String:
     if values.size() < 2:

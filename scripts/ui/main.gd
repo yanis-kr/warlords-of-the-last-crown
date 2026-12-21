@@ -2561,8 +2561,7 @@ func _show_end_turn_warning(result: Dictionary) -> void:
         if first_entry == null:
             first_entry = entry
         lines.append("%s · %s" % [heading, "; ".join(PackedStringArray(reasons.get(entry, [])))])
-    list.text = "
-".join(lines)
+    list.text = "\n".join(lines)
     var touch_height := maxf(PRESENTATION_ACTION_MIN_HEIGHT,
         ceilf(44.0 * get_viewport_rect().size.y / maxf(float(get_window().size.y), 1.0)))
     if first_entry != null:
@@ -3010,6 +3009,20 @@ func _show_finished_campaign() -> void:
     story.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     story.text = tr(ending.narrative)
     reward_choices.add_child(story)
+    if not tutorial:
+        # The viewer's own totals and timeline; a hot-seat winner screen shows the seat that is on screen.
+        var summary := CampaignSummary.new()
+        # Scrolls inside a bounded box so the narrative and the action buttons always stay on screen.
+        var summary_scroll := ScrollContainer.new()
+        summary_scroll.name = "CampaignSummaryScroll"
+        summary_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+        var portrait_layout := get_viewport_rect().size.y > get_viewport_rect().size.x
+        var summary_height := clampf(get_viewport_rect().size.y * 0.30, 70.0, 260.0) if portrait_layout else 44.0
+        summary_scroll.custom_minimum_size = Vector2(300, summary_height)
+        summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        summary_scroll.add_child(summary)
+        reward_choices.add_child(summary_scroll)
+        summary.show_summary(state.campaign_stats(state.player), state.report_history(state.player, false), state.player)
     var actions := HBoxContainer.new()
     reward_choices.add_child(actions)
     if tutorial:

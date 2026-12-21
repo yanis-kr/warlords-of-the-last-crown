@@ -1,0 +1,123 @@
+class_name CampaignSummary
+extends VBoxContainer
+
+## Graphical Victory/Defeat summary (TAD v0.12 section 7, #535): campaign totals as badge tiles and an
+## expandable day-grouped timeline built from the viewer's Kingdom Journal. It reads only the viewer's own
+## projected history and totals; detailed reports stay in the Journal.
+
+const StatusBadge = preload("res://scripts/ui/status_badge.gd")
+const TILES := [
+    ["captured", "Captured", "built"], ["lost_settlements", "Lost", "locked"], ["battles_won", "Won", "battle"],
+    ["battles_lost", "Lost battles", "need_gold"], ["heroes_defeated", "Heroes defeated", "levelup"],
+    ["artifacts_found", "Artifacts", "available"],
+]
+
+var timeline_box: VBoxContainer
+var timeline_button: Button
+var tiles: GridContainer
+
+func _init() -> void:
+    name = "CampaignSummary"
+    add_theme_constant_override("separation", 8)
+    size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+func show_summary(stats: Dictionary, records: Array, viewer: int) -> void:
+    for child in get_children():
+        remove_child(child)
+        child.queue_free()
+    tiles = GridContainer.new()
+    tiles.columns = 3
+    tiles.add_theme_constant_override("h_separation", 6)
+    tiles.add_theme_constant_override("v_separation", 6)
+    tiles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    add_child(tiles)
+    if not stats.get("tracked", false):
+        var note := Label.new()
+        note.text = "Totals were not tracked for this campaign (saved before v0.12). The timeline below still lists what was recorded."
+        note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        add_child(note)
+        move_child(note, 0)
+    else:
+        for tile: Array in TILES:
+            tiles.add_child(_tile(int(stats.get(tile[0], 0)), tile[1], tile[2]))
+    timeline_button = Button.new()
+    timeline_button.name = "TimelineToggle"
+    timeline_button.text = "Campaign timeline"
+    timeline_button.custom_minimum_size.y = 44
+    timeline_button.toggle_mode = true
+    add_child(timeline_button)
+    timeline_box = VBoxContainer.new()
+    timeline_box.name = "Timeline"
+    timeline_box.visible = false
+    timeline_box.add_theme_constant_override("separation", 4)
+    add_child(timeline_box)
+    for day: Dictionary in timeline(records, viewer):
+        var heading := Label.new()
+        heading.text = "Day %d" % int(day.day)
+        heading.add_theme_color_override("font_color", Color("e9c46a"))
+        timeline_box.add_child(heading)
+        for line: String in day.lines:
+            var label := Label.new()
+            label.text = "  " + line
+            label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+            timeline_box.add_child(label)
+    if timeline_box.get_child_count() == 0:
+        var empty := Label.new()
+        empty.text = "No events were recorded."
+        timeline_box.add_child(empty)
+    timeline_button.toggled.connect(func(open: bool) -> void: timeline_box.visible = open)
+
+func _tile(value: int, caption: String, badge_id: String) -> Control:
+    var panel := PanelContainer.new()
+    panel.add_theme_stylebox_override("panel", UiStyle.card_style(Color("26364d")))
+    panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    var column := VBoxContainer.new()
+    column.alignment = BoxContainer.ALIGNMENT_CENTER
+    panel.add_child(column)
+    var badge := StatusBadge.make(badge_id, 26.0)
+    badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+    column.add_child(badge)
+    var number := Label.new()
+    number.text = str(value)
+    number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    number.add_theme_font_size_override("font_size", 20)
+    column.add_child(number)
+    var label := Label.new()
+    label.text = caption
+    label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    label.add_theme_font_size_override("font_size", 11)
+    label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    column.add_child(label)
+    return panel
+
+## Day-grouped, newest day last. Battle entries become one line each; a daily receipt contributes its
+## completed buildings and income so the story reads in order.
+static func timeline(records: Array, viewer: int) -> Array[Dictionary]:
+    var by_day := {}
+    for record: Dictionary in records:
+        var payload: Dictionary = record.get("payload", {})
+        if record.get("kind") == "battle":
+            var day := int(payload.get("day", 0))
+            var line := ""
+            var tile: Vector2i = payload.get("tile", Vector2i.ZERO)
+            var won: bool = (payload.get("outcome", 1) == 0 and payload.get("attacker_faction") == viewer) \
+                or (payload.get("outcome", 0) == 1 and payload.get("defender_faction") == viewer)
+            if payload.get("captured", false):
+                line = "%s %s at %d, %d" % ["Captured" if payload.get("attacker_faction") == viewer else "Lost", str(payload.get("capture_target", "a settlement")), tile.x + 1, tile.y + 1]
+            else:
+                line = "%s battle at %d, %d" % ["Won" if won else "Lost", tile.x + 1, tile.y + 1]
+            by_day.get_or_add(day, []).append(line)
+        elif record.get("kind") == "daily":
+            var turn: Vector2i = payload.get("turn", Vector2i.ZERO)
+            var lines: Array = by_day.get_or_add(turn.y, [])
+            for gate: Vector2i in payload.get("settlements", {}):
+                var update: Dictionary = payload.settlements[gate]
+                if update.has("building"):
+                    lines.append("%s completed at %d, %d" % [str(update.building).replace("_", " ").capitalize(), gate.x + 1, gate.y + 1])
+    var days: Array = by_day.keys()
+    days.sort()
+    var result: Array[Dictionary] = []
+    for day: int in days:
+        if not by_day[day].is_empty():
+            result.append({"day": day, "lines": by_day[day]})
+    return result

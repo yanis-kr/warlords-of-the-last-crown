@@ -37,6 +37,8 @@ func _run_tests() -> void:
     await preload("res://tests/v012_report_layout_acceptance.gd").run(check, self)
     preload("res://tests/v012_artifact_combat_acceptance.gd").run(check)
     preload("res://tests/v012_visit_audit_acceptance.gd").run(check)
+    preload("res://tests/v012_milestone_b_acceptance.gd").run(check)
+    await preload("res://tests/v012_milestone_c_acceptance.gd").run(check, self)
     preload("res://tests/obelisk_marker_acceptance.gd").run(check)
     preload("res://tests/recruit_all_acceptance.gd").run(check)
     preload("res://tests/management_query_acceptance.gd").run(check)
@@ -3085,6 +3087,14 @@ func _test_settlement_visiting_hero_tabs_scene() -> void:
     panel.open(game, game.factions[1].capital.tile)
     var tabs = panel.hero_tabs
     check(tabs.visible and tabs.tabs.get_child_count() == 3, "settlement exposes three visiting hero tabs")
+    # #529: a Human hero visiting an Orc-cultured settlement keeps the Human portrait row.
+    game.factions[1].capital.civilization = "Orc"
+    panel._refresh()
+    var visiting_icon: AtlasTexture = tabs.tabs.get_child(0).icon
+    check(game.factions[1].civilization == "Human" and visiting_icon != null and visiting_icon.region.position.y == 0.0,
+        "a Human hero in an Orc-cultured settlement keeps the Human portrait")
+    game.factions[1].capital.civilization = "Human"
+    panel._refresh()
     tabs.tabs.get_child(1).pressed.emit()
     check(tabs.details.text.contains("Mira") and tabs.details.text.contains("Sentinel")
         and tabs.details.text.contains("Boots of the Windwalker"), "selected visiting hero shows personal details and equipment")
@@ -3154,9 +3164,9 @@ func _test_settlement_slot_transfer_scene() -> void:
             mixed = button
     var orc: Button = slots.garrison_slots.get_child(0)
     var orc_portrait: AtlasTexture = orc.portrait
-    check(mixed != null and mixed.portrait == null and mixed.text.contains("Human 5") and mixed.text.contains("Orc 5")
+    check(mixed != null and mixed.portrait != null and mixed.text.contains("Human 5") and mixed.text.contains("Orc 5")
         and orc.text.contains("Orc Spearmen") and orc_portrait.region.position == orc_portrait.atlas.get_size() / Vector2(4, 3),
-        "mixed troops show their cohorts without a misleading portrait and Orc troops use Orc artwork in a Human capital")
+        "mixed troops show their cohorts with the majority-origin portrait and Orc troops use Orc artwork in a Human capital")
     mixed.pressed.emit()
     panel.quantity.value = 1
     slots.garrison_destination.pressed.emit()
@@ -4202,6 +4212,8 @@ func _test_campaign_victory_narratives() -> void:
         var controls_fit := viewport.encloses(story.get_global_rect())
         var pixels_per_unit := float(root.size.y) / viewport.size.y
         var actions: Array[Node] = instance.reward_choices.find_children("*", "Button", true, false)
+        var summary_scroll: Node = instance.reward_choices.get_node_or_null("CampaignSummaryScroll")
+        actions = actions.filter(func(button: Node) -> bool: return summary_scroll == null or not summary_scroll.is_ancestor_of(button))
         for button: Button in actions:
             controls_fit = controls_fit and viewport.encloses(button.get_global_rect()) \
                 and button.size.y * pixels_per_unit >= 44

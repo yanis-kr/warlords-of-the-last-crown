@@ -3,6 +3,7 @@ extends MarginContainer
 signal finished
 signal presentation_changed
 
+const StatusBadge = preload("res://scripts/ui/status_badge.gd")
 const NewDayReport = preload("res://scripts/ui/new_day_report.gd")
 
 var entries: VBoxContainer
@@ -16,7 +17,7 @@ func _ready() -> void:
     box.size_flags_vertical = Control.SIZE_EXPAND_FILL
     add_child(box)
     var title := Label.new()
-    title.text = "Message History"
+    title.text = "Kingdom Journal"
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     title.add_theme_font_size_override("font_size", 23)
     box.add_child(title)
@@ -29,12 +30,28 @@ func _ready() -> void:
     entries.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     entries.add_theme_constant_override("separation", 18)
     scroll.add_child(entries)
+    box.add_child(_marker_legend())
     done = Button.new()
     done.text = "Back"
     done.custom_minimum_size.y = 48
     done.pressed.connect(func() -> void: hide(); finished.emit())
     box.add_child(done)
     hide()
+
+## What the glyphs on settlements mean (TAD v0.12 3.5); the same procedural badges are drawn on the map.
+func _marker_legend() -> Control:
+    var row := HBoxContainer.new()
+    row.name = "MarkerLegend"
+    row.add_theme_constant_override("separation", 6)
+    for entry: Array in [["built", "Built"], ["troops", "Troops ready"], ["battle", "Undefended"]]:
+        var badge := StatusBadge.make(entry[0], 22.0)
+        badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+        row.add_child(badge)
+        var label := Label.new()
+        label.text = entry[1]
+        label.add_theme_font_size_override("font_size", 13)
+        row.add_child(label)
+    return row
 
 func open(records: Array, viewer: int) -> void:
     for child: Node in entries.get_children():

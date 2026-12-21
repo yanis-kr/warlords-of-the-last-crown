@@ -7,6 +7,7 @@ const Movement = preload("res://scripts/core/movement.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
 const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
+const BattleStage = preload("res://scripts/ui/battle_stage.gd")
 const PLAYBACK_SECONDS := [1.6, 0.8, 0.25]
 const DEFAULT_PREFERENCE_PATH := "user://preferences.cfg"
 
@@ -17,6 +18,12 @@ var speed: OptionButton
 var preference_path := DEFAULT_PREFERENCE_PATH
 var timer: Timer
 var done: Button
+var stage: BattleStage
+var double_button: Button
+var skip_button: Button
+var replay_button: Button
+var double_speed := false
+var _last_hit: Array = []
 var report: Dictionary
 var forces: Array
 var names: Array[String]
@@ -34,8 +41,11 @@ func _ready() -> void:
     heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     heading.add_theme_font_size_override("font_size", 24)
     box.add_child(heading)
+    stage = BattleStage.new()
+    stage.name = "BattleStage"
+    box.add_child(stage)
     battle_scroll = ScrollContainer.new()
-    battle_scroll.custom_minimum_size = Vector2(_report_width(get_viewport_rect().size.x), clampf(get_viewport_rect().size.y * 0.45, 200.0, 420.0))
+    battle_scroll.custom_minimum_size = Vector2(_report_width(get_viewport_rect().size.x), clampf(get_viewport_rect().size.y * 0.27, 110.0, 300.0))
     battle_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     battle_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
     box.add_child(battle_scroll)
@@ -50,6 +60,14 @@ func _ready() -> void:
         label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         sides.add_child(label)
         columns.append(label)
+    var controls := HBoxContainer.new()
+    controls.name = "PlaybackControls"
+    controls.add_theme_constant_override("separation", 6)
+    box.add_child(controls)
+    double_button = _playback_button(controls, "2x", _toggle_double)
+    double_button.toggle_mode = true
+    skip_button = _playback_button(controls, "Skip", _skip)
+    replay_button = _playback_button(controls, "Replay", _replay)
     var actions := HBoxContainer.new()
     box.add_child(actions)
     speed = OptionButton.new()
@@ -70,11 +88,40 @@ func _ready() -> void:
     timer.timeout.connect(_advance)
     add_child(timer)
 
+func _playback_button(parent: Container, label: String, handler: Callable) -> Button:
+    var button := Button.new()
+    button.text = label
+    button.custom_minimum_size.y = 44
+    button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    button.pressed.connect(handler)
+    parent.add_child(button)
+    return button
+
+func _toggle_double() -> void:
+    double_speed = double_button.button_pressed
+    _set_speed(speed.selected)
+
+## Jump to the final state by folding the remaining rounds, exactly what normal playback would reach.
+func _skip() -> void:
+    timer.stop()
+    _last_hit = []
+    while round_index < report.rounds.size():
+        _record_round()
+    _last_hit = []
+    _render()
+
+## Presentation only: restarts from the stored report. No combat is re-run and no reward is granted again.
+func _replay() -> void:
+    if report.is_empty():
+        return
+    open(report, names[0], names[1], viewer_side)
+
 func open(result: Dictionary, attacker_name: String, defender_name: String, reporting_side := 0) -> void:
     report = result
     _finished_once = false
     names = [attacker_name, defender_name]
     viewer_side = clampi(reporting_side, 0, 1)
+    _last_hit = []
     forces = result.initial.duplicate(true)
     for force: Dictionary in forces:
         force.damage = 0.0
@@ -109,7 +156,7 @@ func _set_speed(index: int) -> void:
             _record_round()
         _render()
     elif round_index < report.rounds.size():
-        timer.start(PLAYBACK_SECONDS[index])
+        timer.start(PLAYBACK_SECONDS[index] * (0.5 if double_speed else 1.0))
 
 func _advance() -> void:
     if round_index >= report.rounds.size():
@@ -124,6 +171,11 @@ func _record_round() -> void:
     var round: Dictionary = report.rounds[round_index]
     _record_losses(forces[0], round.attacker_loss)
     _record_losses(forces[1], round.defender_loss)
+    _last_hit = []
+    if not round.attacker_loss.troops.is_empty() or not round.attacker_loss.hero_ids.is_empty():
+        _last_hit.append(0)
+    if not round.defender_loss.troops.is_empty() or not round.defender_loss.hero_ids.is_empty():
+        _last_hit.append(1)
     forces[0].damage += round.defender_loss.hp
     forces[1].damage += round.attacker_loss.hp
     round_index += 1
@@ -147,6 +199,8 @@ func _render() -> void:
             heading.text += "\n" + "\n".join(drops)
     for side in range(2):
         columns[side].text = _describe_force(side)
+    stage.show_state(names, forces, report.initial, _last_hit)
+    _last_hit = []
 
 func _result_text() -> String:
     if report.get("captured", false):

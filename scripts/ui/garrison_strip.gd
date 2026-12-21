@@ -48,7 +48,7 @@ func show_garrison(garrison: Dictionary, origins: Dictionary, can_transfer: bool
         tile.show_caption = false
         tile.custom_minimum_size = Vector2(side, side)
         tile.disabled = not can_transfer
-        tile.setup(display, garrison[troop], SettlementTroopSlots.portrait_for(troop, single_origin), "%s · %d" % [display, garrison[troop]])
+        tile.setup(display, garrison[troop], SettlementTroopSlots.portrait_for(troop, single_origin if not single_origin.is_empty() else SettlementTroopSlots.dominant_origin(cohort)), "%s · %d" % [display, garrison[troop]])
         tile.set_meta("troop", troop)
         tile.pressed.connect(func() -> void: stack_pressed.emit(troop))
         tiles.add_child(tile)
