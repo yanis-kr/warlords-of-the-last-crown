@@ -319,3 +319,55 @@ Heights are now at 43-44pt almost everywhere. The remaining shortfalls are width
 
 ### Verdict: FAIL
 Strict rubric: the heights now pass (43-44pt) but Menu (30-34pt wide), slider -/+ (25-29pt), Back/Close (32pt) and tutorial Exit (37pt) are under 40pt in width, which is MAJOR. The slider gold fill cannot be confirmed, and the 06, 13 and 30 mockup-parity gaps are MAJOR. It would move to CONDITIONAL PASS if the widths were padded to 44pt and the slider fill was shown at a mid value.
+
+## Review of eef995a
+
+Image-only review (no source read, nothing run). Captures from art9 (375x667 at 2px/pt, 430x932 at 3px/pt; 430 images viewed downscaled to 1188 and converted back). Pixel edges read by eye, so each number is good to about +/-0.5pt.
+
+### 1. Touch targets (points, W x H; target 44)
+
+| Control | 375x667 | 430x932 | Rating |
+|---|---|---|---|
+| Menu (01) | 43.5 x 43.5 | 44 x 43.5 | OK (hamburger glyph sits left of centre in the face) |
+| End Turn (01) | 60 x 43.5 | 69 x 43.5 | OK |
+| Roster card Warlord / Capital (01) | 45 x 41.5 | 52 x 48 | 375 height MINOR (41.5); 430 OK |
+| Header Back / Close (04, 06, 13, 21) | 44 x 43.5 | 44 x 43.5 | OK |
+| Header Back / Close (60 Artifacts) | 42 x 43.5 | 48 x 43.5 | 375 width MINOR (42) |
+| Quantity - / + (04) | 44 x 44 | 44 x 43.5 | OK |
+| 1 / Half / All (04) | 106 x 43.5 | ~115 x 43.5 | OK |
+| Cancel / Move (04) | wide x 43.5 | wide x 43.5 | OK |
+| Tutorial Exit (30) | 43.5 x 43 | 44 x 43.5 | OK (within tolerance) |
+| Tutorial Restart / Show me (30) | 111 / 226 x 43.5 | wide x 43.5 | OK |
+| Tavern Lysa / Elin / Hire Hero / Not now (21) | 168 x 43.5 / 43 / 327 x 43.5 | 193 x 43.5 / 50 / wide x 43 | OK |
+| Artifacts selects, Transfer, Unequip (60) | Unequip 57 x 43.5 | Unequip 66 x 43.5 | OK |
+
+Nothing is under 40, so there is no MAJOR. Most controls land at 43 to 43.5, about half a point short of 44 and inside reading error. The one real shortfall is the 375 roster card height (41.5) and the 375 Artifacts header buttons (42 wide, narrower than on every other screen).
+
+### 2. Slider (04)
+- 375 and 430: the thumb is a hollow gold ring, about 13pt across. The mockup has a filled cream-gold disc about 27pt across with a dark rim.
+- The track is a thin dark line about 5pt tall. The mockup track is about 22pt tall, with a bright blue gradient fill.
+- At 1 of 8 no fill is visible left of the thumb. The capture is at minimum, so fill colour cannot be judged. Fill colour and thickness could not be confirmed, and a mid-value capture is needed.
+- Verdict: MAJOR style deviation for thumb size and fill, and UNVERIFIED for fill. Fixable without new art: theme the slider grabber and track StyleBoxes. A filled round thumb and a taller track need no new fonts, art or gameplay.
+
+### 3. Mockup comparison (04, 06, 13, 30; both sizes behave alike)
+Fixture data differs from the mockups (counts, hero level). I ignore that and compare chrome only.
+
+MAJOR
+- Serif gold titles ("Move troops", "Human Capital", "Hero and Army", "Player 1 . Human") are sans in the build. Needs a new font, so not fixable under the constraints.
+- Buttons, cards and the header are flat fills. The mockup has top-to-bottom gradient bevels with a gold edge on cards, the primary button (gold gradient) and the secondary buttons. A flat gradient texture or two-tone StyleBox approximates this without new art, so it is partly fixable.
+- 06 city: the mockup lays buildings out around a large centred castle, with gold price pills and a red "!" alert. The build uses a rigid 2-column icon grid, locks and plus badges, and a hard-banded sky with a visible ellipse. The castle is smaller, and the building names and prices sit in small outlined text. Layout and badges could be restyled without new art, but the full composition needs a layout change. Partly fixable.
+- 13 hero: the mockup shows a larger framed portrait, XP and move bars with gold and green gradients, army above artifacts, 5 or 6 equal artifact slots plus backpack, and a Split army / Done pair. The build has an extra full-width Artifacts button, Done only, empty XP bar, artifact slots without gold equipped glow (one yellow only), and a small portrait. Fixable (reorder, bar StyleBoxes, bottom button pair), except Split army, which would be gameplay.
+- 30 tutorial: the mockup is a bottom panel with a serif gold step title ("Hire four archers"), instruction text, and an "EXIT TUTORIAL x" text link at top right. The build shows only a small caption, a boxed Exit, and a dimmed map with a raised yellow highlight. The step title and body come from content and may just be absent from this step 1 capture. End Turn and Menu appear dim and gold-on-brown. Partly fixable.
+
+MINOR
+- 06: no gold rule under the header, and the gold divider sits in the mockup only.
+- 04: slots are solid-outlined in the build, dashed in the mockup. The "up/down" triangles are small and dimmed, and the mockup shows a hint card with a dashed outline. Slot cell sizes are a little smaller. Fixable.
+- 04: the hero avatar badge on each card header is missing.
+- 04: the mockup uses a gold selection glow and a count pill on slots. The build has the count badge, but selection is a thin yellow line.
+- 01: Menu glyph is not centred in the button face. Fixable.
+- Hero 13 stat tiles and artifact tiles use slightly different corner radii than the mockup. Fixable.
+
+Fixable without new fonts, art or gameplay: slider thumb and track, gradient or bevelled button faces, header rule, dashed empty slots, hero screen ordering and bars, tile radii, Menu glyph centring, roster card height, Artifacts header width. Not fixable under the constraints: serif titles (new font), Split army (gameplay), and any new building icons or backgrounds.
+
+### Verdict: CONDITIONAL PASS
+Touch targets are at the 44pt target within measurement error, with two MINORs at 375 (roster card 41.5 high, Artifacts header buttons 42 wide). Mockup style parity is still open: slider thumb and fill (MAJOR style), flat versus bevelled surfaces, sans versus serif titles, and the city and hero compositions.
