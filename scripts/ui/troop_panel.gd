@@ -17,6 +17,7 @@ const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const QuantityPicker = preload("res://scripts/ui/quantity_picker.gd")
 const HeroPresentation = preload("res://scripts/ui/hero_presentation.gd")
 const Movement = preload("res://scripts/core/movement.gd")
+const MovementFormat = preload("res://scripts/core/movement_format.gd")
 const Heroes = preload("res://scripts/core/heroes.gd")
 const Battle = preload("res://scripts/core/battle.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
@@ -473,8 +474,8 @@ func _refresh() -> void:
         army_name, Movement.leadership_used(troops_in_army), state.leadership(army),
     ])
     var movement := MovementRing.describe(army)
-    lines.append("Movement · %s / %d MP · Scouting %d" % [
-        _format_movement(movement), Movement.army_allowance(army) / Movement.UNITS_PER_POINT,
+    lines.append("Movement · %s / %s MP · Scouting %d" % [
+        _format_movement(movement), MovementFormat.from_units(Movement.army_allowance(army)),
         Heroes.highest(army.heroes, "scouting"),
     ])
     var attack_bonus := _highest_commander_bonus(army.heroes, "attack_bonus")
@@ -600,11 +601,7 @@ func _select_hero(hero_id: int) -> void:
     _refresh()
 
 func _format_movement(display: Dictionary) -> String:
-    var numerator: int = display.remaining_numerator
-    var denominator: int = display.denominator * Movement.UNITS_PER_POINT
-    var divisor: int = _gcd(numerator, denominator)
-    var reduced_denominator := denominator / divisor
-    return str(numerator / divisor) if reduced_denominator == 1 else "%d/%d" % [numerator / divisor, reduced_denominator]
+    return MovementFormat.fraction_points(int(display.remaining_numerator), int(display.denominator))
 
 func _gcd(a: int, b: int) -> int:
     if a == 0:

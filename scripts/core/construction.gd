@@ -33,6 +33,43 @@ static func restriction(capital: Dictionary, building: String, gold: int) -> Str
         return "Insufficient gold."
     return ""
 
+## Presentation-neutral status for one building (TAD v0.12 3.1). One construction slot
+## exists per settlement and there is no queue, so "queued" is never a status.
+## Priority: built, building, locked, busy, need_gold, available (occupied overrides all but built/building).
+const STATUS_LABELS := {
+    "built": "Built", "available": "Available", "building": "Building",
+    "need_gold": "Need gold", "locked": "Locked", "busy": "Busy", "occupied": "Paused",
+}
+
+static func status(capital: Dictionary, building: String, gold: int) -> Dictionary:
+    var id := "available"
+    var reason := ""
+    var pending: Dictionary = capital.get("pending_construction", {})
+    if not BUILDINGS.has(building):
+        return {"id": "locked", "label": STATUS_LABELS.locked, "reason": "Building unavailable."}
+    var plan: Dictionary = BUILDINGS[building]
+    var missing: Array = []
+    for requirement: String in plan.requires:
+        if not _has_building(capital.buildings, requirement):
+            missing.append(requirement)
+    if _has_building(capital.buildings, building):
+        id = "built"
+    elif not pending.is_empty() and pending.get("building", "") == building:
+        id = "building"
+    elif not missing.is_empty():
+        id = "locked"
+        reason = "Requires %s." % ", ".join(missing)
+    elif Economy.is_occupied(capital):
+        id = "occupied"
+        reason = "Construction paused during occupation."
+    elif not pending.is_empty():
+        id = "busy"
+        reason = "%s is already under construction." % pending.get("building", "A project")
+    elif gold < plan.cost:
+        id = "need_gold"
+        reason = "Needs %d gold, you have %d." % [plan.cost, gold]
+    return {"id": id, "label": STATUS_LABELS[id], "reason": reason, "missing": missing}
+
 static func complete_due(capital: Dictionary, day: int) -> String:
     var pending: Dictionary = capital.get("pending_construction", {})
     if pending.is_empty() or pending.completes_day > day or Economy.is_occupied(capital):

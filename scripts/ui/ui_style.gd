@@ -12,6 +12,13 @@ static func _box(fill: Color, border: Color, radius: int = 12) -> StyleBoxFlat:
     box.set_content_margin_all(8)
     return box
 
+## One framed card look for new v0.12 panels (unit stats, report rows): dark slate fill, steel border.
+static func card_style(accent := Color("3f5876")) -> StyleBoxFlat:
+    var style := _box(Color("101b2b"), accent, 10)
+    style.set_border_width_all(2)
+    style.set_content_margin_all(8)
+    return style
+
 static func gold_button(button: Button) -> void:
     button.add_theme_stylebox_override("normal", _box(Color("d9a93c"), Color("f4d27a")))
     button.add_theme_stylebox_override("hover", _box(Color("e6b94d"), Color("f4d27a")))

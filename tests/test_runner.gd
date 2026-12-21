@@ -33,6 +33,10 @@ func _initialize() -> void:
 func _run_tests() -> void:
     preload("res://tests/artifact_marker_acceptance.gd").run(check)
     preload("res://tests/chest_marker_acceptance.gd").run(check)
+    preload("res://tests/v012_milestone_a_acceptance.gd").run(check)
+    await preload("res://tests/v012_report_layout_acceptance.gd").run(check, self)
+    preload("res://tests/v012_artifact_combat_acceptance.gd").run(check)
+    preload("res://tests/v012_visit_audit_acceptance.gd").run(check)
     preload("res://tests/obelisk_marker_acceptance.gd").run(check)
     preload("res://tests/recruit_all_acceptance.gd").run(check)
     preload("res://tests/management_query_acceptance.gd").run(check)
@@ -1365,9 +1369,9 @@ func _test_artifact_bonuses() -> void:
     artifacts.receive(second, "guard_shield")
     artifacts.receive(second, artifacts.IRON_HELM)
     units = Battle._combatants(army)
-    check(is_equal_approx(Battle._attack(units), 8.0 * 1.30 + 22.0)
-        and units.back().defense == 12 and is_equal_approx(Battle._bonus(units, "defense_bonus"), 0.05),
-        "equipped blade, helm and shield affect the matching personal and troop combat stats")
+    check(is_equal_approx(Battle._attack(units), 8.0 * 1.30 + 20.0)
+        and units.back().defense == 10 and is_equal_approx(Battle._bonus(units, "defense_bonus"), 0.08),
+        "equipped blade, helm and shield are army bonuses and leave personal attack and defense unchanged")
 
     hero.equipment.erase("weapon")
     artifacts.receive(hero, "merchant_ring")
@@ -1400,10 +1404,10 @@ func _test_additional_crown_relics() -> void:
     var equipped := Battle._combatants(army)
     var defense_bonus := Battle._bonus(equipped, "defense_bonus")
     check(hero.equipment.shield == artifacts.SHIELD and hero.backpack.has("guard_shield")
-        and is_equal_approx(defense_bonus, baseline_defense_bonus + 0.15),
-        "Shield of Eternity replaces the lesser shield and adds 15% troop defense")
-    check(equipped.back().defense == baseline.back().defense + 4,
-        "Armor of the Immortal adds four personal defense")
+        and is_equal_approx(defense_bonus, baseline_defense_bonus + 0.25),
+        "Shield of Eternity replaces the lesser shield; with Armor of the Immortal the army gains 25% troop defense")
+    check(equipped.back().defense == baseline.back().defense,
+        "Armor of the Immortal is an army bonus and leaves the hero's personal defense unchanged")
     check(game.movement_left(1) == baseline_movement + 2 * Movement.UNITS_PER_POINT
         and game.equip_artifact(1, 1, artifacts.BOOTS, false)
         and game.movement_left(1) == baseline_movement and hero.backpack.has(artifacts.BOOTS),
@@ -1432,7 +1436,7 @@ func _test_artifact_collection_scene() -> void:
     check(instance.visit_button.visible and instance.visit_button.text == "Collect",
         "arriving at an artifact opens the collection action")
     instance.visit_button.pressed.emit()
-    check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text.contains("+2 personal defense"),
+    check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text.contains("+3% troop defense"),
         "the collection panel shows the item's equipped effect")
     instance.reward_choices.get_child(1).pressed.emit()
     check(not instance.reward_panel.visible and not instance.visit_button.visible
@@ -3305,7 +3309,7 @@ func _test_settlement_management_engine_scene() -> void:
     check(panel.recruitment_view.box.visible and panel.recruitment_actions.visible,
         "settlement recruitment tab retains existing controls")
     panel.tabs.current_tab = 2
-    check(panel.construction_view.visible and panel.construction_view.summary.text.contains("Cost"),
+    check(panel.construction_view.visible and (panel.construction_view.summary.text.contains("Cost") or panel.construction_view.summary.text.contains("Built")),
         "settlement construction tab exposes shared construction controls")
     panel.tabs.current_tab = 3
     check(panel.tavern_view.visible or not panel.tab_details.text.is_empty(),
@@ -5451,7 +5455,7 @@ func _test_local_settlement_details() -> void:
     settlement.occupied_this_turn = true
     panel.open(game)
     details = panel.summary.text
-    check(details.contains("Occupied") and details.contains("Income · 0 gold/day")
+    check(details.contains("Under occupation") and details.contains("Current income · 0")
         and details.contains("available · paused"), "occupied settlements show interrupted income and production")
     panel.build_button.pressed.emit()
     check(instance.construction_panel.visible, "the local action still opens construction details")
@@ -5520,9 +5524,9 @@ func _test_construction_scene() -> void:
         and panel.summary.text.contains("+50 gold per day"), "selecting a building card displays its rule-derived effect")
     instance.state.factions[1].gold = 100
     panel._refresh()
-    check(panel.cards["Archery Range"].button.text.contains("Unaffordable")
+    check(panel.cards["Archery Range"].button.text.contains("Need gold")
         and not panel.cards["Archery Range"].button.text.contains("Locked")
-        and panel.cards["Archery Range"].button.tooltip_text.contains("Insufficient gold"),
+        and panel.cards["Archery Range"].button.tooltip_text.contains("Needs 200 gold"),
         "unaffordable building cards explain their restriction")
     instance.state.factions[1].gold = 400
     panel.building_option.select(1)
@@ -5534,9 +5538,9 @@ func _test_construction_scene() -> void:
         and panel.illustration.PLANS.size() == GameState.Construction.BUILDINGS.size(),
         "the construction panel displays the Human building and covers every shared building definition")
     panel.start_button.pressed.emit()
-    check(panel.summary.text.contains("Archery Range completes on Day 2.")
+    check(panel.status_label.text.contains("Archery Range") and panel.status_label.text.contains("completes Day 2")
         and panel.start_button.disabled and instance.state.factions[1].gold == 200
-        and panel.cards["Archery Range"].button.text.contains("In progress"),
+        and panel.cards["Archery Range"].button.text.contains("Building"),
         "Build panel starts a project and shows its scheduled completion")
     panel.done_button.pressed.emit()
     check(instance.troop_panel.visible and not panel.visible, "Done returns to the capital controls")

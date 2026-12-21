@@ -166,7 +166,9 @@ async function passTurn(s) {
   if (warning.includes('Continue playing')) await press(s, 'End Turn', { wait: 1500 });
   const { dx, dy } = s.size;
   await strictTap(s, [145 + dx, 347 + dy], 'Ready (hot-seat handoff)', { minChange: 100 });
-  await strictTap(s, [195 + dx, 358 + dy], 'Day report Continue', { minChange: 100 });
+  // The report panel grows with its rows, so Continue is pressed by name through the accessibility mirror.
+  await s.page.waitForTimeout(1500);
+  await press(s, 'Continue', { wait: 1500 });
   await expect(s.region.getByRole('button', { name: 'Menu', exact: true })).toBeVisible({ timeout: 15000 });
 }
 // The city is one hub screen: the castle with its building plots (canvas taps), a garrison strip and a Transfer troops
@@ -189,7 +191,7 @@ async function openCityTab(s, tab) {
   }
   const seen = (await visibleControls(s)).map(c => c.name);
   if (TAB_MARKER[tab]) expect(seen, `opening ${tab} must show its content`).toContain(TAB_MARKER[tab]);
-  if (tab === 'Construction') expect(seen.some(n => /· (Built|Available|Locked|Queued|In progress|Unaffordable)$/.test(n)), `Construction lists buildings: ${seen}`).toBe(true);
+  if (tab === 'Construction') expect(seen.some(n => /· (Built|Available|Locked|Building|Busy|Need gold|Paused)$/.test(n)), `Construction lists buildings: ${seen}`).toBe(true);
 }
 const absoluteTapBack = s => press(s, 'Back', { wait: 1000 });
 

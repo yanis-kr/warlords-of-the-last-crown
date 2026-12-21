@@ -10,6 +10,7 @@ const GUIDED_PROGRESS_PATH := "user://guided_progress.cfg"
 const GameState = preload("res://scripts/core/game_state.gd")
 const ComputerOpponent = preload("res://scripts/core/computer_opponent.gd")
 const Movement = preload("res://scripts/core/movement.gd")
+const MovementFormat = preload("res://scripts/core/movement_format.gd")
 const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const Outcome = GameState.Battle.Outcome
 const TerrainBoard = preload("res://scripts/ui/terrain_board.gd")
@@ -741,7 +742,7 @@ func _ready() -> void:
     administration.add_child(kingdom_button)
     report_history_button = Button.new()
     report_history_button.name = "MessageHistory"
-    report_history_button.text = "Messages"
+    report_history_button.text = "Journal"
     report_history_button.custom_minimum_size.y = 44
     report_history_button.pressed.connect(_open_report_history)
     box.add_child(report_history_button)
@@ -833,6 +834,8 @@ func _ready() -> void:
     new_day_report = NewDayReport.new()
     new_day_report.size_flags_vertical = Control.SIZE_EXPAND_FILL
     new_day_report.finished.connect(_close_new_day_report)
+    new_day_report.settlement_selected.connect(_report_open_settlement)
+    new_day_report.hero_selected.connect(_report_open_hero)
     layout.add_child(new_day_report)
     new_day_report.hide()
     attack_confirmation = AttackConfirmation.new()
@@ -964,12 +967,47 @@ func _close_excavation(hint := "") -> void:
     _refresh(hint)
     board_and_controls.show()
 
+const CHEST_ART := preload("res://assets/map-markers/treasure-chest.png")
+
+## Puts the chest illustration above the heading without shifting the choice buttons' child indices.
+func _add_chest_art() -> void:
+    var art := TextureRect.new()
+    art.texture = CHEST_ART
+    art.custom_minimum_size = Vector2(96, 96)
+    art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var title: Node = reward_choices.get_child(0)
+    var header := VBoxContainer.new()
+    header.name = "RewardHeader"
+    reward_choices.remove_child(title)
+    header.add_child(art)
+    header.add_child(title)
+    reward_choices.add_child(header)
+    reward_choices.move_child(header, 0)
+
 func _open_chest() -> void:
+    var status: Dictionary = state.chest_status(state.player)
+    if status.present and not status.available:
+        # Guarded: say why nothing happened instead of showing a bare "stopped".
+        var locked_army: Dictionary = state.selected_army(state.player)
+        _show_reward(state.locations[locked_army.tile].name)
+        _add_chest_art()
+        var why := Label.new()
+        why.name = "ChestLocked"
+        why.text = status.reason
+        why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        why.custom_minimum_size.x = 280
+        why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        reward_choices.add_child(why)
+        _add_reward_choice("OK", _close_reward)
+        return
     var rewards: Dictionary = state.chest_rewards(state.player)
     if rewards.is_empty():
         return
     var army: Dictionary = state.selected_army(state.player)
     _show_reward(state.locations[army.tile].name)
+    _add_chest_art()
     _add_reward_choice("Take %d gold" % rewards.gold, _claim_chest.bind(GameState.ChestReward.GOLD))
     for hero: Dictionary in army.heroes:
         _add_reward_choice("Give %d XP to %s" % [rewards.experience, hero.name],
@@ -1111,9 +1149,19 @@ func _after_movement(hint: String, original_army_id := 0) -> void:
 # site for the Visit action in the drawer.
 func _offer_site_reward() -> void:
     _open_chest()
-    if not reward_panel.visible and guided == null and state.campaign_outcome == GameState.CampaignOutcome.ONGOING \
-            and not state.available_artifact(state.player).is_empty():
+    if reward_panel.visible or guided != null or tutorial != null \
+            or state.campaign_outcome != GameState.CampaignOutcome.ONGOING:
+        return
+    if not state.available_artifact(state.player).is_empty():
         _open_site()
+    elif not state.improvement_visit(state.player).get("heroes", []).is_empty():
+        _open_improvement()
+    elif not state.neutral_recruitment_site(state.player).is_empty():
+        _open_neutral_recruitment()
+    else:
+        var note: String = state.site_feedback(state.player)
+        if not note.is_empty():
+            _refresh(note)
 
 func _add_handoff(layout: VBoxContainer) -> void:
     handoff = CenterContainer.new()
@@ -1863,9 +1911,7 @@ func _artifact_exchange_transfers(source: Dictionary, target: Dictionary, from_s
 
 func _meeting_movement_text(army_id: int) -> String:
     var movement: Dictionary = state.army_movement(state.player, army_id, state.player)
-    var available: float = float(movement.get("spendable_units", 0)) / Movement.UNITS_PER_POINT
-    var maximum: float = float(movement.get("maximum_units", 0)) / Movement.UNITS_PER_POINT
-    return "%.1f / %.1f MP" % [available, maximum]
+    return MovementFormat.remaining_of_max(int(movement.get("spendable_units", 0)), int(movement.get("maximum_units", 0)))
 
 func _meeting_exchange_direction(quantities: Array) -> Array:
     var source_id := 0
@@ -2193,6 +2239,7 @@ func _show_settlement_management(tile: Vector2i, return_to_kingdom: bool) -> voi
     kingdom_overview.hide()
     settlement_management.attach_roster_carousel(carousel_scroll)
     carousel_scroll.show()
+    state.acknowledge_settlement_notices(tile)
     settlement_management.open(state, tile)
     _sync_web_semantics()
 
@@ -2478,37 +2525,68 @@ func _request_queue_end(confirmed: bool) -> void:
     elif result.warning:
         pending_end_turn_scope = scope
         pending_end_turn_state = state
-        _show_end_turn_warning(result.entries)
+        _show_end_turn_warning(result)
 
-func _show_end_turn_warning(entries: Array) -> void:
-    _show_reward(tr("Unfinished actions"))
-    var descriptions := PackedStringArray()
-    for entry in entries:
+func _show_end_turn_warning(result: Dictionary) -> void:
+    _show_reward(tr("Before you end the turn"))
+    # Only decisions that would be lost are listed (TAD v0.12 3.3); optional advice never blocks.
+    var blocking: Array = result.get("blocking", result.entries)
+    var reasons: Dictionary = result.get("reasons", {})
+    var frame := PanelContainer.new()
+    frame.name = "UnfinishedFrame"
+    var style := StyleBoxFlat.new()
+    style.bg_color = Color("101b2b")
+    style.border_color = Color("e9c46a")
+    style.set_border_width_all(2)
+    style.set_corner_radius_all(12)
+    style.set_content_margin_all(12)
+    frame.add_theme_stylebox_override("panel", style)
+    frame.custom_minimum_size.x = 300
+    reward_choices.add_child(frame)
+    var list := Label.new()
+    list.name = "UnfinishedActions"
+    list.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    frame.add_child(list)
+    var first_entry: Variant = null
+    var lines := PackedStringArray()
+    for entry in blocking:
+        var heading := ""
         if entry is int:
             var army: Dictionary = state.factions[state.player].armies.get(entry, {})
             var heroes: Array = army.get("heroes", [])
-            var label := str(heroes[0].get("name", tr("Army"))) if not heroes.is_empty() else tr("Army")
-            descriptions.append(tr("Hero: %s") % label)
+            heading = tr("Hero: %s") % (str(heroes[0].get("name", tr("Army"))) if not heroes.is_empty() else tr("Army"))
         elif entry is Vector2i:
-            descriptions.append(tr("City: %s") % state.settlement_name(state.settlement_at(entry)))
-    var scroll := ScrollContainer.new()
-    scroll.custom_minimum_size = Vector2(300, 120)
-    scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-    reward_choices.add_child(scroll)
-    var list := Label.new()
-    list.name = "UnfinishedActions"
-    list.text = "\n".join(descriptions)
-    list.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    scroll.add_child(list)
+            heading = tr("City: %s") % state.settlement_name(state.settlement_at(entry))
+        if first_entry == null:
+            first_entry = entry
+        lines.append("%s · %s" % [heading, "; ".join(PackedStringArray(reasons.get(entry, [])))])
+    list.text = "
+".join(lines)
     var touch_height := maxf(PRESENTATION_ACTION_MIN_HEIGHT,
         ceilf(44.0 * get_viewport_rect().size.y / maxf(float(get_window().size.y), 1.0)))
+    if first_entry != null:
+        var go := _add_reward_choice(tr("Go there"), _go_to_unfinished.bind(first_entry))
+        go.name = "EndTurnGo"
+        go.custom_minimum_size.y = touch_height
     var cancel := _add_reward_choice(tr("Continue playing"), _close_reward)
     cancel.name = "EndTurnCancel"
     cancel.custom_minimum_size.y = touch_height
     var confirm := _add_reward_choice(tr("End Turn"), _confirm_queue_end)
     confirm.name = "EndTurnConfirm"
     confirm.custom_minimum_size.y = touch_height
+
+func _go_to_unfinished(entry: Variant) -> void:
+    reward_panel.hide()
+    pending_end_turn_scope = Vector2i(-1, -1)
+    pending_end_turn_state = null
+    board_and_controls.show()
+    if entry is int:
+        if state.actions.select(state, state.player, entry, ""):
+            _focus_queue_army(entry)
+        _refresh()
+    elif entry is Vector2i:
+        _show_settlement_management(entry, false)
 
 func _confirm_queue_end() -> void:
     if pending_end_turn_state != state or pending_end_turn_scope == Vector2i(-1, -1) \
@@ -2582,12 +2660,36 @@ func _accept_handoff() -> void:
         for settlement: Dictionary in state.owned_settlements(state.player):
             settlement_names[settlement.tile] = state.settlement_name(settlement)
         board_and_controls.hide()
-        new_day_report.open(receipt, state.faction_label(state.player), settlement_names)
+        var hero_names := {}
+        for army: Dictionary in state.factions[state.player].armies.values():
+            for hero: Dictionary in army.heroes:
+                hero_names[hero.id] = hero.name
+        new_day_report.open(receipt, state.faction_label(state.player), settlement_names, hero_names)
+        _defer_web_semantics_sync()
     else:
         board_and_controls.show()
 
+func _report_open_settlement(tile: Vector2i) -> void:
+    new_day_report.hide()
+    board_and_controls.show()
+    var settlement: Dictionary = state.settlement_at(tile)
+    if not settlement.is_empty() and settlement.owner == state.player:
+        _show_settlement_management(tile, false)
+    else:
+        board.focus_region(tile, true)
+
+func _report_open_hero(hero_id: int) -> void:
+    new_day_report.hide()
+    board_and_controls.show()
+    for army_id: int in state.factions[state.player].armies:
+        for hero: Dictionary in state.factions[state.player].armies[army_id].heroes:
+            if hero.id == hero_id and state.actions.select(state, state.player, army_id, ""):
+                _focus_queue_army(army_id)
+    _refresh()
+
 func _close_new_day_report() -> void:
     board_and_controls.show()
+    _defer_web_semantics_sync()
     _show_finished_campaign()
 
 func _save_label() -> String:
@@ -3488,7 +3590,8 @@ func _open_attack_confirmation(order: Dictionary = {}) -> void:
             note = tr("No legal approach is currently available.")
     elif encounter_step == TerrainBoard.NO_FOCUS and not _is_adjacent_hostile(attack_tile):
         can_confirm = false
-        note = tr("Not enough movement or terrain prevents this attack.")
+        var reach: Dictionary = state.attack_movement(state.player, attack_tile)
+        note = (tr("Not enough movement. ") + reach.reason if reach.required_units > 0 else reach.reason) if not reach.reason.is_empty() else tr("Not enough movement or terrain prevents this attack.")
     attack_confirmation.open(confirmed_attack_army, target_name, confirmed_attack_forecast,
         _known_protected_reward_labels(attack_tile), note, can_confirm, approaches)
     _refresh_tutorial()
@@ -3699,10 +3802,7 @@ func _refresh(hint: String = "") -> void:
     if not army.is_empty():
         movement_meter.max_value = Movement.army_allowance(army)
         movement_meter.value = state.movement_left(state.player)
-        movement_label.text = "%s / %d MP" % [
-            movement_meter.value / Movement.UNITS_PER_POINT,
-            movement_meter.max_value / Movement.UNITS_PER_POINT,
-        ]
+        movement_label.text = MovementFormat.remaining_of_max(int(movement_meter.value), int(movement_meter.max_value))
     var ordinary_move := board.selected and formation == Formation.NONE
     if map_focus_tile != TerrainBoard.NO_FOCUS and board.focus_tile != map_focus_tile:
         board.focus_region(map_focus_tile)
@@ -3936,7 +4036,7 @@ func _sync_web_semantics() -> void:
                 entry.action_id = action_id
             entries.append(entry)
     for panel: Control in [troop_panel, kingdom_overview, settlement_management, artifact_panel, tavern_panel, report_history,
-            reward_panel, command_box]:
+            reward_panel, command_box, new_day_report]:
         if not panel.is_visible_in_tree():
             continue
         for control: Button in panel.find_children("*", "Button", true, false):
@@ -3961,6 +4061,12 @@ func _sync_web_semantics() -> void:
     # presentation. This makes the same values available to assistive technology
     # without exposing hidden game state or a parallel test-only data source.
     var settlement_text := PackedStringArray()
+    if new_day_report.is_visible_in_tree():
+        # The Kingdom Report is mirrored row by row so tests assert what is actually drawn, not just that a dialog opened.
+        settlement_text.append(new_day_report.heading.text)
+        for label: Label in new_day_report.rows.find_children("*", "Label", true, false):
+            if label.is_visible_in_tree() and not label.text.strip_edges().is_empty():
+                settlement_text.append(label.text)
     if settlement_management.is_visible_in_tree():
         for label: Label in settlement_management.find_children("*", "Label", true, false):
             if label.is_visible_in_tree() and not label.text.strip_edges().is_empty():

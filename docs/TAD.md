@@ -1961,7 +1961,7 @@ The additional Crown Relics use these owner-approved starting values for Standar
 | Crown Relic | Slot | Equipped bonus |
 | --- | --- | --- |
 | Shield of Eternity | Shield | +15% ordinary troop defense |
-| Armor of the Immortal | Armor | +4 personal hero defense |
+| Armor of the Immortal | Armor | +10% ordinary troop defense (army bonus; v0.12 replaced the former +4 personal defense) |
 | Boots of the Windwalker | Boots | +2 movement points |
 | Amulet of the Ancients | Amulet | +2 scouting range |
 

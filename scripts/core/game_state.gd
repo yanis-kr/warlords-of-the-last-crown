@@ -17,6 +17,7 @@ const SCENARIOS := {
     EXTRA_SMALL: Scenario, SMALL: SmallScenario, SEEDED_SMALL: SeededSmallScenario,
     STANDARD: StandardScenario, LARGE: LargeScenario, TUTORIAL: TutorialScenario,
 }
+const MovementFormat = preload("res://scripts/core/movement_format.gd")
 const Guardians = preload("res://scripts/core/guardians.gd")
 const MovementPlan = preload("res://scripts/core/movement_plan.gd")
 const Movement = preload("res://scripts/core/movement.gd")
@@ -425,6 +426,9 @@ func end_turn(acting_player: int) -> bool:
     var capitals := owned_settlements(player)
     var starting_gold: int = factions[player].gold
     var settlement_updates := {}
+    var occupied_before := {}
+    for capital in capitals:
+        occupied_before[capital.tile] = Economy.is_occupied(capital)
     if day > 1:
         _process_settlement_turns(capitals)
         for capital in capitals:
@@ -442,6 +446,7 @@ func end_turn(acting_player: int) -> bool:
     _daily_receipt = {"turn": turn_scope(), "gold_received": factions[player].gold - starting_gold,
         "treasury": factions[player].gold, "settlements": settlement_updates,
         "movement_restored": restored_movement}
+    _daily_receipt.merge(_kingdom_report_extras(capitals, starting_gold, occupied_before))
     _remember_report(player, _next_report_id, "daily", _daily_receipt)
     _next_report_id += 1
     for capital in capitals:
@@ -453,6 +458,43 @@ func end_turn(acting_player: int) -> bool:
     _evaluate_victory()
     return true
 
+## Extra authoritative facts for the start-of-turn Kingdom Report (TAD v0.12 3.4). Every value
+## is read from state already computed this turn; nothing here changes the campaign.
+func _kingdom_report_extras(capitals: Array[Dictionary], starting_gold: int, occupied_before: Dictionary) -> Dictionary:
+    var income := {}
+    var occupation := {}
+    var settlement_total := 0
+    for capital in capitals:
+        var yielded := Economy.settlement_income(capital) if day > 1 else 0
+        income[capital.tile] = yielded
+        settlement_total += yielded
+        if Economy.is_occupied(capital):
+            occupation[capital.tile] = {"state": "occupied", "normal": Economy.normal_income(capital),
+                "resumes": Economy.resume_day(capital, day)}
+        elif occupied_before.get(capital.tile, false):
+            occupation[capital.tile] = {"state": "resumed", "normal": Economy.normal_income(capital), "resumes": day}
+    var received: int = factions[player].gold - starting_gold
+    var levelups: Array = []
+    for army: Dictionary in factions[player].armies.values():
+        for hero: Dictionary in army.heroes:
+            if not hero.get("level_options", []).is_empty():
+                levelups.append(hero.id)
+    levelups.sort()
+    # Battles since this faction's previous report: defensive fights and captures happen on other turns.
+    var events: Array = []
+    var reports: Array = _report_history.get(player, [])
+    for index in range(reports.size() - 1, -1, -1):
+        var entry: Dictionary = reports[index]
+        if entry.kind == "daily":
+            break
+        var payload: Dictionary = entry.payload
+        if entry.kind == "battle" and payload.get("tile") is Vector2i:
+            events.push_front({"id": entry.id, "tile": payload.tile, "outcome": int(payload.get("outcome", 0)),
+                "captured": bool(payload.get("captured", false)), "attacker": int(payload.get("attacker_faction", 0)),
+                "defender": int(payload.get("defender_faction", 0)), "day": int(payload.get("day", day))})
+    return {"previous_treasury": starting_gold, "income": income, "other_income": received - settlement_total,
+        "expenses": 0, "occupation": occupation, "levelups": levelups, "events": events}
+
 func _process_settlement_turns(settlements_for_turn: Array[Dictionary]) -> void:
     var newly_completed := {}
     for settlement in settlements_for_turn:
@@ -460,6 +502,7 @@ func _process_settlement_turns(settlements_for_turn: Array[Dictionary]) -> void:
         var project: Dictionary = settlement.get("pending_construction", {})
         newly_completed[settlement.tile] = Construction.complete_due(settlement, day)
         settlement.turn_updates = {}
+        settlement.erase("notices_acknowledged")
         if not project.is_empty() and not settlement.has("pending_construction"):
             settlement.turn_updates.building = project.building
             actions.record_city_event(settlement.tile, "construction")
@@ -1035,6 +1078,22 @@ func attack_estimate(acting_player: int, tile: Vector2i) -> String:
         return ""
     return Battle.estimate(selected_army(player), CombatPrediction.representative(target.known, target.ground),
         target.walls, target.settlement)
+
+## Movement an adjacent attack needs against what the selected army has left (TAD v0.12 3.6).
+## Never changes state; the reason is always explicit when the attack is unavailable.
+func attack_movement(acting_player: int, tile: Vector2i) -> Dictionary:
+    var army := selected_army(player)
+    if not _can_act(acting_player) or army.is_empty():
+        return {"enough": false, "required_units": 0, "remaining_units": 0, "reason": "No army is selected."}
+    var required := 0 if is_wall(tile) else Movement.army_step_cost(terrain, army.tile, tile, army, _wall_access)
+    var remaining := movement_left(player)
+    var result := {"enough": required > 0 and required <= remaining, "required_units": required,
+        "remaining_units": remaining, "reason": ""}
+    if required <= 0:
+        result.reason = "That target cannot be attacked from here."
+    elif required > remaining:
+        result.reason = MovementFormat.shortfall("Attack", required, remaining)
+    return result
 
 func _can_attack_tile(acting_player: int, tile: Vector2i) -> bool:
     if not _can_act(acting_player) or tile_visibility(player, tile) != Visibility.VISIBLE:
@@ -2609,11 +2668,19 @@ func military_completion_day(settlement: Dictionary, building: String) -> int:
         return 1
     return 0
 
+## Records that the owner has seen this settlement's turn updates; only the notice dot is affected.
+func acknowledge_settlement_notices(tile: Vector2i) -> void:
+    var settlement: Dictionary = settlement_at(tile)
+    if not settlement.is_empty() and settlement.owner == player:
+        settlement.notices_acknowledged = true
+
 func settlement_notices(settlement: Dictionary) -> PackedStringArray:
     var notices := PackedStringArray()
     if settlement.owner != player:
         return notices
-    var updates: Dictionary = settlement.get("turn_updates", {})
+    # Completed/recruited/replenished notices end when the owner opens the settlement (TAD v0.12 3.5);
+    # "Undefended" is a standing condition and stays until it is resolved.
+    var updates: Dictionary = {} if settlement.get("notices_acknowledged", false) else settlement.get("turn_updates", {})
     for troop: String in updates.get("restocked", []):
         notices.append(troop.capitalize() + " replenished")
     if updates.has("building"):
@@ -3147,6 +3214,32 @@ func visit_improvement(acting_player: int, hero_id: int) -> bool:
     _update_scouting(player)
     return true
 
+## Explains a non-chest, non-artifact site under the selected army so stepping on it never feels
+## dead (v0.12 owner addendum). Empty when nothing is worth saying or an action is offered instead.
+func site_feedback(acting_player: int) -> String:
+    if not _can_act(acting_player):
+        return ""
+    var army := selected_army(player)
+    if army.is_empty():
+        return ""
+    var site: Dictionary = locations.get(army.tile, {})
+    if site.is_empty():
+        return ""
+    if site.get("fragment", false):
+        if Guardians.locked(locations, site):
+            return "%s is guarded. Defeat the guards to study it." % site.name
+        return ""  # arrival already shows "Map fragments: n / N" in the move hint
+    if not site.has("improvement") and not site.has("production") and Guardians.locked(locations, site):
+        return "%s is guarded. Defeat the guards first." % site.name
+    if site.has("improvement"):
+        if Guardians.locked(locations, site):
+            return "%s is guarded. Defeat the guards to use it." % site.name
+        if improvement_visit(acting_player).get("heroes", []).is_empty():
+            return "%s: every hero here has already visited (%s)." % [site.name, site.improvement.description]
+    elif site.has("production") and Guardians.locked(locations, site):
+        return "%s is guarded. Defeat the guards to recruit here." % site.name
+    return ""
+
 func chest_rewards(acting_player: int) -> Dictionary:
     if not _can_act(acting_player):
         return {}
@@ -3157,6 +3250,33 @@ func chest_rewards(acting_player: int) -> Dictionary:
     if Guardians.locked(locations, site):
         return {}
     return site.get("chest", {}).duplicate()
+
+## What standing on a chest means (TAD v0.12 3.2). A guarded chest stays locked by design
+## (Guardians.locked); the answer must say so instead of silently doing nothing.
+## Guard names are given only for guards the faction can currently see.
+func chest_status(acting_player: int) -> Dictionary:
+    var result := {"present": false, "available": false, "reason": "", "guards": []}
+    if not _can_act(acting_player):
+        return result
+    var army := selected_army(player)
+    if army.is_empty():
+        return result
+    var site: Dictionary = locations.get(army.tile, {})
+    if site.get("chest", {}).is_empty():
+        return result
+    result.present = true
+    if not Guardians.locked(locations, site):
+        result.available = true
+        return result
+    var names := PackedStringArray()
+    for id: Vector2i in site.get("protected_by", []):
+        if Guardians.hostile(locations.get(id, {})):
+            result.guards.append(id)
+            if tile_visibility(player, id) == Visibility.VISIBLE:
+                names.append("%s at %d, %d" % [locations[id].get("name", "Guards"), id.x + 1, id.y + 1])
+    result.reason = "Guarded by %s. Defeat them to open this chest." % (
+        ", ".join(names) if not names.is_empty() else "unseen guards (scout the area)")
+    return result
 
 func claim_chest(acting_player: int, reward: ChestReward, hero_id: int = 0) -> bool:
     var rewards := chest_rewards(acting_player)

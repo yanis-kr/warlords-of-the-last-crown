@@ -34,7 +34,15 @@ static func stock(settlement: Dictionary) -> PackedStringArray:
     return lines
 
 static func development(settlement: Dictionary, day: int) -> PackedStringArray:
-    var lines := PackedStringArray(["Income · %d gold/day" % Economy.settlement_income(settlement)])
+    var lines := PackedStringArray()
+    if Economy.is_occupied(settlement):
+        lines.append("Under occupation")
+        lines.append("Normal income · +%d gold/day" % Economy.normal_income(settlement))
+        lines.append("Current income · 0")
+        lines.append("Income and production resume · Day %d" % Economy.resume_day(settlement, day))
+        lines.append("Recruitment and construction paused until then")
+    else:
+        lines.append("Income · %d gold/day" % Economy.settlement_income(settlement))
     lines.append("No completed buildings" if settlement.buildings.is_empty() else ", ".join(settlement.buildings))
     if settlement.has("pending_construction"):
         var project: Dictionary = settlement.pending_construction

@@ -44,7 +44,7 @@ test('@acceptance touch targets: every control on the major screens is at least 
   await s.page.touchscreen.tap(...H.PLOTS[s.size.width].Construction);
   await s.page.waitForTimeout(1500);
   const seen = (await H.visibleControls(s)).map(c => c.name);
-  expect(seen.includes('Start Construction') || seen.some(n => /· (Built|Available|Locked|Queued|In progress|Unaffordable)$/.test(n)),
+  expect(seen.includes('Start Construction') || seen.some(n => /· (Built|Available|Locked|Building|Busy|Need gold|Paused)$/.test(n)),
     `the Construction sheet must open: ${seen}`).toBe(true);
   await audit(s, 'construction', bad);
   await H.press(s, 'Close', { wait: 1200 });

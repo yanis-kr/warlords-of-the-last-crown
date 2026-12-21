@@ -1,7 +1,14 @@
 extends RefCounted
 
 static func valid_daily(payload: Dictionary, audience: int, current_day: int) -> bool:
-    if payload.size() != 5 or not payload.get("turn") is Vector2i \
+    # Receipts written before v0.12 carry exactly the five base keys; later ones add optional Kingdom Report keys.
+    for key: Variant in payload:
+        if key not in ["turn", "gold_received", "treasury", "settlements", "movement_restored", "previous_treasury",
+                "income", "other_income", "expenses", "occupation", "levelups", "events"]:
+            return false
+    if not valid_report_extras(payload):
+        return false
+    if payload.size() < 5 or not payload.get("turn") is Vector2i \
             or payload.turn.x != audience or payload.turn.y < 1 or payload.turn.y > current_day \
             or not payload.get("gold_received") is int or payload.gold_received < 0 \
             or not payload.get("treasury") is int or payload.treasury < 0 \
@@ -30,6 +37,37 @@ static func valid_daily(payload: Dictionary, audience: int, current_day: int) ->
             for troop: Variant in update.produced:
                 if not troop is String or not update.produced[troop] is int or update.produced[troop] < 0:
                     return false
+    return true
+
+static func valid_report_extras(payload: Dictionary) -> bool:
+    for key in ["previous_treasury", "other_income", "expenses"]:
+        if payload.has(key) and not payload[key] is int:
+            return false
+    for key in ["income", "occupation"]:
+        if payload.has(key):
+            if not payload[key] is Dictionary:
+                return false
+            for tile: Variant in payload[key]:
+                if not tile is Vector2i:
+                    return false
+                var value: Variant = payload[key][tile]
+                if key == "income" and not value is int:
+                    return false
+                if key == "occupation" and (not value is Dictionary or not value.get("state") is String
+                        or not value.get("normal") is int or not value.get("resumes") is int):
+                    return false
+    if payload.has("levelups"):
+        if not payload.levelups is Array:
+            return false
+        for id: Variant in payload.levelups:
+            if not id is int:
+                return false
+    if payload.has("events"):
+        if not payload.events is Array:
+            return false
+        for event: Variant in payload.events:
+            if not event is Dictionary or not event.get("tile") is Vector2i or not event.get("id") is int:
+                return false
     return true
 
 static func valid_battle(payload: Dictionary, audience: int) -> bool:
