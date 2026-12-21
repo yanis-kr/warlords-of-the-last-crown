@@ -3889,7 +3889,8 @@ func _sync_web_semantics() -> void:
             entries.append({"name": label, "label": label,
                 "disabled": control.disabled, "pressed_state": false, "selected": false,
                 "current": control.get_meta("current_location", false)})
-    for control: Button in [actions_button, end_turn_button, follow_button, attack_button, continue_attack_button,
+    for control: Button in [actions_button, visit_button, excavate_button, chest_button, neutral_recruit_button,
+            end_turn_button, follow_button, attack_button, continue_attack_button,
             cancel_attack_order_button, continue_neutral_button, cancel_neutral_button,
             next_hero_button, next_city_button, queue_done_button, queue_wait_button,
             troop_strip_details, troop_strip_artifacts, attack_confirmation.confirm_button,

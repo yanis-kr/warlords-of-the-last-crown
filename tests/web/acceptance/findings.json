@@ -90,6 +90,27 @@
       "title": "Independent review: tutorial step card did not match the approved mockup",
       "status": "fixed",
       "evidence": "fixed: bottom card, gold CTA, uppercase step label, gold progress bar; tutorial.spec at both sizes"
+    },
+    {
+      "id": "N-5",
+      "severity": "medium",
+      "title": "Artifacts screen was an unstyled default panel (no mockup header, default pickers and buttons)",
+      "status": "fixed",
+      "evidence": "fixed: Back/Close header, framed card, gold Equip/Unequip, steel pickers. Regressions: test_runner 'Artifacts screen has the mockup Back and Close header'; sites-artifacts.spec screenshots 60-62"
+    },
+    {
+      "id": "A-7",
+      "severity": "medium",
+      "title": "Site actions (Visit, Collect, Resurrect, excavate, chest, neutral recruit) were absent from the accessibility mirror",
+      "status": "fixed",
+      "evidence": "fixed: main.gd exposes them; sites-artifacts.spec presses Menu > Visit > Visit with Warlord 1"
+    },
+    {
+      "id": "N-6",
+      "severity": "high",
+      "title": "Final review A-1: Artifacts screen floated mid-screen with sub-target controls",
+      "status": "fixed",
+      "evidence": "fixed: top-pinned header, 68px controls. Evidence: 60-artifacts-screen.png; docs/evidence/v011-acceptance/visual-review-final.md"
     }
   ],
   "uncertainties": [
@@ -98,7 +119,8 @@
     "Touch tests use Playwright's synthetic touchscreen; real finger contact area, palm rejection and Safari gesture conflicts are not covered.",
     "Most gameplay steps use the game's accessibility mirror for outcome-focused actions; real-touch coverage is limited to the strict-tap steps listed in the report.",
     "Pixel-based marker detection (crossed swords) depends on the asset's steel tone and may need recalibration if the art changes.",
-    "Minor residue from the independent review, not v0.11 blockers: 430x932 management screens leave empty lower areas; Hero keeps an Artifacts button; Recruitment Max toggle is small; HUD Menu/End Turn are about 40pt"
+    "Minor residue from the independent review, not v0.11 blockers: 430x932 management screens leave empty lower areas; Hero keeps an Artifacts button; Recruitment Max toggle is small; HUD Menu/End Turn are about 40pt",
+    "Final independent review (visual-review-final.md): CONDITIONAL PASS with all MAJOR findings fixed; remaining MINOR polish is Tavern/Hero/transfer empty space at 430, flat top-bar buttons, and site dialogs not captured in screenshots"
   ],
   "physical_device_only": [
     "Real finger contact area, palm rejection and Safari gesture conflicts on iPhone hardware",

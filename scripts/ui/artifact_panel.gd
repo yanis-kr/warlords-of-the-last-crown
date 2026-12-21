@@ -1,9 +1,10 @@
-extends CenterContainer
+extends MarginContainer
 
 signal finished
 signal manage_troops_requested
 
 const Artifacts = preload("res://scripts/core/artifacts.gd")
+const UiStyle = preload("res://scripts/ui/ui_style.gd")
 
 var state
 var hero_picker: OptionButton
@@ -17,17 +18,50 @@ var forge_confirmation: ConfirmationDialog
 var manage_troops_button: Button
 
 func _ready() -> void:
+    # Mockup treatment shared with the Hero, City and Move troops screens: header with Back and Close, a framed card
+    # and gold / steel buttons (v0.11 acceptance review of the Artifacts screen).
+    for side: String in ["left", "top", "right", "bottom"]:
+        add_theme_constant_override("margin_" + side, 12)
+    var column := VBoxContainer.new()
+    column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    column.size_flags_vertical = Control.SIZE_SHRINK_BEGIN  # pinned under the top of the screen like the other management screens
+    column.add_theme_constant_override("separation", 12)
+    add_child(column)
+    var header := HBoxContainer.new()
+    column.add_child(header)
+    header.add_child(_header_button("back", "Back"))
+    var title := Label.new()
+    title.text = "Artifacts"
+    title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title.add_theme_font_size_override("font_size", 30)
+    title.add_theme_color_override("font_color", Color("e9c46a"))
+    header.add_child(title)
+    header.add_child(_header_button("close", "Close"))
+    var card := PanelContainer.new()
+    var frame := StyleBoxFlat.new()
+    frame.bg_color = Color("14233a")
+    frame.border_color = Color("8d7a4a")
+    frame.set_border_width_all(2)
+    frame.set_corner_radius_all(14)
+    frame.set_content_margin_all(14)
+    card.add_theme_stylebox_override("panel", frame)
+    column.add_child(card)
     var box := GridContainer.new()
     box.columns = 2
     box.add_theme_constant_override("h_separation", 12)
-    box.add_theme_constant_override("v_separation", 8)
-    add_child(box)
+    box.add_theme_constant_override("v_separation", 10)
+    card.add_child(box)
     hero_picker = _picker(box, "Hero")
     items = _picker(box, "Artifact")
     var effect_title := Label.new()
     effect_title.text = "Bonus"
+    effect_title.add_theme_font_size_override("font_size", 18)
+    effect_title.add_theme_color_override("font_color", Color("b7c4d6"))
     box.add_child(effect_title)
     effect = Label.new()
+    effect.add_theme_font_size_override("font_size", 18)
+    effect.add_theme_color_override("font_color", Color("e9c46a"))
     box.add_child(effect)
     recipient = _picker(box, "Give to")
     hero_picker.item_selected.connect(func(_index: int) -> void: _refresh_inventory())
@@ -43,7 +77,20 @@ func _ready() -> void:
     forge_confirmation.ok_button_text = "Forge the Lost Crown"
     forge_confirmation.confirmed.connect(_confirm_forge)
     add_child(forge_confirmation)
-    _button(box, "Back", func() -> void: finished.emit())
+    UiStyle.gold_button(equip_button)
+    for secondary: Button in [transfer_button, manage_troops_button, forge_button]:
+        UiStyle.steel_button(secondary)
+
+func _header_button(kind: String, accessible: String) -> Button:
+    var button := Button.new()
+    button.icon = UiStyle.glyph(kind)
+    button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    button.accessibility_name = accessible
+    button.tooltip_text = accessible
+    button.custom_minimum_size = Vector2(72, 68)
+    UiStyle.steel_button(button)
+    button.pressed.connect(func() -> void: finished.emit())
+    return button
 
 func open(game_state, preferred_hero_id := 0, preferred_artifact_id := "") -> void:
     state = game_state
@@ -70,15 +117,20 @@ func _picker(parent: Container, label: String) -> OptionButton:
     var title := Label.new()
     title.text = label
     parent.add_child(title)
+    title.add_theme_font_size_override("font_size", 18)
+    title.add_theme_color_override("font_color", Color("b7c4d6"))
     var select := OptionButton.new()
-    select.custom_minimum_size = Vector2(220, 44)
+    select.custom_minimum_size = Vector2(300, 68)
+    select.add_theme_font_size_override("font_size", 18)
+    select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    UiStyle.steel_button(select)
     parent.add_child(select)
     return select
 
 func _button(parent: Container, label: String, pressed: Callable) -> Button:
     var button := Button.new()
     button.text = label
-    button.custom_minimum_size.y = 44
+    button.custom_minimum_size.y = 68
     button.pressed.connect(pressed)
     parent.add_child(button)
     return button
