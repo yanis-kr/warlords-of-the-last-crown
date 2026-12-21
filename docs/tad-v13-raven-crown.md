@@ -1,6 +1,24 @@
 # TAD v0.13 — The Raven Crown
 
-Status: **APPROVED by the owner on 2026-12-21 with the stated defaults for decisions D1 to D10 (section 12).** Implementation of Milestone A starts only after v0.12 is merged and its live SHA verified. Epic: see the epic issue linked from the PR. iPhone portrait only (375×667 and 430×932). Engine rules, save format and balance are unchanged except where a section says otherwise; v0.13 as scoped needs **no save version bump and no migration** (§13).
+Status: **APPROVED by the owner on 2026-12-21 with the stated defaults for decisions D1 to D10 (section 12).** Implementation of Milestone A starts only after v0.12 is merged and its live SHA verified. Epic: see the epic issue linked from the PR. iPhone portrait only; **primary profile iPhone 14 at 390×844 on the Extra Small campaign (see §0)**. Engine rules, save format and balance are unchanged except where a section says otherwise; v0.13 as scoped needs **no save version bump and no migration** (§13).
+
+## 0. Owner scope revision (2026-12-21, supersedes conflicting text below)
+
+**Primary objective.** Deliver one polished, enjoyable, *complete* single-player campaign on an **iPhone 14** before the new presentation is extended to anything else. Success is a coherent, visually unified single-player strategy game against an autonomous Orc opponent.
+
+**Primary reference configuration** (every v0.13 implementation and acceptance decision is measured here): iPhone 14, **390x844** logical portrait; **Extra Small** campaign; human-controlled **Human** faction; AI-controlled **Orc** faction; two factions; Raven Crown direction; existing gameplay and victory rules.
+
+| Area | Revised scope |
+| --- | --- |
+| Device | 390x844 is the primary emulation profile; actual Safari chrome, safe areas and available canvas are accounted for; layouts stay responsive and 44x44 pt effective touch targets are kept. Other sizes (375x667, 430x932) are not redesigned or accepted in v0.13 and stay covered only by cheap existing regression checks. |
+| Maps | Extra Small only gets dedicated graphical redesign and acceptance. Small, Standard, Large, the tutorial and hot-seat are **suspended**, not removed: scenarios, saves and engine compatibility are preserved and shared regression tests that cost little stay. |
+| Reuse | Reusable components never hardcode Extra Small dimensions or iPhone 14 coordinates; those live only in the acceptance suite and profile data. |
+| Default game | **New Campaign starts an Extra Small Human-vs-AI-Orc campaign immediately**, with no map, faction, player or hot-seat selection. Main menu: **Continue Campaign, New Campaign, How to Play, Settings**. Existing configurations stay reachable under **Advanced Setup**. |
+| AI Orc | The existing `computer_opponent.gd` is audited first (no rewrite before inspection). The Orc uses the same engine rules as the human: no resource advantage, no knowledge of unexplored territory. It develops, recruits troops and heroes, defends its capital, explores, collects treasure and artifacts, evaluates strength, attacks suitable targets, captures and recaptures settlements and pursues victory. When the human ends the turn the AI plays automatically without a hot-seat handoff, visible enemy movement and attacks are shown (fog respected), "thinking" feedback is shown, and the human's Kingdom Report opens at the start of the next human turn. |
+| Acceptance | A dedicated **Extra Small single-player suite at 390x844** plays New Campaign to victory or defeat and covers movement, autonomous Orc turns, construction and recruitment, treasure and artifacts, capture and occupation, hero progression, troop management, combat animation, save and resume (including AI turn boundaries), Kingdom Reports, victory and defeat. It detects AI deadlocks, endless turns, invalid commands, unresponsive controls and stalls. Deterministic scenarios guard regressions; multiple seeds evaluate balance. Engine correctness tests are not weakened. Expensive unrelated scenario validation moves to an on-demand compatibility workflow. |
+| Milestone shape | A = playable Raven Crown Extra Small adventure map at 390x844 (theme, terrain, 3x3 settlements, ribbon, carousels, movement frame, default new-game flow, AI turn flow). **Owner visual approval gate after A is deployed.** B and C (hero/city, reports, battle, victory) continue on Extra Small only. The redesign is **not extended to other maps or the tutorial until the owner approves the complete Extra Small experience on a physical iPhone** (#463 remains the physical gate; emulation is never described as physical). |
+
+Sections 4.1 and 11 quote budgets for 375x667 and 430x932; those figures remain valid arithmetic examples, but the 390x844 budget (to be recorded in issue A3) is the acceptance target and the others are not gated in v0.13.
 
 Where this document conflicts with TAD v0.12 or earlier it wins *for presentation*. Engine rules from v0.8 to v0.12 carry forward. The written geometry, data and interaction requirements win over any illustrative detail in the concept images.
 
