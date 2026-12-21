@@ -59,6 +59,7 @@ func _ready() -> void:
     done = Button.new()
     done.text = "Continue"
     done.custom_minimum_size.y = 48
+    UiStyle.keep_touch_height(done, 48.0)  # stays at least 44pt after canvas scaling on small phones
     done.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     done.pressed.connect(_finish)
     box.add_child(done)
@@ -137,6 +138,7 @@ static func _format_movement(units: int) -> String:
 func _row(icon_id: String, text: String, target: Variant = null) -> void:
     var row: Control = Button.new() if target != null else PanelContainer.new()
     row.custom_minimum_size.y = 44
+    UiStyle.keep_touch_height(row, 44.0)
     row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     var line := HBoxContainer.new()
     line.add_theme_constant_override("separation", 8)
@@ -151,6 +153,8 @@ func _row(icon_id: String, text: String, target: Variant = null) -> void:
     label.mouse_filter = Control.MOUSE_FILTER_IGNORE
     line.add_child(label)
     if row is Button:
+        for state: String in ["normal", "hover", "pressed", "focus"]:
+            row.add_theme_stylebox_override(state, UiStyle.card_style(Color("26364d") if state != "pressed" else Color("33486a")))
         row.alignment = HORIZONTAL_ALIGNMENT_LEFT
         row.accessibility_name = text
         row.add_child(line)

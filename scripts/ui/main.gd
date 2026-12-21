@@ -2665,6 +2665,7 @@ func _accept_handoff() -> void:
             for hero: Dictionary in army.heroes:
                 hero_names[hero.id] = hero.name
         new_day_report.open(receipt, state.faction_label(state.player), settlement_names, hero_names)
+        _defer_web_semantics_sync()
     else:
         board_and_controls.show()
 
@@ -2688,6 +2689,7 @@ func _report_open_hero(hero_id: int) -> void:
 
 func _close_new_day_report() -> void:
     board_and_controls.show()
+    _defer_web_semantics_sync()
     _show_finished_campaign()
 
 func _save_label() -> String:
@@ -4034,7 +4036,7 @@ func _sync_web_semantics() -> void:
                 entry.action_id = action_id
             entries.append(entry)
     for panel: Control in [troop_panel, kingdom_overview, settlement_management, artifact_panel, tavern_panel, report_history,
-            reward_panel, command_box]:
+            reward_panel, command_box, new_day_report]:
         if not panel.is_visible_in_tree():
             continue
         for control: Button in panel.find_children("*", "Button", true, false):
@@ -4059,6 +4061,12 @@ func _sync_web_semantics() -> void:
     # presentation. This makes the same values available to assistive technology
     # without exposing hidden game state or a parallel test-only data source.
     var settlement_text := PackedStringArray()
+    if new_day_report.is_visible_in_tree():
+        # The Kingdom Report is mirrored row by row so tests assert what is actually drawn, not just that a dialog opened.
+        settlement_text.append(new_day_report.heading.text)
+        for label: Label in new_day_report.rows.find_children("*", "Label", true, false):
+            if label.is_visible_in_tree() and not label.text.strip_edges().is_empty():
+                settlement_text.append(label.text)
     if settlement_management.is_visible_in_tree():
         for label: Label in settlement_management.find_children("*", "Label", true, false):
             if label.is_visible_in_tree() and not label.text.strip_edges().is_empty():
