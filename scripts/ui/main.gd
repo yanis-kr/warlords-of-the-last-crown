@@ -338,8 +338,6 @@ func _scroll_local_point(scroll: ScrollContainer, viewport_position: Vector2) ->
     return scroll.get_global_transform_with_canvas().affine_inverse() * viewport_position
 
 func _ready() -> void:
-    # Every button in the game keeps a 44 x 44pt effective touch target on this phone, whichever screen builds it.
-    get_tree().node_added.connect(_enforce_touch_target)
     var background = ColorRect.new()
     background.color = Color("182438")
     background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -1271,6 +1269,7 @@ func _make_adventure_button(parent: Container, node_name: String, label: String,
     button.text = label
     button.custom_minimum_size.y = 44
     button.focus_mode = Control.FOCUS_ALL
+    UiStyle.keep_touch_height(button, 44.0, true)  # roster cards and carousel buttons reach 44pt wide on small phones
     button.pressed.connect(action)
     parent.add_child(button)
     return button
@@ -3863,18 +3862,6 @@ func _map_viewport_fraction() -> String:
         rect.size.x / window_size.x, rect.size.y / window_size.y]
 
 ## The part of a control a finger can actually reach: its rectangle clipped by every scrolling or clipping ancestor.
-## Applies the 44pt rule to any button added anywhere in the tree (deferred, so sizes assigned right after add_child
-## cannot undercut it). Set the "touch_exempt" meta on a control that must stay small.
-func _enforce_touch_target(node: Node) -> void:
-    if node is BaseButton and not node.has_meta("touch_enforced") and not node.has_meta("touch_exempt"):
-        node.set_meta("touch_enforced", true)
-        _apply_touch_target.call_deferred(node.get_instance_id())
-
-func _apply_touch_target(id: int) -> void:
-    var control := instance_from_id(id) as Control
-    if control != null and control.is_inside_tree():
-        UiStyle.keep_touch_height(control, 44.0, true)
-
 func _visible_touch_rect(control: Control) -> Rect2:
     var box := control.get_global_rect()
     var node := control.get_parent()

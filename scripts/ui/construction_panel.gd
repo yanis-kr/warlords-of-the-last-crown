@@ -85,7 +85,7 @@ func open(game_state, site: Dictionary) -> void:
 func _button(parent: Container, label: String, action: Callable) -> Button:
     var button := Button.new()
     button.text = label
-    button.custom_minimum_size.y = 44
+    UiStyle.keep_touch_height(button, 44.0, true)
     button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     button.pressed.connect(action)
     parent.add_child(button)
