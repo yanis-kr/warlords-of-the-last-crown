@@ -21,7 +21,7 @@ func _ready() -> void:
     box.add_theme_constant_override("separation", 8)
     add_child(box)
     option = ChoiceStrip.new()
-    option.custom_minimum_size.y = 44
+    option.custom_minimum_size.y = 76
     option.item_selected.connect(func(_index: int) -> void:
         hire_notice = ""
         _describe())
@@ -45,7 +45,7 @@ func open(game_state, capital_tile: Vector2i) -> void:
 func _button(parent: Container, label: String, action: Callable) -> Button:
     var button := Button.new()
     button.text = label
-    button.custom_minimum_size.y = 44
+    button.custom_minimum_size.y = 76
     button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     button.pressed.connect(action)
     parent.add_child(button)
