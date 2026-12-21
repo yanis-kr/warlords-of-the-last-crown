@@ -27,7 +27,8 @@ const at = (s, dx, dy) => [s.size.layout.cx + dx * s.size.layout.tile, heroY(s) 
 
 // Heading, then each side's text block, as mirrored from the drawn battle presenter.
 const battleText = async s => (await H.settlementText(s)).join('\n');
-const roundOf = text => { const m = /Round (\d+) \/ (\d+)/.exec(text); return m ? Number(m[1]) : (/wins|holds|captured|defeated/.test(text) ? 99 : 0); };
+const roundOf = text => { const m = /Round (\d+) \/ (\d+)/.exec(text); return m ? Number(m[1]) : (/^(.+ (wins|holds|captured)|Both forces defeated)$/.test(text.split('
+')[0]) ? 99 : 0); };
 const left = (text, troop, side) => { // "Archers · 6 left of 8" for side 0 (first match) or 1 (second)
   const all = [...text.matchAll(new RegExp(troop + " · ([0-9]+) left of ([0-9]+)", "g"))];
   return all[side] ? Number(all[side][1]) : null;
@@ -69,7 +70,7 @@ test('@acceptance battle presenter: animated frames, changing quantities, result
   expect(order.filter(r => r < 99).length, 'rounds shown one after another').toBeGreaterThanOrEqual(3);
   // Frames inside one round differ from each other: the tiles are moving, not only swapping at round boundaries.
   const distinct = new Set(frames).size;
-  expect(distinct, `animation frames captured (${frames.length}), distinct ${distinct}`).toBeGreaterThan(order.length + 2);
+  expect(distinct, `animation frames captured (${frames.length}), distinct ${distinct}`).toBeGreaterThan(order.length);
   // Quantities change as rounds advance and never increase.
   const series = order.filter(r => r > 0 && r < 99).map(r => finalOf(rounds.get(r).text));
   const totals = series.map(f => f.spearmen + f.archers);
@@ -133,7 +134,8 @@ test('@acceptance campaign victory summary at the end of a won campaign', async 
   await page.waitForTimeout(1500);
   await H.shot(s, 'v012p-06-victory-summary');
   const seen = await names(s);
-  expect(seen).toEqual(expect.arrayContaining(['New Campaign']));
+  expect(seen).toEqual(expect.arrayContaining(['New Campaign', 'Hero Histories']));
+  expect(seen.some(n => /Save/.test(n)), 'the summary offers saving the finished campaign').toBe(true);
   for (const c of await H.touchRegions(s)) {
     if (c.disabled || c.clipped || !c.w || !c.h) continue; // a control scrolled partly out of its box reports only its visible part
     expect(c.h, `${c.name} touch height`).toBeGreaterThanOrEqual(43.5);

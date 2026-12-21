@@ -139,6 +139,10 @@ func open(result: Dictionary, attacker_name: String, defender_name: String, repo
     _cursor = 1 if not events.is_empty() else 0  # event 0 is battle_start, already shown as the initial forces
     if events.is_empty():
         round_index = result.get("rounds", []).size()  # a stored report without usable round data: nothing to play back
+        for side in 2:
+            var survivors: Dictionary = result.get("attacker" if side == 0 else "defender", {})
+            forces[side].troops = survivors.get("troops", {}).duplicate()
+            forces[side].heroes = survivors.get("heroes", []).size()
     battle_scroll.scroll_vertical = 0
     show()
     _render()

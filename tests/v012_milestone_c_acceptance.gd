@@ -14,6 +14,7 @@ static func run(check: Callable, tree: SceneTree = null) -> void:
     _timeline(check)
     if tree != null:
         await _presenter(check, tree)
+        await _legacy_report(check, tree)
 
 static func _army(troops: Dictionary, hero_id := 0) -> Dictionary:
     var heroes := []
@@ -95,6 +96,8 @@ static func _presenter(check: Callable, tree: SceneTree) -> void:
         if mode == "animated":
             await _lunge(check, panel, tree)
         if mode == "reduced":
+            check.call(is_zero_approx(panel.stage.lunge_offset(0)) and is_zero_approx(panel.stage.lunge_offset(1)),
+                "v0.12 presenter: reduced motion never offsets the tiles")
             check.call(panel.stage.reduced_motion and panel.stage.flash_remaining(0) == 0.0 and panel.stage.flash_remaining(1) == 0.0,
                 "v0.12 presenter: reduced motion plays without flashes")
         panel.queue_free()
@@ -182,3 +185,16 @@ static func _live_stats(check: Callable) -> void:
     var theirs: Dictionary = g.campaign_stats(2)
     check.call(committed.get("status") == "attacked" and mine.battles_won + mine.battles_lost == 1
         and theirs.battles_won + theirs.battles_lost == 1, "v0.12 journal: a live attack through the engine updates both factions' totals")
+
+## A stored report with no round data still shows its survivors, not the starting forces.
+static func _legacy_report(check: Callable, tree: SceneTree) -> void:
+    var report := {"rounds_unavailable": true, "rounds": [], "outcome": Battle.Outcome.ATTACKER_WINS, "captured": false,
+        "initial": [{"troops": {"spearmen": 8}, "heroes": 1}, {"troops": {"archers": 5}, "heroes": 0}],
+        "attacker": {"troops": {"spearmen": 6}, "heroes": [{"id": 1, "name": "A"}]}, "defender": {"troops": {}, "heroes": []}}
+    var panel = BattleReportScript.new()
+    tree.root.add_child(panel)
+    await tree.process_frame
+    panel.open(report, "A", "D")
+    check.call(panel.forces[0].troops == {"spearmen": 6} and panel.forces[1].troops.is_empty() and panel.forces[0].heroes == 1,
+        "v0.12 presenter: a report without round data shows its committed survivors")
+    panel.queue_free()
