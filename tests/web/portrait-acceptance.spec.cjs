@@ -16,7 +16,7 @@ const TAVERN_PLOT = [150, 353];
 const MARKET_PLOT = [150, 454];
 const HIRE_HERO = [195, 285]; // the Hire Hero button (44pt tall) below the candidate rows and the cost lines
 const CITY_BACK = [356, 39];
-const START_CONSTRUCTION = [195, 205];
+const START_CONSTRUCTION = [195, 235];  // Raven theme line heights (v0.13)
 const GOLD_CLIP = { x: 215, y: 12, width: 112, height: 24 };
 
 const tap = async (page, [x, y], wait = 900) => { await page.touchscreen.tap(x, y); await page.waitForTimeout(wait); };
