@@ -741,7 +741,6 @@ func _confirm_disband() -> void:
     else:
         feedback.text = "Cannot disband these troops here."
 
-## Cap the quantity picker at what the selected stack holds (#473).
 func _build_unit_card(parent: VBoxContainer) -> void:
     unit_card = PanelContainer.new()
     unit_card.name = "UnitStatsCard"
@@ -794,6 +793,7 @@ func _army_stack_selected(troop: String) -> void:
     action_grid.show()
     quantity.set_available(int(army.troops.get(troop, 1)))
 
+## Cap the quantity picker at what the selected stack holds (#473).
 func _limit_quantity() -> void:
     if settlement_slots.selected_troop.is_empty():
         army_stacks.clear_selection()

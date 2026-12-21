@@ -408,7 +408,9 @@ func campaign_stats(viewer: int) -> Dictionary:
     return result
 
 func _record_battle_stats(result: Dictionary) -> void:
-    var attacker: int = result.get("attacker_faction", 0)
+    # A raw engine result does not name its attacker: the seat acting when the battle is remembered is the attacker
+    # (the same assumption the report projection makes). Reports that already carry the faction keep it.
+    var attacker: int = result.get("attacker_faction", player)
     var defender: int = result.get("defender_faction", 0)
     var outcome: int = result.get("outcome", -1)
     if outcome == Battle.Outcome.ATTACKER_WINS:

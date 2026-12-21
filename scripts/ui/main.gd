@@ -829,6 +829,7 @@ func _ready() -> void:
     battle_report = BattleReport.new()
     battle_report.size_flags_vertical = Control.SIZE_EXPAND_FILL
     battle_report.finished.connect(_close_battle_report)
+    battle_report.presented.connect(_sync_web_semantics)
     layout.add_child(battle_report)
     battle_report.hide()
     new_day_report = NewDayReport.new()
@@ -3035,6 +3036,7 @@ func _show_finished_campaign() -> void:
             _add_reward_choice("Hero Histories", _show_victor_history, actions).name = "HeroHistoriesAfterVictory"
     for button: Button in actions.get_children():
         button.custom_minimum_size = Vector2(0, PRESENTATION_ACTION_MIN_HEIGHT)
+        UiStyle.keep_touch_height(button, PRESENTATION_ACTION_MIN_HEIGHT)
         button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 func _show_victor_history() -> void:
@@ -4049,7 +4051,7 @@ func _sync_web_semantics() -> void:
                 entry.action_id = action_id
             entries.append(entry)
     for panel: Control in [troop_panel, kingdom_overview, settlement_management, artifact_panel, tavern_panel, report_history,
-            reward_panel, command_box, new_day_report]:
+            battle_report, reward_panel, command_box, new_day_report]:
         if not panel.is_visible_in_tree():
             continue
         for control: Button in panel.find_children("*", "Button", true, false):
@@ -4080,6 +4082,11 @@ func _sync_web_semantics() -> void:
         for label: Label in new_day_report.rows.find_children("*", "Label", true, false):
             if label.is_visible_in_tree() and not label.text.strip_edges().is_empty():
                 settlement_text.append(label.text)
+    if battle_report.is_visible_in_tree():
+        # The battle presenter is mirrored too: round heading, each side's roster and the result lines.
+        settlement_text.append(battle_report.heading.text)
+        for column: Label in battle_report.columns:
+            settlement_text.append(column.text)
     if settlement_management.is_visible_in_tree():
         for label: Label in settlement_management.find_children("*", "Label", true, false):
             if label.is_visible_in_tree() and not label.text.strip_edges().is_empty():
