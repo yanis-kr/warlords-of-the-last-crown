@@ -1186,7 +1186,7 @@ func _resize_board() -> void:
     actions_button.custom_minimum_size.y = touch_height
     end_turn_button.custom_minimum_size.y = touch_height
     for button: Button in carousel_scroll.find_children("*", "Button", true, false):
-        button.custom_minimum_size.y = touch_height
+        button.custom_minimum_size.y = touch_height + 6.0  # the card's drawn face is inset from its box, so pad it to keep the visible card at 44pt
     for button: Button in troop_strip.find_children("*", "Button", true, false):
         button.custom_minimum_size.y = touch_height
     # Reserve the filled ribbon's height so selection never moves the map (TAD v0.10).
@@ -1200,7 +1200,7 @@ func _resize_board() -> void:
     var dial_extent := dial_button * 3.0 + 6.0
     dial.custom_minimum_size = Vector2(dial_extent, dial_extent)
     for button: Button in hero_scroll.find_children("*", "Button", true, false)             + city_scroll.find_children("*", "Button", true, false):
-        button.custom_minimum_size.y = maxf(52.0, touch_height)
+        button.custom_minimum_size.y = maxf(52.0, touch_height) + 6.0
     var cluster_width := (dial_extent if dial.visible else 0.0) + 2.0 * (RIBBON_WIDTH + RIBBON_GAP)
     control_cluster.offset_left = 8.0
     control_cluster.offset_right = 8.0 + cluster_width
