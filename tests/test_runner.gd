@@ -1239,6 +1239,10 @@ func _test_artifact_equipment_scene() -> void:
     var panel = instance.artifact_panel
     check(panel.visible and panel.items.get_item_text(0).contains("Helm of Sovereignty")
         and panel.recipient.get_selected_id() == 3, "artifact controls identify the item and eligible recipient")
+    # v0.11 acceptance: the Artifacts screen uses the mockup header (Back and Close, titled) and a gold primary action.
+    var names: Array = panel.find_children("*", "Button", true, false).map(func(b: Button) -> String: return b.accessibility_name)
+    check(names.has("Back") and names.has("Close") and panel.equip_button.has_theme_stylebox_override("normal"),
+        "the Artifacts screen has the mockup Back and Close header and a styled primary action")
     panel.equip_button.pressed.emit()
     check(panel.equip_button.text == "Equip" and panel.items.get_item_text(0).contains("Backpack"),
         "unequipping refreshes the item location")

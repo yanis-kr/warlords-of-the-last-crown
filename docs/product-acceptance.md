@@ -19,12 +19,13 @@ Fixtures come from `tests/fixtures/generate_browser_campaign_save.gd` (the same 
 | Spec | Covers | Authoritative assertions |
 | --- | --- | --- |
 | `campaign.spec.cjs` day 1 | recruitment (army and garrison), troop transfer, construction, tap movement with route preview, relic pickup (artifact), hero and army details | Menu > Campaign > Save Campaign writes the game's real browser save; it is decoded from IndexedDB before and after every action (gold, troops, garrison, reserves, queue, hero tile, equipment) |
+| `sites-artifacts.spec.cjs` | artifact management (Unequip, Equip, Transfer to another hero) and all four improvement sites (Fountain already visited, Ranger's Lodge +1 scouting, Library +200 XP, Warrior's Academy +5 leadership), each visited once via Menu > Visit | showcase fixture; the confirmed save is decoded before and after every step (equipment, backpack, scouting, experience, leadership, visited sites) |
 | `campaign.spec.cjs` multi-turn | five days through two-seat hot-seat turns, income per day, Tavern hire | day, gold (+200 per round), hero count, `previously_recruited` |
 | `tutorial.spec.cjs` | all 43 Guided Lesson steps by real touch, re-entry and restart | every tap must visibly advance the lesson |
 | `combat-preview.spec.cjs` | direct attack, adjacent guarded square, route interrupted by combat, ordinary movement (#503) | crossed-swords pixels at the battle square, save unchanged by previews, battle count, hero tile |
 | `touch-visual.spec.cjs` | first-tap response times (strict taps on the city card, three building plots, hero card and tiles), edge clipping, HUD contrast, terrain share, **map viewport share >= 70% of screen height** | strict taps, pixel metrics, the board rectangle the game publishes on its accessibility mirror (`data-map-viewport`) |
 
-Combat, improvement sites and the showcase fixture (four sites, an adjacent army) are also exercised by the existing `final-screens` and `portrait-acceptance` suites and by the headless engine suite; the acceptance suite reuses those fixtures instead of duplicating them.
+Combat and the showcase fixture (four sites, an adjacent army) are also exercised by the existing `final-screens` and `portrait-acceptance` suites and by the headless engine suite; the acceptance suite reuses those fixtures instead of duplicating them.
 
 ## Skipped tests
 
