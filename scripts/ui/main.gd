@@ -68,6 +68,7 @@ const PRESENTATION_ACTION_MIN_HEIGHT := 55.0
 const RIBBON_WIDTH := 78.0
 const RIBBON_GAP := 6.0
 const DIAL_BUTTON_CSS_PX := 58.0
+const TROOP_SLOTS := 6
 const RIBBON_PANEL := Color(0.07, 0.11, 0.18, 0.82)
 const VICTORY_PRESENTATION := {
     GameState.CampaignOutcome.STEEL: {
@@ -1777,6 +1778,7 @@ func _refresh_contextual_troop_strip() -> void:
     ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     ring.set_army(army)
     figure.add_child(ring)
+    var shown_stacks := 0
     var roster: Dictionary = army.troops
     var keys: Array = roster.keys()
     keys.sort()
@@ -1786,9 +1788,11 @@ func _refresh_contextual_troop_strip() -> void:
             continue
         var chip := HBoxContainer.new()
         troop_strip_items.add_child(chip)
+        shown_stacks += 1
         var portrait_frame := Control.new()
         portrait_frame.custom_minimum_size = Vector2(42, 42)
         chip.add_child(portrait_frame)
+        portrait_frame.add_child(_troop_slot_frame())
         var portrait := TextureRect.new()
         portrait.position = Vector2(4, 4)
         portrait.size = Vector2(34, 34)
@@ -1813,6 +1817,20 @@ func _refresh_contextual_troop_strip() -> void:
         quantity.text = str(count)
         quantity.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
         chip.add_child(quantity)
+    # Six fixed slots (TAD v0.13): unused ones stay visible as empty recesses so the army's capacity reads at a glance.
+    for _empty in range(maxi(0, TROOP_SLOTS - shown_stacks)):
+        var empty_slot := Control.new()
+        empty_slot.custom_minimum_size = Vector2(42, 42)
+        empty_slot.add_child(_troop_slot_frame())
+        troop_strip_items.add_child(empty_slot)
+
+func _troop_slot_frame() -> Panel:
+    var frame := Panel.new()
+    frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    frame.show_behind_parent = true
+    frame.add_theme_stylebox_override("panel", RavenTheme.panel_style("slot"))
+    return frame
 
 func _shared_movement_accessible_text(army: Dictionary) -> String:
     var army_id: int = state.army_id_at(state.player, army.get("tile", TerrainBoard.NO_FOCUS))
