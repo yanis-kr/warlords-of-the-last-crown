@@ -114,6 +114,7 @@
     }
   ],
   "uncertainties": [
+    "MOCKUP STYLE PARITY IS NOT ACHIEVED (strict reviewer on 687c780, visual-review-final.md 'Mockup parity review'): structure and content blocks match, but the build lacks the mockups' serif gold titles, bevelled steel/gold button art, double-line panel frames and gold-ringed slider thumb; the Hero screen shows an extra Artifacts button, no Split army, and no XP/movement bars; the city screen's slot/ground art differs. These need new font and art assets or new gameplay (Split army), which are outside the v0.11 scope you set, so they are NOT fixed. Owner decision needed: accept the current flat style for v0.11, or authorise an asset/theme pass.",
     "All evidence is emulated WebKit (Playwright iPhone SE and iPhone 14 Pro Max descriptors). Nothing here is physical-device acceptance; #463 stays open.",
     "The 70% map share is asserted on the board rectangle the game publishes (data-map-viewport); terrain pixels inside it depend on fog, so a fresh small campaign shows unexplored land in the same viewport.",
     "Touch tests use Playwright's synthetic touchscreen; real finger contact area, palm rejection and Safari gesture conflicts are not covered.",
