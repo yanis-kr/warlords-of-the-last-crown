@@ -30,7 +30,9 @@ static func from_report(report: Dictionary) -> Array[Dictionary]:
             if not heroes.is_empty():
                 side.heroes = maxi(int(side.heroes) - heroes.size(), 0)
                 events.append({"type": "collapse", "round": number, "side": entry[0], "hero": true, "count": heroes.size()})
-        events.append({"type": "round_end", "round": number, "attacker": _copy(sides[0]), "defender": _copy(sides[1])})
+        # hp_lost is what each side lost this round (the other side's "damage inflicted" tally).
+        events.append({"type": "round_end", "round": number, "attacker": _copy(sides[0]), "defender": _copy(sides[1]),
+            "hp_lost": {"attacker": float(round.get("attacker_loss", {}).get("hp", 0.0)), "defender": float(round.get("defender_loss", {}).get("hp", 0.0))}})
     var saved: Dictionary = report.get("saved_troops", {})
     if not saved.is_empty():
         # Engine corrections after resolution (casualty recovery) go to the winning side.

@@ -5,6 +5,7 @@ extends VBoxContainer
 ## expandable day-grouped timeline built from the viewer's Kingdom Journal. It reads only the viewer's own
 ## projected history and totals; detailed reports stay in the Journal.
 
+const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const StatusBadge = preload("res://scripts/ui/status_badge.gd")
 const TILES := [
     ["captured", "Captured", "built"], ["lost_settlements", "Lost", "locked"], ["battles_won", "Won", "battle"],
@@ -43,7 +44,7 @@ func show_summary(stats: Dictionary, records: Array, viewer: int) -> void:
     timeline_button = Button.new()
     timeline_button.name = "TimelineToggle"
     timeline_button.text = "Campaign timeline"
-    timeline_button.custom_minimum_size.y = 44
+    UiStyle.keep_touch_height(timeline_button, 44)
     timeline_button.toggle_mode = true
     add_child(timeline_button)
     timeline_box = VBoxContainer.new()

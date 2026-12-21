@@ -206,27 +206,33 @@ func army_decision(game, army: Dictionary) -> String:
     return ""
 
 func _army(game, player: int, army: Dictionary) -> bool:
+    return not _army_reason(game, player, army).is_empty()
+
+## Why an army still wants attention, in the words the player sees; "" when nothing is left to do.
+## The text names the real cause (a visit, a pickup, a hire) rather than always claiming the army can move.
+func _army_reason(game, player: int, army: Dictionary) -> String:
     var site: Dictionary = game.locations.get(army.tile, {})
     if not game.Guardians.locked(game.locations, site):
         if not site.get("artifact", "").is_empty():
-            return true
+            return "An artifact here can be picked up"
         for hero in army.heroes:
             if site.has("improvement") and not hero.get("visited_improvements", {}).has(army.tile):
-                return true
+                return "This site can be visited for its benefit"
             if game.buried_relic_recovered and army.tile == game.burial_tile \
                     and game.carried_crown_relics(hero).size() == game._scenario_relics.size():
-                return true
+                return "The relics can be buried here"
         for troop in site.get("production", {}):
             if game._recruitment_capacity(troop, army.troops, game.leadership(army),
                     site.production[troop].reserve, Production.NEUTRAL_LINES[troop].price).maximum > 0:
-                return true
+                return "Troops can be hired here"
     for marker in game.fallen_heroes.values():
         if marker.faction == player and marker.tile == army.tile and game._resurrection_restriction(
                 army, game.Heroes.resurrection_price(marker.hero)).is_empty():
-            return true
+            return "A fallen hero can be resurrected here"
     var budget := Movement.army_remaining(army)
+    var moving := "Can still move · %s MP left" % MovementFormat.from_units(budget)
     if budget <= 0:
-        return false
+        return ""
     for direction in Movement.DIRECTIONS:
         var tile: Vector2i = army.tile + direction
         if game.tile_visibility(player, tile) != game.Visibility.VISIBLE or game.is_wall(tile) \
@@ -234,10 +240,15 @@ func _army(game, player: int, army: Dictionary) -> bool:
             continue
         var cost := Movement.army_step_cost(game.terrain, army.tile, tile, army, game._wall_access)
         if cost > 0 and cost <= budget:
-            return true
+            return moving
     # A flyer can cross a wall without being able to stop on its first step.
-    return Movement.can_fly(army.troops) and not Movement.reachable(game._known_terrain(player),
-        army.tile, budget, game._known_access(army), true, Movement.terrain_relief(army.heroes)).is_empty()
+    if Movement.can_fly(army.troops) and not Movement.reachable(game._known_terrain(player),
+            army.tile, budget, game._known_access(army), true, Movement.terrain_relief(army.heroes)).is_empty():
+        return moving
+    return ""
+
+func _decision_text(decision: String) -> String:
+    return "A chest here is waiting: open it or leave it" if decision == "reward" else "A %s decision is waiting" % decision
 
 func status(game, player: int, modal := "") -> Dictionary:
     var result := {"entries": [], "blocked": modal, "required": null, "focus": focus,
@@ -256,7 +267,7 @@ func status(game, player: int, modal := "") -> Dictionary:
         if not decision.is_empty() or (not _done.has(id) and _army(game, player, armies[id])):
             result.entries.append(id)
             result.blocking.append(id)
-            result.reasons[id] = ["Can still move · %s MP left" % MovementFormat.from_units(Movement.army_remaining(armies[id]))]
+            result.reasons[id] = [_decision_text(decision) if not decision.is_empty() else _army_reason(game, player, armies[id])]
     var gates := []
     for city in game.owned_settlements(player):
         if not city_dismissed(game, player, city) and _city(game, player, city):

@@ -10,9 +10,11 @@ const Heroes = preload("res://scripts/core/heroes.gd")
 static func run(check: Callable, tree: SceneTree = null) -> void:
     _events(check)
     _stats(check)
+    _live_stats(check)
     _timeline(check)
     if tree != null:
         await _presenter(check, tree)
+        await _legacy_report(check, tree)
 
 static func _army(troops: Dictionary, hero_id := 0) -> Dictionary:
     var heroes := []
@@ -91,7 +93,11 @@ static func _presenter(check: Callable, tree: SceneTree) -> void:
             panel._skip()
         final_states.append([panel.forces[0].troops.duplicate(), panel.forces[1].troops.duplicate(),
             panel.forces[0].heroes, panel.forces[1].heroes, panel.round_index])
+        if mode == "animated":
+            await _lunge(check, panel, tree)
         if mode == "reduced":
+            check.call(is_zero_approx(panel.stage.lunge_offset(0)) and is_zero_approx(panel.stage.lunge_offset(1)),
+                "v0.12 presenter: reduced motion never offsets the tiles")
             check.call(panel.stage.reduced_motion and panel.stage.flash_remaining(0) == 0.0 and panel.stage.flash_remaining(1) == 0.0,
                 "v0.12 presenter: reduced motion plays without flashes")
         panel.queue_free()
@@ -103,6 +109,30 @@ static func _presenter(check: Callable, tree: SceneTree) -> void:
     check.call(identical, "v0.12 presenter: animated, 2x, skipped, replayed and reduced-motion playback end in the identical state")
     check.call(final_states[0][0] == result.attacker.troops and final_states[0][1] == result.defender.troops,
         "v0.12 presenter: the final state equals the committed report survivors")
+
+## The lunge must really move the tiles (the flow container used to reset it) and reduced motion must not move them.
+static func _lunge(check: Callable, panel: Node, tree: SceneTree) -> void:
+    panel._replay()
+    panel._advance()
+    await tree.process_frame
+    panel.stage.advance(0.0)
+    var samples := []
+    for step in 6:
+        panel.stage.advance(0.06)
+        await tree.process_frame
+        samples.append([panel.stage.lunge_offset(0), panel.stage.lunge_offset(1)])
+    var moved := false
+    var toward := true
+    for pair: Array in samples:
+        if absf(pair[0]) > 1.0:
+            moved = true
+        if pair[0] < -0.01 or pair[1] > 0.01:
+            toward = false
+    check.call(moved and toward, "v0.12 presenter: tiles visibly lunge toward the enemy mid-animation (%s)" % [samples])
+    for step in 10:
+        panel.stage.advance(0.1)
+    check.call(is_zero_approx(panel.stage.lunge_offset(0)) and is_zero_approx(panel.stage.lunge_offset(1)),
+        "v0.12 presenter: tiles return to their resting place when the strike ends")
 
 static func _stats(check: Callable) -> void:
     var g := Game.new()
@@ -138,3 +168,33 @@ static func _timeline(check: Callable) -> void:
         and str(days[0].lines).contains("Barracks completed"), "v0.12 journal: timeline lines name captures, lost battles and completed buildings")
     var other: Array[Dictionary] = CampaignSummaryScript.timeline(records, 2)
     check.call(str(other[1].lines[0]).begins_with("Lost Orc Capital"), "v0.12 journal: the same history reads as a loss from the other seat")
+
+## Regression for a real attack through the engine (not a hand-built report): the journal totals must move.
+static func _live_stats(check: Callable) -> void:
+    var g := Game.new(1, 42)
+    var army: Dictionary = g.selected_army(1)
+    var rival: Dictionary = g.selected_army(2)
+    var target: Vector2i = army.tile + Vector2i(2, 0)
+    rival.tile = target
+    rival.troops = {"spearmen": 4}
+    army.tile = target + Vector2i.LEFT
+    g._update_scouting(1)
+    var consent: Dictionary = g.preview_targeted_attack(1, target)
+    var committed: Dictionary = g.commit_targeted_attack(1, target, consent)
+    var mine: Dictionary = g.campaign_stats(1)
+    var theirs: Dictionary = g.campaign_stats(2)
+    check.call(committed.get("status") == "attacked" and mine.battles_won + mine.battles_lost == 1
+        and theirs.battles_won + theirs.battles_lost == 1, "v0.12 journal: a live attack through the engine updates both factions' totals")
+
+## A stored report with no round data still shows its survivors, not the starting forces.
+static func _legacy_report(check: Callable, tree: SceneTree) -> void:
+    var report := {"rounds_unavailable": true, "rounds": [], "outcome": Battle.Outcome.ATTACKER_WINS, "captured": false,
+        "initial": [{"troops": {"spearmen": 8}, "heroes": 1}, {"troops": {"archers": 5}, "heroes": 0}],
+        "attacker": {"troops": {"spearmen": 6}, "heroes": [{"id": 1, "name": "A"}]}, "defender": {"troops": {}, "heroes": []}}
+    var panel = BattleReportScript.new()
+    tree.root.add_child(panel)
+    await tree.process_frame
+    panel.open(report, "A", "D")
+    check.call(panel.forces[0].troops == {"spearmen": 6} and panel.forces[1].troops.is_empty() and panel.forces[0].heroes == 1,
+        "v0.12 presenter: a report without round data shows its committed survivors")
+    panel.queue_free()

@@ -11,15 +11,17 @@ const SettlementTroopSlots = preload("res://scripts/ui/settlement_troop_slots.gd
 const ReducedMotion = preload("res://scripts/ui/reduced_motion.gd")
 const StackTileScript = preload("res://scripts/ui/stack_tile.gd")
 const FLASH_SECONDS := 0.45
+const LUNGE_PIXELS := 16.0
 
 var reduced_motion := false
 var side_columns: Array[VBoxContainer] = []
 var side_titles: Array[Label] = []
 var _flash := [0.0, 0.0]
+var _strike := 0.0
 var _tiles: Array[Dictionary] = [{}, {}]
 
 func _init() -> void:
-    custom_minimum_size.y = 170
+    custom_minimum_size.y = 236  # two rows of tiles plus the side titles
     size_flags_horizontal = Control.SIZE_EXPAND_FILL
     reduced_motion = ReducedMotion.enabled()
 
@@ -76,12 +78,24 @@ func show_state(names: Array, forces: Array, initial: Array, hit_sides: Array) -
             tile.focus_mode = Control.FOCUS_NONE
             if left == 0:
                 tile.modulate = Color(1, 1, 1, 0.35)
-            flow.add_child(tile)
+            # The tile sits in a plain Control: the flow container owns its children's positions and would silently
+            # undo the lunge, but it leaves the holder's own child alone.
+            var holder := Control.new()
+            holder.custom_minimum_size = StackTileScript.SIZE
+            holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+            holder.add_child(tile)
+            tile.position = Vector2.ZERO
+            flow.add_child(holder)
             _tiles[side][troop] = tile
+    if not reduced_motion and not hit_sides.is_empty():
+        # Rounds are simultaneous: both armies strike toward each other, the sides that lost troops also flash.
+        _strike = FLASH_SECONDS
     for side: int in hit_sides:
         if not reduced_motion:
             _flash[side] = FLASH_SECONDS
-    set_process(not reduced_motion and (_flash[0] > 0.0 or _flash[1] > 0.0))
+    if not reduced_motion:
+        advance(0.0)
+    set_process(not reduced_motion and _strike > 0.0)
 
 func _heroes_text(heroes: int) -> String:
     return "%d hero%s" % [heroes, "" if heroes == 1 else "es"]
@@ -91,18 +105,24 @@ func _process(delta: float) -> void:
 
 ## Deterministic animation step; also called directly by tests so no frame loop is needed.
 func advance(delta: float) -> void:
-    var active := false
+    _strike = maxf(_strike - delta, 0.0)
+    var progress := 1.0 - _strike / FLASH_SECONDS if _strike > 0.0 else 0.0
+    var reach := sin(progress * PI) * LUNGE_PIXELS if _strike > 0.0 else 0.0
     for side in 2:
         _flash[side] = maxf(_flash[side] - delta, 0.0)
         var strength: float = _flash[side] / FLASH_SECONDS
-        var lunge := Vector2((1.0 if side == 0 else -1.0) * 8.0 * strength, 0.0)
         for tile: Button in _tiles[side].values():
             if tile.count > 0:
                 tile.modulate = Color(1.0, 1.0 - 0.55 * strength, 1.0 - 0.55 * strength, 1.0)
-                tile.position.x = lunge.x * (-1.0)
-        if strength > 0.0:
-            active = true
-    set_process(active)
+                tile.position.x = (1.0 if side == 0 else -1.0) * reach
+                tile.position.y = -sin(progress * PI * 2.0) * 4.0 * strength  # a short recoil for the side that lost troops
+    set_process(_strike > 0.0)
+
+## Horizontal offset of a side's first drawn tile from its resting place (tests and the browser spec read this).
+func lunge_offset(side: int) -> float:
+    for tile: Button in _tiles[side].values():
+        return tile.position.x
+    return 0.0
 
 func flash_remaining(side: int) -> float:
     return _flash[side]
