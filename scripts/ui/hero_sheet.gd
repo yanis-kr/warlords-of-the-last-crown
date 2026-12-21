@@ -7,6 +7,7 @@ extends VBoxContainer
 const Heroes = preload("res://scripts/core/heroes.gd")
 const Battle = preload("res://scripts/core/battle.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
+const UiStyle = preload("res://scripts/ui/ui_style.gd")
 
 const SLOTS := [["helmet", "Helm"], ["weapon", "Weapon"], ["armor", "Armor"], ["shield", "Shield"],
     ["ring", "Ring"], ["amulet", "Amulet"], ["boots", "Boots"]]
@@ -120,6 +121,7 @@ func _stat_tile(key: String, caption: String) -> Dictionary:
 func _slot_tile(slot: String, caption: String) -> Dictionary:
     var panel := PanelContainer.new()
     panel.custom_minimum_size = Vector2(72, 76)
+    UiStyle.keep_touch_height(panel, 76.0, true)  # at least 44pt wide on small phones
     panel.mouse_filter = Control.MOUSE_FILTER_STOP
     panel.accessibility_name = caption
     var column := VBoxContainer.new()
