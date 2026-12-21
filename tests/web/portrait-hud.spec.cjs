@@ -2,8 +2,8 @@ const { test, expect } = require('./helpers/test.cjs');
 const { openGame, startSmallCampaign } = require('./helpers/portrait.cjs');
 
 // Ribbon cards beside the dial on the 390x664 iPhone 13 Safari viewport (CSS px, measured from hud-initial.png).
-const HERO_CARD = { x: 150, y: 623 };
-const CITY_CARD = { x: 203, y: 623 };
+const HERO_CARD = { x: 223, y: 623 };
+const CITY_CARD = { x: 274, y: 623 };
 
 test.setTimeout(120000);
 
@@ -76,7 +76,7 @@ test('@fast @mobile the direction pad is optional: Pad hides it and the ribbon t
   await page.touchscreen.tap(HERO_CARD.x, HERO_CARD.y); // the pad and its toggle exist once a hero is selected
   await page.waitForTimeout(800);
   const before = await page.screenshot({ clip: { x: 0, y: 560, width: 150, height: 104 } });
-  await page.touchscreen.tap(32, 107); // Pad toggle, top-left of the map
+  await page.touchscreen.tap(32, 134); // Pad toggle, top-left of the map
   await page.waitForTimeout(800);
   const after = await page.screenshot({ clip: { x: 0, y: 560, width: 150, height: 104 } });
   expect(Buffer.compare(before, after)).not.toBe(0);
