@@ -3275,7 +3275,7 @@ func chest_status(acting_player: int) -> Dictionary:
             if tile_visibility(player, id) == Visibility.VISIBLE:
                 names.append("%s at %d, %d" % [locations[id].get("name", "Guards"), id.x + 1, id.y + 1])
     result.reason = "Guarded by %s. Defeat them to open this chest." % (
-        ", ".join(names) if not names.is_empty() else "hostile forces nearby")
+        ", ".join(names) if not names.is_empty() else "unseen guards (scout the area)")
     return result
 
 func claim_chest(acting_player: int, reward: ChestReward, hero_id: int = 0) -> bool:

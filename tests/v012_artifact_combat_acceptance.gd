@@ -55,4 +55,4 @@ static func run(check: Callable) -> void:
     var plain := Battle._combatants(_army(1, []))
     check.call(is_equal_approx(Battle._bonus(units, "attack_bonus") - Battle._bonus(plain, "attack_bonus"), 0.20)
         and units.back().attack == plain.back().attack and int(stacked.heroes[0].get("attack", 0)) == personal,
-        "v0.12 artifacts in combat: only the highest weapon applies (+20%), and the hero's personal attack is unchanged")
+        "v0.12 artifacts in combat: a second weapon-slot item adds nothing (+20% only), and the hero's personal attack is unchanged")

@@ -3309,7 +3309,7 @@ func _test_settlement_management_engine_scene() -> void:
     check(panel.recruitment_view.box.visible and panel.recruitment_actions.visible,
         "settlement recruitment tab retains existing controls")
     panel.tabs.current_tab = 2
-    check(panel.construction_view.visible and panel.construction_view.summary.text.contains("Cost") or panel.construction_view.summary.text.contains("Built"),
+    check(panel.construction_view.visible and (panel.construction_view.summary.text.contains("Cost") or panel.construction_view.summary.text.contains("Built")),
         "settlement construction tab exposes shared construction controls")
     panel.tabs.current_tab = 3
     check(panel.tavern_view.visible or not panel.tab_details.text.is_empty(),
