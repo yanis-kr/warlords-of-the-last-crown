@@ -153,7 +153,7 @@ test('@extended @movement @mobile pinch zooms, one-finger pan moves the camera, 
   await page.waitForTimeout(2000);
   await tap(page, HERO_CARD_IDLE); // select the hero: the baseline is the hero-centered view the hero card restores
   await page.waitForTimeout(1200);
-  const MAP = { x: 60, y: 255, width: 270, height: 270 };
+  const MAP = { x: 60, y: 285, width: 270, height: 270 };
   const start = await page.screenshot({ clip: MAP });
   const spread = [['touchstart', [[1, 175, 390], [2, 215, 390]]]];
   for (let i = 1; i <= 8; i++) spread.push(['touchmove', [[1, 175 - i * 8, 390], [2, 215 + i * 8, 390]]]);
@@ -177,7 +177,7 @@ test('@extended @movement @mobile pinch zooms, one-finger pan moves the camera, 
   await expect(mapVisible(region)).toBeHidden();
   await tap(page, CONTINUE_PLAYING);
   await expect(mapVisible(region)).toBeVisible();
-  await tap(page, [150, 623]);
+  await tap(page, [223, 623]);
   await page.waitForTimeout(1200);
   expect(await changed(page, start, await page.screenshot({ clip: MAP }))).toBeLessThan(2500);
   expect(errors).toEqual([]);
@@ -190,8 +190,8 @@ for (const [choice, button, recovered] of [['Later leaves the relic', [195, 357]
     const frame = await openGame(page, request);
     const region = await startSmallCampaign(page, frame);
     await page.waitForTimeout(2000);
-    const RELIC = [103, 250]; // measured from the portrait relic-route-preview screenshot (8-tile focus span)
-    await tap(page, [195, 342]);
+    const RELIC = [103, 280]; // measured from the portrait relic-route-preview screenshot (8-tile focus span)
+    await tap(page, [195, 370]);
     await tap(page, RELIC, 1200);
     await testInfo.attach('relic-route-preview.png', { body: await page.screenshot(), contentType: 'image/png' });
     await tap(page, RELIC, 1500);
@@ -236,9 +236,9 @@ test('@fast @movement @mobile first touch acts: with nothing selected, two taps 
   const frame = await openGame(page, request);
   const region = await startSmallCampaign(page, frame);
   await page.waitForTimeout(2000);
-  await tap(page, [103, 250], 1200); // first touch after entering the game: previews the route immediately
+  await tap(page, [103, 280], 1200); // first touch after entering the game: previews the route immediately
   await testInfo.attach('first-tap-preview.png', { body: await page.screenshot(), contentType: 'image/png' });
-  await tap(page, [103, 250], 1500); // second tap confirms; arriving opens the relic prompt
+  await tap(page, [103, 280], 1500); // second tap confirms; arriving opens the relic prompt
   await expect(mapVisible(region)).toBeHidden();
   expect(errors).toEqual([]);
 });

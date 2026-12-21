@@ -90,6 +90,18 @@ test('@acceptance visual metrics: edge clipping, readability, map utilisation, t
   // its short side unless it is a map-dial key (a deliberate dense control).
   const boxes = await s.frame.locator('#wotlc-visible-controls button').evaluateAll(bs => bs.map(b => ({ name: b.getAttribute('aria-label'), r: b.getBoundingClientRect().toJSON() })));
   record(s, 'touch target inventory', 'info', `${boxes.length} mirrored controls`);
+  // The mirror's boxes are not the game's geometry, so measure the gold End Turn button in the pixels: its height in
+  // points must meet the 44pt touch target (the touch height follows the phone, not a fixed 44 logical px).
+  const pxPerPt = w / s.size.width;
+  let top = -1, bottom = -1;
+  for (let y = 0; y < Math.min(h, 260); y += 1) {
+    let gold = 0;
+    for (let x = Math.floor(w * 0.8); x < w * 0.98; x += 3) { const i = (y * w + x) * 4; if (data[i] > 190 && data[i + 1] > 140 && data[i + 2] < 110) gold += 1; }
+    if (gold > 8) { if (top < 0) top = y; bottom = y; }
+  }
+  const endTurnPt = (bottom - top + 1) / pxPerPt;
+  record(s, 'End Turn button touch height', endTurnPt >= 42 ? 'pass' : 'fail', `${endTurnPt.toFixed(1)}pt (target 44pt)`);
+  expect(endTurnPt, 'the End Turn button must be about 44pt tall').toBeGreaterThanOrEqual(42);
   await H.shot(s, '40-visual-metrics-map');
   expect(s.errors).toEqual([]);
 });

@@ -15,8 +15,8 @@ const OUT = path.resolve(__dirname, '../../../test-results/acceptance');
 // Layout of the adventure map after a fresh small campaign (hero tile 5,5; the camera stays inside the map, so it is not screen-centred), measured per size and verified by
 // the acceptance tests themselves (a wrong value makes the movement assertion fail).
 const MAP = {
-  375: { tile: 44.45, cx: 187.5, cy: 329, menu: [19, 23], drawerCampaign: [257, 510], campaignBack: [187.5, 434.5], heroCard: [37, 632], cityCard: [86, 632] },
-  430: { tile: 51.25, cx: 215, cy: 377, menu: [19, 23], drawerCampaign: [296, 752], campaignBack: [215, 589], heroCard: [42, 888], cityCard: [98, 888] },
+  375: { tile: 44.45, cx: 187.5, cy: 359, menu: [19, 23], drawerCampaign: [255, 557], campaignBack: [187.5, 434.5], heroCard: [37, 632], cityCard: [86, 632] },
+  430: { tile: 51.25, cx: 215, cy: 399, menu: [19, 23], drawerCampaign: [293, 789], campaignBack: [215, 589], heroCard: [42, 888], cityCard: [98, 888] },
 };
 const START_TILE = { x: 5, y: 5 };
 

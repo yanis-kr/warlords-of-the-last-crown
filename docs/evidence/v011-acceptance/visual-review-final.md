@@ -127,3 +127,39 @@ Image-only review of CI screenshots at 375x667 (2x, 750x1334) and 430x932 (3x, 1
 | F-4 | MINOR | 30 | Tutorial step 1 has no title or secondary line, and the gold amount stays hidden in the dimmed HUD |
 
 No other MAJOR defects were found. Final call: CONDITIONAL PASS, with F-1 as the single item to fix or consciously accept.
+
+## Final-build review (7eb6578): Tavern fix and mockup parity
+
+Method: image-only review (no source, game not run). Screenshots: product-acceptance-report 375x667 and 430x932. Mockups opened: mockup-hero, mockup-city, mockup-transfer, mockup-tutorial (small variants; no Tavern mockup exists). Scale: 375x667 captures are 750x1334 px = 2 px/pt; 430x932 captures are 1290x2796 px = 3 px/pt. Edge-to-edge measurements from the images, accuracy about +/-1 pt. The mockups are 750x1334 (2x) and show 44pt-class header buttons (about 43 pt) and 44pt-class bottom buttons.
+
+**Verdict: FAIL for the Tavern fix (candidate buttons are not 44pt); CONDITIONAL PASS for general mockup parity at best (see M-3).**
+
+### Measured heights (points)
+| Control | 375x667 | 430x932 | Target |
+|---|---|---|---|
+| Tavern candidate (Lysa / Elin) | ~27 / ~26.5 | ~31 / ~31 | >=44 FAIL |
+| Tavern Hire Hero | ~43.5 | ~50 | >=44 (375: borderline, within error; 430: pass) |
+| Tavern Not now | ~43.5 | ~43 | borderline |
+| Top-bar Menu (map) | ~25 (w ~29.5) | ~28 | >=44 FAIL (mockup ~43) |
+| Top-bar End Turn (map) | ~24.5 | ~28.5 | >=44 FAIL (mockup ~43) |
+| Header Back / Close (modal screens) | ~31.5 x ~32 | ~43 tall x ~37 wide | >=44 FAIL at 375; marginal at 430 |
+| Done (hero) / Transfer troops (city) | ~43.5 / ~44.5 | ~43.5 / ~44 | ok/borderline |
+| Move troops: 1 / Half / All, -/+ | ~24.5 | ~27 | FAIL |
+| Tutorial Restart / Show me / Exit | ~25 / ~25 / ~25 | ~29 / ~29 / ~29 | FAIL |
+
+### Mockup parity per screen
+- Tavern (21): no mockup. Candidates are two thin plain buttons stacked in a narrow centered column (about 270 px wide of 750) inside a panel, with wrapped stat text ("4 / scouting" orphan), a large empty lower 55 percent of the screen, and no hero portraits. Does not look like the other approved screens. Header lacks the gold rule and serif title.
+- Map (01): top bar is a flat bar with Menu 25pt and End Turn 25pt, no gold rule under the bar, sans title; mockup (tutorial) has a serif gold title, 43pt buttons, gold divider. Large empty dark banner under the bar. Mostly dark unexplored map.
+- Transfer (04): structure matches (garrison panel, arrows, selected panel, Cancel / Move). Differences: mockup uses portrait chips and a gold slider thumb with filled blue track; build has a thin slider, 25pt 1/Half/All buttons (mockup ~35pt), and square-ish slots without unit names. Mockup has more spacing; build leaves large dead gaps. Back/Close 31.5pt vs 43 in the mockup at 375.
+- City (06): layout close in intent (header, resources, building tiles, garrison, hero strip). Build is cluttered: 10 building tiles with prices, sky band, translucent circle, no Tavern alert badge; mockup has fewer larger tiles and the castle larger. Garrison slots about 60pt vs the mockup's 66pt but OK.
+- Hero (13): mockup has a larger portrait, Lv/XP bar, boot bar, 4 stat tiles with gold values, army stacks with names, artifact slot grid, and Split army / Done buttons. Build has no Split army, an extra full-width Artifacts button, small text, a large empty lower area, and tiny stats text. Parity partial.
+- Tutorial (30): mockup panel has serif gold step title, "Exit tutorial" text link, and a tall step body. Build has a plain "Step 1 of 43" line, short body text, 25pt small buttons, and the top bar dimmed. Reasonable, but the buttons are small.
+
+### Defects
+- MAJOR M-1: Tavern candidate buttons are ~27pt (375) and ~31pt (430), below the 44pt target. The Tavern fix from the commit message (#509) is not evidenced in these captures.
+- MAJOR M-2: Top-bar Menu and End Turn are ~25pt (375) and ~28pt (430), below 44pt. Header Back/Close are ~31.5pt at 375 and ~37pt wide at 430.
+- MAJOR M-3: Move troops 1/Half/All and +/- and the tutorial Restart/Show me/Exit buttons are ~25pt, far below 44pt.
+- MINOR m-1: Hire Hero / Not now are ~43.5pt at 375, which is borderline versus 44.
+- MINOR m-2: The Tavern panel is a narrow centered column with a large empty area and an orphaned wrapped text line. It also lacks mockup styling (serif title, gold header rule).
+- MINOR m-3: Hero screen lacks Split army, shows an extra Artifacts button, and has a large empty bottom area. City screen has no Tavern alert badge, unlike the mockup.
+- MINOR m-4: Button sizes differ between 375 and 430 (Back/Close 31.5pt vs 43pt), which points to size-dependent layout.
