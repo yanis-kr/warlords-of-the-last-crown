@@ -4,6 +4,7 @@ extends RefCounted
 ## Every location in every scenario is visited twice: with its guards alive and with them cleared.
 
 const Game = preload("res://scripts/core/game_state.gd")
+const Guardians = preload("res://scripts/core/guardians.gd")
 
 static func _signals(g: Game) -> Array:
     var found := []
@@ -34,7 +35,8 @@ static func run(check: Callable) -> void:
                     g.locations[tile].guarded = false
                 g.selected_army(g.player).tile = tile
                 visited += 1
-                if _signals(g).is_empty():
+                # An open obelisk reports "Map fragments: n / N" through the move hint on arrival (asserted in test_runner).
+                if _signals(g).is_empty() and not (original.get("fragment", false) and not Guardians.locked(g.locations, g.locations[tile])):
                     silent.append("%s %s %s cleared=%s" % [scenario_id, tile, original.get("name", "?"), cleared])
             g.locations[tile] = original
     check.call(visited > 100 and silent.is_empty(),
