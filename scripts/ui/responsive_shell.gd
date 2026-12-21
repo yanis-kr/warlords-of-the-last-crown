@@ -1,5 +1,7 @@
 extends MarginContainer
 
+const UiStyle = preload("res://scripts/ui/ui_style.gd")
+
 ## A full available-area screen with a fixed heading and action row. Content in
 ## the middle may scroll without moving the primary actions off screen.
 var heading: Label
@@ -7,6 +9,8 @@ var content: ScrollContainer
 var actions: HBoxContainer
 var column: VBoxContainer
 var touch_actions: Array[Control] = []
+var back_button: Button
+var close_button: Button
 
 func _ready() -> void:
     size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -31,6 +35,32 @@ func _ready() -> void:
     actions = HBoxContainer.new()
     column.add_child(actions)
     get_window().size_changed.connect(_resize_actions)
+
+## Approved mockup header: back arrow, centred gold title, close cross. Both buttons call `leave`.
+func use_mockup_header(leave: Callable) -> void:
+    var row := HBoxContainer.new()
+    column.add_child(row)
+    column.move_child(row, heading.get_index())
+    back_button = _header_button("back", "Back", leave)
+    row.add_child(back_button)
+    heading.reparent(row)
+    heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    heading.clip_text = true
+    heading.add_theme_color_override("font_color", Color("e9c46a"))
+    close_button = _header_button("close", "Close", leave)
+    row.add_child(close_button)
+
+func _header_button(kind: String, accessible: String, action: Callable) -> Button:
+    var button := Button.new()
+    button.icon = UiStyle.glyph(kind)
+    button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    button.accessibility_name = accessible
+    button.tooltip_text = accessible
+    button.custom_minimum_size = Vector2(56, 44)
+    UiStyle.steel_button(button)
+    button.pressed.connect(action)
+    track_action(button)
+    return button
 
 func add_action(button: Button) -> void:
     button.size_flags_horizontal = Control.SIZE_EXPAND_FILL

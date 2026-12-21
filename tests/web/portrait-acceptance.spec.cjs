@@ -8,17 +8,21 @@ const CONTINUE_PLAYING = [195, 362];
 const READY = [145, 347];
 const SAVE_CAMPAIGN = [231, 347];
 const DAY_REPORT_CONTINUE = [195, 358];
-const CITY_CARD = [203, 623];
-const TAB_TROOPS = [39, 89];
-const TAB_TAVERN = [229, 89];
-const HIRE_HERO = [195, 263];
-const CITY_BACK = [195, 625];
-const MARKET_PLOT = [148, 364];
-const START_CONSTRUCTION = [195, 228];
+// Ribbon cards sit at the left edge while nothing is selected (the direction pad shifts them right once it appears).
+const CITY_CARD = [91, 623];
+const HERO_CARD_IDLE = [38, 623];
+// City hub: building plots are canvas taps; Close (top right) returns to the map from any city sheet.
+const BARRACKS_PLOT = [62, 238];
+const TAVERN_PLOT = [150, 353];
+const MARKET_PLOT = [150, 454];
+const HIRE_HERO = [195, 252]; // spans y 247-273 with the insufficient-gold line and 231-257 without it
+const CITY_BACK = [356, 39];
+const START_CONSTRUCTION = [195, 205];
 const GOLD_CLIP = { x: 215, y: 12, width: 112, height: 24 };
 
 const tap = async (page, [x, y], wait = 900) => { await page.touchscreen.tap(x, y); await page.waitForTimeout(wait); };
-const mapVisible = region => region.getByRole('button', { name: 'Move North', exact: true });
+// The map screen shows the Menu button; city screens, prompts and warnings replace it.
+const mapVisible = region => region.locator('xpath=ancestor::body//button[@aria-label="Menu"]');
 
 async function changed(page, first, second) {
   return page.evaluate(async ([a, b]) => {
@@ -66,6 +70,7 @@ test('@fast @turn End Turn warning can be canceled or confirmed, and a saved han
   await expect(reloaded.locator('#status')).toBeHidden({ timeout: 60000 });
   await page.waitForTimeout(2000);
   await testInfo.attach('menu-after-reload.png', { body: await page.screenshot(), contentType: 'image/png' });
+  await page.waitForTimeout(5000);  // after a reload the menu needs time to become interactive
   await tapAndExpectScreenChange(page, 195, 350, 'Continue saved campaign', 2000);
   await expect(mapVisible(reloaded.getByRole('region', { name: 'Adventure map' }))).toBeHidden();
   await tapAndExpectScreenChange(page, READY[0], READY[1], 'Ready (hot-seat handoff)', 1200);
@@ -91,7 +96,7 @@ test('@extended @settlement @mobile city scene Tavern hire returns to the capita
   await tap(page, CITY_CARD, 700);
   await tap(page, CITY_CARD, 100);
   await tap(page, CITY_CARD, 1500);
-  await tap(page, TAB_TAVERN, 1200);
+  await tap(page, TAVERN_PLOT, 1200);
   await testInfo.attach('city-tavern.png', { body: await page.screenshot(), contentType: 'image/png' });
   await tap(page, HIRE_HERO, 1200);
   await testInfo.attach('city-tavern-hired.png', { body: await page.screenshot(), contentType: 'image/png' });
@@ -146,7 +151,7 @@ test('@extended @movement @mobile pinch zooms, one-finger pan moves the camera, 
   const frame = await openGame(page, request);
   const region = await startSmallCampaign(page, frame);
   await page.waitForTimeout(2000);
-  await tap(page, [150, 623]); // select the hero: the baseline is the hero-centered view the hero card restores
+  await tap(page, HERO_CARD_IDLE); // select the hero: the baseline is the hero-centered view the hero card restores
   await page.waitForTimeout(1200);
   const MAP = { x: 60, y: 255, width: 270, height: 270 };
   const start = await page.screenshot({ clip: MAP });
@@ -185,8 +190,8 @@ for (const [choice, button, recovered] of [['Later leaves the relic', [195, 357]
     const frame = await openGame(page, request);
     const region = await startSmallCampaign(page, frame);
     await page.waitForTimeout(2000);
-    const RELIC = [103, 277]; // measured from the portrait relic-route-preview screenshot (8-tile focus span)
-    await tap(page, [195, 371]);
+    const RELIC = [103, 250]; // measured from the portrait relic-route-preview screenshot (8-tile focus span)
+    await tap(page, [195, 342]);
     await tap(page, RELIC, 1200);
     await testInfo.attach('relic-route-preview.png', { body: await page.screenshot(), contentType: 'image/png' });
     await tap(page, RELIC, 1500);
@@ -210,13 +215,13 @@ test('@extended @settlement @mobile city Recruitment tab buys troops for the arm
   await tap(page, CITY_CARD, 700);
   await tap(page, CITY_CARD, 100);
   await tap(page, CITY_CARD, 1500);
-  await tap(page, [97, 89], 1200);
-  const STOCK = { x: 70, y: 165, width: 300, height: 85 };
+  await tap(page, BARRACKS_PLOT, 1200);
+  const STOCK = { x: 75, y: 140, width: 260, height: 90 };
   const before = await page.screenshot({ clip: STOCK });
-  await tap(page, [105, 557], 1200); // Buy for Army
+  await tap(page, [105, 625], 1200); // Buy for Army
   const afterArmy = await page.screenshot({ clip: STOCK });
   expect(await changed(page, before, afterArmy)).toBeGreaterThan(200);
-  await tap(page, [284, 557], 1200); // Buy for Garrison
+  await tap(page, [284, 625], 1200); // Buy for Garrison
   expect(await changed(page, afterArmy, await page.screenshot({ clip: STOCK }))).toBeGreaterThan(200);
   await testInfo.attach('city-recruitment-bought.png', { body: await page.screenshot(), contentType: 'image/png' });
   await tap(page, CITY_BACK, 1500);
@@ -231,9 +236,9 @@ test('@fast @movement @mobile first touch acts: with nothing selected, two taps 
   const frame = await openGame(page, request);
   const region = await startSmallCampaign(page, frame);
   await page.waitForTimeout(2000);
-  await tap(page, [103, 277], 1200); // first touch after entering the game: previews the route immediately
+  await tap(page, [103, 250], 1200); // first touch after entering the game: previews the route immediately
   await testInfo.attach('first-tap-preview.png', { body: await page.screenshot(), contentType: 'image/png' });
-  await tap(page, [103, 277], 1500); // second tap confirms; arriving opens the relic prompt
+  await tap(page, [103, 250], 1500); // second tap confirms; arriving opens the relic prompt
   await expect(mapVisible(region)).toBeHidden();
   expect(errors).toEqual([]);
 });

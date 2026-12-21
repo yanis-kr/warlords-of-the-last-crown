@@ -29,24 +29,30 @@ jobs:
       - run: npx playwright install --with-deps webkit
       - name: Install Godot and export templates
         if: ${{ inputs.url == '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
-          unzip -q godot.zip
-          chmod +x Godot_v${GODOT_VERSION}-stable_linux.x86_64
-          sudo mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 /usr/local/bin/godot
-          mkdir -p ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
-          curl -fsSL -o templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
-          unzip -q templates.tpz -d templates
-          cp -r templates/templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
-      - name: Build web export and fixtures
+          set -euo pipefail
+          GODOT_HOME="$RUNNER_TEMP/wotlc-godot"
+          mkdir -p "$GODOT_HOME/downloads" "$GODOT_HOME/templates" "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          gh release download 4.7.2-stable --repo godotengine/godot --pattern 'Godot_v4.7.2-stable_linux.x86_64.zip' --pattern 'Godot_v4.7.2-stable_export_templates.tpz' --dir "$GODOT_HOME/downloads"
+          unzip -q "$GODOT_HOME/downloads/Godot_v4.7.2-stable_linux.x86_64.zip" -d "$GODOT_HOME"
+          unzip -q "$GODOT_HOME/downloads/Godot_v4.7.2-stable_export_templates.tpz" -d "$GODOT_HOME/templates"
+          cp -a "$GODOT_HOME/templates/templates/." "$HOME/.local/share/godot/export_templates/4.7.2.stable/"
+          echo "$GODOT_HOME" >> "$GITHUB_PATH"
+      - name: Build web export and fixtures (same steps as CI)
         if: ${{ inputs.url == '' }}
         run: |
-          godot --headless --path . --editor --import || true
+          set -o pipefail
+          node tools/run-godot-checked.cjs Godot_v4.7.2-stable_linux.x86_64 --headless --editor --import 2>&1 | tee import.log
           mkdir -p build/web build/test-fixtures
-          touch build/.gdignore
+          git rev-parse HEAD > build/build_commit.txt
           git rev-parse HEAD > build_commit.txt
-          godot --headless --path . --export-release Web build/web/index.html
-          godot --headless --path . --script res://tests/fixtures/generate_browser_campaign_save.gd -- "$GITHUB_WORKSPACE/build/test-fixtures/route-consent.save"
+          node tools/run-godot-checked.cjs Godot_v4.7.2-stable_linux.x86_64 --headless --export-release Web build/web/index.html 2>&1 | tee export.log
+          rm -f build_commit.txt
+          test -s build/web/index.html && test -s build/web/index.wasm
+          node tools/package-web.cjs build/web "$(git rev-parse HEAD)"
+          node tools/run-godot-checked.cjs Godot_v4.7.2-stable_linux.x86_64 --headless --script res://tests/fixtures/generate_browser_campaign_save.gd -- "$GITHUB_WORKSPACE/build/test-fixtures/route-consent.save"
       - name: Run product acceptance
         env:
           WARLORDS_WEB_URL: ${{ inputs.url }}

@@ -1,14 +1,15 @@
 const { test, expect } = require('./helpers/test.cjs');
 const { openGame } = require('./helpers/portrait.cjs');
 
-// iPhone portrait (390 wide CSS px): menu -> New Game -> Guided Lesson; the lesson bar sits at the top.
+// iPhone portrait (390x664 CSS px): menu -> New Game -> Guided Lesson; the lesson card sits at the bottom edge.
 const NEW_GAME = [195, 298];
 const GUIDED_LESSON = [195, 425];
-const CONTINUE = [256, 94];
-const RESTART = [74, 94];
-const EXIT = [355, 28];
-const STRIP = { x: 0, y: 0, width: 390, height: 112 };
-const STEP_LABEL = { x: 0, y: 16, width: 200, height: 24 };
+const CONTINUE = [256, 633];
+const RESTART = [74, 633];
+const EXIT = [355, 566];
+const STRIP = { x: 0, y: 548, width: 390, height: 116 };
+const HEAD = { x: 0, y: 556, width: 390, height: 50 };  // step label, progress bar and prompt (no buttons: their pressed state differs)
+const STEP_LABEL = { x: 0, y: 556, width: 200, height: 24 };
 
 test.setTimeout(240000);
 
@@ -48,6 +49,7 @@ const tap = (page, point) => page.touchscreen.tap(...point);
 test('@extended @tutorial portrait Guided Lesson: coach, Continue, restart, resume and exit', async ({ page, request }, testInfo) => {
   const errors = await openLesson(page, request);
   const first = await strip(page);
+  const firstHead = await page.screenshot({ clip: HEAD });
   await testInfo.attach('guided-lesson-step-1.png', { body: await page.screenshot(), contentType: 'image/png' });
   await tap(page, CONTINUE);
   await expect.poll(async () => changed(page, first, await strip(page)), { timeout: 10000 }).toBeGreaterThan(20);
@@ -56,6 +58,7 @@ test('@extended @tutorial portrait Guided Lesson: coach, Continue, restart, resu
     await tap(page, CONTINUE);
     await expect.poll(async () => changed(page, before, await strip(page)), { timeout: 10000 }).toBeGreaterThan(20);
   }
+  await page.waitForTimeout(1500);  // let the card finish re-rendering before the label is recorded
   const stepFive = await page.screenshot({ clip: STEP_LABEL });
   await testInfo.attach('guided-lesson-step-5.png', { body: await page.screenshot(), contentType: 'image/png' });
 
@@ -70,7 +73,7 @@ test('@extended @tutorial portrait Guided Lesson: coach, Continue, restart, resu
 
   // Restart returns to step 1.
   await tap(page, RESTART);
-  await expect.poll(async () => changed(page, first, await strip(page)), { timeout: 10000 }).toBeLessThan(200);
+  await expect.poll(async () => changed(page, firstHead, await page.screenshot({ clip: HEAD })), { timeout: 10000 }).toBeLessThan(200);
   await tap(page, EXIT);
   await page.waitForTimeout(800);
   expect(errors).toEqual([]);

@@ -27,12 +27,27 @@ async function swordPixels(page, [cx, cy], tile) {
   }, [`data:image/png;base64,${png.toString('base64')}`, cx, cy, tile * 0.5]);
 }
 
-for (const [w, h] of [[375, 667], [430, 932]]) {
-  test(`@acceptance combat preview at ${w}x${h}: direct attack, guarded squares, interrupted route, ordinary move`, async ({ page, request }, testInfo) => {
+// Pixels of one colour (within a tolerance) in a rectangle of the screenshot, in CSS pixels.
+async function colorPixels(page, rect, [r, g, b], tolerance = 18) {
+  const png = await page.screenshot();
+  return page.evaluate(async ([src, box, want, tol]) => {
+    const i = new Image(); i.src = src; await i.decode();
+    const c = document.createElement('canvas'); c.width = i.width; c.height = i.height;
+    const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.drawImage(i, 0, 0);
+    const k = i.width / window.innerWidth;
+    const d = ctx.getImageData(Math.round(box.x * k), Math.round(box.y * k), Math.round(box.width * k), Math.round(box.height * k)).data;
+    let n = 0;
+    for (let q = 0; q < d.length; q += 4) if (Math.abs(d[q] - want[0]) < tol && Math.abs(d[q + 1] - want[1]) < tol && Math.abs(d[q + 2] - want[2]) < tol) n += 1;
+    return n;
+  }, [`data:image/png;base64,${png.toString('base64')}`, rect, [r, g, b], tolerance]);
+}
+
+{
+  // One test per project: the iPhone size comes from the project's viewport, so nothing is skipped.
+  test('@acceptance combat preview: direct attack, guarded squares, interrupted route, ordinary move', async ({ page, request }, testInfo) => {
     const fixture = path.resolve(__dirname, '../../../build/test-fixtures/combat-preview.save');
-    test.skip(!fs.existsSync(fixture), 'combat-preview fixture not generated');
-    const project = page.viewportSize();
-    test.skip(project.width !== w, 'runs once per iPhone size, in the matching project');
+    expect(fs.existsSync(fixture), 'combat-preview fixture must be generated (generate_browser_campaign_save.gd)').toBe(true);
+    const { width: w, height: h } = page.viewportSize();
     await page.setViewportSize({ width: 390, height: 664 }); // the fixture seeding flow is laid out for 390x664, then resized
     await seedAndResumeRouteConsent(page, { request, fixtureBytes: [...fs.readFileSync(fixture)], testInfo, finalViewport: { width: w, height: h } });
     const size = H.sizeOf(page);
@@ -40,8 +55,10 @@ for (const [w, h] of [[375, 667], [430, 932]]) {
     s.frame = await (async () => { for (const f of page.frames()) if (await f.locator('#wotlc-visible-controls').count()) return f; return page.mainFrame(); })();
     s.region = s.frame.getByRole('region', { name: 'Adventure map' });
     const step = async (title, body) => { try { const out = await test.step(title, body); record(s, title, 'pass'); return out; } catch (e) { record(s, title, 'fail', String(e.message).split('\n')[0]); throw e; } };
-    const at = (dx, dy) => [size.layout.cx + dx * size.layout.tile, size.layout.cy + dy * size.layout.tile];
-    const heroTile = H.tileXY(page, { x: 5, y: 5 });
+    // The camera stays inside this fixture's map, so the hero is not at the screen centre; measured per size.
+    const heroY = { 375: 285, 430: 327 }[w];
+    const at = (dx, dy) => [size.layout.cx + dx * size.layout.tile, heroY + dy * size.layout.tile];
+    const heroTile = at(0, 0);
     const names = async () => (await H.visibleControls(s)).map(c => c.name);
 
     const baseline = await step('baseline: no battle fought, hero on its start tile', async () => {
@@ -93,6 +110,11 @@ for (const [w, h] of [[375, 667], [430, 932]]) {
       await H.shot(s, '53-interrupted-route-preview');
       expect(await swordPixels(page, at(2, -1), size.layout.tile) - interrupted, 'swords where the route is interrupted').toBeGreaterThan(80);
       expect(await swordPixels(page, at(3, -2), size.layout.tile) - beyond, 'no swords beyond the interruption').toBeLessThan(80);
+      // V-5: a route that ends in combat is drawn in the same red as a direct attack, never the yellow of an ordinary move.
+      const mapBox = { x: 20, y: size.height * 0.18, width: size.width - 40, height: size.height * 0.5 };
+      expect(await colorPixels(page, mapBox, [255, 138, 128]), 'combat route is red').toBeGreaterThan(40);
+      const yellow = await colorPixels(page, mapBox, [255, 224, 138], 10);
+      expect(yellow, `no yellow ordinary-move route on a combat route (found ${yellow})`).toBeLessThan(25);
     });
 
     await step('ordinary movement keeps the normal marker and moves on the second tap', async () => {

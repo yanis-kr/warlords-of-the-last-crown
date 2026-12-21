@@ -22,6 +22,23 @@ static func gold_button(button: Button) -> void:
     button.add_theme_color_override("font_disabled_color", Color("2a2210"))
     button.add_theme_font_size_override("font_size", 20)
 
+## Give every plain button under a panel the approved mockup look: gold for the listed primary actions, steel for the
+## rest. Tile buttons draw themselves and are left alone.
+static func skin_buttons(root: Node, primary_prefixes: PackedStringArray) -> void:
+    for node: Node in root.find_children("*", "Button", true, false):
+        var button := node as Button
+        if button is StackTile or button is CheckButton or button.flat:
+            continue
+        var primary := false
+        for prefix: String in primary_prefixes:
+            if button.text.begins_with(prefix):
+                primary = true
+        if primary:
+            gold_button(button)
+        else:
+            steel_button(button)
+        button.add_theme_font_size_override("font_size", 18)
+
 static func steel_button(button: Button) -> void:
     button.add_theme_stylebox_override("normal", _box(Color("2c4262"), Color("6e87a8")))
     button.add_theme_stylebox_override("hover", _box(Color("35507a"), Color("8aa3c4")))
@@ -29,3 +46,30 @@ static func steel_button(button: Button) -> void:
     button.add_theme_stylebox_override("disabled", _box(Color("1a2536"), Color("3a4a62")))
     button.add_theme_color_override("font_color", Color("f2f6fb"))
     button.add_theme_font_size_override("font_size", 18)
+
+## Drawn header glyphs ("back" arrow and "close" cross) so no font has to supply them on the web build.
+static var _glyphs: Dictionary = {}
+
+static func glyph(kind: String) -> Texture2D:
+    if _glyphs.has(kind):
+        return _glyphs[kind]
+    var size := 32
+    var image := Image.create(size, size, false, Image.FORMAT_RGBA8)
+    var segments: Array = []
+    if kind == "back":
+        segments = [[Vector2(6, 16), Vector2(26, 16)], [Vector2(6, 16), Vector2(15, 7)], [Vector2(6, 16), Vector2(15, 25)]]
+    elif kind == "close":
+        segments = [[Vector2(8, 8), Vector2(24, 24)], [Vector2(24, 8), Vector2(8, 24)]]
+    for y in size:
+        for x in size:
+            var nearest := 99.0
+            for segment: Array in segments:
+                var point := Vector2(x + 0.5, y + 0.5)
+                var closest := Geometry2D.get_closest_point_to_segment(point, segment[0], segment[1])
+                nearest = minf(nearest, point.distance_to(closest))
+            var alpha := clampf(1.6 + 0.5 - nearest, 0.0, 1.0)
+            if alpha > 0.0:
+                image.set_pixel(x, y, Color(0.94, 0.96, 0.99, alpha))
+    var texture := ImageTexture.create_from_image(image)
+    _glyphs[kind] = texture
+    return texture

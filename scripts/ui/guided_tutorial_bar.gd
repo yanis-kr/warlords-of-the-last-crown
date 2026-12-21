@@ -34,8 +34,8 @@ func _init() -> void:
     var head := HBoxContainer.new()
     inner.add_child(head)
     progress_label = _label("GuidedProgress", head)
-    progress_label.add_theme_font_size_override("font_size", 12)
-    progress_label.add_theme_color_override("font_color", Color("9fb0c4"))
+    progress_label.add_theme_font_size_override("font_size", 15)
+    progress_label.add_theme_color_override("font_color", TITLE_COLOR)
     exit_button = _button(head, tr("Exit"), "GuidedExit", exit_pressed)
     exit_button.custom_minimum_size = Vector2(64, 44)
     exit_button.tooltip_text = tr("Exit the tutorial and return to the main menu")
@@ -43,12 +43,20 @@ func _init() -> void:
     progress_bar = ProgressBar.new()
     progress_bar.name = "GuidedProgressBar"
     progress_bar.show_percentage = false
-    progress_bar.custom_minimum_size = Vector2(0, 6)
+    progress_bar.custom_minimum_size = Vector2(0, 10)
     progress_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var track := StyleBoxFlat.new()
+    track.bg_color = Color("0a1220")
+    track.set_corner_radius_all(4)
+    var fill := StyleBoxFlat.new()
+    fill.bg_color = Color("e0a93a")
+    fill.set_corner_radius_all(4)
+    progress_bar.add_theme_stylebox_override("background", track)
+    progress_bar.add_theme_stylebox_override("fill", fill)
     inner.add_child(progress_bar)
     prompt_label = _label("GuidedPrompt", inner)
     prompt_label.add_theme_font_size_override("font_size", 16)
-    prompt_label.add_theme_color_override("font_color", TITLE_COLOR)
+    prompt_label.add_theme_color_override("font_color", Color("f1ead8"))
     result_label = _label("GuidedResult", inner)
     result_label.add_theme_font_size_override("font_size", 13)
     var buttons := HBoxContainer.new()
@@ -59,6 +67,10 @@ func _init() -> void:
     continue_button = _button(buttons, tr("Show me"), "GuidedContinue", continue_pressed)
     continue_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     continue_button.size_flags_stretch_ratio = 2.0
+    # Approved tutorial mockup: one gold call to action, quiet steel secondary buttons.
+    UiStyle.gold_button(continue_button)
+    UiStyle.steel_button(restart_button)
+    UiStyle.steel_button(exit_button)
 
 func _draw() -> void:
     draw_style_box(_frame, Rect2(Vector2(4, 4), size - Vector2(8, 8)))
@@ -82,7 +94,7 @@ func _button(parent: Control, text: String, button_name: String, target: Signal)
     return button
 
 func show_step(step: Dictionary, completed := "") -> void:
-    progress_label.text = tr("Step %d of %d · Chapter %d") % [step.number, step.total, step.chapter]
+    progress_label.text = (tr("Step %d of %d · Chapter %d") % [step.number, step.total, step.chapter]).to_upper()
     prompt_label.text = step.explanation
     progress_bar.max_value = step.total
     progress_bar.value = step.number

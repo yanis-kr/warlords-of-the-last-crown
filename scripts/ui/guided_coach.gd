@@ -8,6 +8,7 @@ var target_provider := Callable()
 var _target := Rect2()
 var _time := 0.0
 var top_inset := 0.0
+var bottom_inset := 0.0  # the coach card sits at the bottom edge and is never dimmed
 
 func _init() -> void:
     name = "GuidedCoach"
@@ -44,7 +45,8 @@ func _draw() -> void:
     var dim := Color(0.02, 0.05, 0.09, 0.5)
     var top := clampf(top_inset, 0.0, hole.position.y)
     draw_rect(Rect2(0, top, size.x, hole.position.y - top), dim)
-    draw_rect(Rect2(0, hole.end.y, size.x, size.y - hole.end.y), dim)
+    var floor_y := maxf(hole.end.y, size.y - bottom_inset)
+    draw_rect(Rect2(0, hole.end.y, size.x, floor_y - hole.end.y), dim)
     draw_rect(Rect2(0, hole.position.y, hole.position.x, hole.size.y), dim)
     draw_rect(Rect2(hole.end.x, hole.position.y, size.x - hole.end.x, hole.size.y), dim)
     var pulse := 0.5 + 0.5 * sin(_time * 5.0)

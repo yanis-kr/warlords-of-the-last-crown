@@ -2730,10 +2730,11 @@ func _test_main_scene() -> void:
     check(board.selected and board.reachable.has(Vector2i(5, 4)),
         "tapping the Human marker selects it and highlights destinations")
     var focused_cell: float = board._cell_size()
-    var hero_center: Vector2 = board._origin(focused_cell) + Vector2(4.5, 4.5) * focused_cell
+    # The view is clamped to the map (#474), so a hero near an edge sits off-centre but fully on screen.
+    var hero_rect := Rect2(board._origin(focused_cell) + Vector2(4, 4) * focused_cell, Vector2.ONE * focused_cell)
     check(focused_cell > overview_cell and instance.movement_meter.visible
         and instance.movement_meter.value == instance.movement_meter.max_value
-        and hero_center.is_equal_approx(board.size / 2.0),
+        and Rect2(Vector2.ZERO, board.size).encloses(hero_rect),
         "selecting a hero centers and zooms the terrain and displays the full movement meter")
     instance.map_view_button.pressed.emit()
     check(board.selected and board._cell_size() == overview_cell and instance.dial.visible,
@@ -3205,9 +3206,8 @@ func _test_settlement_management_engine_scene() -> void:
     check(managed.visible and managed.gate == city.tile
         and not instance.game_title.visible and not instance.game_version.visible,
         "Kingdom action opens full-screen management for the selected settlement")
-    check(managed.roster_carousel.get_parent() == managed.body
-        and managed.roster_carousel.get_global_rect().end.y <= managed.summary.get_global_rect().position.y,
-        "settlement carousel is laid out above the summary without overlap")
+    check(managed.roster_carousel.get_parent() == managed.body and not managed.roster_carousel.visible,
+        "the city screen keeps hero and city switching on the map ribbons, as in the mockup")
     city["turn_updates"] = {"restocked": PackedStringArray(["spearmen"])}
     var annex: Dictionary = game.factions[2].capital
     annex.owner = 1
@@ -3216,7 +3216,7 @@ func _test_settlement_management_engine_scene() -> void:
     var initial_opportunities: Dictionary = game.actions.city_opportunity_state(game, 1, city)
     var day_before_dismissal: int = game.day
     check(not initial_opportunities.get("actionable", []).is_empty()
-        and managed.dismiss_opportunities.visible and not managed.dismiss_opportunities.disabled
+        and managed.dismiss_available and not managed.dismiss_opportunities.disabled
         and managed.opportunity_details.text.contains("Restocked"),
         "selected settlement exposes actionable categories and advisory turn updates")
     managed.dismiss_opportunities.pressed.emit()
@@ -3283,7 +3283,10 @@ func _test_settlement_management_engine_scene() -> void:
     panel._navigate(-1)
     panel._preview_transfer("spearmen", true)
     panel.slots._choose_source("spearmen", true, "Spearmen")
-    check(panel.confirm.disabled, "changing transfer source invalidates the previous preview")
+    check(panel.slots.selected_from_army and not panel.confirm.disabled and panel.message.text.contains("garrison"),
+        "choosing a stack previews its move to the other side at once")
+    panel.slots.clear_selection()
+    check(panel.confirm.disabled, "clearing the selected stack invalidates the previous preview")
     panel._preview_transfer("spearmen", true)
     panel._confirm_transfer()
     check(army.troops.spearmen == before_army + 2 and city.garrison.spearmen == before_city - 2
@@ -3364,13 +3367,14 @@ func _test_settlement_management_engine_scene() -> void:
                 fits = fits and view.encloses(action.get_global_rect()) and action.size.y >= 44
         check(fits, "settlement header and footer stay visible at %s" % viewport_size)
         if viewport_size == Vector2i(390, 844):
-            responsive.slots._choose_source("spearmen", true, "Spearmen")
+            responsive._open_transfer("spearmen", true)
+            await process_frame
             check(responsive.slots.rosters.vertical and responsive.slots.army_column.visible
                 and responsive.slots.garrison_column.visible and not responsive.slots.side_switch.visible
-                and responsive.slots.selected_troop == "spearmen"
-                and not responsive.slots.garrison_destination.disabled
-                and responsive.slots.army_column.get_global_rect().end.y <= responsive.slots.garrison_column.get_global_rect().position.y + 1.0,
-                "portrait slots stack the army above the garrison, both visible, retaining the transfer source")
+                and responsive.slots.selected_troop == "spearmen" and responsive.sheet.visible
+                and responsive.slots.garrison_column.get_global_rect().end.y <= responsive.slots.army_column.get_global_rect().position.y + 1.0,
+                "the Move troops sheet stacks the garrison above the army, both visible, retaining the transfer source")
+            responsive._close_sheet()
         responsive.tabs.current_tab = 1
         await process_frame
         var recruitment_fits := view.encloses(responsive.recruitment_actions.get_global_rect())
@@ -6508,7 +6512,7 @@ func _test_adventure_ribbons() -> void:
         and instance.troop_strip_items.find_child("TroopSharedMovementRing_*", true, false) != null,
         "the army ribbon above the map starts with the selected hero followed by the army's troops")
     city_card.pressed.emit()
-    check(instance.settlement_management.visible and instance.carousel_scroll.visible
+    check(instance.settlement_management.visible and instance.carousel_scroll.get_parent() == instance.settlement_management.body
         and not instance.hero_scroll.is_visible_in_tree(),
         "opening a city hands the horizontal roster to the settlement screen")
     instance._close_settlement_management()
@@ -6664,6 +6668,10 @@ func _test_adventure_carousel() -> void:
     var group: Control = instance.carousel_items.get_node("ArmyGroup%d" % army_id)
     var group_heading: Label = group.get_child(0)
     var center_button: Button = instance.direction_buttons[Vector2i.ZERO]
+    check(not instance.dial.visible and not instance.dial_toggle.visible,
+        "the direction pad stays out of the way until a hero is selected (#474)")
+    _click_tile(instance.board, army.tile)
+    instance._refresh()
     check(instance.dial.visible and instance.dial.get_child_count() == 9
         and instance.map_shell.is_ancestor_of(instance.dial)
         and center_button.text == "Clear"
@@ -6671,6 +6679,17 @@ func _test_adventure_carousel() -> void:
         and instance.direction_buttons[Vector2i(0, -1)].accessibility_name == "Move North"
         and instance.direction_buttons[Vector2i(1, -1)].accessibility_name == "Move North East",
         "the eight-direction dial stays permanent with a center Done control")
+    check(instance.campaign_button.visible and not instance.campaign_button.disabled,
+        "A-1 regression: Campaign (save, load) stays reachable from the menu while a hero is selected")
+    check(instance.settlement_management.find_child("CityBack", true, false) != null
+        and instance.settlement_management.find_child("CityClose", true, false) != null
+        and instance.settlement_management.find_child("TransferTroops", true, false) != null
+        and instance.settlement_management.find_child("CityInfoBar", true, false) != null,
+        "V-1 regression: City Details has the mockup's back/close header, gold-tier-income bar and Transfer troops button")
+    check(instance.settlement_management.find_child("TransferSheet", true, false) != null
+        and instance.settlement_management.find_child("ConfirmTransfer", true, false) != null
+        and instance.settlement_management.find_child("BuildingSheet", true, false) != null,
+        "V-2/V-4 regression: troop transfer is a Move troops sheet and building screens use the sheet card")
     check(group_heading.text == "Army 7 · 2 heroes"
         and group.find_child("HeroCard%d_%d" % [army_id, army.heroes[0].id], true, false) != null
         and group.find_child("HeroCard%d_%d" % [army_id, second_hero_id], true, false) != null
@@ -7029,8 +7048,8 @@ func _test_map_settlement_focus() -> void:
     var visible_snapshot: Dictionary = game.snapshot()
     _click_tile(board, site)
     var cell: float = board._cell_size()
-    var center: Vector2 = board._origin(cell) + (Vector2(site) + Vector2(0.5, 0.5)) * cell
-    check(board.focus_tile == site and center.is_equal_approx(board.size / 2.0)
+    var site_rect := Rect2(board._origin(cell) + Vector2(site) * cell, Vector2.ONE * cell)
+    check(board.focus_tile == site and Rect2(Vector2.ZERO, board.size).encloses(site_rect)
         and instance.move_hint.text == "Eastford · Neutral" and not board.selected
         and game.snapshot() == visible_snapshot,
         "tapping a scouted village centers it and shows its observed owner without moving an army")
@@ -7263,7 +7282,7 @@ func _test_guided_tutorial_ui() -> void:
     var bar = instance.guided_bar
     var before := FileAccess.get_file_as_bytes(path)
     check(bar.visible and instance.state.scenario_id == GameState.TUTORIAL and not instance.tutorial_bar.visible
-        and bar.progress_label.text.contains("Step 1 of") and not bar.continue_button.disabled,
+        and bar.progress_label.text.to_upper().contains("STEP 1 OF") and not bar.continue_button.disabled,
         "the Guided Lesson opens on step 1 in its isolated game with Continue enabled")
     var lesson_state: Dictionary = instance.state.snapshot()
     instance.campaign_button.pressed.emit()
@@ -7279,7 +7298,7 @@ func _test_guided_tutorial_ui() -> void:
     check(instance.guided.index == 0, "tapping a tile other than the highlighted one does not activate the step")
     Tap.press(instance, instance.guided.current().camera)
     await process_frame
-    check(instance.guided.index == 1 and bar.progress_label.text.contains("Step 2 of"),
+    check(instance.guided.index == 1 and bar.progress_label.text.to_upper().contains("STEP 2 OF"),
         "tapping the highlighted tile activates the current step exactly once")
     instance._restart_guided_tutorial()
     var total: int = instance.guided.current().total
@@ -7297,7 +7316,7 @@ func _test_guided_tutorial_ui() -> void:
         "Continue replays every lesson step and ends on the completion prompt without a campaign-finished dialog")
     bar.restart_button.pressed.emit()
     await process_frame
-    check(instance.guided.index == 0 and bar.progress_label.text.contains("Step 1 of"),
+    check(instance.guided.index == 0 and bar.progress_label.text.to_upper().contains("STEP 1 OF"),
         "Restart Lesson starts a fresh seeded game")
     bar.exit_button.pressed.emit()
     await process_frame
@@ -7316,7 +7335,7 @@ func _test_guided_tutorial_ui() -> void:
     instance._start_guided_tutorial()
     await process_frame
     check(instance.guided.index == 4 and instance.state.factions[1].gold == gold_before
-        and instance.state.day == day_before and bar.progress_label.text.contains("Step 5 of"),
+        and instance.state.day == day_before and bar.progress_label.text.to_upper().contains("STEP 5 OF"),
         "re-entering the Guided Lesson resumes at the saved step with the same game state")
     while instance.guided.current().highlight != "map":
         bar.continue_button.pressed.emit()

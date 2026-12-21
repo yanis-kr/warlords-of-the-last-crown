@@ -3,6 +3,7 @@ extends VBoxContainer
 ## A visiting army shares one roster; these tabs only inspect its heroes. The framed card names the selected
 ## hero and the troops they bring, as in the approved City Details mockup (#472).
 signal presentation_changed
+signal transfer_pressed
 const HeroPresentation = preload("res://scripts/ui/hero_presentation.gd")
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 
@@ -18,6 +19,7 @@ var selected_id := -1
 var civilization := "Human"
 var troop_line := ""
 var details_open := false
+var transfer_button: Button
 
 func _ready() -> void:
     heading = Label.new()
@@ -62,6 +64,14 @@ func _ready() -> void:
     card_troops.add_theme_color_override("font_color", Color("9fb0c4"))
     card_troops.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     column.add_child(card_troops)
+    transfer_button = Button.new()
+    transfer_button.name = "TransferTroops"
+    transfer_button.text = tr("Transfer troops")
+    transfer_button.custom_minimum_size = Vector2(176, 56)
+    UiStyle.gold_button(transfer_button)
+    transfer_button.add_theme_font_size_override("font_size", 18)
+    transfer_button.pressed.connect(func() -> void: transfer_pressed.emit())
+    row.add_child(transfer_button)
     details = Label.new()
     details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     details.add_theme_font_size_override("font_size", 13)
@@ -149,3 +159,5 @@ func _resize_tabs() -> void:
     var target := maxf(44.0, ceilf(44.0 * get_viewport_rect().size.y / maxf(height, 1.0)))
     for button: Button in tabs.get_children():
         button.custom_minimum_size.y = maxf(56.0, target)
+    if transfer_button != null:
+        transfer_button.custom_minimum_size.y = maxf(56.0, target)

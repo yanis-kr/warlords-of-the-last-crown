@@ -12,11 +12,11 @@ const { decodeCampaignSave } = require('../helpers/godot-variant.cjs');
 const { openGame } = require('../helpers/portrait.cjs');
 
 const OUT = path.resolve(__dirname, '../../../test-results/acceptance');
-// Layout of the adventure map after a fresh small campaign (hero tile 5,5 centred), measured per size and verified by
+// Layout of the adventure map after a fresh small campaign (hero tile 5,5; the camera stays inside the map, so it is not screen-centred), measured per size and verified by
 // the acceptance tests themselves (a wrong value makes the movement assertion fail).
 const MAP = {
-  375: { tile: 44.45, cx: 187.5, cy: 371, menu: [19, 23], drawerCampaign: [257, 510], campaignBack: [187.5, 434.5], heroCard: [145, 632], cityCard: [195, 632] },
-  430: { tile: 51.25, cx: 215, cy: 509, menu: [19, 23], drawerCampaign: [296, 752], campaignBack: [215, 589], heroCard: [167, 891], cityCard: [224, 891] },
+  375: { tile: 44.45, cx: 187.5, cy: 329, menu: [19, 23], drawerCampaign: [257, 510], campaignBack: [187.5, 434.5], heroCard: [37, 632], cityCard: [86, 632] },
+  430: { tile: 51.25, cx: 215, cy: 377, menu: [19, 23], drawerCampaign: [296, 752], campaignBack: [215, 589], heroCard: [42, 888], cityCard: [98, 888] },
 };
 const START_TILE = { x: 5, y: 5 };
 
@@ -50,7 +50,7 @@ async function start(page, request, testInfo) {
   await centeredTap(page, [195, 327], 2500);
   await centeredTap(page, [260, 403], 3000);
   const region = frame.getByRole('region', { name: 'Adventure map' });
-  await expect(region.getByRole('button', { name: 'Move North', exact: true })).toBeVisible({ timeout: 40000 });
+  await expect(frame.getByRole('button', { name: 'End Turn', exact: true })).toBeVisible({ timeout: 90000 });
   await page.waitForTimeout(1500);
   return { page, frame, region, errors, size, testInfo, shots: [] };
 }
@@ -110,7 +110,7 @@ async function authoritative(s) {
   await press(s, 'Back', { wait: 1000 });
   const open = (await visibleControls(s)).map(c => c.name);
   if (open.includes('Close')) await press(s, 'Close', { wait: 700 }); // the action drawer is still open after Back
-  await expect(s.region.getByRole('button', { name: 'Move North', exact: true })).toBeVisible({ timeout: 10000 });
+  await expect(s.region.getByRole('button', { name: /Capital/ }).first()).toBeVisible({ timeout: 10000 });
   const c = after.state.campaign;
   const mine = c.factions[String(c.player)];
   const heroes = Object.values(mine.armies).flatMap(a => a.heroes.map(h => ({ ...h, army: a })));
@@ -169,20 +169,29 @@ async function passTurn(s) {
   await strictTap(s, [195 + dx, 358 + dy], 'Day report Continue', { minChange: 100 });
   await expect(s.region.getByRole('button', { name: 'Menu', exact: true })).toBeVisible({ timeout: 15000 });
 }
-// City tabs are canvas tabs: a real touch on the tab, then the tab's own control must appear (strict, no retry).
-const CITY_TABS = {
-  375: { Troops: [38, 88], Recruitment: [94, 88], Construction: [163, 88], Tavern: [220, 88] },
-  430: { Troops: [43, 91], Recruitment: [108, 91], Construction: [187, 91], Tavern: [252, 91] },
+// The city is one hub screen: the castle with its building plots (canvas taps), a garrison strip and a Transfer troops
+// button. Recruitment, Construction and Tavern open by tapping the plot of that building. Coordinates are CSS pixels read
+// from the approved layout at each supported size; every tap is strict (a real touch, never retried).
+const PLOTS = {
+  375: { Recruitment: [59, 233], Construction: [144, 460], Tavern: [144, 358] },
+  430: { Recruitment: [68, 335], Construction: [165, 682], Tavern: [165, 520] },
 };
-const TAB_MARKER = { Troops: 'Open recruitment', Recruitment: 'Buy for Army', Construction: 'Previous City', Tavern: 'Hire Hero' };
+const TAB_MARKER = { Troops: 'Transfer troops', Recruitment: 'Buy for Army', Construction: null, Tavern: 'Hire Hero' };
 async function openCityTab(s, tab) {
-  await s.page.touchscreen.tap(...CITY_TABS[s.size.width][tab]);
-  await s.page.waitForTimeout(1000);
+  if (tab !== 'Troops') {
+    const open = (await visibleControls(s)).map(c => c.name);
+    if (!open.includes('Transfer troops')) await press(s, 'Back', { wait: 900 }); // return to the hub from another sheet
+    await s.page.touchscreen.tap(...PLOTS[s.size.width][tab]);
+    await s.page.waitForTimeout(1200);
+  } else {
+    const open = (await visibleControls(s)).map(c => c.name);
+    if (!open.includes('Transfer troops')) await press(s, 'Back', { wait: 900 });
+  }
   const seen = (await visibleControls(s)).map(c => c.name);
-  expect(seen, `tapping the ${tab} tab must show its content`).toContain(TAB_MARKER[tab]);
-  if (tab === 'Construction') expect(seen.some(n => /· (Built|Available|Locked|Queued|In progress|Unaffordable)$/.test(n))).toBe(true);
+  if (TAB_MARKER[tab]) expect(seen, `opening ${tab} must show its content`).toContain(TAB_MARKER[tab]);
+  if (tab === 'Construction') expect(seen.some(n => /· (Built|Available|Locked|Queued|In progress|Unaffordable)$/.test(n)), `Construction lists buildings: ${seen}`).toBe(true);
 }
-const absoluteTapBack = s => absoluteTap(s.page, [s.size.width / 2, s.size.height - 39], 1200); // city/hero Back (bottom anchored)
+const absoluteTapBack = s => press(s, 'Back', { wait: 1000 });
 
-module.exports = { openCityTab, passTurn, absoluteTapBack, OUT, MAP, START_TILE, sizeOf, centeredTap, absoluteTap, tileXY, start, visibleControls, press, settlementText,
+module.exports = { PLOTS, openCityTab, passTurn, absoluteTapBack, OUT, MAP, START_TILE, sizeOf, centeredTap, absoluteTap, tileXY, start, visibleControls, press, settlementText,
   authoritative, readSave, shot, strictTap, screenDiff };

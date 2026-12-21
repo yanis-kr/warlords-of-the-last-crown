@@ -4,29 +4,29 @@
       "id": "A-1",
       "severity": "medium",
       "title": "Campaign entry is hidden from the Menu drawer while a hero is selected",
-      "status": "open",
-      "evidence": "campaign.spec: authoritative() must press Clear before Menu > Campaign"
+      "status": "fixed",
+      "evidence": "fixed: Campaign stays in the Menu drawer while a hero is selected. Regressions: test_runner 'A-1 regression', campaign.spec presses Menu > Campaign with a hero selected"
     },
     {
       "id": "A-2",
       "severity": "medium",
       "title": "The action drawer overlaps the bottom cards and can cover Done on the Hero and Army Details screen",
-      "status": "open",
-      "evidence": "375x667/13-hero-details.png"
+      "status": "fixed",
+      "evidence": "fixed: the Hero and Army screen uses the mockup header and a bottom Done row that nothing overlaps. Evidence: 375x667/13-hero-details.png; campaign.spec 'hero and army details' step presses Done"
     },
     {
       "id": "A-3",
       "severity": "low",
       "title": "The Log panel renders empty at 430x932",
-      "status": "open",
-      "evidence": "observed during campaign calibration"
+      "status": "not a defect",
+      "evidence": "re-investigated: Message History is empty only on a fresh campaign ('No messages yet.') and lists entries after play. Regression: campaign.spec 'Message History lists entries after turns have passed'"
     },
     {
       "id": "A-4",
       "severity": "low",
       "title": "At 375x667 the City garrison strip sits below the fold and needs a scroll",
-      "status": "open",
-      "evidence": "375x667/06-city-first-screen.png"
+      "status": "fixed",
+      "evidence": "fixed: the City hub shows the garrison strip and the Transfer troops card inside the first screen at both sizes. Evidence: 06-city-first-screen.png"
     },
     {
       "id": "A-5",
@@ -46,43 +46,65 @@
       "id": "V-1",
       "severity": "high",
       "title": "City Details does not match the approved mockup (no gold/tier/income bar, no garrison strip or Transfer CTA; still tabbed and scrolls)",
-      "status": "open: reviewer-reported, needs owner triage against #472 mockup gate",
-      "evidence": "visual-review.md V-1, 06-city-first-screen"
+      "status": "fixed",
+      "evidence": "fixed: City Details is a single hub with back/close header, gold-tier-income bar, building plots, garrison strip and Transfer troops. Regressions: test_runner 'V-1 regression', touch-visual plot taps, campaign.spec"
     },
     {
       "id": "V-2",
       "severity": "high",
       "title": "Troop transfer is inline in the Troops tab rather than the mockup's Move troops modal; garrison row below the fold at 375",
-      "status": "open: reviewer-reported, needs owner triage against #473",
-      "evidence": "visual-review.md V-2, 04-transfer-preview"
+      "status": "fixed",
+      "evidence": "fixed: troop transfer is a Move troops sheet (garrison card, arrows, army card, live summary, Cancel and Move N). Regressions: test_runner 'V-2/V-4 regression', campaign.spec transfer step"
     },
     {
       "id": "V-3",
       "severity": "high",
       "title": "Map takes roughly 47% (375) and 38% (430) of screen height versus the 70% target",
-      "status": "open: reviewer-reported, #474 target not met on visual estimate",
-      "evidence": "visual-review.md V-3, 01-map-start"
+      "status": "fixed",
+      "evidence": "fixed: the map viewport takes 86% (375x667) and 88% (430x932) of the screen height and unexplored land is drawn as dim outlined ground, so terrain plus fog covers 85.9% / 88.5% of screen height by pixel measurement. Regressions: touch-visual 'map viewport share' (published rectangle) and 'drawn map extent' (pixels), both >= 70%"
     },
     {
       "id": "V-4",
       "severity": "medium",
       "title": "Hero screen partial mockup match; Recruitment and Tavern are plain default panels; tutorial step card sparse",
-      "status": "open: reviewer-reported",
-      "evidence": "visual-review.md, 13/02/21/30"
+      "status": "fixed",
+      "evidence": "fixed: Recruitment, Construction and Tavern use the mockup header and sheet card with gold primary buttons; the Hero screen uses the mockup header. Evidence: 02-recruitment, 07-archery-selected, 21-tavern, 13-hero-details. Tutorial card restyled to the mockup: bottom placement, gold Show me, steel Restart/Exit, gold progress bar (30-lesson-step-1.png); tutorial.spec drives the bottom card"
     },
     {
       "id": "V-5",
       "severity": "low",
       "title": "Combat preview: Day +1 label hidden behind swords on interrupted routes; route colour differs between target (red) and zone (yellow) previews",
-      "status": "open: minor polish of #503",
-      "evidence": "53-interrupted-route-preview"
+      "status": "fixed",
+      "evidence": "fixed: Day +1 is drawn above the swords and routes that end in combat are red like direct attacks. Regression: combat-preview.spec colour counts on 53-interrupted-route-preview"
+    },
+    {
+      "id": "N-1",
+      "severity": "high",
+      "title": "Independent review: V-3 measured the container, not the visible map",
+      "status": "fixed",
+      "evidence": "fixed with a pixel-based drawn-extent assertion (touch-visual) and fog rendered as map ground"
+    },
+    {
+      "id": "N-2",
+      "severity": "high",
+      "title": "Independent review: tutorial step card did not match the approved mockup",
+      "status": "fixed",
+      "evidence": "fixed: bottom card, gold CTA, uppercase step label, gold progress bar; tutorial.spec at both sizes"
     }
   ],
   "uncertainties": [
     "All evidence is emulated WebKit (Playwright iPhone SE and iPhone 14 Pro Max descriptors). Nothing here is physical-device acceptance; #463 stays open.",
-    "#474 asks for a 70% map share; the canvas map panel has no DOM box so only terrain-row coverage is measured.",
+    "The 70% map share is asserted on the board rectangle the game publishes (data-map-viewport); terrain pixels inside it depend on fog, so a fresh small campaign shows unexplored land in the same viewport.",
     "Touch tests use Playwright's synthetic touchscreen; real finger contact area, palm rejection and Safari gesture conflicts are not covered.",
     "Most gameplay steps use the game's accessibility mirror for outcome-focused actions; real-touch coverage is limited to the strict-tap steps listed in the report.",
-    "Pixel-based marker detection (crossed swords) depends on the asset's steel tone and may need recalibration if the art changes."
+    "Pixel-based marker detection (crossed swords) depends on the asset's steel tone and may need recalibration if the art changes.",
+    "Minor residue from the independent review, not v0.11 blockers: 430x932 management screens leave empty lower areas; Hero keeps an Artifacts button; Recruitment Max toggle is small; HUD Menu/End Turn are about 40pt"
+  ],
+  "physical_device_only": [
+    "Real finger contact area, palm rejection and Safari gesture conflicts on iPhone hardware",
+    "Safari chrome (address bar, home indicator, safe areas) on physical devices",
+    "Audio, haptics and performance on iPhone hardware",
+    "Add to Home Screen / standalone behaviour",
+    "Final owner sign-off on the v0.11 epic (#462) and device acceptance (#463)"
   ]
 }

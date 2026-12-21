@@ -35,6 +35,13 @@ var garrison_side_button: Button
 var army_column: VBoxContainer
 var garrison_column: VBoxContainer
 var rosters: BoxContainer
+## The City Details Move troops sheet (#473) shows card headings and square tiles, picks the destination from the
+## selected stack's side and leaves reserves to the recruitment sheet. The army screen keeps the classic layout.
+var sheet_mode := false
+var army_title: Label
+var army_meta: Label
+var garrison_title: Label
+var garrison_meta: Label
 
 func _ready() -> void:
     hint = Label.new()
@@ -59,10 +66,18 @@ func _ready() -> void:
     garrison_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     rosters.add_child(garrison_column)
     army_destination = _destination(army_column, "Visiting army", true)
+    var army_header := _card_header(army_column)
+    army_title = army_header[0]
+    army_meta = army_header[1]
     army_slots = HFlowContainer.new()
+    army_slots.add_theme_constant_override("h_separation", 6)
     army_column.add_child(army_slots)
     garrison_destination = _destination(garrison_column, "Garrison", false)
+    var garrison_header := _card_header(garrison_column)
+    garrison_title = garrison_header[0]
+    garrison_meta = garrison_header[1]
     garrison_slots = HFlowContainer.new()
+    garrison_slots.add_theme_constant_override("h_separation", 6)
     garrison_column.add_child(garrison_slots)
     reserves_heading = Label.new()
     reserves_heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -77,6 +92,46 @@ func _ready() -> void:
     get_window().size_changed.connect(_resize_targets)
     _resize_targets()
     _update_hint()
+
+## Card heading as in the Move troops mockup: owner on the left, capacity or leadership on the right.
+func _card_header(parent: Container) -> Array:
+    var row := HBoxContainer.new()
+    row.visible = false  # only the Move troops sheet shows card headings
+    parent.add_child(row)
+    var title := Label.new()
+    title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    title.clip_text = true
+    title.add_theme_font_size_override("font_size", 20)
+    row.add_child(title)
+    var meta := Label.new()
+    meta.add_theme_font_size_override("font_size", 14)
+    meta.add_theme_color_override("font_color", Color("9fb0c4"))
+    row.add_child(meta)
+    return [title, meta]
+
+func set_sheet_mode(enabled: bool) -> void:
+    sheet_mode = enabled
+    for control: Control in [army_destination, garrison_destination, hint]:
+        control.visible = not enabled
+    if enabled:
+        for control: Control in [reserves, reserves_heading, open_recruitment]:
+            control.hide()
+    for header: Label in [army_title, army_meta, garrison_title, garrison_meta]:
+        header.get_parent().visible = enabled
+    _resize_targets()
+
+func set_card_headings(army_text: String, army_note: String, garrison_text: String, garrison_note: String) -> void:
+    army_title.text = army_text
+    army_meta.text = army_note
+    garrison_title.text = garrison_text
+    garrison_meta.text = garrison_note
+
+## Select a stack as a tap would (used when the hub opens the sheet from a garrison stack).
+func select_stack(troop: String, from_army: bool) -> void:
+    for tile: StackTile in (army_slots if from_army else garrison_slots).get_children():
+        if tile.has_meta("troop") and tile.get_meta("troop") == troop and not tile.disabled:
+            _choose_source(troop, from_army, tile.description)
+            return
 
 func _destination(parent: Container, label: String, to_army: bool) -> Button:
     var button := Button.new()
@@ -138,9 +193,9 @@ func show_reserves(stock: Dictionary, civilization: String, occupied: bool) -> v
     for child: Node in reserves.get_children():
         reserves.remove_child(child)
         child.queue_free()
-    reserves_heading.visible = not stock.is_empty()
+    reserves_heading.visible = not stock.is_empty() and not sheet_mode
     reserves_heading.text = tr("Unpurchased reserves · recruitment paused during occupation") if occupied else tr("Unpurchased reserves")
-    open_recruitment.visible = not stock.is_empty()
+    open_recruitment.visible = not stock.is_empty() and not sheet_mode
     open_recruitment.disabled = occupied
     var keys := stock.keys()
     keys.sort()
@@ -183,6 +238,7 @@ func _show_slots(container: HFlowContainer, troops: Dictionary, origins: Diction
         var single_origin: String = cohort.keys().front() if cohort.size() == 1 else ""
         var display_name := SettlementSummary.cohort_name(troop, single_origin) if not single_origin.is_empty() else troop.capitalize()
         var detail := "%s · %d (%s)" % [display_name, troops[troop], ", ".join(description)]
+        button.show_caption = not sheet_mode
         button.setup(display_name.replace("Orc ", "").replace("Human ", ""), troops[troop], _portrait(troop, single_origin), detail)
         button.selected = selected_troop == troop and selected_from_army == from_army
         button.set_meta("troop", troop)
@@ -190,7 +246,9 @@ func _show_slots(container: HFlowContainer, troops: Dictionary, origins: Diction
         button.set_drag_forwarding(_start_drag.bind(button, troop, from_army), Callable(), Callable())
         container.add_child(button)
     for _empty in range(keys.size(), 5):
-        container.add_child(StackTile.placeholder())
+        var empty := StackTile.placeholder()
+        empty.show_caption = not sheet_mode
+        container.add_child(empty)
     _resize_targets()
 
 func _mark_selection() -> void:
@@ -221,8 +279,10 @@ func _resize_targets() -> void:
     for row: HFlowContainer in [army_slots, garrison_slots]:
         if row == null:
             continue
+        # Five square tiles share one row of the transfer sheet: at least 44 css px, at most what fits (logical px).
+        var side := clampf(StackTile.SIZE.x * tile_scale, 76.0, 104.0)
         for tile: Control in row.get_children():
-            tile.custom_minimum_size = StackTile.SIZE * tile_scale
+            tile.custom_minimum_size = Vector2(side, side) if sheet_mode else StackTile.SIZE * tile_scale
 
 func _portrait(troop: String, origin: String) -> Texture2D:
     return portrait_for(troop, origin)

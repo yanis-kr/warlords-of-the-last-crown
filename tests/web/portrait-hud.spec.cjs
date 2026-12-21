@@ -33,8 +33,9 @@ test('@fast @mobile portrait HUD: hamburger, dial, ribbons; hero single/double t
   // headless suite (_test_portrait_hud_geometry); here we verify the controls exist and respond to touch.
   await expect(frame.getByRole('button', { name: 'Menu', exact: true })).toBeVisible();
   await expect(frame.getByRole('button', { name: 'End Turn', exact: true })).toBeVisible();
+  // The direction pad is shown only once something is selected, so the map gets the space until then.
   for (const name of ['Move North', 'Move South', 'Move East', 'Move West', 'Move North East', 'Move North West', 'Move South East', 'Move South West']) {
-    await expect(region.getByRole('button', { name, exact: true })).toHaveCount(1);
+    await expect(region.getByRole('button', { name, exact: true })).toHaveCount(0);
   }
   const hero = region.getByRole('button', { name: /^Warlord 1 \W+ \d+$/ });
   const city = region.getByRole('button', { name: /Capital/ });
@@ -45,6 +46,9 @@ test('@fast @mobile portrait HUD: hamburger, dial, ribbons; hero single/double t
   await expect(hero).toHaveAttribute('aria-pressed', 'false');
   await page.touchscreen.tap(HERO_CARD.x, HERO_CARD.y);
   await expect(hero).toHaveAttribute('aria-pressed', 'true');
+  for (const name of ['Move North', 'Move South', 'Move East', 'Move West', 'Move North East', 'Move North West', 'Move South East', 'Move South West']) {
+    await expect(region.getByRole('button', { name, exact: true })).toHaveCount(1);
+  }
   await expect(frame.getByRole('button', { name: 'Hero and army details' })).toBeVisible();
   await expect(region.getByRole('button', { name: 'Move North', exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('hud-hero-selected.png') });
@@ -69,6 +73,7 @@ test('@fast @mobile portrait HUD: hamburger, dial, ribbons; hero single/double t
 test('@fast @mobile the direction pad is optional: Pad hides it and the ribbon takes its place', async ({ page, request }) => {
   const frame = await openGame(page, request);
   await startSmallCampaign(page, frame);
+  await page.touchscreen.tap(HERO_CARD.x, HERO_CARD.y); // the pad and its toggle exist once a hero is selected
   await page.waitForTimeout(800);
   const before = await page.screenshot({ clip: { x: 0, y: 560, width: 150, height: 104 } });
   await page.touchscreen.tap(32, 107); // Pad toggle, top-left of the map
