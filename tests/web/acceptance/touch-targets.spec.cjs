@@ -37,8 +37,12 @@ test('@acceptance touch targets: every control on the major screens is at least 
   await H.press(s, 'Cancel move', { wait: 1000 });
   await H.openCityTab(s, 'Recruitment');
   await audit(s, 'recruitment', bad);
+  await H.press(s, 'Close', { wait: 1200 });
+  await H.press(s, 'Human Capital', { wait: 1500 });
   await H.openCityTab(s, 'Construction');
   await audit(s, 'construction', bad);
+  await H.press(s, 'Close', { wait: 1200 });
+  await H.press(s, 'Human Capital', { wait: 1500 });
   await H.openCityTab(s, 'Tavern');
   await audit(s, 'tavern', bad);
   await H.press(s, 'Back', { wait: 900 });
