@@ -46,6 +46,7 @@ func add_icon_item(icon: Texture2D, label: String, id: int = -1) -> void:
     button.button_group = _group
     button.clip_text = true
     button.custom_minimum_size = Vector2(0, TOUCH_HEIGHT)
+    UiStyle.keep_touch_height(button, TOUCH_HEIGHT)
     button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     button.focus_mode = Control.FOCUS_NONE
     button.disabled = disabled

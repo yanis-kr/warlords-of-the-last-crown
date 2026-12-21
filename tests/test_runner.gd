@@ -7346,6 +7346,8 @@ func _test_guided_tutorial_ui() -> void:
         await process_frame
     await process_frame
     await process_frame
+    await process_frame  # deferred touch-height updates settle before the layout is read
+    await process_frame
     var coach_target: Rect2 = instance.guided_coach.current_target()
     var tile_rect: Rect2 = instance.board.tile_screen_rect(instance.guided.current().camera)
     check(instance.guided_coach.visible and coach_target.has_area() and coach_target == tile_rect,
