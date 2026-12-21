@@ -3225,6 +3225,12 @@ func site_feedback(acting_player: int) -> String:
     var site: Dictionary = locations.get(army.tile, {})
     if site.is_empty():
         return ""
+    if site.get("fragment", false):
+        if Guardians.locked(locations, site):
+            return "%s is guarded. Defeat the guards to study it." % site.name
+        return "%s: map fragment recorded (%d of %d)." % [site.name, fragment_count(acting_player), fragment_total()]
+    if not site.has("improvement") and not site.has("production") and Guardians.locked(locations, site):
+        return "%s is guarded. Defeat the guards first." % site.name
     if site.has("improvement"):
         if Guardians.locked(locations, site):
             return "%s is guarded. Defeat the guards to use it." % site.name

@@ -35,6 +35,8 @@ func _run_tests() -> void:
     preload("res://tests/chest_marker_acceptance.gd").run(check)
     preload("res://tests/v012_milestone_a_acceptance.gd").run(check)
     await preload("res://tests/v012_report_layout_acceptance.gd").run(check, self)
+    preload("res://tests/v012_artifact_combat_acceptance.gd").run(check)
+    preload("res://tests/v012_visit_audit_acceptance.gd").run(check)
     preload("res://tests/obelisk_marker_acceptance.gd").run(check)
     preload("res://tests/recruit_all_acceptance.gd").run(check)
     preload("res://tests/management_query_acceptance.gd").run(check)
