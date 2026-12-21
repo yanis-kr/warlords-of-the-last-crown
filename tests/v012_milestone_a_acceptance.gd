@@ -14,6 +14,8 @@ static func run(check: Callable) -> void:
     _occupation(check)
     _notices(check)
     _end_turn(check)
+    _chest(check)
+    _attack_movement(check)
 
 static func _capital(buildings: Array, pending: Dictionary = {}) -> Dictionary:
     var capital := {"buildings": buildings, "occupation_turns": 0, "occupied_this_turn": false}
@@ -106,3 +108,36 @@ static func _end_turn(check: Callable) -> void:
     check.call(city.tile not in covered.blocking, "v0.12 end turn: a project already underway is not an unfinished action")
     var ended := q.request_end(g, 1)
     check.call(not ended.warning and ended.ended, "v0.12 end turn: ends without a warning when only optional recruiting advice remains")
+
+static func _chest(check: Callable) -> void:
+    var g := Game.new()
+    var tile: Vector2i = g.selected_army(1).tile
+    var guard := Vector2i(0, 0)
+    g.locations[guard] = {"name": "Orc Camp", "guardians": {"spearmen": 5}}
+    g.locations[tile] = {"name": "Small Treasure Chest", "chest": {"gold": 100, "experience": 10}, "protected_by": [guard]}
+    var locked := g.chest_status(1)
+    check.call(locked.present and not locked.available and locked.reason.begins_with("Guarded by")
+        and g.chest_rewards(1).is_empty() and not g.claim_chest(1, Game.ChestReward.GOLD),
+        "v0.12 chest: a guarded chest explains the guards and refuses the reward")
+    var gold: int = g.factions[1].gold
+    g.locations[guard].erase("guardians")
+    var open := g.chest_status(1)
+    check.call(open.present and open.available, "v0.12 chest: defeating the guard opens the chest")
+    check.call(g.claim_chest(1, Game.ChestReward.GOLD) and g.factions[1].gold == gold + 100, "v0.12 chest: claiming grants the gold")
+    check.call(not g.claim_chest(1, Game.ChestReward.GOLD) and g.factions[1].gold == gold + 100
+        and not g.chest_status(1).present, "v0.12 chest: no duplicate reward and the chest is spent")
+
+static func _attack_movement(check: Callable) -> void:
+    var g := Game.new()
+    var army := g.selected_army(1)
+    var target: Vector2i = army.tile + Vector2i(1, 0)
+    var full := g.attack_movement(1, target)
+    check.call(full.required_units > 0 and full.remaining_units >= full.required_units and full.enough and full.reason.is_empty(),
+        "v0.12 attack movement: a fresh army can afford the adjacent step")
+    army.movement_spent = Vector2i(1, 1)
+    var spent := g.attack_movement(1, target)
+    check.call(not spent.enough and spent.reason.begins_with("Attack requires ") and " MP remaining." in spent.reason,
+        "v0.12 attack movement: an exhausted army gets an explicit requirement-versus-remaining reason")
+    var before := g.snapshot()
+    g.attack_movement(1, target)
+    check.call(g.snapshot() == before, "v0.12 attack movement: the query never changes state")

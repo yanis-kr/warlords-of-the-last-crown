@@ -965,12 +965,39 @@ func _close_excavation(hint := "") -> void:
     _refresh(hint)
     board_and_controls.show()
 
+const CHEST_ART := preload("res://assets/map-markers/treasure-chest.png")
+
+func _add_chest_art() -> void:
+    var art := TextureRect.new()
+    art.texture = CHEST_ART
+    art.custom_minimum_size = Vector2(96, 96)
+    art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    reward_choices.add_child(art)
+
 func _open_chest() -> void:
+    var status: Dictionary = state.chest_status(state.player)
+    if status.present and not status.available:
+        # Guarded: say why nothing happened instead of showing a bare "stopped".
+        var locked_army: Dictionary = state.selected_army(state.player)
+        _show_reward(state.locations[locked_army.tile].name)
+        _add_chest_art()
+        var why := Label.new()
+        why.name = "ChestLocked"
+        why.text = status.reason
+        why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        why.custom_minimum_size.x = 280
+        why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        reward_choices.add_child(why)
+        _add_reward_choice("OK", _close_reward)
+        return
     var rewards: Dictionary = state.chest_rewards(state.player)
     if rewards.is_empty():
         return
     var army: Dictionary = state.selected_army(state.player)
     _show_reward(state.locations[army.tile].name)
+    _add_chest_art()
     _add_reward_choice("Take %d gold" % rewards.gold, _claim_chest.bind(GameState.ChestReward.GOLD))
     for hero: Dictionary in army.heroes:
         _add_reward_choice("Give %d XP to %s" % [rewards.experience, hero.name],
@@ -3519,7 +3546,8 @@ func _open_attack_confirmation(order: Dictionary = {}) -> void:
             note = tr("No legal approach is currently available.")
     elif encounter_step == TerrainBoard.NO_FOCUS and not _is_adjacent_hostile(attack_tile):
         can_confirm = false
-        note = tr("Not enough movement or terrain prevents this attack.")
+        var reach: Dictionary = state.attack_movement(state.player, attack_tile)
+        note = reach.reason if not reach.reason.is_empty() else tr("Not enough movement or terrain prevents this attack.")
     attack_confirmation.open(confirmed_attack_army, target_name, confirmed_attack_forecast,
         _known_protected_reward_labels(attack_tile), note, can_confirm, approaches)
     _refresh_tutorial()

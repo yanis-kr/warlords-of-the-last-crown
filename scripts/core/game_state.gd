@@ -17,6 +17,7 @@ const SCENARIOS := {
     EXTRA_SMALL: Scenario, SMALL: SmallScenario, SEEDED_SMALL: SeededSmallScenario,
     STANDARD: StandardScenario, LARGE: LargeScenario, TUTORIAL: TutorialScenario,
 }
+const MovementFormat = preload("res://scripts/core/movement_format.gd")
 const Guardians = preload("res://scripts/core/guardians.gd")
 const MovementPlan = preload("res://scripts/core/movement_plan.gd")
 const Movement = preload("res://scripts/core/movement.gd")
@@ -1036,6 +1037,22 @@ func attack_estimate(acting_player: int, tile: Vector2i) -> String:
         return ""
     return Battle.estimate(selected_army(player), CombatPrediction.representative(target.known, target.ground),
         target.walls, target.settlement)
+
+## Movement an adjacent attack needs against what the selected army has left (TAD v0.12 3.6).
+## Never changes state; the reason is always explicit when the attack is unavailable.
+func attack_movement(acting_player: int, tile: Vector2i) -> Dictionary:
+    var army := selected_army(player)
+    if not _can_act(acting_player) or army.is_empty():
+        return {"enough": false, "required_units": 0, "remaining_units": 0, "reason": "No army is selected."}
+    var required := 0 if is_wall(tile) else Movement.army_step_cost(terrain, army.tile, tile, army, _wall_access)
+    var remaining := movement_left(player)
+    var result := {"enough": required > 0 and required <= remaining, "required_units": required,
+        "remaining_units": remaining, "reason": ""}
+    if required <= 0:
+        result.reason = "That target cannot be attacked from here."
+    elif required > remaining:
+        result.reason = MovementFormat.shortfall("Attack", required, remaining)
+    return result
 
 func _can_attack_tile(acting_player: int, tile: Vector2i) -> bool:
     if not _can_act(acting_player) or tile_visibility(player, tile) != Visibility.VISIBLE:
@@ -3166,6 +3183,33 @@ func chest_rewards(acting_player: int) -> Dictionary:
     if Guardians.locked(locations, site):
         return {}
     return site.get("chest", {}).duplicate()
+
+## What standing on a chest means (TAD v0.12 3.2). A guarded chest stays locked by design
+## (Guardians.locked); the answer must say so instead of silently doing nothing.
+## Guard names are given only for guards the faction can currently see.
+func chest_status(acting_player: int) -> Dictionary:
+    var result := {"present": false, "available": false, "reason": "", "guards": []}
+    if not _can_act(acting_player):
+        return result
+    var army := selected_army(player)
+    if army.is_empty():
+        return result
+    var site: Dictionary = locations.get(army.tile, {})
+    if site.get("chest", {}).is_empty():
+        return result
+    result.present = true
+    if not Guardians.locked(locations, site):
+        result.available = true
+        return result
+    var names := PackedStringArray()
+    for id: Vector2i in site.get("protected_by", []):
+        if Guardians.hostile(locations.get(id, {})):
+            result.guards.append(id)
+            if tile_visibility(player, id) == Visibility.VISIBLE:
+                names.append("%s at %d, %d" % [locations[id].get("name", "Guards"), id.x + 1, id.y + 1])
+    result.reason = "Guarded by %s. Defeat them to open this chest." % (
+        ", ".join(names) if not names.is_empty() else "hostile forces nearby")
+    return result
 
 func claim_chest(acting_player: int, reward: ChestReward, hero_id: int = 0) -> bool:
     var rewards := chest_rewards(acting_player)
