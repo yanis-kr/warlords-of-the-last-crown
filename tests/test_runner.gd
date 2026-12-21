@@ -10,6 +10,7 @@ const BalanceAcceptance = preload("res://tests/balance_acceptance.gd")
 const SmallCampaignAcceptance = preload("res://tests/small_campaign_acceptance.gd")
 const StandardCampaignAcceptance = preload("res://tests/standard_campaign_acceptance.gd")
 const LargeCampaignAcceptance = preload("res://tests/large_campaign_acceptance.gd")
+const ReducedMotion = preload("res://scripts/ui/reduced_motion.gd")
 const AiDifficultyAcceptance = preload("res://tests/ai_difficulty_acceptance.gd")
 const Scenario = GameState.Scenario
 const Movement = preload("res://scripts/core/movement.gd")
@@ -4539,8 +4540,9 @@ func _test_campaign_introduction() -> void:
     check(intro.visible and not instance.handoff.visible and instance.state.is_computer_turn(),
         "a computer-first campaign waits for the introduction before the computer plays")
     intro.skip_button.pressed.emit()
-    check(instance.handoff.visible and not instance.ready_button.visible and not instance.board.is_visible_in_tree(),
-        "after the introduction the computer's first turn plays behind the private handoff")
+    await _await_enemy_turn(instance)
+    check(not instance.handoff.visible and instance.state.player == 2 and instance.state.day == 1,
+        "after the introduction the computer's first turn plays in the open and returns control to the human")
     for frame in range(6):
         await process_frame
     check(instance.state.player == 2 and not instance.handoff.visible,
@@ -4944,6 +4946,15 @@ func _test_saved_controllers() -> void:
         and restored.state.is_computer_turn(), "a version-five computer seat resumes at Normal with the same progress")
     DirAccess.remove_absolute(path)
 
+## The default single-player game plays the Orc's turn in the open (banner and cues); wait for it to finish.
+func _await_enemy_turn(instance) -> void:
+    ReducedMotion.override = 1
+    for _frame in range(240):
+        if not instance.enemy_turn_running:
+            break
+        await process_frame
+    await process_frame
+
 func _test_computer_handoff_scene() -> void:
     var instance = _new_main_scene()
     _mount_campaign_fixture(instance)
@@ -4954,23 +4965,25 @@ func _test_computer_handoff_scene() -> void:
     starter.select(starter.get_item_index(2))
     opponent.select(opponent.get_item_index(2))
     instance.reward_choices.find_child("NewSmallCampaign", false, false).pressed.emit()
-    check(instance.state.is_computer_turn() and not instance.board.is_visible_in_tree()
-        and not instance.ready_button.visible and not instance.handoff_save.visible,
-        "a computer opening turn keeps its map and handoff actions concealed")
-    for _frame in range(3):
-        await process_frame
+    check(not instance.handoff.visible,
+        "a computer opening turn plays without a pass-the-device screen")
+    await _await_enemy_turn(instance)
     check(instance.state.computer_faction == 2 and instance.state.first_player() == 2 and instance.state.player == 1
         and instance.state.day == 1 and not instance.handoff.visible,
         "computer can start the campaign independently and return control to the human")
-    instance.ready_button.pressed.emit()
     if instance.new_day_report.visible:
         instance.new_day_report.done.pressed.emit()
     check(instance.board.is_visible_in_tree() and not instance.handoff.visible,
-        "Ready reveals only the human faction's map after a computer turn")
+        "the human's own map is shown after the computer's turn")
     instance._end_turn()
     _confirm_end_turn_warning(instance)
-    check(instance.state.player == 2 and instance.state.day == 2, "ending the human turn schedules the next computer turn")
-    var snapshot: Dictionary = instance.state.snapshot()
+    await _await_enemy_turn(instance)
+    check(instance.state.player == 1 and instance.state.day == 2, "ending the human turn plays the computer turn and returns to the human")
+    var waiting := GameState.new()
+    waiting.computer_faction = 2
+    var ended := waiting.end_turn(waiting.player)
+    check(ended and waiting.is_computer_turn(), "a computer turn is pending after the human ends the day")
+    var snapshot: Dictionary = waiting.snapshot()
     var pending := GameState.new()
     check(pending.restore_snapshot(snapshot) and CampaignSave.write(pending, true, instance.campaign_path) == OK,
         "saving a pending computer turn preserves the assigned computer seat")
@@ -4982,10 +4995,9 @@ func _test_computer_handoff_scene() -> void:
     _mount_campaign_fixture(instance)
     await process_frame
     instance.reward_choices.find_child("ResumeCampaign", false, false).pressed.emit()
-    check(instance.handoff.visible and not instance.board.is_visible_in_tree(),
-        "loading a pending computer turn keeps the board private")
-    for _frame in range(4):
-        await process_frame
+    check(not instance.handoff.visible and instance.state.player == 1,
+        "loading a pending computer turn plays it at once and returns to the human")
+    await _await_enemy_turn(instance)
     check(instance.state.day == 2 and instance.state.player == 1 and not instance.handoff.visible,
         "loading a pending computer turn runs it exactly once")
     DirAccess.remove_absolute(path)
@@ -5010,18 +5022,11 @@ func _test_consecutive_computer_turns() -> void:
     game.ai_difficulties = {2: GameState.AiDifficulty.EASY, 3: GameState.AiDifficulty.HARD}
     instance._end_turn()
     _confirm_end_turn_warning(instance)
-    check(game.player == 2 and not instance.board.is_visible_in_tree() and not instance.ready_button.visible
-        and not instance.handoff_save.visible, "ending the human turn conceals the first computer seat")
-    var saw_second_ai := false
-    for frame in range(10):
-        if game.player == 3:
-            saw_second_ai = not instance.board.is_visible_in_tree() and not instance.ready_button.visible \
-                and not instance.handoff_save.visible
-        if game.player == 1:
-            break
-        await process_frame
-    check(saw_second_ai and game.player == 1 and game.day == 2 and not instance.handoff.visible,
-        "consecutive computer turns are concealed and stop at the next human handoff")
+    check(game.player == 1 and not instance.handoff.visible,
+        "both computer seats play in one pass with no pass-the-device screen")
+    await _await_enemy_turn(instance)
+    check(game.player == 1 and game.day == 2 and not instance.handoff.visible,
+        "consecutive computer turns stop at the next human turn")
     instance.queue_free()
     await process_frame
 

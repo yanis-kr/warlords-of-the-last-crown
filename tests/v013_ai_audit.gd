@@ -45,6 +45,7 @@ static func run(check: Callable) -> void:
             "seed %d: the Orc develops (explores, builds or recruits) without scripted help" % seed_value)
     print("AI AUDIT\n  ", "\n  ".join(report))
     _fog_probe(check)
+    _observer_is_passive(check)
 
 static func _troops(game: GameState, faction: int) -> int:
     var total := 0
@@ -89,3 +90,20 @@ static func _fog_probe(check: Callable) -> void:
         for id in a.factions[ORC].armies:
             same = same and b.factions[ORC].armies.has(id) and a.factions[ORC].armies[id].tile == b.factions[ORC].armies[id].tile
         check.call(hidden_far and same, "seed %d: the Orc ignores a hidden change in unexplored human territory" % seed_value)
+
+## The presentation hook only watches: a turn played with an observer is identical to one without.
+static func _observer_is_passive(check: Callable) -> void:
+    for seed_value: int in SEEDS:
+        var plain := GameState.new(1, seed_value)
+        plain.computer_faction = ORC
+        var watched := GameState.new(1, seed_value)
+        watched.computer_faction = ORC
+        var events := []
+        var watcher := func(kind: String, data: Dictionary) -> void: events.append([kind, data])
+        for _day in range(6):
+            plain.end_turn(1)
+            watched.end_turn(1)
+            ComputerOpponent.play_turn(plain)
+            ComputerOpponent.play_turn(watched, watcher)
+        check.call(plain.snapshot() == watched.snapshot() and not events.is_empty(),
+            "seed %d: watching the Orc (%d events) never changes its turn" % [seed_value, events.size()])
