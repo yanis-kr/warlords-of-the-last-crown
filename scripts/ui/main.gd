@@ -426,6 +426,8 @@ func _ready() -> void:
     end_turn_button.custom_minimum_size = Vector2(86, 44)
     end_turn_button.pressed.connect(_end_turn)
     status_bar.add_child(end_turn_button)
+    UiStyle.steel_button(actions_button)  # the top bar uses the mockup button language instead of flat default buttons
+    UiStyle.gold_button(end_turn_button)
     board_and_controls = BoxContainer.new()
     board_and_controls.name = "AdventureMapShell"
     board_and_controls.size_flags_vertical = Control.SIZE_EXPAND_FILL

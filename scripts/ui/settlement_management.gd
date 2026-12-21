@@ -160,7 +160,7 @@ func _ready() -> void:
     body.add_child(opportunity_details)
     dismiss_opportunities = Button.new()
     dismiss_opportunities.name = "DismissSettlementOpportunities"
-    dismiss_opportunities.text = tr("Dismiss available actions")
+    dismiss_opportunities.text = tr("Not now")
     dismiss_opportunities.accessibility_description = tr("Dismisses this settlement's current actionable opportunities without ending the turn.")
     dismiss_opportunities.custom_minimum_size.y = 44
     dismiss_opportunities.pressed.connect(_dismiss_opportunities)
@@ -419,9 +419,13 @@ func _build_transfer_sheet() -> void:
     message.add_theme_font_size_override("font_size", 17)
     message.add_theme_color_override("font_color", Color("b7c4d6"))
     summary_panel.add_child(message)
-    var spacer := Control.new()
-    spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    column.add_child(spacer)
+    # On taller phones the spare height is shared between the sections instead of leaving one hole above the footer (#472 / #473).
+    for before: Control in [picker_card, summary_panel, null]:
+        var gap := Control.new()
+        gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+        column.add_child(gap)
+        if before != null:
+            column.move_child(gap, before.get_index())
     var footer := HBoxContainer.new()
     footer.add_theme_constant_override("separation", 10)
     column.add_child(footer)
