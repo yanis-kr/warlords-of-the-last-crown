@@ -22,6 +22,8 @@ module.exports = defineConfig({
   reporter: [['list'], ['json', { outputFile: 'test-results/acceptance/results.json' }]],
   use: { headless: true, screenshot: 'off', trace: 'off', video: 'off' },
   projects: [
+    // v0.13 primary profile: iPhone 14, 390x844 (Extra Small, Human vs AI Orc). Run with --project=iphone14-390x844.
+    { name: 'iphone14-390x844', use: phone('iPhone 14', 390, 844) },
     { name: 'small-375x667', use: phone('iPhone SE', 375, 667) },
     { name: 'large-430x932', use: phone('iPhone 14 Pro Max', 430, 932) },
   ],

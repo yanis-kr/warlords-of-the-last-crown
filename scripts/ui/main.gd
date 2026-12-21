@@ -32,6 +32,7 @@ const ArtifactPanel = preload("res://scripts/ui/artifact_panel.gd")
 const CampaignSetup = preload("res://scripts/ui/campaign_setup.gd")
 const CampaignIntroduction = preload("res://scripts/ui/campaign_introduction.gd")
 const LegendPanel = preload("res://scripts/ui/legend_panel.gd")
+const ReducedMotion = preload("res://scripts/ui/reduced_motion.gd")
 const MENU_BACKGROUND = preload("res://assets/backgrounds/menu-landscape-v1.png")
 const ATTACK_ICON = preload("res://assets/ui/attack-icon.svg")
 const HUD_GOLD_ICON = preload("res://assets/ui/hud-gold.svg")
@@ -2700,14 +2701,18 @@ func _open_main_menu(feedback := "") -> void:
     menu_backdrop.show()
     game_title.show()
     game_version.show()
-    var new_game := _add_reward_choice(tr("New Game"), _open_campaign_menu.bind(true))
-    new_game.name = "OpenNewGame"
-    var resume := _add_reward_choice(tr("Continue"), _resume_campaign.bind(true))
+    ReducedMotion.apply_saved()
+    # The default single-player game: Human against the autonomous Orc on the Extra Small map, no setup screens.
+    var resume := _add_reward_choice(tr("Continue Campaign"), _resume_campaign.bind(true))
     resume.name = "ResumeCampaign"
     resume.disabled = not FileAccess.file_exists(campaign_path) or CampaignSave.read(campaign_path).error != OK
-    var legend := _add_reward_choice(tr("The Legend"), _open_legend)
-    legend.name = "OpenLegend"
-    for button: Button in [new_game, resume, legend]:
+    var new_game := _add_reward_choice(tr("New Campaign"), _start_default_campaign)
+    new_game.name = "OpenNewGame"
+    var how_to := _add_reward_choice(tr("How to Play"), _open_how_to_play)
+    how_to.name = "OpenHowToPlay"
+    var settings := _add_reward_choice(tr("Settings"), _open_settings)
+    settings.name = "OpenSettings"
+    for button: Button in [new_game, resume, how_to, settings]:
         button.custom_minimum_size.y = PRESENTATION_ACTION_MIN_HEIGHT
     if not feedback.is_empty():
         _add_save_feedback(feedback)
@@ -2718,7 +2723,7 @@ func _resize_main_menu() -> void:
     if menu_backdrop == null or not menu_backdrop.visible:
         return
     var portrait := get_viewport_rect().size.y > get_viewport_rect().size.x
-    for button_name in ["OpenNewGame", "ResumeCampaign", "OpenLegend"]:
+    for button_name in ["OpenNewGame", "ResumeCampaign", "OpenHowToPlay", "OpenSettings"]:
         var button := reward_choices.find_child(button_name, true, false) as Button
         if button:
             button.custom_minimum_size.y = 76.0 if portrait else PRESENTATION_ACTION_MIN_HEIGHT
@@ -2796,6 +2801,46 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
     if not feedback.is_empty():
         _add_save_feedback(feedback)
     _lock_save_choices()
+
+## New Campaign: Extra Small map, the player is Human, the Orc is the computer opponent (hot-seat and other
+## configurations stay available under Settings > Advanced Setup).
+func _start_default_campaign() -> void:
+    _start_configured_game(GameState.EXTRA_SMALL, 1, 2)
+
+func _open_how_to_play() -> void:
+    _show_reward(tr("How to Play"))
+    var guided_button := _add_reward_choice(tr("Guided Lesson"), _start_guided_tutorial)
+    guided_button.name = "StartGuidedTutorial"
+    var tutorial_button := _add_reward_choice(tr("Start Tutorial"), _start_tutorial)
+    tutorial_button.name = "StartTutorial"
+    var legend := _add_reward_choice(tr("The Legend"), func() -> void:
+        reward_panel.hide()
+        _open_legend())
+    legend.name = "OpenLegend"
+    var back := _add_reward_choice(tr("Back"), _open_main_menu)
+    back.name = "ReturnToMainMenu"
+    for button: Button in [guided_button, tutorial_button, legend, back]:
+        button.custom_minimum_size.y = PRESENTATION_ACTION_MIN_HEIGHT
+
+func _open_settings() -> void:
+    _show_reward(tr("Settings"))
+    var motion := _add_reward_choice(tr("Reduced motion: %s") % ReducedMotion.LABELS[_saved_motion_mode()], func() -> void:
+        ReducedMotion.save_mode((_saved_motion_mode() + 1) % 3)
+        _open_settings())
+    motion.name = "ReducedMotionSetting"
+    var advanced := _add_reward_choice(tr("Advanced Setup"), _open_campaign_menu.bind(true))
+    advanced.name = "OpenAdvancedSetup"
+    var back := _add_reward_choice(tr("Back"), _open_main_menu)
+    back.name = "ReturnToMainMenu"
+    for button: Button in [motion, advanced, back]:
+        button.custom_minimum_size.y = PRESENTATION_ACTION_MIN_HEIGHT
+
+func _saved_motion_mode() -> int:
+    var config := ConfigFile.new()
+    if config.load(ReducedMotion.PREFERENCE_PATH) != OK:
+        return 0
+    var saved: Variant = config.get_value("display", "reduced_motion", 0)
+    return clampi(int(saved), 0, 2) if typeof(saved) == TYPE_INT else 0
 
 func _open_legend() -> void:
     menu_backdrop.hide()
