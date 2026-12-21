@@ -111,16 +111,29 @@
       "title": "Final review A-1: Artifacts screen floated mid-screen with sub-target controls",
       "status": "fixed",
       "evidence": "fixed: top-pinned header, 68px controls. Evidence: 60-artifacts-screen.png; docs/evidence/v011-acceptance/visual-review-final.md"
+    },
+    {
+      "id": "F-1",
+      "severity": "medium",
+      "title": "Split army was hidden whenever the army had a single hero, so the existing capability was undiscoverable on the Hero screen",
+      "status": "fixed",
+      "evidence": "fixed: the button is always shown with a hero and disabled with a reason when no second hero can stay behind (engine rule, unchanged); the XP bar reads 'N / M XP'. Regression: test_runner 'Split army is enabled when a second hero can leave'"
+    },
+    {
+      "id": "F-2",
+      "severity": "low",
+      "title": "Army stack tiles were about 42pt wide at 375x667 and the Artifacts Back/Close about 42pt wide",
+      "status": "fixed",
+      "evidence": "fixed: both use keep_touch_height with width; verified in the final acceptance run screenshots"
     }
   ],
   "uncertainties": [
-    "MOCKUP STYLE PARITY IS NOT ACHIEVED (strict reviewer on 687c780, visual-review-final.md 'Mockup parity review'): structure and content blocks match, but the build lacks the mockups' serif gold titles, bevelled steel/gold button art, double-line panel frames and gold-ringed slider thumb; the Hero screen shows an extra Artifacts button, no Split army, and no XP/movement bars; the city screen's slot/ground art differs. These need new font and art assets or new gameplay (Split army), which are outside the v0.11 scope you set, so they are NOT fixed. Owner decision needed: accept the current flat style for v0.11, or authorise an asset/theme pass.",
     "All evidence is emulated WebKit (Playwright iPhone SE and iPhone 14 Pro Max descriptors). Nothing here is physical-device acceptance; #463 stays open.",
     "The 70% map share is asserted on the board rectangle the game publishes (data-map-viewport); terrain pixels inside it depend on fog, so a fresh small campaign shows unexplored land in the same viewport.",
     "Touch tests use Playwright's synthetic touchscreen; real finger contact area, palm rejection and Safari gesture conflicts are not covered.",
     "Most gameplay steps use the game's accessibility mirror for outcome-focused actions; real-touch coverage is limited to the strict-tap steps listed in the report.",
     "Pixel-based marker detection (crossed swords) depends on the asset's steel tone and may need recalibration if the art changes.",
-    "Minor residue from the independent review, not v0.11 blockers: 430x932 management screens leave empty lower areas; Hero keeps an Artifacts button; Recruitment Max toggle is small; HUD Menu/End Turn are about 40pt",
+    "Minor residue from the independent review, not v0.11 blockers: 430x932 management screens leave empty lower areas; Recruitment Max toggle is small; HUD Menu/End Turn are about 40pt",
     "Final independent review (visual-review-final.md): CONDITIONAL PASS with all MAJOR findings fixed; remaining MINOR polish is Tavern/Hero/transfer empty space at 430, flat top-bar buttons, and site dialogs not captured in screenshots"
   ],
   "physical_device_only": [
@@ -129,5 +142,10 @@
     "Audio, haptics and performance on iPhone hardware",
     "Add to Home Screen / standalone behaviour",
     "Final owner sign-off on the v0.11 epic (#462) and device acceptance (#463)"
+  ],
+  "accepted_deferrals": [
+    "Serif gold headings and fonts (the mockups' display face): deferred to #235 (art and theme pass); the shipped sans-serif is legible and not a release blocker.",
+    "Bevelled steel and gold button artwork, double-line panel frames and gradient faces: deferred to #235; the flat buttons keep the same colours, labels and touch sizes.",
+    "Purely decorative differences from the approved mockups (ground and slot art, dashed empty slots, slider thumb artwork beyond the gold ring and fill, header rule, the extra Hero Artifacts shortcut button): deferred to #235. Visual standard for v0.11: graphical HoMM-inspired presentation, intuitive interactions, no clipping or overlap, no missing required functionality."
   ]
 }

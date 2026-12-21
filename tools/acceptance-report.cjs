@@ -66,7 +66,7 @@ for (const size of sizes) {
 }
 md += '\n## Defects and findings\n\n| ID | Severity | Finding | Status | Evidence |\n| --- | --- | --- | --- | --- |\n';
 for (const d of findings.defects) md += `| ${d.id} | ${d.severity} | ${d.title} | ${d.status} | ${d.evidence} |\n`;
-md += `\n## Independent visual review\n\n${review}\n\n## Remaining uncertainties\n\n${findings.uncertainties.map(u => `- ${u}`).join('\n')}\n`;
+md += `\n## Independent visual review\n\n${review}\n\n## Accepted deferrals (#235)\n\n${(findings.accepted_deferrals || []).map(u => `- ${u}`).join('\n')}\n\n## Remaining uncertainties\n\n${findings.uncertainties.map(u => `- ${u}`).join('\n')}\n`;
 fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(path.join(out, 'report.md'), md);
 

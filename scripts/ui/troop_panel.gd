@@ -449,7 +449,11 @@ func _refresh() -> void:
         return not hero.equipment.is_empty() or not hero.backpack.is_empty())
     level_up_button.visible = not state.level_up_heroes(state.player).is_empty()
     merge_button.visible = faction.armies.size() > 1
-    split_button.visible = army.heroes.size() > 1
+    # Split army is always offered with a hero; the engine needs a second hero to stay behind, so it is disabled with a reason otherwise.
+    split_button.visible = not army.heroes.is_empty()
+    split_button.disabled = army.heroes.size() < 2
+    split_button.tooltip_text = tr("Split army") if army.heroes.size() > 1 else tr("Split army needs a second hero to stay behind")
+    split_button.accessibility_description = split_button.tooltip_text
     recruit_button.visible = at_capital and not capital.get("production", {}).is_empty()
     build_button.visible = at_capital
     tavern_button.visible = at_capital and capital.buildings.has("Tavern")
@@ -567,7 +571,7 @@ func _refresh_hero_management(army: Dictionary) -> void:
     hero_xp.max_value = next_xp
     hero_xp.value = clampi(selected.get("experience", 0), floor_xp, next_xp)
     hero_xp.tooltip_text = "%d XP to level %d" % [maxi(next_xp - selected.get("experience", 0), 0), level + 1]
-    hero_xp_label.text = hero_xp.tooltip_text
+    hero_xp_label.text = "%d / %d XP" % [selected.get("experience", 0), next_xp]
     hero_sheet.show_hero(selected, Movement.leadership_used(army.troops))
     var extra := PackedStringArray()
     for line: String in hero_details.text.split("

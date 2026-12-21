@@ -8,6 +8,7 @@ extends PanelContainer
 signal stack_selected(troop: String)
 
 const StackTile = preload("res://scripts/ui/stack_tile.gd")
+const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const SettlementTroopSlots = preload("res://scripts/ui/settlement_troop_slots.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const TroopRoster = preload("res://scripts/core/troop_roster.gd")
@@ -70,6 +71,7 @@ func show_army(troops: Dictionary, origins: Dictionary) -> void:
         tile.selected = troop == selected_troop
         tile.pressed.connect(_choose.bind(troop))
         tiles.add_child(tile)
+        UiStyle.keep_touch_height(tile, StackTile.SIZE.y, true)  # at least 44pt wide on small phones
     var shown := tiles.get_child_count()
     for _i in range(maxi(SLOTS_PER_ROW - shown, 1)):
         tiles.add_child(StackTile.placeholder())
