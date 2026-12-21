@@ -265,3 +265,57 @@ Mockup mapping: transfer -> 04-transfer-preview; city -> 06-city-first-screen; h
 Overall verdict: FAIL. The build matches the mockups structurally (the right controls and blocks) but does not match in style: it lacks the serif gold titles, the steel and gold bevelled buttons and the double-line panel frames. Three of the four mockups (transfer, city, hero) show a clearly different screen in places.
 
 Requirements check against docs/TAD.md: it contains no v0.11 mockup, "City Details", "Move troops" or "70%" requirements. The only matching requirement is touch targets of about 44 points or larger (line 464), which looks met on every screenshot. The tutorial requirement (section 38) of progress, Restart and Exit is met. Skip Tutorial is not visible in the screenshot. No unmet requirement was found beyond the visual parity gaps above.
+
+## Review of b3bb6b1
+
+Method: image-only. Screenshots in art8/product-acceptance-report/{375x667,430x932}. The 375 images are read at native 750x1334 (2px/pt, no downscale). The 430 images are 1290x2796 (3px/pt), but the image tool displays them downscaled to 1188x2576 (x1.086). All 430 measurements below are converted back to original pixels. Measurements are by eye from pixel coordinates, accuracy about +/-1pt. Only 04 was viewed at 430. 06, 13 and 30 were compared at 375 only.
+
+### 1. Touch targets (target 44pt; under 40 MAJOR, 40-43 MINOR)
+| Control | 375 (w x h pt) | 430 (w x h pt) | Rating |
+|---|---|---|---|
+| Menu (hamburger) | 30 x 44 | 34 x 44 | MAJOR (width) |
+| End Turn | 60 x 44 | 69 x 44 | OK |
+| Roster card, Warlord / Capital (01) | 45 x ~43 | 52 x ~48 | 375 MINOR (height ~43, edge hard to read); 430 OK |
+| Presets 1 / Half / All (04) | ~106 x 43 | ~112 x 44 | MINOR at 375 (43); OK at 430 |
+| Slider -/+ buttons (04) | 25 x 43 | 29 x 43-44 | MAJOR (width); not in the brief but the same control group as the presets |
+| Back / Close (04) | 32 x 44 | n/m | MAJOR (width) |
+| Tutorial Restart / Show me (30) | wide x 43.5 | n/m | MINOR/OK |
+| Tutorial Exit (30) | 37 x 43.5 | n/m | MAJOR (width) |
+
+Heights are now at 43-44pt almost everywhere. The remaining shortfalls are widths of the square or narrow buttons: Menu, -/+, Back/Close and Exit are all 25-37pt wide.
+
+### 2. Move troops slider (04)
+- Gold-ringed thumb: YES at both sizes. It is a hollow gold ring with a dark centre. The mockup uses a filled pale-gold disc with a dark outline, so it is a partial match.
+- Gold fill: NOT CONFIRMED. At 375 and 430 the value is 1 of 8, so the fill is zero length and nothing is visible. The track stays dark navy. Verify at a mid value. Note that the mockup's fill is blue (light-blue gradient), not gold, so "gold fill" as the brief states it does not match the mockup either.
+
+### 3. Remaining deviations vs mockups
+04 Move troops (vs mockup-transfer):
+- MAJOR: the thumb is a hollow ring, not a filled disc, and the fill is invisible. See section 2.
+- MAJOR: a large empty void between the army panel and the SELECTED panel, and again above the buttons. The mockup is a compact stack.
+- MINOR: the title is sans, not serif gold. Panels are flat rather than gradient with gold bezels.
+- MINOR: empty slots are solid, not dashed.
+- MINOR: the panel header portraits are missing.
+- MINOR: the source stack is not highlighted in the garrison.
+- MINOR: the "N TO MOVE" figure is small, not large.
+- MINOR: the Move button has no gradient and no direction arrow. The hint box is a solid border, not dashed.
+- MINOR: -/+ are narrow and the minus is greyed.
+
+06 City (vs mockup-city):
+- MAJOR: the layout differs. The castle art is small, set against a flat blue/green circle, and the building tiles are scattered across a grid. The mockup has a large castle with building tiles flanking it.
+- MAJOR: the building tiles use small captions with check and lock badges. The mockup uses cost pills and a red alert badge.
+- MINOR: the coin icon, gold gradient on Transfer and the portrait frame are plainer.
+- MINOR: the header is sans, not serif.
+- MINOR: garrison slots are solid, not dashed.
+
+13 Hero (vs mockup-hero):
+- MAJOR: the portrait is tiny and the XP bar is empty. The movement bar is yellow, not green. The extra full-width Artifacts button is not in the mockup. The Split army button is missing, so Done is full width.
+- MINOR: the section order is swapped (Artifacts above Army). The stat tiles are shorter. Slot labels are small and equipped slots are not gold-highlighted. There is no serif title.
+- MINOR: a large empty area above Done.
+
+30 Tutorial (vs mockup-tutorial):
+- MAJOR: the card shows only the step line and one small line of text. The mockup has a serif gold title, a body paragraph, a gold gradient progress bar and an "EXIT TUTORIAL x" label.
+- MAJOR: the map behind is cluttered. Several warlords, roads and monsters are visible and the header is dimmed, with the hint text overlapping a road. The mockup is a clean focus view.
+- MINOR: the Exit button is a square button, not text. The progress bar is nearly empty and flat.
+
+### Verdict: FAIL
+Strict rubric: the heights now pass (43-44pt) but Menu (30-34pt wide), slider -/+ (25-29pt), Back/Close (32pt) and tutorial Exit (37pt) are under 40pt in width, which is MAJOR. The slider gold fill cannot be confirmed, and the 06, 13 and 30 mockup-parity gaps are MAJOR. It would move to CONDITIONAL PASS if the widths were padded to 44pt and the slider fill was shown at a mid value.

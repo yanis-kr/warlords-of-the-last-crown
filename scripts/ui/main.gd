@@ -1184,6 +1184,7 @@ func _resize_board() -> void:
         button.custom_minimum_size.y = touch_height
     map_view_button.custom_minimum_size.y = touch_height
     actions_button.custom_minimum_size.y = touch_height
+    actions_button.custom_minimum_size.x = maxf(actions_button.custom_minimum_size.x, touch_height)
     end_turn_button.custom_minimum_size.y = touch_height
     for button: Button in carousel_scroll.find_children("*", "Button", true, false):
         button.custom_minimum_size.y = touch_height + 6.0  # the card's drawn face is inset from its box, so pad it to keep the visible card at 44pt

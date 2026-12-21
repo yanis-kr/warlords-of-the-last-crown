@@ -126,7 +126,7 @@ func _button(parent: Control, text: String, accessible: String) -> Button:
     button.text = text
     button.accessibility_name = accessible
     button.custom_minimum_size = Vector2(TOUCH, TOUCH)
-    UiStyle.keep_touch_height(button, TOUCH)
+    UiStyle.keep_touch_height(button, TOUCH, true)
     button.focus_mode = Control.FOCUS_NONE
     parent.add_child(button)
     return button

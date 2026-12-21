@@ -38,7 +38,7 @@ func _init() -> void:
     progress_label.add_theme_color_override("font_color", TITLE_COLOR)
     exit_button = _button(head, tr("Exit"), "GuidedExit", exit_pressed)
     exit_button.custom_minimum_size = Vector2(64, 44)
-    UiStyle.keep_touch_height(exit_button)
+    UiStyle.keep_touch_height(exit_button, 44.0, true)
     exit_button.tooltip_text = tr("Exit the tutorial and return to the main menu")
     exit_button.accessibility_name = tr("Exit tutorial")
     progress_bar = ProgressBar.new()
