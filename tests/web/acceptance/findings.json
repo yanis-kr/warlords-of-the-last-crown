@@ -131,7 +131,7 @@
       "severity": "medium",
       "title": "Final audit: the browser suite never measured effective touch regions (End Turn passed at 42pt) and many buttons were only 25.8-43pt: roster cards (42.2pt wide), Start Construction (25.8pt tall), Cancel and Artifacts (43.4pt wide), hero Done",
       "status": "fixed",
-      "evidence": "fixed: every button is held to 44pt both ways by one rule (main.gd _enforce_touch_target). New geometry assertion touch-targets.spec.cjs reads the game's published post-scaling rectangles (data-rect) on the map, menu, city, move troops, recruitment, construction, tavern, hero map and hero details screens at both sizes; touch-visual asserts End Turn at 44 x 44"
+      "evidence": "fixed: every button is held to 44pt both ways by keep_touch_height on roster cards, construction buttons and Cancel move. New geometry assertion touch-targets.spec.cjs reads the game's published post-scaling rectangles (data-rect) on the map, menu, city, move troops, recruitment, construction, tavern, hero map and hero details screens at both sizes; touch-visual asserts End Turn at 44 x 44"
     },
     {
       "id": "F-4",
