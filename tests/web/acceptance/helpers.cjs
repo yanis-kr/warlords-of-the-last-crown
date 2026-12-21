@@ -16,6 +16,8 @@ const OUT = path.resolve(__dirname, '../../../test-results/acceptance');
 // the acceptance tests themselves (a wrong value makes the movement assertion fail).
 const MAP = {
   375: { tile: 44.45, cx: 187.5, cy: 359, menu: [19, 23], drawerCampaign: [255, 557], campaignBack: [187.5, 434.5], heroCard: [37, 632], cityCard: [86, 632] },
+  // iPhone 14 reference profile (v0.13): layout is re-measured by the Extra Small acceptance suite as the map is rebuilt.
+  390: { tile: 47.5, cx: 195, cy: 380, menu: [19, 23], drawerCampaign: [273, 640], campaignBack: [195, 500], heroCard: [40, 760], cityCard: [92, 760] },
   430: { tile: 51.25, cx: 215, cy: 399, menu: [19, 23], drawerCampaign: [293, 789], campaignBack: [215, 589], heroCard: [42, 888], cityCard: [98, 888] },
 };
 const START_TILE = { x: 5, y: 5 };
@@ -23,7 +25,7 @@ const START_TILE = { x: 5, y: 5 };
 function sizeOf(page) {
   const { width, height } = page.viewportSize();
   expect(height, 'iPhone portrait only').toBeGreaterThan(width);
-  expect([375, 430], `unsupported width ${width}`).toContain(width);
+  expect([375, 390, 430], `unsupported width ${width}`).toContain(width);
   return { width, height, layout: MAP[width], dx: (width - 390) / 2, dy: (height - 664) / 2 };
 }
 
@@ -46,7 +48,9 @@ async function start(page, request, testInfo) {
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   const frame = await openGame(page, request);
   const size = sizeOf(page);
-  await centeredTap(page, [195, 298], 800);
+  // Legacy Small campaign (compatibility specs): Settings > Advanced Setup > New Small Campaign.
+  await centeredTap(page, [195, 426], 900);
+  await centeredTap(page, [195, 346], 900);
   await centeredTap(page, [195, 327], 2500);
   await centeredTap(page, [260, 403], 3000);
   const region = frame.getByRole('region', { name: 'Adventure map' });

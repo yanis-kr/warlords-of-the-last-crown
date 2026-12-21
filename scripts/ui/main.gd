@@ -32,6 +32,7 @@ const ArtifactPanel = preload("res://scripts/ui/artifact_panel.gd")
 const CampaignSetup = preload("res://scripts/ui/campaign_setup.gd")
 const CampaignIntroduction = preload("res://scripts/ui/campaign_introduction.gd")
 const LegendPanel = preload("res://scripts/ui/legend_panel.gd")
+const ReducedMotion = preload("res://scripts/ui/reduced_motion.gd")
 const MENU_BACKGROUND = preload("res://assets/backgrounds/menu-landscape-v1.png")
 const ATTACK_ICON = preload("res://assets/ui/attack-icon.svg")
 const HUD_GOLD_ICON = preload("res://assets/ui/hud-gold.svg")
@@ -2490,6 +2491,8 @@ func _build_commit() -> String:
     return "local build"
 
 func _end_turn() -> void:
+    if enemy_turn_running:
+        return
     if guided != null:
         if guided.current().get("highlight", "") in ["end_turn", "confirm_end"]:
             _guided_continue()
@@ -2607,12 +2610,103 @@ func _begin_handoff() -> void:
         _clear_selection()
         _accept_handoff()
         return
+    if state.is_computer_turn() and _sole_human_seat():
+        _run_visible_computer_turn()
+        return
     _show_handoff()
     if state.is_computer_turn():
         handoff_label.text = "Computer playing as %s" % state.faction_label(state.player)
         ready_button.hide()
         handoff_save.hide()
         _run_computer_turn.call_deferred()
+
+var enemy_overlay: Control
+var enemy_banner: Label
+const ENEMY_CUE_LIMIT := 14
+var enemy_turn_running := false
+
+func _human_faction() -> int:
+    for faction_id: int in state.factions:
+        if not state.ai_difficulties.has(faction_id):
+            return faction_id
+    return 0
+
+func _show_enemy_banner(text: String) -> void:
+    if enemy_overlay == null:
+        enemy_overlay = Control.new()
+        enemy_overlay.name = "EnemyTurnOverlay"
+        enemy_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+        enemy_overlay.mouse_filter = Control.MOUSE_FILTER_STOP  # no commands while the Orc is acting
+        var panel := PanelContainer.new()
+        panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 12)
+        panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        panel.add_theme_stylebox_override("panel", UiStyle.card_style(Color("2b1f17")))
+        enemy_banner = Label.new()
+        enemy_banner.name = "EnemyTurnBanner"
+        enemy_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        enemy_banner.add_theme_font_size_override("font_size", 18)
+        enemy_banner.add_theme_color_override("font_color", Color("f6e7c1"))
+        enemy_banner.accessibility_live = AccessibilityServer.LIVE_POLITE
+        panel.add_child(enemy_banner)
+        enemy_overlay.add_child(panel)
+        add_child(enemy_overlay)
+    enemy_banner.text = text
+    enemy_overlay.show()
+    _defer_web_semantics_sync()
+
+func _hide_enemy_banner() -> void:
+    if enemy_overlay != null:
+        enemy_overlay.hide()
+    board.enemy_cues = []
+    board.queue_redraw()
+
+## One human against the computer: the Orc's turn plays without a pass-the-device screen. The turn itself is
+## decided at once by the same rules as the human's; what the human watches is only what was in sight at the time.
+func _run_visible_computer_turn() -> void:
+    if not state.is_computer_turn():
+        return
+    var human := _human_faction()
+    var orc_name: String = state.faction_label(state.player)
+    var orc_day: int = state.day
+    _clear_selection()
+    handoff.hide()
+    var cues: Array = []
+    var watcher := func(kind: String, data: Dictionary) -> void:
+        # Only what the human can see now: the destination (or struck tile) must be in sight. An army that walks
+        # into fog, or a strike on a hidden tile, shows nothing; one that walks into sight shows only its arrival.
+        var landing: Vector2i = data.tile if kind == "attack" else data.to
+        if state.tile_visibility(human, landing) != GameState.Visibility.VISIBLE or cues.size() >= ENEMY_CUE_LIMIT:
+            return
+        var origin: Vector2i = data.from if state.tile_visibility(human, data.from) == GameState.Visibility.VISIBLE else landing
+        cues.append({"kind": kind, "from": origin, "to": landing, "color": state.faction_color(state.player)})
+    # One pass round the seats at most; anything left (the human was eliminated) continues on the deferred path.
+    for _seat in range(state.factions.size()):
+        if not state.is_computer_turn():
+            break
+        ComputerOpponent.play_turn(state, watcher)
+    if state.campaign_outcome != GameState.CampaignOutcome.ONGOING:
+        _show_finished_campaign()
+        return
+    enemy_turn_running = true
+    board_and_controls.show()
+    _refresh("")
+    _show_enemy_banner("%s · Day %d\nThe enemy is deciding its moves…" % [orc_name, orc_day])
+    await get_tree().create_timer(0.2 if ReducedMotion.enabled() else 0.7).timeout
+    var delay := 0.2 if ReducedMotion.enabled() else 0.6
+    var shown: Array = []
+    for cue: Dictionary in cues.slice(0, ENEMY_CUE_LIMIT):
+        shown.append(cue)
+        board.enemy_cues = shown
+        board.follow_region(cue.to)
+        board.queue_redraw()
+        enemy_banner.text = "%s attacks!" % orc_name if cue.kind == "attack" else "%s army on the move" % orc_name
+        await get_tree().create_timer(delay).timeout
+    if cues.is_empty():
+        enemy_banner.text = "The enemy keeps out of sight…"
+        await get_tree().create_timer(delay).timeout
+    _hide_enemy_banner()
+    enemy_turn_running = false
+    _begin_handoff()
 
 func _run_computer_turn() -> void:
     await get_tree().process_frame
@@ -2700,14 +2794,18 @@ func _open_main_menu(feedback := "") -> void:
     menu_backdrop.show()
     game_title.show()
     game_version.show()
-    var new_game := _add_reward_choice(tr("New Game"), _open_campaign_menu.bind(true))
-    new_game.name = "OpenNewGame"
-    var resume := _add_reward_choice(tr("Continue"), _resume_campaign.bind(true))
+    ReducedMotion.apply_saved()
+    # The default single-player game: Human against the autonomous Orc on the Extra Small map, no setup screens.
+    var resume := _add_reward_choice(tr("Continue Campaign"), _resume_campaign.bind(true))
     resume.name = "ResumeCampaign"
     resume.disabled = not FileAccess.file_exists(campaign_path) or CampaignSave.read(campaign_path).error != OK
-    var legend := _add_reward_choice(tr("The Legend"), _open_legend)
-    legend.name = "OpenLegend"
-    for button: Button in [new_game, resume, legend]:
+    var new_game := _add_reward_choice(tr("New Campaign"), _start_default_campaign)
+    new_game.name = "OpenNewGame"
+    var how_to := _add_reward_choice(tr("How to Play"), _open_how_to_play)
+    how_to.name = "OpenHowToPlay"
+    var settings := _add_reward_choice(tr("Settings"), _open_settings)
+    settings.name = "OpenSettings"
+    for button: Button in [new_game, resume, how_to, settings]:
         button.custom_minimum_size.y = PRESENTATION_ACTION_MIN_HEIGHT
     if not feedback.is_empty():
         _add_save_feedback(feedback)
@@ -2718,7 +2816,7 @@ func _resize_main_menu() -> void:
     if menu_backdrop == null or not menu_backdrop.visible:
         return
     var portrait := get_viewport_rect().size.y > get_viewport_rect().size.x
-    for button_name in ["OpenNewGame", "ResumeCampaign", "OpenLegend"]:
+    for button_name in ["OpenNewGame", "ResumeCampaign", "OpenHowToPlay", "OpenSettings"]:
         var button := reward_choices.find_child(button_name, true, false) as Button
         if button:
             button.custom_minimum_size.y = 76.0 if portrait else PRESENTATION_ACTION_MIN_HEIGHT
@@ -2796,6 +2894,53 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
     if not feedback.is_empty():
         _add_save_feedback(feedback)
     _lock_save_choices()
+
+## New Campaign: Extra Small map, the player is Human, the Orc is the computer opponent (hot-seat and other
+## configurations stay available under Settings > Advanced Setup).
+func _start_default_campaign() -> void:
+    _start_configured_game(GameState.EXTRA_SMALL, 1, 2)
+
+func _show_menu_backdrop() -> void:
+    menu_backdrop.show()
+    game_title.show()
+    game_version.show()
+
+func _open_how_to_play() -> void:
+    _show_reward(tr("How to Play"))
+    _show_menu_backdrop()
+    var guided_button := _add_reward_choice(tr("Guided Lesson"), _start_guided_tutorial)
+    guided_button.name = "StartGuidedTutorial"
+    var tutorial_button := _add_reward_choice(tr("Start Tutorial"), _start_tutorial)
+    tutorial_button.name = "StartTutorial"
+    var legend := _add_reward_choice(tr("The Legend"), func() -> void:
+        reward_panel.hide()
+        _open_legend())
+    legend.name = "OpenLegend"
+    var back := _add_reward_choice(tr("Back"), _open_main_menu)
+    back.name = "ReturnToMainMenu"
+    for button: Button in [guided_button, tutorial_button, legend, back]:
+        button.custom_minimum_size.y = PRESENTATION_ACTION_MIN_HEIGHT
+
+func _open_settings() -> void:
+    _show_reward(tr("Settings"))
+    _show_menu_backdrop()
+    var motion := _add_reward_choice(tr("Reduced motion: %s") % ReducedMotion.LABELS[_saved_motion_mode()], func() -> void:
+        ReducedMotion.save_mode((_saved_motion_mode() + 1) % 3)
+        _open_settings())
+    motion.name = "ReducedMotionSetting"
+    var advanced := _add_reward_choice(tr("Advanced Setup"), _open_campaign_menu.bind(true))
+    advanced.name = "OpenAdvancedSetup"
+    var back := _add_reward_choice(tr("Back"), _open_main_menu)
+    back.name = "ReturnToMainMenu"
+    for button: Button in [motion, advanced, back]:
+        button.custom_minimum_size.y = PRESENTATION_ACTION_MIN_HEIGHT
+
+func _saved_motion_mode() -> int:
+    var config := ConfigFile.new()
+    if config.load(ReducedMotion.PREFERENCE_PATH) != OK:
+        return 0
+    var saved: Variant = config.get_value("display", "reduced_motion", 0)
+    return clampi(int(saved), 0, 2) if typeof(saved) == TYPE_INT else 0
 
 func _open_legend() -> void:
     menu_backdrop.hide()

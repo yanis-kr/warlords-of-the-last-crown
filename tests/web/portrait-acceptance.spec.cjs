@@ -78,7 +78,7 @@ test('@fast @turn End Turn warning can be canceled or confirmed, and a saved han
   await page.waitForTimeout(2000);
   await testInfo.attach('menu-after-reload.png', { body: await page.screenshot(), contentType: 'image/png' });
   await page.waitForTimeout(5000);  // after a reload the menu needs time to become interactive
-  await tapAndExpectScreenChange(page, 195, 350, 'Continue saved campaign', 2000);
+  await tapAndExpectScreenChange(page, 195, 273, 'Continue saved campaign', 2000);
   await expect(mapVisible(reloaded.getByRole('region', { name: 'Adventure map' }))).toBeHidden();
   await tapAndExpectScreenChange(page, READY[0], READY[1], 'Ready (hot-seat handoff)', 1200);
   await pressReportContinue(page);

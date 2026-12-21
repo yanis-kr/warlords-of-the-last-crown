@@ -36,8 +36,8 @@ async function playerStatus(page) {
 
 // iPhone portrait (TAD v0.10): taps are CSS pixels on the 390-wide iPhone 13 Safari viewport.
 const PORTRAIT_TAPS = {
-  newGame: [195, 298], smallCampaign: [195, 327], skipIntroduction: [260, 403],
-  menu: [19, 23], drawerCampaign: [265, 544], saveCampaign: [195, 247], continue: [195, 350],
+  newGame: [195, 298], settings: [195, 426], advancedSetup: [195, 346], smallCampaign: [195, 327], skipIntroduction: [260, 403],
+  menu: [19, 23], drawerCampaign: [265, 544], saveCampaign: [195, 247], continue: [195, 273],
 };
 
 // finalViewport: seed at the standard 390x664 profile, then resume the fixture at another iPhone portrait size
@@ -72,7 +72,9 @@ async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo
 
   // Use the ordinary game UI once to initialize Emscripten's IndexedDBFS tree.
   await page.waitForTimeout(1500);
-  await tap('newGame');
+  // v0.13 main menu: the legacy Small campaign setup now lives under Settings > Advanced Setup.
+  await tap('settings');
+  await tap('advancedSetup');
   await page.screenshot({ path: testInfo.outputPath('fixture-title-to-setup.png') });
   await tap('smallCampaign', 2500);
   await page.screenshot({ path: testInfo.outputPath('fixture-introduction.png') });

@@ -13,9 +13,39 @@ const SETTLEMENT_TARGET_PRIORITY := {
     AiDifficulty.EASY: 4, AiDifficulty.NORMAL: 12, AiDifficulty.HARD: 17,
 }
 
-static func play_turn(game: GameState) -> bool:
+## Optional presentation hook: `observer.call(kind, data)` is invoked synchronously for each "move"
+## ({army_id, from, to}) and "attack" ({from, tile, target}). It only watches; the AI never reads it back, so the
+## turn is identical with or without one.
+static var observer := Callable()
+
+static func _emit(kind: String, data: Dictionary) -> void:
+    if observer.is_valid():
+        observer.call(kind, data)
+
+static func _walk(game: GameState, destination: Vector2i) -> Vector2i:
+    var army := game.selected_army(game.player)
+    var from: Vector2i = army.get("tile", NO_TARGET)
+    var army_id := game.army_id_at(game.player, from) if from != NO_TARGET else 0
+    var arrived := game.follow_route(game.player, destination)
+    if arrived != from and arrived != NO_TARGET:
+        _emit("move", {"army_id": army_id, "from": from, "to": arrived})
+    return arrived
+
+static func _attacked(from: Vector2i, tile: Vector2i, target: String, result: Dictionary) -> bool:
+    var succeeded := not result.is_empty()
+    if succeeded:
+        _emit("attack", {"from": from, "tile": tile, "target": target})
+    return succeeded
+
+static func play_turn(game: GameState, watcher := Callable()) -> bool:
     if not game.is_computer_turn():
         return false
+    observer = watcher
+    var finished := _play_turn(game)
+    observer = Callable()
+    return finished
+
+static func _play_turn(game: GameState) -> bool:
     var faction_id := game.player
     var committed := _pursue_crown(game)
     if game.campaign_outcome != GameState.CampaignOutcome.ONGOING:
@@ -48,7 +78,7 @@ static func _pursue_crown(game: GameState) -> Array[int]:
                 var start: Vector2i = scout.tile
                 searched[start] = true
                 var next := _movement_destination(game, scout, searched, true)
-                if next == NO_TARGET or game.follow_route(faction_id, next) == start:
+                if next == NO_TARGET or _walk(game, next) == start:
                     break
                 committed = [carrier.army_id]
                 continue
@@ -176,7 +206,7 @@ static func _advance_to(game: GameState, army_id: int, destinations: Array[Vecto
                 or (route.stops.size() == best.stops.size() and route.path.size() < best.path.size()):
             best = route
     if not best.is_empty():
-        return game.follow_route(game.player, best.stops.front().tile) != start
+        return _walk(game, best.stops.front().tile) != start
     # An unexplored stretch can separate the two known regions. Scout toward the destination.
     var nearest := _distance_to_any(start, destinations)
     var waypoint := NO_TARGET
@@ -185,7 +215,7 @@ static func _advance_to(game: GameState, army_id: int, destinations: Array[Vecto
         if distance < nearest or (waypoint != NO_TARGET and distance == nearest and tile < waypoint):
             nearest = distance
             waypoint = tile
-    return waypoint != NO_TARGET and game.follow_route(game.player, waypoint) != start
+    return waypoint != NO_TARGET and _walk(game, waypoint) != start
 
 static func _distance_to_any(tile: Vector2i, destinations: Array[Vector2i]) -> int:
     var nearest := _range(tile, destinations.front())
@@ -229,7 +259,7 @@ static func _play_army(game: GameState, army_id: int) -> void:
             continue
         var start: Vector2i = army.tile
         var next := _movement_destination(game, army, visited)
-        if next == NO_TARGET or game.follow_route(game.player, next) == start:
+        if next == NO_TARGET or _walk(game, next) == start:
             return
 
 static func _recruit_local(game: GameState) -> void:
@@ -287,17 +317,17 @@ static func _engage_neighbor(game: GameState, from: Vector2i) -> bool:
         var acceptable := estimate == "Favorable" or (difficulty == AiDifficulty.HARD and estimate == "Even")
         if game.can_attack_settlement(faction_id, tile):
             if estimate == "Undefended" or (acceptable and (not defensive or game.settlement_at(tile).owner == 0)):
-                return not game.attack_settlement(faction_id, tile).is_empty()
+                return _attacked(from, tile, "settlement", game.attack_settlement(faction_id, tile))
         if acceptable and game.can_attack_army(faction_id, tile) \
                 and (not defensive or _threatens_settlement(game, tile)):
-            return not game.attack_army(faction_id, tile).is_empty()
+            return _attacked(from, tile, "army", game.attack_army(faction_id, tile))
         if not game.can_attack_neutral(faction_id, tile):
             continue
         var offer := game.neutral_offer(faction_id, tile)
         if not offer.is_empty() and offer.price == 0 and offer.restriction.is_empty():
             return game.accept_neutral_offer(faction_id, tile)
         if estimate == "Favorable":
-            return not game.attack_neutral(faction_id, tile).is_empty()
+            return _attacked(from, tile, "neutral", game.attack_neutral(faction_id, tile))
     return false
 
 static func _rival_first_directions(game: GameState, from: Vector2i) -> Array[Vector2i]:

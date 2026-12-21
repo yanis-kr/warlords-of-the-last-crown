@@ -80,6 +80,8 @@ var reachable: Dictionary
 var preview: Dictionary
 # Authoritative combat preview (GameState.preview_combat_route): route up to the battle tile, drawn with crossed swords.
 var combat_preview: Dictionary
+## Transient presentation of the computer's visible turn: [{kind: move|attack, from, to, color}] (drawn last).
+var enemy_cues: Array = []
 # Tapped destination with no legal route: drawn as an unreachable marker (never color alone).
 var unreachable_tile := NO_FOCUS
 
@@ -315,9 +317,30 @@ func _draw() -> void:
     for faction_id: int in state.factions:
         _draw_faction(state.factions[faction_id], state.faction_color(faction_id), origin, cell_size)
 
+    _draw_enemy_cues(origin, cell_size)
     if state.terrain.has(tutorial_target):
         var cell := Rect2(origin + Vector2(tutorial_target) * cell_size, Vector2.ONE * cell_size)
         draw_rect(cell, Color("fff5b5"), false, 2.0)
+
+# The computer's visible movement: a trail from where an army began to where it stopped, ending in a pawn, and
+# crossed swords where it struck. Shapes plus colour, so the cue never relies on colour alone.
+func _draw_enemy_cues(origin: Vector2, cell_size: float) -> void:
+    for cue: Dictionary in enemy_cues:
+        var color: Color = cue.get("color", Color("e07a5f"))
+        var to: Vector2 = _tile_center(cue.to, origin, cell_size)
+        if cue.kind == "attack":
+            _draw_combat_marker(to, cell_size)
+            continue
+        var from: Vector2 = _tile_center(cue.from, origin, cell_size)
+        var direction := (to - from)
+        draw_line(from, to, Color(0.05, 0.05, 0.05, 0.65), maxf(4.0, cell_size * 0.12), true)
+        draw_line(from, to, color, maxf(2.5, cell_size * 0.07), true)
+        var steps := maxi(1, int(direction.length() / cell_size))
+        for step in range(1, steps):
+            draw_circle(from + direction * float(step) / float(steps), cell_size * 0.07, color)
+        draw_circle(to, cell_size * 0.30, Color(0.05, 0.05, 0.05, 0.7))
+        draw_circle(to, cell_size * 0.24, color)
+        draw_arc(to, cell_size * 0.30, 0, TAU, 24, Color("f6e7c1"), 2.0, true)
 
 func _draw_terrain(tile: Vector2i, cell: Rect2, visibility: int) -> void:
     var kind: int = state.terrain[tile]

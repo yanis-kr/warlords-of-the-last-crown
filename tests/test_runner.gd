@@ -10,6 +10,7 @@ const BalanceAcceptance = preload("res://tests/balance_acceptance.gd")
 const SmallCampaignAcceptance = preload("res://tests/small_campaign_acceptance.gd")
 const StandardCampaignAcceptance = preload("res://tests/standard_campaign_acceptance.gd")
 const LargeCampaignAcceptance = preload("res://tests/large_campaign_acceptance.gd")
+const ReducedMotion = preload("res://scripts/ui/reduced_motion.gd")
 const AiDifficultyAcceptance = preload("res://tests/ai_difficulty_acceptance.gd")
 const Scenario = GameState.Scenario
 const Movement = preload("res://scripts/core/movement.gd")
@@ -123,6 +124,7 @@ func _run_tests() -> void:
     StandardCampaignAcceptance.run(check)
     LargeCampaignAcceptance.run(check)
     AiDifficultyAcceptance.run(check)
+    preload("res://tests/v013_ai_audit.gd").run(check)
     BalanceAcceptance.run(check)
     _test_first_capture_experience()
     _test_capital_capture()
@@ -160,6 +162,7 @@ func _run_tests() -> void:
     await _test_artifact_slot_tap()
     await _test_fountain_scene()
     await _test_tutorial_menu()
+    await _test_default_campaign_menu()
     await _test_guided_tutorial_ui()
     await _test_legend_screen()
     await _test_startup_main_menu()
@@ -4488,7 +4491,7 @@ func _test_campaign_introduction() -> void:
     var intro = instance.campaign_introduction
     var presentation := FileAccess.get_file_as_string("res://docs/PRESENTATION.md")
     check(not intro.visible and instance.reward_panel.visible, "launch opens the campaign menu without the introduction")
-    instance.reward_choices.get_node("OpenNewGame").pressed.emit()
+    instance._open_campaign_menu(true)
     instance.reward_choices.find_child("NewCampaign", false, false).pressed.emit()
     check(intro.visible and not instance.board.is_visible_in_tree() and not instance.reward_panel.visible
         and instance.state.scenario_id == GameState.EXTRA_SMALL and instance.state.day == 1,
@@ -4537,8 +4540,9 @@ func _test_campaign_introduction() -> void:
     check(intro.visible and not instance.handoff.visible and instance.state.is_computer_turn(),
         "a computer-first campaign waits for the introduction before the computer plays")
     intro.skip_button.pressed.emit()
-    check(instance.handoff.visible and not instance.ready_button.visible and not instance.board.is_visible_in_tree(),
-        "after the introduction the computer's first turn plays behind the private handoff")
+    await _await_enemy_turn(instance)
+    check(not instance.handoff.visible and instance.state.player == 2 and instance.state.day == 1,
+        "after the introduction the computer's first turn plays in the open and returns control to the human")
     for frame in range(6):
         await process_frame
     check(instance.state.player == 2 and not instance.handoff.visible,
@@ -4570,7 +4574,7 @@ func _test_campaign_introduction() -> void:
     instance = _new_main_scene(true)
     root.add_child(instance)
     await process_frame
-    instance.reward_choices.get_node("OpenNewGame").pressed.emit()
+    instance._open_campaign_menu(true)
     instance.reward_choices.find_child("StartTutorial", true, false).pressed.emit()
     check(not instance.campaign_introduction.visible and instance.board.is_visible_in_tree(),
         "the guided tutorial does not show the campaign introduction")
@@ -4611,7 +4615,7 @@ func _test_standard_start_scene() -> void:
     var instance = _new_main_scene()
     root.add_child(instance)
     await process_frame
-    instance.reward_choices.get_node("OpenNewGame").pressed.emit()
+    instance._open_campaign_menu(true)
     instance.reward_choices.find_child("NewStandardCampaign", true, false).pressed.emit()
     var setup = instance.campaign_setup
     check(setup.visible and setup.colors.size() == 4 and not instance.board.is_visible_in_tree(),
@@ -4696,7 +4700,7 @@ func _test_large_start_scene() -> void:
     var instance = _new_main_scene()
     root.add_child(instance)
     await process_frame
-    instance.reward_choices.get_node("OpenNewGame").pressed.emit()
+    instance._open_campaign_menu(true)
     instance.reward_choices.find_child("NewLargeCampaign", true, false).pressed.emit()
     var setup = instance.campaign_setup
     check(setup.visible and setup.controllers.size() == 6 and not instance.board.is_visible_in_tree(),
@@ -4942,6 +4946,15 @@ func _test_saved_controllers() -> void:
         and restored.state.is_computer_turn(), "a version-five computer seat resumes at Normal with the same progress")
     DirAccess.remove_absolute(path)
 
+## The default single-player game plays the Orc's turn in the open (banner and cues); wait for it to finish.
+func _await_enemy_turn(instance) -> void:
+    ReducedMotion.override = 1
+    for _frame in range(240):
+        if not instance.enemy_turn_running:
+            break
+        await process_frame
+    await process_frame
+
 func _test_computer_handoff_scene() -> void:
     var instance = _new_main_scene()
     _mount_campaign_fixture(instance)
@@ -4952,23 +4965,25 @@ func _test_computer_handoff_scene() -> void:
     starter.select(starter.get_item_index(2))
     opponent.select(opponent.get_item_index(2))
     instance.reward_choices.find_child("NewSmallCampaign", false, false).pressed.emit()
-    check(instance.state.is_computer_turn() and not instance.board.is_visible_in_tree()
-        and not instance.ready_button.visible and not instance.handoff_save.visible,
-        "a computer opening turn keeps its map and handoff actions concealed")
-    for _frame in range(3):
-        await process_frame
+    check(not instance.handoff.visible,
+        "a computer opening turn plays without a pass-the-device screen")
+    await _await_enemy_turn(instance)
     check(instance.state.computer_faction == 2 and instance.state.first_player() == 2 and instance.state.player == 1
         and instance.state.day == 1 and not instance.handoff.visible,
         "computer can start the campaign independently and return control to the human")
-    instance.ready_button.pressed.emit()
     if instance.new_day_report.visible:
         instance.new_day_report.done.pressed.emit()
     check(instance.board.is_visible_in_tree() and not instance.handoff.visible,
-        "Ready reveals only the human faction's map after a computer turn")
+        "the human's own map is shown after the computer's turn")
     instance._end_turn()
     _confirm_end_turn_warning(instance)
-    check(instance.state.player == 2 and instance.state.day == 2, "ending the human turn schedules the next computer turn")
-    var snapshot: Dictionary = instance.state.snapshot()
+    await _await_enemy_turn(instance)
+    check(instance.state.player == 1 and instance.state.day == 2, "ending the human turn plays the computer turn and returns to the human")
+    var waiting := GameState.new()
+    waiting.computer_faction = 2
+    var ended := waiting.end_turn(waiting.player)
+    check(ended and waiting.is_computer_turn(), "a computer turn is pending after the human ends the day")
+    var snapshot: Dictionary = waiting.snapshot()
     var pending := GameState.new()
     check(pending.restore_snapshot(snapshot) and CampaignSave.write(pending, true, instance.campaign_path) == OK,
         "saving a pending computer turn preserves the assigned computer seat")
@@ -4980,10 +4995,9 @@ func _test_computer_handoff_scene() -> void:
     _mount_campaign_fixture(instance)
     await process_frame
     instance.reward_choices.find_child("ResumeCampaign", false, false).pressed.emit()
-    check(instance.handoff.visible and not instance.board.is_visible_in_tree(),
-        "loading a pending computer turn keeps the board private")
-    for _frame in range(4):
-        await process_frame
+    check(not instance.handoff.visible and instance.state.player == 1,
+        "loading a pending computer turn plays it at once and returns to the human")
+    await _await_enemy_turn(instance)
     check(instance.state.day == 2 and instance.state.player == 1 and not instance.handoff.visible,
         "loading a pending computer turn runs it exactly once")
     DirAccess.remove_absolute(path)
@@ -5008,18 +5022,11 @@ func _test_consecutive_computer_turns() -> void:
     game.ai_difficulties = {2: GameState.AiDifficulty.EASY, 3: GameState.AiDifficulty.HARD}
     instance._end_turn()
     _confirm_end_turn_warning(instance)
-    check(game.player == 2 and not instance.board.is_visible_in_tree() and not instance.ready_button.visible
-        and not instance.handoff_save.visible, "ending the human turn conceals the first computer seat")
-    var saw_second_ai := false
-    for frame in range(10):
-        if game.player == 3:
-            saw_second_ai = not instance.board.is_visible_in_tree() and not instance.ready_button.visible \
-                and not instance.handoff_save.visible
-        if game.player == 1:
-            break
-        await process_frame
-    check(saw_second_ai and game.player == 1 and game.day == 2 and not instance.handoff.visible,
-        "consecutive computer turns are concealed and stop at the next human handoff")
+    check(game.player == 1 and not instance.handoff.visible,
+        "both computer seats play in one pass with no pass-the-device screen")
+    await _await_enemy_turn(instance)
+    check(game.player == 1 and game.day == 2 and not instance.handoff.visible,
+        "consecutive computer turns stop at the next human turn")
     instance.queue_free()
     await process_frame
 
@@ -7188,11 +7195,12 @@ func _test_legend_screen() -> void:
     root.add_child(instance)
     await process_frame
     var menu = instance.reward_choices
+    menu.get_node("OpenHowToPlay").pressed.emit()
     var open_legend: Button = menu.find_child("OpenLegend", true, false)
     var panel = instance.legend_panel
     var snapshot: Dictionary = instance.state.snapshot()
-    check(open_legend.is_visible_in_tree() and not panel.is_visible_in_tree() and instance.menu_backdrop.visible,
-        "the main menu offers the Legend with its illustrated backdrop")
+    check(open_legend.is_visible_in_tree() and not panel.is_visible_in_tree(),
+        "How to Play offers the Legend")
     open_legend.pressed.emit()
     await process_frame
     await process_frame
@@ -7245,7 +7253,7 @@ func _test_startup_main_menu() -> void:
     var viewport := resume.get_viewport_rect()
     var pixels_per_unit := float(root.size.y) / viewport.size.y
     var controls_fit := true
-    for button: Button in [menu.get_node("OpenNewGame"), resume, menu.get_node("OpenLegend")]:
+    for button: Button in [menu.get_node("OpenNewGame"), resume, menu.get_node("OpenHowToPlay"), menu.get_node("OpenSettings")]:
         controls_fit = controls_fit and viewport.encloses(button.get_global_rect())             and button.size.y * pixels_per_unit >= 44
     check(controls_fit and instance.game_version.is_visible_in_tree(),
         "main-menu actions and the version fit 844 by 390 with rendered 44-pixel controls")
@@ -7256,13 +7264,13 @@ func _test_startup_main_menu() -> void:
     var portrait_viewport := resume.get_viewport_rect()
     var portrait_scale := float(root.size.x) / portrait_viewport.size.x
     var portrait_controls_fit := true
-    for button: Button in [menu.get_node("OpenNewGame"), resume, menu.get_node("OpenLegend")]:
+    for button: Button in [menu.get_node("OpenNewGame"), resume, menu.get_node("OpenHowToPlay"), menu.get_node("OpenSettings")]:
         portrait_controls_fit = portrait_controls_fit and portrait_viewport.encloses(button.get_global_rect()) \
             and button.size.y * portrait_scale >= 44
     check(portrait_controls_fit, "portrait main-menu actions fit and have 44-pixel touch targets")
     root.size = Vector2i(844, 390)
     await process_frame
-    menu.get_node("OpenNewGame").pressed.emit()
+    instance._open_campaign_menu(true)
     check(not instance.menu_backdrop.visible, "campaign chooser hides the main-menu artwork")
     var leave: Button = menu.find_child("ReturnToMainMenu", true, false)
     check(leave != null and menu.find_child("StartTutorial", true, false) != null,
@@ -7286,12 +7294,29 @@ func _test_startup_main_menu() -> void:
     DirAccess.remove_absolute(path)
     root.size = previous_size
 
+func _test_default_campaign_menu() -> void:
+    var instance = _new_main_scene()
+    root.add_child(instance)
+    await process_frame
+    var labels := []
+    for child in instance.reward_choices.get_children():
+        if child is Button:
+            labels.append(child.text)
+    check(labels == ["Continue Campaign", "New Campaign", "How to Play", "Settings"],
+        "the main menu is Continue Campaign, New Campaign, How to Play, Settings (got %s)" % [labels])
+    instance.reward_choices.get_node("OpenNewGame").pressed.emit()
+    await process_frame
+    check(instance.state.scenario_id == GameState.EXTRA_SMALL and instance.state.computer_faction == 2
+        and instance.state.player == 1 and instance.state.is_computer_turn() == false,
+        "New Campaign immediately starts an Extra Small campaign: Human player against the computer Orc")
+    instance.free()
+
 func _test_guided_tutorial_ui() -> void:
     var instance = _new_main_scene()
     var path: String = instance.campaign_path
     root.add_child(instance)
     await process_frame
-    instance.reward_choices.get_node("OpenNewGame").pressed.emit()
+    instance._open_campaign_menu(true)
     var start: Button = instance.reward_choices.find_child("StartGuidedTutorial", true, false)
     check(start != null, "the campaign chooser offers the Guided Lesson")
     if start == null:
@@ -7388,7 +7413,7 @@ func _test_tutorial_menu() -> void:
     root.add_child(instance)
     await process_frame
     var can_continue: bool = not instance.reward_choices.get_node("ResumeCampaign").disabled
-    instance.reward_choices.get_node("OpenNewGame").pressed.emit()
+    instance._open_campaign_menu(true)
     var start: Button = instance.reward_choices.find_child("StartTutorial", true, false)
     check(can_continue and start != null,
         "the main menu offers Continue and the campaign chooser offers the tutorial")
