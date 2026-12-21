@@ -8,8 +8,8 @@ const { record } = require('./report.cjs');
 const { openGame } = require('../helpers/portrait.cjs');
 
 const BUTTONS = {
-  375: { action: [245, 638], restart: [72, 638], exit: [340, 557], strip: { x: 0, y: 550, width: 375, height: 117 } },
-  430: { action: [281, 899], restart: [83, 899], exit: [390, 806], strip: { x: 0, y: 798, width: 430, height: 134 } },
+  375: { action: [245, 628], restart: [72, 628], exit: [340, 544], strip: { x: 0, y: 515, width: 375, height: 152 } },
+  430: { action: [281, 892], restart: [83, 892], exit: [390, 802], strip: { x: 0, y: 770, width: 430, height: 162 } },
 };
 
 test('@acceptance tutorial: Guided Lesson walks all 43 steps, resumes after exit, restarts', async ({ page, request }, testInfo) => {

@@ -73,3 +73,47 @@ static func glyph(kind: String) -> Texture2D:
     var texture := ImageTexture.create_from_image(image)
     _glyphs[kind] = texture
     return texture
+
+## CSS pixels per logical pixel for the running canvas (the smaller axis ratio, because the canvas keeps its aspect).
+static func canvas_scale(node: Node) -> float:
+    var window := node.get_window()
+    if window == null:
+        return 1.0
+    var view := window.get_visible_rect().size
+    var width := float(window.size.x)
+    var height := float(window.size.y)
+    if OS.has_feature("web"):
+        # The window size is in device pixels on retina phones; innerWidth/innerHeight are CSS pixels.
+        width = float(JavaScriptBridge.eval("window.innerWidth"))
+        height = float(JavaScriptBridge.eval("window.innerHeight"))
+    return maxf(minf(height / maxf(view.y, 1.0), width / maxf(view.x, 1.0)), 0.01)
+
+## Logical height of a 44 CSS px touch target on this phone.
+static func touch_px(node: Node) -> float:
+    return clampf(ceilf(44.0 / canvas_scale(node)), 44.0, 96.0)  # capped like the map HUD so an extreme stretch cannot swallow the screen
+
+## Keeps a control at least `base` logical px tall and at least 44 CSS px, following window size changes.
+static func keep_touch_height(control: Control, base: float = 44.0) -> void:
+    # Capture the instance id, not the node: a freed control must not leave a dead capture in a queued or connected call.
+    var id := control.get_instance_id()
+    var apply := func() -> void:
+        var target := instance_from_id(id) as Control
+        if target != null and target.is_inside_tree():
+            target.custom_minimum_size.y = maxf(base, touch_px(target))
+    control.tree_entered.connect(func() -> void:
+        var target := instance_from_id(id) as Control
+        if target == null:
+            return
+        var window := target.get_window()
+        if window != null and not window.size_changed.is_connected(apply):
+            window.size_changed.connect(apply)
+        apply.call_deferred())
+    control.tree_exiting.connect(func() -> void:
+        var target := instance_from_id(id) as Control
+        if target == null:
+            return
+        var window := target.get_window()
+        if window != null and window.size_changed.is_connected(apply):
+            window.size_changed.disconnect(apply))
+    if control.is_inside_tree():
+        apply.call_deferred()

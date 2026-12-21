@@ -87,7 +87,8 @@ func _header_button(kind: String, accessible: String) -> Button:
     button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
     button.accessibility_name = accessible
     button.tooltip_text = accessible
-    button.custom_minimum_size = Vector2(72, 68)
+    button.custom_minimum_size = Vector2(72, 44)
+    UiStyle.keep_touch_height(button)
     UiStyle.steel_button(button)
     button.pressed.connect(func() -> void: finished.emit())
     return button
@@ -120,7 +121,8 @@ func _picker(parent: Container, label: String) -> OptionButton:
     title.add_theme_font_size_override("font_size", 18)
     title.add_theme_color_override("font_color", Color("b7c4d6"))
     var select := OptionButton.new()
-    select.custom_minimum_size = Vector2(300, 68)
+    select.custom_minimum_size = Vector2(300, 44)
+    UiStyle.keep_touch_height(select)
     select.add_theme_font_size_override("font_size", 18)
     select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     UiStyle.steel_button(select)
@@ -130,7 +132,7 @@ func _picker(parent: Container, label: String) -> OptionButton:
 func _button(parent: Container, label: String, pressed: Callable) -> Button:
     var button := Button.new()
     button.text = label
-    button.custom_minimum_size.y = 68
+    UiStyle.keep_touch_height(button)
     button.pressed.connect(pressed)
     parent.add_child(button)
     return button

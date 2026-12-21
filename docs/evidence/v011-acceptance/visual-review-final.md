@@ -163,3 +163,41 @@ Method: image-only review (no source, game not run). Screenshots: product-accept
 - MINOR m-2: The Tavern panel is a narrow centered column with a large empty area and an orphaned wrapped text line. It also lacks mockup styling (serif title, gold header rule).
 - MINOR m-3: Hero screen lacks Split army, shows an extra Artifacts button, and has a large empty bottom area. City screen has no Tavern alert badge, unlike the mockup.
 - MINOR m-4: Button sizes differ between 375 and 430 (Back/Close 31.5pt vs 43pt), which points to size-dependent layout.
+
+
+## Final-build review (123d0c2): measured touch targets
+
+Method: image-only review of the 375x667 and 430x932 captures in `%TEMP%\art5\product-acceptance-report\`. The 375 captures were viewed at 750x1334 (2 px/pt). The 430 captures are 1290x2796 originals (3 px/pt), but the image tool displayed them at 1188x2576, so I scaled displayed px by 1.086 and divided by 3. Accuracy is about +/-1pt. Screens: 01, 04, 06, 13, 21, 30, 60 at both sizes. Target is 44pt. MAJOR is under 40pt, MINOR is 40-43pt.
+
+**Verdict: FAIL.** The top bar, headers, Hire Hero, Cancel/Move and roster cards are fixed. Four controls are still far under target: Tavern candidates, Move troops 1/Half/All, the tutorial buttons, and (at 375 only) the whole Artifacts screen.
+
+| Control | 375x667 (pt) | 430x932 (pt) | Class |
+|---|---|---|---|
+| Top bar Menu | 44 | 44 | OK (was ~25, FIXED) |
+| Top bar End Turn | 44 | 44 | OK (was ~25, FIXED) |
+| Roster cards (map bottom-left) | 43 | 48 | OK at 375 (MINOR by 1pt, within error) |
+| Header Back / Close (Move troops, City, Hero, Tavern) | 43.5 | 44 | OK |
+| Header Back / Close (Artifacts) | 38.5 | 45 | MAJOR at 375 |
+| Tavern candidate buttons (Lysa, Elin) | 27 | 31 | MAJOR at both sizes (was ~27, NOT FIXED) |
+| Tavern Hire Hero | 43.5 | 50 | OK (FIXED) |
+| Tavern Not now | 43.5 | ~45 | OK |
+| Move troops "1 / Half / All" | 25.5 | 28.5 | MAJOR at both sizes (was ~25, NOT FIXED) |
+| Move troops Cancel / Move | 43.5 | 43.5 | OK (FIXED) |
+| Tutorial Show me | 25 | 29 | MAJOR at both sizes (NOT FIXED) |
+| Tutorial Restart | 25 | 29 | MAJOR at both sizes (NOT FIXED) |
+| Tutorial Exit | 25 | 28.5 | MAJOR at both sizes (NOT FIXED) |
+| Artifacts pickers (Hero, Artifact, Give to) | 38.5 | 44.5 | MAJOR at 375 |
+| Artifacts Unequip / Transfer | 38.5 | 45 | MAJOR at 375 |
+
+Other measurements, not requested: the Move troops +/- stepper is about 25pt at 375 and 28.5pt at 430. Hero details Artifacts, Done and the city Transfer troops buttons are about 43-44pt. The hero details army stacks are about 39pt at 375.
+
+Fixed since the previous review: Menu and End Turn, Hire Hero, Move troops Cancel/Move, and header Back/Close.
+
+Not fixed: Tavern candidates, Move troops 1/Half/All, and the tutorial Show me/Restart/Exit.
+
+Defects:
+1. MAJOR: the tutorial Show me, Restart and Exit buttons are 25pt at 375 and 29pt at 430.
+2. MAJOR: the Move troops 1/Half/All quick-amount buttons are 25.5pt at 375 and 28.5pt at 430. The +/- stepper is the same size.
+3. MAJOR: the Tavern candidate buttons are 27pt at 375 and 31pt at 430.
+4. MAJOR: the Artifacts screen at 375x667 is 38.5pt throughout (Back, Close, three pickers, Unequip, Transfer). At 430 it is 44.5-45pt, so the sizing does not scale consistently across canvases.
+5. MINOR: the 375 roster cards are about 43pt, within measurement error of 44.

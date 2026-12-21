@@ -38,6 +38,7 @@ func _init() -> void:
     progress_label.add_theme_color_override("font_color", TITLE_COLOR)
     exit_button = _button(head, tr("Exit"), "GuidedExit", exit_pressed)
     exit_button.custom_minimum_size = Vector2(64, 44)
+    UiStyle.keep_touch_height(exit_button)
     exit_button.tooltip_text = tr("Exit the tutorial and return to the main menu")
     exit_button.accessibility_name = tr("Exit tutorial")
     progress_bar = ProgressBar.new()
@@ -88,6 +89,7 @@ func _button(parent: Control, text: String, button_name: String, target: Signal)
     button.name = button_name
     button.text = text
     button.custom_minimum_size = Vector2(76, 44)
+    UiStyle.keep_touch_height(button)
     button.tooltip_text = text
     button.pressed.connect(func() -> void: target.emit())
     parent.add_child(button)
