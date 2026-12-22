@@ -436,7 +436,15 @@ static func _artifact_report_lines(result: Dictionary, reporting_side := 0) -> P
         relic_ids.sort()
         for artifact_id: String in relic_ids:
             var artifact_name: String = Artifacts.ITEMS.get(artifact_id, {}).get("name", artifact_id)
-            lines.append("%s · +%d XP" % [artifact_name, int(relic_awards[artifact_id])])
+            # Live reports store one award per hero. Older playback fixtures store the total.
+            var award: Variant = relic_awards[artifact_id]
+            var total := 0
+            if award is Dictionary:
+                for points: int in award.values():
+                    total += points
+            else:
+                total = int(award)
+            lines.append("%s · +%d XP" % [artifact_name, total])
     return lines
 
 static func _ground_drop_lines(result: Dictionary) -> PackedStringArray:
