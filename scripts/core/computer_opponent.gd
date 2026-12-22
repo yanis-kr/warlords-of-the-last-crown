@@ -288,6 +288,9 @@ static func _mobilize(game: GameState) -> bool:
     if army.tile != home or not game.construction_restriction(p, home, line.building).is_empty() \
             or spare < batch_space or budget < cost:
         return false
+    # Without known opposition on the frontier, spend the day exploring.
+    if not game.scouted_landmarks(p).values().any(func(marker: Dictionary) -> bool: return marker.hostile):
+        return false
     for goal: Dictionary in _scouted_goals(game):
         if goal.priority > 7:
             return false
