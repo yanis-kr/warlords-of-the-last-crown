@@ -453,7 +453,12 @@ func _close_sheet() -> void:
     _sync_sheet()
     presentation_changed.emit()
 
-## The Map button always returns to the map.
+## The header button says where it leads.
+func name_way_back(to_report: bool) -> void:
+    back_button.text = tr("Report") if to_report else tr("Map")
+    back_button.accessibility_name = tr("Back to Kingdom Report") if to_report else tr("Back to map")
+    back_button.tooltip_text = back_button.accessibility_name
+
 func _back() -> void:
     if sheet.visible:
         _close_sheet()

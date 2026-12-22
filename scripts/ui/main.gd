@@ -2955,6 +2955,7 @@ func _show_settlement_management(tile: Vector2i, return_to_kingdom: bool, tab :=
     carousel_scroll.show()
     state.acknowledge_settlement_notices(tile)
     settlement_management.open(state, tile, tab)
+    settlement_management.name_way_back(return_to_kingdom)
     _sync_web_semantics()
 
 func _manage_settlement_from_kingdom(tile: Vector2i) -> void:
@@ -2975,9 +2976,12 @@ func _close_settlement_management() -> void:
         carousel_scroll.hide()
         _resize_board()
     _refresh()
-    # The Map button means the map from every route, the Kingdom Report included (TAD v0.13 7.1).
-    kingdom_detail = false
-    board_and_controls.show()
+    # The header button names where it leads: the Kingdom Report when the city was opened there, else the map (TAD v0.13 7.1).
+    if kingdom_detail:
+        kingdom_detail = false
+        kingdom_overview.open_settlement(state, settlement_management.gate)
+    else:
+        board_and_controls.show()
     _sync_web_semantics()
 
 func _recruit_from_kingdom(tile: Vector2i) -> void:

@@ -275,7 +275,7 @@ static func _refusals_and_names(check: Callable, tree: SceneTree, instance, pane
 	home.merge(kept)
 	panel._refresh()
 
-## Map means the map from every way into the city.
+## The header button names where it leads, and leads there, from every way into the city.
 static func _ways_back(check: Callable, tree: SceneTree, instance, panel, home: Dictionary) -> void:
 	var routes := {
 		"the Kingdom Report": func() -> void:
@@ -284,6 +284,7 @@ static func _ways_back(check: Callable, tree: SceneTree, instance, panel, home: 
 		"the Kingdom Report's Build": func() -> void:
 			instance._open_kingdom()
 			instance._build_from_kingdom(home),
+		"the city list on the map": func() -> void: instance._show_settlement_management(home.tile, false),
 		"the end-of-turn list": func() -> void: instance._go_to_unfinished(home.tile),
 	}
 	for route: String in routes:
@@ -291,10 +292,15 @@ static func _ways_back(check: Callable, tree: SceneTree, instance, panel, home: 
 		routes[route].call()
 		await _frames(tree)
 		var opened: bool = panel.is_visible_in_tree()
+		var report: bool = route.contains("Report")
+		var label: String = panel.back_button.text
 		panel.back_button.pressed.emit()
 		await _frames(tree)
-		check.call(opened and not panel.is_visible_in_tree() and instance.board_and_controls.is_visible_in_tree() and not instance.kingdom_overview.visible,
-			"Map returns to the map after coming from %s" % route)
+		check.call(opened and not panel.is_visible_in_tree() and label == ("Report" if report else "Map")
+			and instance.kingdom_overview.visible == report and instance.board_and_controls.is_visible_in_tree() != report,
+			"after coming from %s the header button reads %s and returns there" % [route, label])
+		if report:
+			instance._close_kingdom()
 
 static func _map_indicators(check: Callable, tree: SceneTree, instance, home: Dictionary) -> void:
 	var game = instance.state
