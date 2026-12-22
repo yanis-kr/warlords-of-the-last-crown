@@ -1,0 +1,67 @@
+extends SceneTree
+
+## Developer tool: renders the adventure HUD natively at a phone viewport and saves a PNG, for fast visual iteration
+## between full browser runs (the browser screenshots in tests/web remain the acceptance evidence).
+##
+##   Godot --path . --script res://tools/hud_snapshot.gd -- <out.png> [new|<absolute save path>] [dial] [select=N]
+##
+## "new" starts the default New Campaign; a save path resumes that campaign. "dial" reveals the movement dial and
+## "select=N" selects the Nth hero card (default 1).
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.is_empty():
+		printerr("usage: -- <out.png> [new|<save>] [dial] [select=N]")
+		quit(2)
+		return
+	var output: String = args[0]
+	var source: String = args[1] if args.size() > 1 else "new"
+	var instance = load("res://scenes/main.tscn").instantiate()
+	instance.show_campaign_introduction = false
+	# Rendered offscreen at 3x (1170 x 2532) with the iPhone 14's CSS layout (390 x 844), like the browser screenshots:
+	# the scene is laid out on the same 640-wide logical canvas the stretched browser window produces.
+	instance.css_window_override = Vector2(390, 844)
+	var frame := SubViewport.new()
+	frame.size = Vector2i(1170, 2532)
+	frame.size_2d_override = Vector2i(640, roundi(640.0 * 844.0 / 390.0))
+	frame.size_2d_override_stretch = true
+	frame.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(frame)
+	if source == "new":
+		instance.campaign_path = "user://hud-snapshot-new.save"
+	else:
+		var copy := "user://hud-snapshot.save"
+		DirAccess.copy_absolute(source, ProjectSettings.globalize_path(copy))
+		instance.campaign_path = copy
+	frame.add_child(instance)
+	for step in 3:
+		await process_frame
+	if source == "new":
+		instance._start_default_campaign()
+	else:
+		instance._resume_campaign(true)
+	for step in 6:
+		await process_frame
+	if instance.reward_panel.visible:
+		instance._close_reward()
+	var pick := 1
+	for arg: String in args:
+		if arg.begins_with("select="):
+			pick = int(arg.trim_prefix("select="))
+	var cards: Array = instance.hero_items.get_children()
+	if pick > 0 and cards.size() >= pick:
+		(cards[pick - 1] as Button).pressed.emit()
+	for step in 6:
+		await process_frame
+	if args.has("dial"):
+		instance.dial_toggle.pressed.emit()
+	for step in 20:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var image := frame.get_texture().get_image()
+	image.save_png(output)
+	print("saved %s (%dx%d)" % [output, image.get_width(), image.get_height()])
+	quit(0)

@@ -1,6 +1,7 @@
 extends Control
 
 const RosterNames = preload("res://scripts/ui/settlement_summary.gd")
+const SettlementTroopSlots = preload("res://scripts/ui/settlement_troop_slots.gd")
 const QuantityPicker = preload("res://scripts/ui/quantity_picker.gd")
 
 const Tutorial = preload("res://scripts/ui/tutorial.gd")
@@ -160,6 +161,8 @@ var dial: GridContainer
 var dial_toggle: Button
 var dial_dock: VBoxContainer
 var ui_unit := 1.64
+## Developer snapshots only (tools/hud_snapshot.gd): treat the window as this many CSS px, like a retina browser.
+var css_window_override := Vector2.ZERO
 var card_px := 79.0
 var card_gap := 7.0
 var hero_column: PanelContainer
@@ -418,8 +421,7 @@ func _ready() -> void:
     # The compact medieval toolbar (01-map.png): menu, gold, day and End Turn inside a wood-and-brass frame.
     top_bar = PanelContainer.new()
     top_bar.name = "AdventureTopBar"
-    var top_bar_style: StyleBoxTexture = RavenTheme.panel_style("wood").duplicate()
-    top_bar_style.set_content_margin_all(4.0)
+    var top_bar_style: StyleBoxTexture = RavenTheme.toolbar_style()
     top_bar.add_theme_stylebox_override("panel", top_bar_style)
     layout.add_child(top_bar)
     top_bar.add_child(status_bar)
@@ -430,12 +432,14 @@ func _ready() -> void:
     player_label.custom_minimum_size.x = 8.0
     status_bar.add_child(player_label)
     gold_label = Label.new()
+    status_bar.add_child(_toolbar_divider("GoldDivider"))
     status_bar.add_child(_hud_icon(HUD_GOLD_ICON, "GoldIcon"))
     gold_label.add_theme_color_override("font_color", Color("f1d8a1"))
     gold_label.add_theme_font_size_override("font_size", _font(17))
     status_bar.add_child(gold_label)
     day_label = Label.new()
     day_label.add_theme_font_size_override("font_size", _font(17))
+    status_bar.add_child(_toolbar_divider("DayDivider"))
     status_bar.add_child(_hud_icon(HUD_DAY_ICON, "DayIcon"))
     status_bar.add_child(day_label)
     actions_button = Button.new()
@@ -459,6 +463,7 @@ func _ready() -> void:
     top_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
     status_bar.add_child(top_spacer)
     status_bar.move_child(player_label, status_bar.get_child_count() - 1)
+    status_bar.add_child(_toolbar_divider("EndTurnDivider"))
     status_bar.add_child(end_turn_button)
     UiStyle.steel_button(actions_button)  # the top bar uses the mockup button language instead of flat default buttons
     UiStyle.gold_button(end_turn_button)
@@ -1254,6 +1259,14 @@ func _apply_hud_scale() -> void:
         return
     for label: Label in [gold_label, day_label]:
         label.add_theme_font_size_override("font_size", _font(17))
+    for icon_name: String in ["GoldIcon", "DayIcon"]:
+        var icon: Control = status_bar.find_child(icon_name, false, false)
+        if icon != null:
+            icon.custom_minimum_size = Vector2.ONE * _u(20.0)
+    for divider_name: String in ["GoldDivider", "DayDivider", "EndTurnDivider"]:
+        var rule: Control = status_bar.find_child(divider_name, false, false)
+        if rule != null:
+            rule.custom_minimum_size = Vector2(maxf(2.0, _u(1.5)), _u(24.0))
     end_turn_button.add_theme_font_size_override("font_size", _font(17))
     player_label.add_theme_font_size_override("font_size", _font(12))
     for scroll: ScrollContainer in [hero_scroll, city_scroll]:
@@ -1279,6 +1292,9 @@ func _update_ui_unit() -> bool:
     if OS.has_feature("web"):
         window_height = float(JavaScriptBridge.eval("window.innerHeight"))
         window_width = float(JavaScriptBridge.eval("window.innerWidth"))
+    elif css_window_override != Vector2.ZERO:
+        window_width = css_window_override.x
+        window_height = css_window_override.y
     var view := get_viewport_rect().size
     var canvas_scale := maxf(minf(window_height / maxf(view.y, 1.0), window_width / maxf(view.x, 1.0)), 0.01)
     var unit := clampf(1.0 / canvas_scale, 0.5, 2.0)
@@ -1304,6 +1320,9 @@ func _resize_board() -> void:
         # CSS pixels; the window size is in device pixels on retina phones
         window_height = float(JavaScriptBridge.eval("window.innerHeight"))
         window_width = float(JavaScriptBridge.eval("window.innerWidth"))
+    elif css_window_override != Vector2.ZERO:
+        window_width = css_window_override.x
+        window_height = css_window_override.y
     # The canvas scale is the smaller of the two axis ratios, so 44 CSS px is 44 / scale logical px.
     var view := get_viewport_rect().size
     var canvas_scale := maxf(minf(window_height / maxf(view.y, 1.0), window_width / maxf(view.x, 1.0)), 0.01)  # CSS px per logical px
@@ -1389,7 +1408,14 @@ func _sync_adventure_message() -> void:
     # A one-line status sits on a dark translucent bar so it stays readable over any terrain or sprite.
     var single_line := move_hint.autowrap_mode == TextServer.AUTOWRAP_OFF and not move_hint.text.is_empty()
     if single_line:
-        move_hint.offset_bottom = move_hint.offset_top + _u(26.0)
+        move_hint.offset_bottom = move_hint.offset_top + _u(24.0)
+        # A compact pill sized to its text and centred over the map, so it hides as little of the board as possible.
+        var font: Font = move_hint.get_theme_font("font")
+        var text_width: float = font.get_string_size(move_hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+            move_hint.get_theme_font_size("font_size")).x + _u(24.0)
+        var spare := maxf((map_shell.size.x - text_width) * 0.5, 8.0)
+        move_hint.offset_left = spare
+        move_hint.offset_right = -spare
         move_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
         var bar := StyleBoxFlat.new()
         bar.bg_color = Color(0.07, 0.05, 0.03, 0.72)
@@ -1659,6 +1685,12 @@ func _make_carousel(heading: String, node_name: String) -> Dictionary:
     items.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     items.alignment = BoxContainer.ALIGNMENT_BEGIN
     scroll.add_child(items)
+    # Absorbs the difference when the two columns are equalised, so both footers line up as in 01-map.png.
+    var filler := Control.new()
+    filler.name = node_name + "Filler"
+    filler.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    filler.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    box.add_child(filler)
     var down := Button.new()
     down.name = node_name + "Down"
     down.icon = HudIcons.chevron(false)
@@ -1707,6 +1739,11 @@ func _fit_ribbons(max_height: float) -> void:
         var shown := clampi(mini(count, cap), 1, maxi(fit, 2))
         scroll.custom_minimum_size = Vector2(card_px + 4.0, shown * (card_px + card_gap) - card_gap)
         _sync_carousel_arrows.call_deferred(scroll)
+    # Both columns share one height (the taller list), so their headers and chevrons align; the shorter list keeps its
+    # own card cap and leaves the remainder empty.
+    var tallest := maxf(hero_scroll.custom_minimum_size.y, city_scroll.custom_minimum_size.y)
+    for column: Control in [hero_column, city_column]:
+        column.custom_minimum_size.y = tallest + chrome
 
 func _refresh_roster_ribbons() -> void:
     if hero_items == null:
@@ -2009,11 +2046,12 @@ func _refresh_contextual_troop_strip() -> void:
     var stacks: Array = []
     if not shown_army.is_empty():
         var roster: Dictionary = shown_army.troops
-        var keys: Array = roster.keys()
-        keys.sort()
-        for troop: String in keys:
-            if int(roster[troop]) > 0 and ArtAssets.has_troop_portrait(troop):
-                stacks.append([troop, int(roster[troop])])
+        var origins: Dictionary = state.army_origins(shown_army)
+        # Tier order (TAD v0.14): Spearmen, Archers, Cavalry, Giant Eagles, Ballista Squads, then the special Dragons.
+        for troop: String in ArtAssets.TROOP_ORDER:
+            if int(roster.get(troop, 0)) > 0:
+                var origin := SettlementTroopSlots.dominant_origin(origins.get(troop, {}))
+                stacks.append([troop, int(roster[troop]), origin if not origin.is_empty() else civilization])
     # Six fixed slots (TAD v0.13): unused ones stay visible as empty recesses so the army's capacity reads at a glance.
     for index in TROOP_SLOTS:
         slots.add_child(_troop_slot(index, stacks[index] if index < stacks.size() else [], civilization))
@@ -2043,22 +2081,41 @@ func _troop_slot(index: int, stack: Array, civilization: String) -> Control:
     picture.offset_bottom = -2.0
     picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-    picture.texture = ArtAssets.troop_portrait(stack[0], civilization)
+    # The cohort's origin picks the art, so a restored legacy Orc cohort keeps its own portrait (TAD v0.14).
+    picture.texture = ArtAssets.troop_portrait(stack[0], stack[2] if stack.size() > 2 else civilization)
     picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
     slot.add_child(picture)
+    # Count in a round brass-rimmed badge on the lower-right corner (01-map.png), clear of the portrait's subject.
+    var badge := PanelContainer.new()
+    badge.name = "TroopCountBadge"
+    var badge_box := StyleBoxFlat.new()
+    badge_box.bg_color = Color(RavenTheme.NAVY_DEEP, 0.92)
+    badge_box.border_color = RavenTheme.BRASS
+    badge_box.set_border_width_all(maxi(1, int(_u(1.0))))
+    badge_box.set_corner_radius_all(int(_u(10.0)))
+    badge_box.content_margin_left = _u(3.0)
+    badge_box.content_margin_right = _u(3.0)
+    badge_box.content_margin_top = 0.0
+    badge_box.content_margin_bottom = 0.0
+    badge.add_theme_stylebox_override("panel", badge_box)
+    badge.custom_minimum_size = Vector2.ONE * _u(17.0)
+    badge.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+    badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+    badge.grow_vertical = Control.GROW_DIRECTION_BEGIN
+    badge.offset_right = -_u(1.0)
+    badge.offset_bottom = -_u(1.0)
+    badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
     var quantity := Label.new()
     quantity.name = "TroopCount"
     quantity.text = str(stack[1])
-    quantity.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-    quantity.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-    quantity.grow_vertical = Control.GROW_DIRECTION_BEGIN
-    quantity.add_theme_font_size_override("font_size", _font(13))
+    quantity.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    quantity.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    quantity.add_theme_font_size_override("font_size", _font(11))
     quantity.add_theme_color_override("font_color", RavenTheme.CREAM)
-    quantity.add_theme_color_override("font_outline_color", RavenTheme.NAVY_DEEP)
-    quantity.add_theme_constant_override("outline_size", 5)
     quantity.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    slot.add_child(quantity)
-    slot.tooltip_text = "%s x%d" % [str(stack[0]).capitalize(), stack[1]]
+    badge.add_child(quantity)
+    slot.add_child(badge)
+    slot.tooltip_text = "%s x%d" % [RosterNames.troop_name(stack[0], ""), stack[1]]
     slot.accessibility_name = slot.tooltip_text
     return slot
 
@@ -3466,6 +3523,16 @@ func _start_tutorial() -> void:
     _close_reward()
 
 ## Decorative HUD icon beside a text label; never an input surface.
+## A carved brass rule between toolbar sections (01-map.png): menu | gold | day | End Turn. Decorative only.
+func _toolbar_divider(divider_name: String) -> ColorRect:
+    var rule := ColorRect.new()
+    rule.name = divider_name
+    rule.color = Color(RavenTheme.BRASS_DARK, 0.9)
+    rule.custom_minimum_size = Vector2(2, 26)
+    rule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    return rule
+
 func _hud_icon(texture: Texture2D, icon_name: String) -> TextureRect:
     var icon := TextureRect.new()
     icon.name = icon_name

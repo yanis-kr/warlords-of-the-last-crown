@@ -113,16 +113,18 @@ static func _fallback_texture(fallback: Dictionary) -> Texture2D:
 static func hero_portrait(hero: Dictionary, civilization: String) -> Texture2D:
     if not HERO_CLASSES.has(hero.get("class", "")):
         return null
-    # A1 delivers one orc commander bust for every orc hero class and a bust per human class.
+    # TAD v0.14: every fresh kingdom is Human. Restored legacy Orc heroes keep their class busts (the commander serves
+    # the Warlord).
     if civilization.to_lower() == "orc":
-        return texture("hero_portrait_commander_orc")
+        var orc_class := String(hero["class"]).to_lower()
+        return texture("hero_portrait_%s_orc" % orc_class) if file_exists("hero_portrait_%s_orc" % orc_class)             else texture("hero_portrait_commander_orc")
     return texture("hero_portrait_%s_human" % String(hero["class"]).to_lower())
 
 static func has_troop_portrait(troop: String) -> bool:
     return TROOP_ORDER.has(troop)
 
-## A1's pack styles every troop portrait as a human unit, so Orc stacks keep the older Orc illustrations (manifest ids
-## `troop_portrait_<troop>_orc`) until A1 delivers matching Orc art.
+## Shared Human troop art for every kingdom (TAD v0.14); `civilization` is the cohort origin, so restored legacy Orc
+## cohorts keep their own illustrations (manifest ids `troop_portrait_<troop>_orc`).
 static func troop_portrait(troop: String, civilization := "") -> Texture2D:
     return texture("troop_portrait_%s%s" % [troop, "_orc" if civilization.to_lower() == "orc" else ""])
 
@@ -133,7 +135,7 @@ static func city_thumbnail_kind(kind: String) -> Texture2D:
 static func city_thumbnail(hamlet: bool) -> Texture2D:
     return city_thumbnail_kind("village" if hamlet else "castle")
 
-## Mounted hero sprite (faces east). Humans have a rider per class, every orc hero uses the commander.
+## Mounted hero sprite (faces east). Humans have a rider per class; restored legacy Orc heroes use the commander.
 static func hero_sprite(civilization: String, hero_class := "Warlord") -> Texture2D:
     if civilization.to_lower() == "orc":
         return texture("hero_mounted_commander_orc")
@@ -143,3 +145,15 @@ static func hero_sprite(civilization: String, hero_class := "Warlord") -> Textur
 ## Hamlet/town/castle/fortress sprite for a gate facing ("north", "east", "south" or "west").
 static func settlement_sprite(kind: String, facing: String) -> Texture2D:
     return texture("%s_%s" % [kind, facing])
+
+## Map object art for a site key such as "dragon_lair", "fountain" or "treasure_chest" (A1, PR #583), or null.
+static func site(key: String) -> Texture2D:
+    return texture("site_" + key) if file_exists("site_" + key) else null
+
+## Inventory illustration for an Artifacts.ITEMS id, or null when none was delivered.
+static func artifact_icon(artifact_id: String) -> Texture2D:
+    return texture("artifact_" + artifact_id) if file_exists("artifact_" + artifact_id) else null
+
+## Screen plate such as "battle_field", "city_human", "journal_spread" or "report_seal", or null.
+static func plate(key: String) -> Texture2D:
+    return texture("plate_" + key) if file_exists("plate_" + key) else null

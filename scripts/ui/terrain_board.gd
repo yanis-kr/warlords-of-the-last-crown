@@ -27,6 +27,9 @@ const SITE_ART := {
     "leadership": preload("res://assets/map-markers/site-academy.png"),
 }
 enum RewardMarker { ARTIFACT, IMPROVEMENT, ENCOUNTER, GUARD }
+const IMPROVEMENT_SITE_KEYS := {"hp": "fountain", "scouting": "lodge", "experience": "library", "leadership": "academy"}
+const RECRUITMENT_SITE_KEYS := {"Eagle Nest": "eagle_nest", "Eagle Roost": "eagle_nest", "Dragon Lair": "dragon_lair",
+    "Mercenary Camp": "mercenary_camp", "Forest Encampment": "forest_encampment", "Wyvern Roost": "wyvern_roost"}
 
 const REWARD_ATLAS = preload("res://assets/map-markers/landmark-rewards.png")
 const NEUTRAL_MONSTERS = preload("res://assets/map-markers/neutral-monsters-v1.png")
@@ -281,7 +284,7 @@ func _draw() -> void:
             var cell := Rect2(origin + Vector2(tile) * cell_size, Vector2.ONE * cell_size)
             _draw_terrain(tile, cell, visibility)
             if visibility != Visibility.UNEXPLORED and cell_size >= 10.0:
-                draw_rect(cell, Color(0.10, 0.14, 0.04, 0.30 if visibility == Visibility.VISIBLE else 0.18), false, 1.0)
+                draw_rect(cell, Color(0.10, 0.14, 0.04, 0.16 if visibility == Visibility.VISIBLE else 0.10), false, 1.0)
     _draw_deferred_bridges()
     draw_rect(map_rect, MAP_EDGE, false, 2.0)
     _draw_movement_boundary(origin, cell_size)
@@ -347,21 +350,29 @@ func _draw_enemy_cues(origin: Vector2, cell_size: float) -> void:
 
 func _draw_terrain(tile: Vector2i, cell: Rect2, visibility: int) -> void:
     var kind: int = state.terrain[tile]
-    var decorated := kind == Terrain.FOREST and posmod(tile.x * 31 + tile.y * 17, 7) < 3
     var painted := _has_painted_meadow()
+    # With the painted meadow, every forest square is fir clusters on meadow (01-map.png) instead of a dark texture.
+    var decorated := kind == Terrain.FOREST and (painted or posmod(tile.x * 31 + tile.y * 17, 7) < 3)
     if kind != Terrain.ROAD:
         var river_mask := _river_mask(tile) if kind == Terrain.WATER and painted else ""
         if not river_mask.is_empty() and ArtAssets.file_exists("river_" + river_mask):
             # Delivered river art is a transparent overlay: meadow banks underneath, water and shore stones on top.
             _draw_painted_meadow(tile, cell)
             draw_texture_rect(ArtAssets.texture("river_" + river_mask), cell, false)
+        elif kind == Terrain.WATER and painted and _draw_wide_river(tile, cell):
+            pass
         elif kind == Terrain.GRASSLAND and painted:
             _draw_painted_meadow(tile, cell)
+        elif painted and (kind == Terrain.FOREST or kind == Terrain.MOUNTAINS or kind == Terrain.HILLS):
+            _draw_painted_meadow(tile, cell)
+            var shade := {Terrain.FOREST: Color(0.10, 0.22, 0.05, 0.30), Terrain.MOUNTAINS: Color(0.45, 0.44, 0.40, 0.45),
+                Terrain.HILLS: Color(0.45, 0.36, 0.18, 0.25)}
+            draw_rect(cell, shade[kind])
         else:
             _draw_ground(cell, kind)
         if kind == Terrain.GRASSLAND and not painted:
             _draw_meadow(tile, cell)
-        if cell.size.x >= MIN_BLEND_CELL and kind in SOFT_TERRAIN:
+        if cell.size.x >= MIN_BLEND_CELL and kind in SOFT_TERRAIN and not (painted and kind == Terrain.WATER):
             for direction: Vector2i in CARDINAL_DIRECTIONS:
                 var neighbor := _blend_neighbor(tile + direction, visibility)
                 if neighbor >= 0 and neighbor != kind:
@@ -370,8 +381,9 @@ func _draw_terrain(tile: Vector2i, cell: Rect2, visibility: int) -> void:
         var bridge_axis := _bridge_axis(tile)
         if bridge_axis != Vector2i.ZERO and painted and ArtAssets.file_exists("river_ew"):
             # The bridge crosses a river tile: paint the river first; the bridge itself is drawn after the terrain pass.
-            _draw_painted_meadow(tile, cell)
-            draw_texture_rect(ArtAssets.texture("river_ew" if bridge_axis == Vector2i.DOWN else "river_ns"), cell, false)
+            if not _draw_wide_river(tile, cell):
+                _draw_painted_meadow(tile, cell)
+                draw_texture_rect(ArtAssets.texture("river_ew" if bridge_axis == Vector2i.DOWN else "river_ns"), cell, false)
             _bridge_cells.append({"cell": cell, "axis": bridge_axis})
         elif bridge_axis != Vector2i.ZERO:
             _draw_ground(cell, Terrain.WATER)
@@ -385,12 +397,13 @@ func _draw_terrain(tile: Vector2i, cell: Rect2, visibility: int) -> void:
             _draw_road(tile, cell)
     # Decoration is derived only from this already-known terrain cell. It does
     # not inspect neighboring hidden tiles or participate in hit testing.
-    if kind == Terrain.MOUNTAINS:
+    if kind == Terrain.MOUNTAINS and not painted:
         draw_rect(cell, Color(0.37, 0.40, 0.43, 0.4))
     if decorated:
-        draw_rect(cell, Color(0.53, 0.68, 0.30, 0.35))
+        if not painted:
+            draw_rect(cell, Color(0.53, 0.68, 0.30, 0.35))
         _draw_scenery("forest_fir_cluster", tile, cell, 0.12)
-    if kind == Terrain.MOUNTAINS and posmod(tile.x * 73 + tile.y * 151 + tile.x * tile.y * 31, 13) < 3:
+    if kind == Terrain.MOUNTAINS and (painted or posmod(tile.x * 73 + tile.y * 151 + tile.x * tile.y * 31, 13) < 3):
         _draw_scenery("mountain_clump", tile, cell, 0.22)
     if visibility == Visibility.EXPLORED:
         draw_rect(cell, Color(0.04, 0.07, 0.11, 0.45))
@@ -424,6 +437,34 @@ func _river_mask(tile: Vector2i) -> String:
         if known == -1 or known == Terrain.WATER or (known == Terrain.ROAD and _bridge_axis(next) != Vector2i.ZERO):
             mask += entry[1]
     return mask if mask.length() >= 1 and mask.length() <= 2 else ""
+
+## A river two squares wide (the Extra Small crossing): one straight river illustration stretched across both rows, so
+## the banks sit on the outer edges and the water runs through the middle instead of two parallel streams. Only known
+## terrain decides the band. Returns false when the square is not one row of a two-wide straight band.
+func _draw_wide_river(tile: Vector2i, cell: Rect2) -> bool:
+    var wet := func(at: Vector2i) -> bool:
+        var known := _known_terrain(at)
+        return known == Terrain.WATER or (known == Terrain.ROAD and _bridge_axis(at) != Vector2i.ZERO)
+    var known_side := func(at: Vector2i) -> bool: return _known_terrain(at) != -1
+    var north: bool = wet.call(tile + Vector2i.UP)
+    var south: bool = wet.call(tile + Vector2i.DOWN)
+    var east: bool = wet.call(tile + Vector2i.RIGHT)
+    var west: bool = wet.call(tile + Vector2i.LEFT)
+    var texture: Texture2D = null
+    var half := Rect2()
+    if north != south and (east or west) and known_side.call(tile + Vector2i.UP) and known_side.call(tile + Vector2i.DOWN)             and not (wet.call(tile + Vector2i.UP * 2) if north else wet.call(tile + Vector2i.DOWN * 2)):
+        texture = ArtAssets.texture("river_ew")
+        var size := texture.get_size()
+        half = Rect2(0.0, size.y * 0.5 if north else 0.0, size.x, size.y * 0.5)
+    elif east != west and (north or south) and known_side.call(tile + Vector2i.LEFT) and known_side.call(tile + Vector2i.RIGHT)             and not (wet.call(tile + Vector2i.LEFT * 2) if west else wet.call(tile + Vector2i.RIGHT * 2)):
+        texture = ArtAssets.texture("river_ns")
+        var size := texture.get_size()
+        half = Rect2(size.x * 0.5 if west else 0.0, 0.0, size.x * 0.5, size.y)
+    if texture == null:
+        return false
+    _draw_painted_meadow(tile, cell)
+    draw_texture_rect_region(texture, cell, half)
+    return true
 
 func _draw_painted_road(tile: Vector2i, cell: Rect2) -> void:
     var mask := ""
@@ -602,6 +643,14 @@ func _draw_locations(origin: Vector2, cell_size: float) -> void:
             Landmark.ARTIFACT:
                 _draw_artifact_marker(marker.get("ultimate", false), center, cell_size, dimmed)
             _:
+                var recruitment_art := _recruitment_site_art(tile)
+                if recruitment_art != null:
+                    var site_extent := Vector2.ONE * cell_size * 0.98
+                    draw_texture_rect(recruitment_art, Rect2(center - site_extent / 2.0, site_extent), false,
+                        Color("828a92") if dimmed else Color.WHITE)
+                    if guarded or marker.get("hostile", false):
+                        _draw_reward_marker(RewardMarker.GUARD, center + Vector2(0.28, -0.28) * cell_size, cell_size * 0.46, dimmed)
+                    continue
                 if _uses_neutral_monster(marker, visibility):
                     var extent := Vector2.ONE * cell_size * 0.92
                     var tint := Color("828a92") if dimmed else Color.WHITE
@@ -618,7 +667,9 @@ func _draw_locations(origin: Vector2, cell_size: float) -> void:
 ## library (experience), academy (leadership). Full colour while available; once every hero of the selected
 ## army has used it, or while only remembered, it is greyed and a tick marks it spent.
 func _draw_improvement_site(improves: String, center: Vector2, cell_size: float, remembered: bool, spent: bool) -> void:
-    var art: Texture2D = SITE_ART.get(improves)
+    var art: Texture2D = ArtAssets.site(IMPROVEMENT_SITE_KEYS.get(improves, ""))
+    if art == null:
+        art = SITE_ART.get(improves)
     if art == null:
         _draw_reward_marker(RewardMarker.IMPROVEMENT, center, cell_size, remembered or spent)
         return
@@ -644,6 +695,14 @@ func _improvement_spent(tile: Vector2i) -> bool:
             return false
     return true
 
+## Raven Crown art for a recruitment site the player has observed. The site's identity (its name) is fixed map data
+## that was seen when the landmark entered memory, so remembered markers disclose nothing new.
+func _recruitment_site_art(tile: Vector2i) -> Texture2D:
+    var site: Dictionary = state.locations.get(tile, {})
+    if not site.has("production"):
+        return null
+    return ArtAssets.site(RECRUITMENT_SITE_KEYS.get(String(site.get("name", "")), ""))
+
 func _uses_neutral_monster(marker: Dictionary, visibility: int) -> bool:
     return visibility != Visibility.UNEXPLORED and marker.get("kind") == Landmark.OTHER \
         and marker.get("hostile", false) and marker.get("reward_kind") != Landmark.RECRUITMENT
@@ -657,8 +716,8 @@ func _draw_movement_boundary(origin: Vector2, cell_size: float) -> void:
                 continue
             var edge := _tile_center(tile, origin, cell_size) + Vector2(direction) * cell_size / 2.0
             var span := Vector2(direction.y, direction.x) * cell_size / 2.0
-            draw_line(edge - span, edge + span, Color("151e26cc"), 3.0, true)
-            draw_line(edge - span, edge + span, Color("ead397"), 1.5, true)
+            draw_line(edge - span, edge + span, Color("151e2699"), 3.0, true)
+            draw_line(edge - span, edge + span, Color("f2dc9ad0"), 1.5, true)
 
 func _draw_marker(marker: Marker, center: Vector2, size_px: float, dimmed: bool = false) -> void:
     var extent := Vector2.ONE * size_px
@@ -667,6 +726,12 @@ func _draw_marker(marker: Marker, center: Vector2, size_px: float, dimmed: bool 
         MARKER_REGIONS[marker], tint)
 
 func _draw_reward_marker(marker: RewardMarker, center: Vector2, size_px: float, dimmed: bool) -> void:
+    var painted: Texture2D = ArtAssets.site({RewardMarker.GUARD: "neutral_guard", RewardMarker.ENCOUNTER: "neutral_encounter",
+        RewardMarker.ARTIFACT: "artifact_standard"}.get(marker, ""))
+    if painted != null:
+        draw_texture_rect(painted, Rect2(center - Vector2.ONE * size_px / 2.0, Vector2.ONE * size_px), false,
+            Color("828a92") if dimmed else Color.WHITE)
+        return
     var sprite_size := REWARD_ATLAS.get_size() / 2.0
     var region := Rect2(REWARD_CELLS[marker] * sprite_size, sprite_size)
     var extent := Vector2.ONE * size_px
@@ -676,18 +741,26 @@ func _draw_reward_marker(marker: RewardMarker, center: Vector2, size_px: float, 
 func _draw_artifact_marker(ultimate: bool, center: Vector2, size_px: float, dimmed: bool) -> void:
     var extent := Vector2.ONE * size_px
     var tint := Color("828a92") if dimmed else Color.WHITE
+    var painted := ArtAssets.site("artifact_ultimate" if ultimate else "artifact_standard")
+    if painted != null:
+        draw_texture_rect(painted, Rect2(center - extent / 2.0, extent), false, tint)
+        return
     draw_texture_rect_region(ARTIFACT_ATLAS, Rect2(center - extent / 2.0, extent),
         _artifact_marker_region(ultimate), tint)
 
 func _draw_chest_marker(center: Vector2, size_px: float, dimmed: bool) -> void:
     var extent := Vector2.ONE * size_px
     var tint := Color("828a92") if dimmed else Color.WHITE
-    draw_texture_rect(CHEST_REWARD, Rect2(center - extent / 2.0, extent), false, tint)
+    draw_texture_rect(_site_or(CHEST_REWARD, "treasure_chest"), Rect2(center - extent / 2.0, extent), false, tint)
 
 func _draw_obelisk_marker(center: Vector2, size_px: float, dimmed: bool) -> void:
     var extent := Vector2.ONE * size_px
     var tint := Color("828a92") if dimmed else Color.WHITE
-    draw_texture_rect(OBELISK_REWARD, Rect2(center - extent / 2.0, extent), false, tint)
+    draw_texture_rect(_site_or(OBELISK_REWARD, "fragment_obelisk"), Rect2(center - extent / 2.0, extent), false, tint)
+
+func _site_or(fallback: Texture2D, key: String) -> Texture2D:
+    var painted := ArtAssets.site(key)
+    return painted if painted != null else fallback
 
 func _artifact_marker_region(ultimate: bool) -> Rect2:
     return ARTIFACT_ATLAS_REGIONS[1 if ultimate else 0]
@@ -705,10 +778,14 @@ func _draw_route(origin: Vector2, cell_size: float) -> void:
     var previous := _tile_center(start, origin, cell_size)
     for step: Dictionary in preview.steps:
         var next := _tile_center(step.tile, origin, cell_size)
+        # A dark casing under a brighter core keeps the route readable over the painted meadow (01-map.png).
+        var core := maxf(2.5, cell_size * 0.06)
         if step.day == start_day:
-            draw_line(previous, next, today_color, 2.0, true)
+            draw_line(previous, next, Color(ink, 0.75), core + 2.5, true)
+            draw_line(previous, next, today_color, core, true)
         else:
-            draw_dashed_line(previous, next, later_color, 2.0, cell_size * 0.12, true)
+            draw_dashed_line(previous, next, Color(ink, 0.75), core + 2.5, cell_size * 0.12, true)
+            draw_dashed_line(previous, next, later_color, core, cell_size * 0.12, true)
         previous = next
     var last: int = preview.steps.size() - 1
     for index in preview.steps.size():
@@ -717,8 +794,9 @@ func _draw_route(origin: Vector2, cell_size: float) -> void:
             break
         var center := _tile_center(step.tile, origin, cell_size)
         if step.day == start_day:
-            draw_circle(center, cell_size * 0.13, ink, true, -1, true)
-            draw_circle(center, cell_size * 0.09, today_color, true, -1, true)
+            draw_circle(center, cell_size * 0.15, ink, true, -1, true)
+            draw_circle(center, cell_size * 0.12, today_color.darkened(0.25), true, -1, true)
+            draw_circle(center - Vector2.ONE * cell_size * 0.02, cell_size * 0.08, today_color, true, -1, true)
         else:
             var r := cell_size * 0.15
             var diamond := PackedVector2Array([center + Vector2(0, -r), center + Vector2(r, 0),
@@ -854,11 +932,37 @@ func _draw_settlement(settlement: Dictionary, origin: Vector2, cell_size: float,
             draw_line(pole_base, pole_top, Color("2b2118"), maxf(2.0, cell_size * 0.05), true)
             draw_colored_polygon(PackedVector2Array([pole_top, pole_top + Vector2(0.30, 0.10) * cell_size,
                 pole_top + Vector2(0.0, 0.22) * cell_size]), outline)
-    draw_rect(bounds, Color(outline, 0.45) if is_castle else outline, false, 1.5 if is_castle else 2.0)
+    if cells.size() == 9 and owner >= 1:
+        _draw_ownership_banner(cells, origin, cell_size, outline)
+    else:
+        draw_rect(bounds, Color(outline, 0.45) if is_castle else outline, false, 1.5 if is_castle else 2.0)
     if visibility == Visibility.VISIBLE:
         var kinds := _notice_kinds(state.settlement_notices(settlement))
         for index in kinds.size():
             _draw_settlement_glyph(center + Vector2(-0.35 + 0.30 * index, -0.35) * cell_size, cell_size, kinds[index])
+
+## Faction colours are pale so they read as text on dark panels; painted cloth needs the saturated hue of the same colour.
+static func banner_color(color: Color) -> Color:
+    return Color.from_hsv(color.h, maxf(color.s, 0.72), minf(maxf(color.v, 0.55), 0.88))
+
+## TAD v0.14: every kingdom shares the Human settlement art, so ownership is a live banner in the owner's colour flown
+## above the keep. It follows the scouted owner, so a capture (or what fog still remembers) updates it.
+func _draw_ownership_banner(cells: Array, origin: Vector2, cell_size: float, color: Color) -> void:
+    var low: Vector2i = cells[0]
+    for tile: Vector2i in cells:
+        low = low.min(tile)
+    var base := origin + (Vector2(low) + Vector2(1.5, 0.62)) * cell_size
+    var top := base - Vector2(0.0, cell_size * 0.78)
+    var width := maxf(1.5, cell_size * 0.05)
+    draw_line(base, top, Color("2b2118"), width + 1.0, true)
+    draw_line(base, top, Color("6b4a2a"), width, true)
+    var flag := PackedVector2Array([top + Vector2(width * 0.5, 0.0), top + Vector2(cell_size * 0.62, cell_size * 0.04),
+        top + Vector2(cell_size * 0.48, cell_size * 0.17), top + Vector2(cell_size * 0.62, cell_size * 0.30),
+        top + Vector2(width * 0.5, cell_size * 0.34)])
+    var cloth := banner_color(color)
+    draw_colored_polygon(flag, cloth)
+    draw_polyline(flag + PackedVector2Array([flag[0]]), cloth.darkened(0.55), maxf(1.0, cell_size * 0.025), true)
+    draw_circle(top, maxf(1.5, cell_size * 0.045), Color("e8c25a"), true, -1, true)
 
 ## Village, town or castle (#467). Capitals are castles. A hamlet is a village until it has a building;
 ## its buildings only change the art for its owner or while it is in view, so fog never leaks development.
@@ -1026,8 +1130,9 @@ func _draw_mounted_hero(art: Texture2D, center: Vector2, radius: float, color: C
     var flag := PackedVector2Array([pole_top + Vector2(0, span * 0.01), pole_top + Vector2(span * 0.30, span * 0.025),
         pole_top + Vector2(span * 0.22, span * 0.085), pole_top + Vector2(span * 0.30, span * 0.15),
         pole_top + Vector2(0, span * 0.14)])
-    draw_colored_polygon(flag, color)
-    draw_polyline(flag + PackedVector2Array([flag[0]]), color.darkened(0.45), 1.0, true)
+    var cloth := banner_color(color)
+    draw_colored_polygon(flag, cloth)
+    draw_polyline(flag + PackedVector2Array([flag[0]]), cloth.darkened(0.45), 1.0, true)
     draw_circle(pole_top, maxf(1.2, span * 0.03), Color("e8c25a"))
 
 func _army_badge_center(faction: Dictionary, army: Dictionary, origin: Vector2, cell_size: float) -> Vector2:
@@ -1037,8 +1142,9 @@ func _army_badge_center(faction: Dictionary, army: Dictionary, origin: Vector2, 
         center += Vector2(-0.18, 0.18) * cell_size
     return center
 
+## Every visible hero rides the shared mounted art (TAD v0.14); the lance banner carries the owner's colour.
 func _hero_marker_art(faction: Dictionary, army: Dictionary) -> Texture2D:
-    if faction != state.factions[state.player] or army.heroes.is_empty():
+    if army.heroes.is_empty():
         return null
     match faction.civilization:
         "Human", "Orc": return ArtAssets.hero_sprite(faction.civilization, String(army.heroes[0].get("class", "Warlord")))

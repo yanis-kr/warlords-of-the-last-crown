@@ -75,15 +75,35 @@ static func title_label(label: Label, size := 26) -> void:
 
 # ---- skins -----------------------------------------------------------------------------------------------------
 
+const A1_TOOLBAR := "res://assets/raven_crown/interface/toolbar-style.tres"
+const A1_TEXTURES := {"wood": "res://assets/raven_crown/interface/carved-wood.png",
+    "parchment": "res://assets/raven_crown/interface/parchment.png"}
+
+## The adventure toolbar: A1's painted oak-and-brass strip (PR #581) when present, else the procedural wood skin.
+static func toolbar_style() -> StyleBox:
+    if ResourceLoader.exists(A1_TOOLBAR):
+        var painted: StyleBoxTexture = (load(A1_TOOLBAR) as StyleBoxTexture).duplicate()
+        painted.set_content_margin_all(4.0)
+        painted.content_margin_left = 6.0
+        painted.content_margin_right = 6.0
+        return painted
+    var box: StyleBoxTexture = panel_style("wood").duplicate()
+    box.set_content_margin_all(4.0)
+    return box
+
 ## kind: "wood" (HUD and carousels), "parchment" (reading panels), "navy" (selection ribbon), "slot" (troop slot).
 static func panel_style(kind: String) -> StyleBoxTexture:
     var key := "panel_" + kind
     if _cache.has(key):
         return _cache[key]
-    var image := _panel_image(kind)
     var box := StyleBoxTexture.new()
-    box.texture = ImageTexture.create_from_image(image)
     var edge := 14.0 if kind != "slot" else 8.0
+    if A1_TEXTURES.has(kind) and ResourceLoader.exists(A1_TEXTURES[kind]):
+        # A1's painted carved oak and parchment (interface pack, PR #581) replace the procedural fill and frame.
+        box.texture = load(A1_TEXTURES[kind])
+        edge = 18.0
+    else:
+        box.texture = ImageTexture.create_from_image(_panel_image(kind))
     box.set_texture_margin_all(edge)
     box.set_content_margin_all(edge - 2.0)
     box.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH

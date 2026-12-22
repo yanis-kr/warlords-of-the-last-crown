@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "Art manifest for TAD v0.13. status: missing (no file yet, fallback used), temporary (a file exists but is a stand-in), final (approved artwork). Paths are relative to res://. Final art was delivered by A1 under assets/raven_crown/ (PR #580, #581).",
+  "note": "Art manifest for TAD v0.13/v0.14. status: missing (no file yet, fallback used), temporary (a file exists but is a stand-in), final (approved artwork). Paths are relative to res://. Final art was delivered by A1 under assets/raven_crown/ (PR #580, #581, #583). Fresh campaigns use the shared Human art with live faction-colour banners; *_orc entries serve restored legacy saves only.",
   "assets": [
     {
       "id": "castle_human_south",
@@ -535,10 +535,10 @@
     {
       "id": "ui_topbar_frame",
       "category": "interface",
-      "path": "assets/ui/topbar-frame.png",
+      "path": "assets/raven_crown/interface/toolbar-phone.png",
       "size": [
-        887,
-        120
+        390,
+        53
       ],
       "transparent": true,
       "footprint": [
@@ -557,20 +557,20 @@
         28
       ],
       "purpose": "Navy and brass top toolbar frame with knotwork corners; the centre is empty so labels, gold, day and End Turn sit on top.",
-      "status": "missing",
+      "status": "final",
       "fallback": {
         "kind": "procedural"
       },
       "filter": "linear",
-      "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+      "notes": "Delivered by A1 (PR #581 interface pack). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
     },
     {
       "id": "ui_ribbon_frame",
       "category": "interface",
-      "path": "assets/ui/ribbon-frame.png",
+      "path": "assets/raven_crown/interface/navy-button.png",
       "size": [
-        887,
-        220
+        144,
+        56
       ],
       "transparent": true,
       "footprint": [
@@ -589,20 +589,20 @@
         24
       ],
       "purpose": "Navy selection ribbon background with brass trim under the toolbar; centre empty.",
-      "status": "missing",
+      "status": "final",
       "fallback": {
         "kind": "procedural"
       },
       "filter": "linear",
-      "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+      "notes": "Delivered by A1 (PR #581 interface pack). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
     },
     {
       "id": "ui_carousel_frame",
       "category": "interface",
-      "path": "assets/ui/carousel-frame.png",
+      "path": "assets/raven_crown/interface/carved-wood.png",
       "size": [
-        160,
-        480
+        256,
+        384
       ],
       "transparent": true,
       "footprint": [
@@ -621,12 +621,12 @@
         56
       ],
       "purpose": "Dark wood vertical carousel panel with brass edges and a header cartouche; centre empty.",
-      "status": "missing",
+      "status": "final",
       "fallback": {
         "kind": "procedural"
       },
       "filter": "linear",
-      "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+      "notes": "Delivered by A1 (PR #581 interface pack). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
     },
     {
       "id": "ui_portrait_frame",
@@ -2735,7 +2735,7 @@
       "id": "troop_portrait_spearmen_orc",
       "category": "troop",
       "group": "troop_portrait_orc",
-      "path": "assets/raven_crown/portraits/troop-spearmen-orc.png",
+      "path": "assets/raven_crown/portraits/troop-orc-spearmen.png",
       "size": [
         160,
         160
@@ -2751,7 +2751,7 @@
       ],
       "scaling": "ui_square",
       "purpose": "Orc spearmen portrait. A1's pack has one set styled as human troops, so orc stacks keep the existing orc illustrations until A1 delivers these.",
-      "status": "missing",
+      "status": "final",
       "fallback": {
         "kind": "atlas",
         "atlas": "res://assets/troops/troop-portraits.png",
@@ -2763,13 +2763,13 @@
         ]
       },
       "filter": "linear",
-      "notes": "Requested from A1 on #567. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+      "notes": "Delivered by A1 (PR #583). Legacy saves only: restored Orc cohorts (TAD v0.14). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
     },
     {
       "id": "troop_portrait_archers_orc",
       "category": "troop",
       "group": "troop_portrait_orc",
-      "path": "assets/raven_crown/portraits/troop-archers-orc.png",
+      "path": "assets/raven_crown/portraits/troop-orc-archers.png",
       "size": [
         160,
         160
@@ -2785,7 +2785,7 @@
       ],
       "scaling": "ui_square",
       "purpose": "Orc archers portrait. A1's pack has one set styled as human troops, so orc stacks keep the existing orc illustrations until A1 delivers these.",
-      "status": "missing",
+      "status": "final",
       "fallback": {
         "kind": "atlas",
         "atlas": "res://assets/troops/troop-portraits.png",
@@ -2797,13 +2797,13 @@
         ]
       },
       "filter": "linear",
-      "notes": "Requested from A1 on #567. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+      "notes": "Delivered by A1 (PR #583). Legacy saves only: restored Orc cohorts (TAD v0.14). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
     },
     {
       "id": "troop_portrait_cavalry_orc",
       "category": "troop",
       "group": "troop_portrait_orc",
-      "path": "assets/raven_crown/portraits/troop-cavalry-orc.png",
+      "path": "assets/raven_crown/portraits/troop-orc-cavalry.png",
       "size": [
         160,
         160
@@ -2819,7 +2819,7 @@
       ],
       "scaling": "ui_square",
       "purpose": "Orc cavalry portrait. A1's pack has one set styled as human troops, so orc stacks keep the existing orc illustrations until A1 delivers these.",
-      "status": "missing",
+      "status": "final",
       "fallback": {
         "kind": "atlas",
         "atlas": "res://assets/troops/troop-portraits.png",
@@ -2831,13 +2831,13 @@
         ]
       },
       "filter": "linear",
-      "notes": "Requested from A1 on #567. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+      "notes": "Delivered by A1 (PR #583). Legacy saves only: restored Orc cohorts (TAD v0.14). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
     },
     {
       "id": "troop_portrait_giant_eagles_orc",
       "category": "troop",
       "group": "troop_portrait_orc",
-      "path": "assets/raven_crown/portraits/troop-fliers-orc.png",
+      "path": "assets/raven_crown/portraits/troop-orc-fliers.png",
       "size": [
         160,
         160
@@ -2853,7 +2853,7 @@
       ],
       "scaling": "ui_square",
       "purpose": "Orc giant eagles portrait. A1's pack has one set styled as human troops, so orc stacks keep the existing orc illustrations until A1 delivers these.",
-      "status": "missing",
+      "status": "final",
       "fallback": {
         "kind": "atlas",
         "atlas": "res://assets/troops/troop-portraits.png",
@@ -2865,13 +2865,13 @@
         ]
       },
       "filter": "linear",
-      "notes": "Requested from A1 on #567. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+      "notes": "Delivered by A1 (PR #583). Legacy saves only: restored Orc cohorts (TAD v0.14). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
     },
     {
       "id": "troop_portrait_heavy_shooters_orc",
       "category": "troop",
       "group": "troop_portrait_orc",
-      "path": "assets/raven_crown/portraits/troop-heavy-shooters-orc.png",
+      "path": "assets/raven_crown/portraits/troop-orc-heavy-shooters.png",
       "size": [
         160,
         160
@@ -2887,7 +2887,7 @@
       ],
       "scaling": "ui_square",
       "purpose": "Orc heavy shooters portrait. A1's pack has one set styled as human troops, so orc stacks keep the existing orc illustrations until A1 delivers these.",
-      "status": "missing",
+      "status": "final",
       "fallback": {
         "kind": "atlas",
         "atlas": "res://assets/troops/troop-portraits.png",
@@ -2899,13 +2899,13 @@
         ]
       },
       "filter": "linear",
-      "notes": "Requested from A1 on #567. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+      "notes": "Delivered by A1 (PR #583). Legacy saves only: restored Orc cohorts (TAD v0.14). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
     },
     {
       "id": "troop_portrait_dragons_orc",
       "category": "troop",
       "group": "troop_portrait_orc",
-      "path": "assets/raven_crown/portraits/troop-dragons-orc.png",
+      "path": "assets/raven_crown/portraits/troop-orc-dragons.png",
       "size": [
         160,
         160
@@ -2921,7 +2921,7 @@
       ],
       "scaling": "ui_square",
       "purpose": "Orc dragons portrait. A1's pack has one set styled as human troops, so orc stacks keep the existing orc illustrations until A1 delivers these.",
-      "status": "missing",
+      "status": "final",
       "fallback": {
         "kind": "atlas",
         "atlas": "res://assets/troops/troop-portraits.png",
@@ -2933,7 +2933,1168 @@
         ]
       },
       "filter": "linear",
-      "notes": "Requested from A1 on #567. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+      "notes": "Delivered by A1 (PR #583). Legacy saves only: restored Orc cohorts (TAD v0.14). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+    },
+    {
+      "id": "hero_portrait_warden_orc",
+      "category": "hero",
+      "path": "assets/raven_crown/portraits/hero-orc-warden.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Legacy Orc warden bust for restored v12 saves (TAD v0.14).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "hero_portrait"
+    },
+    {
+      "id": "hero_portrait_ranger_orc",
+      "category": "hero",
+      "path": "assets/raven_crown/portraits/hero-orc-ranger.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Legacy Orc ranger bust for restored v12 saves (TAD v0.14).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "hero_portrait"
+    },
+    {
+      "id": "site_eagle_nest",
+      "category": "site",
+      "path": "assets/raven_crown/objects/eagle_nest.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Eagle Roost / Eagle Nest recruitment site.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_dragon_lair",
+      "category": "site",
+      "path": "assets/raven_crown/objects/dragon_lair.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Neutral Dragon Lair (Dragons recruitment, TAD v0.14).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_mercenary_camp",
+      "category": "site",
+      "path": "assets/raven_crown/objects/mercenary_camp.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Mercenary Camp recruitment site.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_forest_encampment",
+      "category": "site",
+      "path": "assets/raven_crown/objects/forest_encampment.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Forest Encampment recruitment site.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_wyvern_roost",
+      "category": "site",
+      "path": "assets/raven_crown/objects/wyvern_roost.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Legacy Wyvern Roost recruitment site (restored saves).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_fountain",
+      "category": "site",
+      "path": "assets/raven_crown/objects/fountain.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Fountain of Endurance improvement site (hp).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_lodge",
+      "category": "site",
+      "path": "assets/raven_crown/objects/lodge.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Ranger's Lodge improvement site (scouting).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_library",
+      "category": "site",
+      "path": "assets/raven_crown/objects/library.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Library improvement site (experience).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_academy",
+      "category": "site",
+      "path": "assets/raven_crown/objects/academy.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Warrior's Academy improvement site (leadership).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_treasure_chest",
+      "category": "site",
+      "path": "assets/raven_crown/objects/treasure_chest.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Treasure chest, any reward tier.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_artifact_bag",
+      "category": "site",
+      "path": "assets/raven_crown/objects/artifact_bag.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Visible dropped artifact bag.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_artifact_standard",
+      "category": "site",
+      "path": "assets/raven_crown/objects/artifact_standard.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Standard artifact reward.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_artifact_ultimate",
+      "category": "site",
+      "path": "assets/raven_crown/objects/artifact_ultimate.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Ultimate artifact reward.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_fragment_obelisk",
+      "category": "site",
+      "path": "assets/raven_crown/objects/fragment_obelisk.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Map Fragment Site.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_neutral_guard",
+      "category": "site",
+      "path": "assets/raven_crown/objects/neutral_guard.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Guard badge or hostile neutral patrol.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_neutral_encounter",
+      "category": "site",
+      "path": "assets/raven_crown/objects/neutral_encounter.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Unhostile neutral encounter or offer.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_forge",
+      "category": "site",
+      "path": "assets/raven_crown/objects/forge.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Known Ancient Forge.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_buried_relic",
+      "category": "site",
+      "path": "assets/raven_crown/objects/buried_relic.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Revealed burial location.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_fallen_hero",
+      "category": "site",
+      "path": "assets/raven_crown/objects/fallen_hero.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Visible fallen hero memorial.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "artifact_amulet_of_the_ancients",
+      "category": "artifact",
+      "path": "assets/raven_crown/artifacts/amulet_of_the_ancients.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Amulet Of The Ancients inventory illustration (equipment and backpack).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "artifact_icon"
+    },
+    {
+      "id": "artifact_armor_of_the_immortal",
+      "category": "artifact",
+      "path": "assets/raven_crown/artifacts/armor_of_the_immortal.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Armor Of The Immortal inventory illustration (equipment and backpack).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "artifact_icon"
+    },
+    {
+      "id": "artifact_boots_of_the_windwalker",
+      "category": "artifact",
+      "path": "assets/raven_crown/artifacts/boots_of_the_windwalker.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Boots Of The Windwalker inventory illustration (equipment and backpack).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "artifact_icon"
+    },
+    {
+      "id": "artifact_guard_shield",
+      "category": "artifact",
+      "path": "assets/raven_crown/artifacts/guard_shield.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Guard Shield inventory illustration (equipment and backpack).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "artifact_icon"
+    },
+    {
+      "id": "artifact_helm_of_sovereignty",
+      "category": "artifact",
+      "path": "assets/raven_crown/artifacts/helm_of_sovereignty.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Helm Of Sovereignty inventory illustration (equipment and backpack).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "artifact_icon"
+    },
+    {
+      "id": "artifact_iron_helm",
+      "category": "artifact",
+      "path": "assets/raven_crown/artifacts/iron_helm.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Iron Helm inventory illustration (equipment and backpack).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "artifact_icon"
+    },
+    {
+      "id": "artifact_marching_boots",
+      "category": "artifact",
+      "path": "assets/raven_crown/artifacts/marching_boots.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Marching Boots inventory illustration (equipment and backpack).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "artifact_icon"
+    },
+    {
+      "id": "artifact_merchant_ring",
+      "category": "artifact",
+      "path": "assets/raven_crown/artifacts/merchant_ring.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Merchant Ring inventory illustration (equipment and backpack).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "artifact_icon"
+    },
+    {
+      "id": "artifact_ring_of_abundance",
+      "category": "artifact",
+      "path": "assets/raven_crown/artifacts/ring_of_abundance.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Ring Of Abundance inventory illustration (equipment and backpack).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "artifact_icon"
+    },
+    {
+      "id": "artifact_scout_amulet",
+      "category": "artifact",
+      "path": "assets/raven_crown/artifacts/scout_amulet.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Scout Amulet inventory illustration (equipment and backpack).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "artifact_icon"
+    },
+    {
+      "id": "artifact_shield_of_eternity",
+      "category": "artifact",
+      "path": "assets/raven_crown/artifacts/shield_of_eternity.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Shield Of Eternity inventory illustration (equipment and backpack).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "artifact_icon"
+    },
+    {
+      "id": "artifact_steel_blade",
+      "category": "artifact",
+      "path": "assets/raven_crown/artifacts/steel_blade.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Steel Blade inventory illustration (equipment and backpack).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "artifact_icon"
+    },
+    {
+      "id": "artifact_sword_of_dominion",
+      "category": "artifact",
+      "path": "assets/raven_crown/artifacts/sword_of_dominion.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Sword Of Dominion inventory illustration (equipment and backpack).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "artifact_icon"
+    },
+    {
+      "id": "plate_battle_field",
+      "category": "plate",
+      "path": "assets/raven_crown/plates/battle-field.png",
+      "size": [
+        480,
+        240
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "cover",
+      "purpose": "Battle backdrop.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "plate"
+    },
+    {
+      "id": "plate_city_human",
+      "category": "plate",
+      "path": "assets/raven_crown/plates/city-human.png",
+      "size": [
+        480,
+        240
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "cover",
+      "purpose": "City Details scene art (human).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "plate"
+    },
+    {
+      "id": "plate_city_orc",
+      "category": "plate",
+      "path": "assets/raven_crown/plates/city-orc.png",
+      "size": [
+        480,
+        240
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "cover",
+      "purpose": "City Details scene art (legacy Orc saves).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "plate"
+    },
+    {
+      "id": "plate_journal_spread",
+      "category": "plate",
+      "path": "assets/raven_crown/plates/journal-spread.png",
+      "size": [
+        480,
+        240
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "cover",
+      "purpose": "Campaign journal header.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "plate"
+    },
+    {
+      "id": "plate_report_seal",
+      "category": "plate",
+      "path": "assets/raven_crown/plates/report-seal.png",
+      "size": [
+        480,
+        240
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "cover",
+      "purpose": "Kingdom Report header.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "plate"
+    },
+    {
+      "id": "ui_parchment",
+      "category": "interface",
+      "path": "assets/raven_crown/interface/parchment.png",
+      "size": [
+        384,
+        256
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "nine_slice",
+      "purpose": "A1 interface texture interface/parchment.png.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "ui"
+    },
+    {
+      "id": "ui_scroll_header",
+      "category": "interface",
+      "path": "assets/raven_crown/interface/scroll-header.png",
+      "size": [
+        384,
+        64
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "nine_slice",
+      "purpose": "A1 interface texture interface/scroll-header.png.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "ui"
+    },
+    {
+      "id": "ui_raven",
+      "category": "interface",
+      "path": "assets/raven_crown/interface/raven.png",
+      "size": [
+        96,
+        96
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "nine_slice",
+      "purpose": "A1 interface texture interface/raven.png.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "ui"
+    },
+    {
+      "id": "ui_slot_rail",
+      "category": "interface",
+      "path": "assets/raven_crown/interface/slot-rail.png",
+      "size": [
+        48,
+        20
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "nine_slice",
+      "purpose": "A1 interface texture interface/slot-rail.png.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "ui"
     }
   ]
 }
