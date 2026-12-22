@@ -26,6 +26,7 @@ test('@fast XS last rival hero surrenders the Helm before Crown victory', async 
   const frame = page.frameLocator('iframe[title="Game"]');
   const tap = name => tapControl(page, frame, name);
   await tap('Aldric · 1');
+  await tap('Show or hide the movement dial');
   await tap('Move East');
   await tap('Attack');
   const report = frame.getByRole('region', { name: 'Settlement details' });
