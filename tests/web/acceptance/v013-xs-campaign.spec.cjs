@@ -4,7 +4,8 @@
 // in the browser -> save, reload and Continue Campaign mid-way -> play on until the campaign ends in victory or defeat.
 //
 // Watchdogs (never retried, never hidden):
-//  - stalled turn: from End Turn to the next playable turn may take at most TURN_DEADLINE_MS;
+//  - stalled turn: ending the turn, and then reaching the next playable turn, may each take at most
+//    TURN_DEADLINE_MS;
 //  - unresponsive control: each day one real canvas tap (a hero card, or Menu once no hero is left) must visibly
 //    change the screen (strictTap);
 //  - unexpected error: any page error or non-driver console error fails the run at the turn it happened.

@@ -17,6 +17,7 @@ const ATLAS_CELL := 128
 const SOFT_TERRAIN := [Terrain.GRASSLAND, Terrain.FOREST, Terrain.HILLS, Terrain.SWAMP, Terrain.SNOW]
 const TERRAIN_BLEND_WIDTH := 0.26
 const MIN_BLEND_CELL := 8.0
+const MIN_PEBBLE_CELL := 40.0  # smaller squares would draw road pebbles below one screen pixel
 const CARDINAL_DIRECTIONS := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const BRIDGE_AXES := [Vector2i.RIGHT, Vector2i.DOWN]
 enum Marker { ARMY, CAPITAL, CHEST, OBELISK }
@@ -488,10 +489,24 @@ func _draw_open_water(cell: Rect2) -> void:
 
 ## Roads are drawn after the whole terrain pass, one layer at a time across every square, so the track is continuous:
 ## no square's darker border is ever painted over its neighbour's surface. Remembered squares keep the explored shade.
+## Within a layer all strokes come before all round joints: the joints share one small texture, so they batch together
+## (vector circles cost hundreds of triangles each and made every pan and pinch redraw slow).
 func _draw_deferred_roads() -> void:
-    for layer in 4:
+    if _road_cells.is_empty():
+        return
+    var side: float = _road_cells[0].cell.size.x
+    for road: Dictionary in _road_cells:
+        road.connections = _known_road_connections(road.tile)
+        road.hub = _road_hub(road.tile, road.cell.get_center(), side)
+        road.remembered = road.visibility == Visibility.EXPLORED
+    for layer in 3:
         for road: Dictionary in _road_cells:
-            _draw_road(road.tile, road.cell, layer, road.visibility == Visibility.EXPLORED)
+            _draw_road_strokes(road, layer)
+        for road: Dictionary in _road_cells:
+            _draw_road_joints(road, layer)
+    if side >= MIN_PEBBLE_CELL:
+        for road: Dictionary in _road_cells:
+            _draw_road_pebbles(road)
 
 ## One span per crossing. It reaches a little onto each known bank and never past the edge of what is known.
 func _draw_deferred_bridges() -> void:
@@ -613,21 +628,16 @@ func _known_road_connections(tile: Vector2i) -> Array[Vector2i]:
             connections.append(direction)
     return connections
 
-## One layer of a sandy dirt track (0 border, 1 body, 2 worn middle, 3 pebbles), drawn from the road topology: every arm
-## runs from the square's centre to the midpoint of the shared edge, so neighbours always meet. Two-arm squares bend
-## through a smooth curve and the centre carries a small deterministic wobble so a road never looks ruled.
-func _draw_road(tile: Vector2i, cell: Rect2, layer: int, remembered: bool) -> void:
-    var center := cell.get_center()
-    var side := cell.size.x
-    if layer == 3:
-        if side >= 24.0:
-            _draw_road_pebbles(tile, center, side, remembered)
-        return
-    var connections := _known_road_connections(tile)
-    var hub := _road_hub(tile, center, side)
-    var width := maxf(2.0, side * 0.27)
-    var layer_width: float = [width + maxf(2.0, side * 0.045), width, width * 0.45][layer]
-    var layer_color := _road_tone([ROAD_EDGE, ROAD_BODY, ROAD_LIGHT.lerp(ROAD_BODY, 0.45)][layer], remembered)
+## One layer of a sandy dirt track (0 border, 1 body, 2 worn middle), drawn from the road topology: every arm runs from
+## the square's centre to the midpoint of the shared edge, so neighbours always meet. Two-arm squares bend through a
+## smooth curve and the centre carries a small deterministic wobble so a road never looks ruled.
+func _draw_road_strokes(road: Dictionary, layer: int) -> void:
+    var center: Vector2 = road.cell.get_center()
+    var side: float = road.cell.size.x
+    var hub: Vector2 = road.hub
+    var connections: Array[Vector2i] = road.connections
+    var color := _road_layer_color(layer, road.remembered)
+    var width := _road_layer_width(layer, side)
     if connections.size() == 2:
         var a := center + Vector2(connections[0]) * side * 0.5
         var c := center + Vector2(connections[1]) * side * 0.5
@@ -635,13 +645,33 @@ func _draw_road(tile: Vector2i, cell: Rect2, layer: int, remembered: bool) -> vo
         for step in 11:
             var t := float(step) / 10.0
             curve.append(a.lerp(hub, t).lerp(hub.lerp(c, t), t))
-        draw_polyline(curve, layer_color, layer_width, true)
+        draw_polyline(curve, color, width, true)
     else:
         for direction: Vector2i in connections:
-            draw_line(center + Vector2(direction) * side * 0.5, hub, layer_color, layer_width, true)
-        draw_circle(hub, layer_width * 0.5, layer_color, true, -1, true)
-    for direction: Vector2i in connections:  # round joints where two squares meet
-        draw_circle(center + Vector2(direction) * side * 0.5, layer_width * 0.5, layer_color, true, -1, true)
+            draw_line(center + Vector2(direction) * side * 0.5, hub, color, width, true)
+
+## Round joints where two squares meet, and at the centre of ends and junctions.
+func _draw_road_joints(road: Dictionary, layer: int) -> void:
+    var center: Vector2 = road.cell.get_center()
+    var side: float = road.cell.size.x
+    var color := _road_layer_color(layer, road.remembered)
+    var radius := _road_layer_width(layer, side) * 0.5
+    if road.connections.size() != 2:
+        _draw_dot(road.hub, radius, color)
+    for direction: Vector2i in road.connections:
+        _draw_dot(center + Vector2(direction) * side * 0.5, radius, color)
+
+func _road_layer_width(layer: int, side: float) -> float:
+    var width := maxf(2.0, side * 0.27)
+    return [width + maxf(2.0, side * 0.045), width, width * 0.45][layer]
+
+func _road_layer_color(layer: int, remembered: bool) -> Color:
+    return _road_tone([ROAD_EDGE, ROAD_BODY, ROAD_LIGHT.lerp(ROAD_BODY, 0.45)][layer], remembered)
+
+## A filled soft-edged circle as one textured quad.
+func _draw_dot(center: Vector2, radius: float, color: Color) -> void:
+    var reach := radius * TerrainDecals.DOT_REACH
+    draw_texture_rect(TerrainDecals.dot(), Rect2(center - Vector2.ONE * reach, Vector2.ONE * reach * 2.0), false, color)
 
 func _road_tone(color: Color, remembered: bool) -> Color:
     return color.lerp(Color(0.04, 0.07, 0.11), 0.45) if remembered else color
@@ -649,19 +679,21 @@ func _road_tone(color: Color, remembered: bool) -> Color:
 func _road_hub(tile: Vector2i, center: Vector2, side: float) -> Vector2:
     return center + Vector2(TerrainDecals.hash01(tile, 61) - 0.5, TerrainDecals.hash01(tile, 62) - 0.5) * side * 0.10
 
-func _draw_road_pebbles(tile: Vector2i, center: Vector2, side: float, remembered: bool) -> void:
-    var arms := _known_road_connections(tile)
-    var hub := _road_hub(tile, center, side)
+func _draw_road_pebbles(road: Dictionary) -> void:
+    var tile: Vector2i = road.tile
+    var side: float = road.cell.size.x
+    var center: Vector2 = road.cell.get_center()
+    var dark := Color(_road_tone(ROAD_EDGE.lerp(ROAD_BODY, 0.35), road.remembered), 0.8)
+    var light := Color(_road_tone(ROAD_LIGHT.lightened(0.15), road.remembered), 0.8)
+    var arms: Array[Vector2i] = road.connections
     for arm in arms.size():
         var direction := Vector2(arms[arm])
         var across := Vector2(-direction.y, direction.x)
         for pebble in 7:
             var salt := 100 + arm * 40 + pebble
-            var spot := hub.lerp(center + direction * side * 0.5, 0.15 + TerrainDecals.hash01(tile, salt) * 0.8)
+            var spot: Vector2 = road.hub.lerp(center + direction * side * 0.5, 0.15 + TerrainDecals.hash01(tile, salt) * 0.8)
             spot += across * (TerrainDecals.hash01(tile, salt + 10) - 0.5) * side * 0.21
-            var color := ROAD_EDGE.lerp(ROAD_BODY, 0.35) if pebble % 3 != 0 else ROAD_LIGHT.lightened(0.15)
-            draw_circle(spot, side * (0.008 + 0.010 * TerrainDecals.hash01(tile, salt + 20)),
-                Color(_road_tone(color, remembered), 0.8), true, -1, true)
+            _draw_dot(spot, side * (0.008 + 0.010 * TerrainDecals.hash01(tile, salt + 20)), dark if pebble % 3 != 0 else light)
 
 func _draw_bridge(cell: Rect2, axis: Vector2i) -> void:
     var center := cell.get_center()
