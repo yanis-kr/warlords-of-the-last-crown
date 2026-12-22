@@ -20,7 +20,21 @@ test('@fast @mobile landscape shows only a rotate-to-portrait message and blocks
   await expect(page.locator('iframe[title="Game"]')).toBeVisible();
 });
 
-test('@fast @mobile portrait HUD: hamburger, dial, ribbons; hero single/double tap and one-tap city', async ({ page, request }, testInfo) => {
+const DIRECTIONS = ['Move North', 'Move South', 'Move East', 'Move West', 'Move North East', 'Move North West', 'Move South East', 'Move South West'];
+
+// Taps the centre of an accessibility-mirror button the way a finger would (the mirror tracks the canvas control's rectangle).
+async function tapControl(page, locator, wait = 700) {
+  // Ask the game for a fresh mirror once layout has settled, so the published rectangle is final.
+  await locator.evaluate(() => window.wotlcRefreshTouchRects && window.wotlcRefreshTouchRects());
+  await page.waitForTimeout(250);
+  // data-rect holds x, y, width, height as fractions of the game canvas, which fills the page.
+  const rect = (await locator.getAttribute('data-rect')).split(',').map(Number);
+  const { width, height } = page.viewportSize();
+  await page.touchscreen.tap((rect[0] + rect[2] / 2) * width, (rect[1] + rect[3] / 2) * height);
+  await page.waitForTimeout(wait);
+}
+
+test('@fast @mobile portrait HUD: toolbar, carousels, compass dial; hero card selects, the ribbon portrait opens details, one-tap city', async ({ page, request }, testInfo) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   const frame = await openGame(page, request);
@@ -29,59 +43,53 @@ test('@fast @mobile portrait HUD: hamburger, dial, ribbons; hero single/double t
   expect(viewport.width).toBe(390); // iPhone 13 Safari viewport is 390x664 (browser chrome included)
   await page.screenshot({ path: testInfo.outputPath('hud-initial.png') });
 
-  // Geometry (hamburger, dial, ribbons, reserved ribbon) is asserted at four iPhone sizes in the
-  // headless suite (_test_portrait_hud_geometry); here we verify the controls exist and respond to touch.
+  // Geometry is asserted at four iPhone sizes in the headless suite (_test_portrait_hud_geometry) and in the 390x844 acceptance spec.
   await expect(frame.getByRole('button', { name: 'Menu', exact: true })).toBeVisible();
   await expect(frame.getByRole('button', { name: 'End Turn', exact: true })).toBeVisible();
-  // The direction pad is shown only once something is selected, so the map gets the space until then.
-  for (const name of ['Move North', 'Move South', 'Move East', 'Move West', 'Move North East', 'Move North West', 'Move South East', 'Move South West']) {
-    await expect(region.getByRole('button', { name, exact: true })).toHaveCount(0);
-  }
+  for (const name of DIRECTIONS) await expect(region.getByRole('button', { name, exact: true })).toHaveCount(0);
   const hero = region.getByRole('button', { name: /^Warlord 1 \W+ \d+$/ });
   const city = region.getByRole('button', { name: /Capital/ });
   await expect(hero).toHaveCount(1);
   await expect(city).toHaveCount(1);
 
-  // Single tap: select (and center). It must not open details.
+  // Single tap: select. It must not open details, and the movement dial stays hidden until the compass is used.
   await expect(hero).toHaveAttribute('aria-pressed', 'false');
-  await page.touchscreen.tap(HERO_CARD.x, HERO_CARD.y);
+  await tapControl(page, hero);
   await expect(hero).toHaveAttribute('aria-pressed', 'true');
-  for (const name of ['Move North', 'Move South', 'Move East', 'Move West', 'Move North East', 'Move North West', 'Move South East', 'Move South West']) {
-    await expect(region.getByRole('button', { name, exact: true })).toHaveCount(1);
-  }
-  await expect(frame.getByRole('button', { name: 'Hero and army details' })).toBeVisible();
+  for (const name of DIRECTIONS) await expect(region.getByRole('button', { name, exact: true })).toHaveCount(0);
+  const compass = frame.getByRole('button', { name: 'Show or hide the movement dial' });
+  await expect(compass).toBeVisible();
+  await tapControl(page, compass);
   await expect(region.getByRole('button', { name: 'Move North', exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('hud-hero-selected.png') });
+  await tapControl(page, compass);
+  await expect(region.getByRole('button', { name: 'Move North', exact: true })).toHaveCount(0);
 
-  // Double tap on the selected hero opens Hero/Army Details (the map is replaced).
-  await page.waitForTimeout(700); // outside the 450 ms double-tap window
-  await page.touchscreen.tap(HERO_CARD.x, HERO_CARD.y);
-  await page.waitForTimeout(100);
-  await page.touchscreen.tap(HERO_CARD.x, HERO_CARD.y);
-  await expect(region.getByRole('button', { name: 'Move North', exact: true })).toHaveCount(0, { timeout: 10000 });
+  // Tapping the selected portrait in the ribbon opens Hero/Army Details (the map is replaced).
+  await tapControl(page, frame.getByRole('button', { name: 'Hero and army details' }), 1000);
+  await expect(compass).toHaveCount(0, { timeout: 10000 });
   await page.screenshot({ path: testInfo.outputPath('hud-hero-details.png') });
   await frame.getByRole('button', { name: 'Done', exact: true }).evaluate(el => el.click());
-  await expect(region.getByRole('button', { name: 'Move North', exact: true })).toBeVisible({ timeout: 10000 });
+  await expect(frame.getByRole('button', { name: 'End Turn', exact: true })).toBeVisible({ timeout: 10000 });
 
   // City: one tap opens City Details.
-  await page.touchscreen.tap(CITY_CARD.x, CITY_CARD.y);
-  await expect(region.getByRole('button', { name: 'Move North', exact: true })).toHaveCount(0, { timeout: 10000 });
+  await tapControl(page, city, 1000);
+  await expect(frame.getByRole('button', { name: 'End Turn', exact: true })).toHaveCount(0, { timeout: 10000 });
   await page.screenshot({ path: testInfo.outputPath('hud-city-details.png') });
   expect(errors).toEqual([]);
 });
 
-test('@fast @mobile the direction pad is optional: Pad hides it and the ribbon takes its place', async ({ page, request }) => {
+test('@fast @mobile the movement dial is optional: the compass reveals it over the map and hides it again', async ({ page, request }) => {
   const frame = await openGame(page, request);
-  await startSmallCampaign(page, frame);
-  await page.touchscreen.tap(HERO_CARD.x, HERO_CARD.y); // the pad and its toggle exist once a hero is selected
-  await page.waitForTimeout(800);
-  const before = await page.screenshot({ clip: { x: 0, y: 560, width: 150, height: 104 } });
-  await page.touchscreen.tap(32, 134); // Pad toggle, top-left of the map
-  await page.waitForTimeout(800);
-  const after = await page.screenshot({ clip: { x: 0, y: 560, width: 150, height: 104 } });
-  expect(Buffer.compare(before, after)).not.toBe(0);
-  // The hero card now sits where the pad's left column was.
-  await page.touchscreen.tap(35, 623);
-  await page.waitForTimeout(600);
-  await page.touchscreen.tap(32, 107); // restore
+  const region = await startSmallCampaign(page, frame);
+  await tapControl(page, region.getByRole('button', { name: /^Warlord 1 \W+ \d+$/ }));
+  const compass = frame.getByRole('button', { name: 'Show or hide the movement dial' });
+  const before = await page.screenshot({ clip: { x: 0, y: 150, width: 390, height: 250 } });
+  await tapControl(page, compass, 900);
+  await expect(region.getByRole('button', { name: 'Move North', exact: true })).toBeVisible();
+  // Revealing the dial overlays the map: the map area above it is unchanged apart from the movement targets' tiles.
+  await tapControl(page, compass, 900);
+  await expect(region.getByRole('button', { name: 'Move North', exact: true })).toHaveCount(0);
+  const after = await page.screenshot({ clip: { x: 0, y: 150, width: 390, height: 250 } });
+  expect(Buffer.compare(before, after), 'hiding the dial restores the map exactly').toBe(0);
 });

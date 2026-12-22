@@ -424,6 +424,8 @@ func _ready() -> void:
     player_label = Label.new()
     player_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     player_label.add_theme_font_size_override("font_size", _font(12))
+    player_label.clip_text = true  # hot-seat only: the label shrinks so End Turn never wraps to a second toolbar row
+    player_label.custom_minimum_size.x = 8.0
     status_bar.add_child(player_label)
     gold_label = Label.new()
     status_bar.add_child(_hud_icon(HUD_GOLD_ICON, "GoldIcon"))
@@ -1242,6 +1244,7 @@ func _on_dial_toggled(shown: bool) -> void:
     dial_toggle.modulate = Color(1.0, 0.88, 0.55) if shown else Color.WHITE
     dial.visible = (shown and board.selected) or tutorial != null
     _resize_board()
+    _defer_web_semantics_sync()  # the direction buttons appear in or leave the accessibility mirror with the dial
 
 ## Re-applies everything that was sized from ui_unit when the window changes shape.
 func _apply_hud_scale() -> void:
