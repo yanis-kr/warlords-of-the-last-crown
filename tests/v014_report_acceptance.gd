@@ -5,6 +5,7 @@ extends RefCounted
 const NewDayReport = preload("res://scripts/ui/new_day_report.gd")
 const BattleReport = preload("res://scripts/ui/battle_report.gd")
 const Battle = preload("res://scripts/core/battle.gd")
+const CampaignSave = preload("res://scripts/core/campaign_save.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
 
 const PLACE := Vector2i(4, 4)
@@ -82,3 +83,24 @@ static func _hired_hero(check: Callable) -> void:
     var gate := Vector2i(6, 2)
     check.call("|".join(NewDayReport.receipt_lines({"settlements": {gate: {"recruit": "Mira"}}}, {gate: "Stonegate"}))
         .contains("Stonegate · Mira joined your kingdom"), "a hired hero is told by name")
+    # Older saves can hold a hire that arrives overnight. It must reach the report when the city has no other news.
+    var state = GameState.new()
+    var capital: Dictionary = state.factions[1].capital
+    capital.buildings = ["Tavern"]
+    capital.pending_recruits = [{"hero": GameState.Heroes.create(90, "Ranger", "Mira"), "completes_day": 2}]
+    state._next_hero_id = 91
+    state.end_turn(state.player)
+    state.end_turn(state.player)
+    var receipt: Dictionary = state.daily_report(1, false)
+    var news: Dictionary = receipt.get("settlements", {}).get(capital.tile, {})
+    check.call(state.player == 1 and state.day == 2 and news.get("recruit") == "Mira"
+        and not news.has("building") and not news.has("produced"),
+        "a city whose only news is a hired hero is kept in the daily receipt")
+    var path := "user://hired-hero-%d.save" % Time.get_ticks_usec()
+    CampaignSave.write(state, false, path)
+    var loaded: Dictionary = CampaignSave.read(path)
+    if loaded.error == OK:
+        loaded.state.restore_handoff_report()
+    check.call(loaded.error == OK and loaded.state.daily_report(1, false) == receipt,
+        "that receipt survives saving and loading")
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
