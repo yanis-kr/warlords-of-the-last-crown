@@ -102,10 +102,10 @@ test('@fast @mobile the movement dial is optional: the compass reveals it over t
 });
 
 test('@fast @mobile XS Crown progress opens by touch and lists the three required relics', async ({page, request}, testInfo) => {
-  const { startRetainedCampaign, tapControl: press } = require('./helpers/menu.cjs');
+  const { startNewCampaign, tapControl: press } = require('./helpers/menu.cjs');
   await page.setViewportSize({width: 390, height: 844});
   const frame = await openGame(page, request);
-  await startRetainedCampaign(page, frame, 'New Extra Small Campaign');
+  await startNewCampaign(page, frame);
   await press(page, frame, 'Menu');
   await press(page, frame, 'Relics 0/3 · Rivals 1');
   const details = frame.getByRole('region', {name: 'Settlement details'});

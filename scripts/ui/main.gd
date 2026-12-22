@@ -1379,6 +1379,9 @@ func _resize_board() -> void:
     var canvas_scale := maxf(minf(window_height / maxf(view.y, 1.0), window_width / maxf(view.x, 1.0)), 0.01)  # CSS px per logical px
     # Cap the scale: an extreme canvas stretch must not let touch targets consume the map.
     var touch_height := clampf(ceilf(44.0 / canvas_scale), 44.0, 96.0)
+    victory_progress_label.custom_minimum_size.y = touch_height
+    loot_here.custom_minimum_size.y = touch_height
+    site_action.custom_minimum_size.y = touch_height
     for button: Button in command_box.find_children("*", "Button", true, false):
         button.mouse_filter = Control.MOUSE_FILTER_PASS
         button.custom_minimum_size.y = touch_height

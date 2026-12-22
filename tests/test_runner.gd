@@ -207,6 +207,7 @@ func _run_tests() -> void:
     await _test_artifact_collection_scene()
     await _test_level_up_scene()
     await _test_resurrection_scene()
+    await _test_crown_progress_dialog()
     await _test_campaign_victory_scene()
     await _test_campaign_victory_narratives()
     await _test_single_player_defeat_screen()
@@ -8270,7 +8271,7 @@ func _test_fountain_scene() -> void:
     instance.queue_free()
     await process_frame
 
-func _test_xs_context() -> void:
+func _test_crown_progress_dialog() -> void:
     var instance = _new_main_scene()
     _mount_campaign_fixture(instance)
     await process_frame
@@ -8280,6 +8281,13 @@ func _test_xs_context() -> void:
     check(progress.visible and progress.find_children("*", "TextureRect", true, false).size() == 3,
         "the Crown dialog shows all three relic illustrations")
     progress.hide()
+    await process_frame
+    instance.queue_free()
+    await process_frame
+func _test_xs_context() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
     await process_frame
     var game: GameState = instance.state
     var army := game.selected_army(1)
