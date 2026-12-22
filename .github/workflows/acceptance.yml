@@ -37,7 +37,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps webkit
+      - run: bash tests/tools/install_webkit.sh
       - name: Install Godot and export templates
         if: ${{ inputs.url == '' }}
         env:
