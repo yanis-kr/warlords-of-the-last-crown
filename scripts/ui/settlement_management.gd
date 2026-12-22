@@ -93,7 +93,13 @@ var dismiss_available := false
 var sub_card: PanelContainer
 const PRIMARY_ACTIONS := ["Hire"]
 
+## Opaque to every edge of the screen, past the page margin, so no map shows around the city.
+func _draw() -> void:
+    draw_rect(Rect2(-global_position, get_viewport_rect().size), RavenTheme.WOOD_DARK)
+
 func _ready() -> void:
+    resized.connect(queue_redraw)
+    visibility_changed.connect(queue_redraw)
     shell = ResponsiveShell.new()
     add_child(shell)
     navigation = HBoxContainer.new()

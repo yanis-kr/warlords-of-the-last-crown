@@ -73,6 +73,7 @@ func show_status(state, city: Dictionary, offer_choice: bool) -> void:
     if active:
         var left := CityUi.days_left(state, city)
         var total := maxi(1, int(Construction.BUILDINGS[pending.building].days))
+        picture.show()
         picture.texture = CityUi.building_art(pending.building, city.civilization)
         badge.status_id = "occupied" if occupied else "building"
         title.text = tr("Building %s") % pending.building

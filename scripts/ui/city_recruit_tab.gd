@@ -17,7 +17,6 @@ const REPEAT_SECONDS := 0.09
 class Row extends PanelContainer:
     var portrait: TextureRect
     var title: Label
-    var stock: Label
     var supply: Label
     var cost: HBoxContainer
     var controls: HBoxContainer
@@ -132,7 +131,6 @@ func _build_row(troop: String) -> Row:
     row.cost = HBoxContainer.new()
     row.cost.mouse_filter = Control.MOUSE_FILTER_IGNORE
     column.add_child(row.cost)
-    row.stock = CityUi.label("", 13)
     row.supply = CityUi.label("", 12, CityUi.MUTED)
     row.supply.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     column.add_child(row.supply)
@@ -387,7 +385,7 @@ func _show_footer(site: Dictionary, visitor: int, occupied: bool, points: float)
     var gold: int = state.factions[state.player].gold
     totals.text = tr("%d selected · %d gold") % [count, int(preview.get("total_cost", 0))]
     totals.add_theme_font_size_override("font_size", int(16 * points))
-    remaining.text = tr("%d left") % int(preview.get("gold_remaining", gold))
+    remaining.text = tr("%d gold left") % int(preview.get("gold_remaining", gold))
     remaining.accessibility_name = tr("Treasury after purchase")
     remaining.add_theme_font_size_override("font_size", int(15 * points))
     note.add_theme_font_size_override("font_size", int(13 * points))

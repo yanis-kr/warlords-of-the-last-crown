@@ -2131,6 +2131,7 @@ func _add_city_ribbon_card(tile: Vector2i, reports: Array) -> void:
         if cue.alert == CityAlert.IN_PROGRESS:
             var days := _badge_text(str(cue.days))
             days.name = "CityAlertDays"
+            days.add_theme_stylebox_override("normal", CityUi.box(Color("1d4a80"), RavenTheme.CREAM, 1, int(_u(6.0)), _u(2.0)))
             _pin_badge(days, Control.PRESET_TOP_RIGHT)
             days.offset_left -= _u(19.0)
             days.offset_right -= _u(19.0)
@@ -2139,6 +2140,7 @@ func _add_city_ribbon_card(tile: Vector2i, reports: Array) -> void:
         # A pill rather than a round badge: a helmet and the number, side by side.
         var troops := PanelContainer.new()
         troops.add_theme_stylebox_override("panel", CityUi.box(Color("145050"), RavenTheme.CREAM, 1, int(_u(7.0)), _u(1.5)))
+        troops.mouse_filter = Control.MOUSE_FILTER_IGNORE
         var pair := HBoxContainer.new()
         pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
         pair.add_theme_constant_override("separation", int(_u(1.0)))
