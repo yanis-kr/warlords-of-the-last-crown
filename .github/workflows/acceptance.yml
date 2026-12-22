@@ -16,6 +16,10 @@ on:
         description: "Deployed game URL to test (empty builds and tests this commit)"
         required: false
         default: ""
+      only:
+        description: "Run only tests whose title matches this pattern (empty runs all), e.g. to repeat failures"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -60,10 +64,13 @@ jobs:
           test -s build/web/index.html && test -s build/web/index.wasm
           node tools/package-web.cjs build/web "$(git rev-parse HEAD)"
           node tools/run-godot-checked.cjs Godot_v4.7.2-stable_linux.x86_64 --headless --script res://tests/fixtures/generate_browser_campaign_save.gd -- "$GITHUB_WORKSPACE/build/test-fixtures/route-consent.save"
+          node tools/run-godot-checked.cjs Godot_v4.7.2-stable_linux.x86_64 --headless --script res://tests/fixtures/generate_browser_presentation_saves.gd -- "$GITHUB_WORKSPACE/build/test-fixtures"
       - name: Run product acceptance
         env:
           WARLORDS_WEB_URL: ${{ inputs.url }}
-        run: npm run ${{ inputs.profile == 'compat' && 'test:acceptance:compat' || inputs.profile == 'all' && 'test:acceptance' || 'test:acceptance:primary' }}
+          PW_WORKERS: 1 # one browser at a time: tap and frame times are measured, and the runner draws without a GPU
+          ONLY: ${{ inputs.only }}
+        run: npm run ${{ inputs.profile == 'compat' && 'test:acceptance:compat' || inputs.profile == 'all' && 'test:acceptance' || 'test:acceptance:primary' }} -- ${ONLY:+--grep "$ONLY"}
       - name: Consolidated report
         if: always()
         run: node tools/acceptance-report.cjs
