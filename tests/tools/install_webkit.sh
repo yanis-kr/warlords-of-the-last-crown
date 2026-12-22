@@ -9,8 +9,10 @@ for attempt in 1 2 3; do
   if timeout --kill-after=10 180 npx playwright install --with-deps webkit; then
     exit 0
   fi
-  echo "::warning::WebKit install attempt $attempt failed or took longer than 180 s"
+  echo "::warning::WebKit install attempt $attempt failed or reached the 180 s limit"
   sudo pkill -9 apt-get || true
+  # A package that is already being set up keeps the lock until it finishes, so let it.
+  for _ in $(seq 60); do pgrep -x dpkg > /dev/null || break; sleep 1; done
   sudo dpkg --configure -a || true
 done
 exit 1
