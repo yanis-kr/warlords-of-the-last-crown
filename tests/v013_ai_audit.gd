@@ -8,44 +8,46 @@ const GameState = preload("res://scripts/core/game_state.gd")
 const ComputerOpponent = preload("res://scripts/core/computer_opponent.gd")
 const SEEDS := [1, 7, 23, 101, 4242]
 const DAYS := 30
-const ORC := 2
+const RIVAL := 2
 
 static func run(check: Callable) -> void:
     var report := []
     for seed_value: int in SEEDS:
         var game := GameState.new(1, seed_value)
-        game.computer_faction = ORC
+        game.computer_faction = RIVAL
         var stalled := false
-        var start_gold: int = game.factions[ORC].gold
-        var start_troops := _troops(game, ORC)
+        var initial_sight := _explored(game, RIVAL)
+        var initial_buildings := _built(game, RIVAL)
+        var start_troops := _troops(game, RIVAL)
         var peak_settlements := 0
         var explored := 0
         var turns := 0
         while game.day <= DAYS and game.campaign_outcome == GameState.CampaignOutcome.ONGOING:
             if game.is_computer_turn():
-                var day_before := game.day
                 var player_before := game.player
                 var finished := ComputerOpponent.play_turn(game)
                 turns += 1
-                if not finished and game.player == player_before and game.campaign_outcome == GameState.CampaignOutcome.ONGOING:
+                if not finished or (game.player == player_before and game.campaign_outcome == GameState.CampaignOutcome.ONGOING):
                     stalled = true
                     break
             else:
                 if not game.end_turn(game.player):
                     stalled = true
                     break
-            peak_settlements = maxi(peak_settlements, game.owned_settlements(ORC).size())
-        explored = _explored(game, ORC)
+            peak_settlements = maxi(peak_settlements, game.settlements().filter(func(s): return s.owner == RIVAL).size())
+        explored = _explored(game, RIVAL)
         report.append("seed %d: day %d outcome %d settlements %d troops %d->%d explored %d/%d" % [
-            seed_value, game.day, game.campaign_outcome, peak_settlements, start_troops, _troops(game, ORC),
+            seed_value, game.day, game.campaign_outcome, peak_settlements, start_troops, _troops(game, RIVAL),
             explored, game.map_size.x * game.map_size.y])
         check.call(not stalled and turns > 0, "seed %d: every rival turn terminates and hands control back" % seed_value)
-        check.call(explored > 0 and (_troops(game, ORC) > start_troops or game.campaign_outcome != GameState.CampaignOutcome.ONGOING
-            or game.owned_settlements(ORC).size() > 1 or _built(game, ORC) > 0),
-            "seed %d: the rival develops (explores, builds or recruits) without scripted help" % seed_value)
+        check.call(explored > initial_sight and _built(game, RIVAL) > initial_buildings and game.winner == RIVAL,
+            "seed %d: the rival explores, builds and wins within the audit window" % seed_value)
     print("AI AUDIT\n  ", "\n  ".join(report))
     _fog_probe(check)
     _observer_is_passive(check)
+    _recovery(check)
+    _lair(check)
+    _excavation(check)
 
 static func _troops(game: GameState, faction: int) -> int:
     var total := 0
@@ -56,7 +58,9 @@ static func _troops(game: GameState, faction: int) -> int:
 
 static func _built(game: GameState, faction: int) -> int:
     var total := 0
-    for settlement: Dictionary in game.owned_settlements(faction):
+    for settlement: Dictionary in game.settlements():
+        if settlement.owner != faction:
+            continue
         total += settlement.buildings.size()
     return total
 
@@ -68,36 +72,35 @@ static func _explored(game: GameState, faction: int) -> int:
                 total += 1
     return total
 
-## Hidden-information probe: the same rival turn is played on two copies that differ only in the contents of tiles the
-## rival has not explored (human army moved and a chest/artifact bag relocated inside fog). The rival's resulting state
-## must be identical, otherwise it is reading unexplored territory.
+## Compare the complete acting faction and its observed actions after a hidden change.
 static func _fog_probe(check: Callable) -> void:
     for seed_value: int in SEEDS:
         var a := GameState.new(1, seed_value)
-        a.computer_faction = ORC
+        a.computer_faction = RIVAL
         a.end_turn(1)
         var b := GameState.new(1, seed_value)
-        b.computer_faction = ORC
+        b.computer_faction = RIVAL
         b.end_turn(1)
-        # Strengthen the human garrison in unexplored territory in b only; the rival must not react to it.
+        # Strengthen the local army in unexplored territory in b only; the rival must not react to it.
         var hidden_far := true
         for army: Dictionary in b.factions[1].armies.values():
-            hidden_far = hidden_far and b.tile_visibility(ORC, army.tile) == GameState.Visibility.UNEXPLORED
-            army.troops["spearmen"] = int(army.troops.get("spearmen", 0)) + 40
-        ComputerOpponent.play_turn(a)
-        ComputerOpponent.play_turn(b)
-        var same: bool = a.factions[ORC].gold == b.factions[ORC].gold
-        for id in a.factions[ORC].armies:
-            same = same and b.factions[ORC].armies.has(id) and a.factions[ORC].armies[id].tile == b.factions[ORC].armies[id].tile
+            hidden_far = hidden_far and b.tile_visibility(RIVAL, army.tile) == GameState.Visibility.UNEXPLORED
+            army.troops["spearmen"] += 8
+            army.troop_origins = GameState.TroopRoster.from_counts(army.troops, "Human")
+        var left := []
+        var right := []
+        ComputerOpponent.play_turn(a, func(kind, data): left.append([kind, data]))
+        ComputerOpponent.play_turn(b, func(kind, data): right.append([kind, data]))
+        var same: bool = left == right and a.factions[RIVAL] == b.factions[RIVAL]
         check.call(hidden_far and same, "seed %d: the rival ignores a hidden change in unexplored human territory" % seed_value)
 
 ## The presentation hook only watches: a turn played with an observer is identical to one without.
 static func _observer_is_passive(check: Callable) -> void:
     for seed_value: int in SEEDS:
         var plain := GameState.new(1, seed_value)
-        plain.computer_faction = ORC
+        plain.computer_faction = RIVAL
         var watched := GameState.new(1, seed_value)
-        watched.computer_faction = ORC
+        watched.computer_faction = RIVAL
         var events := []
         var watcher := func(kind: String, data: Dictionary) -> void: events.append([kind, data])
         for _day in range(6):
@@ -107,3 +110,72 @@ static func _observer_is_passive(check: Callable) -> void:
             ComputerOpponent.play_turn(watched, watcher)
         check.call(plain.snapshot() == watched.snapshot() and not events.is_empty(),
             "seed %d: watching the rival (%d events) never changes its turn" % [seed_value, events.size()])
+
+static func _recovery(check: Callable) -> void:
+    var game := GameState.new(RIVAL)
+    game.computer_faction = RIVAL
+    var capital: Dictionary = game.factions[RIVAL].capital
+    var gate: Vector2i = capital.tile
+    game.selected_army(1).tile = gate + Vector2i.LEFT
+    game._update_scouting(RIVAL)
+    ComputerOpponent._develop_kingdom(game)
+    check.call(capital.garrison.spearmen == 22 and game.factions[RIVAL].gold == 80,
+        "a visible incursion causes paid garrison reinforcement and lawful construction")
+    game = GameState.new(RIVAL)
+    game.computer_faction = RIVAL
+    game.factions[RIVAL].armies.clear()
+    game.factions[RIVAL].gold = 1000
+    check.call(ComputerOpponent.play_turn(game) and game.active_hero_count(RIVAL) == 1,
+        "a surviving kingdom replaces its last fallen hero through the tavern")
+    game = GameState.new(RIVAL)
+    game.computer_faction = RIVAL
+    capital = game.factions[RIVAL].capital
+    capital.owner = 1
+    capital.garrison = {}
+    capital.garrison_origins = {}
+    game.selected_army(RIVAL).tile = gate + Vector2i.LEFT
+    game._update_scouting(RIVAL)
+    check.call(ComputerOpponent.play_turn(game) and capital.owner == RIVAL,
+        "the rival retakes its lost home gate from another Human kingdom")
+    game = GameState.new(RIVAL)
+    game.computer_faction = RIVAL
+    capital = game.factions[1].capital
+    game.factions[1].armies.clear()
+    capital.garrison = {}
+    capital.garrison_origins = {}
+    game.selected_army(RIVAL).tile = capital.tile + Vector2i.RIGHT
+    game._update_scouting(RIVAL)
+    check.call(ComputerOpponent.play_turn(game) and game.winner == RIVAL
+        and game.campaign_outcome == GameState.CampaignOutcome.STEEL,
+        "taking the last undefended capital ends the automatic turn with Steel")
+
+static func _lair(check: Callable) -> void:
+    var game := GameState.new(RIVAL)
+    var tile := Vector2i(6, 17)
+    var army := game.selected_army(RIVAL)
+    army.tile = tile + Vector2i.LEFT
+    army.troops = {"archers": 20}
+    army.troop_origins = GameState.TroopRoster.from_counts(army.troops, "Human")
+    army.heroes[0].attack = 100
+    game.factions[RIVAL].gold = 1000
+    game._update_scouting(RIVAL)
+    var goals := ComputerOpponent._scouted_goals(game)
+    check.call(goals.any(func(goal): return goal.tile == tile), "a scouted affordable Dragon Lair is a goal")
+    ComputerOpponent._play_army(game, RIVAL)
+    check.call(army.troops.get("dragons", 0) == 1 and game.locations[tile].production.dragons.reserve == 0,
+        "the rival defeats the guardian and buys a Dragon before moving on")
+
+static func _excavation(check: Callable) -> void:
+    var game := GameState.new(RIVAL)
+    var army := game.selected_army(RIVAL)
+    army.tile = game.burial_tile
+    for site in GameState.Scenario.FRAGMENT_SITES:
+        game.factions[RIVAL].fragments[site] = true
+    army.movement_spent = Vector2i(1, 2)
+    game._update_scouting(RIVAL)
+    ComputerOpponent._play_army(game, RIVAL)
+    check.call(army.tile == game.burial_tile and game.factions[RIVAL].excavations.is_empty(),
+        "a carrier arriving after movement holds the revealed dig site")
+    army.movement_spent = Vector2i(0, 1)
+    ComputerOpponent._play_army(game, RIVAL)
+    check.call(game.factions[RIVAL].excavations.has(RIVAL), "the rival excavates on a fresh turn")
