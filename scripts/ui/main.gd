@@ -35,9 +35,11 @@ const TavernPanel = preload("res://scripts/ui/tavern_panel.gd")
 const ArtifactPanel = preload("res://scripts/ui/artifact_panel.gd")
 const CampaignSetup = preload("res://scripts/ui/campaign_setup.gd")
 const CampaignIntroduction = preload("res://scripts/ui/campaign_introduction.gd")
-const LegendPanel = preload("res://scripts/ui/legend_panel.gd")
+const StartMenu = preload("res://scripts/ui/start_menu.gd")
+const ConfirmDialog = preload("res://scripts/ui/confirm_dialog.gd")
+const MenuBackdrop = preload("res://scripts/ui/menu_backdrop.gd")
+const CampaignChoices = preload("res://scripts/ui/campaign_choices.gd")
 const ReducedMotion = preload("res://scripts/ui/reduced_motion.gd")
-const MENU_BACKGROUND = preload("res://assets/backgrounds/menu-landscape-v1.png")
 const ATTACK_ICON = preload("res://assets/ui/attack-icon.svg")
 const HUD_GOLD_ICON = preload("res://assets/ui/hud-gold.svg")
 const HUD_DAY_ICON = preload("res://assets/ui/hud-day.svg")
@@ -111,10 +113,6 @@ var guided_coach: GuidedCoach
 var guided_completed := ""
 var pre_lesson_state: GameState
 var tutorial_hint: Label
-var game_title: Label
-var game_version: Label
-var kingdom_title_was_visible := true
-var kingdom_version_was_visible := true
 var campaign_path := CampaignSave.PATH
 var player_label: Label
 var day_label: Label
@@ -187,6 +185,7 @@ var semantic_controls: Array[Button] = []
 var semantic_callback: JavaScriptObject
 var semantic_focus_callback: JavaScriptObject
 var semantic_refresh_callback
+var semantic_advanced_callback
 var semantic_sync_pending := false
 var campaign_button: Button
 var encounter_actions: HBoxContainer
@@ -206,14 +205,18 @@ var chest_button: Button
 var visit_button: Button
 var neutral_recruit_button: Button
 var recruiting_at_neutral := false
-var menu_backdrop: Control
+const LOCAL_BUILD := "local build"
+var menu_backdrop: MenuBackdrop
 var reward_panel: CenterContainer
 var reward_choices: VBoxContainer
 var campaign_setup: CampaignSetup
 var campaign_setup_from_startup := false
 var campaign_setup_scenario := GameState.STANDARD
 var campaign_introduction: CampaignIntroduction
-var legend_panel: LegendPanel
+var start_menu: StartMenu
+var confirm_dialog: ConfirmDialog
+var save_is_current := false  # the save on this device belongs to the campaign being played
+var saved_progress := 0  # that campaign as last saved, resumed or started
 ## Shows the story before each new regular campaign. Tests unrelated to the introduction turn it off.
 var show_campaign_introduction := true
 var handoff: CenterContainer
@@ -371,23 +374,10 @@ func _ready() -> void:
     background.color = RavenTheme.WOOD_DARK
     background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     add_child(background)
-    menu_backdrop = Control.new()
+    menu_backdrop = MenuBackdrop.new()
     menu_backdrop.name = "MainMenuBackdrop"
-    menu_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    menu_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(menu_backdrop)
-    var artwork := TextureRect.new()
-    artwork.texture = MENU_BACKGROUND
-    artwork.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-    artwork.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-    artwork.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    artwork.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    menu_backdrop.add_child(artwork)
-    var veil := ColorRect.new()
-    veil.color = Color(0.04, 0.06, 0.10, 0.48)
-    veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    menu_backdrop.add_child(veil)
+    menu_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     menu_backdrop.hide()
     var margin := MarginContainer.new()
     margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -397,12 +387,6 @@ func _ready() -> void:
     var layout := VBoxContainer.new()
     layout.add_theme_constant_override("separation", 12)
     margin.add_child(layout)
-    var title = Label.new()
-    title.text = "Warlords of the Last Crown"
-    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    title.add_theme_font_size_override("font_size", 28)
-    layout.add_child(title)
-    game_title = title
     tutorial_bar = HBoxContainer.new()
     tutorial_bar.hide()
     layout.add_child(tutorial_bar)
@@ -864,10 +848,20 @@ func _ready() -> void:
     campaign_introduction.finished.connect(_begin_first_turn)
     layout.add_child(campaign_introduction)
     campaign_introduction.hide()
-    legend_panel = LegendPanel.new()
-    legend_panel.finished.connect(_close_legend)
-    layout.add_child(legend_panel)
-    legend_panel.hide()
+    start_menu = StartMenu.new()
+    start_menu.name = "StartMenu"
+    start_menu.css_unit = func() -> float: return ui_unit
+    start_menu.version_text = _version_text()
+    start_menu.continue_requested.connect(_resume_campaign.bind(true))
+    start_menu.campaign_requested.connect(_request_chosen_campaign)
+    start_menu.tutorial_requested.connect(_start_guided_tutorial)
+    start_menu.closed.connect(_return_from_setup)
+    start_menu.presentation_changed.connect(_start_menu_changed)
+    add_child(start_menu)
+    confirm_dialog = ConfirmDialog.new()
+    confirm_dialog.name = "ConfirmDialog"
+    confirm_dialog.css_unit = func() -> float: return ui_unit
+    confirm_dialog.visibility_changed.connect(_defer_web_semantics_sync)
     _add_excavation(layout)
     troop_panel = TroopPanel.new()
     troop_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -955,7 +949,6 @@ func _ready() -> void:
     settlement_management.finished.connect(_close_settlement_management)
     settlement_management.presentation_changed.connect(_defer_web_semantics_sync)
     settlement_management.opportunities_changed.connect(_refresh_adventure_carousel)
-    settlement_management.visibility_changed.connect(_sync_settlement_chrome)
     layout.add_child(settlement_management)
     settlement_management.hide()
     tavern_panel = TavernPanel.new()
@@ -969,14 +962,7 @@ func _ready() -> void:
     artifact_panel.manage_troops_requested.connect(_manage_troops_from_artifacts)
     layout.add_child(artifact_panel)
     artifact_panel.hide()
-    var version = Label.new()
-    version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    version.text = "Version 0.1.0 · " + _build_commit()
-    layout.add_child(version)
-    game_version = version
-    kingdom_overview.visibility_changed.connect(_sync_kingdom_chrome)
     resized.connect(_resize_board)
-    resized.connect(_resize_main_menu)
     board_and_controls.visibility_changed.connect(_sync_adventure_status)
     board_and_controls.visibility_changed.connect(_defer_web_semantics_sync)
     command_frame.hide()
@@ -990,6 +976,8 @@ func _ready() -> void:
         panel.visibility_changed.connect(_defer_web_semantics_sync)
     attack_confirmation.visibility_changed.connect(_defer_web_semantics_sync)
     neutral_confirmation.visibility_changed.connect(_defer_web_semantics_sync)
+    campaign_introduction.visibility_changed.connect(_defer_web_semantics_sync)
+    add_child(confirm_dialog)  # above everything else
     _refresh()
     if state.is_computer_turn():
         _begin_handoff()
@@ -1169,7 +1157,7 @@ func _visit_improvement(hero_id: int, description: String) -> void:
         _close_reward(description)
 
 func _show_reward(heading: String) -> void:
-    menu_backdrop.hide()
+    _hide_start_menu()
     for child in reward_choices.get_children():
         reward_choices.remove_child(child)
         child.queue_free()
@@ -1201,6 +1189,7 @@ func _claim_chest(reward: GameState.ChestReward, hero_id: int = 0) -> void:
 
 func _close_reward(hint := "") -> void:
     reward_panel.hide()
+    menu_backdrop.hide()
     pending_end_turn_scope = Vector2i(-1, -1)
     pending_end_turn_state = null
     _refresh(hint)
@@ -1334,6 +1323,7 @@ func _resize_board() -> void:
         return
     if _update_ui_unit():
         _apply_hud_scale()
+        campaign_introduction.fit(ui_unit)
     var portrait := size.x < size.y
     board_and_controls.vertical = portrait
     # The canvas is stretched to the available (safe-area adjusted) window.
@@ -1421,13 +1411,6 @@ func _sync_adventure_status() -> void:
     var active_adventure: bool = board_and_controls.visible and state.day > 0 and not handoff.visible
     status_bar.visible = active_adventure
     top_bar.visible = active_adventure
-    if game_title != null and game_version != null:
-        if active_adventure:
-            game_title.hide()
-            game_version.hide()
-        elif state.day == 0:
-            game_title.show()
-            game_version.show()
 
 func _sync_adventure_message() -> void:
     if move_hint == null or map_shell == null:
@@ -2907,28 +2890,6 @@ func _close_tavern() -> void:
     else:
         _return_from_settlement()
 
-func _sync_kingdom_chrome() -> void:
-    if kingdom_overview.visible:
-        kingdom_title_was_visible = game_title.visible
-        kingdom_version_was_visible = game_version.visible
-        game_title.hide()
-        game_version.hide()
-    else:
-        game_title.visible = kingdom_title_was_visible
-        game_version.visible = kingdom_version_was_visible
-
-func _sync_settlement_chrome() -> void:
-    if game_title == null or game_version == null:
-        return
-    if settlement_management.visible:
-        kingdom_title_was_visible = game_title.visible
-        kingdom_version_was_visible = game_version.visible
-        game_title.hide()
-        game_version.hide()
-    else:
-        game_title.visible = kingdom_title_was_visible
-        game_version.visible = kingdom_version_was_visible
-
 func _open_kingdom() -> void:
     board_and_controls.hide()
     kingdom_overview.open(state)
@@ -3210,10 +3171,15 @@ func _formation_failure(merged: bool, reason: String) -> String:
     }
     return "Cannot %s: %s." % [action, explanations.get(reason, "the action is unavailable")]
 
+func _version_text() -> String:
+    var commit := _build_commit()
+    return tr("Version %s · %s") % [ProjectSettings.get_setting("application/config/version"),
+        commit if commit == LOCAL_BUILD else tr("Build %s") % commit]
+
 func _build_commit() -> String:
     if FileAccess.file_exists("res://build_commit.txt"):
         return FileAccess.get_file_as_string("res://build_commit.txt").strip_edges().substr(0, 12)
-    return "local build"
+    return LOCAL_BUILD
 
 func _end_turn() -> void:
     if enemy_turn_running:
@@ -3223,7 +3189,7 @@ func _end_turn() -> void:
             _guided_continue()
         return
     if not board_and_controls.visible or handoff.visible or battle_report.visible or reward_panel.visible or campaign_setup.visible or excavation_panel.visible \
-            or artifact_panel.visible or campaign_introduction.visible or legend_panel.visible:
+            or artifact_panel.visible or campaign_introduction.visible or start_menu.visible or confirm_dialog.visible:
         return
     if tutorial:
         if not state.end_turn(state.player):
@@ -3473,7 +3439,9 @@ func _accept_handoff() -> void:
     _refresh(hint)
     var receipt: Dictionary = state.daily_report(state.player, false)
     var receipt_scope: Vector2i = receipt.get("turn", Vector2i(-1, -1))
-    if not receipt.is_empty() and receipt_scope != presented_daily_turn_scope:
+    # When the rival opens the game, a lone player's first day has nothing to report yet.
+    var nothing_yet: bool = CampaignChoices.local_seat(state) != 0 and state.day == 1 and receipt.get("gold_received", 0) == 0 and receipt.get("events", []).is_empty()
+    if not receipt.is_empty() and not nothing_yet and receipt_scope != presented_daily_turn_scope:
         presented_daily_turn_scope = receipt_scope
         var settlement_names := {}
         for settlement: Dictionary in state.owned_settlements(state.player):
@@ -3515,39 +3483,80 @@ func _save_label() -> String:
     return "Replace Save" if FileAccess.file_exists(campaign_path) else "Save Campaign"
 
 func _open_main_menu(feedback := "") -> void:
-    _show_reward(tr("Many kingdoms. One throne."))
-    menu_backdrop.show()
-    game_title.show()
-    game_version.show()
+    _hide_for_start_menu()
     ReducedMotion.apply_saved()
-    # The default single-player game: Human against the autonomous rival on the Extra Small map, no setup screens.
-    var resume := _add_reward_choice(tr("Continue Campaign"), _resume_campaign.bind(true))
-    resume.name = "ResumeCampaign"
-    resume.disabled = not FileAccess.file_exists(campaign_path) or CampaignSave.read(campaign_path).error != OK
-    var new_game := _add_reward_choice(tr("New Campaign"), _start_default_campaign)
-    new_game.name = "OpenNewGame"
-    var how_to := _add_reward_choice(tr("How to Play"), _open_how_to_play)
-    how_to.name = "OpenHowToPlay"
-    var settings := _add_reward_choice(tr("Settings"), _open_settings)
-    settings.name = "OpenSettings"
-    for button: Button in [new_game, resume, how_to, settings]:
-        button.custom_minimum_size.y = PRESENTATION_ACTION_MIN_HEIGHT
-    if not feedback.is_empty():
-        _add_save_feedback(feedback)
-    _resize_main_menu()
-    _lock_save_choices()
+    var summary := _saved_campaign_summary()
+    if feedback.is_empty() and summary.is_empty() and FileAccess.file_exists(campaign_path):
+        feedback = tr("The saved campaign cannot be read by this version.")
+    start_menu.open_main(summary, feedback)
 
-func _resize_main_menu() -> void:
-    if menu_backdrop == null or not menu_backdrop.visible:
+func _hide_for_start_menu() -> void:
+    reward_panel.hide()
+    board_and_controls.hide()
+    menu_backdrop.show()
+
+## Screens that cover the map keep the landscape, quiet enough to read on.
+func _show_quiet_backdrop() -> void:
+    menu_backdrop.veil = 0.6
+    menu_backdrop.show()
+
+func _hide_start_menu() -> void:
+    start_menu.hide()
+    menu_backdrop.hide()
+    _defer_web_semantics_sync()
+
+## The landscape is bright behind the title and quieter behind screens that are read.
+func _start_menu_changed() -> void:
+    menu_backdrop.veil = 0.0 if start_menu.page == "main" else 0.35
+    _defer_web_semantics_sync()
+
+## "Day 8 · Normal · Blue Kingdom", or "" when there is no save that can be continued.
+func _saved_campaign_summary() -> String:
+    if not FileAccess.file_exists(campaign_path):
+        return ""
+    var saved := CampaignSave.read(campaign_path)
+    return CampaignChoices.describe(saved.state) if saved.error == OK else ""
+
+func _open_new_campaign_setup() -> void:
+    _hide_for_start_menu()
+    start_menu.open_setup(_saved_campaign_summary(), true)
+
+## Back on the setup screen returns to the campaign it was opened from, untouched.
+func _return_from_setup() -> void:
+    if state.campaign_outcome != GameState.CampaignOutcome.ONGOING:
+        _show_finished_campaign()
+    else:
+        _open_campaign_menu()
+
+func _request_chosen_campaign(choices: CampaignChoices) -> void:
+    if start_menu.over_campaign:
+        _confirm_leaving(tr("Start a New Campaign?"), tr("Start Campaign"), _start_chosen_campaign.bind(choices))
+    else:
+        _start_chosen_campaign(choices)
+
+func _start_chosen_campaign(choices: CampaignChoices) -> void:
+    var candidate := GameState.new()
+    if not candidate.reset(choices.starting_seat(), GameState.EXTRA_SMALL, choices.seats()):
+        push_error("The chosen campaign could not be created.")
         return
-    var portrait := get_viewport_rect().size.y > get_viewport_rect().size.x
-    for button_name in ["OpenNewGame", "ResumeCampaign", "OpenHowToPlay", "OpenSettings"]:
-        var button := reward_choices.find_child(button_name, true, false) as Button
-        if button:
-            button.custom_minimum_size.y = 76.0 if portrait else PRESENTATION_ACTION_MIN_HEIGHT
-            button.add_theme_font_size_override("font_size", 24 if portrait else 16)
-    if reward_choices.get_child_count() > 0 and reward_choices.get_child(0) is Label:
-        reward_choices.get_child(0).add_theme_font_size_override("font_size", 24 if portrait else 16)
+    _adopt_new_campaign(candidate)
+
+## Asks first only when the running campaign has progress that is not in the save.
+func _confirm_leaving(title: String, confirm_text: String, action: Callable) -> void:
+    if _has_unsaved_progress():
+        confirm_dialog.ask(title, tr("Your progress since the last save will be lost."), confirm_text, tr("Cancel"), action)
+    else:
+        action.call()
+
+func _has_unsaved_progress() -> bool:
+    return state.campaign_outcome == GameState.CampaignOutcome.ONGOING and _progress_mark() != saved_progress
+
+func _progress_mark() -> int:
+    return state.snapshot().hash()
+
+func _mark_progress(in_save: bool) -> void:
+    save_is_current = in_save
+    saved_progress = _progress_mark()
 
 func _open_campaign_menu(startup := false, feedback := "") -> void:
     if guided != null:
@@ -3561,10 +3570,26 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
     elif state.factions.size() > 2:
         heading = tr("%s Campaign · Map seed %d") % [state.scenario_id.capitalize(), state.match_seed]
     _show_reward(heading)
+    _show_quiet_backdrop()
+    RavenTheme.title_label(reward_choices.get_child(0), _font(28))
     if not startup:
-        if FileAccess.file_exists(campaign_path):
-            _add_reward_choice("Resume Saved Campaign", _resume_campaign.bind(false)).name = "ResumeCampaign"
         _add_reward_choice(_save_label(), _save_from_menu).name = "SaveCampaign"
+        if FileAccess.file_exists(campaign_path):
+            _add_reward_choice("Resume Saved Campaign", func() -> void:
+                _confirm_leaving(tr("Resume the Saved Campaign?"), tr("Resume Saved Campaign"), _resume_campaign.bind(false))
+            ).name = "ResumeCampaign"
+        _add_reward_choice(tr("New Campaign"), _open_new_campaign_setup).name = "NewCampaign"
+        _add_reward_choice(tr("Main Menu"), func() -> void:
+            _confirm_leaving(tr("Leave This Campaign?"), tr("Main Menu"), _open_main_menu)).name = "MainMenu"
+        _add_reward_choice("Back", _close_reward).name = "BackToMap"
+        for button: Button in reward_choices.find_children("*", "Button", true, false):
+            button.custom_minimum_size = Vector2(_u(320), _u(56))
+            RavenTheme.apply_wood_button(button, _font(19))
+        if not feedback.is_empty():
+            _add_save_feedback(feedback)
+        _lock_save_choices()
+        return
+    # The configurations kept for tests and older saves; nothing in the interface leads here (TAD v0.14).
     var setup := HBoxContainer.new()
     reward_choices.add_child(setup)
     var starter := OptionButton.new()
@@ -3602,99 +3627,33 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
     for button: Button in [standard, large]:
         button.custom_minimum_size.x = 0
         button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    if startup:
-        var navigation := HBoxContainer.new()
-        reward_choices.add_child(navigation)
-        var tutorial_button := _add_reward_choice(tr("Start Tutorial"), _start_tutorial, navigation)
-        tutorial_button.name = "StartTutorial"
-        var guided_button := _add_reward_choice(tr("Guided Lesson"), _start_guided_tutorial, navigation)
-        guided_button.name = "StartGuidedTutorial"
-        var back := _add_reward_choice(tr("Back"), _open_main_menu, navigation)
-        back.name = "ReturnToMainMenu"
-        for button: Button in [tutorial_button, guided_button, back]:
-            button.custom_minimum_size = Vector2(0, PRESENTATION_ACTION_MIN_HEIGHT)
-            button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    else:
-        _add_reward_choice("Back", _close_reward)
+    var navigation := HBoxContainer.new()
+    reward_choices.add_child(navigation)
+    var tutorial_button := _add_reward_choice(tr("Start Tutorial"), _start_tutorial, navigation)
+    tutorial_button.name = "StartTutorial"
+    var back := _add_reward_choice(tr("Back"), _open_main_menu, navigation)
+    back.name = "ReturnToMainMenu"
+    for button: Button in [tutorial_button, back]:
+        button.custom_minimum_size = Vector2(0, PRESENTATION_ACTION_MIN_HEIGHT)
+        button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     if not feedback.is_empty():
         _add_save_feedback(feedback)
     _lock_save_choices()
 
-## New Campaign: Extra Small map, the player is Human, the rival is the computer opponent (hot-seat and other
-## configurations stay available under Settings > Advanced Setup).
+## The default single-player game: Blue against a Normal computer on the Extra Small map, the player first.
 func _start_default_campaign() -> void:
     _start_configured_game(GameState.EXTRA_SMALL, 1, 2)
-
-func _show_menu_backdrop() -> void:
-    menu_backdrop.show()
-    game_title.show()
-    game_version.show()
-
-func _open_how_to_play() -> void:
-    _show_reward(tr("How to Play"))
-    _show_menu_backdrop()
-    var guided_button := _add_reward_choice(tr("Guided Lesson"), _start_guided_tutorial)
-    guided_button.name = "StartGuidedTutorial"
-    var tutorial_button := _add_reward_choice(tr("Start Tutorial"), _start_tutorial)
-    tutorial_button.name = "StartTutorial"
-    var legend := _add_reward_choice(tr("The Legend"), func() -> void:
-        reward_panel.hide()
-        _open_legend())
-    legend.name = "OpenLegend"
-    var back := _add_reward_choice(tr("Back"), _open_main_menu)
-    back.name = "ReturnToMainMenu"
-    for button: Button in [guided_button, tutorial_button, legend, back]:
-        button.custom_minimum_size.y = PRESENTATION_ACTION_MIN_HEIGHT
-
-func _open_settings() -> void:
-    _show_reward(tr("Settings"))
-    _show_menu_backdrop()
-    var motion := _add_reward_choice(tr("Reduced motion: %s") % ReducedMotion.LABELS[_saved_motion_mode()], func() -> void:
-        ReducedMotion.save_mode((_saved_motion_mode() + 1) % 3)
-        _open_settings())
-    motion.name = "ReducedMotionSetting"
-    var advanced := _add_reward_choice(tr("Advanced Setup"), _open_campaign_menu.bind(true))
-    advanced.name = "OpenAdvancedSetup"
-    var back := _add_reward_choice(tr("Back"), _open_main_menu)
-    back.name = "ReturnToMainMenu"
-    for button: Button in [motion, advanced, back]:
-        button.custom_minimum_size.y = PRESENTATION_ACTION_MIN_HEIGHT
-
-func _saved_motion_mode() -> int:
-    var config := ConfigFile.new()
-    if config.load(ReducedMotion.PREFERENCE_PATH) != OK:
-        return 0
-    var saved: Variant = config.get_value("display", "reduced_motion", 0)
-    return clampi(int(saved), 0, 2) if typeof(saved) == TYPE_INT else 0
-
-func _open_legend() -> void:
-    menu_backdrop.hide()
-    reward_panel.hide()
-    game_title.hide()
-    game_version.hide()
-    legend_panel.open()
-
-func _close_legend() -> void:
-    menu_backdrop.show()
-    game_title.show()
-    game_version.show()
-    _resize_main_menu()
-    legend_panel.hide()
-    reward_panel.show()
-    reward_choices.find_child("OpenLegend", true, false).grab_focus()
 
 func _open_campaign_setup(scenario_id: String, startup: bool) -> void:
     campaign_setup_from_startup = startup
     campaign_setup_scenario = scenario_id
     reward_panel.hide()
     board_and_controls.hide()
-    game_title.hide()
     var title := tr("Large Campaign") if scenario_id == GameState.LARGE else tr("Standard Campaign")
     campaign_setup.open(title, GameState.SCENARIOS[scenario_id].FACTION_COUNT)
 
 func _cancel_campaign_setup() -> void:
     campaign_setup.hide()
-    game_title.show()
     _open_campaign_menu(campaign_setup_from_startup)
 
 func _start_configured_campaign(starter: int, seats: Array[Dictionary]) -> void:
@@ -3702,14 +3661,19 @@ func _start_configured_campaign(starter: int, seats: Array[Dictionary]) -> void:
     if not candidate.reset(starter, campaign_setup_scenario, seats):
         campaign_setup.show_error(tr("Check the faction settings before starting."))
         return
+    campaign_setup.hide()
+    _adopt_new_campaign(candidate)
+
+## Puts a freshly created campaign on the board and opens it.
+func _adopt_new_campaign(candidate: GameState) -> void:
     state = candidate
     presented_daily_turn_scope = Vector2i(-1, -1)
     pending_end_turn_scope = Vector2i(-1, -1)
     pending_end_turn_state = null
     board.state = state
     board.focus_region(TerrainBoard.NO_FOCUS, true)
-    campaign_setup.hide()
-    game_title.show()
+    first_player_option.select(maxi(0, first_player_option.get_item_index(state.first_player())))
+    _hide_start_menu()
     _clear_selection()
     _focus_large_campaign_region()
     _refresh()
@@ -3772,9 +3736,20 @@ func _save_campaign(awaiting_handoff: bool, show_feedback: Callable) -> void:
                 or browser.confirmCampaignSave == null:
             show_feedback.call("Browser storage is unavailable.")
             return
+    if not save_is_current and FileAccess.file_exists(campaign_path):
+        var summary := _saved_campaign_summary()
+        var body := tr("%s\n\nThis save is from another campaign. Saving now replaces it.") % summary \
+            if not summary.is_empty() else tr("There is a save this version cannot read. Saving now replaces it.")
+        confirm_dialog.ask(tr("Replace the Saved Campaign?"), body, tr("Replace Save"), tr("Keep It"),
+            _write_campaign.bind(awaiting_handoff, show_feedback, browser))
+        return
+    _write_campaign(awaiting_handoff, show_feedback, browser)
+
+func _write_campaign(awaiting_handoff: bool, show_feedback: Callable, browser: JavaScriptObject) -> void:
     if CampaignSave.write(state, awaiting_handoff, campaign_path) != OK:
         show_feedback.call("Could not save the campaign.")
         return
+    _mark_progress(true)
     if browser == null:
         show_feedback.call("Campaign saved on this device.")
         return
@@ -3824,8 +3799,9 @@ func _resume_campaign(startup: bool) -> void:
         else:
             _open_campaign_menu(false, message)
         return
-    menu_backdrop.hide()
+    _hide_start_menu()
     state = saved.state
+    _mark_progress(true)
     presented_daily_turn_scope = Vector2i(-1, -1)
     pending_end_turn_scope = Vector2i(-1, -1)
     pending_end_turn_state = null
@@ -3874,7 +3850,7 @@ func _show_finished_campaign() -> void:
             else tr("Your kingdom has fallen. The %s now rules the land.\n\nRaise a new banner and try again.")
         ending = {"heading": "Defeat", "narrative": loss % state.faction_label(state.winner)}
     _show_reward(tr(ending.heading))
-    game_version.show()
+    _show_quiet_backdrop()
     if state.winner != 0:
         var victor := Label.new()
         victor.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -3913,8 +3889,8 @@ func _show_finished_campaign() -> void:
     if tutorial:
         _add_reward_choice(tr("Return to Main Menu"), _leave_tutorial, actions)
     else:
-        var new_campaign := _open_campaign_menu.bind(true) if state.factions.size() > 2 else _restart_campaign
-        _add_reward_choice("New Campaign", new_campaign, actions).name = "NewCampaignAfterVictory"
+        _add_reward_choice("New Campaign", _open_new_campaign_setup, actions).name = "NewCampaignAfterVictory"
+        _add_reward_choice(tr("Main Menu"), _open_main_menu, actions).name = "MainMenuAfterVictory"
         _add_reward_choice(_save_label(), _save_finished_campaign, actions)
         if state.winner != 0:
             _add_reward_choice("Hero Histories", _show_victor_history, actions).name = "HeroHistoriesAfterVictory"
@@ -3925,6 +3901,7 @@ func _show_finished_campaign() -> void:
 
 func _show_victor_history() -> void:
     reward_panel.hide()
+    menu_backdrop.hide()
     board_and_controls.hide()
     kingdom_overview.open(state, state.winner)
 
@@ -3943,8 +3920,6 @@ func _start_tutorial() -> void:
     board.state = state
     board.focus_region(Vector2i(11, 11), true)
     _clear_selection()
-    game_title.hide()
-    game_version.hide()
     tutorial_bar.show()
     _close_reward()
 
@@ -3971,6 +3946,7 @@ func _hud_icon(texture: Texture2D, icon_name: String) -> TextureRect:
     return icon
 
 func _start_guided_tutorial() -> void:
+    _hide_start_menu()
     _hide_tutorial_panels()
     reward_panel.hide()
     tutorial = null
@@ -3988,8 +3964,6 @@ func _start_guided_tutorial() -> void:
     state = guided.game
     board.state = state
     _clear_selection()
-    game_title.hide()
-    game_version.hide()
     guided_bar.show()
     board_and_controls.show()
     _close_reward()
@@ -4027,7 +4001,7 @@ func _guided_present() -> void:
 func _guided_target_rect() -> Rect2:
     if guided == null or reward_panel.visible or handoff.visible or battle_report.visible or kingdom_overview.visible \
             or troop_panel.visible or recruitment_panel.visible or construction_panel.visible or tavern_panel.visible \
-            or artifact_panel.visible or excavation_panel.visible:
+            or artifact_panel.visible or excavation_panel.visible or start_menu.visible:
         return Rect2()
     var step := guided.current()
     if step.is_empty():
@@ -4101,8 +4075,6 @@ func _leave_tutorial() -> void:
     guided_coach.stop()
     guided_bar.hide()
     tutorial_bar.hide()
-    game_title.show()
-    game_version.show()
     state = pre_lesson_state if pre_lesson_state != null else GameState.new(first_player_option.get_selected_id())
     pre_lesson_state = null
     board.state = state
@@ -4126,13 +4098,16 @@ func _restart_campaign(next_scenario := "") -> void:
 
 ## Opens a newly created campaign, after the optional introduction, on its first turn.
 func _present_new_campaign() -> void:
+    _mark_progress(false)
     if show_campaign_introduction:
         board_and_controls.hide()
-        campaign_introduction.open()
+        _show_quiet_backdrop()
+        campaign_introduction.open(ui_unit)
     else:
         _begin_first_turn()
 
 func _begin_first_turn() -> void:
+    menu_backdrop.hide()
     if state.is_computer_turn():
         _begin_handoff()
     else:
@@ -4924,6 +4899,9 @@ func _sync_web_semantics() -> void:
         # Acceptance tests ask for a fresh mirror once layout has settled, so published rectangles are final geometry.
         semantic_refresh_callback = JavaScriptBridge.create_callback(_refresh_semantic_rects)
         window.set("wotlcRefreshTouchRects", semantic_refresh_callback)
+        # Suspended modes keep their browser coverage without an entry in the interface (TAD v0.14).
+        semantic_advanced_callback = JavaScriptBridge.create_callback(func(_args: Array) -> void: _open_campaign_menu(true))
+        window.set("wotlcOpenAdvancedSetup", semantic_advanced_callback)
     semantic_controls.clear()
     var entries: Array[Dictionary] = []
     for direction: Vector2i in DIRECTIONS:
@@ -4987,7 +4965,7 @@ func _sync_web_semantics() -> void:
                 entry.action_id = action_id
             entries.append(entry)
     for panel: Control in [troop_panel, kingdom_overview, settlement_management, artifact_panel, tavern_panel, report_history,
-            battle_report, reward_panel, command_box, new_day_report]:
+            battle_report, reward_panel, command_box, new_day_report, start_menu, campaign_introduction]:
         if not panel.is_visible_in_tree():
             continue
         for control: Button in panel.find_children("*", "Button", true, false):
@@ -5002,6 +4980,13 @@ func _sync_web_semantics() -> void:
             semantic_controls.append(control)
             entries.append({"name": label, "label": label, "disabled": control.disabled,
                 "pressed_state": control.toggle_mode or control.has_meta("chosen"), "selected": control.button_pressed or bool(control.get_meta("chosen", false))})
+    if confirm_dialog.visible:
+        # The question covers everything, so nothing else can be reached.
+        entries.clear()
+        semantic_controls.clear()
+        for control: Button in [confirm_dialog.confirm_button, confirm_dialog.cancel_button]:
+            semantic_controls.append(control)
+            entries.append({"name": control.text, "label": control.text, "disabled": false, "pressed_state": false, "selected": false})
     var route_status := ""
     if follow_button.is_visible_in_tree():
         route_status = move_hint.text
@@ -5015,6 +5000,11 @@ func _sync_web_semantics() -> void:
     # presentation. This makes the same values available to assistive technology
     # without exposing hidden game state or a parallel test-only data source.
     var settlement_text := PackedStringArray()
+    for screen: Control in [start_menu, confirm_dialog]:
+        if screen.is_visible_in_tree():
+            for label: Label in screen.find_children("*", "Label", true, false):
+                if label.is_visible_in_tree() and not label.text.is_empty():
+                    settlement_text.append(label.text)
     if new_day_report.is_visible_in_tree():
         # The Kingdom Report is mirrored row by row so tests assert what is actually drawn, not just that a dialog opened.
         settlement_text.append(new_day_report.heading.text)

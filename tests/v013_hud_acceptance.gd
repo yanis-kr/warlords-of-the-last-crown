@@ -17,7 +17,8 @@ static func run(check: Callable, tree: SceneTree) -> void:
 	instance.campaign_path = "user://test-hud-%d.save" % Time.get_ticks_usec()
 	instance.show_campaign_introduction = false
 	tree.root.add_child(instance)
-	if instance.reward_panel.visible:
+	if instance.start_menu.visible or instance.reward_panel.visible:
+		instance._hide_start_menu()
 		instance._close_reward()
 	await tree.process_frame
 	tree.root.size = Vector2i(390, 844)

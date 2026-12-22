@@ -49,7 +49,8 @@ func _run() -> void:
 		instance._resume_campaign(true)
 	for step in 6:
 		await process_frame
-	if instance.reward_panel.visible:
+	if instance.start_menu.visible or instance.reward_panel.visible:
+		instance._hide_start_menu()
 		instance._close_reward()
 	var pick := 1
 	for arg: String in args:

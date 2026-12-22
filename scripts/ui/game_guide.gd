@@ -1,0 +1,111 @@
+extends RefCounted
+
+## The Game Guide (issue #609): what a player needs to know, in the words of the deployed rules. Numbers that the engine
+## owns are read from it, so the guide cannot drift from the game.
+
+const Battle = preload("res://scripts/core/battle.gd")
+const Construction = preload("res://scripts/core/construction.gd")
+const Economy = preload("res://scripts/core/economy.gd")
+const Heroes = preload("res://scripts/core/heroes.gd")
+const Movement = preload("res://scripts/core/movement.gd")
+const Production = preload("res://scripts/core/production.gd")
+const RosterNames = preload("res://scripts/ui/settlement_summary.gd")
+
+const TROOP_ORDER: Array[String] = ["spearmen", "archers", "cavalry", "giant_eagles", "heavy_shooters", "dragons"]
+
+const LEGEND: Array[String] = [
+    "Long ago, the First King united the rival kingdoms through the power of a magical Crown.",
+    "After his death, the kingdom fell into war. To prevent the Crown from falling into the wrong hands, its guardians divided its power among legendary relics and scattered them across the land.",
+    "Centuries later, rival warlords rise again. Whoever reunites the relics will awaken the Crown and command the ancient powers of the kingdom — powers no mortal army can withstand.",
+    "Conquer your rivals or reclaim the Crown.",
+    "The fate of the kingdom is yours to decide.",
+]
+
+## [{title, art (manifest id), sections: [[heading, body], ...]}]
+static func topics() -> Array[Dictionary]:
+    return [
+        {"title": "How to win", "art": "plate_report_seal", "sections": [
+            ["Victory of Steel", "Take every rival city and defeat every rival hero."],
+            ["Victory of the Crown", "Gather the Crown relics and bring them to the Ancient Forge. One living hero must carry all of them."],
+            ["Finding the relics", "Some relics are guarded in the open. One is buried: read the obelisks on the map to learn where, then dig there with a hero. The find also reveals the Forge."],
+        ]},
+        {"title": "Your turn", "art": "plate_journal_spread", "sections": [
+            ["What to do each day", "Move your heroes, collect what you find, build in your cities and recruit troops. Then press End Turn."],
+            ["The rival", "Your rival takes a turn next. You see only what happens within sight of your heroes and cities."],
+            ["The Kingdom Report", "Each new day opens with a report of your income, finished buildings, new troops and battles. Tap an entry to go there."],
+        ]},
+        {"title": "Moving", "art": "hero_mounted_ranger_human", "sections": [
+            ["Tap twice", "Select a hero, tap a destination to see the route, then tap again to go. A long route continues on later days when you press Move again."],
+            ["Pace", "The slowest troop sets the pace of the whole army. A hero without troops has %d movement points a day.\n%s" % [Movement.INDEPENDENT_HERO_POINTS, _paces()]],
+            ["Terrain", "Grass costs 1 point and roads cost half. Forest and hills cost 2, snow 2 and swamp 3. Mountains and water stop everyone who cannot fly. An army flies only when all its troops do."],
+        ]},
+        {"title": "Fighting", "art": "plate_battle_field", "sections": [
+            ["Before you attack", "Tap an enemy to compare both sides. The forecast tells you whether the odds are in your favor. Tap again to attack."],
+            ["In battle", "Battles are fought automatically. Troops, hero bonuses and artifacts all count. City walls help the defender."],
+            ["Afterwards", "The report shows who fell, who survived and what you won. Fallen heroes can be brought back in a Tavern for gold."],
+            ["Troops", _troops()],
+        ]},
+        {"title": "Building", "art": "building_town_hall_human", "sections": [
+            ["One at a time", "Open a city and tap a building site. Each city builds one thing at a time, and work stops while the city is occupied."],
+            ["Income", "Your kingdom earns %d gold a day plus %d for each city. A Market adds 50. A Town Hall adds 75, and a City Hall raises that to 150." % [Economy.BASIC_FACTION_INCOME, Economy.BASE_SETTLEMENT_INCOME]],
+            ["Buildings", _buildings()],
+        ]},
+        {"title": "Recruiting", "art": "building_barracks_human", "sections": [
+            ["Hiring troops", "Each military building trains one kind of troop. New recruits arrive every %d days and wait in the city until you hire them." % Production.CYCLE_DAYS],
+            ["Prices", _prices()],
+            ["Dragons", "Dragons cannot be trained. Hire one at a dragon lair for %d gold." % Production.NEUTRAL_LINES.dragons.price],
+            ["Garrison", "Recruits join the garrison that defends the city. A visiting hero can take them along."],
+        ]},
+        {"title": "Armies", "art": "troop_portrait_cavalry", "sections": [
+            ["Leadership", "A hero can lead only so many troops. Stronger troops take more leadership:\n%s" % _leadership()],
+            ["Sharing a square", "Your armies can stop on the same square. They stay separate until you merge them. The strongest one defends the square."],
+            ["Merge", "Press Merge when two of your armies share a square. It costs no movement, and the new army is as tired as the more tired of the two. An army can have three heroes."],
+            ["Split", "An army with two or three heroes can split. Choose who goes and which troops they take. Both armies stay on the square, and it costs no movement."],
+        ]},
+        {"title": "Heroes", "art": "hero_portrait_warlord_human", "sections": [
+            ["Three classes", "A Warlord makes troops attack harder. A Warden makes them harder to hurt. A Ranger moves farther and sees farther."],
+            ["Experience", "Heroes gain experience from battles, captured cities and discoveries. The highest level is %d." % Heroes.MAX_LEVEL],
+            ["Level up", "At each new level you choose one of two improvements. It works at once, even in the middle of a move. Levels 5, 10, 15 and 20 bring a new title with its own power."],
+            ["Hiring heroes", "Build a Tavern to hire more heroes and to bring back the fallen."],
+        ]},
+        {"title": "Artifacts", "art": "artifact_sword_of_dominion", "sections": [
+            ["Wearing them", "A hero wears one artifact of each kind. A better one is put on by itself, and the other goes into the backpack. You can change this on the hero screen."],
+            ["What they do", "Artifacts raise attack, defense, movement, sight or income. Tap one to read its effect."],
+            ["Treasure chests", "A chest offers a choice: gold for the kingdom or experience for the hero."],
+            ["Crown relics", "Relics are artifacts too. Wear them for their power, or carry them all to the Ancient Forge."],
+        ]},
+    ]
+
+static func _name(troop: String) -> String:
+    return RosterNames.troop_name(troop, "Human")
+
+static func _paces() -> String:
+    return " · ".join(TROOP_ORDER.map(func(troop: String) -> String:
+        return "%s %d" % [_name(troop), Movement.TROOPS[troop].points]))
+
+static func _leadership() -> String:
+    return " · ".join(TROOP_ORDER.map(func(troop: String) -> String:
+        return "%s %d" % [_name(troop), Movement.TROOPS[troop].leadership]))
+
+static func _troops() -> String:
+    return "\n".join(TROOP_ORDER.map(func(troop: String) -> String:
+        var stats: Dictionary = Battle.TROOPS[troop]
+        return "%s: attack %d, defense %d, health %d" % [_name(troop), stats.attack, stats.defense, stats.hp]))
+
+static func _prices() -> String:
+    var lines := PackedStringArray()
+    for troop: String in TROOP_ORDER:
+        if Production.LINES.has(troop):
+            var line: Dictionary = Production.LINES[troop]
+            lines.append("%s: %d gold each, %d arrive at a time" % [_name(troop), line.price, line.batch])
+    return "\n".join(lines)
+
+static func _buildings() -> String:
+    var lines := PackedStringArray()
+    for building: String in Construction.BUILDINGS:
+        var facts: Dictionary = Construction.BUILDINGS[building]
+        var line := "%s: %d gold, %d %s" % [building, facts.cost, facts.days, "day" if facts.days == 1 else "days"]
+        if not facts.requires.is_empty():
+            line += " (needs %s)" % " and ".join(facts.requires)
+        lines.append(line)
+    return "\n".join(lines)

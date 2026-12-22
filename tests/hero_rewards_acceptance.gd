@@ -138,7 +138,8 @@ static func _badge(check: Callable, tree: SceneTree) -> void:
 	instance.campaign_path = "user://test-rewards-%d.save" % Time.get_ticks_usec()
 	instance.show_campaign_introduction = false
 	tree.root.add_child(instance)
-	if instance.reward_panel.visible:
+	if instance.start_menu.visible or instance.reward_panel.visible:
+		instance._hide_start_menu()
 		instance._close_reward()
 	tree.root.size = Vector2i(390, 844)
 	for step in 4:
@@ -204,7 +205,8 @@ static func _one_row(check: Callable, tree: SceneTree) -> void:
 		instance.campaign_path = "user://test-slots-%d.save" % Time.get_ticks_usec()
 		instance.show_campaign_introduction = false
 		tree.root.add_child(instance)
-		if instance.reward_panel.visible:
+		if instance.start_menu.visible or instance.reward_panel.visible:
+			instance._hide_start_menu()
 			instance._close_reward()
 		var army: Dictionary = instance.state.selected_army(1)
 		var troops := {"spearmen": 8, "archers": 8, "cavalry": 1, "giant_eagles": 1, "heavy_shooters": 1, "dragons": 1}
@@ -247,7 +249,8 @@ static func _stable_layout(check: Callable, tree: SceneTree) -> void:
 	instance.campaign_path = "user://test-sweep-%d.save" % Time.get_ticks_usec()
 	instance.show_campaign_introduction = false
 	tree.root.add_child(instance)
-	if instance.reward_panel.visible:
+	if instance.start_menu.visible or instance.reward_panel.visible:
+		instance._hide_start_menu()
 		instance._close_reward()
 	instance.troop_button.pressed.emit()
 	var narrowest := INF
