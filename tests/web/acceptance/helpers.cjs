@@ -17,7 +17,7 @@ const OUT = path.resolve(__dirname, '../../../test-results/acceptance');
 const MAP = {
   375: { tile: 44.45, cx: 187.5, cy: 359, menu: [19, 23], drawerCampaign: [255, 557], campaignBack: [187.5, 434.5], heroCard: [37, 632], cityCard: [86, 632] },
   // iPhone 14 reference profile (v0.13): layout is re-measured by the Extra Small acceptance suite as the map is rebuilt.
-  390: { tile: 47.5, cx: 195, cy: 380, menu: [19, 23], drawerCampaign: [273, 640], campaignBack: [195, 500], heroCard: [40, 760], cityCard: [92, 760] },
+  390: { tile: 46.3, cx: 195, cy: 395, menu: [19, 23], drawerCampaign: [273, 640], campaignBack: [195, 500], heroCard: [43, 757], cityCard: [104, 757] },
   430: { tile: 51.25, cx: 215, cy: 399, menu: [19, 23], drawerCampaign: [293, 789], campaignBack: [215, 589], heroCard: [42, 888], cityCard: [98, 888] },
 };
 const START_TILE = { x: 5, y: 5 };
@@ -63,6 +63,11 @@ async function start(page, request, testInfo) {
 const visibleControls = s => s.frame.locator('#wotlc-visible-controls button').evaluateAll(
   buttons => buttons.map(b => ({ name: b.getAttribute('aria-label'), disabled: b.disabled })));
 async function press(s, name, { wait = 900 } = {}) {
+  // The movement dial is hidden until the compass is used (v0.13): reveal it for direction buttons.
+  if (/^Move /.test(name) && name !== 'Move' && !(await visibleControls(s)).some(c => c.name === name)) {
+    const compass = (await visibleControls(s)).some(c => c.name === 'Show or hide the movement dial');
+    if (compass) await press(s, 'Show or hide the movement dial', { wait: 700 });
+  }
   const found = await s.frame.locator('#wotlc-visible-controls button').evaluateAll((buttons, wanted) => {
     const match = buttons.find(b => b.getAttribute('aria-label') === wanted);
     if (!match) return 'missing';
@@ -179,6 +184,8 @@ async function passTurn(s) {
 // button. Recruitment, Construction and Tavern open by tapping the plot of that building. Coordinates are CSS pixels read
 // from the approved layout at each supported size; every tap is strict (a real touch, never retried).
 const PLOTS = {
+  // 390x844 hub plots, measured from the city screen (Barracks, Market, Tavern).
+  390: { Recruitment: [67, 308], Construction: [152, 600], Tavern: [152, 468] },
   375: { Recruitment: [59, 233], Construction: [144, 460], Tavern: [144, 358] },
   430: { Recruitment: [68, 335], Construction: [165, 682], Tavern: [165, 520] },
 };
