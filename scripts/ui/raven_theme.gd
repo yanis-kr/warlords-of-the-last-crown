@@ -135,6 +135,7 @@ static func button_style(kind: String, state: String) -> StyleBox:
     return box
 
 static func apply_brass_button(button: Button, size := 20) -> void:
+    button.begin_bulk_theme_override()
     for state: String in ["normal", "hover", "pressed", "disabled"]:
         button.add_theme_stylebox_override(state, button_style("brass", state))
     for color_name: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
@@ -142,8 +143,10 @@ static func apply_brass_button(button: Button, size := 20) -> void:
     button.add_theme_color_override("font_disabled_color", Color("e3cf9f"))
     button.add_theme_font_override("font", body_font(true))
     button.add_theme_font_size_override("font_size", size)
+    button.end_bulk_theme_override()
 
 static func apply_wood_button(button: Button, size := 16) -> void:
+    button.begin_bulk_theme_override()
     for state: String in ["normal", "hover", "pressed", "disabled"]:
         button.add_theme_stylebox_override(state, button_style("wood", state))
     for color_name: String in ["font_color", "font_focus_color"]:
@@ -152,6 +155,7 @@ static func apply_wood_button(button: Button, size := 16) -> void:
     button.add_theme_color_override("font_pressed_color", BRASS_LIGHT)
     button.add_theme_font_override("font", body_font(true))
     button.add_theme_font_size_override("font_size", size)
+    button.end_bulk_theme_override()
 
 # ---- procedural textures ---------------------------------------------------------------------------------------
 

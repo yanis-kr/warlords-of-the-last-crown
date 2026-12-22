@@ -120,7 +120,7 @@ func _ready() -> void:
     shell.heading.clip_text = true
     shell.heading.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
     shell.heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-    info_tier = CityUi.label("", 13, CityUi.MUTED)
+    info_tier = CityUi.label("", 13, RavenTheme.PARCHMENT_DARK)
     names.add_child(info_tier)
     _build_info_bar()
     banner = StatusBanner.new()
@@ -486,7 +486,7 @@ func _sync_sheet() -> void:
         var source: Dictionary = visitor.get("troops", {}) if slots.selected_from_army else city.get("garrison", {})
         sheet_selected.text = tr("SELECTED  %d %s") % [int(source.get(troop, 0)), troop_label]
         sheet_amount.text = tr("%d TO MOVE") % int(quantity.value)
-        confirm.text = tr("Move %d %s") % [int(quantity.value), troop_label]
+        confirm.text = tr("Move %d %s") % [int(quantity.value), CityUi.counted(troop_label, int(quantity.value))]
     confirm.disabled = accepted.is_empty()
 
 func open(game_state, tile: Vector2i, tab := TAB_CITY) -> void:
@@ -711,6 +711,19 @@ func _apply_tab() -> void:
         var points := CityUi.unit(self)
         tavern_view.fit_width(minf(size.x - 84.0, 420.0 * points))
         CityUi.readable(sub_card, points, 15.0)
+        _style_candidates(points)
+
+## The chosen hero stands out by a parchment row, as the chosen tab and destination do.
+func _style_candidates(points: float) -> void:
+    for row: Node in tavern_view.option.get_children():
+        var button := row as Button
+        button.add_theme_constant_override("icon_max_width", int(48 * points))
+        button.custom_minimum_size.y = 56 * points
+        button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+        for style: String in ["pressed", "hover_pressed"]:
+            button.add_theme_stylebox_override(style, CityUi.box(RavenTheme.PARCHMENT, RavenTheme.BRASS, 3, int(8 * points), 4 * points))
+        for color_name: String in ["font_pressed_color", "font_hover_pressed_color"]:
+            button.add_theme_color_override(color_name, RavenTheme.INK)
 
 ## Puts off this city's suggestions: "Not now" takes the place of Choose once the buildings are in view. While something is
 ## being built only troops can still be suggested, so the offer moves to Recruit and says what it hides.
@@ -721,7 +734,8 @@ func _place_dismiss(tab: int) -> void:
     RavenTheme.apply_wood_button(dismiss_opportunities, int(14 * points))
     dismiss_opportunities.custom_minimum_size = Vector2(74, 44) * points
     var building: bool = state.settlement_at(gate).has("pending_construction")
-    dismiss_opportunities.text = tr("Hide alert") if building else tr("Not now")
+    dismiss_opportunities.text = tr("Hide troop\nalert") if building else tr("Hide city\nalerts")
+    dismiss_opportunities.accessibility_name = dismiss_opportunities.text.replace("\n", " ")
     dismiss_opportunities.visible = dismiss_available and not dismiss_opportunities.disabled and tab == (TAB_RECRUIT if building else TAB_BUILD)
 
 func _building_tapped(building: String) -> void:
@@ -815,7 +829,7 @@ func _preview_transfer(troop: String, to_army: bool) -> void:
         message.text = tr("Transfer unavailable: %s") % str(preview.get("reason", "unavailable"))
         return
     accepted = preview
-    message.text = tr("Move %d %s to %s?") % [count, SettlementSummary.troop_name(troop, ""), tr("visiting army") if to_army else tr("garrison")]
+    message.text = tr("Move %d %s to %s?") % [count, CityUi.counted(SettlementSummary.troop_name(troop, ""), count), tr("visiting army") if to_army else tr("garrison")]
     _sync_sheet()
     presentation_changed.emit()
 

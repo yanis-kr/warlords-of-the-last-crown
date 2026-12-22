@@ -43,6 +43,7 @@ var remaining: Label
 var recruit_selected: Button
 var recruit_everything: Button
 var focus_troop := ""
+var blocked: Dictionary = {}  # why some rows cannot take one more: "gold", "capacity"
 var _repeat: Timer
 var _step := Callable()
 var _repeated := false
@@ -137,13 +138,12 @@ func _build_row(troop: String) -> Row:
     row.controls = HBoxContainer.new()
     row.controls.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     line.add_child(row.controls)
-    var label := SettlementSummary.troop_name(troop, "")
-    row.minus = _control(row.controls, "−", "Less" + troop, func() -> void: _add(troop, -1))
+    row.minus = _control(row.controls, "−", "Less" + troop, func() -> void: _tapped(troop, -1))
     row.count = CityUi.label("0", 18, RavenTheme.CREAM, true)
     row.count.name = "Count_" + troop
     row.count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     row.controls.add_child(row.count)
-    row.plus = _control(row.controls, "+", "More" + troop, func() -> void: _add(troop, 1))
+    row.plus = _control(row.controls, "+", "More" + troop, func() -> void: _tapped(troop, 1))
     row.most = _control(row.controls, tr("Max"), "Max" + troop, func() -> void: _maximum(troop))
     for button: Button in [row.minus, row.plus]:
         button.button_down.connect(func() -> void:
@@ -151,9 +151,6 @@ func _build_row(troop: String) -> Row:
             _step = _add.bind(troop, 1 if button == row.plus else -1)
             _repeat.start(HOLD_SECONDS))
         button.button_up.connect(func() -> void: _repeat.stop())
-    row.minus.accessibility_name = tr("Fewer %s") % label
-    row.plus.accessibility_name = tr("More %s") % label
-    row.most.accessibility_name = tr("Max %s") % label
     row.visit = Button.new()
     row.visit.name = "Visit" + troop
     row.visit.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -162,15 +159,17 @@ func _build_row(troop: String) -> Row:
     line.add_child(row.visit)
     return row
 
+## A tap on minus or plus. A hold has already counted by the time the finger lifts.
+func _tapped(troop: String, step: int) -> void:
+    if not _repeated:
+        _add(troop, step)
+
 func _control(parent: Container, text: String, node_name: String, action: Callable) -> Button:
     var button := Button.new()
     button.name = node_name
     button.text = text
     button.mouse_filter = Control.MOUSE_FILTER_PASS
     button.pressed.connect(func() -> void:
-        if _repeated:
-            _repeated = false  # the hold already counted
-            return
         action.call())
     parent.add_child(button)
     return button
@@ -241,15 +240,22 @@ func _select_everything() -> void:
         return
     quantities = offer.quantities.duplicate()
     var total := 0
-    var left_out := PackedStringArray()
+    var left_out := {}
     for line: Dictionary in offer.lines:
         total += int(line.selected)
         if int(line.excluded) > 0 and not line.exclusions.is_empty():
-            left_out.append("%d %s (%s)" % [line.excluded, SettlementSummary.troop_name(line.troop, city().civilization), _reasons(line.exclusions)])
-    note.text = tr("Review, then press Recruit Selected.") if total > 0 else tr("Nothing can be recruited.")
+            left_out.get_or_add(_reasons(line.exclusions), PackedStringArray()).append(_counted_out(line))
+    note.text = "" if not left_out.is_empty() else (tr("Review, then press Recruit Selected.") if total > 0 else tr("Nothing can be recruited."))
     if not left_out.is_empty():
-        note.text += " " + tr("Left out: %s.") % ", ".join(left_out)
+        for why: String in left_out:
+            note.text += (" " if not note.text.is_empty() else "") + tr("Left out, %s: %s.") % [why, ", ".join(left_out[why])]
     refresh()
+
+## "6 Archers (2 room each)" when room is what they lack; the size comes from the rule that fills armies.
+func _counted_out(line: Dictionary) -> String:
+    var words := "%d %s" % [line.excluded, SettlementSummary.troop_name(line.troop, city().civilization)]
+    var room := Movement.leadership_used({line.troop: 1})
+    return words + (tr(" (%d room each)") % room if "capacity" in line.exclusions and room > 1 else "")
 
 func _reasons(ids: Array) -> String:
     var words := PackedStringArray()
@@ -268,7 +274,7 @@ func _commit() -> void:
         purchased.emit(note.text)
         return
     quantities.clear()
-    note.text = tr("The city changed, so nothing was bought. Choose again.")
+    note.text = tr("Nothing was bought. Finish the decision waiting on the map first.") if result.get("reason", "") == "mandatory_decision" else tr("The city changed, so nothing was bought. Choose again.")
     refresh()
 
 func _count() -> int:
@@ -292,15 +298,13 @@ func refresh() -> void:
         quantities.clear()
         preview = _quote(quantities)
     add_theme_constant_override("separation", int(4 * points))
-    var limits := {}
-    for line: Dictionary in preview.get("lines", []):
-        limits[line.troop] = line
+    blocked.clear()
     for troop: String in rows:
-        _show_row(rows[troop], troop, site, limits.get(troop, {}), occupied, points)
+        _show_row(rows[troop], troop, site, occupied, points)
     _show_footer(site, visitor, occupied, points)
     changed.emit()
 
-func _show_row(row: Row, troop: String, site: Dictionary, line: Dictionary, occupied: bool, points: float) -> void:
+func _show_row(row: Row, troop: String, site: Dictionary, occupied: bool, points: float) -> void:
     var made: Dictionary = Production.LINES[troop]
     var stock: Dictionary = site.get("production", {}).get(troop, {})
     var built: bool = site.buildings.has(made.building) and not stock.is_empty()
@@ -319,6 +323,9 @@ func _show_row(row: Row, troop: String, site: Dictionary, line: Dictionary, occu
     row.portrait.custom_minimum_size = Vector2(56, 44) * points
     row.portrait.material = null if built else CityUi.grey_material()
     row.title.text = SettlementSummary.troop_name(troop, site.civilization)
+    row.minus.accessibility_name = tr("Fewer %s") % row.title.text
+    row.plus.accessibility_name = tr("More %s") % row.title.text
+    row.most.accessibility_name = tr("Max %s") % row.title.text
     row.title.add_theme_font_size_override("font_size", int(15 * points))
     row.title.add_theme_color_override("font_color", RavenTheme.CREAM if built else CityUi.MUTED)
     CityUi.clear(row.cost)
@@ -330,11 +337,12 @@ func _show_row(row: Row, troop: String, site: Dictionary, line: Dictionary, occu
         row.cost.add_child(CityUi.label(tr("Needs %s") % made.building, 13 * points, CityUi.MUTED))
     row.supply.visible = built
     row.supply.add_theme_font_size_override("font_size", int(12 * points))
+    row.supply.add_theme_color_override("font_color", RavenTheme.PARCHMENT_DARK)
     var left := int(stock.get("days_remaining", 0))
     if occupied:
         row.supply.text = tr("Production paused")
     elif reserve >= int(made.cap):
-        row.supply.text = tr("Reserve full (%d)") % made.cap
+        row.supply.text = tr("Full · +%d/%d days") % [made.batch, Production.CYCLE_DAYS]
     else:
         row.supply.text = tr("+%d in %s") % [mini(made.batch, int(made.cap) - reserve), CityUi.days_text(left)]
     row.controls.visible = built and reserve > 0
@@ -346,7 +354,10 @@ func _show_row(row: Row, troop: String, site: Dictionary, line: Dictionary, occu
         RavenTheme.apply_wood_button(button, int((14 if button == row.most else 22) * points))
         button.custom_minimum_size = Vector2(44, 44) * points
     row.minus.disabled = chosen <= 0
-    var can_add: bool = not line.is_empty() and not occupied and chosen < reserve and "capacity" not in line.exclusions and "gold" not in line.exclusions
+    # Asked of the engine for the whole order, so a button is live exactly when a tap would add a troop.
+    var can_add: bool = built and chosen < reserve and not _quote(_with(troop, chosen + 1)).is_empty()
+    if built and chosen < reserve and not can_add:
+        blocked["gold" if int(made.price) > int(preview.get("gold_remaining", 0)) else "capacity"] = true
     row.plus.disabled = not can_add
     row.most.disabled = not can_add
     row.visit.visible = not built
@@ -375,6 +386,7 @@ func _show_footer(site: Dictionary, visitor: int, occupied: bool, points: float)
         button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if cramped else TextServer.AUTOWRAP_OFF
         button.add_theme_font_size_override("font_size", int((12 if cramped else 14) * points))
         button.accessibility_description = tr("Selected destination") if on else ""
+        button.set_meta("chosen", on)
         if on:
             var skin := CityUi.box(RavenTheme.PARCHMENT, RavenTheme.BRASS, 3, int(8 * points), 4)
             for style: String in ["normal", "hover", "pressed"]:
@@ -419,13 +431,16 @@ func _advice(site: Dictionary, occupied: bool) -> String:
         return tr("City occupied. Recruiting resumes on Day %d.") % Economy.resume_day(site, state.day)
     if CityUi.reserve_total(site) == 0:
         return tr("No troops are ready to recruit.")
-    var limits := {}
-    for line: Dictionary in preview.get("lines", []):
-        for reason: String in line.exclusions:
-            if reason in ["gold", "capacity"]:
-                limits[reason] = true
-    if limits.has("capacity"):
-        return tr("No room for some troops here.")
-    if limits.has("gold"):
-        return tr("Not enough gold for some troops.")
-    return ""
+    if preview.is_empty() and str(state.preview_recruit_all(state.player, gate, destination, {}).get("reason", "")) == "capacity":
+        return tr("Already over capacity. Move troops out first.")
+    var room := PackedStringArray()
+    for troop: String in quantities:
+        var each := Movement.leadership_used({troop: 1})
+        if each > 1 and int(quantities[troop]) > 0:
+            room.append("%d %s = %d" % [quantities[troop], rows[troop].title.text, each * int(quantities[troop])])
+    var filled := "" if room.is_empty() else tr("Room used: %s. ") % ", ".join(room)
+    if blocked.has("capacity"):
+        return filled + tr("No room for some troops here.")
+    if blocked.has("gold"):
+        return filled + tr("Not enough gold for more of some troops.")
+    return filled

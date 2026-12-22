@@ -68,6 +68,8 @@ static func building_state(state, city: Dictionary, building: String) -> Diction
         result.begins = int(city.pending_construction.completes_day)
         if result.id == "available":
             result.id = "queued"
+    elif result.id == "locked" and city.has("pending_construction"):
+        result.begins = int(city.pending_construction.completes_day)
     var text := ""
     match result.id:
         "built": text = "Built"
@@ -105,6 +107,12 @@ static func troop_of(building: String) -> String:
         if Production.LINES[troop].building == building:
             return troop
     return ""
+
+## "1 Archer", "1 Spearman"; plural names stay as they are for other counts.
+static func counted(plural: String, count: int) -> String:
+    if count != 1:
+        return plural
+    return plural.trim_suffix("men") + "man" if plural.ends_with("men") else plural.trim_suffix("s")
 
 static func label(text: String, size: float, color := RavenTheme.CREAM, bold := false) -> Label:
     var made := Label.new()

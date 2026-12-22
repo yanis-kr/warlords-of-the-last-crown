@@ -38,7 +38,7 @@ func _ready() -> void:
     scrim.color = Color(0.03, 0.02, 0.01, 0.66)
     scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     scrim.gui_input.connect(func(event: InputEvent) -> void:
-        if event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+        if event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT and Time.get_ticks_msec() - opened_at >= GUARD_MS:
             closed.emit())
     add_child(scrim)
     panel = PanelContainer.new()
@@ -128,7 +128,10 @@ func refresh() -> void:
             link.text = (tr("Requires %s · built") if done else tr("Requires %s · not built, view")) % needed
             link.icon = null
             link.disabled = done
-            RavenTheme.apply_wood_button(link, int(14 * points))
+            if done:
+                RavenTheme.apply_wood_button(link, int(14 * points))
+            else:
+                RavenTheme.apply_brass_button(link, int(15 * points))
             link.add_theme_color_override("font_disabled_color", CityUi.GOOD)
             link.custom_minimum_size.y = 44 * points
             link.pressed.connect(func() -> void: building_chosen.emit(needed))
@@ -158,8 +161,11 @@ func refresh() -> void:
     elif now.id == "building":
         action.hide()
     else:
-        action.text = tr("Build · %d gold") % plan.cost
         action.disabled = not restriction.is_empty()
+        action.text = tr("Cannot build yet") if action.disabled else tr("Build · %d gold") % plan.cost
+        # Flat and grey, so it cannot be mistaken for the gold button that spends.
+        action.add_theme_stylebox_override("disabled", CityUi.box(Color("b8ab8e"), Color("8f836a"), 1, int(8 * points), 4))
+        action.add_theme_color_override("font_disabled_color", Color("4a4335"))
     for style: String in ["normal", "hover", "pressed"]:
         close.add_theme_stylebox_override(style, RavenTheme.button_style("wood", style))
     close.custom_minimum_size = Vector2(44, 44) * points
@@ -190,7 +196,7 @@ func _why(now: Dictionary, restriction: String) -> String:
     elif now.id == "need_gold":
         parts.append(tr("You need %s.") % now.text.replace(" short", " more"))
     if now.begins > 0:
-        parts.append(tr("Builders are busy with %s until Day %d.") % [city.pending_construction.building, now.begins])
+        parts.append((tr("%s is under construction until Day %d; this can start then.") if now.id == "queued" else tr("%s is under construction until Day %d.")) % [city.pending_construction.building, now.begins])
     return " ".join(parts) if not parts.is_empty() else restriction
 
 func _act() -> void:

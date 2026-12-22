@@ -5,6 +5,7 @@ signal finished
 signal presentation_changed
 
 const Heroes = preload("res://scripts/core/heroes.gd")
+const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 
 var state
 var tile: Vector2i
@@ -60,13 +61,14 @@ func _refresh_candidates() -> void:
     option.clear()
     var status: Dictionary = state.tavern_status(state.player, tile)
     for candidate: Dictionary in status.get("candidates", []):
-        option.add_item("%s · %s" % [candidate.name, candidate.class], candidate.id)
+        option.add_icon_item(ArtAssets.hero_portrait(candidate, state.factions[state.player].civilization), "%s · %s" % [candidate.name, candidate.class], candidate.id)
         option.set_item_metadata(option.item_count - 1, candidate.class)
     _describe()
 
 func _describe() -> void:
     var status: Dictionary = state.tavern_status(state.player, tile)
     var restriction: String = state.hero_recruitment_restriction(state.player, tile)
+    recruit_button.text = tr("Hire Hero")
     recruit_button.disabled = option.item_count == 0 or not restriction.is_empty()
     if status.is_empty():
         summary.text = restriction
@@ -76,8 +78,9 @@ func _describe() -> void:
     if not hire_notice.is_empty():
         lines.append(hire_notice)
     if option.selected >= 0:
+        recruit_button.text = tr("Hire %s · %d gold") % [option.get_item_text(option.selected).get_slice(" · ", 0), status.price]
         var attributes: Dictionary = Heroes.CLASSES[option.get_selected_metadata()]
-        lines.append("%d leadership · %d MP alone · %d scouting" % [
+        lines.append("%d leadership · %d movement without troops · %d scouting" % [
             attributes.leadership, 12 + attributes.movement_bonus, attributes.scouting,
         ])
     if not status.pending.is_empty():

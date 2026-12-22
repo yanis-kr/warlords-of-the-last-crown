@@ -36,6 +36,7 @@ func show_tabs(current: int, buildable: int, reserve: int) -> void:
         button.chosen = current == entry[0] or (current == 3 and entry[0] == 0)
         button.count = {2: buildable, 1: reserve}.get(entry[0], 0)
         button.points = points
+        button.set_meta("chosen", button.chosen)
         button.text = tr(entry[1]) + (" (%d)" % button.count if button.count > 0 else "")
         button.accessibility_name = tr(entry[1]) + " tab"
         button.accessibility_description = {2: tr("%d buildings can be started") % buildable, 1: tr("%d troops in reserve") % reserve}.get(entry[0], "")

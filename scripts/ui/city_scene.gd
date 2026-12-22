@@ -129,7 +129,7 @@ func show_city(game_state, site: Dictionary) -> void:
         plot.badge.status_id = CityUi.BADGES[now.id]
         plot.tag.text = building
         var quiet: bool = now.id == "locked"
-        var parchment := CityUi.box(Color("8d8471") if quiet else RavenTheme.PARCHMENT, RavenTheme.BRASS_DARK, 1, 5, 1.0)
+        var parchment := CityUi.box(Color("b9ae96") if quiet else RavenTheme.PARCHMENT, RavenTheme.BRASS_DARK, 1, 5, 1.0)
         parchment.content_margin_left = 8.0
         parchment.content_margin_right = 8.0
         plot.tag.add_theme_stylebox_override("normal", parchment)
@@ -138,14 +138,17 @@ func show_city(game_state, site: Dictionary) -> void:
         var spoken := "%s, %s" % [building, now.text]
         if now.id == "building":
             plot.note.text = CityUi.days_text(CityUi.days_left(state, city))
-        elif now.id == "built" and not troop.is_empty():
+        elif now.id != "built":
+            plot.note.text = tr("Build") if now.id == "available" else now.text
+        elif not troop.is_empty():
             var reserve := int(city.get("production", {}).get(troop, {}).get("reserve", 0))
             plot.note.text = tr("%d ready") % reserve
             spoken += ", %d %s in reserve" % [reserve, SettlementSummary.troop_name(troop, city.civilization)]
         plot.note.visible = not plot.note.text.is_empty()
         var empty_reserve: bool = now.id == "built" and plot.note.text.begins_with("0 ")
         plot.note.add_theme_color_override("font_color", CityUi.MUTED if empty_reserve else RavenTheme.CREAM)
-        var pill := CityUi.box(RavenTheme.NAVY, RavenTheme.BRASS_DARK if empty_reserve else RavenTheme.BRASS, 2, 9, 1.0)
+        var fill: Color = {"available": Color("5a3d0c"), "locked": Color("33353a"), "need_gold": Color("5b2a1a"), "queued": Color("3a3222")}.get(now.id, RavenTheme.NAVY)
+        var pill := CityUi.box(fill, RavenTheme.BRASS_DARK if empty_reserve or now.id in ["locked", "queued"] else RavenTheme.BRASS, 2, 9, 1.0)
         pill.content_margin_left = 8.0
         pill.content_margin_right = 8.0
         plot.note.add_theme_stylebox_override("normal", pill)

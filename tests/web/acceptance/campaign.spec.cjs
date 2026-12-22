@@ -165,7 +165,7 @@ test('@acceptance multi-turn campaign: day progression, income, Tavern hire', as
   const hired = await step('Tavern: hire a hero for 500 gold', async () => {
     await open(s, 'Tavern');
     await H.shot(s, '21-tavern');
-    await H.press(s, 'Hire Hero', { wait: 1500 });
+    await H.press(s, (await names(s)).find(n => /^Hire .+ · \d+ gold$/.test(n)), { wait: 1500 });
     await H.shot(s, '22-tavern-hired');
     await H.closeCity(s);
     const a = await H.authoritative(s);

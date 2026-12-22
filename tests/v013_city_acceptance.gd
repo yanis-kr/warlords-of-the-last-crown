@@ -122,7 +122,7 @@ static func _construction(check: Callable, tree: SceneTree, instance, panel, hom
 			busy += 1
 	panel.open_building("Archery Range")
 	check.call(busy == 0 and panel.building_sheet.visible and panel.building_sheet.action.disabled
-		and panel.building_sheet.reason.text.contains("Market until Day %d" % int(home.pending_construction.completes_day)),
+		and panel.building_sheet.reason.text.contains("Market is under construction until Day %d" % int(home.pending_construction.completes_day)),
 		"other buildings stay open to inspection and say when building can begin; nothing is labelled Busy")
 	panel.close_building()
 	var income_before: int = Economy.settlement_income(home)
@@ -195,7 +195,7 @@ static func _recruitment(check: Callable, tree: SceneTree, instance, panel, home
 	# A full reserve, then a purchase quoted before the city changed.
 	home.production.spearmen = {"reserve": int(Production.LINES["spearmen"].cap), "days_remaining": 1}
 	recruit.open(game, home.tile)
-	check.call(spear.supply.text == "Reserve full (%d)" % int(Production.LINES["spearmen"].cap), "a full reserve says so instead of promising more")
+	check.call(spear.supply.text == "Full · +%d/%d days" % [int(Production.LINES["spearmen"].batch), Production.CYCLE_DAYS], "a full reserve says so instead of promising more")
 	spear.plus.pressed.emit()
 	home.production.spearmen.reserve = 5
 	gold = game.factions[1].gold
@@ -218,13 +218,13 @@ static func _map_indicators(check: Callable, tree: SceneTree, instance, home: Di
 	await _frames(tree)
 	var suffix := "%d_%d" % [home.tile.x, home.tile.y]
 	var alert: Control = instance.city_items.find_child("CityAlert" + suffix, true, false)
-	var days: Label = instance.city_items.find_child("CityAlertDays", true, false)
+	var days: Label = alert.find_child("CityStripNumber", true, false) if alert != null else null
 	var troops: Control = instance.city_items.find_child("CityTroops" + suffix, true, false)
-	check.call(alert != null and alert.get_meta("alert") == "in_progress" and days != null and days.text == "3"
+	check.call(alert != null and alert.get_meta("alert") == "in_progress" and days != null and days.text == "3d"
 		and troops != null and troops.accessibility_name.begins_with(str(CityUi.reserve_total(home))),
 		"the city card shows days left and troops ready side by side")
 	if alert != null and days != null and troops != null:
-		var card: Control = alert.get_parent()
+		var card: Control = instance.city_items.find_child("CityRibbonCard" + suffix, true, false)
 		var apart := not troops.get_global_rect().intersects(alert.get_global_rect()) and not troops.get_global_rect().intersects(days.get_global_rect())
 		check.call(apart and card.get_global_rect().grow(1.0).encloses(troops.get_global_rect()) and troops.mouse_filter == Control.MOUSE_FILTER_IGNORE,
 			"the two indicators do not overlap, stay on the card and let taps through")

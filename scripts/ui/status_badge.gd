@@ -40,7 +40,14 @@ func _draw() -> void:
     match status_id:
         "built":
             draw_polyline(PackedVector2Array([_p(0.28, 0.52), _p(0.44, 0.68), _p(0.74, 0.34)]), ink, w * 1.3, true)
-        "plus", "queued":
+        "queued":
+            # Calendar page: work can begin on a later day.
+            draw_rect(Rect2(_p(0.28, 0.32), Vector2(0.44, 0.42) * side), ink)
+            draw_rect(Rect2(_p(0.28, 0.44), Vector2(0.44, 0.05) * side), color.darkened(0.4))
+            draw_line(_p(0.40, 0.24), _p(0.40, 0.38), ink, w, true)
+            draw_line(_p(0.60, 0.24), _p(0.60, 0.38), ink, w, true)
+            draw_rect(Rect2(_p(0.52, 0.56), Vector2(0.12, 0.11) * side), color.darkened(0.4))
+        "plus":
             draw_line(_p(0.28, 0.5), _p(0.72, 0.5), ink, w * 1.5, true)
             draw_line(_p(0.5, 0.28), _p(0.5, 0.72), ink, w * 1.5, true)
         "available":
