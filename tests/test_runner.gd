@@ -48,6 +48,7 @@ func _run_tests() -> void:
     preload("res://tests/meeting_acceptance.gd").run(check)
     preload("res://tests/army_merge_split_acceptance.gd").run(check)
     preload("res://tests/shared_square_acceptance.gd").run(check)
+    preload("res://tests/campaign_choices_acceptance.gd").run(check)
     preload("res://tests/movement_plan_acceptance.gd").run(check)
     preload("res://tests/guardian_acceptance.gd").run(check)
     preload("res://tests/forge_frontier_acceptance.gd").run(check)
@@ -211,6 +212,7 @@ func _run_tests() -> void:
     await _test_campaign_draw_scene()
     await _test_save_resume_scene()
     await _test_small_start_scene()
+    await _test_computer_starts_scene()
     await _test_standard_start_scene()
     await _test_campaign_introduction()
     await _test_large_start_scene()
@@ -555,9 +557,12 @@ func _test_faction_setup() -> void:
             and resolved[2].civilization in setup.CIVILIZATIONS and seats[2].civilization == "Random"
             and resolved[0].ai_difficulty == GameState.AiDifficulty.HARD and not resolved[1].has("ai_difficulty"),
             "%d seats replay random civilizations without merging same-civilization factions" % seat_count)
-        check(setup.resolve(seats, seat_count, 1, 42).is_empty()
+        var all_computers := seats.map(func(seat: Dictionary) -> Dictionary:
+            return seat.merged({"ai_difficulty": GameState.AiDifficulty.NORMAL}, true))
+        check(setup.resolve(seats, seat_count, 1, 42) == resolved
+            and setup.resolve(all_computers, seat_count, 2, 42).is_empty()
             and setup.resolve(seats, seat_count + 1, 2, 42).is_empty(),
-            "%d seats reject an AI starter and an incorrect seat count" % seat_count)
+            "%d seats let a computer start, but need one human and the right seat count" % seat_count)
         seats[0].color = seats[1].color
         check(setup.resolve(seats, seat_count, 2, 42).is_empty(),
             "%d seats reject duplicate faction colors" % seat_count)
@@ -4760,6 +4765,32 @@ func _test_small_start_scene() -> void:
     instance.reward_choices.find_child("NewCampaign", false, false).pressed.emit()
     check(instance.state.scenario_id == GameState.EXTRA_SMALL and instance.board.state.map_size == Vector2i(24, 24),
         "campaign menu switches back to Extra Small")
+    instance.free()
+
+## The computer may take the first turn (#609): the human then gets day 1 without a pass-the-device screen.
+func _test_computer_starts_scene() -> void:
+    var instance = _new_main_scene()
+    root.add_child(instance)
+    await process_frame
+    for human in [1, 2]:
+        var game: GameState = preload("res://tests/campaign_choices_acceptance.gd").configured(
+            human, 3 - human, GameState.AiDifficulty.NORMAL)
+        instance.reward_panel.hide()
+        instance.state = game
+        instance.board.state = game
+        instance._refresh()
+        instance._present_new_campaign()
+        check(instance.enemy_turn_running and not instance.handoff.visible,
+            "the computer's opening turn plays in view when seat %d is human" % human)
+        var deadline := Time.get_ticks_msec() + 20000
+        while instance.enemy_turn_running and Time.get_ticks_msec() < deadline:
+            await process_frame
+        check(not instance.enemy_turn_running and game.player == human and game.day == 1
+            and not instance.handoff.visible, "seat %d then plays day 1" % human)
+        if instance.new_day_report.visible:
+            instance.new_day_report.finished.emit()
+        check(instance.board.is_visible_in_tree() and game.selected_army(human).tile == game.factions[human].capital.tile
+            and not game.reachable_tiles(human).is_empty(), "seat %d can move on day 1 after the computer opened" % human)
     instance.free()
 
 func _test_standard_start_scene() -> void:
