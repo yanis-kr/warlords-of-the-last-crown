@@ -91,6 +91,7 @@ func _ready() -> void:
     var box := management_box
     box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     box.add_theme_constant_override("separation", 5)
+    shell.content.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE  # the slot rows need a constant width (SlotRow)
     shell.content.add_child(box)
     management_heading = HBoxContainer.new()
     var heading := management_heading

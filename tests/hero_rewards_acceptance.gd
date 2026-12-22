@@ -18,6 +18,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
 	_old_save(check)
 	await _badge(check, tree)
 	await _one_row(check, tree)
+	await _stable_layout(check, tree)
 
 static func _rewards(check: Callable) -> void:
 	for id: String in GameState.SCENARIOS:
@@ -107,8 +108,17 @@ static func _old_save(check: Callable) -> void:
 	data.locations[Vector2i(20, 15)].protected_by = [Vector2i(22, 17)]
 	data.factions[1].armies.values()[0].heroes[0].hp = 60
 	data.factions[1].armies.values()[0].heroes[0].max_hp = 60
+	for tile: Vector2i in Scenario.CAPITAL_CHESTS:
+		data.factions[1].scouted_landmarks[tile] = {"kind": GameState.Landmark.CHEST, "guarded": false, "hostile": false, "flying": false,
+			"ultimate": false, "improves": "", "known_guardians": [Vector2i(1, 6)], "reward_kind": GameState.Landmark.CHEST}
+	data.factions[1].scouted_landmarks[Scenario.FOUNTAIN] = {"kind": GameState.Landmark.IMPROVEMENT, "guarded": false, "hostile": false,
+		"flying": false, "ultimate": false, "improves": "hp"}
 	var game := GameState.new()
 	check.call(game.restore_snapshot(data) and game.locations == old.locations, "a game in progress gets the new Fountain and open chests")
+	var memory: Dictionary = game.scouted_landmarks(1)
+	check.call(memory[Scenario.FOUNTAIN].improves == "defense_bonus"
+		and Scenario.CAPITAL_CHESTS.all(func(tile: Vector2i) -> bool: return not memory[tile].has("known_guardians")),
+		"the remembered map matches the new Fountain and open chests")
 	check.call(game.selected_army(1).heroes[0].hp == 60, "a hero keeps HP gained before the change")
 	data.locations.erase(Vector2i(3, 8))
 	check.call(game.restore_snapshot(data) and not game.locations.has(Vector2i(3, 8)), "a chest already taken stays taken")
@@ -209,5 +219,34 @@ static func _one_row(check: Callable, tree: SceneTree) -> void:
 				check.call(smallest.y >= 43.5 and (window.x != 390 or smallest.x >= 43.5), "touch-sized: %s (%.1f x %.1f)" % [label, smallest.x, smallest.y])
 				check.call(row.size.y >= tiles[0].size.y - 0.5, "the row is as tall as its tiles: %s" % label)
 		instance.free()
+	tree.root.size = previous
+	await tree.process_frame
+
+## Tile height follows width, so a scrollbar that appears and disappears once made the layout repeat without end at some heights
+## (390x904 on a new campaign). Reaching the end of this sweep is the test: the old layout never returned.
+static func _stable_layout(check: Callable, tree: SceneTree) -> void:
+	var previous: Vector2i = tree.root.size
+	tree.root.size = Vector2i(390, 640)
+	var instance = load("res://scenes/main.tscn").instantiate()
+	instance.campaign_path = "user://test-sweep-%d.save" % Time.get_ticks_usec()
+	instance.show_campaign_introduction = false
+	tree.root.add_child(instance)
+	if instance.reward_panel.visible:
+		instance._close_reward()
+	instance.troop_button.pressed.emit()
+	var narrowest := INF
+	var widest := 0.0
+	for height in range(640, 961):
+		tree.root.size = Vector2i(390, height)
+		await tree.process_frame
+	for height in range(880, 921):
+		tree.root.size = Vector2i(390, height)
+		for step in 3:
+			await tree.process_frame
+		var share: float = instance.troop_panel.settlement_slots.army_slots.size.x / instance.troop_panel.get_viewport_rect().size.x
+		narrowest = minf(narrowest, share)
+		widest = maxf(widest, share)
+	check.call(widest - narrowest < 0.005, "Hero and Army settles at every window height, with or without a scrollbar (%.4f to %.4f)" % [narrowest, widest])
+	instance.free()
 	tree.root.size = previous
 	await tree.process_frame

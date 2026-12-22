@@ -122,8 +122,8 @@ static func create_locations() -> Dictionary:
     return sites
 
 ## Brings the sites of a game saved under older rules up to date: the Fountain gave its bonus to the hero alone, and
-## the chest next to each capital stayed locked until a distant band was defeated.
-static func update_saved_locations(locations: Dictionary, is_extra_small: bool) -> void:
+## the chest next to each capital stayed locked until a distant band was defeated. What each faction remembers follows.
+static func update_saved_locations(locations: Dictionary, factions: Dictionary, is_extra_small: bool) -> void:
     for site: Variant in locations.values():
         if site is Dictionary and site.get("improvement") is Dictionary and site.improvement.get("attribute") == "hp":
             site.improvement = create_locations()[FOUNTAIN].improvement
@@ -131,6 +131,18 @@ static func update_saved_locations(locations: Dictionary, is_extra_small: bool) 
         for tile: Vector2i in CAPITAL_CHESTS:
             if locations.get(tile) is Dictionary:
                 locations[tile].erase("protected_by")
+    for faction: Variant in factions.values():
+        var memory: Variant = faction.get("scouted_landmarks") if faction is Dictionary else null
+        if not memory is Dictionary:
+            continue
+        for marker: Variant in memory.values():
+            if marker is Dictionary and marker.get("improves") == "hp":
+                marker.improves = "defense_bonus"
+        if is_extra_small:
+            for tile: Vector2i in CAPITAL_CHESTS:
+                if memory.get(tile) is Dictionary:
+                    memory[tile].erase("known_guardians")
+                    memory[tile].erase("reward_kind")
 
 static func artifact_site(artifact_id: String, guards := {}) -> Dictionary:
     return {"name": Artifacts.ITEMS[artifact_id].name, "artifact": artifact_id,

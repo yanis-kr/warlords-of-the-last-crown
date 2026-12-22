@@ -757,7 +757,7 @@ func _draw_locations(origin: Vector2, cell_size: float) -> void:
             var badge := center + Vector2(0.24, -0.24) * cell_size
             _draw_reward_marker(RewardMarker.GUARD, badge, cell_size * 0.52, dimmed)
 
-## One recognisable building per kind of improvement (#470): fountain (hit points), lodge (scouting),
+## One recognisable building per kind of improvement (#470): fountain (troop defense), lodge (scouting),
 ## library (experience), academy (leadership). Full colour while available; once every hero of the selected
 ## army has used it, or while only remembered, it is greyed and a tick marks it spent.
 func _draw_improvement_site(improves: String, center: Vector2, cell_size: float, remembered: bool, spent: bool) -> void:

@@ -5,6 +5,8 @@ const UiStyle = preload("res://scripts/ui/ui_style.gd")
 
 ## Equipment and troop slots in one row, never two (#604): tiles keep `tile_size` while they fit and share the width
 ## equally when they do not. Tiles are at least 44 CSS px wide where the row has room and always that tall. `caption_height` is the part of a tile below its square picture, which does not shrink.
+## The height follows the width, so a scrolling parent must use SCROLL_MODE_RESERVE: a scrollbar that comes and goes would change
+## the width, and with it whether the scrollbar is needed, without end.
 
 var gap := 6.0
 var tile_size := Vector2(72, 72):

@@ -138,7 +138,7 @@ func restore_snapshot(data: Dictionary, migrate_army_numbers := true, migrate_fo
     for field: String in SNAPSHOT_FIELDS:
         if not data.has(field) or typeof(data[field]) != typeof(get(field)):
             return false
-    Scenario.update_saved_locations(data.locations, data.scenario_id == EXTRA_SMALL)
+    Scenario.update_saved_locations(data.locations, data.factions, data.scenario_id == EXTRA_SMALL)
     # Validate structure before accessing it; assign missing legacy identities in
     # persistent ID order without disturbing existing identities or the caller.
     var army_ids := {}
