@@ -3850,8 +3850,8 @@ func _test_multi_faction_battles() -> void:
     check(second.get("defender_faction") == 4 and second.get("outcome") == Battle.Outcome.DEFENDER_WINS
         and game.factions[4].gold > 400 and second_defender.heroes[0].experience > 0,
         "a victorious fourth faction receives its gold and hero XP")
-    check(relic in second_defender.heroes[0].equipment.values() and game.factions[4].recovered_relics.has(relic),
-        "the actual defender equips the recovered relic and gets discovery credit")
+    check(relic in second_defender.heroes[0].backpack and game.factions[4].recovered_relics.has(relic),
+        "the actual defender stores the recovered relic and gets discovery credit")
     check(game.factions[2] == observer and game.factions[3].gold == 400,
         "uninvolved factions gain no rewards and take no losses")
 
@@ -4074,7 +4074,7 @@ func _test_resurrection() -> void:
     check(fight.outcome == Battle.Outcome.ATTACKER_WINS and game.active_hero_count(2) == 0
         and game.fallen_heroes[2].hero.history.back().event == "Fallen"
         and game.fallen_heroes[2].hero.equipment.is_empty()
-        and game.selected_army(1).heroes[0].equipment.helmet == GameState.Artifacts.HELM,
+        and game.selected_army(1).heroes[0].backpack.has(GameState.Artifacts.HELM),
         "death opens the living slot, records history and preserves the artifact with its new owner")
     check(game.resurrection_options(1).is_empty() and not game.resurrect_hero(2, 2),
         "a marker cannot be used by an enemy or the inactive faction")
@@ -4238,22 +4238,23 @@ func _test_campaign_victories() -> void:
     relics.receive(game.selected_army(2).heroes[0], relics.RING)
     game.factions[2].capital.owner = 1
     game.attack_army(1, tile)
-    check(game.campaign_outcome == outcomes.STEEL and game.winner == 1,
-        "defeating the last rival awards Steel even when it yields the final relic")
+    check(game.campaign_outcome == outcomes.CROWN and game.winner == 1,
+        "defeating the last rival awards Crown when it yields the final relic")
 
     game = GameState.new()
     relics.receive(game.selected_army(1).heroes[0], relics.HELM)
     relics.receive(game.selected_army(1).heroes[0], relics.SWORD)
     game.artifact_bags[tile] = [relics.RING]
     check(game.victory_progress(1).relics == 2 and game.move_direction(1, Vector2i.RIGHT)
-        and game.campaign_outcome == outcomes.ONGOING,
-        "recovering the final relic from a loot bag leaves the campaign in progress")
+        and game.campaign_outcome == outcomes.CROWN,
+        "recovering the final relic from a loot bag wins Crown")
 
 func _test_forge_scene() -> void:
     var previous_size := root.size
     root.size = Vector2i(844, 390)
     var instance = _new_main_scene()
-    var forge: Vector2i = Scenario.BURIAL_TILE
+    instance.state = GameState.new(1, 42, GameState.SMALL)
+    var forge: Vector2i = instance.state.burial_tile
     var start := forge + Vector2i.LEFT
     var army: Dictionary = instance.state.selected_army(1)
     army.tile = start
@@ -5039,14 +5040,8 @@ func _test_computer_opponent() -> void:
     GameState.Artifacts.receive(army.heroes[0], GameState.Artifacts.SWORD)
     GameState.Artifacts.receive(army.heroes[0], GameState.Artifacts.HELM)
     check(ComputerOpponent.play_turn(game) and game.victory_progress(1).relics == 3
-        and game.campaign_outcome == GameState.CampaignOutcome.ONGOING,
-        "a computer collecting the last relic still needs the Ancient Forge")
-    check(game.end_turn(2), "the campaign continues after the computer has collected every relic")
-    army.tile = game.burial_tile
-    game.buried_relic_recovered = true
-    game._update_scouting(1)
-    check(ComputerOpponent.play_turn(game) and game.campaign_outcome == GameState.CampaignOutcome.CROWN
-        and game.winner == 1, "a computer wins Crown by explicitly forging under the shared rules")
+        and game.campaign_outcome == GameState.CampaignOutcome.CROWN,
+        "an XS computer collecting the last relic wins immediately")
 
 func _test_computer_crown_assembly() -> void:
     var standard := GameState.new(1, 42, GameState.STANDARD)

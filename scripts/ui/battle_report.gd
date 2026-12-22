@@ -267,7 +267,10 @@ func _render() -> void:
             recovery_rows.remove_child(child)
             child.queue_free()
     drops.visible = not dropped.is_empty()
-    for id: String in report.get("artifact_recovery", {}).get("items", []):
+    var recovery: Dictionary = report.get("artifact_recovery", {})
+    if _hero_side(report, recovery.get("hero_id", -1)) != viewer_side:
+        recovery = {}
+    for id: String in recovery.get("items", []):
         var item: Dictionary = Artifacts.ITEMS[id]
         var row := Button.new()
         row.flat = true

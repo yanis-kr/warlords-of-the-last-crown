@@ -4,7 +4,7 @@ const Game = preload("res://scripts/core/game_state.gd")
 const AI = preload("res://scripts/core/computer_opponent.gd")
 
 static func _carrier(forge: Vector2i) -> Game:
-    var g := Game.new(1, 42)
+    var g := Game.new(1, 42, Game.SMALL)
     g.ai_difficulties[1] = Game.AiDifficulty.NORMAL
     g.buried_relic_recovered = true
     g.burial_tile = forge

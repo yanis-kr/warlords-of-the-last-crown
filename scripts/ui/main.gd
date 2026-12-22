@@ -4886,7 +4886,7 @@ func _movement_result(blocked := false, moved := true) -> String:
     var army: Dictionary = state.selected_army(state.player)
     if army.is_empty():
         return ""
-    if moved and army.tile == state.known_forge_tile(state.player):
+    if moved and state.scenario_id != GameState.EXTRA_SMALL and army.tile == state.known_forge_tile(state.player):
         return ""
     if blocked:
         return "Route blocked."
@@ -5073,7 +5073,7 @@ func _refresh(hint: String = "") -> void:
                 hint = tr("Tap again to join %s. To switch, tap the hero card.") \
                     % faction.armies[friend_id].heroes.front().name
     elif hint.is_empty() and not army.is_empty():
-        if army.tile == state.known_forge_tile(state.player):
+        if state.scenario_id != GameState.EXTRA_SMALL and army.tile == state.known_forge_tile(state.player):
             var ready: bool = army.heroes.any(func(hero: Dictionary) -> bool:
                 return state.carried_crown_relics(hero).size() == progress.total_relics)
             hint = tr("Ancient Forge · Open Artifacts") if ready else tr("Forge · One hero, all relics")
