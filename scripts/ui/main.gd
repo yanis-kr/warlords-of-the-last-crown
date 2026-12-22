@@ -5012,7 +5012,7 @@ func _sync_web_semantics() -> void:
     if follow_button.is_visible_in_tree():
         route_status = move_hint.text
     if attack_confirmation.is_visible_in_tree():
-        route_status = attack_confirmation.title_label.text + " " + attack_confirmation.details.text
+        route_status = attack_confirmation.visible_text()
     elif neutral_confirmation.is_visible_in_tree():
         route_status = neutral_confirmation.heading.text + " " + neutral_confirmation.details.text
     elif report_history.is_visible_in_tree():

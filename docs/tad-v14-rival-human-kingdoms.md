@@ -12,6 +12,18 @@ Replace racial equivalents in troop, production, building, guardian and practice
 
 Convert both fixed and seeded worlds including practice and guided starts. Preserve map geometry, neutral ownership, join conditions, stock, guardians and rewards. Forest Encampment uses the shared roster and Wyvern Roost becomes Eagle Roost. Use Human Warlord, Warden and Ranger classes and existing seeded tavern offers, exclusions, prices and refresh. Preserve capture, occupation and construction. Victory of Steel requires eliminating all rivals. Victory of the Crown requires one living hero carrying all required relics and confirming forging at the Ancient Forge.
 
+## Battle forecast on the map
+
+Owner, 2026-12-22, #562. With an army selected, tapping an enemy always shows a forecast before anything can start. Tapping a square next to a known enemy shows that enemy's forecast together with the movement preview. This covers neutral armies, rival armies, guarded locations and defended settlements.
+
+The forecast is one of six categories. Each has fixed words and a fixed color: Decisive Victory (dark green), Likely Victory (light green), Close Battle (yellow), Likely Defeat (orange), Crushing Defeat (red) and Unknown (gray). The first five are the engine's existing difficulty bands. Unknown covers poor scouting, an enemy that is only remembered, and a missing prediction. The map shows a small badge with crossed swords and the words beside the target, and outlines the target square in the same color. There are no strength bars and no percentages, on the map or in the attack confirmation.
+
+The engine supplies the category from scouted knowledge only. Changing the selected army recalculates it. A second tap confirms an attack. A likely or crushing defeat needs a separate "Attack Anyway". Showing a forecast never starts a battle.
+
+## Neutral armies on the map
+
+Owner, 2026-12-22, #613. A visible neutral army is drawn as a figure of its highest-ranking surviving troop. The order from lowest to highest is Spearmen, Archers, Cavalry, Giant Eagles, Ballista Squad, Dragons. Rank beats numbers: one Dragon with 30 Spearmen shows a Dragon. This replaces the single generic monster picture and deliberately discloses the leading troop of a visible army, though not its numbers. The observation stores that troop, so a remembered square shows what was last seen there. An older save without it keeps the generic marker until the square is seen again. Guards of a site stand at its lower corner, so the site stays recognizable. Neutral figures stand on a gray stone base and carry no banner; kingdom armies are mounted heroes in their faction color.
+
 ## Compatibility and delivery
 
 Keep save v12 and earlier migrations. Grandfather historical Orc factions, names, settlements, taverns and mixed origin cohorts on restore without rewriting history or redistributing casualties. Reject unknown civilizations. Legacy Random setup resolves to Human. Origin is provenance only.

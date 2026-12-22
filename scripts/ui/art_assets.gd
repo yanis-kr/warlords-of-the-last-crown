@@ -159,6 +159,10 @@ static func settlement_sprite(kind: String, facing: String) -> Texture2D:
 static func site(key: String) -> Texture2D:
     return texture("site_" + key) if file_exists("site_" + key) else null
 
+## Map figure of a neutral army led by this troop (#613), or null.
+static func neutral_army(troop: String) -> Texture2D:
+    return texture("neutral_army_" + troop) if file_exists("neutral_army_" + troop) else null
+
 ## Inventory illustration for an Artifacts.ITEMS id, or null when none was delivered.
 static func artifact_icon(artifact_id: String) -> Texture2D:
     return texture("artifact_" + artifact_id) if file_exists("artifact_" + artifact_id) else null

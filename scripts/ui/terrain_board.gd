@@ -33,7 +33,7 @@ const RECRUITMENT_SITE_KEYS := {"Eagle Nest": "eagle_nest", "Eagle Roost": "eagl
     "Mercenary Camp": "mercenary_camp", "Forest Encampment": "forest_encampment", "Wyvern Roost": "wyvern_roost"}
 
 const REWARD_ATLAS = preload("res://assets/map-markers/landmark-rewards.png")
-const NEUTRAL_MONSTERS = preload("res://assets/map-markers/neutral-monsters-v1.png")
+const BattleForecast = preload("res://scripts/ui/battle_forecast.gd")
 const REWARD_CELLS := [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]
 const ARTIFACT_ATLAS = preload("res://assets/map-markers/artifact-rewards.png")
 const ARTIFACT_ATLAS_REGIONS := [Rect2(0, 0, 128, 128), Rect2(128, 0, 128, 128)]
@@ -64,6 +64,9 @@ const CLOSE_SPAN := 5.5
 const DRAG_THRESHOLD := 8.0
 const WHEEL_ZOOM := 1.2
 const NO_FOCUS := Vector2i(-1, -1)
+## Badge text of 13 points and a badge of 22 points on the 390-point phone, at every map zoom.
+const FORECAST_FONT := 21
+const FORECAST_HEIGHT := 36.0
 const NOTICE_COLOR := Color("ffe3a6")
 
 static var _edge_blend_colors := PackedColorArray([
@@ -79,6 +82,9 @@ var reachable: Dictionary
 var preview: Dictionary
 # Authoritative combat preview (GameState.preview_combat_route): route up to the battle tile, drawn with crossed swords.
 var combat_preview: Dictionary
+## Battle forecasts to show: [{tile, category}], one badge and one tile outline each (#562). Set by the owner of the
+## tap; drawing them never starts anything.
+var forecasts: Array = []
 ## Transient presentation of the computer's visible turn: [{kind: move|attack, from, to, color}] (drawn last).
 var enemy_cues: Array = []
 # Tapped destination with no legal route: drawn as an unreachable marker (never color alone).
@@ -326,6 +332,7 @@ func _draw() -> void:
         _draw_faction(state.factions[faction_id], state.faction_color(faction_id), origin, cell_size)
 
     _draw_enemy_cues(origin, cell_size)
+    _draw_forecasts(origin, cell_size)
     if state.terrain.has(tutorial_target):
         var cell := Rect2(origin + Vector2(tutorial_target) * cell_size, Vector2.ONE * cell_size)
         draw_rect(cell, Color("fff5b5"), false, 2.0)
@@ -743,19 +750,39 @@ func _draw_locations(origin: Vector2, cell_size: float) -> void:
                     draw_texture_rect(recruitment_art, Rect2(center - site_extent / 2.0, site_extent), false,
                         Color("828a92") if dimmed else Color.WHITE)
                     if guarded or marker.get("hostile", false):
-                        _draw_reward_marker(RewardMarker.GUARD, center + Vector2(0.28, -0.28) * cell_size, cell_size * 0.46, dimmed)
+                        _draw_site_guard(marker, center, cell_size, dimmed)
                     continue
-                if _uses_neutral_monster(marker, visibility):
-                    var extent := Vector2.ONE * cell_size * 0.92
-                    var tint := Color("828a92") if dimmed else Color.WHITE
-                    draw_texture_rect(NEUTRAL_MONSTERS, Rect2(center - extent / 2.0, extent), false, tint)
+                if _draw_neutral_army(marker, center, cell_size, dimmed):
                     continue
                 var icon := RewardMarker.GUARD if guarded else RewardMarker.ENCOUNTER
                 _draw_reward_marker(icon, center, cell_size, dimmed)
                 continue
         if guarded:
-            var badge := center + Vector2(0.24, -0.24) * cell_size
-            _draw_reward_marker(RewardMarker.GUARD, badge, cell_size * 0.52, dimmed)
+            _draw_site_guard(marker, center, cell_size, dimmed)
+
+## The figure of the troop the observation names, which the engine picks by rank (#613); null when it names none.
+func _neutral_sprite(marker: Dictionary) -> Texture2D:
+    var troop := str(marker.get("leader", ""))
+    return ArtAssets.neutral_army(troop) if not troop.is_empty() else null
+
+## A neutral army on open ground fills its tile. False when the observation names no troop.
+func _draw_neutral_army(marker: Dictionary, center: Vector2, cell_size: float, dimmed: bool) -> bool:
+    var art := _neutral_sprite(marker)
+    if art == null:
+        return false
+    var extent := Vector2.ONE * cell_size * 1.04
+    draw_texture_rect(art, Rect2(center - extent / 2.0, extent), false, Color("828a92") if dimmed else Color.WHITE)
+    return true
+
+## Guards stand at the lower right corner of what they guard, so the site itself stays recognizable.
+func _draw_site_guard(marker: Dictionary, center: Vector2, cell_size: float, dimmed: bool) -> void:
+    var art := _neutral_sprite(marker)
+    if art == null:
+        _draw_reward_marker(RewardMarker.GUARD, center + Vector2(0.24, -0.24) * cell_size, cell_size * 0.52, dimmed)
+        return
+    var extent := Vector2.ONE * cell_size * 0.66
+    draw_texture_rect(art, Rect2(center + Vector2(0.21, 0.2) * cell_size - extent / 2.0, extent), false,
+        Color("828a92") if dimmed else Color.WHITE)
 
 ## One recognisable building per kind of improvement (#470): fountain (troop defense), lodge (scouting),
 ## library (experience), academy (leadership). Full colour while available; once every hero of the selected
@@ -796,10 +823,6 @@ func _recruitment_site_art(tile: Vector2i) -> Texture2D:
     if not site.has("production"):
         return null
     return ArtAssets.site(RECRUITMENT_SITE_KEYS.get(String(site.get("name", "")), ""))
-
-func _uses_neutral_monster(marker: Dictionary, visibility: int) -> bool:
-    return visibility != Visibility.UNEXPLORED and marker.get("kind") == Landmark.OTHER \
-        and marker.get("hostile", false) and marker.get("reward_kind") != Landmark.RECRUITMENT
 
 func _draw_movement_boundary(origin: Vector2, cell_size: float) -> void:
     var army: Dictionary = state.selected_army(state.player)
@@ -928,6 +951,71 @@ func _draw_route(origin: Vector2, cell_size: float) -> void:
     for entry: Array in day_labels:
         _draw_label(font, entry[0], entry[1], cell_size * 0.9, font_size)
 
+func _forecast_at(tile: Vector2i) -> String:
+    for forecast: Dictionary in forecasts:
+        if forecast.tile == tile:
+            return forecast.category
+    return ""
+
+## Crossed swords and a few words next to each target, and its tile outlined in the same color (#562).
+func _draw_forecasts(origin: Vector2, cell_size: float) -> void:
+    var taken: Array[Rect2] = []
+    for forecast: Dictionary in forecasts:
+        if not state.terrain.has(forecast.tile):
+            continue
+        var color := BattleForecast.color(forecast.category)
+        var cell := Rect2(origin + Vector2(forecast.tile) * cell_size, Vector2.ONE * cell_size)
+        var line := maxf(3.0, cell_size * 0.07)
+        draw_rect(cell.grow(line * 0.5), Color("14100a"), false, line + 3.0)
+        draw_rect(cell.grow(line * 0.5), color, false, line)
+    for forecast: Dictionary in forecasts:
+        if not state.terrain.has(forecast.tile):
+            continue
+        var cell := Rect2(origin + Vector2(forecast.tile) * cell_size, Vector2.ONE * cell_size)
+        var rect := _forecast_badge_rect(cell, forecast.category, taken)
+        taken.append(rect)
+        _draw_forecast_badge(rect, forecast.category)
+
+## Above the target, or below it when there is no room; never outside the map view and never over another badge.
+func _forecast_badge_rect(cell: Rect2, category: String, taken: Array[Rect2]) -> Rect2:
+    var words := BattleForecast.label(category)
+    var width := RavenTheme.body_font(true).get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, FORECAST_FONT).x
+    var extent := Vector2(width + FORECAST_HEIGHT + 18.0, FORECAST_HEIGHT)
+    var gap := maxf(6.0, cell.size.x * 0.12)
+    var above := Vector2(cell.get_center().x - extent.x / 2.0, cell.position.y - extent.y - gap)
+    var places := [above, Vector2(above.x, cell.end.y + gap)]
+    for step in range(1, 4):
+        places.append(above - Vector2(0, step * (extent.y + 4.0)))
+        places.append(places[1] + Vector2(0, step * (extent.y + 4.0)))
+    var limit := (size - extent).max(Vector2.ZERO)
+    var fallback := Rect2(above.clamp(Vector2.ZERO, limit), extent)
+    for place: Vector2 in places:
+        var rect := Rect2(Vector2(clampf(place.x, 0.0, limit.x), place.y), extent)
+        if rect.position.y < 0.0 or rect.position.y > limit.y:
+            continue
+        if not taken.any(func(other: Rect2) -> bool: return other.intersects(rect)):
+            return rect
+    return fallback
+
+func _draw_forecast_badge(rect: Rect2, category: String) -> void:
+    var pill := StyleBoxFlat.new()
+    pill.bg_color = BattleForecast.color(category)
+    pill.border_color = Color("14100a")
+    pill.set_border_width_all(3)
+    pill.set_corner_radius_all(int(rect.size.y / 2.0))
+    pill.shadow_color = Color(0.0, 0.0, 0.0, 0.45)
+    pill.shadow_size = 4
+    draw_style_box(pill, rect)
+    var disc := rect.position + Vector2.ONE * rect.size.y / 2.0
+    draw_circle(disc, rect.size.y * 0.5, Color("14100a"), true, -1, true)
+    draw_circle(disc, rect.size.y * 0.42, Color("f0dfb4"), true, -1, true)
+    var swords := Vector2.ONE * rect.size.y * 0.92
+    draw_texture_rect(CROSSED_SWORDS, Rect2(disc - swords / 2.0, swords), false)
+    var font := RavenTheme.body_font(true)
+    var baseline := rect.get_center().y + (font.get_ascent(FORECAST_FONT) - font.get_descent(FORECAST_FONT)) / 2.0
+    draw_string(font, Vector2(rect.position.x + rect.size.y + 5.0, baseline), BattleForecast.label(category),
+        HORIZONTAL_ALIGNMENT_LEFT, -1, FORECAST_FONT, BattleForecast.text_color(category))
+
 func _draw_combat_marker(center: Vector2, cell_size: float) -> void:
     var extent := Vector2.ONE * cell_size * 0.95
     draw_circle(center, cell_size * 0.4, Color("25313bd0"), true, -1, true)
@@ -950,7 +1038,9 @@ func _draw_combat_route(origin: Vector2, cell_size: float) -> void:
         var center := _tile_center(path[index], origin, cell_size)
         draw_circle(center, cell_size * 0.13, ink, true, -1, true)
         draw_circle(center, cell_size * 0.09, red, true, -1, true)
-    _draw_combat_marker(_tile_center(combat_preview.battle_tile, origin, cell_size), cell_size)
+    # The badge already carries the swords beside its target; a disc on top would only hide the enemy.
+    if _forecast_at(combat_preview.battle_tile).is_empty():
+        _draw_combat_marker(_tile_center(combat_preview.battle_tile, origin, cell_size), cell_size)
 
 func _draw_label(font: Font, at: Vector2, text: String, width: float, font_size: int) -> void:
     draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, width, font_size, 4, Color("25313b"))

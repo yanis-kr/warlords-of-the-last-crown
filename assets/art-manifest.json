@@ -3422,6 +3422,168 @@
       "group": "site"
     },
     {
+      "id": "neutral_army_spearmen",
+      "category": "site",
+      "path": "assets/raven_crown/neutrals/spearmen.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Map figure of a neutral army whose highest-ranking troop is Spearmen.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Cut from the project-original assets/troops/troop-portraits.png by tools/raven_crown/build_neutral_sprites.py (#613).",
+      "group": "neutral_army"
+    },
+    {
+      "id": "neutral_army_archers",
+      "category": "site",
+      "path": "assets/raven_crown/neutrals/archers.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Map figure of a neutral army whose highest-ranking troop is Archers.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Cut from the project-original assets/troops/troop-portraits.png by tools/raven_crown/build_neutral_sprites.py (#613).",
+      "group": "neutral_army"
+    },
+    {
+      "id": "neutral_army_cavalry",
+      "category": "site",
+      "path": "assets/raven_crown/neutrals/cavalry.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Map figure of a neutral army whose highest-ranking troop is Cavalry.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Cut from the project-original assets/troops/troop-portraits.png by tools/raven_crown/build_neutral_sprites.py (#613).",
+      "group": "neutral_army"
+    },
+    {
+      "id": "neutral_army_giant_eagles",
+      "category": "site",
+      "path": "assets/raven_crown/neutrals/giant-eagles.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Map figure of a neutral army whose highest-ranking troop is Giant Eagles.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Cut from the project-original assets/troops/troop-portraits.png by tools/raven_crown/build_neutral_sprites.py (#613).",
+      "group": "neutral_army"
+    },
+    {
+      "id": "neutral_army_heavy_shooters",
+      "category": "site",
+      "path": "assets/raven_crown/neutrals/heavy-shooters.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Map figure of a neutral army whose highest-ranking troop is Ballista Squad.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Cut from the project-original assets/troops/troop-portraits.png by tools/raven_crown/build_neutral_sprites.py (#613).",
+      "group": "neutral_army"
+    },
+    {
+      "id": "neutral_army_dragons",
+      "category": "site",
+      "path": "assets/raven_crown/neutrals/dragons.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Map figure of a neutral army whose highest-ranking troop is Dragons.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Cut from the project-original assets/troops/troop-portraits.png by tools/raven_crown/build_neutral_sprites.py (#613).",
+      "group": "neutral_army"
+    },
+    {
       "id": "site_forge",
       "category": "site",
       "path": "assets/raven_crown/objects/forge.png",
