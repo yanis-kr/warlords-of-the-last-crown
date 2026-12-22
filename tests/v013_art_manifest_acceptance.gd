@@ -98,3 +98,23 @@ static func run(check: Callable) -> void:
 			textured = textured and ArtAssets.troop_portrait(troop, civilization) != null
 	check.call(textured and ArtAssets.hero_sprite("Human") != null and ArtAssets.city_thumbnail(false) != null,
 		"temporary fallbacks supply every hero, troop and city portrait until final art is delivered")
+
+	# TAD v0.14: shared Human art for both kingdoms, the five tiers plus Dragons, the Dragon Lair and owner banners.
+	var tier_files := {"giant_eagles": "troop-fliers.png", "heavy_shooters": "troop-heavy-shooters.png", "dragons": "troop-dragons.png",
+		"spearmen": "troop-spearmen.png", "archers": "troop-archers.png", "cavalry": "troop-cavalry.png"}
+	var tiers_ok := true
+	for troop: String in tier_files:
+		tiers_ok = tiers_ok and String(ArtAssets.entry("troop_portrait_" + troop).get("path", "")).ends_with("portraits/" + tier_files[troop]) 			and ArtAssets.file_exists("troop_portrait_" + troop)
+	check.call(tiers_ok, "Giant Eagle, Ballista Squad, Dragon and the regular tiers use the delivered shared portraits")
+	check.call(ArtAssets.site("dragon_lair") != null and ArtAssets.site("eagle_nest") != null and ArtAssets.site("fountain") != null,
+		"the Dragon Lair and the other map sites have delivered illustrations")
+	var artifacts_ok := true
+	for artifact_id: String in load("res://scripts/core/artifacts.gd").ITEMS:
+		artifacts_ok = artifacts_ok and ArtAssets.artifact_icon(artifact_id) != null
+	check.call(artifacts_ok, "every artifact has an inventory illustration")
+	var Board = load("res://scripts/ui/terrain_board.gd")
+	var FactionSetup = load("res://scripts/core/faction_setup.gd")
+	var blue: Color = Board.banner_color(FactionSetup.COLORS.Blue)
+	var orange: Color = Board.banner_color(FactionSetup.COLORS.Orange)
+	check.call(absf(blue.h - orange.h) > 0.3 and blue.s >= 0.7 and orange.s >= 0.7,
+		"Blue and Orange banners are saturated and clearly different hues (%.2f vs %.2f)" % [blue.h, orange.h])

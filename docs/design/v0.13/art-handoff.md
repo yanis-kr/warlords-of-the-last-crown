@@ -44,7 +44,7 @@ Every entry names its fallback (an existing illustration, an atlas cell, or proc
 - Primary checks the issue and the branch regularly, integrates completed batches, and records visual-review findings (against the approved references, with screenshots) back on the issue.
 - Shared rendering changes (anchors, scaling, overscan, new entries) are agreed in the issue before either side edits overlapping files.
 
-## Integration status (A1 PRs #580 and #581 are merged)
+## Integration status (A1 PRs #580, #581 and #583 are merged)
 
 Integrated and drawn by the game, all `status: final` in `assets/art-manifest.json`:
 
@@ -53,4 +53,25 @@ Integrated and drawn by the game, all `status: final` in `assets/art-manifest.js
 - Mounted heroes: one rider per Human class, the commander for every Orc hero.
 - Portraits: Human hero busts by class, the commander bust for Orc heroes, six troop portraits, four city thumbnails (castle, fortress, town, village).
 
-Still on fallbacks (follow-up issue #582, owner A1): Orc troop portraits (`troop_portrait_<troop>_orc`, `status: missing`). The interface pack (`assets/raven_crown/interface/*`) is not yet used for the toolbar, carousels or slots, which still use procedural RavenTheme skins.
+### TAD v0.14 and A1 PR #583 (merged, 732898c)
+
+Fresh campaigns are two Human kingdoms (Blue local, Orange automatic), so both draw the shared Human settlement, mounted
+hero and troop art. Ownership is live, never baked in: each owned settlement flies a banner above its keep, and each
+mounted hero carries a lance pennant, both in the saturated hue of the owner's faction colour
+(`TerrainBoard.banner_color`), and both follow the scouted owner, so a capture updates them. Rival heroes always use the
+generic shared rider so their marker never discloses hero classes. The painted blue cloth inside the illustrations is
+static detail; the live banner is what identifies the kingdom.
+
+Now integrated from #583: map objects (`site_*`: Eagle Nest/Roost, Dragon Lair, Mercenary Camp, Forest Encampment,
+legacy Wyvern Roost, the four improvement sites, chest, artifact rewards, map fragment, neutral guard and encounter;
+recruitment sites resolve their art from the observed site name), all 13 artifact illustrations (`artifact_*`, in Hero
+Details equipment and backpack), the city plate behind the City Details hotspots, legacy Orc troop portraits and Orc
+Warden/Ranger busts for restored saves only, and the revised east/west town gates. The interface pack now skins the
+toolbar (`toolbar-style.tres`) and the carved-oak and parchment panels. Battle, report and journal plates are in the
+manifest (`plate_*`) for Milestones B and C.
+
+Troop slots follow the tier order Spearmen, Archers, Cavalry, Giant Eagles, Ballista Squads, then Dragons, with
+round count badges; the cohort origin picks the portrait so mixed legacy cohorts keep their own art.
+
+Still procedural by design: the portrait frame, carousel chevrons and compass (`ui_portrait_frame`, `ui_chevron_*`,
+`ui_compass`), drawn by RavenTheme and HudIcons.

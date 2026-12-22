@@ -154,13 +154,13 @@ func _write_showcase_fixture(directory: String) -> bool:
 
 ## v0.13 Raven Crown visual showcase (a TEST FIXTURE, never shipped): the Extra Small map with the whole northern half
 ## explored so its river, bridges, roads, forest, mountains and snow are in view, three extra owned hamlets for the Cities
-## carousel, and seven heroes whose remaining movement is exactly 0, 1, 3, 6, 9, 12 and 15 points. The Orc half stays
-## unexplored and the campaign rules, map and balance are untouched.
+## carousel, and seven heroes whose remaining movement is exactly 0, 1, 3, 6, 9, 12 and 15 points. One Orange army is
+## in view so both kingdom banners show; the Orange half stays unexplored and the campaign rules, map and balance are untouched.
 func _write_raven_showcase_fixture(directory: String) -> bool:
 	var Settlement = load("res://scripts/core/settlement.gd")
 	var Footprints = load("res://scripts/core/footprints.gd")
 	var game := Game.new(1, 42)
-	game.computer_faction = 2  # the reference configuration: human against the AI Orc
+	game.computer_faction = 2  # the reference configuration: Blue against the automatic Orange kingdom (TAD v0.14)
 	var names := ["Eastford", "Westford", "Northbank"]
 	var gates := [Vector2i(9, 7), Vector2i(14, 7), Vector2i(19, 7)]
 	var data: Dictionary = game.snapshot()
@@ -213,6 +213,22 @@ func _write_raven_showcase_fixture(directory: String) -> bool:
 		army.heroes[0].movement_bonus = army.heroes[0].movement_bonus + bonus
 		var points: int = Game.Movement.army_allowance(army) / Game.Movement.UNITS_PER_POINT
 		army.movement_spent = Vector2i(points - target, points)
+	# One visible Orange (computer) army in the explored north so the review shows both kingdoms' banners (TAD v0.14).
+	var rival_tile := Vector2i(-1, -1)
+	for y in range(home.y + 4, home.y + 8):
+		for x in range(home.x + 3, home.x + 7):
+			var candidate := Vector2i(x, y)
+			if rival_tile.x < 0 and game._is_free_army_tile(2, candidate, {"spearmen": 6}) and not game.footprint_cells.has(candidate) 					and game.army_id_at(1, candidate) == 0 and not game.locations.has(candidate):
+				rival_tile = candidate
+	if rival_tile.x >= 0:
+		var rival: Dictionary = Game.Scenario.create_warlord_army(90, rival_tile, {"spearmen": 6, "archers": 3})
+		rival.heroes[0] = Game.Heroes.create(90, "Ranger", "Ranger of Orange")
+		rival.troop_origins = Game.TroopRoster.from_counts(rival.troops, "Human")
+		game._store_army(2, rival)
+		game._next_hero_id = maxi(game._next_hero_id, 91)
+		print("raven showcase: Orange army at %s" % rival_tile)
+	else:
+		printerr("raven showcase: no free tile for the Orange army")
 	game._update_scouting(1)
 	for y in range(0, 13):
 		for x in range(0, game.map_size.x):

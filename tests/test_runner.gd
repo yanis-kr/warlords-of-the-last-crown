@@ -202,6 +202,7 @@ func _run_tests() -> void:
     await _test_resurrection_scene()
     await _test_campaign_victory_scene()
     await _test_campaign_victory_narratives()
+    await _test_single_player_defeat_screen()
     await _test_forge_scene()
     await _test_campaign_draw_scene()
     await _test_save_resume_scene()
@@ -2388,8 +2389,8 @@ func _test_neutral_recruitment_scene() -> void:
         "the Forest Encampment displays its Human troop names in the recruitment panel")
     panel.troop_option.select(1)
     panel.troop_option.item_selected.emit(1)
-    var goblin: AtlasTexture = panel.troop_portrait.texture
-    check(goblin.region.position == goblin.region.size * Vector2(1, 0)
+    var archers_art: Texture2D = panel.troop_portrait.texture
+    check(archers_art == ArtAssets.troop_portrait("archers")
         and panel.capacity.visible and not panel.capacity.text.contains("Garrison"),
         "selecting Archers shows their portrait and only the legal army destination")
     panel.finished.emit()
@@ -2398,9 +2399,9 @@ func _test_neutral_recruitment_scene() -> void:
     instance.state.selected_army(1).tile = roost
     instance._refresh()
     instance.neutral_recruit_button.pressed.emit()
-    var wyvern: AtlasTexture = panel.troop_portrait.texture
+    var eagle_art: Texture2D = panel.troop_portrait.texture
     check(panel.visible and panel.troop_option.get_item_text(0) == "Giant Eagles"
-        and wyvern.region.position == wyvern.region.size * Vector2(3, 0),
+        and eagle_art == ArtAssets.troop_portrait("giant_eagles"),
         "the Eagle Roost displays the Human flying troop name and portrait")
     instance.queue_free()
     await process_frame
@@ -3110,8 +3111,10 @@ func _test_settlement_visiting_hero_tabs_scene() -> void:
     # #529: a Human hero visiting an Orc-cultured settlement keeps the Human portrait row.
     game.factions[1].capital.civilization = "Orc"
     panel._refresh()
-    var visiting_icon: AtlasTexture = tabs.tabs.get_child(0).icon
-    check(game.factions[1].civilization == "Human" and visiting_icon != null and visiting_icon.region.position.y == 0.0,
+    var visiting_icon: Texture2D = tabs.tabs.get_child(0).icon
+    var human_busts: Array = ArtAssets.HERO_CLASSES.map(func(hero_class: String) -> Texture2D:
+        return ArtAssets.hero_portrait({"class": hero_class}, "Human"))
+    check(game.factions[1].civilization == "Human" and visiting_icon != null and visiting_icon in human_busts,
         "a Human hero in an Orc-cultured settlement keeps the Human portrait")
     game.factions[1].capital.civilization = "Human"
     panel._refresh()
@@ -3183,9 +3186,10 @@ func _test_settlement_slot_transfer_scene() -> void:
         if button.get_meta("troop") == "spearmen":
             mixed = button
     var orc: Button = slots.garrison_slots.get_child(0)
-    var orc_portrait: AtlasTexture = orc.portrait
+    var orc_portrait: Texture2D = orc.portrait
     check(mixed != null and mixed.portrait != null and mixed.text.contains("Human 5") and mixed.text.contains("Orc 5")
-        and orc.text.contains("Orc Spearmen") and orc_portrait.region.position == orc_portrait.atlas.get_size() / Vector2(4, 3),
+        and orc.text.contains("Orc Spearmen") and orc_portrait == ArtAssets.troop_portrait("spearmen", "Orc")
+        and orc_portrait != ArtAssets.troop_portrait("spearmen", "Human"),
         "mixed troops show their cohorts with the majority-origin portrait and Orc troops use Orc artwork in a Human capital")
     mixed.pressed.emit()
     panel.quantity.value = 1
@@ -4201,6 +4205,28 @@ func _test_campaign_draw() -> void:
     var restored := GameState.new()
     check(restored.restore_snapshot(game.snapshot()) and restored.campaign_outcome == GameState.CampaignOutcome.DRAW
         and restored.winner == 0, "a saved draw resumes with no winner")
+
+## Against the computer, a computer victory is the local player's defeat: the screen says so and summarises the local
+## kingdom, never the victor's "you have earned the throne".
+func _test_single_player_defeat_screen() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    instance.state.ai_difficulties = {2: GameState.AiDifficulty.NORMAL}
+    instance.state.player = 2
+    instance.state.campaign_outcome = GameState.CampaignOutcome.STEEL
+    instance.state.winner = 2
+    instance._show_finished_campaign()
+    await process_frame
+    var story: Label = instance.reward_choices.get_node("VictoryNarrative")
+    check(instance.reward_choices.get_child(0).text == "Defeat" and story.text.begins_with("Your kingdom has fallen.")
+        and story.text.contains(instance.state.faction_label(2)) and not story.text.contains("earned the throne"),
+        "a computer victory shows the local player's defeat")
+    instance.state.winner = 1
+    instance._show_finished_campaign()
+    await process_frame
+    check(instance.reward_choices.get_child(0).text == "Victory of Steel", "the local player's victory keeps the victory screen")
+    instance.free()
 
 func _test_campaign_victory_narratives() -> void:
     var previous_size := root.size
@@ -5692,11 +5718,11 @@ func _test_kingdom_overview() -> void:
     overview.action.pressed.emit()
     var recruitment = instance.recruitment_panel
     recruitment.maximum.button_pressed = true
-    var rival_spearman: AtlasTexture = recruitment.troop_portrait.texture
+    var rival_spearman: Texture2D = recruitment.troop_portrait.texture
     check(recruitment.visible and recruitment.to_army.disabled and not recruitment.to_garrison.disabled
         and recruitment.summary.text.contains("Max garrison 12 · 120 gold")
         and recruitment.capacity.text == "Garrison room 20"
-        and rival_spearman.region.position == rival_spearman.region.size * Vector2.ZERO,
+        and rival_spearman == ArtAssets.troop_portrait("spearmen"),
         "central recruitment offers a legal maximum and disables remote army recruitment")
     recruitment.to_garrison.pressed.emit()
     check(annex.garrison.spearmen == 22 and annex.production.spearmen.reserve == 0
@@ -5888,7 +5914,7 @@ func _test_kingdom_world_actions() -> void:
         "tile": marker_tile, "faction": 1}
     overview.tabs.current_tab = overview.Tab.HEROES
     check(overview.details.text.contains("Level-up decision pending") and overview.details.text.contains("Resurrection 550 gold")
-        and overview.selected_portrait.visible and overview.selected_portrait.texture is AtlasTexture,
+        and overview.selected_portrait.visible and overview.selected_portrait.texture != null,
         "hero overview displays portraits, progression choices and fallen resurrection prices")
     overview.targets.select(overview.targets.get_item_index(99))
     overview.targets.item_selected.emit(overview.targets.selected)
@@ -6275,11 +6301,16 @@ func _test_hero_marker_privacy() -> void:
     var enemy: Dictionary = game.factions[2]
     var army: Dictionary = game.selected_army(1)
     check(board._hero_marker_art(human, army) == ArtAssets.hero_sprite("human"), "own Human hero uses the illustrated marker")
-    var saved_civilization: String = enemy.civilization
-    enemy.civilization = "Human"
-    check(board._hero_marker_art(enemy, army) == null, "enemy hero composition does not change the illustrated marker")
-    enemy.civilization = saved_civilization
-    check(board._hero_marker_art(enemy, army) == null, "enemy heroes retain the generic marker")
+    # TAD v0.14: rivals ride the shared mounted art too, but one generic rider whatever their class, so the marker never
+    # discloses the enemy's hero composition.
+    var enemy_army: Dictionary = game.selected_army(2)
+    var generic: Texture2D = board._hero_marker_art(enemy, enemy_army)
+    var saved_class: String = enemy_army.heroes[0].class
+    enemy_army.heroes[0].class = "Ranger" if saved_class != "Ranger" else "Warden"
+    check(generic != null and board._hero_marker_art(enemy, enemy_army) == generic,
+        "enemy hero composition does not change the illustrated marker")
+    enemy_army.heroes[0].class = saved_class
+    check(generic == ArtAssets.hero_sprite(enemy.civilization), "enemy heroes use the generic shared rider")
     var saved_heroes: Array = army.heroes
     army.heroes = []
     check(board._hero_marker_art(human, army) == null, "hero-less armies retain the generic marker")

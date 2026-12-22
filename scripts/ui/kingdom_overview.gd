@@ -20,6 +20,7 @@ const Production = preload("res://scripts/core/production.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
 const Heroes = preload("res://scripts/core/heroes.gd")
 const PORTRAITS = preload("res://assets/heroes/hero-portraits.png")
+const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const PORTRAIT_CLASSES := ["Warlord", "Warden", "Ranger"]
 const ResponsiveShell = preload("res://scripts/ui/responsive_shell.gd")
 
@@ -237,6 +238,11 @@ func _update_portrait(faction_id: int) -> void:
         return
     var column := PORTRAIT_CLASSES.find(hero.class)
     if column == -1:
+        return
+    var painted := ArtAssets.hero_portrait({"class": PORTRAIT_CLASSES[column]}, state.factions[faction_id].civilization)
+    if painted != null:
+        selected_portrait.texture = painted
+        selected_portrait.show()
         return
     var row := 1 if state.factions[faction_id].civilization == "Orc" else 0
     var cell := Vector2(PORTRAITS.get_width() / 3.0, PORTRAITS.get_height() / 2.0)

@@ -14,6 +14,11 @@ var kind := "attack":
     set(value):
         kind = value
         queue_redraw()
+## Painted artifact illustration (A1, PR #583). When set it replaces the vector glyph.
+var art: Texture2D = null:
+    set(value):
+        art = value
+        queue_redraw()
 var tint := Color.WHITE:
     set(value):
         tint = value
@@ -42,6 +47,10 @@ func _circle(center: Vector2, radius: float, color: Color) -> void:
     draw_circle(_p(center.x, center.y), radius * minf(size.x, size.y), color * tint)
 
 func _draw() -> void:
+    if art != null:
+        var side := minf(size.x, size.y)
+        draw_texture_rect(art, Rect2((size - Vector2.ONE * side) / 2.0, Vector2.ONE * side), false, tint)
+        return
     match kind:
         "attack", "weapon":
             _line(Vector2(0.22, 0.82), Vector2(0.78, 0.2), STEEL if kind == "weapon" else GOLD, 0.11)

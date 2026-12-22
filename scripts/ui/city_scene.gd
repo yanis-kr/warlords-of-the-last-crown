@@ -16,6 +16,7 @@ const LAYOUT := [
     ["Market", 131, 258], ["City Hall", 219, 258],
 ]
 const CASTLE = preload("res://assets/map-markers/castle-3x3-south.png")
+const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const CASTLE_SIDE := 150.0
 
 var city: Dictionary = {}
@@ -77,12 +78,30 @@ func _draw() -> void:
     var orc: bool = city.get("civilization", "Human") == "Orc"
     var unit := _scale()
     var horizon := size.y * 0.47
-    draw_rect(Rect2(0, 0, size.x, horizon), Color("5a3b30") if orc else Color("7fb2d8"))
-    draw_rect(Rect2(0, horizon * 0.6, size.x, horizon * 0.4), Color("8a5a44") if orc else Color("a8cfe6"))
-    draw_rect(Rect2(0, horizon, size.x, size.y - horizon), Color("4a4028") if orc else Color("4c7a36"))
-    draw_circle(Vector2(size.x * 0.5, horizon + 30.0 * unit), 170.0 * unit, Color(0, 0, 0, 0.12))
-    var side := CASTLE_SIDE * unit
-    draw_texture_rect(CASTLE, Rect2(Vector2((size.x - side) * 0.5, 4.0 * _spread().y), Vector2(side, side)), false)
+    var plate := ArtAssets.plate("city_orc" if orc else "city_human")
+    if plate != null:
+        # Raven Crown city illustration (A1, PR #583) across the top, painted meadow in shade below, and the live
+        # building hotspots on top of both.
+        var ground := ArtAssets.texture("meadow_ground_1")
+        var tile_side := 96.0 * unit
+        var y := 0.0
+        while ground != null and y < size.y:
+            var x := 0.0
+            while x < size.x:
+                draw_texture_rect(ground, Rect2(x, y, tile_side, tile_side), false, Color(0.62, 0.66, 0.55))
+                x += tile_side
+            y += tile_side
+        var plate_height := minf(size.x * plate.get_height() / float(plate.get_width()), size.y)
+        draw_texture_rect(plate, Rect2(0.0, 0.0, size.x, plate_height), false)
+        for band in 6:
+            draw_rect(Rect2(0.0, plate_height + band * 4.0 * unit, size.x, 4.0 * unit), Color(0.05, 0.07, 0.03, 0.30 - band * 0.05))
+    else:
+        draw_rect(Rect2(0, 0, size.x, horizon), Color("5a3b30") if orc else Color("7fb2d8"))
+        draw_rect(Rect2(0, horizon * 0.6, size.x, horizon * 0.4), Color("8a5a44") if orc else Color("a8cfe6"))
+        draw_rect(Rect2(0, horizon, size.x, size.y - horizon), Color("4a4028") if orc else Color("4c7a36"))
+        draw_circle(Vector2(size.x * 0.5, horizon + 30.0 * unit), 170.0 * unit, Color(0, 0, 0, 0.12))
+        var side := CASTLE_SIDE * unit
+        draw_texture_rect(CASTLE, Rect2(Vector2((size.x - side) * 0.5, 4.0 * _spread().y), Vector2(side, side)), false)
     var font := get_theme_default_font()
     for entry: Array in LAYOUT:
         var rect: Rect2 = plots.get(entry[0], Rect2())

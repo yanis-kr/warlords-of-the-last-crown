@@ -6,7 +6,8 @@ extends SceneTree
 ##   Godot --path . --script res://tools/hud_snapshot.gd -- <out.png> [new|<absolute save path>] [dial] [select=N]
 ##
 ## "new" starts the default New Campaign; a save path resumes that campaign. "dial" reveals the movement dial and
-## "select=N" selects the Nth hero card (default 1).
+## "select=N" selects the Nth hero card (default 1, 0 for none), "reveal" lifts the fog and "full" fits the whole map,
+## "open=hero" opens Hero Details and "open=city" opens the capital.
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -56,6 +57,20 @@ func _run() -> void:
 		(cards[pick - 1] as Button).pressed.emit()
 	for step in 6:
 		await process_frame
+	if args.has("reveal"):
+		# Snapshot only: show the whole map so every settlement, site and both kingdoms can be reviewed.
+		var game = instance.state
+		for y in game.map_size.y:
+			for x in game.map_size.x:
+				game._explored[game.player][Vector2i(x, y)] = true
+				game._visible[game.player][Vector2i(x, y)] = true
+		instance._refresh()
+	if args.has("full"):
+		instance._show_full_map()
+	if args.has("open=hero"):
+		instance._open_selected_details()
+	if args.has("open=city"):
+		instance._open_settlement_from_carousel(instance.state.factions[instance.state.player].capital.tile)
 	if args.has("dial"):
 		instance.dial_toggle.pressed.emit()
 	for step in 20:

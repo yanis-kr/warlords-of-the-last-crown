@@ -622,9 +622,11 @@ func _ready() -> void:
         direction_button.text = DIRECTION_LABELS[index]
         direction_button.accessibility_name = "Move %s" % DIRECTION_NAMES[index].replace("Northwest", "North West").replace("Northeast", "North East").replace("Southwest", "South West").replace("Southeast", "South East")
         if direction != Vector2i.ZERO:
-            direction_button.add_theme_font_size_override("font_size", 18)
-            direction_button.add_theme_color_override("font_color", Color("e5d2a8"))
-            direction_button.add_theme_color_override("font_disabled_color", Color("728295"))
+            # High contrast between legal and illegal steps: a legal direction is a bright brass key with dark ink, an
+            # illegal one a dim recessed wood key, so the shape of the available moves reads at a glance.
+            RavenTheme.apply_brass_button(direction_button, 18)
+            direction_button.add_theme_stylebox_override("disabled", RavenTheme.button_style("wood", "disabled"))
+            direction_button.add_theme_color_override("font_disabled_color", Color("6f6250"))
         direction_button.custom_minimum_size = Vector2(48, 48)
         direction_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         direction_button.pressed.connect(_step_direction.bind(direction))
@@ -3454,6 +3456,13 @@ func _show_finished_campaign() -> void:
     if guided != null or handoff.visible or battle_report.visible or state.campaign_outcome == GameState.CampaignOutcome.ONGOING:
         return
     var ending: Dictionary = VICTORY_PRESENTATION[state.campaign_outcome]
+    # Single player: when the computer kingdom wins, the local player has lost, so the screen is a defeat rather
+    # than the victor's narrative (hot-seat keeps the winner's screen; both seats are local there).
+    if state.winner != 0 and state.ai_difficulties.has(state.winner) and state.ai_difficulties.size() < state.factions.size():
+        ending = {"heading": "Defeat", "narrative": "Your kingdom has fallen. %s now rules the land.
+
+Raise a new banner and try again."
+            % state.faction_label(state.winner)}
     _show_reward(tr(ending.heading))
     game_version.show()
     if state.winner != 0:
@@ -3481,7 +3490,14 @@ func _show_finished_campaign() -> void:
         summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         summary_scroll.add_child(summary)
         reward_choices.add_child(summary_scroll)
-        summary.show_summary(state.campaign_stats(state.player), state.report_history(state.player, false), state.player)
+        # Against the computer the summary always belongs to the local kingdom, even if the game ended on its turn.
+        var viewer: int = state.player
+        if state.ai_difficulties.has(viewer):
+            for faction_id: int in state.factions:
+                if not state.ai_difficulties.has(faction_id):
+                    viewer = faction_id
+                    break
+        summary.show_summary(state.campaign_stats(viewer), state.report_history(viewer, false), viewer)
     var actions := HBoxContainer.new()
     reward_choices.add_child(actions)
     if tutorial:

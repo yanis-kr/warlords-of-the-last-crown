@@ -1117,8 +1117,13 @@ func _draw_faction(faction: Dictionary, color: Color, origin: Vector2, cell_size
 ## colour. Sized from the tile so it works at every zoom (presentation only).
 func _draw_mounted_hero(art: Texture2D, center: Vector2, radius: float, color: Color, cell_size: float) -> void:
     var span := maxf(radius * 2.5, cell_size * 0.7)
+    var cloth := banner_color(color)
+    # Owner-coloured ground ring under the rider: the shared art has a painted blue cloak, so ownership must read from
+    # live colour around the figure as well as from the pennant.
     draw_set_transform(center + Vector2(0, span * 0.36), 0.0, Vector2(1.0, 0.32))
+    draw_circle(Vector2.ZERO, span * 0.40, Color(cloth, 0.38))
     draw_circle(Vector2.ZERO, span * 0.34, Color(0.04, 0.06, 0.02, 0.42))
+    draw_arc(Vector2.ZERO, span * 0.40, 0.0, TAU, 32, cloth.darkened(0.1), maxf(3.0, span * 0.06), true)
     draw_set_transform(Vector2.ZERO)
     var rect := Rect2(center - Vector2(span, span) * 0.5 + Vector2(0, -span * 0.04), Vector2(span, span))
     draw_texture_rect(art, rect, false)
@@ -1127,10 +1132,9 @@ func _draw_mounted_hero(art: Texture2D, center: Vector2, radius: float, color: C
     var pole_base := rect.position + Vector2(span * 0.50, span * 0.30)
     var pole_top := pole_base + Vector2(0, -span * 0.42)
     draw_line(pole_base, pole_top, Color("4a3220"), maxf(1.2, span * 0.03), true)
-    var flag := PackedVector2Array([pole_top + Vector2(0, span * 0.01), pole_top + Vector2(span * 0.30, span * 0.025),
-        pole_top + Vector2(span * 0.22, span * 0.085), pole_top + Vector2(span * 0.30, span * 0.15),
-        pole_top + Vector2(0, span * 0.14)])
-    var cloth := banner_color(color)
+    var flag := PackedVector2Array([pole_top + Vector2(0, span * 0.01), pole_top + Vector2(span * 0.38, span * 0.03),
+        pole_top + Vector2(span * 0.28, span * 0.105), pole_top + Vector2(span * 0.38, span * 0.19),
+        pole_top + Vector2(0, span * 0.18)])
     draw_colored_polygon(flag, cloth)
     draw_polyline(flag + PackedVector2Array([flag[0]]), cloth.darkened(0.45), 1.0, true)
     draw_circle(pole_top, maxf(1.2, span * 0.03), Color("e8c25a"))
@@ -1142,10 +1146,13 @@ func _army_badge_center(faction: Dictionary, army: Dictionary, origin: Vector2, 
         center += Vector2(-0.18, 0.18) * cell_size
     return center
 
-## Every visible hero rides the shared mounted art (TAD v0.14); the lance banner carries the owner's colour.
+## Every visible hero rides the shared mounted art (TAD v0.14); the lance banner carries the owner's colour. A rival
+## army always shows the generic rider, so its marker never discloses the enemy's hero classes.
 func _hero_marker_art(faction: Dictionary, army: Dictionary) -> Texture2D:
     if army.heroes.is_empty():
         return null
+    if faction != state.factions[state.player]:
+        return ArtAssets.hero_sprite(faction.civilization)
     match faction.civilization:
         "Human", "Orc": return ArtAssets.hero_sprite(faction.civilization, String(army.heroes[0].get("class", "Warlord")))
     return null
