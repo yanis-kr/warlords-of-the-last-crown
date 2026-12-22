@@ -273,5 +273,38 @@ async function drag(page, [x1, y1], [x2, y2]) {
   await page.waitForTimeout(900);
 }
 
-module.exports = { gesture, pinch, drag, openCity, touchRegions, PLOTS, BUILD_CARD, pointOf, touch, plotPoint, openCityTab, closeCity, passTurn, OUT, MAP, START_TILE, sizeOf, centeredTap, absoluteTap, tileXY, start, visibleControls, press, settlementText,
+// One finger that never rests: it sweeps between two points, one touchmove per drawn frame, for `sweeps` sweeps of
+// `sweepMs`. An odd number of sweeps ends at the far point, so the map stays displaced and the caller can check that it
+// moved. Resolves once the finger is moving, with `done`: a promise for the wall-clock window of the movement and the
+// longest pause between two moves.
+async function sweep(page, [x1, y1], [x2, y2], { sweeps = 9, sweepMs = 600 } = {}) {
+  const frame = page.frames().find(f => f !== page.mainFrame());
+  await frame.evaluate(() => { window.wotlcSweepMoves = 0; });
+  const done = frame.evaluate(async ([x1, y1, x2, y2, sweeps, sweepMs]) => {
+    const canvas = document.querySelector('canvas');
+    const send = (type, clientX, clientY) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'changedTouches', { value: [{ identifier: 1, clientX, clientY }] });
+      canvas.dispatchEvent(event);
+    };
+    const from = Date.now();
+    let last = from, moves = 0, longestPauseMs = 0;
+    send('touchstart', x1, y1);
+    while (last - from < sweeps * sweepMs) {
+      await new Promise(requestAnimationFrame);
+      const now = Date.now();
+      const at = Math.min((now - from) / sweepMs, sweeps);
+      const phase = at % 2, t = phase > 1 ? 2 - phase : phase;
+      send('touchmove', x1 + (x2 - x1) * t, y1 + (y2 - y1) * t);
+      longestPauseMs = Math.max(longestPauseMs, now - last);
+      last = now; window.wotlcSweepMoves = ++moves;
+    }
+    send('touchend', x2, y2);
+    return { from, to: last, moves, longestPauseMs };
+  }, [x1, y1, x2, y2, sweeps, sweepMs]);
+  await Promise.race([done, frame.waitForFunction(() => window.wotlcSweepMoves > 1)]);
+  return { done };
+}
+
+module.exports = { gesture, pinch, drag, sweep, openCity, touchRegions, PLOTS, BUILD_CARD, pointOf, touch, plotPoint, openCityTab, closeCity, passTurn, OUT, MAP, START_TILE, sizeOf, centeredTap, absoluteTap, tileXY, start, visibleControls, press, settlementText,
   authoritative, readSave, shot, strictTap, screenDiff };
