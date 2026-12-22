@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ead573tgmi32"
-path="res://.godot/imported/neutral-monsters-v1.png-26c82a00cc026317d44f5f09f2c0bd49.ctex"
+uid="uid://lxq671owa30x"
+path="res://.godot/imported/cavalry.png-a3b33231a8a65745f84d59dcb9494e9c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/map-markers/neutral-monsters-v1.png"
-dest_files=["res://.godot/imported/neutral-monsters-v1.png-26c82a00cc026317d44f5f09f2c0bd49.ctex"]
+source_file="res://assets/raven_crown/neutrals/cavalry.png"
+dest_files=["res://.godot/imported/cavalry.png-a3b33231a8a65745f84d59dcb9494e9c.ctex"]
 
 [params]
 
@@ -36,5 +36,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=256
+process/size_limit=0
 detect_3d/compress_to=1

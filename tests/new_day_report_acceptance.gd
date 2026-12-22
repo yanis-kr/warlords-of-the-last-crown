@@ -33,9 +33,9 @@ static func run(check: Callable) -> void:
         and legacy_lines[2] == "Settlement 7, 3 · production quantity unavailable"
         and legacy_lines[3] == "No army movement was restored.",
         "older receipt data never fabricates troop quantities or movement")
-    check.call(NewDayReport._panel_width(320.0) == 296.0
-        and NewDayReport._panel_width(390.0) == 366.0
-        and NewDayReport._panel_width(844.0) == 460.0,
+    check.call(NewDayReport._panel_width(320.0) == 300.0
+        and NewDayReport._panel_width(390.0) == 370.0
+        and NewDayReport._panel_width(844.0) == 620.0,
         "daily report width stays inside compact phone and larger viewports")
 
     var tree := Engine.get_main_loop() as SceneTree

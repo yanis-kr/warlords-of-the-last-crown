@@ -980,6 +980,11 @@ func _ready() -> void:
         panel.visibility_changed.connect(_refresh_tutorial)
         panel.visibility_changed.connect(_defer_web_semantics_sync)
     attack_confirmation.visibility_changed.connect(_defer_web_semantics_sync)
+    battle_report.visibility_changed.connect(func() -> void:
+        if battle_report.visible:
+            _show_quiet_backdrop()
+        else:
+            menu_backdrop.hide())
     neutral_confirmation.visibility_changed.connect(_defer_web_semantics_sync)
     campaign_introduction.visibility_changed.connect(_defer_web_semantics_sync)
     add_child(confirm_dialog)  # above everything else
@@ -3030,10 +3035,19 @@ func _open_report_history() -> void:
         return
     var records: Array = state.report_history(state.player, handoff.visible)
     board_and_controls.hide()
-    report_history.open(records, state.player)
+    _show_quiet_backdrop()
+    # Places named in the player's own records, also after they changed hands.
+    var places := {}
+    for record: Dictionary in records:
+        for tile: Vector2i in record.payload.get("settlements", {}).keys() + [record.payload.get("tile", TerrainBoard.NO_FOCUS)]:
+            var settlement: Dictionary = state.settlement_at(tile)
+            if not settlement.is_empty():
+                places[tile] = state.settlement_name(settlement)
+    report_history.open(records, state.player, places)
     _sync_web_semantics()
 
 func _close_report_history() -> void:
+    menu_backdrop.hide()
     board_and_controls.show()
     _sync_web_semantics()
 
@@ -3586,13 +3600,46 @@ func _accept_handoff() -> void:
         for army: Dictionary in state.factions[state.player].armies.values():
             for hero: Dictionary in army.heroes:
                 hero_names[hero.id] = hero.name
-        new_day_report.open(receipt, state.faction_label(state.player), settlement_names, hero_names)
+        _show_quiet_backdrop()
+        new_day_report.open(receipt, state.faction_label(state.player), settlement_names, hero_names, _report_context(receipt, settlement_names))
         _defer_web_semantics_sync()
     else:
         board_and_controls.show()
 
+## What the Kingdom Report shows beside the engine's receipt, read from the state as it is now.
+func _report_context(receipt: Dictionary, settlement_names: Dictionary) -> Dictionary:
+    var context := {"viewer": state.player, "factions": {}, "heroes": {}, "construction": {}, "idle": [], "castles": [], "fallen": []}
+    for faction_id: int in state.factions:
+        context.factions[faction_id] = state.faction_label(faction_id)
+        context.castles.append(state.factions[faction_id].capital.tile)
+    for army: Dictionary in state.factions[state.player].armies.values():
+        for hero: Dictionary in army.heroes:
+            context.heroes[hero.id] = hero
+    for settlement: Dictionary in state.owned_settlements(state.player):
+        if settlement.has("pending_construction"):
+            context.construction[settlement.tile] = settlement.pending_construction
+        elif CityUi.startable(state, settlement) > 0:
+            context.idle.append(settlement.tile)
+    for marker: Dictionary in state.fallen_heroes.values():
+        var history: Array = marker.hero.get("history", [])
+        if marker.faction != state.player or history.is_empty() or history[-1].event != "Fallen":
+            continue
+        # Told once, beside the battle it happened in, whichever kingdom opens the day.
+        # A hero beaten at a wall lies on the square in front of it.
+        for event: Dictionary in receipt.get("events", []):
+            if (event.tile - history[-1].tile).length_squared() <= 2 and int(event.day) == int(history[-1].day):
+                context.fallen.append(marker)
+                break
+    # A city lost since the last report is no longer owned but still has a name.
+    for event: Dictionary in receipt.get("events", []):
+        var place: Dictionary = state.settlement_at(event.tile)
+        if not place.is_empty():
+            settlement_names[event.tile] = state.settlement_name(place)
+    return context
+
 func _report_open_settlement(tile: Vector2i) -> void:
     new_day_report.hide()
+    menu_backdrop.hide()
     board_and_controls.show()
     var settlement: Dictionary = state.settlement_at(tile)
     if not settlement.is_empty() and settlement.owner == state.player:
@@ -3602,6 +3649,7 @@ func _report_open_settlement(tile: Vector2i) -> void:
 
 func _report_open_hero(hero_id: int) -> void:
     new_day_report.hide()
+    menu_backdrop.hide()
     board_and_controls.show()
     for army_id: int in state.factions[state.player].armies:
         for hero: Dictionary in state.factions[state.player].armies[army_id].heroes:
@@ -3610,6 +3658,7 @@ func _report_open_hero(hero_id: int) -> void:
     _refresh()
 
 func _close_new_day_report() -> void:
+    menu_backdrop.hide()
     board_and_controls.show()
     _defer_web_semantics_sync()
     _show_finished_campaign()
@@ -3994,15 +4043,27 @@ func _show_finished_campaign() -> void:
             else tr("Your kingdom has fallen. The %s now rules the land.\n\nRaise a new banner and try again.")
         ending = {"heading": "Defeat", "narrative": loss % state.faction_label(state.winner)}
     _show_reward(tr(ending.heading))
+    RavenTheme.title_label(reward_choices.get_child(0), _font(34))
     _show_quiet_backdrop()
-    if state.winner != 0:
+    # The illuminated chronicle opens the ending where the screen has the height for it.
+    if get_viewport_rect().size.y > get_viewport_rect().size.x and not CityUi.compact(self):
+        var chronicle := CityUi.picture(ArtAssets.plate("journal_spread"), _u(250), _u(104))
+        chronicle.name = "VictoryChronicle"
+        chronicle.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        chronicle.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        reward_choices.add_child(chronicle)
+    # A defeat already names the kingdom that won.
+    if state.winner != 0 and ending.heading != "Defeat":
         var victor := Label.new()
         victor.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         victor.text = state.faction_label(state.winner)
         reward_choices.add_child(victor)
     var story := Label.new()
     story.name = "VictoryNarrative"
-    story.custom_minimum_size.x = 520
+    var portrait_layout := get_viewport_rect().size.y > get_viewport_rect().size.x
+    story.custom_minimum_size.x = minf(590.0, get_viewport_rect().size.x - 24.0) if portrait_layout else 520.0
+    if portrait_layout:
+        story.add_theme_font_size_override("font_size", _font(15))
     story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     story.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     story.text = tr(ending.narrative)
@@ -4014,8 +4075,7 @@ func _show_finished_campaign() -> void:
         var summary_scroll := ScrollContainer.new()
         summary_scroll.name = "CampaignSummaryScroll"
         summary_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-        var portrait_layout := get_viewport_rect().size.y > get_viewport_rect().size.x
-        var summary_height := clampf(get_viewport_rect().size.y * 0.30, 70.0, 260.0) if portrait_layout else 44.0
+        var summary_height := clampf(get_viewport_rect().size.y * 0.37, 70.0, _u(300)) if portrait_layout else 44.0
         summary_scroll.custom_minimum_size = Vector2(300, summary_height)
         summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         summary_scroll.add_child(summary)
@@ -4034,7 +4094,9 @@ func _show_finished_campaign() -> void:
     if tutorial:
         _add_reward_choice(tr("Return to Main Menu"), _leave_tutorial, actions)
     else:
-        _add_reward_choice("New Campaign", _open_new_campaign_setup, actions).name = "NewCampaignAfterVictory"
+        var again := _add_reward_choice("New Campaign", _open_new_campaign_setup, actions)
+        again.name = "NewCampaignAfterVictory"
+        RavenTheme.apply_brass_button(again, _font(16))
         _add_reward_choice(tr("Main Menu"), func() -> void:
             _confirm_leaving(tr("Leave This Campaign?"), tr("Main Menu"), _open_main_menu),
             actions).name = "MainMenuAfterVictory"
@@ -4045,6 +4107,8 @@ func _show_finished_campaign() -> void:
         button.custom_minimum_size = Vector2(0, PRESENTATION_ACTION_MIN_HEIGHT)
         UiStyle.keep_touch_height(button, PRESENTATION_ACTION_MIN_HEIGHT)
         button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        if button.name != "NewCampaignAfterVictory":
+            RavenTheme.apply_wood_button(button, _font(16))
 
 func _show_victor_history() -> void:
     reward_panel.hide()
@@ -5151,7 +5215,7 @@ func _sync_web_semantics() -> void:
     if follow_button.is_visible_in_tree():
         route_status = move_hint.text
     if attack_confirmation.is_visible_in_tree():
-        route_status = attack_confirmation.title_label.text + " " + attack_confirmation.details.text
+        route_status = attack_confirmation.visible_text()
     elif neutral_confirmation.is_visible_in_tree():
         route_status = neutral_confirmation.heading.text + " " + neutral_confirmation.details.text
     elif report_history.is_visible_in_tree():
@@ -5176,6 +5240,10 @@ func _sync_web_semantics() -> void:
         settlement_text.append(battle_report.heading.text)
         for column: Label in battle_report.columns:
             settlement_text.append(column.text)
+        for shown: Label in [battle_report.drops, battle_report.outcome_label]:
+            # The verdict keeps its place on screen before the last round but says nothing yet.
+            if shown.is_visible_in_tree() and battle_report.outcome_banner.modulate.a > 0.0:
+                settlement_text.append(shown.text)
     if settlement_management.is_visible_in_tree():
         for label: Label in settlement_management.find_children("*", "Label", true, false):
             if label.is_visible_in_tree() and not label.text.strip_edges().is_empty():

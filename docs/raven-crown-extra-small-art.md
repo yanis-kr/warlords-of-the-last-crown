@@ -60,7 +60,7 @@ scouted information.
 | Known Ancient Forge | `forge.png` |
 | Revealed burial location | `buried_relic.png` |
 | Visible fallen hero memorial | `fallen_hero.png` |
-| Illustrated hostile monster group | Retain `res://assets/map-markers/neutral-monsters-v1.png` |
+| Neutral army, by its highest-ranking troop (#613) | `res://assets/raven_crown/neutrals/*.png`, cut from the original troop atlas |
 
 Keep the directional route, movement, target and battle overlays, the burial
 location outline, fallen hero faction tint, and existing army and settlement

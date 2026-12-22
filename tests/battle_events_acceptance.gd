@@ -144,10 +144,10 @@ static func run(check: Callable) -> void:
     report_view.forces = report_view.report.initial.duplicate(true)
     report_view.round_index = 0
     report_view._render()
-    var ground_drop_is_shared_outcome: bool = report_view.heading.text.contains(
+    var ground_drop_is_shared_outcome: bool = report_view.drops.is_visible_in_tree() and report_view.drops.text.contains(
         "Artifacts dropped in battle · Iron Helm")
-    var compact_layout: bool = BattleReport._report_width(390.0) == 358.0 \
-        and BattleReport._report_width(844.0) == 420.0 \
+    var compact_layout: bool = BattleReport._report_width(390.0) == 370.0 \
+        and BattleReport._report_width(844.0) == 620.0 \
         and report_view.battle_scroll.custom_minimum_size.x == BattleReport._report_width(
             report_view.get_viewport_rect().size.x) \
         and report_view.columns.size() == 2 and report_view.columns.all(

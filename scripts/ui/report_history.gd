@@ -10,6 +10,8 @@ const NewDayReport = preload("res://scripts/ui/new_day_report.gd")
 
 var entries: VBoxContainer
 var done: Button
+var title: Label
+var legend: Control
 
 func _ready() -> void:
     size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -18,10 +20,9 @@ func _ready() -> void:
     box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     box.size_flags_vertical = Control.SIZE_EXPAND_FILL
     add_child(box)
-    var title := Label.new()
+    title = Label.new()
     title.text = "Kingdom Journal"
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    title.add_theme_font_size_override("font_size", 23)
     box.add_child(title)
     var scroll := ScrollContainer.new()
     scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -30,12 +31,14 @@ func _ready() -> void:
     box.add_child(scroll)
     entries = VBoxContainer.new()
     entries.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    entries.add_theme_constant_override("separation", 18)
+    entries.add_theme_constant_override("separation", 8)
     scroll.add_child(entries)
-    box.add_child(_marker_legend())
+    legend = _marker_legend()
+    box.add_child(legend)
     done = Button.new()
     done.text = "Back"
     done.custom_minimum_size.y = 48
+    UiStyle.keep_touch_height(done, 48.0)
     done.pressed.connect(func() -> void: hide(); finished.emit())
     box.add_child(done)
     hide()
@@ -51,17 +54,27 @@ func _marker_legend() -> Control:
         row.add_child(badge)
         var label := Label.new()
         label.text = entry[1]
-        label.add_theme_font_size_override("font_size", 13)
         row.add_child(label)
     return row
 
-func open(records: Array, viewer: int) -> void:
+## Text on its own strip of parchment.
+static func parchment(label: Label, points: float) -> void:
+    label.add_theme_stylebox_override("normal", RavenTheme.page_style())
+    label.add_theme_color_override("font_color", RavenTheme.INK)
+    label.add_theme_font_size_override("font_size", int(15 * points))
+
+func open(records: Array, viewer: int, settlement_names := {}) -> void:
+    var points := CityUi.unit(self)
+    RavenTheme.title_label(title, int(27 * points))
+    RavenTheme.apply_brass_button(done, int(18 * points))
+    CityUi.readable(legend, points)
     for child: Node in entries.get_children():
         entries.remove_child(child)
         child.queue_free()
     if records.is_empty():
         var empty := Label.new()
         empty.text = "No messages yet."
+        parchment(empty, points)
         entries.add_child(empty)
     else:
         # The engine supplies oldest first; present newest first without mutating it.
@@ -70,7 +83,8 @@ func open(records: Array, viewer: int) -> void:
             var label := Label.new()
             label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
             label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-            label.text = describe(record, viewer)
+            label.text = describe(record, viewer, settlement_names)
+            parchment(label, points)
             entries.add_child(label)
             var payload: Dictionary = record.get("payload", {})
             if record.get("kind") == "battle" and not payload.get("unavailable", false) \
@@ -79,6 +93,7 @@ func open(records: Array, viewer: int) -> void:
                 details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
                 details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
                 details.text = describe_rounds(payload)
+                parchment(details, points)
                 details.hide()
                 var toggle := Button.new()
                 toggle.text = "Show battle rounds"
@@ -86,6 +101,8 @@ func open(records: Array, viewer: int) -> void:
                 toggle.accessibility_name = "Battle rounds · Day %d · %d, %d" % [
                     payload.get("day", 0), payload.get("tile", Vector2i.ZERO).x + 1, payload.get("tile", Vector2i.ZERO).y + 1]
                 toggle.custom_minimum_size.y = 48
+                UiStyle.keep_touch_height(toggle, 44.0)
+                RavenTheme.apply_wood_button(toggle, int(15 * points))
                 toggle.pressed.connect(func() -> void:
                     details.visible = not details.visible
                     toggle.text = "Hide battle rounds" if details.visible else "Show battle rounds"
@@ -102,20 +119,21 @@ func visible_text() -> String:
             lines.append(child.text)
     return "\n".join(lines)
 
-static func describe(record: Dictionary, viewer: int) -> String:
+static func describe(record: Dictionary, viewer: int, settlement_names := {}) -> String:
     var payload: Dictionary = record.get("payload", {})
     if payload.get("unavailable", false):
         return "Report unavailable"
     if record.get("kind") == "daily":
         var turn: Vector2i = payload.get("turn", Vector2i.ZERO)
-        return "Day %d\n%s" % [turn.y, "\n".join(NewDayReport.receipt_lines(payload))]
+        return "Day %d\n%s" % [turn.y, "\n".join(NewDayReport.receipt_lines(payload, settlement_names, false))]
     if record.get("kind") != "battle":
         return "Report unavailable"
     var tile: Vector2i = payload.get("tile", Vector2i.ZERO)
     var outcome: int = payload.get("outcome", 2)
     var own_attacker: bool = payload.get("attacker_faction", -1) == viewer
     var result := "Mutual elimination" if outcome == 2 else ("Victory" if (outcome == 0) == own_attacker else "Defeat")
-    var lines := PackedStringArray(["Day %d · Battle at %d, %d · %s" % [payload.get("day", 0), tile.x + 1, tile.y + 1, result]])
+    var lines := PackedStringArray(["Day %d · Battle at %s · %s" % [payload.get("day", 0),
+        settlement_names.get(tile, "%d, %d" % [tile.x + 1, tile.y + 1]), result]])
     for side in ["attacker", "defender"]:
         var force: Dictionary = payload.get(side, {})
         var troops: Dictionary = force.get("troops", {})

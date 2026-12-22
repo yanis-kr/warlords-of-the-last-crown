@@ -8,9 +8,9 @@ extends VBoxContainer
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const StatusBadge = preload("res://scripts/ui/status_badge.gd")
 const TILES := [
-    ["captured", "Captured", "built"], ["lost_settlements", "Lost", "locked"], ["battles_won", "Won", "battle"],
-    ["battles_lost", "Lost battles", "need_gold"], ["heroes_defeated", "Heroes defeated", "levelup"],
-    ["artifacts_found", "Artifacts", "available"],
+    ["captured", "Cities captured", "visitor"], ["lost_settlements", "Cities lost", "locked"], ["battles_won", "Battles won", "built"],
+    ["battles_lost", "Battles lost", "battle"], ["heroes_defeated", "Heroes defeated", "troops"],
+    ["artifacts_found", "Artifacts found", "levelup"],
 ]
 
 var timeline_box: VBoxContainer
@@ -45,6 +45,8 @@ func show_summary(stats: Dictionary, records: Array, viewer: int) -> void:
     timeline_button.name = "TimelineToggle"
     timeline_button.text = "Campaign timeline"
     UiStyle.keep_touch_height(timeline_button, 44)
+    var points := CityUi.unit(self) if is_inside_tree() else 1.0
+    RavenTheme.apply_wood_button(timeline_button, int(16 * points))
     timeline_button.toggle_mode = true
     add_child(timeline_button)
     timeline_box = VBoxContainer.new()
@@ -55,11 +57,14 @@ func show_summary(stats: Dictionary, records: Array, viewer: int) -> void:
     for day: Dictionary in timeline(records, viewer):
         var heading := Label.new()
         heading.text = "Day %d" % int(day.day)
-        heading.add_theme_color_override("font_color", Color("e9c46a"))
+        heading.add_theme_font_override("font", RavenTheme.body_font(true))
+        heading.add_theme_font_size_override("font_size", int(16 * points))
+        heading.add_theme_color_override("font_color", RavenTheme.BRASS_LIGHT)
         timeline_box.add_child(heading)
         for line: String in day.lines:
             var label := Label.new()
-            label.text = "  " + line
+            label.text = line
+            label.add_theme_font_size_override("font_size", int(15 * points))
             label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
             timeline_box.add_child(label)
     if timeline_box.get_child_count() == 0:
@@ -69,24 +74,28 @@ func show_summary(stats: Dictionary, records: Array, viewer: int) -> void:
     timeline_button.toggled.connect(func(open: bool) -> void: timeline_box.visible = open)
 
 func _tile(value: int, caption: String, badge_id: String) -> Control:
+    var points := CityUi.unit(self) if is_inside_tree() else 1.0
     var panel := PanelContainer.new()
-    panel.add_theme_stylebox_override("panel", UiStyle.card_style(Color("26364d")))
+    panel.add_theme_stylebox_override("panel", RavenTheme.panel_style("parchment"))
     panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     var column := VBoxContainer.new()
     column.alignment = BoxContainer.ALIGNMENT_CENTER
     panel.add_child(column)
-    var badge := StatusBadge.make(badge_id, 26.0)
+    var badge := StatusBadge.make(badge_id, 24.0 * points)
     badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
     column.add_child(badge)
     var number := Label.new()
     number.text = str(value)
     number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    number.add_theme_font_size_override("font_size", 20)
+    number.add_theme_font_override("font", RavenTheme.body_font(true))
+    number.add_theme_font_size_override("font_size", int(22 * points))
+    number.add_theme_color_override("font_color", RavenTheme.INK)
     column.add_child(number)
     var label := Label.new()
     label.text = caption
     label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    label.add_theme_font_size_override("font_size", 11)
+    label.add_theme_font_size_override("font_size", int(13 * points))
+    label.add_theme_color_override("font_color", RavenTheme.INK)
     label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     column.add_child(label)
     return panel

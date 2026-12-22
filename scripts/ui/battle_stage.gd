@@ -10,10 +10,13 @@ const RosterNames = preload("res://scripts/ui/settlement_summary.gd")
 
 const Battle = preload("res://scripts/core/battle.gd")
 const SettlementTroopSlots = preload("res://scripts/ui/settlement_troop_slots.gd")
+const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const ReducedMotion = preload("res://scripts/ui/reduced_motion.gd")
 const StackTileScript = preload("res://scripts/ui/stack_tile.gd")
 const FLASH_SECONDS := 0.45
 const LUNGE_PIXELS := 16.0
+## Three tiles to a row on each side of a phone screen.
+const TILE_SCALE := 1.35
 
 var reduced_motion := false
 var side_columns: Array[VBoxContainer] = []
@@ -23,11 +26,20 @@ var _strike := 0.0
 var _tiles: Array[Dictionary] = [{}, {}]
 
 func _init() -> void:
-    custom_minimum_size.y = 236  # two rows of tiles plus the side titles
+    custom_minimum_size.y = 340  # two rows of tiles, the side titles and the roles
     size_flags_horizontal = Control.SIZE_EXPAND_FILL
     reduced_motion = ReducedMotion.enabled()
 
 func _ready() -> void:
+    var field := TextureRect.new()
+    field.texture = ArtAssets.plate("battle_field")
+    field.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    field.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+    field.modulate = Color(0.62, 0.62, 0.62)
+    field.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    field.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    clip_contents = true
+    add_child(field)
     var row := HBoxContainer.new()
     row.name = "BattleSides"
     row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -40,8 +52,12 @@ func _ready() -> void:
         row.add_child(column)
         var title := Label.new()
         title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-        title.add_theme_font_size_override("font_size", 15)
-        title.add_theme_color_override("font_color", Color("e9c46a"))
+        title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        title.add_theme_font_override("font", RavenTheme.body_font(true))
+        title.add_theme_font_size_override("font_size", 23)
+        title.add_theme_color_override("font_color", Color("ffe9b0"))
+        title.add_theme_color_override("font_outline_color", Color("14100a"))
+        title.add_theme_constant_override("outline_size", 6)
         column.add_child(title)
         var flow := HFlowContainer.new()
         flow.alignment = FlowContainer.ALIGNMENT_CENTER
@@ -58,8 +74,12 @@ func _flow(side: int) -> HFlowContainer:
 ## Rebuild both rosters from counts. `hit_sides` lists the sides that lost troops this step; they flash
 ## unless reduced motion is on.
 func show_state(names: Array, forces: Array, initial: Array, hit_sides: Array) -> void:
+    var kinds := maxi(initial[0].troops.size(), initial[1].troops.size())
+    custom_minimum_size.y = 74.0 + ceilf(maxf(kinds, 1.0) / 3.0) * (StackTileScript.SIZE.y * TILE_SCALE + 4.0)
     for side in 2:
-        side_titles[side].text = "%s · %s" % [names[side], _heroes_text(int(forces[side].heroes))]
+        side_titles[side].text = "%s\n%s" % [names[side], tr("Attacker") if side == 0 else tr("Defender")]
+        if int(initial[side].get("heroes", 0)) > 0:
+            side_titles[side].text += " · " + _heroes_text(int(forces[side].heroes))
         var flow := _flow(side)
         for child in flow.get_children():
             flow.remove_child(child)
@@ -79,11 +99,12 @@ func show_state(names: Array, forces: Array, initial: Array, hit_sides: Array) -
             tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
             tile.focus_mode = Control.FOCUS_NONE
             if left == 0:
-                tile.modulate = Color(1, 1, 1, 0.35)
+                tile.modulate = Color(1, 1, 1, 0.5)
             # The tile sits in a plain Control: the flow container owns its children's positions and would silently
             # undo the lunge, but it leaves the holder's own child alone.
             var holder := Control.new()
-            holder.custom_minimum_size = StackTileScript.SIZE
+            holder.custom_minimum_size = StackTileScript.SIZE * TILE_SCALE
+            tile.scale = Vector2.ONE * TILE_SCALE
             holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
             holder.add_child(tile)
             tile.position = Vector2.ZERO
