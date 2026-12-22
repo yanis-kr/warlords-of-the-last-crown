@@ -4043,6 +4043,33 @@
       "group": "ui"
     },
     {
+      "id": "ui_title_crest",
+      "category": "interface",
+      "path": "assets/raven_crown/interface/title-crest.png",
+      "size": [
+        816,
+        860
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit",
+      "purpose": "Main menu title: crowned raven shield and the game name.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Drawn by tools/build-title-art.cjs. The one image with lettering: the game name, which the menu also exposes as text.",
+      "group": "ui"
+    },
+    {
       "id": "ui_raven",
       "category": "interface",
       "path": "assets/raven_crown/interface/raven.png",

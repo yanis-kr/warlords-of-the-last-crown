@@ -1,0 +1,517 @@
+extends Control
+
+## The screens around a campaign (issue #609, TAD v0.13 section 9): main menu, New Campaign, Settings, How to Play, the
+## Game Guide and the Legend. It asks for things to happen through signals and never touches a campaign itself.
+
+signal continue_requested
+signal campaign_requested(choices: CampaignChoices)
+signal tutorial_requested
+signal closed  # Back on a screen that was opened over a running campaign
+signal presentation_changed
+
+const CampaignChoices = preload("res://scripts/ui/campaign_choices.gd")
+const GameGuide = preload("res://scripts/ui/game_guide.gd")
+const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
+const UiStyle = preload("res://scripts/ui/ui_style.gd")
+const ArtAssets = preload("res://scripts/ui/art_assets.gd")
+const ReducedMotion = preload("res://scripts/ui/reduced_motion.gd")
+const FactionSetup = preload("res://scripts/core/faction_setup.gd")
+
+const CONTENT_WIDTH := 358.0  # CSS px; a phone's width less its margins
+const DIFFICULTY_NOTES: Array[String] = [
+    "The rival defends its lands and seldom attacks.",
+    "The rival attacks when the odds are in its favor.",
+    "The rival starts richer, earns more and takes even fights.",
+]
+const FIRST_TURN_NOTES: Array[String] = [
+    "You move first.", "The rival moves first.", "Chance decides who moves first.",
+]
+const MOTION_LABELS: Array[String] = ["System", "On", "Off"]
+const MOTION_MODES: Array[int] = [0, 2, 1]  # Animations System / On / Off as reduced-motion modes
+const MOTION_NOTES: Array[String] = [
+    "Follows this device's Reduce Motion setting.", "Animations always play.", "Animations are kept to a minimum.",
+]
+
+var page := ""
+var preference_path := CampaignChoices.PREFERENCE_PATH
+var choices: CampaignChoices
+var over_campaign := false  # the setup screen was opened from a running campaign
+var saved_summary := ""  # "" when there is no save that can be continued
+var version_text := ""
+var feedback := ""
+var _margin: MarginContainer
+var _column: VBoxContainer
+var css_unit := Callable()  # canvas px per CSS px, from the scene that owns this menu
+var _unit := 1.0
+var _topic := 0
+var _refit_pending := false
+
+func _ready() -> void:
+    set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    mouse_filter = Control.MOUSE_FILTER_STOP
+    _margin = MarginContainer.new()
+    _margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    add_child(_margin)
+    resized.connect(_refit)
+    hide()
+
+func open_main(summary: String, message := "") -> void:
+    over_campaign = false
+    saved_summary = summary
+    feedback = message
+    _show("main")
+
+func open_setup(summary: String, running := false) -> void:
+    over_campaign = running
+    saved_summary = summary
+    choices = CampaignChoices.load_saved(preference_path)
+    _show("setup")
+
+func _show(next: String) -> void:
+    page = next
+    show()
+    _build()
+
+## Sizes follow the canvas, so a rotated or resized window rebuilds the page once the layout settles.
+func _refit() -> void:
+    if visible and not _refit_pending:
+        _refit_pending = true
+        (func() -> void:
+            _refit_pending = false
+            if visible:
+                _build()).call_deferred()
+
+func _u(css: float) -> float:
+    return ceilf(css * _unit)
+
+## A height that stays at least 44 CSS px where the text unit is capped (a window narrower than any iPhone).
+func _touch(css: float) -> float:
+    return maxf(_u(css), ceilf(44.0 / maxf(UiStyle.canvas_scale(self), 0.01)))
+
+func _font(css: int) -> int:
+    return int(round(css * _unit))
+
+func _build() -> void:
+    _unit = css_unit.call() if css_unit.is_valid() else clampf(1.0 / UiStyle.canvas_scale(self), 0.5, 2.0)
+    var side := maxf(_u(16), (get_viewport_rect().size.x - _u(CONTENT_WIDTH)) * 0.5)
+    for edge: String in ["left", "right"]:
+        _margin.add_theme_constant_override("margin_" + edge, int(side))
+    for edge: String in ["top", "bottom"]:
+        _margin.add_theme_constant_override("margin_" + edge, int(_u(14)))
+    # Keyboard focus follows the page: the same control when it is still there, else the first one.
+    var focused := get_viewport().gui_get_focus_owner()
+    var had_focus := focused != null and _column != null and _column.is_ancestor_of(focused)
+    var focused_name := str(focused.name) if had_focus else ""
+    var focus_shown := had_focus and focused.has_focus(true)
+    if _column != null:
+        _margin.remove_child(_column)
+        _column.queue_free()
+    _column = VBoxContainer.new()
+    _column.add_theme_constant_override("separation", int(_u(10)))
+    _margin.add_child(_column)
+    match page:
+        "main": _build_main()
+        "setup": _build_setup()
+        "settings": _build_settings()
+        "how_to": _build_how_to()
+        "guide": _build_guide()
+        "topic": _build_topic()
+        "legend": _build_legend()
+    if had_focus:
+        var next := _column.find_child(focused_name, true, false) as Button
+        if next == null or next.disabled:
+            next = _column.find_children("*", "Button", true, false).front()
+        next.grab_focus(not focus_shown)
+    presentation_changed.emit()
+
+# ---- main menu ------------------------------------------------------------------------------------------------
+
+func _build_main() -> void:
+    var crest := TextureRect.new()
+    crest.name = "TitleCrest"
+    crest.texture = ArtAssets.texture("ui_title_crest")
+    crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    crest.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    crest.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    crest.custom_minimum_size.y = _u(120)
+    crest.accessibility_name = tr("Warlords of the Last Crown")
+    _column.add_child(crest)
+    if not feedback.is_empty():
+        _column.add_child(_text(feedback, 15, true, true))
+    var can_continue := not saved_summary.is_empty()
+    if can_continue:
+        _menu_button("ResumeCampaign", tr("Continue Campaign"), continue_requested.emit, true, saved_summary)
+    _menu_button("OpenNewGame", tr("New Campaign"), open_setup_from_menu, not can_continue)
+    _menu_button("OpenHowToPlay", tr("How to Play"), _show.bind("how_to"))
+    _menu_button("OpenSettings", tr("Settings"), _show.bind("settings"))
+
+func open_setup_from_menu() -> void:
+    open_setup(saved_summary)
+
+# ---- new campaign ---------------------------------------------------------------------------------------------
+
+func _build_setup() -> void:
+    _header(tr("New Campaign"), _leave_setup)
+    var body := _scroll_body()
+    var sheet := _sheet(body, "wood")
+    _section(sheet, tr("Your kingdom"))
+    var kingdoms := HBoxContainer.new()
+    kingdoms.add_theme_constant_override("separation", int(_u(10)))
+    sheet.add_child(kingdoms)
+    var group := ButtonGroup.new()
+    for seat: int in [1, 2]:
+        kingdoms.add_child(_kingdom_card(seat, group))
+    _section(sheet, tr("Difficulty"))
+    _segments(sheet, "Difficulty", tr("Difficulty"), CampaignChoices.DIFFICULTIES, choices.difficulty, DIFFICULTY_NOTES,
+        func(index: int) -> void: choices.difficulty = index)
+    _section(sheet, tr("First turn"))
+    _segments(sheet, "FirstTurn", tr("First Turn"), ["Player", "Computer", "Random"], choices.first_turn, FIRST_TURN_NOTES,
+        func(index: int) -> void: choices.first_turn = index)
+    var fixed := HBoxContainer.new()
+    fixed.add_theme_constant_override("separation", int(_u(10)))
+    sheet.add_child(fixed)
+    _fact(fixed, tr("Opponent"), tr("Computer"))
+    _fact(fixed, tr("Map"), tr("Extra Small"))
+    if not saved_summary.is_empty():
+        _column.add_child(_text(tr("Saved campaign kept: %s") % saved_summary, 14, true, true))
+    _menu_button("StartCampaign", tr("Start Campaign"), _start, true)
+
+func _start() -> void:
+    choices.save(preference_path)
+    campaign_requested.emit(choices)
+
+func _leave_setup() -> void:
+    if over_campaign:
+        closed.emit()
+    else:
+        _show("main")
+
+func _kingdom_card(seat: int, group: ButtonGroup) -> Button:
+    var color: String = CampaignChoices.KINGDOMS[seat - 1]
+    var card := Button.new()
+    card.name = "Kingdom" + color
+    card.toggle_mode = true
+    card.button_group = group
+    card.button_pressed = choices.kingdom == seat
+    card.accessibility_name = tr("%s Kingdom") % color
+    card.custom_minimum_size.y = _u(118)
+    card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _style_choice(card)
+    var stack := VBoxContainer.new()
+    stack.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, int(_u(6)))
+    stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    card.add_child(stack)
+    var art := Control.new()
+    art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    art.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    art.draw.connect(_draw_kingdom.bind(art, FactionSetup.COLORS[color]))
+    stack.add_child(art)
+    var label := _text(tr("%s Kingdom") % color, 16, true)
+    stack.add_child(label)
+    card.pressed.connect(func() -> void: card.button_pressed = true)
+    var tint := func(chosen: bool) -> void:
+        label.add_theme_color_override("font_color", RavenTheme.INK if chosen else RavenTheme.CREAM)
+    tint.call(card.button_pressed)
+    card.toggled.connect(func(chosen: bool) -> void:
+        tint.call(chosen)
+        if chosen:
+            choices.kingdom = seat
+        presentation_changed.emit())
+    return card
+
+## The kingdom's arms: its shield between two banners of its color.
+func _draw_kingdom(art: Control, color: Color) -> void:
+    var height := minf(art.size.y, art.size.x / 2.2)  # both banner poles stay inside the card
+    var middle := art.size.x * 0.5
+    var deep := Color.from_hsv(color.h, minf(color.s * 1.9, 0.85), 0.72)
+    var line := maxf(_u(2), 2.0)
+    for side: float in [-1.0, 1.0]:
+        var x := middle + side * height * 0.72
+        var half := height * 0.21
+        var top := height * 0.10
+        var cloth := PackedVector2Array([Vector2(x - half, top), Vector2(x + half, top), Vector2(x + half, height * 0.92),
+            Vector2(x, height * 0.74), Vector2(x - half, height * 0.92)])
+        art.draw_colored_polygon(cloth, deep.darkened(0.12))
+        art.draw_rect(Rect2(x - half * 0.18, top, half * 0.36, height * 0.62), RavenTheme.BRASS)
+        cloth.append(cloth[0])
+        art.draw_polyline(cloth, RavenTheme.BRASS_DARK, line * 0.6, true)
+        art.draw_line(Vector2(x - half * 1.35, top), Vector2(x + half * 1.35, top), RavenTheme.BRASS_LIGHT, line * 1.5)
+        for end: float in [-1.35, 1.35]:
+            art.draw_circle(Vector2(x + half * end, top), line * 1.3, RavenTheme.BRASS_LIGHT)
+    var w := height * 0.80
+    var origin := Vector2(middle - w * 0.5, 0)
+    var outline := PackedVector2Array()
+    for point: Vector2 in [Vector2(0, 0.06), Vector2(0.5, 0), Vector2(1, 0.06), Vector2(1, 0.5), Vector2(0.86, 0.76),
+            Vector2(0.5, 1), Vector2(0.14, 0.76), Vector2(0, 0.5)]:
+        outline.append(origin + point * Vector2(w, height))
+    art.draw_colored_polygon(outline, deep)
+    art.draw_colored_polygon(PackedVector2Array([outline[1], outline[2], outline[3], outline[4], outline[5]]), deep.darkened(0.22))
+    outline.append(outline[0])
+    art.draw_polyline(outline, RavenTheme.BRASS_LIGHT, line * 1.4, true)
+    # A plain three-point crown as the charge.
+    var c := origin + Vector2(w * 0.5, height * 0.44)
+    var r := w * 0.28
+    art.draw_colored_polygon(PackedVector2Array([c + Vector2(-r, r * 0.7), c + Vector2(-r, -r * 0.5), c + Vector2(-r * 0.45, r * 0.1),
+        c + Vector2(0, -r * 0.8), c + Vector2(r * 0.45, r * 0.1), c + Vector2(r, -r * 0.5), c + Vector2(r, r * 0.7)]), RavenTheme.BRASS_LIGHT)
+
+# ---- settings -------------------------------------------------------------------------------------------------
+
+func _build_settings() -> void:
+    _header(tr("Settings"), _show.bind("main"))
+    var body := _scroll_body()
+    var sheet := _sheet(body, "wood")
+    _section(sheet, tr("Animations"))
+    var mode := ReducedMotion.saved_mode(preference_path)
+    _segments(sheet, "Animations", tr("Animations"), MOTION_LABELS, MOTION_MODES.find(mode), MOTION_NOTES,
+        func(index: int) -> void: ReducedMotion.save_mode(MOTION_MODES[index], preference_path))
+    var about := _sheet(body, "parchment")
+    about.name = "About"
+    _section(about, tr("About"), RavenTheme.INK)
+    about.add_child(_ink(tr("Warlords of the Last Crown"), 18))
+    var version := _ink(version_text, 15)
+    version.name = "VersionText"
+    about.add_child(version)
+
+# ---- how to play ----------------------------------------------------------------------------------------------
+
+func _build_how_to() -> void:
+    _header(tr("How to Play"), _show.bind("main"))
+    var body := _scroll_body()
+    var sheet := _sheet(body, "wood")
+    sheet.add_child(_text(tr("New here? The tutorial walks you through a short campaign, one step at a time."), 16))
+    _menu_button("StartGuidedTutorial", tr("Guided Tutorial"), tutorial_requested.emit, true, tr("Recommended for new players"), sheet)
+    sheet.add_child(_text(tr("Look up how the game works, one topic at a time."), 16))
+    _menu_button("OpenGameGuide", tr("Game Guide"), _show.bind("guide"), false, "", sheet)
+    _menu_button("OpenLegend", tr("The Legend"), _show.bind("legend"), false, "", sheet)
+
+func _build_guide() -> void:
+    _header(tr("Game Guide"), _show.bind("how_to"))
+    var body := _scroll_body()
+    body.add_theme_constant_override("separation", int(_u(8)))
+    var topics := GameGuide.topics()
+    for index in topics.size():
+        var button := Button.new()
+        button.name = "Topic%d" % index
+        button.text = tr(topics[index].title)
+        button.icon = ArtAssets.texture(topics[index].art)
+        button.expand_icon = true
+        button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+        button.add_theme_constant_override("icon_max_width", int(_u(44)))
+        button.add_theme_constant_override("h_separation", int(_u(14)))
+        button.custom_minimum_size.y = _u(56)
+        RavenTheme.apply_wood_button(button, _font(18))
+        button.pressed.connect(_open_topic.bind(index))
+        body.add_child(button)
+
+func _open_topic(index: int) -> void:
+    _topic = index
+    _show("topic")
+
+func _build_topic() -> void:
+    var topics := GameGuide.topics()
+    var topic := topics[_topic]
+    _header(tr(topic.title), _show.bind("guide"))
+    var body := _scroll_body()
+    var sheet := _sheet(body, "parchment")
+    var art := TextureRect.new()
+    art.texture = ArtAssets.texture(topic.art)
+    art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    art.custom_minimum_size.y = _u(96)
+    sheet.add_child(art)
+    for section: Array in topic.sections:
+        _section(sheet, tr(section[0]), RavenTheme.INK)
+        sheet.add_child(_ink(tr(section[1]), 16))
+    var footer := HBoxContainer.new()
+    footer.add_theme_constant_override("separation", int(_u(10)))
+    _column.add_child(footer)
+    for step: Array in [["PreviousTopic", tr("Previous"), -1], ["NextTopic", tr("Next"), 1]]:
+        var button := Button.new()
+        button.name = step[0]
+        button.text = step[1]
+        button.disabled = _topic + int(step[2]) < 0 or _topic + int(step[2]) >= topics.size()
+        button.custom_minimum_size.y = _touch(52)
+        button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        RavenTheme.apply_wood_button(button, _font(18))
+        button.pressed.connect(_open_topic.bind(_topic + int(step[2])))
+        footer.add_child(button)
+
+func _build_legend() -> void:
+    _header(tr("The Legend"), _show.bind("how_to"))
+    var sheet := _sheet(_scroll_body(), "parchment")
+    var story := _ink("\n\n".join(GameGuide.LEGEND.map(func(paragraph: String) -> String: return tr(paragraph))), 18)
+    story.name = "LegendStory"
+    sheet.add_child(story)
+
+# ---- shared pieces --------------------------------------------------------------------------------------------
+
+func _header(title: String, back: Callable) -> void:
+    var row := HBoxContainer.new()
+    _column.add_child(row)
+    var button := Button.new()
+    button.name = "Back"
+    button.text = tr("Back")
+    button.icon = UiStyle.glyph("back")
+    button.expand_icon = true
+    button.add_theme_constant_override("icon_max_width", int(_u(20)))
+    button.custom_minimum_size = Vector2(_u(88), _touch(48))
+    RavenTheme.apply_wood_button(button, _font(16))
+    button.pressed.connect(back)
+    row.add_child(button)
+    var heading := Label.new()
+    heading.name = "Heading"
+    heading.text = title
+    heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    RavenTheme.title_label(heading, _font(30))
+    heading.add_theme_color_override("font_outline_color", RavenTheme.WOOD_DARK)
+    heading.add_theme_constant_override("outline_size", int(_u(6)))
+    row.add_child(heading)
+    # As wide as Back, so the title sits in the middle of the screen; a narrow phone gives the room to the title.
+    var balance := Control.new()
+    var spare := size.x - _u(32) - button.get_combined_minimum_size().x - heading.get_combined_minimum_size().x \
+        - 2 * row.get_theme_constant("separation")
+    balance.custom_minimum_size.x = clampf(spare, 0.0, button.get_combined_minimum_size().x)
+    row.add_child(balance)
+
+func _scroll_body() -> VBoxContainer:
+    var scroll := ScrollContainer.new()
+    scroll.name = "Body"
+    scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    _column.add_child(scroll)
+    var body := VBoxContainer.new()
+    body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    body.add_theme_constant_override("separation", int(_u(12)))
+    scroll.add_child(body)
+    return body
+
+func _sheet(parent: Control, kind: String) -> VBoxContainer:
+    var panel := PanelContainer.new()
+    var style: StyleBoxTexture = RavenTheme.panel_style(kind).duplicate()
+    style.set_content_margin_all(_u(14 if kind == "wood" else 26))  # the parchment has ornamented corners
+    if kind == "parchment":
+        style.content_margin_top = _u(34)
+        style.content_margin_bottom = _u(34)
+    panel.add_theme_stylebox_override("panel", style)
+    parent.add_child(panel)
+    var sheet := VBoxContainer.new()
+    sheet.add_theme_constant_override("separation", int(_u(8)))
+    panel.add_child(sheet)
+    return sheet
+
+func _section(parent: Control, title: String, color := RavenTheme.BRASS_LIGHT) -> void:
+    var label := Label.new()
+    label.text = title
+    RavenTheme.title_label(label, _font(22))
+    label.add_theme_color_override("font_color", color)
+    if color == RavenTheme.INK:
+        label.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
+    parent.add_child(label)
+
+func _text(text: String, css: int, centered := false, outlined := false) -> Label:
+    var label := Label.new()
+    label.text = text
+    label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    label.add_theme_font_size_override("font_size", _font(css))
+    if centered:
+        label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    if outlined:
+        label.add_theme_color_override("font_outline_color", RavenTheme.WOOD_DARK)
+        label.add_theme_constant_override("outline_size", int(_u(5)))
+    return label
+
+func _ink(text: String, css: int) -> Label:
+    var label := _text(text, css)
+    label.add_theme_color_override("font_color", RavenTheme.INK)
+    label.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
+    return label
+
+func _fact(parent: Control, title: String, value: String) -> void:
+    var label := _text("%s: %s" % [title, value], 15, true)
+    label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    label.add_theme_color_override("font_color", RavenTheme.PARCHMENT_DARK)
+    parent.add_child(label)
+
+## A wide menu button; `detail` is a second, quieter line.
+func _menu_button(id: String, text: String, action: Callable, primary := false, detail := "", parent: Control = null) -> Button:
+    var button := Button.new()
+    button.name = id
+    button.custom_minimum_size.y = _u(60 if detail.is_empty() else 74)
+    button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    if primary:
+        RavenTheme.apply_brass_button(button, _font(22))
+    else:
+        RavenTheme.apply_wood_button(button, _font(22))
+    if detail.is_empty():
+        button.text = text
+    else:
+        button.accessibility_name = text
+        button.accessibility_description = detail
+        var lines := VBoxContainer.new()
+        lines.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+        lines.alignment = BoxContainer.ALIGNMENT_CENTER
+        lines.add_theme_constant_override("separation", 0)
+        lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        button.add_child(lines)
+        for line: Array in [[text, 22, true], [detail, 15, false]]:
+            var label := _text(line[0], line[1], true)
+            label.add_theme_font_override("font", RavenTheme.body_font(line[2]))
+            label.add_theme_color_override("font_color", RavenTheme.INK if primary else RavenTheme.CREAM)
+            if primary:
+                label.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
+            lines.add_child(label)
+    button.draw.connect(_draw_ornament.bind(button, RavenTheme.BRASS_DARK if primary else RavenTheme.BRASS))
+    button.pressed.connect(action)
+    (_column if parent == null else parent).add_child(button)
+    return button
+
+## A small brass lozenge and rule at each end of a menu button.
+func _draw_ornament(button: Button, color: Color) -> void:
+    var middle := button.size.y * 0.5
+    for side: float in [1.0, -1.0]:
+        var x := _u(22) if side > 0 else button.size.x - _u(22)
+        var r := _u(5)
+        button.draw_colored_polygon(PackedVector2Array([Vector2(x - r, middle), Vector2(x, middle - r),
+            Vector2(x + r, middle), Vector2(x, middle + r)]), color)
+        button.draw_line(Vector2(x + side * _u(9), middle), Vector2(x + side * _u(24), middle), color, maxf(_u(1.2), 1.0))
+
+func _style_choice(button: Button) -> void:
+    RavenTheme.apply_wood_button(button, _font(17))
+    var chosen := RavenTheme.button_style("brass", "normal")
+    for state: String in ["pressed", "hover_pressed"]:
+        button.add_theme_stylebox_override(state, chosen)
+    for color_name: String in ["font_pressed_color", "font_hover_pressed_color"]:
+        button.add_theme_color_override(color_name, RavenTheme.INK)
+
+## One row of choices with a line below that explains the chosen one.
+func _segments(parent: Control, id: String, title: String, labels: Array[String], selected: int, notes: Array[String], choose: Callable) -> void:
+    var row := HBoxContainer.new()
+    row.name = id
+    row.add_theme_constant_override("separation", int(_u(6)))
+    parent.add_child(row)
+    var note := _text(tr(notes[selected]), 14, true)
+    note.name = id + "Note"
+    note.add_theme_color_override("font_color", RavenTheme.PARCHMENT)
+    parent.add_child(note)
+    var group := ButtonGroup.new()
+    for index in labels.size():
+        var button := Button.new()
+        button.name = id + labels[index]
+        button.text = tr(labels[index])
+        button.accessibility_name = "%s: %s" % [title, tr(labels[index])]
+        button.toggle_mode = true
+        button.button_group = group
+        button.button_pressed = index == selected
+        button.pressed.connect(func() -> void: button.button_pressed = true)  # also when activated by assistive technology
+        button.custom_minimum_size.y = _touch(48)
+        button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        _style_choice(button)
+        row.add_child(button)
+        button.toggled.connect(func(chosen: bool) -> void:
+            if chosen:
+                note.text = tr(notes[index])
+                choose.call(index)
+            presentation_changed.emit())

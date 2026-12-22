@@ -10,6 +10,7 @@ const { expect } = require('../helpers/test.cjs');
 const { SAVE_PATH } = require('../helpers/campaign-fixture.cjs');
 const { decodeCampaignSave } = require('../helpers/godot-variant.cjs');
 const { openGame } = require('../helpers/portrait.cjs');
+const { startRetainedCampaign } = require('../helpers/menu.cjs');
 
 const OUT = path.resolve(__dirname, '../../../test-results/acceptance');
 // Layout of the adventure map after a fresh small campaign (hero tile 5,5; the camera stays inside the map, so it is not screen-centred), measured per size and verified by
@@ -51,11 +52,8 @@ async function start(page, request, testInfo) {
   page.on('console', message => { if (message.type() === 'error' && !DRIVER_NOISE.test(message.text())) errors.push(message.text()); });
   const frame = await openGame(page, request);
   const size = sizeOf(page);
-  // Legacy Small campaign (compatibility specs): Settings > Advanced Setup > New Small Campaign.
-  await centeredTap(page, [195, 426], 900);
-  await centeredTap(page, [195, 346], 900);
-  await centeredTap(page, [195, 327], 2500);
-  await centeredTap(page, [260, 403], 3000);
+  await startRetainedCampaign(page, frame); // shared-device Small campaign (compatibility specs)
+  await page.waitForTimeout(2500);
   const region = frame.getByRole('region', { name: 'Adventure map' });
   await expect(frame.getByRole('button', { name: 'End Turn', exact: true })).toBeVisible({ timeout: 90000 });
   await page.waitForTimeout(1500);

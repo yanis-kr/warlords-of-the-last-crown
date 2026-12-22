@@ -10,6 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { test, expect } = require('../helpers/test.cjs');
 const H = require('./helpers.cjs');
+const { startNewCampaign } = require('../helpers/menu.cjs');
 const { pinch, drag } = H;
 const { openGame } = require('../helpers/portrait.cjs');
 const { seedAndResumeRouteConsent } = require('../helpers/campaign-fixture.cjs');
@@ -73,8 +74,7 @@ test('@acceptance v0.13 HUD: default Extra Small campaign, selected hero, compas
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   const frame = await openGame(page, request);
-  await H.centeredTap(page, [195, 323], 2500); // New Campaign starts immediately
-  await H.centeredTap(page, [260, 403], 3000); // Skip Introduction
+  await startNewCampaign(page, frame);
   await expect(frame.getByRole('button', { name: 'End Turn', exact: true })).toBeVisible({ timeout: 90000 });
   await page.waitForTimeout(1500);
   const s = { page, frame, size: H.sizeOf(page), testInfo, shots: [], errors };
