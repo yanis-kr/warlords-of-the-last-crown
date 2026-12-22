@@ -35,11 +35,6 @@ async function playerStatus(page) {
   );
 }
 
-// iPhone portrait (TAD v0.10): taps are CSS pixels on the 390-wide iPhone 13 Safari viewport.
-const PORTRAIT_TAPS = {
-  menu: [19, 23], drawerCampaign: [265, 544],
-};
-
 // finalViewport: seed at the standard 390x664 profile, then resume the fixture at another iPhone portrait size.
 async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo, expectedCanvasSize, awaitingHandoff = false, finalViewport = null, expectMap = true }) {
   const errors = [];
@@ -64,10 +59,6 @@ async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo
     const box = await canvas.boundingBox();
     return box && [Math.round(box.width), Math.round(box.height)];
   }, { timeout: 45000 }).toEqual(expectedCanvasSize || [viewport.width, viewport.height]);
-  const tap = async (key, wait = 1200) => {
-    await page.touchscreen.tap(...PORTRAIT_TAPS[key]);
-    await page.waitForTimeout(wait);
-  };
 
   // Use the ordinary game UI once to initialize Emscripten's IndexedDBFS tree.
   await page.waitForTimeout(1500);
@@ -75,8 +66,8 @@ async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo
   const adventure = frame.getByRole('region', { name: 'Adventure map' });
   await expect(adventure.getByRole('button', { name: /Capital/ }).first()).toBeVisible({ timeout: 40000 });
 
-  await tap('menu');
-  await tap('drawerCampaign');
+  await tapControl(page, frame, 'Menu');
+  await tapControl(page, frame, 'Campaign');
   await tapControl(page, frame, 'Save Campaign', { wait: 1200 });
   await expect(frame.locator('html')).toHaveAttribute('data-campaign-save', 'confirmed');
 
