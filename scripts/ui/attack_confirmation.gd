@@ -44,7 +44,7 @@ func _ready() -> void:
     army_cards = _side_panel(sides, "ArmyCards")
     enemy_cards = _side_panel(sides, "EnemyCards")
     var notes := PanelContainer.new()
-    notes.add_theme_stylebox_override("panel", RavenTheme.panel_style("parchment"))
+    notes.add_theme_stylebox_override("panel", RavenTheme.page_style())
     content.add_child(notes)
     details = _ink("", 20)
     notes.add_child(details)
@@ -83,7 +83,7 @@ func _side_panel(parent: Control, panel_name: String) -> VBoxContainer:
     var panel := PanelContainer.new()
     panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     panel.size_flags_stretch_ratio = 1.0
-    panel.add_theme_stylebox_override("panel", RavenTheme.panel_style("parchment"))
+    panel.add_theme_stylebox_override("panel", RavenTheme.page_style())
     parent.add_child(panel)
     var column := VBoxContainer.new()
     column.name = panel_name

@@ -5296,7 +5296,7 @@ func _test_field_battle_scene() -> void:
     _click_tile(instance.board, Vector2i(4, 4))
     _click_tile(instance.board, Vector2i(5, 4))
     check(instance.attack_confirmation.visible and instance.state.battle_count == 0
-        and instance.attack_confirmation.details.text.contains("Victory"),
+        and instance.attack_confirmation.verdict_label.text.contains("Victory"),
         "enemy marker offers an attack and estimate without starting the battle")
     instance.attack_confirmation.confirm_button.pressed.emit()
     check(instance.move_hint.text.begins_with("Victory")

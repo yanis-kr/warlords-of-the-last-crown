@@ -111,6 +111,15 @@ static func panel_style(kind: String) -> StyleBoxTexture:
     _cache[key] = box
     return box
 
+## Parchment for blocks of text: wider margins keep the words clear of the painted corner ornaments.
+static func page_style() -> StyleBoxTexture:
+    if not _cache.has("page"):
+        var page: StyleBoxTexture = panel_style("parchment").duplicate()
+        page.set_content_margin_all(24.0)
+        page.content_margin_left = 26.0
+        _cache["page"] = page
+    return _cache["page"]
+
 ## kind: "wood" (secondary) or "brass" (primary); state: normal | hover | pressed | disabled | focus.
 static func button_style(kind: String, state: String) -> StyleBox:
     var key := "button_%s_%s" % [kind, state]

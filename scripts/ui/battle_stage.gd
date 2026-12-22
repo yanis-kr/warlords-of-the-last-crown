@@ -15,6 +15,8 @@ const ReducedMotion = preload("res://scripts/ui/reduced_motion.gd")
 const StackTileScript = preload("res://scripts/ui/stack_tile.gd")
 const FLASH_SECONDS := 0.45
 const LUNGE_PIXELS := 16.0
+## Three tiles to a row on each side of a phone screen.
+const TILE_SCALE := 1.35
 
 var reduced_motion := false
 var side_columns: Array[VBoxContainer] = []
@@ -24,7 +26,7 @@ var _strike := 0.0
 var _tiles: Array[Dictionary] = [{}, {}]
 
 func _init() -> void:
-    custom_minimum_size.y = 300  # two rows of tiles, the side titles and the roles
+    custom_minimum_size.y = 340  # two rows of tiles, the side titles and the roles
     size_flags_horizontal = Control.SIZE_EXPAND_FILL
     reduced_motion = ReducedMotion.enabled()
 
@@ -52,7 +54,7 @@ func _ready() -> void:
         title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         title.add_theme_font_override("font", RavenTheme.body_font(true))
-        title.add_theme_font_size_override("font_size", 21)
+        title.add_theme_font_size_override("font_size", 23)
         title.add_theme_color_override("font_color", Color("ffe9b0"))
         title.add_theme_color_override("font_outline_color", Color("14100a"))
         title.add_theme_constant_override("outline_size", 6)
@@ -73,8 +75,9 @@ func _flow(side: int) -> HFlowContainer:
 ## unless reduced motion is on.
 func show_state(names: Array, forces: Array, initial: Array, hit_sides: Array) -> void:
     for side in 2:
-        side_titles[side].text = "%s\n%s · %s" % [names[side], tr("Attacker") if side == 0 else tr("Defender"),
-            _heroes_text(int(forces[side].heroes))]
+        side_titles[side].text = "%s\n%s" % [names[side], tr("Attacker") if side == 0 else tr("Defender")]
+        if int(initial[side].get("heroes", 0)) > 0:
+            side_titles[side].text += " · " + _heroes_text(int(forces[side].heroes))
         var flow := _flow(side)
         for child in flow.get_children():
             flow.remove_child(child)
@@ -98,7 +101,8 @@ func show_state(names: Array, forces: Array, initial: Array, hit_sides: Array) -
             # The tile sits in a plain Control: the flow container owns its children's positions and would silently
             # undo the lunge, but it leaves the holder's own child alone.
             var holder := Control.new()
-            holder.custom_minimum_size = StackTileScript.SIZE
+            holder.custom_minimum_size = StackTileScript.SIZE * TILE_SCALE
+            tile.scale = Vector2.ONE * TILE_SCALE
             holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
             holder.add_child(tile)
             tile.position = Vector2.ZERO

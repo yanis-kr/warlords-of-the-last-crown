@@ -977,6 +977,11 @@ func _ready() -> void:
         panel.visibility_changed.connect(_refresh_tutorial)
         panel.visibility_changed.connect(_defer_web_semantics_sync)
     attack_confirmation.visibility_changed.connect(_defer_web_semantics_sync)
+    battle_report.visibility_changed.connect(func() -> void:
+        if battle_report.visible:
+            _show_quiet_backdrop()
+        else:
+            menu_backdrop.hide())
     neutral_confirmation.visibility_changed.connect(_defer_web_semantics_sync)
     campaign_introduction.visibility_changed.connect(_defer_web_semantics_sync)
     add_child(confirm_dialog)  # above everything else

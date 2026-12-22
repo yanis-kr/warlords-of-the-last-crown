@@ -64,7 +64,7 @@ func _ready() -> void:
     stage.name = "BattleStage"
     box.add_child(stage)
     battle_scroll = ScrollContainer.new()
-    battle_scroll.custom_minimum_size = Vector2(_report_width(get_viewport_rect().size.x), clampf(get_viewport_rect().size.y * 0.27, 110.0, 300.0))
+    battle_scroll.custom_minimum_size = Vector2(_report_width(get_viewport_rect().size.x), clampf(get_viewport_rect().size.y * 0.32, 110.0, 440.0))
     battle_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     battle_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
     box.add_child(battle_scroll)
@@ -76,11 +76,12 @@ func _ready() -> void:
         var label := Label.new()
         label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-        label.add_theme_font_size_override("font_size", 19)
+        label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+        label.add_theme_font_size_override("font_size", 22)
         label.add_theme_color_override("font_color", RavenTheme.INK)
         var sheet := PanelContainer.new()
         sheet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-        sheet.add_theme_stylebox_override("panel", RavenTheme.panel_style("parchment"))
+        sheet.add_theme_stylebox_override("panel", RavenTheme.page_style())
         sheet.add_child(label)
         sides.add_child(sheet)
         columns.append(label)
@@ -254,7 +255,7 @@ func _render() -> void:
 
 ## The result from the reader's own side, shown only once the last round has been played.
 func _show_outcome() -> void:
-    var finished := round_index == report.rounds.size()
+    var finished: bool = round_index == report.rounds.size()
     # The space stays reserved, so nothing jumps when the last round ends.
     outcome_banner.modulate.a = 1.0 if finished else 0.0
     var winner := -1
@@ -296,7 +297,7 @@ func _result_text() -> String:
 func _describe_force(side: int) -> String:
     var initial: Dictionary = report.initial[side]
     var remaining: Dictionary = forces[side]
-    var lines := PackedStringArray([names[side], ""])
+    var lines := PackedStringArray([names[side]])
     var exposed := "Heroes" if remaining.heroes > 0 else "None"
     var initial_total := 0
     var left_total := 0
@@ -319,7 +320,8 @@ func _describe_force(side: int) -> String:
                         survivors.get(origin, 0), cohorts[origin]])
         else:
             lines.append("%s · %d left of %d" % [SettlementSummary.troop_name(troop, ""), left, started])
-    lines.append("Heroes · %d left of %d" % [remaining.heroes, initial.heroes])
+    if initial.heroes > 0:
+        lines.append("Heroes · %d left of %d" % [remaining.heroes, initial.heroes])
     lines.append("Troops lost in total · %d" % (initial_total - left_total))
     lines.append("Damage inflicted · %.1f" % remaining.damage)
     lines.append("Exposed · %s" % exposed)

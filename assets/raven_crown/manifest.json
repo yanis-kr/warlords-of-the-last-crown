@@ -2293,6 +2293,84 @@
       "license": "Original artwork for this repository.",
       "usage": "main menu title crest",
       "anchor": "center"
+    },
+    {
+      "path": "neutrals/spearmen.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "assets/troops/troop-portraits.png",
+      "method": "Cut from the project's troop portraits and set on a stone plinth by tools/raven_crown/build_neutral_sprites.py.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "neutral army map sprite, spearmen",
+      "anchor": "center"
+    },
+    {
+      "path": "neutrals/archers.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "assets/troops/troop-portraits.png",
+      "method": "Cut from the project's troop portraits and set on a stone plinth by tools/raven_crown/build_neutral_sprites.py.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "neutral army map sprite, archers",
+      "anchor": "center"
+    },
+    {
+      "path": "neutrals/cavalry.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "assets/troops/troop-portraits.png",
+      "method": "Cut from the project's troop portraits and set on a stone plinth by tools/raven_crown/build_neutral_sprites.py.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "neutral army map sprite, cavalry",
+      "anchor": "center"
+    },
+    {
+      "path": "neutrals/giant-eagles.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "assets/troops/troop-portraits.png",
+      "method": "Cut from the project's troop portraits and set on a stone plinth by tools/raven_crown/build_neutral_sprites.py.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "neutral army map sprite, giant-eagles",
+      "anchor": "center"
+    },
+    {
+      "path": "neutrals/heavy-shooters.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "assets/troops/troop-portraits.png",
+      "method": "Cut from the project's troop portraits and set on a stone plinth by tools/raven_crown/build_neutral_sprites.py.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "neutral army map sprite, heavy-shooters",
+      "anchor": "center"
+    },
+    {
+      "path": "neutrals/dragons.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "assets/troops/troop-portraits.png",
+      "method": "Cut from the project's troop portraits and set on a stone plinth by tools/raven_crown/build_neutral_sprites.py.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "neutral army map sprite, dragons",
+      "anchor": "center"
     }
   ]
 }
