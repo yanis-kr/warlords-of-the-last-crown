@@ -117,7 +117,8 @@ var campaign_path := CampaignSave.PATH
 var player_label: Label
 var day_label: Label
 var gold_label: Label
-var victory_progress_label: Label
+var victory_progress_label: Button
+var loot_here: Button
 var first_player_option: OptionButton
 var board: TerrainBoard
 var status_bar: HFlowContainer
@@ -528,7 +529,9 @@ func _ready() -> void:
     campaign_status.add_theme_constant_override("h_separation", 8)
     campaign_status.add_theme_constant_override("v_separation", 4)
     box.add_child(campaign_status)
-    victory_progress_label = Label.new()
+    victory_progress_label = Button.new()
+    victory_progress_label.flat = true
+    victory_progress_label.pressed.connect(_show_crown_progress)
     campaign_status.add_child(_hud_icon(HUD_CROWN_ICON, "CrownIcon"))
     victory_progress_label.add_theme_font_size_override("font_size", 15)
     campaign_status.add_child(victory_progress_label)
@@ -687,6 +690,15 @@ func _ready() -> void:
     merge_here_button.pressed.connect(_merge_here)
     merge_here_button.hide()
     dial_dock.add_child(merge_here_button)
+    loot_here = Button.new()
+    loot_here.text = tr("Collect Loot")
+    loot_here.custom_minimum_size.y = 44
+    RavenTheme.apply_wood_button(loot_here)
+    loot_here.hide()
+    loot_here.pressed.connect(func() -> void:
+        if state.collect_loot(state.player):
+            _refresh(tr("Loot added to backpack")))
+    dial_dock.add_child(loot_here)
     dial_dock.add_child(dial_toggle)
     dial_dock.add_child(dial)
     dial.name = "PermanentDirectionDial"
@@ -1353,6 +1365,8 @@ func _resize_board() -> void:
     var canvas_scale := maxf(minf(window_height / maxf(view.y, 1.0), window_width / maxf(view.x, 1.0)), 0.01)  # CSS px per logical px
     # Cap the scale: an extreme canvas stretch must not let touch targets consume the map.
     var touch_height := clampf(ceilf(44.0 / canvas_scale), 44.0, 96.0)
+    victory_progress_label.custom_minimum_size.y = touch_height
+    loot_here.custom_minimum_size.y = touch_height
     for button: Button in command_box.find_children("*", "Button", true, false):
         button.mouse_filter = Control.MOUSE_FILTER_PASS
         button.custom_minimum_size.y = touch_height
@@ -4874,7 +4888,7 @@ func _movement_result(blocked := false, moved := true) -> String:
     var army: Dictionary = state.selected_army(state.player)
     if army.is_empty():
         return ""
-    if moved and army.tile == state.known_forge_tile(state.player):
+    if moved and state.scenario_id != GameState.EXTRA_SMALL and army.tile == state.known_forge_tile(state.player):
         return ""
     if blocked:
         return "Route blocked."
@@ -4956,6 +4970,7 @@ func _refresh(hint: String = "") -> void:
     # The pad and its toggle are only useful with a hero selected; unselected they were a dead, dimmed block (#474).
     dial.visible = (board.selected and not dial_user_hidden) or tutorial != null
     dial_toggle.visible = board.selected or tutorial != null
+    loot_here.visible = board.selected and not army.is_empty() and state.artifact_bags.has(army.tile)
     merge_here_button.visible = board.selected and not state.companion_army_ids(state.player).is_empty()
     _sync_dial_dock()
     direction_buttons[Vector2i.ZERO].disabled = not board.selected
@@ -5060,7 +5075,7 @@ func _refresh(hint: String = "") -> void:
                 hint = tr("Tap again to join %s. To switch, tap the hero card.") \
                     % faction.armies[friend_id].heroes.front().name
     elif hint.is_empty() and not army.is_empty():
-        if army.tile == state.known_forge_tile(state.player):
+        if state.scenario_id != GameState.EXTRA_SMALL and army.tile == state.known_forge_tile(state.player):
             var ready: bool = army.heroes.any(func(hero: Dictionary) -> bool:
                 return state.carried_crown_relics(hero).size() == progress.total_relics)
             hint = tr("Ancient Forge · Open Artifacts") if ready else tr("Forge · One hero, all relics")
@@ -5300,3 +5315,33 @@ func _focus_semantic_control(args: Array) -> void:
         var control := semantic_controls[index]
         if is_instance_valid(control) and control.is_visible_in_tree() and control.focus_mode != Control.FOCUS_NONE:
             control.grab_focus()
+
+func _show_crown_progress() -> void:
+    var dialog := AcceptDialog.new()
+    dialog.name = "CrownProgress"
+    dialog.title = tr("Crown Relics")
+    var list := VBoxContainer.new()
+    dialog.add_child(list)
+    var holders: Dictionary = state.crown_holders(state.player)
+    for relic: String in holders:
+        var row := HBoxContainer.new()
+        list.add_child(row)
+        var art := TextureRect.new()
+        art.texture = ArtAssets.artifact_icon(relic)
+        art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        art.custom_minimum_size = Vector2(52, 52)
+        row.add_child(art)
+        var label := Label.new()
+        label.text = tr(GameState.Artifacts.ITEMS[relic].name) + "\n" + (tr("Missing") if holders[relic] == "" else tr("Acquired · %s") % holders[relic])
+        if holders[relic] != "":
+            label.modulate = Color("ffda83")
+        row.add_child(label)
+    var rule := Label.new()
+    rule.text = tr("Hold all three across your heroes.\nRivals may remain.") if state.scenario_id == GameState.EXTRA_SMALL else tr("Bring all relics on one hero\nto the Ancient Forge and forge.")
+    list.add_child(rule)
+    add_child(dialog)
+    dialog.visibility_changed.connect(func() -> void:
+        if not dialog.visible:
+            dialog.queue_free())
+    dialog.popup_centered()
