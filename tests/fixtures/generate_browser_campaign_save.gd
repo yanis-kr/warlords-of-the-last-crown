@@ -39,7 +39,7 @@ func _initialize() -> void:
 		printerr("Paired hidden-force fixture did not round-trip through CampaignSave.read")
 		quit(9)
 		return
-	if not _write_gate_fixtures(output_path.get_base_dir()) or not _write_queue_fixture(output_path.get_base_dir()) \
+	if not _write_crown_battle(output_path.get_base_dir()) or not _write_gate_fixtures(output_path.get_base_dir()) or not _write_queue_fixture(output_path.get_base_dir()) \
 			or not _write_carousel_overflow_fixture(output_path.get_base_dir()) \
 			or not _write_settlement_heroes_fixture(output_path.get_base_dir()) \
 			or not _write_showcase_fixture(output_path.get_base_dir()) \
@@ -437,3 +437,23 @@ func _write_queue_fixture(directory: String) -> bool:
 	metadata_file.store_string(JSON.stringify(metadata))
 	metadata_file.close()
 	return true
+
+func _write_crown_battle(directory: String) -> bool:
+	var game := Game.new(1, 42)
+	var army := game.selected_army(1)
+	var rival := game.selected_army(2)
+	rival.tile = army.tile + Vector2i.RIGHT
+	rival.troops = {}
+	rival.heroes[0].hp = 1
+	game.buried_relic_recovered = true
+	game._recover_artifact(2, rival.heroes[0], Game.Artifacts.HELM, rival.heroes, rival.tile)
+	for tile: Vector2i in Game.Scenario.GUARDED_RELICS:
+		game._recover_artifact(1, army.heroes[0], Game.Scenario.GUARDED_RELICS[tile], army.heroes, tile)
+		game.locations.erase(tile)
+	game._update_scouting(1)
+	game._update_scouting(2)
+	var path := directory.path_join("xs-crown.save")
+	if CampaignSave.write(game, false, path) != OK:
+		return false
+	var restored := CampaignSave.read(path)
+	return restored.error == OK and restored.state.snapshot() == game.snapshot()
