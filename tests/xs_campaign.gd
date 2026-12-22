@@ -104,7 +104,8 @@ func _initialize() -> void:
     var failed := false
     var outcomes := {}
     for strategy in ["normal", "reverse", "mobilize", "muster", "raid", "pass", "fortify"]:
-        for seed_value: int in [1, 7, 23, 101, 4242]:
+        # Include the paired Range counterattack from #588 (seed 31).
+        for seed_value: int in [1, 7, 23, 31, 101, 4242]:
             var row := _run(seed_value, strategy)
             print(JSON.stringify(row))
             outcomes[row.outcome] = true

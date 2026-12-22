@@ -208,13 +208,15 @@ static func _advance_to(game: GameState, army_id: int, destinations: Array[Vecto
                 or (route.stops.size() == best.stops.size() and route.path.size() < best.path.size()):
             best = route
     if not best.is_empty():
-        return _walk(game, best.stops.front().tile) != start
+        return _walk(game, best.destination) != start
     # An unexplored stretch can separate the two known regions. Scout toward the destination.
     var nearest := _distance_to_any(start, destinations)
     var waypoint := NO_TARGET
     for tile: Vector2i in game.reachable_tiles(game.player):
         var distance := _distance_to_any(tile, destinations)
         if distance < nearest or (waypoint != NO_TARGET and distance == nearest and tile < waypoint):
+            if game.preview_route(game.player, tile).get("today", 0) == 0:
+                continue
             nearest = distance
             waypoint = tile
     return waypoint != NO_TARGET and _walk(game, waypoint) != start
@@ -246,6 +248,8 @@ static func _detach_hero(game: GameState, army: Dictionary, departing: Dictionar
 
 static func _play_army(game: GameState, army_id: int) -> void:
     _level_up(game)
+    if _mobilize(game):
+        return
     var visited := {}
     for _action in range(24):
         var army := game.selected_army(game.player)
@@ -267,6 +271,39 @@ static func _play_army(game: GameState, army_id: int) -> void:
         var next := _movement_destination(game, army, visited)
         if next == NO_TARGET or _walk(game, next) == start:
             return
+
+# Trade one scouting turn for a full ranged batch only at a quiet home
+# gate. An immediate objective or an army too full to benefit goes first.
+static func _mobilize(game: GameState) -> bool:
+    var p := game.player
+    if game.day != 1 or game.ai_difficulty(p) != AiDifficulty.NORMAL:
+        return false
+    var army := game.selected_army(p)
+    var home: Vector2i = game.factions[p].capital.tile
+    var line: Dictionary = GameState.Production.LINES.archers
+    var spare := game.leadership(army) - Movement.leadership_used(army.troops)
+    var batch_space: int = line.batch * Movement.TROOPS.archers.leadership
+    var budget: int = game.factions[p].gold + game.daily_income(p)
+    var cost: int = GameState.Construction.BUILDINGS[line.building].cost + line.price * line.batch
+    if army.tile != home or not game.construction_restriction(p, home, line.building).is_empty() \
+            or spare < batch_space or budget < cost:
+        return false
+    # Without known opposition on the frontier, spend the day exploring.
+    if not game.scouted_landmarks(p).values().any(func(marker: Dictionary) -> bool: return marker.hostile):
+        return false
+    for goal: Dictionary in _scouted_goals(game):
+        if goal.priority > 7:
+            return false
+    if not game.start_construction(p, home, line.building):
+        return false
+    # With the initiative, reinforce the expedition while retaining at least
+    # half the gate guard. Later movers keep the full guard against a raid.
+    if game.first_player() == p:
+        var guard: int = game.factions[p].capital.garrison.get("spearmen", 0)
+        var quantity := mini(guard >> 1, floori(float(spare - batch_space) / Movement.TROOPS.spearmen.leadership))
+        if quantity > 0:
+            game.transfer_at_capital(p, "spearmen", quantity, true)
+    return true
 
 static func _recruit_local(game: GameState) -> void:
     var tile: Vector2i = game.selected_army(game.player).tile
@@ -361,11 +398,24 @@ static func _movement_destination(game: GameState, army: Dictionary, visited: Di
     if plan == null:
         return NO_TARGET
     var area := plan.costs()
+    # Range permits a shortcut through danger. Route execution can prefer a
+    # safer detour whose first step costs more than today's remaining budget.
+    # Only preview a chosen candidate, excluding each rejected tile once.
+    var excluded := visited.duplicate()
+    for _candidate in plan.terrain.size():
+        var target := _choose_target(game, army, excluded, seek_forge, plan, area)
+        if target == NO_TARGET or area.safe.has(target) or plan.route(target).get("today", 0) > 0:
+            return target
+        excluded[target] = true
+    return NO_TARGET
+
+static func _choose_target(game: GameState, army: Dictionary, visited: Dictionary,
+        seek_forge: bool, plan: GameState.MovementPlan, area: Dictionary) -> Vector2i:
     if seek_forge and (not area.safe.is_empty() or not area.danger.is_empty()):
         var frontier := _frontier_target(game, army, visited, plan, area)
         if frontier != NO_TARGET:
             return frontier
-    var destinations: Dictionary = area.safe
+    var destinations: Dictionary = area.safe.duplicate()
     destinations.merge(area.danger)
     var goals: Array[Dictionary] = []
     # The map exposes a bag marker, never its contents. Use only legal stops in sight.
@@ -423,7 +473,8 @@ static func _frontier_target(game: GameState, army: Dictionary, visited: Diction
     immediate = _new_sight_target(game, visited, radius, today.danger)
     if immediate != NO_TARGET:
         return immediate
-    return _nearest_frontier(game.map_size, known, radius, visited, routes.danger)
+    distant = _nearest_frontier(game.map_size, known, radius, visited, routes.danger)
+    return distant if plan.route(distant).get("today", 0) > 0 else NO_TARGET
 
 static func _new_sight_target(game: GameState, visited: Dictionary, radius: int, today: Dictionary) -> Vector2i:
     var best := NO_TARGET
@@ -469,6 +520,12 @@ static func _scouted_goals(game: GameState) -> Array[Dictionary]:
     var goals: Array[Dictionary] = []
     var faction_id := game.player
     var rival_priority: int = SETTLEMENT_TARGET_PRIORITY[game.ai_difficulty(faction_id)]
+    var field_priority := rival_priority - 1
+    var defensive := game.ai_difficulty(faction_id) == AiDifficulty.EASY
+    # Scout visible gates for undefended openings once relics are in play.
+    # A visible incursion takes precedence, without relaxing attack rules.
+    if defensive and game.victory_progress(faction_id).relics > 0:
+        rival_priority = 13
     var burial := game.revealed_burial_tile(faction_id)
     if burial != NO_TARGET:
         goals.append({"tile": burial, "priority": 16})
@@ -480,7 +537,8 @@ static func _scouted_goals(game: GameState) -> Array[Dictionary]:
             continue
         for enemy: Dictionary in game.factions[rival_id].armies.values():
             if game.tile_visibility(faction_id, enemy.tile) == Visibility.VISIBLE:
-                goals.append({"tile": enemy.tile, "priority": rival_priority - 1})
+                var defending := defensive and _threatens_settlement(game, enemy.tile)
+                goals.append({"tile": enemy.tile, "priority": 18 if defending else field_priority})
     var landmarks := game.scouted_landmarks(faction_id)
     for tile: Vector2i in landmarks:
         var marker: Dictionary = landmarks[tile]
