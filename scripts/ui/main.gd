@@ -666,7 +666,7 @@ func _ready() -> void:
     city_items = city_parts.items
     hero_chip = _make_carousel_chip("HeroRibbonChip", "Show the hero list", "heroes")
     city_chip = _make_carousel_chip("CityRibbonChip", "Show the city list", "cities")
-    for part: Control in [hero_column, hero_chip, city_column, city_chip]:
+    for part: Control in [hero_column, hero_chip.get_parent(), city_column, city_chip.get_parent()]:
         control_cluster.add_child(part)
     board.camera_adjusted.connect(_sync_carousel_collapse)
     _build_unit_popup()
@@ -1482,6 +1482,8 @@ func _focus_hero_from_carousel(army_id: int, hero_id: int) -> void:
     var army: Dictionary = state.factions[state.player].armies.get(army_id, {})
     if army.is_empty():
         return
+    # A route pending for the previous selection must not move a carousel between the two taps of a double tap.
+    _clear_encounter_preview()
     state.select_army(state.player, army_id)
     board.selected = true
     focus_selected_army = true
@@ -1774,12 +1776,17 @@ func _fit_ribbons(max_height: float) -> void:
     _sync_carousel_collapse()
 
 ## A carousel shrinks to a chip while the previewed route or its crossed swords would sit beneath it (TAD v0.13 4.1), so
-## every tile the player must read or tap again is uncovered. The rectangle tested is always that of the open carousel,
-## so collapsing never changes the answer.
+## every tile the player must read or tap again is uncovered. Runs on each refresh and each camera change. The rectangle
+## tested is always that of the open carousel, and the chip's slot keeps that size, so collapsing never changes the answer.
 func _sync_carousel_collapse() -> void:
     if hero_chip == null or city_chip == null or state == null or board == null:
         return
     var marks: Array[Vector2i] = _route_marks()
+    if marks.is_empty():
+        ribbon_reopened.clear()  # the same route ordered again later collapses the carousel again
+        if not hero_chip.visible and not city_chip.visible and hero_column.visible == hero_column.get_meta("has_cards", false) \
+                and city_column.visible == city_column.get_meta("has_cards", false):
+            return
     var route_key := str(marks)
     var left := map_shell.get_global_rect().position.x + control_cluster.offset_left
     var bottom := map_shell.get_global_rect().end.y + control_cluster.offset_bottom
@@ -1793,18 +1800,38 @@ func _sync_carousel_collapse() -> void:
         if present:
             left += column_size.x + RIBBON_GAP
         var covered := false
+        var cells: Array[Rect2] = []
         if present and ribbon_reopened.get(chip.name, "") != route_key:
             for tile: Vector2i in marks:
                 var cell: Rect2 = board.tile_screen_rect(tile)
-                covered = covered or (cell.has_area() and open_rect.intersects(cell.grow(-cell.size.x * 0.1)))
+                if cell.has_area() and open_rect.intersects(cell.grow(-cell.size.x * 0.1)):
+                    covered = true
+                    cells.append(cell)
         changed = changed or chip.visible != covered
         column.visible = present and not covered
         chip.visible = covered
-        chip.custom_minimum_size = Vector2(column_size.x, maxf(_u(54.0), card_px))
+        var slot: Control = chip.get_parent()
+        slot.visible = covered
+        slot.custom_minimum_size = column_size
+        chip.custom_minimum_size = Vector2.ONE * minf(_u(54.0), column_size.x)
         if covered:
+            chip.size = chip.custom_minimum_size
+            chip.position = _chip_position(open_rect, chip.size, cells)
             _refresh_carousel_chip(chip, hero_items if chip == hero_chip else city_items)
     if changed:
         _defer_web_semantics_sync()
+
+## The chip's place within its carousel's area: the lowest one clear of the route, or at least of the route's last square,
+## which the player taps again to confirm. `cells` holds the route's squares beneath the carousel, in route order.
+static func _chip_position(area: Rect2, chip_size: Vector2, cells: Array[Rect2]) -> Vector2:
+    var lowest := area.size.y - chip_size.y
+    var x := (area.size.x - chip_size.x) / 2.0
+    for blockers: Array in [cells, cells.slice(-1)]:
+        for y: float in [lowest, lowest / 2.0, 0.0]:
+            var place := Rect2(area.position + Vector2(x, y), chip_size)
+            if not blockers.any(func(cell: Rect2) -> bool: return place.intersects(cell)):
+                return Vector2(x, y)
+    return Vector2(x, lowest)
 
 ## Every map square a pending order draws on: route dots, its end, stops for encounters and the crossed swords.
 func _route_marks() -> Array[Vector2i]:
@@ -1825,7 +1852,6 @@ func _make_carousel_chip(node_name: String, label: String, what: String) -> Butt
     chip.name = node_name
     chip.expand_icon = true
     chip.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    chip.size_flags_vertical = Control.SIZE_SHRINK_END
     chip.accessibility_name = label
     chip.tooltip_text = label
     chip.set_meta("what", what)
@@ -1842,6 +1868,12 @@ func _make_carousel_chip(node_name: String, label: String, what: String) -> Butt
     chip.add_child(badge)
     chip.pressed.connect(_reopen_carousel.bind(chip))
     chip.hide()
+    # The slot is as large as the open carousel and lets touches through, so the chip can sit clear of the route.
+    var slot := Control.new()
+    slot.name = node_name + "Slot"
+    slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    slot.hide()
+    slot.add_child(chip)
     return chip
 
 func _reopen_carousel(chip: Button) -> void:
@@ -1890,7 +1922,7 @@ func _refresh_roster_ribbons() -> void:
             continue
         for hero: Dictionary in army.heroes:
             _add_hero_ribbon_card(army_id, army, hero, faction.civilization)
-    var reports: Array = state.report_history(state.player, handoff.visible)
+    var reports: Array = state.report_history_view(state.player, handoff.visible)
     for tile: Vector2i in state.settlement_roster(state.player, state.player):
         _add_city_ribbon_card(tile, reports)
     _allow_scroll_drag_bubbling(hero_items)
@@ -2238,7 +2270,8 @@ func _troop_slot_size() -> Vector2:
 ## Two short lines: what the city is doing, then its income. Under occupation the current and normal income are separate.
 func _city_ribbon_status(settlement: Dictionary) -> String:
     var tile: Vector2i = settlement.tile
-    var kind: String = "Capital" if state.factions[state.player].capital.tile == tile else Construction.classification(settlement.buildings)
+    var is_capital: bool = state.factions.values().any(func(faction: Dictionary) -> bool: return faction.capital.tile == tile)
+    var kind: String = "Capital" if is_capital else Construction.classification(settlement.buildings)
     if Economy.is_occupied(settlement):
         return "Occupied until day %d\nNow +0 · Normal +%d" % [Economy.resume_day(settlement, state.day), Economy.normal_income(settlement)]
     var doing := "Idle"
@@ -4019,6 +4052,7 @@ func _on_tile_pressed(tile: Vector2i) -> void:
         return
     if handoff.visible:
         return
+    _close_unit_popup()  # the map answers a touch with a hint where the stack card lies
     if formation != Formation.NONE:
         _finish_formation(tile)
         return

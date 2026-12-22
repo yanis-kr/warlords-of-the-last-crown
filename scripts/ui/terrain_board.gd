@@ -158,9 +158,8 @@ func _adjust_camera(previous_focal: Vector2, focal: Vector2, factor := 1.0) -> v
     var world_center := anchor + (size / 2.0 - focal) / next_cell
     var inner_edge := Vector2(0.5, 0.5)
     _view_center = _clamp_to_map(world_center.clamp(inner_edge, Vector2(state.map_size) - inner_edge), next_cell)
-    if not camera_is_adjusted:
-        camera_is_adjusted = true
-        camera_adjusted.emit()
+    camera_is_adjusted = true
+    camera_adjusted.emit()
     queue_redraw()
 
 func _gui_input(event: InputEvent) -> void:

@@ -375,6 +375,10 @@ func report_history(viewer: int, awaiting_handoff: bool) -> Array:
         return []
     return _report_history.get(viewer, []).duplicate(true)
 
+## The same history without the copy, for display code that runs on every refresh. Callers must not change it.
+func report_history_view(viewer: int, awaiting_handoff: bool) -> Array:
+    return [] if awaiting_handoff or viewer != player else _report_history.get(viewer, [])
+
 func _remember_report(audience: int, id: int, kind: String, payload: Dictionary) -> void:
     var reports: Array = _report_history.get_or_add(audience, [])
     var retained := payload.duplicate(true)

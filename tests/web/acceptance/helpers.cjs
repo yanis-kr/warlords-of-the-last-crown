@@ -83,9 +83,15 @@ async function press(s, name, { wait = 900 } = {}) {
 }
 // Opens a city for specs about what happens inside it: its card selects it, then the ribbon portrait opens it. The real
 // double tap on the card is covered by portrait-hud.spec.cjs and v013-hud-acceptance.spec.cjs.
-async function openCity(s, name = 'Human Capital', { wait = 1500 } = {}) {
-  await press(s, name, { wait: 700 });
-  await press(s, `Manage ${name}`, { wait });
+async function openCity(s, { wait = 1500 } = {}) {
+  const named = async pattern => {
+    const controls = await visibleControls(s);
+    const found = controls.find(c => pattern.test(c.name));
+    expect(found, `a control matching ${pattern}; visible: ${JSON.stringify(controls.map(c => c.name))}`).toBeTruthy();
+    return found.name;
+  };
+  await press(s, await named(/^(?!Manage ).*Capital$/), { wait: 700 });
+  await press(s, await named(/^Manage .*Capital$/), { wait });
 }
 const settlementText = s => s.frame.locator('#wotlc-visible-controls [aria-label="Settlement details"] p').allTextContents();
 

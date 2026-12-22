@@ -172,6 +172,13 @@ static func _ribbon_variants(check: Callable, tree: SceneTree, instance) -> void
 		"the stack card overlays the map without moving it and has a touch-sized Close")
 	instance.unit_popup_close.pressed.emit()
 	check.call(not instance.unit_popup.visible, "Close hides the stack card")
+	(slots.get_child(1) as Button).pressed.emit()
+	instance._on_tile_pressed(army.tile)
+	check.call(not instance.unit_popup.visible, "touching the map closes the stack card, so it never covers the hint")
+	instance.board.selected = true
+	instance._refresh()
+	for step in 3:
+		await tree.process_frame
 
 	# City, occupied city and empty selection: the ribbon and the map keep exactly the same rectangles.
 	var capital: Dictionary = game.factions[1].capital
@@ -198,6 +205,8 @@ static func _ribbon_variants(check: Callable, tree: SceneTree, instance) -> void
 				and status.contains("Normal +%d" % Economy.normal_income(capital)),
 				"occupation shows current and normal income separately (%s)" % status.replace("\n", " / "))
 	capital.occupation_turns = 0
+	var rival_capital: Dictionary = game.factions[2].capital
+	check.call(instance._city_ribbon_status(rival_capital).begins_with("Capital"), "a captured capital still reads Capital")
 	check.call(shifts.is_empty(), "no selection changes the ribbon height or moves the map: %s" % ", ".join(shifts))
 	instance.board.selected = true
 	instance.map_focus_tile = Vector2i(-1, -1)
@@ -207,6 +216,9 @@ static func _ribbon_variants(check: Callable, tree: SceneTree, instance) -> void
 
 ## #552: a carousel gives way to a chip only while the pending route or its crossed swords lie beneath it.
 static func _carousel_collapse(check: Callable, tree: SceneTree, instance) -> void:
+	# From the middle of the map there is room to pan either way.
+	var home: Vector2i = instance.board.focus_tile
+	instance.board.focus_region(instance.state.map_size / 2, true)
 	var under := Vector2i(-1, -1)
 	for y in instance.state.map_size.y:
 		for x in instance.state.map_size.x:
@@ -228,12 +240,32 @@ static func _carousel_collapse(check: Callable, tree: SceneTree, instance) -> vo
 		"crossed swords beneath the city carousel collapse it to a chip with its count")
 	instance._sync_carousel_collapse()
 	check.call(chip.visible, "the collapsed state is stable")
+	check.call(not chip.get_global_rect().intersects(instance.board.tile_screen_rect(under)),
+		"the chip never covers the square the player taps again")
+
+	# The answer follows every camera change of a real one-finger pan, not only the first one.
+	var aside: Vector2 = Vector2.RIGHT * (instance.city_column.size.x + instance.board.tile_screen_rect(under).size.x)
+	_pan(instance.board, aside)
+	check.call(not chip.visible and instance.city_column.visible, "panning the target clear opens the carousel again")
+	_pan(instance.board, -aside)
+	check.call(chip.visible and not instance.city_column.visible, "panning it back beneath the carousel collapses it again")
 	chip.pressed.emit()
 	check.call(not chip.visible and instance.city_column.visible, "tapping the chip opens the carousel again for this route")
 	instance.board.combat_preview = {}
 	instance._sync_carousel_collapse()
 	check.call(instance.hero_column.visible and instance.city_column.visible and not instance.hero_chip.visible and not chip.visible,
 		"both carousels return when the route is cleared")
+	instance.board.combat_preview = {"battle_tile": under}
+	instance._sync_carousel_collapse()
+	check.call(chip.visible, "the same route ordered again collapses the carousel again")
+	instance.combat_preview_tile = under
+	instance.preview_destination = under
+	var hero_army: Dictionary = instance.state.selected_army(1)
+	instance._focus_hero_from_carousel(instance.state.army_id_at(1, hero_army.tile), hero_army.heroes[0].id)
+	check.call(instance.preview_destination == Vector2i(-1, -1) and instance.combat_preview_tile == Vector2i(-1, -1)
+		and instance.hero_column.visible and not instance.hero_chip.visible,
+		"a tap on a hero card drops the pending route, so the second tap of a double tap finds the card")
+	instance.board.focus_region(home, true)
 	instance.board.combat_preview = kept_battle
 	instance.board.preview = kept_route
 	await tree.process_frame
@@ -256,6 +288,21 @@ static func _text_contrast(check: Callable) -> void:
 		if ratio.call(pair[1], pair[2]) < 4.5:
 			weak.append("%s %.1f" % [pair[0], ratio.call(pair[1], pair[2])])
 	check.call(weak.is_empty(), "every other text pair in the theme exceeds 4.5:1: %s" % ", ".join(weak))
+
+## One finger dragged across the map in eight steps, through the board's own touch handling.
+static func _pan(board: Control, by: Vector2) -> void:
+	var from := board.size / 2.0 - by / 2.0
+	var touch := InputEventScreenTouch.new()
+	touch.pressed = true
+	touch.position = from
+	board._gui_input(touch)
+	for step in range(1, 9):
+		var drag := InputEventScreenDrag.new()
+		drag.position = from + by * step / 8.0
+		board._gui_input(drag)
+	var release := InputEventScreenTouch.new()
+	release.position = from + by
+	board._gui_input(release)
 
 ## #554: one alert per city, highest priority first, for every combination; derived each time, never stored.
 static func _city_alerts(check: Callable) -> void:

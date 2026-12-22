@@ -56,12 +56,14 @@ test('@acceptance visual metrics: edge clipping, readability, map utilisation, t
   // can be measured here: report the figure as an uncertainty and guard against regressions with a lower floor.
   record(s, 'map utilisation (terrain rows only)', mapShare >= 0.3 ? 'pass' : 'fail', `terrain rows cover ${(mapShare * 100).toFixed(0)}% of screen height; #474 target of 70% map panel share is not directly measurable`);
   expect(mapShare, 'terrain should cover at least 30% of the screen height').toBeGreaterThanOrEqual(0.3);
-  // V-3 (visual): the player must SEE map across the viewport. Rows whose central band is terrain or drawn fog (green/teal
-  // ground) rather than the navy panel colour count as map; unexplored land is drawn as dim outlined ground, never as panel.
+  // V-3 (visual): the player must SEE map across the viewport. Rows whose central band is terrain (green/teal) or drawn
+  // mist count as map. Since v0.13 unexplored land is slate-grey mist (blue about 1.6 times red), never the navy of the
+  // panels (blue at least 2.4 times red).
+  const isMist = i => data[i + 1] > 25 && data[i + 2] >= data[i + 1] && data[i + 2] < data[i] * 1.9;
   let drawnRows = 0;
   for (let y = 0; y < h; y += 2) {
     let ground = 0, samples = 0;
-    for (let x = Math.floor(w * 0.2); x < w * 0.8; x += 4) { const i = (y * w + x) * 4; samples += 1; if (data[i + 1] >= data[i + 2] - 2 && data[i + 1] > 30) ground += 1; }
+    for (let x = Math.floor(w * 0.2); x < w * 0.8; x += 4) { const i = (y * w + x) * 4; samples += 1; if ((data[i + 1] >= data[i + 2] - 2 && data[i + 1] > 30) || isMist(i)) ground += 1; }
     if (ground > samples * 0.6) drawnRows += 2;
   }
   const drawnShare = drawnRows / h;

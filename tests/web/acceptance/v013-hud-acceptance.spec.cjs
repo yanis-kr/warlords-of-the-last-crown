@@ -80,6 +80,14 @@ async function pinch(page, fromHalf, toHalf) {
   await page.waitForTimeout(700);
 }
 
+async function drag(page, [x1, y1], [x2, y2]) {
+  const steps = [['touchstart', [[1, x1, y1]]]];
+  for (let i = 1; i <= 10; i++) steps.push(['touchmove', [[1, x1 + ((x2 - x1) * i) / 10, y1 + ((y2 - y1) * i) / 10]]]);
+  steps.push(['touchend', [[1, x2, y2]], 400]);
+  await gesture(page, steps);
+  await page.waitForTimeout(900);
+}
+
 async function openShowcase(page, request, testInfo) {
   const fixture = path.resolve(__dirname, '../../../build/test-fixtures/raven-showcase.save');
   expect(fs.existsSync(fixture), 'raven-showcase fixture must be generated (generate_browser_campaign_save.gd)').toBe(true);
@@ -248,10 +256,52 @@ test('@acceptance v0.13 HUD showcase: carousels, movement frame at 0-15 MP, zoom
     });
   }
 
-  await test.step('default, minimum and maximum zoom keep every control reachable', async () => {
+  await test.step('the default zoom keeps every control reachable', async () => {
     await H.press(s, 'Warlord 1 · 1', { wait: 1200 });
     await H.shot(s, 'v013-30-zoom-default');
     await audit(s, 'zoom default');
+  });
+
+  const listShown = async heading => Boolean(find(await regions(s), `${heading}, scroll down`));
+  await test.step('a swipe on the hero carousel scrolls it and never pans the map or changes the selection', async () => {
+    const MAP = { x: 200, y: 180, width: 175, height: 560 };
+    const before = await page.screenshot({ clip: MAP });
+    const card = find(await regions(s), 'Warden 2 · 1');
+    const at = [card.x + card.w / 2, card.y + card.h / 2];
+    await drag(page, at, [at[0], at[1] - 90]);
+    const after = await regions(s);
+    expect(find(after, 'Heroes, scroll up').disabled, 'the swipe scrolled the list').toBe(false);
+    expect(await H.screenDiff(page, before, await page.screenshot({ clip: MAP })), 'changed map pixels').toBeLessThan(0.03 * 175 * 560 * 9);
+    expect(find(after, 'Hero and army details'), 'the hero is still selected').toBeTruthy();
+    await H.press(s, 'Warlord 1 · 1', { wait: 1200 }).catch(async () => { // scrolled out of view: bring it back first
+      await H.press(s, 'Heroes, scroll up', { wait: 500 });
+      await H.press(s, 'Warlord 1 · 1', { wait: 1200 });
+    });
+  });
+
+  await test.step('a carousel becomes a chip while the route lies beneath it, and follows every pan', async () => {
+    await page.touchscreen.tap(290, 549); // the road south of the capital: the first tap previews the route
+    await page.waitForTimeout(1200);
+    expect(find(await regions(s), 'Show the city list'), 'the route is clear of the carousels').toBeFalsy();
+    await drag(page, [340, 440], [150, 440]);
+    await H.shot(s, 'v013-33-route-beneath-carousel');
+    const live = await audit(s, 'route beneath the city carousel');
+    expect(find(live, 'Show the city list'), 'the city carousel gave way').toBeTruthy();
+    expect(await listShown('Cities')).toBe(false);
+    await drag(page, [150, 440], [340, 440]);
+    expect(find(await regions(s), 'Show the city list'), 'panned clear: no chip').toBeFalsy();
+    expect(await listShown('Cities'), 'panned clear: the carousel is back').toBe(true);
+    await drag(page, [340, 440], [150, 440]);
+    const chip = find(await regions(s), 'Show the city list');
+    expect(chip, 'panned beneath again').toBeTruthy();
+    await page.touchscreen.tap(chip.x + chip.w / 2, chip.y + chip.h / 2);
+    await page.waitForTimeout(900);
+    expect(await listShown('Cities'), 'a touch on the chip opens the list').toBe(true);
+    await H.shot(s, 'v013-34-carousel-reopened');
+  });
+
+  await test.step('minimum and maximum zoom keep every control reachable', async () => {
+    await H.press(s, 'Warlord 1 · 1', { wait: 1200 });
     await pinch(s.page, 150, 20); // pinch in to the full-map minimum
     await pinch(s.page, 150, 20);
     await H.shot(s, 'v013-31-zoom-minimum');
