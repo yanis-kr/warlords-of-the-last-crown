@@ -138,6 +138,7 @@ func restore_snapshot(data: Dictionary, migrate_army_numbers := true, migrate_fo
     for field: String in SNAPSHOT_FIELDS:
         if not data.has(field) or typeof(data[field]) != typeof(get(field)):
             return false
+    Scenario.update_saved_locations(data.locations, data.factions, data.scenario_id == EXTRA_SMALL)
     # Validate structure before accessing it; assign missing legacy identities in
     # persistent ID order without disturbing existing identities or the caller.
     var army_ids := {}
@@ -3174,11 +3175,18 @@ func level_up_heroes(acting_player: int) -> Array[Dictionary]:
 
 func level_up_hero(acting_player: int, hero_id: int, target_level: int, attribute: String) -> bool:
     var hero := _selected_hero(acting_player, hero_id)
-    if hero.is_empty() or hero.level + 1 != target_level or not Heroes.improve(hero, attribute, match_seed):
+    if hero.is_empty() or hero.level + 1 != target_level:
         return false
+    var army := selected_army(player)
+    var allowance := Movement.army_allowance(army)
+    if not Heroes.improve(hero, attribute, match_seed):
+        return false
+    var new_allowance := Movement.army_allowance(army)
+    if new_allowance != allowance:
+        army.movement_spent = Movement.after_allowance_gain(army.movement_spent, allowance, new_allowance)
     var milestone: Dictionary = Heroes.MILESTONES.get(hero.class, {}).get(hero.level, {})
     if not milestone.is_empty():
-        _record_hero_event(hero, "Class milestone", selected_army(player).tile, milestone.title)
+        _record_hero_event(hero, "Class milestone", army.tile, milestone.title)
     actions.observe_cities(self, acting_player)
     _update_scouting(player)
     return true
@@ -3294,10 +3302,7 @@ func visit_improvement(acting_player: int, hero_id: int) -> bool:
     if improvement.attribute == "experience":
         Heroes.add_experience(hero, improvement.bonus, match_seed)
     else:
-        var base: int = Heroes.BASE_HP if improvement.attribute == "hp" else 0
-        hero[improvement.attribute] = hero.get(improvement.attribute, base) + improvement.bonus
-        if improvement.attribute == "hp":
-            hero.max_hp = hero.get("max_hp", maxi(Heroes.BASE_HP, hero.hp - improvement.bonus)) + improvement.bonus
+        hero[improvement.attribute] = hero.get(improvement.attribute, 0) + improvement.bonus
     _update_scouting(player)
     return true
 

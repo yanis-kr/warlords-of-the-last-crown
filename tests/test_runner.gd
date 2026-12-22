@@ -145,6 +145,7 @@ func _run_tests() -> void:
     await _test_portrait_hud_geometry()
     await preload("res://tests/v013_hud_acceptance.gd").run(check, self)
     await preload("res://tests/v013_city_acceptance.gd").run(check, self)
+    await preload("res://tests/hero_rewards_acceptance.gd").run(check, self)
     await _test_touch_target_audit()
     await _test_first_tap_acts_immediately()
     await _test_tap_and_dial_move_identically()
@@ -1525,9 +1526,10 @@ func _test_improvement_sites() -> void:
     army.tile = visits.experience
     check(game.visit_improvement(1, warlord.id) and warlord.experience == 200
         and not game.visit_improvement(1, warlord.id), "the Library awards one 200 XP visit per hero")
-    army.tile = visits.hp
-    check(game.visit_improvement(1, warlord.id) and warlord.hp == GameState.Heroes.BASE_HP + 5,
-        "the Fountain permanently increases the hero's combat HP")
+    army.tile = visits.defense_bonus
+    check(game.visit_improvement(1, warlord.id) and is_equal_approx(warlord.defense_bonus, 0.05)
+        and warlord.hp == GameState.Heroes.BASE_HP and not game.visit_improvement(1, warlord.id),
+        "the Fountain permanently improves the defense of the hero's troops, once, and not the hero alone")
     game.reset(1)
     check(game.selected_army(1).heroes[0].visited_improvements.is_empty()
         and game.selected_army(1).heroes[0].leadership == 60, "a fresh match resets eligibility and bonuses")
@@ -7977,20 +7979,20 @@ func _test_fountain_scene() -> void:
     await process_frame
     var fountain := Vector2i(-1, -1)
     for tile: Vector2i in instance.state.locations:
-        if instance.state.locations[tile].get("improvement", {}).get("attribute", "") == "hp":
+        if instance.state.locations[tile].get("improvement", {}).get("attribute", "") == "defense_bonus":
             fountain = tile
     check(fountain != Vector2i(-1, -1), "the fixture campaign contains the Fountain of Endurance")
     var army: Dictionary = instance.state.selected_army(1)
     var hero: Dictionary = army.heroes[0]
-    var hp_before: int = hero.get("hp", GameState.Heroes.BASE_HP)
+    var defense_before: float = hero.get("defense_bonus", 0.0)
     army.tile = fountain
     instance._refresh()
     check(instance.visit_button.visible, "the map offers a visit while standing at the Fountain")
     instance.visit_button.pressed.emit()
-    check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text.contains("5"),
-        "the visit panel describes the +5 HP benefit")
+    check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text.contains("+5% troop defense"),
+        "the visit panel describes the troop benefit")
     instance.reward_choices.get_child(1).pressed.emit()
-    check(hero.hp == hp_before + 5 and not instance.visit_button.visible,
-        "visiting the Fountain adds 5 HP once and hides the spent option")
+    check(is_equal_approx(hero.defense_bonus, defense_before + 0.05) and not instance.visit_button.visible,
+        "visiting the Fountain adds 5% troop defense once and hides the spent option")
     instance.queue_free()
     await process_frame

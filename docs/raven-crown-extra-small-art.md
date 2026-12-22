@@ -41,7 +41,7 @@ scouted information.
 | Existing data or presentation role | Art path under `objects/` |
 | --- | --- |
 | Recruitment, Eagle Roost | `eagle_nest.png` |
-| Improvement `hp` (Fountain of Endurance) | `fountain.png` |
+| Improvement `defense_bonus` (Fountain of Endurance) | `fountain.png` |
 | Improvement `scouting` (Ranger's Lodge) | `lodge.png` |
 | Improvement `experience` (Library) | `library.png` |
 | Improvement `leadership` (Warrior's Academy) | `academy.png` |

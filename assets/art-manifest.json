@@ -3142,7 +3142,7 @@
         0.5
       ],
       "scaling": "fit_cell",
-      "purpose": "Fountain of Endurance improvement site (hp).",
+      "purpose": "Fountain of Endurance improvement site (defense_bonus).",
       "status": "final",
       "fallback": {
         "kind": "procedural"

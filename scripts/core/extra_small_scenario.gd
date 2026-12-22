@@ -70,6 +70,10 @@ static func crown_relics() -> Array:
     relics.append(BURIED_RELIC)
     return relics
 
+const FOUNTAIN := Vector2i(13, 20)
+## The chests next to the two capitals: open to whoever gets there first (TAD 24.1).
+const CAPITAL_CHESTS := [Vector2i(3, 8), Vector2i(20, 15)]
+
 static func create_locations() -> Dictionary:
     var sites := {
         Vector2i(2, 2): artifact_site(Artifacts.IRON_HELM),
@@ -80,8 +84,8 @@ static func create_locations() -> Dictionary:
         Vector2i(18, 16): artifact_site("merchant_ring"),
         Vector2i(8, 7): chest_site("Small"),
         Vector2i(15, 16): chest_site("Small"),
-        Vector2i(3, 8): chest_site("Small"),
-        Vector2i(20, 15): chest_site("Small"),
+        CAPITAL_CHESTS[0]: chest_site("Small"),
+        CAPITAL_CHESTS[1]: chest_site("Small"),
         Vector2i(12, 8): chest_site("Medium"),
         Vector2i(11, 15): chest_site("Medium"),
         Vector2i(18, 10): chest_site("Medium"),
@@ -89,7 +93,7 @@ static func create_locations() -> Dictionary:
         Vector2i(9, 9): _improvement("Warrior's Academy", "leadership", 5, "+5 leadership"),
         Vector2i(14, 14): _improvement("Ranger's Lodge", "scouting", 1, "+1 scouting"),
         Vector2i(10, 3): _improvement("Library", "experience", 200, "+200 XP"),
-        Vector2i(13, 20): _improvement("Fountain of Endurance", "hp", 5, "+5 hero HP"),
+        FOUNTAIN: _improvement("Fountain of Endurance", "defense_bonus", 0.05, "+5% troop defense"),
         Vector2i(17, 6): neutral_recruitment_site("Eagle Nest", {"giant_eagles": 2}, {"giant_eagles": 2}),
         Vector2i(6, 17): neutral_recruitment_site("Dragon Lair", {"dragons": 1}, {"dragons": 1},
             Production.DRAGON_CYCLE_DAYS),
@@ -115,10 +119,30 @@ static func create_locations() -> Dictionary:
             elif tile == Vector2i(20, 5):
                 encounter.join_offer = "paid"
             sites[position] = encounter
-    # Each band also protects a nearby chest beyond its immediate radius.
-    sites[Vector2i(3, 8)].protected_by = [Vector2i(1, 6)]
-    sites[Vector2i(20, 15)].protected_by = [Vector2i(22, 17)]
     return sites
+
+## Brings the sites of a game saved under older rules up to date: the Fountain gave its bonus to the hero alone, and
+## the chest next to each capital stayed locked until a distant band was defeated. What each faction remembers follows.
+static func update_saved_locations(locations: Dictionary, factions: Dictionary, is_extra_small: bool) -> void:
+    for site: Variant in locations.values():
+        if site is Dictionary and site.get("improvement") is Dictionary and site.improvement.get("attribute") == "hp":
+            site.improvement = create_locations()[FOUNTAIN].improvement
+    if is_extra_small:
+        for tile: Vector2i in CAPITAL_CHESTS:
+            if locations.get(tile) is Dictionary:
+                locations[tile].erase("protected_by")
+    for faction: Variant in factions.values():
+        var memory: Variant = faction.get("scouted_landmarks") if faction is Dictionary else null
+        if not memory is Dictionary:
+            continue
+        for marker: Variant in memory.values():
+            if marker is Dictionary and marker.get("improves") == "hp":
+                marker.improves = "defense_bonus"
+        if is_extra_small:
+            for tile: Vector2i in CAPITAL_CHESTS:
+                if memory.get(tile) is Dictionary:
+                    memory[tile].erase("known_guardians")
+                    memory[tile].erase("reward_kind")
 
 static func artifact_site(artifact_id: String, guards := {}) -> Dictionary:
     return {"name": Artifacts.ITEMS[artifact_id].name, "artifact": artifact_id,
@@ -135,7 +159,7 @@ static func neutral_recruitment_site(display_name: String, guards: Dictionary, r
         site.civilization = civilization
     return site
 
-static func _improvement(display_name: String, attribute: String, bonus: int, description: String) -> Dictionary:
+static func _improvement(display_name: String, attribute: String, bonus: Variant, description: String) -> Dictionary:
     return {"name": display_name, "guarded": false,
         "improvement": {"attribute": attribute, "bonus": bonus, "description": description}}
 
