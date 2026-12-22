@@ -251,7 +251,7 @@ func _style_bar(bar: ProgressBar, fill: Color) -> void:
 func _build_hero_card(box: VBoxContainer) -> void:
     hero_card_frame = PanelContainer.new()
     hero_card_frame.name = "HeroCardFrame"
-    hero_card_frame.add_theme_stylebox_override("panel", RavenTheme.panel_style("parchment"))
+    hero_card_frame.add_theme_stylebox_override("panel", RavenTheme.page_style())
     box.add_child(hero_card_frame)
     var rows := VBoxContainer.new()
     rows.add_theme_constant_override("separation", 6)
@@ -761,7 +761,7 @@ func _confirm_disband() -> void:
 func _build_unit_card(parent: VBoxContainer) -> void:
     unit_card = PanelContainer.new()
     unit_card.name = "UnitStatsCard"
-    unit_card.add_theme_stylebox_override("panel", RavenTheme.panel_style("parchment"))
+    unit_card.add_theme_stylebox_override("panel", RavenTheme.page_style())
     var row := HBoxContainer.new()
     row.add_theme_constant_override("separation", 12)
     unit_card.add_child(row)
@@ -789,7 +789,7 @@ func _build_unit_card(parent: VBoxContainer) -> void:
 func _show_unit_card(troop: String, from_army := true) -> void:
     var army: Dictionary = state.selected_army(state.player)
     var site: Dictionary = state.managed_settlement(state.player)
-    var group: Dictionary = army if from_army else {"troops": site.get("garrison", {}), "heroes": []}
+    var group: Dictionary = army if from_army else {"troops": site.get("garrison", {}), "heroes": [], "movement_spent": Vector2i(0, 1)}
     var facts: Dictionary = UnitStats.describe(group, troop)
     if facts.is_empty():
         unit_card.hide()

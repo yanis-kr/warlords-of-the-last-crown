@@ -26,7 +26,7 @@ func _init() -> void:
     heading = RavenTheme.ribbon(tr("Army"))
     add_child(heading)
     var panel := PanelContainer.new()
-    panel.add_theme_stylebox_override("panel", RavenTheme.panel_style("parchment"))
+    panel.add_theme_stylebox_override("panel", RavenTheme.page_style())
     add_child(panel)
     tiles = SlotRow.new()
     tiles.tile_size = Vector2(92, 92)

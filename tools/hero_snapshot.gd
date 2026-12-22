@@ -44,6 +44,7 @@ func _run() -> void:
     for artifact: String in ["iron_helm", "steel_blade", "guard_shield", "sword_of_dominion", "marching_boots"]:
         state.Artifacts.receive(hero, artifact)
     army.troops = {"spearmen": 32, "archers": 16, "cavalry": 4, "dragons": 1}
+    army.troop_origins = state.TroopRoster.from_counts(army.troops, "Human")
     instance._open_troops()
     await save.call("2-field")
     var panel = instance.troop_panel

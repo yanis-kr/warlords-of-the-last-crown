@@ -41,7 +41,7 @@ static func abilities(hero: Dictionary) -> PackedStringArray:
         if level <= hero.get("level", 1):
             lines.append("%s · %s" % [ranks[level].title, ranks[level].description])
         else:
-            lines.append("Level %d · %s, %s" % [level, ranks[level].title, ranks[level].description])
+            lines.append("%s at level %d · %s" % [ranks[level].title, level, ranks[level].description])
             break
     for line: String in details(hero).split("\n"):
         if line.begins_with("Level-up"):

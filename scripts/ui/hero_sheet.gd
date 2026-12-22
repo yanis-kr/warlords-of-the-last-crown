@@ -42,7 +42,7 @@ func _init() -> void:
     add_theme_constant_override("separation", 6)
     var stat_panel := PanelContainer.new()
     stat_panel.name = "HeroStatTiles"
-    stat_panel.add_theme_stylebox_override("panel", RavenTheme.panel_style("parchment"))
+    stat_panel.add_theme_stylebox_override("panel", RavenTheme.page_style())
     add_child(stat_panel)
     _stats = HBoxContainer.new()
     _stats.add_theme_constant_override("separation", 4)
@@ -54,7 +54,11 @@ func _init() -> void:
     add_child(RavenTheme.ribbon(tr("Equipment")))
     var panel := PanelContainer.new()
     panel.name = "HeroArtifactPanel"
-    panel.add_theme_stylebox_override("panel", RavenTheme.panel_style("parchment"))
+    # Seven slots in a row need the full width to stay 44 points wide.
+    var frame: StyleBoxTexture = RavenTheme.page_style().duplicate()
+    frame.content_margin_left = 16.0
+    frame.content_margin_right = 16.0
+    panel.add_theme_stylebox_override("panel", frame)
     add_child(panel)
     var column := VBoxContainer.new()
     column.add_theme_constant_override("separation", 8)
