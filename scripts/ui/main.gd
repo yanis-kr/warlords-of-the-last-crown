@@ -3340,7 +3340,7 @@ func _begin_handoff() -> void:
         return
     _show_handoff()
     if state.is_computer_turn():
-        handoff_label.text = "Computer playing as %s" % state.faction_label(state.player)
+        handoff_label.text = "Computer playing as the %s" % state.faction_label(state.player)
         ready_button.hide()
         handoff_save.hide()
         _run_computer_turn.call_deferred()
@@ -3451,7 +3451,7 @@ func _show_handoff() -> void:
     _clear_selection()
     handoff_save.text = _save_label()
     handoff_feedback.hide()
-    handoff_label.text = "Pass to %s · Day %d" % [state.faction_label(state.player), state.day]
+    handoff_label.text = "Pass to the %s · Day %d" % [state.faction_label(state.player), state.day]
     handoff.show()
     handoff_save.show()
     ready_button.show()
@@ -3869,9 +3869,9 @@ func _show_finished_campaign() -> void:
     # Single player: when the computer kingdom wins, the local player has lost, so the screen is a defeat rather
     # than the victor's narrative (hot-seat keeps the winner's screen; both seats are local there).
     if state.winner != 0 and state.ai_difficulties.has(state.winner) and state.ai_difficulties.size() < state.factions.size():
-        var loss := tr("%s has forged the Last Crown and now rules the land.\n\nRaise a new banner and try again.") \
+        var loss := tr("The %s has forged the Last Crown and now rules the land.\n\nRaise a new banner and try again.") \
             if state.campaign_outcome == GameState.CampaignOutcome.CROWN \
-            else tr("Your kingdom has fallen. %s now rules the land.\n\nRaise a new banner and try again.")
+            else tr("Your kingdom has fallen. The %s now rules the land.\n\nRaise a new banner and try again.")
         ending = {"heading": "Defeat", "narrative": loss % state.faction_label(state.winner)}
     _show_reward(tr(ending.heading))
     game_version.show()

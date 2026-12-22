@@ -59,7 +59,8 @@ static func details(hero: Dictionary) -> String:
     lines.append("Backpack · %s" % (", ".join(backpack) if not backpack.is_empty() else "Empty"))
     var choices: Array = hero.get("level_options", [])
     if not choices.is_empty():
-        lines.append("Level-up choice pending · " + ", ".join(choices))
+        lines.append("Level-up choice pending · " + ", ".join(choices.map(
+            func(option: String) -> String: return Heroes.IMPROVEMENTS[option].description)))
     return "\n".join(lines)
 
 
