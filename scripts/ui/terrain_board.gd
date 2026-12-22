@@ -1228,6 +1228,13 @@ func _draw_army(faction: Dictionary, army: Dictionary, shift: float, active: Dic
     if faction == state.factions[state.player] and army.heroes.any(func(hero: Dictionary) -> bool:
             return not hero.get("level_options", []).is_empty()):
         _draw_notice(marker + Vector2(0.35, -0.35) * cell_size, cell_size)
+    if faction == state.factions[state.player] and army.heroes.size() > 1 and cell_size >= 14.0:
+        # A merged army is one rider with a pip per hero; armies that only share a square are separate riders.
+        var pip := maxf(2.0, cell_size * 0.055)
+        for index in army.heroes.size():
+            var spot := badge + Vector2((index - (army.heroes.size() - 1) / 2.0) * pip * 3.0, cell_size * 0.42)
+            draw_circle(spot, pip + 1.5, Color("25313b"), true, -1, true)
+            draw_circle(spot, pip, Color("f4cf62"), true, -1, true)
 
 ## An unframed mounted hero: contact shadow, the painted rider, and a swallow-tailed banner on a lance in the faction
 ## colour. Sized from the tile so it works at every zoom (presentation only).

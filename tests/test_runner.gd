@@ -3562,6 +3562,9 @@ func _test_formation_scene() -> void:
         "split controls open the hero and troop assignment screen")
     check(instance.split_panel.departing_hero_ids() == [1], "the hero who joined last is ready to leave")
     check(instance.split_panel.quantities.spearmen.value > 0, "the split screen suggests a share of the troops")
+    check(instance.split_panel.hero_buttons.values().all(func(button: Button) -> bool: return button.icon != null)
+        and instance.split_panel.quantities.spearmen.plus.accessibility_name == "More Spearmen leave",
+        "the split screen shows each hero's face and names every troop control")
     instance._split_here([1, ally_id + 100], {})
     check(instance.split_panel.visible and instance.split_panel.feedback.visible
         and instance.split_panel.feedback.text.contains("Cannot split"),
@@ -7010,6 +7013,68 @@ func _test_adventure_carousel() -> void:
     check(slot_texture != null and slot_texture in shared_portraits and slot_texture.get_reference_count() > 0,
         "troop slots draw the manifest's shared cached portrait instead of a per-card copy, which outlives the carousel")
     await _test_ribbon_swipe_isolation()
+    await _test_merged_army_ribbon()
+
+func _test_merged_army_ribbon() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game: GameState = instance.state
+    var army: Dictionary = game.selected_army(1)
+    var army_id: int = game.army_id_at(1, army.tile)
+    game.factions[1].armies[700] = Scenario.create_warlord_army(7, army.tile, {"spearmen": 1})
+    for id: int in [8, 9]:
+        army.heroes.append(GameState.Heroes.create(id, "Ranger", "Aster %d" % id))
+    army.heroes[1].level_options = ["scouting"]
+    army.troops = {}
+    for troop: String in ArtAssets.TROOP_ORDER:
+        army.troops[troop] = 3
+    instance.board.selected = true
+    instance.carousel_selected_hero_id = army.heroes[0].id
+    instance._refresh()
+    var strip: Control = instance.troop_strip_items
+    var part := func(node_name: String) -> Node: return strip.find_child(node_name, true, false)
+    var cards: Array = instance.hero_items.get_children()
+    var card: Button = instance.hero_items.find_child("HeroRibbonCard%d_*" % army_id, true, false)
+    check(cards.size() == 2 and card.find_child("ArmyHeroCount", true, false).text == "×3"
+        and card.find_child("MergedArmyCard", true, false) != null and card.find_child("LevelUpBadge8", true, false) != null
+        and card.accessibility_name == "%s and 2 more · %d !" % [army.heroes[0].name, army.heroes[0].level]
+        and card.tooltip_text.contains("Aster 9"),
+        "a merged army is one stacked card with its hero count, names and any waiting level-up")
+    var other: Button = cards[1] if cards[0] == card else cards[0]
+    check(other.find_child("ArmyHeroCount", true, false) == null and other.find_child("MergedArmyCard", true, false) == null
+        and not other.button_pressed, "an independent army on the same square keeps its own plain card")
+    check(part.call("HeroPager").text == "1/3" and part.call("ShownHeroLevelUp") == null
+        and part.call("SelectedHeroTitle").text == army.heroes[0].name, "the ribbon says which of the three heroes is shown")
+    check(range(6).all(func(index: int) -> bool: return part.call("TroopSlot%d" % index) is Button)
+        and part.call("TroopPage") == null, "five troop tiers and Dragons fill the six slots without a second page")
+    var movement: String = part.call("SelectedHeroMovement").text
+    var before: Dictionary = game.snapshot()
+    var seen: Array = []
+    for turn in 3:
+        part.call("SelectedHeroFigure").pressed.emit()
+        seen.append([part.call("HeroPager").text, part.call("SelectedHeroTitle").text, part.call("ShownHeroLevelUp") != null])
+    check(seen == [["2/3", "Aster 8", true], ["3/3", "Aster 9", false], ["1/3", army.heroes[0].name, false]]
+        and part.call("SelectedHeroMovement").text == movement and game.snapshot() == before,
+        "tapping the portrait steps through the heroes; movement and troops stay the army's")
+    part.call("SelectedHeroFigure").pressed.emit()
+    card.pressed.emit()
+    check(instance.carousel_selected_hero_id == 8 and part.call("HeroPager").text == "2/3",
+        "tapping the army's card keeps the hero already shown")
+    part.call("RibbonDetails").pressed.emit()
+    check(instance.troop_panel.visible and instance.troop_panel.selected_hero_id == 8,
+        "the name row opens the hero screen on the shown hero")
+    instance.troop_panel.finished.emit()
+    army.troops.wyverns = 2
+    instance._refresh()
+    check(part.call("TroopPage").text == "1/2" and part.call("TroopSlot5") is Button, "an old save's extra troops add a second page")
+    part.call("TroopPage").pressed.emit()
+    check(part.call("TroopPage").text == "2/2" and part.call("TroopSlot0").tooltip_text == "Wyverns x2"
+        and not part.call("TroopSlot1") is Button, "the second page shows the extra troops")
+    part.call("TroopPage").pressed.emit()
+    check(part.call("TroopSlot0").tooltip_text.begins_with("Spearmen"), "the pager returns to the first page")
+    instance.free()
+    check(not GameState.Production.LINES.has("wyverns"), "Wyverns can never be recruited")
 
 func _test_ribbon_swipe_isolation() -> void:
     var previous_size := root.size
@@ -7024,7 +7089,7 @@ func _test_ribbon_swipe_isolation() -> void:
         "HeroRibbonCard%d_%d" % [army_id, army.heroes.front().id], true, false)
     first_card.pressed.emit()
     for index: int in range(901, 913):
-        army.heroes.append(GameState.Heroes.create(index, "Ranger", "Aster %d" % index))
+        game.factions[1].armies[index] = Scenario.create_warlord_army(index, army.tile, {"spearmen": 1})
     instance._refresh()
     await process_frame
     await process_frame
