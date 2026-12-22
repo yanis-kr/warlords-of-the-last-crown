@@ -7054,6 +7054,20 @@ func _test_merged_army_ribbon() -> void:
     for turn in 3:
         part.call("SelectedHeroFigure").pressed.emit()
         seen.append([part.call("HeroPager").text, part.call("SelectedHeroTitle").text, part.call("ShownHeroLevelUp") != null])
+    part.call("SelectedHeroFigure").grab_focus()
+    for turn in 3:
+        part.call("SelectedHeroFigure").pressed.emit()
+        check(part.call("SelectedHeroFigure").has_focus(), "keyboard focus stays on the portrait from hero to hero")
+    var board = instance.board
+    for cell: float in [24.0, 40.0, 60.0]:
+        var pip: float = board._hero_pip_radius(cell)
+        var rows: Array = [-0.15, 0.15].map(func(shift: float) -> Array:
+            return board._hero_pips(3, shift, cell).map(func(spot: Vector2) -> Vector2: return spot + Vector2(shift * cell, 0)))
+        var disc := Vector2(0.36, board.ARMY_COUNT_Y) * cell
+        check(rows[1][0].x - rows[0][2].x > (rows[0][1].x - rows[0][0].x) * 1.4,
+            "two merged armies on one square keep two separate rows of pips at %d px" % cell)
+        check(rows[1].all(func(spot: Vector2) -> bool: return spot.distance_to(disc) > maxf(7.0, cell * 0.17) + pip),
+            "the army count never covers a hero pip at %d px" % cell)
     check(seen == [["2/3", "Aster 8", true], ["3/3", "Aster 9", false], ["1/3", army.heroes[0].name, false]]
         and part.call("SelectedHeroMovement").text == movement and game.snapshot() == before,
         "tapping the portrait steps through the heroes; movement and troops stay the army's")
@@ -7071,6 +7085,10 @@ func _test_merged_army_ribbon() -> void:
     part.call("TroopPage").pressed.emit()
     check(part.call("TroopPage").text == "2/2" and part.call("TroopSlot0").tooltip_text == "Wyverns x2"
         and not part.call("TroopSlot1") is Button, "the second page shows the extra troops")
+    part.call("TroopSlot0").pressed.emit()
+    check(instance.unit_popup.visible and instance.unit_popup_text.text.begins_with("Wyverns x2"),
+        "a troop type without statistics still opens its card")
+    instance._close_unit_popup()
     part.call("TroopPage").pressed.emit()
     check(part.call("TroopSlot0").tooltip_text.begins_with("Spearmen"), "the pager returns to the first page")
     instance.free()

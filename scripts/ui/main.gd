@@ -2034,7 +2034,11 @@ func _show_next_hero() -> void:
         return
     carousel_selected_hero_id = heroes[(heroes.find(_shown_hero(army)) + 1) % heroes.size()].id
     troop_panel.selected_hero_id = carousel_selected_hero_id
+    var old: Button = troop_strip_items.find_child("SelectedHeroFigure", true, false)
+    var focused := old != null and old.has_focus()
     _redraw_troop_strip()
+    if focused:
+        troop_strip_items.find_child("SelectedHeroFigure", true, false).grab_focus()
 
 func _show_next_troop_page() -> void:
     troop_page += 1
@@ -2564,6 +2568,9 @@ func _refresh_unit_popup() -> void:
     var lines := PackedStringArray()
     if int(army.get("troops", {}).get(unit_popup_troop, 0)) > 0:
         lines = UnitStats.summary_lines(army, unit_popup_troop, RosterNames.troop_name(unit_popup_troop, ""), garrisoned)
+        if lines.is_empty():  # a type only an old save holds has no statistics
+            lines.append("%s x%d" % [RosterNames.troop_name(unit_popup_troop, ""), int(army.troops[unit_popup_troop])])
+            lines.append(tr("From an older campaign"))
     if lines.is_empty():
         _close_unit_popup()
         return
@@ -5095,8 +5102,11 @@ func _sync_web_semantics() -> void:
         if control.is_visible_in_tree():
             semantic_controls.append(control)
             var strip_label := control.accessibility_name if not control.accessibility_name.is_empty() else control.text
-            entries.append({"name": strip_label, "label": strip_label, "disabled": control.disabled,
-                "pressed_state": control == dial_toggle, "selected": control == dial_toggle and not dial_user_hidden})
+            var strip_entry := {"name": strip_label, "label": strip_label, "disabled": control.disabled,
+                "pressed_state": control == dial_toggle, "selected": control == dial_toggle and not dial_user_hidden}
+            if control == figure or control == page_button:
+                strip_entry.key = control.name  # the name counts along ("2 of 3"), so focus follows the control instead
+            entries.append(strip_entry)
     for control: Button in [actions_button, visit_button, excavate_button, chest_button, neutral_recruit_button,
             end_turn_button, follow_button, attack_button, continue_attack_button,
             cancel_attack_order_button, continue_neutral_button, cancel_neutral_button,
@@ -5173,7 +5183,7 @@ func _sync_web_semantics() -> void:
             entries[index].rect = "%.5f,%.5f,%.5f,%.5f,%d" % [box.position.x / window_size.x, box.position.y / window_size.y,
                 box.size.x / window_size.x, box.size.y / window_size.y, 0 if box.size.is_equal_approx(full.size) else 1]
     var payload := JSON.stringify(entries)
-    var script := "(()=>{let r=document.getElementById('wotlc-visible-controls');if(!r){r=document.createElement('div');r.id='wotlc-visible-controls';r.setAttribute('role','region');r.setAttribute('aria-label','Adventure map');r.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%%);white-space:nowrap';document.body.appendChild(r)};const focused=document.activeElement,focusIndex=[...r.children].indexOf(focused),focusName=focused?.getAttribute('aria-label');r.replaceChildren();r.setAttribute('data-map-viewport',%s);JSON.parse(%s).forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label;b.setAttribute('aria-label',x.name);if(x.action_id)b.setAttribute('data-game-action',x.action_id);b.disabled=x.disabled;if(x.rect)b.setAttribute('data-rect',x.rect);if(x.pressed_state)b.setAttribute('aria-pressed',String(x.selected));if(x.current)b.setAttribute('aria-current','location');b.addEventListener('focus',()=>window.wotlcFocusVisibleControl(i));b.addEventListener('click',()=>window.wotlcActivateVisibleControl(i));r.appendChild(b)});if(focusIndex>=0&&r.children[focusIndex]?.getAttribute('aria-label')===focusName)r.children[focusIndex].focus();const t=JSON.parse(%s);if(t.length){const s=document.createElement('div');s.setAttribute('role','region');s.setAttribute('aria-label','Settlement details');t.forEach(v=>{const p=document.createElement('p');p.textContent=v;s.appendChild(p)});r.appendChild(s)}if(%s){const s=document.createElement('div');s.setAttribute('role','status');s.setAttribute('aria-live','polite');s.textContent=%s;r.appendChild(s)}})()" % [JSON.stringify(_map_viewport_fraction()), JSON.stringify(payload), JSON.stringify(JSON.stringify(settlement_text)), JSON.stringify(not route_status.is_empty()), JSON.stringify(route_status)]
+    var script := "(()=>{let r=document.getElementById('wotlc-visible-controls');if(!r){r=document.createElement('div');r.id='wotlc-visible-controls';r.setAttribute('role','region');r.setAttribute('aria-label','Adventure map');r.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%%);white-space:nowrap';document.body.appendChild(r)};const focused=document.activeElement,focusIndex=[...r.children].indexOf(focused),same=b=>b?.getAttribute('data-key')||b?.getAttribute('aria-label'),focusName=same(focused);r.replaceChildren();r.setAttribute('data-map-viewport',%s);JSON.parse(%s).forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label;b.setAttribute('aria-label',x.name);if(x.action_id)b.setAttribute('data-game-action',x.action_id);if(x.key)b.setAttribute('data-key',x.key);b.disabled=x.disabled;if(x.rect)b.setAttribute('data-rect',x.rect);if(x.pressed_state)b.setAttribute('aria-pressed',String(x.selected));if(x.current)b.setAttribute('aria-current','location');b.addEventListener('focus',()=>window.wotlcFocusVisibleControl(i));b.addEventListener('click',()=>window.wotlcActivateVisibleControl(i));r.appendChild(b)});if(focusIndex>=0&&r.children[focusIndex]&&same(r.children[focusIndex])===focusName)r.children[focusIndex].focus();const t=JSON.parse(%s);if(t.length){const s=document.createElement('div');s.setAttribute('role','region');s.setAttribute('aria-label','Settlement details');t.forEach(v=>{const p=document.createElement('p');p.textContent=v;s.appendChild(p)});r.appendChild(s)}if(%s){const s=document.createElement('div');s.setAttribute('role','status');s.setAttribute('aria-live','polite');s.textContent=%s;r.appendChild(s)}})()" % [JSON.stringify(_map_viewport_fraction()), JSON.stringify(payload), JSON.stringify(JSON.stringify(settlement_text)), JSON.stringify(not route_status.is_empty()), JSON.stringify(route_status)]
     JavaScriptBridge.eval(script)
 
 func _refresh_semantic_rects(_args: Array) -> void:

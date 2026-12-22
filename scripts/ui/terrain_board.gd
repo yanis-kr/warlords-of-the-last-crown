@@ -1195,7 +1195,9 @@ func _draw_faction(faction: Dictionary, color: Color, origin: Vector2, cell_size
         for index in range(group.size() - 1, -1, -1):
             _draw_army(faction, group[index], (index - (group.size() - 1) / 2.0) * 0.3, active, color, origin, cell_size)
         if group.size() > 1 and cell_size >= 14.0:
-            _draw_army_count(_tile_center(tile, origin, cell_size) + Vector2(0.36, 0.3) * cell_size, group.size(), cell_size)
+            _draw_army_count(_tile_center(tile, origin, cell_size) + Vector2(0.36, ARMY_COUNT_Y) * cell_size, group.size(), cell_size)
+
+const ARMY_COUNT_Y := 0.12  # between the level-up notice above and the hero pips below
 
 func _draw_army_count(center: Vector2, count: int, cell_size: float) -> void:
     var radius := maxf(7.0, cell_size * 0.17)
@@ -1230,11 +1232,18 @@ func _draw_army(faction: Dictionary, army: Dictionary, shift: float, active: Dic
         _draw_notice(marker + Vector2(0.35, -0.35) * cell_size, cell_size)
     if faction == state.factions[state.player] and army.heroes.size() > 1 and cell_size >= 14.0:
         # A merged army is one rider with a pip per hero; armies that only share a square are separate riders.
-        var pip := maxf(2.0, cell_size * 0.055)
-        for index in army.heroes.size():
-            var spot := badge + Vector2((index - (army.heroes.size() - 1) / 2.0) * pip * 3.0, cell_size * 0.42)
-            draw_circle(spot, pip + 1.5, Color("25313b"), true, -1, true)
-            draw_circle(spot, pip, Color("f4cf62"), true, -1, true)
+        var pip := _hero_pip_radius(cell_size)
+        for spot: Vector2 in _hero_pips(army.heroes.size(), shift, cell_size):
+            draw_circle(badge + spot, pip + 1.5, Color("25313b"), true, -1, true)
+            draw_circle(badge + spot, pip, Color("f4cf62"), true, -1, true)
+
+func _hero_pip_radius(cell_size: float) -> float:
+    return maxf(2.0, cell_size * 0.055)
+
+## Offsets from the army's badge. Rows spread further apart than their riders, so two rows never read as one.
+func _hero_pips(heroes: int, shift: float, cell_size: float) -> Array:
+    return range(heroes).map(func(index: int) -> Vector2:
+        return Vector2((index - (heroes - 1) / 2.0) * _hero_pip_radius(cell_size) * 2.5 + shift * 0.8 * cell_size, cell_size * 0.42))
 
 ## An unframed mounted hero: contact shadow, the painted rider, and a swallow-tailed banner on a lance in the faction
 ## colour. Sized from the tile so it works at every zoom (presentation only).
