@@ -85,6 +85,7 @@ func _init() -> void:
     slider.step = 1.0
     slider.value = value
     slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    slider.size_flags_vertical = Control.SIZE_FILL  # the track lines up with the - and + buttons, however tall they are
     slider.custom_minimum_size = Vector2(80, TOUCH)
     slider.accessibility_name = "Quantity to move"
     UiStyle.style_slider(slider)  # gold-ringed thumb and a gold fill, as in the approved Move troops mockup

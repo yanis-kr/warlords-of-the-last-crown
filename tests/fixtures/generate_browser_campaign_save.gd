@@ -45,7 +45,7 @@ func _initialize() -> void:
 			or not _write_showcase_fixture(output_path.get_base_dir()) \
 			or not _write_raven_showcase_fixture(output_path.get_base_dir()) \
 			or not _write_combat_preview_fixture(output_path.get_base_dir()) \
-			or not _write_capture_fixture(output_path.get_base_dir()) \
+			or not _write_capture_fixture(output_path.get_base_dir()) 			or not _write_capture_fixture(output_path.get_base_dir(), true) \
 			or not _write_report_history_fixture(output_path.get_base_dir()):
 		quit(10)
 		return
@@ -246,9 +246,10 @@ func _write_raven_showcase_fixture(directory: String) -> bool:
 		return false
 	return true
 
-func _write_capture_fixture(directory: String) -> bool:
+func _write_capture_fixture(directory: String, with_friend := false) -> bool:
 	# #575: Extra Small against the automatic Orange kingdom. A lightly held Orange hamlet lies two squares from the
 	# selected Blue hero, who is ten points short of level 2, so the capture award also brings a level-up choice.
+	# With a friend (army-management.save), a second Blue army stands one square behind the hero (#599, #557).
 	var Settlement = load("res://scripts/core/settlement.gd")
 	var Footprints = load("res://scripts/core/footprints.gd")
 	var game := Game.new(1, 42)
@@ -275,6 +276,14 @@ func _write_capture_fixture(directory: String) -> bool:
 	army.troops = {"spearmen": 20, "archers": 10}
 	army.troop_origins = Game.TroopRoster.from_counts(army.troops, "Human")
 	army.heroes[0].experience = Game.Heroes.experience_for_level(2) - 10
+	if with_friend:
+		var behind: Vector2i = army.tile + Footprints.orientations(cells)[gate]
+		var friend: Dictionary = Game.Scenario.create_warlord_army(game._next_hero_id, behind, {"spearmen": 6, "cavalry": 2})
+		friend.heroes[0] = Game.Heroes.create(game._next_hero_id, "Ranger", "Rowan")
+		friend.troop_origins = Game.TroopRoster.from_counts(friend.troops, "Human")
+		if not game.add_scenario_army(1, friend):
+			printerr("Army management fixture could not place the friend at %s" % behind)
+			return false
 	game._update_scouting(1)
 	for tile: Vector2i in cells:
 		if cells[tile] == gate:
@@ -283,7 +292,7 @@ func _write_capture_fixture(directory: String) -> bool:
 	if game.preview_combat_route(1, gate).is_empty():
 		printerr("Capture fixture hero at %s cannot attack the hamlet at %s" % [army.tile, gate])
 		return false
-	var output_path := directory.path_join("capture.save")
+	var output_path := directory.path_join("army-management.save" if with_friend else "capture.save")
 	if CampaignSave.write(game, false, output_path) != OK:
 		printerr("Could not write capture fixture")
 		return false
