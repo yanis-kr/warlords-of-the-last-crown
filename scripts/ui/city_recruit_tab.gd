@@ -128,6 +128,7 @@ func _build_row(troop: String) -> Row:
     column.add_theme_constant_override("separation", 1)
     head.add_child(column)
     row.title = CityUi.label("", 15, RavenTheme.CREAM, true)
+    row.title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS  # a long name never widens the page
     column.add_child(row.title)
     row.cost = HBoxContainer.new()
     row.cost.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -297,7 +298,7 @@ func refresh() -> void:
     if preview.is_empty() and not quantities.is_empty():
         quantities.clear()
         preview = _quote(quantities)
-    add_theme_constant_override("separation", int(4 * points))
+    add_theme_constant_override("separation", int((2 if CityUi.compact(self) else 4) * points))
     blocked.clear()
     for troop: String in rows:
         _show_row(rows[troop], troop, site, occupied, points)
@@ -311,16 +312,18 @@ func _show_row(row: Row, troop: String, site: Dictionary, occupied: bool, points
     var reserve := int(stock.get("reserve", 0))
     var chosen := int(quantities.get(troop, 0))
     var focused := focus_troop == troop
+    var tight := CityUi.compact(self)
     row.add_theme_stylebox_override("panel", CityUi.box(Color("4a3413") if chosen > 0 else (Color("33261a") if built else Color("1c1a19")),
-        RavenTheme.BRASS_LIGHT if chosen > 0 or focused else (RavenTheme.BRASS_DARK if built else Color("4b4a4e")), int((3 if focused or chosen > 0 else 2) * points), int(8 * points), 3 * points))
-    row.custom_minimum_size.y = 52 * points
+        RavenTheme.BRASS_LIGHT if chosen > 0 or focused else (RavenTheme.BRASS_DARK if built else Color("4b4a4e")), int((3 if focused or chosen > 0 else 2) * points), int(8 * points), (1.5 if tight else 3.0) * points))
+    row.custom_minimum_size.y = (47 if tight else 52) * points
+    row.title.get_parent().add_theme_constant_override("separation", int(-2 * points) if tight else 1)
     var line_box: BoxContainer = row.get_child(0)
     line_box.vertical = CityUi.narrow(self)
     row.controls.alignment = BoxContainer.ALIGNMENT_END
-    line_box.get_child(0).add_theme_constant_override("separation", int(7 * points))
-    line_box.add_theme_constant_override("separation", int(7 * points))
+    line_box.get_child(0).add_theme_constant_override("separation", int(5 * points))
+    line_box.add_theme_constant_override("separation", int(3 * points))
     row.portrait.texture = ArtAssets.troop_portrait(troop, site.civilization)
-    row.portrait.custom_minimum_size = Vector2(56, 44) * points
+    row.portrait.custom_minimum_size = Vector2(50, 44) * points
     row.portrait.material = null if built else CityUi.grey_material()
     row.title.text = SettlementSummary.troop_name(troop, site.civilization)
     row.minus.accessibility_name = tr("Fewer %s") % row.title.text
@@ -348,7 +351,7 @@ func _show_row(row: Row, troop: String, site: Dictionary, occupied: bool, points
     row.controls.visible = built and reserve > 0
     row.controls.add_theme_constant_override("separation", int(3 * points))
     row.count.text = str(chosen)
-    row.count.custom_minimum_size.x = 27 * points
+    row.count.custom_minimum_size.x = 25 * points
     row.count.add_theme_font_size_override("font_size", int(18 * points))
     for button: Button in [row.minus, row.plus, row.most]:
         RavenTheme.apply_wood_button(button, int((14 if button == row.most else 22) * points))
@@ -369,7 +372,7 @@ func _show_row(row: Row, troop: String, site: Dictionary, occupied: bool, points
 func _show_footer(site: Dictionary, visitor: int, occupied: bool, points: float) -> void:
     footer.add_theme_stylebox_override("panel", CityUi.box(RavenTheme.NAVY_DEEP, RavenTheme.BRASS, 2, int(8 * points), 7 * points))
     footer_box.vertical = not CityUi.shallow(self)
-    footer_box.add_theme_constant_override("separation", int((5 if footer_box.vertical else 10) * points))
+    footer_box.add_theme_constant_override("separation", int((10 if not footer_box.vertical else (3 if CityUi.compact(self) else 5)) * points))
     footer_box.get_child(1).add_theme_constant_override("separation", int(2 * points))
     destination_row.add_theme_constant_override("separation", int(5 * points))
     var army: Dictionary = state.factions[state.player].armies.get(visitor, {})

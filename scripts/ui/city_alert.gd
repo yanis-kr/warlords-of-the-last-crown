@@ -54,10 +54,7 @@ static func describe(state, player: int, settlement: Dictionary, reports: Array)
 static func reserve_ready(settlement: Dictionary) -> int:
     if Economy.is_occupied(settlement):
         return 0
-    var total := 0
-    for troop: String in settlement.get("production", {}):
-        total += int(settlement.production[troop].get("reserve", 0))
-    return total
+    return CityUi.reserve_total(settlement)
 
 static func visitor_count_text(count: int) -> String:
     return "%d+" % MAX_VISITORS if count > MAX_VISITORS else str(count)

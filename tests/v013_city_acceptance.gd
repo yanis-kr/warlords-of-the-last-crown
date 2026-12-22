@@ -8,6 +8,7 @@ const Construction = preload("res://scripts/core/construction.gd")
 const Production = preload("res://scripts/core/production.gd")
 const Economy = preload("res://scripts/core/economy.gd")
 const CityUi = preload("res://scripts/ui/city_ui.gd")
+const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 
 static func run(check: Callable, tree: SceneTree) -> void:
 	var previous: Vector2i = tree.root.size
@@ -27,6 +28,8 @@ static func run(check: Callable, tree: SceneTree) -> void:
 	await _navigation(check, tree, instance, panel, home)
 	await _construction(check, tree, instance, panel, home)
 	await _recruitment(check, tree, instance, panel, home)
+	await _refusals_and_names(check, tree, instance, panel, home)
+	await _ways_back(check, tree, instance, panel, home)
 	await _map_indicators(check, tree, instance, home)
 	await _fits(check, tree, instance, panel, home)
 	_save_and_resume(check, game, home)
@@ -210,6 +213,89 @@ static func _recruitment(check: Callable, tree: SceneTree, instance, panel, home
 	check.call(home.production.spearmen.reserve == int(Production.LINES["spearmen"].batch) and spear.controls.visible,
 		"when the supply arrives the row offers it")
 
+## Holding plus, an occupied or overfull city, a waiting decision, and captured or long-named cities.
+static func _refusals_and_names(check: Callable, tree: SceneTree, instance, panel, home: Dictionary) -> void:
+	var game = instance.state
+	var recruit = panel.recruit_tab
+	var spear = recruit.rows["spearmen"]
+	var kept: Dictionary = home.duplicate(true)
+	game.factions[1].gold = 5000
+	home.garrison = {"spearmen": 10}
+	home.production["spearmen"] = {"reserve": 12, "days_remaining": 2}
+	home.production["archers"] = {"reserve": 0, "days_remaining": 2}
+	panel.open(game, home.tile, panel.TAB_RECRUIT)
+	await _frames(tree)
+	spear.plus.button_down.emit()
+	for tick in 3:
+		recruit._repeat.timeout.emit()
+	spear.plus.button_up.emit()
+	spear.plus.pressed.emit()
+	var held: int = recruit.quantities.get("spearmen", 0)
+	spear.most.pressed.emit()
+	check.call(held == 3 and recruit.quantities.spearmen == 12 and recruit._repeat.is_stopped(),
+		"holding plus counts once per repeat, lifting adds nothing, and Max still works afterwards: %d, %s" % [held, recruit.quantities])
+	# The engine refuses purchases while a decision waits on the map.
+	var visitor: int = game.visiting_army_id(home.tile)
+	var army: Dictionary = game.factions[1].armies[visitor]
+	var had_site: bool = game.locations.has(army.tile)
+	var site: Dictionary = game.locations.get(army.tile, {}).duplicate(true)
+	game.locations[army.tile] = {"chest": {"gold": 1}}
+	var gold: int = game.factions[1].gold
+	recruit.recruit_selected.pressed.emit()
+	check.call(game.factions[1].gold == gold and recruit.note.text.contains("Finish the decision") and recruit.quantities.is_empty(),
+		"with a decision waiting on the map nothing is bought and the reason is given: %s" % recruit.note.text)
+	if had_site:
+		game.locations[army.tile] = site
+	else:
+		game.locations.erase(army.tile)
+	home.garrison = {"spearmen": int(home.garrison_capacity) + 5}
+	recruit.open(game, home.tile)
+	check.call(spear.plus.disabled and spear.most.disabled and recruit.recruit_everything.disabled and recruit.note.text.contains("over capacity"),
+		"a garrison over its capacity takes no more troops and says what to do: %s" % recruit.note.text)
+	home.garrison = {"spearmen": 10}
+	home.occupied_this_turn = true
+	panel._refresh()
+	check.call(spear.plus.disabled and recruit.recruit_everything.disabled and recruit.recruit_selected.disabled and spear.supply.text == "Production paused"
+		and recruit.note.text.contains("Day %d" % Economy.resume_day(home, game.day)) and CityUi.startable(game, home) == 0,
+		"an occupied city recruits and builds nothing and names the day it resumes: %s" % recruit.note.text)
+	home.occupied_this_turn = false
+	home.civilization = "Orc"
+	home.name = "The Ancient Fortress of Northern Ravenholm"
+	panel._refresh()
+	await _frames(tree)
+	var named := true
+	for troop: String in recruit.rows:
+		named = named and recruit.rows[troop].title.text == SettlementSummary.troop_name(troop, "Orc") and recruit.rows[troop].portrait.texture != null
+	for building: String in Construction.BUILDINGS:
+		named = named and CityUi.building_art(building, "Orc") != null
+	check.call(named, "a captured Orc city shows its own troops and buildings")
+	check.call(panel.shell.heading.text == home.name and not panel.shell.heading.get_global_rect().intersects(panel.info_gold.get_global_rect())
+		and panel.get_viewport_rect().grow(1.0).encloses(panel.info_gold.get_global_rect()), "a long city name never pushes the treasury off or covers it")
+	home.clear()
+	home.merge(kept)
+	panel._refresh()
+
+## Map means the map from every way into the city.
+static func _ways_back(check: Callable, tree: SceneTree, instance, panel, home: Dictionary) -> void:
+	var routes := {
+		"the Kingdom Report": func() -> void:
+			instance._open_kingdom()
+			instance._manage_settlement_from_kingdom(home.tile),
+		"the Kingdom Report's Build": func() -> void:
+			instance._open_kingdom()
+			instance._build_from_kingdom(home),
+		"the end-of-turn list": func() -> void: instance._go_to_unfinished(home.tile),
+	}
+	for route: String in routes:
+		instance._close_settlement_management()
+		routes[route].call()
+		await _frames(tree)
+		var opened: bool = panel.is_visible_in_tree()
+		panel.back_button.pressed.emit()
+		await _frames(tree)
+		check.call(opened and not panel.is_visible_in_tree() and instance.board_and_controls.is_visible_in_tree() and not instance.kingdom_overview.visible,
+			"Map returns to the map after coming from %s" % route)
+
 static func _map_indicators(check: Callable, tree: SceneTree, instance, home: Dictionary) -> void:
 	var game = instance.state
 	home.pending_construction = {"building": "Town Hall", "completes_day": game.day + 3}
@@ -244,6 +330,13 @@ static func _fits(check: Callable, tree: SceneTree, instance, panel, home: Dicti
 			var must: Array[Control] = [panel.back_button, panel.banner, panel.tab_strip, panel.info_gold]
 			if tab == panel.TAB_RECRUIT:
 				must.append_array([panel.recruit_tab.recruit_selected, panel.recruit_tab.recruit_everything, panel.recruit_tab.garrison_button])
+			# On an iPhone 14, with or without Safari's bars, every plot, card and troop is in view without scrolling.
+			if window.x == 390:
+				var shown: Dictionary = {panel.TAB_CITY: panel.scene.plots, panel.TAB_BUILD: panel.build_tab.cards, panel.TAB_RECRUIT: panel.recruit_tab.rows}[tab]
+				var area: Rect2 = panel.shell.content.get_global_rect().grow(1.0)
+				for key: String in shown:
+					if not area.encloses(shown[key].get_global_rect()):
+						problems.append("%s needs scrolling" % key)
 			for control: Control in must:
 				if not control.is_visible_in_tree() or not view.grow(1.0).encloses(control.get_global_rect()):
 					problems.append("%s is cut off on tab %d" % [control.name, tab])
@@ -256,6 +349,48 @@ static func _fits(check: Callable, tree: SceneTree, instance, panel, home: Dicti
 				problems.append("%s is cut off" % control.name)
 		panel.close_building()
 		check.call(problems.is_empty(), "city controls are whole and touch sized at %s: %s" % [window, ", ".join(problems)])
+	# The fullest Recruit page: five troops on offer, too little gold and a note saying so, between Safari's bars.
+	tree.root.size = Vector2i(390, 664)
+	var game = instance.state
+	var kept: Dictionary = home.duplicate(true)
+	var gold: int = game.factions[1].gold
+	home.garrison = {}
+	home.garrison_capacity = 60
+	for troop: String in Production.LINES:
+		if not home.buildings.has(Production.LINES[troop].building):
+			home.buildings.append(Production.LINES[troop].building)
+		home.production[troop] = {"reserve": int(Production.LINES[troop].cap), "days_remaining": 3}
+	game.factions[1].gold = 60
+	panel.open(game, home.tile, panel.TAB_RECRUIT)
+	panel.recruit_tab.recruit_everything.pressed.emit()
+	await _frames(tree)
+	var list: Rect2 = panel.shell.content.get_global_rect().grow(1.0)
+	var outside := PackedStringArray()
+	for troop: String in panel.recruit_tab.rows:
+		if not list.encloses(panel.recruit_tab.rows[troop].get_global_rect()):
+			outside.append(troop)
+	var view: Rect2 = panel.get_viewport_rect().grow_individual(-8.0, 0.0, -8.0, 0.0)
+	var squeezed := PackedStringArray()
+	for civilization: String in ["Human", "Orc"]:
+		home.civilization = civilization
+		panel._refresh()
+		await _frames(tree)
+		for troop: String in panel.recruit_tab.rows:
+			var row = panel.recruit_tab.rows[troop]
+			var title: Label = row.title
+			var needed: float = title.get_theme_font("font").get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, title.get_theme_font_size("font_size")).x
+			if needed > title.size.x + 1.0 or row.get_global_rect().end.x > view.end.x - 12.0:
+				squeezed.append("%s %d of %d, row ends %d" % [title.text, needed, title.size.x, row.get_global_rect().end.x])
+	check.call(squeezed.is_empty(), "troop names of both peoples are whole and rows stay inside the frame: %s" % ", ".join(squeezed))
+	home.civilization = "Human"
+	panel._refresh()
+	check.call(outside.is_empty() and panel.recruit_tab.preview.total_cost == 60 and panel.recruit_tab.note.text.contains("not enough gold")
+		and panel.get_viewport_rect().encloses(panel.recruit_tab.recruit_selected.get_global_rect()),
+		"five troops, the order and its explanation fit between Safari's bars: outside %s, note %s" % [outside, panel.recruit_tab.note.text])
+	home.clear()
+	home.merge(kept)
+	game.factions[1].gold = gold
+	panel._refresh()
 	tree.root.size = Vector2i(390, 844)
 
 static func _save_and_resume(check: Callable, game, home: Dictionary) -> void:

@@ -10,6 +10,7 @@ const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 var state
 var tile: Vector2i
 var option: ChoiceStrip
+var heading: Label
 var summary: Label
 var box: VBoxContainer
 var recruit_button: Button
@@ -22,6 +23,11 @@ func _ready() -> void:
     box.custom_minimum_size.x = 330
     box.add_theme_constant_override("separation", 8)
     add_child(box)
+    heading = Label.new()
+    heading.name = "TavernHeading"
+    heading.text = tr("Tavern · Hire a hero")
+    heading.add_theme_font_override("font", RavenTheme.body_font(true))
+    box.add_child(heading)
     option = ChoiceStrip.new()
     option.custom_minimum_size.y = 76
     option.item_selected.connect(func(_index: int) -> void:

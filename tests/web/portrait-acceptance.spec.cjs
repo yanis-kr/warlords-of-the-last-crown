@@ -243,7 +243,7 @@ test('@extended @settlement @mobile city Recruitment tab buys troops for the arm
   await tap(page, CITY_CARD, 100);
   await tap(page, CITY_CARD, 1500);
   await tap(page, BARRACKS_PLOT, 1200);
-  const STOCK = { x: 20, y: 85, width: 350, height: 260 }; // the troop rows with their ready numbers
+  const STOCK = { x: 80, y: 190, width: 95, height: 60 }; // the Spearmen row: its price, ready number and next supply
   const before = await page.screenshot({ clip: STOCK });
   await tap(page, /^To Warlord 1 /, 400);
   await tap(page, /^More Spearmen$/, 400);

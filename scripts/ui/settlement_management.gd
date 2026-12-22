@@ -712,6 +712,7 @@ func _apply_tab() -> void:
         tavern_view.fit_width(minf(size.x - 84.0, 420.0 * points))
         CityUi.readable(sub_card, points, 15.0)
         _style_candidates(points)
+        tavern_view.heading.add_theme_font_size_override("font_size", int(18 * points))
 
 ## The chosen hero stands out by a parchment row, as the chosen tab and destination do.
 func _style_candidates(points: float) -> void:
