@@ -9,6 +9,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("inventories", type=Path, nargs="+")
+    parser.add_argument("--csv", type=Path, required=True, help="Provenance sheet outside the Godot resource tree")
     args = parser.parse_args()
     entries = {}
     for inventory in args.inventories:
@@ -26,7 +27,7 @@ def main():
         "path", "size", "anchor", "gate", "usage", "source", "source_sha256",
         "method", "reference", "prompt_summary", "transforms", "license",
     )
-    with args.output.with_name("provenance.csv").open("w", newline="", encoding="utf-8") as handle:
+    with args.csv.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=columns, extrasaction="ignore")
         writer.writeheader()
         writer.writerows(manifest["assets"])
