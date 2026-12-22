@@ -108,6 +108,19 @@ static func _splitting(check: Callable) -> void:
 		and game.selected_army(1).troops == {"spearmen": 6},
 		"the departing hero and troops form a second army on the same square, equally tired")
 	check.call(game.preview_split(1, friend, [3], {}, FIELD).reason == "hero_selection", "a lone hero cannot split")
+	var mixed := _open_field(FIELD)
+	mixed.merge(1, 1, _friend(mixed), mixed.preview_merge(1, 1, _friend(mixed)))
+	var army := mixed.selected_army(1)
+	army.troops = {"spearmen": 10, "archers": 4, "dragons": 2}
+	army.troop_origins = {}
+	for hero in army.heroes:
+		hero.leadership = 60
+	var share := mixed.proportional_split(1, mixed.army_id_at(1, FIELD), [1], FIELD)
+	check.call(share.available and share.departing_troops == {"spearmen": 5, "archers": 2, "dragons": 1},
+		"the suggested split shares every kind of troop")
+	var room := mixed.leadership(army)
+	army.troops = {"spearmen": room / Movement.TROOPS.spearmen.leadership}
+	check.call(mixed.proportional_split(1, mixed.army_id_at(1, FIELD), [1], FIELD).available, "a full army gets a legal suggestion")
 
 static func _digging(check: Callable) -> void:
 	var game := _open_field(FIELD)

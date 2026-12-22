@@ -2056,6 +2056,32 @@ func split(actor: int, source_id: int, departing_hero_ids: Array, troop_origin_q
     response.new_army_id = new_id
     return response
 
+## The player's starting point for a split: the same share of every troop, by the leadership that leaves.
+func proportional_split(actor: int, source_id: int, departing_hero_ids: Array, destination: Vector2i) -> Dictionary:
+    if actor != player or not factions.has(actor) or not factions[actor].armies.has(source_id):
+        return {"available": false, "reason": "unavailable"}
+    var source: Dictionary = factions[actor].armies[source_id]
+    var total := leadership(source)
+    var leaving := leadership({"heroes": source.heroes.filter(func(h): return departing_hero_ids.has(h.id))})
+    var staying := leadership({"heroes": source.heroes.filter(func(h): return not departing_hero_ids.has(h.id))})
+    var share := {}
+    for troop: String in source.troops:
+        @warning_ignore("integer_division")
+        share[troop] = int(source.troops[troop]) * leaving / maxi(total, 1)
+    # Rounding down can leave too many behind in a full army; the lightest troops make up the difference.
+    var weight := func(troop: String) -> int: return Movement.TROOPS[troop].get("leadership", 0)
+    var lightest: Array = source.troops.keys()
+    lightest.sort_custom(func(a: String, b: String) -> bool:
+        return weight.call(a) < weight.call(b) or (weight.call(a) == weight.call(b) and a < b))
+    var excess := Movement.leadership_used(source.troops) - Movement.leadership_used(share) - staying
+    for troop: String in lightest:
+        while excess > 0 and weight.call(troop) > 0 and share[troop] < source.troops[troop]:
+            share[troop] += 1
+            excess -= weight.call(troop)
+    var preview := preview_split(actor, source_id, departing_hero_ids,
+        TroopRoster.select_counts(army_origins(source), share), destination)
+    return preview if preview.available else suggest_split_distribution(actor, source_id, departing_hero_ids, destination)
+
 func suggest_split_distribution(actor: int, source_id: int, departing_hero_ids: Array,
         destination: Vector2i) -> Dictionary:
     if actor != player or not factions.has(actor) or not factions[actor].armies.has(source_id):

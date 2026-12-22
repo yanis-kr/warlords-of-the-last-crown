@@ -3145,7 +3145,7 @@ func _begin_split() -> void:
     var source: Dictionary = state.selected_army(actor)
     var source_id: int = state.army_id_at(actor, source.tile)
     split_panel.open(source, func(hero_ids: Array) -> Dictionary:
-        return state.suggest_split_distribution(actor, source_id, hero_ids, source.tile).get("departing_troops", {}))
+        return state.proportional_split(actor, source_id, hero_ids, source.tile).get("departing_troops", {}))
 
 func _cancel_split_setup() -> void:
     split_panel.hide()
