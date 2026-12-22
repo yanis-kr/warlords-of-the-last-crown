@@ -456,6 +456,10 @@ func _refresh() -> void:
         return not hero.equipment.is_empty() or not hero.backpack.is_empty())
     level_up_button.visible = not state.level_up_heroes(state.player).is_empty()
     merge_button.visible = faction.armies.size() > 1
+    # Without a neighbour the button led to a map that waited for an army that was not there.
+    merge_button.disabled = not state.has_merge_neighbor(state.player)
+    merge_button.tooltip_text = tr("Merge needs another of your armies next to this one") if merge_button.disabled else tr("Merge")
+    merge_button.accessibility_description = merge_button.tooltip_text
     # Split army is always offered with a hero; the engine needs a second hero to stay behind, so it is disabled with a reason otherwise.
     split_button.visible = not army.heroes.is_empty()
     split_button.disabled = army.heroes.size() < 2
