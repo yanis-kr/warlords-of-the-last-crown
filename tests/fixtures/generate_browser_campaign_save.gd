@@ -43,6 +43,7 @@ func _initialize() -> void:
 			or not _write_carousel_overflow_fixture(output_path.get_base_dir()) \
 			or not _write_settlement_heroes_fixture(output_path.get_base_dir()) \
 			or not _write_showcase_fixture(output_path.get_base_dir()) \
+			or not _write_raven_showcase_fixture(output_path.get_base_dir()) \
 			or not _write_combat_preview_fixture(output_path.get_base_dir()) \
 			or not _write_report_history_fixture(output_path.get_base_dir()):
 		quit(10)
@@ -159,38 +160,23 @@ func _write_raven_showcase_fixture(directory: String) -> bool:
 	var Settlement = load("res://scripts/core/settlement.gd")
 	var Footprints = load("res://scripts/core/footprints.gd")
 	var game := Game.new(1, 42)
+	game.computer_faction = 2  # the reference configuration: human against the AI Orc
+	var names := ["Eastford", "Westford", "Northbank"]
+	var gates := [Vector2i(9, 7), Vector2i(14, 7), Vector2i(19, 7)]
 	var data: Dictionary = game.snapshot()
-	var added := 0
-	for y in range(2, 10):
-		for x in range(8, 22):
-			if added >= 3:
-				break
-			var gate := Vector2i(x, y)
-			if data.hamlets.has(gate) or data.locations.has(gate):
-				continue
-			var spaced := true
-			for other: Vector2i in data.hamlets:
-				spaced = spaced and (other - gate).abs().x + (other - gate).abs().y >= 6
-			if not spaced or (data.factions[1].capital.tile - gate).abs().x + (data.factions[1].capital.tile - gate).abs().y < 6:
-				continue
-			var plain := true
-			for dy in range(-2, 3):
-				for dx in range(-2, 3):
-					var cell := gate + Vector2i(dx, dy)
-					plain = plain and data.terrain.get(cell, -1) == Game.Movement.Terrain.GRASSLAND and not data.locations.has(cell)
-			if not plain:
-				continue
-			var hamlet: Dictionary = Settlement.create(gate, "Human", 1, {"spearmen": 3})
-			hamlet.name = ["Eastford", "Westford", "Northbank"][added]
-			data.hamlets[gate] = hamlet
-			if Footprints.build(data, data.scenario_id, data.map_size).is_empty():
-				data.hamlets.erase(gate)
-				continue
-			added += 1
-	if added != 3:
-		printerr("Raven showcase fixture could not place three hamlets (placed %d)" % added)
-		return false
+	for index in 3:
+		# Level a plain meadow under each hamlet so the showcase map reads cleanly (fixture only; scenario data is untouched).
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				data.terrain[gates[index] + Vector2i(dx, dy)] = Game.Movement.Terrain.GRASSLAND
+				data.locations.erase(gates[index] + Vector2i(dx, dy))
+		var hamlet: Dictionary = Settlement.create(gates[index], "Human", 1, {"spearmen": 3})
+		hamlet.name = names[index]
+		data.hamlets[gates[index]] = hamlet
 	var cells: Dictionary = Footprints.build(data, data.scenario_id, data.map_size)
+	if cells.is_empty():
+		printerr("Raven showcase fixture footprints rejected the hamlets")
+		return false
 	Footprints.connect_roads(data.terrain, cells)
 	if not game.restore_snapshot(data):
 		printerr("Raven showcase fixture snapshot was rejected")
@@ -233,8 +219,9 @@ func _write_raven_showcase_fixture(directory: String) -> bool:
 			game._explored[1][Vector2i(x, y)] = true
 			game._visible[1][Vector2i(x, y)] = true
 	var output_path := directory.path_join("raven-showcase.save")
-	if CampaignSave.write(game, false, output_path) != OK:
-		printerr("Could not write Raven showcase fixture")
+	var raven_write: Error = CampaignSave.write(game, false, output_path)
+	if raven_write != OK:
+		printerr("Could not write Raven showcase fixture: %s" % error_string(raven_write))
 		return false
 	var loaded: Dictionary = CampaignSave.read(output_path)
 	if loaded.get("error") != OK or loaded.state.snapshot() != game.snapshot():
