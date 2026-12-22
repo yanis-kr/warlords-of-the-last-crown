@@ -217,6 +217,7 @@ var start_menu: StartMenu
 var confirm_dialog: ConfirmDialog
 var save_is_current := false  # the save on this device belongs to the campaign being played
 var saved_progress := 0  # that campaign as last saved, resumed or started
+var save_unconfirmed := false  # the last write may not outlive the page, so resuming it does not make it safe
 var opening_rival_turn := false  # the computer has the first turn and the player has not acted yet
 ## Shows the story before each new regular campaign. Tests unrelated to the introduction turn it off.
 var show_campaign_introduction := true
@@ -3755,6 +3756,7 @@ func _write_campaign(awaiting_handoff: bool, show_feedback: Callable, browser: J
         show_feedback.call("Could not save the campaign.")
         return
     save_is_current = true  # the file now holds this campaign, whether or not the browser confirms it
+    save_unconfirmed = browser != null
     var written := _progress_mark()
     if browser == null:
         saved_progress = written
@@ -3773,6 +3775,7 @@ func _write_campaign(awaiting_handoff: bool, show_feedback: Callable, browser: J
         await get_tree().create_timer(0.05).timeout
     saving_campaign = false
     if save_status.saved:
+        save_unconfirmed = false
         saved_progress = written
     show_feedback.call("Campaign saved on this device." if save_status.saved else "Could not confirm the browser save.")
 
@@ -3810,7 +3813,10 @@ func _resume_campaign(startup: bool) -> void:
         return
     _hide_start_menu()
     state = saved.state
+    opening_rival_turn = false
     _mark_progress(true)
+    if save_unconfirmed:
+        saved_progress = 0
     presented_daily_turn_scope = Vector2i(-1, -1)
     pending_end_turn_scope = Vector2i(-1, -1)
     pending_end_turn_state = null
@@ -4914,7 +4920,7 @@ func _sync_web_semantics() -> void:
         window.set("wotlcRefreshTouchRects", semantic_refresh_callback)
         # Suspended modes keep their browser coverage without an entry in the interface (TAD v0.14).
         semantic_advanced_callback = JavaScriptBridge.create_callback(func(_args: Array) -> void:
-            if start_menu.visible:  # never over a running campaign
+            if start_menu.visible and not start_menu.over_campaign:  # never over a running campaign
                 _open_campaign_menu(true))
         window.set("wotlcOpenAdvancedSetup", semantic_advanced_callback)
     semantic_controls.clear()

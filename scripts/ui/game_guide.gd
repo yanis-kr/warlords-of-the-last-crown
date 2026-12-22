@@ -42,7 +42,7 @@ static func topics() -> Array[Dictionary]:
         {"title": "Fighting", "art": "plate_battle_field", "sections": [
             ["Before you attack", "Tap an enemy to compare both sides. The forecast tells you whether the odds are in your favor. Tap again to attack."],
             ["In battle", "Battles are fought automatically. Troops, hero bonuses and artifacts all count. City walls help the defender."],
-            ["Afterwards", "The report shows who fell, who survived and what you won. To bring back a fallen hero, stop an army with room for one more hero where they fell and pay in gold."],
+            ["Afterwards", "The report shows who fell, who survived and what you won. To bring back a fallen hero, stop an army with room for one more hero where they fell and pay in gold. Your kingdom needs a free hero place too."],
             ["Troops", _troops()],
         ]},
         {"title": "Building", "art": "building_town_hall_human", "sections": [
@@ -66,7 +66,7 @@ static func topics() -> Array[Dictionary]:
             ["Three classes", "A Warlord makes troops attack harder. A Warden makes them harder to hurt. A Ranger moves farther and sees farther."],
             ["Experience", "Heroes gain experience from battles, captured cities and discoveries. The highest level is %d." % Heroes.MAX_LEVEL],
             ["Level up", "At each new level you choose one of three improvements. It works at once, even in the middle of a move. Levels 5, 10, 15 and 20 bring a new title with its own power."],
-            ["Hiring heroes", "Build a Tavern to hire more heroes."],
+            ["Hiring heroes", "Hire more heroes at a Tavern. Your kingdom can only have a limited number at once."],
         ]},
         {"title": "Artifacts", "art": "artifact_sword_of_dominion", "sections": [
             ["Wearing them", "A hero wears one artifact of each kind. A better one is put on by itself, and the other goes into the backpack. You can change this on the hero screen."],

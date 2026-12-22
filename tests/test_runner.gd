@@ -7606,6 +7606,14 @@ func _test_default_campaign_menu() -> void:
     dialog.find_child("ConfirmAction", true, false).pressed.emit()
     var replaced := CampaignSave.read(path)
     check(replaced.error == OK and replaced.state.snapshot() == instance.state.snapshot(), "Replace Save stores the running campaign")
+    check(not instance._has_unsaved_progress(), "a stored campaign has nothing left to lose")
+    instance.opening_rival_turn = true
+    instance._resume_campaign(false)
+    check(not instance.opening_rival_turn and not instance._has_unsaved_progress(), "a resumed campaign has no opening rival turn")
+    instance.save_unconfirmed = true
+    instance._resume_campaign(false)
+    check(instance._has_unsaved_progress(), "resuming a save the browser never confirmed still asks before leaving")
+    instance.save_unconfirmed = false
     instance._open_main_menu()
     _press_start_menu(instance, "OpenNewGame")
     check(menu.choices.kingdom == 2 and menu.choices.difficulty == GameState.AiDifficulty.HARD
