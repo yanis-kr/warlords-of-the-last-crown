@@ -1203,10 +1203,23 @@ func _test_artifact_recovery() -> void:
         check(battle.outcome == Battle.Outcome.ATTACKER_WINS and campaign.selected_army(2).is_empty(),
             "the last rival hero falls")
         if full:
-            var loaded := GameState.new()
-            check(campaign.artifact_bags.get(tile) == [relic] and loaded.restore_snapshot(campaign.snapshot())
-                and loaded.collect_loot(1) and not loaded.collect_loot(1), "overflow persists and can be taken once")
-            campaign = loaded
+            var path := "user://xs-overflow-test.save"
+            check(campaign.artifact_bags.get(tile) == [relic] and CampaignSave.write(campaign, false, path) == OK,
+                "a full backpack leaves a serializable Crown relic on the battlefield")
+            var saved := CampaignSave.read(path)
+            DirAccess.remove_absolute(path)
+            check(saved.error == OK, "the campaign with overflow restores")
+            if saved.error != OK:
+                return
+            campaign = saved.state
+            var ai := GameState.new()
+            check(ai.restore_snapshot(campaign.snapshot()), "a second copy loads for AI collection")
+            ai.ai_difficulties[1] = GameState.AiDifficulty.NORMAL
+            check(ComputerOpponent.play_turn(ai) and ai.campaign_outcome == GameState.CampaignOutcome.CROWN
+                and ai.winner == 1 and ai.artifact_bags.is_empty() and ai.selected_army(1).heroes[0].backpack.count(relic) == 1,
+                "AI explicitly collects full-pack overflow once before moving or ending the turn")
+            check(campaign.artifact_bags.get(tile) == [relic] and campaign.equip_artifact(1, 1, "guard_shield", true)
+                and campaign.collect_loot(1) and not campaign.collect_loot(1), "after making room, overflow can be taken once")
         victor = campaign.selected_army(1).heroes[0]
         check(victor.equipment.helmet == GameState.Artifacts.IRON_HELM and victor.backpack.count(relic) == 1
             and campaign.victory_progress(1).relics == 3 and campaign.winner == 1
@@ -2432,6 +2445,8 @@ func _test_neutral_recruitment_scene() -> void:
     instance.attack_confirmation.confirm_button.pressed.emit()
     instance.battle_report.finished.emit()
     check(instance.neutral_recruit_button.visible, "the map offers recruitment after defeating the guardian")
+    check(instance.recruitment_panel.visible, "direct guardian victory offers recruitment after the report")
+    instance._close_recruitment()
     instance.neutral_recruit_button.pressed.emit()
     var panel = instance.recruitment_panel
     check(panel.visible and panel.summary.text.contains("Eagle Nest") and panel.summary.text.contains("200 gold each")
@@ -2439,6 +2454,7 @@ func _test_neutral_recruitment_scene() -> void:
     panel.maximum.button_pressed = true
     panel.to_army.pressed.emit()
     check(army.troops.giant_eagles == 2 and instance.state.factions[1].gold == 80
+        and panel.capacity.text.contains("In army 2") and panel.capacity.text.contains("Leadership")
         and panel.to_army.disabled, "Max buys the shared stock and disables further recruitment")
     panel.finished.emit()
     check(instance.board_and_controls.visible and not panel.visible and instance.board.selected
@@ -5390,7 +5406,12 @@ func _test_capital_capture() -> void:
     capital = game.factions[2].capital
     capital.tile = tile
     game.selected_army(1).heroes[0].attack = 100
+    game.selected_army(2).heroes[0].backpack.append(GameState.Artifacts.RING)
+    game.selected_army(1).heroes[0].backpack.append_array([GameState.Artifacts.HELM, GameState.Artifacts.SWORD])
     var defended := game.attack_settlement(1, tile)
+    check(game.campaign_outcome == GameState.CampaignOutcome.CROWN and game.winner == 1
+        and game.selected_army(1).heroes[0].backpack.count(GameState.Artifacts.RING) == 1,
+        "capturing the final city conserves the defeated hero's Ring and awards Crown before Steel")
     var first: Dictionary = defended.rounds[0]
     check(defended.captured and is_equal_approx(first.defender_raw / first.defender_multiplier, 21.0)
         and capital.garrison.is_empty() and game.selected_army(2).is_empty(),

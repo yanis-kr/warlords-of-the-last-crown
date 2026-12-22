@@ -454,6 +454,10 @@ static func _ground_drop_lines(result: Dictionary) -> PackedStringArray:
         dropped_names.append(Artifacts.ITEMS.get(artifact_id, {}).get("name", artifact_id))
     if dropped_names.is_empty():
         return PackedStringArray()
+    if dropped.get("overflow", false) and dropped.get("tile") is Vector2i:
+        var tile: Vector2i = dropped.tile
+        return PackedStringArray([TranslationServer.translate("Uncollected at %d, %d · %s") % [tile.x + 1, tile.y + 1, ", ".join(dropped_names)],
+            TranslationServer.translate("Automatic pickup limit reached. Use Collect Loot on this tile.")])
     return PackedStringArray(["Artifacts dropped in battle · %s" % ", ".join(dropped_names)])
 
 static func _hero_side(result: Dictionary, hero_id: int) -> int:
