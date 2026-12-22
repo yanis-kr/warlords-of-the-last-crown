@@ -182,7 +182,7 @@ static func _fallen_artifacts(check: Callable) -> void:
 	game.artifact_bags[target] = fallen.items.duplicate()
 	game._after_combat(target, {"artifact_drop": fallen, "attacker": {"heroes": []}, "defender": {"heroes": []}})
 	check.call(not game.artifact_bags.has(target)
-		and game.factions[2].armies[friend].heroes[0].equipment.values().has(Game.Artifacts.HELM),
+		and game.factions[2].armies[friend].heroes[0].backpack.has(Game.Artifacts.HELM),
 		"an army still on the square picks up what the fallen leave")
 	game.artifact_bags[FIELD + Vector2i.DOWN] = [Game.Artifacts.IRON_HELM]
 	game._after_combat(FIELD + Vector2i.DOWN, {"artifact_drop": {"tile": FIELD + Vector2i.DOWN, "items": [Game.Artifacts.IRON_HELM]},

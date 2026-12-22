@@ -1179,11 +1179,40 @@ func _test_interrupted_excavation() -> void:
 func _test_artifact_recovery() -> void:
     var tile := Vector2i(5, 4)
     var relic := GameState.Artifacts.HELM
+    for full in [false, true]:
+        var campaign := _field_battle_fixture(42, tile)
+        var victor: Dictionary = campaign.selected_army(1).heroes[0]
+        var rival := campaign.selected_army(2)
+        campaign.buried_relic_recovered = true
+        victor.equipment = {"helmet": GameState.Artifacts.IRON_HELM}
+        victor.backpack = [GameState.Artifacts.SWORD, GameState.Artifacts.RING]
+        for site: Dictionary in campaign.locations.values():
+            if site.get("artifact", "") in victor.backpack:
+                site.erase("artifact")
+        if full:
+            while victor.backpack.size() < GameState.AUTO_LOOT_LIMIT:
+                victor.backpack.append("guard_shield")
+        campaign._recover_artifact(2, rival.heroes[0], relic, rival.heroes, tile)
+        check(campaign.victory_progress(2).relics == 1 and campaign.victory_progress(1).relics == 2,
+            "rival holds the third XS relic")
+        var battle := campaign.attack_army(1, tile)
+        check(battle.outcome == Battle.Outcome.ATTACKER_WINS and campaign.selected_army(2).is_empty(),
+            "the last rival hero falls")
+        if full:
+            var loaded := GameState.new()
+            check(campaign.artifact_bags.get(tile) == [relic] and loaded.restore_snapshot(campaign.snapshot())
+                and loaded.collect_loot(1) and not loaded.collect_loot(1), "overflow persists and can be taken once")
+            campaign = loaded
+        victor = campaign.selected_army(1).heroes[0]
+        check(victor.equipment.helmet == GameState.Artifacts.IRON_HELM and victor.backpack.count(relic) == 1
+            and campaign.victory_progress(1).relics == 3 and campaign.winner == 1
+            and campaign.campaign_outcome == GameState.CampaignOutcome.CROWN,
+            "battle recovery wins without replacing equipment or taking the rival city")
     var game := _field_battle_fixture(42, tile)
     game._recover_artifact(2, game.selected_army(2).heroes[0], relic, game.selected_army(2).heroes, game.selected_army(2).tile)
     var result := game.attack_army(1, tile)
     check(result.outcome == Battle.Outcome.ATTACKER_WINS
-        and game.selected_army(1).heroes[0].equipment == {"helmet": relic}
+        and game.selected_army(1).heroes[0].backpack == [relic]
         and game.selected_army(2).is_empty() and game.artifact_bags.is_empty(),
         "a winning attacker recovers the fallen defender's artifact")
     check(game.selected_army(1).heroes[0].experience == result.rewards.experience + 300
@@ -1202,7 +1231,7 @@ func _test_artifact_recovery() -> void:
     GameState.Artifacts.receive(attacker.heroes[0], relic)
     result = game.attack_army(1, tile)
     check(result.outcome == Battle.Outcome.DEFENDER_WINS
-        and game.selected_army(2).heroes[0].equipment == {"helmet": relic}
+        and game.selected_army(2).heroes[0].backpack == [relic]
         and game.selected_army(1).is_empty() and game.artifact_bags.is_empty(),
         "a winning defender recovers the fallen attacker's artifact")
     check(game.selected_army(2).heroes[0].experience == result.rewards.experience + 300,
@@ -1241,8 +1270,8 @@ func _test_artifact_recovery() -> void:
         "a ground army cannot recover an artifact stranded above water")
     game.selected_army(1).troops = {"giant_eagles": 1}
     check(game.move_direction(1, Vector2i.RIGHT) and not game.artifact_bags.has(tile)
-        and game.selected_army(1).heroes[0].equipment == {"helmet": relic},
-        "a legal flying arrival claims the bag once and equips the artifact")
+        and game.selected_army(1).heroes[0].backpack == [relic],
+        "a legal flying arrival claims the bag once and stores the artifact")
     game.reset(1)
     check(game.artifact_bags.is_empty() and game.selected_army(1).heroes[0].equipment.is_empty(),
         "reset clears old bags and artifact ownership")
@@ -4189,31 +4218,15 @@ func _test_campaign_victories() -> void:
     army.tile = Scenario.BURIAL_TILE
     army.movement_spent = Vector2i(0, 1)
     check(game.start_excavation(1, 1) and game.end_turn(1) and game.end_turn(2)
-        and game.campaign_outcome == outcomes.ONGOING
-        and game.victory_progress(1).relics == 3 and game.victory_progress(1).rivals == 1
-        and game.known_forge_tile(1) == Scenario.BURIAL_TILE
-        and not game.can_forge_crown(1, 1, relics.HELM),
-        "excavation uncovers the forge, but distributed relics cannot win")
-    check(game.exchange_artifact(1, 3, 1, relics.RING) and game.can_forge_crown(1, 1, relics.SWORD)
-        and game.campaign_outcome == outcomes.ONGOING,
-        "transferring the missing relic enables forging, counting equipment and backpack")
-    army.tile += Vector2i.LEFT
-    var path := "user://ancient_forge_test.save"
-    check(CampaignSave.write(game, false, path) == OK, "the assembled relics can be saved away from the forge")
-    var loaded := CampaignSave.read(path)
-    DirAccess.remove_absolute(path)
-    check(loaded.error == OK, "the Ancient Forge campaign can be resumed")
-    if loaded.error != OK:
-        return
-    var resumed: GameState = loaded.state
-    check(resumed.known_forge_tile(1) == Scenario.BURIAL_TILE
-        and not resumed.forge_crown(1, 1, relics.SWORD),
-        "the known forge survives resume and cannot be used from an adjacent tile")
-    resumed.selected_army(1).tile = Scenario.BURIAL_TILE
-    check(not resumed.forge_crown(2, 1, relics.SWORD)
-        and resumed.forge_crown(1, 1, relics.SWORD) and resumed.campaign_outcome == outcomes.CROWN
-        and resumed.winner == 1 and not resumed.forge_crown(1, 1, relics.SWORD),
-        "only active hero confirmation at the forge awards Crown victory once")
+        and game.campaign_outcome == outcomes.CROWN and game.winner == 1
+        and game.victory_progress(1).relics == 3 and game.victory_progress(1).rivals == 1,
+        "XS excavation wins with distributed relics and a surviving rival")
+    var legacy := game.snapshot()
+    legacy.campaign_outcome = outcomes.ONGOING
+    legacy.winner = 0
+    var resumed := GameState.new()
+    check(resumed.restore_snapshot(legacy) and resumed.campaign_outcome == outcomes.CROWN and resumed.winner == 1,
+        "legacy XS saves with all relics finish on restore")
     game.reset(1)
     check(game.campaign_outcome == outcomes.ONGOING and game.winner == 0
         and game.victory_progress(1) == {"relics": 0, "total_relics": 3, "rivals": 1},

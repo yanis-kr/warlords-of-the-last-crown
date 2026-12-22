@@ -283,6 +283,7 @@ func restore_snapshot(data: Dictionary, migrate_army_numbers := true, migrate_fo
     for field: String in SNAPSHOT_FIELDS:
         set(field, restored[field])
     _scenario = rules
+    _evaluate_xs_crown()
     return true
 
 func first_player() -> int:
@@ -335,7 +336,26 @@ func _faction_survives(faction_id: int) -> bool:
             return true
     return false
 
+func crown_holders(actor: int) -> Dictionary:
+    var holders := {}
+    for relic: String in _scenario_relics:
+        holders[relic] = ""
+    for army: Dictionary in factions[actor].armies.values():
+        for hero: Dictionary in army.heroes:
+            for relic: String in carried_crown_relics(hero):
+                holders[relic] = hero.get("name", "Hero")
+    return holders
+
+func _evaluate_xs_crown() -> void:
+    if scenario_id != EXTRA_SMALL or campaign_outcome != CampaignOutcome.ONGOING or _scenario_relics.is_empty():
+        return
+    for actor: int in factions:
+        if victory_progress(actor).relics == _scenario_relics.size():
+            _finish_victory(actor, CampaignOutcome.CROWN)
+            return
+
 func _evaluate_victory() -> void:
+    _evaluate_xs_crown()
     if campaign_outcome != CampaignOutcome.ONGOING:
         return
     var living: Array[int] = []
@@ -1693,9 +1713,18 @@ func _recover_battle_artifacts(tile: Vector2i, attackers: Array, defenders: Arra
     else:
         var faction_id: int = player if result.outcome == Battle.Outcome.ATTACKER_WINS else result.defender_faction
         var recipient := Artifacts.first_hero(winners)
+        if scenario_id == EXTRA_SMALL:
+            var room := maxi(0, AUTO_LOOT_LIMIT - recipient.backpack.size())
+            if fallen.size() > room:
+                var extra := fallen.slice(room)
+                artifact_bags.get_or_add(tile, []).append_array(extra)
+                result.artifact_drop = {"tile": tile, "items": extra}
+                fallen = fallen.slice(0, room)
+                if fallen.is_empty():
+                    return
         result.artifact_recovery = {"hero_id": recipient.id, "items": fallen}
         for artifact_id: String in fallen:
-            var award := _recover_artifact(faction_id, recipient, artifact_id, winners, tile)
+            var award := _recover_artifact(faction_id, recipient, artifact_id, winners, tile, true)
             if not award.is_empty():
                 var by_relic: Dictionary = result.artifact_recovery.get_or_add("experience_by_relic", {})
                 by_relic[artifact_id] = award
@@ -2811,6 +2840,7 @@ func change_artifact(actor: int, from_id: int, from_place: String, to_id: int, t
     _apply_equipment(source.hero, current.source_after)
     if from_id != to_id:
         _apply_equipment(target.hero, current.target_after)
+    _evaluate_xs_crown()
     var affected := [source.army_id]
     if target.army_id != source.army_id:
         affected.append(target.army_id)
@@ -3308,6 +3338,7 @@ func equip_artifact(acting_player: int, hero_id: int, artifact_id: String, equip
     _apply_equipment(hero, updated)
     actions.observe_cities(self, acting_player)
     _update_scouting(player)
+    _evaluate_xs_crown()
     return true
 
 func exchange_artifact(acting_player: int, from_id: int, to_id: int, artifact_id: String) -> bool:
@@ -3326,6 +3357,7 @@ func exchange_artifact(acting_player: int, from_id: int, to_id: int, artifact_id
     _apply_equipment(recipient, updated_recipient)
     actions.observe_cities(self, acting_player)
     _update_scouting(player)
+    _evaluate_xs_crown()
     return true
 
 func _can_change_equipment(before: Array, after: Array) -> bool:
@@ -3822,6 +3854,7 @@ func _resolve_excavations() -> void:
                     factions[faction_id].forge_seen = true
             excavation_result = ExcavationResult.RECOVERED
     faction.excavations.clear()
+    _evaluate_xs_crown()
 
 func has_fragment(faction_id: int, tile: Vector2i) -> bool:
     return factions[faction_id].fragments.has(tile)
@@ -3830,13 +3863,35 @@ func _explore_arrival(faction_id: int, army: Dictionary) -> void:
     _discover_fragment(faction_id, army)
     if artifact_bags.has(army.tile) and _can_stop_at(army.tile, army.troops):
         var recipient := Artifacts.first_hero(army.heroes)
-        for artifact_id: String in artifact_bags[army.tile]:
-            _recover_artifact(faction_id, recipient, artifact_id, army.heroes, army.tile)
+        _take_loot(faction_id, army, recipient, false)
+
+const AUTO_LOOT_LIMIT := 12
+
+func collect_loot(actor: int) -> bool:
+    if actor != player or campaign_outcome != CampaignOutcome.ONGOING:
+        return false
+    var army := selected_army(actor)
+    if army.is_empty() or not artifact_bags.has(army.tile) or not _can_stop_at(army.tile, army.troops):
+        return false
+    _take_loot(actor, army, Artifacts.first_hero(army.heroes), true)
+    return true
+
+func _take_loot(actor: int, army: Dictionary, recipient: Dictionary, manual: bool) -> void:
+    var bag: Array = artifact_bags[army.tile]
+    while not bag.is_empty():
+        if scenario_id == EXTRA_SMALL and not manual and recipient.backpack.size() >= AUTO_LOOT_LIMIT and not ai_difficulties.has(actor):
+            break
+        _recover_artifact(actor, recipient, bag.pop_front(), army.heroes, army.tile, true)
+    if bag.is_empty():
         artifact_bags.erase(army.tile)
+    _evaluate_xs_crown()
 
 func _recover_artifact(faction_id: int, recipient: Dictionary, artifact_id: String, heroes: Array,
-        tile: Vector2i) -> Dictionary:
-    Artifacts.receive(recipient, artifact_id)
+        tile: Vector2i, loot := false) -> Dictionary:
+    if loot and scenario_id == EXTRA_SMALL:
+        recipient.backpack.append(artifact_id)
+    else:
+        Artifacts.receive(recipient, artifact_id)
     _count(faction_id, "artifacts_found")
     _record_hero_event(recipient, "Artifact acquired", tile, Artifacts.ITEMS[artifact_id].name)
     var recovered: Dictionary = factions[faction_id].recovered_relics
