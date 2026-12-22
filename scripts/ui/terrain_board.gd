@@ -79,6 +79,8 @@ var reachable: Dictionary
 var preview: Dictionary
 # Authoritative combat preview (GameState.preview_combat_route): route up to the battle tile, drawn with crossed swords.
 var combat_preview: Dictionary
+## GameState.battle_forecasts for the tapped square: [{tile, category, kind, offer}].
+var forecasts: Array = []
 ## Transient presentation of the computer's visible turn: [{kind: move|attack, from, to, color}] (drawn last).
 var enemy_cues: Array = []
 # Tapped destination with no legal route: drawn as an unreachable marker (never color alone).

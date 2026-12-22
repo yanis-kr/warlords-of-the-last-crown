@@ -55,6 +55,7 @@ func _run_tests() -> void:
     preload("res://tests/action_queue_acceptance.gd").run(check)
     preload("res://tests/footprint_acceptance.gd").run(check)
     preload("res://tests/prediction_acceptance.gd").run(check)
+    preload("res://tests/battle_forecast_acceptance.gd").run(check)
     preload("res://tests/battle_events_acceptance.gd").run(check)
     preload("res://tests/new_day_report_acceptance.gd").run(check)
     preload("res://tests/report_history_ui_acceptance.gd").run(check)
@@ -884,9 +885,12 @@ func _test_monster_marker_knowledge() -> void:
         and not board._uses_neutral_monster(observed, Visibility.UNEXPLORED),
         "the generic monster marker appears only for a known hostile encounter")
     game.locations[tile].guardians = {"archers": 17}
-    check(game.scouted_landmarks(1)[tile] == observed
+    var changed: Dictionary = game.scouted_landmarks(1)[tile].duplicate()
+    check(observed.leader == "spearmen" and changed.leader == "archers", "the marker names the leading troop (#562)")
+    changed.leader = observed.leader
+    check(changed == observed
         and board._uses_neutral_monster(game.scouted_landmarks(1)[tile], Visibility.VISIBLE),
-        "visible hidden monster composition does not alter the generic marker")
+        "nothing else about a visible group reaches the marker: no numbers and no other troops")
     human.tile = Vector2i(2, 5)
     game._update_scouting(1)
     game.locations.erase(tile)
@@ -1619,10 +1623,10 @@ func _test_neutral_battle_scene() -> void:
     instance.state.locations[tile] = {"name": "Road Guardians", "guarded": true,
         "neutral_encounter": true, "guardians": {"spearmen": 1}}
     Tap.press(instance, Vector2i(4, 4))
-    Tap.press(instance, tile)
-    check(instance.attack_confirmation.visible and instance.attack_confirmation.title_label.text.contains("Road Guardians")
-        and instance.state.battle_count == 0, "the map requests confirmation before fighting a neutral army")
-    instance.attack_confirmation.confirm_button.pressed.emit()
+    instance._on_tile_pressed(tile)
+    check(instance.board.forecasts.size() == 1 and instance.state.battle_count == 0,
+        "the map shows a forecast before fighting a neutral army")
+    instance._on_tile_pressed(tile)
     check(instance.battle_report.visible and instance.battle_report.columns[1].text.contains("Road Guardians"),
         "the existing combat report identifies the defending neutral army")
     check(instance.battle_report.done.is_visible_in_tree()
@@ -1640,7 +1644,7 @@ func _test_protected_reward_confirmation_scene() -> void:
     var chest := Vector2i(6, 4)
     var hidden := Vector2i(16, 16)
     game.locations[guardian] = {"name": "Guardians", "guarded": true,
-        "neutral_encounter": true, "guardians": {"spearmen": 1}}
+        "neutral_encounter": true, "guardians": {"dragons": 40}}
     game.locations[chest] = {"name": "Chest", "guarded": false,
         "chest": {"gold": 10, "experience": 5}, "protected_by": [guardian]}
     game.locations[hidden] = {"name": "Hidden", "guarded": false,
@@ -1829,8 +1833,7 @@ func _test_selection_after_defeat() -> void:
     _mount_campaign_fixture(instance)
     await process_frame
     Tap.press(instance, attacker.tile)
-    Tap.press(instance, fixture.Target)
-    instance.attack_confirmation.confirm_button.pressed.emit()
+    Tap.attack(instance, fixture.Target)
     check(game.battle_count == 1 and not instance.board.selected and not game.selected_army(1).is_empty(),
         "defeat clears selection instead of silently selecting the surviving fallback army")
     instance.queue_free()
@@ -2376,8 +2379,7 @@ func _test_neutral_recruitment_scene() -> void:
     army.tile = tile + Vector2i.UP
     instance.state._update_scouting(1)
     Tap.press(instance, army.tile)
-    Tap.press(instance, tile)
-    instance.attack_confirmation.confirm_button.pressed.emit()
+    Tap.attack(instance, tile)
     instance.battle_report.finished.emit()
     check(instance.neutral_recruit_button.visible, "the map offers recruitment after defeating the guardian")
     instance.neutral_recruit_button.pressed.emit()
@@ -4276,8 +4278,7 @@ func _test_campaign_victory_scene() -> void:
         and instance.victory_progress_label.text.contains("Rivals 1"),
         "the map displays both progress counters")
     Tap.press(instance, Vector2i(4, 4))
-    Tap.press(instance, tile)
-    instance.attack_confirmation.confirm_button.pressed.emit()
+    Tap.attack(instance, tile)
     await process_frame
     check(instance.battle_report.visible and not instance.reward_panel.visible,
         "the decisive battle report plays before the final campaign presentation")
@@ -4423,8 +4424,7 @@ func _test_campaign_draw_scene() -> void:
     _mount_campaign_fixture(instance)
     await process_frame
     Tap.press(instance, Vector2i(4, 4))
-    Tap.press(instance, Vector2i(5, 4))
-    instance.attack_confirmation.confirm_button.pressed.emit()
+    Tap.attack(instance, Vector2i(5, 4))
     instance.battle_report.done.pressed.emit()
     check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text == "Campaign Draw"
         and instance.reward_choices.find_child("NewCampaignAfterVictory", true, false).text == "New Campaign",
@@ -5288,11 +5288,11 @@ func _test_field_battle_scene() -> void:
     _mount_campaign_fixture(instance)
     await process_frame
     _click_tile(instance.board, Vector2i(4, 4))
-    _click_tile(instance.board, Vector2i(5, 4))
-    check(instance.attack_confirmation.visible and instance.state.battle_count == 0
-        and instance.attack_confirmation.details.text.contains("Victory"),
-        "enemy marker offers an attack and estimate without starting the battle")
-    instance.attack_confirmation.confirm_button.pressed.emit()
+    instance._on_tile_pressed(Vector2i(5, 4))
+    check(instance.state.battle_count == 0 and instance.move_hint.text.contains("Victory")
+        and instance.board.forecasts[0].kind == "field",
+        "the first tap on an enemy army shows the forecast without starting the battle")
+    instance._on_tile_pressed(Vector2i(5, 4))
     check(instance.move_hint.text.begins_with("Victory")
         and instance.state.selected_army(1).tile == Vector2i(5, 4) and instance.board.selected,
         "confirming an attack resolves the battle and keeps the surviving hero selected")
@@ -5452,10 +5452,10 @@ func _test_capital_capture_scene() -> void:
     _mount_campaign_fixture(instance)
     await process_frame
     _click_tile(instance.board, Vector2i(4, 4))
-    _click_tile(instance.board, Vector2i(5, 4))
-    check(instance.attack_confirmation.visible and instance.attack_confirmation.title_label.text.contains("Capital"),
-        "enemy capital offers the siege action on the map")
-    instance.attack_confirmation.confirm_button.pressed.emit()
+    instance._on_tile_pressed(Vector2i(5, 4))
+    check(capital.owner == 2 and instance.board.forecasts[0].kind == "settlement",
+        "enemy capital shows the siege forecast on the map")
+    instance._on_tile_pressed(Vector2i(5, 4))
     check(capital.owner == 1 and instance.move_hint.text == "Capital captured · 200 XP shared."
         and instance.troop_button.text == "Manage Capital" and instance.board.selected,
         "capturing the capital keeps the surviving hero selected")

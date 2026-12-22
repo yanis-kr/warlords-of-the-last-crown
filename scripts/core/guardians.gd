@@ -7,6 +7,15 @@ const Battle = preload("res://scripts/core/battle.gd")
 static func hostile(site: Dictionary) -> bool:
     return not site.get("guardians", {}).is_empty() and not site.has("join_offer")
 
+const RANKS := ["dragons", "heavy_shooters", "giant_eagles", "cavalry", "archers", "spearmen"]
+
+# The highest-ranking troop still standing, which represents the group on the map.
+static func leader(site: Dictionary) -> String:
+    for troop: String in RANKS:
+        if site.get("guardians", {}).get(troop, 0) > 0:
+            return troop
+    return ""
+
 static func triggers(locations: Dictionary, tile: Vector2i, ground: bool) -> Array[Vector2i]:
     var ids: Array[Vector2i] = []
     for offset: Vector2i in Movement.DIRECTIONS:
