@@ -37,6 +37,13 @@ static func narrow(node: Node) -> bool:
 static func shallow(node: Node) -> bool:
     return node.get_viewport().get_visible_rect().size.y / unit(node) < 500.0
 
+## Raises every smaller label and button under `root` to a readable size; larger text keeps its own.
+static func readable(root: Node, points: float, smallest := 14.0) -> void:
+    var size := int(smallest * points)
+    for node: Node in root.find_children("*", "Control", true, false):
+        if (node is Label or node is Button) and node.get_theme_font_size("font_size") < size:
+            node.add_theme_font_size_override("font_size", size)
+
 static func building_art(building: String, civilization: String) -> Texture2D:
     return ArtAssets.texture("building_%s_%s" % [building.to_lower().replace(" ", "_"), "orc" if civilization == "Orc" else "human"])
 

@@ -325,7 +325,7 @@ func _build_transfer_sheet() -> void:
     sheet.name = "TransferSheet"
     sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     var backdrop := StyleBoxFlat.new()
-    backdrop.bg_color = Color("0b1422")
+    backdrop.bg_color = RavenTheme.WOOD_DARK
     sheet.add_theme_stylebox_override("panel", backdrop)
     sheet.hide()
     add_child(sheet)
@@ -442,6 +442,7 @@ func _open_transfer(troop := "", from_army := false) -> void:
     shell.hide()
     sheet.show()
     _sync_sheet()
+    CityUi.readable(sheet, CityUi.unit(self), 13.0)
     presentation_changed.emit()
 
 func _close_sheet() -> void:
@@ -706,15 +707,22 @@ func _apply_tab() -> void:
         building_sheet.city = city
         building_sheet.refresh()
     UiStyle.skin_buttons(sub_card, PackedStringArray(PRIMARY_ACTIONS))
+    if tab == TAB_TAVERN:
+        var points := CityUi.unit(self)
+        tavern_view.fit_width(minf(size.x - 84.0, 420.0 * points))
+        CityUi.readable(sub_card, points, 15.0)
 
-## "Not now" puts off this city's suggestions; it takes the place of Choose once the buildings are in view.
+## Puts off this city's suggestions: "Not now" takes the place of Choose once the buildings are in view. While something is
+## being built only troops can still be suggested, so the offer moves to Recruit and says what it hides.
 func _place_dismiss(tab: int) -> void:
     if dismiss_opportunities.get_parent() != banner.extra:
         dismiss_opportunities.reparent(banner.extra, false)
     var points := CityUi.unit(self)
     RavenTheme.apply_wood_button(dismiss_opportunities, int(14 * points))
     dismiss_opportunities.custom_minimum_size = Vector2(74, 44) * points
-    dismiss_opportunities.visible = dismiss_available and not dismiss_opportunities.disabled and tab == TAB_BUILD
+    var building: bool = state.settlement_at(gate).has("pending_construction")
+    dismiss_opportunities.text = tr("Hide alert") if building else tr("Not now")
+    dismiss_opportunities.visible = dismiss_available and not dismiss_opportunities.disabled and tab == (TAB_RECRUIT if building else TAB_BUILD)
 
 func _building_tapped(building: String) -> void:
     var city: Dictionary = state.settlement_at(gate)

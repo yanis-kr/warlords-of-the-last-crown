@@ -24,10 +24,12 @@ test('@acceptance touch responsiveness: first-tap response on map, cards, tabs a
   expect(manage, 'the first tap on the city card selects the city').toBeTruthy();
   await H.press(s, manage.name, { wait: 1500 });
   for (const plot of ['Recruitment', 'Construction', 'Tavern']) {
-    await tap(H.PLOTS[s.size.width][plot], `${plot} building plot`);
-    await H.press(s, 'Back', { wait: 1500 }); // back to the city hub
+    await tap(await H.plotPoint(s, H.PLOTS[plot]), `${plot} building plot`);
+    if (plot === 'Construction') await H.press(s, 'Close details', { wait: 900 });
+    await H.press(s, 'City tab', { wait: 1500 }); // back to the illustrated city
   }
-  await H.press(s, 'Close', { wait: 1200 });
+  for (const tab of ['Build', 'Recruit', 'City']) await tap(await H.pointOf(s, new RegExp(`^${tab} tab$`)), `${tab} tab`);
+  await H.closeCity(s);
   await tap(s.size.layout.heroCard, 'hero card');
   await tap(H.tileXY(page, { x: 5, y: 7 }), 'tile preview');
   await tap(H.tileXY(page, { x: 5, y: 7 }), 'tile confirm move');

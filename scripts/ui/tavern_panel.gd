@@ -10,13 +10,14 @@ var state
 var tile: Vector2i
 var option: ChoiceStrip
 var summary: Label
+var box: VBoxContainer
 var recruit_button: Button
 var done: Button
 var hire_notice := ""
 var notice_key: Array = []
 
 func _ready() -> void:
-    var box := VBoxContainer.new()
+    box = VBoxContainer.new()
     box.custom_minimum_size.x = 330
     box.add_theme_constant_override("separation", 8)
     add_child(box)
@@ -32,6 +33,10 @@ func _ready() -> void:
     box.add_child(actions)
     recruit_button = _button(actions, "Hire Hero", _hire)
     done = _button(actions, "Done", func() -> void: finished.emit())
+
+## The city screen gives the page its full width, so the facts read in one line each.
+func fit_width(width: float) -> void:
+    box.custom_minimum_size.x = maxf(330.0, width)
 
 func open(game_state, capital_tile: Vector2i) -> void:
     state = game_state

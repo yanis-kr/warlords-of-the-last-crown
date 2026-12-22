@@ -205,11 +205,11 @@ Presentation only. Prices, durations, prerequisites, production, reserves, capac
 1. **Header:** Map button (always returns to the map), city name and tier, treasury and daily income.
 2. **Construction status:** in progress = building illustration and name, progress bar, days left and completion day. Idle = "No construction in progress", how many buildings can be started now, and a Choose button when that number is not zero. Occupied cities say when work resumes. It is never inside a scroll area.
 3. **Tabs:** City | Build | Recruit, at least 44 pt high, selected state shown by shape as well as colour. Build carries the number of buildings that can be started; Recruit carries the number of troops in reserve.
-4. Tab content. The Tavern stays a page reached from its building.
+4. Tab content. The Tavern stays a page reached from its building, under the City tab: City returns to the illustrated city, Map to the map.
 
 **City.** An illustrated portrait city that grows with the player. Ten plots, positions as data. Built = full colour; available = cleared plot with a golden plus; under construction = scaffolding, hourglass and days left; locked = subdued with a padlock. Military buildings show the troops in reserve. A tap acts on release: built military building → Recruit at that troop; built Tavern → Tavern; everything else → that building's details on Build. The garrison and the visiting army are shown under the scene with Transfer troops, which stays separate from recruitment.
 
-**Build.** A grid of equal cards: illustration, name, one status line, and cost and days where they apply. Built, Available, Under construction, Locked and Need gold each differ in frame, icon and words, never colour alone. "Busy" is not shown on a card: the single construction slot is reported once, in the construction status, and the other buildings keep their own state. A tap opens a bottom sheet (purpose, benefit, prerequisites with their own state, cost, days, troop production and reserve capacity). Only its Build button spends gold; when building is impossible the sheet says why and, if another project holds the slot, on which day work can begin.
+**Build.** A grid of equal cards: illustration, name, one status line, and cost and days where they apply. Built, Available, Under construction, Locked and short of gold ("220 gold short") each differ in frame, icon and words, never colour alone. "Busy" is not shown on a card: the single construction slot is reported once, in the construction status, and the other buildings keep their own state. A tap opens a bottom sheet (purpose, benefit, prerequisites with their own state, cost, days, troop production and reserve capacity). Only its Build button spends gold; when building is impossible the sheet says why and, if another project holds the slot, on which day work can begin.
 
 **Recruit.** One row per troop type: portrait, name, reserve, price, production and next delivery, and minus / plus / Max. Rows without a building or without reserve say so. A fixed summary above the bottom edge shows troops selected, cost, treasury left and destination (Garrison, or the visiting army when there is one) with its room. **Recruit Selected** buys the chosen quantities. **Recruit All** first fills the rows with what the engine would buy and names what gold or room excludes; nothing is spent until the player confirms. Both go through `preview_recruit_all` / `recruit_all`, so a stale quote is refused rather than bought.
 
@@ -317,6 +317,10 @@ Epic: [#541](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/541).
 - [ ] #558 B3 City scene with building hotspots
 - [ ] #559 B4 Capacity-aware troop transfers
 - [ ] #560 B5 Persistent hero portraits and portrait pipeline
+- [ ] #595 B6 Construction status, Build tab and building sheet (§7.1)
+- [ ] #596 B7 Recruit tab (§7.1)
+- [ ] #597 B8 Construction and recruitment indicators on the Cities carousel (§7.1)
+- [ ] #598 A1 art for the city screen (§7.1; replaces the temporary files)
 
 ## Milestone C: reports, battle presentation, journal, acceptance
 - [ ] #561 C1 Scroll-style Kingdom Report

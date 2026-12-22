@@ -32,6 +32,7 @@ func _ready() -> void:
     title.name = "ConstructionStatusTitle"
     title.clip_text = true
     title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+    title.resized.connect(_fit_title)
     column.add_child(title)
     bar = ProgressBar.new()
     bar.show_percentage = false
@@ -53,6 +54,20 @@ func _ready() -> void:
     row.add_child(choose)
 
 func show_status(state, city: Dictionary, offer_choice: bool) -> void:
+    _describe(state, city, offer_choice)
+    _fit_title()
+
+## A long building name takes a slightly smaller size before it is ever cut.
+func _fit_title() -> void:
+    var points := CityUi.unit(self)
+    var font := title.get_theme_font("font")
+    var chosen := int(16 * points)
+    while chosen > int(12 * points) and font.get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, chosen).x > title.size.x:
+        chosen -= 1
+    if title.get_theme_font_size("font_size") != chosen:
+        title.add_theme_font_size_override("font_size", chosen)
+
+func _describe(state, city: Dictionary, offer_choice: bool) -> void:
     var points := CityUi.unit(self)
     var pending: Dictionary = city.get("pending_construction", {})
     var occupied := Economy.is_occupied(city)
@@ -61,7 +76,6 @@ func show_status(state, city: Dictionary, offer_choice: bool) -> void:
     picture.custom_minimum_size = Vector2(58, 44) * points
     badge.size = Vector2(20, 20) * points
     badge.position = Vector2(40, 26) * points
-    title.add_theme_font_size_override("font_size", int(16 * points))
     detail.add_theme_font_size_override("font_size", int(13 * points))
     bar.custom_minimum_size.y = 9 * points
     var active := not pending.is_empty()

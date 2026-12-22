@@ -264,7 +264,7 @@ func _commit() -> void:
     if result.get("success", false):
         var count := _count()
         quantities.clear()
-        note.text = tr("%d troops joined the %s for %d gold.") % [count, tr("garrison") if destination == 0 else tr("visiting army"), int(result.total_cost)]
+        note.text = (tr("%d troop joined the %s for %d gold.") if count == 1 else tr("%d troops joined the %s for %d gold.")) % [count, tr("garrison") if destination == 0 else tr("visiting army"), int(result.total_cost)]
         purchased.emit(note.text)
         return
     quantities.clear()
