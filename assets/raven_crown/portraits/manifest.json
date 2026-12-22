@@ -59,10 +59,14 @@
     ],
     "transparent": false,
     "anchor": "center",
-    "source": "OpenAI ImageGen exec-150d955d-20c0-4438-8e8b-2067840b4a75.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
-    "method": "Original generated bust, opaque centered square Lanczos fit.",
+    "source": "OpenAI ImageGen exec-d18969fb-30da-4537-8fc7-33731bf0e815.png",
+    "method": "Original generated illustration, opaque centered square Lanczos fit.",
     "license": "Project-original generated art, no third-party asset license.",
-    "usage": "Crossbowman in iron helmet and russet coat."
+    "usage": "Human ballista operated by two crew.",
+    "source_sha256": "2ef9fb3447adf1dc079c4cd98c1f09e645f7cbd883b8aaefcd57ff425f9045c1",
+    "reference": "PR #581 Human troop portrait",
+    "prompt_summary": "Two human crew operate a large torsion ballista, painted medieval fantasy.",
+    "transforms": "Lanczos fit to 160 x 160 opaque PNG."
   },
   {
     "path": "portraits/troop-dragons.png",

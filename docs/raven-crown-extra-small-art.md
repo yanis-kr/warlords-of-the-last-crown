@@ -11,7 +11,7 @@ visibility, explored, spent, guarded, selection and ownership values for live
 tints and overlays. All files use the same sampling and scaling as the first
 two Raven Crown packs.
 
-### Faction portraits
+### Legacy Orc portraits
 
 | Orc troop ID | 160 × 160 opaque PNG under `portraits/` |
 | --- | --- |
@@ -22,10 +22,10 @@ two Raven Crown packs.
 | `heavy_shooters` | `troop-orc-heavy-shooters.png` |
 | `dragons` | `troop-orc-dragons.png` |
 
-Use troop origin (including mixed origins) from TroopRoster. Hero classes have
+For legacy saves only, use troop origin (including mixed origins) from TroopRoster. Hero classes have
 192 × 192 opaque portraits: Warlord uses the existing `hero-orc-commander.png`,
 Warden uses `hero-orc-warden.png`, and Ranger uses `hero-orc-ranger.png`.
-The current board shows a faction-mounted representative, so the existing
+For legacy saves, the existing
 `mounted/orc-commander-east.png` covers the Orc map role for all three classes.
 
 ### Map objects
@@ -40,6 +40,7 @@ scouted information.
 
 | Existing data or presentation role | Art path under `objects/` |
 | --- | --- |
+| Recruitment, Eagle Roost | `eagle_nest.png` |
 | Improvement `hp` (Fountain of Endurance) | `fountain.png` |
 | Improvement `scouting` (Ranger's Lodge) | `lodge.png` |
 | Improvement `experience` (Library) | `library.png` |
@@ -48,7 +49,7 @@ scouted information.
 | Recruitment, Dragon Lair | `dragon_lair.png` |
 | Recruitment, Mercenary Camp | `mercenary_camp.png` |
 | Recruitment, Forest Encampment | `forest_encampment.png` |
-| Recruitment, Wyvern Roost | `wyvern_roost.png` |
+| Legacy recruitment, Wyvern Roost | `wyvern_roost.png` |
 | Treasure Chest, any reward tier | `treasure_chest.png` |
 | Visible dropped artifact bag | `artifact_bag.png` |
 | Standard artifact reward | `artifact_standard.png` |
@@ -114,3 +115,32 @@ directory and original archive, then run the two commands below.
 
     python tools/raven_crown/validate_pack.py --settlements --imports
     python tools/raven_crown/extra_small_preview.py
+## Rival Human Kingdoms integration
+
+Use the shared Human art for each faction in fresh campaigns. The legacy Orc
+assets remain available for restored saves. The original illustrations include
+blue painted cloth and small blue flags. Place a distinct live faction-colored
+banner or badge beside each settlement and mounted hero, using the owner faction
+color, so both kingdoms remain identifiable. Ownership changes must update the
+overlay. The static blue details are part of the illustration.
+
+| Engine key | Resource path | Size and anchor |
+| --- | --- | --- |
+| `spearmen` | `portraits/troop-spearmen.png` | 160 × 160, centered |
+| `archers` | `portraits/troop-archers.png` | 160 × 160, centered |
+| `cavalry` | `portraits/troop-cavalry.png` | 160 × 160, centered |
+| `giant_eagles` | `portraits/troop-fliers.png` | 160 × 160, centered |
+| `heavy_shooters` | `portraits/troop-heavy-shooters.png` | 160 × 160, centered |
+| `dragons` | `portraits/troop-dragons.png` | 160 × 160, centered |
+| Dragon Lair | `objects/dragon_lair.png` | 128 × 128, centered, transparent |
+
+Paths are relative to `res://assets/raven_crown/`. These paths are the exact
+`path` keys in the root `manifest.json`. For cities use
+`settlements/human-castle-{north,east,south,west}.png`,
+`settlements/town-{north,east,south,west}.png` and
+`settlements/village-{north,east,south,west}.png`, each 384 × 384 with
+top-left anchor [0,0] and the gate offset recorded in the manifest. Map heroes
+use `mounted/warlord-east.png`, `mounted/warden-east.png`, and
+`mounted/ranger-east.png`, each 128 × 128 centered, mirrored for westward
+movement. Hero portraits use `portraits/hero-human-{warlord,warden,ranger}.png`,
+192 × 192 centered. Marker state and the color overlay remain live.

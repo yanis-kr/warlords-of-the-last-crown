@@ -506,13 +506,13 @@
         128
       ],
       "transparent": true,
-      "source": "OpenAI ImageGen exec-21b7a184-dfae-4a13-ad53-e9d2c315a664.png",
-      "source_sha256": "6b89f900bf4e278febe237d0f64fd659d31f76c2799bd92788d88d159f0551e0",
+      "source": "OpenAI ImageGen exec-386a4c9d-3ef4-4be3-ad6f-8e3ccfd09bf0.png",
+      "source_sha256": "31ea5729618ebbd860d472c94741a3b289d31432e004c539f76a24ff5e9462b2",
       "method": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
       "transforms": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
-      "usage": "Dark basalt cavern with dragon head and amber glow.",
-      "prompt_summary": "Dark basalt cavern with dragon head and amber glow.",
-      "reference": "PR #580 settlement/map style; village-south reference used for the original marker series",
+      "usage": "Dragon emerging from rocky lair.",
+      "prompt_summary": "Horned red dragon emerging from a dark rocky cave, transparent map sprite.",
+      "reference": "Earlier Raven Crown Dragon Lair illustration",
       "license": "Project-original generated art, no third-party asset license.",
       "anchor": "center"
     },
@@ -1045,10 +1045,14 @@
       ],
       "transparent": false,
       "anchor": "center",
-      "source": "OpenAI ImageGen exec-150d955d-20c0-4438-8e8b-2067840b4a75.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
-      "method": "Original generated bust, opaque centered square Lanczos fit.",
+      "source": "OpenAI ImageGen exec-d18969fb-30da-4537-8fc7-33731bf0e815.png",
+      "method": "Original generated illustration, opaque centered square Lanczos fit.",
       "license": "Project-original generated art, no third-party asset license.",
-      "usage": "Crossbowman in iron helmet and russet coat."
+      "usage": "Human ballista operated by two crew.",
+      "source_sha256": "2ef9fb3447adf1dc079c4cd98c1f09e645f7cbd883b8aaefcd57ff425f9045c1",
+      "reference": "PR #581 Human troop portrait",
+      "prompt_summary": "Two human crew operate a large torsion ballista, painted medieval fantasy.",
+      "transforms": "Lanczos fit to 160 x 160 opaque PNG."
     },
     {
       "path": "portraits/troop-orc-archers.png",
