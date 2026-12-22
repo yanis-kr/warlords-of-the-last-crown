@@ -12,7 +12,7 @@ test('@acceptance v0.12 B: city Troops screen, hero card and Journal legend', as
   const s = await H.start(page, request, testInfo);
 
   await test.step('The Troops screen shows the hero portrait card and the transfer controls', async () => {
-    await H.press(s, 'Human Capital', { wait: 1500 });
+    await H.openCity(s);
     await H.openCityTab(s, 'Troops');
     await H.shot(s, 'v012b-01-city-troops');
     const seen = await names(s);

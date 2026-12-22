@@ -176,6 +176,12 @@ jobs:
           rm -f build_commit.txt
           test -s build/web/index.html && test -s build/web/index.wasm
           node tools/package-web.cjs build/web "$(git rev-parse HEAD)"
+      - name: Check the v0.13 download budget
+        run: |
+          # TAD v0.13 (#567): the game pack may grow by at most 10 MiB over v0.12 (build 713f55c, 21562180 bytes).
+          size=$(stat -c %s build/web/builds/*/index.pck)
+          echo "index.pck: $size bytes, $((size - 21562180)) over v0.12"
+          test "$size" -le $((21562180 + 10 * 1024 * 1024))
       - name: Generate deterministic browser campaign fixtures
         run: |
           mkdir -p build/test-fixtures

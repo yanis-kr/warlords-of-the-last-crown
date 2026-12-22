@@ -5,7 +5,7 @@ const H = require('./helpers.cjs');
 const { record } = require('./report.cjs');
 
 const names = async s => (await H.visibleControls(s)).map(c => c.name);
-const open = async (s, tab) => { await H.press(s, 'Human Capital', { wait: 1500 }); await H.openCityTab(s, tab); };
+const open = async (s, tab) => { await H.openCity(s); await H.openCityTab(s, tab); };
 
 function stepper(s) {
   return async (title, body) => {
@@ -76,7 +76,7 @@ test('@acceptance campaign day 1: recruitment, transfer, construction, movement,
   });
 
   const s3 = await step('construction: tap the Archery Range plot, start construction, treasury and queue change', async () => {
-    await H.press(s, 'Human Capital', { wait: 1500 });
+    await H.openCity(s);
     await H.openCityTab(s, 'Troops');
     await H.shot(s, '06-city-first-screen');
     await H.strictTap(s, archeryPlot, 'Archery Range plot');

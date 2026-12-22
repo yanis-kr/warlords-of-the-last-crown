@@ -56,6 +56,10 @@ const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const MovementRing = preload("res://scripts/ui/movement_ring.gd")
 const HudIcons = preload("res://scripts/ui/hud_icons.gd")
 const MovementRingOverlay = preload("res://scripts/ui/movement_ring_overlay.gd")
+const CityAlert = preload("res://scripts/ui/city_alert.gd")
+const UnitStats = preload("res://scripts/core/unit_stats.gd")
+const Construction = preload("res://scripts/core/construction.gd")
+const Economy = preload("res://scripts/core/economy.gd")
 
 const CROWN_NARRATIVE := (
     "Across the land, ancient monuments awaken. "
@@ -66,6 +70,7 @@ const CROWN_NARRATIVE := (
 # 55 logical pixels stay at least 44 pixels tall in the 390-pixel landscape web canvas.
 const PRESENTATION_ACTION_MIN_HEIGHT := 55.0
 const RIBBON_GAP := 6.0
+const TROOP_SLOT_GAP_CSS := 3.0
 const DIAL_BUTTON_CSS_PX := 50.0
 const TROOP_SLOTS := 6
 # HUD sizes are authored in CSS px (what a finger sees) and converted with ui_unit, the logical px per CSS px.
@@ -167,6 +172,15 @@ var card_px := 79.0
 var card_gap := 7.0
 var hero_column: PanelContainer
 var city_column: PanelContainer
+var hero_chip: Button
+var city_chip: Button
+## Session only: the route a carousel was reopened over, so tapping its chip keeps it open until the route changes.
+var ribbon_reopened := {}
+var unit_popup: PanelContainer
+var unit_popup_art: TextureRect
+var unit_popup_text: Label
+var unit_popup_close: Button
+var unit_popup_troop := ""
 # The movement dial is optional: tap movement is primary, so it starts hidden each session.
 var dial_user_hidden := true
 var direction_buttons: Dictionary
@@ -650,8 +664,12 @@ func _ready() -> void:
     city_column = city_parts.column
     city_scroll = city_parts.scroll
     city_items = city_parts.items
-    control_cluster.add_child(hero_column)
-    control_cluster.add_child(city_column)
+    hero_chip = _make_carousel_chip("HeroRibbonChip", "Show the hero list", "heroes")
+    city_chip = _make_carousel_chip("CityRibbonChip", "Show the city list", "cities")
+    for part: Control in [hero_column, hero_chip, city_column, city_chip]:
+        control_cluster.add_child(part)
+    board.camera_adjusted.connect(_sync_carousel_collapse)
+    _build_unit_popup()
     # The movement dial is optional (tap movement is primary): a compass toggle in the bottom-right corner reveals it.
     dial_dock = VBoxContainer.new()
     dial_dock.name = "MovementDialDock"
@@ -1342,9 +1360,13 @@ func _resize_board() -> void:
     for button: Button in carousel_scroll.find_children("*", "Button", true, false):
         button.custom_minimum_size.y = touch_height + 6.0  # the card's drawn face is inset from its box, so pad it to keep the visible card at 44pt
     # Reserve the ribbon's height (portrait plus margins) so selection never moves the map (TAD v0.10).
-    for button: Button in troop_strip.find_children("*", "Button", true, false):
-        button.custom_minimum_size = Vector2.ONE * maxf(_u(RIBBON_PORTRAIT_CSS), touch_height)
-    troop_strip_scroll.custom_minimum_size.y = maxf(_u(RIBBON_PORTRAIT_CSS), touch_height) + 10.0
+    var portrait_px := maxf(_u(RIBBON_PORTRAIT_CSS), touch_height)
+    for button: Button in troop_strip.find_children("SelectedHeroFigure", "Button", true, false):
+        button.custom_minimum_size = Vector2.ONE * portrait_px
+    for slot: Control in troop_strip.find_children("TroopSlot?", "Control", true, false):
+        if slot.name != "TroopSlots":
+            slot.custom_minimum_size = _troop_slot_size()
+    troop_strip_scroll.custom_minimum_size.y = maxf(portrait_px, _ribbon_heading_height() + _u(3.0) + _troop_slot_size().y) + 10.0
     # Carousel cards and their scroll controls keep at least 44 CSS px on either axis.
     card_px = maxf(_u(CARD_CSS), touch_height)
     card_gap = _u(CARD_GAP_CSS)
@@ -1644,6 +1666,7 @@ func _refresh_adventure_carousel() -> void:
 func _ribbon_style() -> StyleBox:
     var style: StyleBoxTexture = RavenTheme.panel_style("navy").duplicate()
     style.set_content_margin_all(4.0)
+    style.content_margin_right = 9.0  # the sixth slot clears the brass frame
     return style
 
 func _carousel_style() -> StyleBox:
@@ -1738,7 +1761,7 @@ func _fit_ribbons(max_height: float) -> void:
         var items: Control = entry[2]
         var cap: int = entry[3]
         var count := items.get_child_count()
-        column.visible = count > 0
+        column.set_meta("has_cards", count > 0)
         var fit := int(floor((max_height - chrome + card_gap) / (card_px + card_gap)))
         var shown := clampi(mini(count, cap), 1, maxi(fit, 2))
         scroll.custom_minimum_size = Vector2(card_px + 4.0, shown * (card_px + card_gap) - card_gap)
@@ -1748,6 +1771,110 @@ func _fit_ribbons(max_height: float) -> void:
     var tallest := maxf(hero_scroll.custom_minimum_size.y, city_scroll.custom_minimum_size.y)
     for column: Control in [hero_column, city_column]:
         column.custom_minimum_size.y = tallest + chrome
+    _sync_carousel_collapse()
+
+## A carousel shrinks to a chip while the previewed route or its crossed swords would sit beneath it (TAD v0.13 4.1), so
+## every tile the player must read or tap again is uncovered. The rectangle tested is always that of the open carousel,
+## so collapsing never changes the answer.
+func _sync_carousel_collapse() -> void:
+    if hero_chip == null or city_chip == null or state == null or board == null:
+        return
+    var marks: Array[Vector2i] = _route_marks()
+    var route_key := str(marks)
+    var left := map_shell.get_global_rect().position.x + control_cluster.offset_left
+    var bottom := map_shell.get_global_rect().end.y + control_cluster.offset_bottom
+    var changed := false
+    for entry: Array in [[hero_column, hero_chip], [city_column, city_chip]]:
+        var column: PanelContainer = entry[0]
+        var chip: Button = entry[1]
+        var present: bool = column.get_meta("has_cards", false)
+        var column_size := column.get_combined_minimum_size()
+        var open_rect := Rect2(Vector2(left, bottom - column_size.y), column_size)
+        if present:
+            left += column_size.x + RIBBON_GAP
+        var covered := false
+        if present and ribbon_reopened.get(chip.name, "") != route_key:
+            for tile: Vector2i in marks:
+                var cell: Rect2 = board.tile_screen_rect(tile)
+                covered = covered or (cell.has_area() and open_rect.intersects(cell.grow(-cell.size.x * 0.1)))
+        changed = changed or chip.visible != covered
+        column.visible = present and not covered
+        chip.visible = covered
+        chip.custom_minimum_size = Vector2(column_size.x, maxf(_u(54.0), card_px))
+        if covered:
+            _refresh_carousel_chip(chip, hero_items if chip == hero_chip else city_items)
+    if changed:
+        _defer_web_semantics_sync()
+
+## Every map square a pending order draws on: route dots, its end, stops for encounters and the crossed swords.
+func _route_marks() -> Array[Vector2i]:
+    var marks: Array[Vector2i] = []
+    for preview: Dictionary in [board.preview, board.combat_preview]:
+        for step: Dictionary in preview.get("steps", []):
+            marks.append(step.tile)
+        for key: String in ["path", "encounters"]:
+            for tile: Vector2i in preview.get(key, []):
+                marks.append(tile)
+        for key: String in ["destination", "battle_tile"]:
+            if preview.get(key) is Vector2i:
+                marks.append(preview[key])
+    return marks
+
+func _make_carousel_chip(node_name: String, label: String, what: String) -> Button:
+    var chip := Button.new()
+    chip.name = node_name
+    chip.expand_icon = true
+    chip.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    chip.size_flags_vertical = Control.SIZE_SHRINK_END
+    chip.accessibility_name = label
+    chip.tooltip_text = label
+    chip.set_meta("what", what)
+    _style_card(chip)
+    var badge := Label.new()
+    badge.name = "ChipCount"
+    badge.add_theme_color_override("font_color", RavenTheme.CREAM)
+    badge.add_theme_font_size_override("font_size", _font(11))
+    badge.add_theme_stylebox_override("normal", _count_badge_style())
+    badge.custom_minimum_size = Vector2.ONE * _u(17.0)
+    badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    _pin_badge(badge, Control.PRESET_BOTTOM_RIGHT)
+    chip.add_child(badge)
+    chip.pressed.connect(_reopen_carousel.bind(chip))
+    chip.hide()
+    return chip
+
+func _reopen_carousel(chip: Button) -> void:
+    ribbon_reopened[chip.name] = str(_route_marks())
+    _sync_carousel_collapse()
+    _reveal_selected_ribbon_cards.call_deferred()
+
+## The chip shows the selected card (or the first one) and how many the carousel holds.
+func _refresh_carousel_chip(chip: Button, items: Control) -> void:
+    var cards: Array = items.get_children()
+    if cards.is_empty():
+        return
+    var shown: Button = cards.front()
+    for card: Button in cards:
+        if card.button_pressed:
+            shown = card
+    chip.icon = shown.icon
+    (chip.get_node("ChipCount") as Label).text = str(cards.size())
+    chip.accessibility_description = "%d %s" % [cards.size(), chip.get_meta("what")]
+
+## Pin a small badge just inside one corner of its card.
+func _pin_badge(badge: Control, corner: Control.LayoutPreset) -> void:
+    badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    badge.set_anchors_and_offsets_preset(corner)
+    var right := corner in [Control.PRESET_TOP_RIGHT, Control.PRESET_BOTTOM_RIGHT]
+    var bottom := corner in [Control.PRESET_BOTTOM_LEFT, Control.PRESET_BOTTOM_RIGHT]
+    badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN if right else Control.GROW_DIRECTION_END
+    badge.grow_vertical = Control.GROW_DIRECTION_BEGIN if bottom else Control.GROW_DIRECTION_END
+    var inset := Vector2(-4.0 if right else 4.0, -4.0 if bottom else 4.0)
+    badge.offset_left = inset.x
+    badge.offset_right = inset.x
+    badge.offset_top = inset.y
+    badge.offset_bottom = inset.y
 
 func _refresh_roster_ribbons() -> void:
     if hero_items == null:
@@ -1763,8 +1890,9 @@ func _refresh_roster_ribbons() -> void:
             continue
         for hero: Dictionary in army.heroes:
             _add_hero_ribbon_card(army_id, army, hero, faction.civilization)
+    var reports: Array = state.report_history(state.player, handoff.visible)
     for tile: Vector2i in state.settlement_roster(state.player, state.player):
-        _add_city_ribbon_card(tile)
+        _add_city_ribbon_card(tile, reports)
     _allow_scroll_drag_bubbling(hero_items)
     _allow_scroll_drag_bubbling(city_items)
     _fit_ribbons(_carousel_budget())
@@ -1793,10 +1921,12 @@ func _ribbon_hero_tapped(army_id: int, hero_id: int) -> void:
     if double and carousel_selected_hero_id == hero_id:
         _open_selected_details()
 
-## One tap on a city card opens it: selecting and opening are the same intent for a city.
+## Like a hero card: one tap selects and centres the city, a second tap within DOUBLE_TAP_MSEC opens City Details.
 func _ribbon_city_tapped(tile: Vector2i) -> void:
-    _last_tap_key = ""
-    _open_settlement_from_carousel(tile)
+    var double := _register_tap("city%d_%d" % [tile.x, tile.y])
+    _focus_settlement_from_carousel(tile)
+    if double and map_focus_tile == tile:
+        _open_settlement_from_carousel(tile)
 
 func _reveal_selected_ribbon_cards() -> void:
     if hero_scroll == null or not is_instance_valid(hero_scroll):
@@ -1888,7 +2018,7 @@ func _city_thumbnail(tile: Vector2i) -> Texture2D:
     var built: bool = not hamlet.get("buildings", []).is_empty() and hamlet.get("owner", -1) == state.player
     return ArtAssets.city_thumbnail_kind("town" if built else "village")
 
-func _add_city_ribbon_card(tile: Vector2i) -> void:
+func _add_city_ribbon_card(tile: Vector2i, reports: Array) -> void:
     var settlement: Dictionary = state.settlement_at(tile)
     var city_name: String = state.settlement_name(settlement)
     var button := _make_adventure_button(city_items, "CityRibbonCard%d_%d" % [tile.x, tile.y], "",
@@ -1907,39 +2037,51 @@ func _add_city_ribbon_card(tile: Vector2i) -> void:
         button.add_child(_selection_mark())
     button.tooltip_text = city_name
     button.accessibility_name = city_name
-    var cue := _city_cue(settlement)
-    if cue.has("text"):
-        var badge := Label.new()
-        badge.name = "CityRibbonOpportunity%d_%d" % [tile.x, tile.y]
-        badge.text = cue.text
-        badge.tooltip_text = cue.tooltip
-        badge.accessibility_name = "Settlement opportunity"
-        badge.accessibility_description = cue.tooltip
-        badge.add_theme_color_override("font_color", cue.color)
-        badge.add_theme_color_override("font_outline_color", RavenTheme.NAVY_DEEP)
-        badge.add_theme_constant_override("outline_size", 5)
-        badge.add_theme_font_size_override("font_size", _font(12))
-        badge.add_theme_stylebox_override("normal", _count_badge_style())
-        badge.custom_minimum_size = Vector2.ONE * _u(17.0)
-        badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-        badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-        badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-        badge.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-        badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-        badge.grow_vertical = Control.GROW_DIRECTION_BEGIN
-        badge.offset_right = -4.0
-        badge.offset_bottom = -4.0
-        button.add_child(badge)
+    # Two independent badges (TAD v0.13 4.1): one alert top-right, visiting heroes bottom-left.
+    var cue: Dictionary = CityAlert.describe(state, state.player, settlement, reports)
+    var spoken := PackedStringArray()
+    if cue.alert != CityAlert.NONE:
+        var alert := StatusBadge.make(CityAlert.GLYPHS[cue.alert], _u(19.0))
+        alert.name = "CityAlert%d_%d" % [tile.x, tile.y]
+        alert.set_meta("alert", cue.alert)
+        alert.accessibility_name = cue.text
+        _pin_badge(alert, Control.PRESET_TOP_RIGHT)
+        button.add_child(alert)
+        spoken.append(cue.text)
+        if cue.alert == CityAlert.IN_PROGRESS:
+            var days := _badge_text(str(cue.days))
+            days.name = "CityAlertDays"
+            _pin_badge(days, Control.PRESET_BOTTOM_RIGHT)
+            button.add_child(days)
+    if cue.visitors > 0:
+        var visitors := StatusBadge.make("visitor", _u(19.0))
+        visitors.name = "CityVisitors%d_%d" % [tile.x, tile.y]
+        var count: String = CityAlert.visitor_count_text(cue.visitors)
+        visitors.accessibility_name = "%s visiting hero%s" % [count, "" if cue.visitors == 1 else "es"]
+        _pin_badge(visitors, Control.PRESET_BOTTOM_LEFT)
+        var number := _badge_text(count)
+        number.name = "CityVisitorCount"
+        number.add_theme_color_override("font_color", Color("173a6b"))
+        number.add_theme_constant_override("outline_size", 0)
+        number.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+        visitors.add_child(number)
+        button.add_child(visitors)
+        spoken.append(visitors.accessibility_name)
+    button.accessibility_description = ". ".join(spoken)
+    if not spoken.is_empty():
+        button.tooltip_text = "%s\n%s" % [city_name, "\n".join(spoken)]
 
-func _city_cue(settlement: Dictionary) -> Dictionary:
-    var opportunity: Dictionary = state.actions.city_opportunity_state(state, state.player, settlement)
-    if not opportunity.get("actionable", []).is_empty():
-        return {"text": str(opportunity.actionable.size()), "color": Color("e8bb62"),
-            "tooltip": "%d settlement action(s) available" % opportunity.actionable.size()}
-    if opportunity.get("available", false) and (opportunity.get("empty_garrison", false)
-            or not opportunity.get("updates", {}).is_empty()):
-        return {"text": "i", "color": Color("9bb6c8"), "tooltip": "Settlement update or advisory available"}
-    return {}
+func _badge_text(text: String) -> Label:
+    var label := Label.new()
+    label.text = text
+    label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    label.add_theme_font_size_override("font_size", _font(11))
+    label.add_theme_color_override("font_color", RavenTheme.CREAM)
+    label.add_theme_color_override("font_outline_color", RavenTheme.NAVY_DEEP)
+    label.add_theme_constant_override("outline_size", 5)
+    return label
 
 ## The round brass-rimmed count shared by troop slots and city cards.
 func _count_badge_style() -> StyleBoxFlat:
@@ -1988,12 +2130,12 @@ func _refresh_contextual_troop_strip() -> void:
     var movement_army: Dictionary = {}
     if settlement_selected:
         var settlement: Dictionary = state.settlement_at(map_focus_tile)
-        var visitor: Dictionary = state.factions[state.player].armies.get(state.visiting_army_id(map_focus_tile), {})
         title_text = state.settlement_name(settlement)
-        movement_text = "%d visiting" % visitor.get("heroes", []).size()
+        movement_text = _city_ribbon_status(settlement)
         portrait = _city_thumbnail(map_focus_tile)
         details_name = "Manage %s" % title_text
-        shown_army = visitor
+        # The six slots hold the garrison; visiting heroes are the blue shield on the city's card.
+        shown_army = {"troops": settlement.garrison}
     elif not army.is_empty():
         var selected_hero: Dictionary = {}
         for hero: Dictionary in army.heroes:
@@ -2017,7 +2159,7 @@ func _refresh_contextual_troop_strip() -> void:
     figure.focus_mode = Control.FOCUS_ALL
     figure.disabled = details_name.is_empty()
     figure.accessibility_name = details_name if not details_name.is_empty() else "No hero selected"
-    figure.tooltip_text = "%s, %s remaining" % [title_text, movement_text] if not details_name.is_empty() and not movement_text.is_empty() else figure.accessibility_name
+    figure.tooltip_text = ("%s, %s" if settlement_selected else "%s, %s remaining") % [title_text, movement_text.replace("\n", ", ")] if not details_name.is_empty() and not movement_text.is_empty() else figure.accessibility_name
     figure.accessibility_description = figure.tooltip_text
     figure.icon = portrait
     figure.expand_icon = true
@@ -2043,6 +2185,7 @@ func _refresh_contextual_troop_strip() -> void:
     summary.add_theme_constant_override("separation", int(_u(3.0)))
     troop_strip_items.add_child(summary)
     var heading := HBoxContainer.new()
+    heading.custom_minimum_size.y = _ribbon_heading_height()
     summary.add_child(heading)
     var title := Label.new()
     title.name = "SelectedHeroTitle"
@@ -2056,7 +2199,10 @@ func _refresh_contextual_troop_strip() -> void:
     var movement := Label.new()
     movement.name = "SelectedHeroMovement"
     movement.text = movement_text
-    movement.add_theme_font_size_override("font_size", _font(16))
+    # A city shows its status over its income in the space of the hero's movement points; the row height is fixed.
+    movement.add_theme_font_size_override("font_size", _font(11 if settlement_selected else 16))
+    movement.add_theme_constant_override("line_spacing", -int(_u(2.0)))  # two lines stay inside the fixed heading
+    movement.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
     movement.add_theme_color_override("font_color", RavenTheme.BRASS_LIGHT)
     heading.add_child(movement)
     var edge_gap := Control.new()  # keeps "8 MP" off the ribbon frame
@@ -2064,12 +2210,13 @@ func _refresh_contextual_troop_strip() -> void:
     heading.add_child(edge_gap)
     var slots := HBoxContainer.new()
     slots.name = "TroopSlots"
-    slots.add_theme_constant_override("separation", int(_u(3.0)))
+    slots.add_theme_constant_override("separation", int(_u(TROOP_SLOT_GAP_CSS)))
     summary.add_child(slots)
     var stacks: Array = []
     if not shown_army.is_empty():
         var roster: Dictionary = shown_army.troops
-        var origins: Dictionary = state.army_origins(shown_army)
+        var origins: Dictionary = state.garrison_origins(state.settlement_at(map_focus_tile)) if settlement_selected \
+            else state.army_origins(shown_army)
         # Tier order (TAD v0.14): Spearmen, Archers, Cavalry, Giant Eagles, Ballista Squads, then the special Dragons.
         for troop: String in ArtAssets.TROOP_ORDER:
             if int(roster.get(troop, 0)) > 0:
@@ -2078,6 +2225,119 @@ func _refresh_contextual_troop_strip() -> void:
     # Six fixed slots (TAD v0.13): unused ones stay visible as empty recesses so the army's capacity reads at a glance.
     for index in TROOP_SLOTS:
         slots.add_child(_troop_slot(index, stacks[index] if index < stacks.size() else [], civilization))
+    _refresh_unit_popup()
+
+func _ribbon_heading_height() -> float:
+    return _u(27.0)
+
+## Troop slots are full 44 CSS px touch targets; on a screen too narrow for six they share what there is.
+func _troop_slot_size() -> Vector2:
+    var available := size.x - maxf(_u(RIBBON_PORTRAIT_CSS), 44.0) - _u(5.0 * TROOP_SLOT_GAP_CSS) - 24.0
+    return Vector2(clampf(floorf(available / TROOP_SLOTS), 1.0, _u(44.0)), _u(44.0))
+
+## Two short lines: what the city is doing, then its income. Under occupation the current and normal income are separate.
+func _city_ribbon_status(settlement: Dictionary) -> String:
+    var tile: Vector2i = settlement.tile
+    var kind: String = "Capital" if state.factions[state.player].capital.tile == tile else Construction.classification(settlement.buildings)
+    if Economy.is_occupied(settlement):
+        return "Occupied until day %d\nNow +0 · Normal +%d" % [Economy.resume_day(settlement, state.day), Economy.normal_income(settlement)]
+    var doing := "Idle"
+    if settlement.has("pending_construction"):
+        doing = "Building, %dd left" % maxi(0, int(settlement.pending_construction.completes_day) - state.day)
+    elif CityAlert.is_actionable(state, state.player, tile):
+        doing = "Can build"
+    return "%s · %s\n+%d gold/day" % [kind, doing, Economy.settlement_income(settlement)]
+
+## 1250 reads "1.2k": a count never outgrows its badge. Rounded down, so it never promises troops that are not there.
+static func short_count(count: int) -> String:
+    if count <= 999:
+        return str(count)
+    @warning_ignore("integer_division")
+    var tenths := count / 100
+    @warning_ignore("integer_division")
+    var whole := tenths / 10
+    return "%dk" % whole if whole >= 10 or tenths % 10 == 0 else "%d.%dk" % [whole, tenths % 10]
+
+func _build_unit_popup() -> void:
+    unit_popup = PanelContainer.new()
+    unit_popup.name = "RibbonUnitCard"
+    unit_popup.z_index = 14
+    unit_popup.add_theme_stylebox_override("panel", RavenTheme.panel_style("navy"))
+    unit_popup.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+    unit_popup.offset_left = 8.0
+    unit_popup.offset_right = -8.0
+    unit_popup.offset_top = 6.0
+    var row := HBoxContainer.new()
+    row.add_theme_constant_override("separation", int(_u(8.0)))
+    unit_popup.add_child(row)
+    unit_popup_art = TextureRect.new()
+    unit_popup_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    unit_popup_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    row.add_child(unit_popup_art)
+    unit_popup_text = Label.new()
+    unit_popup_text.name = "RibbonUnitCardText"
+    unit_popup_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    unit_popup_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    unit_popup_text.add_theme_color_override("font_color", RavenTheme.CREAM)
+    row.add_child(unit_popup_text)
+    unit_popup_close = Button.new()
+    unit_popup_close.name = "RibbonUnitCardClose"
+    unit_popup_close.text = "×"
+    unit_popup_close.accessibility_name = "Close unit card"
+    unit_popup_close.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+    RavenTheme.apply_wood_button(unit_popup_close, _font(18))
+    unit_popup_close.pressed.connect(_close_unit_popup)
+    row.add_child(unit_popup_close)
+    unit_popup.hide()
+    map_shell.add_child(unit_popup)
+
+func _close_unit_popup() -> void:
+    unit_popup_troop = ""
+    if unit_popup.visible:
+        unit_popup.hide()
+        _sync_full_map_button()
+        _defer_web_semantics_sync()
+
+## The stack card lies over the Full Map button, so the button waits until the card is closed.
+func _sync_full_map_button() -> void:
+    full_map_button.visible = map_focus_tile != TerrainBoard.NO_FOCUS and not unit_popup.visible
+
+## Tapping a troop slot opens that stack's card over the top of the map; tapping it again closes it.
+func _troop_slot_tapped(troop: String) -> void:
+    if unit_popup.visible and unit_popup_troop == troop:
+        _close_unit_popup()
+        return
+    unit_popup_troop = troop
+    _refresh_unit_popup()
+
+## Follows the ribbon: the card updates with the selection and closes when that army or garrison has no such stack.
+func _refresh_unit_popup() -> void:
+    if unit_popup == null or unit_popup_troop.is_empty():
+        return
+    var garrisoned := _inspected_friendly_settlement()
+    var army: Dictionary = state.selected_army(state.player) if board.selected else {}
+    var origins: Dictionary = {}
+    if garrisoned:
+        var settlement: Dictionary = state.settlement_at(map_focus_tile)
+        army = {"troops": settlement.garrison, "heroes": [], "movement_spent": Vector2i(0, 1)}
+        origins = state.garrison_origins(settlement)
+    elif not army.is_empty():
+        origins = state.army_origins(army)
+    var lines := PackedStringArray()
+    if int(army.get("troops", {}).get(unit_popup_troop, 0)) > 0:
+        lines = UnitStats.summary_lines(army, unit_popup_troop, RosterNames.troop_name(unit_popup_troop, ""), garrisoned)
+    if lines.is_empty():
+        _close_unit_popup()
+        return
+    var origin: String = SettlementTroopSlots.dominant_origin(origins.get(unit_popup_troop, {}))
+    unit_popup_art.texture = SettlementTroopSlots.portrait_for(unit_popup_troop, origin)
+    unit_popup_art.custom_minimum_size = Vector2(_u(52.0), _u(64.0))
+    unit_popup_close.custom_minimum_size = Vector2.ONE * _u(44.0)
+    unit_popup_text.add_theme_font_size_override("font_size", _font(13))
+    unit_popup_text.text = "\n".join(lines)
+    unit_popup.show()
+    _sync_full_map_button()
+    _defer_web_semantics_sync()
 
 func _portrait_box(focus: bool) -> StyleBox:
     var box := StyleBoxFlat.new()
@@ -2089,13 +2349,17 @@ func _portrait_box(focus: bool) -> StyleBox:
     return box
 
 func _troop_slot(index: int, stack: Array, civilization: String) -> Control:
-    var slot := Control.new()
+    # A filled slot is a button (its card shows the stack's stats); an empty one is only a recess, not a touch target.
+    var slot: Control = Control.new() if stack.is_empty() else Button.new()
     slot.name = "TroopSlot%d" % index
-    slot.custom_minimum_size = Vector2(_u(30.0), _u(40.0))
+    slot.custom_minimum_size = _troop_slot_size()
     slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     slot.add_child(_troop_slot_frame())
     if stack.is_empty():
         return slot
+    for style_name: String in ["normal", "hover", "pressed", "disabled"]:
+        slot.add_theme_stylebox_override(style_name, StyleBoxEmpty.new())
+    (slot as Button).pressed.connect(_troop_slot_tapped.bind(stack[0]))
     var picture := TextureRect.new()
     picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     picture.offset_left = 2.0
@@ -2121,7 +2385,7 @@ func _troop_slot(index: int, stack: Array, civilization: String) -> Control:
     badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
     var quantity := Label.new()
     quantity.name = "TroopCount"
-    quantity.text = str(stack[1])
+    quantity.text = short_count(stack[1])
     quantity.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     quantity.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     quantity.add_theme_font_size_override("font_size", _font(11))
@@ -4337,6 +4601,7 @@ func _refresh(hint: String = "") -> void:
     board.preview = state.preview_route(state.player, preview_destination) if ordinary_move else {}
     board.combat_preview = state.preview_combat_route(state.player, combat_preview_tile)         if ordinary_move and combat_preview_tile != Vector2i(-1, -1) else {}
     board.unreachable_tile = preview_destination if ordinary_move and board.preview.is_empty()         and preview_destination != Vector2i(-1, -1) else TerrainBoard.NO_FOCUS
+    _sync_carousel_collapse()
     var visit: Dictionary = state.improvement_visit(state.player)
     var can_collect: bool = not state.available_artifact(state.player).is_empty()
     var can_visit: bool = not visit.get("heroes", []).is_empty()
@@ -4362,7 +4627,7 @@ func _refresh(hint: String = "") -> void:
     queue_navigation.visible = not tutorial
     queue_completion.visible = not tutorial
     direction_buttons[Vector2i.ZERO].text = tr("Done") if tutorial else tr("Clear")
-    full_map_button.visible = map_focus_tile != TerrainBoard.NO_FOCUS
+    _sync_full_map_button()
     var settlement: Dictionary = state.managed_settlement(state.player)
     if _inspected_friendly_settlement():
         settlement = state.settlement_at(map_focus_tile)
@@ -4531,13 +4796,15 @@ func _sync_web_semantics() -> void:
             entries.append({"name": label, "label": label,
                 "disabled": control.disabled, "pressed_state": false, "selected": false,
                 "current": control.get_meta("current_location", false)})
-    var strip_controls: Array[Button] = [dial_toggle]
+    var strip_controls: Array[Button] = [dial_toggle, hero_chip, city_chip, unit_popup_close]
     for scroll: ScrollContainer in [hero_scroll, city_scroll]:
         strip_controls.append(scroll.get_meta("up"))
         strip_controls.append(scroll.get_meta("down"))
     var figure: Button = troop_strip_items.find_child("SelectedHeroFigure", true, false)
     if figure != null:
         strip_controls.append(figure)
+    for slot: Node in troop_strip_items.find_children("TroopSlot?", "Button", true, false):
+        strip_controls.append(slot as Button)
     for control: Button in strip_controls:
         if control.is_visible_in_tree():
             semantic_controls.append(control)

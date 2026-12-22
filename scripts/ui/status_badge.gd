@@ -9,6 +9,7 @@ const COLORS := {
     "built": Color("2f8f4e"), "available": Color("d9a93c"), "building": Color("3a6ea5"),
     "need_gold": Color("e08a2e"), "locked": Color("8a9099"), "busy": Color("6e7681"),
     "occupied": Color("6e7681"), "battle": Color("b23a3a"), "levelup": Color("7a4fb0"), "troops": Color("3a8f8f"),
+    "visitor": Color("2f6fc4"),
 }
 const INK := Color("0b1422")
 
@@ -61,6 +62,10 @@ func _draw() -> void:
             draw_line(_p(0.28, 0.28), _p(0.72, 0.72), ink, w, true)
         "levelup":
             draw_colored_polygon(PackedVector2Array([_p(0.5, 0.2), _p(0.76, 0.5), _p(0.6, 0.5), _p(0.6, 0.78), _p(0.4, 0.78), _p(0.4, 0.5), _p(0.24, 0.5)]), ink)
+        "visitor":
+            # Shield: a visiting hero stands at the gate.
+            draw_colored_polygon(PackedVector2Array([_p(0.26, 0.24), _p(0.74, 0.24), _p(0.74, 0.54), _p(0.64, 0.70),
+                _p(0.5, 0.80), _p(0.36, 0.70), _p(0.26, 0.54)]), ink)
         "troops":
             draw_circle(_p(0.5, 0.36), side * 0.12, ink)
             draw_colored_polygon(PackedVector2Array([_p(0.28, 0.76), _p(0.34, 0.54), _p(0.66, 0.54), _p(0.72, 0.76)]), ink)

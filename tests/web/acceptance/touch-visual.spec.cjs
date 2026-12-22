@@ -19,7 +19,10 @@ test('@acceptance touch responsiveness: first-tap response on map, cards, tabs a
   const timings = [];
   const tap = async (point, label) => { timings.push({ label, ms: await H.strictTap(s, point, label) }); };
   // The city comes first: with the hero still visiting, the hub layout (and so each plot position) is the calibrated one.
-  await tap(s.size.layout.cityCard, 'city card');
+  await tap(s.size.layout.cityCard, 'city card'); // the first tap selects the city; its ribbon portrait opens it
+  const manage = (await H.visibleControls(s)).find(c => /^Manage /.test(c.name));
+  expect(manage, 'the first tap on the city card selects the city').toBeTruthy();
+  await H.press(s, manage.name, { wait: 1500 });
   for (const plot of ['Recruitment', 'Construction', 'Tavern']) {
     await tap(H.PLOTS[s.size.width][plot], `${plot} building plot`);
     await H.press(s, 'Back', { wait: 1500 }); // back to the city hub

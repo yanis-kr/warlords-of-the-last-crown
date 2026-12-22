@@ -160,6 +160,42 @@ test('@acceptance v0.13 HUD: default Extra Small campaign, selected hero, compas
     await H.press(s, 'Done', { wait: 900 });
     await expect(frame.getByRole('button', { name: 'End Turn', exact: true })).toBeVisible();
   });
+
+  const touch = async (name, wait = 1200) => {
+    const region = (await regions(s)).find(c => (name instanceof RegExp ? name.test(c.name || '') : c.name === name) && !c.disabled);
+    expect(region, `touch target ${name}`).toBeTruthy();
+    await page.touchscreen.tap(region.x + region.w / 2, region.y + region.h / 2);
+    await page.waitForTimeout(wait);
+    return region;
+  };
+
+  await test.step('a real touch on a troop slot opens its stack card, and Close hides it', async () => {
+    const slot = await touch(/^Spearmen x\d+$/);
+    expect(slot.w).toBeGreaterThanOrEqual(MIN); expect(slot.h).toBeGreaterThanOrEqual(MIN);
+    await H.shot(s, 'v013-06-stack-card');
+    const live = await audit(s, 'stack card');
+    expect(find(live, 'Close unit card'), 'stack card is open').toBeTruthy();
+    await touch('Close unit card', 900);
+    expect(find(await regions(s), 'Close unit card'), 'stack card is closed').toBeFalsy();
+  });
+
+  await test.step('city card: one touch selects it, a double touch opens City Details', async () => {
+    const isCard = /^(?!Manage ).*Capital/;
+    const menu = find(await regions(s), 'Menu');
+    await touch(isCard);
+    await H.shot(s, 'v013-07-selected-city');
+    const live = await audit(s, 'selected city');
+    expect(live.some(c => /^Manage .*Capital/.test(c.name)), 'the ribbon shows the city').toBe(true);
+    expect(find(live, 'End Turn'), 'one touch leaves the map open').toBeTruthy();
+    expect(find(live, 'Menu').y).toBeCloseTo(menu.y, 0);
+    await touch(isCard, 120);
+    const card = live.find(c => isCard.test(c.name));
+    await page.touchscreen.tap(card.x + card.w / 2, card.y + card.h / 2);
+    await page.waitForTimeout(1500);
+    await H.shot(s, 'v013-08-city-details');
+    expect(find(await regions(s), 'End Turn'), 'a double touch opens City Details').toBeFalsy();
+    await H.press(s, 'Close', { wait: 1200 });
+  });
   expect(errors).toEqual([]);
 });
 

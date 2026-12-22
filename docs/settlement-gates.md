@@ -8,9 +8,10 @@ settlement. Draw the visiting army icon over the gate; artwork bounds do not
 determine legal movement.
 
 [#406](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/406)
-centers the one gate on a long edge of a 3 × 2 or 2 × 3 plot. Only the three
-outward cardinal or diagonal steps are legal. Legal diagonal gate steps bypass
-ordinary corner blocking and retain the usual costs. The other five cells
+centers the one gate on an edge of the settlement's plot, which is 3 × 3 since
+TAD v0.13 (`scripts/core/footprints.gd`). Only the three outward cardinal or
+diagonal steps are legal. Legal diagonal gate steps bypass ordinary corner
+blocking and retain the usual costs. The other eight cells
 block all movement, including flight. A path ends when it enters a gate, and
 hostile entry still requires conquest. The existing viewer-specific pathfinder
 and command revalidation share this step rule. Generated plots must have a
@@ -21,8 +22,9 @@ visitor. `world_army_id_at(faction, tile)` excludes visitors, while `army_id_at`
 includes them for selection and management. Garrisons remain separate. Movement,
 merging, splitting, recruitment, capture and removal share the same occupancy.
 
-Version 10 records the centered orientation and checks the cell-to-gate index
-on load. Older saves with an index first validate it against the original plot.
+Version 12 records 3 × 3 plots and checks the cell-to-gate index on load.
+Settlements in older saves (3 × 2 or 2 × 3) are rebuilt as 3 × 3. Older saves
+with an index first validate it against the original plot.
 Migration keeps each gate, army, landmark, loot bag and fallen-hero position.
 Where it fits, it chooses another centered edge to avoid newly blocking a
 saved object. A legacy layout with no compatible validated placement reports

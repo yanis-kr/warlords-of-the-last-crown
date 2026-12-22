@@ -10,7 +10,7 @@ test('@acceptance v0.12 A: construction status, unfinished actions, Kingdom Repo
   const s = await H.start(page, request, testInfo);
 
   await test.step('Construction shows status labels and never "Queued"', async () => {
-    await H.press(s, 'Human Capital', { wait: 1500 });
+    await H.openCity(s);
     // The Construction plot opens an introduction first; Start Construction lists the buildings.
     const plot = { 375: [144, 460], 390: H.PLOTS[390].Construction, 430: [165, 682] }[s.size.width];
     await page.touchscreen.tap(...plot);

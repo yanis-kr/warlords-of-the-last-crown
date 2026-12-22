@@ -71,7 +71,9 @@ Playwright's WebKit is its own build; it cannot drive real iOS Safari. Real devi
 
 See "Remaining uncertainties" in the generated report. In short: emulation only, synthetic touch events, canvas map share not directly measurable, and mirror-based activation for outcome-focused steps.
 
-## v0.13 Raven Crown profile (primary: iPhone 14, 390x844, Extra Small, Human vs AI Orc)
+## v0.13 Raven Crown profile (primary: iPhone 14, 390x844, Extra Small, Blue Human vs automatic Orange Human)
+
+**Map HUD input rules.** A touch is tested against the carousels, chips, ribbon and buttons first and the map second, so a swipe that starts on a carousel scrolls only that carousel and never pans the map, selects a card or moves a hero. A hero or city card selects and centres on one tap and opens its details on a second tap within 450 ms. While a previewed route or its crossed swords lie beneath a carousel, that carousel shrinks to one chip; tapping the chip opens it again for that route.
 
 Run the reference profile with `npm run test:acceptance:primary`; the suspended sizes (375x667, 430x932) run with `npm run test:acceptance:compat`, or from the **product-acceptance** workflow (`workflow_dispatch`, input `profile`: primary, compat or all). All of it is emulated WebKit. Physical-device approval stays with the owner (#463).
 
