@@ -68,7 +68,7 @@ func open_authoritative(game_state, gate: Vector2i, destination_id: int, label: 
 		accepted_preview = game_state.preview_recruit_all(game_state.player, gate, destination_id)
 	var entries: Array = []
 	for line: Dictionary in accepted_preview.get("lines", []):
-		entries.append({"troop": line.troop, "label": line.RosterNames.troop_name(troop, ""),
+		entries.append({"troop": line.troop, "label": RosterNames.troop_name(line.troop, ""),
 			"available": line.reserve, "quantity": line.selected, "unit_cost": line.price,
 			"exclusion": _exclusion_text(str(line.exclusion))})
 	preview = {"destination": {"label": label}, "entries": entries}

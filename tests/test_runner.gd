@@ -567,6 +567,11 @@ func _test_faction_setup() -> void:
     var restored := GameState.new()
     check(restored.restore_snapshot(original) and restored.snapshot() == original,
         "restoration keeps resolved faction colors, civilizations, controllers and starter")
+    var legacy := original.duplicate(true)
+    legacy.factions[2].civilization = "Orc"
+    legacy.factions[2].capital.civilization = "Orc"
+    check(restored.restore_snapshot(legacy) and restored.snapshot() == legacy,
+        "legacy Orc kingdoms survive restore without changing faction IDs or cohorts")
     seats[1].color = seats[0].color
     check(not game.reset(2, GameState.SMALL, seats) and game.snapshot() == original,
         "invalid setup does not replace the active campaign")
