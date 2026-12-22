@@ -4,7 +4,7 @@ Approved product direction, issue #585. This amendment takes precedence over v0.
 
 ## Political identity and setup
 
-Replace base §3, map setup race choices, and v0.13 default opponent and AI audit wording. Human is the sole civilization. Extra Small and Small have two seats, Standard four and Large six. Default colors in seat order are Blue, Orange, Green, Purple, Yellow and Rose. Preserve configurable distinct colors on larger maps. Name kingdoms by color plus Human and bind banners to faction color. Integer faction IDs identify owners, enemies, vision, turns, elimination and victory. Controller settings independently select local play or existing computer difficulty. Both use the same legal actions. Default New Campaign starts Extra Small with Blue local and Orange automatic, without handoff. Preserve hot-seat privacy.
+Replace base §3, map setup race choices, and v0.13 default opponent and AI audit wording. Human is the sole civilization. Extra Small and Small have two seats, Standard four and Large six. Default colors in seat order are Blue, Orange, Green, Purple, Yellow and Rose. Preserve configurable distinct colors on larger maps. Name kingdoms by color plus Human and bind banners to faction color. Integer faction IDs identify owners, enemies, vision, turns, elimination and victory. Controller settings independently select local play or existing computer difficulty. Both use the same legal actions. Default New Campaign starts Extra Small with Blue local and Orange automatic, without handoff. On Extra Small the player may instead be Orange, choose Easy, Normal or Hard, and let either side take the first turn; at least one seat stays local (owner, 2026-12-22, #609). Preserve hot-seat privacy.
 
 ## Forces and world
 

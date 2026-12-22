@@ -232,7 +232,7 @@ jobs:
           key: playwright-${{ runner.os }}-webkit-${{ hashFiles('package-lock.json') }}
       - run: npm ci
       - name: Install headless WebKit and operating system dependencies
-        run: npx playwright install --with-deps webkit
+        run: bash tests/tools/install_webkit.sh
       - uses: actions/download-artifact@v4
         with:
           name: validated-web-build
@@ -270,7 +270,7 @@ jobs:
           key: playwright-${{ runner.os }}-webkit-${{ hashFiles('package-lock.json') }}
       - run: npm ci
       - name: Install headless WebKit and operating system dependencies
-        run: npx playwright install --with-deps webkit
+        run: bash tests/tools/install_webkit.sh
       - uses: actions/download-artifact@v4
         with:
           name: validated-web-build
@@ -310,7 +310,7 @@ jobs:
           key: playwright-${{ runner.os }}-webkit-${{ hashFiles('package-lock.json') }}
       - run: npm ci
       - name: Install headless WebKit and operating system dependencies
-        run: npx playwright install --with-deps webkit
+        run: bash tests/tools/install_webkit.sh
       - uses: actions/download-artifact@v4
         with:
           name: validated-web-build

@@ -17,6 +17,7 @@ static func resolve(seats: Array, seat_count: int, starting_seat: int, _seed_val
     if seats.size() != seat_count or starting_seat < 1 or starting_seat > seat_count:
         return []
     var used_colors := {}
+    var computers := 0
     var resolved: Array[Dictionary] = []
     for index in seats.size():
         if not seats[index] is Dictionary:
@@ -30,14 +31,16 @@ static func resolve(seats: Array, seat_count: int, starting_seat: int, _seed_val
             return []
         if seat.has("ai_difficulty"):
             var difficulty: Variant = seat.ai_difficulty
-            if index + 1 == starting_seat or not difficulty is int or difficulty not in AiDifficulty.values():
+            if not difficulty is int or difficulty not in AiDifficulty.values():
                 return []
+            computers += 1
         var settings := seat.duplicate()
         if civilization == "Random":
             settings.civilization = "Human"
         used_colors[color] = true
         resolved.append(settings)
-    return resolved
+    # Any seat may take the first turn, but someone has to play.
+    return resolved if computers < seat_count else ([] as Array[Dictionary])
 
 ## Saves made before kingdoms had plain names stored "Blue Human Capital"; they now read "Blue Capital".
 static func update_saved_capital_names(factions: Dictionary) -> void:
