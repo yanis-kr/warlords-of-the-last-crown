@@ -1,5 +1,6 @@
 const { expect } = require('@playwright/test');
 const { decodeCampaignSave } = require('./godot-variant.cjs');
+const { startRetainedCampaign, tapControl } = require('./menu.cjs');
 
 const SAVE_PATH = '/userfs/godot/app_userdata/Turn-Based Strategy — POC/campaign.save';
 const REMOTE_URL = process.env.WARLORDS_WEB_URL
@@ -36,12 +37,10 @@ async function playerStatus(page) {
 
 // iPhone portrait (TAD v0.10): taps are CSS pixels on the 390-wide iPhone 13 Safari viewport.
 const PORTRAIT_TAPS = {
-  newGame: [195, 298], settings: [195, 426], advancedSetup: [195, 346], smallCampaign: [195, 327], skipIntroduction: [260, 403],
-  menu: [19, 23], drawerCampaign: [265, 544], saveCampaign: [195, 247], continue: [195, 273],
+  menu: [19, 23], drawerCampaign: [265, 544],
 };
 
-// finalViewport: seed at the standard 390x664 profile, then resume the fixture at another iPhone portrait size
-// (the menu is centred, so a tap moves by half the size difference).
+// finalViewport: seed at the standard 390x664 profile, then resume the fixture at another iPhone portrait size.
 async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo, expectedCanvasSize, awaitingHandoff = false, finalViewport = null, expectMap = true }) {
   const errors = [];
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
@@ -72,19 +71,13 @@ async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo
 
   // Use the ordinary game UI once to initialize Emscripten's IndexedDBFS tree.
   await page.waitForTimeout(1500);
-  // v0.13 main menu: the legacy Small campaign setup now lives under Settings > Advanced Setup.
-  await tap('settings');
-  await tap('advancedSetup');
-  await page.screenshot({ path: testInfo.outputPath('fixture-title-to-setup.png') });
-  await tap('smallCampaign', 2500);
-  await page.screenshot({ path: testInfo.outputPath('fixture-introduction.png') });
-  await tap('skipIntroduction', 500);
+  await startRetainedCampaign(page, frame);
   const adventure = frame.getByRole('region', { name: 'Adventure map' });
   await expect(adventure.getByRole('button', { name: /Capital/ }).first()).toBeVisible({ timeout: 40000 });
 
   await tap('menu');
   await tap('drawerCampaign');
-  await tap('saveCampaign');
+  await tapControl(page, frame, 'Save Campaign', { wait: 1200 });
   await expect(frame.locator('html')).toHaveAttribute('data-campaign-save', 'confirmed');
 
   // Replace only the save bytes; keep the game's ordinary IDBFS metadata and path.
@@ -122,12 +115,7 @@ async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo
   await expect(frame.locator('#status')).toBeHidden({ timeout: 45000 });
   await page.waitForTimeout(2500);
   await page.screenshot({ path: testInfo.outputPath('fixture-continue-menu.png') });
-  if (finalViewport) {
-    await page.touchscreen.tap(PORTRAIT_TAPS.continue[0] + (finalViewport.width - 390) / 2, PORTRAIT_TAPS.continue[1] + (finalViewport.height - 664) / 2);
-    await page.waitForTimeout(1500);
-  } else {
-    await tap('continue', 1500);
-  }
+  await tapControl(page, frame, 'Continue Campaign', { wait: 1500 });
   if (awaitingHandoff) {
     // Saves created at a player boundary resume through the normal visible Ready screen.
     await page.screenshot({ path: testInfo.outputPath('fixture-resumed-handoff.png') });

@@ -2280,6 +2280,19 @@
       "license": "Project-original generated art, no third-party asset license.",
       "usage": "rock adventure map decoration",
       "anchor": "center"
+    },
+    {
+      "path": "interface/title-crest.png",
+      "size": [
+        816,
+        860
+      ],
+      "transparent": true,
+      "source": "tools/build-title-art.cjs",
+      "method": "Drawn as SVG by the repository script and rendered with Chromium; lettering in Pirata One.",
+      "license": "Original artwork for this repository.",
+      "usage": "main menu title crest",
+      "anchor": "center"
     }
   ]
 }

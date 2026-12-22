@@ -1,6 +1,7 @@
 // iPhone portrait acceptance (TAD v0.10 #449). Canvas taps use CSS pixels on the iPhone 13 profile (390x664 viewport).
 const { test, expect } = require('./helpers/test.cjs');
 const { openGame, startSmallCampaign, tapAndExpectScreenChange } = require('./helpers/portrait.cjs');
+const { tapControl } = require('./helpers/menu.cjs');
 const { readSave } = require('./acceptance/helpers.cjs');
 
 const END_TURN = [353, 23];
@@ -98,7 +99,7 @@ test('@fast @turn End Turn warning can be canceled or confirmed, and a saved han
   await page.waitForTimeout(2000);
   await testInfo.attach('menu-after-reload.png', { body: await page.screenshot(), contentType: 'image/png' });
   await page.waitForTimeout(5000);  // after a reload the menu needs time to become interactive
-  await tapAndExpectScreenChange(page, 195, 273, 'Continue saved campaign', 2000);
+  await tapControl(page, reloaded, 'Continue Campaign', { wait: 2000 });
   await expect(mapVisible(reloaded.getByRole('region', { name: 'Adventure map' }))).toBeHidden();
   await tapAndExpectScreenChange(page, READY[0], READY[1], 'Ready (hot-seat handoff)', 1200);
   await pressReportContinue(page);

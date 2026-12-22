@@ -1,6 +1,7 @@
 // iPhone portrait helpers (TAD v0.10 section 1). Taps use CSS pixels on the 390x844 iPhone 13 profile;
 // semantic controls are located through the accessibility mirror wherever possible.
 const { expect } = require('@playwright/test');
+const { startRetainedCampaign } = require('./menu.cjs');
 
 async function openGame(page, request) {
   if (!process.env.WARLORDS_WEB_URL) await request.get('/deploy');
@@ -65,13 +66,9 @@ async function tapAndExpectScreenChange(page, x, y, label, settleMs) {
   await page.waitForTimeout(settleMs);
 }
 
-// Menu -> New Game -> New Small Campaign -> Skip Introduction, then wait for the adventure map.
+// The retained shared-device Small campaign, from the start screen to the adventure map.
 async function startSmallCampaign(page, frame) {
-  // v0.13 menu: the hot-seat Small campaign lives under Settings > Advanced Setup.
-  await tapAndExpectScreenChange(page, 195, 426, 'Settings', 800);
-  await tapAndExpectScreenChange(page, 195, 346, 'Advanced Setup', 800);
-  await tapAndExpectScreenChange(page, 195, 327, 'New Small Campaign', 1000);
-  await tapAndExpectScreenChange(page, 260, 403, 'Skip Introduction', 0);
+  await startRetainedCampaign(page, frame);
   const region = frame.getByRole('region', { name: 'Adventure map' });
   await expect(region.getByRole('button', { name: /Capital/ }).first()).toBeVisible({ timeout: 40000 });
   return region;

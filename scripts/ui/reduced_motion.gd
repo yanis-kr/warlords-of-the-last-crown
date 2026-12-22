@@ -6,17 +6,19 @@ extends RefCounted
 static var override := -1  # -1 = ask the platform, 0 = force off, 1 = force on
 
 const PREFERENCE_PATH := "user://preferences.cfg"
-const LABELS := ["System", "On", "Off"]  # index = mode: 0 follow the platform, 1 reduce motion, 2 always animate
 
 ## Saved player choice (Settings). Maps the stored mode onto `override`.
 static func apply_saved(path := PREFERENCE_PATH) -> int:
-    var config := ConfigFile.new()
-    var mode := 0
-    if config.load(path) == OK:
-        var saved: Variant = config.get_value("display", "reduced_motion", 0)
-        mode = clampi(int(saved), 0, 2) if typeof(saved) == TYPE_INT else 0
+    var mode := saved_mode(path)
     set_mode(mode)
     return mode
+
+static func saved_mode(path := PREFERENCE_PATH) -> int:
+    var config := ConfigFile.new()
+    if config.load(path) != OK:
+        return 0
+    var saved: Variant = config.get_value("display", "reduced_motion", 0)
+    return clampi(int(saved), 0, 2) if typeof(saved) == TYPE_INT else 0
 
 static func set_mode(mode: int) -> void:
     override = [-1, 1, 0][clampi(mode, 0, 2)]
