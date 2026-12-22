@@ -2906,10 +2906,12 @@ func _open_report_history() -> void:
         return
     var records: Array = state.report_history(state.player, handoff.visible)
     board_and_controls.hide()
+    _show_quiet_backdrop()
     report_history.open(records, state.player)
     _sync_web_semantics()
 
 func _close_report_history() -> void:
+    menu_backdrop.hide()
     board_and_controls.show()
     _sync_web_semantics()
 
@@ -3901,6 +3903,13 @@ func _show_finished_campaign() -> void:
         ending = {"heading": "Defeat", "narrative": loss % state.faction_label(state.winner)}
     _show_reward(tr(ending.heading))
     _show_quiet_backdrop()
+    # The illuminated chronicle opens the ending where the screen has the height for it.
+    if get_viewport_rect().size.y > get_viewport_rect().size.x and not CityUi.compact(self):
+        var chronicle := CityUi.picture(ArtAssets.plate("journal_spread"), _u(300), _u(130))
+        chronicle.name = "VictoryChronicle"
+        chronicle.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        chronicle.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        reward_choices.add_child(chronicle)
     if state.winner != 0:
         var victor := Label.new()
         victor.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
