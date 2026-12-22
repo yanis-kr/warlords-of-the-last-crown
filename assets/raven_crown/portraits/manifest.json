@@ -59,10 +59,14 @@
     ],
     "transparent": false,
     "anchor": "center",
-    "source": "OpenAI ImageGen exec-150d955d-20c0-4438-8e8b-2067840b4a75.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
-    "method": "Original generated bust, opaque centered square Lanczos fit.",
+    "source": "OpenAI ImageGen exec-d18969fb-30da-4537-8fc7-33731bf0e815.png",
+    "method": "Original generated illustration, opaque centered square Lanczos fit.",
     "license": "Project-original generated art, no third-party asset license.",
-    "usage": "Crossbowman in iron helmet and russet coat."
+    "usage": "Human ballista operated by two crew.",
+    "source_sha256": "2ef9fb3447adf1dc079c4cd98c1f09e645f7cbd883b8aaefcd57ff425f9045c1",
+    "reference": "PR #581 Human troop portrait",
+    "prompt_summary": "Two human crew operate a large torsion ballista, painted medieval fantasy.",
+    "transforms": "Lanczos fit to 160 x 160 opaque PNG."
   },
   {
     "path": "portraits/troop-dragons.png",
@@ -141,5 +145,141 @@
     "method": "Original generated bust, opaque centered square Lanczos fit.",
     "license": "Project-original generated art, no third-party asset license.",
     "usage": "Orc Commander with dark green skin, dark iron pauldrons and deep red cloak."
+  },
+  {
+    "path": "portraits/troop-orc-spearmen.png",
+    "size": [
+      160,
+      160
+    ],
+    "transparent": false,
+    "source": "OpenAI ImageGen exec-1daa4f24-6288-43ad-be68-700c0edb1f47.png",
+    "source_sha256": "2a3d374316775c57d7d7b513f0206dbfbfd25585b8896a3c41040667ed0ceeae",
+    "method": "Opaque centered Lanczos fit.",
+    "transforms": "Opaque centered Lanczos fit.",
+    "usage": "Orc Spearmen",
+    "prompt_summary": "Orc Spearmen",
+    "reference": "PR #581 corresponding Human portrait",
+    "license": "Project-original generated art, no third-party asset license.",
+    "anchor": "center"
+  },
+  {
+    "path": "portraits/troop-orc-archers.png",
+    "size": [
+      160,
+      160
+    ],
+    "transparent": false,
+    "source": "OpenAI ImageGen exec-b42b8448-bdd8-413c-9a90-dcaddea0b223.png",
+    "source_sha256": "e88f3248a4c9f19a7e50c5c5fd742c3c8b7019a3ce5d1384b9e063b6b44dd33b",
+    "method": "Opaque centered Lanczos fit.",
+    "transforms": "Opaque centered Lanczos fit.",
+    "usage": "Goblin Archers",
+    "prompt_summary": "Goblin Archers",
+    "reference": "PR #581 corresponding Human portrait",
+    "license": "Project-original generated art, no third-party asset license.",
+    "anchor": "center"
+  },
+  {
+    "path": "portraits/troop-orc-cavalry.png",
+    "size": [
+      160,
+      160
+    ],
+    "transparent": false,
+    "source": "OpenAI ImageGen exec-4298476e-acf5-4d21-a19b-c81344efe516.png",
+    "source_sha256": "94e5f0fa8748228d1e164851fc5938636f2fce6e6afabf134b9268f57e55c8f1",
+    "method": "Opaque centered Lanczos fit.",
+    "transforms": "Opaque centered Lanczos fit.",
+    "usage": "Wolf Riders",
+    "prompt_summary": "Wolf Riders",
+    "reference": "PR #581 corresponding Human portrait",
+    "license": "Project-original generated art, no third-party asset license.",
+    "anchor": "center"
+  },
+  {
+    "path": "portraits/hero-orc-warden.png",
+    "size": [
+      192,
+      192
+    ],
+    "transparent": false,
+    "source": "OpenAI ImageGen exec-6811972e-628d-4411-a6f4-02db45e1ba0f.png",
+    "source_sha256": "8bf885e67d8b8062087b95f34a169e7a27097dda323b45b47c088c18952cb03b",
+    "method": "Opaque centered Lanczos fit.",
+    "transforms": "Opaque centered Lanczos fit.",
+    "usage": "Orc Warden",
+    "prompt_summary": "Orc Warden",
+    "reference": "PR #581 corresponding Human portrait",
+    "license": "Project-original generated art, no third-party asset license.",
+    "anchor": "center"
+  },
+  {
+    "path": "portraits/hero-orc-ranger.png",
+    "size": [
+      192,
+      192
+    ],
+    "transparent": false,
+    "source": "OpenAI ImageGen exec-a76710ae-39c8-4452-a9b3-cf226f400a8e.png",
+    "source_sha256": "faed24c089cec0bca64520291bea2518c7308b137f4b19db9055a296b0971fbc",
+    "method": "Opaque centered Lanczos fit.",
+    "transforms": "Opaque centered Lanczos fit.",
+    "usage": "Orc Ranger",
+    "prompt_summary": "Orc Ranger",
+    "reference": "PR #581 corresponding Human portrait",
+    "license": "Project-original generated art, no third-party asset license.",
+    "anchor": "center"
+  },
+  {
+    "path": "portraits/troop-orc-fliers.png",
+    "size": [
+      160,
+      160
+    ],
+    "transparent": false,
+    "source": "OpenAI ImageGen exec-24ed7a2f-ad36-4708-86fe-9beb246ded00.png",
+    "source_sha256": "6df41475014f6a97adb4790adfdc2d2050d0829a8fd8d097031ec4927194d545",
+    "method": "Opaque centered Lanczos fit.",
+    "transforms": "Opaque centered Lanczos fit.",
+    "usage": "Ochre-olive natural wyvern with raised wings.",
+    "prompt_summary": "Ochre-olive natural wyvern with raised wings.",
+    "reference": "PR #581 Raven Crown portrait style; standalone original generation",
+    "license": "Project-original generated art, no third-party asset license.",
+    "anchor": "center"
+  },
+  {
+    "path": "portraits/troop-orc-dragons.png",
+    "size": [
+      160,
+      160
+    ],
+    "transparent": false,
+    "source": "OpenAI ImageGen exec-e25b24a6-5415-4ae0-afc4-0fcfbd0ecc1f.png",
+    "source_sha256": "6daa499eb1822cdafafbd052a14dd745261266aa6ea2c9aeca1d3627796c7d7b",
+    "method": "Opaque centered Lanczos fit.",
+    "transforms": "Opaque centered Lanczos fit.",
+    "usage": "Dark ram-horned quadrupedal dragon cropped to head and shoulders.",
+    "prompt_summary": "Dark ram-horned quadrupedal dragon cropped to head and shoulders.",
+    "reference": "PR #581 Raven Crown portrait style; standalone original generation",
+    "license": "Project-original generated art, no third-party asset license.",
+    "anchor": "center"
+  },
+  {
+    "path": "portraits/troop-orc-heavy-shooters.png",
+    "size": [
+      160,
+      160
+    ],
+    "transparent": false,
+    "source": "OpenAI ImageGen exec-36974266-fce7-43d1-878c-c21f74b618f3.png",
+    "source_sha256": "b3d91d09649fdffeb0ce1930c9ba2303802633ad1acdad47ea92506ded1b046b",
+    "method": "Opaque centered Lanczos fit.",
+    "transforms": "Opaque centered Lanczos fit.",
+    "usage": "One-eyed, stone-skinned Cyclops holding a boulder.",
+    "prompt_summary": "One-eyed, stone-skinned Cyclops holding a boulder.",
+    "reference": "PR #581 Raven Crown portrait style; standalone original generation",
+    "license": "Project-original generated art, no third-party asset license.",
+    "anchor": "center"
   }
 ]
