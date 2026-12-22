@@ -1,0 +1,116 @@
+# Extra Small Raven Crown art follow-up
+
+Agent 1 asset handoff to Agent 3. Coordination is tracked in #567 and #541.
+The game scenes, save data, engine rules, and rendering code remain with Agent 3.
+The owner retains the Milestone A approval gate.
+
+## Integration contract
+
+All paths below are relative to `res://assets/raven_crown/`. Use the engine's
+visibility, explored, spent, guarded, selection and ownership values for live
+tints and overlays. All files use the same sampling and scaling as the first
+two Raven Crown packs.
+
+### Faction portraits
+
+| Orc troop ID | 160 × 160 opaque PNG under `portraits/` |
+| --- | --- |
+| `spearmen` | `troop-orc-spearmen.png` |
+| `archers` | `troop-orc-archers.png` |
+| `cavalry` | `troop-orc-cavalry.png` |
+| `giant_eagles` | `troop-orc-fliers.png` |
+| `heavy_shooters` | `troop-orc-heavy-shooters.png` |
+| `dragons` | `troop-orc-dragons.png` |
+
+Use troop origin (including mixed origins) from TroopRoster. Hero classes have
+192 × 192 opaque portraits: Warlord uses the existing `hero-orc-commander.png`,
+Warden uses `hero-orc-warden.png`, and Ranger uses `hero-orc-ranger.png`.
+The current board shows a faction-mounted representative, so the existing
+`mounted/orc-commander-east.png` covers the Orc map role for all three classes.
+
+### Map objects
+
+Use centered 128 × 128 transparent PNGs from `objects/`. These cover the
+renderer categories in TerrainBoard and the named recruitment sites in the
+scenario definitions. The Extra Small campaign uses the two available monster
+recruitment sites and four improvement sites shown below. The current scouted
+landmark record omits the recruitment site name. Resolve the observed site
+identity through the presentation contract so remembered markers use only
+scouted information.
+
+| Existing data or presentation role | Art path under `objects/` |
+| --- | --- |
+| Improvement `hp` (Fountain of Endurance) | `fountain.png` |
+| Improvement `scouting` (Ranger's Lodge) | `lodge.png` |
+| Improvement `experience` (Library) | `library.png` |
+| Improvement `leadership` (Warrior's Academy) | `academy.png` |
+| Recruitment, Eagle Nest | `eagle_nest.png` |
+| Recruitment, Dragon Lair | `dragon_lair.png` |
+| Recruitment, Mercenary Camp | `mercenary_camp.png` |
+| Recruitment, Forest Encampment | `forest_encampment.png` |
+| Recruitment, Wyvern Roost | `wyvern_roost.png` |
+| Treasure Chest, any reward tier | `treasure_chest.png` |
+| Visible dropped artifact bag | `artifact_bag.png` |
+| Standard artifact reward | `artifact_standard.png` |
+| Ultimate artifact reward | `artifact_ultimate.png` |
+| Map Fragment Site | `fragment_obelisk.png` |
+| Guard badge or hostile neutral patrol | `neutral_guard.png` |
+| Unhostile neutral encounter or offer | `neutral_encounter.png` |
+| Known Ancient Forge | `forge.png` |
+| Revealed burial location | `buried_relic.png` |
+| Visible fallen hero memorial | `fallen_hero.png` |
+| Illustrated hostile monster group | Retain `res://assets/map-markers/neutral-monsters-v1.png` |
+
+Keep the directional route, movement, target and battle overlays, the burial
+location outline, fallen hero faction tint, and existing army and settlement
+markers as separate rendering
+functions. They convey changing game state. Settlements and mounted representatives
+use the existing Raven Crown contract. Terrain and bridge art are covered by
+the previous map pack.
+
+### Artifact inventory and screen audit
+
+`artifacts/<artifact_id>.png` provides a 128 × 128 opaque square illustration
+for every key in Artifacts.ITEMS. Equipment versus backpack state, item name,
+bonuses, tier and actions continue to come from the engine.
+
+| Existing screen | Asset gap and available art |
+| --- | --- |
+| Hero Details | Match the approved portrait-led hero reference with supplied class and faction faces, faction troop squares, and individual equipped/backpack object art. Keep the existing frame, parchment and empty-slot textures. |
+| City Details | The existing CityScene uses a legacy castle illustration behind live hotspots. `plates/city-human.png` and `plates/city-orc.png` are reusable city art for its illustrated scene area. Hotspots and building levels are live. City thumbnails remain in the first pack. |
+| Battle | BattleStage has troop tiles and draw-time visual cues. `plates/battle-field.png` can fill its backdrop, with actual troop art supplied by origin. HUD text, target indicators and troop movements stay live. |
+| Kingdom Report | The theme reference already supplies the visual language for parchment and carved trim. Reuse the existing nine-slice assets and use `plates/report-seal.png` as a report header illustration. Status and numerical changes are live. |
+| Journal | Use the same parchment frame and reusable `plates/journal-spread.png` header illustration. Entries, hero names, dates and outcomes remain live. |
+
+The approved reference set contains dedicated map, hero, city and theme images.
+Battle, report and journal use its shared material and lighting direction.
+
+## Validation and provenance
+
+Run the standalone Godot preview at 390 × 844 from the repository root.
+
+    godot --path . --resolution 390x844 res://tools/raven_crown/showcase.tscn
+
+Use the Objects, Artifacts and Plates categories alongside Settlements and
+Portraits. The contact sheets use the live board's 24-cell overview, eight-cell
+focus and 5.5-cell close formulas on a 375-point board. The object gallery
+includes reduced marker sizes and the faction preview pairs identical slot
+sizes. These are standalone visual checks.
+
+- [Settlements at three gameplay scales](evidence/raven-crown-extra-small/settlements-phone.png)
+- [Human and Orc portrait comparison](evidence/raven-crown-extra-small/factions-phone.png)
+- [Objects, artifacts and screen art](evidence/raven-crown-extra-small/gallery-phone.png)
+- [Original generation and transforms](evidence/raven-crown-extra-small/provenance.csv)
+
+The two gate PNGs retain a 384 × 384 footprint, unchanged alpha and unchanged
+outer road pixels. Porch and gatehouse colors now give their openings more
+separation from the surrounding wall.
+
+The manifest and provenance index record the original generated sources and
+hashes. The source archive and its JSON production inventory are in the
+persistent Agent 1 handover. To rebuild, run
+`tools/raven_crown/build_extra_small.py` with that inventory, generated source
+directory and original archive, then run the two commands below.
+
+    python tools/raven_crown/validate_pack.py --settlements --imports
+    python tools/raven_crown/extra_small_preview.py
