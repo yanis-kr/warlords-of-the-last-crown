@@ -59,11 +59,11 @@ func _marker_legend() -> Control:
 
 ## Text on its own strip of parchment.
 static func parchment(label: Label, points: float) -> void:
-    label.add_theme_stylebox_override("normal", RavenTheme.panel_style("parchment"))
+    label.add_theme_stylebox_override("normal", RavenTheme.page_style())
     label.add_theme_color_override("font_color", RavenTheme.INK)
     label.add_theme_font_size_override("font_size", int(15 * points))
 
-func open(records: Array, viewer: int) -> void:
+func open(records: Array, viewer: int, settlement_names := {}) -> void:
     var points := CityUi.unit(self)
     RavenTheme.title_label(title, int(27 * points))
     RavenTheme.apply_brass_button(done, int(18 * points))
@@ -83,7 +83,7 @@ func open(records: Array, viewer: int) -> void:
             var label := Label.new()
             label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
             label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-            label.text = describe(record, viewer)
+            label.text = describe(record, viewer, settlement_names)
             parchment(label, points)
             entries.add_child(label)
             var payload: Dictionary = record.get("payload", {})
@@ -119,20 +119,21 @@ func visible_text() -> String:
             lines.append(child.text)
     return "\n".join(lines)
 
-static func describe(record: Dictionary, viewer: int) -> String:
+static func describe(record: Dictionary, viewer: int, settlement_names := {}) -> String:
     var payload: Dictionary = record.get("payload", {})
     if payload.get("unavailable", false):
         return "Report unavailable"
     if record.get("kind") == "daily":
         var turn: Vector2i = payload.get("turn", Vector2i.ZERO)
-        return "Day %d\n%s" % [turn.y, "\n".join(NewDayReport.receipt_lines(payload))]
+        return "Day %d\n%s" % [turn.y, "\n".join(NewDayReport.receipt_lines(payload, settlement_names, false))]
     if record.get("kind") != "battle":
         return "Report unavailable"
     var tile: Vector2i = payload.get("tile", Vector2i.ZERO)
     var outcome: int = payload.get("outcome", 2)
     var own_attacker: bool = payload.get("attacker_faction", -1) == viewer
     var result := "Mutual elimination" if outcome == 2 else ("Victory" if (outcome == 0) == own_attacker else "Defeat")
-    var lines := PackedStringArray(["Day %d · Battle at %d, %d · %s" % [payload.get("day", 0), tile.x + 1, tile.y + 1, result]])
+    var lines := PackedStringArray(["Day %d · Battle at %s · %s" % [payload.get("day", 0),
+        settlement_names.get(tile, "%d, %d" % [tile.x + 1, tile.y + 1]), result]])
     for side in ["attacker", "defender"]:
         var force: Dictionary = payload.get(side, {})
         var troops: Dictionary = force.get("troops", {})

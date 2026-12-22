@@ -2907,7 +2907,14 @@ func _open_report_history() -> void:
     var records: Array = state.report_history(state.player, handoff.visible)
     board_and_controls.hide()
     _show_quiet_backdrop()
-    report_history.open(records, state.player)
+    # Places named in the player's own records, also after they changed hands.
+    var places := {}
+    for record: Dictionary in records:
+        for tile: Vector2i in record.payload.get("settlements", {}).keys() + [record.payload.get("tile", TerrainBoard.NO_FOCUS)]:
+            var settlement: Dictionary = state.settlement_at(tile)
+            if not settlement.is_empty():
+                places[tile] = state.settlement_name(settlement)
+    report_history.open(records, state.player, places)
     _sync_web_semantics()
 
 func _close_report_history() -> void:
@@ -3902,10 +3909,11 @@ func _show_finished_campaign() -> void:
             else tr("Your kingdom has fallen. The %s now rules the land.\n\nRaise a new banner and try again.")
         ending = {"heading": "Defeat", "narrative": loss % state.faction_label(state.winner)}
     _show_reward(tr(ending.heading))
+    RavenTheme.title_label(reward_choices.get_child(0), _font(34))
     _show_quiet_backdrop()
     # The illuminated chronicle opens the ending where the screen has the height for it.
     if get_viewport_rect().size.y > get_viewport_rect().size.x and not CityUi.compact(self):
-        var chronicle := CityUi.picture(ArtAssets.plate("journal_spread"), _u(300), _u(130))
+        var chronicle := CityUi.picture(ArtAssets.plate("journal_spread"), _u(250), _u(104))
         chronicle.name = "VictoryChronicle"
         chronicle.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
         chronicle.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -3917,7 +3925,10 @@ func _show_finished_campaign() -> void:
         reward_choices.add_child(victor)
     var story := Label.new()
     story.name = "VictoryNarrative"
-    story.custom_minimum_size.x = 520
+    var portrait_layout := get_viewport_rect().size.y > get_viewport_rect().size.x
+    story.custom_minimum_size.x = minf(590.0, get_viewport_rect().size.x - 24.0) if portrait_layout else 520.0
+    if portrait_layout:
+        story.add_theme_font_size_override("font_size", _font(15))
     story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     story.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     story.text = tr(ending.narrative)
@@ -3929,8 +3940,7 @@ func _show_finished_campaign() -> void:
         var summary_scroll := ScrollContainer.new()
         summary_scroll.name = "CampaignSummaryScroll"
         summary_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-        var portrait_layout := get_viewport_rect().size.y > get_viewport_rect().size.x
-        var summary_height := clampf(get_viewport_rect().size.y * 0.30, 70.0, 260.0) if portrait_layout else 44.0
+        var summary_height := clampf(get_viewport_rect().size.y * 0.37, 70.0, _u(300)) if portrait_layout else 44.0
         summary_scroll.custom_minimum_size = Vector2(300, summary_height)
         summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         summary_scroll.add_child(summary)
@@ -3949,7 +3959,9 @@ func _show_finished_campaign() -> void:
     if tutorial:
         _add_reward_choice(tr("Return to Main Menu"), _leave_tutorial, actions)
     else:
-        _add_reward_choice("New Campaign", _open_new_campaign_setup, actions).name = "NewCampaignAfterVictory"
+        var again := _add_reward_choice("New Campaign", _open_new_campaign_setup, actions)
+        again.name = "NewCampaignAfterVictory"
+        RavenTheme.apply_brass_button(again, _font(16))
         _add_reward_choice(tr("Main Menu"), func() -> void:
             _confirm_leaving(tr("Leave This Campaign?"), tr("Main Menu"), _open_main_menu),
             actions).name = "MainMenuAfterVictory"

@@ -8,8 +8,8 @@ extends VBoxContainer
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const StatusBadge = preload("res://scripts/ui/status_badge.gd")
 const TILES := [
-    ["captured", "Cities captured", "built"], ["lost_settlements", "Cities lost", "locked"], ["battles_won", "Battles won", "battle"],
-    ["battles_lost", "Battles lost", "busy"], ["heroes_defeated", "Heroes defeated", "visitor"],
+    ["captured", "Cities captured", "visitor"], ["lost_settlements", "Cities lost", "locked"], ["battles_won", "Battles won", "built"],
+    ["battles_lost", "Battles lost", "battle"], ["heroes_defeated", "Heroes defeated", "troops"],
     ["artifacts_found", "Artifacts found", "levelup"],
 ]
 

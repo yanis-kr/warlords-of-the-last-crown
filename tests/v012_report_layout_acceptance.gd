@@ -9,7 +9,9 @@ static func run(check: Callable, tree: SceneTree) -> void:
     for size in [Vector2i(375, 667), Vector2i(430, 932)]:
         await _at_size(check, tree, size)
 
-static func _at_size(check: Callable, tree: SceneTree, size: Vector2i) -> void:
+static func _at_size(check: Callable, tree: SceneTree, phone: Vector2i) -> void:
+    # The project stretches a 640-wide canvas over the phone's screen, so that is the space the report is laid out in.
+    var size := Vector2i(640, roundi(640.0 * phone.y / phone.x))
     var viewport := SubViewport.new()
     viewport.size = size
     tree.root.add_child(viewport)
@@ -27,7 +29,7 @@ static func _at_size(check: Callable, tree: SceneTree, size: Vector2i) -> void:
     report.open(receipt, "Human", {gate: "Human Capital"}, {7: "Mira"})
     await tree.process_frame
     await tree.process_frame
-    var label := "%dx%d" % [size.x, size.y]
+    var label := "%dx%d" % [phone.x, phone.y]
     var panel := report.report_panel.get_global_rect()
     var bounds := Rect2(Vector2.ZERO, Vector2(size))
     check.call(bounds.encloses(panel) and panel.size.y >= 160.0, "v0.12 report layout %s: the panel fits the screen with room for rows" % label)

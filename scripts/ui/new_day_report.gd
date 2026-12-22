@@ -118,7 +118,7 @@ func _fit() -> void:
 static func _panel_width(viewport_width: float) -> float:
     return minf(620.0, maxf(0.0, viewport_width - 20.0))
 
-static func receipt_lines(receipt: Dictionary, settlement_names := {}) -> PackedStringArray:
+static func receipt_lines(receipt: Dictionary, settlement_names := {}, with_movement := true) -> PackedStringArray:
     var lines := PackedStringArray()
     lines.append("Gold received · %+d" % int(receipt.get("gold_received", 0)))
     lines.append("Treasury · %d" % int(receipt.get("treasury", 0)))
@@ -149,6 +149,8 @@ static func receipt_lines(receipt: Dictionary, settlement_names := {}) -> Packed
             reported_settlement = true
     if not reported_settlement:
         lines.append("No construction or troop production reported.")
+    if not with_movement:
+        return lines
     var movement: Dictionary = receipt.get("movement_restored", {})
     var army_ids: Array = movement.keys()
     army_ids.sort()
@@ -182,7 +184,7 @@ func _card(title: String, lines: Array, picture: Texture2D, badge_id: String, ta
     card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     card.custom_minimum_size.y = 44
     UiStyle.keep_touch_height(card, 44.0)
-    card.add_theme_stylebox_override("panel", RavenTheme.panel_style("parchment"))
+    card.add_theme_stylebox_override("panel", RavenTheme.page_style())
     var line := HBoxContainer.new()
     line.add_theme_constant_override("separation", int(8 * points))
     line.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -284,14 +286,14 @@ func _build_war() -> void:
             won = (int(event.outcome) == Battle.Outcome.ATTACKER_WINS) == attacked
             title = tr("Victory at %s") if won else tr("Defeat at %s")
             title = title % (_settlement(tile) if _names.has(tile) else "%d, %d" % [tile.x + 1, tile.y + 1])
-        _card(title, [["built" if won else "battle", line]], null, "battle", tile)
+        _card(title, [["visitor", line]], null, "built" if won else "battle", tile)
 
 func _build_treasury() -> void:
     var treasury := int(_receipt.get("treasury", 0))
     var previous := int(_receipt.get("previous_treasury", treasury - int(_receipt.get("gold_received", 0))))
     var lines := []
     if int(_receipt.get("other_income", 0)) != 0:
-        lines.append(["need_gold", tr("Other income  %+d gold") % int(_receipt.other_income)])
+        lines.append(["need_gold", tr("Kingdom income  %+d gold") % int(_receipt.other_income)])
     if int(_receipt.get("expenses", 0)) > 0:
         lines.append(["need_gold", tr("Expenses  -%d gold") % int(_receipt.expenses)])
     _section(tr("Treasury"))
