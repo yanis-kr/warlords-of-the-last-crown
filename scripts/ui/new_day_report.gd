@@ -7,6 +7,8 @@ signal settlement_selected(tile: Vector2i)
 signal hero_selected(hero_id: int)
 
 const Movement = preload("res://scripts/core/movement.gd")
+const Battle = preload("res://scripts/core/battle.gd")
+const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 
 var report_panel: PanelContainer
 var heading: Label
@@ -16,6 +18,11 @@ var rows: VBoxContainer
 var _names := {}
 var _hero_names := {}
 var done: Button
+var seal: TextureRect
+var scroll: ScrollContainer
+## Facts read from the state beside the receipt: "viewer", "factions" {id: label}, "heroes" {id: hero},
+## "construction" {tile: pending_construction}, "idle" [tiles that could start a building], "castles" [capital tiles], "fallen" [markers].
+var _context := {}
 var _receipt := {}
 var _finished_once := false
 
@@ -24,34 +31,35 @@ func _ready() -> void:
     size_flags_horizontal = Control.SIZE_EXPAND_FILL
     size_flags_vertical = Control.SIZE_EXPAND_FILL
     report_panel = PanelContainer.new()
-    report_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    report_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    report_panel.add_theme_stylebox_override("panel", RavenTheme.panel_style("wood"))
     add_child(report_panel)
     var box := VBoxContainer.new()
-    box.add_theme_constant_override("separation", 10)
+    box.add_theme_constant_override("separation", 8)
     report_panel.add_child(box)
+    seal = CityUi.picture(ArtAssets.plate("report_seal"), 0, 0)
+    seal.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    seal.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+    box.add_child(seal)
     heading = Label.new()
     heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    heading.add_theme_font_size_override("font_size", 23)
     box.add_child(heading)
     summary = Label.new()
     summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     box.add_child(summary)
-    var scroll := ScrollContainer.new()
-    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    scroll = ScrollContainer.new()
     scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
     box.add_child(scroll)
     var content := VBoxContainer.new()
     content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    content.add_theme_constant_override("separation", 6)
     scroll.add_child(content)
     rows = VBoxContainer.new()
     rows.name = "KingdomReportRows"
     rows.add_theme_constant_override("separation", 6)
     rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    rows.minimum_size_changed.connect(_fit)
     content.add_child(rows)
     # The plain-text receipt stays available to assistive technology and tests; the rows above are the display.
     details = Label.new()
@@ -65,12 +73,15 @@ func _ready() -> void:
     done.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     done.pressed.connect(_finish)
     box.add_child(done)
+    resized.connect(_fit)
     hide()
 
-func open(receipt: Dictionary, incoming_faction_name: String, settlement_names := {}, hero_names := {}) -> void:
+func open(receipt: Dictionary, incoming_faction_name: String, settlement_names := {}, hero_names := {},
+        context := {}) -> void:
     _receipt = receipt.duplicate(true)
     _names = settlement_names
     _hero_names = hero_names
+    _context = context
     _finished_once = false
     var turn: Vector2i = _receipt.get("turn", Vector2i.ZERO)
     var week := int((turn.y - 1) / 5) + 1
@@ -79,13 +90,33 @@ func open(receipt: Dictionary, incoming_faction_name: String, settlement_names :
     summary.text = "Week %d · Day %d of 5" % [week, week_day]
     details.text = "\n".join(receipt_lines(_receipt, settlement_names))
     _build_rows()
-    # A centered panel shrinks to its minimum, so reserve room for the rows or the scroll area collapses to nothing.
-    report_panel.custom_minimum_size = Vector2(_panel_width(get_viewport_rect().size.x), clampf(get_viewport_rect().size.y * 0.6, 160.0, 560.0))
+    var points := CityUi.unit(self)
+    RavenTheme.title_label(heading, int(27 * points))
+    summary.add_theme_font_size_override("font_size", int(15 * points))
+    summary.add_theme_color_override("font_color", RavenTheme.CREAM)
+    RavenTheme.apply_brass_button(done, int(18 * points))
+    # The seal is decoration: a short screen gives its height to the news.
+    seal.visible = seal.texture != null and not CityUi.compact(self)
+    seal.custom_minimum_size.y = 78.0 * points
+    report_panel.custom_minimum_size.x = _panel_width(get_viewport_rect().size.x)
     show()
+    scroll.scroll_vertical = 0
+    _fit()
     done.grab_focus()
 
+## A quiet day makes a short report; a busy one fills the screen and scrolls. Continue stays on screen either way.
+func _fit() -> void:
+    if not visible or scroll == null:
+        return
+    var screen := get_viewport_rect().size.y
+    var room := (minf(size.y, screen) if size.y > 0.0 else screen) - 12.0
+    var frame := report_panel.get_combined_minimum_size().y - scroll.custom_minimum_size.y
+    var wanted := minf(rows.get_combined_minimum_size().y, maxf(120.0, room - frame))
+    if not is_equal_approx(wanted, scroll.custom_minimum_size.y):
+        scroll.custom_minimum_size.y = wanted
+
 static func _panel_width(viewport_width: float) -> float:
-    return minf(460.0, maxf(0.0, viewport_width - 24.0))
+    return minf(620.0, maxf(0.0, viewport_width - 20.0))
 
 static func receipt_lines(receipt: Dictionary, settlement_names := {}) -> PackedStringArray:
     var lines := PackedStringArray()
@@ -139,93 +170,180 @@ static func _format_movement(units: int) -> String:
         return str(units / Movement.UNITS_PER_POINT)
     return "%.2f" % (float(units) / Movement.UNITS_PER_POINT)
 
-func _row(icon_id: String, text: String, target: Variant = null) -> void:
-    var row: Control = Button.new() if target != null else PanelContainer.new()
-    row.custom_minimum_size.y = 44
-    UiStyle.keep_touch_height(row, 44.0)
-    if row is PanelContainer:
-        row.add_theme_stylebox_override("panel", UiStyle.card_style(Color("26364d")))
-    row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+func _section(title: String) -> void:
+    var label := CityUi.label(title, 17.0 * CityUi.unit(self), RavenTheme.BRASS_LIGHT, true)
+    label.set_meta("section", true)
+    rows.add_child(label)
+
+## One piece of news on parchment. `lines` are [badge id, text]; a `target` (city tile or hero id) makes it tappable.
+func _card(title: String, lines: Array, picture: Texture2D, badge_id: String, target: Variant = null) -> void:
+    var points := CityUi.unit(self)
+    var card := PanelContainer.new()
+    card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    card.custom_minimum_size.y = 44
+    UiStyle.keep_touch_height(card, 44.0)
+    card.add_theme_stylebox_override("panel", RavenTheme.panel_style("parchment"))
     var line := HBoxContainer.new()
-    line.add_theme_constant_override("separation", 8)
+    line.add_theme_constant_override("separation", int(8 * points))
     line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    var badge := StatusBadge.make(icon_id, 30.0)
-    badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-    line.add_child(badge)
-    var label := Label.new()
-    label.text = text
+    card.add_child(line)
+    var image: Control = CityUi.picture(picture, 46 * points, 46 * points) if picture != null \
+        else StatusBadge.make(badge_id, 30.0 * points)
+    image.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    line.add_child(image)
+    var column := VBoxContainer.new()
+    column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    column.alignment = BoxContainer.ALIGNMENT_CENTER
+    column.add_theme_constant_override("separation", 2)
+    line.add_child(column)
+    column.add_child(_text(title, 16.0 * points, true))
+    for entry: Array in lines:
+        var item := HBoxContainer.new()
+        item.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        item.add_theme_constant_override("separation", int(6 * points))
+        var badge := StatusBadge.make(entry[0], 20.0 * points)
+        badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+        item.add_child(badge)
+        item.add_child(_text(entry[1], 15.0 * points))
+        column.add_child(item)
+    if target != null:
+        # Drawn, because the game fonts have no arrow glyphs.
+        var arrow := Control.new()
+        arrow.custom_minimum_size = Vector2(10, 18) * points
+        arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+        arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        arrow.draw.connect(func() -> void:
+            arrow.draw_polyline(PackedVector2Array([Vector2(0.1, 0.1) * arrow.size, Vector2(0.8, 0.5) * arrow.size,
+                Vector2(0.1, 0.9) * arrow.size]), RavenTheme.BRASS_DARK, 3.0 * points, true))
+        line.add_child(arrow)
+        # The transparent button covers the whole card, so the card keeps its natural height around wrapped text.
+        var button := Button.new()
+        for state: String in ["normal", "hover", "disabled"]:
+            button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+        button.add_theme_stylebox_override("pressed", RavenTheme.button_style("brass", "focus"))
+        button.add_theme_stylebox_override("focus", RavenTheme.button_style("brass", "focus"))
+        # Dragging a card scrolls the report.
+        button.mouse_filter = Control.MOUSE_FILTER_PASS
+        var spoken := PackedStringArray([title])
+        for entry: Array in lines:
+            spoken.append(entry[1])
+        button.accessibility_name = ". ".join(spoken)
+        if target is Vector2i:
+            button.pressed.connect(func() -> void: settlement_selected.emit(target))
+        else:
+            button.pressed.connect(func() -> void: hero_selected.emit(int(target)))
+        card.add_child(button)
+    rows.add_child(card)
+
+func _text(content: String, font_size: float, bold := false) -> Label:
+    var label := CityUi.label(content, font_size, RavenTheme.INK, bold)
     label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    line.add_child(label)
-    if row is Button:
-        for state: String in ["normal", "hover", "pressed", "focus"]:
-            row.add_theme_stylebox_override(state, UiStyle.card_style(Color("26364d") if state != "pressed" else Color("33486a")))
-        row.alignment = HORIZONTAL_ALIGNMENT_LEFT
-        row.accessibility_name = text
-        row.add_child(line)
-        line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
-        if target is Vector2i:
-            row.pressed.connect(func() -> void: settlement_selected.emit(target))
-        else:
-            row.pressed.connect(func() -> void: hero_selected.emit(int(target)))
-    else:
-        row.add_child(line)
-    rows.add_child(row)
+    return label
 
 func _by_position(a: Vector2i, b: Vector2i) -> bool:
     return a.y < b.y or (a.y == b.y and a.x < b.x)
 
 func _build_rows() -> void:
-    for child in rows.get_children():
-        rows.remove_child(child)
-        child.queue_free()
-    var receipt := _receipt
-    var treasury := int(receipt.get("treasury", 0))
-    var previous := int(receipt.get("previous_treasury", treasury - int(receipt.get("gold_received", 0))))
-    _row("need_gold", "Treasury %d  (was %d, %+d)" % [treasury, previous, treasury - previous])
-    var income: Dictionary = receipt.get("income", {})
-    var gates: Array = income.keys()
-    gates.sort_custom(_by_position)
-    for gate: Vector2i in gates:
-        _row("need_gold", "%s  %+d gold" % [_settlement(gate), int(income[gate])], gate)
-    if int(receipt.get("other_income", 0)) != 0:
-        _row("need_gold", "Other income  %+d gold" % int(receipt.other_income))
-    if int(receipt.get("expenses", 0)) > 0:
-        _row("need_gold", "Expenses  -%d gold" % int(receipt.expenses))
-    var occupation: Dictionary = receipt.get("occupation", {})
-    var occupied_tiles: Array = occupation.keys()
-    occupied_tiles.sort_custom(_by_position)
-    for gate: Vector2i in occupied_tiles:
-        var entry: Dictionary = occupation[gate]
-        if entry.state == "occupied":
-            _row("locked", "%s under occupation · normal +%d, current 0 · resumes Day %d" % [
-                _settlement(gate), int(entry.normal), int(entry.resumes)], gate)
-        else:
-            _row("built", "%s recovered · income +%d resumes today" % [_settlement(gate), int(entry.normal)], gate)
-    var settlements: Dictionary = receipt.get("settlements", {})
-    var updated: Array = settlements.keys()
-    updated.sort_custom(_by_position)
-    for gate: Vector2i in updated:
-        var update: Dictionary = settlements[gate]
+    CityUi.clear(rows)
+    _build_war()
+    _build_treasury()
+    _build_cities()
+    var levelups: Array = _receipt.get("levelups", [])
+    var fallen: Array = _context.get("fallen", [])
+    if not levelups.is_empty() or not fallen.is_empty():
+        _section(tr("Heroes"))
+    for marker: Dictionary in fallen:
+        _card(tr("%s has fallen") % str(marker.hero.name), [], ArtAssets.hero_portrait(marker.hero,
+            str(marker.hero.get("civilization", ""))), "battle", marker.tile)
+    for hero_id: Variant in levelups:
+        var hero: Dictionary = _context.get("heroes", {}).get(hero_id, {})
+        _card(tr("%s can level up") % str(_hero_names.get(hero_id, tr("A hero"))), [],
+            ArtAssets.hero_portrait(hero, str(hero.get("civilization", ""))), "levelup", int(hero_id))
+
+## Battles and lost or captured cities since the previous report, as the engine recorded them.
+func _build_war() -> void:
+    var events: Array = _receipt.get("events", [])
+    if events.is_empty():
+        return
+    _section(tr("Battles"))
+    var viewer := int(_context.get("viewer", _receipt.get("turn", Vector2i.ZERO).x))
+    for event: Dictionary in events:
+        var tile: Vector2i = event.tile
+        var attacked := int(event.get("attacker", 0)) == viewer
+        var other := _faction(int(event.get("defender" if attacked else "attacker", 0)))
+        var line := tr("Day %d · you attacked the %s") % [int(event.day), other] if attacked \
+            else tr("Day %d · the %s attacked you") % [int(event.day), other]
+        var title := tr("Both armies lost")
+        var won := false
+        if event.get("captured", false):
+            won = attacked
+            title = (tr("%s was captured") if won else tr("%s was lost")) % _settlement(tile)
+        elif int(event.get("outcome", Battle.Outcome.MUTUAL_ELIMINATION)) != Battle.Outcome.MUTUAL_ELIMINATION:
+            won = (int(event.outcome) == Battle.Outcome.ATTACKER_WINS) == attacked
+            title = tr("Victory at %s") if won else tr("Defeat at %s")
+            title = title % (_settlement(tile) if _names.has(tile) else "%d, %d" % [tile.x + 1, tile.y + 1])
+        _card(title, [["built" if won else "battle", line]], null, "battle", tile)
+
+func _build_treasury() -> void:
+    var treasury := int(_receipt.get("treasury", 0))
+    var previous := int(_receipt.get("previous_treasury", treasury - int(_receipt.get("gold_received", 0))))
+    var lines := []
+    if int(_receipt.get("other_income", 0)) != 0:
+        lines.append(["need_gold", tr("Other income  %+d gold") % int(_receipt.other_income)])
+    if int(_receipt.get("expenses", 0)) > 0:
+        lines.append(["need_gold", tr("Expenses  -%d gold") % int(_receipt.expenses)])
+    _section(tr("Treasury"))
+    _card(tr("Treasury %d  (was %d, %+d)") % [treasury, previous, treasury - previous], lines, null, "need_gold")
+
+## One card for each city: its income, what was finished overnight and what is being built.
+func _build_cities() -> void:
+    var income: Dictionary = _receipt.get("income", {})
+    var settlements: Dictionary = _receipt.get("settlements", {})
+    var occupation: Dictionary = _receipt.get("occupation", {})
+    var construction: Dictionary = _context.get("construction", {})
+    var idle: Array = _context.get("idle", [])
+    var gates := {}
+    for source: Dictionary in [income, settlements, occupation, construction]:
+        for gate: Vector2i in source:
+            gates[gate] = true
+    if gates.is_empty():
+        return
+    _section(tr("Cities"))
+    var ordered: Array = gates.keys()
+    ordered.sort_custom(_by_position)
+    for gate: Vector2i in ordered:
+        var lines := []
+        var update: Dictionary = settlements.get(gate, {})
         if update.has("building"):
-            _row("built", "%s · %s completed" % [_settlement(gate), _display_name(str(update.building))], gate)
+            lines.append(["built", tr("%s completed") % _display_name(str(update.building))])
         var produced: Dictionary = update.get("produced", {})
         var types: Array = produced.keys()
         types.sort()
         for troop: Variant in types:
             if int(produced[troop]) > 0:
-                _row("troops", "%s · +%d %s available" % [_settlement(gate), int(produced[troop]), _display_name(str(troop))], gate)
-    for event: Dictionary in receipt.get("events", []):
-        var tile: Vector2i = event.tile
-        if event.get("captured", false):
-            _row("battle", "%s was captured on Day %d" % [_settlement(tile), int(event.day)], tile)
-        else:
-            _row("battle", "Battle at %d, %d on Day %d" % [tile.x + 1, tile.y + 1, int(event.day)], tile)
-    for hero_id in receipt.get("levelups", []):
-        _row("levelup", "%s can level up" % str(_hero_names.get(hero_id, "A hero")), int(hero_id))
-    if rows.get_child_count() == 1:
-        _row("built", "A quiet day. Nothing else to report.")
+                lines.append(["troops", tr("+%d %s available") % [int(produced[troop]), _display_name(str(troop))]])
+        if update.has("recruit"):
+            lines.append(["visitor", tr("%s joined your kingdom") % str(update.recruit)])
+        if occupation.has(gate):
+            var entry: Dictionary = occupation[gate]
+            if entry.state == "occupied":
+                lines.append(["locked", tr("Under occupation · income +%d resumes on Day %d") % [int(entry.normal), int(entry.resumes)]])
+            else:
+                lines.append(["built", tr("Recovered · income +%d resumes today") % int(entry.normal)])
+        if construction.has(gate):
+            lines.append(["building", tr("%s is being built · ready on Day %d") % [
+                _display_name(str(construction[gate].building)), int(construction[gate].completes_day)]])
+        elif gate in idle:
+            lines.append(["available", tr("Ready to build")])
+        var title := _settlement(gate)
+        if income.has(gate):
+            title = tr("%s  %+d gold") % [title, int(income[gate])]
+        _card(title, lines, ArtAssets.city_thumbnail(not gate in _context.get("castles", [])), "built", gate)
+
+func _faction(id: int) -> String:
+    return tr("neutral troops") if id == 0 else str(_context.get("factions", {}).get(id, tr("enemy")))
 
 func _settlement(gate: Vector2i) -> String:
     return str(_names.get(gate, "Settlement %d, %d" % [gate.x + 1, gate.y + 1]))

@@ -3462,13 +3462,41 @@ func _accept_handoff() -> void:
         for army: Dictionary in state.factions[state.player].armies.values():
             for hero: Dictionary in army.heroes:
                 hero_names[hero.id] = hero.name
-        new_day_report.open(receipt, state.faction_label(state.player), settlement_names, hero_names)
+        _show_quiet_backdrop()
+        new_day_report.open(receipt, state.faction_label(state.player), settlement_names, hero_names, _report_context(receipt, settlement_names))
         _defer_web_semantics_sync()
     else:
         board_and_controls.show()
 
+## What the Kingdom Report shows beside the engine's receipt, read from the state as it is now.
+func _report_context(receipt: Dictionary, settlement_names: Dictionary) -> Dictionary:
+    var context := {"viewer": state.player, "factions": {}, "heroes": {}, "construction": {}, "idle": [], "castles": [], "fallen": []}
+    for faction_id: int in state.factions:
+        context.factions[faction_id] = state.faction_label(faction_id)
+        context.castles.append(state.factions[faction_id].capital.tile)
+    for army: Dictionary in state.factions[state.player].armies.values():
+        for hero: Dictionary in army.heroes:
+            context.heroes[hero.id] = hero
+    for settlement: Dictionary in state.owned_settlements(state.player):
+        if settlement.has("pending_construction"):
+            context.construction[settlement.tile] = settlement.pending_construction
+        elif CityUi.startable(state, settlement) > 0:
+            context.idle.append(settlement.tile)
+    for marker: Dictionary in state.fallen_heroes.values():
+        var history: Array = marker.hero.get("history", [])
+        if marker.faction == state.player and not history.is_empty() and history[-1].event == "Fallen" \
+                and int(history[-1].day) >= state.day - 1:
+            context.fallen.append(marker)
+    # A city lost since the last report is no longer owned but still has a name.
+    for event: Dictionary in receipt.get("events", []):
+        var place: Dictionary = state.settlement_at(event.tile)
+        if not place.is_empty():
+            settlement_names[event.tile] = state.settlement_name(place)
+    return context
+
 func _report_open_settlement(tile: Vector2i) -> void:
     new_day_report.hide()
+    menu_backdrop.hide()
     board_and_controls.show()
     var settlement: Dictionary = state.settlement_at(tile)
     if not settlement.is_empty() and settlement.owner == state.player:
@@ -3478,6 +3506,7 @@ func _report_open_settlement(tile: Vector2i) -> void:
 
 func _report_open_hero(hero_id: int) -> void:
     new_day_report.hide()
+    menu_backdrop.hide()
     board_and_controls.show()
     for army_id: int in state.factions[state.player].armies:
         for hero: Dictionary in state.factions[state.player].armies[army_id].heroes:
@@ -3486,6 +3515,7 @@ func _report_open_hero(hero_id: int) -> void:
     _refresh()
 
 func _close_new_day_report() -> void:
+    menu_backdrop.hide()
     board_and_controls.show()
     _defer_web_semantics_sync()
     _show_finished_campaign()

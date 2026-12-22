@@ -37,9 +37,11 @@ static func _at_size(check: Callable, tree: SceneTree, size: Vector2i) -> void:
     var index := 0
     for row: Control in report.rows.get_children():
         var rect := row.get_global_rect()
-        min_height = minf(min_height, rect.size.y)
+        if not row.has_meta("section"):
+            min_height = minf(min_height, rect.size.y)
         # Long reports scroll, so only the leading rows must sit inside the panel without scrolling.
-        if rect.size.y < 44.0 or (index < 3 and not panel.encloses(rect)):
+        # Section titles are not touch targets.
+        if (rect.size.y < 44.0 and not row.has_meta("section")) or (index < 3 and not panel.encloses(rect)):
             all_visible = false
         index += 1
         for item: Label in row.find_children("*", "Label", true, false):

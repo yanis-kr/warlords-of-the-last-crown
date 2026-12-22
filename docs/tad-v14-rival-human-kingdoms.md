@@ -23,6 +23,16 @@ The engine supplies the category from scouted knowledge only. Changing the selec
 ## Neutral armies on the map
 
 Owner, 2026-12-22, #613. A visible neutral army is drawn as a figure of its highest-ranking surviving troop. The order from lowest to highest is Spearmen, Archers, Cavalry, Giant Eagles, Ballista Squad, Dragons. Rank beats numbers: one Dragon with 30 Spearmen shows a Dragon. This replaces the single generic monster picture and deliberately discloses the leading troop of a visible army, though not its numbers. The observation stores that troop, so a remembered square shows what was last seen there. An older save without it keeps the generic marker until the square is seen again. Guards of a site stand at its lower corner, so the site stays recognizable. Neutral figures stand on a gray stone base and carry no banner; kingdom armies are mounted heroes in their faction color.
+### Kingdom Report (#561)
+
+The report opens at the start of the player's turn and answers one question: what happened since I last played? It is one carved-wood sheet with the day in the title face, the week below it and parchment cards under four headings. A heading without news is left out.
+
+1. **Battles:** each battle since the previous report, with the verdict from the player's side, the day and the opponent. A captured or lost city says so by name.
+2. **Treasury:** the treasury now, before, and the difference, with other income and expenses.
+3. **Cities:** one card for each city with its income, finished buildings, new troops, hired heroes, occupation, and the building in progress with its finishing day, or "Ready to build" when the engine would accept a construction order.
+4. **Heroes:** heroes who fell since yesterday and heroes who can level up.
+
+Every value comes from the engine's daily receipt or directly from the campaign state; the screen calculates no result of its own. A card with an arrow opens its city or hero, or shows the place on the map. A quiet day makes a short sheet and a busy one scrolls; Continue always stays on screen. The seal illustration is left out when Safari's bars make the screen short.
 
 ## Compatibility and delivery
 
