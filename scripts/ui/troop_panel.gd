@@ -579,12 +579,10 @@ func _refresh_hero_management(army: Dictionary) -> void:
     hero_xp_label.text = "%d / %d XP" % [selected.get("experience", 0), next_xp]
     hero_sheet.show_hero(selected, Movement.leadership_used(army.troops))
     var extra := PackedStringArray()
-    for line: String in hero_details.text.split("
-"):
+    for line: String in hero_details.text.split("\n"):
         if line.begins_with("Abilities") or line.begins_with("Level-up"):
             extra.append(line)
-    hero_extras.text = "
-".join(extra)
+    hero_extras.text = "\n".join(extra)
     hero_extras.visible = not extra.is_empty()
     hero_tabs.visible = army.heroes.size() > 1
 
@@ -775,8 +773,7 @@ func _show_unit_card(troop: String) -> void:
     var cohort: Dictionary = state.army_origins(army).get(troop, {})
     var origin: String = SettlementTroopSlots.dominant_origin(cohort)
     unit_card_art.texture = SettlementTroopSlots.portrait_for(troop, origin)
-    unit_card_text.text = "
-".join(lines)
+    unit_card_text.text = "\n".join(lines)
     unit_card.show()
 
 func _army_stack_selected(troop: String) -> void:

@@ -579,7 +579,7 @@ func _test_faction_setup() -> void:
         {"color": "Green", "civilization": "Human"},
     ]
     check(game.reset(2, GameState.SMALL, seats) and game.player == 2 and not game.is_computer_turn()
-        and game.faction_label(1) == "Orange Human" and game.faction_label(2) == "Green Human"
+        and game.faction_label(1) == "Orange Kingdom" and game.faction_label(2) == "Green Kingdom"
         and game.faction_color(2) == setup.COLORS.Green and game.factions[2].capital.civilization == "Human"
         and game.army_origins(game.selected_army(2)).spearmen == {"Human": 8},
         "starting a configured scenario applies independent civilizations, colors, and troop origins")
@@ -2737,7 +2737,7 @@ func _test_main_scene() -> void:
     await process_frame
     await process_frame
     var end_button: Button = instance.find_child("EndTurn", true, false)
-    check(instance.player_label.text == "Player 1 · Blue Human" and instance.day_label.text == "Day 1",
+    check(instance.player_label.text == "Player 1 · Blue Kingdom" and instance.day_label.text == "Day 1",
         "UI starts with the Human faction on Day 1")
     check(instance.gold_label.is_visible_in_tree() and instance.gold_label.text == "400",
         "the campaign map shows the active faction treasury")
@@ -2805,7 +2805,7 @@ func _test_main_scene() -> void:
     instance.first_player_option.select(1)
     instance.campaign_button.pressed.emit()
     instance.reward_choices.find_child("NewCampaign", false, false).pressed.emit()
-    check(instance.player_label.text == "Player 2 · Orange Human" and instance.day_label.text == "Day 1",
+    check(instance.player_label.text == "Player 2 · Orange Kingdom" and instance.day_label.text == "Day 1",
         "UI can start the Orange faction first on reset")
     check(not board.selected and board.reachable.is_empty(), "reset clears selection and destinations")
     _click_tile(board, Vector2i(19, 19))
@@ -2834,7 +2834,7 @@ func _test_main_scene() -> void:
     check(not board.selected and board.reachable.is_empty() and board.preview.is_empty(),
         "handoff clears selection and routes and blocks map input")
     instance.ready_button.pressed.emit()
-    check(instance.player_label.text == "Player 1 · Blue Human" and instance.day_label.text == "Day 1",
+    check(instance.player_label.text == "Player 1 · Blue Kingdom" and instance.day_label.text == "Day 1",
         "Ready hands off to the Human faction")
     check(instance.new_day_report.visible and not instance.board_and_controls.visible,
         "Ready presents the mandatory incoming-faction daily report")
@@ -2848,7 +2848,7 @@ func _test_main_scene() -> void:
     _confirm_end_turn_warning(instance)
     var orc_income: int = instance.state.daily_income(2)
     instance.ready_button.pressed.emit()
-    check(instance.player_label.text == "Player 2 · Orange Human" and instance.day_label.text == "Day 2",
+    check(instance.player_label.text == "Player 2 · Orange Kingdom" and instance.day_label.text == "Day 2",
         "UI shows the next day with the Orange faction first")
     if instance.new_day_report.visible:
         instance.new_day_report.done.pressed.emit()
@@ -4118,7 +4118,7 @@ func _test_campaign_victories() -> void:
         and game.victory_progress(1).rivals == 1,
         "taking the last settlement does not eliminate an opponent with a living hero")
     check(game.selected_army(1).heroes[0].history == [
-        {"event": "Settlement captured", "day": 1, "tile": tile, "detail": "Orange Human Capital"},
+        {"event": "Settlement captured", "day": 1, "tile": tile, "detail": "Orange Capital"},
     ],
         "an undefended capture records the settlement without a battle win")
     check(game.attack_army(1, Vector2i(6, 4)).outcome == Battle.Outcome.ATTACKER_WINS
@@ -4277,11 +4277,11 @@ func _test_campaign_victory_scene() -> void:
         "the decisive battle report plays before the final campaign presentation")
     instance.battle_report.done.pressed.emit()
     check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text == "Victory of Steel"
-        and instance.reward_choices.get_child(1).text == "Blue Human",
+        and instance.reward_choices.get_child(1).text == "Blue Kingdom",
         "the campaign ending shows the victory path and winning faction")
     instance.reward_choices.find_child("HeroHistoriesAfterVictory", true, false).pressed.emit()
     var history = instance.kingdom_overview
-    check(history.visible and history.heading.text == "Blue Human hero histories"
+    check(history.visible and history.heading.text == "Blue Kingdom hero histories"
         and history.details.text.contains("Campaign victory") and not history.action.visible
         and not instance.reward_panel.visible,
         "the victory screen opens a read-only history with the final achievement")
@@ -4335,7 +4335,7 @@ func _test_single_player_defeat_screen() -> void:
     await process_frame
     story = instance.reward_choices.get_node("VictoryNarrative")
     check(instance.reward_choices.get_child(0).text == "Defeat" and not story.text.contains("has fallen")
-        and story.text.begins_with(instance.state.faction_label(2) + " has forged the Last Crown"),
+        and story.text.begins_with("The " + instance.state.faction_label(2) + " has forged the Last Crown"),
         "a defeat by the Crown names the Crown and does not claim the local kingdom fell")
     instance.state.campaign_outcome = GameState.CampaignOutcome.STEEL
     instance.state.winner = 1
@@ -4618,7 +4618,7 @@ func _test_save_resume_scene() -> void:
         "a reopened game offers resume before showing a board or overwriting the save")
     resumed.reward_choices.find_child("ResumeCampaign", false, false).pressed.emit()
     check(resumed.state.player == 2 and resumed.handoff.visible and not resumed.board.is_visible_in_tree()
-        and resumed.handoff_label.text.contains("Pass to Orange Human"),
+        and resumed.handoff_label.text.contains("Pass to the Orange Kingdom"),
         "resuming a saved handoff waits before revealing the correct player's board")
     resumed.ready_button.pressed.emit()
     check(resumed.new_day_report.visible and not resumed.board.is_visible_in_tree(),
@@ -4681,7 +4681,7 @@ func _test_campaign_introduction() -> void:
         "End Turn is ignored while the introduction is open")
     intro.begin_button.pressed.emit()
     check(not intro.visible and instance.board.is_visible_in_tree() and instance.state.snapshot() == opening
-        and instance.player_label.text == "Player 1 · Blue Human", "Begin Campaign opens the unchanged first turn")
+        and instance.player_label.text == "Player 1 · Blue Kingdom", "Begin Campaign opens the unchanged first turn")
 
     instance.campaign_button.pressed.emit()
     instance.reward_choices.find_child("NewSmallCampaign", false, false).pressed.emit()
@@ -4820,8 +4820,8 @@ func _test_standard_start_scene() -> void:
     setup.controllers[3].select(3)
     setup._start()
     check(not setup.visible and instance.board.is_visible_in_tree() and instance.state.scenario_id == GameState.STANDARD
-        and instance.state.player == 3 and instance.player_label.text.contains("Green Human")
-        and instance.state.faction_label(1) == "Blue Human" and instance.board.is_centered(),
+        and instance.state.player == 3 and instance.player_label.text.contains("Green Kingdom")
+        and instance.state.faction_label(1) == "Blue Kingdom" and instance.board.is_centered(),
         "Standard starts from the chosen same-civilization human seat with a centered regional map")
     instance._end_turn()
     _confirm_end_turn_warning(instance)
@@ -4837,7 +4837,7 @@ func _test_standard_start_scene() -> void:
     var saved := CampaignSave.read(save_path)
     check(saved.error == OK and saved.awaiting_handoff and saved.state.first_player() == 3
         and saved.state.ai_difficulty(4) == GameState.AiDifficulty.HARD
-        and saved.state.faction_label(3) == "Green Human", "Standard persists the chosen setup and hidden handoff")
+        and saved.state.faction_label(3) == "Green Kingdom", "Standard persists the chosen setup and hidden handoff")
     instance.free()
 
     instance = _new_main_scene()
@@ -4846,7 +4846,7 @@ func _test_standard_start_scene() -> void:
     await process_frame
     instance.reward_choices.find_child("ResumeCampaign", false, false).pressed.emit()
     check(instance.handoff.visible and not instance.board.is_visible_in_tree()
-        and instance.handoff_label.text.contains("Blue Human"), "Standard resumes with the next faction's map hidden")
+        and instance.handoff_label.text.contains("Blue Kingdom"), "Standard resumes with the next faction's map hidden")
     instance.ready_button.pressed.emit()
     check(instance.new_day_report.visible and not instance.board.is_visible_in_tree(),
         "Standard restored handoff requires daily report acknowledgment")
@@ -4897,7 +4897,7 @@ func _test_large_start_scene() -> void:
     setup._start()
     check(instance.state.scenario_id == GameState.LARGE and instance.state.factions.size() == 6
         and instance.state.player == 5 and instance.board.is_centered()
-        and instance.player_label.text.contains("Yellow Human"),
+        and instance.player_label.text.contains("Yellow Kingdom"),
         "Large begins in the chosen fifth faction's region")
     instance._end_turn()
     _confirm_end_turn_warning(instance)
@@ -5281,7 +5281,7 @@ func _test_field_battle_scene() -> void:
         "confirming an attack resolves the battle and keeps the surviving hero selected")
     var playback = instance.battle_report
     check(playback.visible and not instance.board.is_visible_in_tree()
-        and playback.columns[0].text.contains("Human") and playback.columns[1].text.contains("Orange Human"),
+        and playback.columns[0].text.contains("Blue Kingdom") and playback.columns[1].text.contains("Orange Kingdom"),
         "played battle opens a report with both factions")
     instance.find_child("EndTurn", true, false).pressed.emit()
     _confirm_end_turn_warning(instance)
@@ -5648,7 +5648,7 @@ func _test_local_settlement_details() -> void:
     var details: String = panel.summary.text
     var visitor: String = game.selected_army(1).heroes[0].name
     var candidates: Array = game.tavern_status(1, settlement.tile).candidates
-    check(panel.visible and details.contains("Human Capital") and details.contains("Hamlet")
+    check(panel.visible and details.contains("Blue Capital") and details.contains("Hamlet")
         and details.contains("Income · 75 gold/day") and details.contains("Visiting heroes · " + visitor)
         and details.contains("Tavern candidates · " + candidates[0].name),
         "local management identifies the settlement, income, visiting heroes and Tavern candidates")
@@ -5812,7 +5812,7 @@ func _test_kingdom_overview() -> void:
     var overview = instance.kingdom_overview
     check(overview.visible and not instance.board.is_visible_in_tree()
         and not instance.game_title.visible and not instance.game_version.visible
-        and overview.details.text.contains("Human Capital") and not overview.details.text.contains("Orange Human Capital")
+        and overview.details.text.contains("Blue Capital") and not overview.details.text.contains("Orange Capital")
         and overview.heading.text.contains("200 gold/day"),
         "Kingdom Overview shows only the active faction's controlled settlements")
     var annex: Dictionary = game.factions[2].capital
@@ -7396,7 +7396,7 @@ func _test_map_settlement_focus() -> void:
     _click_tile(board, site)
     await process_frame
     var hint: Label = instance.move_hint
-    check(hint.text == "Northeast Market · Purple Human (last seen)" and hint.get_line_count() > 1
+    check(hint.text == "Northeast Market · Purple Kingdom (last seen)" and hint.get_line_count() > 1
         and hint.get_line_count() == hint.get_visible_line_count()
         and hint.get_viewport_rect().encloses(hint.get_global_rect()),
         "a long remembered ownership label wraps fully inside the mobile landscape HUD")

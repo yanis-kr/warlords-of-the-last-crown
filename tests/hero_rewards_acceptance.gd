@@ -120,6 +120,15 @@ static func _old_save(check: Callable) -> void:
 		and Scenario.CAPITAL_CHESTS.all(func(tile: Vector2i) -> bool: return not memory[tile].has("known_guardians")),
 		"the remembered map matches the new Fountain and open chests")
 	check.call(game.selected_army(1).heroes[0].hp == 60, "a hero keeps HP gained before the change")
+	data.factions[1].color = "Blue"
+	data.factions[1].capital.name = "Blue Human Capital"
+	data.factions[2].color = "Rose"
+	data.factions[2].capital.name = "Rose Orc Capital"
+	check.call(game.restore_snapshot(data) and game.settlement_name(game.factions[1].capital) == "Blue Capital"
+		and game.settlement_name(game.factions[2].capital) == "Rose Capital" and game.faction_label(2) == "Rose Kingdom",
+		"a saved campaign shows the plain capital names")
+	data.factions[1].capital.name = "Stonegate"
+	check.call(game.restore_snapshot(data) and game.settlement_name(game.factions[1].capital) == "Stonegate", "any other saved name is kept")
 	data.locations.erase(Vector2i(3, 8))
 	check.call(game.restore_snapshot(data) and not game.locations.has(Vector2i(3, 8)), "a chest already taken stays taken")
 
@@ -144,6 +153,10 @@ static func _badge(check: Callable, tree: SceneTree) -> void:
 			added.troop_origins = GameState.TroopRoster.from_counts(added.troops, "Human")
 	game._store_army(1, added)
 	var waiting: Dictionary = added.heroes[0]
+	waiting.level_options = ["scouting", "movement_bonus"]
+	var level_line: String = preload("res://scripts/ui/hero_presentation.gd").details(waiting)
+	check.call(level_line.contains("Level-up choice pending · +1 scouting range, +1 movement point") and not level_line.contains("movement_bonus"),
+		"the waiting level-up reads like its buttons")
 	waiting.level_options = ["movement_bonus"]
 	instance._refresh()
 	instance._refresh_roster_ribbons()
@@ -166,6 +179,9 @@ static func _badge(check: Callable, tree: SceneTree) -> void:
 		if game.factions[1].armies[id] == added:
 			game.select_army(1, id)
 	waiting.level_options = ["movement_bonus"]
+	instance.troop_panel.open(game)
+	check.call(instance.troop_panel.hero_extras.visible and instance.troop_panel.hero_extras.text.contains("Level-up choice pending · +1 movement point"),
+		"Hero and Army shows the waiting level-up")
 	instance._open_level_up(40)
 	instance._choose_level_up(40, waiting.level + 1, "movement_bonus")
 	instance._close_troops()

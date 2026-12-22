@@ -41,3 +41,12 @@ static func resolve(seats: Array, seat_count: int, starting_seat: int, _seed_val
         resolved.append(settings)
     # Any seat may take the first turn, but someone has to play.
     return resolved if computers < seat_count else ([] as Array[Dictionary])
+
+## Saves made before kingdoms had plain names stored "Blue Human Capital"; they now read "Blue Capital".
+static func update_saved_capital_names(factions: Dictionary) -> void:
+    for faction: Variant in factions.values():
+        if not faction is Dictionary or not faction.get("capital") is Dictionary:
+            continue
+        for civilization: String in SAVE_CIVILIZATIONS:
+            if str(faction.capital.get("name", "")) == "%s %s Capital" % [faction.get("color", ""), civilization]:
+                faction.capital.name = "%s Capital" % faction.color
