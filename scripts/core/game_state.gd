@@ -639,8 +639,6 @@ func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
     for faction_id: int in factions:
         if not settings.is_empty():
             _apply_faction_setup(faction_id, settings[faction_id - 1])
-        elif not factions[faction_id].capital.has("name"):
-            factions[faction_id].capital.name = "%s Capital" % faction_label(faction_id)
         var armies: Dictionary = factions[faction_id].armies
         _explored[faction_id] = {}
         _selected_armies[faction_id] = 0 if armies.is_empty() else armies.keys().front()
@@ -2730,6 +2728,10 @@ func owned_settlements(acting_player: int) -> Array[Dictionary]:
     return result
 
 func settlement_name(settlement: Dictionary) -> String:
+    if not settlement.has("name") and settlement.has("tile"):
+        for faction_id: int in factions:
+            if factions[faction_id].capital.tile == settlement.tile:
+                return "%s Capital" % faction_label(faction_id)
     return settlement.get("name", "%s Capital" % settlement.civilization)
 
 func military_completion_day(settlement: Dictionary, building: String) -> int:
