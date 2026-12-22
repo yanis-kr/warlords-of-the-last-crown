@@ -19,6 +19,9 @@ test('@acceptance tutorial: Guided Lesson walks all 43 steps, resumes after exit
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   const frame = await openGame(page, request);
   const size = H.sizeOf(page);
+  // The Guided Lesson is not part of the v0.13 primary (Extra Small, iPhone 14) redesign: its coach buttons are measured at
+  // 375x667 and 430x932 only, so it runs under the on-demand compatibility profile (#576, npm run test:acceptance:compat).
+  test.skip(!BUTTONS[size.width], `tutorial coach coordinates are not measured at ${size.width}px; covered by the compat sizes`);
   const b = BUTTONS[size.width];
   const s = { page, frame, size, testInfo, shots: [] };
   const strip = () => page.screenshot({ clip: b.strip });

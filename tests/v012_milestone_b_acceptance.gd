@@ -24,9 +24,10 @@ static func _portraits(check: Callable) -> void:
     check.call(Slots.portrait_for("no_such_troop", "") != null, "v0.12 troops: an unrecognised troop shows the neutral cell")
     check.call(Slots.dominant_origin({"Human": 2, "Orc": 5}) == "Orc" and Slots.dominant_origin({"Human": 3, "Orc": 3}) == "Human"
         and Slots.dominant_origin({"Neutral": 4}) == "", "v0.12 troops: a mixed stack takes the majority origin, ties go Human")
-    var human: AtlasTexture = Slots.portrait_for("spearmen", "Human")
-    var orc: AtlasTexture = Slots.portrait_for("spearmen", "Orc")
-    check.call(human.region != orc.region, "v0.12 troops: Human and Orc spearmen use different art")
+    var human: Texture2D = Slots.portrait_for("spearmen", "Human")
+    var orc: Texture2D = Slots.portrait_for("spearmen", "Orc")
+    check.call(human != null and orc != null and human != orc and human.resource_path.contains("raven_crown"),
+        "v0.12 troops: Human spearmen use the Raven Crown portrait and Orc spearmen keep their own art")
 
 static func _max_transfer(check: Callable) -> void:
     var g := Game.new()

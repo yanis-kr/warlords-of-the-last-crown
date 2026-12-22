@@ -5389,8 +5389,8 @@ func _test_recruitment_scene() -> void:
     var panel = instance.recruitment_panel
     check(panel.visible and panel.summary.text.contains("Available · 12 / 32"),
         "capital recruitment displays the available opening batch")
-    var spearman: AtlasTexture = panel.troop_portrait.texture
-    check(panel.troop_portrait.visible and spearman.region.position == Vector2.ZERO
+    var spearman: Texture2D = panel.troop_portrait.texture
+    check(panel.troop_portrait.visible and spearman != null and spearman.resource_path.ends_with("troop-spearmen.png")
         and panel.capacity.text == "Army room 36 · Garrison room 20",
         "Human recruitment shows the source portrait and both receiving capacities before purchase")
     panel.quantity.value = 12

@@ -22,7 +22,7 @@ async function resume(page, request, testInfo, fixtureName, expectMap = true) {
 }
 
 const names = async s => (await H.visibleControls(s)).map(c => c.name);
-const heroY = s => ({ 375: 315, 430: 349 }[s.size.width]);
+const heroY = s => ({ 375: 315, 390: 349, 430: 349 }[s.size.width]);
 const at = (s, dx, dy) => [s.size.layout.cx + dx * s.size.layout.tile, heroY(s) + dy * s.size.layout.tile];
 
 // Heading, then each side's text block, as mirrored from the drawn battle presenter.

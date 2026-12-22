@@ -377,7 +377,7 @@ func _ready() -> void:
     var margin := MarginContainer.new()
     margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     for side in ["left", "top", "right", "bottom"]:
-        margin.add_theme_constant_override("margin_" + side, 16)
+        margin.add_theme_constant_override("margin_" + side, 8)  # near full-bleed like the mockup (about 5 CSS px)
     add_child(margin)
     var layout := VBoxContainer.new()
     layout.add_theme_constant_override("separation", 12)
@@ -1384,6 +1384,20 @@ func _sync_adventure_message() -> void:
     move_hint.offset_right = -8.0 if size.x < size.y else -360.0
     move_hint.offset_top = 8.0
     move_hint.offset_bottom = 76.0 if size.x < size.y else 52.0
+    # A one-line status sits on a dark translucent bar so it stays readable over any terrain or sprite.
+    var single_line := move_hint.autowrap_mode == TextServer.AUTOWRAP_OFF and not move_hint.text.is_empty()
+    if single_line:
+        move_hint.offset_bottom = move_hint.offset_top + _u(26.0)
+        move_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+        var bar := StyleBoxFlat.new()
+        bar.bg_color = Color(0.07, 0.05, 0.03, 0.72)
+        bar.set_corner_radius_all(int(_u(8.0)))
+        bar.content_margin_left = _u(10.0)
+        bar.content_margin_right = _u(10.0)
+        move_hint.add_theme_stylebox_override("normal", bar)
+    else:
+        move_hint.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+        move_hint.remove_theme_stylebox_override("normal")
 
 func _open_troops() -> void:
     if not handoff.visible:
@@ -1821,12 +1835,22 @@ func _add_hero_ribbon_card(army_id: int, army: Dictionary, hero: Dictionary, civ
         badge.offset_right = -5.0
         button.add_child(badge)
 
+## The thumbnail for the settlement at `tile`: a capital is its civilization's castle or fortress, a hamlet is a village
+## until it has a building and then a town. Uses only what the player may know (an owned hamlet's buildings).
+func _city_thumbnail(tile: Vector2i) -> Texture2D:
+    for faction: Dictionary in state.factions.values():
+        if faction.capital.tile == tile:
+            return ArtAssets.city_thumbnail_kind("fortress" if faction.civilization == "Orc" else "castle")
+    var hamlet: Dictionary = state.hamlets.get(tile, {})
+    var built: bool = not hamlet.get("buildings", []).is_empty() and hamlet.get("owner", -1) == state.player
+    return ArtAssets.city_thumbnail_kind("town" if built else "village")
+
 func _add_city_ribbon_card(tile: Vector2i) -> void:
     var settlement: Dictionary = state.settlement_at(tile)
     var city_name: String = state.settlement_name(settlement)
     var button := _make_adventure_button(city_items, "CityRibbonCard%d_%d" % [tile.x, tile.y], "",
         _ribbon_city_tapped.bind(tile), card_px)
-    button.icon = ArtAssets.city_thumbnail(state.hamlets.has(tile))
+    button.icon = _city_thumbnail(tile)
     button.expand_icon = true
     button.add_theme_constant_override("icon_max_width", int(card_px) - 8)
     button.custom_minimum_size = Vector2(card_px, card_px)
@@ -1905,7 +1929,7 @@ func _refresh_contextual_troop_strip() -> void:
         var visitor: Dictionary = state.factions[state.player].armies.get(state.visiting_army_id(map_focus_tile), {})
         title_text = state.settlement_name(settlement)
         movement_text = "%d visiting" % visitor.get("heroes", []).size()
-        portrait = ArtAssets.city_thumbnail(state.hamlets.has(map_focus_tile))
+        portrait = _city_thumbnail(map_focus_tile)
         details_name = "Manage %s" % title_text
         shown_army = visitor
     elif not army.is_empty():
@@ -1973,6 +1997,9 @@ func _refresh_contextual_troop_strip() -> void:
     movement.add_theme_font_size_override("font_size", _font(16))
     movement.add_theme_color_override("font_color", RavenTheme.BRASS_LIGHT)
     heading.add_child(movement)
+    var edge_gap := Control.new()  # keeps "8 MP" off the ribbon frame
+    edge_gap.custom_minimum_size.x = _u(8.0)
+    heading.add_child(edge_gap)
     var slots := HBoxContainer.new()
     slots.name = "TroopSlots"
     slots.add_theme_constant_override("separation", int(_u(3.0)))

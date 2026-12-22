@@ -54,6 +54,7 @@ const FOG_OUTSIDE := Color("160f09")
 const FOG_INSIDE := Color("2a2217")
 const FOG_CELL_LINE := Color("41351f")
 const FOG_MARK := Color("54452a")
+const FOG_SHADE := Color(0.27, 0.34, 0.24, 1.0)
 const MAP_EDGE := Color("8d7a4a")
 const CLOSE_SPAN := 5.5
 const DRAG_THRESHOLD := 8.0
@@ -243,9 +244,12 @@ func _finish_pointer(position: Vector2) -> void:
     if state.terrain.has(tile):
         tile_pressed.emit(tile)
 
+var _bridge_cells: Array[Dictionary] = []
+
 func _draw() -> void:
     if state == null:
         return
+    _bridge_cells.clear()
     var cell_size := _cell_size()
     if cell_size < 2.0:
         return
@@ -264,8 +268,12 @@ func _draw() -> void:
             var visibility: int = state.tile_visibility(state.player, tile)
             if visibility == Visibility.UNEXPLORED or not state.terrain.has(tile):
                 # Unexplored land is drawn as dim, outlined ground so the whole viewport reads as map (V-3).
-                if cell_size >= 12.0:
-                    var fog_cell := Rect2(origin + Vector2(tile) * cell_size, Vector2.ONE * cell_size)
+                var fog_cell := Rect2(origin + Vector2(tile) * cell_size, Vector2.ONE * cell_size)
+                if _has_painted_meadow():
+                    # Unexplored ground is the same meadow in deep shadow. Every hidden cell uses one generic tile, so
+                    # the shade says nothing about the terrain, settlements or armies underneath.
+                    draw_texture_rect(ArtAssets.texture("meadow_ground_1"), fog_cell, false, FOG_SHADE)
+                elif cell_size >= 12.0:
                     draw_rect(fog_cell, FOG_CELL_LINE, false, 1.0)
                     if (x + y) % 3 == 0:
                         draw_circle(fog_cell.get_center(), cell_size * 0.06, FOG_MARK)
@@ -274,6 +282,7 @@ func _draw() -> void:
             _draw_terrain(tile, cell, visibility)
             if visibility != Visibility.UNEXPLORED and cell_size >= 10.0:
                 draw_rect(cell, Color(0.10, 0.14, 0.04, 0.30 if visibility == Visibility.VISIBLE else 0.18), false, 1.0)
+    _draw_deferred_bridges()
     draw_rect(map_rect, MAP_EDGE, false, 2.0)
     _draw_movement_boundary(origin, cell_size)
     _draw_locations(origin, cell_size)
@@ -339,9 +348,18 @@ func _draw_enemy_cues(origin: Vector2, cell_size: float) -> void:
 func _draw_terrain(tile: Vector2i, cell: Rect2, visibility: int) -> void:
     var kind: int = state.terrain[tile]
     var decorated := kind == Terrain.FOREST and posmod(tile.x * 31 + tile.y * 17, 7) < 3
+    var painted := _has_painted_meadow()
     if kind != Terrain.ROAD:
-        _draw_ground(cell, kind)
-        if kind == Terrain.GRASSLAND:
+        var river_mask := _river_mask(tile) if kind == Terrain.WATER and painted else ""
+        if not river_mask.is_empty() and ArtAssets.file_exists("river_" + river_mask):
+            # Delivered river art is a transparent overlay: meadow banks underneath, water and shore stones on top.
+            _draw_painted_meadow(tile, cell)
+            draw_texture_rect(ArtAssets.texture("river_" + river_mask), cell, false)
+        elif kind == Terrain.GRASSLAND and painted:
+            _draw_painted_meadow(tile, cell)
+        else:
+            _draw_ground(cell, kind)
+        if kind == Terrain.GRASSLAND and not painted:
             _draw_meadow(tile, cell)
         if cell.size.x >= MIN_BLEND_CELL and kind in SOFT_TERRAIN:
             for direction: Vector2i in CARDINAL_DIRECTIONS:
@@ -350,12 +368,21 @@ func _draw_terrain(tile: Vector2i, cell: Rect2, visibility: int) -> void:
                     _draw_ground_edge(cell, Vector2(direction), neighbor)
     else:
         var bridge_axis := _bridge_axis(tile)
-        _draw_ground(cell, Terrain.WATER if bridge_axis != Vector2i.ZERO else Terrain.GRASSLAND)
-        if bridge_axis == Vector2i.ZERO:
+        if bridge_axis != Vector2i.ZERO and painted and ArtAssets.file_exists("river_ew"):
+            # The bridge crosses a river tile: paint the river first; the bridge itself is drawn after the terrain pass.
+            _draw_painted_meadow(tile, cell)
+            draw_texture_rect(ArtAssets.texture("river_ew" if bridge_axis == Vector2i.DOWN else "river_ns"), cell, false)
+            _bridge_cells.append({"cell": cell, "axis": bridge_axis})
+        elif bridge_axis != Vector2i.ZERO:
+            _draw_ground(cell, Terrain.WATER)
+            _draw_bridge(cell, bridge_axis)
+        elif painted:
+            _draw_painted_meadow(tile, cell)
+            _draw_painted_road(tile, cell)
+        else:
+            _draw_ground(cell, Terrain.GRASSLAND)
             draw_texture_rect_region(TerrainDecals.meadow(), cell, TerrainDecals.meadow_region(tile))
             _draw_road(tile, cell)
-        else:
-            _draw_bridge(cell, bridge_axis)
     # Decoration is derived only from this already-known terrain cell. It does
     # not inspect neighboring hidden tiles or participate in hit testing.
     if kind == Terrain.MOUNTAINS:
@@ -367,6 +394,58 @@ func _draw_terrain(tile: Vector2i, cell: Rect2, visibility: int) -> void:
         _draw_scenery("mountain_clump", tile, cell, 0.22)
     if visibility == Visibility.EXPLORED:
         draw_rect(cell, Color(0.04, 0.07, 0.11, 0.45))
+
+## True once A1's painted meadow tiles are in the repository; the older procedural ground is the fallback.
+func _has_painted_meadow() -> bool:
+    return ArtAssets.file_exists("meadow_ground_1")
+
+## One painted meadow tile per cell, chosen by a tile hash, with sparse deterministic flowers and boulders.
+func _draw_painted_meadow(tile: Vector2i, cell: Rect2) -> void:
+    var ids := ArtAssets.group("meadow_ground")
+    var pick := int(TerrainDecals.hash01(tile, 41) * float(ids.size())) % ids.size()
+    draw_texture_rect(ArtAssets.texture(ids[pick]), cell, false)
+    if cell.size.x < 20.0:
+        return
+    var roll := TerrainDecals.hash01(tile, 42)
+    var decoration := "flowers_a" if roll < 0.10 else ("rock_a" if roll < 0.16 else "")
+    if decoration != "" and ArtAssets.file_exists(decoration):
+        var offset := Vector2(TerrainDecals.hash01(tile, 43) - 0.5, TerrainDecals.hash01(tile, 44) - 0.5) * cell.size * 0.5
+        var extent := cell.size.x * (0.55 if decoration == "flowers_a" else 0.42)
+        draw_texture_rect(ArtAssets.texture(decoration), Rect2(cell.get_center() + offset - Vector2(extent, extent) * 0.5, Vector2(extent, extent)), false)
+
+## Which cell edges a river continues through. Unexplored or off-map neighbours count as connected so the art never
+## depends on hidden terrain, and a bridge continues the river it spans. Returns "" for a lake interior, which keeps
+## the plain water ground.
+func _river_mask(tile: Vector2i) -> String:
+    var mask := ""
+    for entry: Array in [[Vector2i.UP, "n"], [Vector2i.RIGHT, "e"], [Vector2i.DOWN, "s"], [Vector2i.LEFT, "w"]]:
+        var next: Vector2i = tile + entry[0]
+        var known := _known_terrain(next)
+        if known == -1 or known == Terrain.WATER or (known == Terrain.ROAD and _bridge_axis(next) != Vector2i.ZERO):
+            mask += entry[1]
+    return mask if mask.length() >= 1 and mask.length() <= 2 else ""
+
+func _draw_painted_road(tile: Vector2i, cell: Rect2) -> void:
+    var mask := ""
+    var connections := _known_road_connections(tile)
+    for entry: Array in [[Vector2i.UP, "n"], [Vector2i.RIGHT, "e"], [Vector2i.DOWN, "s"], [Vector2i.LEFT, "w"]]:
+        if connections.has(entry[0]):
+            mask += entry[1]
+    if mask.is_empty():
+        mask = "ns"  # an isolated road square (only possible beside fog) reads as a short stretch of track
+    if ArtAssets.file_exists("road_" + mask):
+        draw_texture_rect(ArtAssets.texture("road_" + mask), cell, false)
+    else:
+        _draw_road(tile, cell)
+
+func _draw_deferred_bridges() -> void:
+    for bridge: Dictionary in _bridge_cells:
+        var cell: Rect2 = bridge.cell
+        var side := cell.size.x
+        if bridge.axis == Vector2i.RIGHT:
+            draw_texture_rect(ArtAssets.texture("bridge_ew"), Rect2(cell.position - Vector2(side * 0.5, 0.0), Vector2(side * 2.0, side)), false)
+        else:
+            draw_texture_rect(ArtAssets.texture("bridge_ns"), Rect2(cell.position - Vector2(0.0, side * 0.5), Vector2(side, side * 2.0)), false)
 
 ## Scenery from the art manifest. Delivered artwork may overscan its cell (trees and peaks overlap neighbours); the
 ## temporary fallbacks fit the cell exactly. Variants are chosen from the tile so the map never flickers.
@@ -800,10 +879,12 @@ func _draw_stage_art(settlement: Dictionary, stage: String, cells: Array, origin
         low = low.min(tile)
     var side := cell_size * 3.0
     var center := origin + (Vector2(low) + Vector2(1.5, 1.5)) * cell_size
-    # Always upright: the viewing perspective stays the same for every settlement (a rotated building would
-    # lean sideways). The gate side is shown by the gate badge; castles carry four authored facings instead.
+    # Always upright: the viewing perspective stays the same for every settlement. Villages and towns carry four
+    # authored gate facings like castles, so the painted gate itself shows the facing.
     var tint := Color("828a92") if visibility == Visibility.EXPLORED else Color.WHITE
-    draw_texture_rect(ArtAssets.texture("town_3x3" if stage == "town" else "hamlet_3x3"), Rect2(center - Vector2(side, side) * 0.5, Vector2(side, side)), false, tint)
+    var direction: String = CASTLE_FACINGS.get(state.settlement_gate_facing(settlement.tile), "south")
+    draw_texture_rect(ArtAssets.settlement_sprite("town_3x3" if stage == "town" else "hamlet_3x3", direction),
+        Rect2(center - Vector2(side, side) * 0.5, Vector2(side, side)), false, tint)
 
 # Paint each footprint cell only at its own known visibility; an image must not
 # disclose a castle wall or its terrain through unexplored fog. The gate is the
@@ -960,5 +1041,5 @@ func _hero_marker_art(faction: Dictionary, army: Dictionary) -> Texture2D:
     if faction != state.factions[state.player] or army.heroes.is_empty():
         return null
     match faction.civilization:
-        "Human", "Orc": return ArtAssets.hero_sprite(faction.civilization)
+        "Human", "Orc": return ArtAssets.hero_sprite(faction.civilization, String(army.heroes[0].get("class", "Warlord")))
     return null
