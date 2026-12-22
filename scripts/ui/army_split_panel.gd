@@ -86,7 +86,6 @@ func open(army: Dictionary, suggestion := Callable(), civilization := "Human") -
     for troop: String in troop_names:
         var label := Label.new()
         label.text = RosterNames.troop_name(troop, "")
-        label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         troop_rows.add_child(label)
         var quantity := QuantityPicker.new()
         quantity.compact = true
