@@ -12,7 +12,7 @@ const BuildingIllustration = preload("res://scripts/ui/building_illustration.gd"
 const PURPOSES := {
     "Barracks": "Trains infantry", "Archery Range": "Trains archers",
     "Stables": "Trains cavalry", "Aerie": "Trains flying troops",
-    "Siege Workshop": "Trains heavy shooters", "Tavern": "Recruits heroes and expands the garrison",
+    "Siege Workshop": "Trains Ballista Squads", "Tavern": "Recruits heroes and expands the garrison",
     "Market": "Increases settlement income", "Town Hall": "Increases income and garrison capacity",
     "City Hall": "Upgrades the Town Hall, income and garrison capacity", "City Walls": "Strengthens settlement defenses and garrison capacity",
 }

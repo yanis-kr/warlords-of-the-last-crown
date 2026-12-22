@@ -2785,7 +2785,7 @@ func _test_main_scene() -> void:
     instance.campaign_button.pressed.emit()
     instance.reward_choices.find_child("NewCampaign", false, false).pressed.emit()
     check(instance.player_label.text == "Player 2 · Orange Human" and instance.day_label.text == "Day 1",
-        "UI can start the Orc faction first on reset")
+        "UI can start the Orange faction first on reset")
     check(not board.selected and board.reachable.is_empty(), "reset clears selection and destinations")
     _click_tile(board, Vector2i(19, 19))
     instance.direction_buttons[Vector2i.LEFT].pressed.emit()
@@ -2828,11 +2828,11 @@ func _test_main_scene() -> void:
     var orc_income: int = instance.state.daily_income(2)
     instance.ready_button.pressed.emit()
     check(instance.player_label.text == "Player 2 · Orange Human" and instance.day_label.text == "Day 2",
-        "UI shows the next day with the Orc faction first")
+        "UI shows the next day with the Orange faction first")
     if instance.new_day_report.visible:
         instance.new_day_report.done.pressed.emit()
     check(orc_income > 0 and instance.gold_label.text == "%d gold" % (orc_gold + orc_income),
-        "the map shows the Orc balance after the next day's income")
+        "the map shows the Orange balance after the next day's income")
     instance.free()
 
 func _test_disbanding() -> void:
@@ -4158,11 +4158,11 @@ func _test_campaign_victory_scene() -> void:
         "the decisive battle report plays before the final campaign presentation")
     instance.battle_report.done.pressed.emit()
     check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text == "Victory of Steel"
-        and instance.reward_choices.get_child(1).text == "Human",
+        and instance.reward_choices.get_child(1).text == "Blue Human",
         "the campaign ending shows the victory path and winning faction")
     instance.reward_choices.find_child("HeroHistoriesAfterVictory", true, false).pressed.emit()
     var history = instance.kingdom_overview
-    check(history.visible and history.heading.text == "Human hero histories"
+    check(history.visible and history.heading.text == "Blue Human hero histories"
         and history.details.text.contains("Campaign victory") and not history.action.visible
         and not instance.reward_panel.visible,
         "the victory screen opens a read-only history with the final achievement")
@@ -4956,7 +4956,7 @@ func _test_saved_controllers() -> void:
         and restored.state.is_computer_turn(), "a version-five computer seat resumes at Normal with the same progress")
     DirAccess.remove_absolute(path)
 
-## The default single-player game plays the Orc's turn in the open (banner and cues); wait for it to finish.
+## The default single-player game plays the rival's turn in the open (banner and cues); wait for it to finish.
 func _await_enemy_turn(instance) -> void:
     ReducedMotion.override = 1
     for _frame in range(240):
@@ -5685,11 +5685,11 @@ func _test_kingdom_overview() -> void:
     overview.action.pressed.emit()
     var recruitment = instance.recruitment_panel
     recruitment.maximum.button_pressed = true
-    var orc_spearman: AtlasTexture = recruitment.troop_portrait.texture
+    var rival_spearman: AtlasTexture = recruitment.troop_portrait.texture
     check(recruitment.visible and recruitment.to_army.disabled and not recruitment.to_garrison.disabled
         and recruitment.summary.text.contains("Max garrison 12 · 120 gold")
         and recruitment.capacity.text == "Garrison room 20"
-        and orc_spearman.region.position == orc_spearman.region.size * Vector2(1, 1),
+        and rival_spearman.region.position == rival_spearman.region.size * Vector2.ZERO,
         "central recruitment offers a legal maximum and disables remote army recruitment")
     recruitment.to_garrison.pressed.emit()
     check(annex.garrison.spearmen == 22 and annex.production.spearmen.reserve == 0
@@ -5708,7 +5708,7 @@ func _test_kingdom_overview() -> void:
     construction.building_option.item_selected.emit(1)
     check(construction.illustration.civilization == "Human" and construction.illustration.building == "Archery Range"
         and construction.summary.text.contains("Cost · 200 gold"),
-        "an Orc settlement keeps its architectural style and shared construction price under Human ownership")
+        "a rival settlement keeps its architectural style and shared construction price under Human ownership")
     construction.start_button.pressed.emit()
     check(game.settlement_at(construction_city).pending_construction.building == "Archery Range"
         and game.factions[1].gold == 80,
@@ -6267,7 +6267,7 @@ func _test_hero_marker_privacy() -> void:
     enemy.civilization = "Human"
     check(board._hero_marker_art(enemy, army) == null, "enemy hero composition does not change the illustrated marker")
     enemy.civilization = saved_civilization
-    check(board._hero_marker_art(enemy, army) == null, "enemy Orc heroes retain the generic marker")
+    check(board._hero_marker_art(enemy, army) == null, "enemy heroes retain the generic marker")
     var saved_heroes: Array = army.heroes
     army.heroes = []
     check(board._hero_marker_art(human, army) == null, "hero-less armies retain the generic marker")
@@ -7318,7 +7318,7 @@ func _test_default_campaign_menu() -> void:
     await process_frame
     check(instance.state.scenario_id == GameState.EXTRA_SMALL and instance.state.computer_faction == 2
         and instance.state.player == 1 and instance.state.is_computer_turn() == false,
-        "New Campaign immediately starts an Extra Small campaign: Human player against the computer Orc")
+        "New Campaign immediately starts an Extra Small campaign: Human player against the computer rival")
     instance.free()
 
 func _test_guided_tutorial_ui() -> void:

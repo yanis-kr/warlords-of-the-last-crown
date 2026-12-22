@@ -167,7 +167,7 @@ func _refresh() -> void:
     recruitment_options.visible = history_faction == 0 and tabs.current_tab == Tab.RECRUITMENT
     if history_faction != 0:
         var victor: Dictionary = state.factions[history_faction]
-        heading.text = "%s hero histories" % victor.civilization
+        heading.text = "%s hero histories" % state.faction_label(history_faction)
         targets.clear()
         _show_armies(victor.armies, history_faction)
         targets.hide()
@@ -185,7 +185,7 @@ func _refresh() -> void:
     var faction: Dictionary = state.factions[state.player]
     var army_count: int = state.active_hero_count(state.player)
     heading.text = "%s · %d gold · %d gold/day · %d %s · %d / %d heroes" % [
-        faction.civilization, faction.gold, state.daily_income(state.player), capitals.size(),
+        state.faction_label(state.player), faction.gold, state.daily_income(state.player), capitals.size(),
         "settlement" if capitals.size() == 1 else "settlements", army_count, state.faction_hero_limit(),
     ]
     var burial: Vector2i = state.revealed_burial_tile(state.player)
