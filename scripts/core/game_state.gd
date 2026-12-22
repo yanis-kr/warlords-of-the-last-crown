@@ -1141,10 +1141,10 @@ func continue_targeted_attack(acting_player: int) -> Dictionary:
 func _execute_and_store_targeted_attack(acting_player: int, tile: Vector2i, current: Dictionary) -> Dictionary:
     var result := _execute_targeted_attack(acting_player, tile, current)
     _targeted_attacks.erase(acting_player)
-    if result.status in ["day_stop", "reconfirm"]:
+    if result.status in ["day_stop", "reconfirm", "dig_stop"]:
         _targeted_attacks[acting_player] = {"target": current.target.duplicate(), "army": current.army,
             "force": current.force, "prediction": current.prediction.duplicate(true), "seed": current.seed,
-            "start": result.tile, "route": _targeted_route_signature(current, current.route.get("today", 0)),
+            "start": result.tile, "route": _targeted_route_signature(current, result.get("walked", current.route.get("today", 0))),
             "needs_confirmation": result.status == "reconfirm"}
     return result
 
@@ -1192,6 +1192,8 @@ func _execute_targeted_attack(acting_player: int, tile: Vector2i, current: Dicti
             if current.enters_zone and last_interceptions[0].guardian_tile == tile:
                 return {"status": "attacked", "tile": end, "battle": last_interceptions[0], "reports": last_interceptions}
             return {"status": "intercepted", "tile": end, "reports": last_interceptions}
+        if _paused_at_dig(route, end):
+            return {"status": "dig_stop", "tile": end, "walked": route.path.find(end) + 1}
         if renewed.required:
             return {"status": "reconfirm", "tile": end, "preview": preview_targeted_attack(acting_player, tile, current.seed)}
         if end != route.stops.front().tile:
@@ -1354,15 +1356,18 @@ func _execute_neutral_approach(acting_player: int, current: Dictionary) -> Dicti
     if not last_interceptions.is_empty():
         return {"status": "intercepted", "tile": end, "reports": last_interceptions}
     var fresh := inspect_neutral_offer(acting_player, current.target)
-    var signature := _targeted_route_signature(current, route.today)
+    var digging := _paused_at_dig(route, end)
+    var signature := _targeted_route_signature(current, route.path.find(end) + 1 if digging else route.today)
     var changed: bool = end != route.stops.front().tile or fresh.get("disclosure") != current.disclosure \
         or fresh.get("force") != current.force or _targeted_route_signature(fresh) != signature
-    if not changed and fresh.status == "contact":
+    if not digging and not changed and fresh.status == "contact":
         return {"status": "contact", "tile": end}
     _neutral_approaches[acting_player] = {"army": current.army, "target": current.target,
         "start": end, "route": signature, "force": current.force,
         "disclosure": current.disclosure.duplicate(true),
-        "reconfirm": changed}
+        "reconfirm": changed and not digging}
+    if digging:
+        return {"status": "dig_stop", "tile": end}
     return {"status": "reconfirm" if changed else "day_stop", "tile": end, "preview": fresh}
 
 func _valid_neutral_approaches(intents: Variant, seats: Dictionary) -> bool:
@@ -2506,6 +2511,9 @@ func approach_meet(actor: int, source_id: int, target_id: int, contact: Vector2i
     var report := {"status": "reconfirm", "tile": end, "reports": last_interceptions.duplicate(true)}
     if intercepted:
         report.status = "intercepted"
+    elif _paused_at_dig(option.route, end):
+        report.status = "dig_stop"
+        _meet_approaches.erase(actor)
     elif end == contact and factions[actor].armies.has(source_id) and factions[actor].armies.has(target_id):
         var updated := preview_meet(actor, source_id, target_id)
         if updated.get("target_tile") == current.target_tile and updated.get("available", false) \
@@ -3694,6 +3702,10 @@ func follow_route(acting_player: int, destination: Vector2i) -> Vector2i:
     if not _can_act(acting_player) or selected_army(player).is_empty():
         return Vector2i(-1, -1)
     return _walk_route(preview_route(acting_player, destination))
+
+func _paused_at_dig(route: Dictionary, end: Vector2i) -> bool:
+    return scenario_id == EXTRA_SMALL and not ai_difficulties.has(player) and end == revealed_burial_tile(player) \
+        and route.path.has(end) and campaign_outcome == CampaignOutcome.ONGOING
 
 func _walk_route(preview: Dictionary, confirm_encounter := Callable()) -> Vector2i:
     var army := selected_army(player)

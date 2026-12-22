@@ -2897,6 +2897,15 @@ func _approach_ally_meeting(actor_id: int, target_id: int, destination: Vector2i
     var preview := state.preview_meet(state.player, actor_id, target_id)
     var result := state.approach_meet(state.player, actor_id, target_id, destination, preview)
     var status: String = str(result.get("status", "unavailable"))
+    if status == "dig_stop":
+        meeting_panel.hide()
+        board_and_controls.show()
+        _refresh()
+        _offer_dig_stop(destination, func() -> void:
+            board_and_controls.hide()
+            _open_ally_meeting(target_id)
+            _approach_ally_meeting(actor_id, target_id, destination))
+        return
     if status == "meeting":
         meeting_panel.update_preview(_ally_meeting_fixture())
         return
@@ -4657,6 +4666,9 @@ func _cancel_neutral_approach() -> void:
 
 func _handle_neutral_approach_result(result: Dictionary) -> void:
     match result.status:
+        "dig_stop":
+            _refresh()
+            _offer_dig_stop(attack_tile, _continue_neutral_approach, _cancel_neutral_approach)
         "contact":
             _open_neutral_quote()
         "day_stop":
@@ -4812,6 +4824,9 @@ func _cancel_attack_order() -> void:
 
 func _handle_targeted_attack_result(result: Dictionary) -> void:
     match result.status:
+        "dig_stop":
+            _refresh()
+            _offer_dig_stop(attack_tile, _continue_attack_order, _cancel_attack_order)
         "attacked":
             _present_attack_result(result.battle)
         "day_stop":
@@ -5398,7 +5413,7 @@ func _set_site_action(caption: String, art: Texture2D, action: Callable) -> void
     site_action.icon = art
     site_action.show()
 
-func _offer_dig_stop(destination: Vector2i) -> void:
+func _offer_dig_stop(destination: Vector2i, resume := Callable(), stop := Callable()) -> void:
     if state.scenario_id != GameState.EXTRA_SMALL or guided != null or not state.last_interceptions.is_empty() or not board_and_controls.visible:
         return
     var army: Dictionary = state.selected_army(state.player)
@@ -5413,8 +5428,12 @@ func _offer_dig_stop(destination: Vector2i) -> void:
     dialog.dialog_text = tr("Excavation requires a fresh turn.\nWould you like to stop here and\nexcavate next turn?")
     dialog.ok_button_text = tr("Stop Here")
     dialog.cancel_button_text = tr("Continue Moving")
+    if stop.is_valid():
+        dialog.confirmed.connect(stop)
     dialog.get_cancel_button().pressed.connect(func() -> void:
-        if army.tile != destination:
+        if resume.is_valid():
+            resume.call()
+        elif army.tile != destination:
             preview_destination = destination
             _refresh()
             _follow_preview())
