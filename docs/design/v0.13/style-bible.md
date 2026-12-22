@@ -39,7 +39,7 @@ The interface palette is defined in `scripts/ui/raven_theme.gd`, which wins if t
 | Dark brass | `6b4a16` | Cream text | `f6e7c1` |
 | Danger | `b3412f` | | |
 
-Text uses Gelasio; Pirata One is for display titles only. Ink on parchment keeps a contrast of 10:1, every other text pair 4.5:1. The test suite checks the main pairs listed in `tests/v013_hud_acceptance.gd`; add a new pair there when you introduce one.
+Text uses Gelasio; Pirata One is for display titles only. Ink on parchment keeps a contrast of 10:1, every other enabled text pair 4.5:1 (disabled buttons are lower). The test suite checks the main pairs listed in `tests/v013_hud_acceptance.gd`; add a new pair there when you introduce one.
 
 ## Prompt templates
 
