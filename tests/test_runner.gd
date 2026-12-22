@@ -209,6 +209,7 @@ func _run_tests() -> void:
     await _test_level_up_scene()
     await _test_resurrection_scene()
     await _test_crown_progress_dialog()
+    await _test_xs_crown_battle()
     await _test_campaign_victory_scene()
     await _test_campaign_victory_narratives()
     await _test_single_player_defeat_screen()
@@ -8290,7 +8291,6 @@ func _test_xs_context() -> void:
     var instance = _new_main_scene()
     _mount_campaign_fixture(instance)
     await process_frame
-    await process_frame
     var game: GameState = instance.state
     var army := game.selected_army(1)
     var site := Vector2i(5, 4)
@@ -8349,3 +8349,35 @@ func _test_xs_names() -> void:
     game.selected_army(2).heroes[0].name = "Mira"
     check(copy.restore_snapshot(game.snapshot()) and copy.selected_army(1).heroes[0].name == "Aldric"
         and copy.selected_army(2).heroes[0].name == "Mira", "legacy placeholders migrate without renaming named heroes")
+
+func _test_xs_crown_battle() -> void:
+    var instance = _new_main_scene()
+    var target := Vector2i(5, 4)
+    var game := _field_battle_fixture(42, target)
+    instance.state = game
+    var enemy := game.selected_army(2)
+    var army := game.selected_army(1)
+    game.buried_relic_recovered = true
+    game._recover_artifact(2, enemy.heroes[0], GameState.Artifacts.HELM, enemy.heroes, target)
+    for tile: Vector2i in Scenario.GUARDED_RELICS:
+        game._recover_artifact(1, army.heroes[0], Scenario.GUARDED_RELICS[tile], army.heroes, tile)
+        game.locations.erase(tile)
+    _mount_campaign_fixture(instance)
+    await process_frame
+    check(instance.victory_progress_label.text.contains("2/3"), "rival-held Helm leaves progress at two")
+    Tap.press(instance, army.tile)
+    Tap.press(instance, target)
+    instance.attack_confirmation.confirm_button.pressed.emit()
+    await process_frame
+    var report = instance.battle_report
+    report._set_speed(3)
+    var recovered = report.recovery_rows.get_child(-1)
+    check(report.columns[0].text.contains("Helm of Sovereignty · +300 XP"), "per-hero relic XP renders as a shared total")
+    check(report.visible and not instance.reward_panel.visible and recovered is Button and recovered.icon != null
+        and recovered.text.contains("Helm of Sovereignty") and instance.victory_progress_label.text.contains("3/3"),
+        "the final Crown relic is illustrated before the ending")
+    report.done.pressed.emit()
+    check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text == "Victory of the Crown",
+        "closing the recovery report reveals Crown victory")
+    instance.queue_free()
+    await process_frame
