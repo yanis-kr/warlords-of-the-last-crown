@@ -15,3 +15,26 @@ test('deterministic route fixture resumes through the ordinary Continue menu', a
   await expect.poll(() => playerStatus(page)).toBeGreaterThan(160);
   expect(errors).toEqual([]);
 });
+
+test('@fast XS last rival hero surrenders the Helm before Crown victory', async ({ page, request }, testInfo) => {
+  test.setTimeout(180000);
+  const { tapControl } = require('./helpers/menu.cjs');
+  const fixtureBytes = [...fs.readFileSync(path.join(path.dirname(fixturePath), 'xs-crown.save'))];
+  const { errors } = await seedAndResumeRouteConsent(page, {
+    request, fixtureBytes, testInfo, finalViewport: {width: 390, height: 844}
+  });
+  const frame = page.frameLocator('iframe[title="Game"]');
+  const tap = name => tapControl(page, frame, name);
+  await tap('Aldric · 1');
+  await tap('Show or hide the movement dial');
+  await tap('Move East');
+  await tap('Attack');
+  const report = frame.getByRole('region', { name: 'Settlement details' });
+  await expect(report).toContainText('Helm of Sovereignty · +300 XP', {timeout: 30000});
+  await page.screenshot({path: testInfo.outputPath('helm-recovered.png')});
+  await tap('Done');
+  await frame.locator('body').evaluate(() => window.wotlcRefreshTouchRects());
+  await expect(frame.getByRole('button', {name: 'Hero Histories', exact: true})).toBeVisible();
+  await page.screenshot({path: testInfo.outputPath('xs-crown-ending.png')});
+  expect(errors).toEqual([]);
+});

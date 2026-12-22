@@ -85,6 +85,7 @@ func _run_tests() -> void:
     _test_excavation(2)
     _test_shared_excavation()
     _test_interrupted_excavation()
+    _test_xs_names()
     _test_artifact_recovery()
     _test_post_battle_position()
     _test_quantity_picker()
@@ -202,6 +203,7 @@ func _run_tests() -> void:
     await _test_treasure_scene()
     await _test_fragment_scene()
     await _test_excavation_scene()
+    await _test_xs_context()
     await _test_artifact_equipment_scene()
     await _test_artifact_collection_scene()
     await _test_level_up_scene()
@@ -1056,7 +1058,7 @@ func _test_treasure_scene() -> void:
     instance.follow_button.pressed.emit()
     check(instance.reward_panel.visible and not instance.board_and_controls.visible
         and instance.reward_choices.get_child(1).text == "Take 150 gold"
-        and instance.reward_choices.get_child(2).text == "Give 100 XP to Warlord 1",
+        and instance.reward_choices.get_child(2).text == "Give 100 XP to Aldric",
         "arriving at the chest opens the two reward choices")
     instance.reward_choices.get_child(3).pressed.emit()
     check(instance.board_and_controls.visible and instance.chest_button.visible,
@@ -1608,7 +1610,7 @@ func _test_improvement_scene() -> void:
     check(instance.visit_button.visible, "the map offers a visit while standing at the Library")
     instance.visit_button.pressed.emit()
     check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text.contains("200 XP")
-        and instance.reward_choices.get_child(1).text == "Visit with Warlord 1",
+        and instance.reward_choices.get_child(1).text == "Visit with Aldric",
         "the visit panel describes the benefit and names the eligible hero")
     instance.reward_choices.get_child(1).pressed.emit()
     check(not instance.reward_panel.visible and not instance.visit_button.visible
@@ -8284,6 +8286,69 @@ func _test_crown_progress_dialog() -> void:
     await process_frame
     instance.queue_free()
     await process_frame
+
+func _test_xs_context() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game: GameState = instance.state
+    var army := game.selected_army(1)
+    var site := Vector2i(5, 4)
+    var target := Vector2i(6, 4)
+    game.burial_tile = site
+    game.terrain[site] = Terrain.GRASSLAND
+    game.terrain[target] = Terrain.GRASSLAND
+    game.locations.erase(target)
+    game._update_scouting(1)
+    instance.board.selected = true
+    instance.preview_destination = target
+    instance._refresh()
+    check(game.revealed_burial_tile(1) != site, "no excavation hint before fragment discovery")
+    for index in game.fragment_total():
+        game.factions[1].fragments[Vector2i(index, 0)] = true
+    instance._follow_preview()
+    var prompt = instance.get_node_or_null("ExcavationSite")
+    check(army.tile == site and prompt != null and prompt.visible, "revealed dig interrupts the route")
+    if prompt:
+        prompt.get_cancel_button().pressed.emit()
+        prompt.hide()
+    check(army.tile == target, "Continue Moving resumes the route")
+    instance._step_direction(Vector2i.LEFT)
+    await process_frame
+    prompt = instance.get_node_or_null("ExcavationSite")
+    if prompt:
+        prompt.hide()
+    check(army.tile == site and not game.can_excavate(1), "Stop Here preserves movement spent")
+    game.end_turn(1)
+    game.end_turn(2)
+    instance._refresh()
+    check(instance.site_action.visible and instance.site_action.text == "Excavate", "fresh turn offers excavation")
+    instance.site_action.pressed.emit()
+    check(instance.excavation_panel.visible, "the contextual action opens excavation")
+    instance._close_excavation()
+    army.tile = Vector2i(6, 17)
+    game.locations[army.tile].guarded = false
+    game.locations[army.tile].guardians.clear()
+    instance._refresh()
+    instance._offer_site_reward()
+    check(instance.recruitment_panel.visible, "Dragon Lair offers recruitment")
+    instance._close_recruitment()
+    check(instance.site_action.visible and instance.site_action.text == "Recruit Dragons", "dragons remain available")
+    instance.site_action.pressed.emit()
+    check(instance.recruitment_panel.visible, "Dragon Lair reopens without moving")
+    instance.queue_free()
+    await process_frame
+
+func _test_xs_names() -> void:
+    var game := GameState.new(1, 42)
+    var copy := GameState.new()
+    check(game.selected_army(1).heroes[0].name == "Aldric" and game.selected_army(2).heroes[0].name == "Isolde"
+        and copy.restore_snapshot(game.snapshot()) and copy.factions == game.factions,
+        "XS founder and rival names persist alongside seeded recruits")
+    game.selected_army(1).heroes[0].name = "Warlord 1"
+    game.selected_army(2).heroes[0].name = "Mira"
+    check(copy.restore_snapshot(game.snapshot()) and copy.selected_army(1).heroes[0].name == "Aldric"
+        and copy.selected_army(2).heroes[0].name == "Mira", "legacy placeholders migrate without renaming named heroes")
 
 func _test_xs_crown_battle() -> void:
     var instance = _new_main_scene()
