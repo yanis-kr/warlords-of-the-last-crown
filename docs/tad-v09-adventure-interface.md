@@ -23,7 +23,7 @@ Remove the separate default map mode from player navigation. Overlay controls on
 Use explicit gesture precedence:
 
 1. A short map tap inspects a visible object or sets/updates the destination preview. Tapping a different destination replaces the preview and cannot execute the previous one.
-2. A second tap on the same empty legal destination within a bounded double-tap interval executes the current preview. It issues exactly one command. Known attacks, guardian aggression and settlement attacks still use their existing confirmation; the second tap never serves as attack confirmation.
+2. A second tap on the same empty legal destination within a bounded double-tap interval executes the current preview. It issues exactly one command. Known attacks, guardian aggression and settlement attacks still use their existing confirmation; the second tap never serves as attack confirmation. (Superseded for the map by v0.14, #562: once the first tap has shown a victory or a close battle, the second tap attacks.)
 3. A hero double-tap opens hero details only when the gesture begins and ends on that hero hit target. Otherwise it is interpreted as the map's two-tap destination gesture under the target-hit rules.
 4. Pan begins only after a movement threshold. Pinch takes precedence over pan and zooms around its focal point. A drag that starts in a control or scrollable carousel never reaches the map.
 5. Modal and scroll-surface touches are contained. Tapping visible occupied objects inspects/selects them; it does not silently issue a move to an occupied cell.
