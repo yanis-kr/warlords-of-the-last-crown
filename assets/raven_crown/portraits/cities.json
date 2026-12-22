@@ -1,0 +1,66 @@
+[
+  {
+    "path": "portraits/city-human-castle.png",
+    "size": [
+      160,
+      160
+    ],
+    "transparent": false,
+    "source": "ImageGen original exec-1933c4f0-6952-4d61-8f87-4efa2bff147c.png, reference settlements/human-castle-south.png",
+    "method": "Generated lower three-quarter scene; center crop to square; Lanczos resize; optimize RGB PNG",
+    "license": "Original AI-generated project artwork; project settlement reference",
+    "usage": "human-castle settlement thumbnail without dynamic overlays",
+    "anchor": [
+      80,
+      80
+    ]
+  },
+  {
+    "path": "portraits/city-orc-fortress.png",
+    "size": [
+      160,
+      160
+    ],
+    "transparent": false,
+    "source": "ImageGen original exec-5b4f6238-2a94-4d68-9ba2-ed64e3446950.png, reference settlements/orc-fortress-south.png",
+    "method": "Generated lower three-quarter scene; center crop to square; Lanczos resize; optimize RGB PNG",
+    "license": "Original AI-generated project artwork; project settlement reference",
+    "usage": "orc-fortress settlement thumbnail without dynamic overlays",
+    "anchor": [
+      80,
+      80
+    ]
+  },
+  {
+    "path": "portraits/city-village.png",
+    "size": [
+      160,
+      160
+    ],
+    "transparent": false,
+    "source": "ImageGen original exec-4ef20379-c91c-4d0c-9868-c40ff8989d28.png, reference settlements/village-south.png",
+    "method": "Generated lower three-quarter scene; center crop to square; Lanczos resize; optimize RGB PNG",
+    "license": "Original AI-generated project artwork; project settlement reference",
+    "usage": "village settlement thumbnail without dynamic overlays",
+    "anchor": [
+      80,
+      80
+    ]
+  },
+  {
+    "path": "portraits/city-town.png",
+    "size": [
+      160,
+      160
+    ],
+    "transparent": false,
+    "source": "ImageGen original exec-42d269ea-069a-4f07-9a7d-f59bdb47567b.png, reference settlements/town-east.png",
+    "method": "Generated lower three-quarter scene; center crop to square; Lanczos resize; optimize RGB PNG",
+    "license": "Original AI-generated project artwork; project settlement reference",
+    "usage": "town settlement thumbnail without dynamic overlays",
+    "anchor": [
+      80,
+      80
+    ]
+  }
+]

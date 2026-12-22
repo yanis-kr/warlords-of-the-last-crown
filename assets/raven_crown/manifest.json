@@ -2,6 +2,134 @@
   "schema": 1,
   "assets": [
     {
+      "path": "interface/carved-wood.png",
+      "size": [
+        256,
+        384
+      ],
+      "transparent": true,
+      "source": "exec-2006da2b-2c46-4b1d-ab4b-2e5c42fedc5f.png",
+      "source_sha256": "a736a9be827d5fe71f5140e9c87ef72b935548bead45f8258fb324b340de18c4",
+      "method": "Built-in OpenAI ImageGen. Alpha trim at 24, Lanczos resize and transparent padding.",
+      "reference": "01-map",
+      "prompt_summary": "Dark oak and brass panel with knotwork corners, empty center and no rendered text.",
+      "license": "Original AI-generated artwork recorded per TAD section 10.",
+      "anchor": "center",
+      "usage": "Dark oak and brass panel with knotwork corners"
+    },
+    {
+      "path": "interface/navy-button.png",
+      "size": [
+        144,
+        56
+      ],
+      "transparent": true,
+      "source": "exec-075d0516-79e8-4963-bff9-ff27695e08c3.png",
+      "source_sha256": "48ef538594c81317d9e5f8089d415fa62f7bbe376baf162a1a5e1cceaa2cb24f",
+      "method": "Built-in OpenAI ImageGen. Alpha trim at 24, Lanczos resize and transparent padding.",
+      "reference": "02-hero",
+      "prompt_summary": "Navy enamel button, empty center and no rendered text.",
+      "license": "Original AI-generated artwork recorded per TAD section 10.",
+      "anchor": "center",
+      "usage": "Navy enamel button"
+    },
+    {
+      "path": "interface/parchment.png",
+      "size": [
+        384,
+        256
+      ],
+      "transparent": true,
+      "source": "exec-8318d58c-f9f4-46f9-9de5-ce7bd5fe9ba7.png",
+      "source_sha256": "b931bb3de5964a203928fec657d74c2b0ca36c6eacf14deae512a428b3f1605b",
+      "method": "Built-in OpenAI ImageGen. Alpha trim at 24, Lanczos resize and transparent padding.",
+      "reference": "03-city",
+      "prompt_summary": "Aged parchment reading panel, empty center and no rendered text.",
+      "license": "Original AI-generated artwork recorded per TAD section 10.",
+      "anchor": "center",
+      "usage": "Aged parchment reading panel"
+    },
+    {
+      "path": "interface/raven.png",
+      "size": [
+        96,
+        96
+      ],
+      "transparent": true,
+      "source": "exec-33da6d9c-bd10-483b-b1b5-9238b61107f0.png",
+      "source_sha256": "2d01c380383cd6aa675f21b1d8ac3cb77eca5dd6d5b353fb359b5f3644640ce4",
+      "method": "Built-in OpenAI ImageGen. Alpha trim at 24, Lanczos resize and transparent padding.",
+      "reference": "Project art direction (text prompt)",
+      "prompt_summary": "Separate heraldic raven emblem, empty center and no rendered text.",
+      "license": "Original AI-generated artwork recorded per TAD section 10.",
+      "anchor": "center",
+      "usage": "Separate heraldic raven emblem"
+    },
+    {
+      "path": "interface/scroll-header.png",
+      "size": [
+        384,
+        64
+      ],
+      "transparent": true,
+      "source": "exec-5a8f7767-7c6a-4286-a649-cec057885899.png",
+      "source_sha256": "e46eb442a0ef00e2a79866761a915c5e06288eae93f043aa611806037824b9ef",
+      "method": "Built-in OpenAI ImageGen. Alpha trim at 24, Lanczos resize and transparent padding.",
+      "reference": "03-city",
+      "prompt_summary": "Parchment scroll header or footer, empty center and no rendered text.",
+      "license": "Original AI-generated artwork recorded per TAD section 10.",
+      "anchor": "center",
+      "usage": "Parchment scroll header or footer"
+    },
+    {
+      "path": "interface/slot-rail.png",
+      "size": [
+        48,
+        20
+      ],
+      "transparent": true,
+      "source": "exec-075d0516-79e8-4963-bff9-ff27695e08c3.png",
+      "source_sha256": "48ef538594c81317d9e5f8089d415fa62f7bbe376baf162a1a5e1cceaa2cb24f",
+      "method": "Built-in OpenAI ImageGen. Alpha trim at 24, Lanczos resize and transparent padding.",
+      "reference": "02-hero",
+      "prompt_summary": "Thin brass rail and navy enamel for 44 px slots, empty center and no rendered text.",
+      "license": "Original AI-generated artwork recorded per TAD section 10.",
+      "anchor": "center",
+      "usage": "Thin brass rail and navy enamel for 44 px slots"
+    },
+    {
+      "path": "interface/toolbar-phone.png",
+      "size": [
+        390,
+        53
+      ],
+      "transparent": true,
+      "source": "exec-4d8e7458-4d08-46c8-8af5-d6b7d895a1f1.png",
+      "source_sha256": "34d25be91e7d043af15d2e4662c0bfb3baa73fc2ce6b333d91c46141e5b31c4c",
+      "method": "Built-in OpenAI ImageGen. Alpha trim at 24, Lanczos resize and transparent padding.",
+      "reference": "01-map and 04-theme",
+      "prompt_summary": "Phone-scale nine-slice toolbar, empty center and no rendered text.",
+      "license": "Original AI-generated artwork recorded per TAD section 10.",
+      "anchor": "center",
+      "usage": "Phone-scale nine-slice toolbar"
+    },
+    {
+      "path": "interface/toolbar.png",
+      "size": [
+        887,
+        120
+      ],
+      "transparent": true,
+      "source": "exec-4d8e7458-4d08-46c8-8af5-d6b7d895a1f1.png",
+      "source_sha256": "34d25be91e7d043af15d2e4662c0bfb3baa73fc2ce6b333d91c46141e5b31c4c",
+      "method": "Built-in OpenAI ImageGen. Alpha trim at 24, Lanczos resize and transparent padding.",
+      "reference": "01-map and 04-theme",
+      "prompt_summary": "Navy and antique brass top toolbar master, empty center and no rendered text.",
+      "license": "Original AI-generated artwork recorded per TAD section 10.",
+      "anchor": "center",
+      "usage": "Navy and antique brass top toolbar master"
+    },
+    {
       "path": "mounted/orc-commander-east.png",
       "size": [
         128,
@@ -64,6 +192,213 @@
         64,
         64
       ]
+    },
+    {
+      "path": "portraits/city-human-castle.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "source": "ImageGen original exec-1933c4f0-6952-4d61-8f87-4efa2bff147c.png, reference settlements/human-castle-south.png",
+      "method": "Generated lower three-quarter scene; center crop to square; Lanczos resize; optimize RGB PNG",
+      "license": "Original AI-generated project artwork; project settlement reference",
+      "usage": "human-castle settlement thumbnail without dynamic overlays",
+      "anchor": [
+        80,
+        80
+      ]
+    },
+    {
+      "path": "portraits/city-orc-fortress.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "source": "ImageGen original exec-5b4f6238-2a94-4d68-9ba2-ed64e3446950.png, reference settlements/orc-fortress-south.png",
+      "method": "Generated lower three-quarter scene; center crop to square; Lanczos resize; optimize RGB PNG",
+      "license": "Original AI-generated project artwork; project settlement reference",
+      "usage": "orc-fortress settlement thumbnail without dynamic overlays",
+      "anchor": [
+        80,
+        80
+      ]
+    },
+    {
+      "path": "portraits/city-town.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "source": "ImageGen original exec-42d269ea-069a-4f07-9a7d-f59bdb47567b.png, reference settlements/town-east.png",
+      "method": "Generated lower three-quarter scene; center crop to square; Lanczos resize; optimize RGB PNG",
+      "license": "Original AI-generated project artwork; project settlement reference",
+      "usage": "town settlement thumbnail without dynamic overlays",
+      "anchor": [
+        80,
+        80
+      ]
+    },
+    {
+      "path": "portraits/city-village.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "source": "ImageGen original exec-4ef20379-c91c-4d0c-9868-c40ff8989d28.png, reference settlements/village-south.png",
+      "method": "Generated lower three-quarter scene; center crop to square; Lanczos resize; optimize RGB PNG",
+      "license": "Original AI-generated project artwork; project settlement reference",
+      "usage": "village settlement thumbnail without dynamic overlays",
+      "anchor": [
+        80,
+        80
+      ]
+    },
+    {
+      "path": "portraits/hero-human-captain.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": false,
+      "anchor": "center",
+      "source": "OpenAI ImageGen exec-b957b8a7-1937-48af-bb1a-a7652e57b387.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+      "method": "Original generated bust, opaque centered square Lanczos fit.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "Human captain with cropped dark curls, storm-blue cloak and leather collar."
+    },
+    {
+      "path": "portraits/hero-human-ranger.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": false,
+      "anchor": "center",
+      "source": "OpenAI ImageGen exec-5a110f47-c1a5-4d41-ab12-92c70e39e525.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+      "method": "Original generated bust, opaque centered square Lanczos fit.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "Human Ranger in olive cloak with bright auburn hair and quiver."
+    },
+    {
+      "path": "portraits/hero-human-warden.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": false,
+      "anchor": "center",
+      "source": "OpenAI ImageGen exec-bf961b27-88e3-4715-a925-df097835f14b.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+      "method": "Original generated bust, opaque centered square Lanczos fit.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "Human Warden, silver hair and beard, dark fur and antique bronze clasp."
+    },
+    {
+      "path": "portraits/hero-human-warlord.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": false,
+      "anchor": "center",
+      "source": "OpenAI ImageGen exec-d85fa120-b1e1-4c01-9110-0f4154e767b2.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+      "method": "Original generated bust, opaque centered square Lanczos fit.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "Human Warlord with curled brown hair, beard, blue cloak and golden raven clasp."
+    },
+    {
+      "path": "portraits/hero-orc-commander.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": false,
+      "anchor": "center",
+      "source": "OpenAI ImageGen exec-dee451e3-093a-47c2-81a0-1ca5c8070cfb.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+      "method": "Original generated bust, opaque centered square Lanczos fit.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "Orc Commander with dark green skin, dark iron pauldrons and deep red cloak."
+    },
+    {
+      "path": "portraits/troop-archers.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "anchor": "center",
+      "source": "OpenAI ImageGen exec-241c4635-f22d-4553-a5ac-421b59d57e16.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+      "method": "Original generated bust, opaque centered square Lanczos fit.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "Green-hooded bowman drawing a longbow."
+    },
+    {
+      "path": "portraits/troop-cavalry.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "anchor": "center",
+      "source": "OpenAI ImageGen exec-4ddd4579-f6e1-478b-8683-2ad4688237cb.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+      "method": "Original generated bust, opaque centered square Lanczos fit.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "Mounted lancer with visible white horse head."
+    },
+    {
+      "path": "portraits/troop-dragons.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "anchor": "center",
+      "source": "OpenAI ImageGen exec-a73e63b8-aaf2-4d74-b7f8-38a27b98e280.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+      "method": "Original generated bust, opaque centered square Lanczos fit.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "Vermilion dragon head with golden eye and horns."
+    },
+    {
+      "path": "portraits/troop-fliers.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "anchor": "center",
+      "source": "OpenAI ImageGen exec-3767caf9-c6c4-46b7-8072-87553cae415c.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+      "method": "Original generated bust, opaque centered square Lanczos fit.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "Tawny griffin with pale eagle head and wings."
+    },
+    {
+      "path": "portraits/troop-heavy-shooters.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "anchor": "center",
+      "source": "OpenAI ImageGen exec-150d955d-20c0-4438-8e8b-2067840b4a75.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+      "method": "Original generated bust, opaque centered square Lanczos fit.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "Crossbowman in iron helmet and russet coat."
+    },
+    {
+      "path": "portraits/troop-spearmen.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "anchor": "center",
+      "source": "OpenAI ImageGen exec-5e369bd3-3085-4fd2-a313-27fa4aa91252.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+      "method": "Original generated bust, opaque centered square Lanczos fit.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "Mail-clad spear infantry with upright spear and blue surcoat."
     },
     {
       "path": "settlements/human-castle-east.png",
