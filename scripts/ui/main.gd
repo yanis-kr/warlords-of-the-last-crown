@@ -446,6 +446,7 @@ func _ready() -> void:
     actions_button.name = "AdventureActions"
     # Hamburger menu in the upper-left corner (TAD v0.10 section 3).
     actions_button.icon = _hamburger_icon()
+    actions_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
     actions_button.accessibility_name = tr("Menu")
     actions_button.tooltip_text = tr("Menu")
     actions_button.custom_minimum_size = Vector2(52, 44)
@@ -1269,7 +1270,8 @@ func _apply_hud_scale() -> void:
         var rule: Control = status_bar.find_child(divider_name, false, false)
         if rule != null:
             rule.custom_minimum_size = Vector2(maxf(2.0, _u(1.5)), _u(24.0))
-    end_turn_button.add_theme_font_size_override("font_size", _font(17))
+    end_turn_button.add_theme_font_size_override("font_size", _font(16))
+    end_turn_button.custom_minimum_size.x = _u(98.0)
     player_label.add_theme_font_size_override("font_size", _font(12))
     for scroll: ScrollContainer in [hero_scroll, city_scroll]:
         RavenTheme.apply_wood_button(scroll.get_meta("up"), _font(11))
@@ -1614,7 +1616,7 @@ func _refresh_adventure_carousel() -> void:
             var cue_tooltip := ""
             var cue_color := Color.WHITE
             if not opportunity.get("actionable", []).is_empty():
-                cue_text = "● %d" % opportunity.actionable.size()
+                cue_text = str(opportunity.actionable.size())
                 cue_tooltip = "%d settlement action(s) available" % opportunity.actionable.size()
                 cue_color = Color("e8bb62")
             elif opportunity.get("available", false) and (opportunity.get("empty_garrison", false)
@@ -1917,22 +1919,41 @@ func _add_city_ribbon_card(tile: Vector2i) -> void:
         badge.add_theme_color_override("font_outline_color", RavenTheme.NAVY_DEEP)
         badge.add_theme_constant_override("outline_size", 5)
         badge.add_theme_font_size_override("font_size", _font(12))
+        badge.add_theme_stylebox_override("normal", _count_badge_style())
+        badge.custom_minimum_size = Vector2.ONE * _u(17.0)
+        badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
         badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
         badge.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
         badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
         badge.grow_vertical = Control.GROW_DIRECTION_BEGIN
         badge.offset_right = -4.0
+        badge.offset_bottom = -4.0
         button.add_child(badge)
 
 func _city_cue(settlement: Dictionary) -> Dictionary:
     var opportunity: Dictionary = state.actions.city_opportunity_state(state, state.player, settlement)
     if not opportunity.get("actionable", []).is_empty():
-        return {"text": "● %d" % opportunity.actionable.size(), "color": Color("e8bb62"),
+        return {"text": str(opportunity.actionable.size()), "color": Color("e8bb62"),
             "tooltip": "%d settlement action(s) available" % opportunity.actionable.size()}
     if opportunity.get("available", false) and (opportunity.get("empty_garrison", false)
             or not opportunity.get("updates", {}).is_empty()):
         return {"text": "i", "color": Color("9bb6c8"), "tooltip": "Settlement update or advisory available"}
     return {}
+
+## The round brass-rimmed count shared by troop slots and city cards.
+func _count_badge_style() -> StyleBoxFlat:
+    var badge_box := StyleBoxFlat.new()
+    badge_box.bg_color = Color(RavenTheme.NAVY_DEEP, 0.92)
+    badge_box.border_color = RavenTheme.BRASS
+    badge_box.set_border_width_all(maxi(1, int(_u(1.0))))
+    badge_box.set_corner_radius_all(int(_u(10.0)))
+    badge_box.content_margin_left = _u(3.0)
+    badge_box.content_margin_right = _u(3.0)
+    badge_box.content_margin_top = 0.0
+    badge_box.content_margin_bottom = 0.0
+    return badge_box
+
 func _hamburger_icon() -> Texture2D:
     var image := Image.create(24, 24, false, Image.FORMAT_RGBA8)
     for bar_y: int in [5, 11, 17]:
@@ -2090,16 +2111,7 @@ func _troop_slot(index: int, stack: Array, civilization: String) -> Control:
     # Count in a round brass-rimmed badge on the lower-right corner (01-map.png), clear of the portrait's subject.
     var badge := PanelContainer.new()
     badge.name = "TroopCountBadge"
-    var badge_box := StyleBoxFlat.new()
-    badge_box.bg_color = Color(RavenTheme.NAVY_DEEP, 0.92)
-    badge_box.border_color = RavenTheme.BRASS
-    badge_box.set_border_width_all(maxi(1, int(_u(1.0))))
-    badge_box.set_corner_radius_all(int(_u(10.0)))
-    badge_box.content_margin_left = _u(3.0)
-    badge_box.content_margin_right = _u(3.0)
-    badge_box.content_margin_top = 0.0
-    badge_box.content_margin_bottom = 0.0
-    badge.add_theme_stylebox_override("panel", badge_box)
+    badge.add_theme_stylebox_override("panel", _count_badge_style())
     badge.custom_minimum_size = Vector2.ONE * _u(17.0)
     badge.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
     badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -4289,7 +4301,8 @@ func _refresh(hint: String = "") -> void:
     top_spacer.visible = not player_label.visible
     day_label.text = "Day %d" % state.day
     gold_label.visible = not tutorial and guided == null
-    gold_label.text = tr("%d gold") % faction.gold
+    gold_label.text = str(faction.gold)  # the coin beside it names the currency, as in 01-map.png
+    gold_label.accessibility_name = tr("%d gold") % faction.gold
     _sync_adventure_status()
     var progress: Dictionary = state.victory_progress(state.player)
     var progress_format := tr("Crown Relics %d / %d · Rivals %d") if tutorial else tr("Relics %d/%d · Rivals %d")

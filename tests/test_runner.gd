@@ -2725,7 +2725,7 @@ func _test_main_scene() -> void:
     var end_button: Button = instance.find_child("EndTurn", true, false)
     check(instance.player_label.text == "Player 1 · Blue Human" and instance.day_label.text == "Day 1",
         "UI starts with the Human faction on Day 1")
-    check(instance.gold_label.is_visible_in_tree() and instance.gold_label.text == "400 gold",
+    check(instance.gold_label.is_visible_in_tree() and instance.gold_label.text == "400",
         "the campaign map shows the active faction treasury")
     instance.troop_button.pressed.emit()
     check(instance.troop_panel.visible and not instance.board.is_visible_in_tree(),
@@ -2826,7 +2826,7 @@ func _test_main_scene() -> void:
         "Ready presents the mandatory incoming-faction daily report")
     instance.new_day_report.done.pressed.emit()
     check(instance.gold_label.is_visible_in_tree()
-        and instance.gold_label.text == "%d gold" % instance.state.factions[1].gold
+        and instance.gold_label.text == str(instance.state.factions[1].gold)
         and instance.state.factions[1].gold != instance.state.factions[2].gold,
         "Ready reveals the incoming faction's treasury after income")
     var orc_gold: int = instance.state.factions[2].gold
@@ -2838,7 +2838,7 @@ func _test_main_scene() -> void:
         "UI shows the next day with the Orange faction first")
     if instance.new_day_report.visible:
         instance.new_day_report.done.pressed.emit()
-    check(orc_income > 0 and instance.gold_label.text == "%d gold" % (orc_gold + orc_income),
+    check(orc_income > 0 and instance.gold_label.text == str(orc_gold + orc_income),
         "the map shows the Orange balance after the next day's income")
     instance.free()
     root.size = main_scene_prior_size
@@ -3388,7 +3388,7 @@ func _test_settlement_management_engine_scene() -> void:
         and restock_panel.opportunity_details.text.contains("Garrison recruitment")
         and restock_panel.opportunity_details.text.contains("Restocked")
         and not restock_panel.dismiss_opportunities.disabled
-        and restock_card != null and restock_card.text.begins_with("●"),
+        and restock_card != null and restock_card.text.is_valid_int(),
         "production restock reopens recruitment in settlement details and carousel")
     restock_scene.free()
     var responsive = Panel.new()
@@ -5607,7 +5607,7 @@ func _test_construction_scene() -> void:
     panel.done_button.pressed.emit()
     check(instance.troop_panel.visible and not panel.visible, "Done returns to the capital controls")
     instance.troop_panel.find_child("TroopDone", true, false).pressed.emit()
-    check(instance.gold_label.is_visible_in_tree() and instance.gold_label.text == "200 gold",
+    check(instance.gold_label.is_visible_in_tree() and instance.gold_label.text == "200",
         "returning to the map after a purchase shows the reduced treasury")
     instance.free()
 
@@ -6488,7 +6488,7 @@ func _test_command_panel_layout() -> void:
         instance.actions_button.pressed.emit()
         await process_frame
         instance.day_label.text = "Day 123456"
-        instance.gold_label.text = "123456 gold"
+        instance.gold_label.text = "123456"
         instance.victory_progress_label.text = "Relics 3/3 · Rivals 123"
         await process_frame
         await process_frame
@@ -6843,7 +6843,7 @@ func _test_adventure_carousel() -> void:
     var opportunity_cue: Label = instance.carousel_items.find_child(
         "SettlementOpportunity%d_%d" % [settlement_tile.x, settlement_tile.y], true, false)
     check(opportunity_cue != null and opportunity_cue.accessibility_name == "Settlement opportunity"
-        and ((not opportunity.actionable.is_empty() and opportunity_cue.text.begins_with("●"))
+        and ((not opportunity.actionable.is_empty() and opportunity_cue.text == str(opportunity.actionable.size()))
             or (opportunity.actionable.is_empty() and (not opportunity.updates.is_empty()
                 or opportunity.empty_garrison) and opportunity_cue.text == "i")),
         "settlement carousel distinguishes actionable and advisory opportunity states")
@@ -7220,7 +7220,7 @@ func _test_portrait_route_confirmation() -> void:
     instance.state.factions[1].gold = 125000
     instance._refresh()
     await process_frame
-    check(instance.gold_label.text == "125000 gold"
+    check(instance.gold_label.text == "125000"
         and instance.gold_label.get_viewport_rect().encloses(instance.gold_label.get_global_rect()),
         "a six-digit treasury stays inside the portrait campaign viewport")
     var board = instance.board

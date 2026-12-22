@@ -7,7 +7,8 @@ extends SceneTree
 ##
 ## "new" starts the default New Campaign; a save path resumes that campaign. "dial" reveals the movement dial and
 ## "select=N" selects the Nth hero card (default 1, 0 for none), "reveal" lifts the fog and "full" fits the whole map,
-## "open=hero" opens Hero Details and "open=city" opens the capital.
+## "open=hero" opens Hero Details and "open=city" opens the capital, "tap=x,y" taps a tile, "at=x,y" centres the map there,
+## "tiers" gives the selected army every regular troop tier (display only).
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -65,6 +66,17 @@ func _run() -> void:
 				game._explored[game.player][Vector2i(x, y)] = true
 				game._visible[game.player][Vector2i(x, y)] = true
 		instance._refresh()
+	if args.has("tiers"):
+		var army: Dictionary = instance.state.selected_army(instance.state.player)
+		army.troops = {"spearmen": 128, "archers": 64, "cavalry": 24, "giant_eagles": 12, "heavy_shooters": 9, "dragons": 3}
+		army.troop_origins = instance.state.TroopRoster.from_counts(army.troops, "Human")
+		instance._refresh()
+	for arg: String in args:
+		var pair := arg.get_slice("=", 1).split(",")
+		if arg.begins_with("tap="):
+			instance._on_tile_pressed(Vector2i(int(pair[0]), int(pair[1])))
+		elif arg.begins_with("at="):
+			instance.board.focus_region(Vector2i(int(pair[0]), int(pair[1])))
 	if args.has("full"):
 		instance._show_full_map()
 	if args.has("open=hero"):

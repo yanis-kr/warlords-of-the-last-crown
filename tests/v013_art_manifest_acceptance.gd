@@ -133,3 +133,20 @@ static func run(check: Callable) -> void:
 				unrecorded.append(String(entry.id))
 	check.call(not provenance.is_empty() and unrecorded.is_empty(),
 		"every shipped Raven Crown asset has a provenance record: %s" % ", ".join(unrecorded))
+
+	# The web build has no system font fallback: a character missing from the bundled faces shows as a hex box.
+	var faces := []
+	for face: String in ["gelasio-regular", "gelasio-bold", "pirata-one"]:
+		faces.append(load("res://assets/fonts/%s.ttf" % face))
+	var missing := PackedStringArray()
+	var quoted := RegEx.create_from_string("\"[^\"]*\"")
+	for folder: String in ["res://scripts/ui", "res://scripts/core"]:
+		for file: String in DirAccess.get_files_at(folder):
+			if not file.ends_with(".gd"):
+				continue
+			for line: String in FileAccess.get_file_as_string(folder.path_join(file)).split("\n"):
+				for literal: RegExMatch in quoted.search_all(line):
+					for character: String in literal.get_string():
+						if character.unicode_at(0) > 126 and not faces.all(func(face: Font) -> bool: return face.has_char(character.unicode_at(0))):
+							missing.append("%s in %s" % [character, file])
+	check.call(missing.is_empty(), "every character in the interface text exists in the bundled fonts: %s" % ", ".join(missing))

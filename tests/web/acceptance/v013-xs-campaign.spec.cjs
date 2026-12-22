@@ -62,6 +62,27 @@ test('@acceptance @campaign Extra Small campaign from New Campaign to victory or
     throw new Error(`Watchdog: no playable turn ${TURN_DEADLINE_MS / 1000}s after ${label}; visible: ${JSON.stringify(await names())}`);
   }
 
+  // End the turn and wait until it has really ended (the day report or the outcome replaces the map). While the computer
+  // plays, the old turn's End Turn button is still exposed, so an enabled End Turn alone does not mean a new turn.
+  async function endTurn(day) {
+    await H.press(s, 'End Turn', { wait: 900 });
+    let confirmed = false;
+    const started = Date.now();
+    while (Date.now() - started < TURN_DEADLINE_MS) {
+      expect(errors, `unexpected error while ending day ${day}`).toEqual([]);
+      const list = await names();
+      if (list.length && !list.includes('End Turn')) return;
+      if (!confirmed && list.includes('Continue playing')) { // unfinished-actions warning
+        await H.press(s, 'End Turn', { wait: 900 });
+        confirmed = true;
+        continue;
+      }
+      await page.waitForTimeout(250);
+    }
+    await H.shot(s, `v013-xs-stall-end-day-${day}`);
+    throw new Error(`Watchdog: day ${day} did not end within ${TURN_DEADLINE_MS / 1000}s; visible: ${JSON.stringify(await names())}`);
+  }
+
   // One real touch per day, on the first hero card if there is one: the screen must respond or the run fails.
   async function touchHero(day) {
     const regions = await H.touchRegions(s);
@@ -74,7 +95,10 @@ test('@acceptance @campaign Extra Small campaign from New Campaign to victory or
     // No hero left (for example after losing a battle): the watchdog still needs one real touch, so open and close the
     // menu drawer by touch.
     const menu = regions.find(c => c.name === 'Menu' && !c.disabled);
-    if (!menu) return false;
+    if (!menu) {
+      await H.shot(s, `v013-xs-no-touch-day-${day}`);
+      throw new Error(`Watchdog: nothing touchable on day ${day}; regions: ${JSON.stringify(regions)}; controls: ${JSON.stringify(await names())}`);
+    }
     await H.strictTap(s, [menu.x + menu.w / 2, menu.y + menu.h / 2], `Menu on day ${day}`, { minChange: 150 });
     if ((await names()).includes('Close')) await H.press(s, 'Close', { wait: 700 });
     return 'menu';
@@ -116,8 +140,7 @@ test('@acceptance @campaign Extra Small campaign from New Campaign to victory or
       resumed = true;
       log.push({ day, event: 'saved, reloaded and resumed', savedDay: before });
     }
-    await H.press(s, 'End Turn', { wait: 900 });
-    if ((await names()).includes('Continue playing')) await H.press(s, 'End Turn', { wait: 900 }); // unfinished-actions warning
+    await endTurn(day);
     log.push({ day, touched, moved });
     if (day % 10 === 0) await H.shot(s, `v013-xs-day-${String(day).padStart(2, '0')}`);
   }
