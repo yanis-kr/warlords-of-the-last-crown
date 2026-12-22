@@ -100,3 +100,23 @@ test('@fast @mobile the movement dial is optional: the compass reveals it over t
   const after = await page.screenshot({ clip: { x: 0, y: 150, width: 390, height: 250 } });
   expect(Buffer.compare(before, after), 'hiding the dial restores the map exactly').toBe(0);
 });
+
+test('@fast @mobile XS Crown progress opens by touch and lists the three required relics', async ({page, request}, testInfo) => {
+  const { startRetainedCampaign, tapControl: press } = require('./helpers/menu.cjs');
+  await page.setViewportSize({width: 390, height: 844});
+  const frame = await openGame(page, request);
+  await startRetainedCampaign(page, frame, 'New Extra Small Campaign');
+  await press(page, frame, 'Menu');
+  await press(page, frame, 'Relics 0/3 · Rivals 1');
+  const details = frame.getByRole('region', {name: 'Settlement details'});
+  for (const relic of ['Helm of Sovereignty', 'Sword of Dominion', 'Ring of Abundance']) {
+    await expect(details).toContainText(relic);
+  }
+  await expect(details).not.toContainText('Guard Shield');
+  for (const [width, height] of [[390,844],[375,667],[430,932]]) {
+    await page.setViewportSize({width,height});
+    await page.waitForTimeout(500);
+    await expect(details).toContainText('Rivals may remain');
+    await page.screenshot({path: testInfo.outputPath('crown-' + width + '.png')});
+  }
+});

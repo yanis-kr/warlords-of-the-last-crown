@@ -119,6 +119,8 @@ var day_label: Label
 var gold_label: Label
 var victory_progress_label: Button
 var loot_here: Button
+var site_action: Button
+var site_callback: Callable
 var first_player_option: OptionButton
 var board: TerrainBoard
 var status_bar: HFlowContainer
@@ -700,6 +702,18 @@ func _ready() -> void:
             _refresh(tr("Loot added to backpack")))
     dial_dock.add_child(loot_here)
     dial_dock.add_child(dial_toggle)
+    site_action = Button.new()
+    site_action.name = "SiteAction"
+    site_action.custom_minimum_size.y = 44
+    site_action.size_flags_horizontal = Control.SIZE_SHRINK_END
+    site_action.expand_icon = true
+    site_action.add_theme_constant_override("icon_max_width", 28)
+    RavenTheme.apply_wood_button(site_action)
+    site_action.pressed.connect(func() -> void:
+        if site_callback.is_valid():
+            site_callback.call())
+    site_action.hide()
+    dial_dock.add_child(site_action)
     dial_dock.add_child(dial)
     dial.name = "PermanentDirectionDial"
     _sync_adventure_message()
@@ -4545,6 +4559,7 @@ func _step_direction(direction: Vector2i) -> void:
         attack_tile = Vector2i(-1, -1)
         encounter_step = TerrainBoard.NO_FOCUS
         _after_movement(_movement_result(), original_id)
+        _offer_dig_stop(destination)
 
 func _follow_preview() -> void:
     if handoff.visible or board.preview.is_empty():
@@ -4555,9 +4570,12 @@ func _follow_preview() -> void:
     if today_stop == start:
         _refresh(tr("Not enough movement left today. End the turn to continue."))
         return
+    var target := preview_destination
     var reached: Vector2i = state.follow_route(state.player, preview_destination)
     preview_destination = Vector2i(-1, -1)
-    _after_movement(_movement_result(reached != today_stop, reached != start), original_id)
+    _after_movement(_movement_result(reached != today_stop and reached != state.revealed_burial_tile(state.player), reached != start), original_id)
+    if reached != start:
+        _offer_dig_stop(target)
 
 func _join_neutrals() -> void:
     if handoff.visible:
@@ -4969,6 +4987,7 @@ func _refresh(hint: String = "") -> void:
     dial.visible = (board.selected and not dial_user_hidden) or tutorial != null
     dial_toggle.visible = board.selected or tutorial != null
     loot_here.visible = board.selected and not army.is_empty() and state.artifact_bags.has(army.tile)
+    _sync_site_action(army)
     merge_here_button.visible = board.selected and not state.companion_army_ids(state.player).is_empty()
     _sync_dial_dock()
     direction_buttons[Vector2i.ZERO].disabled = not board.selected
@@ -5159,7 +5178,7 @@ func _sync_web_semantics() -> void:
             entries.append({"name": label, "label": label,
                 "disabled": control.disabled, "pressed_state": false, "selected": false,
                 "current": control.get_meta("current_location", false)})
-    var strip_controls: Array[Button] = [merge_here_button, dial_toggle, hero_chip, city_chip, unit_popup_close]
+    var strip_controls: Array[Button] = [victory_progress_label, site_action, loot_here, merge_here_button, dial_toggle, hero_chip, city_chip, unit_popup_close]
     for scroll: ScrollContainer in [hero_scroll, city_scroll]:
         strip_controls.append(scroll.get_meta("up"))
         strip_controls.append(scroll.get_meta("down"))
@@ -5237,6 +5256,11 @@ func _sync_web_semantics() -> void:
     # presentation. This makes the same values available to assistive technology
     # without exposing hidden game state or a parallel test-only data source.
     var settlement_text := PackedStringArray()
+    var crown := get_node_or_null("CrownProgress") as AcceptDialog
+    if crown != null and crown.visible:
+        for label: Label in crown.find_children("*", "Label", true, false):
+            if label.visible:
+                settlement_text.append(label.text)
     for screen: Control in [start_menu, campaign_introduction, confirm_dialog]:
         if screen.is_visible_in_tree():
             for label: Label in screen.find_children("*", "Label", true, false):
@@ -5316,8 +5340,8 @@ func _focus_semantic_control(args: Array) -> void:
 
 func _show_crown_progress() -> void:
     var dialog := AcceptDialog.new()
+    dialog.name = "CrownProgress"
     dialog.title = tr("Crown Relics")
-    dialog.use_native_dialog = false
     var list := VBoxContainer.new()
     dialog.add_child(list)
     var holders: Dictionary = state.crown_holders(state.player)
@@ -5343,3 +5367,57 @@ func _show_crown_progress() -> void:
         if not dialog.visible:
             dialog.queue_free())
     dialog.popup_centered()
+    _defer_web_semantics_sync()
+
+func _sync_site_action(army: Dictionary) -> void:
+    site_action.hide()
+    site_callback = Callable()
+    if not board.selected or army.is_empty() or state.scenario_id != GameState.EXTRA_SMALL or guided != null:
+        return
+    var actor: int = state.player
+    var site: Dictionary = state.neutral_recruitment_site(actor)
+    if army.tile == state.revealed_burial_tile(actor) and state.can_excavate(actor):
+        _set_site_action(tr("Excavate"), HUD_CROWN_ICON, _open_excavation)
+    elif not site.is_empty() and not site.production.is_empty():
+        var troop: String = site.production.keys()[0]
+        var caption := tr("Recruit Dragons") if troop == "dragons" else tr("Recruit Eagles") if troop == "giant_eagles" else tr("Recruit")
+        _set_site_action(caption, ArtAssets.troop_portrait(troop), _open_neutral_recruitment)
+    elif not state.chest_rewards(actor).is_empty():
+        _set_site_action(tr("Open Chest"), HUD_GOLD_ICON, _open_chest)
+    elif state.settlement_at(army.tile).get("owner", 0) == actor:
+        _set_site_action(tr("Enter City"), ArtAssets.city_thumbnail(false), _open_settlement_from_carousel.bind(army.tile))
+    elif not state.companion_army_ids(actor).is_empty():
+        _set_site_action(tr("Meet Hero"), HudIcons.compass(), _open_ally_meeting.bind(state.companion_army_ids(actor).front()))
+
+func _set_site_action(caption: String, art: Texture2D, action: Callable) -> void:
+    site_callback = action
+    site_action.text = caption
+    site_action.icon = art
+    site_action.show()
+
+func _offer_dig_stop(destination: Vector2i) -> void:
+    if state.scenario_id != GameState.EXTRA_SMALL or guided != null or not state.last_interceptions.is_empty() or not board_and_controls.visible:
+        return
+    var army: Dictionary = state.selected_army(state.player)
+    if army.is_empty() or army.tile != state.revealed_burial_tile(state.player):
+        return
+    if state.can_excavate(state.player):
+        _open_excavation()
+        return
+    var dialog := ConfirmationDialog.new()
+    dialog.name = "ExcavationSite"
+    dialog.title = tr("Excavation Site")
+    dialog.dialog_text = tr("Excavation requires a fresh turn.\nWould you like to stop here and\nexcavate next turn?")
+    dialog.ok_button_text = tr("Stop Here")
+    dialog.cancel_button_text = tr("Continue Moving")
+    dialog.get_cancel_button().pressed.connect(func() -> void:
+        if army.tile != destination:
+            preview_destination = destination
+            _refresh()
+            _follow_preview())
+    dialog.visibility_changed.connect(func() -> void:
+        if not dialog.visible:
+            dialog.queue_free())
+    add_child(dialog)
+    dialog.popup_centered()
+    _defer_web_semantics_sync()

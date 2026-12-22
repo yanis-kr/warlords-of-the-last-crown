@@ -26,7 +26,7 @@ static func topics() -> Array[Dictionary]:
     return [
         {"title": "How to win", "art": "plate_report_seal", "sections": [
             ["Victory of Steel", "Take every rival city and defeat every rival hero."],
-            ["Victory of the Crown", "Gather the Crown relics and bring them to the Ancient Forge. One living hero must carry all of them."],
+            ["Victory of the Crown", "In Extra Small, hold the Helm of Sovereignty, Sword of Dominion and Ring of Abundance across your heroes to win immediately. Elsewhere, one hero must forge the Crown at the Ancient Forge."],
             ["Finding the relics", "Some relics are guarded in the open. One is buried: read the obelisks on the map to learn where, then dig there with a hero. The find also reveals the Forge."],
         ]},
         {"title": "Your turn", "art": "plate_journal_spread", "sections": [
@@ -72,7 +72,7 @@ static func topics() -> Array[Dictionary]:
             ["Wearing them", "A hero wears one artifact of each kind. A better one is put on by itself, and the other goes into the backpack. You can change this on the hero screen."],
             ["What they do", "Artifacts raise attack, defense, leadership, movement, sight or income. Tap one to read its effect."],
             ["Treasure chests", "A chest offers a choice: gold for the kingdom or experience for the hero."],
-            ["Crown relics", "Relics are artifacts too. Wear them for their power, or carry them all to the Ancient Forge."],
+            ["Crown relics", "Relics are artifacts too. Equipped and backpack relics both count. Only equipped relics grant bonuses."],
         ]},
     ]
 

@@ -202,6 +202,7 @@ func _run_tests() -> void:
     await _test_treasure_scene()
     await _test_fragment_scene()
     await _test_excavation_scene()
+    await _test_xs_context()
     await _test_artifact_equipment_scene()
     await _test_artifact_collection_scene()
     await _test_level_up_scene()
@@ -8266,5 +8267,64 @@ func _test_fountain_scene() -> void:
     instance.reward_choices.get_child(1).pressed.emit()
     check(is_equal_approx(hero.defense_bonus, defense_before + 0.05) and not instance.visit_button.visible,
         "visiting the Fountain adds 5% troop defense once and hides the spent option")
+    instance.queue_free()
+    await process_frame
+
+func _test_xs_context() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    instance.victory_progress_label.pressed.emit()
+    await process_frame
+    var progress = instance.get_node("CrownProgress")
+    check(progress.visible and progress.find_children("*", "TextureRect", true, false).size() == 3,
+        "the Crown dialog shows all three relic illustrations")
+    progress.hide()
+    await process_frame
+    var game: GameState = instance.state
+    var army := game.selected_army(1)
+    var site := Vector2i(5, 4)
+    var target := Vector2i(6, 4)
+    game.burial_tile = site
+    game.terrain[site] = Terrain.GRASSLAND
+    game.terrain[target] = Terrain.GRASSLAND
+    game.locations.erase(target)
+    game._update_scouting(1)
+    instance.board.selected = true
+    instance.preview_destination = target
+    instance._refresh()
+    check(game.revealed_burial_tile(1) != site, "no excavation hint before fragment discovery")
+    for index in game.fragment_total():
+        game.factions[1].fragments[Vector2i(index, 0)] = true
+    instance._follow_preview()
+    var prompt = instance.get_node_or_null("ExcavationSite")
+    check(army.tile == site and prompt != null and prompt.visible, "revealed dig interrupts the route")
+    if prompt:
+        prompt.get_cancel_button().pressed.emit()
+        prompt.hide()
+    check(army.tile == target, "Continue Moving resumes the route")
+    instance._step_direction(Vector2i.LEFT)
+    await process_frame
+    prompt = instance.get_node_or_null("ExcavationSite")
+    if prompt:
+        prompt.hide()
+    check(army.tile == site and not game.can_excavate(1), "Stop Here preserves movement spent")
+    game.end_turn(1)
+    game.end_turn(2)
+    instance._refresh()
+    check(instance.site_action.visible and instance.site_action.text == "Excavate", "fresh turn offers excavation")
+    instance.site_action.pressed.emit()
+    check(instance.excavation_panel.visible, "the contextual action opens excavation")
+    instance._close_excavation()
+    army.tile = Vector2i(6, 17)
+    game.locations[army.tile].guarded = false
+    game.locations[army.tile].guardians.clear()
+    instance._refresh()
+    instance._offer_site_reward()
+    check(instance.recruitment_panel.visible, "Dragon Lair offers recruitment")
+    instance._close_recruitment()
+    check(instance.site_action.visible and instance.site_action.text == "Recruit Dragons", "dragons remain available")
+    instance.site_action.pressed.emit()
+    check(instance.recruitment_panel.visible, "Dragon Lair reopens without moving")
     instance.queue_free()
     await process_frame

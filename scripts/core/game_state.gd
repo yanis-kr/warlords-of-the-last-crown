@@ -3698,6 +3698,8 @@ func _walk_route(preview: Dictionary, confirm_encounter := Callable()) -> Vector
                 or locations.get(tile, {}).get("guarded", false):
             break
         var stop := _is_location_stop(player, tile)
+        if scenario_id == EXTRA_SMALL and not ai_difficulties.has(player) and tile == revealed_burial_tile(player):
+            stop = true
         _take_step(tile, cost)
         if not last_interceptions.is_empty() or stop or campaign_outcome != CampaignOutcome.ONGOING:
             break
