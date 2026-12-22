@@ -179,6 +179,9 @@ static func _badge(check: Callable, tree: SceneTree) -> void:
 		if game.factions[1].armies[id] == added:
 			game.select_army(1, id)
 	waiting.level_options = ["movement_bonus"]
+	instance.troop_panel.open(game)
+	check.call(instance.troop_panel.hero_extras.visible and instance.troop_panel.hero_extras.text.contains("Level-up choice pending · +1 movement point"),
+		"Hero and Army shows the waiting level-up")
 	instance._open_level_up(40)
 	instance._choose_level_up(40, waiting.level + 1, "movement_bonus")
 	instance._close_troops()
