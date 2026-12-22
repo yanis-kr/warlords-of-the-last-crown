@@ -2021,9 +2021,10 @@ func _show_next_hero() -> void:
     troop_panel.selected_hero_id = carousel_selected_hero_id
     var old: Button = troop_strip_items.find_child("SelectedHeroFigure", true, false)
     var focused := old != null and old.has_focus()
+    var focus_shown := focused and old.has_focus(true)
     _redraw_troop_strip()
     if focused:
-        troop_strip_items.find_child("SelectedHeroFigure", true, false).grab_focus()
+        troop_strip_items.find_child("SelectedHeroFigure", true, false).grab_focus(not focus_shown)
 
 func _show_next_troop_page() -> void:
     troop_page += 1

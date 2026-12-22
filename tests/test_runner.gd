@@ -7060,17 +7060,27 @@ func _test_merged_army_ribbon() -> void:
     part.call("SelectedHeroFigure").grab_focus()
     for turn in 3:
         part.call("SelectedHeroFigure").pressed.emit()
-        check(part.call("SelectedHeroFigure").has_focus(), "keyboard focus stays on the portrait from hero to hero")
+        check(part.call("SelectedHeroFigure").has_focus(true), "keyboard focus stays on the portrait from hero to hero")
+    part.call("SelectedHeroFigure").grab_focus(true)
+    for turn in 3:
+        part.call("SelectedHeroFigure").pressed.emit()
+        check(part.call("SelectedHeroFigure").has_focus() and not part.call("SelectedHeroFigure").has_focus(true),
+            "a touch never leaves a focus frame on the portrait")
     var board = instance.board
     for cell: float in [board.PIPS_SHARED_CELL, 40.0, 60.0]:
         var pip: float = board._hero_pip_radius(cell)
         var rows: Array = [-0.15, 0.15].map(func(shift: float) -> Array:
             return board._hero_pips(3, shift, cell).map(func(spot: Vector2) -> Vector2: return spot + Vector2(shift * cell, 0)))
-        var disc := Vector2(0.36, board.ARMY_COUNT_Y) * cell
+        var disc := Vector2(0.36, board._army_count_y(cell)) * cell
         check(rows[1][0].x - rows[0][2].x > (rows[0][1].x - rows[0][0].x) * 1.4,
             "two merged armies on one square keep two separate rows of pips at %d px" % cell)
         check(rows[1].all(func(spot: Vector2) -> bool: return spot.distance_to(disc) > maxf(7.0, cell * 0.17) + pip),
             "the army count never covers a hero pip at %d px" % cell)
+    check(board._pips_fit(1, 16.0) and board._pips_fit(2, 32.0) and not board._pips_fit(2, 31.0)
+        and not board._pips_fit(3, 60.0), "hero pips show only where they stay on their own square")
+    for cell: float in [20.0, 24.0, 31.0, 33.0, 60.0]:
+        check((board._army_count_y(cell) + 0.35) * cell > maxf(7.0, cell * 0.17) + cell * 0.18,
+            "the army count leaves the level-up notice clear at %d px" % cell)
     check(seen == [["2/3", "Aster 8", true], ["3/3", "Aster 9", false], ["1/3", army.heroes[0].name, false]]
         and part.call("SelectedHeroMovement").text == movement and game.snapshot() == before,
         "tapping the portrait steps through the heroes; movement and troops stay the army's")
