@@ -8,14 +8,14 @@ extends PanelContainer
 signal stack_selected(troop: String)
 
 const StackTile = preload("res://scripts/ui/stack_tile.gd")
-const UiStyle = preload("res://scripts/ui/ui_style.gd")
+const SlotRow = preload("res://scripts/ui/slot_row.gd")
 const SettlementTroopSlots = preload("res://scripts/ui/settlement_troop_slots.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const SLOTS_PER_ROW := 4
 
 var selected_troop := ""
-var tiles: HFlowContainer
+var tiles: SlotRow
 var heading: Label
 var hint: Label
 
@@ -43,9 +43,8 @@ func _init() -> void:
     hint.add_theme_font_size_override("font_size", 11)
     hint.add_theme_color_override("font_color", Color("6c819c"))
     header.add_child(hint)
-    tiles = HFlowContainer.new()
-    tiles.add_theme_constant_override("h_separation", 8)
-    tiles.add_theme_constant_override("v_separation", 8)
+    tiles = SlotRow.new()
+    tiles.caption_height = StackTile.CAPTION_HEIGHT
     column.add_child(tiles)
 
 func show_army(troops: Dictionary, origins: Dictionary) -> void:
@@ -71,9 +70,8 @@ func show_army(troops: Dictionary, origins: Dictionary) -> void:
         tile.selected = troop == selected_troop
         tile.pressed.connect(_choose.bind(troop))
         tiles.add_child(tile)
-        UiStyle.keep_touch_height(tile, StackTile.SIZE.y, true)  # at least 44pt wide on small phones
     var shown := tiles.get_child_count()
-    for _i in range(maxi(SLOTS_PER_ROW - shown, 1)):
+    for _i in range(maxi(SLOTS_PER_ROW - shown, 1 if shown < SettlementTroopSlots.CELLS.size() else 0)):
         tiles.add_child(StackTile.placeholder())
 
 func _choose(troop: String) -> void:

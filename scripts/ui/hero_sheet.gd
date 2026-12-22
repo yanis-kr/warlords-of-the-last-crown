@@ -8,6 +8,7 @@ const Heroes = preload("res://scripts/core/heroes.gd")
 const Battle = preload("res://scripts/core/battle.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
+const SlotRow = preload("res://scripts/ui/slot_row.gd")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 
 const SLOTS := [["helmet", "Helm"], ["weapon", "Weapon"], ["armor", "Armor"], ["shield", "Shield"],
@@ -27,7 +28,7 @@ var backpack_label: Label
 var backpack_row: HFlowContainer
 var equipped_label: Label
 var _stats: GridContainer
-var _slots: HFlowContainer
+var _slots: SlotRow
 
 func _init() -> void:
     name = "HeroSheet"
@@ -51,10 +52,10 @@ func _init() -> void:
     column.add_child(header)
     header.add_child(_small_label("ARTIFACTS", Color("9fb0c4"), 12))
     header.add_child(_small_label("  TAP A SLOT TO EQUIP", Color("6c819c"), 11))
-    _slots = HFlowContainer.new()
+    _slots = SlotRow.new()
     _slots.name = "HeroArtifactSlots"
-    _slots.add_theme_constant_override("h_separation", 6)
-    _slots.add_theme_constant_override("v_separation", 6)
+    _slots.gap = 4.0
+    _slots.tile_size = Vector2(72, 76)
     column.add_child(_slots)
     for slot: Array in SLOTS:
         slot_tiles[slot[0]] = _slot_tile(slot[0], slot[1])
@@ -121,8 +122,6 @@ func _stat_tile(key: String, caption: String) -> Dictionary:
 
 func _slot_tile(slot: String, caption: String) -> Dictionary:
     var panel := PanelContainer.new()
-    panel.custom_minimum_size = Vector2(72, 76)
-    UiStyle.keep_touch_height(panel, 76.0, true)  # at least 44pt wide on small phones
     panel.mouse_filter = Control.MOUSE_FILTER_STOP
     panel.accessibility_name = caption
     var column := VBoxContainer.new()

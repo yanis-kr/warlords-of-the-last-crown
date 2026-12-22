@@ -22,13 +22,13 @@ const CARDINAL_DIRECTIONS := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector
 const BRIDGE_AXES := [Vector2i.RIGHT, Vector2i.DOWN]
 enum Marker { ARMY, CAPITAL, CHEST, OBELISK }
 const SITE_ART := {
-    "hp": preload("res://assets/map-markers/site-fountain.png"),
+    "defense_bonus": preload("res://assets/map-markers/site-fountain.png"),
     "scouting": preload("res://assets/map-markers/site-lodge.png"),
     "experience": preload("res://assets/map-markers/site-library.png"),
     "leadership": preload("res://assets/map-markers/site-academy.png"),
 }
 enum RewardMarker { ARTIFACT, IMPROVEMENT, ENCOUNTER, GUARD }
-const IMPROVEMENT_SITE_KEYS := {"hp": "fountain", "scouting": "lodge", "experience": "library", "leadership": "academy"}
+const IMPROVEMENT_SITE_KEYS := {"defense_bonus": "fountain", "scouting": "lodge", "experience": "library", "leadership": "academy"}
 const RECRUITMENT_SITE_KEYS := {"Eagle Nest": "eagle_nest", "Eagle Roost": "eagle_nest", "Dragon Lair": "dragon_lair",
     "Mercenary Camp": "mercenary_camp", "Forest Encampment": "forest_encampment", "Wyvern Roost": "wyvern_roost"}
 
