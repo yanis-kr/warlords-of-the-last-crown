@@ -27,8 +27,7 @@ const at = (s, dx, dy) => [s.size.layout.cx + dx * s.size.layout.tile, heroY(s) 
 
 // Heading, then each side's text block, as mirrored from the drawn battle presenter.
 const battleText = async s => (await H.settlementText(s)).join('\n');
-const roundOf = text => { const m = /Round (\d+) \/ (\d+)/.exec(text); return m ? Number(m[1]) : (/^(.+ (wins|holds|captured)|Both forces defeated)$/.test(text.split('
-')[0]) ? 99 : 0); };
+const roundOf = text => { const m = /Round (\d+) \/ (\d+)/.exec(text); return m ? Number(m[1]) : (/^(.+ (wins|holds|captured)|Both forces defeated)$/.test(text.split('\n')[0]) ? 99 : 0); };
 const left = (text, troop, side) => { // "Archers · 6 left of 8" for side 0 (first match) or 1 (second)
   const all = [...text.matchAll(new RegExp(troop + " · ([0-9]+) left of ([0-9]+)", "g"))];
   return all[side] ? Number(all[side][1]) : null;
