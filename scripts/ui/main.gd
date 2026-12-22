@@ -2843,11 +2843,38 @@ func _open_level_up(hero_id: int = 0) -> void:
             if candidate.id == hero_id:
                 hero = candidate
                 break
-        _show_reward("%s · Level %d" % [hero.name, hero.level + 1])
+        _show_reward("%s\n%s" % [hero.name, tr("reaches Level %d") % (hero.level + 1)])
+        var heading := _style_question(_font(30))
+        var portrait := TextureRect.new()
+        portrait.texture = HeroPresentation.portrait(hero, state.factions[state.player].civilization)
+        portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        portrait.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+        portrait.offset_bottom = _u(150)
+        heading.add_child(portrait)
+        heading.custom_minimum_size.y = _u(240)
+        heading.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
         for option: String in hero.level_options:
-            _add_reward_choice(GameState.Heroes.IMPROVEMENTS[option].description,
+            var change: Dictionary = HeroPresentation.improvement(hero, option)
+            var choice := _add_reward_choice("%s\n%s  →  %s" % [tr(change.name), change.before, change.after],
                 _choose_level_up.bind(hero.id, hero.level + 1, option))
-    _add_reward_choice("Back", _close_level_up)
+            RavenTheme.apply_brass_button(choice, _font(19))
+            choice.custom_minimum_size = Vector2(_u(320), _u(68))
+    if hero_id == 0 and heroes.size() > 1:
+        _style_question(_font(28))
+        for button: Button in reward_choices.find_children("*", "Button", true, false):
+            RavenTheme.apply_brass_button(button, _font(19))
+            button.custom_minimum_size = Vector2(_u(320), _u(52))
+    var back := _add_reward_choice(tr("Decide Later"), _close_level_up)
+    RavenTheme.apply_wood_button(back, _font(17))
+    back.custom_minimum_size = Vector2(_u(320), _u(48))
+
+## A question on the quiet landscape: the heading in the title lettering.
+func _style_question(font_size: int) -> Label:
+    _show_quiet_backdrop()
+    var heading: Label = reward_choices.get_child(0)
+    RavenTheme.title_label(heading, font_size)
+    return heading
 
 func _choose_level_up(hero_id: int, target_level: int, attribute: String) -> void:
     if state.level_up_hero(state.player, hero_id, target_level, attribute):
@@ -2858,6 +2885,7 @@ func _choose_level_up(hero_id: int, target_level: int, attribute: String) -> voi
 
 func _close_level_up() -> void:
     reward_panel.hide()
+    menu_backdrop.hide()
     troop_panel.open(state)
 
 func _open_artifacts() -> void:

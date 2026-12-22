@@ -29,6 +29,7 @@ const ArmyStacksPanel = preload("res://scripts/ui/army_stacks.gd")
 const UnitStats = preload("res://scripts/core/unit_stats.gd")
 const HERO_PORTRAITS = preload("res://assets/heroes/hero-portraits.png")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
+const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
 const HERO_CLASSES := ["Warlord", "Warden", "Ranger"]
 
 var state
@@ -61,6 +62,7 @@ var hero_sheet: HeroSheet
 var army_stacks: ArmyStacksPanel
 var unit_card: PanelContainer
 var unit_card_art: TextureRect
+var unit_card_title: Label
 var unit_card_text: Label
 var hero_extras: Label
 var hero_xp_label: Label
@@ -87,6 +89,7 @@ func _ready() -> void:
     add_child(shell)
     shell.heading.text = tr("Hero and Army")
     shell.use_mockup_header(func() -> void: finished.emit())
+    RavenTheme.title_label(shell.heading, 38)
     management_box = VBoxContainer.new()
     var box := management_box
     box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -141,7 +144,6 @@ func _ready() -> void:
     hero_extras = Label.new()
     hero_extras.name = "HeroAbilities"
     hero_extras.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    hero_extras.add_theme_color_override("font_color", Color("e9c46a"))
     box.add_child(hero_extras)
     hero_details.hide()  # the sheet shows the same facts as tiles; the text stays for assistive tools and tests
     _build_hero_card(box)
@@ -193,6 +195,8 @@ func _ready() -> void:
     settlement_slots.set_compact_switching(true)  # portrait: army above garrison, full-width stacks
     feedback = Label.new()
     feedback.text = " "
+    feedback.add_theme_font_size_override("font_size", 20)
+    feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     box.add_child(feedback)
     var formation := GridContainer.new()
     formation.columns = 2
@@ -228,11 +232,15 @@ func _ready() -> void:
 
 func _bar_style(fill: Color) -> Array[StyleBoxFlat]:
     var background := StyleBoxFlat.new()
-    background.bg_color = Color("0a1220")
-    background.set_corner_radius_all(6)
+    background.bg_color = Color("2a2420")
+    background.border_color = RavenTheme.BRASS_DARK
+    background.set_border_width_all(2)
+    background.set_corner_radius_all(4)
     var bar := StyleBoxFlat.new()
     bar.bg_color = fill
-    bar.set_corner_radius_all(6)
+    bar.border_color = RavenTheme.BRASS_DARK
+    bar.set_border_width_all(2)
+    bar.set_corner_radius_all(4)
     return [background, bar]
 
 func _style_bar(bar: ProgressBar, fill: Color) -> void:
@@ -241,95 +249,77 @@ func _style_bar(bar: ProgressBar, fill: Color) -> void:
     bar.add_theme_stylebox_override("fill", styles[1])
 
 func _build_hero_card(box: VBoxContainer) -> void:
-    var frame := PanelContainer.new()
-    frame.name = "HeroCardFrame"
-    var frame_style := StyleBoxFlat.new()
-    frame_style.bg_color = Color("101b2b")
-    frame_style.border_color = Color("a68b3f")
-    frame_style.set_border_width_all(2)
-    frame_style.set_corner_radius_all(12)
-    frame_style.set_content_margin_all(10)
-    frame.add_theme_stylebox_override("panel", frame_style)
-    box.add_child(frame)
-    hero_card_frame = frame
+    hero_card_frame = PanelContainer.new()
+    hero_card_frame.name = "HeroCardFrame"
+    hero_card_frame.add_theme_stylebox_override("panel", RavenTheme.panel_style("parchment"))
+    box.add_child(hero_card_frame)
+    var rows := VBoxContainer.new()
+    rows.add_theme_constant_override("separation", 6)
+    hero_card_frame.add_child(rows)
     hero_card = HBoxContainer.new()
     hero_card.name = "HeroCard"
-    hero_card.add_theme_constant_override("separation", 12)
-    frame.add_child(hero_card)
+    hero_card.add_theme_constant_override("separation", 14)
+    rows.add_child(hero_card)
     var portrait_frame := PanelContainer.new()
     var portrait_style := StyleBoxFlat.new()
-    portrait_style.bg_color = Color("0a1220")
-    portrait_style.border_color = Color("a68b3f")
-    portrait_style.set_border_width_all(3)
-    portrait_style.set_corner_radius_all(8)
-    portrait_style.set_content_margin_all(2)
-    portrait_style.set_expand_margin_all(0)
+    portrait_style.bg_color = RavenTheme.NAVY_DEEP
+    portrait_style.border_color = RavenTheme.BRASS
+    portrait_style.set_border_width_all(4)
+    portrait_style.set_corner_radius_all(4)
+    portrait_style.shadow_color = Color(RavenTheme.INK, 0.6)
+    portrait_style.shadow_size = 3
+    portrait_style.set_content_margin_all(4)
     portrait_frame.add_theme_stylebox_override("panel", portrait_style)
     portrait_frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
     hero_card.add_child(portrait_frame)
     card_portrait = TextureRect.new()
-    card_portrait.custom_minimum_size = Vector2(84, 84)
+    card_portrait.custom_minimum_size = Vector2(164, 164)
     card_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     card_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
     portrait_frame.add_child(card_portrait)
     var column := VBoxContainer.new()
     column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    column.add_theme_constant_override("separation", 3)
+    column.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    column.add_theme_constant_override("separation", 4)
     hero_card.add_child(column)
-    card_title = Label.new()
+    card_title = _ink_label(36)
     card_title.clip_text = true
-    card_title.add_theme_font_size_override("font_size", 20)
+    card_title.add_theme_font_override("font", RavenTheme.display_font())
     column.add_child(card_title)
-    card_class = Label.new()
-    card_class.add_theme_font_size_override("font_size", 11)
-    card_class.add_theme_color_override("font_color", Color("9fb0c4"))
-    column.add_child(card_class)
     var level_row := HBoxContainer.new()
-    level_row.add_theme_constant_override("separation", 8)
+    level_row.add_theme_constant_override("separation", 12)
     column.add_child(level_row)
-    card_level = Label.new()
-    card_level.add_theme_color_override("font_color", Color("e9c46a"))
-    card_level.add_theme_font_size_override("font_size", 16)
+    card_class = _ink_label(23, true)
+    level_row.add_child(card_class)
+    card_level = _ink_label(23)
     level_row.add_child(card_level)
-    hero_xp.reparent(level_row)
-    hero_xp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    hero_xp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-    hero_xp.custom_minimum_size = Vector2(0, 12)
-    _style_bar(hero_xp, Color("e9c46a"))
-    hero_xp_label.reparent(column)
-    hero_xp_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-    hero_xp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-    hero_xp_label.add_theme_color_override("font_color", Color("9fb0c4"))
-    var movement_row := HBoxContainer.new()
-    movement_row.add_theme_constant_override("separation", 8)
-    column.add_child(movement_row)
-    var boots := HeroIcon.make("movement", 22.0)
-    boots.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-    movement_row.add_child(boots)
+    hero_xp.reparent(column)
+    hero_xp.custom_minimum_size = Vector2(0, 34)
+    _style_bar(hero_xp, Color("d9a93c"))
+    _bar_text(hero_xp_label)
     card_movement = ProgressBar.new()
     card_movement.name = "HeroMovementBar"
     card_movement.show_percentage = false
     card_movement.min_value = 0.0
     card_movement.max_value = 1.0
     card_movement.step = 0.001
-    card_movement.custom_minimum_size = Vector2(0, 12)
-    card_movement.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    card_movement.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    card_movement.custom_minimum_size = Vector2(0, 34)
     card_movement.accessibility_name = tr("Movement points remaining")
-    movement_row.add_child(card_movement)
+    column.add_child(card_movement)
     card_movement_value = Label.new()
-    card_movement_value.add_theme_color_override("font_color", Color("e9c46a"))
-    card_movement_value.add_theme_font_size_override("font_size", 16)
-    movement_row.add_child(card_movement_value)
+    card_movement.add_child(card_movement_value)
+    _bar_text(card_movement_value)
     card_leadership = ProgressBar.new()
     card_leadership.visible = false  # leadership has its own tile; the bar stays as engine-facing state
     card_leadership.show_percentage = false
     column.add_child(card_leadership)
-    card_stats = Label.new()
-    card_stats.add_theme_font_size_override("font_size", 12)
-    card_stats.add_theme_color_override("font_color", Color("9fb0c4"))
+    card_stats = _ink_label(20)
     card_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    column.add_child(card_stats)
+    rows.add_child(card_stats)
+    hero_extras.reparent(rows)
+    hero_extras.add_theme_font_size_override("font_size", 20)
+    hero_extras.add_theme_color_override("font_color", RavenTheme.INK)
+    hero_extras.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
     card_actions = HBoxContainer.new()
     box.add_child(card_actions)
     artifacts_button.reparent(card_actions)
@@ -338,6 +328,23 @@ func _build_hero_card(box: VBoxContainer) -> void:
     level_up_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     UiStyle.steel_button(artifacts_button)
     UiStyle.gold_button(level_up_button)
+    for button: Button in [artifacts_button, level_up_button]:
+        button.add_theme_font_size_override("font_size", 23)
+
+func _ink_label(font_size: int, bold := false) -> Label:
+    return HeroSheet._label("", font_size, bold)
+
+## The value of a bar, written on the bar.
+func _bar_text(label: Label) -> void:
+    label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    label.add_theme_font_override("font", RavenTheme.body_font(true))
+    label.add_theme_font_size_override("font_size", 20)
+    label.add_theme_color_override("font_color", Color.WHITE)
+    label.add_theme_color_override("font_outline_color", RavenTheme.INK)
+    label.add_theme_constant_override("outline_size", 6)
 
 func _refresh_hero_card(army: Dictionary, troops_in_army: Dictionary) -> void:
     var hero: Dictionary = {}
@@ -348,20 +355,21 @@ func _refresh_hero_card(army: Dictionary, troops_in_army: Dictionary) -> void:
         hero = army.heroes.front()
     card_portrait.texture = _hero_portrait(hero) if not hero.is_empty() else null
     card_title.text = str(hero.name) if not hero.is_empty() else _display_army_name(army)
-    card_class.text = ("%s %s" % [state.factions[state.player].civilization, hero.class]).to_upper() if not hero.is_empty() else ""
-    card_level.text = "Lv %d" % hero.level if not hero.is_empty() else ""
+    card_class.text = tr(HeroPresentation.title(hero)) if not hero.is_empty() else ""
+    card_level.text = tr("Level %d") % hero.level if not hero.is_empty() else ""
     var used := Movement.leadership_used(troops_in_army)
     var limit: int = state.leadership(army)
     card_leadership.max_value = maxf(limit, 1)
     card_leadership.value = used
+    army_stacks.heading.text = tr("Army · %d of %d leadership") % [used, limit]
     var movement := MovementRing.describe(army)
     var allowance_units: int = maxi(int(movement.allowance_units), 1)
     card_movement.value = float(movement.remaining_numerator) / float(allowance_units * int(movement.denominator))
     _style_bar(card_movement, movement.color)
-    card_movement_value.text = _format_movement(movement)
-    # Leadership and scouting have their own tiles below; the card keeps what is not tiled.
-    card_stats.text = "Movement %s · Troop attack %s · Troop defense %s" % [
-        _format_movement(movement),
+    card_movement_value.text = tr("%s / %s movement") % [_format_movement(movement), MovementFormat.from_units(Movement.army_allowance(army))]
+    # Only the best commander counts, so with several heroes the army's bonus can differ from the shown hero's.
+    card_stats.visible = army.heroes.size() > 1
+    card_stats.text = tr("Whole army: troop attack +%s, troop defense +%s") % [
         _format_percent(_highest_commander_bonus(army.heroes, "attack_bonus")),
         _format_percent(_highest_commander_bonus(army.heroes, "defense_bonus"))]
 
@@ -369,8 +377,11 @@ func _reorder_management_sections() -> void:
     if management_box == null or hero_card == null or settlement_slots == null or management_heading == null:
         return
     # Portrait order: who is commanding, what they carry, the two-sided troop bar, then actions.
-    var order: Array[Control] = [hero_card_frame, card_actions, hero_tabs, hero_details, hero_xp, hero_sheet, army_stacks, unit_card, hero_extras, feedback,
-        transfer_controls, troop_option, settlement_slots, action_grid, formation_grid, management_heading]
+    # The unit card sits right under the row its stack was tapped in.
+    var in_city := settlement_slots.visible
+    var order: Array[Control] = [hero_card_frame, card_actions, hero_tabs, hero_details, hero_sheet, army_stacks,
+        null if in_city else unit_card, feedback, transfer_controls, troop_option, settlement_slots,
+        unit_card if in_city else null, action_grid, formation_grid, management_heading]
     var index := 0
     for section: Control in order:
         if section != null and section.get_parent() == management_box:  # the XP bar now lives inside the hero card
@@ -445,6 +456,7 @@ func _refresh() -> void:
     var garrison_origins: Dictionary = state.garrison_origins(capital) if at_capital else {}
     settlement_slots.visible = at_capital
     army_stacks.visible = not at_capital
+    _reorder_management_sections()
     army_stacks.show_army(troops_in_army, army_origins)
     if at_capital:
         settlement_slots.show_rosters(troops_in_army, garrison, army_origins, garrison_origins)
@@ -548,7 +560,9 @@ func _refresh_hero_management(army: Dictionary) -> void:
     for hero: Dictionary in army.heroes:
         var button := Button.new()
         button.name = "HeroTab%d" % hero.id
-        button.text = "%s\n%s · Lv %d" % [hero.name, hero.class, hero.level]
+        button.text = tr("%s\n%s · Level %d") % [hero.name, HeroPresentation.title(hero), hero.level]
+        button.add_theme_font_size_override("font_size", 19)
+        button.alignment = HORIZONTAL_ALIGNMENT_LEFT
         button.tooltip_text = "%s · %s · Level %d" % [hero.name, hero.class, hero.level]
         button.accessibility_name = hero.name
         button.accessibility_description = "%s · %s · Level %d" % [hero.name, hero.class, hero.level]
@@ -576,14 +590,16 @@ func _refresh_hero_management(army: Dictionary) -> void:
     hero_xp.max_value = next_xp
     hero_xp.value = clampi(selected.get("experience", 0), floor_xp, next_xp)
     hero_xp.tooltip_text = "%d XP to level %d" % [maxi(next_xp - selected.get("experience", 0), 0), level + 1]
-    hero_xp_label.text = "%d / %d XP" % [selected.get("experience", 0), next_xp]
-    hero_sheet.show_hero(selected, Movement.leadership_used(army.troops))
-    var extra := PackedStringArray()
-    for line: String in hero_details.text.split("\n"):
-        if line.begins_with("Abilities") or line.begins_with("Level-up"):
-            extra.append(line)
-    hero_extras.text = "\n".join(extra)
-    hero_extras.visible = not extra.is_empty()
+    var experience: int = selected.get("experience", 0)
+    if not selected.get("level_options", []).is_empty():
+        hero_xp_label.text = tr("Ready for level %d") % (level + 1)
+    elif level >= Heroes.MAX_LEVEL:
+        hero_xp_label.text = tr("Highest level")
+    else:
+        hero_xp_label.text = tr("%d / %d XP") % [experience, next_xp]
+    hero_sheet.show_hero(selected, Movement.leadership_used(army.troops), state.leadership(army) if army.heroes.size() > 1 else -1)
+    hero_extras.text = "\n".join(HeroPresentation.abilities(selected))
+    hero_extras.visible = not hero_extras.text.is_empty()
     hero_tabs.visible = army.heroes.size() > 1
 
 func _hero_portrait(hero: Dictionary) -> Texture2D:
@@ -745,35 +761,47 @@ func _confirm_disband() -> void:
 func _build_unit_card(parent: VBoxContainer) -> void:
     unit_card = PanelContainer.new()
     unit_card.name = "UnitStatsCard"
-    unit_card.add_theme_stylebox_override("panel", UiStyle.card_style())
+    unit_card.add_theme_stylebox_override("panel", RavenTheme.panel_style("parchment"))
     var row := HBoxContainer.new()
-    row.add_theme_constant_override("separation", 10)
+    row.add_theme_constant_override("separation", 12)
     unit_card.add_child(row)
     unit_card_art = TextureRect.new()
-    unit_card_art.custom_minimum_size = Vector2(72, 72)
+    unit_card_art.custom_minimum_size = Vector2(120, 120)
+    unit_card_art.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
     unit_card_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     unit_card_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     row.add_child(unit_card_art)
-    unit_card_text = Label.new()
+    var column := VBoxContainer.new()
+    column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    column.add_theme_constant_override("separation", 2)
+    row.add_child(column)
+    unit_card_title = _ink_label(25, true)
+    column.add_child(unit_card_title)
+    unit_card_text = _ink_label(20)
     unit_card_text.name = "UnitStatsText"
     unit_card_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    unit_card_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    unit_card_text.add_theme_font_size_override("font_size", 14)
-    row.add_child(unit_card_text)
+    column.add_child(unit_card_text)
     unit_card.hide()
     parent.add_child(unit_card)
 
-## Graphical stats for the selected stack (#531). Movement is army-wide; the card says which stack sets the pace.
-func _show_unit_card(troop: String) -> void:
+## What the selected stack is worth (#531). Movement is army-wide; the card says which stack sets the pace.
+## Garrisoned troops belong to no army, so only their own pace applies to them.
+func _show_unit_card(troop: String, from_army := true) -> void:
     var army: Dictionary = state.selected_army(state.player)
-    var lines: PackedStringArray = UnitStats.summary_lines(army, troop, SettlementSummary.troop_name(troop, ""))
-    if lines.is_empty():
+    var site: Dictionary = state.managed_settlement(state.player)
+    var group: Dictionary = army if from_army else {"troops": site.get("garrison", {}), "heroes": []}
+    var facts: Dictionary = UnitStats.describe(group, troop)
+    if facts.is_empty():
         unit_card.hide()
         return
-    var cohort: Dictionary = state.army_origins(army).get(troop, {})
-    var origin: String = SettlementTroopSlots.dominant_origin(cohort)
-    unit_card_art.texture = SettlementTroopSlots.portrait_for(troop, origin)
-    unit_card_text.text = "\n".join(lines)
+    var origins: Dictionary = state.army_origins(army) if from_army else state.garrison_origins(site)
+    unit_card_art.texture = SettlementTroopSlots.portrait_for(troop, SettlementTroopSlots.dominant_origin(origins.get(troop, {})))
+    unit_card_title.text = "%s · %d" % [SettlementSummary.troop_name(troop, ""), facts.quantity]
+    unit_card_text.text = "\n".join(PackedStringArray([
+        tr("Attack %d · Defense %d · Health %d") % [facts.attack, facts.defense, facts.hp],
+        tr("Leadership %d each, %d in all") % [facts.leadership_each, facts.leadership_total],
+        (tr("Flies") if facts.flies else tr("Walks")) + " · " + (facts.explanation if from_army else tr("Garrison troops stay until a hero takes them.")),
+    ]))
     unit_card.show()
 
 func _army_stack_selected(troop: String) -> void:
@@ -806,3 +834,4 @@ func _limit_quantity() -> void:
     var source: Dictionary = army.get("troops", {}) if settlement_slots.selected_from_army else site.get("garrison", {})
     quantity.set_idle(false)
     quantity.set_available(int(source.get(settlement_slots.selected_troop, 1)))
+    _show_unit_card(settlement_slots.selected_troop, settlement_slots.selected_from_army)
