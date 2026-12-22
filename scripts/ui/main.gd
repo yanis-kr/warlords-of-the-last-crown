@@ -1821,17 +1821,28 @@ func _sync_carousel_collapse() -> void:
     if changed:
         _defer_web_semantics_sync()
 
-## The chip's place within its carousel's area: the lowest one clear of the route, or at least of the route's last square,
-## which the player taps again to confirm. `cells` holds the route's squares beneath the carousel, in route order.
+## The chip's place within its carousel's area: the lowest one clear of the route, or else the one that covers least of the
+## route's last square, which the player taps again. `cells` holds the route's squares beneath the carousel, in route order.
 static func _chip_position(area: Rect2, chip_size: Vector2, cells: Array[Rect2]) -> Vector2:
     var lowest := area.size.y - chip_size.y
     var x := (area.size.x - chip_size.x) / 2.0
-    for blockers: Array in [cells, cells.slice(-1)]:
-        for y: float in [lowest, lowest / 2.0, 0.0]:
-            var place := Rect2(area.position + Vector2(x, y), chip_size)
-            if not blockers.any(func(cell: Rect2) -> bool: return place.intersects(cell)):
-                return Vector2(x, y)
-    return Vector2(x, lowest)
+    if cells.is_empty():
+        return Vector2(x, lowest)
+    var last: Rect2 = cells.back()
+    var heights: Array[float] = [lowest, lowest / 2.0, 0.0]
+    for beside: float in [last.end.y - area.position.y + 1.0, last.position.y - area.position.y - chip_size.y - 1.0]:
+        heights.append(clampf(beside, 0.0, lowest))
+    var best := lowest
+    var least := INF
+    for y: float in heights:
+        var place := Rect2(area.position + Vector2(x, y), chip_size)
+        if not cells.any(func(cell: Rect2) -> bool: return place.intersects(cell)):
+            return Vector2(x, y)
+        var hidden := place.intersection(last).get_area()
+        if hidden < least:
+            least = hidden
+            best = y
+    return Vector2(x, best)
 
 ## Every map square a pending order draws on: route dots, its end, stops for encounters and the crossed swords.
 func _route_marks() -> Array[Vector2i]:
@@ -1845,6 +1856,10 @@ func _route_marks() -> Array[Vector2i]:
         for key: String in ["destination", "battle_tile"]:
             if preview.get(key) is Vector2i:
                 marks.append(preview[key])
+    # The square to tap again comes last. A guarded target can lie beyond the end of the drawn route.
+    for target: Vector2i in [preview_destination, combat_preview_tile]:
+        if target != TerrainBoard.NO_FOCUS and not marks.is_empty():
+            marks.append(target)
     return marks
 
 func _make_carousel_chip(node_name: String, label: String, what: String) -> Button:

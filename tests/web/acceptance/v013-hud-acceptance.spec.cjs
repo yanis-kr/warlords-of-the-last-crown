@@ -265,6 +265,10 @@ test('@acceptance v0.13 HUD showcase: carousels, movement frame at 0-15 MP, zoom
   const listShown = async heading => Boolean(find(await regions(s), `${heading}, scroll down`));
   await test.step('a swipe on the hero carousel scrolls it and never pans the map or changes the selection', async () => {
     const MAP = { x: 200, y: 180, width: 175, height: 560 };
+    const selected = () => s.frame.locator('#wotlc-visible-controls button[aria-pressed="true"]')
+      .evaluateAll(buttons => buttons.map(b => b.getAttribute('aria-label')).filter(name => / · \d+$/.test(name)));
+    expect(find(await regions(s), 'Heroes, scroll up').disabled, 'the list starts at its top').toBe(true);
+    expect(await selected()).toEqual(['Warlord 1 · 1']);
     const before = await page.screenshot({ clip: MAP });
     const card = find(await regions(s), 'Warden 2 · 1');
     const at = [card.x + card.w / 2, card.y + card.h / 2];
@@ -272,11 +276,8 @@ test('@acceptance v0.13 HUD showcase: carousels, movement frame at 0-15 MP, zoom
     const after = await regions(s);
     expect(find(after, 'Heroes, scroll up').disabled, 'the swipe scrolled the list').toBe(false);
     expect(await H.screenDiff(page, before, await page.screenshot({ clip: MAP })), 'changed map pixels').toBeLessThan(0.03 * 175 * 560 * 9);
-    expect(find(after, 'Hero and army details'), 'the hero is still selected').toBeTruthy();
-    await H.press(s, 'Warlord 1 · 1', { wait: 1200 }).catch(async () => { // scrolled out of view: bring it back first
-      await H.press(s, 'Heroes, scroll up', { wait: 500 });
-      await H.press(s, 'Warlord 1 · 1', { wait: 1200 });
-    });
+    for (let i = 0; i < 6 && !find(await regions(s), 'Heroes, scroll up').disabled; i++) await H.press(s, 'Heroes, scroll up', { wait: 500 });
+    expect(await selected(), 'the swipe did not select another hero').toEqual(['Warlord 1 · 1']);
   });
 
   await test.step('a carousel becomes a chip while the route lies beneath it, and follows every pan', async () => {

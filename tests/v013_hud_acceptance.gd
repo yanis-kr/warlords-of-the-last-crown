@@ -243,6 +243,27 @@ static func _carousel_collapse(check: Callable, tree: SceneTree, instance) -> vo
 	check.call(not chip.get_global_rect().intersects(instance.board.tile_screen_rect(under)),
 		"the chip never covers the square the player taps again")
 
+	# A guard beyond the end of the drawn route is still the square to tap again.
+	instance.board.combat_preview = {"battle_tile": instance.state.map_size / 2}
+	instance.combat_preview_tile = under
+	instance._sync_carousel_collapse()
+	check.call(chip.visible and not chip.get_global_rect().intersects(instance.board.tile_screen_rect(under)),
+		"a guarded target beneath the carousel collapses it although the route stops short of it")
+	instance.combat_preview_tile = Vector2i(-1, -1)
+	instance.board.combat_preview = {"battle_tile": under}
+	instance._sync_carousel_collapse()
+
+	# The shortest carousel at the closest zoom: wherever the square lies, at least four fifths of it stay free.
+	var area := Rect2(10, 100, 55, 160)
+	var most := 0.0
+	for y in range(60, 261):
+		var square: Array[Rect2] = [Rect2(4, y, 71, 71)]
+		var spot := Rect2(area.position + instance._chip_position(area, Vector2(54, 54), square), Vector2(54, 54))
+		most = maxf(most, spot.intersection(square[0]).get_area() / square[0].get_area())
+		if not area.grow(0.5).encloses(spot):
+			most = 1.0
+	check.call(most <= 0.2, "the chip leaves the square to tap free at every camera position (covers %.2f at most)" % most)
+
 	# The answer follows every camera change of a real one-finger pan, not only the first one.
 	var aside: Vector2 = Vector2.RIGHT * (instance.city_column.size.x + instance.board.tile_screen_rect(under).size.x)
 	_pan(instance.board, aside)

@@ -178,10 +178,11 @@ jobs:
           node tools/package-web.cjs build/web "$(git rev-parse HEAD)"
       - name: Check the v0.13 download budget
         run: |
-          # TAD v0.13 (#567): the game pack may grow by at most 10 MiB over v0.12 (build 713f55c, 21562180 bytes).
+          # TAD v0.13 (#567): the game pack may grow by at most 10 MiB over v0.12. Build 713f55c was
+          # 21562180 bytes, of which 13219670 were docs images; those no longer ship, so 8342510 is the baseline.
           size=$(stat -c %s build/web/builds/*/index.pck)
-          echo "index.pck: $size bytes, $((size - 21562180)) over v0.12"
-          test "$size" -le $((21562180 + 10 * 1024 * 1024))
+          echo "index.pck: $size bytes, $((size - 8342510)) over v0.12"
+          test "$size" -le $((8342510 + 10 * 1024 * 1024))
       - name: Generate deterministic browser campaign fixtures
         run: |
           mkdir -p build/test-fixtures
