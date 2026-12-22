@@ -13,6 +13,7 @@ The deterministic examples are in `tests/meeting_acceptance.gd`.
   consent; interception stops before opening a meeting. An incomplete approach
   is saved and can be continued or cancelled with `continue_meet` and
   `cancel_meet`; changed targets or routes require renewed confirmation.
+  Armies on one tile (#599) already meet: the only approach is that tile, at cost 0.
 * `preview_troops` / `transfer_troops` use a dictionary of troop type to origin
   to quantity. `preview_garrison_transfer` / `transfer_garrison` use the same
   batches and an explicit visiting army, gate and direction. Both preserve

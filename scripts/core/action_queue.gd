@@ -56,7 +56,9 @@ func observe_cities(game, player: int) -> void:
         for key: String in after.legal:
             if not before.get("legal", {}).has(key):
                 record_city_event(city.tile, "action:" + key)
-        if after.visitor != 0 and before.get("visitor", 0) != after.visitor:
+        # Selecting another army already at the gate is not a new visit. Older saves hold one "visitor".
+        var known: Array = before.get("visitors", [before.get("visitor", 0)])
+        if after.visitors.any(func(id: int) -> bool: return not known.has(id)):
             record_city_event(city.tile, "visitor")
         for troop: String in after.reserves:
             if after.reserves[troop] > before.get("reserves", {}).get(troop, 0):
@@ -73,20 +75,24 @@ func _city_events(game, player: int, city: Dictionary) -> Dictionary:
     if game.hero_recruitment_restriction(player, city.tile).is_empty() \
             and not game.tavern_status(player, city.tile).candidates.is_empty():
         legal["tavern"] = true
-    var visitor: int = game.visiting_army_id(city.tile)
+    var visitors: Array[int] = game.army_ids_at(player, city.tile)
+    visitors.sort()
     var reserves := {}
     for troop in city.production:
         reserves[troop] = city.production[troop].reserve
         if game.recruitment_quote(player, city.tile, troop, false).get("maximum", 0) > 0:
             legal["garrison:" + troop] = true
-        var army: Dictionary = game.factions[player].armies.get(visitor, {})
-        if not army.is_empty() and not game.Economy.is_occupied(city) \
-                and city.buildings.has(Production.LINES[troop].building) \
-                and game._recruitment_capacity(troop, army.troops, game.leadership(army),
-                    reserves[troop], Production.LINES[troop].price).maximum > 0:
+        if not game.Economy.is_occupied(city) and city.buildings.has(Production.LINES[troop].building) \
+                and _visitor_can_recruit(game, player, visitors, troop, reserves[troop]):
             legal["visitor:" + troop] = true
-    return {"owner": city.owner, "visitor": visitor, "reserves": reserves,
+    return {"owner": city.owner, "visitors": visitors, "reserves": reserves,
         "buildings": city.buildings.duplicate(), "legal": legal}
+
+func _visitor_can_recruit(game, player: int, visitors: Array[int], troop: String, reserve: int) -> bool:
+    return visitors.any(func(id: int) -> bool:
+        var army: Dictionary = game.factions[player].armies[id]
+        return game._recruitment_capacity(troop, army.troops, game.leadership(army),
+            reserve, Production.LINES[troop].price).maximum > 0)
 
 func city_opportunities(game, player: int, city: Dictionary) -> Array:
     if not game._can_act(player) or not city.get("tile") is Vector2i:
@@ -155,15 +161,14 @@ func _city(game, player: int, city: Dictionary) -> bool:
     if game.hero_recruitment_restriction(player, city.tile).is_empty() \
             and not game.tavern_status(player, city.tile).candidates.is_empty():
         return true
-    var visitor: Dictionary = game.factions[player].armies.get(game.visiting_army_id(city.tile), {})
+    var visitors: Array[int] = game.army_ids_at(player, city.tile)
     for troop in city.production:
         var quote: Dictionary = game.recruitment_quote(player, city.tile, troop, false)
         if quote.get("maximum", 0) > 0:
             return true
         # A full garrison can still recruit directly into an unselected visitor.
-        if not visitor.is_empty() and quote.get("affordable", 0) > 0 and quote.reserve > 0 \
-                and game._recruitment_capacity(troop, visitor.troops, game.leadership(visitor),
-                    quote.reserve, Production.LINES[troop].price).maximum > 0:
+        if quote.get("affordable", 0) > 0 and quote.reserve > 0 \
+                and _visitor_can_recruit(game, player, visitors, troop, quote.reserve):
             return true
     return false
 
@@ -235,8 +240,7 @@ func _army_reason(game, player: int, army: Dictionary) -> String:
         return ""
     for direction in Movement.DIRECTIONS:
         var tile: Vector2i = army.tile + direction
-        if game.tile_visibility(player, tile) != game.Visibility.VISIBLE or game.is_wall(tile) \
-                or game.army_id_at(player, tile) != 0:
+        if game.tile_visibility(player, tile) != game.Visibility.VISIBLE or game.is_wall(tile):
             continue
         var cost := Movement.army_step_cost(game.terrain, army.tile, tile, army, game._wall_access)
         if cost > 0 and cost <= budget:

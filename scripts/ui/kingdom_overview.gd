@@ -319,8 +319,7 @@ func _show_settlements(settlements: Array, selected_tile: Vector2i) -> void:
 
 func _settlement_row(settlement: Dictionary) -> Dictionary:
     var visitors := PackedStringArray()
-    var army_id: int = state.army_id_at(state.player, settlement.tile)
-    if army_id != 0:
+    for army_id: int in state.army_ids_at(state.player, settlement.tile):
         for hero: Dictionary in state.factions[state.player].armies[army_id].heroes:
             visitors.append(hero.name)
     var stock_count := 0
