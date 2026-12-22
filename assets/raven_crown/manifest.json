@@ -2,6 +2,227 @@
   "schema": 1,
   "assets": [
     {
+      "path": "artifacts/amulet_of_the_ancients.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "source": "OpenAI ImageGen exec-906f8c85-eaf6-4fa4-8eb0-94136e3d1ae3.png",
+      "source_sha256": "60f7c4aef1a0f56e2ccb4a7b2f3ee93c21dca4e490dbb43dccba003bf9e6f06b",
+      "method": "Opaque centered Lanczos fit.",
+      "transforms": "Opaque centered Lanczos fit.",
+      "usage": "Carved jade pendant and silver chain.",
+      "prompt_summary": "Carved jade pendant and silver chain.",
+      "reference": "Original standalone object study in the Raven Crown palette",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "artifacts/armor_of_the_immortal.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "source": "OpenAI ImageGen exec-2fc2625d-a152-43b9-800c-21f670664a1d.png",
+      "source_sha256": "19d9639672a0267fdfd690315cf469222d8d53a14184107ae67e2e5767d1554d",
+      "method": "Opaque centered Lanczos fit.",
+      "transforms": "Opaque centered Lanczos fit.",
+      "usage": "Ornate plate cuirass with gold tracery.",
+      "prompt_summary": "Ornate plate cuirass with gold tracery.",
+      "reference": "Original standalone object study in the Raven Crown palette",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "artifacts/boots_of_the_windwalker.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "source": "OpenAI ImageGen exec-ef5c11f5-eefb-4c83-9d78-208d045dad15.png",
+      "source_sha256": "564256812088c5b8522330341fde71635f1ca0b391e0e1cadf295963f3bfea8c",
+      "method": "Opaque centered Lanczos fit.",
+      "transforms": "Opaque centered Lanczos fit.",
+      "usage": "Tall pale leather boots with wing clasps.",
+      "prompt_summary": "Tall pale leather boots with wing clasps.",
+      "reference": "Original standalone object study in the Raven Crown palette",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "artifacts/guard_shield.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "source": "OpenAI ImageGen exec-baa78e40-1585-4ebc-a729-6ab06c069973.png",
+      "source_sha256": "fc159569f4aa92c68fbe26e91f48048544a116822dcba0cc04a74b85cd1b226e",
+      "method": "Opaque centered Lanczos fit.",
+      "transforms": "Opaque centered Lanczos fit.",
+      "usage": "Round worn oak shield with iron boss.",
+      "prompt_summary": "Round worn oak shield with iron boss.",
+      "reference": "Original standalone object study in the Raven Crown palette",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "artifacts/helm_of_sovereignty.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "source": "OpenAI ImageGen exec-ca26dcf2-87f7-43e9-a609-ae0788415719.png",
+      "source_sha256": "74aa6c7bbc9c0fbd89dfbd38d48eae24894207b289d4fcba08e398428eb9c151",
+      "method": "Opaque centered Lanczos fit.",
+      "transforms": "Opaque centered Lanczos fit.",
+      "usage": "Gilt great helm with crown points.",
+      "prompt_summary": "Gilt great helm with crown points.",
+      "reference": "Original standalone object study in the Raven Crown palette",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "artifacts/iron_helm.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "source": "OpenAI ImageGen exec-37030bc0-6b54-40a6-a408-5f65c01e40a6.png",
+      "source_sha256": "add0b83632bff32f124b769c5ea0514f44bd8a3f9265d836286c4f42394a17db",
+      "method": "Opaque centered Lanczos fit.",
+      "transforms": "Opaque centered Lanczos fit.",
+      "usage": "Plain riveted iron nasal helmet.",
+      "prompt_summary": "Plain riveted iron nasal helmet.",
+      "reference": "Original standalone object study in the Raven Crown palette",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "artifacts/marching_boots.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "source": "OpenAI ImageGen exec-398c3d4d-9258-4307-8288-cb3292b7d02d.png",
+      "source_sha256": "8a6823eb096b176a73f33a23d1cd8d894b56d00ac90f6be9ab9bae01ec9a9924",
+      "method": "Opaque centered Lanczos fit.",
+      "transforms": "Opaque centered Lanczos fit.",
+      "usage": "Low dark leather marching boots.",
+      "prompt_summary": "Low dark leather marching boots.",
+      "reference": "Original standalone object study in the Raven Crown palette",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "artifacts/merchant_ring.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "source": "OpenAI ImageGen exec-4c6d1d57-48b4-49ee-96fc-d231b9e6bcea.png",
+      "source_sha256": "1a110131cbaabc7409667fcf5b7e57ff16764166015fc757886be663942c8e17",
+      "method": "Opaque centered Lanczos fit.",
+      "transforms": "Opaque centered Lanczos fit.",
+      "usage": "Silver signet ring with green inset.",
+      "prompt_summary": "Silver signet ring with green inset.",
+      "reference": "Original standalone object study in the Raven Crown palette",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "artifacts/ring_of_abundance.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "source": "OpenAI ImageGen exec-d8c74e39-47e2-4c98-a22c-f50c2243357c.png",
+      "source_sha256": "e236130496f347af2627033c561432185e05ad036c5bac1cbf95b2693307b991",
+      "method": "Opaque centered Lanczos fit.",
+      "transforms": "Opaque centered Lanczos fit.",
+      "usage": "Heavy gold ring with oval amber.",
+      "prompt_summary": "Heavy gold ring with oval amber.",
+      "reference": "Original standalone object study in the Raven Crown palette",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "artifacts/scout_amulet.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "source": "OpenAI ImageGen exec-51c29bca-bfaf-4883-a385-663363250e71.png",
+      "source_sha256": "c0d24cfb9a5381f821dd75497fb621e93b406ffd6f990fea87b42844918c55c6",
+      "method": "Opaque centered Lanczos fit.",
+      "transforms": "Opaque centered Lanczos fit.",
+      "usage": "Angular bronze compass pendant on leather cord.",
+      "prompt_summary": "Angular bronze compass pendant on leather cord.",
+      "reference": "Original standalone object study in the Raven Crown palette",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "artifacts/shield_of_eternity.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "source": "OpenAI ImageGen exec-97983de1-a777-4a95-b98a-ac26d85d0568.png",
+      "source_sha256": "93d7c4b6f7129a684589515eb7e9f8690592abccb15d8a179025492109bc2cee",
+      "method": "Opaque centered Lanczos fit.",
+      "transforms": "Opaque centered Lanczos fit.",
+      "usage": "Antique gilded kite shield with blue enamel boss.",
+      "prompt_summary": "Antique gilded kite shield with blue enamel boss.",
+      "reference": "Original standalone object study in the Raven Crown palette",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "artifacts/steel_blade.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "source": "OpenAI ImageGen exec-1d916671-cb5b-4776-b0b0-8bec21a78432.png",
+      "source_sha256": "ebf997f7b60345b1462ddc67a4146d3e108046a25ec0969e625d2939382afb79",
+      "method": "Opaque centered Lanczos fit.",
+      "transforms": "Opaque centered Lanczos fit.",
+      "usage": "Simple steel sword, diagonal.",
+      "prompt_summary": "Simple steel sword, diagonal.",
+      "reference": "Original standalone object study in the Raven Crown palette",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "artifacts/sword_of_dominion.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "source": "OpenAI ImageGen exec-35707561-fee6-4b11-9547-603761c80c69.png",
+      "source_sha256": "9d2c21a2b46a5a1374ca140a5cc366f201720eeea31888d0f87cb7616dd542fb",
+      "method": "Opaque centered Lanczos fit.",
+      "transforms": "Opaque centered Lanczos fit.",
+      "usage": "Regal diagonal sword with a garnet pommel.",
+      "prompt_summary": "Regal diagonal sword with a garnet pommel.",
+      "reference": "Original standalone object study in the Raven Crown palette",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
       "path": "interface/carved-wood.png",
       "size": [
         256,
@@ -194,6 +415,414 @@
       ]
     },
     {
+      "path": "objects/academy.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-a7ca6921-5063-470e-96e1-fa37958cd52b.png",
+      "source_sha256": "94fcdc39dfbc343bd9dc197c5887efcd5f72b7b7a136b324888b9439ee0d5e4c",
+      "method": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "transforms": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "usage": "Red-roofed drill hall with a bronze shield over the entry.",
+      "prompt_summary": "Red-roofed drill hall with a bronze shield over the entry.",
+      "reference": "PR #580 settlement/map style; village-south reference used for the original marker series",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "objects/artifact_bag.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-848ed2ac-1ecc-4b94-a5dd-5aee744e8ec6.png",
+      "source_sha256": "0bad758ebdcd64943aca440b71e3bca9ec351a80e570957c61f88dfe0c93059c",
+      "method": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "transforms": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "usage": "Tied amber leather satchel for already visible dropped artifact bags.",
+      "prompt_summary": "Tied amber leather satchel for already visible dropped artifact bags.",
+      "reference": "PR #580 settlement/map style; village-south reference used for the original marker series",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "objects/artifact_standard.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-fd307a0f-bbb4-49d0-9c78-be8e2f0e632b.png",
+      "source_sha256": "28fa36153de206dead8f819f7ad30785c70de80b560a1fe6a099e279b57641d7",
+      "method": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "transforms": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "usage": "Large silver helmet with a violet ribbon, for the standard artifact reward tier.",
+      "prompt_summary": "Large silver helmet with a violet ribbon, for the standard artifact reward tier.",
+      "reference": "PR #580 settlement/map style; village-south reference used for the original marker series",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "objects/artifact_ultimate.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-7fbc417f-8fcd-4f69-b926-1895d76dc089.png",
+      "source_sha256": "8e4a52f72e95c52b0b14d4418354c48b287a0d7438e1cf47523ff2f02c638424",
+      "method": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "transforms": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "usage": "Gold crown with tall points and red gemstone, for the ultimate artifact reward tier.",
+      "prompt_summary": "Gold crown with tall points and red gemstone, for the ultimate artifact reward tier.",
+      "reference": "PR #580 settlement/map style; village-south reference used for the original marker series",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "objects/buried_relic.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-3bff09ca-caf2-4b11-ba4b-c90fcf0fc33d.png",
+      "source_sha256": "2eb1993c85f1f705189b79b3cd529bdd3deffa7505897317034fb4b96326d08f",
+      "method": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "transforms": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "usage": "Unearthed helm on turned soil for the already-revealed burial tile.",
+      "prompt_summary": "Unearthed helm on turned soil for the already-revealed burial tile.",
+      "reference": "PR #580 settlement/map style; village-south reference used for the original marker series",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "objects/dragon_lair.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-386a4c9d-3ef4-4be3-ad6f-8e3ccfd09bf0.png",
+      "source_sha256": "31ea5729618ebbd860d472c94741a3b289d31432e004c539f76a24ff5e9462b2",
+      "method": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "transforms": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "usage": "Dragon emerging from rocky lair.",
+      "prompt_summary": "Horned red dragon emerging from a dark rocky cave, transparent map sprite.",
+      "reference": "Earlier Raven Crown Dragon Lair illustration",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "objects/eagle_nest.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-6a34d59c-f193-4d74-8acb-cf1132e9a7ce.png",
+      "source_sha256": "7d51ddc4465de5f436b65b85efc202d4f70518ccce17a10ec8a61d7c2c0146b7",
+      "method": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "transforms": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "usage": "Pale eagle in a round straw nest on a rock.",
+      "prompt_summary": "Pale eagle in a round straw nest on a rock.",
+      "reference": "PR #580 settlement/map style; village-south reference used for the original marker series",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "objects/fallen_hero.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-812c62c3-dde3-4a8d-bd2c-1f63ec3455d0.png",
+      "source_sha256": "31b51970e6b01ec421b4b4c79e6891c9c069e8b3511edf5b796c0980ddcdbd7c",
+      "method": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "transforms": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "usage": "Unmarked stone memorial with embossed sword for visible fallen hero locations.",
+      "prompt_summary": "Unmarked stone memorial with embossed sword for visible fallen hero locations.",
+      "reference": "PR #580 settlement/map style; village-south reference used for the original marker series",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "objects/forest_encampment.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-7c9bc550-73f0-4976-9cc6-37e014557579.png",
+      "source_sha256": "2ffc6cc342721928cbced5b72f11ad4eb696b5a66e97bbe2a0badc268b930d49",
+      "method": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "transforms": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "usage": "Green canvas tents under a leafy canopy.",
+      "prompt_summary": "Green canvas tents under a leafy canopy.",
+      "reference": "PR #580 settlement/map style; village-south reference used for the original marker series",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "objects/forge.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-3e1120ef-9694-4b4d-8cea-4c37e0e8b2eb.png",
+      "source_sha256": "a41c48e368f8022d61596a2e9c6a9c7485c1fce577e774bc785185bfc45584fd",
+      "method": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "transforms": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "usage": "Anvil and warm hearth under a slate lean-to.",
+      "prompt_summary": "Anvil and warm hearth under a slate lean-to.",
+      "reference": "PR #580 settlement/map style; village-south reference used for the original marker series",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "objects/fountain.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-8d94fd6b-d7a0-45e0-85d5-5e5ba32895dd.png",
+      "source_sha256": "5883cd859cf2e43d394e7966dbafd889498a011ffd888aac6fa6b50fd99cb01e",
+      "method": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "transforms": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "usage": "Ivory stone bowl with turquoise water and a central jet.",
+      "prompt_summary": "Ivory stone bowl with turquoise water and a central jet.",
+      "reference": "PR #580 settlement/map style; village-south reference used for the original marker series",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "objects/fragment_obelisk.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-d1ce8497-088c-4761-bcc2-73f12458a65b.png",
+      "source_sha256": "9854550f367408a2c4a0f9415e1c81ea79e131b87e95ba077107ea54cdfb3a95",
+      "method": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "transforms": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "usage": "Worn white standing stone with a gold map inset.",
+      "prompt_summary": "Worn white standing stone with a gold map inset.",
+      "reference": "PR #580 settlement/map style; village-south reference used for the original marker series",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "objects/library.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-4eb2268e-b60b-4afd-81da-53b467f3afa9.png",
+      "source_sha256": "8411f7cc440983905b98f4cad74723c3a596cfc8dd23448ee3c2a30faf31916d",
+      "method": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "transforms": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "usage": "Slate roof and oversized open book above the library door.",
+      "prompt_summary": "Slate roof and oversized open book above the library door.",
+      "reference": "PR #580 settlement/map style; village-south reference used for the original marker series",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "objects/lodge.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-c6903510-f29b-4189-a548-7ad82a05a5b5.png",
+      "source_sha256": "f497170fb440d72283d45bdcb87cd2305a0b6d551d7bcc488fd4d57a835211ca",
+      "method": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "transforms": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "usage": "Emerald timber scout lodge with a lookout tower.",
+      "prompt_summary": "Emerald timber scout lodge with a lookout tower.",
+      "reference": "PR #580 settlement/map style; village-south reference used for the original marker series",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "objects/mercenary_camp.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-fbd45b36-69bd-44fc-b564-c6eec594a61b.png",
+      "source_sha256": "d4294f80ac7203b493efce21c0895e34d90a312b54a7b739bdc459624a20fb8a",
+      "method": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "transforms": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "usage": "Ivory and burgundy tents and a small campfire.",
+      "prompt_summary": "Ivory and burgundy tents and a small campfire.",
+      "reference": "PR #580 settlement/map style; village-south reference used for the original marker series",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "objects/neutral_encounter.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-ad7d230c-7f85-47a3-9fda-25d984c46be2.png",
+      "source_sha256": "939e8cdc59d31c5deda3b0732b86dd5b2a6ed4c8cf715dc811218098c25d2bf9",
+      "method": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "transforms": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "usage": "Unarmed tan-cloaked travelers with walking staves.",
+      "prompt_summary": "Unarmed tan-cloaked travelers with walking staves.",
+      "reference": "PR #580 settlement/map style; village-south reference used for the original marker series",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "objects/neutral_guard.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-02bbb915-bd10-4a56-a873-8aa4e2e9245c.png",
+      "source_sha256": "b9b628e7984351709afaee7f47cb025954cd9607fd692bdb6a398274406d1360",
+      "method": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "transforms": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "usage": "Steel helmet over crossed spears, usable as a guard badge.",
+      "prompt_summary": "Steel helmet over crossed spears, usable as a guard badge.",
+      "reference": "PR #580 settlement/map style; village-south reference used for the original marker series",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "objects/treasure_chest.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-368a4b8d-e547-422c-beac-ca2d150f9eb2.png",
+      "source_sha256": "0c1dcdc82ff7e03dbd8bce49b216ff2f93968c620cb482cd0b8f3d4ce3ea6989",
+      "method": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "transforms": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "usage": "Compact closed wood chest with broad gold straps.",
+      "prompt_summary": "Compact closed wood chest with broad gold straps.",
+      "reference": "PR #580 settlement/map style; village-south reference used for the original marker series",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "objects/wyvern_roost.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-0565bebc-9a74-4e54-8936-1d8e887e3f0c.png",
+      "source_sha256": "afe6fe10c0fefa81375c9328c247e913fc20e3ffa428dac90328ce617ef92b6a",
+      "method": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "transforms": "Trim transparent margins and Lanczos fit to a centered 118 px safe area.",
+      "usage": "Green wyvern perched on a pointed brown crag.",
+      "prompt_summary": "Green wyvern perched on a pointed brown crag.",
+      "reference": "PR #580 settlement/map style; village-south reference used for the original marker series",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "plates/battle-field.png",
+      "size": [
+        480,
+        240
+      ],
+      "transparent": false,
+      "source": "OpenAI ImageGen exec-af84e5ba-a11b-4826-93e9-3195ce42b935.png",
+      "source_sha256": "6e1b75e4d7e54de91feed33d87405420ecbf52899b3b2aa549e80807c39d835a",
+      "method": "Opaque centered Lanczos fit.",
+      "transforms": "Opaque centered Lanczos fit.",
+      "usage": "Quiet grass and pine battlefield backdrop for the existing combat stage.",
+      "prompt_summary": "Quiet grass and pine battlefield backdrop for the existing combat stage.",
+      "reference": "docs/design/v0.13/03-city.png or 04-theme.png",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "plates/city-human.png",
+      "size": [
+        480,
+        240
+      ],
+      "transparent": false,
+      "source": "OpenAI ImageGen exec-4ab88229-28ce-482d-a28f-30b9e439d20c.png",
+      "source_sha256": "25acf4cd0173dddf9a4135a3a933ad3a9f9e96c37bd5ecbd90eb3c0a2dae9d87",
+      "method": "Opaque centered Lanczos fit.",
+      "transforms": "Opaque centered Lanczos fit.",
+      "usage": "Blue-roofed Human courtyard plate for the existing city scene.",
+      "prompt_summary": "Blue-roofed Human courtyard plate for the existing city scene.",
+      "reference": "docs/design/v0.13/03-city.png or 04-theme.png",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "plates/city-orc.png",
+      "size": [
+        480,
+        240
+      ],
+      "transparent": false,
+      "source": "OpenAI ImageGen exec-ae30bccc-4176-4a08-aff6-f37ab577e0f0.png",
+      "source_sha256": "2645d4468996e44969ad0617e8510f849a3696e1b6d317156b2d1e4f9dd4d5ca",
+      "method": "Opaque centered Lanczos fit.",
+      "transforms": "Opaque centered Lanczos fit.",
+      "usage": "Basalt Orc courtyard plate with iron braces and oxblood roofs.",
+      "prompt_summary": "Basalt Orc courtyard plate with iron braces and oxblood roofs.",
+      "reference": "docs/design/v0.13/03-city.png or 04-theme.png",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "plates/journal-spread.png",
+      "size": [
+        480,
+        240
+      ],
+      "transparent": false,
+      "source": "OpenAI ImageGen exec-8e4884c6-7e39-4267-b2b8-11c646a2b207.png",
+      "source_sha256": "38f0e4339e6735a572e349e4322d8afdf7124816e2969b9c3d7f52ea2385d12f",
+      "method": "Opaque centered Lanczos fit.",
+      "transforms": "Opaque centered Lanczos fit.",
+      "usage": "Leather chronicle header illustration with a loose ribbon.",
+      "prompt_summary": "Leather chronicle header illustration with a loose ribbon.",
+      "reference": "docs/design/v0.13/03-city.png or 04-theme.png",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "plates/report-seal.png",
+      "size": [
+        480,
+        240
+      ],
+      "transparent": false,
+      "source": "OpenAI ImageGen exec-80551ce7-19bb-4561-aaca-8a0837819b8c.png",
+      "source_sha256": "ac1edbe098cc05da87d3db194d18c487a4601965c626e6c0a5232592e871c676",
+      "method": "Opaque centered Lanczos fit.",
+      "transforms": "Opaque centered Lanczos fit.",
+      "usage": "Royal seal and quill header illustration for the Kingdom Report.",
+      "prompt_summary": "Royal seal and quill header illustration for the Kingdom Report.",
+      "reference": "docs/design/v0.13/03-city.png or 04-theme.png",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
       "path": "portraits/city-human-castle.png",
       "size": [
         160,
@@ -323,6 +952,40 @@
       "usage": "Orc Commander with dark green skin, dark iron pauldrons and deep red cloak."
     },
     {
+      "path": "portraits/hero-orc-ranger.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": false,
+      "source": "OpenAI ImageGen exec-a76710ae-39c8-4452-a9b3-cf226f400a8e.png",
+      "source_sha256": "faed24c089cec0bca64520291bea2518c7308b137f4b19db9055a296b0971fbc",
+      "method": "Opaque centered Lanczos fit.",
+      "transforms": "Opaque centered Lanczos fit.",
+      "usage": "Orc Ranger",
+      "prompt_summary": "Orc Ranger",
+      "reference": "PR #581 corresponding Human portrait",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "portraits/hero-orc-warden.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": false,
+      "source": "OpenAI ImageGen exec-6811972e-628d-4411-a6f4-02db45e1ba0f.png",
+      "source_sha256": "8bf885e67d8b8062087b95f34a169e7a27097dda323b45b47c088c18952cb03b",
+      "method": "Opaque centered Lanczos fit.",
+      "transforms": "Opaque centered Lanczos fit.",
+      "usage": "Orc Warden",
+      "prompt_summary": "Orc Warden",
+      "reference": "PR #581 corresponding Human portrait",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
       "path": "portraits/troop-archers.png",
       "size": [
         160,
@@ -382,10 +1045,116 @@
       ],
       "transparent": false,
       "anchor": "center",
-      "source": "OpenAI ImageGen exec-150d955d-20c0-4438-8e8b-2067840b4a75.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
-      "method": "Original generated bust, opaque centered square Lanczos fit.",
+      "source": "OpenAI ImageGen exec-d18969fb-30da-4537-8fc7-33731bf0e815.png",
+      "method": "Original generated illustration, opaque centered square Lanczos fit.",
       "license": "Project-original generated art, no third-party asset license.",
-      "usage": "Crossbowman in iron helmet and russet coat."
+      "usage": "Human ballista operated by two crew.",
+      "source_sha256": "2ef9fb3447adf1dc079c4cd98c1f09e645f7cbd883b8aaefcd57ff425f9045c1",
+      "reference": "PR #581 Human troop portrait",
+      "prompt_summary": "Two human crew operate a large torsion ballista, painted medieval fantasy.",
+      "transforms": "Lanczos fit to 160 x 160 opaque PNG."
+    },
+    {
+      "path": "portraits/troop-orc-archers.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "source": "OpenAI ImageGen exec-b42b8448-bdd8-413c-9a90-dcaddea0b223.png",
+      "source_sha256": "e88f3248a4c9f19a7e50c5c5fd742c3c8b7019a3ce5d1384b9e063b6b44dd33b",
+      "method": "Opaque centered Lanczos fit.",
+      "transforms": "Opaque centered Lanczos fit.",
+      "usage": "Goblin Archers",
+      "prompt_summary": "Goblin Archers",
+      "reference": "PR #581 corresponding Human portrait",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "portraits/troop-orc-cavalry.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "source": "OpenAI ImageGen exec-4298476e-acf5-4d21-a19b-c81344efe516.png",
+      "source_sha256": "94e5f0fa8748228d1e164851fc5938636f2fce6e6afabf134b9268f57e55c8f1",
+      "method": "Opaque centered Lanczos fit.",
+      "transforms": "Opaque centered Lanczos fit.",
+      "usage": "Wolf Riders",
+      "prompt_summary": "Wolf Riders",
+      "reference": "PR #581 corresponding Human portrait",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "portraits/troop-orc-dragons.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "source": "OpenAI ImageGen exec-e25b24a6-5415-4ae0-afc4-0fcfbd0ecc1f.png",
+      "source_sha256": "6daa499eb1822cdafafbd052a14dd745261266aa6ea2c9aeca1d3627796c7d7b",
+      "method": "Opaque centered Lanczos fit.",
+      "transforms": "Opaque centered Lanczos fit.",
+      "usage": "Dark ram-horned quadrupedal dragon cropped to head and shoulders.",
+      "prompt_summary": "Dark ram-horned quadrupedal dragon cropped to head and shoulders.",
+      "reference": "PR #581 Raven Crown portrait style; standalone original generation",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "portraits/troop-orc-fliers.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "source": "OpenAI ImageGen exec-24ed7a2f-ad36-4708-86fe-9beb246ded00.png",
+      "source_sha256": "6df41475014f6a97adb4790adfdc2d2050d0829a8fd8d097031ec4927194d545",
+      "method": "Opaque centered Lanczos fit.",
+      "transforms": "Opaque centered Lanczos fit.",
+      "usage": "Ochre-olive natural wyvern with raised wings.",
+      "prompt_summary": "Ochre-olive natural wyvern with raised wings.",
+      "reference": "PR #581 Raven Crown portrait style; standalone original generation",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "portraits/troop-orc-heavy-shooters.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "source": "OpenAI ImageGen exec-36974266-fce7-43d1-878c-c21f74b618f3.png",
+      "source_sha256": "b3d91d09649fdffeb0ce1930c9ba2303802633ad1acdad47ea92506ded1b046b",
+      "method": "Opaque centered Lanczos fit.",
+      "transforms": "Opaque centered Lanczos fit.",
+      "usage": "One-eyed, stone-skinned Cyclops holding a boulder.",
+      "prompt_summary": "One-eyed, stone-skinned Cyclops holding a boulder.",
+      "reference": "PR #581 Raven Crown portrait style; standalone original generation",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "portraits/troop-orc-spearmen.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "source": "OpenAI ImageGen exec-1daa4f24-6288-43ad-be68-700c0edb1f47.png",
+      "source_sha256": "2a3d374316775c57d7d7b513f0206dbfbfd25585b8896a3c41040667ed0ceeae",
+      "method": "Opaque centered Lanczos fit.",
+      "transforms": "Opaque centered Lanczos fit.",
+      "usage": "Orc Spearmen",
+      "prompt_summary": "Orc Spearmen",
+      "reference": "PR #581 corresponding Human portrait",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
     },
     {
       "path": "portraits/troop-spearmen.png",
@@ -624,15 +1393,15 @@
         384,
         384
       ],
-      "source": "exec-e7e25367-c82d-458c-be6f-7e4629c3356d.png",
-      "source_sha256": "e6ace6216160e55dd16591d65d22e35a928c984d3d89f1775d4cc6519911caac",
-      "method": "OpenAI built-in image generation",
-      "reference": "docs/design/v0.13/01-map.png",
-      "prompt_summary": "Original town game sprite, fixed north-up square footprint, one gate and dirt connection at the east edge midpoint, painted northern medieval miniature, isolated transparent background",
-      "transforms": "Pillow trim at alpha 16, Lanczos downsample, transparent cardinal padding, edge apron crop and center correction",
-      "license": "Original AI-generated artwork recorded per TAD section 10",
+      "source": "OpenAI ImageGen exec-75924582-38f6-49d3-a86b-a5b0ecb87b7e.png",
+      "source_sha256": "ec2241392f950475439d4a308e66299ccab155c4488b1567d39dc022708555a3",
+      "method": "Lanczos fit to 384 px, feather RGB into existing gatehouse; preserve silhouette and road port.",
+      "reference": "PR #580 original settlements/town-east.png",
+      "prompt_summary": "East town gate contrast and structure",
+      "transforms": "Lanczos fit to 384 px, feather RGB into existing gatehouse; preserve silhouette and road port.",
+      "license": "Project-original generated art, no third-party asset license.",
       "transparent": true,
-      "usage": "Draw across the full 3x3 settlement footprint"
+      "usage": "East town gate contrast and structure"
     },
     {
       "path": "settlements/town-north.png",
@@ -702,15 +1471,15 @@
         384,
         384
       ],
-      "source": "exec-5f75fbfa-0045-4dc6-8b9b-0b1880616088.png",
-      "source_sha256": "ec8bc123ea8f97a01501a15e6e9500ec33ac0b299a241feec5f2c5827f1f108a",
-      "method": "OpenAI built-in image generation",
-      "reference": "docs/design/v0.13/01-map.png",
-      "prompt_summary": "Original town game sprite, fixed north-up square footprint, one gate and dirt connection at the west edge midpoint, painted northern medieval miniature, isolated transparent background",
-      "transforms": "Pillow trim at alpha 16, Lanczos downsample, transparent cardinal padding, edge apron crop and center correction",
-      "license": "Original AI-generated artwork recorded per TAD section 10",
+      "source": "OpenAI ImageGen exec-f191c8cb-4c49-4541-8b0d-fb57c281f444.png",
+      "source_sha256": "e86ac7987e39673c974a7c7fb8f92a2176e17c9bd48300fb74c21434fec463f7",
+      "method": "Lanczos fit to 384 px, feather RGB into existing gatehouse; preserve silhouette and road port.",
+      "reference": "PR #580 original settlements/town-west.png",
+      "prompt_summary": "West town gate contrast and structure",
+      "transforms": "Lanczos fit to 384 px, feather RGB into existing gatehouse; preserve silhouette and road port.",
+      "license": "Project-original generated art, no third-party asset license.",
       "transparent": true,
-      "usage": "Draw across the full 3x3 settlement footprint"
+      "usage": "West town gate contrast and structure"
     },
     {
       "path": "settlements/village-east.png",

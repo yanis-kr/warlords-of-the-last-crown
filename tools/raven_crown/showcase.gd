@@ -2,7 +2,7 @@ extends Control
 ## Standalone art review. Launch showcase.tscn at 390 × 844.
 
 const PACK := "res://assets/raven_crown"
-const CATEGORIES := ["settlements", "terrain", "mounted", "portraits", "interface"]
+const CATEGORIES := ["settlements", "terrain", "mounted", "portraits", "interface", "objects", "artifacts", "plates"]
 
 var grid: GridContainer
 var current_category := "settlements"
@@ -90,7 +90,7 @@ func _populate() -> void:
         preview.cell_size = tile_size
         preview.show_grid = current_category == "settlements"
         var source_extent := Vector2(texture.get_size())
-        if current_category in ["settlements", "terrain", "mounted"]:
+        if current_category in ["settlements", "terrain", "mounted", "objects"]:
             preview.custom_minimum_size = source_extent * (tile_size / 128.0)
         else:
             preview.custom_minimum_size = Vector2.ONE * tile_size * 2

@@ -353,15 +353,15 @@
       384,
       384
     ],
-    "source": "exec-e7e25367-c82d-458c-be6f-7e4629c3356d.png",
-    "source_sha256": "e6ace6216160e55dd16591d65d22e35a928c984d3d89f1775d4cc6519911caac",
-    "method": "OpenAI built-in image generation",
-    "reference": "docs/design/v0.13/01-map.png",
-    "prompt_summary": "Original town game sprite, fixed north-up square footprint, one gate and dirt connection at the east edge midpoint, painted northern medieval miniature, isolated transparent background",
-    "transforms": "Pillow trim at alpha 16, Lanczos downsample, transparent cardinal padding, edge apron crop and center correction",
-    "license": "Original AI-generated artwork recorded per TAD section 10",
+    "source": "OpenAI ImageGen exec-75924582-38f6-49d3-a86b-a5b0ecb87b7e.png",
+    "source_sha256": "ec2241392f950475439d4a308e66299ccab155c4488b1567d39dc022708555a3",
+    "method": "Lanczos fit to 384 px, feather RGB into existing gatehouse; preserve silhouette and road port.",
+    "reference": "PR #580 original settlements/town-east.png",
+    "prompt_summary": "East town gate contrast and structure",
+    "transforms": "Lanczos fit to 384 px, feather RGB into existing gatehouse; preserve silhouette and road port.",
+    "license": "Project-original generated art, no third-party asset license.",
     "transparent": true,
-    "usage": "Draw across the full 3x3 settlement footprint"
+    "usage": "East town gate contrast and structure"
   },
   {
     "path": "settlements/town-south.png",
@@ -405,14 +405,14 @@
       384,
       384
     ],
-    "source": "exec-5f75fbfa-0045-4dc6-8b9b-0b1880616088.png",
-    "source_sha256": "ec8bc123ea8f97a01501a15e6e9500ec33ac0b299a241feec5f2c5827f1f108a",
-    "method": "OpenAI built-in image generation",
-    "reference": "docs/design/v0.13/01-map.png",
-    "prompt_summary": "Original town game sprite, fixed north-up square footprint, one gate and dirt connection at the west edge midpoint, painted northern medieval miniature, isolated transparent background",
-    "transforms": "Pillow trim at alpha 16, Lanczos downsample, transparent cardinal padding, edge apron crop and center correction",
-    "license": "Original AI-generated artwork recorded per TAD section 10",
+    "source": "OpenAI ImageGen exec-f191c8cb-4c49-4541-8b0d-fb57c281f444.png",
+    "source_sha256": "e86ac7987e39673c974a7c7fb8f92a2176e17c9bd48300fb74c21434fec463f7",
+    "method": "Lanczos fit to 384 px, feather RGB into existing gatehouse; preserve silhouette and road port.",
+    "reference": "PR #580 original settlements/town-west.png",
+    "prompt_summary": "West town gate contrast and structure",
+    "transforms": "Lanczos fit to 384 px, feather RGB into existing gatehouse; preserve silhouette and road port.",
+    "license": "Project-original generated art, no third-party asset license.",
     "transparent": true,
-    "usage": "Draw across the full 3x3 settlement footprint"
+    "usage": "West town gate contrast and structure"
   }
 ]
