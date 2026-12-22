@@ -1,4 +1,6 @@
 extends Control
+
+const RosterNames = preload("res://scripts/ui/settlement_summary.gd")
 const QuantityPicker = preload("res://scripts/ui/quantity_picker.gd")
 
 const Tutorial = preload("res://scripts/ui/tutorial.gd")
@@ -719,8 +721,8 @@ func _ready() -> void:
     turn_actions.add_child(neutral_recruit_button)
     first_player_option = OptionButton.new()
     first_player_option.name = "FirstPlayer"
-    first_player_option.add_item("Start as Human (Player 1)", 1)
-    first_player_option.add_item("Start as Orc (Player 2)", 2)
+    first_player_option.add_item("Start as Blue (Player 1)", 1)
+    first_player_option.add_item("Start as Orange (Player 2)", 2)
     first_player_option.custom_minimum_size.y = 56
     box.add_child(first_player_option)
     campaign_button = Button.new()
@@ -1869,7 +1871,7 @@ func _ally_meeting_fixture() -> Dictionary:
                     continue
                 var from_side: String = side_roster.side
                 var to_side := "target" if from_side == "actor" else "actor"
-                transfers.append({"type": troop, "origin": origin, "label": troop.capitalize(),
+                transfers.append({"type": troop, "origin": origin, "label": RosterNames.troop_name(troop, ""),
                     "maximum": maximum, "quantity": 0, "from_side": from_side, "to_side": to_side})
     var source_name := state.army_display_name(state.player, meeting_source_id, state.player)
     var target_name := state.army_display_name(state.player, meeting_target_id, state.player)
@@ -2654,7 +2656,7 @@ func _show_enemy_banner(text: String) -> void:
         enemy_overlay = Control.new()
         enemy_overlay.name = "EnemyTurnOverlay"
         enemy_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-        enemy_overlay.mouse_filter = Control.MOUSE_FILTER_STOP  # no commands while the Orc is acting
+        enemy_overlay.mouse_filter = Control.MOUSE_FILTER_STOP  # no commands while the rival is acting
         var panel := PanelContainer.new()
         panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 12)
         panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2678,7 +2680,7 @@ func _hide_enemy_banner() -> void:
     board.enemy_cues = []
     board.queue_redraw()
 
-## One human against the computer: the Orc's turn plays without a pass-the-device screen. The turn itself is
+## One human against the computer: the rival's turn plays without a pass-the-device screen. The turn itself is
 ## decided at once by the same rules as the human's; what the human watches is only what was in sight at the time.
 func _run_visible_computer_turn() -> void:
     if not state.is_computer_turn():
@@ -2813,7 +2815,7 @@ func _open_main_menu(feedback := "") -> void:
     game_title.show()
     game_version.show()
     ReducedMotion.apply_saved()
-    # The default single-player game: Human against the autonomous Orc on the Extra Small map, no setup screens.
+    # The default single-player game: Human against the autonomous rival on the Extra Small map, no setup screens.
     var resume := _add_reward_choice(tr("Continue Campaign"), _resume_campaign.bind(true))
     resume.name = "ResumeCampaign"
     resume.disabled = not FileAccess.file_exists(campaign_path) or CampaignSave.read(campaign_path).error != OK
@@ -2862,14 +2864,14 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
     reward_choices.add_child(setup)
     var starter := OptionButton.new()
     starter.name = "CampaignFirst"
-    starter.add_item("Human starts", 1)
-    starter.add_item("Orc starts", 2)
+    starter.add_item("Blue starts", 1)
+    starter.add_item("Orange starts", 2)
     starter.select(starter.get_item_index(first_player_option.get_selected_id()))
     var opponent := OptionButton.new()
     opponent.name = "CampaignComputer"
     opponent.add_item("Two human players", 0)
-    opponent.add_item("Computer as Human", 1)
-    opponent.add_item("Computer as Orc", 2)
+    opponent.add_item("Computer as Blue", 1)
+    opponent.add_item("Computer as Orange", 2)
     opponent.select(maxi(0, opponent.get_item_index(state.computer_faction)))
     for option: OptionButton in [starter, opponent]:
         option.custom_minimum_size.y = 44
@@ -2913,7 +2915,7 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
         _add_save_feedback(feedback)
     _lock_save_choices()
 
-## New Campaign: Extra Small map, the player is Human, the Orc is the computer opponent (hot-seat and other
+## New Campaign: Extra Small map, the player is Human, the rival is the computer opponent (hot-seat and other
 ## configurations stay available under Settings > Advanced Setup).
 func _start_default_campaign() -> void:
     _start_configured_game(GameState.EXTRA_SMALL, 1, 2)
@@ -4088,7 +4090,7 @@ func _refresh(hint: String = "") -> void:
     if join_button.visible:
         var recruits := PackedStringArray()
         for troop: String in offer.joining:
-            recruits.append("%d %s" % [offer.joining[troop], troop.capitalize()])
+            recruits.append("%d %s" % [offer.joining[troop], RosterNames.troop_name(troop, "")])
         hint = "Offered troops: %s" % ", ".join(recruits)
         join_button.disabled = not offer.restriction.is_empty()
         if join_button.disabled:

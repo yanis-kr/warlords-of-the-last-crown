@@ -19,7 +19,7 @@ func instruction(ui) -> String:
         return tr("Open Tutorial Options to restart this lesson.")
     if ui.battle_report.visible:
         if state.hamlets[Map.HAMLET].owner == 1 and not siege_reviewed:
-            return tr("Spearmen fell before archers, then cavalry. Human Cavalry and Wolf Riders share losses proportionally. Press Done when the battle ends.")
+            return tr("Spearmen fell before archers, then cavalry. Surviving cavalry remain together. Press Done when the battle ends.")
         return tr("Watch the battle, then review the battle results and press Done.")
     if ui.attack_confirmation.visible:
         return tr("Review the estimated battle, then press Attack or Cancel.")
@@ -42,16 +42,16 @@ func instruction(ui) -> String:
     if state.locations.has(Map.RIDERS):
         if warlord.tile == Vector2i(8, 12):
             target = Map.MONSTERS
-            return tr("Advance to the cleared tile beside the Wolf Riders.")
+            return tr("Advance to the cleared tile beside the Free Riders.")
         target = Map.RIDERS
         if ui.attack_tile == target:
-            return tr("Review the offer and confirm joining. Wolf Riders and Cavalry both move at 16 MP.")
-        return tr("Select the Warlord and tap the Wolf Riders to see their offer.")
+            return tr("Review the offer and confirm joining. Free Riders join your Cavalry and move at 16 MP.")
+        return tr("Select the Warlord and tap the Free Riders to see their offer.")
     if state.locations.has(Map.INFANTRY):
         target = Map.INFANTRY
         if ui.attack_tile == target:
             return tr("Review the offer and confirm joining. The infantry protects your riders but lowers the army's speed.")
-        return tr("Tap the highlighted Orc warband to enlist its spearmen and archers.")
+        return tr("Tap the highlighted free warband to enlist its spearmen and archers.")
     if state.hamlets[Map.HAMLET].owner != 1:
         target = Map.HAMLET
         return tr("Select Roadwatch and review the attack. Its garrison includes a Ballista.")

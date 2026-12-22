@@ -1,5 +1,5 @@
 extends MarginContainer
-const ChoiceStrip = preload("res://scripts/ui/choice_strip.gd")
+
 
 signal finished
 signal merge_requested
@@ -494,7 +494,7 @@ func _refresh() -> void:
             lines.append("No garrison will remain when this army leaves.")
     lines.append("")
     for troop: String in troops:
-        var label := troop.capitalize()
+        var label := SettlementSummary.troop_name(troop, "")
         var entry := "%s · Army %d" % [label, troops_in_army.get(troop, 0)]
         if at_capital:
             entry += " · Garrison %d" % garrison.get(troop, 0)
@@ -723,7 +723,7 @@ func _request_disband() -> void:
         return
     pending_disband = {"player": state.player, "troop": troop, "quantity": count}
     confirmation.dialog_text = "%s · Quantity %d\nDisbanded troops are removed permanently." % [
-        troop.capitalize(), count,
+        SettlementSummary.troop_name(troop, ""), count,
     ]
     confirmation.popup_centered()
     confirmation.get_cancel_button().grab_focus()
@@ -773,7 +773,7 @@ func _show_unit_card(troop: String) -> void:
     var origin: String = SettlementTroopSlots.dominant_origin(cohort)
     unit_card_art.texture = SettlementTroopSlots.portrait_for(troop, origin)
     var lines := PackedStringArray()
-    lines.append("%s x%d" % [troop.replace("_", " ").capitalize(), stats.quantity])
+    lines.append("%s x%d" % [SettlementSummary.troop_name(troop, ""), stats.quantity])
     lines.append("ATK %d  DEF %d  HP %d  ·  %s" % [stats.attack, stats.defense, stats.hp, "Flies" if stats.flies else "Walks"])
     lines.append("Own pace %s  ·  Army %s" % [stats.base_text, stats.movement_text])
     lines.append("Leadership %d (%d each)" % [stats.leadership_total, stats.leadership_each])

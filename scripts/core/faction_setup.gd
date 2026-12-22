@@ -10,13 +10,12 @@ const COLORS := {
     "Yellow": Color("fff0a1"),
     "Rose": Color("ff9fbf"),
 }
-const CIVILIZATIONS := ["Human", "Orc"]
+const CIVILIZATIONS := ["Human"]
+const SAVE_CIVILIZATIONS := ["Human", "Orc"]
 
-static func resolve(seats: Array, seat_count: int, starting_seat: int, seed_value: int) -> Array[Dictionary]:
+static func resolve(seats: Array, seat_count: int, starting_seat: int, _seed_value: int) -> Array[Dictionary]:
     if seats.size() != seat_count or starting_seat < 1 or starting_seat > seat_count:
         return []
-    var rng := RandomNumberGenerator.new()
-    rng.seed = seed_value
     var used_colors := {}
     var resolved: Array[Dictionary] = []
     for index in seats.size():
@@ -35,7 +34,7 @@ static func resolve(seats: Array, seat_count: int, starting_seat: int, seed_valu
                 return []
         var settings := seat.duplicate()
         if civilization == "Random":
-            settings.civilization = CIVILIZATIONS[rng.randi_range(0, CIVILIZATIONS.size() - 1)]
+            settings.civilization = "Human"
         used_colors[color] = true
         resolved.append(settings)
     return resolved

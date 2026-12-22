@@ -1,5 +1,7 @@
 extends MarginContainer
 
+const RosterNames = preload("res://scripts/ui/settlement_summary.gd")
+
 signal finished
 signal presentation_changed
 
@@ -122,7 +124,7 @@ static func describe(record: Dictionary, viewer: int) -> String:
         var survivors := PackedStringArray()
         for troop: Variant in troop_names:
             if int(troops[troop]) > 0:
-                survivors.append("%s %d" % [str(troop).replace("_", " ").capitalize(), troops[troop]])
+                survivors.append("%s %d" % [RosterNames.troop_name(troop, ""), troops[troop]])
         lines.append("%s survivors · %s · Heroes %d" % [side.capitalize(), ", ".join(survivors) if not survivors.is_empty() else "none", force.get("heroes", []).size()])
     if payload.has("rewards"):
         lines.append("Rewards · %d gold · %d experience" % [payload.rewards.get("gold", 0), payload.rewards.get("experience", 0)])
@@ -150,7 +152,7 @@ static func describe_rounds(payload: Dictionary) -> String:
             names.sort()
             for troop: Variant in names:
                 if int(counts[troop]) > 0:
-                    lines.append("%s lost · %s %d" % [side.capitalize(), str(troop).replace("_", " ").capitalize(), counts[troop]])
+                    lines.append("%s lost · %s %d" % [side.capitalize(), RosterNames.troop_name(troop, ""), counts[troop]])
             var fallen: Array = loss.get("hero_ids", [])
             if not fallen.is_empty():
                 lines.append("%s heroes lost · %d" % [side.capitalize(), fallen.size()])

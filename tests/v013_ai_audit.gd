@@ -1,8 +1,8 @@
 extends RefCounted
 
-## v0.13 V2: audit of the computer Orc on the default Extra Small campaign. A passive human only ends turns, so the
-## run isolates what the Orc does by itself. Checks: every Orc turn terminates and returns control, the Orc develops
-## (construction, recruitment, exploration), and its choices use only information the Orc has (fog probe).
+## v0.13 V2: audit of the computer rival on the default Extra Small campaign. A passive human only ends turns, so the
+## run isolates what the rival does by itself. Checks: every rival turn terminates and returns control, the rival develops
+## (construction, recruitment, exploration), and its choices use only information the rival has (fog probe).
 
 const GameState = preload("res://scripts/core/game_state.gd")
 const ComputerOpponent = preload("res://scripts/core/computer_opponent.gd")
@@ -39,10 +39,10 @@ static func run(check: Callable) -> void:
         report.append("seed %d: day %d outcome %d settlements %d troops %d->%d explored %d/%d" % [
             seed_value, game.day, game.campaign_outcome, peak_settlements, start_troops, _troops(game, ORC),
             explored, game.map_size.x * game.map_size.y])
-        check.call(not stalled and turns > 0, "seed %d: every Orc turn terminates and hands control back" % seed_value)
+        check.call(not stalled and turns > 0, "seed %d: every rival turn terminates and hands control back" % seed_value)
         check.call(explored > 0 and (_troops(game, ORC) > start_troops or game.campaign_outcome != GameState.CampaignOutcome.ONGOING
             or game.owned_settlements(ORC).size() > 1 or _built(game, ORC) > 0),
-            "seed %d: the Orc develops (explores, builds or recruits) without scripted help" % seed_value)
+            "seed %d: the rival develops (explores, builds or recruits) without scripted help" % seed_value)
     print("AI AUDIT\n  ", "\n  ".join(report))
     _fog_probe(check)
     _observer_is_passive(check)
@@ -68,8 +68,8 @@ static func _explored(game: GameState, faction: int) -> int:
                 total += 1
     return total
 
-## Hidden-information probe: the same Orc turn is played on two copies that differ only in the contents of tiles the
-## Orc has not explored (human army moved and a chest/artifact bag relocated inside fog). The Orc's resulting state
+## Hidden-information probe: the same rival turn is played on two copies that differ only in the contents of tiles the
+## rival has not explored (human army moved and a chest/artifact bag relocated inside fog). The rival's resulting state
 ## must be identical, otherwise it is reading unexplored territory.
 static func _fog_probe(check: Callable) -> void:
     for seed_value: int in SEEDS:
@@ -79,7 +79,7 @@ static func _fog_probe(check: Callable) -> void:
         var b := GameState.new(1, seed_value)
         b.computer_faction = ORC
         b.end_turn(1)
-        # Strengthen the human garrison in unexplored territory in b only; the Orc must not react to it.
+        # Strengthen the human garrison in unexplored territory in b only; the rival must not react to it.
         var hidden_far := true
         for army: Dictionary in b.factions[1].armies.values():
             hidden_far = hidden_far and b.tile_visibility(ORC, army.tile) == GameState.Visibility.UNEXPLORED
@@ -89,7 +89,7 @@ static func _fog_probe(check: Callable) -> void:
         var same: bool = a.factions[ORC].gold == b.factions[ORC].gold
         for id in a.factions[ORC].armies:
             same = same and b.factions[ORC].armies.has(id) and a.factions[ORC].armies[id].tile == b.factions[ORC].armies[id].tile
-        check.call(hidden_far and same, "seed %d: the Orc ignores a hidden change in unexplored human territory" % seed_value)
+        check.call(hidden_far and same, "seed %d: the rival ignores a hidden change in unexplored human territory" % seed_value)
 
 ## The presentation hook only watches: a turn played with an observer is identical to one without.
 static func _observer_is_passive(check: Callable) -> void:
@@ -106,4 +106,4 @@ static func _observer_is_passive(check: Callable) -> void:
             ComputerOpponent.play_turn(plain)
             ComputerOpponent.play_turn(watched, watcher)
         check.call(plain.snapshot() == watched.snapshot() and not events.is_empty(),
-            "seed %d: watching the Orc (%d events) never changes its turn" % [seed_value, events.size()])
+            "seed %d: watching the rival (%d events) never changes its turn" % [seed_value, events.size()])

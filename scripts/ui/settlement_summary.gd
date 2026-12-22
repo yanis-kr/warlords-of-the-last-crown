@@ -9,11 +9,13 @@ const TROOP_NAMES := {
     "archers": ["Archers", "Goblin Archers"],
     "cavalry": ["Cavalry", "Wolf Riders"],
     "giant_eagles": ["Giant Eagles", "Wyverns"],
-    "heavy_shooters": ["Ballistas", "Cyclopes"],
+    "heavy_shooters": ["Ballista Squads", "Cyclopes"],
     "dragons": ["Dragons", "Dragons"],
 }
 
 static func troop_name(troop: String, civilization: String) -> String:
+    if not TROOP_NAMES.has(troop):
+        return troop.capitalize()
     return TROOP_NAMES[troop][1 if civilization == "Orc" else 0]
 
 static func cohort_name(troop: String, origin: String) -> String:

@@ -69,13 +69,13 @@ static func _verify_openings(game: GameState, check: Callable) -> void:
 static func _verify_setup_and_save(check: Callable) -> void:
     var game := GameState.new(1, 456)
     var seats := [
-        {"color": "Purple", "civilization": "Orc"},
-        {"color": "Green", "civilization": "Orc"},
+        {"color": "Purple", "civilization": "Human"},
+        {"color": "Green", "civilization": "Human"},
         {"color": "Blue", "civilization": "Random", "ai_difficulty": GameState.AiDifficulty.NORMAL},
         {"color": "Orange", "civilization": "Human"},
     ]
-    check.call(game.reset(2, GameState.STANDARD, seats) and game.faction_label(2) == "Green Orc"
-        and game.faction_label(1) == "Purple Orc" and game.end_turn(2) and game.player == 3 and game.is_computer_turn(),
+    check.call(game.reset(2, GameState.STANDARD, seats) and game.faction_label(2) == "Green Human"
+        and game.faction_label(1) == "Purple Human" and game.end_turn(2) and game.player == 3 and game.is_computer_turn(),
         "configured Standard starts the chosen faction and advances to the correct AI seat")
     var path := "user://standard-save-%d.save" % Time.get_ticks_usec()
     check.call(CampaignSave.write(game, true, path) == OK, "Standard saves a pending computer handoff")

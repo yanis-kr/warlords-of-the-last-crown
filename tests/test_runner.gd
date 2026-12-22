@@ -433,8 +433,8 @@ func _check_opening(game) -> void:
         "scenario starts with exactly two player factions")
     var human: Dictionary = game.factions[1]
     var orc: Dictionary = game.factions[2]
-    check(human.civilization == "Human" and orc.civilization == "Orc",
-        "scenario has Human and Orc capitals")
+    check(human.civilization == "Human" and orc.civilization == "Human",
+        "scenario has two Human capitals")
     check(human.capital.tile != orc.capital.tile, "capital positions are distinct")
     for faction: Dictionary in [human, orc]:
         var capital: Dictionary = faction.capital
@@ -546,6 +546,8 @@ func _test_faction_setup() -> void:
         check(setup.resolve(seats, seat_count, 2, 42).is_empty(),
             "%d seats reject duplicate faction colors" % seat_count)
         seats[0].color = "Blue"
+        seats[0].civilization = "Orc"
+        check(setup.resolve(seats, seat_count, 2, 42).is_empty(), "legacy factions cannot start new games")
         seats[0].civilization = "Unknown"
         check(setup.resolve(seats, seat_count, 2, 42).is_empty(),
             "%d seats reject invalid civilizations" % seat_count)
@@ -565,6 +567,11 @@ func _test_faction_setup() -> void:
     var restored := GameState.new()
     check(restored.restore_snapshot(original) and restored.snapshot() == original,
         "restoration keeps resolved faction colors, civilizations, controllers and starter")
+    var legacy := original.duplicate(true)
+    legacy.factions[2].civilization = "Orc"
+    legacy.factions[2].capital.civilization = "Orc"
+    check(restored.restore_snapshot(legacy) and restored.snapshot() == legacy,
+        "legacy Orc kingdoms survive restore without changing faction IDs or cohorts")
     seats[1].color = seats[0].color
     check(not game.reset(2, GameState.SMALL, seats) and game.snapshot() == original,
         "invalid setup does not replace the active campaign")
@@ -2247,21 +2254,24 @@ func _test_small_camp_recruitment() -> void:
     game._update_scouting(1)
     check(game.neutral_offer(1, roost).is_empty()
         and game.attack_neutral(1, roost).get("outcome", -1) == Battle.Outcome.ATTACKER_WINS,
-        "Wyvern guardians must be defeated and never offer to join")
+        "Eagle guardians must be defeated and never offer to join")
     army.troops.clear()
     game.factions[1].gold = 200
     check(game.recruit_troops(1, roost, "giant_eagles", 1, true) and game.factions[1].gold == 0
-        and game.army_origins(army).giant_eagles == {"Orc": 1}
+        and game.army_origins(army).giant_eagles == {"Human": 1}
         and Movement.can_fly(army.troops) and game.locations[roost].production.giant_eagles.reserve == 3,
-        "a Wyvern costs 200 gold and flies under the same movement rules as a Giant Eagle")
+        "a Giant Eagle costs 200 gold and flies")
 
 func _test_troop_origins() -> void:
     var game := GameState.new(1, 42, GameState.SMALL)
     var army := game.selected_army(1)
     var annex: Dictionary = game.factions[2].capital
     check(game.army_origins(army).spearmen == {"Human": 8}
-        and game.garrison_origins(annex).spearmen == {"Orc": 10},
+        and game.garrison_origins(annex).spearmen == {"Human": 10},
         "scenario forces start with the actual civilization of their troops")
+    # Historical captured settlements retain their original recruitment cohorts.
+    annex.civilization = "Orc"
+    annex.garrison_origins = {"spearmen": {"Orc": 10}}
     annex.owner = 1
     game.selected_army(2).tile = annex.tile + Vector2i.LEFT
     army.tile = annex.tile
@@ -2370,15 +2380,15 @@ func _test_neutral_recruitment_scene() -> void:
     instance.state.selected_army(1).tile = forest
     instance._refresh()
     instance.neutral_recruit_button.pressed.emit()
-    check(panel.visible and panel.troop_option.get_item_text(0) == "Orc Spearmen"
-        and panel.troop_option.get_item_text(1) == "Goblin Archers" and panel.troop_option.get_item_text(2) == "Wolf Riders",
-        "the Forest Encampment displays its Orc troop names in the recruitment panel")
+    check(panel.visible and panel.troop_option.get_item_text(0) == "Spearmen"
+        and panel.troop_option.get_item_text(1) == "Archers" and panel.troop_option.get_item_text(2) == "Cavalry",
+        "the Forest Encampment displays its Human troop names in the recruitment panel")
     panel.troop_option.select(1)
     panel.troop_option.item_selected.emit(1)
     var goblin: AtlasTexture = panel.troop_portrait.texture
-    check(goblin.region.position == goblin.region.size * Vector2(2, 1)
+    check(goblin.region.position == goblin.region.size * Vector2(1, 0)
         and panel.capacity.visible and not panel.capacity.text.contains("Garrison"),
-        "selecting Goblin Archers shows their portrait and only the legal army destination")
+        "selecting Archers shows their portrait and only the legal army destination")
     panel.finished.emit()
     var roost := Vector2i(12, 26)
     instance.state.locations[roost].guarded = false
@@ -2386,9 +2396,9 @@ func _test_neutral_recruitment_scene() -> void:
     instance._refresh()
     instance.neutral_recruit_button.pressed.emit()
     var wyvern: AtlasTexture = panel.troop_portrait.texture
-    check(panel.visible and panel.troop_option.get_item_text(0) == "Wyverns"
-        and wyvern.region.position == wyvern.region.size * Vector2(0, 2),
-        "the Wyvern Roost displays the Orc flying troop name and portrait")
+    check(panel.visible and panel.troop_option.get_item_text(0) == "Giant Eagles"
+        and wyvern.region.position == wyvern.region.size * Vector2(3, 0),
+        "the Eagle Roost displays the Human flying troop name and portrait")
     instance.queue_free()
     await process_frame
 
@@ -2706,7 +2716,7 @@ func _test_main_scene() -> void:
     _mount_campaign_fixture(instance)
     await process_frame
     var end_button: Button = instance.find_child("EndTurn", true, false)
-    check(instance.player_label.text == "Player 1 · Human" and instance.day_label.text == "Day 1",
+    check(instance.player_label.text == "Player 1 · Blue Human" and instance.day_label.text == "Day 1",
         "UI starts with the Human faction on Day 1")
     check(instance.gold_label.is_visible_in_tree() and instance.gold_label.text == "400 gold",
         "the campaign map shows the active faction treasury")
@@ -2774,8 +2784,8 @@ func _test_main_scene() -> void:
     instance.first_player_option.select(1)
     instance.campaign_button.pressed.emit()
     instance.reward_choices.find_child("NewCampaign", false, false).pressed.emit()
-    check(instance.player_label.text == "Player 2 · Orc" and instance.day_label.text == "Day 1",
-        "UI can start the Orc faction first on reset")
+    check(instance.player_label.text == "Player 2 · Orange Human" and instance.day_label.text == "Day 1",
+        "UI can start the Orange faction first on reset")
     check(not board.selected and board.reachable.is_empty(), "reset clears selection and destinations")
     _click_tile(board, Vector2i(19, 19))
     instance.direction_buttons[Vector2i.LEFT].pressed.emit()
@@ -2803,7 +2813,7 @@ func _test_main_scene() -> void:
     check(not board.selected and board.reachable.is_empty() and board.preview.is_empty(),
         "handoff clears selection and routes and blocks map input")
     instance.ready_button.pressed.emit()
-    check(instance.player_label.text == "Player 1 · Human" and instance.day_label.text == "Day 1",
+    check(instance.player_label.text == "Player 1 · Blue Human" and instance.day_label.text == "Day 1",
         "Ready hands off to the Human faction")
     check(instance.new_day_report.visible and not instance.board_and_controls.visible,
         "Ready presents the mandatory incoming-faction daily report")
@@ -2817,12 +2827,12 @@ func _test_main_scene() -> void:
     _confirm_end_turn_warning(instance)
     var orc_income: int = instance.state.daily_income(2)
     instance.ready_button.pressed.emit()
-    check(instance.player_label.text == "Player 2 · Orc" and instance.day_label.text == "Day 2",
-        "UI shows the next day with the Orc faction first")
+    check(instance.player_label.text == "Player 2 · Orange Human" and instance.day_label.text == "Day 2",
+        "UI shows the next day with the Orange faction first")
     if instance.new_day_report.visible:
         instance.new_day_report.done.pressed.emit()
     check(orc_income > 0 and instance.gold_label.text == "%d gold" % (orc_gold + orc_income),
-        "the map shows the Orc balance after the next day's income")
+        "the map shows the Orange balance after the next day's income")
     instance.free()
 
 func _test_disbanding() -> void:
@@ -3989,7 +3999,7 @@ func _test_campaign_victories() -> void:
         and game.victory_progress(1).rivals == 1,
         "taking the last settlement does not eliminate an opponent with a living hero")
     check(game.selected_army(1).heroes[0].history == [
-        {"event": "Settlement captured", "day": 1, "tile": tile, "detail": "Orc Capital"},
+        {"event": "Settlement captured", "day": 1, "tile": tile, "detail": "Orange Human Capital"},
     ],
         "an undefended capture records the settlement without a battle win")
     check(game.attack_army(1, Vector2i(6, 4)).outcome == Battle.Outcome.ATTACKER_WINS
@@ -4148,11 +4158,11 @@ func _test_campaign_victory_scene() -> void:
         "the decisive battle report plays before the final campaign presentation")
     instance.battle_report.done.pressed.emit()
     check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text == "Victory of Steel"
-        and instance.reward_choices.get_child(1).text == "Human",
+        and instance.reward_choices.get_child(1).text == "Blue Human",
         "the campaign ending shows the victory path and winning faction")
     instance.reward_choices.find_child("HeroHistoriesAfterVictory", true, false).pressed.emit()
     var history = instance.kingdom_overview
-    check(history.visible and history.heading.text == "Human hero histories"
+    check(history.visible and history.heading.text == "Blue Human hero histories"
         and history.details.text.contains("Campaign victory") and not history.action.visible
         and not instance.reward_panel.visible,
         "the victory screen opens a read-only history with the final achievement")
@@ -4459,7 +4469,7 @@ func _test_save_resume_scene() -> void:
         "a reopened game offers resume before showing a board or overwriting the save")
     resumed.reward_choices.find_child("ResumeCampaign", false, false).pressed.emit()
     check(resumed.state.player == 2 and resumed.handoff.visible and not resumed.board.is_visible_in_tree()
-        and resumed.handoff_label.text.contains("Pass to Orc"),
+        and resumed.handoff_label.text.contains("Pass to Orange Human"),
         "resuming a saved handoff waits before revealing the correct player's board")
     resumed.ready_button.pressed.emit()
     check(resumed.new_day_report.visible and not resumed.board.is_visible_in_tree(),
@@ -4522,7 +4532,7 @@ func _test_campaign_introduction() -> void:
         "End Turn is ignored while the introduction is open")
     intro.begin_button.pressed.emit()
     check(not intro.visible and instance.board.is_visible_in_tree() and instance.state.snapshot() == opening
-        and instance.player_label.text == "Player 1 · Human", "Begin Campaign opens the unchanged first turn")
+        and instance.player_label.text == "Player 1 · Blue Human", "Begin Campaign opens the unchanged first turn")
 
     instance.campaign_button.pressed.emit()
     instance.reward_choices.find_child("NewSmallCampaign", false, false).pressed.emit()
@@ -4946,7 +4956,7 @@ func _test_saved_controllers() -> void:
         and restored.state.is_computer_turn(), "a version-five computer seat resumes at Normal with the same progress")
     DirAccess.remove_absolute(path)
 
-## The default single-player game plays the Orc's turn in the open (banner and cues); wait for it to finish.
+## The default single-player game plays the rival's turn in the open (banner and cues); wait for it to finish.
 func _await_enemy_turn(instance) -> void:
     ReducedMotion.override = 1
     for _frame in range(240):
@@ -5096,7 +5106,7 @@ func _test_field_battle_scene() -> void:
         "confirming an attack resolves the battle and keeps the surviving hero selected")
     var playback = instance.battle_report
     check(playback.visible and not instance.board.is_visible_in_tree()
-        and playback.columns[0].text.contains("Human") and playback.columns[1].text.contains("Orc"),
+        and playback.columns[0].text.contains("Human") and playback.columns[1].text.contains("Orange Human"),
         "played battle opens a report with both factions")
     instance.find_child("EndTurn", true, false).pressed.emit()
     _confirm_end_turn_warning(instance)
@@ -5142,7 +5152,7 @@ func _test_capital_capture() -> void:
         and game.battle_count == 0
         and capital.owner == 1 and game.selected_army(1).tile == tile,
         "an undefended capital is captured immediately without consuming a combat seed")
-    check(capital.civilization == "Orc" and capital.buildings == ["Tavern", "Barracks", "City Walls"]
+    check(capital.civilization == "Human" and capital.buildings == ["Tavern", "Barracks", "City Walls"]
         and capital.production.spearmen == {"reserve": 0, "days_remaining": 3}
         and capital.occupation_turns == 1 and game.factions[2].gold == 720
         and not capital.has("pending_construction") and not capital.has("pending_recruits"),
@@ -5627,7 +5637,7 @@ func _test_kingdom_overview() -> void:
     var overview = instance.kingdom_overview
     check(overview.visible and not instance.board.is_visible_in_tree()
         and not instance.game_title.visible and not instance.game_version.visible
-        and overview.details.text.contains("Human Capital") and not overview.details.text.contains("Orc Capital")
+        and overview.details.text.contains("Human Capital") and not overview.details.text.contains("Orange Human Capital")
         and overview.heading.text.contains("200 gold/day"),
         "Kingdom Overview shows only the active faction's controlled settlements")
     var annex: Dictionary = game.factions[2].capital
@@ -5675,11 +5685,11 @@ func _test_kingdom_overview() -> void:
     overview.action.pressed.emit()
     var recruitment = instance.recruitment_panel
     recruitment.maximum.button_pressed = true
-    var orc_spearman: AtlasTexture = recruitment.troop_portrait.texture
+    var rival_spearman: AtlasTexture = recruitment.troop_portrait.texture
     check(recruitment.visible and recruitment.to_army.disabled and not recruitment.to_garrison.disabled
         and recruitment.summary.text.contains("Max garrison 12 · 120 gold")
         and recruitment.capacity.text == "Garrison room 20"
-        and orc_spearman.region.position == orc_spearman.region.size * Vector2(1, 1),
+        and rival_spearman.region.position == rival_spearman.region.size * Vector2.ZERO,
         "central recruitment offers a legal maximum and disables remote army recruitment")
     recruitment.to_garrison.pressed.emit()
     check(annex.garrison.spearmen == 22 and annex.production.spearmen.reserve == 0
@@ -5696,9 +5706,9 @@ func _test_kingdom_overview() -> void:
     var construction = instance.settlement_management.construction_view
     construction.building_option.select(1)
     construction.building_option.item_selected.emit(1)
-    check(construction.illustration.civilization == "Orc" and construction.illustration.building == "Archery Range"
+    check(construction.illustration.civilization == "Human" and construction.illustration.building == "Archery Range"
         and construction.summary.text.contains("Cost · 200 gold"),
-        "an Orc settlement keeps its architectural style and shared construction price under Human ownership")
+        "a rival settlement keeps its architectural style and shared construction price under Human ownership")
     construction.start_button.pressed.emit()
     check(game.settlement_at(construction_city).pending_construction.building == "Archery Range"
         and game.factions[1].gold == 80,
@@ -5850,12 +5860,16 @@ func _test_kingdom_world_actions() -> void:
     instance.kingdom_button.pressed.emit()
     check(overview.details.text.contains("Archers replenished")
         and overview.details.text.contains("Undefended"), "settlement notices appear in the kingdom view")
-    overview.targets.select(0)
+    # Use the interior hamlet regardless of alphabetical order. Edge capitals clamp the camera.
+    for index in overview.targets.item_count:
+        if overview.targets.get_item_metadata(index).tile == hamlet.tile:
+            overview.targets.select(index)
+            break
     var target: Dictionary = overview.targets.get_selected_metadata()
     overview.map_button.pressed.emit()
     await process_frame
     var cell: float = instance.board._cell_size()
-    check(instance.board.focus_tile == target.tile and instance.full_map_button.visible
+    check(target.tile == hamlet.tile and instance.board.focus_tile == target.tile and instance.full_map_button.visible
         and instance.board._tile_center(target.tile, instance.board._origin(cell), cell).is_equal_approx(instance.board.size / 2.0),
         "Show on Map centers the viewport on the selected settlement")
     instance.full_map_button.pressed.emit()
@@ -6257,7 +6271,7 @@ func _test_hero_marker_privacy() -> void:
     enemy.civilization = "Human"
     check(board._hero_marker_art(enemy, army) == null, "enemy hero composition does not change the illustrated marker")
     enemy.civilization = saved_civilization
-    check(board._hero_marker_art(enemy, army) == null, "enemy Orc heroes retain the generic marker")
+    check(board._hero_marker_art(enemy, army) == null, "enemy heroes retain the generic marker")
     var saved_heroes: Array = army.heroes
     army.heroes = []
     check(board._hero_marker_art(human, army) == null, "hero-less armies retain the generic marker")
@@ -7308,7 +7322,7 @@ func _test_default_campaign_menu() -> void:
     await process_frame
     check(instance.state.scenario_id == GameState.EXTRA_SMALL and instance.state.computer_faction == 2
         and instance.state.player == 1 and instance.state.is_computer_turn() == false,
-        "New Campaign immediately starts an Extra Small campaign: Human player against the computer Orc")
+        "New Campaign immediately starts an Extra Small campaign: Human player against the computer rival")
     instance.free()
 
 func _test_guided_tutorial_ui() -> void:

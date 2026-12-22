@@ -62,7 +62,7 @@ static func create_factions() -> Dictionary:
     var human_start := Vector2i(5, 5)
     return {
         1: Opening.create_faction("Human", human_start, 1),
-        2: Opening.create_faction("Orc", _opposite(human_start), 2),
+        2: Opening.create_faction("Human", _opposite(human_start), 2),
     }
 
 static func create_hamlets() -> Dictionary:
@@ -71,10 +71,10 @@ static func create_hamlets() -> Dictionary:
 static func create_hamlets_at(near: Vector2i, second: Vector2i) -> Dictionary:
     var hamlets := {}
     for spec: Array in [
-        [near, "Orc", "Eastford", EARLY_HAMLET_GARRISONS[0]],
+        [near, "Human", "Eastford", EARLY_HAMLET_GARRISONS[0]],
         [_opposite(near), "Human", "Westford", EARLY_HAMLET_GARRISONS[1]],
         [second, "Human", "Northbank", EARLY_HAMLET_GARRISONS[2]],
-        [_opposite(second), "Orc", "Southbank", EARLY_HAMLET_GARRISONS[3]],
+        [_opposite(second), "Human", "Southbank", EARLY_HAMLET_GARRISONS[3]],
     ]:
         var hamlet := Settlement.create(spec[0], spec[1], 0, spec[3])
         hamlet.name = spec[2]
@@ -124,10 +124,10 @@ static func recruitment_site_types() -> Array[Dictionary]:
         Opening.neutral_recruitment_site("Mercenary Camp", guards, reserves,
             Production.CYCLE_DAYS, "Human"),
         Opening.neutral_recruitment_site("Forest Encampment", guards.duplicate(),
-            reserves, Production.CYCLE_DAYS, "Orc"),
+            reserves, Production.CYCLE_DAYS, "Human"),
         Opening.neutral_recruitment_site("Eagle Nest", {"giant_eagles": 2}, {"giant_eagles": 2}),
-        Opening.neutral_recruitment_site("Wyvern Roost", {"giant_eagles": 2},
-            {"giant_eagles": 2}, Production.CYCLE_DAYS, "Orc"),
+        Opening.neutral_recruitment_site("Eagle Roost", {"giant_eagles": 2},
+            {"giant_eagles": 2}, Production.CYCLE_DAYS, "Human"),
         Opening.neutral_recruitment_site("Dragon Lair", {"dragons": 1}, {"dragons": 1},
             Production.DRAGON_CYCLE_DAYS),
     ]

@@ -50,7 +50,7 @@ static func create_map(seed: int) -> Dictionary:
         for tile: Vector2i in region_terrain:
             terrain[_region_tile(tile, region)] = region_terrain[tile]
         var home := _region_tile(HOME, region)
-        var civilization := "Human" if index % 2 == 0 else "Orc"
+        var civilization := "Human"
         factions[index + 1] = Opening.create_faction(civilization, home, index + 1)
         _place_hamlets(hamlets, region, index)
         _place_locations(locations, region, index)
@@ -75,7 +75,7 @@ static func _place_hamlets(hamlets: Dictionary, region: Vector2i, region_index: 
     var defenders := Small.EARLY_HAMLET_GARRISONS
     for index in HAMLETS.size():
         var tile := _region_tile(HAMLETS[index], region)
-        var civilization := "Human" if (region_index + index) % 2 == 0 else "Orc"
+        var civilization := "Human"
         var hamlet := Settlement.create(tile, civilization, 0, defenders[(region_index + index) % defenders.size()])
         hamlet.name = "%s %s" % [REGION_NAMES[region_index], names[index]]
         hamlets[tile] = hamlet
@@ -95,6 +95,6 @@ static func _place_locations(locations: Dictionary, region: Vector2i, region_ind
     }
     locations[_region_tile(NEUTRAL_ARMY, region)] = {
         "name": "Neutral Army", "guarded": true, "neutral_encounter": true, "join_offer": "paid",
-        "civilization": "Human" if region_index % 2 == 0 else "Orc",
+        "civilization": "Human",
         "guardians": {"spearmen": 5, "archers": 2},
     }

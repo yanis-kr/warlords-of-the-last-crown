@@ -59,7 +59,7 @@ func show_army(troops: Dictionary, origins: Dictionary) -> void:
     for troop: String in keys:
         var cohort: Dictionary = origins.get(troop, {})
         var single_origin: String = cohort.keys().front() if cohort.size() == 1 else ""
-        var display_name := SettlementSummary.cohort_name(troop, single_origin) if not single_origin.is_empty() else troop.capitalize()
+        var display_name := SettlementSummary.cohort_name(troop, single_origin) if not single_origin.is_empty() else SettlementSummary.troop_name(troop, "")
         var parts := PackedStringArray()
         for origin: String in TroopRoster.ORIGINS:
             if cohort.get(origin, 0) > 0:

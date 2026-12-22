@@ -32,7 +32,7 @@ static func create() -> Game:
     army.heroes[0].experience = Game.Heroes.experience_for_level(15) - 40
     var rival: Dictionary = g.factions[2].capital
     rival.garrison = {"spearmen": 2}
-    rival.garrison_origins = Game.TroopRoster.from_counts(rival.garrison, "Orc")
+    rival.garrison_origins = Game.TroopRoster.from_counts(rival.garrison, "Human")
     g.locations = {
         CHEST: Sites.chest_site("Small"),
         BAND: {"name": "Patrol", "neutral_encounter": true, "guarded": true, "guardians": {"spearmen": 4}},

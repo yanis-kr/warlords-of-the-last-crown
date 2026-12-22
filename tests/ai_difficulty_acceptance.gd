@@ -154,9 +154,9 @@ static func _configured_game(seed_value: int, difficulty: int) -> GameState:
     var game := GameState.new(1, seed_value)
     game.reset(1, GameState.STANDARD, [
         {"color": "Blue", "civilization": "Human"},
-        {"color": "Orange", "civilization": "Orc", "ai_difficulty": difficulty},
+        {"color": "Orange", "civilization": "Human", "ai_difficulty": difficulty},
         {"color": "Purple", "civilization": "Human"},
-        {"color": "Green", "civilization": "Orc"},
+        {"color": "Green", "civilization": "Human"},
     ])
     return game
 
@@ -169,7 +169,7 @@ static func _verify_resources(check: Callable) -> void:
         and hard.factions[2].gold == 1000 and hard.factions[1].gold == 400,
         "Hard starts with 1,000 gold while Easy, Normal and Human use the baseline 400")
     var army := hard.selected_army(2)
-    check.call(army.troops.spearmen == 20 and hard.army_origins(army).spearmen == {"Orc": 20}
+    check.call(army.troops.spearmen == 20 and hard.army_origins(army).spearmen == {"Human": 20}
         and GameState.Movement.leadership_used(army.troops) <= hard.leadership(army)
         and hard.factions[2].capital.garrison == normal.factions[2].capital.garrison,
         "Hard opening adds twelve legal reinforcements with the faction origin and intact garrison")
