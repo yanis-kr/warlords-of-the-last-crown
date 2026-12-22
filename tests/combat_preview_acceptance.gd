@@ -79,6 +79,29 @@ static func run(tree: SceneTree, check: Callable) -> void:
         and game.settlement_at(gate).owner == 2, "and opens the attack confirmation there, before any battle")
     instance.attack_confirmation.cancel_button.pressed.emit()
     instance._clear_selection()
+    # Arriving too tired to attack, or on a chest that asks for a choice, never opens the attack.
+    for case: String in ["tired", "chest"]:
+        army = game.selected_army(game.player)
+        army.tile = home
+        army.movement_spent = Vector2i(57, 100) if case == "tired" else Vector2i(0, 1)
+        if case == "chest":
+            game.locations[beside] = {"name": "Chest", "guarded": false, "chest": {"gold": 10, "experience": 10}}
+        instance.board.selected = true
+        instance._refresh()
+        instance._on_tile_pressed(gate)
+        instance._on_tile_pressed(gate)
+        check.call(game.selected_army(game.player).tile == beside and game.settlement_at(gate).owner == 2
+            and not instance.attack_confirmation.visible, "%s: the hero reaches the gate and no attack opens" % case)
+        if case == "tired":
+            check.call(instance.move_hint.text.contains("not enough movement left to attack"),
+                "tired: the hint says why the attack did not open")
+        else:
+            check.call(instance.reward_panel.visible, "chest: the reward choice is on screen")
+        instance._clear_selection()
+    instance.reward_panel.hide()
+    instance.board_and_controls.show()
+    game.locations.erase(beside)
+    game.selected_army(game.player).movement_spent = Vector2i(0, 1)
     data = game.snapshot()
     data.hamlets.erase(gate)
     game.restore_snapshot(data)

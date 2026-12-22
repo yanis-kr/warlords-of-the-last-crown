@@ -4168,10 +4168,12 @@ func _on_tile_pressed(tile: Vector2i) -> void:
             preview_destination = siege_road.back()
             _refresh()
             _follow_preview()
-            if pending_interceptions.is_empty() and board_and_controls.visible and not reward_panel.visible \
-                    and state.can_attack_settlement(state.player, tile):
-                attack_tile = tile
-                _open_attack_confirmation()
+            if pending_interceptions.is_empty() and board_and_controls.visible and not reward_panel.visible:
+                if state.can_attack_settlement(state.player, tile):
+                    attack_tile = tile
+                    _open_attack_confirmation()
+                elif state.selected_army(state.player).get("tile", tile) == siege_road.back():
+                    _refresh(tr("At the gate, but not enough movement left to attack today."))
             return
         var neutral_order: Dictionary = state.inspect_neutral_offer(state.player, tile)
         if neutral_order.has("target"):

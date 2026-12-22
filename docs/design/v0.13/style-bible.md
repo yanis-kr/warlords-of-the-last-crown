@@ -39,11 +39,11 @@ The interface palette is defined in `scripts/ui/raven_theme.gd`, which wins if t
 | Dark brass | `6b4a16` | Cream text | `f6e7c1` |
 | Danger | `b3412f` | | |
 
-Text uses Gelasio; Pirata One is for display titles only. Ink on parchment keeps a contrast of 10:1, every other text pair 4.5:1 (tested).
+Text uses Gelasio; Pirata One is for display titles only. Ink on parchment keeps a contrast of 10:1, every other text pair 4.5:1. The test suite checks the main pairs listed in `tests/v013_hud_acceptance.gd`; add a new pair there when you introduce one.
 
 ## Prompt templates
 
-The exact prompts behind the v0.13 pack were not kept, only summaries in the `provenance.csv` files. These templates are **rebuilt from those summaries** and have not been used to regenerate a shipped file. Replace the parts in braces, and keep everything else fixed.
+The exact prompts behind the v0.13 pack were not kept, only summaries in the three `docs/evidence/raven-crown*/provenance.csv` files. These templates are **rebuilt from those summaries** and have not been used to regenerate a shipped file. Replace the parts in braces, and keep everything else fixed.
 
 | Class | Template |
 | --- | --- |
@@ -59,7 +59,7 @@ The exact prompts behind the v0.13 pack were not kept, only summaries in the `pr
 1. Generate from the template with the matching anchor as the reference. Generate each gate direction as its own picture instead of rotating one, because the view stays north-up.
 2. Check it on the map at 24, 32 and 48 px per cell, beside its anchor.
 3. Resize and trim with the scripts in `tools/raven_crown/`. Interface art keeps its documented nine-slice margins.
-4. Record it: a row in `provenance.csv` **and** an entry in `assets/raven_crown/manifest.json` with source and licence. From now on store the full prompt, not a summary. The test suite fails if a shipped Raven Crown file has no source or licence.
+4. Record it: a row in the matching `docs/evidence/raven-crown*/provenance.csv` **and** an entry in `assets/raven_crown/manifest.json` with source and licence. From now on store the full prompt, not a summary. The test suite fails if a shipped Raven Crown file has no source or licence.
 5. Stay inside the size budget. CI fails if the web pack grows more than 10 MB over v0.12.
 
 All of this art is AI-generated original work. The wording of its licence is the owner's decision (D8 in the TAD) and is still open.
