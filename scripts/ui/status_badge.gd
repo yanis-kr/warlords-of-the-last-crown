@@ -9,7 +9,7 @@ const COLORS := {
     "built": Color("2f8f4e"), "available": Color("d9a93c"), "building": Color("3a6ea5"),
     "need_gold": Color("e08a2e"), "locked": Color("8a9099"), "busy": Color("6e7681"),
     "occupied": Color("6e7681"), "battle": Color("b23a3a"), "levelup": Color("7a4fb0"), "troops": Color("3a8f8f"),
-    "visitor": Color("2f6fc4"),
+    "visitor": Color("2f6fc4"), "plus": Color("d9a93c"), "queued": Color("7d6a45"),
 }
 const INK := Color("0b1422")
 
@@ -40,6 +40,9 @@ func _draw() -> void:
     match status_id:
         "built":
             draw_polyline(PackedVector2Array([_p(0.28, 0.52), _p(0.44, 0.68), _p(0.74, 0.34)]), ink, w * 1.3, true)
+        "plus", "queued":
+            draw_line(_p(0.28, 0.5), _p(0.72, 0.5), ink, w * 1.5, true)
+            draw_line(_p(0.5, 0.28), _p(0.5, 0.72), ink, w * 1.5, true)
         "available":
             # Hammer: diagonal handle and a block head.
             draw_line(_p(0.34, 0.70), _p(0.64, 0.38), ink, w, true)

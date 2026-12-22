@@ -139,7 +139,7 @@ static func apply_brass_button(button: Button, size := 20) -> void:
         button.add_theme_stylebox_override(state, button_style("brass", state))
     for color_name: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
         button.add_theme_color_override(color_name, INK)
-    button.add_theme_color_override("font_disabled_color", Color("5a4a2a"))
+    button.add_theme_color_override("font_disabled_color", Color("e3cf9f"))
     button.add_theme_font_override("font", body_font(true))
     button.add_theme_font_size_override("font_size", size)
 
