@@ -43,3 +43,14 @@ Every entry names its fallback (an existing illustration, an atlas cell, or proc
 - A1 reports delivered batches on the linked GitHub issue (#579 for the asset list, #567 for provenance) and pushes its branch.
 - Primary checks the issue and the branch regularly, integrates completed batches, and records visual-review findings (against the approved references, with screenshots) back on the issue.
 - Shared rendering changes (anchors, scaling, overscan, new entries) are agreed in the issue before either side edits overlapping files.
+
+## Integration status (A1 PRs #580 and #581 are merged)
+
+Integrated and drawn by the game, all `status: final` in `assets/art-manifest.json`:
+
+- Settlements: castle and fortress (`castle_human_*`, `fort_orc_*`) and, new, village and town facings (`hamlet_3x3_{dir}`, `town_3x3_{dir}`) chosen by the engine gate facing.
+- Terrain: three painted meadow tiles (also used, shaded, for unexplored ground), river and road connection-mask tiles, east-west and north-south bridges drawn two cells long after the terrain pass, mountains, firs, sparse flowers and rocks.
+- Mounted heroes: one rider per Human class, the commander for every Orc hero.
+- Portraits: Human hero busts by class, the commander bust for Orc heroes, six troop portraits, four city thumbnails (castle, fortress, town, village).
+
+Still on fallbacks (follow-up issue #582, owner A1): Orc troop portraits (`troop_portrait_<troop>_orc`, `status: missing`). The interface pack (`assets/raven_crown/interface/*`) is not yet used for the toolbar, carousels or slots, which still use procedural RavenTheme skins.
