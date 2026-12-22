@@ -138,14 +138,14 @@ test('@acceptance v0.13 HUD: default Extra Small campaign, selected hero, compas
     const panning = await framePacing(page);
     const sampleTo = Date.now();
     const finger = await sweeping.done;
-    expect(finger.from, 'the finger moves before the sample starts').toBeLessThanOrEqual(sampleFrom);
-    expect(finger.to, 'the finger still moves when the sample ends').toBeGreaterThanOrEqual(sampleTo);
     await page.waitForTimeout(900);
     const moved = await H.screenDiff(page, before, await page.screenshot({ clip: MAP }));
     const stats = { profile: testInfo.project.name, map: still, mapWhilePanning: { ...panning, touchMoves: finger.moves, longestPauseMs: finger.longestPauseMs, changedMapPixels: moved } };
     await drag(page, [140, 400], [250, 500]);
     await testInfo.attach('map-render-performance.json', { body: JSON.stringify(stats, null, 2), contentType: 'application/json' });
     console.log('map-render-performance', JSON.stringify(stats));
+    expect(finger.from, 'the finger moves before the sample starts').toBeLessThanOrEqual(sampleFrom);
+    expect(finger.to, 'the finger still moves when the sample ends').toBeGreaterThanOrEqual(sampleTo);
     for (const run of [stats.map, stats.mapWhilePanning]) {
       expect(run.frames).toBeGreaterThan(8); // stalled-renderer check only, as in render-performance.spec.cjs
       expect(run.medianMs).toBeLessThan(250);
