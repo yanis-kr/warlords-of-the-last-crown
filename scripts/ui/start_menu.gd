@@ -84,6 +84,10 @@ func _refit() -> void:
 func _u(css: float) -> float:
     return ceilf(css * _unit)
 
+## A height that stays at least 44 CSS px where the text unit is capped (a window narrower than any iPhone).
+func _touch(css: float) -> float:
+    return maxf(_u(css), ceilf(44.0 / maxf(UiStyle.canvas_scale(self), 0.01)))
+
 func _font(css: int) -> int:
     return int(round(css * _unit))
 
@@ -307,7 +311,7 @@ func _build_topic() -> void:
         button.name = step[0]
         button.text = step[1]
         button.disabled = _topic + int(step[2]) < 0 or _topic + int(step[2]) >= topics.size()
-        button.custom_minimum_size.y = _u(52)
+        button.custom_minimum_size.y = _touch(52)
         button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         RavenTheme.apply_wood_button(button, _font(18))
         button.pressed.connect(_open_topic.bind(_topic + int(step[2])))
@@ -331,7 +335,7 @@ func _header(title: String, back: Callable) -> void:
     button.icon = UiStyle.glyph("back")
     button.expand_icon = true
     button.add_theme_constant_override("icon_max_width", int(_u(20)))
-    button.custom_minimum_size = Vector2(_u(88), _u(48))
+    button.custom_minimum_size = Vector2(_u(88), _touch(48))
     RavenTheme.apply_wood_button(button, _font(16))
     button.pressed.connect(back)
     row.add_child(button)
@@ -479,7 +483,7 @@ func _segments(parent: Control, id: String, labels: Array[String], selected: int
         button.button_group = group
         button.button_pressed = index == selected
         button.pressed.connect(func() -> void: button.button_pressed = true)  # also when activated by assistive technology
-        button.custom_minimum_size.y = _u(48)
+        button.custom_minimum_size.y = _touch(48)
         button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         _style_choice(button)
         row.add_child(button)

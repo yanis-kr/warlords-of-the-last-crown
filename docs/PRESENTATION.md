@@ -4,7 +4,7 @@ This document defines the game's presentation and identifies future work. [LORE.
 
 ## Main menu
 
-Show the primary fantasy landscape, the title, “Many kingdoms. One throne.”, New Game, Continue, The Legend, Settings and a discreet application version. Continue is enabled only when a compatible saved game exists. Do not show the full legend automatically on every launch.
+The start screens (title, New Campaign, Settings, How to Play) are specified in [TAD v0.13 §3.1](tad-v13-raven-crown.md). Do not show the full legend automatically on every launch.
 
 ## The Legend
 

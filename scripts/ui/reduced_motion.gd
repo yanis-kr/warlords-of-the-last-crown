@@ -6,7 +6,6 @@ extends RefCounted
 static var override := -1  # -1 = ask the platform, 0 = force off, 1 = force on
 
 const PREFERENCE_PATH := "user://preferences.cfg"
-const LABELS := ["System", "On", "Off"]  # index = mode: 0 follow the platform, 1 reduce motion, 2 always animate
 
 ## Saved player choice (Settings). Maps the stored mode onto `override`.
 static func apply_saved(path := PREFERENCE_PATH) -> int:

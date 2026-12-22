@@ -13,6 +13,7 @@
 // Long-running and on demand: `npm run test:acceptance:campaign` (see docs/product-acceptance.md).
 const { test, expect } = require('../helpers/test.cjs');
 const H = require('./helpers.cjs');
+const { startNewCampaign } = require('../helpers/menu.cjs');
 const { openGame } = require('../helpers/portrait.cjs');
 
 const DAY_CAP = Number(process.env.XS_DAY_CAP || 60);
@@ -35,8 +36,7 @@ test('@acceptance @campaign Extra Small campaign from New Campaign to victory or
     if (message.type() === 'error' && !DRIVER_NOISE.test(message.text())) errors.push(`console error: ${message.text()}`);
   });
   let frame = await openGame(page, request);
-  await H.centeredTap(page, [195, 323], 2500); // New Campaign starts at once (no setup screens)
-  await H.centeredTap(page, [260, 403], 3000); // Skip Introduction
+  await startNewCampaign(page, frame);
   await expect(frame.getByRole('button', { name: 'End Turn', exact: true })).toBeVisible({ timeout: 90000 });
   let s = { page, frame, region: frame, size: H.sizeOf(page), testInfo, shots: [], errors };
   const names = async () => (await H.visibleControls(s)).map(c => c.name);

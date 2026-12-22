@@ -1,10 +1,8 @@
 const { test, expect } = require('./helpers/test.cjs');
 const { openGame } = require('./helpers/portrait.cjs');
+const { openGuidedTutorial } = require('./helpers/menu.cjs');
 
-// iPhone portrait (390x664 CSS px): menu -> New Game -> Guided Lesson; the lesson card sits at the bottom edge.
-const SETTINGS = [195, 426];
-const ADVANCED_SETUP = [195, 346];
-const GUIDED_LESSON = [195, 425];
+// iPhone portrait (390x664 CSS px): How to Play -> Guided Tutorial; the lesson card sits at the bottom edge.
 const CONTINUE = [256, 623];
 const RESTART = [74, 623];
 const EXIT = [355, 541];
@@ -33,13 +31,9 @@ async function openLesson(page, request) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-  await openGame(page, request);
-  await page.touchscreen.tap(...SETTINGS);
-  await page.waitForTimeout(900);
-  await page.touchscreen.tap(...ADVANCED_SETUP);
-  await page.waitForTimeout(1000);
+  const frame = await openGame(page, request);
   const menuStrip = await page.screenshot({ clip: STRIP });
-  await page.touchscreen.tap(...GUIDED_LESSON);
+  await openGuidedTutorial(page, frame);
   // The lesson bar replaces the menu's top strip; wait for it (slow CI runners need far more than a fixed delay).
   await expect.poll(async () => changed(page, menuStrip, await strip(page)), { timeout: 60000 }).toBeGreaterThan(200);
   await page.waitForTimeout(2500);
@@ -68,11 +62,7 @@ test('@extended @tutorial portrait Guided Lesson: coach, Continue, restart, resu
   // Exit, re-enter: the lesson resumes at the saved step instead of step 1.
   await tap(page, EXIT);
   await page.waitForTimeout(1200);
-  await tap(page, SETTINGS);
-  await page.waitForTimeout(900);
-  await tap(page, ADVANCED_SETUP);
-  await page.waitForTimeout(1000);
-  await tap(page, GUIDED_LESSON);
+  await openGuidedTutorial(page, page.frameLocator('iframe[title="Game"]'));
   await page.waitForTimeout(1800);
   expect(await changed(page, stepFive, await page.screenshot({ clip: STEP_LABEL }))).toBeLessThan(10);
 

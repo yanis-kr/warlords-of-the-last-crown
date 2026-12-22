@@ -1,10 +1,11 @@
 const { test, expect } = require('@playwright/test');
 const fs = require('node:fs/promises');
+const { controlBox, tapControl } = require('./helpers/menu.cjs');
 
 const remote = Boolean(process.env.WARLORDS_WEB_URL);
 
-// Count light-on-dark horizontal edges in the centered menu region of the
-// Godot canvas. A uniform gray or blank canvas cannot satisfy this signature.
+// Count hard brightness steps (lettering and button rims) in the centered menu region of the Godot canvas. A uniform
+// gray or blank canvas cannot satisfy this signature. The lettering is cream or brass, so brightness decides, not white.
 async function menuInkEdges(dataUrl) {
   const image = new Image();
   image.src = dataUrl;
@@ -18,10 +19,8 @@ async function menuInkEdges(dataUrl) {
   for (let y = Math.floor(image.height * 0.25); y < image.height * 0.75; y++) {
     for (let x = Math.floor(image.width * 0.25) + 1; x < image.width * 0.75; x++) {
       const i = (y * image.width + x) * 4;
-      const bright = pixels[i] > 150 && pixels[i + 1] > 150 && pixels[i + 2] > 150;
-      const prev = i - 4;
-      const dark = pixels[prev] < 110 && pixels[prev + 1] < 110 && pixels[prev + 2] < 110;
-      if (bright && dark) edges++;
+      const light = k => 0.299 * pixels[k] + 0.587 * pixels[k + 1] + 0.114 * pixels[k + 2];
+      if (light(i) - light(i - 4) > 90) edges++;
     }
   }
   return edges;
@@ -45,27 +44,6 @@ async function changedPixels(page, before, after) {
     }
     return changed;
   }, [before, after]);
-}
-
-// The focused Back button has a light outline. Sample away from its centered
-// caption and measure that outline in CSS pixels, not device screenshot pixels.
-async function backOutline(page, dataUrl) {
-  return page.evaluate(async src => {
-    const image = new Image(); image.src = src; await image.decode();
-    const canvas = document.createElement('canvas');
-    canvas.width = image.width; canvas.height = image.height;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(image, 0, 0);
-    const pixels = ctx.getImageData(0, 0, image.width, image.height).data;
-    const x = Math.floor(image.width * 0.1), rows = [];
-    for (let y = Math.floor(image.height * 0.75); y < image.height; y++) {
-      const i = (y * image.width + x) * 4;
-      // A light outline, or the brass rim the Raven Crown buttons use on the dark carved-oak panel.
-      const [r, g, b] = [pixels[i], pixels[i + 1], pixels[i + 2]];
-      if ((r > 100 && g > 100 && b > 100) || (r > 140 && g > 100 && r > b + 50)) rows.push(y);
-    }
-    return rows.length >= 2 ? { top: rows[0], bottom: rows[rows.length - 1] } : null;
-  }, dataUrl);
 }
 
 test('@fast @startup @mobile starts an exact build without browser errors or layout overflow', async ({ page, request, baseURL }, testInfo) => {
@@ -116,26 +94,21 @@ test('@fast @startup @mobile starts an exact build without browser errors or lay
     const canvas = frame.locator('#canvas');
     const asData = async () => 'data:image/png;base64,' + (await canvas.screenshot({ scale: 'css' })).toString('base64');
     const menu = await asData();
-    const { width, height } = page.viewportSize();
-    const activate = async (x, y) => testInfo.project.use.hasTouch
-      ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
-    // v0.13: the Legend sits under How to Play (offsets from screen centre scale with the width).
-    await activate(width / 2, height / 2 + width * 0.110);
+    const mouse = !testInfo.project.use.hasTouch;
+    await tapControl(page, frame, 'How to Play', { mouse });
     await expect.poll(async () => changedPixels(page, menu, await asData()), { timeout: 40000 }).toBeGreaterThan(40);
     const howTo = await asData();
-    await activate(width / 2, height / 2 + width * 0.087);
+    await tapControl(page, frame, 'The Legend', { mouse });
     await expect.poll(async () => changedPixels(page, howTo, await asData()), { timeout: 40000 }).toBeGreaterThan(1500);
     const legend = await asData();
-    const outline = await backOutline(page, legend);
-    expect(outline).not.toBeNull();
-    expect(outline.bottom - outline.top).toBeGreaterThanOrEqual(42);
+    expect((await controlBox(page, frame, 'Back')).h).toBeGreaterThanOrEqual(43.5);
     const legendPath = testInfo.outputPath('legend.png');
     await page.screenshot({ path: legendPath, fullPage: true });
     await testInfo.attach('legend', { path: legendPath, contentType: 'image/png' });
-    await activate(width / 2, (outline.top + outline.bottom) / 2);
+    await tapControl(page, frame, 'Back', { mouse });
     await expect.poll(async () => changedPixels(page, legend, await asData()), { timeout: 40000 }).toBeGreaterThan(1500);
     await expect.poll(async () => changedPixels(page, howTo, await asData()), { timeout: 40000 }).toBeLessThan(500);
-    await activate(width / 2, height / 2 + width * 0.185);
+    await tapControl(page, frame, 'Back', { mouse });
     await expect.poll(async () => changedPixels(page, menu, await asData()), { timeout: 40000 }).toBeLessThan(500);
     expect(errors).toEqual([]);
     expect(failures).toEqual([]);
@@ -203,22 +176,21 @@ test('@fast @mobile Legend respects simulated phone safe insets', async ({ page,
   const asData = async () => 'data:image/png;base64,' + (await canvas.screenshot({ scale: 'css' })).toString('base64');
   await expect.poll(async () => page.evaluate(menuInkEdges, await asData()), { timeout: 30000 }).toBeGreaterThan(20);
   const menu = await asData();
-  // v0.13: the Legend sits under How to Play (offsets from screen centre scale with the width).
-  await page.touchscreen.tap(rect.x + rect.width / 2, rect.y + rect.height / 2 + rect.width * 0.110);
+  await tapControl(page, frame, 'How to Play');
   await expect.poll(async () => changedPixels(page, menu, await asData()), { timeout: 40000 }).toBeGreaterThan(40);
   const howTo = await asData();
-  await page.touchscreen.tap(rect.x + rect.width / 2, rect.y + rect.height / 2 + rect.width * 0.087);
+  await tapControl(page, frame, 'The Legend');
   await expect.poll(async () => changedPixels(page, howTo, await asData()), { timeout: 40000 }).toBeGreaterThan(1500);
-  const legend = await asData();
-  const outline = await backOutline(page, legend);
-  expect(outline).not.toBeNull();
-  expect(outline.bottom - outline.top).toBeGreaterThanOrEqual(42);
+  const back = await controlBox(page, frame, 'Back');
+  expect(back.h).toBeGreaterThanOrEqual(43.5);
+  expect(back.y, 'Back stays clear of the top inset').toBeGreaterThanOrEqual(rect.y);
+  expect(back.x, 'Back stays clear of the side inset').toBeGreaterThanOrEqual(rect.x);
   const screenshot = testInfo.outputPath('legend-safe-insets.png');
   await page.screenshot({ path: screenshot });
   await testInfo.attach('legend-safe-insets', { path: screenshot, contentType: 'image/png' });
-  await page.touchscreen.tap(rect.x + rect.width / 2, rect.y + (outline.top + outline.bottom) / 2);
+  await tapControl(page, frame, 'Back');
   await expect.poll(async () => changedPixels(page, howTo, await asData()), { timeout: 40000 }).toBeLessThan(500);
-  await page.touchscreen.tap(rect.x + rect.width / 2, rect.y + rect.height / 2 + rect.width * 0.185);
+  await tapControl(page, frame, 'Back');
   await expect.poll(async () => changedPixels(page, menu, await asData()), { timeout: 40000 }).toBeLessThan(500);
   expect(errors).toEqual([]);
   expect(failures).toEqual([]);
