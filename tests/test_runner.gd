@@ -85,6 +85,7 @@ func _run_tests() -> void:
     _test_excavation(2)
     _test_shared_excavation()
     _test_interrupted_excavation()
+    _test_xs_names()
     _test_artifact_recovery()
     _test_post_battle_position()
     _test_quantity_picker()
@@ -1056,7 +1057,7 @@ func _test_treasure_scene() -> void:
     instance.follow_button.pressed.emit()
     check(instance.reward_panel.visible and not instance.board_and_controls.visible
         and instance.reward_choices.get_child(1).text == "Take 150 gold"
-        and instance.reward_choices.get_child(2).text == "Give 100 XP to Warlord 1",
+        and instance.reward_choices.get_child(2).text == "Give 100 XP to Aldric",
         "arriving at the chest opens the two reward choices")
     instance.reward_choices.get_child(3).pressed.emit()
     check(instance.board_and_controls.visible and instance.chest_button.visible,
@@ -1608,7 +1609,7 @@ func _test_improvement_scene() -> void:
     check(instance.visit_button.visible, "the map offers a visit while standing at the Library")
     instance.visit_button.pressed.emit()
     check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text.contains("200 XP")
-        and instance.reward_choices.get_child(1).text == "Visit with Warlord 1",
+        and instance.reward_choices.get_child(1).text == "Visit with Aldric",
         "the visit panel describes the benefit and names the eligible hero")
     instance.reward_choices.get_child(1).pressed.emit()
     check(not instance.reward_panel.visible and not instance.visit_button.visible
@@ -8284,6 +8285,7 @@ func _test_crown_progress_dialog() -> void:
     await process_frame
     instance.queue_free()
     await process_frame
+
 func _test_xs_context() -> void:
     var instance = _new_main_scene()
     _mount_campaign_fixture(instance)
@@ -8336,3 +8338,14 @@ func _test_xs_context() -> void:
     check(instance.recruitment_panel.visible, "Dragon Lair reopens without moving")
     instance.queue_free()
     await process_frame
+
+func _test_xs_names() -> void:
+    var game := GameState.new(1, 42)
+    var copy := GameState.new()
+    check(game.selected_army(1).heroes[0].name == "Aldric" and game.selected_army(2).heroes[0].name == "Isolde"
+        and copy.restore_snapshot(game.snapshot()) and copy.factions == game.factions,
+        "XS founder and rival names persist alongside seeded recruits")
+    game.selected_army(1).heroes[0].name = "Warlord 1"
+    game.selected_army(2).heroes[0].name = "Mira"
+    check(copy.restore_snapshot(game.snapshot()) and copy.selected_army(1).heroes[0].name == "Aldric"
+        and copy.selected_army(2).heroes[0].name == "Mira", "legacy placeholders migrate without renaming named heroes")
