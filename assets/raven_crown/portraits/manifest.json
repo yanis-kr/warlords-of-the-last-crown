@@ -1,0 +1,145 @@
+[
+  {
+    "path": "portraits/troop-spearmen.png",
+    "size": [
+      160,
+      160
+    ],
+    "transparent": false,
+    "anchor": "center",
+    "source": "OpenAI ImageGen exec-5e369bd3-3085-4fd2-a313-27fa4aa91252.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+    "method": "Original generated bust, opaque centered square Lanczos fit.",
+    "license": "Project-original generated art, no third-party asset license.",
+    "usage": "Mail-clad spear infantry with upright spear and blue surcoat."
+  },
+  {
+    "path": "portraits/troop-archers.png",
+    "size": [
+      160,
+      160
+    ],
+    "transparent": false,
+    "anchor": "center",
+    "source": "OpenAI ImageGen exec-241c4635-f22d-4553-a5ac-421b59d57e16.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+    "method": "Original generated bust, opaque centered square Lanczos fit.",
+    "license": "Project-original generated art, no third-party asset license.",
+    "usage": "Green-hooded bowman drawing a longbow."
+  },
+  {
+    "path": "portraits/troop-cavalry.png",
+    "size": [
+      160,
+      160
+    ],
+    "transparent": false,
+    "anchor": "center",
+    "source": "OpenAI ImageGen exec-4ddd4579-f6e1-478b-8683-2ad4688237cb.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+    "method": "Original generated bust, opaque centered square Lanczos fit.",
+    "license": "Project-original generated art, no third-party asset license.",
+    "usage": "Mounted lancer with visible white horse head."
+  },
+  {
+    "path": "portraits/troop-fliers.png",
+    "size": [
+      160,
+      160
+    ],
+    "transparent": false,
+    "anchor": "center",
+    "source": "OpenAI ImageGen exec-3767caf9-c6c4-46b7-8072-87553cae415c.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+    "method": "Original generated bust, opaque centered square Lanczos fit.",
+    "license": "Project-original generated art, no third-party asset license.",
+    "usage": "Tawny griffin with pale eagle head and wings."
+  },
+  {
+    "path": "portraits/troop-heavy-shooters.png",
+    "size": [
+      160,
+      160
+    ],
+    "transparent": false,
+    "anchor": "center",
+    "source": "OpenAI ImageGen exec-150d955d-20c0-4438-8e8b-2067840b4a75.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+    "method": "Original generated bust, opaque centered square Lanczos fit.",
+    "license": "Project-original generated art, no third-party asset license.",
+    "usage": "Crossbowman in iron helmet and russet coat."
+  },
+  {
+    "path": "portraits/troop-dragons.png",
+    "size": [
+      160,
+      160
+    ],
+    "transparent": false,
+    "anchor": "center",
+    "source": "OpenAI ImageGen exec-a73e63b8-aaf2-4d74-b7f8-38a27b98e280.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+    "method": "Original generated bust, opaque centered square Lanczos fit.",
+    "license": "Project-original generated art, no third-party asset license.",
+    "usage": "Vermilion dragon head with golden eye and horns."
+  },
+  {
+    "path": "portraits/hero-human-ranger.png",
+    "size": [
+      192,
+      192
+    ],
+    "transparent": false,
+    "anchor": "center",
+    "source": "OpenAI ImageGen exec-5a110f47-c1a5-4d41-ab12-92c70e39e525.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+    "method": "Original generated bust, opaque centered square Lanczos fit.",
+    "license": "Project-original generated art, no third-party asset license.",
+    "usage": "Human Ranger in olive cloak with bright auburn hair and quiver."
+  },
+  {
+    "path": "portraits/hero-human-warden.png",
+    "size": [
+      192,
+      192
+    ],
+    "transparent": false,
+    "anchor": "center",
+    "source": "OpenAI ImageGen exec-bf961b27-88e3-4715-a925-df097835f14b.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+    "method": "Original generated bust, opaque centered square Lanczos fit.",
+    "license": "Project-original generated art, no third-party asset license.",
+    "usage": "Human Warden, silver hair and beard, dark fur and antique bronze clasp."
+  },
+  {
+    "path": "portraits/hero-human-warlord.png",
+    "size": [
+      192,
+      192
+    ],
+    "transparent": false,
+    "anchor": "center",
+    "source": "OpenAI ImageGen exec-d85fa120-b1e1-4c01-9110-0f4154e767b2.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+    "method": "Original generated bust, opaque centered square Lanczos fit.",
+    "license": "Project-original generated art, no third-party asset license.",
+    "usage": "Human Warlord with curled brown hair, beard, blue cloak and golden raven clasp."
+  },
+  {
+    "path": "portraits/hero-human-captain.png",
+    "size": [
+      192,
+      192
+    ],
+    "transparent": false,
+    "anchor": "center",
+    "source": "OpenAI ImageGen exec-b957b8a7-1937-48af-bb1a-a7652e57b387.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+    "method": "Original generated bust, opaque centered square Lanczos fit.",
+    "license": "Project-original generated art, no third-party asset license.",
+    "usage": "Human captain with cropped dark curls, storm-blue cloak and leather collar."
+  },
+  {
+    "path": "portraits/hero-orc-commander.png",
+    "size": [
+      192,
+      192
+    ],
+    "transparent": false,
+    "anchor": "center",
+    "source": "OpenAI ImageGen exec-dee451e3-093a-47c2-81a0-1ca5c8070cfb.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+    "method": "Original generated bust, opaque centered square Lanczos fit.",
+    "license": "Project-original generated art, no third-party asset license.",
+    "usage": "Orc Commander with dark green skin, dark iron pauldrons and deep red cloak."
+  }
+]

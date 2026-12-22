@@ -1,0 +1,1516 @@
+{
+  "schema": 1,
+  "assets": [
+    {
+      "path": "interface/carved-wood.png",
+      "size": [
+        256,
+        384
+      ],
+      "transparent": true,
+      "source": "exec-2006da2b-2c46-4b1d-ab4b-2e5c42fedc5f.png",
+      "source_sha256": "a736a9be827d5fe71f5140e9c87ef72b935548bead45f8258fb324b340de18c4",
+      "method": "Built-in OpenAI ImageGen. Alpha trim at 24, Lanczos resize and transparent padding.",
+      "reference": "01-map",
+      "prompt_summary": "Dark oak and brass panel with knotwork corners, empty center and no rendered text.",
+      "license": "Original AI-generated artwork recorded per TAD section 10.",
+      "anchor": "center",
+      "usage": "Dark oak and brass panel with knotwork corners"
+    },
+    {
+      "path": "interface/navy-button.png",
+      "size": [
+        144,
+        56
+      ],
+      "transparent": true,
+      "source": "exec-075d0516-79e8-4963-bff9-ff27695e08c3.png",
+      "source_sha256": "48ef538594c81317d9e5f8089d415fa62f7bbe376baf162a1a5e1cceaa2cb24f",
+      "method": "Built-in OpenAI ImageGen. Alpha trim at 24, Lanczos resize and transparent padding.",
+      "reference": "02-hero",
+      "prompt_summary": "Navy enamel button, empty center and no rendered text.",
+      "license": "Original AI-generated artwork recorded per TAD section 10.",
+      "anchor": "center",
+      "usage": "Navy enamel button"
+    },
+    {
+      "path": "interface/parchment.png",
+      "size": [
+        384,
+        256
+      ],
+      "transparent": true,
+      "source": "exec-8318d58c-f9f4-46f9-9de5-ce7bd5fe9ba7.png",
+      "source_sha256": "b931bb3de5964a203928fec657d74c2b0ca36c6eacf14deae512a428b3f1605b",
+      "method": "Built-in OpenAI ImageGen. Alpha trim at 24, Lanczos resize and transparent padding.",
+      "reference": "03-city",
+      "prompt_summary": "Aged parchment reading panel, empty center and no rendered text.",
+      "license": "Original AI-generated artwork recorded per TAD section 10.",
+      "anchor": "center",
+      "usage": "Aged parchment reading panel"
+    },
+    {
+      "path": "interface/raven.png",
+      "size": [
+        96,
+        96
+      ],
+      "transparent": true,
+      "source": "exec-33da6d9c-bd10-483b-b1b5-9238b61107f0.png",
+      "source_sha256": "2d01c380383cd6aa675f21b1d8ac3cb77eca5dd6d5b353fb359b5f3644640ce4",
+      "method": "Built-in OpenAI ImageGen. Alpha trim at 24, Lanczos resize and transparent padding.",
+      "reference": "Project art direction (text prompt)",
+      "prompt_summary": "Separate heraldic raven emblem, empty center and no rendered text.",
+      "license": "Original AI-generated artwork recorded per TAD section 10.",
+      "anchor": "center",
+      "usage": "Separate heraldic raven emblem"
+    },
+    {
+      "path": "interface/scroll-header.png",
+      "size": [
+        384,
+        64
+      ],
+      "transparent": true,
+      "source": "exec-5a8f7767-7c6a-4286-a649-cec057885899.png",
+      "source_sha256": "e46eb442a0ef00e2a79866761a915c5e06288eae93f043aa611806037824b9ef",
+      "method": "Built-in OpenAI ImageGen. Alpha trim at 24, Lanczos resize and transparent padding.",
+      "reference": "03-city",
+      "prompt_summary": "Parchment scroll header or footer, empty center and no rendered text.",
+      "license": "Original AI-generated artwork recorded per TAD section 10.",
+      "anchor": "center",
+      "usage": "Parchment scroll header or footer"
+    },
+    {
+      "path": "interface/slot-rail.png",
+      "size": [
+        48,
+        20
+      ],
+      "transparent": true,
+      "source": "exec-075d0516-79e8-4963-bff9-ff27695e08c3.png",
+      "source_sha256": "48ef538594c81317d9e5f8089d415fa62f7bbe376baf162a1a5e1cceaa2cb24f",
+      "method": "Built-in OpenAI ImageGen. Alpha trim at 24, Lanczos resize and transparent padding.",
+      "reference": "02-hero",
+      "prompt_summary": "Thin brass rail and navy enamel for 44 px slots, empty center and no rendered text.",
+      "license": "Original AI-generated artwork recorded per TAD section 10.",
+      "anchor": "center",
+      "usage": "Thin brass rail and navy enamel for 44 px slots"
+    },
+    {
+      "path": "interface/toolbar-phone.png",
+      "size": [
+        390,
+        53
+      ],
+      "transparent": true,
+      "source": "exec-4d8e7458-4d08-46c8-8af5-d6b7d895a1f1.png",
+      "source_sha256": "34d25be91e7d043af15d2e4662c0bfb3baa73fc2ce6b333d91c46141e5b31c4c",
+      "method": "Built-in OpenAI ImageGen. Alpha trim at 24, Lanczos resize and transparent padding.",
+      "reference": "01-map and 04-theme",
+      "prompt_summary": "Phone-scale nine-slice toolbar, empty center and no rendered text.",
+      "license": "Original AI-generated artwork recorded per TAD section 10.",
+      "anchor": "center",
+      "usage": "Phone-scale nine-slice toolbar"
+    },
+    {
+      "path": "interface/toolbar.png",
+      "size": [
+        887,
+        120
+      ],
+      "transparent": true,
+      "source": "exec-4d8e7458-4d08-46c8-8af5-d6b7d895a1f1.png",
+      "source_sha256": "34d25be91e7d043af15d2e4662c0bfb3baa73fc2ce6b333d91c46141e5b31c4c",
+      "method": "Built-in OpenAI ImageGen. Alpha trim at 24, Lanczos resize and transparent padding.",
+      "reference": "01-map and 04-theme",
+      "prompt_summary": "Navy and antique brass top toolbar master, empty center and no rendered text.",
+      "license": "Original AI-generated artwork recorded per TAD section 10.",
+      "anchor": "center",
+      "usage": "Navy and antique brass top toolbar master"
+    },
+    {
+      "path": "mounted/orc-commander-east.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "ImageGen original exec-8a373cae-5474-432f-a42d-64765f0c57e3.png",
+      "method": "Crop to alpha >= 8; proportional Lanczos fit inside 116x112; center at x=64; lower bound y=118",
+      "license": "Original AI-generated project artwork; no third-party artwork supplied",
+      "usage": "orc-commander map rider facing east; draw ownership standard separately",
+      "anchor": [
+        64,
+        64
+      ]
+    },
+    {
+      "path": "mounted/ranger-east.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "ImageGen original exec-28dda1d2-026b-4b99-b06f-c95523406e23.png",
+      "method": "Crop to alpha >= 8; proportional Lanczos fit inside 116x112; center at x=64; lower bound y=118",
+      "license": "Original AI-generated project artwork; no third-party artwork supplied",
+      "usage": "ranger map rider facing east; draw ownership standard separately",
+      "anchor": [
+        64,
+        64
+      ]
+    },
+    {
+      "path": "mounted/warden-east.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "ImageGen original exec-947199a3-0db7-4c76-b8e7-727700df8675.png",
+      "method": "Crop to alpha >= 8; proportional Lanczos fit inside 116x112; center at x=64; lower bound y=118",
+      "license": "Original AI-generated project artwork; no third-party artwork supplied",
+      "usage": "warden map rider facing east; draw ownership standard separately",
+      "anchor": [
+        64,
+        64
+      ]
+    },
+    {
+      "path": "mounted/warlord-east.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "ImageGen original exec-0ad7f068-ceb8-42c9-ae40-b1d59fb9ce9d.png",
+      "method": "Crop to alpha >= 8; proportional Lanczos fit inside 116x112; center at x=64; lower bound y=118",
+      "license": "Original AI-generated project artwork; no third-party artwork supplied",
+      "usage": "warlord map rider facing east; draw ownership standard separately",
+      "anchor": [
+        64,
+        64
+      ]
+    },
+    {
+      "path": "portraits/city-human-castle.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "source": "ImageGen original exec-1933c4f0-6952-4d61-8f87-4efa2bff147c.png, reference settlements/human-castle-south.png",
+      "method": "Generated lower three-quarter scene; center crop to square; Lanczos resize; optimize RGB PNG",
+      "license": "Original AI-generated project artwork; project settlement reference",
+      "usage": "human-castle settlement thumbnail without dynamic overlays",
+      "anchor": [
+        80,
+        80
+      ]
+    },
+    {
+      "path": "portraits/city-orc-fortress.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "source": "ImageGen original exec-5b4f6238-2a94-4d68-9ba2-ed64e3446950.png, reference settlements/orc-fortress-south.png",
+      "method": "Generated lower three-quarter scene; center crop to square; Lanczos resize; optimize RGB PNG",
+      "license": "Original AI-generated project artwork; project settlement reference",
+      "usage": "orc-fortress settlement thumbnail without dynamic overlays",
+      "anchor": [
+        80,
+        80
+      ]
+    },
+    {
+      "path": "portraits/city-town.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "source": "ImageGen original exec-42d269ea-069a-4f07-9a7d-f59bdb47567b.png, reference settlements/town-east.png",
+      "method": "Generated lower three-quarter scene; center crop to square; Lanczos resize; optimize RGB PNG",
+      "license": "Original AI-generated project artwork; project settlement reference",
+      "usage": "town settlement thumbnail without dynamic overlays",
+      "anchor": [
+        80,
+        80
+      ]
+    },
+    {
+      "path": "portraits/city-village.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "source": "ImageGen original exec-4ef20379-c91c-4d0c-9868-c40ff8989d28.png, reference settlements/village-south.png",
+      "method": "Generated lower three-quarter scene; center crop to square; Lanczos resize; optimize RGB PNG",
+      "license": "Original AI-generated project artwork; project settlement reference",
+      "usage": "village settlement thumbnail without dynamic overlays",
+      "anchor": [
+        80,
+        80
+      ]
+    },
+    {
+      "path": "portraits/hero-human-captain.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": false,
+      "anchor": "center",
+      "source": "OpenAI ImageGen exec-b957b8a7-1937-48af-bb1a-a7652e57b387.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+      "method": "Original generated bust, opaque centered square Lanczos fit.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "Human captain with cropped dark curls, storm-blue cloak and leather collar."
+    },
+    {
+      "path": "portraits/hero-human-ranger.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": false,
+      "anchor": "center",
+      "source": "OpenAI ImageGen exec-5a110f47-c1a5-4d41-ab12-92c70e39e525.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+      "method": "Original generated bust, opaque centered square Lanczos fit.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "Human Ranger in olive cloak with bright auburn hair and quiver."
+    },
+    {
+      "path": "portraits/hero-human-warden.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": false,
+      "anchor": "center",
+      "source": "OpenAI ImageGen exec-bf961b27-88e3-4715-a925-df097835f14b.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+      "method": "Original generated bust, opaque centered square Lanczos fit.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "Human Warden, silver hair and beard, dark fur and antique bronze clasp."
+    },
+    {
+      "path": "portraits/hero-human-warlord.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": false,
+      "anchor": "center",
+      "source": "OpenAI ImageGen exec-d85fa120-b1e1-4c01-9110-0f4154e767b2.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+      "method": "Original generated bust, opaque centered square Lanczos fit.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "Human Warlord with curled brown hair, beard, blue cloak and golden raven clasp."
+    },
+    {
+      "path": "portraits/hero-orc-commander.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": false,
+      "anchor": "center",
+      "source": "OpenAI ImageGen exec-dee451e3-093a-47c2-81a0-1ca5c8070cfb.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+      "method": "Original generated bust, opaque centered square Lanczos fit.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "Orc Commander with dark green skin, dark iron pauldrons and deep red cloak."
+    },
+    {
+      "path": "portraits/troop-archers.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "anchor": "center",
+      "source": "OpenAI ImageGen exec-241c4635-f22d-4553-a5ac-421b59d57e16.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+      "method": "Original generated bust, opaque centered square Lanczos fit.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "Green-hooded bowman drawing a longbow."
+    },
+    {
+      "path": "portraits/troop-cavalry.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "anchor": "center",
+      "source": "OpenAI ImageGen exec-4ddd4579-f6e1-478b-8683-2ad4688237cb.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+      "method": "Original generated bust, opaque centered square Lanczos fit.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "Mounted lancer with visible white horse head."
+    },
+    {
+      "path": "portraits/troop-dragons.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "anchor": "center",
+      "source": "OpenAI ImageGen exec-a73e63b8-aaf2-4d74-b7f8-38a27b98e280.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+      "method": "Original generated bust, opaque centered square Lanczos fit.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "Vermilion dragon head with golden eye and horns."
+    },
+    {
+      "path": "portraits/troop-fliers.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "anchor": "center",
+      "source": "OpenAI ImageGen exec-3767caf9-c6c4-46b7-8072-87553cae415c.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+      "method": "Original generated bust, opaque centered square Lanczos fit.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "Tawny griffin with pale eagle head and wings."
+    },
+    {
+      "path": "portraits/troop-heavy-shooters.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "anchor": "center",
+      "source": "OpenAI ImageGen exec-150d955d-20c0-4438-8e8b-2067840b4a75.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+      "method": "Original generated bust, opaque centered square Lanczos fit.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "Crossbowman in iron helmet and russet coat."
+    },
+    {
+      "path": "portraits/troop-spearmen.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "anchor": "center",
+      "source": "OpenAI ImageGen exec-5e369bd3-3085-4fd2-a313-27fa4aa91252.png, style references docs/design/v0.13/02-hero.png and docs/design/v0.13/03-city.png",
+      "method": "Original generated bust, opaque centered square Lanczos fit.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "Mail-clad spear infantry with upright spear and blue surcoat."
+    },
+    {
+      "path": "settlements/human-castle-east.png",
+      "culture_or_stage": "human-castle",
+      "facing": "east",
+      "gate": [
+        2,
+        1
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "size": [
+        384,
+        384
+      ],
+      "source": "exec-8478f7d2-44c9-4ae1-8962-ba909c9d827f.png",
+      "source_sha256": "4164130ada82f6d71848eb75bca5a8d2fadaf27edd3cb2ddab1fe5e0f250c2b8",
+      "method": "OpenAI built-in image generation",
+      "reference": "docs/design/v0.13/01-map.png",
+      "prompt_summary": "Original human-castle game sprite, fixed north-up square footprint, one gate and dirt connection at the east edge midpoint, painted northern medieval miniature, isolated transparent background",
+      "transforms": "Pillow trim at alpha 16, Lanczos downsample, transparent cardinal padding, edge apron crop and center correction",
+      "license": "Original AI-generated artwork recorded per TAD section 10",
+      "transparent": true,
+      "usage": "Draw across the full 3x3 settlement footprint"
+    },
+    {
+      "path": "settlements/human-castle-north.png",
+      "culture_or_stage": "human-castle",
+      "facing": "north",
+      "gate": [
+        1,
+        0
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "size": [
+        384,
+        384
+      ],
+      "source": "exec-cda590b6-0c82-477d-83cb-dc6ad25704bf.png",
+      "source_sha256": "eceefb4e44c27c7c8b1f16564ea5499df87f485ad382335d68742295b538c6c7",
+      "method": "OpenAI built-in image generation",
+      "reference": "docs/design/v0.13/01-map.png",
+      "prompt_summary": "Original human-castle game sprite, fixed north-up square footprint, one gate and dirt connection at the north edge midpoint, painted northern medieval miniature, isolated transparent background",
+      "transforms": "Pillow trim at alpha 16, Lanczos downsample, transparent cardinal padding, edge apron crop and center correction",
+      "license": "Original AI-generated artwork recorded per TAD section 10",
+      "transparent": true,
+      "usage": "Draw across the full 3x3 settlement footprint"
+    },
+    {
+      "path": "settlements/human-castle-south.png",
+      "culture_or_stage": "human-castle",
+      "facing": "south",
+      "gate": [
+        1,
+        2
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "size": [
+        384,
+        384
+      ],
+      "source": "exec-ee56b375-3321-4b47-ab88-1f1937254153.png",
+      "source_sha256": "006a74dec5f042ffc1fb4cc9030f39170e95e32cdec568f6c6b0f608076590de",
+      "method": "OpenAI built-in image generation",
+      "reference": "docs/design/v0.13/01-map.png",
+      "prompt_summary": "Original human-castle game sprite, fixed north-up square footprint, one gate and dirt connection at the south edge midpoint, painted northern medieval miniature, isolated transparent background",
+      "transforms": "Pillow trim at alpha 16, Lanczos downsample, transparent cardinal padding, edge apron crop and center correction",
+      "license": "Original AI-generated artwork recorded per TAD section 10",
+      "transparent": true,
+      "usage": "Draw across the full 3x3 settlement footprint"
+    },
+    {
+      "path": "settlements/human-castle-west.png",
+      "culture_or_stage": "human-castle",
+      "facing": "west",
+      "gate": [
+        0,
+        1
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "size": [
+        384,
+        384
+      ],
+      "source": "exec-6b77e004-9218-4f33-841a-1de1b0307f81.png",
+      "source_sha256": "d6020c2ab2deca29fc36c91ac6941687ef04b9854e8da8d176852cbedf6d03d7",
+      "method": "OpenAI built-in image generation",
+      "reference": "docs/design/v0.13/01-map.png",
+      "prompt_summary": "Original human-castle game sprite, fixed north-up square footprint, one gate and dirt connection at the west edge midpoint, painted northern medieval miniature, isolated transparent background",
+      "transforms": "Pillow trim at alpha 16, Lanczos downsample, transparent cardinal padding, edge apron crop and center correction",
+      "license": "Original AI-generated artwork recorded per TAD section 10",
+      "transparent": true,
+      "usage": "Draw across the full 3x3 settlement footprint"
+    },
+    {
+      "path": "settlements/orc-fortress-east.png",
+      "culture_or_stage": "orc-fortress",
+      "facing": "east",
+      "gate": [
+        2,
+        1
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "size": [
+        384,
+        384
+      ],
+      "source": "exec-f47490f3-9a0e-425c-90e2-4a33a60c7c11.png",
+      "source_sha256": "52115f68e45f36c6e651c661a70ac4e894395c521f1476ca3493f9898483420d",
+      "method": "OpenAI built-in image generation",
+      "reference": "docs/design/v0.13/01-map.png",
+      "prompt_summary": "Original orc-fortress game sprite, fixed north-up square footprint, one gate and dirt connection at the east edge midpoint, painted northern medieval miniature, isolated transparent background",
+      "transforms": "Pillow trim at alpha 16, Lanczos downsample, transparent cardinal padding, edge apron crop and center correction",
+      "license": "Original AI-generated artwork recorded per TAD section 10",
+      "transparent": true,
+      "usage": "Draw across the full 3x3 settlement footprint"
+    },
+    {
+      "path": "settlements/orc-fortress-north.png",
+      "culture_or_stage": "orc-fortress",
+      "facing": "north",
+      "gate": [
+        1,
+        0
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "size": [
+        384,
+        384
+      ],
+      "source": "exec-efd8af85-a592-4271-b527-09a88d945129.png",
+      "source_sha256": "8d941af6ba3bbcfd868d38ce3c198997b84144dd98db6d7eae2b6027549244fa",
+      "method": "OpenAI built-in image generation",
+      "reference": "docs/design/v0.13/01-map.png",
+      "prompt_summary": "Original orc-fortress game sprite, fixed north-up square footprint, one gate and dirt connection at the north edge midpoint, painted northern medieval miniature, isolated transparent background",
+      "transforms": "Pillow trim at alpha 16, Lanczos downsample, transparent cardinal padding, edge apron crop and center correction",
+      "license": "Original AI-generated artwork recorded per TAD section 10",
+      "transparent": true,
+      "usage": "Draw across the full 3x3 settlement footprint"
+    },
+    {
+      "path": "settlements/orc-fortress-south.png",
+      "culture_or_stage": "orc-fortress",
+      "facing": "south",
+      "gate": [
+        1,
+        2
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "size": [
+        384,
+        384
+      ],
+      "source": "exec-a467cf9a-d6c6-44e5-a62c-3af3b3f97af2.png",
+      "source_sha256": "f8fe1cc0b6e92bfd1026ffb20a0d53ca174b213281e9e597cd52ab63211a4b1f",
+      "method": "OpenAI built-in image generation",
+      "reference": "docs/design/v0.13/01-map.png",
+      "prompt_summary": "Original orc-fortress game sprite, fixed north-up square footprint, one gate and dirt connection at the south edge midpoint, painted northern medieval miniature, isolated transparent background",
+      "transforms": "Pillow trim at alpha 16, Lanczos downsample, transparent cardinal padding, edge apron crop and center correction",
+      "license": "Original AI-generated artwork recorded per TAD section 10",
+      "transparent": true,
+      "usage": "Draw across the full 3x3 settlement footprint"
+    },
+    {
+      "path": "settlements/orc-fortress-west.png",
+      "culture_or_stage": "orc-fortress",
+      "facing": "west",
+      "gate": [
+        0,
+        1
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "size": [
+        384,
+        384
+      ],
+      "source": "exec-12231824-f3f5-4eae-934d-75dd937114b9.png",
+      "source_sha256": "8b98584c781d7f77f68377b237e9459bdd2e49e199a36a23156bf57a62eaed0c",
+      "method": "OpenAI built-in image generation",
+      "reference": "docs/design/v0.13/01-map.png",
+      "prompt_summary": "Original orc-fortress game sprite, fixed north-up square footprint, one gate and dirt connection at the west edge midpoint, painted northern medieval miniature, isolated transparent background",
+      "transforms": "Pillow trim at alpha 16, Lanczos downsample, transparent cardinal padding, edge apron crop and center correction",
+      "license": "Original AI-generated artwork recorded per TAD section 10",
+      "transparent": true,
+      "usage": "Draw across the full 3x3 settlement footprint"
+    },
+    {
+      "path": "settlements/town-east.png",
+      "culture_or_stage": "town",
+      "facing": "east",
+      "gate": [
+        2,
+        1
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "size": [
+        384,
+        384
+      ],
+      "source": "exec-e7e25367-c82d-458c-be6f-7e4629c3356d.png",
+      "source_sha256": "e6ace6216160e55dd16591d65d22e35a928c984d3d89f1775d4cc6519911caac",
+      "method": "OpenAI built-in image generation",
+      "reference": "docs/design/v0.13/01-map.png",
+      "prompt_summary": "Original town game sprite, fixed north-up square footprint, one gate and dirt connection at the east edge midpoint, painted northern medieval miniature, isolated transparent background",
+      "transforms": "Pillow trim at alpha 16, Lanczos downsample, transparent cardinal padding, edge apron crop and center correction",
+      "license": "Original AI-generated artwork recorded per TAD section 10",
+      "transparent": true,
+      "usage": "Draw across the full 3x3 settlement footprint"
+    },
+    {
+      "path": "settlements/town-north.png",
+      "culture_or_stage": "town",
+      "facing": "north",
+      "gate": [
+        1,
+        0
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "size": [
+        384,
+        384
+      ],
+      "source": "exec-6c10c24d-dcd9-4902-b4c7-dca828e9a277.png",
+      "source_sha256": "188459664a1df592faf668e14c9b0e1f868215bc3643c69641c906eb0846f2f0",
+      "method": "OpenAI built-in image generation",
+      "reference": "docs/design/v0.13/01-map.png",
+      "prompt_summary": "Original town game sprite, fixed north-up square footprint, one gate and dirt connection at the north edge midpoint, painted northern medieval miniature, isolated transparent background",
+      "transforms": "Pillow trim at alpha 16, Lanczos downsample, transparent cardinal padding, edge apron crop and center correction",
+      "license": "Original AI-generated artwork recorded per TAD section 10",
+      "transparent": true,
+      "usage": "Draw across the full 3x3 settlement footprint"
+    },
+    {
+      "path": "settlements/town-south.png",
+      "culture_or_stage": "town",
+      "facing": "south",
+      "gate": [
+        1,
+        2
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "size": [
+        384,
+        384
+      ],
+      "source": "exec-f0f3b7c5-d2db-4baf-9c53-9c42a8efbc6d.png",
+      "source_sha256": "5311760c9327ab2a21ea7912596621ef0d15767122fc1cb9aa726ab54d1fd502",
+      "method": "OpenAI built-in image generation",
+      "reference": "docs/design/v0.13/01-map.png",
+      "prompt_summary": "Original town game sprite, fixed north-up square footprint, one gate and dirt connection at the south edge midpoint, painted northern medieval miniature, isolated transparent background",
+      "transforms": "Pillow trim at alpha 16, Lanczos downsample, transparent cardinal padding, edge apron crop and center correction",
+      "license": "Original AI-generated artwork recorded per TAD section 10",
+      "transparent": true,
+      "usage": "Draw across the full 3x3 settlement footprint"
+    },
+    {
+      "path": "settlements/town-west.png",
+      "culture_or_stage": "town",
+      "facing": "west",
+      "gate": [
+        0,
+        1
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "size": [
+        384,
+        384
+      ],
+      "source": "exec-5f75fbfa-0045-4dc6-8b9b-0b1880616088.png",
+      "source_sha256": "ec8bc123ea8f97a01501a15e6e9500ec33ac0b299a241feec5f2c5827f1f108a",
+      "method": "OpenAI built-in image generation",
+      "reference": "docs/design/v0.13/01-map.png",
+      "prompt_summary": "Original town game sprite, fixed north-up square footprint, one gate and dirt connection at the west edge midpoint, painted northern medieval miniature, isolated transparent background",
+      "transforms": "Pillow trim at alpha 16, Lanczos downsample, transparent cardinal padding, edge apron crop and center correction",
+      "license": "Original AI-generated artwork recorded per TAD section 10",
+      "transparent": true,
+      "usage": "Draw across the full 3x3 settlement footprint"
+    },
+    {
+      "path": "settlements/village-east.png",
+      "culture_or_stage": "village",
+      "facing": "east",
+      "gate": [
+        2,
+        1
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "size": [
+        384,
+        384
+      ],
+      "source": "exec-bb08777b-e262-43bb-a888-c3f16a7cbcd8.png",
+      "source_sha256": "28115fe9c4ec631f72a903b0c6792624d5d388445f7d958e6d4054bd8cd810fa",
+      "method": "OpenAI built-in image generation",
+      "reference": "docs/design/v0.13/01-map.png",
+      "prompt_summary": "Original village game sprite, fixed north-up square footprint, one gate and dirt connection at the east edge midpoint, painted northern medieval miniature, isolated transparent background",
+      "transforms": "Pillow trim at alpha 16, Lanczos downsample, transparent cardinal padding, edge apron crop and center correction",
+      "license": "Original AI-generated artwork recorded per TAD section 10",
+      "transparent": true,
+      "usage": "Draw across the full 3x3 settlement footprint"
+    },
+    {
+      "path": "settlements/village-north.png",
+      "culture_or_stage": "village",
+      "facing": "north",
+      "gate": [
+        1,
+        0
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "size": [
+        384,
+        384
+      ],
+      "source": "exec-ceebff5c-3259-4582-a1b7-f3c936a84d63.png",
+      "source_sha256": "66ebefa0c0b9b265c7cd758aa1e2e93598cc42935899110675b3a77a9d18f789",
+      "method": "OpenAI built-in image generation",
+      "reference": "docs/design/v0.13/01-map.png",
+      "prompt_summary": "Original village game sprite, fixed north-up square footprint, one gate and dirt connection at the north edge midpoint, painted northern medieval miniature, isolated transparent background",
+      "transforms": "Pillow trim at alpha 16, Lanczos downsample, transparent cardinal padding, edge apron crop and center correction",
+      "license": "Original AI-generated artwork recorded per TAD section 10",
+      "transparent": true,
+      "usage": "Draw across the full 3x3 settlement footprint"
+    },
+    {
+      "path": "settlements/village-south.png",
+      "culture_or_stage": "village",
+      "facing": "south",
+      "gate": [
+        1,
+        2
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "size": [
+        384,
+        384
+      ],
+      "source": "exec-72df0689-c253-4f03-b803-0246b543f522.png",
+      "source_sha256": "19507b4e721b38ca04d65b5d14ac6cb120166c65f0e1ca242cb4cabdb2b2b1f2",
+      "method": "OpenAI built-in image generation",
+      "reference": "docs/design/v0.13/01-map.png",
+      "prompt_summary": "Original village game sprite, fixed north-up square footprint, one gate and dirt connection at the south edge midpoint, painted northern medieval miniature, isolated transparent background",
+      "transforms": "Pillow trim at alpha 16, Lanczos downsample, transparent cardinal padding, edge apron crop and center correction",
+      "license": "Original AI-generated artwork recorded per TAD section 10",
+      "transparent": true,
+      "usage": "Draw across the full 3x3 settlement footprint"
+    },
+    {
+      "path": "settlements/village-west.png",
+      "culture_or_stage": "village",
+      "facing": "west",
+      "gate": [
+        0,
+        1
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "size": [
+        384,
+        384
+      ],
+      "source": "exec-2251cd01-54ba-43f8-886e-d326c4b84ef3.png",
+      "source_sha256": "a95f84d2b4c958db734dca382bfc9cf7650f20e2d2e4a0e046193bb0fa659cc1",
+      "method": "OpenAI built-in image generation",
+      "reference": "docs/design/v0.13/01-map.png",
+      "prompt_summary": "Original village game sprite, fixed north-up square footprint, one gate and dirt connection at the west edge midpoint, painted northern medieval miniature, isolated transparent background",
+      "transforms": "Pillow trim at alpha 16, Lanczos downsample, transparent cardinal padding, edge apron crop and center correction",
+      "license": "Original AI-generated artwork recorded per TAD section 10",
+      "transparent": true,
+      "usage": "Draw across the full 3x3 settlement footprint"
+    },
+    {
+      "path": "terrain/bridge-ew.png",
+      "size": [
+        256,
+        128
+      ],
+      "transparent": true,
+      "source": "assets/terrain/bridge-v1.png (original ImageGen; see assets/terrain/README.md)",
+      "method": "Upsample the original and rotate the vertical variant.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "bridge adventure map artwork",
+      "anchor": "center"
+    },
+    {
+      "path": "terrain/bridge-ns.png",
+      "size": [
+        128,
+        256
+      ],
+      "transparent": true,
+      "source": "assets/terrain/bridge-v1.png (original ImageGen; see assets/terrain/README.md)",
+      "method": "Upsample the original and rotate the vertical variant.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "bridge adventure map artwork",
+      "anchor": "center"
+    },
+    {
+      "path": "terrain/fir-1.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": true,
+      "source": "assets/terrain/evergreens-v2.png (original ImageGen; see assets/terrain/README.md)",
+      "method": "Composite and mirror original tree sprites at varying scales.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "fir adventure map artwork",
+      "anchor": "center"
+    },
+    {
+      "path": "terrain/fir-2.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": true,
+      "source": "assets/terrain/evergreens-v2.png (original ImageGen; see assets/terrain/README.md)",
+      "method": "Composite and mirror original tree sprites at varying scales.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "fir adventure map artwork",
+      "anchor": "center"
+    },
+    {
+      "path": "terrain/fir-3.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": true,
+      "source": "assets/terrain/evergreens-v2.png (original ImageGen; see assets/terrain/README.md)",
+      "method": "Composite and mirror original tree sprites at varying scales.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "fir adventure map artwork",
+      "anchor": "center"
+    },
+    {
+      "path": "terrain/fir-4.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": true,
+      "source": "assets/terrain/evergreens-v2.png (original ImageGen; see assets/terrain/README.md)",
+      "method": "Composite and mirror original tree sprites at varying scales.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "fir adventure map artwork",
+      "anchor": "center"
+    },
+    {
+      "path": "terrain/flowers-1.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-45707972-6a42-436e-9c32-ff3a85b28857.png, docs/design/v0.13/01-map.png",
+      "method": "Crop to alpha bounds, resample and recenter on a transparent tile.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "flowers adventure map decoration",
+      "anchor": "center"
+    },
+    {
+      "path": "terrain/meadow-1.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "source": "OpenAI ImageGen exec-7068f2f6-a88c-4975-bfbd-cbfd8820facd.png, docs/design/v0.13/01-map.png",
+      "method": "Resample original painted meadow, extract three crops, and blend to a shared tile-edge color.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "meadow adventure map artwork",
+      "anchor": "top-left"
+    },
+    {
+      "path": "terrain/meadow-2.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "source": "OpenAI ImageGen exec-7068f2f6-a88c-4975-bfbd-cbfd8820facd.png, docs/design/v0.13/01-map.png",
+      "method": "Resample original painted meadow, extract three crops, and blend to a shared tile-edge color.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "meadow adventure map artwork",
+      "anchor": "top-left"
+    },
+    {
+      "path": "terrain/meadow-3.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "source": "OpenAI ImageGen exec-7068f2f6-a88c-4975-bfbd-cbfd8820facd.png, docs/design/v0.13/01-map.png",
+      "method": "Resample original painted meadow, extract three crops, and blend to a shared tile-edge color.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "meadow adventure map artwork",
+      "anchor": "top-left"
+    },
+    {
+      "path": "terrain/mountain-1.png",
+      "size": [
+        256,
+        256
+      ],
+      "transparent": true,
+      "source": "assets/terrain/mountain-v1.png (original ImageGen; see assets/terrain/README.md)",
+      "method": "Composite and mirror original peak sprites at varying scales.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "mountain adventure map artwork",
+      "anchor": "center"
+    },
+    {
+      "path": "terrain/mountain-2.png",
+      "size": [
+        256,
+        256
+      ],
+      "transparent": true,
+      "source": "assets/terrain/mountain-v1.png (original ImageGen; see assets/terrain/README.md)",
+      "method": "Composite and mirror original peak sprites at varying scales.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "mountain adventure map artwork",
+      "anchor": "center"
+    },
+    {
+      "path": "terrain/mountain-3.png",
+      "size": [
+        256,
+        256
+      ],
+      "transparent": true,
+      "source": "assets/terrain/mountain-v1.png (original ImageGen; see assets/terrain/README.md)",
+      "method": "Composite and mirror original peak sprites at varying scales.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "mountain adventure map artwork",
+      "anchor": "center"
+    },
+    {
+      "path": "terrain/river-e.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-66857b6f-20ef-4553-8ad0-4a4fc5d6e232.png, docs/design/v0.13/01-map.png; OpenAI ImageGen exec-3950ea88-6619-4797-9c50-5133b466a8da.png",
+      "method": "Scale original painted water and stamp cropped original rock artwork along connected banks with fixed edge profiles.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "river adventure map artwork",
+      "anchor": "top-left",
+      "ports": [
+        "e"
+      ]
+    },
+    {
+      "path": "terrain/river-es.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-66857b6f-20ef-4553-8ad0-4a4fc5d6e232.png, docs/design/v0.13/01-map.png; OpenAI ImageGen exec-3950ea88-6619-4797-9c50-5133b466a8da.png",
+      "method": "Scale original painted water and stamp cropped original rock artwork along connected banks with fixed edge profiles.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "river adventure map artwork",
+      "anchor": "top-left",
+      "ports": [
+        "e",
+        "s"
+      ]
+    },
+    {
+      "path": "terrain/river-esw.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-66857b6f-20ef-4553-8ad0-4a4fc5d6e232.png, docs/design/v0.13/01-map.png; OpenAI ImageGen exec-3950ea88-6619-4797-9c50-5133b466a8da.png",
+      "method": "Scale original painted water and stamp cropped original rock artwork along connected banks with fixed edge profiles.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "river adventure map artwork",
+      "anchor": "top-left",
+      "ports": [
+        "e",
+        "s",
+        "w"
+      ]
+    },
+    {
+      "path": "terrain/river-ew.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-66857b6f-20ef-4553-8ad0-4a4fc5d6e232.png, docs/design/v0.13/01-map.png; OpenAI ImageGen exec-3950ea88-6619-4797-9c50-5133b466a8da.png",
+      "method": "Scale original painted water and stamp cropped original rock artwork along connected banks with fixed edge profiles.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "river adventure map artwork",
+      "anchor": "top-left",
+      "ports": [
+        "e",
+        "w"
+      ]
+    },
+    {
+      "path": "terrain/river-n.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-66857b6f-20ef-4553-8ad0-4a4fc5d6e232.png, docs/design/v0.13/01-map.png; OpenAI ImageGen exec-3950ea88-6619-4797-9c50-5133b466a8da.png",
+      "method": "Scale original painted water and stamp cropped original rock artwork along connected banks with fixed edge profiles.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "river adventure map artwork",
+      "anchor": "top-left",
+      "ports": [
+        "n"
+      ]
+    },
+    {
+      "path": "terrain/river-ne.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-66857b6f-20ef-4553-8ad0-4a4fc5d6e232.png, docs/design/v0.13/01-map.png; OpenAI ImageGen exec-3950ea88-6619-4797-9c50-5133b466a8da.png",
+      "method": "Scale original painted water and stamp cropped original rock artwork along connected banks with fixed edge profiles.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "river adventure map artwork",
+      "anchor": "top-left",
+      "ports": [
+        "n",
+        "e"
+      ]
+    },
+    {
+      "path": "terrain/river-nes.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-66857b6f-20ef-4553-8ad0-4a4fc5d6e232.png, docs/design/v0.13/01-map.png; OpenAI ImageGen exec-3950ea88-6619-4797-9c50-5133b466a8da.png",
+      "method": "Scale original painted water and stamp cropped original rock artwork along connected banks with fixed edge profiles.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "river adventure map artwork",
+      "anchor": "top-left",
+      "ports": [
+        "n",
+        "e",
+        "s"
+      ]
+    },
+    {
+      "path": "terrain/river-nesw.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-66857b6f-20ef-4553-8ad0-4a4fc5d6e232.png, docs/design/v0.13/01-map.png; OpenAI ImageGen exec-3950ea88-6619-4797-9c50-5133b466a8da.png",
+      "method": "Scale original painted water and stamp cropped original rock artwork along connected banks with fixed edge profiles.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "river adventure map artwork",
+      "anchor": "top-left",
+      "ports": [
+        "n",
+        "e",
+        "s",
+        "w"
+      ]
+    },
+    {
+      "path": "terrain/river-new.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-66857b6f-20ef-4553-8ad0-4a4fc5d6e232.png, docs/design/v0.13/01-map.png; OpenAI ImageGen exec-3950ea88-6619-4797-9c50-5133b466a8da.png",
+      "method": "Scale original painted water and stamp cropped original rock artwork along connected banks with fixed edge profiles.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "river adventure map artwork",
+      "anchor": "top-left",
+      "ports": [
+        "n",
+        "e",
+        "w"
+      ]
+    },
+    {
+      "path": "terrain/river-ns.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-66857b6f-20ef-4553-8ad0-4a4fc5d6e232.png, docs/design/v0.13/01-map.png; OpenAI ImageGen exec-3950ea88-6619-4797-9c50-5133b466a8da.png",
+      "method": "Scale original painted water and stamp cropped original rock artwork along connected banks with fixed edge profiles.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "river adventure map artwork",
+      "anchor": "top-left",
+      "ports": [
+        "n",
+        "s"
+      ]
+    },
+    {
+      "path": "terrain/river-nsw.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-66857b6f-20ef-4553-8ad0-4a4fc5d6e232.png, docs/design/v0.13/01-map.png; OpenAI ImageGen exec-3950ea88-6619-4797-9c50-5133b466a8da.png",
+      "method": "Scale original painted water and stamp cropped original rock artwork along connected banks with fixed edge profiles.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "river adventure map artwork",
+      "anchor": "top-left",
+      "ports": [
+        "n",
+        "s",
+        "w"
+      ]
+    },
+    {
+      "path": "terrain/river-nw.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-66857b6f-20ef-4553-8ad0-4a4fc5d6e232.png, docs/design/v0.13/01-map.png; OpenAI ImageGen exec-3950ea88-6619-4797-9c50-5133b466a8da.png",
+      "method": "Scale original painted water and stamp cropped original rock artwork along connected banks with fixed edge profiles.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "river adventure map artwork",
+      "anchor": "top-left",
+      "ports": [
+        "n",
+        "w"
+      ]
+    },
+    {
+      "path": "terrain/river-s.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-66857b6f-20ef-4553-8ad0-4a4fc5d6e232.png, docs/design/v0.13/01-map.png; OpenAI ImageGen exec-3950ea88-6619-4797-9c50-5133b466a8da.png",
+      "method": "Scale original painted water and stamp cropped original rock artwork along connected banks with fixed edge profiles.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "river adventure map artwork",
+      "anchor": "top-left",
+      "ports": [
+        "s"
+      ]
+    },
+    {
+      "path": "terrain/river-sw.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-66857b6f-20ef-4553-8ad0-4a4fc5d6e232.png, docs/design/v0.13/01-map.png; OpenAI ImageGen exec-3950ea88-6619-4797-9c50-5133b466a8da.png",
+      "method": "Scale original painted water and stamp cropped original rock artwork along connected banks with fixed edge profiles.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "river adventure map artwork",
+      "anchor": "top-left",
+      "ports": [
+        "s",
+        "w"
+      ]
+    },
+    {
+      "path": "terrain/river-w.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-66857b6f-20ef-4553-8ad0-4a4fc5d6e232.png, docs/design/v0.13/01-map.png; OpenAI ImageGen exec-3950ea88-6619-4797-9c50-5133b466a8da.png",
+      "method": "Scale original painted water and stamp cropped original rock artwork along connected banks with fixed edge profiles.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "river adventure map artwork",
+      "anchor": "top-left",
+      "ports": [
+        "w"
+      ]
+    },
+    {
+      "path": "terrain/road-e.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "assets/terrain/road-v1.png (original ImageGen; see assets/terrain/README.md)",
+      "method": "Reuse painted original road texture and apply connected path mask with edge profiles.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "road adventure map artwork",
+      "anchor": "top-left",
+      "ports": [
+        "e"
+      ]
+    },
+    {
+      "path": "terrain/road-es.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "assets/terrain/road-v1.png (original ImageGen; see assets/terrain/README.md)",
+      "method": "Reuse painted original road texture and apply connected path mask with edge profiles.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "road adventure map artwork",
+      "anchor": "top-left",
+      "ports": [
+        "e",
+        "s"
+      ]
+    },
+    {
+      "path": "terrain/road-esw.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "assets/terrain/road-v1.png (original ImageGen; see assets/terrain/README.md)",
+      "method": "Reuse painted original road texture and apply connected path mask with edge profiles.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "road adventure map artwork",
+      "anchor": "top-left",
+      "ports": [
+        "e",
+        "s",
+        "w"
+      ]
+    },
+    {
+      "path": "terrain/road-ew.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "assets/terrain/road-v1.png (original ImageGen; see assets/terrain/README.md)",
+      "method": "Reuse painted original road texture and apply connected path mask with edge profiles.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "road adventure map artwork",
+      "anchor": "top-left",
+      "ports": [
+        "e",
+        "w"
+      ]
+    },
+    {
+      "path": "terrain/road-n.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "assets/terrain/road-v1.png (original ImageGen; see assets/terrain/README.md)",
+      "method": "Reuse painted original road texture and apply connected path mask with edge profiles.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "road adventure map artwork",
+      "anchor": "top-left",
+      "ports": [
+        "n"
+      ]
+    },
+    {
+      "path": "terrain/road-ne.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "assets/terrain/road-v1.png (original ImageGen; see assets/terrain/README.md)",
+      "method": "Reuse painted original road texture and apply connected path mask with edge profiles.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "road adventure map artwork",
+      "anchor": "top-left",
+      "ports": [
+        "n",
+        "e"
+      ]
+    },
+    {
+      "path": "terrain/road-nes.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "assets/terrain/road-v1.png (original ImageGen; see assets/terrain/README.md)",
+      "method": "Reuse painted original road texture and apply connected path mask with edge profiles.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "road adventure map artwork",
+      "anchor": "top-left",
+      "ports": [
+        "n",
+        "e",
+        "s"
+      ]
+    },
+    {
+      "path": "terrain/road-nesw.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "assets/terrain/road-v1.png (original ImageGen; see assets/terrain/README.md)",
+      "method": "Reuse painted original road texture and apply connected path mask with edge profiles.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "road adventure map artwork",
+      "anchor": "top-left",
+      "ports": [
+        "n",
+        "e",
+        "s",
+        "w"
+      ]
+    },
+    {
+      "path": "terrain/road-new.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "assets/terrain/road-v1.png (original ImageGen; see assets/terrain/README.md)",
+      "method": "Reuse painted original road texture and apply connected path mask with edge profiles.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "road adventure map artwork",
+      "anchor": "top-left",
+      "ports": [
+        "n",
+        "e",
+        "w"
+      ]
+    },
+    {
+      "path": "terrain/road-ns.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "assets/terrain/road-v1.png (original ImageGen; see assets/terrain/README.md)",
+      "method": "Reuse painted original road texture and apply connected path mask with edge profiles.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "road adventure map artwork",
+      "anchor": "top-left",
+      "ports": [
+        "n",
+        "s"
+      ]
+    },
+    {
+      "path": "terrain/road-nsw.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "assets/terrain/road-v1.png (original ImageGen; see assets/terrain/README.md)",
+      "method": "Reuse painted original road texture and apply connected path mask with edge profiles.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "road adventure map artwork",
+      "anchor": "top-left",
+      "ports": [
+        "n",
+        "s",
+        "w"
+      ]
+    },
+    {
+      "path": "terrain/road-nw.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "assets/terrain/road-v1.png (original ImageGen; see assets/terrain/README.md)",
+      "method": "Reuse painted original road texture and apply connected path mask with edge profiles.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "road adventure map artwork",
+      "anchor": "top-left",
+      "ports": [
+        "n",
+        "w"
+      ]
+    },
+    {
+      "path": "terrain/road-s.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "assets/terrain/road-v1.png (original ImageGen; see assets/terrain/README.md)",
+      "method": "Reuse painted original road texture and apply connected path mask with edge profiles.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "road adventure map artwork",
+      "anchor": "top-left",
+      "ports": [
+        "s"
+      ]
+    },
+    {
+      "path": "terrain/road-sw.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "assets/terrain/road-v1.png (original ImageGen; see assets/terrain/README.md)",
+      "method": "Reuse painted original road texture and apply connected path mask with edge profiles.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "road adventure map artwork",
+      "anchor": "top-left",
+      "ports": [
+        "s",
+        "w"
+      ]
+    },
+    {
+      "path": "terrain/road-w.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "assets/terrain/road-v1.png (original ImageGen; see assets/terrain/README.md)",
+      "method": "Reuse painted original road texture and apply connected path mask with edge profiles.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "road adventure map artwork",
+      "anchor": "top-left",
+      "ports": [
+        "w"
+      ]
+    },
+    {
+      "path": "terrain/rock-1.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-3950ea88-6619-4797-9c50-5133b466a8da.png, docs/design/v0.13/01-map.png",
+      "method": "Crop to alpha bounds, resample and recenter on a transparent tile.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "rock adventure map decoration",
+      "anchor": "center"
+    }
+  ]
+}
