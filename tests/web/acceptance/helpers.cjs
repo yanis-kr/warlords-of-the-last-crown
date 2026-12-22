@@ -233,5 +233,40 @@ async function touchRegions(s) {
   }), [width, height]);
 }
 
-module.exports = { openCity, touchRegions, PLOTS, openCityTab, passTurn, absoluteTapBack, OUT, MAP, START_TILE, sizeOf, centeredTap, absoluteTap, tileXY, start, visibleControls, press, settlementText,
+// Synthetic multi-touch on the Godot canvas (Playwright's touchscreen only taps).
+async function gesture(page, steps) {
+  const frame = page.frames().find(f => f !== page.mainFrame());
+  await frame.evaluate(async steps => {
+    const canvas = document.querySelector('canvas');
+    const send = (type, points) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'changedTouches', { value: points.map(([identifier, clientX, clientY]) => ({ identifier, clientX, clientY })) });
+      canvas.dispatchEvent(event);
+    };
+    for (const [type, points, wait] of steps) { send(type, points); await new Promise(r => setTimeout(r, wait || 30)); }
+  }, steps);
+}
+
+async function pinch(page, fromHalf, toHalf) {
+  // Two fingers start `fromHalf` px either side of the centre and end `toHalf` px away (smaller = pinch in = zoom out).
+  const y = 420, cx = 195;
+  const steps = [['touchstart', [[1, cx - fromHalf, y], [2, cx + fromHalf, y]]]];
+  for (let i = 1; i <= 8; i++) {
+    const d = fromHalf + ((toHalf - fromHalf) * i) / 8;
+    steps.push(['touchmove', [[1, cx - d, y], [2, cx + d, y]]]);
+  }
+  steps.push(['touchend', [[1, cx - toHalf, y], [2, cx + toHalf, y]], 400]);
+  await gesture(page, steps);
+  await page.waitForTimeout(700);
+}
+
+async function drag(page, [x1, y1], [x2, y2]) {
+  const steps = [['touchstart', [[1, x1, y1]]]];
+  for (let i = 1; i <= 10; i++) steps.push(['touchmove', [[1, x1 + ((x2 - x1) * i) / 10, y1 + ((y2 - y1) * i) / 10]]]);
+  steps.push(['touchend', [[1, x2, y2]], 400]);
+  await gesture(page, steps);
+  await page.waitForTimeout(900);
+}
+
+module.exports = { gesture, pinch, drag, openCity, touchRegions, PLOTS, openCityTab, passTurn, absoluteTapBack, OUT, MAP, START_TILE, sizeOf, centeredTap, absoluteTap, tileXY, start, visibleControls, press, settlementText,
   authoritative, readSave, shot, strictTap, screenDiff };

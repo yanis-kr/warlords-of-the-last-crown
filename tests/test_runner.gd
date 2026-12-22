@@ -4222,6 +4222,14 @@ func _test_single_player_defeat_screen() -> void:
     check(instance.reward_choices.get_child(0).text == "Defeat" and story.text.begins_with("Your kingdom has fallen.")
         and story.text.contains(instance.state.faction_label(2)) and not story.text.contains("earned the throne"),
         "a computer victory shows the local player's defeat")
+    instance.state.campaign_outcome = GameState.CampaignOutcome.CROWN
+    instance._show_finished_campaign()
+    await process_frame
+    story = instance.reward_choices.get_node("VictoryNarrative")
+    check(instance.reward_choices.get_child(0).text == "Defeat" and not story.text.contains("has fallen")
+        and story.text.begins_with(instance.state.faction_label(2) + " has forged the Last Crown"),
+        "a defeat by the Crown names the Crown and does not claim the local kingdom fell")
+    instance.state.campaign_outcome = GameState.CampaignOutcome.STEEL
     instance.state.winner = 1
     instance._show_finished_campaign()
     await process_frame
@@ -7657,10 +7665,12 @@ func _test_tap_and_dial_move_identically() -> void:
     await process_frame
 
 func _test_settlement_roads_connected() -> void:
-    # TAD v0.11 #468: every settlement's gate approach is a road, and all approaches share one road network.
+    # TAD v0.11 #468, v0.13 #547: every settlement's gate approach is a road, all roads form one network without loose
+    # ends, and a map with the same settlements on both sides has the same roads on both sides.
     var Road: int = GameState.Movement.Terrain.ROAD
+    var Footprints := GameState.Footprints
     var cases := [[GameState.TUTORIAL, 1], [GameState.EXTRA_SMALL, 1], [GameState.SMALL, 1], [GameState.SMALL, 7]]
-    for seed_value in [1, 2, 3, 7, 11]:
+    for seed_value in [1, 2, 3, 5, 7, 10, 11]:
         cases.append([GameState.SEEDED_SMALL, seed_value])
     for seed_value in [1, 2, 7]:
         cases.append([GameState.STANDARD, seed_value])
@@ -7673,17 +7683,87 @@ func _test_settlement_roads_connected() -> void:
             var cell: Vector2i = settlement.tile + game.settlement_gate_facing(settlement.tile)
             access.append(cell)
             all_roads = all_roads and game.terrain.get(cell, -1) == Road
-        var seen := {access[0]: true}
-        var queue: Array[Vector2i] = [access[0]]
-        while not queue.is_empty():
-            var tile: Vector2i = queue.pop_front()
-            for side: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-                var next: Vector2i = tile + side
-                if not seen.has(next) and game.terrain.get(next, -1) == Road and not game.footprint_cells.has(next):
-                    seen[next] = true
-                    queue.append(next)
-        var connected := access.all(func(cell: Vector2i) -> bool: return seen.has(cell))
-        check(all_roads and connected, "%s seed %d: every settlement gate opens onto one connected road network" % [item[0], item[1]])
+        var roads := _open_roads(game.terrain, game.footprint_cells)
+        check(all_roads and _joined_roads(roads, access[0]) == roads.size(),
+            "%s seed %d: every settlement gate opens onto the one road network" % [item[0], item[1]])
+        var loose := _loose_road_ends(roads, access + game.locations.keys())
+        check(loose.is_empty(), "%s seed %d: no road leads nowhere %s" % [item[0], item[1], loose])
+        if item[0] in [GameState.EXTRA_SMALL, GameState.SMALL, GameState.SEEDED_SMALL]:
+            var last_tile: Vector2i = game.map_size - Vector2i.ONE
+            check(roads.keys().all(func(tile: Vector2i) -> bool: return roads.has(last_tile - tile)),
+                "%s seed %d: both kingdoms have the same roads" % [item[0], item[1]])
+    # Two castles in every pair of directions: in the open, and with one castle against each edge of the map.
+    for first: Vector2i in Footprints.SIDES:
+        for second: Vector2i in Footprints.SIDES:
+            for origin: Vector2i in [Vector2i(4, 4), Vector2i(1, 1), Vector2i(18, 1), Vector2i(1, 18), Vector2i(18, 18)]:
+                var terrain := {}
+                for y in 20:
+                    for x in 20:
+                        terrain[Vector2i(x, y)] = GameState.Movement.Terrain.GRASSLAND
+                var cells := {}
+                var gates := {origin + first: first, Vector2i(10, 10) + second: second}
+                for gate: Vector2i in gates:
+                    for offset: Vector2i in Footprints.centered(gates[gate]):
+                        cells[gate + offset] = gate
+                var access := []
+                for gate: Vector2i in gates:
+                    if terrain.has(gate + gates[gate]):
+                        access.append(gate + gates[gate])
+                Footprints.connect_roads(terrain, cells)
+                var roads := _open_roads(terrain, cells)
+                check(access.all(func(tile: Vector2i) -> bool: return roads.has(tile))
+                    and _joined_roads(roads, access[0]) == roads.size() and _loose_road_ends(roads, access).is_empty()
+                    and cells.keys().all(func(tile: Vector2i) -> bool: return terrain[tile] != Road),
+                    "castles at %s facing %s and facing %s share one road outside their walls" % [origin, first, second])
+    # A straight road where one fits, and nothing left of a road to nowhere.
+    var field := {}
+    for y in 9:
+        for x in 20:
+            field[Vector2i(x, y)] = GameState.Movement.Terrain.GRASSLAND
+    for x in range(8, 11):
+        field[Vector2i(x, 7)] = Road
+    var plots := {}
+    for offset: Vector2i in Footprints.centered(Vector2i.RIGHT):
+        plots[Vector2i(3, 3) + offset] = Vector2i(3, 3)
+    for offset: Vector2i in Footprints.centered(Vector2i.LEFT):
+        plots[Vector2i(16, 3) + offset] = Vector2i(16, 3)
+    Footprints.connect_roads(field, plots)
+    var straight := _open_roads(field, plots)
+    check(straight.size() == 12 and straight.keys().all(func(tile: Vector2i) -> bool: return tile.y == 3),
+        "two gates in line get one straight road and an unused road returns to grass")
+    # A river with no crossing: each gate keeps its approach and generation still ends.
+    for y in 9:
+        for x in range(9, 11):
+            field[Vector2i(x, y)] = GameState.Movement.Terrain.WATER
+    for tile: Vector2i in straight:
+        if field[tile] == Road:
+            field[tile] = GameState.Movement.Terrain.GRASSLAND
+    Footprints.connect_roads(field, plots)
+    check(_open_roads(field, plots).keys() == [Vector2i(4, 3), Vector2i(15, 3)],
+        "gates with no ground route between them keep only their own approach")
+
+func _open_roads(terrain: Dictionary, cells: Dictionary) -> Dictionary:
+    var roads := {}
+    for tile: Vector2i in terrain:
+        if terrain[tile] == GameState.Movement.Terrain.ROAD and not cells.has(tile):
+            roads[tile] = true
+    return roads
+
+func _joined_roads(roads: Dictionary, start: Vector2i) -> int:
+    var seen := {start: true}
+    var queue: Array[Vector2i] = [start]
+    while not queue.is_empty():
+        var tile: Vector2i = queue.pop_front()
+        for side: Vector2i in GameState.Footprints.SIDES:
+            if roads.has(tile + side) and not seen.has(tile + side):
+                seen[tile + side] = true
+                queue.append(tile + side)
+    return seen.size()
+
+func _loose_road_ends(roads: Dictionary, served: Array) -> Array:
+    return roads.keys().filter(func(tile: Vector2i) -> bool:
+        return tile not in served and GameState.Footprints.SIDES.filter(func(side: Vector2i) -> bool:
+            return roads.has(tile + side)).size() < 2)
 
 func _test_post_battle_position() -> void:
     var tile := Vector2i(5, 4)

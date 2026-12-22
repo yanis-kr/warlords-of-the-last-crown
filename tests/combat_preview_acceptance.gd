@@ -51,6 +51,62 @@ static func run(tree: SceneTree, check: Callable) -> void:
     instance._clear_selection()
     instance.board.selected = true
     game.locations.erase(guard)
+    # A hostile settlement out of reach: the second tap walks to its gate and opens the attack confirmation there.
+    var data: Dictionary = game.snapshot()
+    var gate: Vector2i = home + Vector2i(4, 0)
+    for dx in range(1, 9):
+        for dy in range(-2, 3):
+            data.terrain[home + Vector2i(dx, dy)] = Game.Movement.Terrain.GRASSLAND
+            data.locations.erase(home + Vector2i(dx, dy))
+    data.hamlets[gate] = load("res://scripts/core/settlement.gd").create(gate, "Human", 2, {"spearmen": 1})
+    check.call(game.restore_snapshot(data), "combat preview: a rival hamlet stands near the hero")
+    for tile: Vector2i in game.footprint_cells:
+        if game.footprint_cells[tile] == gate:
+            game._explored[game.player][tile] = true
+            game._visible[game.player][tile] = true
+    army = game.selected_army(game.player)
+    instance._refresh()
+    var siege: Dictionary = game.preview_combat_route(game.player, gate)
+    check.call(siege.get("siege", false) and siege.reachable and siege.path.size() > 1, "the siege preview has a road to walk")
+    instance.reward_panel.hide()  # the title menu, still open in this test
+    var beside: Vector2i = siege.path[-2]
+    instance._on_tile_pressed(gate)
+    check.call(army.tile == home and instance.combat_preview_tile == gate and not instance.attack_confirmation.visible,
+        "the first tap on a distant hostile settlement only previews the attack")
+    instance._on_tile_pressed(gate)
+    check.call(game.selected_army(game.player).tile == beside, "the second tap walks to the settlement's gate")
+    check.call(instance.attack_confirmation.visible and instance.attack_tile == gate
+        and game.settlement_at(gate).owner == 2, "and opens the attack confirmation there, before any battle")
+    instance.attack_confirmation.cancel_button.pressed.emit()
+    instance._clear_selection()
+    # Arriving too tired to attack, or on a chest that asks for a choice, never opens the attack.
+    for case: String in ["tired", "chest"]:
+        army = game.selected_army(game.player)
+        army.tile = home
+        army.movement_spent = Vector2i(57, 100) if case == "tired" else Vector2i(0, 1)
+        if case == "chest":
+            game.locations[beside] = {"name": "Chest", "guarded": false, "chest": {"gold": 10, "experience": 10}}
+        instance.board.selected = true
+        instance._refresh()
+        instance._on_tile_pressed(gate)
+        instance._on_tile_pressed(gate)
+        check.call(game.selected_army(game.player).tile == beside and game.settlement_at(gate).owner == 2
+            and not instance.attack_confirmation.visible, "%s: the hero reaches the gate and no attack opens" % case)
+        if case == "tired":
+            check.call(instance.move_hint.text.contains("not enough movement left to attack"),
+                "tired: the hint says why the attack did not open")
+        else:
+            check.call(instance.reward_panel.visible, "chest: the reward choice is on screen")
+        instance._clear_selection()
+    instance.reward_panel.hide()
+    instance.board_and_controls.show()
+    game.locations.erase(beside)
+    game.selected_army(game.player).movement_spent = Vector2i(0, 1)
+    data = game.snapshot()
+    data.hamlets.erase(gate)
+    game.restore_snapshot(data)
+    game.selected_army(game.player).tile = home
+    instance.board.selected = true
     # Adjacent square inside a guardian zone: the route stops there and combat is marked on that square.
     var watcher: Vector2i = home + Vector2i(0, -3)
     game.locations[watcher] = {"name": "North Guard", "guarded": true, "guardians": {"spearmen": 1}, "neutral_encounter": true}

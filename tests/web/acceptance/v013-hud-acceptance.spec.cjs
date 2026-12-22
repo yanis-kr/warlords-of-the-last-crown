@@ -10,8 +10,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { test, expect } = require('../helpers/test.cjs');
 const H = require('./helpers.cjs');
+const { pinch, drag } = H;
 const { openGame } = require('../helpers/portrait.cjs');
 const { seedAndResumeRouteConsent } = require('../helpers/campaign-fixture.cjs');
+const { framePacing } = require('../helpers/frame-pacing.cjs');
 
 test.setTimeout(420000);
 const MIN = 43.5;
@@ -52,41 +54,6 @@ async function audit(s, label) {
 }
 
 const find = (list, name) => list.find(c => c.name === name);
-
-// Synthetic multi-touch on the Godot canvas (Playwright's touchscreen only taps).
-async function gesture(page, steps) {
-  const frame = page.frames().find(f => f !== page.mainFrame());
-  await frame.evaluate(async steps => {
-    const canvas = document.querySelector('canvas');
-    const send = (type, points) => {
-      const event = new Event(type, { bubbles: true, cancelable: true });
-      Object.defineProperty(event, 'changedTouches', { value: points.map(([identifier, clientX, clientY]) => ({ identifier, clientX, clientY })) });
-      canvas.dispatchEvent(event);
-    };
-    for (const [type, points, wait] of steps) { send(type, points); await new Promise(r => setTimeout(r, wait || 30)); }
-  }, steps);
-}
-
-async function pinch(page, fromHalf, toHalf) {
-  // Two fingers start `fromHalf` px either side of the centre and end `toHalf` px away (smaller = pinch in = zoom out).
-  const y = 420, cx = 195;
-  const steps = [['touchstart', [[1, cx - fromHalf, y], [2, cx + fromHalf, y]]]];
-  for (let i = 1; i <= 8; i++) {
-    const d = fromHalf + ((toHalf - fromHalf) * i) / 8;
-    steps.push(['touchmove', [[1, cx - d, y], [2, cx + d, y]]]);
-  }
-  steps.push(['touchend', [[1, cx - toHalf, y], [2, cx + toHalf, y]], 400]);
-  await gesture(page, steps);
-  await page.waitForTimeout(700);
-}
-
-async function drag(page, [x1, y1], [x2, y2]) {
-  const steps = [['touchstart', [[1, x1, y1]]]];
-  for (let i = 1; i <= 10; i++) steps.push(['touchmove', [[1, x1 + ((x2 - x1) * i) / 10, y1 + ((y2 - y1) * i) / 10]]]);
-  steps.push(['touchend', [[1, x2, y2]], 400]);
-  await gesture(page, steps);
-  await page.waitForTimeout(900);
-}
 
 async function openShowcase(page, request, testInfo) {
   const fixture = path.resolve(__dirname, '../../../build/test-fixtures/raven-showcase.save');
@@ -162,6 +129,19 @@ test('@acceptance v0.13 HUD: default Extra Small campaign, selected hero, compas
     expect((await regions(s)).some(c => /^Move /.test(c.name))).toBe(false);
   });
 
+  await test.step('#545: the painted map keeps drawing (frame pacing recorded, emulated)', async () => {
+    const still = await framePacing(page);
+    const panning = framePacing(page);
+    for (let i = 0; i < 2; i++) { await drag(page, [250, 500], [140, 400]); await drag(page, [140, 400], [250, 500]); }
+    const stats = { profile: testInfo.project.name, map: still, mapWhilePanning: await panning };
+    await testInfo.attach('map-render-performance.json', { body: JSON.stringify(stats, null, 2), contentType: 'application/json' });
+    console.log('map-render-performance', JSON.stringify(stats));
+    for (const run of [stats.map, stats.mapWhilePanning]) {
+      expect(run.frames).toBeGreaterThan(8); // stalled-renderer check only, as in render-performance.spec.cjs
+      expect(run.medianMs).toBeLessThan(250);
+    }
+  });
+
   await test.step('portrait opens Hero Details and Done returns to the map', async () => {
     await H.press(s, 'Hero and army details', { wait: 1200 });
     await H.shot(s, 'v013-05-hero-details');
@@ -196,12 +176,16 @@ test('@acceptance v0.13 HUD: default Extra Small campaign, selected hero, compas
     expect(live.some(c => /^Manage .*Capital/.test(c.name)), 'the ribbon shows the city').toBe(true);
     expect(find(live, 'End Turn'), 'one touch leaves the map open').toBeTruthy();
     expect(find(live, 'Menu').y).toBeCloseTo(menu.y, 0);
-    await touch(isCard, 120);
     const card = live.find(c => isCard.test(c.name));
-    await page.touchscreen.tap(card.x + card.w / 2, card.y + card.h / 2);
+    const at = [card.x + card.w / 2, card.y + card.h / 2];
+    const started = Date.now();
+    await page.touchscreen.tap(...at);
+    await page.waitForTimeout(120);
+    await page.touchscreen.tap(...at);
+    const interval = Date.now() - started; // the game accepts 450 ms after the first touch is answered
     await page.waitForTimeout(1500);
     await H.shot(s, 'v013-08-city-details');
-    expect(find(await regions(s), 'End Turn'), 'a double touch opens City Details').toBeFalsy();
+    expect(find(await regions(s), 'End Turn'), `a double touch (${interval} ms) opens City Details`).toBeFalsy();
     await H.press(s, 'Close', { wait: 1200 });
   });
   expect(errors).toEqual([]);

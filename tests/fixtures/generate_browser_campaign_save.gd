@@ -45,6 +45,7 @@ func _initialize() -> void:
 			or not _write_showcase_fixture(output_path.get_base_dir()) \
 			or not _write_raven_showcase_fixture(output_path.get_base_dir()) \
 			or not _write_combat_preview_fixture(output_path.get_base_dir()) \
+			or not _write_capture_fixture(output_path.get_base_dir()) \
 			or not _write_report_history_fixture(output_path.get_base_dir()):
 		quit(10)
 		return
@@ -177,7 +178,7 @@ func _write_raven_showcase_fixture(directory: String) -> bool:
 	if cells.is_empty():
 		printerr("Raven showcase fixture footprints rejected the hamlets")
 		return false
-	Footprints.connect_roads(data.terrain, cells)
+	Footprints.connect_roads(data.terrain, cells, data.locations)
 	if not game.restore_snapshot(data):
 		printerr("Raven showcase fixture snapshot was rejected")
 		return false
@@ -242,6 +243,53 @@ func _write_raven_showcase_fixture(directory: String) -> bool:
 	var loaded: Dictionary = CampaignSave.read(output_path)
 	if loaded.get("error") != OK or loaded.state.snapshot() != game.snapshot():
 		printerr("Raven showcase fixture did not round-trip")
+		return false
+	return true
+
+func _write_capture_fixture(directory: String) -> bool:
+	# #575: Extra Small against the automatic Orange kingdom. A lightly held Orange hamlet lies two squares from the
+	# selected Blue hero, who is ten points short of level 2, so the capture award also brings a level-up choice.
+	var Settlement = load("res://scripts/core/settlement.gd")
+	var Footprints = load("res://scripts/core/footprints.gd")
+	var game := Game.new(1, 42)
+	game.computer_faction = 2
+	var data: Dictionary = game.snapshot()
+	var gate := Vector2i(9, 7)
+	for dy in range(-1, 2):
+		for dx in range(-4, 5):
+			data.terrain[gate + Vector2i(dx, dy)] = Game.Movement.Terrain.GRASSLAND
+			data.locations.erase(gate + Vector2i(dx, dy))
+	var hamlet: Dictionary = Settlement.create(gate, "Human", 2, {"spearmen": 1})
+	hamlet.name = "Eastford"
+	data.hamlets[gate] = hamlet
+	var cells: Dictionary = Footprints.build(data, data.scenario_id, data.map_size)
+	if cells.is_empty():
+		printerr("Capture fixture footprints rejected the hamlet")
+		return false
+	Footprints.connect_roads(data.terrain, cells, data.locations)
+	if not game.restore_snapshot(data):
+		printerr("Capture fixture snapshot was rejected")
+		return false
+	var army: Dictionary = game.selected_army(1)
+	army.tile = gate + Footprints.orientations(cells)[gate] * 2
+	army.troops = {"spearmen": 20, "archers": 10}
+	army.troop_origins = Game.TroopRoster.from_counts(army.troops, "Human")
+	army.heroes[0].experience = Game.Heroes.experience_for_level(2) - 10
+	game._update_scouting(1)
+	for tile: Vector2i in cells:
+		if cells[tile] == gate:
+			game._explored[1][tile] = true
+			game._visible[1][tile] = true
+	if game.preview_combat_route(1, gate).is_empty():
+		printerr("Capture fixture hero at %s cannot attack the hamlet at %s" % [army.tile, gate])
+		return false
+	var output_path := directory.path_join("capture.save")
+	if CampaignSave.write(game, false, output_path) != OK:
+		printerr("Could not write capture fixture")
+		return false
+	var loaded: Dictionary = CampaignSave.read(output_path)
+	if loaded.get("error") != OK or loaded.state.snapshot() != game.snapshot():
+		printerr("Capture fixture did not round-trip")
 		return false
 	return true
 
