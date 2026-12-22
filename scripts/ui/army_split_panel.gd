@@ -1,4 +1,4 @@
-extends CenterContainer
+extends HBoxContainer
 
 const RosterNames = preload("res://scripts/ui/settlement_summary.gd")
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
@@ -8,12 +8,15 @@ signal split_requested(hero_ids: Array, troops: Dictionary)
 signal canceled
 
 var hero_buttons: Dictionary  # hero ID -> toggle, pressed when the hero leaves
-var hero_rows: VBoxContainer
+var hero_rows: BoxContainer
 var split_button: Button
+var feedback: Label
+var suggest: Callable  # departing hero IDs -> troop counts
 var troop_rows: GridContainer
 var quantities: Dictionary
 
 func _ready() -> void:
+    alignment = BoxContainer.ALIGNMENT_CENTER
     var box := VBoxContainer.new()
     box.custom_minimum_size.x = 520
     box.add_theme_constant_override("separation", 8)
@@ -21,32 +24,46 @@ func _ready() -> void:
     var hero_label := Label.new()
     hero_label.text = "Tap the heroes who leave"
     box.add_child(hero_label)
-    hero_rows = VBoxContainer.new()
+    hero_rows = BoxContainer.new()
     hero_rows.add_theme_constant_override("separation", 6)
     box.add_child(hero_rows)
     var troop_label := Label.new()
     troop_label.text = "Troops who leave with them"
     box.add_child(troop_label)
     var scroll := ScrollContainer.new()
-    scroll.custom_minimum_size.y = 340
+    # The list takes whatever height is left, so Split and Cancel stay on a short screen.
+    scroll.custom_minimum_size.y = 96
+    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
     scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
     box.add_child(scroll)
     troop_rows = GridContainer.new()
     troop_rows.columns = 2
     troop_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     scroll.add_child(troop_rows)
+    feedback = Label.new()
+    feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    feedback.hide()
+    box.add_child(feedback)
     var actions := HBoxContainer.new()
     box.add_child(actions)
     _button(actions, "Cancel", func() -> void: canceled.emit())
     split_button = _button(actions, "Split", _request_split)
+    get_viewport().size_changed.connect(_arrange_heroes)
+    _arrange_heroes()
 
-func open(army: Dictionary) -> void:
+## A wide screen is short, so the heroes stand side by side there.
+func _arrange_heroes() -> void:
+    var view := get_viewport_rect().size
+    hero_rows.vertical = view.y >= view.x
+
+func open(army: Dictionary, suggestion := Callable()) -> void:
+    suggest = suggestion
     for child in hero_rows.get_children():
         hero_rows.remove_child(child)
         child.queue_free()
     hero_buttons.clear()
     for hero: Dictionary in army.heroes:
-        var button := _button(hero_rows, "", _refresh_heroes)
+        var button := _button(hero_rows, "", _on_hero_toggled)
         button.toggle_mode = true
         button.set_meta("hero", str(hero.get("name", hero.class)))
         hero_buttons[hero.id] = button
@@ -72,7 +89,25 @@ func open(army: Dictionary) -> void:
         quantity.value = 0
         troop_rows.add_child(quantity)
         quantities[troop] = quantity
+    _suggest_troops()
     show()
+
+func _on_hero_toggled() -> void:
+    _refresh_heroes()
+    _suggest_troops()
+
+## Starts from a fair share for whoever leaves; the player can change it.
+func _suggest_troops() -> void:
+    refuse("")
+    if not suggest.is_valid() or split_button.disabled:
+        return
+    var share: Dictionary = suggest.call(departing_hero_ids())
+    for troop: String in quantities:
+        quantities[troop].value = share.get(troop, 0)
+
+func refuse(reason: String) -> void:
+    feedback.text = reason
+    feedback.visible = reason != ""
 
 ## Somebody has to leave and somebody has to stay.
 func _refresh_heroes() -> void:

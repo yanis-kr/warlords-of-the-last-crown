@@ -1545,6 +1545,7 @@ func _resolve_battle(tile: Vector2i, defender: Dictionary, defender_faction := 0
 
 func _after_combat(tile: Vector2i, result: Dictionary) -> void:
     last_interceptions = []
+    _collect_left_artifacts(result)
     _evaluate_victory()
     if campaign_outcome != CampaignOutcome.ONGOING:
         return
@@ -1600,6 +1601,7 @@ func _arrival(tile: Vector2i) -> bool:
     if not is_wall(tile) and not last_interceptions.back().attacker.heroes.is_empty() \
             and campaign_outcome == CampaignOutcome.ONGOING:
         _explore_arrival(player, moving)
+    _collect_left_artifacts(last_interceptions.back())
     for index in last_interceptions.size():
         last_interceptions[index] = Battle.finalize_report(last_interceptions[index])
         _remember_battle(last_interceptions[index], last_interceptions[index].guardian_tile)
@@ -1692,6 +1694,15 @@ func _recover_battle_artifacts(tile: Vector2i, attackers: Array, defenders: Arra
             if not award.is_empty():
                 var by_relic: Dictionary = result.artifact_recovery.get_or_add("experience_by_relic", {})
                 by_relic[artifact_id] = award
+
+# Artifacts left where another army still stands are picked up by that army.
+func _collect_left_artifacts(result: Dictionary) -> void:
+    if not result.has("artifact_drop"):
+        return
+    for faction_id: int in factions:
+        var army_id := army_id_at(faction_id, result.artifact_drop.tile)
+        if army_id != 0:
+            _explore_arrival(faction_id, factions[faction_id].armies[army_id])
 
 func _record_fallen(faction_id: int, tile: Vector2i, original: Array, survivors: Array) -> void:
     for hero: Dictionary in original:

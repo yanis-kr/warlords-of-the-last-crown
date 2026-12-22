@@ -3280,7 +3280,7 @@ Split into two nonempty hero groups at a time. For three heroes select one or tw
 - The interface offers Merge only when another of the player's armies stands on the selected army's tile. It offers Split only when the selected army has two or more heroes.
 - Merging on a shared tile costs no movement. The result keeps the greater movement fatigue of the two armies.
 - Splitting leaves both armies on the same tile, equally tired. It costs no movement, so an exhausted army can split.
-- The strongest army on a shared tile defends it. One attack is one battle. While another defending army remains, the attacker spends the step, stays outside and captures nothing.
+- The strongest army on a shared tile defends it. One attack is one battle. While another defending army remains, the attacker spends the step, stays outside and captures nothing. An army still on the tile picks up artifacts that fallen heroes leave there.
 - The engine keeps merge and split between adjacent tiles, which charge the normal step. Computer opponents use them.
 
 The reusable two-sided interface also manages garrison/visiting army transfers. Display applicable portraits, troops, strength, leadership and movement on each side. Support tap, optional drag, partial and maximum legal quantities, preview, validation, Cancel and Confirm. Troop exchange, artifact exchange, merge, split and recruitment are separate atomic operations. Never automatically redistribute or destroy troops to make an artifact change legal.

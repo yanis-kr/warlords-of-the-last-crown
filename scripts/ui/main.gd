@@ -2527,11 +2527,13 @@ func _troop_slot_frame() -> Panel:
     return frame
 
 func _shared_movement_accessible_text(army: Dictionary) -> String:
-    var army_id: int = state.army_id_at(state.player, army.get("tile", TerrainBoard.NO_FOCUS))
-    var movement: Dictionary = state.army_movement(state.player, army_id, state.player)
-    var denominator: int = maxi(int(movement.get("remaining_denominator", 1)), 1)
-    var remaining: float = float(movement.get("remaining_numerator", 0)) / denominator / 4.0
-    var maximum: float = float(movement.get("maximum_units", 0)) / 4.0
+    # Read from the army itself: a square can hold several.
+    var remaining := 0.0
+    var maximum := 0.0
+    if not army.is_empty():
+        var spent: Vector2i = army.movement_spent
+        maximum = Movement.army_allowance(army) / 4.0
+        remaining = maximum * (spent.y - spent.x) / spent.y
     return "Army movement %.2f/%.2f, shared by all stacks" % [remaining, maximum]
 
 func _open_ally_meeting(target_id: int) -> void:
@@ -3139,7 +3141,11 @@ func _merge_here() -> void:
 
 func _begin_split() -> void:
     troop_panel.hide()
-    split_panel.open(state.selected_army(state.player))
+    var actor: int = state.player
+    var source: Dictionary = state.selected_army(actor)
+    var source_id: int = state.army_id_at(actor, source.tile)
+    split_panel.open(source, func(hero_ids: Array) -> Dictionary:
+        return state.suggest_split_distribution(actor, source_id, hero_ids, source.tile).get("departing_troops", {}))
 
 func _cancel_split_setup() -> void:
     split_panel.hide()
@@ -3147,8 +3153,8 @@ func _cancel_split_setup() -> void:
 
 ## The chosen heroes and troops form their own army on the same square. The army that stays remains selected.
 func _split_here(hero_ids: Array, troops: Dictionary) -> void:
-    split_panel.hide()
     if _reorganizing_blocked():
+        split_panel.hide()
         return
     var source: Dictionary = state.selected_army(state.player)
     var source_id: int = state.army_id_at(state.player, source.tile)
@@ -3156,10 +3162,10 @@ func _split_here(hero_ids: Array, troops: Dictionary) -> void:
     var result: Dictionary = state.split(state.player, source_id, hero_ids, batches, source.tile,
         state.preview_split(state.player, source_id, hero_ids, batches, source.tile))
     if result.get("success", false):
+        split_panel.hide()
         _finish_reorganizing(source_id, "Army split.")
     else:
-        troop_panel.open(state)
-        _refuse_reorganizing(_formation_failure(false, str(result.get("reason", "unavailable"))))
+        split_panel.refuse(_formation_failure(false, str(result.get("reason", "unavailable"))))
 
 func _reorganizing_blocked() -> bool:
     if tutorial:

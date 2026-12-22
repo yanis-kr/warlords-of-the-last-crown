@@ -16,6 +16,7 @@ static func run(check: Callable) -> void:
 	_meeting(check)
 	_saving(check)
 	_field_battle(check)
+	_fallen_artifacts(check)
 	_siege(check)
 	_gate(check)
 	_computer(check)
@@ -159,6 +160,22 @@ static func _field_battle(check: Callable) -> void:
 	check.call(not second.is_empty() and not second.get("held", true) and game.army_id_at(2, target) == 0
 		and game.selected_army(1).tile == target, "beating the last army takes the square")
 
+static func _fallen_artifacts(check: Callable) -> void:
+	var game := _open_field(FIELD + Vector2i(-3, 0))
+	var target := FIELD + Vector2i.RIGHT
+	var friend: int = game._selected_armies[2]
+	game.selected_army(2).tile = target
+	var fallen := {"tile": target, "items": [Game.Artifacts.HELM]}
+	game.artifact_bags[target] = fallen.items.duplicate()
+	game._after_combat(target, {"artifact_drop": fallen, "attacker": {"heroes": []}, "defender": {"heroes": []}})
+	check.call(not game.artifact_bags.has(target)
+		and game.factions[2].armies[friend].heroes[0].equipment.values().has(Game.Artifacts.HELM),
+		"an army still on the square picks up what the fallen leave")
+	game.artifact_bags[FIELD + Vector2i.DOWN] = [Game.Artifacts.IRON_HELM]
+	game._after_combat(FIELD + Vector2i.DOWN, {"artifact_drop": {"tile": FIELD + Vector2i.DOWN, "items": [Game.Artifacts.IRON_HELM]},
+		"attacker": {"heroes": []}, "defender": {"heroes": []}})
+	check.call(game.artifact_bags.has(FIELD + Vector2i.DOWN), "artifacts stay on an empty square")
+
 static func _siege(check: Callable) -> void:
 	var game := Game.new(1, 42, Game.SMALL)
 	game.locations.clear()
@@ -198,6 +215,22 @@ static func _gate(check: Callable) -> void:
 		game.selected_army(1).heroes.append(Heroes.create(hero, "Warlord", "Second %d" % hero))
 	check.call(game._can_host_recruit(home) and game._place_recruited_hero(Heroes.create(6, "Ranger", "Recruit"), home).heroes.size() == 2
 		and game.factions[1].armies[second].heroes.size() == 2, "a new hero joins the army at the gate that has room")
+	var events := Game.new()
+	home = events.factions[1].capital.tile
+	events.selected_army(1).tile = home
+	second = _add(events, 1, 3, home, {})
+	var city: Dictionary = events.settlement_at(home)
+	events.actions.dismiss_city(events, 1, city)
+	var reopened := func() -> bool:
+		return not events.actions.city_opportunities(events, 1, city).is_empty()
+	events.select_army(1, second)
+	events.actions.observe_cities(events, 1)
+	check.call(not reopened.call(), "selecting the other army at a gate does not bring back a dismissed city")
+	_add(events, 1, 4, home, {})
+	events.actions.observe_cities(events, 1)
+	check.call(reopened.call(), "an army that arrives there does")
+	check.call(preload("res://scripts/ui/city_alert.gd").describe(events, 1, city, []).visitors == 3,
+		"the city card counts the heroes of every army at its gate")
 
 static func _computer(check: Callable) -> void:
 	var game := _open_field(FIELD + Vector2i.RIGHT)

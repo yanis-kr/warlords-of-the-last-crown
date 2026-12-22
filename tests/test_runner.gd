@@ -3522,6 +3522,11 @@ func _test_formation_scene() -> void:
     check(game.army_ids_at(1, ally_tile) == ([1, ally_id] as Array[int]) and board.selected,
         "a second tap walks onto the other hero's square")
     await process_frame
+    game.selected_army(1).movement_spent = Vector2i(1, 1)
+    check(instance._shared_movement_accessible_text(game.selected_army(1)).contains("movement 0.00/")
+        and not instance._shared_movement_accessible_text(game.factions[1].armies[ally_id]).contains("movement 0.00/"),
+        "armies on one square each report their own movement")
+    game.selected_army(1).movement_spent = Vector2i(0, 1)
     check(instance.merge_here_button.is_visible_in_tree() and instance.merge_here_button.size.y >= 48.0
         and instance.map_shell.get_global_rect().encloses(instance.merge_here_button.get_global_rect()),
         "sharing a square shows Merge on the map")
@@ -3549,7 +3554,23 @@ func _test_formation_scene() -> void:
     check(instance.split_panel.visible and not instance.board.is_visible_in_tree(),
         "split controls open the hero and troop assignment screen")
     check(instance.split_panel.departing_hero_ids() == [1], "the hero who joined last is ready to leave")
-    instance.split_panel.quantities.spearmen.value = 4
+    check(instance.split_panel.quantities.spearmen.value > 0, "the split screen suggests a share of the troops")
+    instance._split_here([1, ally_id + 100], {})
+    check(instance.split_panel.visible and instance.split_panel.feedback.visible
+        and instance.split_panel.feedback.text.contains("Cannot split"),
+        "a refused split keeps the choices on screen and says why")
+    var original_size := root.size
+    for size: Vector2i in [Vector2i(390, 844), Vector2i(844, 390), Vector2i(1280, 720)]:
+        root.size = size
+        for frame in 3:
+            await process_frame
+        check(instance.get_viewport_rect().encloses(instance.split_panel.split_button.get_global_rect()),
+            "Split stays on a %dx%d screen" % [size.x, size.y])
+    root.size = original_size
+    for frame in 3:
+        await process_frame
+    for troop: String in instance.split_panel.quantities:
+        instance.split_panel.quantities[troop].value = 4 if troop == "spearmen" else 0
     instance.split_panel._request_split()
     var ids: Array[int] = game.army_ids_at(1, ally_tile)
     check(ids.size() == 2 and ids[0] == ally_id and game.factions[1].armies[ids[1]].troops == {"spearmen": 4}

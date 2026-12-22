@@ -46,8 +46,10 @@ static func describe(state, player: int, settlement: Dictionary, reports: Array)
             text = "Construction available"
         IN_PROGRESS:
             text = "%s, %d day%s left" % [pending.building, days, "" if days == 1 else "s"]
-    var visitor: Dictionary = state.factions[player].armies.get(state.visiting_army_id(tile), {})
-    return {"alert": alert, "text": text, "days": days, "visitors": visitor.get("heroes", []).size(),
+    var visitors := 0
+    for army_id: int in state.army_ids_at(player, tile):
+        visitors += state.factions[player].armies[army_id].heroes.size()
+    return {"alert": alert, "text": text, "days": days, "visitors": visitors,
         "reserve": reserve_ready(settlement)}
 
 ## Troops waiting in the settlement's reserves; none while it is occupied, because they cannot be recruited then.
