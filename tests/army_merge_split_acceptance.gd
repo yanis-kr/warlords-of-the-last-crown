@@ -159,8 +159,8 @@ static func run(check: Callable) -> void:
 		and game.preview_split(1, source_id, [99], batches, target_tile).reason == "hero_selection"
 		and game.preview_split(1, source_id, [1, 3, 4], batches, target_tile).reason == "hero_selection",
 		"split rejects duplicate, unknown and all-departing hero selections")
-	check.call(game.preview_split(1, source_id, [3], {}, source.tile).reason == "terrain",
-		"split rejects a destination that is not a legal adjacent tile")
+	check.call(game.preview_split(1, source_id, [3], {}, source.tile + Vector2i(2, 0)).reason == "terrain",
+		"split rejects a destination that is neither its own square nor beside it")
 	check.call(preview.available and preview.departing_hero_ids == [3, 4]
 		and preview.retained_hero_ids == [1] and preview.departing_combined_number == 2
 		and preview.retained_combined_number == 0,

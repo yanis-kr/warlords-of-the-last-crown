@@ -356,7 +356,7 @@ static func _ground_drop_lines(result: Dictionary) -> PackedStringArray:
         dropped_names.append(Artifacts.ITEMS.get(artifact_id, {}).get("name", artifact_id))
     if dropped_names.is_empty():
         return PackedStringArray()
-    return PackedStringArray(["Artifacts left on battlefield · %s" % ", ".join(dropped_names)])
+    return PackedStringArray(["Artifacts dropped in battle · %s" % ", ".join(dropped_names)])
 
 static func _hero_side(result: Dictionary, hero_id: int) -> int:
     for side in 2:

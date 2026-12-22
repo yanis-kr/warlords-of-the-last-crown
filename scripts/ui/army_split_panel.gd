@@ -1,52 +1,76 @@
-extends CenterContainer
+extends HBoxContainer
 
 const RosterNames = preload("res://scripts/ui/settlement_summary.gd")
-const ChoiceStrip = preload("res://scripts/ui/choice_strip.gd")
+const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const QuantityPicker = preload("res://scripts/ui/quantity_picker.gd")
 
-signal plotted_multi(hero_ids: Array, troops: Dictionary)
+signal split_requested(hero_ids: Array, troops: Dictionary)
 signal canceled
 
-var hero_option: ChoiceStrip
-var second_hero_option: ChoiceStrip
+var hero_buttons: Dictionary  # hero ID -> toggle, pressed when the hero leaves
+var hero_rows: BoxContainer
+var split_button: Button
+var feedback: Label
+var suggest: Callable  # departing hero IDs -> troop counts
 var troop_rows: GridContainer
 var quantities: Dictionary
 
 func _ready() -> void:
+    alignment = BoxContainer.ALIGNMENT_CENTER
     var box := VBoxContainer.new()
-    box.custom_minimum_size.x = 320
+    box.custom_minimum_size.x = 520
     box.add_theme_constant_override("separation", 8)
     add_child(box)
-    hero_option = ChoiceStrip.new()
-    hero_option.custom_minimum_size.y = 44
-    box.add_child(hero_option)
-    second_hero_option = ChoiceStrip.new()
-    second_hero_option.custom_minimum_size.y = 44
-    second_hero_option.tooltip_text = "Optional second departing hero"
-    box.add_child(second_hero_option)
+    var hero_label := Label.new()
+    hero_label.text = "Tap the heroes who leave"
+    box.add_child(hero_label)
+    hero_rows = BoxContainer.new()
+    hero_rows.add_theme_constant_override("separation", 6)
+    box.add_child(hero_rows)
     var troop_label := Label.new()
-    troop_label.text = "Troops departing with the selected heroes"
+    troop_label.text = "Troops who leave with them"
     box.add_child(troop_label)
     var scroll := ScrollContainer.new()
-    scroll.custom_minimum_size.y = 130
+    # The list takes whatever height is left, so Split and Cancel stay on a short screen.
+    scroll.custom_minimum_size.y = 96
+    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
     scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
     box.add_child(scroll)
     troop_rows = GridContainer.new()
     troop_rows.columns = 2
     troop_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     scroll.add_child(troop_rows)
+    feedback = Label.new()
+    feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    feedback.hide()
+    box.add_child(feedback)
     var actions := HBoxContainer.new()
     box.add_child(actions)
     _button(actions, "Cancel", func() -> void: canceled.emit())
-    _button(actions, "Choose Tile", _plot)
+    split_button = _button(actions, "Split", _request_split)
+    get_viewport().size_changed.connect(_arrange_heroes)
+    _arrange_heroes()
 
-func open(army: Dictionary) -> void:
-    hero_option.clear()
-    second_hero_option.clear()
-    second_hero_option.add_item("No second hero", 0)
+## A wide screen is short, so the heroes stand side by side there.
+func _arrange_heroes() -> void:
+    var view := get_viewport_rect().size
+    hero_rows.vertical = view.y >= view.x
+
+func open(army: Dictionary, suggestion := Callable()) -> void:
+    suggest = suggestion
+    for child in hero_rows.get_children():
+        hero_rows.remove_child(child)
+        child.queue_free()
+    hero_buttons.clear()
     for hero: Dictionary in army.heroes:
-        hero_option.add_item("%s · Hero %d" % [hero.class, hero.id], hero.id)
-        second_hero_option.add_item("%s · Hero %d" % [hero.class, hero.id], hero.id)
+        var button := _button(hero_rows, "", _on_hero_toggled)
+        button.toggle_mode = true
+        button.set_meta("hero", str(hero.get("name", hero.class)))
+        hero_buttons[hero.id] = button
+    # The last hero to join is the likeliest to leave.
+    if not army.heroes.is_empty():
+        hero_buttons[army.heroes.back().id].button_pressed = true
+    _refresh_heroes()
     for child in troop_rows.get_children():
         troop_rows.remove_child(child)
         child.queue_free()
@@ -65,24 +89,48 @@ func open(army: Dictionary) -> void:
         quantity.value = 0
         troop_rows.add_child(quantity)
         quantities[troop] = quantity
+    _suggest_troops()
     show()
 
-func _button(parent: HBoxContainer, label: String, action: Callable) -> void:
+func _on_hero_toggled() -> void:
+    _refresh_heroes()
+    _suggest_troops()
+
+## Starts from a fair share for whoever leaves; the player can change it.
+func _suggest_troops() -> void:
+    refuse("")
+    if not suggest.is_valid() or split_button.disabled:
+        return
+    var share: Dictionary = suggest.call(departing_hero_ids())
+    for troop: String in quantities:
+        quantities[troop].value = share.get(troop, 0)
+
+func refuse(reason: String) -> void:
+    feedback.text = reason
+    feedback.visible = reason != ""
+
+## Somebody has to leave and somebody has to stay.
+func _refresh_heroes() -> void:
+    for button: Button in hero_buttons.values():
+        button.text = "%s %s" % [button.get_meta("hero"), "leaves" if button.button_pressed else "stays"]
+    split_button.disabled = departing_hero_ids().size() in [0, hero_buttons.size()]
+
+func departing_hero_ids() -> Array:
+    return hero_buttons.keys().filter(func(id: int) -> bool: return hero_buttons[id].button_pressed)
+
+func _button(parent: BoxContainer, label: String, action: Callable) -> Button:
     var button := Button.new()
     button.text = label
-    button.custom_minimum_size.y = 44
+    UiStyle.keep_touch_height(button)
     button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     button.pressed.connect(action)
     parent.add_child(button)
+    return button
 
-func _plot() -> void:
+func _request_split() -> void:
     var troops := {}
     for troop: String in quantities:
         var amount: int = int(quantities[troop].value)
         if amount > 0:
             troops[troop] = amount
-    var hero_ids: Array = [hero_option.get_selected_id()]
-    if second_hero_option.get_selected_id() > 0 \
-            and second_hero_option.get_selected_id() != hero_option.get_selected_id():
-        hero_ids.append(second_hero_option.get_selected_id())
-    plotted_multi.emit(hero_ids, troops)
+    split_requested.emit(departing_hero_ids(), troops)

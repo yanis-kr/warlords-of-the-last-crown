@@ -73,10 +73,11 @@ static func _fog(check: Callable) -> void:
     ally.tile = START + Vector2i.RIGHT
     ally.heroes[0].id = 101
     var proposal := g.preview_route(1, ally.tile)
-    check.call(g.add_scenario_army(1, ally) and g.inspect_destination(1, ally.tile).status == "occupied"
-        and not g.reachable_tiles(1).has(ally.tile), "new friendly occupancy immediately blocks the destination")
-    check.call(g.commit_route(1, ally.tile, proposal).status == "stale" and g.movement_left(1) == 32,
-        "a confirmation whose destination has become occupied is stale")
+    check.call(g.add_scenario_army(1, ally) and g.inspect_destination(1, ally.tile).status == "valid"
+        and g.reachable_tiles(1).has(ally.tile), "a square stays a legal destination when a friend stands on it (#599)")
+    g.commit_route(1, ally.tile, proposal)
+    check.call(g.selected_army(1).tile == ally.tile and g.army_ids_at(1, ally.tile).size() == 2,
+        "a confirmed move onto a friend's square is carried out")
 
 static func _terrain(check: Callable) -> void:
     for kind in Terrain.values():

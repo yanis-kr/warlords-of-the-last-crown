@@ -106,15 +106,11 @@ func instruction(ui) -> String:
     if warlord != ranger:
         if ranger.tile != target:
             return tr("Move the Ranger back onto the Ancient Forge.")
-        if absi(warlord.tile.x - target.x) + absi(warlord.tile.y - target.y) != 1:
-            return tr("Move the Warlord next to the Ranger at the Ancient Forge.")
-        if ui.formation == ui.Formation.MERGE:
-            return tr("Tap the Ranger at the highlighted Ancient Forge to merge the armies.")
-        if ui.troop_panel.visible:
-            return tr("Press Merge, then tap the Ranger at the Ancient Forge.")
-        if state.movement_left(1) == 0 and army == warlord:
-            return tr("End Turn to restore movement before merging with the Ranger.")
-        return tr("Select the Warlord and open Manage Army to merge with the Ranger.")
+        if warlord.tile != target:
+            if state.movement_left(1) == 0 and army == warlord:
+                return tr("End Turn to restore movement before joining the Ranger.")
+            return tr("Select the Warlord and move onto the Ranger's square at the Ancient Forge.")
+        return tr("Press Merge to join the Warlord and the Ranger.")
     if army.get("tile") != target:
         return tr("Select the combined army and bring it to the Ancient Forge.")
     if ui.artifact_panel.visible:

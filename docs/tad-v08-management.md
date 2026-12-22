@@ -36,6 +36,10 @@ All contracts take explicit actor faction and stable entity IDs, plus the releva
 
 `approach_meet(actor, source_id, target_id, approach_tile)` executes ordinary route steps, stops at the first encounter, and preserves existing guardian confirmation and mandatory surprise combat. After combat, target movement, visibility loss, changed ownership, blocked route or unavailable destination, stop, revalidate and require renewed explicit Meet if contact remains legal. An unfinished distant route follows existing persistent movement and encounter rules; do not open the interface before physical adjacency. Hidden obstacles are disclosed only when discovered. Canceling route or interface preserves spent movement and independent armies. Contact grants no transfer rights after either participant ceases to be adjacent or eligible. The interface previews exchanges even if merge is blocked.
 
+### Shared tiles (owner decision, #599)
+
+Armies of one faction may share a tile; [TAD section 41.2](TAD.md) holds the rules and takes precedence over the text below. On a shared tile, meeting, merge and split need no approach, no step and no movement. The player interface offers Merge and Split only there. The adjacent-tile contracts below still apply to the engine and to computer opponents.
+
 ### Merge
 
 `preview_merge` and `merge(actor, source_id, destination_id)` require a valid adjacent meeting, same faction, combined hero count at most three, a legal destination and an affordable normal final step using current terrain, gate and flight rules. Confirm consumes that step, combines shared troops and origin batches, uses the worse spent proportion including the step under existing merge rules, keeps destination ID, transfers/relabels the number as above, and selects destination. Validate final composition, leadership and terrain. Failure such as full hero slots, insufficient movement, changed position, overcapacity or illegal terrain leaves both unchanged. Save the result and invalidate affected orders. An exchange remains independently available on merge failure.

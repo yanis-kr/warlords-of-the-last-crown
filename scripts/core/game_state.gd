@@ -778,8 +778,14 @@ func recruit_hero(acting_player: int, tile: Vector2i, candidate_id: int) -> bool
 func _can_host_recruit(tile: Vector2i) -> bool:
     if not Movement.is_ground_passable(terrain, tile) or _army_faction_at(tile, player) != 0:
         return false
-    var visitor := visiting_army_id(tile)
-    return visitor == 0 or factions[player].armies[visitor].heroes.size() < ARMY_HERO_LIMIT
+    return army_id_at(player, tile) == 0 or _recruit_host_id(tile) != 0
+
+# With several armies at the gate, the first one with room takes the new hero.
+func _recruit_host_id(tile: Vector2i) -> int:
+    for army_id in army_ids_at(player, tile):
+        if factions[player].armies[army_id].heroes.size() < ARMY_HERO_LIMIT:
+            return army_id
+    return 0
 
 func _complete_hero_recruitment(capital: Dictionary) -> String:
     var pending: Array = capital.get("pending_recruits", [])
@@ -795,7 +801,7 @@ func _complete_hero_recruitment(capital: Dictionary) -> String:
     return job.hero.name
 
 func _place_recruited_hero(hero: Dictionary, tile: Vector2i) -> Dictionary:
-    var visitor := visiting_army_id(tile)
+    var visitor := _recruit_host_id(tile)
     if visitor == 0:
         visitor = _next_army_id
         _store_army(player, {
@@ -826,14 +832,53 @@ func world_army_id_at(faction_id: int, tile: Vector2i) -> int:
 func is_wall(tile: Vector2i) -> bool:
     return footprint_cells.get(tile, tile) != tile
 
+# Armies of one faction may share a square. The selected army speaks for it.
 func army_id_at(faction_id: int, tile: Vector2i) -> int:
     if faction_id == 0:
         return 0
     var armies: Dictionary = factions[faction_id].armies
+    var selected_id: int = _selected_armies.get(faction_id, 0)
+    if armies.has(selected_id) and armies[selected_id].tile == tile:
+        return selected_id
     for army_id: int in armies:
         if armies[army_id].tile == tile:
             return army_id
     return 0
+
+func army_ids_at(faction_id: int, tile: Vector2i) -> Array[int]:
+    var ids: Array[int] = []
+    var first := army_id_at(faction_id, tile)
+    if first == 0:
+        return ids
+    ids.append(first)
+    var armies: Dictionary = factions[faction_id].armies
+    for army_id: int in armies:
+        if army_id != first and armies[army_id].tile == tile:
+            ids.append(army_id)
+    return ids
+
+## The actor's other armies on the selected army's square: the ones it can merge with.
+func companion_army_ids(actor: int) -> Array[int]:
+    var ids: Array[int] = []
+    if actor == player and not selected_army(actor).is_empty():
+        ids = army_ids_at(actor, selected_army(actor).tile)
+        ids.erase(_selected_armies[actor])
+    return ids
+
+# The strongest army on a shared square meets the attacker; equal strength falls to the lower ID.
+func defending_army_id(faction_id: int, tile: Vector2i) -> int:
+    var ids := army_ids_at(faction_id, tile)
+    if ids.size() < 2:
+        return 0 if ids.is_empty() else ids[0]
+    ids.sort()
+    var best := ids[0]
+    var best_power := -1.0
+    for army_id in ids:
+        var power := float(Battle._power(Battle._combatants(factions[faction_id].armies[army_id]), 0, false, false))
+        if power > best_power:
+            best_power = power
+            best = army_id
+    return best
 
 func _army_faction_at(tile: Vector2i, except_faction := 0) -> int:
     for faction_id: int in factions:
@@ -901,7 +946,7 @@ func _observed_defense(acting_player: int, tile: Vector2i, include_offers := fal
         defender = {"troops": site.guardians, "heroes": []}
     elif _is_hostile_settlement(player, tile):
         var target := settlement_at(tile)
-        var defense := _settlement_defense(target, visiting_army_id(tile))
+        var defense := _settlement_defense(target, defending_army_id(target.owner, tile))
         defender = defense.force
         walls = defense.walls
         settlement = true
@@ -909,7 +954,7 @@ func _observed_defense(acting_player: int, tile: Vector2i, include_offers := fal
         var rival := _army_faction_at(tile, player)
         if rival == 0:
             return {}
-        defender = factions[rival].armies[army_id_at(rival, tile)]
+        defender = factions[rival].armies[defending_army_id(rival, tile)]
     var offset: Vector2i = (tile - attacker.tile).abs()
     var radius := Heroes.highest(attacker.heroes, "scouting")
     var tier := CombatPrediction.tier_for(attacker.heroes) if maxi(offset.x, offset.y) <= radius \
@@ -967,7 +1012,7 @@ func _targeted_identity(acting_player: int, tile: Vector2i) -> Dictionary:
             return {}
         return {"kind": "neutral", "tile": tile, "name": site.get("name", "")}
     var rival := _army_faction_at(tile, acting_player)
-    return {} if rival == 0 else {"kind": "field", "tile": tile, "faction": rival, "army": army_id_at(rival, tile)}
+    return {} if rival == 0 else {"kind": "field", "tile": tile, "faction": rival, "army": defending_army_id(rival, tile)}
 
 func _targeted_force(attacker: Dictionary) -> Dictionary:
     return {"heroes": attacker.heroes.duplicate(true), "troops": attacker.troops.duplicate(),
@@ -1350,7 +1395,7 @@ func attack_army(acting_player: int, tile: Vector2i) -> Dictionary:
     if not can_attack_army(acting_player, tile):
         return {}
     var enemy_id := _army_faction_at(tile, acting_player)
-    var defender_id := army_id_at(enemy_id, tile)
+    var defender_id := defending_army_id(enemy_id, tile)
     var defender: Dictionary = factions[enemy_id].armies[defender_id]
     var result := _resolve_battle(tile, defender, enemy_id)
     if result.is_empty():
@@ -1375,7 +1420,7 @@ func attack_settlement(acting_player: int, tile: Vector2i) -> Dictionary:
         return {}
     var capital := settlement_at(tile)
     var owner: int = capital.owner
-    var defender_id := visiting_army_id(tile)
+    var defender_id := defending_army_id(owner, tile)
     var defense := _settlement_defense(capital, defender_id)
     var result := _resolve_battle(tile, defense.force, owner, defense.walls, true)
     if result.is_empty():
@@ -1415,7 +1460,9 @@ func attack_settlement(acting_player: int, tile: Vector2i) -> Dictionary:
     if defender_id != 0:
         _apply_survivors(owner, defender_id, {"heroes": result.defender.heroes, "troops": surviving_army,
             "troop_origins": visiting_origins})
-    result.captured = result.outcome == Battle.Outcome.ATTACKER_WINS and not result.attacker.heroes.is_empty()
+    # A second army still at the gate keeps the settlement until it too is beaten.
+    result.captured = result.outcome == Battle.Outcome.ATTACKER_WINS and not result.attacker.heroes.is_empty() \
+        and army_id_at(owner, tile) == 0
     if result.captured:
         for hero: Dictionary in selected_army(player).heroes:
             _record_hero_event(hero, "Settlement captured", tile, settlement_name(capital))
@@ -1490,16 +1537,20 @@ func _resolve_battle(tile: Vector2i, defender: Dictionary, defender_faction := 0
     if not result.attacker.heroes.is_empty():
         result.attacker_movement = {"faction": player, "units": Movement.army_remaining(attacker)}
     if not intercept and not result.attacker.heroes.is_empty():
-        _mark_meet_moved(player, _selected_armies[player])
-        attacker.tile = tile
+        # The beaten defender is still listed here; any other army keeps the attacker off the square.
+        result.held = army_ids_at(defender_faction, tile).size() > 1
+        if not result.held:
+            _mark_meet_moved(player, _selected_armies[player])
+            attacker.tile = tile
     return result
 
 func _after_combat(tile: Vector2i, result: Dictionary) -> void:
     last_interceptions = []
+    _collect_left_artifacts(result)
     _evaluate_victory()
     if campaign_outcome != CampaignOutcome.ONGOING:
         return
-    if not result.attacker.heroes.is_empty():
+    if not result.attacker.heroes.is_empty() and not result.get("held", false):
         _arrival(tile)
         result.interceptions = last_interceptions
     actions.observe_cities(self, player)
@@ -1551,6 +1602,7 @@ func _arrival(tile: Vector2i) -> bool:
     if not is_wall(tile) and not last_interceptions.back().attacker.heroes.is_empty() \
             and campaign_outcome == CampaignOutcome.ONGOING:
         _explore_arrival(player, moving)
+    _collect_left_artifacts(last_interceptions.back())
     for index in last_interceptions.size():
         last_interceptions[index] = Battle.finalize_report(last_interceptions[index])
         _remember_battle(last_interceptions[index], last_interceptions[index].guardian_tile)
@@ -1643,6 +1695,15 @@ func _recover_battle_artifacts(tile: Vector2i, attackers: Array, defenders: Arra
             if not award.is_empty():
                 var by_relic: Dictionary = result.artifact_recovery.get_or_add("experience_by_relic", {})
                 by_relic[artifact_id] = award
+
+# Artifacts left where another army still stands are picked up by that army.
+func _collect_left_artifacts(result: Dictionary) -> void:
+    if not result.has("artifact_drop"):
+        return
+    for faction_id: int in factions:
+        var army_id := army_id_at(faction_id, result.artifact_drop.tile)
+        if army_id != 0:
+            _explore_arrival(faction_id, factions[faction_id].armies[army_id])
 
 func _record_fallen(faction_id: int, tile: Vector2i, original: Array, survivors: Array) -> void:
     for hero: Dictionary in original:
@@ -1790,8 +1851,9 @@ func preview_merge(actor: int, source_id: int, destination_id: int) -> Dictionar
     var troops: Dictionary = destination.troops.duplicate()
     for troop: String in source.troops:
         troops[troop] = troops.get(troop, 0) + source.troops[troop]
+    var together: bool = source.tile == destination.tile
     var cost := Movement.army_step_cost(terrain, source.tile, destination.tile, source, _wall_access)
-    if cost <= 0:
+    if cost <= 0 and not together:
         result.reason = "terrain"
         return result
     if cost > Movement.army_remaining(source):
@@ -1812,20 +1874,13 @@ func preview_merge(actor: int, source_id: int, destination_id: int) -> Dictionar
         "destination_revision": destination.get("composition_revision", 0), "source_tile": source.tile,
         "destination_tile": destination.tile, "step_cost": cost, "hero_ids": heroes.map(func(h): return h.id),
         "troops": troops, "origins": TroopRoster.combine(army_origins(destination), army_origins(source)),
-        "movement_spent": Movement.greater_spent(destination.movement_spent, Movement.spend(source, cost)),
+        "movement_spent": Movement.greater_spent(destination.movement_spent,
+            source.movement_spent if together else Movement.spend(source, cost)),
         "combined_number": number,
         "state": {"source": source.duplicate(true), "destination": destination.duplicate(true),
             "tiles": _management_tile_state(source.tile, destination.tile),
             "combined_numbers": _combined_number_state(actor)}}, true)
     return result
-
-## Whether another of the actor's armies stands where the selected one could meet it. Other limits are explained on the attempt.
-func has_merge_neighbor(actor: int) -> bool:
-    if actor != player or selected_army(actor).is_empty():
-        return false
-    var source_id: int = _selected_armies[actor]
-    return factions[actor].armies.keys().any(func(id: int) -> bool:
-        return id != source_id and preview_merge(actor, source_id, id).reason != "not_adjacent")
 
 func merge(actor: int, source_id: int, destination_id: int, accepted: Dictionary) -> Dictionary:
     var current := preview_merge(actor, source_id, destination_id)
@@ -1846,10 +1901,14 @@ func merge(actor: int, source_id: int, destination_id: int, accepted: Dictionary
     if source.has("combined_number"):
         destination.combined_number = source.combined_number
     _invalidate_army_orders(actor, [source_id, destination_id])
+    var together: bool = source.tile == destination.tile
+    if together:
+        _move_excavation(actor, source_id, destination_id)
     armies.erase(source_id)
     _ensure_army_number(actor, destination)
     _selected_armies[actor] = destination_id
-    _arrival(destination.tile)
+    if not together:
+        _arrival(destination.tile)
     actions.observe_cities(self, actor)
     _update_scouting(actor)
     _evaluate_victory()
@@ -1923,17 +1982,21 @@ func preview_split(actor: int, source_id: int, departing_hero_ids: Array, troop_
     if departing_used > leadership(departed) or retained_used > leadership(retained):
         result.reason = "capacity"
         return result
-    if not _can_stop_at(source.tile, retained_troops) or not _is_free_army_tile(actor, destination, counts):
+    # Splitting in place is free: both armies stay on the square, equally tired.
+    var in_place: bool = destination == source.tile
+    if not _can_stop_at(source.tile, retained_troops) \
+            or not (_can_stop_at(destination, counts) if in_place else _is_free_army_tile(actor, destination, counts)):
         result.reason = "terrain"
         return result
-    var cost := Movement.army_step_cost(terrain, source.tile, destination, departed, _wall_access)
-    if cost <= 0:
-        result.reason = "terrain"
-        return result
-    if cost > Movement.army_remaining(departed):
-        result.reason = "insufficient_movement"
-        return result
-    departed.movement_spent = Movement.spend(departed, cost)
+    if not in_place:
+        var cost := Movement.army_step_cost(terrain, source.tile, destination, departed, _wall_access)
+        if cost <= 0:
+            result.reason = "terrain"
+            return result
+        if cost > Movement.army_remaining(departed):
+            result.reason = "insufficient_movement"
+            return result
+        departed.movement_spent = Movement.spend(departed, cost)
     var retained_number: int = source.get("combined_number", 0) if retained_heroes.size() > 1 else 0
     var departed_number: int = source.get("combined_number", 0) if departing_heroes.size() > 1 else 0
     result.merge({"available": true, "reason": "", "source_revision": source.get("composition_revision", 0),
@@ -1980,9 +2043,12 @@ func split(actor: int, source_id: int, departing_hero_ids: Array, troop_origin_q
     var new_id := next_id
     if detached.heroes.size() > 1:
         detached.combined_number = current.departing_combined_number
-    _selected_armies[actor] = source_id
-    _selected_armies[actor] = new_id
-    _arrival(destination)
+    if destination == source.tile:
+        if departing_hero_ids.has(factions[actor].excavations.get(source_id, {}).get("hero")):
+            _move_excavation(actor, source_id, new_id)
+    else:
+        _selected_armies[actor] = new_id
+        _arrival(destination)
     _selected_armies[actor] = source_id
     actions.observe_cities(self, actor)
     _update_scouting(actor)
@@ -1990,6 +2056,32 @@ func split(actor: int, source_id: int, departing_hero_ids: Array, troop_origin_q
     var response := _management_success(actor, [source_id, new_id], before_orders)
     response.new_army_id = new_id
     return response
+
+## The player's starting point for a split: the same share of every troop, by the leadership that leaves.
+func proportional_split(actor: int, source_id: int, departing_hero_ids: Array, destination: Vector2i) -> Dictionary:
+    if actor != player or not factions.has(actor) or not factions[actor].armies.has(source_id):
+        return {"available": false, "reason": "unavailable"}
+    var source: Dictionary = factions[actor].armies[source_id]
+    var total := leadership(source)
+    var leaving := leadership({"heroes": source.heroes.filter(func(h): return departing_hero_ids.has(h.id))})
+    var staying := leadership({"heroes": source.heroes.filter(func(h): return not departing_hero_ids.has(h.id))})
+    var share := {}
+    for troop: String in source.troops:
+        @warning_ignore("integer_division")
+        share[troop] = int(source.troops[troop]) * leaving / maxi(total, 1)
+    # Rounding down can leave too many behind in a full army; the lightest troops make up the difference.
+    var weight := func(troop: String) -> int: return Movement.TROOPS[troop].get("leadership", 0)
+    var lightest: Array = source.troops.keys()
+    lightest.sort_custom(func(a: String, b: String) -> bool:
+        return weight.call(a) < weight.call(b) or (weight.call(a) == weight.call(b) and a < b))
+    var excess := Movement.leadership_used(source.troops) - Movement.leadership_used(share) - staying
+    for troop: String in lightest:
+        while excess > 0 and weight.call(troop) > 0 and share[troop] < source.troops[troop]:
+            share[troop] += 1
+            excess -= weight.call(troop)
+    var preview := preview_split(actor, source_id, departing_hero_ids,
+        TroopRoster.select_counts(army_origins(source), share), destination)
+    return preview if preview.available else suggest_split_distribution(actor, source_id, departing_hero_ids, destination)
 
 func suggest_split_distribution(actor: int, source_id: int, departing_hero_ids: Array,
         destination: Vector2i) -> Dictionary:
@@ -2190,7 +2282,7 @@ func settlement_defense_strength(faction_id: int, tile: Vector2i, viewer_id: int
     var settlement := settlement_at(tile)
     if settlement.is_empty() or settlement.owner != faction_id:
         return result
-    var defense := _settlement_defense(settlement, visiting_army_id(tile))
+    var defense := _settlement_defense(settlement, defending_army_id(faction_id, tile))
     if not Battle._supported(defense.force):
         return result
     result.available = true
@@ -2263,6 +2355,8 @@ func navigate_settlement(faction_id: int, current: Vector2i, direction: int, act
 
 # Interaction cannot cross a wall corner, even for flying armies.
 func _meeting_contact(from: Vector2i, to: Vector2i, army: Dictionary, known: Dictionary, access: Dictionary) -> bool:
+    if from == to:
+        return access.get(from) != TileAccess.WALL
     var offset := to - from
     if offset not in Movement.DIRECTIONS or access.get(from) == TileAccess.WALL or access.get(to) == TileAccess.WALL:
         return false
@@ -2287,7 +2381,12 @@ func preview_meet(actor: int, source_id: int, target_id: int, viewer_id := 0) ->
     var access := _known_access(source, scouted_landmarks(actor), actor)
     var plan := MovementPlan.new(known, access, scouted_landmarks(actor), source, day, source_id)
     var options: Array[Dictionary] = []
+    var together: bool = source.tile == target.tile
+    if together:
+        options.append({"tile": source.tile, "cost": 0, "route": {}})
     for direction: Vector2i in Movement.DIRECTIONS:
+        if together:
+            break
         var contact: Vector2i = target.tile + direction
         if not known.has(contact) or access.get(contact) in [TileAccess.BLOCKED, TileAccess.WALL]:
             if contact != source.tile:
@@ -2555,7 +2654,7 @@ func preview_garrison_transfer(actor: int, army_id: int, gate: Vector2i, to_army
     if actor != viewer or not factions.has(actor):
         return {"available": false, "reason": "unavailable"}
     var city := settlement_at(gate)
-    if city.get("owner") != actor or visiting_army_id(gate) != army_id or army_id == 0:
+    if city.get("owner") != actor or not army_ids_at(actor, gate).has(army_id):
         return {"available": false, "reason": "not_local"}
     var army: Dictionary = factions[actor].armies[army_id]
     var army_troops: Dictionary = army.troops.duplicate()
@@ -2873,7 +2972,7 @@ func preview_recruit_all(actor: int, tile: Vector2i, destination_army_id: int, q
     var army: Dictionary = {}
     if destination_army_id != 0:
         army = factions[actor].armies.get(destination_army_id, {})
-        if army.is_empty() or army.tile != tile or visiting_army_id(tile) != destination_army_id:
+        if army.is_empty() or army.tile != tile:
             result.reason = "invalid_destination"
             return result
     if quantities != null and not quantities is Dictionary:
@@ -3036,7 +3135,8 @@ func adjacent_transfer_armies(acting_player: int) -> Array[int]:
         return recipients
     for army_id: int in factions[player].armies:
         var target: Dictionary = factions[player].armies[army_id]
-        if Movement.army_step_cost(terrain, source.tile, target.tile, source, _wall_access) > 0:
+        if army_id != _selected_armies[player] and (target.tile == source.tile
+                or Movement.army_step_cost(terrain, source.tile, target.tile, source, _wall_access) > 0):
             recipients.append(army_id)
     return recipients
 
@@ -3558,7 +3658,7 @@ func _walk_route(preview: Dictionary, confirm_encounter := Callable()) -> Vector
         var cost := Movement.army_step_cost(terrain, army.tile, tile, army, _wall_access)
         if cost == 0 or cost > movement_left(player):
             break
-        if _is_hostile_settlement(player, tile) or _army_faction_at(tile) != 0 \
+        if _is_hostile_settlement(player, tile) or _army_faction_at(tile, _shares_with(player)) != 0 \
                 or locations.get(tile, {}).get("guarded", false):
             break
         var stop := _is_location_stop(player, tile)
@@ -3688,6 +3788,14 @@ func start_excavation(acting_player: int, hero_id: int) -> bool:
     army.movement_spent = Vector2i(1, 1)
     return true
 
+# A dig belongs to its army and square, so it follows the digging hero into the other army there.
+func _move_excavation(faction_id: int, from_id: int, to_id: int) -> void:
+    var digs: Dictionary = factions[faction_id].excavations
+    if digs.has(from_id):
+        if not digs.has(to_id):
+            digs[to_id] = digs[from_id]
+        digs.erase(from_id)
+
 func _resolve_excavations() -> void:
     excavation_result = ExcavationResult.NONE
     var faction: Dictionary = factions[player]
@@ -3755,8 +3863,12 @@ func _has_fallen_hero(faction_id: int, tile: Vector2i) -> bool:
             return true
     return false
 
+# People may end a move on their own army's square. The computer opponent never moves onto one.
+func _shares_with(faction_id: int) -> int:
+    return 0 if ai_difficulties.has(faction_id) else faction_id
+
 func _legal_step(army: Dictionary, to: Vector2i) -> int:
-    if is_wall(to) or _is_hostile_settlement(player, to) or _army_faction_at(to) != 0:
+    if is_wall(to) or _is_hostile_settlement(player, to) or _army_faction_at(to, _shares_with(player)) != 0:
         return 0
     if locations.get(to, {}).get("guarded", false):
         return 0
@@ -3801,8 +3913,12 @@ func _known_access(selected := selected_army(player), landmarks := scouted_landm
             if tile_visibility(viewer, army.tile) == Visibility.VISIBLE:
                 access[army.tile] = TileAccess.BLOCKED
     for friendly: Dictionary in factions[viewer].armies.values():
-        if friendly != selected:
+        if friendly == selected:
+            continue
+        if _shares_with(viewer) == 0:
             access[friendly.tile] = TileAccess.BLOCKED
+        elif access.get(friendly.tile) not in [TileAccess.BLOCKED, TileAccess.GATE, TileAccess.WALL]:
+            access[friendly.tile] = TileAccess.STOP  # a move may end with a friend, not pass through
     return access
 
 func _known_terrain(faction_id: int) -> Dictionary:

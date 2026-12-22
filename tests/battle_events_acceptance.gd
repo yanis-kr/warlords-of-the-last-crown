@@ -132,7 +132,7 @@ static func run(check: Callable) -> void:
         "a losing participant sees no named personal XP for the opposing victorious faction")
     check.call(BattleReport._artifact_report_lines(progression_fixture, 0).is_empty()
         and BattleReport._ground_drop_lines({"artifact_drop": {"items": [Game.Artifacts.IRON_HELM]}})
-            == PackedStringArray(["Artifacts left on battlefield · Iron Helm"]),
+            == PackedStringArray(["Artifacts dropped in battle · Iron Helm"]),
         "enemy recovery stays private while hero-less winner drops are reported as battlefield outcomes")
     var report_view = BattleReport.new()
     scene_tree.root.add_child(report_view)
@@ -145,7 +145,7 @@ static func run(check: Callable) -> void:
     report_view.round_index = 0
     report_view._render()
     var ground_drop_is_shared_outcome: bool = report_view.heading.text.contains(
-        "Artifacts left on battlefield · Iron Helm")
+        "Artifacts dropped in battle · Iron Helm")
     var compact_layout: bool = BattleReport._report_width(390.0) == 358.0 \
         and BattleReport._report_width(844.0) == 420.0 \
         and report_view.battle_scroll.custom_minimum_size.x == BattleReport._report_width(

@@ -47,6 +47,7 @@ func _run_tests() -> void:
     preload("res://tests/movement_ring_acceptance.gd").run(check)
     preload("res://tests/meeting_acceptance.gd").run(check)
     preload("res://tests/army_merge_split_acceptance.gd").run(check)
+    preload("res://tests/shared_square_acceptance.gd").run(check)
     preload("res://tests/movement_plan_acceptance.gd").run(check)
     preload("res://tests/guardian_acceptance.gd").run(check)
     preload("res://tests/forge_frontier_acceptance.gd").run(check)
@@ -252,13 +253,21 @@ func _test_army_split_panel_multi_hero() -> void:
         {"id": 2, "class": "Warden"},
         {"id": 3, "class": "Ranger"},
     ], "troops": {"spearmen": 8}})
-    panel.hero_option.select(1)
-    panel.second_hero_option.select(3)
+    check(panel.departing_hero_ids() == [3] and not panel.split_button.disabled
+        and panel.hero_buttons[3].text == "Ranger leaves" and panel.hero_buttons[1].text == "Warlord stays",
+        "the split screen starts with one hero leaving and says who stays")
+    for id in [1, 2]:
+        panel.hero_buttons[id].button_pressed = true
+        panel.hero_buttons[id].pressed.emit()
+    check(panel.split_button.disabled, "Split is unavailable while nobody stays")
+    panel.hero_buttons[1].button_pressed = false
+    panel.hero_buttons[1].pressed.emit()
+    check(not panel.split_button.disabled, "Split is available again once a hero stays")
     panel.quantities.spearmen.value = 4
     var plotted: Array = []
-    panel.plotted_multi.connect(func(hero_ids: Array, troops: Dictionary) -> void:
+    panel.split_requested.connect(func(hero_ids: Array, troops: Dictionary) -> void:
         plotted.assign([hero_ids, troops]))
-    panel._plot()
+    panel._request_split()
     check(plotted.size() == 2 and plotted[0] == [2, 3] and plotted[1] == {"spearmen": 4},
         "Army Management can explicitly split two selected heroes with their troop allocation")
     panel.queue_free()
@@ -1859,27 +1868,22 @@ func _test_queue_merge_decisions() -> void:
     game.add_scenario_army(1, Scenario.create_warlord_army(3, ally, {"spearmen": 1}))
     game.add_scenario_army(1, Scenario.create_warlord_army(4, required_tile, {"spearmen": 1}))
     var required_id: int = game.army_id_at(1, required_tile)
+    var ally_id: int = game.army_id_at(1, ally)
     Tap.press(instance, home)
+    game.selected_army(1).tile = ally
+    instance._refresh()
     game.locations[required_tile] = {"guarded": false, "chest": {"gold": 10, "experience": 10}}
-    instance.formation = instance.Formation.MERGE
-    instance._finish_formation(ally)
+    instance.merge_here_button.pressed.emit()
     check(game.factions[1].armies.size() == 3 and game.actions.focus == required_id
-        and instance.board.focus_tile == required_tile and instance.formation == instance.Formation.NONE,
+        and instance.board.focus_tile == required_tile,
         "a different army's mandatory choice stops a merge and focuses that army")
     game.locations.erase(required_tile)
-    Tap.press(instance, home)
-    game.locations[ally] = {"name": "Treasure", "guarded": false, "chest": {"gold": 10, "experience": 10}}
-    instance.formation = instance.Formation.MERGE
-    instance._finish_formation(ally)
-    check(game.factions[1].armies.size() == 3 and game.actions.focus == game.army_id_at(1, ally)
-        and game.actions.status(game, 1).required == game.army_id_at(1, ally),
-        "a reward under the destination army blocks the merge and focuses its required decision")
-    check(game.claim_chest(1, GameState.ChestReward.GOLD), "the destination army resolves its reward")
-    Tap.press(instance, home)
-    instance.formation = instance.Formation.MERGE
-    instance._finish_formation(ally)
-    var merged_id: int = game.army_id_at(1, ally)
-    check(game.factions[1].armies.size() == 2 and game.actions.focus == merged_id,
+    game.select_army(1, 1)
+    instance.board.selected = true
+    instance._refresh()
+    instance.merge_here_button.pressed.emit()
+    check(game.factions[1].armies.size() == 2 and game.actions.focus == ally_id
+        and game.selected_army(1).heroes.size() == 2,
         "the merge follows the resulting army after the required reward is resolved")
     instance.queue_free()
     await process_frame
@@ -2140,6 +2144,7 @@ func _test_selected_hero_camera() -> void:
     check(game.add_scenario_army(1, Scenario.create_warlord_army(3, other, {"spearmen": 1})),
         "a second hero is available for explicit camera navigation")
     board._adjust_camera(midpoint, midpoint + Vector2(20, 0), 1.5)
+    instance._clear_selection()
     Tap.press(instance, other)
     check(board.selected and game.selected_army(1).tile == other and board.focus_tile == other
         and not board.camera_is_adjusted and board._zoom == 1.0,
@@ -2899,8 +2904,7 @@ func _test_multiple_armies() -> void:
         "all friendly armies contribute to faction scouting")
     var second_id: int = game.army_id_at(1, second_tile)
     var third_id: int = game.army_id_at(1, third_tile)
-    check(not game.select_army(2, second_id) and not game.move_direction(1, Vector2i.RIGHT),
-        "ordinary movement cannot step into a friendly army or select the other player's army")
+    check(not game.select_army(2, second_id), "a player cannot select the other player's army")
     check(game.select_army(1, third_id) and game.move_direction(1, Vector2i.RIGHT)
         and game.selected_army(1).tile == Vector2i(8, 4) and game.factions[1].armies[1].tile == Vector2i(4, 4),
         "selected independent hero moves without relocating the other armies")
@@ -3500,38 +3504,81 @@ func _test_formation_scene() -> void:
     _mount_campaign_fixture(instance)
     await process_frame
     var game = instance.state
-    var ally_tile := Vector2i(5, 4)
+    var home: Vector2i = game.selected_army(1).tile
+    var ally_tile := home + Vector2i.RIGHT
     game.add_scenario_army(1, Scenario.create_warlord_army(3, ally_tile, {"spearmen": 2}))
-    Tap.press(instance, game.selected_army(1).tile)
+    var ally_id: int = game.army_id_at(1, ally_tile)
+    var ally_name: String = game.factions[1].armies[ally_id].heroes[0].name
     var board = instance.board
+    Tap.press(instance, home)
+    check(not instance.merge_here_button.visible, "the map offers no Merge while the other army stands beside the hero")
+    instance.troop_button.pressed.emit()
+    check(not instance.troop_panel.merge_button.visible and not instance.troop_panel.split_button.visible,
+        "a lone hero beside another army has neither Merge nor Split on the hero screen")
+    instance.troop_panel.finished.emit()
+    Tap.press(instance, ally_tile)
+    check(game.selected_army(1).tile == home and game.army_id_at(1, home) == 1
+        and instance.move_hint.text.contains("Tap again to join %s" % ally_name),
+        "tapping another own hero previews walking to it and says how to switch instead")
+    Tap.press(instance, ally_tile)
+    check(game.army_ids_at(1, ally_tile) == ([1, ally_id] as Array[int]) and board.selected,
+        "a second tap walks onto the other hero's square")
+    await process_frame
+    game.selected_army(1).movement_spent = Vector2i(1, 1)
+    check(instance._shared_movement_accessible_text(game.selected_army(1)).contains("movement 0.00/")
+        and not instance._shared_movement_accessible_text(game.factions[1].armies[ally_id]).contains("movement 0.00/"),
+        "armies on one square each report their own movement")
+    game.selected_army(1).movement_spent = Vector2i(0, 1)
+    check(instance.merge_here_button.is_visible_in_tree() and instance.merge_here_button.size.y >= 48.0
+        and instance.map_shell.get_global_rect().encloses(instance.merge_here_button.get_global_rect()),
+        "sharing a square shows Merge on the map")
+    check(instance.dial_toggle.visible and not board.reachable.is_empty(), "movement stays available beside Merge")
+    instance._focus_hero_from_carousel(ally_id, 3)
+    check(game.army_id_at(1, ally_tile) == ally_id and instance.merge_here_button.visible,
+        "hero cards switch between the armies on one square")
+    instance._focus_hero_from_carousel(1, 1)
     var midpoint: Vector2 = board.size / 2.0
     board._adjust_camera(midpoint, midpoint + Vector2(20, 10), 1.5)
     var center: Vector2 = board._view_center
     var zoom: float = board._zoom
     instance.troop_button.pressed.emit()
-    check(not instance.troop_panel.merge_button.disabled, "Merge is enabled with another army beside the hero")
+    check(instance.troop_panel.merge_button.is_visible_in_tree(), "the hero screen offers Merge on a shared square too")
     instance.troop_panel.merge_button.pressed.emit()
-    _click_tile(instance.board, ally_tile)
-    check(game.selected_army(1).heroes.size() == 2 and game.factions[1].armies.size() == 1,
-        "merge controls move the selected army into its friendly neighbor")
-    check(board.selected and board.focus_tile == ally_tile and board._view_center == center and board._zoom == zoom,
+    check(game.selected_army(1).heroes.size() == 2 and game.factions[1].armies.keys() == [ally_id]
+        and instance.board.is_visible_in_tree() and not instance.merge_here_button.visible,
+        "one press on Merge joins the armies")
+    check(board.selected and board._view_center == center and board._zoom == zoom,
         "merging retains selection and the manually adjusted camera for the surviving heroes")
-    check(game.actions.focus == game.army_id_at(1, ally_tile),
-        "the action queue follows the resulting army after a merge")
-    _click_tile(instance.board, ally_tile)
+    check(game.actions.focus == ally_id, "the action queue follows the resulting army after a merge")
     instance.troop_button.pressed.emit()
-    check(instance.troop_panel.split_button.visible and not instance.troop_panel.split_button.disabled, "Split army is enabled when a second hero can leave")
+    check(instance.troop_panel.split_button.visible, "Split is offered when a second hero can leave")
     instance.troop_panel.split_button.pressed.emit()
     check(instance.split_panel.visible and not instance.board.is_visible_in_tree(),
         "split controls open the hero and troop assignment screen")
-    instance.split_panel.hero_option.select(1)
-    instance.split_panel.quantities.spearmen.value = 4
-    instance.split_panel._plot()
-    _click_tile(instance.board, Vector2i(5, 5))
-    var new_id: int = game.army_id_at(1, Vector2i(5, 5))
-    check(new_id != 0 and game.factions[1].armies[new_id].troops == {"spearmen": 4}
-        and game.factions[1].armies[new_id].heroes[0].id == 1,
-        "split controls place the chosen hero and troops on the chosen adjacent tile")
+    check(instance.split_panel.departing_hero_ids() == [1], "the hero who joined last is ready to leave")
+    check(instance.split_panel.quantities.spearmen.value > 0, "the split screen suggests a share of the troops")
+    instance._split_here([1, ally_id + 100], {})
+    check(instance.split_panel.visible and instance.split_panel.feedback.visible
+        and instance.split_panel.feedback.text.contains("Cannot split"),
+        "a refused split keeps the choices on screen and says why")
+    var original_size := root.size
+    for size: Vector2i in [Vector2i(390, 844), Vector2i(844, 390), Vector2i(1280, 720)]:
+        root.size = size
+        for frame in 3:
+            await process_frame
+        check(instance.get_viewport_rect().encloses(instance.split_panel.split_button.get_global_rect()),
+            "Split stays on a %dx%d screen" % [size.x, size.y])
+    root.size = original_size
+    for frame in 3:
+        await process_frame
+    for troop: String in instance.split_panel.quantities:
+        instance.split_panel.quantities[troop].value = 4 if troop == "spearmen" else 0
+    instance.split_panel._request_split()
+    var ids: Array[int] = game.army_ids_at(1, ally_tile)
+    check(ids.size() == 2 and ids[0] == ally_id and game.factions[1].armies[ids[1]].troops == {"spearmen": 4}
+        and game.factions[1].armies[ids[1]].heroes[0].id == 1 and not instance.split_panel.visible
+        and instance.merge_here_button.is_visible_in_tree(),
+        "Split leaves two armies on the same square, ready to walk away or merge again")
     instance.free()
 
 ## Found on the owner's iPhone: Merge with no army beside the hero locked every movement control.
@@ -3541,70 +3588,39 @@ func _test_merge_never_locks_movement() -> void:
     await process_frame
     var game = instance.state
     var home: Vector2i = game.selected_army(1).tile
-    var far := Vector2i(5, 4)
-    var step := home + Vector2i(0, 1)
-    for tile: Vector2i in [home + Vector2i(0, 4), home + Vector2i(4, 0), home + Vector2i(0, -4), home + Vector2i(-4, 0)]:
-        if game.add_scenario_army(1, Scenario.create_warlord_army(3, tile, {"spearmen": 2})):
-            far = tile
-            break
+    var beside := home + Vector2i.RIGHT
+    game.add_scenario_army(1, Scenario.create_warlord_army(3, beside, {"spearmen": 2}))
+    var ally_id: int = game.army_id_at(1, beside)
+    var ally: Dictionary = game.factions[1].armies[ally_id]
+    for hero in [4, 5]:
+        ally.heroes.append(GameState.Heroes.create(hero, "Warlord", "Second %d" % hero))
+    ally.tile = home
     Tap.press(instance, home)
     instance._on_dial_toggled(true)
     instance._refresh()
-    for tile: Vector2i in game.reachable_tiles(1):
-        if tile != home and game.army_id_at(1, tile) == 0:
-            step = tile
-            break
     var can_step := func() -> bool:
-        return instance.formation == instance.Formation.NONE and instance.dial.visible \
+        return instance.dial.visible and not instance.board.reachable.is_empty() \
             and instance.direction_buttons.keys().any(func(direction: Vector2i) -> bool:
-                return direction != Vector2i.ZERO and not instance.direction_buttons[direction].disabled)             and not instance.board.reachable.is_empty()
-    check(game.factions[1].armies.size() == 2 and can_step.call(), "a hero with a distant second army can step")
+                return direction != Vector2i.ZERO and not instance.direction_buttons[direction].disabled)
+    check(can_step.call() and instance.merge_here_button.visible, "a hero sharing a square can step")
+    instance.merge_here_button.pressed.emit()
+    check(can_step.call() and game.factions[1].armies.size() == 2 and instance.move_hint.text.contains("three heroes"),
+        "a refused merge says why and leaves the hero free to move")
     instance.troop_button.pressed.emit()
-    check(instance.troop_panel.merge_button.visible and instance.troop_panel.merge_button.disabled
-        and instance.troop_panel.merge_button.tooltip_text.contains("next to"),
-        "Merge is disabled with a reason while no other army stands beside the hero")
-    instance._begin_merge()
-    await process_frame
-    check(instance.formation_cancel.is_visible_in_tree() and instance.formation_cancel.text == "Cancel merge"
-        and not instance.dial.visible and not instance.dial_toggle.visible
-        and instance.map_shell.get_global_rect().encloses(instance.formation_cancel.get_global_rect()),
-        "a pending merge shows its Cancel on the map in place of the pad")
-    instance.formation_cancel.pressed.emit()
-    check(can_step.call() and not instance.formation_cancel.visible, "Cancel merge gives the hero its movement back")
-    instance._begin_merge()
-    Tap.press(instance, home)
-    check(can_step.call(), "tapping the hero ends a pending merge")
-    instance.preview_destination = step
-    instance._begin_merge()
-    Tap.press(instance, step)
-    check(can_step.call() and game.selected_army(1).tile == home and instance.preview_destination == step,
-        "tapping open ground ends a pending merge and only previews the move")
-    instance._begin_merge()
-    Tap.press(instance, far)
-    check(can_step.call() and instance.move_hint.text.begins_with("Cannot merge"), "a refused merge says why and ends")
-    instance._begin_merge()
-    instance._focus_hero_from_carousel(game._selected_armies[1], game.selected_army(1).heroes[0].id)
-    check(can_step.call(), "choosing a hero in the carousel ends a pending merge")
-    instance._begin_merge()
-    instance._open_troops()
-    instance.troop_panel.finished.emit()
-    check(can_step.call(), "opening the hero screen ends a pending merge")
-    instance.formation = instance.Formation.SPLIT
+    if instance.troop_panel.visible:
+        instance.troop_panel.merge_button.pressed.emit()
+        check(instance.troop_panel.visible and instance.troop_panel.feedback.text.contains("three heroes"),
+            "the hero screen explains a refused merge as well")
+        instance.troop_panel.finished.emit()
+    ally.heroes.resize(1)
+    game.selected_army(1).tile = beside
     instance._refresh()
-    check(instance.formation_cancel.is_visible_in_tree() and instance.formation_cancel.text == "Cancel split",
-        "a pending split can be cancelled on the map too")
-    Tap.press(instance, home)
-    check(can_step.call(), "tapping the hero ends a pending split")
-    # An army in a castle gate can be chosen by touching any square of the castle.
-    var beside := home + Vector2i(1, 0)
     var walls: Array = game.footprint_cells.keys().filter(func(tile: Vector2i) -> bool:
         return tile != home and game.footprint_cells[tile] == home)
-    game.factions[1].armies[game.army_id_at(1, far)].tile = beside
-    Tap.press(instance, beside)
-    instance._begin_merge()
+    if game.army_id_at(1, beside) != 1:
+        instance._focus_hero_from_carousel(1, 1)
     Tap.press(instance, walls.front())
-    check(game.factions[1].armies.size() == 1 and game.selected_army(1).tile == home,
-        "touching a castle merges with the army in its gate")
+    check(instance.move_hint.text.contains("Tap again to join"), "any square of a castle stands for the hero in its gate")
     instance.queue_free()
 
 func _test_combat_resolver() -> void:
@@ -6342,7 +6358,7 @@ func _test_capital_selection_after_immediate_tavern_at_empty_gate() -> void:
         "an immediate Tavern hire creates a new hero army at the empty capital gate")
     instance.tavern_panel.done.pressed.emit()
     instance.kingdom_overview.done.pressed.emit()
-    Tap.press(instance, home)
+    instance._focus_hero_from_carousel(visitor_id, game.factions[1].armies[visitor_id].heroes[0].id)
     check(instance.board.selected and game.army_id_at(1, home) == visitor_id
         and game.selected_army(1).tile == home and game.managed_settlement(1).tile == home,
         "the newly recruited capital visitor is selectable and manageable from the map")
@@ -7664,7 +7680,7 @@ func _test_tutorial_forge_scene() -> void:
     GameState.Artifacts.receive(warlord.heroes[0], GameState.Artifacts.RING)
     var army := Scenario.create_warlord_army(3, map.BURIAL_TILE, {})
     army.heroes = [ranger]
-    check(game.add_scenario_army(1, army), "the forge lesson fixture has two adjacent friendly armies")
+    check(game.add_scenario_army(1, army), "the forge lesson fixture has two friendly armies beside each other")
     game.hamlets[map.HAMLET].owner = 1
     for tile: Vector2i in [map.MONSTERS, map.RIDERS, map.INFANTRY, map.EXPERIENCE, map.GOLD,
             map.SWORD_SITE, map.RING_SITE]:
@@ -7673,12 +7689,13 @@ func _test_tutorial_forge_scene() -> void:
         game.factions[1].fragments[tile] = true
     game.buried_relic_recovered = true
     instance._choose_tutorial_route("Crown")
-    instance._open_troops()
-    check(instance.tutorial_hint.text.contains("Press Merge") and not instance.troop_panel.merge_button.disabled,
-        "the lesson prompts for an enabled Merge beside the forge")
-    instance.troop_panel.merge_button.pressed.emit()
-    check(instance.tutorial_hint.text.contains("Tap the Ranger"), "the Merge prompt identifies the Ranger")
+    check(instance.tutorial_hint.text.contains("move onto the Ranger's square"), "the lesson brings the Warlord to the Ranger")
+    Tap.press(instance, warlord.tile)
     Tap.press(instance, map.BURIAL_TILE)
+    check(warlord.tile == map.BURIAL_TILE and instance.tutorial_hint.text.contains("Press Merge")
+        and instance.merge_here_button.is_visible_in_tree(), "the lesson prompts for Merge once both stand on the forge")
+    instance.merge_here_button.pressed.emit()
+    check(game.selected_army(1).heroes.size() == 2, "Merge joins the Warlord and the Ranger in the lesson")
     instance._open_troops()
     instance.troop_panel.artifacts_button.pressed.emit()
     check(instance.tutorial_hint.text.contains("transfer the Crown Relics"),
