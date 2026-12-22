@@ -4,11 +4,12 @@ const GameState = preload("res://scripts/core/game_state.gd")
 const Movement = GameState.Movement
 const Visibility = GameState.Visibility
 const AiDifficulty = GameState.AiDifficulty
-const GOLD_BUILDINGS := ["Barracks", "Archery Range", "Market", "Town Hall", "Stables", "City Hall"]
+const BUILD_ORDER := ["Barracks", "Archery Range", "Market", "Town Hall", "Stables", "City Hall",
+    "Aerie", "Siege Workshop"]
 const ARMY_RECRUITS := ["archers", "spearmen", "cavalry", "heavy_shooters", "giant_eagles", "dragons"]
 const LEVEL_CHOICES := ["leadership", "attack_bonus", "movement_bonus", "defense_bonus", "scouting"]
 const NO_TARGET := Vector2i(-1, -1)
-const EASY_DEFENSE_RANGE := 3
+const DEFENSE_RANGE := 3
 const SETTLEMENT_TARGET_PRIORITY := {
     AiDifficulty.EASY: 4, AiDifficulty.NORMAL: 12, AiDifficulty.HARD: 17,
 }
@@ -82,7 +83,8 @@ static func _pursue_crown(game: GameState) -> Array[int]:
                     break
                 committed = [carrier.army_id]
                 continue
-            if game.forge_crown(faction_id, carrier.hero_id, carrier.relics.front()):
+            if game.can_forge_crown(faction_id, carrier.hero_id, carrier.relics.front()) \
+                    and game.forge_crown(faction_id, carrier.hero_id, carrier.relics.front()):
                 return committed
             var occupant := game.army_id_at(faction_id, forge)
             if occupant != 0 and occupant != carrier.army_id:
@@ -226,7 +228,7 @@ static func _distance_to_any(tile: Vector2i, destinations: Array[Vector2i]) -> i
 static func _clear_forge(game: GameState, army_id: int) -> bool:
     game.select_army(game.player, army_id)
     for direction: Vector2i in Movement.DIRECTIONS:
-        if game.move_direction(game.player, direction):
+        if game.direction_cost(game.player, direction) > 0 and game.move_direction(game.player, direction):
             return true
     return false
 
@@ -244,14 +246,18 @@ static func _detach_hero(game: GameState, army: Dictionary, departing: Dictionar
 
 static func _play_army(game: GameState, army_id: int) -> void:
     _level_up(game)
-    _recruit_local(game)
     var visited := {}
     for _action in range(24):
         var army := game.selected_army(game.player)
         if game.campaign_outcome != GameState.CampaignOutcome.ONGOING or army.is_empty() \
                 or game.army_id_at(game.player, army.tile) != army_id:
             return
+        if not visited.has(army.tile):
+            _recruit_local(game)
         _claim_here(game, army)
+        # Digging requires a fresh turn. Hold the site after arrival.
+        if army.tile == game.revealed_burial_tile(game.player):
+            return
         if game.campaign_outcome != GameState.CampaignOutcome.ONGOING or game.movement_left(game.player) == 0:
             return
         visited[army.tile] = true
@@ -296,12 +302,12 @@ static func _claim_here(game: GameState, army: Dictionary) -> void:
     if army.tile == game.known_forge_tile(faction_id):
         for carrier: Dictionary in army.heroes:
             for relic: String in carrier.equipment.values() + carrier.backpack:
-                if game.forge_crown(faction_id, carrier.id, relic):
+                if game.can_forge_crown(faction_id, carrier.id, relic) and game.forge_crown(faction_id, carrier.id, relic):
                     return
     var improvement := game.improvement_visit(faction_id)
     if not improvement.get("heroes", []).is_empty():
         game.visit_improvement(faction_id, improvement.heroes.front().id)
-    if army.tile == game.revealed_burial_tile(faction_id):
+    if army.tile == game.revealed_burial_tile(faction_id) and game.can_excavate(faction_id):
         game.start_excavation(faction_id, hero.id)
 
 static func _engage_neighbor(game: GameState, from: Vector2i) -> bool:
@@ -345,7 +351,7 @@ static func _rival_first_directions(game: GameState, from: Vector2i) -> Array[Ve
 
 static func _threatens_settlement(game: GameState, tile: Vector2i) -> bool:
     for settlement: Dictionary in game.owned_settlements(game.player):
-        if _range(settlement.tile, tile) <= EASY_DEFENSE_RANGE:
+        if _range(settlement.tile, tile) <= DEFENSE_RANGE:
             return true
     return false
 
@@ -478,6 +484,10 @@ static func _scouted_goals(game: GameState) -> Array[Dictionary]:
     var landmarks := game.scouted_landmarks(faction_id)
     for tile: Vector2i in landmarks:
         var marker: Dictionary = landmarks[tile]
+        # Consider visible recruitment markers without inspecting stock.
+        if marker.get("reward_kind") == GameState.Landmark.RECRUITMENT \
+                and game.tile_visibility(faction_id, tile) == Visibility.VISIBLE and _can_shop(game, tile):
+            goals.append({"tile": tile, "priority": 6})
         match marker.kind:
             GameState.Landmark.ARTIFACT:
                 goals.append({"tile": tile, "priority": 14 if marker.ultimate else 7})
@@ -513,11 +523,39 @@ static func _develop_kingdom(game: GameState) -> void:
         var treasury: int = game.factions[faction_id].gold
         if standing_heroes == 0 or treasury >= 750:
             var tavern := game.tavern_status(faction_id, tile)
-            if not tavern.is_empty() and not tavern.candidates.is_empty():
+            if not tavern.is_empty() and not tavern.candidates.is_empty() \
+                    and game.hero_recruitment_restriction(faction_id, tile).is_empty():
                 game.recruit_hero(faction_id, tile, tavern.candidates.front().id)
         if standing_heroes == 0 and not settlement.buildings.has("Tavern"):
-            game.start_construction(faction_id, tile, "Tavern")
+            if game.construction_restriction(faction_id, tile, "Tavern").is_empty():
+                game.start_construction(faction_id, tile, "Tavern")
             continue
-        for building: String in GOLD_BUILDINGS:
-            if game.start_construction(faction_id, tile, building):
+        if tile == game.factions[faction_id].capital.tile and _capital_threatened(game, tile):
+            for troop: String in ARMY_RECRUITS:
+                var limit := game.recruitment_limit(faction_id, tile, troop, false)
+                if limit > 0:
+                    game.recruit_troops(faction_id, tile, troop, limit, false)
+        for building: String in BUILD_ORDER:
+            if game.construction_restriction(faction_id, tile, building).is_empty():
+                game.start_construction(faction_id, tile, building)
                 break
+
+static func _capital_threatened(game: GameState, gate: Vector2i) -> bool:
+    for rival: int in game.factions:
+        if rival == game.player:
+            continue
+        for enemy: Dictionary in game.factions[rival].armies.values():
+            if game.tile_visibility(game.player, enemy.tile) == Visibility.VISIBLE \
+                    and _range(gate, enemy.tile) <= DEFENSE_RANGE:
+                return true
+    return false
+
+# The visible site identifies its troop type. Do not inspect reserves remotely.
+static func _can_shop(game: GameState, tile: Vector2i) -> bool:
+    var army := game.selected_army(game.player)
+    var free := game.leadership(army) - Movement.leadership_used(army.troops)
+    for troop: String in game.locations[tile].get("production", {}):
+        if Movement.TROOPS[troop].leadership <= free \
+                and GameState.Production.NEUTRAL_LINES[troop].price <= game.factions[game.player].gold:
+            return true
+    return false
