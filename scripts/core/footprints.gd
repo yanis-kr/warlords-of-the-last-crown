@@ -168,10 +168,10 @@ static func valid_positions(layout: Dictionary, cells: Dictionary) -> bool:
             if not army is Dictionary or not army.get("tile") is Vector2i:
                 return false
             var tile: Vector2i = army.tile
-            if not layout.terrain.has(tile) or occupied.has(tile) or cells.get(tile, tile) != tile \
+            if not layout.terrain.has(tile) or occupied.get(tile, id) != id or cells.get(tile, tile) != tile \
                     or owners.get(tile, id) != id or not army.get("heroes") is Array or army.heroes.size() > 3:
                 return false
-            occupied[tile] = true
+            occupied[tile] = id  # one faction's armies may share a square
     return true
 
 # Retain a ground bypass when procedural water or mountains pinch a road

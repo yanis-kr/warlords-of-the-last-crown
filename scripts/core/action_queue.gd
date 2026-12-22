@@ -235,8 +235,7 @@ func _army_reason(game, player: int, army: Dictionary) -> String:
         return ""
     for direction in Movement.DIRECTIONS:
         var tile: Vector2i = army.tile + direction
-        if game.tile_visibility(player, tile) != game.Visibility.VISIBLE or game.is_wall(tile) \
-                or game.army_id_at(player, tile) != 0:
+        if game.tile_visibility(player, tile) != game.Visibility.VISIBLE or game.is_wall(tile):
             continue
         var cost := Movement.army_step_cost(game.terrain, army.tile, tile, army, game._wall_access)
         if cost > 0 and cost <= budget:

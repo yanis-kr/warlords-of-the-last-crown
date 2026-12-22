@@ -455,16 +455,9 @@ func _refresh() -> void:
     artifacts_button.visible = army.heroes.any(func(hero: Dictionary) -> bool:
         return not hero.equipment.is_empty() or not hero.backpack.is_empty())
     level_up_button.visible = not state.level_up_heroes(state.player).is_empty()
-    merge_button.visible = faction.armies.size() > 1
-    # Without a neighbour the button led to a map that waited for an army that was not there.
-    merge_button.disabled = not state.has_merge_neighbor(state.player)
-    merge_button.tooltip_text = tr("Merge needs another of your armies next to this one") if merge_button.disabled else tr("Merge")
-    merge_button.accessibility_description = merge_button.tooltip_text
-    # Split army is always offered with a hero; the engine needs a second hero to stay behind, so it is disabled with a reason otherwise.
-    split_button.visible = not army.heroes.is_empty()
-    split_button.disabled = army.heroes.size() < 2
-    split_button.tooltip_text = tr("Split army") if army.heroes.size() > 1 else tr("Split army needs a second hero to stay behind")
-    split_button.accessibility_description = split_button.tooltip_text
+    # Merge joins armies on one square; Split needs a second hero to stay behind (#599).
+    merge_button.visible = not state.companion_army_ids(state.player).is_empty()
+    split_button.visible = army.heroes.size() > 1
     recruit_button.visible = at_capital and not capital.get("production", {}).is_empty()
     build_button.visible = at_capital
     tavern_button.visible = at_capital and capital.buildings.has("Tavern")

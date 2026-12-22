@@ -10,6 +10,10 @@ These deterministic contracts are additive to `GameState` and follow `docs/tad-v
 
 Every preview is side-effect free. A command requires exact preview equality against a fresh preview; stale inputs return `state_changed` without mutation. Invalid inputs use stable reasons such as `unavailable`, `not_adjacent`, `hero_limit`, `hero_selection`, `capacity`, `terrain`, `insufficient_movement`, `invalid_quantity` and `no_distribution`.
 
+## Shared tiles (#599)
+
+Both pairs also accept two armies on one tile. `preview_merge` then reports `step_cost` 0 and the greater of the two spent fractions. `preview_split` accepts the source tile as `destination`: the departing army stays there with the source's spent fraction, and no movement is charged. An excavation follows its digging hero through either command. `companion_army_ids(actor)` lists the armies sharing the selected army's tile. `tests/shared_square_acceptance.gd` covers these rules.
+
 ## Fixture: `merge_two_single_heroes`
 
 ```json

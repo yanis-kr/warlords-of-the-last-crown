@@ -30,6 +30,7 @@ All numerical balancing parameters must be configurable. Established gameplay de
 | v0.7 | Mobile-first safe-area layouts, persistent selection, remote encounter inspection, improved combat and settlement presentation, immediate hero recruitment and migration, and deterministic player-driven regression. Unchanged v0.6 rules carry forward. |
 | v0.8 | Owner-approved unified hero, army and settlement management, explicit meetings and multi-hero splits, authoritative military strength, safe leadership artifact operations, navigation and opportunity handling. |
 | v0.9 proposal | Map-first mobile adventure interface, persistent hero focus, contextual management, direct carousel navigation, safe movement and turn flows, retained reports, responsive layouts and complete multi-day browser acceptance. No gameplay expansion. |
+| v0.14 clarification | Owner decision (#599): armies of one faction may share a tile. Merge is offered there, and Split is offered to an army with two or more heroes. See section 41.2. |
 
 **Approval state:** This document is a proposal under review. Do not use it as authorization for production implementation until the owner approves and merges the documentation PR. The detailed v0.9 interaction rules, architecture review, backlog reconciliation and post-approval migration checklist are in [TAD v0.9: Adventure Interface and Player Experience](tad-v09-adventure-interface.md).
 
@@ -305,7 +306,7 @@ Gold income, hero recruitment, movement restoration and construction continue to
 
 The map uses square tiles.
 
-Each mobile army occupies one tile when on the adventure map. Visiting armies inside settlements use the settlement's internal state (section 14.7). Permanent objects can occupy multiple tiles.
+Each mobile army occupies one tile when on the adventure map. Armies of one faction may share a tile (section 41.2); armies of different factions never do. Visiting armies inside settlements use the settlement's internal state (section 14.7). Permanent objects can occupy multiple tiles.
 
 Movement is allowed in eight directions.
 
@@ -3269,9 +3270,18 @@ Each army has one shared troop inventory and one authoritative military strength
 
 ## 41.2 Meetings, exchanges and splits
 
-Ordinary selection never implicitly merges. Explicit Meet approaches a legal adjacent tile, then opens the two-sided interface when successful. Exchange troops or artifacts without extra movement, including when exhausted, subject to ownership, capacity, locality, artifact and fatigue rules. Merge is separate, charges the normal final step and preserves occupancy and movement fatigue. Cancel keeps the armies independent and retains movement already spent. Direct hero transfers between existing armies are unsupported; membership changes through Merge and Split only.
+Ordinary selection never implicitly merges. Explicit Meet approaches a legal adjacent tile, then opens the two-sided interface when successful. Exchange troops or artifacts without extra movement, including when exhausted, subject to ownership, capacity, locality, artifact and fatigue rules. Merge is separate and preserves movement fatigue. Cancel keeps the armies independent and retains movement already spent. Direct hero transfers between existing armies are unsupported; membership changes through Merge and Split only.
 
-Split into two nonempty hero groups at a time. For three heroes select one or two departing heroes. Suggest approximately leadership-proportional troop allocation, with Auto-balance, Fill Left, Fill Right and manual adjustment. Preview strength, capacity, movement and composition, then choose an affordable legal departure tile and confirm atomically. Preserve origins, artifacts, individual progression, flight legality and fatigue. If no legal distribution or departure exists, explain and disable confirmation. An exhausted army cannot split. Separating three individual heroes requires two legal operations.
+Split into two nonempty hero groups at a time. For three heroes select one or two departing heroes. Suggest approximately leadership-proportional troop allocation, with Auto-balance, Fill Left, Fill Right and manual adjustment. Preview strength, capacity, movement and composition, then choose an affordable legal departure tile and confirm atomically. Preserve origins, artifacts, individual progression, flight legality and fatigue. If no legal distribution or departure exists, explain and disable confirmation. Separating three individual heroes requires two legal operations.
+
+### Shared tiles (owner decision, #599)
+
+- A player's army may end a move on a tile held by another of that player's armies. It may not pass through one. Computer opponents do not move onto their own armies.
+- The interface offers Merge only when another of the player's armies stands on the selected army's tile. It offers Split only when the selected army has two or more heroes.
+- Merging on a shared tile costs no movement. The result keeps the greater movement fatigue of the two armies.
+- Splitting leaves both armies on the same tile, equally tired. It costs no movement, so an exhausted army can split.
+- The strongest army on a shared tile defends it. One attack is one battle. While another defending army remains, the attacker spends the step, stays outside and captures nothing.
+- The engine keeps merge and split between adjacent tiles, which charge the normal step. Computer opponents use them.
 
 The reusable two-sided interface also manages garrison/visiting army transfers. Display applicable portraits, troops, strength, leadership and movement on each side. Support tap, optional drag, partial and maximum legal quantities, preview, validation, Cancel and Confirm. Troop exchange, artifact exchange, merge, split and recruitment are separate atomic operations. Never automatically redistribute or destroy troops to make an artifact change legal.
 

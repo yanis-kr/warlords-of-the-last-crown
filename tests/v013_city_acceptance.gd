@@ -290,13 +290,9 @@ static func _ways_back(check: Callable, tree: SceneTree, instance, panel, home: 
 	}
 	for route: String in routes:
 		instance._close_settlement_management()
-		instance.formation = instance.Formation.SPLIT
-		instance.split_troops = {"spearmen": 1}
 		routes[route].call()
 		await _frames(tree)
 		var opened: bool = panel.is_visible_in_tree()
-		check.call(instance.formation == instance.Formation.NONE and instance.split_troops.is_empty(),
-			"opening the city from %s ends a pending split, so troops moved there cannot change it" % route)
 		var report: bool = route.contains("Report")
 		var label: String = panel.back_button.text
 		panel.back_button.pressed.emit()

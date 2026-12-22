@@ -1182,30 +1182,52 @@ func _draw_notice(center: Vector2, cell_size: float) -> void:
 
 func _draw_faction(faction: Dictionary, color: Color, origin: Vector2, cell_size: float) -> void:
     var active: Dictionary = state.selected_army(state.player)
+    var squares := {}
     for army: Dictionary in faction.armies.values():
         if state.tile_visibility(state.player, army.tile) != Visibility.VISIBLE:
             continue
-        var marker := _tile_center(army.tile, origin, cell_size)
-        var badge := _army_badge_center(faction, army, origin, cell_size)
-        var radius := cell_size * 0.37
-        var is_gate_visitor: bool = state.footprint_cells.get(army.tile, Vector2i(-1, -1)) == army.tile
-        if army.tile == faction.capital.tile and not is_gate_visitor:
-            radius = cell_size * 0.26
-        var hero_art := _hero_marker_art(faction, army)
-        if hero_art:
-            _draw_mounted_hero(hero_art, badge, radius, color, cell_size)
-        else:
-            draw_circle(badge, radius, Color("25313b"), true, -1, true)
-            _draw_marker(Marker.ARMY, badge, radius * 2.0)
-            draw_arc(badge, radius, 0, TAU, 24, color, 1.5, true)
-        if selected and army == active:
-            var half := cell_size * 0.46
-            var frame := Rect2(badge - Vector2.ONE * half, Vector2.ONE * half * 2.0)
-            draw_rect(frame.grow(1.5), Color(0.18, 0.12, 0.02, 0.55), false, 2.0)
-            draw_rect(frame, Color("f4cf62"), false, maxf(2.0, cell_size * 0.04))
-        if faction == state.factions[state.player] and army.heroes.any(func(hero: Dictionary) -> bool:
-                return not hero.get("level_options", []).is_empty()):
-            _draw_notice(marker + Vector2(0.35, -0.35) * cell_size, cell_size)
+        if not squares.has(army.tile):
+            squares[army.tile] = []
+        squares[army.tile].insert(0 if army == active else squares[army.tile].size(), army)
+    for tile: Vector2i in squares:
+        # Armies on one square ride side by side, the selected one in front, with their number beside them.
+        var group: Array = squares[tile]
+        for index in range(group.size() - 1, -1, -1):
+            _draw_army(faction, group[index], (index - (group.size() - 1) / 2.0) * 0.3, active, color, origin, cell_size)
+        if group.size() > 1 and cell_size >= 14.0:
+            _draw_army_count(_tile_center(tile, origin, cell_size) + Vector2(0.36, 0.3) * cell_size, group.size(), cell_size)
+
+func _draw_army_count(center: Vector2, count: int, cell_size: float) -> void:
+    var radius := maxf(7.0, cell_size * 0.17)
+    var font_size := int(radius * 1.5)
+    draw_circle(center, radius + 1.5, Color("f4cf62"), true, -1, true)
+    draw_circle(center, radius, Color("25313b"), true, -1, true)
+    draw_string(ThemeDB.fallback_font, center + Vector2(-radius, font_size * 0.36), str(count),
+        HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, font_size, Color.WHITE)
+
+func _draw_army(faction: Dictionary, army: Dictionary, shift: float, active: Dictionary, color: Color,
+        origin: Vector2, cell_size: float) -> void:
+    var marker := _tile_center(army.tile, origin, cell_size)
+    var badge := _army_badge_center(faction, army, origin, cell_size) + Vector2(shift * cell_size, 0)
+    var radius := cell_size * 0.37
+    var is_gate_visitor: bool = state.footprint_cells.get(army.tile, Vector2i(-1, -1)) == army.tile
+    if army.tile == faction.capital.tile and not is_gate_visitor:
+        radius = cell_size * 0.26
+    var hero_art := _hero_marker_art(faction, army)
+    if hero_art:
+        _draw_mounted_hero(hero_art, badge, radius, color, cell_size)
+    else:
+        draw_circle(badge, radius, Color("25313b"), true, -1, true)
+        _draw_marker(Marker.ARMY, badge, radius * 2.0)
+        draw_arc(badge, radius, 0, TAU, 24, color, 1.5, true)
+    if selected and army == active:
+        var half := cell_size * 0.46
+        var frame := Rect2(badge - Vector2.ONE * half, Vector2.ONE * half * 2.0)
+        draw_rect(frame.grow(1.5), Color(0.18, 0.12, 0.02, 0.55), false, 2.0)
+        draw_rect(frame, Color("f4cf62"), false, maxf(2.0, cell_size * 0.04))
+    if faction == state.factions[state.player] and army.heroes.any(func(hero: Dictionary) -> bool:
+            return not hero.get("level_options", []).is_empty()):
+        _draw_notice(marker + Vector2(0.35, -0.35) * cell_size, cell_size)
 
 ## An unframed mounted hero: contact shadow, the painted rider, and a swallow-tailed banner on a lance in the faction
 ## colour. Sized from the tile so it works at every zoom (presentation only).
