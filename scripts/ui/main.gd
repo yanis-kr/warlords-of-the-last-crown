@@ -695,6 +695,14 @@ func _ready() -> void:
     dial_toggle.size_flags_horizontal = Control.SIZE_SHRINK_END
     RavenTheme.apply_wood_button(dial_toggle)
     dial_toggle.pressed.connect(func() -> void: _on_dial_toggled(dial_user_hidden))
+    # While a merge or split waits for its tile, the way out takes the pad's place on the map itself.
+    formation_cancel = Button.new()
+    formation_cancel.name = "CancelFormation"
+    formation_cancel.size_flags_horizontal = Control.SIZE_SHRINK_END
+    RavenTheme.apply_wood_button(formation_cancel)
+    formation_cancel.pressed.connect(_cancel_formation)
+    formation_cancel.hide()
+    dial_dock.add_child(formation_cancel)
     dial_dock.add_child(dial_toggle)
     dial_dock.add_child(dial)
     dial.name = "PermanentDirectionDial"
@@ -763,11 +771,6 @@ func _ready() -> void:
     chest_button.custom_minimum_size.y = 44
     chest_button.pressed.connect(_open_chest)
     box.add_child(chest_button)
-    formation_cancel = Button.new()
-    formation_cancel.text = "Cancel"
-    formation_cancel.custom_minimum_size.y = 44
-    formation_cancel.pressed.connect(_cancel_formation)
-    box.add_child(formation_cancel)
     var turn_actions := HBoxContainer.new()
     box.add_child(turn_actions)
     excavate_button = Button.new()
@@ -1386,6 +1389,8 @@ func _resize_board() -> void:
     var dial_extent := dial_button * 3.0 + 6.0
     dial.custom_minimum_size = Vector2(dial_extent, dial_extent)
     dial_toggle.custom_minimum_size = Vector2.ONE * maxf(touch_height, 48.0)
+    formation_cancel.custom_minimum_size = Vector2(_u(132.0), maxf(touch_height, 48.0))
+    formation_cancel.add_theme_font_size_override("font_size", _font(16))
     control_cluster.offset_left = 8.0
     control_cluster.offset_right = 8.0
     control_cluster.offset_bottom = -8.0
@@ -1458,6 +1463,7 @@ func _sync_adventure_message() -> void:
 
 func _open_troops() -> void:
     if not handoff.visible:
+        _leave_formation()
         board_and_controls.hide()
         if _inspected_friendly_settlement():
             _show_settlement_management(map_focus_tile, false)
@@ -1485,6 +1491,7 @@ func _focus_hero_from_carousel(army_id: int, hero_id: int) -> void:
     var army: Dictionary = state.factions[state.player].armies.get(army_id, {})
     if army.is_empty():
         return
+    _leave_formation()
     # A route pending for the previous selection must not move a carousel between the two taps of a double tap.
     _clear_encounter_preview()
     state.select_army(state.player, army_id)
@@ -1517,6 +1524,7 @@ func _focus_settlement_from_carousel(tile: Vector2i) -> void:
     if not state.actions.select(state, state.player, tile):
         _focus_queue_requirement()
         return
+    _leave_formation()
     board.selected = false
     map_focus_tile = tile
     inspecting_settlement = true
@@ -3003,6 +3011,7 @@ func _return_from_settlement() -> void:
         troop_panel.open(state)
 
 func _select_from_kingdom(army_id: int) -> void:
+    _leave_formation()
     preview_destination = Vector2i(-1, -1)
     if (state.select_army(state.player, army_id) if tutorial else state.actions.select(state, state.player, army_id)):
         board.selected = true
@@ -3015,6 +3024,7 @@ func _select_from_kingdom(army_id: int) -> void:
         _focus_queue_requirement()
 
 func _manage_from_kingdom(army_id: int) -> void:
+    _leave_formation()
     preview_destination = Vector2i(-1, -1)
     var selected: bool = state.select_army(state.player, army_id) if tutorial \
         else state.actions.select(state, state.player, army_id)
@@ -3043,6 +3053,7 @@ func _focus_queue_army(army_id: int) -> void:
     var army: Dictionary = state.selected_army(state.player)
     if army.is_empty():
         return
+    _leave_formation()
     _clear_encounter_preview()
     map_focus_tile = TerrainBoard.NO_FOCUS
     inspecting_settlement = false
@@ -3057,8 +3068,9 @@ func _inspected_friendly_settlement() -> bool:
         and state.settlement_at(map_focus_tile).get("owner") == state.player
 
 func _navigate_queue(command: String) -> void:
-    if tutorial or not board_and_controls.visible or formation != Formation.NONE:
+    if tutorial or not board_and_controls.visible:
         return
+    _leave_formation()
     var before: Dictionary = state.actions.status(state, state.player, "")
     if before.blocked.is_empty() and not before.entries.any(func(key):
             return (key is int) == (command == "next_hero")):
@@ -3071,8 +3083,9 @@ func _navigate_queue(command: String) -> void:
     _present_queue_focus(result.focus)
 
 func _finish_queue_action(command: String) -> void:
-    if tutorial or not board_and_controls.visible or formation != Formation.NONE:
+    if tutorial or not board_and_controls.visible:
         return
+    _leave_formation()
     var before: Dictionary = state.actions.status(state, state.player, "")
     if not before.blocked.is_empty():
         _focus_queue_requirement()
@@ -3113,6 +3126,7 @@ func _show_full_map() -> void:
     _refresh()
 
 func _begin_merge() -> void:
+    _clear_encounter_preview()  # a route previewed earlier must not be confirmed by the tap that leaves this mode
     formation = Formation.MERGE
     board.selected = true
     _close_troops(false)
@@ -3128,24 +3142,27 @@ func _cancel_split_setup() -> void:
 func _plot_split(hero_ids: Array, troops: Dictionary) -> void:
     split_hero_ids = hero_ids.duplicate()
     split_troops = troops
+    _clear_encounter_preview()
     formation = Formation.SPLIT
     board.selected = true
     split_panel.hide()
     _close_troops(false)
 
 func _cancel_formation() -> void:
+    _leave_formation()
+    _refresh()
+
+## A pending merge or split turns off ordinary movement, so whatever moves the player on to something else ends it.
+func _leave_formation() -> void:
     formation = Formation.NONE
     split_hero_ids.clear()
     split_troops.clear()
-    _refresh()
 
 func _finish_formation(tile: Vector2i) -> void:
     if not tutorial:
         var status: Dictionary = state.actions.status(state, state.player, "")
         if not status.blocked.is_empty():
-            formation = Formation.NONE
-            split_hero_ids.clear()
-            split_troops.clear()
+            _leave_formation()
             if status.required is int:
                 _focus_queue_requirement()
             else:
@@ -3174,11 +3191,11 @@ func _finish_formation(tile: Vector2i) -> void:
             board.follow_region(tile)
         if merged and not tutorial:
             state.actions.select(state, state.player, state.army_id_at(state.player, tile), "")
-        formation = Formation.NONE
-        split_hero_ids.clear()
-        split_troops.clear()
+        _leave_formation()
         _after_movement("Armies merged." if merged else "Army split.")
     else:
+        if merged:
+            _leave_formation()  # a refused merge explains itself and gives the hero back its movement
         _refresh(_formation_failure(merged, str(result.get("reason", "unavailable"))))
 
 func _formation_failure(merged: bool, reason: String) -> String:
@@ -4142,8 +4159,20 @@ func _on_tile_pressed(tile: Vector2i) -> void:
         return
     _close_unit_popup()  # the map answers a touch with a hint where the stack card lies
     if formation != Formation.NONE:
-        _finish_formation(tile)
-        return
+        # Any square of a castle stands for the army in its gate, as in an ordinary tap.
+        var gate_tile: Vector2i = state.footprint_cells.get(tile, tile)
+        if formation == Formation.MERGE and state.army_id_at(state.player, gate_tile) != 0:
+            tile = gate_tile
+        # The hero's own square, or for a merge any square without an army of ours, means the player has moved on.
+        var tapped_id: int = state.army_id_at(state.player, tile)
+        if tapped_id == state.army_id_at(state.player, state.selected_army(state.player).tile) \
+                or (formation == Formation.MERGE and tapped_id == 0):
+            _cancel_formation()
+            if tutorial:
+                return
+        else:
+            _finish_formation(tile)
+            return
     if board.selected and not tutorial and state.tile_visibility(state.player, tile) != GameState.Visibility.UNEXPLORED:
         var gate: Vector2i = state.footprint_cells.get(tile, tile)
         if state.tile_visibility(state.player, gate) != GameState.Visibility.UNEXPLORED:
@@ -4651,9 +4680,7 @@ func _clear_selection() -> void:
     inspecting_settlement = false
     board.selected = false
     board.reachable = {}
-    formation = Formation.NONE
-    split_hero_ids.clear()
-    split_troops.clear()
+    _leave_formation()
 
 func _clear_encounter_preview() -> void:
     encounter_ids.clear()
@@ -4747,15 +4774,16 @@ func _refresh(hint: String = "") -> void:
     neutral_recruit_button.visible = formation == Formation.NONE and not state.neutral_recruitment_site(state.player).is_empty()
     excavate_button.visible = ordinary_move and state.can_excavate(state.player)
     # The pad and its toggle are only useful with a hero selected; unselected they were a dead, dimmed block (#474).
-    dial.visible = (board.selected and not dial_user_hidden) or tutorial != null
-    dial_toggle.visible = board.selected or tutorial != null
+    dial.visible = (board.selected and not dial_user_hidden and formation == Formation.NONE) or tutorial != null
+    dial_toggle.visible = (board.selected and formation == Formation.NONE) or tutorial != null
+    formation_cancel.visible = formation != Formation.NONE
+    formation_cancel.text = tr("Cancel split") if formation == Formation.SPLIT else tr("Cancel merge")
     _sync_dial_dock()
     direction_buttons[Vector2i.ZERO].disabled = not board.selected
     for direction: Vector2i in direction_buttons:
         if direction != Vector2i.ZERO:
             direction_buttons[direction].disabled = not ordinary_move
     chest_button.visible = formation == Formation.NONE and not state.chest_rewards(state.player).is_empty()
-    formation_cancel.visible = formation != Formation.NONE
     first_player_option.visible = not tutorial and not board.selected and state.factions.size() <= 2
     campaign_button.visible = not tutorial and guided == null
     troop_button.visible = not army.is_empty() or _inspected_friendly_settlement()
@@ -4932,7 +4960,7 @@ func _sync_web_semantics() -> void:
             entries.append({"name": label, "label": label,
                 "disabled": control.disabled, "pressed_state": false, "selected": false,
                 "current": control.get_meta("current_location", false)})
-    var strip_controls: Array[Button] = [dial_toggle, hero_chip, city_chip, unit_popup_close]
+    var strip_controls: Array[Button] = [formation_cancel, dial_toggle, hero_chip, city_chip, unit_popup_close]
     for scroll: ScrollContainer in [hero_scroll, city_scroll]:
         strip_controls.append(scroll.get_meta("up"))
         strip_controls.append(scroll.get_meta("down"))
