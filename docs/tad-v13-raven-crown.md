@@ -141,6 +141,8 @@ The ≥ 70% requirement holds at both sizes with margin even with the carousels 
 
 **Slots in one row.** The seven artifact slots, the hero's troop stacks and the visiting army and garrison stacks each stay in one row on every screen; tiles get smaller instead of wrapping. At 390 pt wide every slot keeps a 44 pt target. On narrower phones the artifact slots share the width and only their height is guaranteed (owner, 2026-12-22).
 
+**Names.** Each side is named by its colour: "Blue Kingdom", with "Blue Capital" as its first city. The people (Human) is not part of the name (owner, 2026-12-22).
+
 **City badges.** *(Amended by §7.1: recruitment has its own slot.)* Two slots per tile: an alert slot top-right and an independent visitor slot bottom-left, each a glyph of at least 16 px with shape, colour and accessibility label. Alert priority, highest wins: **1 under attack** (red crossed swords) › **2 construction complete, unacknowledged** (green check) › **3 construction actionable** (gold hammer; slot idle and a project affordable and unlocked) › **4 in progress** (blue hourglass with days left). Visitor: blue shield with a count capped at "9+". Clearing: *under attack* is derived and clears when no hostile army is adjacent and no attack notice from the current day remains; *complete* is a saved notice that clears when City Details opens, the Kingdom Report row is tapped, or at the end of the owner's next turn (the v0.12 rule), never on a plain select-tap; the other badges are derived from state and never stored.
 
 ## 5. Exact movement frame

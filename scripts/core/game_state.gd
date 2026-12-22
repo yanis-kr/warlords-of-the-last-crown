@@ -139,6 +139,7 @@ func restore_snapshot(data: Dictionary, migrate_army_numbers := true, migrate_fo
         if not data.has(field) or typeof(data[field]) != typeof(get(field)):
             return false
     Scenario.update_saved_locations(data.locations, data.factions, data.scenario_id == EXTRA_SMALL)
+    FactionSetup.update_saved_capital_names(data.factions)
     # Validate structure before accessing it; assign missing legacy identities in
     # persistent ID order without disturbing existing identities or the caller.
     var army_ids := {}
@@ -295,7 +296,10 @@ func faction_label(faction_id: int) -> String:
     if faction_id == 0:
         return ""
     var faction: Dictionary = factions[faction_id]
-    return "%s %s" % [faction.get("color", FactionSetup.COLORS.keys()[faction_id - 1]), faction.civilization]
+    return "%s Kingdom" % faction.get("color", FactionSetup.COLORS.keys()[faction_id - 1])
+
+func _capital_name(faction_id: int) -> String:
+    return "%s Capital" % factions[faction_id].get("color", FactionSetup.COLORS.keys()[faction_id - 1])
 
 func is_computer_turn() -> bool:
     return campaign_outcome == CampaignOutcome.ONGOING and ai_difficulties.has(player)
@@ -667,7 +671,7 @@ func _apply_faction_setup(faction_id: int, settings: Dictionary) -> void:
     faction.civilization = civilization
     faction.color = settings.color
     capital.civilization = civilization
-    capital.name = "%s Capital" % faction_label(faction_id)
+    capital.name = _capital_name(faction_id)
     capital.garrison_origins = TroopRoster.from_counts(capital.garrison, civilization)
     if settings.has("ai_difficulty"):
         ai_difficulties[faction_id] = settings.ai_difficulty
@@ -2744,7 +2748,7 @@ func settlement_name(settlement: Dictionary) -> String:
     if not settlement.has("name") and settlement.has("tile"):
         for faction_id: int in factions:
             if factions[faction_id].capital.tile == settlement.tile:
-                return "%s Capital" % faction_label(faction_id)
+                return _capital_name(faction_id)
     return settlement.get("name", "%s Capital" % settlement.civilization)
 
 func military_completion_day(settlement: Dictionary, building: String) -> int:
