@@ -12,9 +12,7 @@ const Visibility = GameState.Visibility
 const Landmark = GameState.Landmark
 const Terrain = Movement.Terrain
 const TERRAIN_ATLAS = preload("res://assets/terrain/illustrated-v3.png")
-const FOREST_SCENERY = preload("res://assets/terrain/evergreens-v2.png")
-const MOUNTAIN_SCENERY = preload("res://assets/terrain/mountain-v1.png")
-const BRIDGE_SCENERY = preload("res://assets/terrain/bridge-v1.png")
+const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const ATLAS_CELL := 128
 const SOFT_TERRAIN := [Terrain.GRASSLAND, Terrain.FOREST, Terrain.HILLS, Terrain.SWAMP, Terrain.SNOW]
 const TERRAIN_BLEND_WIDTH := 0.26
@@ -39,19 +37,11 @@ const CHEST_REWARD = preload("res://assets/map-markers/treasure-chest.png")
 const OBELISK_REWARD = preload("res://assets/map-markers/obelisk-reward.png")
 const CROSSED_SWORDS = preload("res://assets/map-markers/crossed-swords.png")
 const MARKER_ATLAS = preload("res://assets/map-markers/extra-small.webp")
-const VILLAGE_SPRITE = preload("res://assets/map-markers/village.png")
-const VILLAGE_ART = preload("res://assets/map-markers/village-3x3.png")
-const TOWN_ART = preload("res://assets/map-markers/town-3x3.png")
-# 3x3 castle art, one illustration per gate orientation (owner concept sheet, TAD v0.10 section 5).
-const CASTLE_SPRITES := {
-    Vector2i.UP: preload("res://assets/map-markers/castle-3x3-north.png"),
-    Vector2i.RIGHT: preload("res://assets/map-markers/castle-3x3-east.png"),
-    Vector2i.DOWN: preload("res://assets/map-markers/castle-3x3-south.png"),
-    Vector2i.LEFT: preload("res://assets/map-markers/castle-3x3-west.png"),
+# 3x3 castle art, one illustration per gate orientation, resolved through the art manifest (assets/art-manifest.json).
+const CASTLE_FACINGS := {
+    Vector2i.UP: "north", Vector2i.RIGHT: "east", Vector2i.DOWN: "south", Vector2i.LEFT: "west",
 }
 const CASTLE_FOOTPRINT := 3
-const HUMAN_HERO_SPRITE = preload("res://assets/map-markers/human-hero-v1.png")
-const ORC_HERO_SPRITE = preload("res://assets/map-markers/orc-hero-v1.png")
 const MARKER_REGIONS := [
     Rect2(0, 0, 64, 64), Rect2(64, 0, 64, 64),
     Rect2(0, 64, 64, 64), Rect2(64, 64, 64, 64),
@@ -372,11 +362,26 @@ func _draw_terrain(tile: Vector2i, cell: Rect2, visibility: int) -> void:
         draw_rect(cell, Color(0.37, 0.40, 0.43, 0.4))
     if decorated:
         draw_rect(cell, Color(0.53, 0.68, 0.30, 0.35))
-        draw_texture_rect(FOREST_SCENERY, cell, false)
+        _draw_scenery("forest_fir_cluster", tile, cell, 0.12)
     if kind == Terrain.MOUNTAINS and posmod(tile.x * 73 + tile.y * 151 + tile.x * tile.y * 31, 13) < 3:
-        draw_texture_rect(MOUNTAIN_SCENERY, cell, false)
+        _draw_scenery("mountain_clump", tile, cell, 0.22)
     if visibility == Visibility.EXPLORED:
         draw_rect(cell, Color(0.04, 0.07, 0.11, 0.45))
+
+## Scenery from the art manifest. Delivered artwork may overscan its cell (trees and peaks overlap neighbours); the
+## temporary fallbacks fit the cell exactly. Variants are chosen from the tile so the map never flickers.
+func _draw_scenery(group_name: String, tile: Vector2i, cell: Rect2, overscan: float) -> void:
+    var seed_value := tile.x * 7919 + tile.y * 104729
+    var ids := ArtAssets.group(group_name)
+    if ids.is_empty():
+        return
+    var id: String = ids[absi(seed_value) % ids.size()]
+    var texture := ArtAssets.texture(id)
+    if texture == null:
+        return
+    var grow := cell.size.x * overscan if ArtAssets.file_exists(id) else 0.0
+    var target := Rect2(cell.position - Vector2(grow, grow * 1.6), cell.size + Vector2(grow * 2.0, grow * 2.6))
+    draw_texture_rect(texture, target, false)
 
 # Painted meadow detail (TAD v0.13 A4): a faint per-tile tone shift plus deterministic tufts, flowers and stones.
 func _draw_meadow(tile: Vector2i, cell: Rect2) -> void:
@@ -486,7 +491,14 @@ func _draw_bridge(cell: Rect2, axis: Vector2i) -> void:
     var center := cell.get_center()
     var side := cell.size.x
     draw_set_transform(center, Vector2.RIGHT.angle_to(Vector2(axis)))
-    draw_texture_rect(BRIDGE_SCENERY, Rect2(-side / 2.0, -side / 2.0, side, side), false)
+    var plank := ArtAssets.texture("bridge_plank")
+    if ArtAssets.file_exists("bridge_plank"):
+        # Delivered art spans a little past both banks and keeps its own aspect.
+        var width := side * 1.3
+        draw_texture_rect(plank, Rect2(-width / 2.0, -width * plank.get_height() / plank.get_width() / 2.0,
+            width, width * plank.get_height() / plank.get_width()), false)
+    else:
+        draw_texture_rect(plank, Rect2(-side / 2.0, -side / 2.0, side, side), false)
     draw_set_transform(Vector2.ZERO)
 
 func _draw_locations(origin: Vector2, cell_size: float) -> void:
@@ -747,7 +759,7 @@ func _draw_settlement(settlement: Dictionary, origin: Vector2, cell_size: float,
         draw_rect(bounds, Color("25313bc0"))
     if not is_castle:
         var tint := Color("828a92") if visibility == Visibility.EXPLORED else Color.WHITE
-        draw_texture_rect(VILLAGE_SPRITE, bounds, false, tint)
+        draw_texture_rect(ArtAssets.texture("hamlet_marker"), bounds, false, tint)
     else:
         # Reveal gate facing only after the full footprint is known.
         var facing: Vector2i = state.settlement_gate_facing(settlement.tile) if cells.size() == 9 else Vector2i.ZERO
@@ -791,7 +803,7 @@ func _draw_stage_art(settlement: Dictionary, stage: String, cells: Array, origin
     # Always upright: the viewing perspective stays the same for every settlement (a rotated building would
     # lean sideways). The gate side is shown by the gate badge; castles carry four authored facings instead.
     var tint := Color("828a92") if visibility == Visibility.EXPLORED else Color.WHITE
-    draw_texture_rect(TOWN_ART if stage == "town" else VILLAGE_ART, Rect2(center - Vector2(side, side) * 0.5, Vector2(side, side)), false, tint)
+    draw_texture_rect(ArtAssets.texture("town_3x3" if stage == "town" else "hamlet_3x3"), Rect2(center - Vector2(side, side) * 0.5, Vector2(side, side)), false, tint)
 
 # Paint each footprint cell only at its own known visibility; an image must not
 # disclose a castle wall or its terrain through unexplored fog. The gate is the
@@ -814,7 +826,7 @@ func _draw_castle(gate: Vector2i, cells: Array, origin: Vector2, cell_size: floa
             draw_rect(target, Color("8c8472") * part.tint)
             draw_rect(target.grow(-cell_size * 0.08), Color("a39b86") * part.tint, false, maxf(1.0, cell_size * 0.02))
             continue
-        var sprite: Texture2D = _castle_sprite_for_facing(part.facing)
+        var sprite: Texture2D = _castle_sprite_for_facing(part.facing, _castle_civilization(gate))
         draw_texture_rect_region(sprite, target, part.source, part.tint)
 
 func _castle_art_plan(gate: Vector2i, known_cells: Array) -> Array:
@@ -829,7 +841,7 @@ func _castle_art_plan(gate: Vector2i, known_cells: Array) -> Array:
     var all_known := cells.size() == CASTLE_FOOTPRINT * CASTLE_FOOTPRINT
     # Keep partial art orientation-neutral to avoid exposing unseen footprint cells.
     var facing: Vector2i = state.settlement_gate_facing(gate) if all_known else Vector2i.ZERO
-    var cell_px: Vector2 = _castle_sprite_for_facing(facing).get_size() / float(CASTLE_FOOTPRINT)
+    var cell_px: Vector2 = _castle_sprite_for_facing(facing, _castle_civilization(gate)).get_size() / float(CASTLE_FOOTPRINT)
     var parts := []
     for tile: Vector2i in cells:
         var visibility: int = state.tile_visibility(state.player, tile)
@@ -845,8 +857,16 @@ func _castle_art_plan(gate: Vector2i, known_cells: Array) -> Array:
         parts.append({"tile": tile, "source": source, "tint": tint, "facing": facing})
     return parts
 
-func _castle_sprite_for_facing(facing: Vector2i) -> Texture2D:
-    return CASTLE_SPRITES.get(facing, CASTLE_SPRITES[Vector2i.DOWN])
+## The scouted owner's civilization (fog-safe), so an Orc stronghold can use its own palisade art once delivered.
+func _castle_civilization(gate: Vector2i) -> String:
+    var owner: int = state.scouted_settlement_owner(state.player, state.settlement_at(gate))
+    return String(state.factions[owner].civilization) if owner >= 1 and state.factions.has(owner) else "Human"
+
+func _castle_sprite_for_facing(facing: Vector2i, civilization := "Human") -> Texture2D:
+    var direction: String = CASTLE_FACINGS.get(facing, "south")
+    if civilization == "Orc" and ArtAssets.file_exists("fort_orc_" + direction):
+        return ArtAssets.texture("fort_orc_" + direction)
+    return ArtAssets.texture("castle_human_" + direction)
 
 ## Marker taxonomy (TAD v0.12 3.5): green tick = completed construction, gold pennant = troops ready,
 ## red slashed shield = undefended. Colour is never the only signal; each has its own shape.
@@ -940,6 +960,5 @@ func _hero_marker_art(faction: Dictionary, army: Dictionary) -> Texture2D:
     if faction != state.factions[state.player] or army.heroes.is_empty():
         return null
     match faction.civilization:
-        "Human": return HUMAN_HERO_SPRITE
-        "Orc": return ORC_HERO_SPRITE
+        "Human", "Orc": return ArtAssets.hero_sprite(faction.civilization)
     return null

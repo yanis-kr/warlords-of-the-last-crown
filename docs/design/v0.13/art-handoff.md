@@ -1,0 +1,45 @@
+# v0.13 Raven Crown: art handoff and ownership
+
+Two agents work in parallel. This page is the contract between them. The owner approves the integrated result on a physical iPhone; neither agent claims that approval.
+
+## Roles
+
+| Agent | Branch | Owns |
+| --- | --- | --- |
+| **A1** (Codex) | `codex/v013-raven-art-pack` (own worktree) | Every illustrated file listed in [`assets/art-manifest.json`](../../../assets/art-manifest.json): castles, fortresses, hamlets and towns with directional gates; terrain, mountains, forests, rivers, roads, bridges; mounted heroes; hero and troop portraits; settlement thumbnails; interface artwork. Also asset validation, provenance READMEs under `assets/**/README.md`, and visual quality of the files. |
+| **Primary** (Claude) | `v013-a2` and successors | HUD, six-slot ribbon, carousels, movement frame, navigation and zoom, gameplay and AI, the loading and rendering code, acceptance suites, CI, deployment, the integrated visual review against `01-map.png` to `04-theme.png`. |
+
+## File ownership (do not edit the other side's files)
+
+- **A1 only:** new or replaced image files at the manifest `path`s, their `.import` files, `assets/**/README.md` provenance notes, and the `status` / `notes` fields of the manifest entries it delivers.
+- **Primary only:** everything under `scripts/`, `tests/`, `tools/`, `.github/`, `export_presets.cfg`, `project.godot`, and the manifest's structure and any new entry (ask in the issue).
+- **Shared, coordinate first:** `assets/art-manifest.json`. A1 changes only `status`, `size` (when a final dimension must differ, with a reason in `notes`), `anchor` and `notes` of entries it delivers. A new entry, a renamed id or a changed path is requested in the GitHub issue and made by Primary, so both sides never touch the same lines.
+- Neither agent modifies, rebases or deletes the other's branch or worktree. Integration is by pull request into `main`; Primary merges delivered batches after review and CI.
+
+## How an asset is delivered
+
+1. Put the file at the manifest `path` with the manifest `size` (PNG, RGBA where `transparent` is true).
+2. Import it through Godot and commit the `.import` file. Do not commit unrelated import churn.
+3. Set the entry's `status` to `final`, and record provenance (tool, prompt, references, license, transformations) in the directory README.
+4. Run `tools/test.ps1`; `tests/v013_art_manifest_acceptance.gd` verifies fields, fallbacks, and that a `final` entry exists with exactly its declared dimensions.
+5. Open a PR from the A1 branch. Primary integrates, captures the acceptance screenshots (`tests/web/acceptance/v013-hud-acceptance.spec.cjs`) and reviews the result visually.
+
+Dropping a file at the path is the whole integration: `scripts/ui/art_assets.gd` uses it instead of the fallback, and the manifest's `anchor`, `footprint`, `gate` and `scaling` already tell the renderer how to place it. No code change is needed for a file that follows its entry. A needed deviation is raised in the issue first.
+
+## Rules the art must follow
+
+- Static art carries **no text, troop counts, movement indicators or faction-dependent state**. The game draws those above it. Faction identity comes from the chosen file (`castle_human_*`, `fort_orc_*`) or from a tint the game applies.
+- Settlements are exactly **3x3 cells** at every zoom, art fills all nine cells, one gate inside the footprint. Local gate cells are N(1,0), E(2,1), S(1,2), W(0,1). The four directional variants share one perspective and one footprint.
+- Roads, rivers and bridges declare `connections` on cell edges so tiles join without seams. Roads leave the cell outside the gate.
+- Fog and ownership must not be revealed by the art; tiles are composited under the game's fog layer.
+- Original work only. No copied, traced or extracted third-party artwork. Record provenance for every file.
+
+## Fallbacks until delivery
+
+Every entry names its fallback (an existing illustration, an atlas cell, or procedural painting). The game is fully playable with all fallbacks, so neither side waits on the other.
+
+## Progress and integration cadence
+
+- A1 reports delivered batches on the linked GitHub issue (#579 for the asset list, #567 for provenance) and pushes its branch.
+- Primary checks the issue and the branch regularly, integrates completed batches, and records visual-review findings (against the approved references, with screenshots) back on the issue.
+- Shared rendering changes (anchors, scaling, overscan, new entries) are agreed in the issue before either side edits overlapping files.

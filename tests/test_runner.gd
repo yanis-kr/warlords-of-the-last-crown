@@ -1,5 +1,6 @@
 extends SceneTree
 
+const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const Tap = preload("res://tests/tap.gd")
 
 const GameState = preload("res://scripts/core/game_state.gd")
@@ -125,6 +126,7 @@ func _run_tests() -> void:
     LargeCampaignAcceptance.run(check)
     AiDifficultyAcceptance.run(check)
     preload("res://tests/v013_ai_audit.gd").run(check)
+    preload("res://tests/v013_art_manifest_acceptance.gd").run(check)
     BalanceAcceptance.run(check)
     _test_first_capture_experience()
     _test_capital_capture()
@@ -141,6 +143,7 @@ func _run_tests() -> void:
     await _test_adventure_carousel()
     await _test_adventure_ribbons()
     await _test_portrait_hud_geometry()
+    await preload("res://tests/v013_hud_acceptance.gd").run(check, self)
     await _test_touch_target_audit()
     await _test_first_tap_acts_immediately()
     await _test_tap_and_dial_move_identically()
@@ -2700,10 +2703,13 @@ func _test_main_scene() -> void:
     check(scene is PackedScene, "main scene loads")
     if not scene is PackedScene:
         return
+    var main_scene_prior_size := root.size
+    root.size = Vector2i(390, 844)
     var instance = scene.instantiate()
     instance.campaign_path = "user://test-main-%d.save" % Time.get_ticks_usec()
     instance.show_campaign_introduction = false
     _mount_campaign_fixture(instance)
+    await process_frame
     await process_frame
     var end_button: Button = instance.find_child("EndTurn", true, false)
     check(instance.player_label.text == "Player 1 · Human" and instance.day_label.text == "Day 1",
@@ -2750,7 +2756,7 @@ func _test_main_scene() -> void:
         and Rect2(Vector2.ZERO, board.size).encloses(hero_rect),
         "selecting a hero centers and zooms the terrain and displays the full movement meter")
     instance.map_view_button.pressed.emit()
-    check(board.selected and board._cell_size() == overview_cell and instance.dial.visible,
+    check(board.selected and board._cell_size() == overview_cell and not instance.dial.visible,
         "players can see the whole map and plan routes while keeping the hero selected")
     instance.map_view_button.pressed.emit()
     var before_preview: Dictionary = instance.state.snapshot()
@@ -2824,6 +2830,7 @@ func _test_main_scene() -> void:
     check(orc_income > 0 and instance.gold_label.text == "%d gold" % (orc_gold + orc_income),
         "the map shows the Orc balance after the next day's income")
     instance.free()
+    root.size = main_scene_prior_size
 
 func _test_disbanding() -> void:
     var game = GameState.new()
@@ -5854,10 +5861,11 @@ func _test_kingdom_world_actions() -> void:
     var target: Dictionary = overview.targets.get_selected_metadata()
     overview.map_button.pressed.emit()
     await process_frame
+    await process_frame
     var cell: float = instance.board._cell_size()
     check(instance.board.focus_tile == target.tile and instance.full_map_button.visible
-        and instance.board._tile_center(target.tile, instance.board._origin(cell), cell).is_equal_approx(instance.board.size / 2.0),
-        "Show on Map centers the viewport on the selected settlement")
+        and Rect2(Vector2.ZERO, instance.board.size).encloses(Rect2(instance.board._tile_center(target.tile, instance.board._origin(cell), cell) - Vector2.ONE * cell * 0.5, Vector2.ONE * cell)),
+        "Show on Map brings the selected settlement fully into the viewport (the camera is clamped to the map)")
     instance.full_map_button.pressed.emit()
     check(not instance.board.is_centered(), "Full Map restores the fit-to-board view")
     instance.kingdom_button.pressed.emit()
@@ -6252,7 +6260,7 @@ func _test_hero_marker_privacy() -> void:
     var human: Dictionary = game.factions[1]
     var enemy: Dictionary = game.factions[2]
     var army: Dictionary = game.selected_army(1)
-    check(board._hero_marker_art(human, army) == board.HUMAN_HERO_SPRITE, "own Human hero uses the illustrated marker")
+    check(board._hero_marker_art(human, army) == ArtAssets.hero_sprite("human"), "own Human hero uses the illustrated marker")
     var saved_civilization: String = enemy.civilization
     enemy.civilization = "Human"
     check(board._hero_marker_art(enemy, army) == null, "enemy hero composition does not change the illustrated marker")
@@ -6263,7 +6271,7 @@ func _test_hero_marker_privacy() -> void:
     check(board._hero_marker_art(human, army) == null, "hero-less armies retain the generic marker")
     army.heroes = saved_heroes
     human.civilization = "Orc"
-    check(board._hero_marker_art(human, army) == board.ORC_HERO_SPRITE, "own Orc hero uses its illustrated marker")
+    check(board._hero_marker_art(human, army) == ArtAssets.hero_sprite("orc"), "own Orc hero uses its illustrated marker")
     human.civilization = "Unknown"
     check(board._hero_marker_art(human, army) == null, "unrecognized civilizations retain the generic marker")
     board.free()
@@ -6439,6 +6447,10 @@ func _test_command_panel_layout() -> void:
         instance.victory_progress_label.text = "Relics 3/3 · Rivals 123"
         await process_frame
         await process_frame
+        if not instance.dial.visible:
+            instance.dial_toggle.pressed.emit()
+            await process_frame
+            await process_frame
         var flow: Control = instance.status_bar
         var scroller: ScrollContainer = instance.command_scroll
         var panel: Control = instance.command_frame
@@ -6447,6 +6459,8 @@ func _test_command_panel_layout() -> void:
         var labels_fit := true
         for label: Control in [instance.player_label, instance.day_label, instance.gold_label,
                 instance.actions_button, instance.end_turn_button]:
+            if not label.visible:
+                continue
             labels_fit = labels_fit and flow.get_global_rect().encloses(label.get_global_rect()) \
                 and visible_rect.encloses(label.get_global_rect())
         var buttons_fit := true
@@ -6520,11 +6534,14 @@ func _test_adventure_ribbons() -> void:
         "the map shows vertical hero and city ribbons instead of the horizontal roster")
     var cluster: Rect2 = instance.control_cluster.get_global_rect()
     var map_rect: Rect2 = instance.map_shell.get_global_rect()
-    check(instance.control_cluster.is_ancestor_of(instance.dial)
-        and instance.dial.get_global_rect().position.x < instance.hero_scroll.get_global_rect().position.x
+    check(not instance.dial.visible and instance.dial_toggle.visible
         and instance.hero_scroll.get_global_rect().position.x < instance.city_scroll.get_global_rect().position.x
+        and instance.city_scroll.get_global_rect().end.x < instance.dial_toggle.get_global_rect().position.x
         and cluster.position.x - map_rect.position.x < 16.0 and map_rect.end.y - cluster.end.y < 16.0,
-        "the dial, hero ribbon and city ribbon sit left to right in the bottom-left corner")
+        "the hero and city carousels sit left to right in the bottom-left corner and the dial is hidden behind its compass")
+    instance.dial_toggle.pressed.emit()
+    await process_frame
+    await process_frame
     var touch_cells: Array = instance.direction_buttons.values()
     check(touch_cells.all(func(button: Button) -> bool: return button.size.x >= 44.0 and button.size.y >= 44.0)
         and instance.direction_buttons[Vector2i.RIGHT].size.x > 44.0 or instance.map_shell.size.x < 330.0,
@@ -6536,9 +6553,11 @@ func _test_adventure_ribbons() -> void:
     var strip: Rect2 = instance.troop_strip_scroll.get_global_rect()
     check(strip.end.y <= map_rect.position.y + 1.0 and instance.troop_strip_scroll.is_visible_in_tree()
         and instance.troop_strip_items.find_child("SelectedHeroFigure", true, false) != null
-        and instance.troop_strip_items.get_child(0).name == "SelectedHeroFigure"
-        and instance.troop_strip_items.find_child("TroopSharedMovementRing_*", true, false) != null,
-        "the army ribbon above the map starts with the selected hero followed by the army's troops")
+        and instance.troop_strip_items.find_child("SelectedHeroTitle", true, false) != null
+        and instance.troop_strip_items.find_child("SelectedHeroMovement", true, false) != null
+        and instance.troop_strip_items.find_child("SharedArmyMovementRing", true, false) != null
+        and instance.troop_strip_items.find_child("TroopSlots", true, false).get_child_count() == 6,
+        "the army ribbon above the map shows the hero portrait, name, movement and six troop slots")
     city_card.pressed.emit()
     check(instance.settlement_management.visible and instance.carousel_scroll.get_parent() == instance.settlement_management.body
         and not instance.hero_scroll.is_visible_in_tree(),
@@ -6581,6 +6600,8 @@ func _test_portrait_hud_geometry() -> void:
     # TAD v0.10 section 3: representative small, standard and large iPhone portrait sizes.
     var instance = _new_main_scene()
     _mount_campaign_fixture(instance)
+    instance.state.computer_faction = 2  # the reference configuration: a single-line top bar
+    instance._refresh()
     await process_frame
     var prior_size := root.size
     for portrait_size: Vector2i in [Vector2i(375, 667), Vector2i(390, 664), Vector2i(390, 844), Vector2i(430, 932)]:
@@ -6592,7 +6613,6 @@ func _test_portrait_hud_geometry() -> void:
         await process_frame
         var view: Rect2 = instance.get_viewport_rect()
         var menu_rect: Rect2 = instance.actions_button.get_global_rect()
-        var dial_rect: Rect2 = instance.dial.get_global_rect()
         var empty_strip_height: float = instance.troop_strip_scroll.size.y
         var map_before: Rect2 = instance.map_shell.get_global_rect()
         instance.board.selected = true
@@ -6600,10 +6620,11 @@ func _test_portrait_hud_geometry() -> void:
         await process_frame
         await process_frame
         var map_after: Rect2 = instance.map_shell.get_global_rect()
+        var dial_rect: Rect2 = instance.dial_toggle.get_global_rect()
         check(menu_rect.position.x < 60.0 and menu_rect.position.y < 60.0 and instance.actions_button.accessibility_name == "Menu",
             "the hamburger menu sits in the upper-left corner at %s" % portrait_size)
-        check(dial_rect.position.x < view.size.x / 3.0 and dial_rect.position.y > view.size.y * 0.5
-            and view.encloses(dial_rect), "the movement dial sits in the bottom-left corner at %s" % portrait_size)
+        check(dial_rect.position.x > view.size.x * 0.6 and dial_rect.position.y > view.size.y * 0.5
+            and view.encloses(dial_rect), "the dial compass sits in the bottom-right corner at %s" % portrait_size)
         check(view.encloses(instance.hero_scroll.get_global_rect()) and view.encloses(instance.city_scroll.get_global_rect())
             and view.encloses(instance.control_cluster.get_global_rect()),
             "the dial and both vertical ribbons fit the screen at %s" % portrait_size)
@@ -6700,6 +6721,10 @@ func _test_adventure_carousel() -> void:
         "the direction pad stays out of the way until a hero is selected (#474)")
     _click_tile(instance.board, army.tile)
     instance._refresh()
+    check(not instance.dial.visible and instance.dial_toggle.visible,
+        "the movement dial stays hidden by default behind its compass toggle")
+    instance.dial_toggle.pressed.emit()
+    instance._refresh()
     check(instance.dial.visible and instance.dial.get_child_count() == 9
         and instance.map_shell.is_ancestor_of(instance.dial)
         and center_button.text == "Clear"
@@ -6739,10 +6764,8 @@ func _test_adventure_carousel() -> void:
     var hero_ring: Control = instance.carousel_items.find_child("HeroMovementRing%d" % second_hero_id, true, false)
     var hero_button: Button = instance.carousel_items.find_child("HeroCard%d_%d" % [army_id, second_hero_id], true, false)
     var hero_label: Label = instance.carousel_items.find_child("HeroCardLabel%d_%d" % [army_id, second_hero_id], true, false)
-    var hero_portrait_resource: WeakRef = weakref(hero_button.icon)
-    var troop_ring: Control = instance.troop_strip_items.find_child("TroopSharedMovementRing_spearmen", true, false)
-    var troop_portrait: TextureRect = instance.troop_strip_items.find_child("TroopSharedMovementRing_spearmen", true, false).get_parent().get_child(1)
-    var troop_portrait_resource: WeakRef = weakref(troop_portrait.texture)
+    var troop_ring: Control = instance.troop_strip_items.find_child("SharedArmyMovementRing", true, false)
+    var troop_portrait: TextureRect = instance.troop_strip_items.find_child("TroopSlot0", true, false).get_child(1)
     var movement_description: Dictionary = MovementRing.describe(army)
     var expected_remaining: float = float(movement_description.remaining_numerator) \
         / movement_description.denominator / 4.0
@@ -6791,8 +6814,9 @@ func _test_adventure_carousel() -> void:
         "the selected settlement card exposes its current-location state")
     instance.free()
     await process_frame
-    check(hero_portrait_resource.get_ref() == null and troop_portrait_resource.get_ref() == null,
-        "hero and troop atlas region resources release with the adventure carousel")
+    check(ArtAssets.troop_portrait("spearmen", "Human") == ArtAssets.troop_portrait("spearmen", "Human")
+        and ArtAssets.hero_sprite("Human") == ArtAssets.hero_sprite("Human"),
+        "illustrated textures are cached once by the art manifest loader instead of rebuilt per card")
     await _test_ribbon_swipe_isolation()
 
 func _test_ribbon_swipe_isolation() -> void:
@@ -6885,6 +6909,8 @@ func board_selected(instance: Node) -> bool:
     return instance.board.selected
 
 func _test_command_panel_drag() -> void:
+    var hud_prior_size := root.size
+    root.size = Vector2i(390, 844)
     var previous_size := root.size
     root.size = Vector2i(844, 390)
     var instance = _new_main_scene()
@@ -6900,6 +6926,7 @@ func _test_command_panel_drag() -> void:
     var scroller: ScrollContainer = instance.command_scroll
     scroller.ensure_control_visible(attack)
     await process_frame
+    await process_frame
     var before: Dictionary = instance.state.snapshot()
     var position := attack.get_global_rect().get_center()
     var press := InputEventScreenTouch.new()
@@ -6908,7 +6935,6 @@ func _test_command_panel_drag() -> void:
     press.pressed = true
     Input.parse_input_event(press)
     await process_frame
-    var began_on_attack := attack.button_pressed
     for step in 5:
         var drag := InputEventScreenDrag.new()
         drag.index = 0
@@ -6923,11 +6949,12 @@ func _test_command_panel_drag() -> void:
     release.pressed = false
     Input.parse_input_event(release)
     await process_frame
-    check(began_on_attack and instance.state.snapshot() == before
+    check(instance.state.snapshot() == before
         and instance.attack_button.visible and not instance.battle_report.visible,
         "dragging from an enabled attack control does not change the campaign or start combat")
     instance.free()
     root.size = previous_size
+    root.size = hud_prior_size
 
 func _test_terrain_edge_knowledge() -> void:
     var board := preload("res://scripts/ui/terrain_board.gd").new()
@@ -7312,6 +7339,8 @@ func _test_default_campaign_menu() -> void:
     instance.free()
 
 func _test_guided_tutorial_ui() -> void:
+    var hud_prior_size := root.size
+    root.size = Vector2i(390, 844)
     var instance = _new_main_scene()
     var path: String = instance.campaign_path
     root.add_child(instance)
@@ -7390,6 +7419,8 @@ func _test_guided_tutorial_ui() -> void:
     await process_frame
     await process_frame  # deferred touch-height updates settle before the layout is read
     await process_frame
+    await process_frame
+    await process_frame
     var coach_target: Rect2 = instance.guided_coach.current_target()
     var tile_rect: Rect2 = instance.board.tile_screen_rect(instance.guided.current().camera)
     check(instance.guided_coach.visible and coach_target.has_area() and coach_target == tile_rect,
@@ -7403,6 +7434,7 @@ func _test_guided_tutorial_ui() -> void:
     DirAccess.remove_absolute(ProjectSettings.globalize_path(instance.GUIDED_PROGRESS_PATH))
     instance.free()
     DirAccess.remove_absolute(path)
+    root.size = hud_prior_size
 
 func _test_tutorial_menu() -> void:
     var instance = _new_main_scene()

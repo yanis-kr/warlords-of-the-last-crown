@@ -1,0 +1,1760 @@
+{
+ "version": 1,
+ "note": "Art manifest for TAD v0.13. status: missing (no file yet, fallback used), temporary (a file exists but is a stand-in to be replaced), final (approved artwork). Paths are relative to res://.",
+ "assets": [
+  {
+   "id": "castle_human_south",
+   "category": "settlement",
+   "group": "castle_human",
+   "path": "assets/map-markers/castle-3x3-south.png",
+   "size": [
+    384,
+    384
+   ],
+   "transparent": false,
+   "footprint": [
+    3,
+    3
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "fit_footprint",
+   "gate": {
+    "orientation": "south",
+    "cell": [
+     1,
+     2
+    ],
+    "connection": [
+     1,
+     3
+    ]
+   },
+   "purpose": "Human 3x3 castle, gate on the south edge, torches either side of the gate. Cut into nine one-tile cells so a partly explored castle never reveals hidden cells.",
+   "status": "temporary",
+   "fallback": {
+    "kind": "none"
+   },
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in. The gate cell is the road connection point; the road meets the gate's outer edge midpoint.",
+   "filter": "linear"
+  },
+  {
+   "id": "castle_human_north",
+   "category": "settlement",
+   "group": "castle_human",
+   "path": "assets/map-markers/castle-3x3-north.png",
+   "size": [
+    384,
+    384
+   ],
+   "transparent": false,
+   "footprint": [
+    3,
+    3
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "fit_footprint",
+   "gate": {
+    "orientation": "north",
+    "cell": [
+     1,
+     0
+    ],
+    "connection": [
+     1,
+     -1
+    ]
+   },
+   "purpose": "Human 3x3 castle, gate on the north edge, torches either side of the gate. Cut into nine one-tile cells so a partly explored castle never reveals hidden cells.",
+   "status": "temporary",
+   "fallback": {
+    "kind": "none"
+   },
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in. The gate cell is the road connection point; the road meets the gate's outer edge midpoint.",
+   "filter": "linear"
+  },
+  {
+   "id": "castle_human_east",
+   "category": "settlement",
+   "group": "castle_human",
+   "path": "assets/map-markers/castle-3x3-east.png",
+   "size": [
+    384,
+    384
+   ],
+   "transparent": false,
+   "footprint": [
+    3,
+    3
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "fit_footprint",
+   "gate": {
+    "orientation": "east",
+    "cell": [
+     2,
+     1
+    ],
+    "connection": [
+     3,
+     1
+    ]
+   },
+   "purpose": "Human 3x3 castle, gate on the east edge, torches either side of the gate. Cut into nine one-tile cells so a partly explored castle never reveals hidden cells.",
+   "status": "temporary",
+   "fallback": {
+    "kind": "none"
+   },
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in. The gate cell is the road connection point; the road meets the gate's outer edge midpoint.",
+   "filter": "linear"
+  },
+  {
+   "id": "castle_human_west",
+   "category": "settlement",
+   "group": "castle_human",
+   "path": "assets/map-markers/castle-3x3-west.png",
+   "size": [
+    384,
+    384
+   ],
+   "transparent": false,
+   "footprint": [
+    3,
+    3
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "fit_footprint",
+   "gate": {
+    "orientation": "west",
+    "cell": [
+     0,
+     1
+    ],
+    "connection": [
+     -1,
+     1
+    ]
+   },
+   "purpose": "Human 3x3 castle, gate on the west edge, torches either side of the gate. Cut into nine one-tile cells so a partly explored castle never reveals hidden cells.",
+   "status": "temporary",
+   "fallback": {
+    "kind": "none"
+   },
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in. The gate cell is the road connection point; the road meets the gate's outer edge midpoint.",
+   "filter": "linear"
+  },
+  {
+   "id": "fort_orc_south",
+   "category": "settlement",
+   "group": "fort_orc",
+   "path": "assets/map-markers/fort-orc-3x3-south.png",
+   "size": [
+    384,
+    384
+   ],
+   "transparent": true,
+   "footprint": [
+    3,
+    3
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "fit_footprint",
+   "gate": {
+    "orientation": "south",
+    "cell": [
+     1,
+     2
+    ],
+    "connection": [
+     1,
+     3
+    ]
+   },
+   "purpose": "Orc palisade fort, 3x3, gate on the south edge with torches. Corner watchtowers and a central longhouse; transparent corners.",
+   "status": "missing",
+   "fallback": {
+    "kind": "file",
+    "path": "res://assets/map-markers/castle-3x3-south.png"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "fort_orc_north",
+   "category": "settlement",
+   "group": "fort_orc",
+   "path": "assets/map-markers/fort-orc-3x3-north.png",
+   "size": [
+    384,
+    384
+   ],
+   "transparent": true,
+   "footprint": [
+    3,
+    3
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "fit_footprint",
+   "gate": {
+    "orientation": "north",
+    "cell": [
+     1,
+     0
+    ],
+    "connection": [
+     1,
+     -1
+    ]
+   },
+   "purpose": "Orc palisade fort, 3x3, gate on the north edge with torches. Corner watchtowers and a central longhouse; transparent corners.",
+   "status": "missing",
+   "fallback": {
+    "kind": "file",
+    "path": "res://assets/map-markers/castle-3x3-north.png"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "fort_orc_east",
+   "category": "settlement",
+   "group": "fort_orc",
+   "path": "assets/map-markers/fort-orc-3x3-east.png",
+   "size": [
+    384,
+    384
+   ],
+   "transparent": true,
+   "footprint": [
+    3,
+    3
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "fit_footprint",
+   "gate": {
+    "orientation": "east",
+    "cell": [
+     2,
+     1
+    ],
+    "connection": [
+     3,
+     1
+    ]
+   },
+   "purpose": "Orc palisade fort, 3x3, gate on the east edge with torches. Corner watchtowers and a central longhouse; transparent corners.",
+   "status": "missing",
+   "fallback": {
+    "kind": "file",
+    "path": "res://assets/map-markers/castle-3x3-east.png"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "fort_orc_west",
+   "category": "settlement",
+   "group": "fort_orc",
+   "path": "assets/map-markers/fort-orc-3x3-west.png",
+   "size": [
+    384,
+    384
+   ],
+   "transparent": true,
+   "footprint": [
+    3,
+    3
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "fit_footprint",
+   "gate": {
+    "orientation": "west",
+    "cell": [
+     0,
+     1
+    ],
+    "connection": [
+     -1,
+     1
+    ]
+   },
+   "purpose": "Orc palisade fort, 3x3, gate on the west edge with torches. Corner watchtowers and a central longhouse; transparent corners.",
+   "status": "missing",
+   "fallback": {
+    "kind": "file",
+    "path": "res://assets/map-markers/castle-3x3-west.png"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "hamlet_3x3",
+   "category": "settlement",
+   "path": "assets/map-markers/village-3x3.png",
+   "size": [
+    384,
+    384
+   ],
+   "transparent": false,
+   "footprint": [
+    3,
+    3
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "fit_footprint",
+   "gate": {
+    "orientation": "south",
+    "cell": [
+     1,
+     2
+    ],
+    "connection": [
+     1,
+     3
+    ]
+   },
+   "purpose": "Palisaded thatched-cottage hamlet (01-map.png top right): three cottages, a smoking chimney, torches at the gate.",
+   "status": "temporary",
+   "fallback": {
+    "kind": "none"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "town_3x3",
+   "category": "settlement",
+   "path": "assets/map-markers/town-3x3.png",
+   "size": [
+    384,
+    384
+   ],
+   "transparent": false,
+   "footprint": [
+    3,
+    3
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "fit_footprint",
+   "gate": {
+    "orientation": "south",
+    "cell": [
+     1,
+     2
+    ],
+    "connection": [
+     1,
+     3
+    ]
+   },
+   "purpose": "Walled town stage between hamlet and castle.",
+   "status": "temporary",
+   "fallback": {
+    "kind": "none"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "hamlet_marker",
+   "category": "settlement",
+   "path": "assets/map-markers/village.png",
+   "size": [
+    128,
+    128
+   ],
+   "transparent": true,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "fit_cell",
+   "purpose": "One-tile marker for a settlement seen only from afar (remembered or partly explored).",
+   "status": "temporary",
+   "fallback": {
+    "kind": "none"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "mountain_clump_a",
+   "category": "terrain",
+   "group": "mountain_clump",
+   "path": "assets/terrain/mountain-clump-a.png",
+   "size": [
+    256,
+    256
+   ],
+   "transparent": true,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.85
+   ],
+   "scaling": "fit_cell_overscan",
+   "purpose": "Hand-painted grey mountain clump with snow caps, drawn over a meadow tile; may overlap neighbouring cells by up to 25 percent.",
+   "status": "missing",
+   "fallback": {
+    "kind": "file",
+    "path": "res://assets/terrain/mountain-v1.png"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "mountain_clump_b",
+   "category": "terrain",
+   "group": "mountain_clump",
+   "path": "assets/terrain/mountain-clump-b.png",
+   "size": [
+    256,
+    256
+   ],
+   "transparent": true,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.85
+   ],
+   "scaling": "fit_cell_overscan",
+   "purpose": "Hand-painted grey mountain clump with snow caps, drawn over a meadow tile; may overlap neighbouring cells by up to 25 percent.",
+   "status": "missing",
+   "fallback": {
+    "kind": "file",
+    "path": "res://assets/terrain/mountain-v1.png"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "mountain_clump_c",
+   "category": "terrain",
+   "group": "mountain_clump",
+   "path": "assets/terrain/mountain-clump-c.png",
+   "size": [
+    256,
+    256
+   ],
+   "transparent": true,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.85
+   ],
+   "scaling": "fit_cell_overscan",
+   "purpose": "Hand-painted grey mountain clump with snow caps, drawn over a meadow tile; may overlap neighbouring cells by up to 25 percent.",
+   "status": "missing",
+   "fallback": {
+    "kind": "file",
+    "path": "res://assets/terrain/mountain-v1.png"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "forest_fir_cluster_a",
+   "category": "terrain",
+   "group": "forest_fir_cluster",
+   "path": "assets/terrain/fir-cluster-a.png",
+   "size": [
+    192,
+    192
+   ],
+   "transparent": true,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.9
+   ],
+   "scaling": "fit_cell_overscan",
+   "purpose": "Cluster of three to five painted fir trees on transparent ground.",
+   "status": "missing",
+   "fallback": {
+    "kind": "file",
+    "path": "res://assets/terrain/evergreens-v2.png"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "forest_fir_cluster_b",
+   "category": "terrain",
+   "group": "forest_fir_cluster",
+   "path": "assets/terrain/fir-cluster-b.png",
+   "size": [
+    192,
+    192
+   ],
+   "transparent": true,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.9
+   ],
+   "scaling": "fit_cell_overscan",
+   "purpose": "Cluster of three to five painted fir trees on transparent ground.",
+   "status": "missing",
+   "fallback": {
+    "kind": "file",
+    "path": "res://assets/terrain/evergreens-v2.png"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "forest_fir_cluster_c",
+   "category": "terrain",
+   "group": "forest_fir_cluster",
+   "path": "assets/terrain/fir-cluster-c.png",
+   "size": [
+    192,
+    192
+   ],
+   "transparent": true,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.9
+   ],
+   "scaling": "fit_cell_overscan",
+   "purpose": "Cluster of three to five painted fir trees on transparent ground.",
+   "status": "missing",
+   "fallback": {
+    "kind": "file",
+    "path": "res://assets/terrain/evergreens-v2.png"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "forest_fir_cluster_d",
+   "category": "terrain",
+   "group": "forest_fir_cluster",
+   "path": "assets/terrain/fir-cluster-d.png",
+   "size": [
+    192,
+    192
+   ],
+   "transparent": true,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.9
+   ],
+   "scaling": "fit_cell_overscan",
+   "purpose": "Cluster of three to five painted fir trees on transparent ground.",
+   "status": "missing",
+   "fallback": {
+    "kind": "file",
+    "path": "res://assets/terrain/evergreens-v2.png"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "river_straight",
+   "category": "terrain",
+   "group": "river",
+   "connections": [
+    "W",
+    "E"
+   ],
+   "path": "assets/terrain/river-straight.png",
+   "size": [
+    128,
+    128
+   ],
+   "transparent": false,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "fit_cell",
+   "seamless": true,
+   "purpose": "River tile, water flowing left to right, shoreline stones on both banks. Edge midpoints at the connection points must align with the other river tiles; rotate in 90 degree steps.",
+   "status": "missing",
+   "fallback": {
+    "kind": "procedural"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "river_corner",
+   "category": "terrain",
+   "group": "river",
+   "connections": [
+    "W",
+    "S"
+   ],
+   "path": "assets/terrain/river-corner.png",
+   "size": [
+    128,
+    128
+   ],
+   "transparent": false,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "fit_cell",
+   "seamless": true,
+   "purpose": "River tile, water entering from the west and leaving to the south. Edge midpoints at the connection points must align with the other river tiles; rotate in 90 degree steps.",
+   "status": "missing",
+   "fallback": {
+    "kind": "procedural"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "river_end",
+   "category": "terrain",
+   "group": "river",
+   "connections": [
+    "W"
+   ],
+   "path": "assets/terrain/river-end.png",
+   "size": [
+    128,
+    128
+   ],
+   "transparent": false,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "fit_cell",
+   "seamless": true,
+   "purpose": "River tile, river mouth or spring ending at the east edge. Edge midpoints at the connection points must align with the other river tiles; rotate in 90 degree steps.",
+   "status": "missing",
+   "fallback": {
+    "kind": "procedural"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "bridge_plank",
+   "category": "terrain",
+   "path": "assets/terrain/bridge-plank.png",
+   "size": [
+    256,
+    128
+   ],
+   "transparent": true,
+   "footprint": [
+    2,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "fit_cell_width",
+   "connections": [
+    "W",
+    "E"
+   ],
+   "purpose": "Plank bridge with rope posts over a river, horizontal. Spans one tile and overlaps both banks; rotate 90 degrees for a vertical crossing.",
+   "status": "missing",
+   "fallback": {
+    "kind": "file",
+    "path": "res://assets/terrain/bridge-v1.png"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "road_dirt",
+   "category": "terrain",
+   "path": "assets/terrain/road-dirt.png",
+   "size": [
+    128,
+    128
+   ],
+   "transparent": false,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "fit_cell",
+   "seamless": true,
+   "connections": [
+    "N",
+    "E",
+    "S",
+    "W"
+   ],
+   "purpose": "Seamless packed-dirt road texture with pebbles, used as the road ribbon fill. The route shape stays procedural so every junction connects.",
+   "status": "missing",
+   "fallback": {
+    "kind": "procedural"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "meadow_ground",
+   "category": "terrain",
+   "path": "assets/terrain/meadow-ground.png",
+   "size": [
+    256,
+    256
+   ],
+   "transparent": false,
+   "footprint": [
+    2,
+    2
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "fit_cell",
+   "seamless": true,
+   "purpose": "Seamless hand-painted meadow ground with wildflowers (optional; a painted procedural meadow is used until delivered).",
+   "status": "missing",
+   "fallback": {
+    "kind": "procedural"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "hero_mounted_human",
+   "category": "hero",
+   "path": "assets/map-markers/hero-mounted-human.png",
+   "size": [
+    128,
+    128
+   ],
+   "transparent": true,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.9
+   ],
+   "scaling": "fit_cell",
+   "facing": "right",
+   "purpose": "Mounted human hero with a faction banner on a pole, facing right, transparent background. The banner colour is tinted by the game, so paint it neutral white.",
+   "status": "temporary",
+   "fallback": {
+    "kind": "file",
+    "path": "res://assets/map-markers/human-hero-v1.png"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "hero_mounted_orc",
+   "category": "hero",
+   "path": "assets/map-markers/hero-mounted-orc.png",
+   "size": [
+    128,
+    128
+   ],
+   "transparent": true,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.9
+   ],
+   "scaling": "fit_cell",
+   "facing": "right",
+   "purpose": "Mounted orc hero with a faction banner on a pole, facing right, transparent background. The banner colour is tinted by the game, so paint it neutral white.",
+   "status": "temporary",
+   "fallback": {
+    "kind": "file",
+    "path": "res://assets/map-markers/orc-hero-v1.png"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "hero_portrait_warlord_human",
+   "category": "hero",
+   "path": "assets/heroes/portrait-warlord-human.png",
+   "size": [
+    192,
+    192
+   ],
+   "transparent": false,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "ui_square",
+   "purpose": "Square bust portrait of a human warlord hero used in the ribbon, carousel and Hero Details. Keep the face in the central 70 percent: the movement frame draws over the outer edge.",
+   "status": "temporary",
+   "fallback": {
+    "kind": "atlas",
+    "atlas": "res://assets/heroes/hero-portraits.png",
+    "columns": 3,
+    "rows": 2,
+    "cell": [
+     0,
+     0
+    ]
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "hero_portrait_warlord_orc",
+   "category": "hero",
+   "path": "assets/heroes/portrait-warlord-orc.png",
+   "size": [
+    192,
+    192
+   ],
+   "transparent": false,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "ui_square",
+   "purpose": "Square bust portrait of a orc warlord hero used in the ribbon, carousel and Hero Details. Keep the face in the central 70 percent: the movement frame draws over the outer edge.",
+   "status": "temporary",
+   "fallback": {
+    "kind": "atlas",
+    "atlas": "res://assets/heroes/hero-portraits.png",
+    "columns": 3,
+    "rows": 2,
+    "cell": [
+     0,
+     1
+    ]
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "hero_portrait_warden_human",
+   "category": "hero",
+   "path": "assets/heroes/portrait-warden-human.png",
+   "size": [
+    192,
+    192
+   ],
+   "transparent": false,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "ui_square",
+   "purpose": "Square bust portrait of a human warden hero used in the ribbon, carousel and Hero Details. Keep the face in the central 70 percent: the movement frame draws over the outer edge.",
+   "status": "temporary",
+   "fallback": {
+    "kind": "atlas",
+    "atlas": "res://assets/heroes/hero-portraits.png",
+    "columns": 3,
+    "rows": 2,
+    "cell": [
+     1,
+     0
+    ]
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "hero_portrait_warden_orc",
+   "category": "hero",
+   "path": "assets/heroes/portrait-warden-orc.png",
+   "size": [
+    192,
+    192
+   ],
+   "transparent": false,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "ui_square",
+   "purpose": "Square bust portrait of a orc warden hero used in the ribbon, carousel and Hero Details. Keep the face in the central 70 percent: the movement frame draws over the outer edge.",
+   "status": "temporary",
+   "fallback": {
+    "kind": "atlas",
+    "atlas": "res://assets/heroes/hero-portraits.png",
+    "columns": 3,
+    "rows": 2,
+    "cell": [
+     1,
+     1
+    ]
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "hero_portrait_ranger_human",
+   "category": "hero",
+   "path": "assets/heroes/portrait-ranger-human.png",
+   "size": [
+    192,
+    192
+   ],
+   "transparent": false,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "ui_square",
+   "purpose": "Square bust portrait of a human ranger hero used in the ribbon, carousel and Hero Details. Keep the face in the central 70 percent: the movement frame draws over the outer edge.",
+   "status": "temporary",
+   "fallback": {
+    "kind": "atlas",
+    "atlas": "res://assets/heroes/hero-portraits.png",
+    "columns": 3,
+    "rows": 2,
+    "cell": [
+     2,
+     0
+    ]
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "hero_portrait_ranger_orc",
+   "category": "hero",
+   "path": "assets/heroes/portrait-ranger-orc.png",
+   "size": [
+    192,
+    192
+   ],
+   "transparent": false,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "ui_square",
+   "purpose": "Square bust portrait of a orc ranger hero used in the ribbon, carousel and Hero Details. Keep the face in the central 70 percent: the movement frame draws over the outer edge.",
+   "status": "temporary",
+   "fallback": {
+    "kind": "atlas",
+    "atlas": "res://assets/heroes/hero-portraits.png",
+    "columns": 3,
+    "rows": 2,
+    "cell": [
+     2,
+     1
+    ]
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "troop_portrait_spearmen_human",
+   "category": "troop",
+   "path": "assets/troops/portrait-spearmen-human.png",
+   "size": [
+    160,
+    160
+   ],
+   "transparent": false,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "ui_square",
+   "purpose": "Square portrait of the spearmen stack (human) for the six ribbon troop slots, army screens and battle reports. The stack count is drawn by the game in the bottom-right corner, so leave that corner calm.",
+   "status": "temporary",
+   "fallback": {
+    "kind": "atlas",
+    "atlas": "res://assets/troops/troop-portraits.png",
+    "columns": 4,
+    "rows": 3,
+    "cell": [
+     0,
+     0
+    ]
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "troop_portrait_spearmen_orc",
+   "category": "troop",
+   "path": "assets/troops/portrait-spearmen-orc.png",
+   "size": [
+    160,
+    160
+   ],
+   "transparent": false,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "ui_square",
+   "purpose": "Square portrait of the spearmen stack (orc) for the six ribbon troop slots, army screens and battle reports. The stack count is drawn by the game in the bottom-right corner, so leave that corner calm.",
+   "status": "temporary",
+   "fallback": {
+    "kind": "atlas",
+    "atlas": "res://assets/troops/troop-portraits.png",
+    "columns": 4,
+    "rows": 3,
+    "cell": [
+     1,
+     1
+    ]
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "troop_portrait_archers_human",
+   "category": "troop",
+   "path": "assets/troops/portrait-archers-human.png",
+   "size": [
+    160,
+    160
+   ],
+   "transparent": false,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "ui_square",
+   "purpose": "Square portrait of the archers stack (human) for the six ribbon troop slots, army screens and battle reports. The stack count is drawn by the game in the bottom-right corner, so leave that corner calm.",
+   "status": "temporary",
+   "fallback": {
+    "kind": "atlas",
+    "atlas": "res://assets/troops/troop-portraits.png",
+    "columns": 4,
+    "rows": 3,
+    "cell": [
+     1,
+     0
+    ]
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "troop_portrait_archers_orc",
+   "category": "troop",
+   "path": "assets/troops/portrait-archers-orc.png",
+   "size": [
+    160,
+    160
+   ],
+   "transparent": false,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "ui_square",
+   "purpose": "Square portrait of the archers stack (orc) for the six ribbon troop slots, army screens and battle reports. The stack count is drawn by the game in the bottom-right corner, so leave that corner calm.",
+   "status": "temporary",
+   "fallback": {
+    "kind": "atlas",
+    "atlas": "res://assets/troops/troop-portraits.png",
+    "columns": 4,
+    "rows": 3,
+    "cell": [
+     2,
+     1
+    ]
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "troop_portrait_cavalry_human",
+   "category": "troop",
+   "path": "assets/troops/portrait-cavalry-human.png",
+   "size": [
+    160,
+    160
+   ],
+   "transparent": false,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "ui_square",
+   "purpose": "Square portrait of the cavalry stack (human) for the six ribbon troop slots, army screens and battle reports. The stack count is drawn by the game in the bottom-right corner, so leave that corner calm.",
+   "status": "temporary",
+   "fallback": {
+    "kind": "atlas",
+    "atlas": "res://assets/troops/troop-portraits.png",
+    "columns": 4,
+    "rows": 3,
+    "cell": [
+     2,
+     0
+    ]
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "troop_portrait_cavalry_orc",
+   "category": "troop",
+   "path": "assets/troops/portrait-cavalry-orc.png",
+   "size": [
+    160,
+    160
+   ],
+   "transparent": false,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "ui_square",
+   "purpose": "Square portrait of the cavalry stack (orc) for the six ribbon troop slots, army screens and battle reports. The stack count is drawn by the game in the bottom-right corner, so leave that corner calm.",
+   "status": "temporary",
+   "fallback": {
+    "kind": "atlas",
+    "atlas": "res://assets/troops/troop-portraits.png",
+    "columns": 4,
+    "rows": 3,
+    "cell": [
+     3,
+     1
+    ]
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "troop_portrait_giant_eagles_human",
+   "category": "troop",
+   "path": "assets/troops/portrait-giant_eagles-human.png",
+   "size": [
+    160,
+    160
+   ],
+   "transparent": false,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "ui_square",
+   "purpose": "Square portrait of the giant eagles stack (human) for the six ribbon troop slots, army screens and battle reports. The stack count is drawn by the game in the bottom-right corner, so leave that corner calm.",
+   "status": "temporary",
+   "fallback": {
+    "kind": "atlas",
+    "atlas": "res://assets/troops/troop-portraits.png",
+    "columns": 4,
+    "rows": 3,
+    "cell": [
+     3,
+     0
+    ]
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "troop_portrait_giant_eagles_orc",
+   "category": "troop",
+   "path": "assets/troops/portrait-giant_eagles-orc.png",
+   "size": [
+    160,
+    160
+   ],
+   "transparent": false,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "ui_square",
+   "purpose": "Square portrait of the giant eagles stack (orc) for the six ribbon troop slots, army screens and battle reports. The stack count is drawn by the game in the bottom-right corner, so leave that corner calm.",
+   "status": "temporary",
+   "fallback": {
+    "kind": "atlas",
+    "atlas": "res://assets/troops/troop-portraits.png",
+    "columns": 4,
+    "rows": 3,
+    "cell": [
+     0,
+     2
+    ]
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "troop_portrait_heavy_shooters_human",
+   "category": "troop",
+   "path": "assets/troops/portrait-heavy_shooters-human.png",
+   "size": [
+    160,
+    160
+   ],
+   "transparent": false,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "ui_square",
+   "purpose": "Square portrait of the heavy shooters stack (human) for the six ribbon troop slots, army screens and battle reports. The stack count is drawn by the game in the bottom-right corner, so leave that corner calm.",
+   "status": "temporary",
+   "fallback": {
+    "kind": "atlas",
+    "atlas": "res://assets/troops/troop-portraits.png",
+    "columns": 4,
+    "rows": 3,
+    "cell": [
+     0,
+     1
+    ]
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "troop_portrait_heavy_shooters_orc",
+   "category": "troop",
+   "path": "assets/troops/portrait-heavy_shooters-orc.png",
+   "size": [
+    160,
+    160
+   ],
+   "transparent": false,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "ui_square",
+   "purpose": "Square portrait of the heavy shooters stack (orc) for the six ribbon troop slots, army screens and battle reports. The stack count is drawn by the game in the bottom-right corner, so leave that corner calm.",
+   "status": "temporary",
+   "fallback": {
+    "kind": "atlas",
+    "atlas": "res://assets/troops/troop-portraits.png",
+    "columns": 4,
+    "rows": 3,
+    "cell": [
+     1,
+     2
+    ]
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "troop_portrait_dragons_human",
+   "category": "troop",
+   "path": "assets/troops/portrait-dragons-human.png",
+   "size": [
+    160,
+    160
+   ],
+   "transparent": false,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "ui_square",
+   "purpose": "Square portrait of the dragons stack (human) for the six ribbon troop slots, army screens and battle reports. The stack count is drawn by the game in the bottom-right corner, so leave that corner calm.",
+   "status": "temporary",
+   "fallback": {
+    "kind": "atlas",
+    "atlas": "res://assets/troops/troop-portraits.png",
+    "columns": 4,
+    "rows": 3,
+    "cell": [
+     2,
+     2
+    ]
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "troop_portrait_dragons_orc",
+   "category": "troop",
+   "path": "assets/troops/portrait-dragons-orc.png",
+   "size": [
+    160,
+    160
+   ],
+   "transparent": false,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "ui_square",
+   "purpose": "Square portrait of the dragons stack (orc) for the six ribbon troop slots, army screens and battle reports. The stack count is drawn by the game in the bottom-right corner, so leave that corner calm.",
+   "status": "temporary",
+   "fallback": {
+    "kind": "atlas",
+    "atlas": "res://assets/troops/troop-portraits.png",
+    "columns": 4,
+    "rows": 3,
+    "cell": [
+     2,
+     2
+    ]
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "city_thumbnail_castle",
+   "category": "city",
+   "path": "assets/map-markers/city-thumbnail-castle.png",
+   "size": [
+    160,
+    160
+   ],
+   "transparent": false,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "ui_square",
+   "purpose": "Framed-ready illustration of a castle for the Cities carousel and the ribbon.",
+   "status": "missing",
+   "fallback": {
+    "kind": "file",
+    "path": "res://assets/map-markers/castle-v2.png"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "city_thumbnail_hamlet",
+   "category": "city",
+   "path": "assets/map-markers/city-thumbnail-hamlet.png",
+   "size": [
+    160,
+    160
+   ],
+   "transparent": false,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "ui_square",
+   "purpose": "Illustration of a thatched hamlet with a smoking chimney for the Cities carousel and the ribbon.",
+   "status": "missing",
+   "fallback": {
+    "kind": "file",
+    "path": "res://assets/map-markers/village.png"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "city_thumbnail_tower",
+   "category": "city",
+   "path": "assets/map-markers/city-thumbnail-tower.png",
+   "size": [
+    160,
+    160
+   ],
+   "transparent": false,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "ui_square",
+   "purpose": "Illustration of a watchtower on a hill for the Cities carousel (reserved for later settlement kinds).",
+   "status": "missing",
+   "fallback": {
+    "kind": "file",
+    "path": "res://assets/map-markers/castle-v2.png"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "city_thumbnail_outpost",
+   "category": "city",
+   "path": "assets/map-markers/city-thumbnail-outpost.png",
+   "size": [
+    160,
+    160
+   ],
+   "transparent": false,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "ui_square",
+   "purpose": "Illustration of a palisade outpost for the Cities carousel (reserved for later settlement kinds).",
+   "status": "missing",
+   "fallback": {
+    "kind": "file",
+    "path": "res://assets/map-markers/castle-v2.png"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "ui_topbar_frame",
+   "category": "interface",
+   "path": "assets/ui/topbar-frame.png",
+   "size": [
+    887,
+    120
+   ],
+   "transparent": true,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "nine_slice",
+   "slice_margins": [
+    56,
+    56,
+    28,
+    28
+   ],
+   "purpose": "Navy and brass top toolbar frame with knotwork corners; the centre is empty so labels, gold, day and End Turn sit on top.",
+   "status": "missing",
+   "fallback": {
+    "kind": "procedural"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "ui_ribbon_frame",
+   "category": "interface",
+   "path": "assets/ui/ribbon-frame.png",
+   "size": [
+    887,
+    220
+   ],
+   "transparent": true,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "nine_slice",
+   "slice_margins": [
+    40,
+    40,
+    24,
+    24
+   ],
+   "purpose": "Navy selection ribbon background with brass trim under the toolbar; centre empty.",
+   "status": "missing",
+   "fallback": {
+    "kind": "procedural"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "ui_carousel_frame",
+   "category": "interface",
+   "path": "assets/ui/carousel-frame.png",
+   "size": [
+    160,
+    480
+   ],
+   "transparent": true,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "nine_slice",
+   "slice_margins": [
+    24,
+    24,
+    56,
+    56
+   ],
+   "purpose": "Dark wood vertical carousel panel with brass edges and a header cartouche; centre empty.",
+   "status": "missing",
+   "fallback": {
+    "kind": "procedural"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "ui_portrait_frame",
+   "category": "interface",
+   "path": "assets/ui/portrait-frame.png",
+   "size": [
+    96,
+    96
+   ],
+   "transparent": true,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "nine_slice",
+   "slice_margins": [
+    14,
+    14,
+    14,
+    14
+   ],
+   "purpose": "Brass portrait frame for hero and city cards. The coloured movement frame is drawn by the game inside this border.",
+   "status": "missing",
+   "fallback": {
+    "kind": "procedural"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "ui_chevron_up",
+   "category": "interface",
+   "path": "assets/ui/chevron-up.png",
+   "size": [
+    64,
+    64
+   ],
+   "transparent": true,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "ui_square",
+   "purpose": "Brass scroll up chevron icon on a transparent background.",
+   "status": "missing",
+   "fallback": {
+    "kind": "procedural"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "ui_chevron_down",
+   "category": "interface",
+   "path": "assets/ui/chevron-down.png",
+   "size": [
+    64,
+    64
+   ],
+   "transparent": true,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "ui_square",
+   "purpose": "Brass scroll down chevron icon on a transparent background.",
+   "status": "missing",
+   "fallback": {
+    "kind": "procedural"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  },
+  {
+   "id": "ui_compass",
+   "category": "interface",
+   "path": "assets/ui/compass.png",
+   "size": [
+    64,
+    64
+   ],
+   "transparent": true,
+   "footprint": [
+    1,
+    1
+   ],
+   "anchor": [
+    0.5,
+    0.5
+   ],
+   "scaling": "ui_square",
+   "purpose": "Brass movement dial compass toggle icon on a transparent background.",
+   "status": "missing",
+   "fallback": {
+    "kind": "procedural"
+   },
+   "filter": "linear",
+   "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+  }
+ ]
+}

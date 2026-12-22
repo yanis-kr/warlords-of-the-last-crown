@@ -1,0 +1,230 @@
+// v0.13 Milestone A HUD acceptance (iPhone 14, 390x844, emulated WebKit; physical-device approval stays with the owner, #463).
+// Captures real screenshots of the Raven Crown adventure HUD and validates the actual rendered geometry through the
+// rectangles the game publishes for every control (data-rect): nothing clipped or off screen, every enabled control is a
+// real 44pt target, no two controls overlap, and the carousels, top bar and compass sit where 01-map.png puts them.
+//
+// Two scenarios: the default Extra Small campaign straight from New Campaign, and the deterministic Raven showcase
+// fixture (generate_browser_campaign_save.gd) with seven heroes whose remaining movement is 6, 12, 1, 9, 0, 15 and 3
+// points plus four owned cities, so both carousels overflow and every movement-frame band is on screen.
+const fs = require('node:fs');
+const path = require('node:path');
+const { test, expect } = require('../helpers/test.cjs');
+const H = require('./helpers.cjs');
+const { openGame } = require('../helpers/portrait.cjs');
+const { seedAndResumeRouteConsent } = require('../helpers/campaign-fixture.cjs');
+
+test.setTimeout(420000);
+const MIN = 43.5;
+
+// Controls that may legitimately overlap because one sits on top of the other by design.
+const OVERLAP_OK = name => /^(Move |Map |Zoom)/.test(name || '');
+
+async function regions(s) {
+  return (await H.touchRegions(s)).filter(c => c.w > 0 && c.h > 0);
+}
+
+// Geometry audit of the current screen. Returns the regions so callers can make layout-specific assertions.
+async function audit(s, label) {
+  const all = await regions(s);
+  const live = all.filter(c => !c.disabled);
+  const { width, height } = s.size;
+  const problems = [];
+  for (const c of live) {
+    if (c.clipped) problems.push(`${label}: "${c.name}" is clipped`);
+    if (c.x < -0.5 || c.y < -0.5 || c.x + c.w > width + 0.5 || c.y + c.h > height + 0.5) {
+      problems.push(`${label}: "${c.name}" leaves the screen (${c.x.toFixed(0)},${c.y.toFixed(0)} ${c.w.toFixed(0)}x${c.h.toFixed(0)})`);
+    }
+    if (c.w < MIN || c.h < MIN) problems.push(`${label}: "${c.name}" is only ${c.w.toFixed(1)} x ${c.h.toFixed(1)}pt`);
+  }
+  for (let i = 0; i < live.length; i++) {
+    for (let j = i + 1; j < live.length; j++) {
+      const a = live[i], b = live[j];
+      if (OVERLAP_OK(a.name) && OVERLAP_OK(b.name)) continue;
+      const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+      const oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+      if (ox > 2 && oy > 2 && ox * oy > 0.2 * Math.min(a.w * a.h, b.w * b.h)) {
+        problems.push(`${label}: "${a.name}" overlaps "${b.name}" by ${ox.toFixed(0)}x${oy.toFixed(0)}pt`);
+      }
+    }
+  }
+  expect(problems, problems.join('\n')).toEqual([]);
+  return live;
+}
+
+const find = (list, name) => list.find(c => c.name === name);
+
+// Synthetic multi-touch on the Godot canvas (Playwright's touchscreen only taps).
+async function gesture(page, steps) {
+  const frame = page.frames().find(f => f !== page.mainFrame());
+  await frame.evaluate(async steps => {
+    const canvas = document.querySelector('canvas');
+    const send = (type, points) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'changedTouches', { value: points.map(([identifier, clientX, clientY]) => ({ identifier, clientX, clientY })) });
+      canvas.dispatchEvent(event);
+    };
+    for (const [type, points, wait] of steps) { send(type, points); await new Promise(r => setTimeout(r, wait || 30)); }
+  }, steps);
+}
+
+async function pinch(page, spreadBy) {
+  const y = 420, cx = 195;
+  const steps = [['touchstart', [[1, cx - 20, y], [2, cx + 20, y]]]];
+  for (let i = 1; i <= 8; i++) {
+    const d = (spreadBy * i) / 8;
+    steps.push(['touchmove', [[1, cx - 20 - d, y], [2, cx + 20 + d, y]]]);
+  }
+  steps.push(['touchend', [[1, cx - 20 - spreadBy, y], [2, cx + 20 + spreadBy, y]], 400]);
+  await gesture(page, steps);
+  await page.waitForTimeout(700);
+}
+
+async function openShowcase(page, request, testInfo) {
+  const fixture = path.resolve(__dirname, '../../../build/test-fixtures/raven-showcase.save');
+  expect(fs.existsSync(fixture), 'raven-showcase fixture must be generated (generate_browser_campaign_save.gd)').toBe(true);
+  const { width: w, height: h } = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 664 }); // the fixture seeding flow is laid out for 390x664, then resized
+  await seedAndResumeRouteConsent(page, { request, fixtureBytes: [...fs.readFileSync(fixture)], testInfo, finalViewport: { width: w, height: h } });
+  const size = H.sizeOf(page);
+  const s = { page, size, testInfo, shots: [], errors: [] };
+  s.frame = await (async () => { for (const f of page.frames()) if (await f.locator('#wotlc-visible-controls').count()) return f; return page.mainFrame(); })();
+  await page.waitForTimeout(1500);
+  return s;
+}
+
+test('@acceptance v0.13 HUD: default Extra Small campaign, selected hero, compass dial', async ({ page, request }, testInfo) => {
+  test.skip(testInfo.project.name !== 'iphone14-390x844');
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const frame = await openGame(page, request);
+  await H.centeredTap(page, [195, 323], 2500); // New Campaign starts immediately
+  await H.centeredTap(page, [260, 403], 3000); // Skip Introduction
+  await expect(frame.getByRole('button', { name: 'End Turn', exact: true })).toBeVisible({ timeout: 90000 });
+  await page.waitForTimeout(1500);
+  const s = { page, frame, size: H.sizeOf(page), testInfo, shots: [], errors };
+  expect(s.size.width).toBe(390);
+  expect(s.size.height).toBe(844);
+
+  await test.step('initial campaign: top bar, empty ribbon, two carousels, no dial', async () => {
+    await H.shot(s, 'v013-01-initial-campaign');
+    const live = await audit(s, 'initial');
+    const menu = find(live, 'Menu'), end = find(live, 'End Turn');
+    expect(menu, 'Menu button').toBeTruthy();
+    expect(end, 'End Turn button').toBeTruthy();
+    expect(menu.x).toBeLessThan(60); expect(menu.y).toBeLessThan(60);
+    expect(end.x + end.w).toBeGreaterThan(390 - 60); expect(end.y).toBeLessThan(60);
+    const names = live.map(c => c.name);
+    expect(names.some(n => /^Move /.test(n)), 'the dial is hidden by default').toBe(false);
+    expect(names).not.toContain('Artifacts');
+    expect(names).not.toContain('Details');
+    const heroCard = live.find(c => /^Warlord 1 · \d+$/.test(c.name));
+    const cityCard = live.find(c => /Capital/.test(c.name || ''));
+    expect(heroCard, 'hero carousel card').toBeTruthy();
+    expect(cityCard, 'city carousel card').toBeTruthy();
+    expect(heroCard.x).toBeLessThan(cityCard.x);
+    expect(heroCard.y).toBeGreaterThan(844 * 0.5);
+    expect(cityCard.y).toBeGreaterThan(844 * 0.5);
+    expect(heroCard.x + heroCard.w).toBeLessThan(cityCard.x + 1);
+  });
+
+  await test.step('selected hero: portrait opens details, six slots, compass', async () => {
+    await H.press(s, 'Warlord 1 · 1', { wait: 1200 });
+    await H.shot(s, 'v013-02-selected-hero');
+    const live = await audit(s, 'selected hero');
+    const figure = find(live, 'Hero and army details');
+    const compass = find(live, 'Show or hide the movement dial');
+    expect(figure, 'selected portrait is the Hero Details control').toBeTruthy();
+    expect(compass, 'compass toggle').toBeTruthy();
+    expect(figure.y).toBeLessThan(160); // the ribbon sits directly under the top bar
+    expect(compass.x).toBeGreaterThan(390 * 0.6);
+    expect(compass.y).toBeGreaterThan(844 * 0.5);
+    expect(live.some(c => /^Move /.test(c.name))).toBe(false);
+  });
+
+  await test.step('compass reveals the dial and hides it again', async () => {
+    await H.press(s, 'Show or hide the movement dial', { wait: 900 });
+    await H.shot(s, 'v013-03-dial-expanded');
+    const live = await audit(s, 'dial expanded');
+    const dirs = live.filter(c => /^Move (North|South|East|West)/.test(c.name));
+    expect(dirs.length, 'eight direction targets').toBe(8);
+    for (const c of dirs) expect(c.x + c.w).toBeLessThanOrEqual(390.5);
+    await H.press(s, 'Show or hide the movement dial', { wait: 900 });
+    await H.shot(s, 'v013-04-dial-hidden');
+    expect((await regions(s)).some(c => /^Move /.test(c.name))).toBe(false);
+  });
+
+  await test.step('portrait opens Hero Details and Done returns to the map', async () => {
+    await H.press(s, 'Hero and army details', { wait: 1200 });
+    await H.shot(s, 'v013-05-hero-details');
+    await H.press(s, 'Done', { wait: 900 });
+    await expect(frame.getByRole('button', { name: 'End Turn', exact: true })).toBeVisible();
+  });
+  expect(errors).toEqual([]);
+});
+
+test('@acceptance v0.13 HUD showcase: carousels, movement frame at 0-15 MP, zoom extremes', async ({ page, request }, testInfo) => {
+  test.skip(testInfo.project.name !== 'iphone14-390x844');
+  const s = await openShowcase(page, request, testInfo);
+  expect(s.size.width).toBe(390);
+  expect(s.size.height).toBe(844);
+
+  await test.step('both carousels overflow: five heroes and four cities, arrows enabled', async () => {
+    await H.shot(s, 'v013-10-showcase-carousels');
+    const live = await audit(s, 'showcase');
+    const heroes = live.filter(c => /^(Warlord|Warden|Ranger) \d+ · \d+$/.test(c.name));
+    const cities = live.filter(c => /Capital|Eastford|Westford|Northbank/.test(c.name || '') && !/scroll/.test(c.name));
+    expect(heroes.length, 'visible hero cards (cap 5)').toBeGreaterThanOrEqual(3);
+    expect(heroes.length).toBeLessThanOrEqual(5);
+    expect(cities.length, 'visible city cards (cap 4)').toBeGreaterThanOrEqual(2);
+    expect(cities.length).toBeLessThanOrEqual(4);
+    const all = await regions(s);
+    const heroesDown = find(all, 'Heroes, scroll down');
+    expect(heroesDown, 'hero carousel scroll-down chevron').toBeTruthy();
+    expect(heroesDown.disabled, 'seven heroes overflow the five-card carousel').toBe(false);
+    // Scrolling reveals the remaining heroes, then the chevron disables at the end.
+    for (let i = 0; i < 6; i++) {
+      const now = find(await regions(s), 'Heroes, scroll down');
+      if (!now || now.disabled) break;
+      await H.press(s, 'Heroes, scroll down', { wait: 500 });
+    }
+    await H.shot(s, 'v013-11-showcase-heroes-scrolled');
+    await audit(s, 'heroes scrolled');
+    expect(find(await regions(s), 'Heroes, scroll down').disabled, 'chevron disables at the end of the list').toBe(true);
+  });
+
+  // The fixture sets the remaining movement of seven heroes to exactly these points (ring bands: red <=3, yellow <=6, green <=12, purple pass beyond 12).
+  const heroes = [['Warlord 1 · 1', 6], ['Warden 2 · 1', 12], ['Ranger 3 · 1', 1], ['Warlord 4 · 1', 9], ['Ranger 5 · 1', 0], ['Warden 6 · 1', 15], ['Warlord 7 · 1', 3]];
+  for (const [name, mp] of heroes) {
+    await test.step(`movement frame at ${mp} MP (${name})`, async () => {
+      // Scroll the carousel back to the top, then until the card is on screen.
+      for (let i = 0; i < 6 && !find(await regions(s), name); i++) {
+        const up = find(await regions(s), 'Heroes, scroll up');
+        if (up && !up.disabled) await H.press(s, 'Heroes, scroll up', { wait: 300 });
+      }
+      for (let i = 0; i < 6 && !find(await regions(s), name); i++) {
+        const down = find(await regions(s), 'Heroes, scroll down');
+        if (down && !down.disabled) await H.press(s, 'Heroes, scroll down', { wait: 300 });
+      }
+      await H.press(s, name, { wait: 1300 });
+      await H.shot(s, `v013-2${String(mp).padStart(2, '0')}-movement-${mp}mp`);
+      await audit(s, `movement ${mp} MP`);
+    });
+  }
+
+  await test.step('default, minimum and maximum zoom keep every control reachable', async () => {
+    await H.press(s, 'Warlord 1 · 1', { wait: 1200 });
+    await H.shot(s, 'v013-30-zoom-default');
+    await audit(s, 'zoom default');
+    await pinch(s.page, -90); // pinch in to the full-map minimum
+    await pinch(s.page, -90);
+    await H.shot(s, 'v013-31-zoom-minimum');
+    await audit(s, 'zoom minimum');
+    await pinch(s.page, 120); // spread out to the closest zoom
+    await pinch(s.page, 120);
+    await pinch(s.page, 120);
+    await pinch(s.page, 120);
+    await H.shot(s, 'v013-32-zoom-maximum');
+    await audit(s, 'zoom maximum');
+  });
+  expect(s.errors).toEqual([]);
+});

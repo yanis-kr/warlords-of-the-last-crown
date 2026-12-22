@@ -1,0 +1,100 @@
+extends RefCounted
+
+## TAD v0.13 art integration: `assets/art-manifest.json` is the contract for every illustrated asset. These checks keep it
+## complete and honest: each entry is fully specified, ids and paths are unique, existing files match the declared size
+## and transparency, a "final" entry always has a file, and every fallback resolves (or is declared procedural).
+
+const ArtAssets = preload("res://scripts/ui/art_assets.gd")
+const REQUIRED := ["id", "category", "path", "size", "transparent", "scaling", "filter", "purpose", "status", "fallback"]
+const STATUSES := ["missing", "temporary", "final"]
+const FALLBACK_KINDS := ["file", "atlas", "procedural", "none"]
+const FILTERS := ["linear", "nearest"]
+# The owner asked for these families explicitly (castle, hamlet, mountain, forest, river, bridge, road, hero, troop, city, interface).
+const REQUIRED_GROUPS := ["castle_human", "fort_orc", "hamlet", "mountain_clump", "forest_fir_cluster", "river", "bridge",
+	"road", "hero_mounted", "hero_portrait", "troop_portrait", "city_thumbnail", "ui"]
+
+static func run(check: Callable) -> void:
+	var entries: Array = ArtAssets.entries()
+	check.call(entries.size() >= 40, "the art manifest lists every castle, hamlet, terrain, hero, troop, city and interface asset (%d)" % entries.size())
+	var ids := {}
+	var paths := {}
+	var complete := true
+	var statuses_valid := true
+	var final_has_file := true
+	var sizes_match := true
+	var gates_valid := true
+	var fallbacks_resolve := true
+	var failures := PackedStringArray()
+	for entry: Dictionary in entries:
+		for key: String in REQUIRED:
+			if not entry.has(key):
+				complete = false
+				failures.append("%s lacks %s" % [entry.get("id", "?"), key])
+		var id := String(entry.get("id", ""))
+		ids[id] = int(ids.get(id, 0)) + 1
+		var path := String(entry.get("path", ""))
+		if not path.is_empty():
+			paths[path] = int(paths.get(path, 0)) + 1
+		statuses_valid = statuses_valid and STATUSES.has(entry.get("status", "")) and FILTERS.has(entry.get("filter", ""))
+		var fallback: Dictionary = entry.get("fallback", {})
+		fallbacks_resolve = fallbacks_resolve and FALLBACK_KINDS.has(fallback.get("kind", ""))
+		if fallback.get("kind", "") == "file":
+			var fallback_ok: bool = ResourceLoader.exists(String(fallback.get("path", "")))
+			fallbacks_resolve = fallbacks_resolve and fallback_ok
+			if not fallback_ok:
+				failures.append("%s fallback %s does not exist" % [id, fallback.get("path", "")])
+		elif fallback.get("kind", "") == "atlas":
+			var atlas_ok: bool = ResourceLoader.exists(String(fallback.get("atlas", ""))) and fallback.get("cell", []).size() == 2
+			fallbacks_resolve = fallbacks_resolve and atlas_ok
+			if not atlas_ok:
+				failures.append("%s atlas fallback is invalid" % id)
+		var on_disk := ArtAssets.file_exists(id)
+		if entry.get("status", "") == "final" and not on_disk:
+			final_has_file = false
+			failures.append("%s is final but has no file" % id)
+		if entry.get("status", "") == "missing" and on_disk:
+			statuses_valid = false
+			failures.append("%s is marked missing but a file exists" % id)
+		if on_disk:
+			var texture: Texture2D = load(ArtAssets.resource_path(entry))
+			var declared: Array = entry.get("size", [])
+			if texture == null or declared.size() != 2 or texture.get_width() != int(declared[0]) or texture.get_height() != int(declared[1]):
+				# A temporary stand-in may differ from the final dimensions; only final art must match exactly.
+				if entry.get("status", "") == "final":
+					sizes_match = false
+					failures.append("%s is %s, manifest says %s" % [id, texture.get_size() if texture != null else "unloadable", declared])
+		var gate: Variant = entry.get("gate")
+		if gate is Dictionary:
+			gates_valid = gates_valid and ["north", "east", "south", "west"].has(gate.get("orientation", "")) \
+				and gate.get("cell", []).size() == 2
+		if gate is Dictionary and entry.get("footprint", []).size() == 2:
+			gates_valid = gates_valid and int(entry.footprint[0]) == 3 and int(entry.footprint[1]) == 3
+	check.call(complete, "every manifest entry declares filename, size, transparency, scaling, filtering, purpose, status and fallback: %s" % ", ".join(failures))
+	check.call(not ids.values().any(func(count: int) -> bool: return count > 1), "manifest ids are unique")
+	check.call(not paths.values().any(func(count: int) -> bool: return count > 1), "manifest paths are unique")
+	check.call(statuses_valid and final_has_file, "statuses are valid and no entry claims final art without a file")
+	check.call(sizes_match, "delivered final art matches its declared dimensions")
+	check.call(fallbacks_resolve, "every declared fallback resolves to an existing file or atlas cell")
+	check.call(gates_valid, "castle and settlement art declares a 3x3 footprint and a valid gate orientation and cell")
+	var covered := true
+	for family: String in REQUIRED_GROUPS:
+		var found := false
+		for entry: Dictionary in entries:
+			found = found or String(entry.get("id", "")).begins_with(family) or String(entry.get("group", "")).begins_with(family) \
+				or String(entry.get("category", "")) == family
+		covered = covered and found
+		if not found:
+			failures.append("no entry for %s" % family)
+	check.call(covered, "the manifest covers every requested artwork family: %s" % ", ".join(failures))
+	var variants := ArtAssets.group("mountain_clump")
+	check.call(variants.size() >= 3 and ArtAssets.variant("mountain_clump", 7) == ArtAssets.variant("mountain_clump", 7),
+		"scenery groups offer stable variants chosen by a tile hash")
+	var textured := true
+	for hero_class: String in ArtAssets.HERO_CLASSES:
+		for civilization: String in ["Human", "Orc"]:
+			textured = textured and ArtAssets.hero_portrait({"class": hero_class}, civilization) != null
+	for troop: String in ArtAssets.TROOP_ORDER:
+		for civilization: String in ["Human", "Orc"]:
+			textured = textured and ArtAssets.troop_portrait(troop, civilization) != null
+	check.call(textured and ArtAssets.hero_sprite("Human") != null and ArtAssets.city_thumbnail(false) != null,
+		"temporary fallbacks supply every hero, troop and city portrait until final art is delivered")

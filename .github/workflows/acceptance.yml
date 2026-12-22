@@ -1,10 +1,17 @@
 name: product-acceptance
 
-# Comprehensive v0.11 product acceptance (emulated iPhone WebKit, 375x667 and 430x932). Deliberately separate from
-# routine CI: run it by hand before a release candidate or against the deployed site.
+# On-demand product acceptance (emulated iPhone WebKit). Deliberately separate from routine CI (v0.13 V6, #576): the
+# primary profile is the iPhone 14 390x844 Extra Small campaign; the compatibility profile re-runs the suite at the suspended
+# 375x667 and 430x932 sizes. Run it by hand before a release candidate, against the deployed site, or when touching
+# shared layout code. Engine correctness tests stay in PR CI and are not weakened.
 on:
   workflow_dispatch:
     inputs:
+      profile:
+        description: "primary = iPhone 14 390x844 (reference), compat = 375x667 and 430x932, all = every size"
+        type: choice
+        options: [primary, compat, all]
+        default: primary
       url:
         description: "Deployed game URL to test (empty builds and tests this commit)"
         required: false
@@ -56,7 +63,7 @@ jobs:
       - name: Run product acceptance
         env:
           WARLORDS_WEB_URL: ${{ inputs.url }}
-        run: npm run test:acceptance
+        run: npm run ${{ inputs.profile == 'compat' && 'test:acceptance:compat' || inputs.profile == 'all' && 'test:acceptance' || 'test:acceptance:primary' }}
       - name: Consolidated report
         if: always()
         run: node tools/acceptance-report.cjs

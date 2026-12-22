@@ -151,6 +151,97 @@ func _write_showcase_fixture(directory: String) -> bool:
 		return false
 	return true
 
+## v0.13 Raven Crown visual showcase (a TEST FIXTURE, never shipped): the Extra Small map with the whole northern half
+## explored so its river, bridges, roads, forest, mountains and snow are in view, three extra owned hamlets for the Cities
+## carousel, and seven heroes whose remaining movement is exactly 0, 1, 3, 6, 9, 12 and 15 points. The Orc half stays
+## unexplored and the campaign rules, map and balance are untouched.
+func _write_raven_showcase_fixture(directory: String) -> bool:
+	var Settlement = load("res://scripts/core/settlement.gd")
+	var Footprints = load("res://scripts/core/footprints.gd")
+	var game := Game.new(1, 42)
+	var data: Dictionary = game.snapshot()
+	var added := 0
+	for y in range(2, 10):
+		for x in range(8, 22):
+			if added >= 3:
+				break
+			var gate := Vector2i(x, y)
+			if data.hamlets.has(gate) or data.locations.has(gate):
+				continue
+			var spaced := true
+			for other: Vector2i in data.hamlets:
+				spaced = spaced and (other - gate).abs().x + (other - gate).abs().y >= 6
+			if not spaced or (data.factions[1].capital.tile - gate).abs().x + (data.factions[1].capital.tile - gate).abs().y < 6:
+				continue
+			var plain := true
+			for dy in range(-2, 3):
+				for dx in range(-2, 3):
+					var cell := gate + Vector2i(dx, dy)
+					plain = plain and data.terrain.get(cell, -1) == Game.Movement.Terrain.GRASSLAND and not data.locations.has(cell)
+			if not plain:
+				continue
+			var hamlet: Dictionary = Settlement.create(gate, "Human", 1, {"spearmen": 3})
+			hamlet.name = ["Eastford", "Westford", "Northbank"][added]
+			data.hamlets[gate] = hamlet
+			if Footprints.build(data, data.scenario_id, data.map_size).is_empty():
+				data.hamlets.erase(gate)
+				continue
+			added += 1
+	if added != 3:
+		printerr("Raven showcase fixture could not place three hamlets (placed %d)" % added)
+		return false
+	var cells: Dictionary = Footprints.build(data, data.scenario_id, data.map_size)
+	Footprints.connect_roads(data.terrain, cells)
+	if not game.restore_snapshot(data):
+		printerr("Raven showcase fixture snapshot was rejected")
+		return false
+	# Seven heroes with exact remaining movement.
+	var targets := [6, 12, 1, 9, 0, 15, 3]
+	var classes := ["Warlord", "Warden", "Ranger", "Warlord", "Ranger", "Warden", "Warlord"]
+	var home: Vector2i = game.selected_army(1).tile
+	var placed := 0
+	var armies: Array = [game.selected_army(1)]
+	for y in range(home.y - 1, home.y + 8):
+		for x in range(home.x - 3, home.x + 6):
+			if placed >= 6:
+				break
+			var tile := Vector2i(x, y)
+			if tile == home or not game._is_free_army_tile(1, tile, {"spearmen": 4}) or game.footprint_cells.has(tile):
+				continue
+			var army: Dictionary = Game.Scenario.create_warlord_army(30 + placed, tile, {"spearmen": 4, "archers": 4})
+			army.heroes[0] = Game.Heroes.create(30 + placed, classes[placed + 1], "%s %d" % [classes[placed + 1], placed + 2])
+			# The scenario's three-hero faction limit is a campaign rule; this showcase deliberately exceeds it to fill the carousel.
+			army.troop_origins = Game.TroopRoster.from_counts(army.troops, "Human")
+			game._store_army(1, army)
+			game._next_hero_id = maxi(game._next_hero_id, army.heroes[0].id + 1)
+			armies.append(game.factions[1].armies[game.army_id_at(1, tile)])
+			placed += 1
+	if placed != 6:
+		printerr("Raven showcase fixture could not place six more heroes (placed %d)" % placed)
+		return false
+	for index in armies.size():
+		var army: Dictionary = armies[index]
+		var base_points: int = Game.Movement.army_allowance(army) / Game.Movement.UNITS_PER_POINT
+		var target: int = targets[index]
+		var bonus := maxi(target - base_points, 0)
+		army.heroes[0].movement_bonus = army.heroes[0].movement_bonus + bonus
+		var points: int = Game.Movement.army_allowance(army) / Game.Movement.UNITS_PER_POINT
+		army.movement_spent = Vector2i(points - target, points)
+	game._update_scouting(1)
+	for y in range(0, 13):
+		for x in range(0, game.map_size.x):
+			game._explored[1][Vector2i(x, y)] = true
+			game._visible[1][Vector2i(x, y)] = true
+	var output_path := directory.path_join("raven-showcase.save")
+	if CampaignSave.write(game, false, output_path) != OK:
+		printerr("Could not write Raven showcase fixture")
+		return false
+	var loaded: Dictionary = CampaignSave.read(output_path)
+	if loaded.get("error") != OK or loaded.state.snapshot() != game.snapshot():
+		printerr("Raven showcase fixture did not round-trip")
+		return false
+	return true
+
 func _write_combat_preview_fixture(directory: String) -> bool:
 	# #503: a lone hero with a neutral guard three squares east (direct attack), a guard two squares north-east whose
 	# zone squares are adjacent to it, a plain square for ordinary movement and a guard that nobody has scouted.
