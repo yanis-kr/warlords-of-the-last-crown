@@ -131,15 +131,27 @@ test('@acceptance v0.13 HUD: default Extra Small campaign, selected hero, compas
 
   await test.step('#545: the painted map keeps drawing (frame pacing recorded, emulated)', async () => {
     const still = await framePacing(page);
-    const panning = framePacing(page);
-    for (let i = 0; i < 2; i++) { await drag(page, [250, 500], [140, 400]); await drag(page, [140, 400], [250, 500]); }
-    const stats = { profile: testInfo.project.name, map: still, mapWhilePanning: await panning };
+    const MAP = { x: 200, y: 180, width: 175, height: 560 }; // map only: right of the hero carousel
+    const before = await page.screenshot({ clip: MAP });
+    const sweeping = await H.sweep(page, [250, 500], [140, 400]);
+    const sampleFrom = Date.now();
+    const panning = await framePacing(page);
+    const sampleTo = Date.now();
+    const finger = await sweeping.done;
+    await page.waitForTimeout(900);
+    const moved = await H.screenDiff(page, before, await page.screenshot({ clip: MAP }));
+    const stats = { profile: testInfo.project.name, map: still, mapWhilePanning: { ...panning, touchMoves: finger.moves, longestPauseMs: finger.longestPauseMs, changedMapPixels: moved } };
+    await drag(page, [140, 400], [250, 500]);
     await testInfo.attach('map-render-performance.json', { body: JSON.stringify(stats, null, 2), contentType: 'application/json' });
     console.log('map-render-performance', JSON.stringify(stats));
+    expect(finger.from, 'the finger moves before the sample starts').toBeLessThanOrEqual(sampleFrom);
+    expect(finger.to, 'the finger still moves when the sample ends').toBeGreaterThanOrEqual(sampleTo);
     for (const run of [stats.map, stats.mapWhilePanning]) {
       expect(run.frames).toBeGreaterThan(8); // stalled-renderer check only, as in render-performance.spec.cjs
       expect(run.medianMs).toBeLessThan(250);
     }
+    // Animated scenery alone changes about 2% of these pixels (measured with the finger held still).
+    expect(moved, 'the finger panned the map').toBeGreaterThan(0.1 * 175 * 560 * 9);
   });
 
   await test.step('portrait opens Hero Details and Done returns to the map', async () => {
