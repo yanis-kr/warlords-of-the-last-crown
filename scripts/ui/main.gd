@@ -53,6 +53,7 @@ const DIRECTION_LABELS := ["NW", "N", "NE", "W", "Done", "E", "SW", "S", "SE"]
 const DIRECTION_NAMES := ["Northwest", "North", "Northeast", "West", "Done", "East", "Southwest", "South", "Southeast"]
 const CAROUSEL_TOUCH_DEADZONE := 8.0
 const CampaignSave = preload("res://scripts/core/campaign_save.gd")
+const HeroPresentation = preload("res://scripts/ui/hero_presentation.gd")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const MovementRing = preload("res://scripts/ui/movement_ring.gd")
 const HudIcons = preload("res://scripts/ui/hud_icons.gd")
