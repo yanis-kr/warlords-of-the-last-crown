@@ -1,12 +1,12 @@
 // v0.13 primary profile (iPhone 14, 390x844, emulated WebKit): the default single-player campaign.
-// New Campaign starts Extra Small, Human against the computer Orc, with no setup screens and no pass-the-device screen.
+// New Campaign starts Extra Small, Human against the computer rival, with no setup screens and no pass-the-device screen.
 const { test, expect } = require('../helpers/test.cjs');
 const H = require('./helpers.cjs');
 const { openGame } = require('../helpers/portrait.cjs');
 
 const only390 = testInfo => testInfo.project.name === 'iphone14-390x844';
 
-test('New Campaign starts at once and the Orc plays its own turn without a handoff', async ({ page, request }, testInfo) => {
+test('New Campaign starts at once and the rival plays its own turn without a handoff', async ({ page, request }, testInfo) => {
   test.skip(!only390(testInfo), 'primary profile only');
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -19,7 +19,7 @@ test('New Campaign starts at once and the Orc plays its own turn without a hando
   const s = { page, frame, testInfo, shots: [], errors };
   await H.press(s, 'End Turn', { wait: 600 });
   await H.press(s, 'End Turn', { wait: 200 });
-  // The Orc's turn is automatic: the human's next-day Kingdom Report follows, and there is no "Ready" screen.
+  // The rival's turn is automatic: the human's next-day Kingdom Report follows, and there is no "Ready" screen.
   await expect.poll(async () => (await H.visibleControls(s)).map(c => c.name), { timeout: 30000 }).toContain('Continue');
   const names = (await H.visibleControls(s)).map(c => c.name);
   expect(names).not.toContain('Ready');

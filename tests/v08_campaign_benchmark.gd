@@ -24,7 +24,7 @@ func _campaign(scenario: String, seed_value: int, difficulty: int) -> Dictionary
     var seat_count := 4 if scenario == Game.STANDARD else (6 if scenario == Game.LARGE else 2)
     var seats: Array[Dictionary] = []
     for index in seat_count:
-        var seat := {"color": COLORS[index], "civilization": ["Human", "Orc"][index % 2]}
+        var seat := {"color": COLORS[index], "civilization": "Human"}
         if index > 0:
             seat.ai_difficulty = difficulty
         seats.append(seat)

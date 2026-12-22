@@ -1,5 +1,7 @@
 extends MarginContainer
 
+const RosterNames = preload("res://scripts/ui/settlement_summary.gd")
+
 # Presentation receives only the engine's already-scouted prediction. It never
 # reads defender state, so a low-knowledge preview cannot disclose hidden data.
 signal confirmed
@@ -70,7 +72,7 @@ func open(attacker: Dictionary, target_name: String, prediction: Dictionary, kno
     var known: Dictionary = prediction.get("enemy", {})
     for troop: String in known.get("troops", {}):
         var count: Array = known.troops[troop]
-        lines.append("• %s: %s" % [troop.replace("_", " ").capitalize(), _range_text(count)])
+        lines.append("• %s: %s" % [RosterNames.troop_name(troop, ""), _range_text(count)])
     var enemy_heroes: Array = known.get("heroes", [])
     if not enemy_heroes.is_empty():
         lines.append(tr("Enemy heroes: %d") % enemy_heroes.size())
@@ -86,7 +88,7 @@ func open(attacker: Dictionary, target_name: String, prediction: Dictionary, kno
     for hero: Dictionary in attacker.get("heroes", []):
         lines.append("• " + str(hero.get("name", hero.get("class", tr("Hero")))))
     for troop: String in attacker.get("troops", {}):
-        lines.append("• %d %s" % [attacker.troops[troop], troop.replace("_", " ").capitalize()])
+        lines.append("• %d %s" % [attacker.troops[troop], RosterNames.troop_name(troop, "")])
     lines.append("")
     lines.append(tr("Estimates — combat results can vary"))
     if prediction.is_empty():
@@ -99,7 +101,7 @@ func open(attacker: Dictionary, target_name: String, prediction: Dictionary, kno
         if prediction.has("losses"):
             lines.append(tr("Expected troop losses (all outcomes): %s") % _range_text(prediction.losses))
             for troop: String in prediction.get("losses_by_type", {}):
-                lines.append("• %s: %s" % [troop.replace("_", " ").capitalize(), _range_text(prediction.losses_by_type[troop])])
+                lines.append("• %s: %s" % [RosterNames.troop_name(troop, ""), _range_text(prediction.losses_by_type[troop])])
         elif prediction.has("loss_risk"):
             lines.append(tr("Troop loss risk: %s") % str(prediction.loss_risk).capitalize())
         for hero_id in prediction.get("hero_survival", {}):
@@ -142,7 +144,7 @@ func _build_enemy_cards(prediction: Dictionary) -> void:
         art.texture = SettlementTroopSlots.portrait_for(troop, "")
         row.add_child(art)
         var label := Label.new()
-        label.text = "%s  %s" % [troop.replace("_", " ").capitalize(), _range_text(known.troops[troop])]
+        label.text = "%s  %s" % [RosterNames.troop_name(troop, ""), _range_text(known.troops[troop])]
         label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         row.add_child(label)
         enemy_cards.add_child(row)

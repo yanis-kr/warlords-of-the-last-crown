@@ -588,7 +588,7 @@ func _refresh() -> void:
     for troop: String in visitor_troops.keys():
         var cohort: Dictionary = visitor_origins.get(troop, {})
         var origin: String = cohort.keys().front() if cohort.size() == 1 else ""
-        troop_names.append("%d %s" % [visitor_troops[troop], (SettlementSummary.cohort_name(troop, origin) if not origin.is_empty() else troop.capitalize()).to_upper()])
+        troop_names.append("%d %s" % [visitor_troops[troop], (SettlementSummary.cohort_name(troop, origin) if not origin.is_empty() else SettlementSummary.troop_name(troop, "")).to_upper()])
     # A hero's portrait follows the hero's own kingdom, never the culture of the settlement visited (#529).
     hero_tabs.show_heroes(visitor.get("heroes", []), state.factions[state.player].civilization, " · ".join(troop_names))
     slots.show_reserves(city.get("production", {}), city.civilization, Economy.is_occupied(city))
@@ -823,7 +823,7 @@ func _preview_transfer(troop: String, to_army: bool) -> void:
         message.text = tr("Transfer unavailable: %s") % str(preview.get("reason", "unavailable"))
         return
     accepted = preview
-    message.text = tr("Move %d %s to %s?") % [count, troop.capitalize(), tr("visiting army") if to_army else tr("garrison")]
+    message.text = tr("Move %d %s to %s?") % [count, SettlementSummary.troop_name(troop, ""), tr("visiting army") if to_army else tr("garrison")]
     _sync_sheet()
     presentation_changed.emit()
 

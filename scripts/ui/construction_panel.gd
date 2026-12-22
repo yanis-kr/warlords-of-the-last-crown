@@ -1,5 +1,7 @@
 extends MarginContainer
 
+const RosterNames = preload("res://scripts/ui/settlement_summary.gd")
+
 signal finished
 signal presentation_changed
 
@@ -135,7 +137,7 @@ func _refresh() -> void:
     for troop: String in Production.LINES:
         var line: Dictionary = Production.LINES[troop]
         if line.building == building:
-            lines.append("Production · %d %s every %d days · reserve cap %d" % [line.batch, troop.capitalize(), Production.CYCLE_DAYS, line.cap])
+            lines.append("Production · %d %s every %d days · reserve cap %d" % [line.batch, RosterNames.troop_name(troop, ""), Production.CYCLE_DAYS, line.cap])
     var completed_day: int = state.military_completion_day(capital, building)
     if completed_day > 0:
         lines.append("Completed on Day %d." % completed_day)

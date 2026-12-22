@@ -1,5 +1,7 @@
 extends MarginContainer
 
+const RosterNames = preload("res://scripts/ui/settlement_summary.gd")
+
 signal confirmed
 signal canceled
 signal attack_requested
@@ -41,7 +43,7 @@ func open_preview(order: Dictionary, can_attack: bool) -> void:
     var lines := PackedStringArray()
     lines.append(tr("Offer: free") if disclosure.intention == "free" else tr("Offer: paid"))
     for troop: String in disclosure.troops:
-        lines.append("%s · %s" % [troop.replace("_", " ").capitalize(), _range(disclosure.troops[troop])])
+        lines.append("%s · %s" % [RosterNames.troop_name(troop, ""), _range(disclosure.troops[troop])])
     lines.append(tr("Price: %s gold") % _range(disclosure.price) if disclosure.price is Array else tr("Price: unknown"))
     if not disclosure.known_guardians.is_empty() or not order.risks.is_empty():
         lines.append(tr("A known guardian blocks this approach and needs separate confirmation."))
@@ -69,7 +71,7 @@ func open_quote(quote: Dictionary, can_attack: bool, changed := false) -> void:
     if changed:
         lines.insert(0, tr("The offer or your army changed. Review the updated quote."))
     for troop: String in quote.joining:
-        lines.append("%s · %d" % [troop.replace("_", " ").capitalize(), quote.joining[troop]])
+        lines.append("%s · %d" % [RosterNames.troop_name(troop, ""), quote.joining[troop]])
     lines.append(tr("Price: %d gold") % quote.price)
     if not quote.restriction.is_empty():
         lines.append(str(quote.restriction))

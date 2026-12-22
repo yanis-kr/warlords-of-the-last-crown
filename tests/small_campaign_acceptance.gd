@@ -8,7 +8,7 @@ const RECRUITMENT_STOCK := {
     "Mercenary Camp": ["spearmen", "archers", "cavalry"],
     "Forest Encampment": ["spearmen", "archers", "cavalry"],
     "Eagle Nest": ["giant_eagles"],
-    "Wyvern Roost": ["giant_eagles"],
+    "Eagle Roost": ["giant_eagles"],
     "Dragon Lair": ["dragons"],
 }
 
@@ -57,9 +57,9 @@ static func _test_opening(first: int, check: Callable) -> Array:
     approaches.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.cost < b.cost)
     var near: Dictionary = approaches[0]
     var second: Dictionary = approaches[1]
-    check.call(near.cost > 0 and second.cost > 0 and near.civilization != second.civilization
+    check.call(near.cost > 0 and second.cost > 0 and near.civilization == "Human" and second.civilization == "Human"
         and near.cost <= Movement.army_allowance(sample.selected_army(first)),
-        "Small faction %d can approach a nearby hamlet of each civilization" % first)
+        "Small faction %d can approach two nearby Human hamlets" % first)
     var wins := 0
     for battle_seed in range(1, 25):
         var game := GameState.new(first, battle_seed, GameState.SMALL)

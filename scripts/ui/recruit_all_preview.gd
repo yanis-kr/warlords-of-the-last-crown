@@ -1,4 +1,6 @@
 extends MarginContainer
+
+const RosterNames = preload("res://scripts/ui/settlement_summary.gd")
 const QuantityPicker = preload("res://scripts/ui/quantity_picker.gd")
 
 ## Renders authoritative Recruit All previews and emits the accepted preview.
@@ -66,7 +68,7 @@ func open_authoritative(game_state, gate: Vector2i, destination_id: int, label: 
 		accepted_preview = game_state.preview_recruit_all(game_state.player, gate, destination_id)
 	var entries: Array = []
 	for line: Dictionary in accepted_preview.get("lines", []):
-		entries.append({"troop": line.troop, "label": line.troop.capitalize(),
+		entries.append({"troop": line.troop, "label": line.RosterNames.troop_name(troop, ""),
 			"available": line.reserve, "quantity": line.selected, "unit_cost": line.price,
 			"exclusion": _exclusion_text(str(line.exclusion))})
 	preview = {"destination": {"label": label}, "entries": entries}
@@ -109,7 +111,7 @@ func _authoritative_totals() -> void:
 			var text := _exclusion_text(reason)
 			if not text.is_empty():
 				reasons.append(text)
-		entry_labels[index].text = tr("%s · %d available · %d gold each") % [str(line.troop).capitalize(), int(line.reserve), int(line.price)]
+		entry_labels[index].text = tr("%s · %d available · %d gold each") % [RosterNames.troop_name(line.troop, ""), int(line.reserve), int(line.price)]
 		if not reasons.is_empty():
 			entry_labels[index].text += "\n" + " ".join(reasons)
 	treasury_label.text = tr("Treasury · %d gold") % int(result.gold)

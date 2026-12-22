@@ -1,4 +1,6 @@
 extends CenterContainer
+
+const RosterNames = preload("res://scripts/ui/settlement_summary.gd")
 const ChoiceStrip = preload("res://scripts/ui/choice_strip.gd")
 const QuantityPicker = preload("res://scripts/ui/quantity_picker.gd")
 
@@ -53,7 +55,7 @@ func open(army: Dictionary) -> void:
     troop_names.sort()
     for troop: String in troop_names:
         var label := Label.new()
-        label.text = troop.capitalize()
+        label.text = RosterNames.troop_name(troop, "")
         label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         troop_rows.add_child(label)
         var quantity := QuantityPicker.new()

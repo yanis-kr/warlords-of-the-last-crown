@@ -18,16 +18,16 @@ static func run(check: Callable) -> void:
         return
     var pace := Game.Movement.army_allowance(warlord)
     check.call(game.accept_neutral_offer(1, Map.RIDERS) and Game.Movement.army_allowance(warlord) == pace
-        and warlord.troop_origins.cavalry.get("Orc", 0) == 3,
-        "Wolf Riders join the existing cavalry tier without lowering its pace")
+        and warlord.troop_origins.cavalry.get("Human", 0) == 21,
+        "Free Riders join the existing cavalry tier without lowering its pace")
     check.call(game.accept_neutral_offer(1, Map.INFANTRY)
         and Game.Movement.army_allowance(warlord) < pace, "infantry lowers the combined army's speed")
     var siege := game.attack_settlement(1, Map.HAMLET)
     var cavalry: Dictionary = warlord.get("troop_origins", {}).get("cavalry", {})
     check.call(siege.get("captured", false) and not warlord.troops.has("spearmen")
         and not warlord.troops.has("archers") and cavalry.get("Human", 0) < 18
-        and cavalry.get("Orc", 0) in [1, 2],
-        "Roadwatch consumes infantry first and inflicts proportional losses on both cavalry origins")
+        and cavalry.size() == 1 and cavalry.Human > 0,
+        "Roadwatch consumes infantry first and reduces the shared cavalry stack")
 
     var ranger_id := 0
     for candidate: Dictionary in game.tavern_status(1, Map.CAPITAL).candidates:

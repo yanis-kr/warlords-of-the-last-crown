@@ -65,8 +65,8 @@ static func create_map(_seed: int) -> Dictionary:
     hero.experience = Opening.Heroes.experience_for_level(10)
     hero.leadership += 40
 
-    var rival := Opening.create_faction("Orc", RIVAL, 2)
-    rival.capital = Settlement.create(RIVAL, "Orc", 2,
+    var rival := Opening.create_faction("Human", RIVAL, 2)
+    rival.capital = Settlement.create(RIVAL, "Human", 2,
         {"spearmen": 11, "archers": 6, "cavalry": 3, "heavy_shooters": 1})
     rival.capital.buildings = ["City Walls", "Barracks"]
     rival.capital.garrison_capacity = 90
@@ -77,8 +77,8 @@ static func create_map(_seed: int) -> Dictionary:
 
     var sites := {
         MONSTERS: _encounter("Monster Band", {"spearmen": 4}),
-        RIDERS: _encounter("Wolf Riders", {"cavalry": 3}, true),
-        INFANTRY: _encounter("Orc Warband", {"spearmen": 3, "archers": 2}, true),
+        RIDERS: _encounter("Free Riders", {"cavalry": 3}, true),
+        INFANTRY: _encounter("Free Warband", {"spearmen": 3, "archers": 2}, true),
         EXPERIENCE: Opening.chest_site("Small"),
         GOLD: Opening.chest_site("Medium"),
         LODGE: {"name": "Ranger's Lodge", "guarded": false,
@@ -94,6 +94,6 @@ static func create_map(_seed: int) -> Dictionary:
 static func _encounter(display_name: String, guards: Dictionary, joins := false) -> Dictionary:
     var site := {"name": display_name, "guarded": true, "neutral_encounter": true, "guardians": guards}
     if joins:
-        site.civilization = "Orc"
+        site.civilization = "Human"
         site.join_offer = "free"
     return site
