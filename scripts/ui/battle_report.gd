@@ -257,7 +257,7 @@ func _describe_force(side: int) -> String:
         initial_total += started
         left_total += left
         if left > 0 and exposed in ["Heroes", "None"]:
-            exposed = troop.capitalize()
+            exposed = SettlementSummary.troop_name(troop, "")
         var cohorts: Dictionary = initial.get("troop_origins", {}).get(troop, {})
         if round_index == report.rounds.size() and not cohorts.is_empty():
             var final_side: Dictionary = report.attacker if side == 0 else report.defender
@@ -267,7 +267,7 @@ func _describe_force(side: int) -> String:
                     lines.append("%s · %d left of %d" % [SettlementSummary.cohort_name(troop, origin),
                         survivors.get(origin, 0), cohorts[origin]])
         else:
-            lines.append("%s · %d left of %d" % [troop.capitalize(), left, started])
+            lines.append("%s · %d left of %d" % [SettlementSummary.troop_name(troop, ""), left, started])
     lines.append("Heroes · %d left of %d" % [remaining.heroes, initial.heroes])
     lines.append("Troops lost in total · %d" % (initial_total - left_total))
     lines.append("Damage inflicted · %.1f" % remaining.damage)

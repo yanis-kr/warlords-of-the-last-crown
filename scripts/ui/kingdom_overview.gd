@@ -75,7 +75,7 @@ func _ready() -> void:
     for label: String in ["All settlements", "Available troops", "Newly replenished", "Visiting heroes", "Garrison space"]:
         recruitment_filter.add_item(label)
     for troop: String in Production.LINES:
-        recruitment_filter.add_item("Produces " + troop.capitalize())
+        recruitment_filter.add_item("Produces " + SettlementSummary.troop_name(troop, ""))
     recruitment_sort = OptionButton.new()
     for label: String in ["Sort by name", "Sort by troops", "Sort by replenishment", "Sort by value"]:
         recruitment_sort.add_item(label)
@@ -167,7 +167,7 @@ func _refresh() -> void:
     recruitment_options.visible = history_faction == 0 and tabs.current_tab == Tab.RECRUITMENT
     if history_faction != 0:
         var victor: Dictionary = state.factions[history_faction]
-        heading.text = "%s hero histories" % victor.civilization
+        heading.text = "%s hero histories" % state.faction_label(history_faction)
         targets.clear()
         _show_armies(victor.armies, history_faction)
         targets.hide()
@@ -185,7 +185,7 @@ func _refresh() -> void:
     var faction: Dictionary = state.factions[state.player]
     var army_count: int = state.active_hero_count(state.player)
     heading.text = "%s · %d gold · %d gold/day · %d %s · %d / %d heroes" % [
-        faction.civilization, faction.gold, state.daily_income(state.player), capitals.size(),
+        state.faction_label(state.player), faction.gold, state.daily_income(state.player), capitals.size(),
         "settlement" if capitals.size() == 1 else "settlements", army_count, state.faction_hero_limit(),
     ]
     var burial: Vector2i = state.revealed_burial_tile(state.player)
@@ -306,7 +306,7 @@ func _show_settlements(settlements: Array, selected_tile: Vector2i) -> void:
         var stock_summary := PackedStringArray()
         for troop: String in Production.LINES:
             if totals.has(troop):
-                stock_summary.append("%d %s" % [totals[troop], troop.capitalize()])
+                stock_summary.append("%d %s" % [totals[troop], SettlementSummary.troop_name(troop, "")])
         if not stock_summary.is_empty():
             lines.append("Total available · %s" % ", ".join(stock_summary))
     details.text = "\n".join(lines)
@@ -390,7 +390,7 @@ func _show_armies(armies: Dictionary, faction_id: int) -> void:
         var troop_counts := PackedStringArray()
         for troop: String in army.troops:
             if army.troops[troop] > 0:
-                troop_counts.append("%s %d" % [troop.capitalize(), army.troops[troop]])
+                troop_counts.append("%s %d" % [SettlementSummary.troop_name(troop, ""), army.troops[troop]])
         lines.append("Shared troops · %s" % (", ".join(troop_counts) if not troop_counts.is_empty() else "None"))
         for hero: Dictionary in army.heroes:
             lines.append(_hero_management_summary(hero))

@@ -244,7 +244,7 @@ func _show_slots(container: HFlowContainer, troops: Dictionary, origins: Diction
             if cohort.get(origin, 0) > 0:
                 description.append("%s %d" % [origin, cohort[origin]])
         var single_origin: String = cohort.keys().front() if cohort.size() == 1 else ""
-        var display_name := SettlementSummary.cohort_name(troop, single_origin) if not single_origin.is_empty() else troop.capitalize()
+        var display_name := SettlementSummary.cohort_name(troop, single_origin) if not single_origin.is_empty() else SettlementSummary.troop_name(troop, "")
         var detail := "%s · %d (%s)" % [display_name, troops[troop], ", ".join(description)]
         button.show_caption = not sheet_mode
         button.setup(display_name.replace("Orc ", "").replace("Human ", ""), troops[troop], _portrait(troop, single_origin), detail)

@@ -1,5 +1,7 @@
 # Warlords of the Last Crown
 
+Current amendment: [TAD v0.14 — Rival Human Kingdoms](tad-v14-rival-human-kingdoms.md) takes precedence for kingdom and roster rules.
+
 ## TAD v0.9 — Proposed consolidated Game Design Document
 
 - **Status:** Proposed new design baseline; awaiting owner approval. Until approval, v0.8 remains the approved baseline.

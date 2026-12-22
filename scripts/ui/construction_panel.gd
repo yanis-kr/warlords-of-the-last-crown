@@ -1,5 +1,7 @@
 extends MarginContainer
 
+const RosterNames = preload("res://scripts/ui/settlement_summary.gd")
+
 signal finished
 signal presentation_changed
 
@@ -10,7 +12,7 @@ const BuildingIllustration = preload("res://scripts/ui/building_illustration.gd"
 const PURPOSES := {
     "Barracks": "Trains infantry", "Archery Range": "Trains archers",
     "Stables": "Trains cavalry", "Aerie": "Trains flying troops",
-    "Siege Workshop": "Trains heavy shooters", "Tavern": "Recruits heroes and expands the garrison",
+    "Siege Workshop": "Trains Ballista Squads", "Tavern": "Recruits heroes and expands the garrison",
     "Market": "Increases settlement income", "Town Hall": "Increases income and garrison capacity",
     "City Hall": "Upgrades the Town Hall, income and garrison capacity", "City Walls": "Strengthens settlement defenses and garrison capacity",
 }
@@ -135,7 +137,7 @@ func _refresh() -> void:
     for troop: String in Production.LINES:
         var line: Dictionary = Production.LINES[troop]
         if line.building == building:
-            lines.append("Production · %d %s every %d days · reserve cap %d" % [line.batch, troop.capitalize(), Production.CYCLE_DAYS, line.cap])
+            lines.append("Production · %d %s every %d days · reserve cap %d" % [line.batch, RosterNames.troop_name(troop, ""), Production.CYCLE_DAYS, line.cap])
     var completed_day: int = state.military_completion_day(capital, building)
     if completed_day > 0:
         lines.append("Completed on Day %d." % completed_day)

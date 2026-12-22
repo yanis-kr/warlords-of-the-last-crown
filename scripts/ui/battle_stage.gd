@@ -1,6 +1,8 @@
 class_name BattleStage
 extends Control
 
+const RosterNames = preload("res://scripts/ui/settlement_summary.gd")
+
 ## Animated battle presentation (TAD v0.12 section 6, #534): both armies on one portrait screen as troop tiles.
 ## It only draws counts handed to it by BattleReport, which folds the same frozen report rounds whether playback
 ## is animated, fast, skipped or replayed, so the final picture is identical by construction and no combat or
@@ -71,9 +73,9 @@ func show_state(names: Array, forces: Array, initial: Array, hit_sides: Array) -
             var cohort: Dictionary = initial[side].get("troop_origins", {}).get(troop, {})
             var origin := SettlementTroopSlots.dominant_origin(cohort)
             var left := int(forces[side].troops.get(troop, 0))
-            var tile: Button = StackTileScript.new().setup(troop.replace("_", " ").capitalize(), left,
+            var tile: Button = StackTileScript.new().setup(RosterNames.troop_name(troop, ""), left,
                 SettlementTroopSlots.portrait_for(troop, origin), "%s · %d left of %d" % [
-                    troop.replace("_", " ").capitalize(), left, int(initial[side].troops[troop])])
+                    RosterNames.troop_name(troop, ""), left, int(initial[side].troops[troop])])
             tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
             tile.focus_mode = Control.FOCUS_NONE
             if left == 0:

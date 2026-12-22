@@ -43,7 +43,7 @@ func show_garrison(garrison: Dictionary, origins: Dictionary, can_transfer: bool
     for troop: String in keys:
         var cohort: Dictionary = origins.get(troop, {})
         var single_origin: String = cohort.keys().front() if cohort.size() == 1 else ""
-        var display := SettlementSummary.cohort_name(troop, single_origin) if not single_origin.is_empty() else troop.capitalize()
+        var display := SettlementSummary.cohort_name(troop, single_origin) if not single_origin.is_empty() else SettlementSummary.troop_name(troop, "")
         var tile := StackTile.new()
         tile.show_caption = false
         tile.custom_minimum_size = Vector2(side, side)

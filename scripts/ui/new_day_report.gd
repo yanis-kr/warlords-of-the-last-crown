@@ -1,5 +1,7 @@
 extends CenterContainer
 
+const RosterNames = preload("res://scripts/ui/settlement_summary.gd")
+
 signal finished
 signal settlement_selected(tile: Vector2i)
 signal hero_selected(hero_id: int)
@@ -128,6 +130,8 @@ static func receipt_lines(receipt: Dictionary, settlement_names := {}) -> Packed
     return lines
 
 static func _display_name(identifier: String) -> String:
+    if identifier in RosterNames.TROOP_NAMES:
+        return RosterNames.troop_name(identifier, "")
     return identifier.replace("_", " ").capitalize()
 
 static func _format_movement(units: int) -> String:

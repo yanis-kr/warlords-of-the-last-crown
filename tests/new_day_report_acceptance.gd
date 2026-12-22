@@ -18,7 +18,7 @@ static func run(check: Callable) -> void:
     var lines := NewDayReport.receipt_lines(receipt, {gate_a: "Human Capital", gate_b: "East Hold"})
     check.call(lines[0] == "Gold received · +225" and lines[1] == "Treasury · 725"
         and lines[2] == "Human Capital · Barracks completed"
-        and lines[3] == "Human Capital · +2 Heavy Shooters reserve"
+        and lines[3] == "Human Capital · +2 Ballista Squads reserve"
         and lines[4] == "Human Capital · +4 Spearmen reserve"
         and lines[5] == "East Hold · +3 Archers reserve"
         and lines[6] == "Army #2 · +1.25 movement" and lines[7] == "Army #4 · +2 movement",

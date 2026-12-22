@@ -71,8 +71,7 @@ func open(heading: String, seat_count: int) -> void:
         var civilization := _option(grid)
         for kind: String in FactionSetup.CIVILIZATIONS:
             civilization.add_item(tr(kind))
-        civilization.add_item(tr("Random"))
-        civilization.select(0 if index == 0 else FactionSetup.CIVILIZATIONS.size())
+        civilization.disabled = true
         civilizations.append(civilization)
         var controller := _option(grid)
         controller.add_item(tr("Human"), HUMAN_CONTROLLER)

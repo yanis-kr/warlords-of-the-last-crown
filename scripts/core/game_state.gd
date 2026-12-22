@@ -248,7 +248,7 @@ func restore_snapshot(data: Dictionary, migrate_army_numbers := true, migrate_fo
                 or not data._visible.has(faction_id) or not data._explored.has(faction_id):
             return false
         var faction: Variant = data.factions[faction_id]
-        if not faction is Dictionary or faction.get("civilization") not in FactionSetup.CIVILIZATIONS:
+        if not faction is Dictionary or faction.get("civilization") not in FactionSetup.SAVE_CIVILIZATIONS:
             return false
         var color: Variant = faction.get("color", FactionSetup.COLORS.keys()[faction_id - 1])
         if not color is String or not FactionSetup.COLORS.has(color) or used_colors.has(color):
@@ -294,7 +294,7 @@ func faction_label(faction_id: int) -> String:
     if faction_id == 0:
         return ""
     var faction: Dictionary = factions[faction_id]
-    return "%s %s" % [faction.color, faction.civilization] if faction.has("color") else faction.civilization
+    return "%s %s" % [faction.get("color", FactionSetup.COLORS.keys()[faction_id - 1]), faction.civilization]
 
 func is_computer_turn() -> bool:
     return campaign_outcome == CampaignOutcome.ONGOING and ai_difficulties.has(player)
@@ -2728,6 +2728,10 @@ func owned_settlements(acting_player: int) -> Array[Dictionary]:
     return result
 
 func settlement_name(settlement: Dictionary) -> String:
+    if not settlement.has("name") and settlement.has("tile"):
+        for faction_id: int in factions:
+            if factions[faction_id].capital.tile == settlement.tile:
+                return "%s Capital" % faction_label(faction_id)
     return settlement.get("name", "%s Capital" % settlement.civilization)
 
 func military_completion_day(settlement: Dictionary, building: String) -> int:

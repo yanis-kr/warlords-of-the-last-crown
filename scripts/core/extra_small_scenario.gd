@@ -59,7 +59,7 @@ static func _north_terrain(tile: Vector2i) -> int:
 static func create_factions() -> Dictionary:
     return {
         1: create_faction("Human", Vector2i(4, 4), 1),
-        2: create_faction("Orc", Vector2i(19, 19), 2),
+        2: create_faction("Human", Vector2i(19, 19), 2),
     }
 
 static func create_hamlets() -> Dictionary:

@@ -75,10 +75,10 @@ static func _verify_setup_and_save(check: Callable) -> void:
     var settings := [
         {"color": "Blue", "civilization": "Human"},
         {"color": "Orange", "civilization": "Human", "ai_difficulty": GameState.AiDifficulty.EASY},
-        {"color": "Purple", "civilization": "Orc"},
+        {"color": "Purple", "civilization": "Human"},
         {"color": "Green", "civilization": "Random", "ai_difficulty": GameState.AiDifficulty.NORMAL},
         {"color": "Rose", "civilization": "Random"},
-        {"color": "Yellow", "civilization": "Orc", "ai_difficulty": GameState.AiDifficulty.HARD},
+        {"color": "Yellow", "civilization": "Human", "ai_difficulty": GameState.AiDifficulty.HARD},
     ]
     check.call(game.reset(5, GameState.LARGE, settings) and game.player == 5 and game.end_turn(5)
         and game.player == 6 and game.is_computer_turn() and game.factions[6].gold == 1000,

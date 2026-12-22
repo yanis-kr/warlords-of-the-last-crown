@@ -39,7 +39,7 @@ static func create_map(seed: int) -> Dictionary:
     return {
         "terrain": terrain, "locations": locations, "burial_tile": burial,
         "factions": {1: Opening.create_faction("Human", home, 1),
-            2: Opening.create_faction("Orc", _opposite(home), 2)},
+            2: Opening.create_faction("Human", _opposite(home), 2)},
         "hamlets": Small.create_hamlets_at(near, second),
     }
 
