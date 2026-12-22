@@ -2856,7 +2856,7 @@ func _open_level_up(hero_id: int = 0) -> void:
         heading.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
         for option: String in hero.level_options:
             var change: Dictionary = HeroPresentation.improvement(hero, option)
-            var choice := _add_reward_choice("%s\n%s  →  %s" % [tr(change.name), change.before, change.after],
+            var choice := _add_reward_choice("%s\n%s to %s" % [tr(change.name), change.before, change.after],
                 _choose_level_up.bind(hero.id, hero.level + 1, option))
             RavenTheme.apply_brass_button(choice, _font(19))
             choice.custom_minimum_size = Vector2(_u(320), _u(68))
