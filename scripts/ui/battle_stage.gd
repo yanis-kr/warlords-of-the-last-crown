@@ -10,6 +10,7 @@ const RosterNames = preload("res://scripts/ui/settlement_summary.gd")
 
 const Battle = preload("res://scripts/core/battle.gd")
 const SettlementTroopSlots = preload("res://scripts/ui/settlement_troop_slots.gd")
+const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const ReducedMotion = preload("res://scripts/ui/reduced_motion.gd")
 const StackTileScript = preload("res://scripts/ui/stack_tile.gd")
 const FLASH_SECONDS := 0.45
@@ -23,11 +24,20 @@ var _strike := 0.0
 var _tiles: Array[Dictionary] = [{}, {}]
 
 func _init() -> void:
-    custom_minimum_size.y = 236  # two rows of tiles plus the side titles
+    custom_minimum_size.y = 300  # two rows of tiles, the side titles and the roles
     size_flags_horizontal = Control.SIZE_EXPAND_FILL
     reduced_motion = ReducedMotion.enabled()
 
 func _ready() -> void:
+    var field := TextureRect.new()
+    field.texture = ArtAssets.plate("battle_field")
+    field.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    field.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+    field.modulate = Color(0.62, 0.62, 0.62)
+    field.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    field.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    clip_contents = true
+    add_child(field)
     var row := HBoxContainer.new()
     row.name = "BattleSides"
     row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -40,8 +50,12 @@ func _ready() -> void:
         row.add_child(column)
         var title := Label.new()
         title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-        title.add_theme_font_size_override("font_size", 15)
-        title.add_theme_color_override("font_color", Color("e9c46a"))
+        title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        title.add_theme_font_override("font", RavenTheme.body_font(true))
+        title.add_theme_font_size_override("font_size", 21)
+        title.add_theme_color_override("font_color", Color("ffe9b0"))
+        title.add_theme_color_override("font_outline_color", Color("14100a"))
+        title.add_theme_constant_override("outline_size", 6)
         column.add_child(title)
         var flow := HFlowContainer.new()
         flow.alignment = FlowContainer.ALIGNMENT_CENTER
@@ -59,7 +73,8 @@ func _flow(side: int) -> HFlowContainer:
 ## unless reduced motion is on.
 func show_state(names: Array, forces: Array, initial: Array, hit_sides: Array) -> void:
     for side in 2:
-        side_titles[side].text = "%s · %s" % [names[side], _heroes_text(int(forces[side].heroes))]
+        side_titles[side].text = "%s\n%s · %s" % [names[side], tr("Attacker") if side == 0 else tr("Defender"),
+            _heroes_text(int(forces[side].heroes))]
         var flow := _flow(side)
         for child in flow.get_children():
             flow.remove_child(child)

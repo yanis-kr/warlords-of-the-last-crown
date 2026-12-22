@@ -11,11 +11,14 @@ const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const BattleStage = preload("res://scripts/ui/battle_stage.gd")
+const BattleForecast = preload("res://scripts/ui/battle_forecast.gd")
 const BattleEvents = preload("res://scripts/core/battle_events.gd")
 const PLAYBACK_SECONDS := [1.6, 0.8, 0.25]
 const DEFAULT_PREFERENCE_PATH := "user://preferences.cfg"
 
 var heading: Label
+var outcome_banner: PanelContainer
+var outcome_label: Label
 var columns: Array[Label]
 var battle_scroll: ScrollContainer
 var speed: OptionButton
@@ -46,8 +49,17 @@ func _ready() -> void:
     heading = Label.new()
     heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    heading.add_theme_font_size_override("font_size", 24)
+    heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    RavenTheme.title_label(heading, 38)
     box.add_child(heading)
+    outcome_banner = PanelContainer.new()
+    outcome_banner.name = "OutcomeBanner"
+    outcome_banner.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+    outcome_label = Label.new()
+    outcome_label.add_theme_font_override("font", RavenTheme.body_font(true))
+    outcome_label.add_theme_font_size_override("font_size", 30)
+    outcome_banner.add_child(outcome_label)
+    box.add_child(outcome_banner)
     stage = BattleStage.new()
     stage.name = "BattleStage"
     box.add_child(stage)
@@ -58,14 +70,19 @@ func _ready() -> void:
     box.add_child(battle_scroll)
     var sides := HBoxContainer.new()
     sides.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    sides.add_theme_constant_override("separation", 24)
+    sides.add_theme_constant_override("separation", 10)
     battle_scroll.add_child(sides)
     for side in range(2):
         var label := Label.new()
         label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-        label.size_flags_stretch_ratio = 1.0
         label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-        sides.add_child(label)
+        label.add_theme_font_size_override("font_size", 19)
+        label.add_theme_color_override("font_color", RavenTheme.INK)
+        var sheet := PanelContainer.new()
+        sheet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        sheet.add_theme_stylebox_override("panel", RavenTheme.panel_style("parchment"))
+        sheet.add_child(label)
+        sides.add_child(sheet)
         columns.append(label)
     var controls := HBoxContainer.new()
     controls.name = "PlaybackControls"
@@ -81,6 +98,7 @@ func _ready() -> void:
     speed.custom_minimum_size.y = 44
     UiStyle.keep_touch_height(speed, 44)
     speed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    RavenTheme.apply_wood_button(speed, 20)
     for option in ["Cinematic", "Normal", "Fast", "Instant"]:
         speed.add_item(option)
     speed.select(load_playback_preference(preference_path))
@@ -91,6 +109,7 @@ func _ready() -> void:
     done.custom_minimum_size.y = 44
     UiStyle.keep_touch_height(done, 44)
     done.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    RavenTheme.apply_brass_button(done, 24)
     done.pressed.connect(_finish)
     actions.add_child(done)
     timer = Timer.new()
@@ -103,6 +122,7 @@ func _playback_button(parent: Container, label: String, handler: Callable) -> Bu
     button.custom_minimum_size.y = 44
     UiStyle.keep_touch_height(button, 44)
     button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    RavenTheme.apply_wood_button(button, 20)
     button.pressed.connect(handler)
     parent.add_child(button)
     return button
@@ -225,11 +245,42 @@ func _render() -> void:
         var drops := _ground_drop_lines(report)
         if not drops.is_empty():
             heading.text += "\n" + "\n".join(drops)
+    _show_outcome()
     for side in range(2):
         columns[side].text = _describe_force(side)
     stage.show_state(names, forces, report.initial, _last_hit)
     _last_hit = []
     presented.emit()
+
+## The result from the reader's own side, shown only once the last round has been played.
+func _show_outcome() -> void:
+    var finished := round_index == report.rounds.size()
+    # The space stays reserved, so nothing jumps when the last round ends.
+    outcome_banner.modulate.a = 1.0 if finished else 0.0
+    var winner := -1
+    match report.outcome:
+        Battle.Outcome.ATTACKER_WINS:
+            winner = 0
+        Battle.Outcome.DEFENDER_WINS:
+            winner = 1
+    var category := "crushing_defeat"
+    outcome_label.text = tr("Both Armies Lost")
+    if winner == viewer_side:
+        category = "decisive_victory"
+        outcome_label.text = tr("Victory")
+    elif winner >= 0:
+        outcome_label.text = tr("Defeat")
+    var ribbon := StyleBoxFlat.new()
+    ribbon.bg_color = BattleForecast.color(category)
+    ribbon.border_color = RavenTheme.BRASS_LIGHT
+    ribbon.set_border_width_all(3)
+    ribbon.set_corner_radius_all(8)
+    ribbon.content_margin_left = 36
+    ribbon.content_margin_right = 36
+    ribbon.content_margin_top = 4
+    ribbon.content_margin_bottom = 4
+    outcome_banner.add_theme_stylebox_override("panel", ribbon)
+    outcome_label.add_theme_color_override("font_color", BattleForecast.text_color(category))
 
 func _result_text() -> String:
     if report.get("captured", false):
@@ -327,7 +378,7 @@ static func _xp_recipient_lines(result: Dictionary, field: String) -> PackedStri
     return lines
 
 static func _report_width(viewport_width: float) -> float:
-    return min(420.0, max(0.0, viewport_width - 32.0))
+    return minf(620.0, maxf(0.0, viewport_width - 20.0))
 
 static func _artifact_report_lines(result: Dictionary, reporting_side := 0) -> PackedStringArray:
     var lines := PackedStringArray()
