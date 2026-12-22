@@ -5860,12 +5860,16 @@ func _test_kingdom_world_actions() -> void:
     instance.kingdom_button.pressed.emit()
     check(overview.details.text.contains("Archers replenished")
         and overview.details.text.contains("Undefended"), "settlement notices appear in the kingdom view")
-    overview.targets.select(0)
+    # Use the interior hamlet regardless of alphabetical order. Edge capitals clamp the camera.
+    for index in overview.targets.item_count:
+        if overview.targets.get_item_metadata(index).tile == hamlet.tile:
+            overview.targets.select(index)
+            break
     var target: Dictionary = overview.targets.get_selected_metadata()
     overview.map_button.pressed.emit()
     await process_frame
     var cell: float = instance.board._cell_size()
-    check(instance.board.focus_tile == target.tile and instance.full_map_button.visible
+    check(target.tile == hamlet.tile and instance.board.focus_tile == target.tile and instance.full_map_button.visible
         and instance.board._tile_center(target.tile, instance.board._origin(cell), cell).is_equal_approx(instance.board.size / 2.0),
         "Show on Map centers the viewport on the selected settlement")
     instance.full_map_button.pressed.emit()
