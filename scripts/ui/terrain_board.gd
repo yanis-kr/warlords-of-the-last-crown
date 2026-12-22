@@ -1193,10 +1193,13 @@ func _draw_faction(faction: Dictionary, color: Color, origin: Vector2, cell_size
         # Armies on one square ride side by side, the selected one in front, with their number beside them.
         var group: Array = squares[tile]
         for index in range(group.size() - 1, -1, -1):
-            _draw_army(faction, group[index], (index - (group.size() - 1) / 2.0) * 0.3, active, color, origin, cell_size)
+            _draw_army(faction, group[index], (index - (group.size() - 1) / 2.0) * 0.3, active, color, origin, cell_size,
+                group.size() > 1)
         if group.size() > 1 and cell_size >= 14.0:
             _draw_army_count(_tile_center(tile, origin, cell_size) + Vector2(0.36, ARMY_COUNT_Y) * cell_size, group.size(), cell_size)
 
+## Zoomed out further than this, the pips of two armies on one square would run together, so only their number shows.
+const PIPS_SHARED_CELL := 32.0
 const ARMY_COUNT_Y := 0.12  # between the level-up notice above and the hero pips below
 
 func _draw_army_count(center: Vector2, count: int, cell_size: float) -> void:
@@ -1208,7 +1211,7 @@ func _draw_army_count(center: Vector2, count: int, cell_size: float) -> void:
         HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, font_size, Color.WHITE)
 
 func _draw_army(faction: Dictionary, army: Dictionary, shift: float, active: Dictionary, color: Color,
-        origin: Vector2, cell_size: float) -> void:
+        origin: Vector2, cell_size: float, shared: bool) -> void:
     var marker := _tile_center(army.tile, origin, cell_size)
     var badge := _army_badge_center(faction, army, origin, cell_size) + Vector2(shift * cell_size, 0)
     var radius := cell_size * 0.37
@@ -1230,7 +1233,8 @@ func _draw_army(faction: Dictionary, army: Dictionary, shift: float, active: Dic
     if faction == state.factions[state.player] and army.heroes.any(func(hero: Dictionary) -> bool:
             return not hero.get("level_options", []).is_empty()):
         _draw_notice(marker + Vector2(0.35, -0.35) * cell_size, cell_size)
-    if faction == state.factions[state.player] and army.heroes.size() > 1 and cell_size >= 14.0:
+    if faction == state.factions[state.player] and army.heroes.size() > 1 \
+            and cell_size >= (PIPS_SHARED_CELL if shared else 14.0):
         # A merged army is one rider with a pip per hero; armies that only share a square are separate riders.
         var pip := _hero_pip_radius(cell_size)
         for spot: Vector2 in _hero_pips(army.heroes.size(), shift, cell_size):
