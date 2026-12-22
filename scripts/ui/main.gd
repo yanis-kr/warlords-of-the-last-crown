@@ -217,6 +217,7 @@ var start_menu: StartMenu
 var confirm_dialog: ConfirmDialog
 var save_is_current := false  # the save on this device belongs to the campaign being played
 var saved_progress := 0  # that campaign as last saved, resumed or started
+var opening_rival_turn := false  # the computer has the first turn and the player has not acted yet
 ## Shows the story before each new regular campaign. Tests unrelated to the introduction turn it off.
 var show_campaign_introduction := true
 var handoff: CenterContainer
@@ -3300,6 +3301,10 @@ func _begin_handoff() -> void:
             and _sole_human_seat() and not state.ai_difficulties.is_empty():
         _clear_selection()
         _accept_handoff()
+        if opening_rival_turn:
+            # The rival opened; the player has done nothing yet, so there is no progress of theirs to lose.
+            opening_rival_turn = false
+            _mark_progress(save_is_current)
         return
     if state.is_computer_turn() and _sole_human_seat():
         _run_visible_computer_turn()
@@ -3549,7 +3554,7 @@ func _confirm_leaving(title: String, confirm_text: String, action: Callable) -> 
         action.call()
 
 func _has_unsaved_progress() -> bool:
-    return state.campaign_outcome == GameState.CampaignOutcome.ONGOING and _progress_mark() != saved_progress
+    return _progress_mark() != saved_progress
 
 func _progress_mark() -> int:
     return state.snapshot().hash()
@@ -3749,8 +3754,10 @@ func _write_campaign(awaiting_handoff: bool, show_feedback: Callable, browser: J
     if CampaignSave.write(state, awaiting_handoff, campaign_path) != OK:
         show_feedback.call("Could not save the campaign.")
         return
-    _mark_progress(true)
+    save_is_current = true  # the file now holds this campaign, whether or not the browser confirms it
+    var written := _progress_mark()
     if browser == null:
+        saved_progress = written
         show_feedback.call("Campaign saved on this device.")
         return
     var digest := FileAccess.get_sha256(campaign_path)
@@ -3765,6 +3772,8 @@ func _write_campaign(awaiting_handoff: bool, show_feedback: Callable, browser: J
     while not save_status.done:
         await get_tree().create_timer(0.05).timeout
     saving_campaign = false
+    if save_status.saved:
+        saved_progress = written
     show_feedback.call("Campaign saved on this device." if save_status.saved else "Could not confirm the browser save.")
 
 func _save_from_menu() -> void:
@@ -3884,13 +3893,16 @@ func _show_finished_campaign() -> void:
                     viewer = faction_id
                     break
         summary.show_summary(state.campaign_stats(viewer), state.report_history(viewer, false), viewer)
-    var actions := HBoxContainer.new()
+    var actions := GridContainer.new()  # two by two: four names do not fit one row on a phone
+    actions.columns = 1 if tutorial else 2
     reward_choices.add_child(actions)
     if tutorial:
         _add_reward_choice(tr("Return to Main Menu"), _leave_tutorial, actions)
     else:
         _add_reward_choice("New Campaign", _open_new_campaign_setup, actions).name = "NewCampaignAfterVictory"
-        _add_reward_choice(tr("Main Menu"), _open_main_menu, actions).name = "MainMenuAfterVictory"
+        _add_reward_choice(tr("Main Menu"), func() -> void:
+            _confirm_leaving(tr("Leave This Campaign?"), tr("Main Menu"), _open_main_menu),
+            actions).name = "MainMenuAfterVictory"
         _add_reward_choice(_save_label(), _save_finished_campaign, actions)
         if state.winner != 0:
             _add_reward_choice("Hero Histories", _show_victor_history, actions).name = "HeroHistoriesAfterVictory"
@@ -4108,7 +4120,8 @@ func _present_new_campaign() -> void:
 
 func _begin_first_turn() -> void:
     menu_backdrop.hide()
-    if state.is_computer_turn():
+    opening_rival_turn = state.is_computer_turn()
+    if opening_rival_turn:
         _begin_handoff()
     else:
         board_and_controls.show()
@@ -4900,7 +4913,9 @@ func _sync_web_semantics() -> void:
         semantic_refresh_callback = JavaScriptBridge.create_callback(_refresh_semantic_rects)
         window.set("wotlcRefreshTouchRects", semantic_refresh_callback)
         # Suspended modes keep their browser coverage without an entry in the interface (TAD v0.14).
-        semantic_advanced_callback = JavaScriptBridge.create_callback(func(_args: Array) -> void: _open_campaign_menu(true))
+        semantic_advanced_callback = JavaScriptBridge.create_callback(func(_args: Array) -> void:
+            if start_menu.visible:  # never over a running campaign
+                _open_campaign_menu(true))
         window.set("wotlcOpenAdvancedSetup", semantic_advanced_callback)
     semantic_controls.clear()
     var entries: Array[Dictionary] = []
@@ -5000,7 +5015,7 @@ func _sync_web_semantics() -> void:
     # presentation. This makes the same values available to assistive technology
     # without exposing hidden game state or a parallel test-only data source.
     var settlement_text := PackedStringArray()
-    for screen: Control in [start_menu, confirm_dialog]:
+    for screen: Control in [start_menu, campaign_introduction, confirm_dialog]:
         if screen.is_visible_in_tree():
             for label: Label in screen.find_children("*", "Label", true, false):
                 if label.is_visible_in_tree() and not label.text.is_empty():

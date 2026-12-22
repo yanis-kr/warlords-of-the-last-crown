@@ -98,6 +98,11 @@ func _build() -> void:
         _margin.add_theme_constant_override("margin_" + edge, int(side))
     for edge: String in ["top", "bottom"]:
         _margin.add_theme_constant_override("margin_" + edge, int(_u(14)))
+    # Keyboard focus follows the page: the same control when it is still there, else the first one.
+    var focused := get_viewport().gui_get_focus_owner()
+    var had_focus := focused != null and _column != null and _column.is_ancestor_of(focused)
+    var focused_name := str(focused.name) if had_focus else ""
+    var focus_shown := had_focus and focused.has_focus(true)
     if _column != null:
         _margin.remove_child(_column)
         _column.queue_free()
@@ -112,6 +117,11 @@ func _build() -> void:
         "guide": _build_guide()
         "topic": _build_topic()
         "legend": _build_legend()
+    if had_focus:
+        var next := _column.find_child(focused_name, true, false) as Button
+        if next == null or next.disabled:
+            next = _column.find_children("*", "Button", true, false).front()
+        next.grab_focus(not focus_shown)
     presentation_changed.emit()
 
 # ---- main menu ------------------------------------------------------------------------------------------------
@@ -153,10 +163,10 @@ func _build_setup() -> void:
     for seat: int in [1, 2]:
         kingdoms.add_child(_kingdom_card(seat, group))
     _section(sheet, tr("Difficulty"))
-    _segments(sheet, "Difficulty", CampaignChoices.DIFFICULTIES, choices.difficulty, DIFFICULTY_NOTES,
+    _segments(sheet, "Difficulty", tr("Difficulty"), CampaignChoices.DIFFICULTIES, choices.difficulty, DIFFICULTY_NOTES,
         func(index: int) -> void: choices.difficulty = index)
     _section(sheet, tr("First turn"))
-    _segments(sheet, "FirstTurn", ["Player", "Computer", "Random"], choices.first_turn, FIRST_TURN_NOTES,
+    _segments(sheet, "FirstTurn", tr("First Turn"), ["Player", "Computer", "Random"], choices.first_turn, FIRST_TURN_NOTES,
         func(index: int) -> void: choices.first_turn = index)
     var fixed := HBoxContainer.new()
     fixed.add_theme_constant_override("separation", int(_u(10)))
@@ -210,27 +220,37 @@ func _kingdom_card(seat: int, group: ButtonGroup) -> Button:
         presentation_changed.emit())
     return card
 
-## The kingdom's shield in front of its castle.
+## The kingdom's arms: its shield between two banners of its color.
 func _draw_kingdom(art: Control, color: Color) -> void:
-    var castle := ArtAssets.city_thumbnail(false)
-    var height := art.size.y
+    var height := minf(art.size.y, art.size.x / 2.2)  # both banner poles stay inside the card
     var middle := art.size.x * 0.5
-    if castle != null:
-        art.draw_texture_rect(castle, Rect2(middle - height * 0.30, 0, height, height), false)
-    var w := height * 0.56
-    var origin := Vector2(middle - height * 0.78, height * 0.18)
-    var h := height * 0.72
+    var deep := Color.from_hsv(color.h, minf(color.s * 1.9, 0.85), 0.72)
+    var line := maxf(_u(2), 2.0)
+    for side: float in [-1.0, 1.0]:
+        var x := middle + side * height * 0.72
+        var half := height * 0.21
+        var top := height * 0.10
+        var cloth := PackedVector2Array([Vector2(x - half, top), Vector2(x + half, top), Vector2(x + half, height * 0.92),
+            Vector2(x, height * 0.74), Vector2(x - half, height * 0.92)])
+        art.draw_colored_polygon(cloth, deep.darkened(0.12))
+        art.draw_rect(Rect2(x - half * 0.18, top, half * 0.36, height * 0.62), RavenTheme.BRASS)
+        cloth.append(cloth[0])
+        art.draw_polyline(cloth, RavenTheme.BRASS_DARK, line * 0.6, true)
+        art.draw_line(Vector2(x - half * 1.35, top), Vector2(x + half * 1.35, top), RavenTheme.BRASS_LIGHT, line * 1.5)
+        for end: float in [-1.35, 1.35]:
+            art.draw_circle(Vector2(x + half * end, top), line * 1.3, RavenTheme.BRASS_LIGHT)
+    var w := height * 0.80
+    var origin := Vector2(middle - w * 0.5, 0)
     var outline := PackedVector2Array()
     for point: Vector2 in [Vector2(0, 0.06), Vector2(0.5, 0), Vector2(1, 0.06), Vector2(1, 0.5), Vector2(0.86, 0.76),
             Vector2(0.5, 1), Vector2(0.14, 0.76), Vector2(0, 0.5)]:
-        outline.append(origin + point * Vector2(w, h))
-    var deep := Color.from_hsv(color.h, minf(color.s * 1.9, 0.85), 0.72)
+        outline.append(origin + point * Vector2(w, height))
     art.draw_colored_polygon(outline, deep)
     art.draw_colored_polygon(PackedVector2Array([outline[1], outline[2], outline[3], outline[4], outline[5]]), deep.darkened(0.22))
     outline.append(outline[0])
-    art.draw_polyline(outline, RavenTheme.BRASS_LIGHT, maxf(_u(2), 2.0), true)
+    art.draw_polyline(outline, RavenTheme.BRASS_LIGHT, line * 1.4, true)
     # A plain three-point crown as the charge.
-    var c := origin + Vector2(w * 0.5, h * 0.42)
+    var c := origin + Vector2(w * 0.5, height * 0.44)
     var r := w * 0.28
     art.draw_colored_polygon(PackedVector2Array([c + Vector2(-r, r * 0.7), c + Vector2(-r, -r * 0.5), c + Vector2(-r * 0.45, r * 0.1),
         c + Vector2(0, -r * 0.8), c + Vector2(r * 0.45, r * 0.1), c + Vector2(r, -r * 0.5), c + Vector2(r, r * 0.7)]), RavenTheme.BRASS_LIGHT)
@@ -243,7 +263,7 @@ func _build_settings() -> void:
     var sheet := _sheet(body, "wood")
     _section(sheet, tr("Animations"))
     var mode := ReducedMotion.saved_mode(preference_path)
-    _segments(sheet, "Animations", MOTION_LABELS, MOTION_MODES.find(mode), MOTION_NOTES,
+    _segments(sheet, "Animations", tr("Animations"), MOTION_LABELS, MOTION_MODES.find(mode), MOTION_NOTES,
         func(index: int) -> void: ReducedMotion.save_mode(MOTION_MODES[index], preference_path))
     var about := _sheet(body, "parchment")
     about.name = "About"
@@ -261,7 +281,7 @@ func _build_how_to() -> void:
     var sheet := _sheet(body, "wood")
     sheet.add_child(_text(tr("New here? The tutorial walks you through a short campaign, one step at a time."), 16))
     _menu_button("StartGuidedTutorial", tr("Guided Tutorial"), tutorial_requested.emit, true, tr("Recommended for new players"), sheet)
-    sheet.add_child(_text(tr("Look up any rule while you play or before you start."), 16))
+    sheet.add_child(_text(tr("Look up how the game works, one topic at a time."), 16))
     _menu_button("OpenGameGuide", tr("Game Guide"), _show.bind("guide"), false, "", sheet)
     _menu_button("OpenLegend", tr("The Legend"), _show.bind("legend"), false, "", sheet)
 
@@ -348,8 +368,11 @@ func _header(title: String, back: Callable) -> void:
     heading.add_theme_color_override("font_outline_color", RavenTheme.WOOD_DARK)
     heading.add_theme_constant_override("outline_size", int(_u(6)))
     row.add_child(heading)
-    var balance := Control.new()  # keeps the title centred on the screen
-    balance.custom_minimum_size.x = _u(40)
+    # As wide as Back, so the title sits in the middle of the screen; a narrow phone gives the room to the title.
+    var balance := Control.new()
+    var spare := size.x - _u(32) - button.get_combined_minimum_size().x - heading.get_combined_minimum_size().x \
+        - 2 * row.get_theme_constant("separation")
+    balance.custom_minimum_size.x = clampf(spare, 0.0, button.get_combined_minimum_size().x)
     row.add_child(balance)
 
 func _scroll_body() -> VBoxContainer:
@@ -464,7 +487,7 @@ func _style_choice(button: Button) -> void:
         button.add_theme_color_override(color_name, RavenTheme.INK)
 
 ## One row of choices with a line below that explains the chosen one.
-func _segments(parent: Control, id: String, labels: Array[String], selected: int, notes: Array[String], choose: Callable) -> void:
+func _segments(parent: Control, id: String, title: String, labels: Array[String], selected: int, notes: Array[String], choose: Callable) -> void:
     var row := HBoxContainer.new()
     row.name = id
     row.add_theme_constant_override("separation", int(_u(6)))
@@ -478,7 +501,7 @@ func _segments(parent: Control, id: String, labels: Array[String], selected: int
         var button := Button.new()
         button.name = id + labels[index]
         button.text = tr(labels[index])
-        button.accessibility_name = "%s: %s" % [id.capitalize(), tr(labels[index])]
+        button.accessibility_name = "%s: %s" % [title, tr(labels[index])]
         button.toggle_mode = true
         button.button_group = group
         button.button_pressed = index == selected

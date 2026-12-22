@@ -65,6 +65,7 @@ test('@acceptance v0.14 New Campaign: the choices reach the game, and replacing 
   const saved = await H.authoritative(s);
   expect(saved.day).toBe(1);
   expect(saved.c.player, 'the Orange seat opens').toBe(2);
+  expect(Object.values(saved.c.ai_difficulties).map(Number), 'the computer plays Hard').toEqual([2]);
   const seats = JSON.stringify(saved.raw);
   await testInfo.attach('saved-campaign.json', { body: seats, contentType: 'application/json' });
 

@@ -13,6 +13,8 @@ var _panel: PanelContainer
 var _column: VBoxContainer
 var css_unit := Callable()  # canvas px per CSS px, from the scene that owns this dialog
 var _action := Callable()
+var _return_focus: Control
+var _focus_shown := false
 
 func _ready() -> void:
     set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -46,8 +48,13 @@ func _ready() -> void:
     _column.add_child(confirm_button)
     cancel_button = Button.new()
     cancel_button.name = "CancelAction"
-    cancel_button.pressed.connect(hide)
+    cancel_button.pressed.connect(_close)
     _column.add_child(cancel_button)
+    # Tab stays between the two answers; everything behind the question is out of reach.
+    for pair: Array in [[confirm_button, cancel_button], [cancel_button, confirm_button]]:
+        var other: NodePath = pair[0].get_path_to(pair[1])
+        for side: String in ["focus_next", "focus_previous", "focus_neighbor_top", "focus_neighbor_bottom", "focus_neighbor_left", "focus_neighbor_right"]:
+            pair[0].set(side, other)
     hide()
 
 func ask(title: String, body: String, confirm_text: String, cancel_text: String, action: Callable) -> void:
@@ -65,15 +72,28 @@ func ask(title: String, body: String, confirm_text: String, cancel_text: String,
     RavenTheme.title_label(heading, int(26 * unit))
     heading.add_theme_color_override("font_color", RavenTheme.INK)
     message.add_theme_font_size_override("font_size", int(16 * unit))
-    RavenTheme.apply_brass_button(confirm_button, int(18 * unit))
-    RavenTheme.apply_wood_button(cancel_button, int(18 * unit))
+    # The answer that loses nothing is the prominent one.
+    RavenTheme.apply_wood_button(confirm_button, int(18 * unit))
+    RavenTheme.apply_brass_button(cancel_button, int(18 * unit))
     for button: Button in [confirm_button, cancel_button]:
         button.custom_minimum_size.y = 52.0 * unit
+    _return_focus = get_viewport().gui_get_focus_owner()
+    _focus_shown = _return_focus != null and _return_focus.has_focus(true)
     show()
-    cancel_button.grab_focus()
+    cancel_button.grab_focus(not _focus_shown)
+
+func _unhandled_key_input(event: InputEvent) -> void:
+    if visible and event.is_action_pressed("ui_cancel"):
+        get_viewport().set_input_as_handled()
+        _close()
+
+func _close() -> void:
+    hide()
+    if is_instance_valid(_return_focus) and _return_focus.is_visible_in_tree():
+        _return_focus.grab_focus(not _focus_shown)
 
 func _confirm() -> void:
-    hide()
+    _close()
     var action := _action
     _action = Callable()
     if action.is_valid():

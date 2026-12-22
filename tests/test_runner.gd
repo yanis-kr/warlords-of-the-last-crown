@@ -4297,8 +4297,14 @@ func _test_campaign_victory_scene() -> void:
         "New Campaign opens the campaign choices and keeps the finished campaign")
     _press_start_menu(instance, "Back")
     check(instance.reward_panel.visible and not instance.start_menu.visible, "Back returns to the finished campaign")
+    instance.reward_choices.find_child("MainMenuAfterVictory", true, false).pressed.emit()
+    check(instance.confirm_dialog.visible and instance.reward_panel.visible, "leaving an unsaved result asks first")
+    instance.confirm_dialog.cancel_button.pressed.emit()
     instance.reward_choices.find_child("NewCampaignAfterVictory", true, false).pressed.emit()
     _press_start_menu(instance, "StartCampaign")
+    check(instance.confirm_dialog.visible and instance.state.campaign_outcome != GameState.CampaignOutcome.ONGOING,
+        "replacing an unsaved result asks first")
+    instance.confirm_dialog.confirm_button.pressed.emit()
     check(not instance.reward_panel.visible and not instance.start_menu.visible and instance.board_and_controls.visible
         and instance.state.campaign_outcome == GameState.CampaignOutcome.ONGOING,
         "the final screen starts a clean campaign")
@@ -7571,6 +7577,16 @@ func _test_default_campaign_menu() -> void:
     check(dialog.visible and instance.state.snapshot() == running, "starting over unsaved progress asks first")
     dialog.find_child("CancelAction", true, false).pressed.emit()
     check(not dialog.visible and instance.state.snapshot() == running and menu.visible, "Cancel keeps the running campaign")
+    menu.find_child("StartCampaign", true, false).grab_focus()
+    _press_start_menu(instance, "StartCampaign")
+    check(root.gui_get_focus_owner() == dialog.cancel_button and dialog.cancel_button.find_next_valid_focus() == dialog.confirm_button
+        and dialog.confirm_button.find_next_valid_focus() == dialog.cancel_button, "Tab stays inside the question")
+    var escape := InputEventAction.new()
+    escape.action = "ui_cancel"
+    escape.pressed = true
+    dialog._unhandled_key_input(escape)
+    check(not dialog.visible and root.gui_get_focus_owner() == menu.find_child("StartCampaign", true, false),
+        "Escape cancels and focus returns to the button that asked")
     _press_start_menu(instance, "StartCampaign")
     dialog.find_child("ConfirmAction", true, false).pressed.emit()
     await _await_enemy_turn(instance)
@@ -7580,6 +7596,7 @@ func _test_default_campaign_menu() -> void:
         "Orange against a Hard computer that opens; the older save is untouched")
     check(not instance.new_day_report.visible and instance.board.is_visible_in_tree(),
         "day 1 opens on the map, without an empty report")
+    check(not instance._has_unsaved_progress(), "the rival's opening turn is not progress the player can lose")
 
     instance._save_campaign(false, func(_message: String) -> void: pass)
     check(dialog.visible and FileAccess.get_file_as_bytes(path) == first_save, "replacing another campaign's save asks first")
@@ -7594,6 +7611,16 @@ func _test_default_campaign_menu() -> void:
     check(menu.choices.kingdom == 2 and menu.choices.difficulty == GameState.AiDifficulty.HARD
         and menu.choices.first_turn == 1 and menu.find_child("KingdomOrange", true, false).button_pressed,
         "the last started choices are remembered")
+    menu.find_child("Back", true, false).grab_focus()
+    _press_start_menu(instance, "Back")
+    check(menu.page == "main" and menu.is_ancestor_of(root.gui_get_focus_owner()), "keyboard focus follows the menu page")
+    var openers := {}
+    menu.choices.first_turn = 2
+    for _draw in 64:
+        openers[menu.choices.starting_seat()] = true
+    check(openers.size() == 2, "a random first turn can open with either kingdom")
+    instance.state.campaign_outcome = GameState.CampaignOutcome.STEEL
+    check(instance._has_unsaved_progress(), "an unsaved result is worth asking about too")
     check(menu.saved_summary == "Day 1 · Hard · Orange Kingdom", "Continue describes the saved campaign (got %s)" % menu.saved_summary)
     DirAccess.remove_absolute(menu.preference_path)
     instance.free()

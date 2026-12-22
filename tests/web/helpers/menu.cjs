@@ -4,9 +4,11 @@ const { expect } = require('./test.cjs');
 const controlNames = frame => frame.locator('#wotlc-visible-controls button').evaluateAll(
   buttons => buttons.map(b => b.getAttribute('aria-label')));
 
-// { x, y, w, h } in page pixels of the control with this exact name; waits until it is on screen and enabled.
+// { x, y, w, h } in page pixels of the control with this exact name; waits until it is on screen, enabled and no longer
+// moving: on a slow runner the first rectangle can be published while the screen is still being laid out.
 async function controlBox(page, frame, name, timeout = 40000) {
   let found = null;
+  let last = null;
   await expect.poll(async () => {
     await frame.locator('body').evaluate(() => window.wotlcRefreshTouchRects && window.wotlcRefreshTouchRects());
     await page.waitForTimeout(250);
@@ -14,7 +16,9 @@ async function controlBox(page, frame, name, timeout = 40000) {
       const match = buttons.find(b => b.getAttribute('aria-label') === wanted && !b.disabled);
       return match ? match.getAttribute('data-rect').split(',').map(Number) : null;
     }, name);
-    return found !== null && found[2] > 0;
+    const settled = found !== null && found[2] > 0 && String(found) === String(last);
+    last = found;
+    return settled;
   }, { timeout, message: `"${name}" never became available` }).toBe(true);
   const box = await page.locator('iframe[title="Game"]').boundingBox();
   const [x, y, w, h] = found;
