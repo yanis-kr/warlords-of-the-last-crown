@@ -681,7 +681,7 @@ Proposed v0.3 balancing rule:
 - Army attack bonuses apply only to ordinary troops.
 - Army defense bonuses apply only to ordinary troops.
 - Commander bonuses do not automatically improve personal hero combat statistics.
-- Explicit personal combat bonuses may be provided by certain artifacts.
+- Artifacts, buildings and map sites do not provide personal combat bonuses (v0.12 section 3.9; section 24.2).
 - Movement and scouting bonuses continue benefiting the entire army.
 
 This prevents a hero's commander abilities from turning the hero into an excessively powerful independent combatant.
@@ -865,6 +865,8 @@ Hero class influences the probability of available improvements.
 Generated choices are persisted in saved games.
 
 If a hero gains multiple levels from one action, each level-up is resolved separately.
+
+A level-up that raises the army's movement allowance, by the chosen improvement or a class milestone, takes effect at once: the added points are available the same day, so an army with 0 points left has 1 after +1 movement. Points already spent stay spent. An improvement below the army's strongest movement bonus adds nothing (owner, 2026-12-22).
 
 Base personal attack, defense and HP do not automatically increase with levels.
 
@@ -2041,6 +2043,8 @@ Proposed Extra Small distribution:
 
 Total potential gold: 1,700.
 
+The small chest next to each Extra Small capital has no guard and opens for the first hero to arrive. A chest that only tells the player to defeat a distant army is not placed near a starting capital (owner, 2026-12-22).
+
 ## 24.2 Permanent improvement locations
 
 Examples:
@@ -2051,6 +2055,8 @@ Examples:
 - Ranger's Lodge.
 - Fountain of Endurance.
 - Library.
+
+Improvement locations help the hero's troops or give experience; none raises the hero's personal attack, defense or HP (owner, 2026-12-22). On Extra Small: Warrior's Academy +5 leadership, Ranger's Lodge +1 scouting, Library +200 XP, Fountain of Endurance +5 percentage points troop defense (it was +5 hero HP; heroes keep HP gained before the change).
 
 Each hero can benefit from a particular permanent improvement location only once.
 

@@ -7,6 +7,7 @@ signal selection_changed
 
 const PORTRAITS = preload("res://assets/troops/troop-portraits.png")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
+const SlotRow = preload("res://scripts/ui/slot_row.gd")
 const StackTile = preload("res://scripts/ui/stack_tile.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const TroopRoster = preload("res://scripts/core/troop_roster.gd")
@@ -22,8 +23,8 @@ var selected_description := ""
 var selected_from_army := false
 var transfer_available := true
 var hint: Label
-var army_slots: HFlowContainer
-var garrison_slots: HFlowContainer
+var army_slots: SlotRow
+var garrison_slots: SlotRow
 var army_destination: Button
 var garrison_destination: Button
 var reserves: HFlowContainer
@@ -71,15 +72,13 @@ func _ready() -> void:
     var army_header := _card_header(army_column)
     army_title = army_header[0]
     army_meta = army_header[1]
-    army_slots = HFlowContainer.new()
-    army_slots.add_theme_constant_override("h_separation", 6)
+    army_slots = SlotRow.new()
     army_column.add_child(army_slots)
     garrison_destination = _destination(garrison_column, "Garrison", false)
     var garrison_header := _card_header(garrison_column)
     garrison_title = garrison_header[0]
     garrison_meta = garrison_header[1]
-    garrison_slots = HFlowContainer.new()
-    garrison_slots.add_theme_constant_override("h_separation", 6)
+    garrison_slots = SlotRow.new()
     garrison_column.add_child(garrison_slots)
     reserves_heading = Label.new()
     reserves_heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -192,7 +191,7 @@ func set_transfer_available(available: bool) -> void:
         clear_selection()
     army_destination.disabled = not available
     garrison_destination.disabled = not available
-    for row: HFlowContainer in [army_slots, garrison_slots]:
+    for row: SlotRow in [army_slots, garrison_slots]:
         for button: StackTile in row.get_children():
             button.disabled = button.empty_slot or not available
     _update_hint()
@@ -229,7 +228,7 @@ func show_reserves(stock: Dictionary, civilization: String, occupied: bool) -> v
         slot.add_child(description)
         reserves.add_child(slot)
 
-func _show_slots(container: HFlowContainer, troops: Dictionary, origins: Dictionary, from_army: bool) -> void:
+func _show_slots(container: SlotRow, troops: Dictionary, origins: Dictionary, from_army: bool) -> void:
     for child: Node in container.get_children():
         container.remove_child(child)
         child.queue_free()
@@ -260,7 +259,7 @@ func _show_slots(container: HFlowContainer, troops: Dictionary, origins: Diction
     _resize_targets()
 
 func _mark_selection() -> void:
-    for row: HFlowContainer in [army_slots, garrison_slots]:
+    for row: SlotRow in [army_slots, garrison_slots]:
         if row == null:
             continue
         for tile: StackTile in row.get_children():
@@ -284,13 +283,12 @@ func _resize_targets() -> void:
         open_recruitment.custom_minimum_size.y = target
     # Stack tiles keep a 44 px physical touch size when the canvas is scaled down on small windows.
     var tile_scale := maxf(1.0, target / 44.0)
-    for row: HFlowContainer in [army_slots, garrison_slots]:
+    for row: SlotRow in [army_slots, garrison_slots]:
         if row == null:
             continue
-        # Five square tiles share one row of the transfer sheet: at least 44 css px, at most what fits (logical px).
-        var side := clampf(StackTile.SIZE.x * tile_scale, 76.0, 104.0)
-        for tile: Control in row.get_children():
-            tile.custom_minimum_size = Vector2(side, side) if sheet_mode else StackTile.SIZE * tile_scale
+        # One row on every screen: at most this large, smaller when the stacks need the width (#604).
+        row.tile_size.x = StackTile.SIZE.x * tile_scale
+        row.caption_height = 0.0 if sheet_mode else StackTile.CAPTION_HEIGHT
 
 func _portrait(troop: String, origin: String) -> Texture2D:
     return portrait_for(troop, origin)

@@ -22,13 +22,13 @@ const CARDINAL_DIRECTIONS := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector
 const BRIDGE_AXES := [Vector2i.RIGHT, Vector2i.DOWN]
 enum Marker { ARMY, CAPITAL, CHEST, OBELISK }
 const SITE_ART := {
-    "hp": preload("res://assets/map-markers/site-fountain.png"),
+    "defense_bonus": preload("res://assets/map-markers/site-fountain.png"),
     "scouting": preload("res://assets/map-markers/site-lodge.png"),
     "experience": preload("res://assets/map-markers/site-library.png"),
     "leadership": preload("res://assets/map-markers/site-academy.png"),
 }
 enum RewardMarker { ARTIFACT, IMPROVEMENT, ENCOUNTER, GUARD }
-const IMPROVEMENT_SITE_KEYS := {"hp": "fountain", "scouting": "lodge", "experience": "library", "leadership": "academy"}
+const IMPROVEMENT_SITE_KEYS := {"defense_bonus": "fountain", "scouting": "lodge", "experience": "library", "leadership": "academy"}
 const RECRUITMENT_SITE_KEYS := {"Eagle Nest": "eagle_nest", "Eagle Roost": "eagle_nest", "Dragon Lair": "dragon_lair",
     "Mercenary Camp": "mercenary_camp", "Forest Encampment": "forest_encampment", "Wyvern Roost": "wyvern_roost"}
 
@@ -757,7 +757,7 @@ func _draw_locations(origin: Vector2, cell_size: float) -> void:
             var badge := center + Vector2(0.24, -0.24) * cell_size
             _draw_reward_marker(RewardMarker.GUARD, badge, cell_size * 0.52, dimmed)
 
-## One recognisable building per kind of improvement (#470): fountain (hit points), lodge (scouting),
+## One recognisable building per kind of improvement (#470): fountain (troop defense), lodge (scouting),
 ## library (experience), academy (leadership). Full colour while available; once every hero of the selected
 ## army has used it, or while only remembered, it is greyed and a tick marks it spent.
 func _draw_improvement_site(improves: String, center: Vector2, cell_size: float, remembered: bool, spent: bool) -> void:

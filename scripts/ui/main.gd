@@ -1908,6 +1908,12 @@ func _make_carousel_chip(node_name: String, label: String, what: String) -> Butt
     badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     _pin_badge(badge, Control.PRESET_BOTTOM_RIGHT)
     chip.add_child(badge)
+    var level_up := StatusBadge.make("levelup", _u(18.0))
+    level_up.name = "ChipLevelUp"
+    level_up.accessibility_name = tr("Level-up available")
+    _pin_badge(level_up, Control.PRESET_TOP_RIGHT)
+    level_up.hide()
+    chip.add_child(level_up)
     chip.pressed.connect(_reopen_carousel.bind(chip))
     chip.hide()
     # The slot is as large as the open carousel and lets touches through, so the chip can sit clear of the route.
@@ -1934,7 +1940,10 @@ func _refresh_carousel_chip(chip: Button, items: Control) -> void:
             shown = card
     chip.icon = shown.icon
     (chip.get_node("ChipCount") as Label).text = str(cards.size())
-    chip.accessibility_description = "%d %s" % [cards.size(), chip.get_meta("what")]
+    var level_up: bool = not items.find_children("LevelUpBadge*", "", true, false).is_empty()
+    chip.get_node("ChipLevelUp").visible = level_up
+    chip.accessibility_description = "%d %s%s" % [cards.size(), chip.get_meta("what"),
+        ". " + tr("Level-up available") if level_up else ""]
 
 ## Pin a small badge just inside one corner of its card.
 func _pin_badge(badge: Control, corner: Control.LayoutPreset) -> void:
@@ -2075,18 +2084,10 @@ func _add_hero_ribbon_card(army_id: int, army: Dictionary, hero: Dictionary, civ
         " · Level-up pending" if level_pending else "", movement_text]
     button.accessibility_name = "%s · %d%s" % [hero.name, hero.level, " !" if level_pending else ""]
     if level_pending:
-        var badge := Label.new()
+        var badge := StatusBadge.make("levelup", _u(18.0))
         badge.name = "LevelUpBadge%d" % hero.id
-        badge.text = "!"
-        badge.add_theme_font_size_override("font_size", _font(14))
-        badge.add_theme_color_override("font_color", Color("f4d27a"))
-        badge.add_theme_color_override("font_outline_color", RavenTheme.NAVY_DEEP)
-        badge.add_theme_constant_override("outline_size", 5)
-        badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-        badge.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-        badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-        badge.grow_vertical = Control.GROW_DIRECTION_BEGIN
-        badge.offset_right = -5.0
+        badge.accessibility_name = tr("Level-up available")
+        _pin_badge(badge, Control.PRESET_TOP_RIGHT)
         button.add_child(badge)
 
 ## The thumbnail for the settlement at `tile`: a capital is its civilization's castle or fortress, a hamlet is a village

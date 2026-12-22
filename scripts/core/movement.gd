@@ -56,6 +56,14 @@ static func spend(army: Dictionary, cost: int) -> Vector2i:
     @warning_ignore("integer_division")
     return Vector2i(numerator / divisor, denominator / divisor)
 
+## The same points spent out of a larger allowance: what the allowance gained is free to use at once.
+static func after_allowance_gain(spent_fraction: Vector2i, old_allowance: int, new_allowance: int) -> Vector2i:
+    var numerator := spent_fraction.x * old_allowance
+    var denominator := spent_fraction.y * new_allowance
+    var divisor := _greatest_common_divisor(numerator, denominator)
+    @warning_ignore("integer_division")
+    return Vector2i(numerator / divisor, denominator / divisor)
+
 static func _greatest_common_divisor(a: int, b: int) -> int:
     while b != 0:
         var remainder := a % b
