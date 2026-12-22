@@ -32,6 +32,7 @@ test('@fast XS last rival hero surrenders the Helm before Crown victory', async 
   await expect(report).toContainText('Helm of Sovereignty · +300 XP', {timeout: 30000});
   await page.screenshot({path: testInfo.outputPath('helm-recovered.png')});
   await tap('Done');
+  await frame.locator('body').evaluate(() => window.wotlcRefreshTouchRects());
   await expect(frame.getByRole('button', {name: 'Hero Histories', exact: true})).toBeVisible();
   await page.screenshot({path: testInfo.outputPath('xs-crown-ending.png')});
   expect(errors).toEqual([]);

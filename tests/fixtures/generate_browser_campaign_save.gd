@@ -448,7 +448,8 @@ func _write_crown_battle(directory: String) -> bool:
 	game.buried_relic_recovered = true
 	game._recover_artifact(2, rival.heroes[0], Game.Artifacts.HELM, rival.heroes, rival.tile)
 	for tile: Vector2i in Game.Scenario.GUARDED_RELICS:
-		game._recover_artifact(1, army.heroes[0], Game.Scenario.GUARDED_RELICS[tile], army.heroes, tile)
+		Game.Artifacts.receive(army.heroes[0], Game.Scenario.GUARDED_RELICS[tile])
+		game.factions[1].recovered_relics[Game.Scenario.GUARDED_RELICS[tile]] = true
 		game.locations.erase(tile)
 	game._update_scouting(1)
 	game._update_scouting(2)
