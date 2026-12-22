@@ -48,6 +48,9 @@ static func run(check: Callable) -> void:
     _recovery(check)
     _lair(check)
     _excavation(check)
+    _opening(check)
+    _route_budget(check)
+    _split_defense(check)
 
 static func _troops(game: GameState, faction: int) -> int:
     var total := 0
@@ -179,3 +182,75 @@ static func _excavation(check: Callable) -> void:
     army.movement_spent = Vector2i(0, 1)
     ComputerOpponent._play_army(game, RIVAL)
     check.call(game.factions[RIVAL].excavations.has(RIVAL), "the rival excavates on a fresh turn")
+
+static func _opening(check: Callable) -> void:
+    for seat: int in [1, 2]:
+        var game := GameState.new(seat, 31)
+        game.computer_faction = seat
+        var army := game.selected_army(seat)
+        var home: Dictionary = game.factions[seat].capital
+        check.call(ComputerOpponent.play_turn(game) and army.tile == home.tile
+            and game.end_turn(3 - seat) and home.production.archers.reserve == 8,
+            "a quiet Normal gate waits for the first ranged batch")
+        ComputerOpponent._recruit_local(game)
+        check.call(army.troops.archers == 16 and army.troops.spearmen == 25 and home.garrison.spearmen == 5,
+            "the expedition can match a delayed Range army before leaving home")
+        game = GameState.new(3 - seat, 31)
+        game.computer_faction = seat
+        check.call(game.end_turn(3 - seat) and ComputerOpponent.play_turn(game)
+            and game.factions[seat].capital.garrison.spearmen == 10,
+            "the second mover retains the full gate guard against an early raid")
+        game = GameState.new(seat, 31)
+        game.computer_faction = seat
+        var gate: Vector2i = game.factions[seat].capital.tile
+        game.selected_army(3 - seat).tile = gate + (Vector2i.RIGHT if seat == 1 else Vector2i.LEFT) * 2
+        game._update_scouting(seat)
+        check.call(not ComputerOpponent._mobilize(game),
+            "a visible raider on the approach preempts the quiet opening")
+
+static func _route_budget(check: Callable) -> void:
+    # Both shortcuts cross a guard zone. The preferred approach costs
+    # 18 or 6 on its first step, with only 10 or 4 remaining.
+    for i in 2:
+        var game := GameState.new(2, [1, 4242][i])
+        game.ai_difficulties[2] = GameState.AiDifficulty.HARD
+        game.day = [9, 3][i]
+        var army := game.selected_army(2)
+        army.tile = [Vector2i(4, 16), Vector2i(17, 16)][i]
+        army.heroes[0] = GameState.Heroes.create(2, ["Ranger", "Warden"][i], "Hero")
+        army.troops = [{"archers": 8, "spearmen": 16, "cavalry": 4}, {"archers": 8}][i]
+        army.troop_origins = GameState.TroopRoster.from_counts(army.troops, "Human")
+        army.movement_spent = [Vector2i(13, 18), Vector2i(7, 8)][i]
+        var blocked: Vector2i = [Vector2i(6, 16), Vector2i(17, 14)][i]
+        game.artifact_bags[blocked] = [GameState.Artifacts.RING]
+        game._update_scouting(2)
+        var exhausted := game.reachable_tiles(2)
+        exhausted.erase(blocked)
+        check.call(ComputerOpponent._movement_destination(game, army, exhausted) == ComputerOpponent.NO_TARGET,
+            "Hard finishes cleanly if only the unaffordable approach remains")
+        var alternative := ComputerOpponent._movement_destination(game, army, {})
+        check.call(game.reachable_tiles(2).has(blocked) and game.preview_route(2, blocked).today == 0
+            and game.movement_left(2) == [10, 4][i] and alternative != blocked
+            and game.preview_route(2, alternative).get("today", 0) > 0
+            and alternative == ComputerOpponent._movement_destination(game, army, {}),
+            "Hard skips an unaffordable approach to %s and selects a repeatable legal move" % blocked)
+
+static func _split_defense(check: Callable) -> void:
+    for distance in [3, 4]:
+        var game := GameState.new(1, 1)
+        game.ai_difficulties = {2: GameState.AiDifficulty.EASY}
+        var guard := game.selected_army(2)
+        var carrier := game.selected_army(1)
+        carrier.tile = guard.tile + Vector2i.LEFT * distance
+        carrier.troops = {}
+        carrier.troop_origins = {}
+        carrier.heroes[0].hp = 1
+        GameState.Artifacts.receive(carrier.heroes[0], GameState.Artifacts.SWORD)
+        GameState.Artifacts.receive(guard.heroes[0], GameState.Artifacts.HELM)
+        guard.heroes[0].scouting = 4
+        game._update_scouting(2)
+        check.call(game.tile_visibility(2, carrier.tile) == GameState.Visibility.VISIBLE
+            and game.end_turn(1) and ComputerOpponent.play_turn(game)
+            and game.victory_progress(2).relics == (2 if distance == 3 else 1)
+            and game.factions[1].armies.is_empty() == (distance == 3),
+            "Easy contests the visible carrier only inside its defensive radius at distance %d" % distance)
