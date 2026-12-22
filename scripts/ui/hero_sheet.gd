@@ -163,6 +163,7 @@ func show_hero(hero: Dictionary, leadership_used: int) -> void:
         var artifact_id: String = equipment.get(slot[0], "")
         var filled := not artifact_id.is_empty()
         tile.panel.add_theme_stylebox_override("panel", _frame(GOLD if filled else EDGE, Color("2a2312") if filled else FILL, 10, 4))
+        tile.item.modulate = Color("ffdc80") if filled and Artifacts.ITEMS[artifact_id].ultimate else Color.WHITE
         tile.item.text = Artifacts.ITEMS[artifact_id].name if filled else "—"
         tile.panel.tooltip_text = "%s · %s" % [tile.caption, Artifacts.ITEMS[artifact_id].description] if filled \
             else "%s · empty" % tile.caption
@@ -187,7 +188,7 @@ func _backpack_tile(artifact_id: String) -> Control:
     var item: Dictionary = Artifacts.ITEMS[artifact_id]
     var panel := PanelContainer.new()
     panel.custom_minimum_size = Vector2(56, 56)
-    panel.add_theme_stylebox_override("panel", _frame(Color("8a7a3a"), Color("1a1f24"), 10, 4))
+    panel.add_theme_stylebox_override("panel", _frame(Color("ffda73") if item.ultimate else Color("8a7a3a"), Color("36240d") if item.ultimate else Color("1a1f24"), 10, 4))
     panel.tooltip_text = "%s · %s (tap to wear)" % [item.name, item.description]
     panel.accessibility_name = item.name
     var icon := HeroIcon.make(item.slot, 32.0)

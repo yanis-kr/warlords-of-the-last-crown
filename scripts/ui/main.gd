@@ -1382,6 +1382,8 @@ func _resize_board() -> void:
     victory_progress_label.custom_minimum_size.y = touch_height
     loot_here.custom_minimum_size.y = touch_height
     site_action.custom_minimum_size.y = touch_height
+    site_action.add_theme_font_size_override("font_size", _font(14))
+    loot_here.add_theme_font_size_override("font_size", _font(14))
     for button: Button in command_box.find_children("*", "Button", true, false):
         button.mouse_filter = Control.MOUSE_FILTER_PASS
         button.custom_minimum_size.y = touch_height
@@ -5360,8 +5362,11 @@ func _show_crown_progress() -> void:
     var dialog := AcceptDialog.new()
     dialog.name = "CrownProgress"
     dialog.title = tr("Crown Relics")
+    RavenTheme.apply_brass_button(dialog.get_ok_button(), _font(16))
+    dialog.get_ok_button().custom_minimum_size = Vector2(_u(112), _u(44))
     var list := VBoxContainer.new()
     dialog.add_child(list)
+    list.add_theme_constant_override("separation", int(_u(8)))
     var holders: Dictionary = state.crown_holders(state.player)
     for relic: String in holders:
         var row := HBoxContainer.new()
@@ -5370,14 +5375,17 @@ func _show_crown_progress() -> void:
         art.texture = ArtAssets.artifact_icon(relic)
         art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
         art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-        art.custom_minimum_size = Vector2(52, 52)
+        art.custom_minimum_size = Vector2.ONE * _u(52)
         row.add_child(art)
         var label := Label.new()
+        label.add_theme_font_size_override("font_size", _font(16))
         label.text = tr(GameState.Artifacts.ITEMS[relic].name) + "\n" + (tr("Missing") if holders[relic] == "" else tr("Acquired · %s") % holders[relic])
         if holders[relic] != "":
             label.modulate = Color("ffda83")
         row.add_child(label)
     var rule := Label.new()
+    rule.add_theme_font_size_override("font_size", _font(15))
+    rule.add_theme_color_override("font_color", RavenTheme.CREAM)
     rule.text = tr("Hold all three across your heroes.\nRivals may remain.") if state.scenario_id == GameState.EXTRA_SMALL else tr("Bring all relics on one hero\nto the Ancient Forge and forge.")
     list.add_child(rule)
     add_child(dialog)
@@ -5428,6 +5436,11 @@ func _offer_dig_stop(destination: Vector2i, resume := Callable(), stop := Callab
     dialog.dialog_text = tr("Excavation requires a fresh turn.\nWould you like to stop here and\nexcavate next turn?")
     dialog.ok_button_text = tr("Stop Here")
     dialog.cancel_button_text = tr("Continue Moving")
+    dialog.get_label().add_theme_font_size_override("font_size", _font(15))
+    RavenTheme.apply_brass_button(dialog.get_ok_button(), _font(15))
+    RavenTheme.apply_wood_button(dialog.get_cancel_button(), _font(15))
+    for choice: Button in [dialog.get_ok_button(), dialog.get_cancel_button()]:
+        choice.custom_minimum_size.y = _u(44)
     if stop.is_valid():
         dialog.confirmed.connect(stop)
     dialog.get_cancel_button().pressed.connect(func() -> void:
