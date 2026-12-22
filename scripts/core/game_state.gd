@@ -1818,6 +1818,14 @@ func preview_merge(actor: int, source_id: int, destination_id: int) -> Dictionar
             "combined_numbers": _combined_number_state(actor)}}, true)
     return result
 
+## Whether another of the actor's armies stands where the selected one could meet it. Other limits are explained on the attempt.
+func has_merge_neighbor(actor: int) -> bool:
+    if actor != player or selected_army(actor).is_empty():
+        return false
+    var source_id: int = _selected_armies[actor]
+    return factions[actor].armies.keys().any(func(id: int) -> bool:
+        return id != source_id and preview_merge(actor, source_id, id).reason != "not_adjacent")
+
 func merge(actor: int, source_id: int, destination_id: int, accepted: Dictionary) -> Dictionary:
     var current := preview_merge(actor, source_id, destination_id)
     if accepted != current:

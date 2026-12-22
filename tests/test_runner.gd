@@ -171,6 +171,7 @@ func _run_tests() -> void:
     await _test_startup_main_menu()
     await _test_tutorial_forge_scene()
     await _test_formation_scene()
+    await _test_merge_never_locks_movement()
     await _test_adjacent_army_transfer_scene()
     await _test_settlement_slot_transfer_scene()
     await _test_settlement_visiting_hero_tabs_scene()
@@ -3522,6 +3523,69 @@ func _test_formation_scene() -> void:
         and game.factions[1].armies[new_id].heroes[0].id == 1,
         "split controls place the chosen hero and troops on the chosen adjacent tile")
     instance.free()
+
+## Found on the owner's iPhone: Merge with no army beside the hero locked every movement control.
+func _test_merge_never_locks_movement() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game = instance.state
+    var home: Vector2i = game.selected_army(1).tile
+    var far := Vector2i(5, 4)
+    var step := home + Vector2i(0, 1)
+    for tile: Vector2i in [home + Vector2i(0, 4), home + Vector2i(4, 0), home + Vector2i(0, -4), home + Vector2i(-4, 0)]:
+        if game.add_scenario_army(1, Scenario.create_warlord_army(3, tile, {"spearmen": 2})):
+            far = tile
+            break
+    Tap.press(instance, home)
+    instance._on_dial_toggled(true)
+    instance._refresh()
+    for tile: Vector2i in game.reachable_tiles(1):
+        if tile != home and game.army_id_at(1, tile) == 0:
+            step = tile
+            break
+    var can_step := func() -> bool:
+        return instance.formation == instance.Formation.NONE and instance.dial.visible \
+            and instance.direction_buttons.keys().any(func(direction: Vector2i) -> bool:
+                return direction != Vector2i.ZERO and not instance.direction_buttons[direction].disabled)             and not instance.board.reachable.is_empty()
+    check(game.factions[1].armies.size() == 2 and can_step.call(), "a hero with a distant second army can step")
+    instance.troop_button.pressed.emit()
+    check(instance.troop_panel.merge_button.visible and instance.troop_panel.merge_button.disabled
+        and instance.troop_panel.merge_button.tooltip_text.contains("next to"),
+        "Merge is disabled with a reason while no other army stands beside the hero")
+    instance._begin_merge()
+    await process_frame
+    check(instance.formation_cancel.is_visible_in_tree() and instance.formation_cancel.text == "Cancel merge"
+        and not instance.dial.visible and not instance.dial_toggle.visible
+        and instance.map_shell.get_global_rect().encloses(instance.formation_cancel.get_global_rect()),
+        "a pending merge shows its Cancel on the map in place of the pad")
+    instance.formation_cancel.pressed.emit()
+    check(can_step.call() and not instance.formation_cancel.visible, "Cancel merge gives the hero its movement back")
+    instance._begin_merge()
+    Tap.press(instance, home)
+    check(can_step.call(), "tapping the hero ends a pending merge")
+    instance.preview_destination = step
+    instance._begin_merge()
+    Tap.press(instance, step)
+    check(can_step.call() and game.selected_army(1).tile == home and instance.preview_destination == step,
+        "tapping open ground ends a pending merge and only previews the move")
+    instance._begin_merge()
+    Tap.press(instance, far)
+    check(can_step.call() and instance.move_hint.text.begins_with("Cannot merge"), "a refused merge says why and ends")
+    instance._begin_merge()
+    instance._focus_hero_from_carousel(game._selected_armies[1], game.selected_army(1).heroes[0].id)
+    check(can_step.call(), "choosing a hero in the carousel ends a pending merge")
+    instance._begin_merge()
+    instance._open_troops()
+    instance.troop_panel.finished.emit()
+    check(can_step.call(), "opening the hero screen ends a pending merge")
+    instance.formation = instance.Formation.SPLIT
+    instance._refresh()
+    check(instance.formation_cancel.is_visible_in_tree() and instance.formation_cancel.text == "Cancel split",
+        "a pending split can be cancelled on the map too")
+    Tap.press(instance, home)
+    check(can_step.call(), "tapping the hero ends a pending split")
+    instance.queue_free()
 
 func _test_combat_resolver() -> void:
     var attacker := Scenario.create_warlord_army(1, Vector2i.ZERO, {"spearmen": 8, "archers": 8})
