@@ -765,7 +765,7 @@ func _neutral_sprite(marker: Dictionary) -> Texture2D:
     var troop := str(marker.get("leader", ""))
     return ArtAssets.neutral_army(troop) if not troop.is_empty() else null
 
-## A neutral army on open ground fills its tile. False when the observation names no troop.
+## A neutral army on open ground fills its tile, whether it fights or offers to join. False when the observation names no troop.
 func _draw_neutral_army(marker: Dictionary, center: Vector2, cell_size: float, dimmed: bool) -> bool:
     var art := _neutral_sprite(marker)
     if art == null:
@@ -960,21 +960,25 @@ func _forecast_at(tile: Vector2i) -> String:
 ## Crossed swords and a few words next to each target, and its tile outlined in the same color (#562).
 func _draw_forecasts(origin: Vector2, cell_size: float) -> void:
     var taken: Array[Rect2] = []
-    for forecast: Dictionary in forecasts:
-        if not state.terrain.has(forecast.tile):
-            continue
-        var color := BattleForecast.color(forecast.category)
+    var shown := _forecasts_in_view(origin, cell_size)
+    for forecast: Dictionary in shown:
+        var color := BattleForecast.color(forecast.get("category", BattleForecast.UNKNOWN))
         var cell := Rect2(origin + Vector2(forecast.tile) * cell_size, Vector2.ONE * cell_size)
         var line := maxf(3.0, cell_size * 0.07)
         draw_rect(cell.grow(line * 0.5), Color("14100a"), false, line + 3.0)
         draw_rect(cell.grow(line * 0.5), color, false, line)
-    for forecast: Dictionary in forecasts:
-        if not state.terrain.has(forecast.tile):
-            continue
+    for forecast: Dictionary in shown:
+        var category: String = forecast.get("category", BattleForecast.UNKNOWN)
         var cell := Rect2(origin + Vector2(forecast.tile) * cell_size, Vector2.ONE * cell_size)
-        var rect := _forecast_badge_rect(cell, forecast.category, taken)
+        var rect := _forecast_badge_rect(cell, category, taken)
         taken.append(rect)
-        _draw_forecast_badge(rect, forecast.category)
+        _draw_forecast_badge(rect, category)
+
+## A target panned out of view takes its badge along instead of leaving it at the edge.
+func _forecasts_in_view(origin: Vector2, cell_size: float) -> Array:
+    return forecasts.filter(func(forecast: Dictionary) -> bool:
+        return state.terrain.has(forecast.get("tile")) and Rect2(Vector2.ZERO, size).intersects(
+            Rect2(origin + Vector2(forecast.tile) * cell_size, Vector2.ONE * cell_size)))
 
 ## Above the target, or below it when there is no room; never outside the map view and never over another badge.
 func _forecast_badge_rect(cell: Rect2, category: String, taken: Array[Rect2]) -> Rect2:

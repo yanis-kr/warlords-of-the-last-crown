@@ -487,7 +487,7 @@ func end_turn(acting_player: int) -> bool:
         _process_settlement_turns(capitals)
         for capital in capitals:
             var updates: Dictionary = capital.turn_updates
-            if updates.has("building") or updates.has("produced"):
+            if updates.has("building") or updates.has("produced") or updates.has("recruit"):
                 settlement_updates[capital.tile] = updates.duplicate(true)
     var restored_movement := {}
     for army_id: int in factions[player].armies:

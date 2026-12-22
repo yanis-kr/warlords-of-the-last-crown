@@ -3493,9 +3493,14 @@ func _report_context(receipt: Dictionary, settlement_names: Dictionary) -> Dicti
             context.idle.append(settlement.tile)
     for marker: Dictionary in state.fallen_heroes.values():
         var history: Array = marker.hero.get("history", [])
-        if marker.faction == state.player and not history.is_empty() and history[-1].event == "Fallen" \
-                and int(history[-1].day) >= state.day - 1:
-            context.fallen.append(marker)
+        if marker.faction != state.player or history.is_empty() or history[-1].event != "Fallen":
+            continue
+        # Told once, beside the battle it happened in, whichever kingdom opens the day.
+        # A hero beaten at a wall lies on the square in front of it.
+        for event: Dictionary in receipt.get("events", []):
+            if (event.tile - history[-1].tile).length_squared() <= 2 and int(event.day) == int(history[-1].day):
+                context.fallen.append(marker)
+                break
     # A city lost since the last report is no longer owned but still has a name.
     for event: Dictionary in receipt.get("events", []):
         var place: Dictionary = state.settlement_at(event.tile)
@@ -3918,7 +3923,8 @@ func _show_finished_campaign() -> void:
         chronicle.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
         chronicle.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
         reward_choices.add_child(chronicle)
-    if state.winner != 0:
+    # A defeat already names the kingdom that won.
+    if state.winner != 0 and ending.heading != "Defeat":
         var victor := Label.new()
         victor.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         victor.text = state.faction_label(state.winner)
@@ -3972,6 +3978,8 @@ func _show_finished_campaign() -> void:
         button.custom_minimum_size = Vector2(0, PRESENTATION_ACTION_MIN_HEIGHT)
         UiStyle.keep_touch_height(button, PRESENTATION_ACTION_MIN_HEIGHT)
         button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        if button.name != "NewCampaignAfterVictory":
+            RavenTheme.apply_wood_button(button, _font(16))
 
 func _show_victor_history() -> void:
     reward_panel.hide()
@@ -5093,6 +5101,10 @@ func _sync_web_semantics() -> void:
         settlement_text.append(battle_report.heading.text)
         for column: Label in battle_report.columns:
             settlement_text.append(column.text)
+        for shown: Label in [battle_report.drops, battle_report.outcome_label]:
+            # The verdict keeps its place on screen before the last round but says nothing yet.
+            if shown.is_visible_in_tree() and battle_report.outcome_banner.modulate.a > 0.0:
+                settlement_text.append(shown.text)
     if settlement_management.is_visible_in_tree():
         for label: Label in settlement_management.find_children("*", "Label", true, false):
             if label.is_visible_in_tree() and not label.text.strip_edges().is_empty():

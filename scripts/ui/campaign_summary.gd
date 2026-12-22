@@ -94,7 +94,7 @@ func _tile(value: int, caption: String, badge_id: String) -> Control:
     var label := Label.new()
     label.text = caption
     label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    label.add_theme_font_size_override("font_size", int(14 * points))
+    label.add_theme_font_size_override("font_size", int(13 * points))
     label.add_theme_color_override("font_color", RavenTheme.INK)
     label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     column.add_child(label)

@@ -19,6 +19,8 @@ const DEFAULT_PREFERENCE_PATH := "user://preferences.cfg"
 var heading: Label
 var outcome_banner: PanelContainer
 var outcome_label: Label
+## What was left on the battlefield, shared by both sides.
+var drops: Label
 var columns: Array[Label]
 var battle_scroll: ScrollContainer
 var speed: OptionButton
@@ -71,7 +73,20 @@ func _ready() -> void:
     var sides := HBoxContainer.new()
     sides.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     sides.add_theme_constant_override("separation", 10)
-    battle_scroll.add_child(sides)
+    var written := VBoxContainer.new()
+    written.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    written.add_theme_constant_override("separation", 8)
+    battle_scroll.add_child(written)
+    var drop_sheet := PanelContainer.new()
+    drop_sheet.add_theme_stylebox_override("panel", RavenTheme.page_style())
+    drops = Label.new()
+    drops.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    drops.add_theme_font_size_override("font_size", 22)
+    drops.add_theme_color_override("font_color", RavenTheme.INK)
+    drop_sheet.add_child(drops)
+    drop_sheet.hide()
+    written.add_child(drop_sheet)
+    written.add_child(sides)
     for side in range(2):
         var label := Label.new()
         label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -243,9 +258,9 @@ func _render() -> void:
     heading.text = "Battle begins" if round_index == 0 else "Round %d / %d" % [round_index, report.rounds.size()]
     if round_index == report.rounds.size():
         heading.text = _result_text()
-        var drops := _ground_drop_lines(report)
-        if not drops.is_empty():
-            heading.text += "\n" + "\n".join(drops)
+    var dropped := _ground_drop_lines(report)
+    drops.text = "\n".join(dropped)
+    drops.get_parent().visible = round_index == report.rounds.size() and not dropped.is_empty()
     _show_outcome()
     for side in range(2):
         columns[side].text = _describe_force(side)

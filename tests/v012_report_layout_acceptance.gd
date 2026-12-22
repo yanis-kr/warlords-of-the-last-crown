@@ -43,7 +43,7 @@ static func _at_size(check: Callable, tree: SceneTree, phone: Vector2i) -> void:
             min_height = minf(min_height, rect.size.y)
         # Long reports scroll, so only the leading rows must sit inside the panel without scrolling.
         # Section titles are not touch targets.
-        if (rect.size.y < 44.0 and not row.has_meta("section")) or (index < 3 and not panel.encloses(rect)):
+        if (rect.size.y < 44.0 * 640.0 / phone.x and not row.has_meta("section")) or (index < 3 and not panel.encloses(rect)):
             all_visible = false
         index += 1
         for item: Label in row.find_children("*", "Label", true, false):

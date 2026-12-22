@@ -74,6 +74,8 @@ func _flow(side: int) -> HFlowContainer:
 ## Rebuild both rosters from counts. `hit_sides` lists the sides that lost troops this step; they flash
 ## unless reduced motion is on.
 func show_state(names: Array, forces: Array, initial: Array, hit_sides: Array) -> void:
+    var kinds := maxi(initial[0].troops.size(), initial[1].troops.size())
+    custom_minimum_size.y = 74.0 + ceilf(maxf(kinds, 1.0) / 3.0) * (StackTileScript.SIZE.y * TILE_SCALE + 4.0)
     for side in 2:
         side_titles[side].text = "%s\n%s" % [names[side], tr("Attacker") if side == 0 else tr("Defender")]
         if int(initial[side].get("heroes", 0)) > 0:
@@ -97,7 +99,7 @@ func show_state(names: Array, forces: Array, initial: Array, hit_sides: Array) -
             tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
             tile.focus_mode = Control.FOCUS_NONE
             if left == 0:
-                tile.modulate = Color(1, 1, 1, 0.35)
+                tile.modulate = Color(1, 1, 1, 0.5)
             # The tile sits in a plain Control: the flow container owns its children's positions and would silently
             # undo the lunge, but it leaves the holder's own child alone.
             var holder := Control.new()

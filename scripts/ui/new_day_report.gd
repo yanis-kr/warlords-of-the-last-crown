@@ -144,6 +144,9 @@ static func receipt_lines(receipt: Dictionary, settlement_names := {}, with_move
                 continue
             lines.append("%s · +%d %s reserve" % [name, quantity, _display_name(str(troop))])
             reported_settlement = true
+        if updates.has("recruit"):
+            lines.append("%s · %s joined your kingdom" % [name, str(updates.recruit)])
+            reported_settlement = true
         if produced.is_empty() and not updates.get("restocked", []).is_empty():
             lines.append("%s · production quantity unavailable" % name)
             reported_settlement = true
@@ -277,7 +280,8 @@ func _build_war() -> void:
         var other := _faction(int(event.get("defender" if attacked else "attacker", 0)))
         var line := tr("Day %d · you attacked the %s") % [int(event.day), other] if attacked \
             else tr("Day %d · the %s attacked you") % [int(event.day), other]
-        var title := tr("Both armies lost")
+        var place := _settlement(tile) if _names.has(tile) else "%d, %d" % [tile.x + 1, tile.y + 1]
+        var title := tr("Both armies lost at %s") % place
         var won := false
         if event.get("captured", false):
             won = attacked
@@ -285,7 +289,7 @@ func _build_war() -> void:
         elif int(event.get("outcome", Battle.Outcome.MUTUAL_ELIMINATION)) != Battle.Outcome.MUTUAL_ELIMINATION:
             won = (int(event.outcome) == Battle.Outcome.ATTACKER_WINS) == attacked
             title = tr("Victory at %s") if won else tr("Defeat at %s")
-            title = title % (_settlement(tile) if _names.has(tile) else "%d, %d" % [tile.x + 1, tile.y + 1])
+            title = title % place
         _card(title, [["visitor", line]], null, "built" if won else "battle", tile)
 
 func _build_treasury() -> void:
@@ -296,7 +300,7 @@ func _build_treasury() -> void:
         lines.append(["need_gold", tr("Kingdom income  %+d gold") % int(_receipt.other_income)])
     if int(_receipt.get("expenses", 0)) > 0:
         lines.append(["need_gold", tr("Expenses  -%d gold") % int(_receipt.expenses)])
-    _section(tr("Treasury"))
+    _section(tr("Gold"))
     _card(tr("Treasury %d  (was %d, %+d)") % [treasury, previous, treasury - previous], lines, null, "need_gold")
 
 ## One card for each city: its income, what was finished overnight and what is being built.

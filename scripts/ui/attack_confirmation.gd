@@ -118,7 +118,7 @@ func open(attacker: Dictionary, target_name: String, prediction: Dictionary, kno
     if not known_rewards.is_empty():
         lines.append(tr("Known protected rewards: %s") % ", ".join(PackedStringArray(known_rewards)))
     if category == BattleForecast.UNKNOWN:
-        lines.append(tr("Your scouts know too little to judge this battle."))
+        lines.append(tr("Your scouts know too little to say who will win."))
     else:
         lines.append(tr("An estimate. The battle can still turn out differently."))
     details.text = "\n".join(lines)

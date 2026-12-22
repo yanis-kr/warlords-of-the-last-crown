@@ -115,8 +115,8 @@ static func panel_style(kind: String) -> StyleBoxTexture:
 static func page_style() -> StyleBoxTexture:
     if not _cache.has("page"):
         var page: StyleBoxTexture = panel_style("parchment").duplicate()
-        page.set_content_margin_all(24.0)
-        page.content_margin_left = 26.0
+        page.set_content_margin_all(26.0)
+        page.content_margin_left = 30.0
         _cache["page"] = page
     return _cache["page"]
 

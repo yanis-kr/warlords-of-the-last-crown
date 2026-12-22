@@ -37,6 +37,7 @@ func _run_tests() -> void:
     preload("res://tests/chest_marker_acceptance.gd").run(check)
     preload("res://tests/v012_milestone_a_acceptance.gd").run(check)
     await preload("res://tests/v012_report_layout_acceptance.gd").run(check, self)
+    await preload("res://tests/v014_report_acceptance.gd").run(check, self)
     preload("res://tests/v012_artifact_combat_acceptance.gd").run(check)
     preload("res://tests/v012_visit_audit_acceptance.gd").run(check)
     preload("res://tests/v012_milestone_b_acceptance.gd").run(check)
@@ -884,6 +885,8 @@ func _test_monster_marker_knowledge() -> void:
     for troop: String in ["spearmen", "archers", "cavalry", "giant_eagles", "heavy_shooters", "dragons"]:
         pictures[board._neutral_sprite({"leader": troop})] = true
     check(pictures.size() == 6 and not pictures.has(null), "every neutral troop has its own figure on the map")
+    check(board._neutral_sprite({"leader": "archers", "hostile": false}) != null,
+        "a neutral army that offers to join is shown by its troops too")
     check(board._neutral_sprite({}) == null and board._neutral_sprite({"leader": ""}) == null,
         "an observation that names no troop keeps the generic guard marker")
     human.tile = Vector2i(2, 5)
@@ -919,6 +922,13 @@ func _check_forecast_badges(board: Control) -> void:
         clear = clear and Rect2(Vector2.ZERO, board.size).encloses(badge) and not badge.intersects(cell) \
             and not taken.any(func(other: Rect2) -> bool: return other.intersects(badge))
         taken.append(badge)
+    var tile: Vector2i = board.state.terrain.keys()[0]
+    board.forecasts = [{"tile": tile, "category": "close_battle"}, {"tile": tile}, {"category": "close_battle"}]
+    var at := -Vector2(tile) * 70.0
+    check(board._forecasts_in_view(at + Vector2(100, 100), 70.0).size() == 2
+        and board._forecasts_in_view(at + Vector2(-90, 100), 70.0).is_empty(),
+        "a forecast leaves the screen with its target and an incomplete one is ignored")
+    board.forecasts = []
     check(clear, "battle forecasts stay on the map view and never cover each other or their target")
 
 func _test_treasure_chests() -> void:
