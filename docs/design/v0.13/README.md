@@ -8,3 +8,5 @@ Owner-supplied AI concept illustrations, supplied with the TAD v0.13 planning br
 | `02-hero.png` | Hero sheet: portrait, stats, equipment, three example army stacks, Split/Done | Portraits, equipment, stat hierarchy |
 | `03-city.png` | City scene: illustrated settlement with building hotspots, construction scroll, garrison and visiting army | Settlement and city management |
 | `04-theme.png` | Three-panel theme comparison: I Raven's Chart, II Iron North, III Royal Chronicle | Theme direction |
+
+[style-bible.md](style-bible.md) turns this direction into rules, a palette, a six-image anchor board and prompt templates for new art. `anchor-board.png` is made from shipped project art, not from these references.

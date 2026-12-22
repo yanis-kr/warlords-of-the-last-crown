@@ -68,7 +68,7 @@ Targeted tests run during development; the comprehensive iPhone portrait suite r
 Tapping a square with a hero or army selected previews the result before anything is spent:
 - A square that would trigger combat shows a crossed-swords marker (graphical asset `assets/map-markers/crossed-swords.png`) in place of the footsteps or wings. This applies to targeting an enemy directly and to entering a square beside a guarding enemy.
 - The planned path to the battle-triggering square is drawn. If combat interrupts a longer route, the swords mark where combat occurs and the route ends there.
-- First tap previews, second tap confirms. For a battle target the second tap opens the attack confirmation (forecast, Attack or Cancel); ordinary and guardian-zone routes follow the route on the second tap as before.
+- First tap previews, second tap confirms. For a battle target the second tap opens the attack confirmation (forecast, Attack or Cancel); ordinary and guardian-zone routes follow the route on the second tap as before. A hostile settlement can only be attacked from beside it, so there the second tap first walks the previewed road and opens the confirmation on arrival.
 - Combat is decided by the engine (`GameState.preview_combat_route`, built on the movement plan, scouted guardian zones and the targeted-attack approach). The UI never re-implements combat rules.
 - Fog of war: only scouted guardians and visible enemies produce a marker; hidden enemies never change the preview.
 - The tutorial scenario and the Guided Lesson keep their scripted tap handling. No change to combat rules.

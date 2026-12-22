@@ -597,7 +597,7 @@ func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
     if selected_scenario in [SEEDED_SMALL, STANDARD, LARGE]:
         Footprints.clear_perimeter(layout.terrain, cells)
     if not cells.is_empty():
-        Footprints.connect_roads(layout.terrain, cells)
+        Footprints.connect_roads(layout.terrain, cells, layout.locations)
     if cells.is_empty() or not Guardians.valid(layout, cells, true) \
             or not Footprints.valid_positions(layout, cells) or not Footprints.connected(layout.terrain, cells):
         return false
@@ -3484,7 +3484,7 @@ func preview_combat_route(acting_player: int, tile: Vector2i) -> Dictionary:
             else:
                 path.append(tile)
         return {"combat": true, "kind": "target", "start": plan.source, "path": path, "battle_tile": battle,
-            "interrupted": false, "reachable": not approach.is_empty()}
+            "interrupted": false, "reachable": not approach.is_empty(), "siege": target.is_empty()}
     var route := preview_route(acting_player, tile)
     if route.is_empty() or route.encounters.is_empty():
         return {}

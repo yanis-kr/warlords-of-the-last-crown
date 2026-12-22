@@ -119,6 +119,12 @@ static func run(check: Callable, tree: SceneTree) -> void:
 
 	await _ribbon_variants(check, tree, instance)
 	await _carousel_collapse(check, tree, instance)
+	await _dial_clear_of_hero(check, tree, instance, instance.state.map_size / 2)
+	_double_tap_after_slow_frame(check, instance)
+	tree.root.size = Vector2i(844, 390)  # a map too short to lift the pad: it steps aside instead
+	for step in 4:
+		await tree.process_frame
+	await _dial_clear_of_hero(check, tree, instance, instance.state.map_size - Vector2i(2, 2))
 	instance.free()
 	tree.root.size = previous
 	_city_alerts(check)
@@ -290,6 +296,70 @@ static func _carousel_collapse(check: Callable, tree: SceneTree, instance) -> vo
 	instance.board.combat_preview = kept_battle
 	instance.board.preview = kept_route
 	await tree.process_frame
+
+## #555: wherever the camera puts the selected hero, neither the open pad nor its compass covers that square.
+static func _dial_clear_of_hero(check: Callable, tree: SceneTree, instance, hero_tile: Vector2i) -> void:
+	var army: Dictionary = instance.state.selected_army(1)
+	var kept_tile: Vector2i = army.tile
+	var kept_focus: Vector2i = instance.board.focus_tile
+	army.tile = instance.state.map_size / 2
+	instance.board.selected = true
+	instance.board.focus_region(army.tile, true)
+	instance._refresh()
+	instance._on_dial_toggled(true)
+	for step in 3:
+		await tree.process_frame
+	var corner: Rect2 = instance.dial.get_global_rect()
+	var dock: Rect2 = instance.dial_dock.get_global_rect()
+	army.tile = hero_tile
+	var cell: float = instance.board.tile_screen_rect(instance.state.map_size / 2).size.x
+	var reach: Vector2 = instance.board.size / 2.0 / cell
+	var faults := PackedStringArray()
+	var moved := 0
+	var seen := 0
+	for x in range(-ceili(reach.x), ceili(reach.x) + 1):
+		for y in range(-ceili(reach.y), ceili(reach.y) + 1):
+			instance.board.focus_region(army.tile, true)
+			_pan(instance.board, Vector2(x, y) * cell)
+			await tree.process_frame
+			var tile: Rect2 = instance.board.tile_screen_rect(army.tile)
+			if not tile.has_area():
+				continue
+			seen += 1
+			var pad: Rect2 = instance.dial.get_global_rect()
+			var away := not pad.is_equal_approx(corner)
+			moved += int(away)
+			if away != dock.intersects(tile) or pad.intersects(tile) or instance.dial_toggle.get_global_rect().intersects(tile) \
+					or not instance.map_shell.get_global_rect().encloses(pad):
+				faults.append("%s pad %s tile %s" % [Vector2i(x, y), pad, tile])
+	check.call(faults.is_empty() and moved > 0,
+		"the open pad never covers the selected hero, and leaves its corner only when it must (%d of %d views; %s)"
+			% [moved, seen, ", ".join(faults.slice(0, 3))])
+	army.tile = instance.state.map_size / 2
+	instance.board.focus_region(army.tile, true)
+	instance._refresh()
+	await tree.process_frame
+	check.call(instance.dial.get_global_rect().is_equal_approx(corner), "the pad returns to its corner")
+	instance._on_dial_toggled(false)
+	army.tile = kept_tile
+	instance.board.focus_region(kept_focus, true)
+	instance._refresh()
+	await tree.process_frame
+
+## The double-tap window opens when the first tap's response is drawn, so a slow redraw does not use it up.
+## Headless Godot never draws, so the test sends the engine's "frame drawn" signal itself.
+static func _double_tap_after_slow_frame(check: Callable, instance) -> void:
+	instance._last_tap_key = ""
+	instance._register_tap("slow")
+	OS.delay_msec(instance.DOUBLE_TAP_MSEC + 100)
+	RenderingServer.frame_post_draw.emit()
+	var quick: bool = instance._register_tap("slow")
+	instance._register_tap("slow")
+	RenderingServer.frame_post_draw.emit()
+	OS.delay_msec(instance.DOUBLE_TAP_MSEC + 100)
+	check.call(quick and not instance._register_tap("slow"),
+		"a second tap right after a slow redraw is a double tap; one after a real pause is not")
+	instance._last_tap_key = ""
 
 ## #542: WCAG contrast of the theme's text pairs. Ink on parchment is held to 10:1, every other pair to 4.5:1.
 static func _text_contrast(check: Callable) -> void:

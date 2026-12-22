@@ -1,4 +1,5 @@
 const { test, expect } = require('./helpers/test.cjs');
+const { framePacing } = require('./helpers/frame-pacing.cjs');
 
 // #236: practical render performance and legibility probe. It records frame pacing of the
 // illustrated menu, records the browser's reported device scale, and fails only on a
@@ -28,24 +29,11 @@ test('@extended @performance illustrated menu renders continuously and fits the 
   expect(box.width).toBeLessThanOrEqual(viewport.width + 1);
   expect(box.height).toBeLessThanOrEqual(viewport.height + 1);
 
-  const frames = await page.evaluate(() => new Promise(resolve => {
-    const deltas = [];
-    let last = performance.now();
-    const end = last + 3000;
-    const tick = now => {
-      deltas.push(now - last); last = now;
-      if (now < end) requestAnimationFrame(tick); else resolve(deltas);
-    };
-    requestAnimationFrame(tick);
-  }));
-  const sorted = [...frames].sort((a, b) => a - b);
-  const median = sorted[Math.floor(sorted.length / 2)];
-  const p95 = sorted[Math.floor(sorted.length * 0.95)];
-  const stats = { profile: testInfo.project.name, viewport, frames: frames.length, medianMs: +median.toFixed(1), p95Ms: +p95.toFixed(1), emulation: true };
+  const stats = { profile: testInfo.project.name, viewport, ...await framePacing(page) };
   await testInfo.attach('render-performance.json', { body: JSON.stringify(stats, null, 2), contentType: 'application/json' });
   console.log('render-performance', JSON.stringify(stats));
-  expect(frames.length).toBeGreaterThan(8); // stalled-renderer check only; software CI emulation yields ~14 frames in 3s
-  expect(median).toBeLessThan(250); // software-rendered CI is slow; this only catches a stalled renderer
+  expect(stats.frames).toBeGreaterThan(8); // stalled-renderer check only; software CI emulation yields ~14 frames in 3s
+  expect(stats.medianMs).toBeLessThan(250); // software-rendered CI is slow; this only catches a stalled renderer
 
   const shot = await canvas.screenshot({ scale: 'css' });
   await testInfo.attach('menu-render.png', { body: shot, contentType: 'image/png' });

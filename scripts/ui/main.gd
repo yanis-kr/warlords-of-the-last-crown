@@ -669,6 +669,8 @@ func _ready() -> void:
     for part: Control in [hero_column, hero_chip.get_parent(), city_column, city_chip.get_parent()]:
         control_cluster.add_child(part)
     board.camera_adjusted.connect(_sync_carousel_collapse)
+    board.camera_adjusted.connect(_sync_dial_dock)
+    board.resized.connect(_sync_dial_dock)
     _build_unit_popup()
     # The movement dial is optional (tap movement is primary): a compass toggle in the bottom-right corner reveals it.
     dial_dock = VBoxContainer.new()
@@ -1272,6 +1274,7 @@ func _on_dial_toggled(shown: bool) -> void:
     dial_toggle.modulate = Color(1.0, 0.88, 0.55) if shown else Color.WHITE
     dial.visible = (shown and board.selected) or tutorial != null
     _resize_board()
+    _sync_dial_dock()
     _defer_web_semantics_sync()  # the direction buttons appear in or leave the accessibility mirror with the dial
 
 ## Re-applies everything that was sized from ui_unit when the window changes shape.
@@ -1821,6 +1824,28 @@ func _sync_carousel_collapse() -> void:
     if changed:
         _defer_web_semantics_sync()
 
+## The movement pad and its compass never cover the selected hero's square (#555). They sit in the lower right corner and
+## step above the square, or to its left where the map is too short, only while it would lie beneath them.
+func _sync_dial_dock() -> void:
+    if dial_dock == null or state == null:
+        return
+    var corner := Vector2(-8.0, -8.0)
+    var dock_size := dial_dock.get_combined_minimum_size()
+    var army: Dictionary = state.selected_army(state.player)
+    if board.selected and not army.is_empty():
+        var map := map_shell.get_global_rect()
+        var tile := board.tile_screen_rect(army.tile)
+        if tile.has_area() and Rect2(map.end + corner - dock_size, dock_size).intersects(tile):
+            var above := tile.position.y - map.end.y - 8.0
+            if map.size.y + above >= dock_size.y:
+                corner.y = above
+            else:
+                corner.x = tile.position.x - map.end.x - 8.0
+    dial_dock.offset_left = corner.x - dock_size.x
+    dial_dock.offset_top = corner.y - dock_size.y
+    dial_dock.offset_right = corner.x
+    dial_dock.offset_bottom = corner.y
+
 ## The chip's place within its carousel's area: the lowest one clear of the route, or else the one that covers least of the
 ## route's last square, which the player taps again. `cells` holds the route's squares beneath the carousel, in route order.
 static func _chip_position(area: Rect2, chip_size: Vector2, cells: Array[Rect2]) -> Vector2:
@@ -1960,7 +1985,14 @@ func _register_tap(key: String) -> bool:
     var double := key == _last_tap_key and now - _last_tap_msec <= DOUBLE_TAP_MSEC
     _last_tap_key = "" if double else key
     _last_tap_msec = now
+    # The player answers what is on screen, so the window opens when this tap's response has been drawn. Otherwise a slow
+    # redraw uses up the window and a quick double tap counts as two single ones.
+    if not double and not RenderingServer.frame_post_draw.is_connected(_on_tap_drawn):
+        RenderingServer.frame_post_draw.connect(_on_tap_drawn, CONNECT_ONE_SHOT)
     return double
+
+func _on_tap_drawn() -> void:
+    _last_tap_msec = Time.get_ticks_msec()
 
 func _ribbon_hero_tapped(army_id: int, hero_id: int) -> void:
     var double := _register_tap("hero%d" % hero_id)
@@ -3783,8 +3815,10 @@ func _show_finished_campaign() -> void:
     # Single player: when the computer kingdom wins, the local player has lost, so the screen is a defeat rather
     # than the victor's narrative (hot-seat keeps the winner's screen; both seats are local there).
     if state.winner != 0 and state.ai_difficulties.has(state.winner) and state.ai_difficulties.size() < state.factions.size():
-        ending = {"heading": "Defeat", "narrative": tr("Your kingdom has fallen. %s now rules the land.\n\nRaise a new banner and try again.")
-            % state.faction_label(state.winner)}
+        var loss := tr("%s has forged the Last Crown and now rules the land.\n\nRaise a new banner and try again.") \
+            if state.campaign_outcome == GameState.CampaignOutcome.CROWN \
+            else tr("Your kingdom has fallen. %s now rules the land.\n\nRaise a new banner and try again.")
+        ending = {"heading": "Defeat", "narrative": loss % state.faction_label(state.winner)}
     _show_reward(tr(ending.heading))
     game_version.show()
     if state.winner != 0:
@@ -4122,12 +4156,23 @@ func _on_tile_pressed(tile: Vector2i) -> void:
     elif board.selected:
         # First tap on a battle target previews the route with crossed swords; the second tap confirms (#503).
         var combat: Dictionary = {} if tutorial else state.preview_combat_route(state.player, tile)
-        if combat.get("kind", "") == "target" and combat_preview_tile != tile:
+        # A settlement is attacked from beside it: the second tap first walks the previewed road to its gate.
+        var siege_road: Array = combat.path.slice(0, -1) if combat.get("siege", false) else []
+        if combat.get("kind", "") == "target" and combat_preview_tile != tile and (combat.reachable or not combat.siege):
             combat_preview_tile = tile
             preview_destination = Vector2i(-1, -1)
             _refresh(tr("Combat ahead. Tap again to attack."))
             return
         combat_preview_tile = Vector2i(-1, -1)
+        if not siege_road.is_empty():
+            preview_destination = siege_road.back()
+            _refresh()
+            _follow_preview()
+            if pending_interceptions.is_empty() and board_and_controls.visible and not reward_panel.visible \
+                    and state.can_attack_settlement(state.player, tile):
+                attack_tile = tile
+                _open_attack_confirmation()
+            return
         var neutral_order: Dictionary = state.inspect_neutral_offer(state.player, tile)
         if neutral_order.has("target"):
             preview_destination = Vector2i(-1, -1)
@@ -4663,6 +4708,7 @@ func _refresh(hint: String = "") -> void:
     # The pad and its toggle are only useful with a hero selected; unselected they were a dead, dimmed block (#474).
     dial.visible = (board.selected and not dial_user_hidden) or tutorial != null
     dial_toggle.visible = board.selected or tutorial != null
+    _sync_dial_dock()
     direction_buttons[Vector2i.ZERO].disabled = not board.selected
     for direction: Vector2i in direction_buttons:
         if direction != Vector2i.ZERO:

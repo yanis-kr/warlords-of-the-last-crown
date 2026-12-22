@@ -9,7 +9,7 @@ stage. Current ownership comes from the live badge.
 
 | Element | Resource |
 | --- | --- |
-| Top toolbar | interface/toolbar-style.tres at 390 × 53. toolbar.png is the 887 × 120 master. |
+| Top toolbar | interface/toolbar-style.tres at 390 × 53. toolbar.png is the 887 × 120 master, kept for rebuilding and left out of the export. |
 | Hero and city carousels | interface/carousel-style.tres. A 54 px panel leaves 44 px for the content. |
 | Antique brass outline | interface/brass-frame-style.tres, drawn over the panel or portrait. |
 | Carved oak | interface/carved-wood.png, also used by carousel-style.tres. |

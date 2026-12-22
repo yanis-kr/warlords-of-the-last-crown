@@ -30,3 +30,39 @@ Where it fits, it chooses another centered edge to avoid newly blocking a
 saved object. A legacy layout with no compatible validated placement reports
 the save as unavailable and leaves the file untouched. Affected movement
 previews still undergo normal revalidation.
+
+## Roads
+
+`Footprints.connect_roads` runs once, when a new map is created
+([#547](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/547)).
+Saved terrain is never changed. After it runs:
+
+- The tile in front of every gate is a road.
+- All roads outside the plots form one network. Steps are up, down, left or
+  right, never diagonal, and no road crosses a plot.
+- No road leads nowhere. Every road end is a gate or a landmark the player can
+  see. A road that ends at the buried relic is removed, because it would reveal
+  the relic.
+- New road is kept short, with few bends. It reuses existing road and goes round
+  landmarks where it can.
+- On maps whose two halves mirror each other, the roads mirror each other too.
+
+If water or mountains leave no route, a gate keeps only its own road tile.
+
+Two castles facing each other, and two that do not (`#` wall, `G` gate,
+`=` road, `L` landmark):
+
+```text
+###........###      ###...........
+##G========G##      ##G====.......
+###........###      ###...=.......
+                    ......=..L....
+                    ......=..=....
+                    ......=======.
+                    .........###=.
+                    .........##G=.
+                    .........###..
+```
+
+The rules are tested in `tests/test_runner.gd` (`_test_settlement_roads_connected`)
+on every scenario, for every pair of gate directions, and at the map edges.
