@@ -118,3 +118,18 @@ static func run(check: Callable) -> void:
 	var orange: Color = Board.banner_color(FactionSetup.COLORS.Orange)
 	check.call(absf(blue.h - orange.h) > 0.3 and blue.s >= 0.7 and orange.s >= 0.7,
 		"Blue and Orange banners are saturated and clearly different hues (%.2f vs %.2f)" % [blue.h, orange.h])
+
+	# #567: every shipped Raven Crown file has a provenance record (its source and licence) in the pack manifest.
+	var provenance := {}
+	var pack: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/raven_crown/manifest.json"))
+	for record: Dictionary in (pack.get("assets", []) if pack is Dictionary else []):
+		provenance[String(record.get("path", ""))] = record
+	var unrecorded := PackedStringArray()
+	for entry: Dictionary in entries:
+		var path := String(entry.get("path", ""))
+		if entry.get("status", "") == "final" and path.begins_with("assets/raven_crown/"):
+			var record: Dictionary = provenance.get(path.trim_prefix("assets/raven_crown/"), {})
+			if String(record.get("source", "")).is_empty() or String(record.get("license", "")).is_empty():
+				unrecorded.append(String(entry.id))
+	check.call(not provenance.is_empty() and unrecorded.is_empty(),
+		"every shipped Raven Crown asset has a provenance record: %s" % ", ".join(unrecorded))

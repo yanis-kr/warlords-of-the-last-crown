@@ -3459,9 +3459,7 @@ func _show_finished_campaign() -> void:
     # Single player: when the computer kingdom wins, the local player has lost, so the screen is a defeat rather
     # than the victor's narrative (hot-seat keeps the winner's screen; both seats are local there).
     if state.winner != 0 and state.ai_difficulties.has(state.winner) and state.ai_difficulties.size() < state.factions.size():
-        ending = {"heading": "Defeat", "narrative": "Your kingdom has fallen. %s now rules the land.
-
-Raise a new banner and try again."
+        ending = {"heading": "Defeat", "narrative": tr("Your kingdom has fallen. %s now rules the land.\n\nRaise a new banner and try again.")
             % state.faction_label(state.winner)}
     _show_reward(tr(ending.heading))
     game_version.show()

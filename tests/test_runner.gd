@@ -6811,6 +6811,7 @@ func _test_adventure_carousel() -> void:
     var hero_label: Label = instance.carousel_items.find_child("HeroCardLabel%d_%d" % [army_id, second_hero_id], true, false)
     var troop_ring: Control = instance.troop_strip_items.find_child("SharedArmyMovementRing", true, false)
     var troop_portrait: TextureRect = instance.troop_strip_items.find_child("TroopSlot0", true, false).get_child(1)
+    var slot_texture: Texture2D = troop_portrait.texture
     var movement_description: Dictionary = MovementRing.describe(army)
     var expected_remaining: float = float(movement_description.remaining_numerator) \
         / movement_description.denominator / 4.0
@@ -6859,9 +6860,9 @@ func _test_adventure_carousel() -> void:
         "the selected settlement card exposes its current-location state")
     instance.free()
     await process_frame
-    check(ArtAssets.troop_portrait("spearmen", "Human") == ArtAssets.troop_portrait("spearmen", "Human")
-        and ArtAssets.hero_sprite("Human") == ArtAssets.hero_sprite("Human"),
-        "illustrated textures are cached once by the art manifest loader instead of rebuilt per card")
+    var shared_portraits: Array = ArtAssets.TROOP_ORDER.map(func(troop: String) -> Texture2D: return ArtAssets.troop_portrait(troop))
+    check(slot_texture != null and slot_texture in shared_portraits and slot_texture.get_reference_count() > 0,
+        "troop slots draw the manifest's shared cached portrait instead of a per-card copy, which outlives the carousel")
     await _test_ribbon_swipe_isolation()
 
 func _test_ribbon_swipe_isolation() -> void:
@@ -6974,6 +6975,8 @@ func _test_command_panel_drag() -> void:
     await process_frame
     var before: Dictionary = instance.state.snapshot()
     var position := attack.get_global_rect().get_center()
+    # The touch must really start on the enabled, on-screen Attack control, or the test would pass by missing it.
+    var targeted: bool = attack.is_visible_in_tree() and not attack.disabled         and instance.get_viewport_rect().has_point(position) and attack.get_global_rect().has_point(position)
     var press := InputEventScreenTouch.new()
     press.index = 0
     press.position = position * Vector2(root.size) / root.get_visible_rect().size
@@ -6994,7 +6997,7 @@ func _test_command_panel_drag() -> void:
     release.pressed = false
     Input.parse_input_event(release)
     await process_frame
-    check(instance.state.snapshot() == before
+    check(targeted and instance.state.snapshot() == before
         and instance.attack_button.visible and not instance.battle_report.visible,
         "dragging from an enabled attack control does not change the campaign or start combat")
     instance.free()

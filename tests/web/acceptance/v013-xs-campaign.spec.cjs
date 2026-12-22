@@ -5,7 +5,8 @@
 //
 // Watchdogs (never retried, never hidden):
 //  - stalled turn: from End Turn to the next playable turn may take at most TURN_DEADLINE_MS;
-//  - unresponsive control: each day one real canvas tap on the hero card must visibly change the screen (strictTap);
+//  - unresponsive control: each day one real canvas tap (a hero card, or Menu once no hero is left) must visibly
+//    change the screen (strictTap);
 //  - unexpected error: any page error or non-driver console error fails the run at the turn it happened.
 //
 // Long-running and on demand: `npm run test:acceptance:campaign` (see docs/product-acceptance.md).
@@ -18,8 +19,10 @@ const TURN_DEADLINE_MS = 120000;
 // Benign WebGL driver chatter from emulated WebKit; anything else on the console is a defect.
 const DRIVER_NOISE = /WebGL|GL_|GPU|swiftshader|ANGLE|Automatic fallback|texImage|GroupMarkerNotSet/i;
 const DISMISS = ['Continue', 'Done', 'Close', 'OK', 'Back to Map'];
-const OUTCOME = names => names.includes('Hero Histories') || (names.includes('New Campaign') && !names.includes('End Turn')
-  && !names.includes('Continue Campaign'));
+// The finished-campaign screen: New Campaign beside a save action, and no title-menu or map controls. The title menu
+// (How to Play) never counts, and the ending is confirmed from the saved engine state before the test passes.
+const OUTCOME = names => names.includes('New Campaign') && names.some(n => n === 'Save Campaign' || n === 'Replace Save')
+  && !names.includes('How to Play') && !names.includes('End Turn') && !names.includes('Continue Campaign');
 
 test.setTimeout(55 * 60 * 1000);
 
@@ -59,13 +62,22 @@ test('@acceptance @campaign Extra Small campaign from New Campaign to victory or
     throw new Error(`Watchdog: no playable turn ${TURN_DEADLINE_MS / 1000}s after ${label}; visible: ${JSON.stringify(await names())}`);
   }
 
-  // One real touch per day on the first hero card: the screen must respond (selection frame, ribbon) or the run fails.
+  // One real touch per day, on the first hero card if there is one: the screen must respond or the run fails.
   async function touchHero(day) {
     const regions = await H.touchRegions(s);
-    const card = regions.find(c => /^(Warlord|Warden|Ranger) \d+ · \d+$/.test(c.name || '') && !c.disabled);
-    if (!card) return false;
-    await H.strictTap(s, [card.x + card.w / 2, card.y + card.h / 2], `hero card on day ${day}`, { minChange: 150 });
-    return true;
+    // Hero cards are named "<hero> · <level>", with " !" while a level-up choice is pending.
+    const card = regions.find(c => / · \d+( !)?$/.test(c.name || '') && !/Capital|scroll/.test(c.name) && !c.disabled);
+    if (card) {
+      await H.strictTap(s, [card.x + card.w / 2, card.y + card.h / 2], `hero card on day ${day}`, { minChange: 150 });
+      return 'hero';
+    }
+    // No hero left (for example after losing a battle): the watchdog still needs one real touch, so open and close the
+    // menu drawer by touch.
+    const menu = regions.find(c => c.name === 'Menu' && !c.disabled);
+    if (!menu) return false;
+    await H.strictTap(s, [menu.x + menu.w / 2, menu.y + menu.h / 2], `Menu on day ${day}`, { minChange: 150 });
+    if ((await names()).includes('Close')) await H.press(s, 'Close', { wait: 700 });
+    return 'menu';
   }
 
   // A small, legal opening move: the first enabled dial direction, read from the game's own controls.
@@ -84,18 +96,17 @@ test('@acceptance @campaign Extra Small campaign from New Campaign to victory or
   for (let day = 1; day <= DAY_CAP && !outcome; day++) {
     if ((await settle(`day ${day} start`)) === 'outcome') { outcome = day; break; }
     const touched = await touchHero(day);
-    const moved = day <= 6 && touched ? await stepHero() : false;
+    const moved = day <= 6 && touched === 'hero' ? await stepHero() : false;
     if ((await settle(`day ${day} actions`)) === 'outcome') { outcome = day; break; }
     if (day === 8 && !resumed) {
       // Save, reload the page and resume: the campaign must continue from the saved state.
       const saved = await H.authoritative({ ...s, region: frame });
       const before = saved.day;
       await page.reload();
-      frame = await (async () => {
-        await page.waitForTimeout(4000);
-        for (const f of page.frames()) if (await f.locator('#wotlc-visible-controls').count()) return f;
-        return page.mainFrame();
-      })();
+      // The game iframe locator re-resolves after the reload; wait for the loader to finish before using the menu.
+      frame = page.frameLocator('iframe[title="Game"]');
+      await expect(frame.locator('#status')).toBeHidden({ timeout: 90000 });
+      await page.waitForTimeout(3000);
       s = { ...s, frame, region: frame };
       await expect.poll(async () => (await names()).includes('Continue Campaign'), { timeout: 90000 }).toBe(true);
       await H.press(s, 'Continue Campaign', { wait: 3000 });
@@ -112,8 +123,25 @@ test('@acceptance @campaign Extra Small campaign from New Campaign to victory or
   }
   if (!outcome) outcome = (await settle('final turn')) === 'outcome' ? DAY_CAP : null;
   await H.shot(s, 'v013-xs-outcome');
-  await testInfo.attach('xs-campaign-log.json', { body: JSON.stringify({ outcome, resumed, log }, null, 2), contentType: 'application/json' });
+  let engineOutcome = null;
+  if (outcome) {
+    // Confirm the ending from the engine: save the finished campaign and decode the browser's save.
+    const before = await H.readSave(frame);
+    const saveName = (await names()).find(n => n === 'Save Campaign' || n === 'Replace Save');
+    await H.press(s, saveName, { wait: 1500 });
+    await expect.poll(async () => { const now = await H.readSave(frame); return Boolean(now) && (!before || now.stamp !== before.stamp); },
+      { timeout: 15000, message: 'the finished campaign was not saved' }).toBe(true);
+    engineOutcome = (await H.readSave(frame)).state.campaign.campaign_outcome;
+  }
+  const touchedDays = log.filter(entry => entry.touched).length;
+  const movedDays = log.filter(entry => entry.moved).length;
+  await testInfo.attach('xs-campaign-log.json', { body: JSON.stringify({ outcome, engineOutcome, resumed, touchedDays, movedDays, log }, null, 2),
+    contentType: 'application/json' });
   expect(resumed, 'the run saved, reloaded and resumed the campaign').toBe(true);
+  expect(log[0] && log[0].touched, 'the day-1 hero card responded to a real touch').toBe('hero');
+  expect(touchedDays, 'the touch watchdog made a real touch on every day played').toBe(log.filter(entry => !entry.event).length);
+  expect(movedDays, 'the hero moved with the dial during the opening').toBeGreaterThanOrEqual(1);
   expect(outcome, `the campaign ended in victory or defeat within ${DAY_CAP} days`).not.toBeNull();
+  expect(engineOutcome, 'the saved engine state records a finished campaign').toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });

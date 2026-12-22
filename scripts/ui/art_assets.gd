@@ -15,6 +15,10 @@ const TROOP_ORDER := ["spearmen", "archers", "cavalry", "giant_eagles", "heavy_s
 
 static var _manifest: Dictionary = {}
 static var _textures: Dictionary = {}
+# Lookup caches: the board asks for the same ids and groups for every tile on every redraw.
+static var _by_id: Dictionary = {}
+static var _groups: Dictionary = {}
+static var _exists: Dictionary = {}
 
 ## The parsed manifest: {"version", "assets": [entry...]}.
 static func manifest() -> Dictionary:
@@ -32,17 +36,20 @@ static func entries() -> Array:
     return manifest().assets
 
 static func entry(id: String) -> Dictionary:
-    for candidate: Dictionary in entries():
-        if candidate.id == id:
-            return candidate
-    return {}
+    if _by_id.is_empty():
+        for candidate: Dictionary in entries():
+            _by_id[candidate.id] = candidate
+    return _by_id.get(id, {})
 
 ## Ids that share a `group` (for example the three mountain clumps), in manifest order.
 static func group(group_name: String) -> Array[String]:
+    if _groups.has(group_name):
+        return _groups[group_name]
     var ids: Array[String] = []
     for candidate: Dictionary in entries():
         if candidate.get("group", "") == group_name:
             ids.append(candidate.id)
+    _groups[group_name] = ids
     return ids
 
 static func resource_path(found: Dictionary) -> String:
@@ -50,8 +57,10 @@ static func resource_path(found: Dictionary) -> String:
     return path if path.begins_with("res://") else "res://" + path
 
 static func file_exists(id: String) -> bool:
-    var found := entry(id)
-    return not found.is_empty() and ResourceLoader.exists(resource_path(found))
+    if not _exists.has(id):
+        var found := entry(id)
+        _exists[id] = not found.is_empty() and ResourceLoader.exists(resource_path(found))
+    return _exists[id]
 
 ## "final" when approved artwork is in the repository, "temporary" when the file at the manifest path is a stand-in,
 ## "fallback" while another existing illustration is used, "procedural" when the caller paints it in code.
