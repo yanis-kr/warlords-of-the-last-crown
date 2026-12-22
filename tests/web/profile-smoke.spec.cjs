@@ -60,7 +60,9 @@ async function backOutline(page, dataUrl) {
     const x = Math.floor(image.width * 0.1), rows = [];
     for (let y = Math.floor(image.height * 0.75); y < image.height; y++) {
       const i = (y * image.width + x) * 4;
-      if (pixels[i] > 100 && pixels[i + 1] > 100 && pixels[i + 2] > 100) rows.push(y);
+      // A light outline, or the brass rim the Raven Crown buttons use on the dark carved-oak panel.
+      const [r, g, b] = [pixels[i], pixels[i + 1], pixels[i + 2]];
+      if ((r > 100 && g > 100 && b > 100) || (r > 140 && g > 100 && r > b + 50)) rows.push(y);
     }
     return rows.length >= 2 ? { top: rows[0], bottom: rows[rows.length - 1] } : null;
   }, dataUrl);

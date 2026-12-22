@@ -7,9 +7,9 @@ const CONFIRM_END = [195, 444];
 const CONTINUE_PLAYING = [195, 406];
 const READY = [145, 347];
 const SAVE_CAMPAIGN = [231, 347];
-// Ribbon cards sit at the left edge while nothing is selected (the direction pad shifts them right once it appears).
-const CITY_CARD = [91, 623];
-const HERO_CARD_IDLE = [38, 623];
+// Roster carousel cards (v0.13): heroes at the lower left, cities beside them; the dial is hidden unless the compass is used.
+const CITY_CARD = [104, 577];
+const HERO_CARD_IDLE = [43, 577];
 // City hub: building plots are canvas taps; Close (top right) returns to the map from any city sheet.
 const BARRACKS_PLOT = [62, 238];
 const TAVERN_PLOT = [150, 353];
@@ -17,7 +17,7 @@ const MARKET_PLOT = [150, 454];
 const HIRE_HERO = [195, 285]; // the Hire Hero button (44pt tall) below the candidate rows and the cost lines
 const CITY_BACK = [356, 39];
 const START_CONSTRUCTION = [195, 235];  // Raven theme line heights (v0.13)
-const GOLD_CLIP = { x: 215, y: 12, width: 112, height: 24 };
+const GOLD_CLIP = { x: 55, y: 14, width: 150, height: 34 };
 
 const tap = async (page, [x, y], wait = 900) => { await page.touchscreen.tap(x, y); await page.waitForTimeout(wait); };
 // The map screen shows the Menu button; city screens, prompts and warnings replace it.
@@ -184,7 +184,7 @@ test('@extended @movement @mobile pinch zooms, one-finger pan moves the camera, 
   await expect(mapVisible(region)).toBeHidden();
   await tap(page, CONTINUE_PLAYING);
   await expect(mapVisible(region)).toBeVisible();
-  await tap(page, [223, 623]);
+  await tap(page, HERO_CARD_IDLE);
   await page.waitForTimeout(1200);
   expect(await changed(page, start, await page.screenshot({ clip: MAP }))).toBeLessThan(2500);
   expect(errors).toEqual([]);
@@ -198,7 +198,7 @@ for (const [choice, button, recovered] of [['Later leaves the relic', [195, 357]
     const region = await startSmallCampaign(page, frame);
     await page.waitForTimeout(2000);
     const RELIC = [103, 280]; // measured from the portrait relic-route-preview screenshot (8-tile focus span)
-    await tap(page, [195, 370]);
+    await tap(page, HERO_CARD_IDLE); // select the hero through its roster card (the hero sits at the map centre)
     await tap(page, RELIC, 1200);
     await testInfo.attach('relic-route-preview.png', { body: await page.screenshot(), contentType: 'image/png' });
     await tap(page, RELIC, 1500);

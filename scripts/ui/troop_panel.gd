@@ -28,6 +28,7 @@ const SettlementTroopSlots = preload("res://scripts/ui/settlement_troop_slots.gd
 const ArmyStacksPanel = preload("res://scripts/ui/army_stacks.gd")
 const UnitStats = preload("res://scripts/core/unit_stats.gd")
 const HERO_PORTRAITS = preload("res://assets/heroes/hero-portraits.png")
+const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const HERO_CLASSES := ["Warlord", "Warden", "Ranger"]
 
 var state
@@ -594,6 +595,10 @@ func _hero_portrait(hero: Dictionary) -> Texture2D:
     if column < 0:
         return null
     var faction: Dictionary = state.factions[state.player]
+    # Raven Crown busts (the same art as the HUD ribbon and carousel); the older atlas is the fallback.
+    var painted := ArtAssets.hero_portrait(hero, faction.civilization)
+    if painted != null:
+        return painted
     var row := 1 if faction.civilization == "Orc" else 0
     var cell := Vector2(HERO_PORTRAITS.get_width() / 3.0, HERO_PORTRAITS.get_height() / 2.0)
     var portrait := AtlasTexture.new()

@@ -6,6 +6,7 @@ signal recruitment_requested
 signal selection_changed
 
 const PORTRAITS = preload("res://assets/troops/troop-portraits.png")
+const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const StackTile = preload("res://scripts/ui/stack_tile.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const TroopRoster = preload("res://scripts/core/troop_roster.gd")
@@ -307,6 +308,10 @@ static func dominant_origin(cohort: Dictionary) -> String:
 ## Never null (#530): neutral, unknown and mixed stacks fall back to the Human art of that troop, and an
 ## unrecognised troop id shows the neutral-guard cell instead of an empty tile.
 static func portrait_for(troop: String, origin: String) -> Texture2D:
+    if CELLS.has(troop):
+        var art := ArtAssets.troop_portrait(troop, origin)
+        if art != null:
+            return art
     var index: int = NEUTRAL_CELL if not CELLS.has(troop) else CELLS[troop][1 if origin == "Orc" else 0]
     var cell := PORTRAITS.get_size() / Vector2(4, 3)
     @warning_ignore("integer_division")

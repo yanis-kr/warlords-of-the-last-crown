@@ -8,6 +8,7 @@ const Heroes = preload("res://scripts/core/heroes.gd")
 const Battle = preload("res://scripts/core/battle.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
+const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 
 const SLOTS := [["helmet", "Helm"], ["weapon", "Weapon"], ["armor", "Armor"], ["shield", "Shield"],
     ["ring", "Ring"], ["amulet", "Amulet"], ["boots", "Boots"]]
@@ -167,6 +168,8 @@ func show_hero(hero: Dictionary, leadership_used: int) -> void:
         tile.panel.tooltip_text = "%s · %s" % [tile.caption, Artifacts.ITEMS[artifact_id].description] if filled \
             else "%s · empty" % tile.caption
         tile.icon.tint = Color.WHITE if filled else Color(1, 1, 1, 0.38)
+        tile.icon.art = ArtAssets.artifact_icon(artifact_id) if filled else null
+        tile.icon.custom_minimum_size = Vector2.ONE * (46.0 if tile.icon.art != null else 34.0)
         if filled:
             worn.append("%s: %s" % [tile.caption, Artifacts.ITEMS[artifact_id].name])
     equipped_label.text = " · ".join(worn)
@@ -189,6 +192,9 @@ func _backpack_tile(artifact_id: String) -> Control:
     panel.tooltip_text = "%s · %s (tap to wear)" % [item.name, item.description]
     panel.accessibility_name = item.name
     var icon := HeroIcon.make(item.slot, 32.0)
+    icon.art = ArtAssets.artifact_icon(artifact_id)
+    if icon.art != null:
+        icon.custom_minimum_size = Vector2.ONE * 46.0
     icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
     icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     panel.add_child(icon)

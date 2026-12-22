@@ -1,0 +1,4100 @@
+{
+  "version": 1,
+  "note": "Art manifest for TAD v0.13/v0.14. status: missing (no file yet, fallback used), temporary (a file exists but is a stand-in), final (approved artwork). Paths are relative to res://. Final art was delivered by A1 under assets/raven_crown/ (PR #580, #581, #583). Fresh campaigns use the shared Human art with live faction-colour banners; *_orc entries serve restored legacy saves only.",
+  "assets": [
+    {
+      "id": "castle_human_south",
+      "category": "settlement",
+      "group": "castle_human",
+      "path": "assets/raven_crown/settlements/human-castle-south.png",
+      "size": [
+        384,
+        384
+      ],
+      "transparent": true,
+      "footprint": [
+        3,
+        3
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_footprint",
+      "gate": {
+        "orientation": "south",
+        "cell": [
+          1,
+          2
+        ],
+        "connection": [
+          1,
+          3
+        ]
+      },
+      "purpose": "Human 3x3 castle, gate on the south edge, torches either side of the gate. Cut into nine one-tile cells so a partly explored castle never reveals hidden cells.",
+      "status": "final",
+      "fallback": {
+        "kind": "none"
+      },
+      "notes": "Delivered by A1 (PR #580/#581); provenance in assets/raven_crown/*/manifest.json. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "filter": "linear"
+    },
+    {
+      "id": "castle_human_north",
+      "category": "settlement",
+      "group": "castle_human",
+      "path": "assets/raven_crown/settlements/human-castle-north.png",
+      "size": [
+        384,
+        384
+      ],
+      "transparent": true,
+      "footprint": [
+        3,
+        3
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_footprint",
+      "gate": {
+        "orientation": "north",
+        "cell": [
+          1,
+          0
+        ],
+        "connection": [
+          1,
+          -1
+        ]
+      },
+      "purpose": "Human 3x3 castle, gate on the north edge, torches either side of the gate. Cut into nine one-tile cells so a partly explored castle never reveals hidden cells.",
+      "status": "final",
+      "fallback": {
+        "kind": "none"
+      },
+      "notes": "Delivered by A1 (PR #580/#581); provenance in assets/raven_crown/*/manifest.json. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "filter": "linear"
+    },
+    {
+      "id": "castle_human_east",
+      "category": "settlement",
+      "group": "castle_human",
+      "path": "assets/raven_crown/settlements/human-castle-east.png",
+      "size": [
+        384,
+        384
+      ],
+      "transparent": true,
+      "footprint": [
+        3,
+        3
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_footprint",
+      "gate": {
+        "orientation": "east",
+        "cell": [
+          2,
+          1
+        ],
+        "connection": [
+          3,
+          1
+        ]
+      },
+      "purpose": "Human 3x3 castle, gate on the east edge, torches either side of the gate. Cut into nine one-tile cells so a partly explored castle never reveals hidden cells.",
+      "status": "final",
+      "fallback": {
+        "kind": "none"
+      },
+      "notes": "Delivered by A1 (PR #580/#581); provenance in assets/raven_crown/*/manifest.json. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "filter": "linear"
+    },
+    {
+      "id": "castle_human_west",
+      "category": "settlement",
+      "group": "castle_human",
+      "path": "assets/raven_crown/settlements/human-castle-west.png",
+      "size": [
+        384,
+        384
+      ],
+      "transparent": true,
+      "footprint": [
+        3,
+        3
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_footprint",
+      "gate": {
+        "orientation": "west",
+        "cell": [
+          0,
+          1
+        ],
+        "connection": [
+          -1,
+          1
+        ]
+      },
+      "purpose": "Human 3x3 castle, gate on the west edge, torches either side of the gate. Cut into nine one-tile cells so a partly explored castle never reveals hidden cells.",
+      "status": "final",
+      "fallback": {
+        "kind": "none"
+      },
+      "notes": "Delivered by A1 (PR #580/#581); provenance in assets/raven_crown/*/manifest.json. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "filter": "linear"
+    },
+    {
+      "id": "fort_orc_south",
+      "category": "settlement",
+      "group": "fort_orc",
+      "path": "assets/raven_crown/settlements/orc-fortress-south.png",
+      "size": [
+        384,
+        384
+      ],
+      "transparent": true,
+      "footprint": [
+        3,
+        3
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_footprint",
+      "gate": {
+        "orientation": "south",
+        "cell": [
+          1,
+          2
+        ],
+        "connection": [
+          1,
+          3
+        ]
+      },
+      "purpose": "Orc palisade fort, 3x3, gate on the south edge with torches. Corner watchtowers and a central longhouse; transparent corners.",
+      "status": "final",
+      "fallback": {
+        "kind": "file",
+        "path": "res://assets/map-markers/castle-3x3-south.png"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581); provenance in assets/raven_crown/*/manifest.json. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+    },
+    {
+      "id": "fort_orc_north",
+      "category": "settlement",
+      "group": "fort_orc",
+      "path": "assets/raven_crown/settlements/orc-fortress-north.png",
+      "size": [
+        384,
+        384
+      ],
+      "transparent": true,
+      "footprint": [
+        3,
+        3
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_footprint",
+      "gate": {
+        "orientation": "north",
+        "cell": [
+          1,
+          0
+        ],
+        "connection": [
+          1,
+          -1
+        ]
+      },
+      "purpose": "Orc palisade fort, 3x3, gate on the north edge with torches. Corner watchtowers and a central longhouse; transparent corners.",
+      "status": "final",
+      "fallback": {
+        "kind": "file",
+        "path": "res://assets/map-markers/castle-3x3-north.png"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581); provenance in assets/raven_crown/*/manifest.json. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+    },
+    {
+      "id": "fort_orc_east",
+      "category": "settlement",
+      "group": "fort_orc",
+      "path": "assets/raven_crown/settlements/orc-fortress-east.png",
+      "size": [
+        384,
+        384
+      ],
+      "transparent": true,
+      "footprint": [
+        3,
+        3
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_footprint",
+      "gate": {
+        "orientation": "east",
+        "cell": [
+          2,
+          1
+        ],
+        "connection": [
+          3,
+          1
+        ]
+      },
+      "purpose": "Orc palisade fort, 3x3, gate on the east edge with torches. Corner watchtowers and a central longhouse; transparent corners.",
+      "status": "final",
+      "fallback": {
+        "kind": "file",
+        "path": "res://assets/map-markers/castle-3x3-east.png"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581); provenance in assets/raven_crown/*/manifest.json. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+    },
+    {
+      "id": "fort_orc_west",
+      "category": "settlement",
+      "group": "fort_orc",
+      "path": "assets/raven_crown/settlements/orc-fortress-west.png",
+      "size": [
+        384,
+        384
+      ],
+      "transparent": true,
+      "footprint": [
+        3,
+        3
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_footprint",
+      "gate": {
+        "orientation": "west",
+        "cell": [
+          0,
+          1
+        ],
+        "connection": [
+          -1,
+          1
+        ]
+      },
+      "purpose": "Orc palisade fort, 3x3, gate on the west edge with torches. Corner watchtowers and a central longhouse; transparent corners.",
+      "status": "final",
+      "fallback": {
+        "kind": "file",
+        "path": "res://assets/map-markers/castle-3x3-west.png"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581); provenance in assets/raven_crown/*/manifest.json. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+    },
+    {
+      "id": "hamlet_marker",
+      "category": "settlement",
+      "path": "assets/map-markers/village.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "One-tile marker for a settlement seen only from afar (remembered or partly explored).",
+      "status": "temporary",
+      "fallback": {
+        "kind": "none"
+      },
+      "filter": "linear",
+      "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+    },
+    {
+      "id": "mountain_clump_a",
+      "category": "terrain",
+      "group": "mountain_clump",
+      "path": "assets/raven_crown/terrain/mountain-1.png",
+      "size": [
+        256,
+        256
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.85
+      ],
+      "scaling": "fit_cell_overscan",
+      "purpose": "Hand-painted grey mountain clump with snow caps, drawn over a meadow tile; may overlap neighbouring cells by up to 25 percent.",
+      "status": "final",
+      "fallback": {
+        "kind": "file",
+        "path": "res://assets/terrain/mountain-v1.png"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581); provenance in assets/raven_crown/*/manifest.json. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+    },
+    {
+      "id": "mountain_clump_b",
+      "category": "terrain",
+      "group": "mountain_clump",
+      "path": "assets/raven_crown/terrain/mountain-2.png",
+      "size": [
+        256,
+        256
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.85
+      ],
+      "scaling": "fit_cell_overscan",
+      "purpose": "Hand-painted grey mountain clump with snow caps, drawn over a meadow tile; may overlap neighbouring cells by up to 25 percent.",
+      "status": "final",
+      "fallback": {
+        "kind": "file",
+        "path": "res://assets/terrain/mountain-v1.png"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581); provenance in assets/raven_crown/*/manifest.json. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+    },
+    {
+      "id": "mountain_clump_c",
+      "category": "terrain",
+      "group": "mountain_clump",
+      "path": "assets/raven_crown/terrain/mountain-3.png",
+      "size": [
+        256,
+        256
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.85
+      ],
+      "scaling": "fit_cell_overscan",
+      "purpose": "Hand-painted grey mountain clump with snow caps, drawn over a meadow tile; may overlap neighbouring cells by up to 25 percent.",
+      "status": "final",
+      "fallback": {
+        "kind": "file",
+        "path": "res://assets/terrain/mountain-v1.png"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581); provenance in assets/raven_crown/*/manifest.json. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+    },
+    {
+      "id": "forest_fir_cluster_a",
+      "category": "terrain",
+      "group": "forest_fir_cluster",
+      "path": "assets/raven_crown/terrain/fir-1.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.9
+      ],
+      "scaling": "fit_cell_overscan",
+      "purpose": "Cluster of three to five painted fir trees on transparent ground.",
+      "status": "final",
+      "fallback": {
+        "kind": "file",
+        "path": "res://assets/terrain/evergreens-v2.png"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581); provenance in assets/raven_crown/*/manifest.json. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+    },
+    {
+      "id": "forest_fir_cluster_b",
+      "category": "terrain",
+      "group": "forest_fir_cluster",
+      "path": "assets/raven_crown/terrain/fir-2.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.9
+      ],
+      "scaling": "fit_cell_overscan",
+      "purpose": "Cluster of three to five painted fir trees on transparent ground.",
+      "status": "final",
+      "fallback": {
+        "kind": "file",
+        "path": "res://assets/terrain/evergreens-v2.png"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581); provenance in assets/raven_crown/*/manifest.json. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+    },
+    {
+      "id": "forest_fir_cluster_c",
+      "category": "terrain",
+      "group": "forest_fir_cluster",
+      "path": "assets/raven_crown/terrain/fir-3.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.9
+      ],
+      "scaling": "fit_cell_overscan",
+      "purpose": "Cluster of three to five painted fir trees on transparent ground.",
+      "status": "final",
+      "fallback": {
+        "kind": "file",
+        "path": "res://assets/terrain/evergreens-v2.png"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581); provenance in assets/raven_crown/*/manifest.json. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+    },
+    {
+      "id": "forest_fir_cluster_d",
+      "category": "terrain",
+      "group": "forest_fir_cluster",
+      "path": "assets/raven_crown/terrain/fir-4.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.9
+      ],
+      "scaling": "fit_cell_overscan",
+      "purpose": "Cluster of three to five painted fir trees on transparent ground.",
+      "status": "final",
+      "fallback": {
+        "kind": "file",
+        "path": "res://assets/terrain/evergreens-v2.png"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581); provenance in assets/raven_crown/*/manifest.json. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+    },
+    {
+      "id": "ui_topbar_frame",
+      "category": "interface",
+      "path": "assets/raven_crown/interface/toolbar-phone.png",
+      "size": [
+        390,
+        53
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "nine_slice",
+      "slice_margins": [
+        56,
+        56,
+        28,
+        28
+      ],
+      "purpose": "Navy and brass top toolbar frame with knotwork corners; the centre is empty so labels, gold, day and End Turn sit on top.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #581 interface pack). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+    },
+    {
+      "id": "ui_ribbon_frame",
+      "category": "interface",
+      "path": "assets/raven_crown/interface/navy-button.png",
+      "size": [
+        144,
+        56
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "nine_slice",
+      "slice_margins": [
+        40,
+        40,
+        24,
+        24
+      ],
+      "purpose": "Navy selection ribbon background with brass trim under the toolbar; centre empty.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #581 interface pack). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+    },
+    {
+      "id": "ui_carousel_frame",
+      "category": "interface",
+      "path": "assets/raven_crown/interface/carved-wood.png",
+      "size": [
+        256,
+        384
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "nine_slice",
+      "slice_margins": [
+        24,
+        24,
+        56,
+        56
+      ],
+      "purpose": "Dark wood vertical carousel panel with brass edges and a header cartouche; centre empty.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #581 interface pack). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+    },
+    {
+      "id": "ui_portrait_frame",
+      "category": "interface",
+      "path": "assets/ui/portrait-frame.png",
+      "size": [
+        96,
+        96
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "nine_slice",
+      "slice_margins": [
+        14,
+        14,
+        14,
+        14
+      ],
+      "purpose": "Brass portrait frame for hero and city cards. The coloured movement frame is drawn by the game inside this border.",
+      "status": "missing",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+    },
+    {
+      "id": "ui_chevron_up",
+      "category": "interface",
+      "path": "assets/ui/chevron-up.png",
+      "size": [
+        64,
+        64
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Brass scroll up chevron icon on a transparent background.",
+      "status": "missing",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+    },
+    {
+      "id": "ui_chevron_down",
+      "category": "interface",
+      "path": "assets/ui/chevron-down.png",
+      "size": [
+        64,
+        64
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Brass scroll down chevron icon on a transparent background.",
+      "status": "missing",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+    },
+    {
+      "id": "ui_compass",
+      "category": "interface",
+      "path": "assets/ui/compass.png",
+      "size": [
+        64,
+        64
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Brass movement dial compass toggle icon on a transparent background.",
+      "status": "missing",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+    },
+    {
+      "id": "hamlet_3x3_north",
+      "category": "settlement",
+      "path": "assets/raven_crown/settlements/village-north.png",
+      "size": [
+        384,
+        384
+      ],
+      "transparent": true,
+      "footprint": [
+        3,
+        3
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_footprint",
+      "gate": {
+        "orientation": "north",
+        "cell": [
+          1,
+          0
+        ],
+        "connection": [
+          1,
+          0
+        ]
+      },
+      "purpose": "Palisaded thatched-cottage hamlet (01-map.png top right): three cottages, a smoking chimney, torches at the gate.",
+      "status": "final",
+      "fallback": {
+        "kind": "file",
+        "path": "res://assets/map-markers/village-3x3.png"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "hamlet_3x3"
+    },
+    {
+      "id": "hamlet_3x3_east",
+      "category": "settlement",
+      "path": "assets/raven_crown/settlements/village-east.png",
+      "size": [
+        384,
+        384
+      ],
+      "transparent": true,
+      "footprint": [
+        3,
+        3
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_footprint",
+      "gate": {
+        "orientation": "east",
+        "cell": [
+          2,
+          1
+        ],
+        "connection": [
+          3,
+          1
+        ]
+      },
+      "purpose": "Palisaded thatched-cottage hamlet (01-map.png top right): three cottages, a smoking chimney, torches at the gate.",
+      "status": "final",
+      "fallback": {
+        "kind": "file",
+        "path": "res://assets/map-markers/village-3x3.png"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "hamlet_3x3"
+    },
+    {
+      "id": "hamlet_3x3_south",
+      "category": "settlement",
+      "path": "assets/raven_crown/settlements/village-south.png",
+      "size": [
+        384,
+        384
+      ],
+      "transparent": true,
+      "footprint": [
+        3,
+        3
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_footprint",
+      "gate": {
+        "orientation": "south",
+        "cell": [
+          1,
+          2
+        ],
+        "connection": [
+          1,
+          3
+        ]
+      },
+      "purpose": "Palisaded thatched-cottage hamlet (01-map.png top right): three cottages, a smoking chimney, torches at the gate.",
+      "status": "final",
+      "fallback": {
+        "kind": "file",
+        "path": "res://assets/map-markers/village-3x3.png"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "hamlet_3x3"
+    },
+    {
+      "id": "hamlet_3x3_west",
+      "category": "settlement",
+      "path": "assets/raven_crown/settlements/village-west.png",
+      "size": [
+        384,
+        384
+      ],
+      "transparent": true,
+      "footprint": [
+        3,
+        3
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_footprint",
+      "gate": {
+        "orientation": "west",
+        "cell": [
+          0,
+          1
+        ],
+        "connection": [
+          0,
+          1
+        ]
+      },
+      "purpose": "Palisaded thatched-cottage hamlet (01-map.png top right): three cottages, a smoking chimney, torches at the gate.",
+      "status": "final",
+      "fallback": {
+        "kind": "file",
+        "path": "res://assets/map-markers/village-3x3.png"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "hamlet_3x3"
+    },
+    {
+      "id": "town_3x3_north",
+      "category": "settlement",
+      "path": "assets/raven_crown/settlements/town-north.png",
+      "size": [
+        384,
+        384
+      ],
+      "transparent": true,
+      "footprint": [
+        3,
+        3
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_footprint",
+      "gate": {
+        "orientation": "north",
+        "cell": [
+          1,
+          0
+        ],
+        "connection": [
+          1,
+          0
+        ]
+      },
+      "purpose": "Walled town stage between hamlet and castle.",
+      "status": "final",
+      "fallback": {
+        "kind": "file",
+        "path": "res://assets/map-markers/town-3x3.png"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "town_3x3"
+    },
+    {
+      "id": "town_3x3_east",
+      "category": "settlement",
+      "path": "assets/raven_crown/settlements/town-east.png",
+      "size": [
+        384,
+        384
+      ],
+      "transparent": true,
+      "footprint": [
+        3,
+        3
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_footprint",
+      "gate": {
+        "orientation": "east",
+        "cell": [
+          2,
+          1
+        ],
+        "connection": [
+          3,
+          1
+        ]
+      },
+      "purpose": "Walled town stage between hamlet and castle.",
+      "status": "final",
+      "fallback": {
+        "kind": "file",
+        "path": "res://assets/map-markers/town-3x3.png"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "town_3x3"
+    },
+    {
+      "id": "town_3x3_south",
+      "category": "settlement",
+      "path": "assets/raven_crown/settlements/town-south.png",
+      "size": [
+        384,
+        384
+      ],
+      "transparent": true,
+      "footprint": [
+        3,
+        3
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_footprint",
+      "gate": {
+        "orientation": "south",
+        "cell": [
+          1,
+          2
+        ],
+        "connection": [
+          1,
+          3
+        ]
+      },
+      "purpose": "Walled town stage between hamlet and castle.",
+      "status": "final",
+      "fallback": {
+        "kind": "file",
+        "path": "res://assets/map-markers/town-3x3.png"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "town_3x3"
+    },
+    {
+      "id": "town_3x3_west",
+      "category": "settlement",
+      "path": "assets/raven_crown/settlements/town-west.png",
+      "size": [
+        384,
+        384
+      ],
+      "transparent": true,
+      "footprint": [
+        3,
+        3
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_footprint",
+      "gate": {
+        "orientation": "west",
+        "cell": [
+          0,
+          1
+        ],
+        "connection": [
+          0,
+          1
+        ]
+      },
+      "purpose": "Walled town stage between hamlet and castle.",
+      "status": "final",
+      "fallback": {
+        "kind": "file",
+        "path": "res://assets/map-markers/town-3x3.png"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "town_3x3"
+    },
+    {
+      "id": "road_n",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/road-n.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Packed-dirt road tile joining the listed cell edges at their midpoints; drawn over the meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "road",
+      "connections": [
+        "N"
+      ],
+      "seamless": true
+    },
+    {
+      "id": "river_n",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/river-n.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "River tile with banks, joining the listed cell edges; drawn over the meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "river",
+      "connections": [
+        "N"
+      ],
+      "seamless": true
+    },
+    {
+      "id": "road_e",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/road-e.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Packed-dirt road tile joining the listed cell edges at their midpoints; drawn over the meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "road",
+      "connections": [
+        "E"
+      ],
+      "seamless": true
+    },
+    {
+      "id": "river_e",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/river-e.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "River tile with banks, joining the listed cell edges; drawn over the meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "river",
+      "connections": [
+        "E"
+      ],
+      "seamless": true
+    },
+    {
+      "id": "road_s",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/road-s.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Packed-dirt road tile joining the listed cell edges at their midpoints; drawn over the meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "road",
+      "connections": [
+        "S"
+      ],
+      "seamless": true
+    },
+    {
+      "id": "river_s",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/river-s.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "River tile with banks, joining the listed cell edges; drawn over the meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "river",
+      "connections": [
+        "S"
+      ],
+      "seamless": true
+    },
+    {
+      "id": "road_w",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/road-w.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Packed-dirt road tile joining the listed cell edges at their midpoints; drawn over the meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "road",
+      "connections": [
+        "W"
+      ],
+      "seamless": true
+    },
+    {
+      "id": "river_w",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/river-w.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "River tile with banks, joining the listed cell edges; drawn over the meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "river",
+      "connections": [
+        "W"
+      ],
+      "seamless": true
+    },
+    {
+      "id": "road_ne",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/road-ne.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Packed-dirt road tile joining the listed cell edges at their midpoints; drawn over the meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "road",
+      "connections": [
+        "N",
+        "E"
+      ],
+      "seamless": true
+    },
+    {
+      "id": "river_ne",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/river-ne.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "River tile with banks, joining the listed cell edges; drawn over the meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "river",
+      "connections": [
+        "N",
+        "E"
+      ],
+      "seamless": true
+    },
+    {
+      "id": "road_es",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/road-es.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Packed-dirt road tile joining the listed cell edges at their midpoints; drawn over the meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "road",
+      "connections": [
+        "E",
+        "S"
+      ],
+      "seamless": true
+    },
+    {
+      "id": "river_es",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/river-es.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "River tile with banks, joining the listed cell edges; drawn over the meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "river",
+      "connections": [
+        "E",
+        "S"
+      ],
+      "seamless": true
+    },
+    {
+      "id": "road_sw",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/road-sw.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Packed-dirt road tile joining the listed cell edges at their midpoints; drawn over the meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "road",
+      "connections": [
+        "S",
+        "W"
+      ],
+      "seamless": true
+    },
+    {
+      "id": "river_sw",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/river-sw.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "River tile with banks, joining the listed cell edges; drawn over the meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "river",
+      "connections": [
+        "S",
+        "W"
+      ],
+      "seamless": true
+    },
+    {
+      "id": "road_nw",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/road-nw.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Packed-dirt road tile joining the listed cell edges at their midpoints; drawn over the meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "road",
+      "connections": [
+        "N",
+        "W"
+      ],
+      "seamless": true
+    },
+    {
+      "id": "river_nw",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/river-nw.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "River tile with banks, joining the listed cell edges; drawn over the meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "river",
+      "connections": [
+        "N",
+        "W"
+      ],
+      "seamless": true
+    },
+    {
+      "id": "road_ns",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/road-ns.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Packed-dirt road tile joining the listed cell edges at their midpoints; drawn over the meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "road",
+      "connections": [
+        "N",
+        "S"
+      ],
+      "seamless": true
+    },
+    {
+      "id": "river_ns",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/river-ns.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "River tile with banks, joining the listed cell edges; drawn over the meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "river",
+      "connections": [
+        "N",
+        "S"
+      ],
+      "seamless": true
+    },
+    {
+      "id": "road_ew",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/road-ew.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Packed-dirt road tile joining the listed cell edges at their midpoints; drawn over the meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "road",
+      "connections": [
+        "E",
+        "W"
+      ],
+      "seamless": true
+    },
+    {
+      "id": "river_ew",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/river-ew.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "River tile with banks, joining the listed cell edges; drawn over the meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "river",
+      "connections": [
+        "E",
+        "W"
+      ],
+      "seamless": true
+    },
+    {
+      "id": "road_nes",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/road-nes.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Packed-dirt road tile joining the listed cell edges at their midpoints; drawn over the meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "road",
+      "connections": [
+        "N",
+        "E",
+        "S"
+      ],
+      "seamless": true
+    },
+    {
+      "id": "river_nes",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/river-nes.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "River tile with banks, joining the listed cell edges; drawn over the meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "river",
+      "connections": [
+        "N",
+        "E",
+        "S"
+      ],
+      "seamless": true
+    },
+    {
+      "id": "road_esw",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/road-esw.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Packed-dirt road tile joining the listed cell edges at their midpoints; drawn over the meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "road",
+      "connections": [
+        "E",
+        "S",
+        "W"
+      ],
+      "seamless": true
+    },
+    {
+      "id": "river_esw",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/river-esw.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "River tile with banks, joining the listed cell edges; drawn over the meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "river",
+      "connections": [
+        "E",
+        "S",
+        "W"
+      ],
+      "seamless": true
+    },
+    {
+      "id": "road_nsw",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/road-nsw.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Packed-dirt road tile joining the listed cell edges at their midpoints; drawn over the meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "road",
+      "connections": [
+        "N",
+        "S",
+        "W"
+      ],
+      "seamless": true
+    },
+    {
+      "id": "river_nsw",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/river-nsw.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "River tile with banks, joining the listed cell edges; drawn over the meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "river",
+      "connections": [
+        "N",
+        "S",
+        "W"
+      ],
+      "seamless": true
+    },
+    {
+      "id": "road_new",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/road-new.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Packed-dirt road tile joining the listed cell edges at their midpoints; drawn over the meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "road",
+      "connections": [
+        "N",
+        "E",
+        "W"
+      ],
+      "seamless": true
+    },
+    {
+      "id": "river_new",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/river-new.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "River tile with banks, joining the listed cell edges; drawn over the meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "river",
+      "connections": [
+        "N",
+        "E",
+        "W"
+      ],
+      "seamless": true
+    },
+    {
+      "id": "road_nesw",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/road-nesw.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Packed-dirt road tile joining the listed cell edges at their midpoints; drawn over the meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "road",
+      "connections": [
+        "N",
+        "E",
+        "S",
+        "W"
+      ],
+      "seamless": true
+    },
+    {
+      "id": "river_nesw",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/river-nesw.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "River tile with banks, joining the listed cell edges; drawn over the meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "river",
+      "connections": [
+        "N",
+        "E",
+        "S",
+        "W"
+      ],
+      "seamless": true
+    },
+    {
+      "id": "bridge_ew",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/bridge-ew.png",
+      "size": [
+        256,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        2,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell_width",
+      "purpose": "Plank bridge crossing a river that runs north to south, overlapping both banks.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "bridge",
+      "connections": [
+        "W",
+        "E"
+      ]
+    },
+    {
+      "id": "bridge_ns",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/bridge-ns.png",
+      "size": [
+        128,
+        256
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        2
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell_height",
+      "purpose": "Plank bridge crossing a river that runs west to east, overlapping both banks.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "bridge",
+      "connections": [
+        "N",
+        "S"
+      ]
+    },
+    {
+      "id": "meadow_ground_1",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/meadow-1.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Painted meadow ground tile, opaque, one per cell chosen by a tile hash.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "meadow_ground",
+      "seamless": true
+    },
+    {
+      "id": "meadow_ground_2",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/meadow-2.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Painted meadow ground tile, opaque, one per cell chosen by a tile hash.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "meadow_ground",
+      "seamless": true
+    },
+    {
+      "id": "meadow_ground_3",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/meadow-3.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Painted meadow ground tile, opaque, one per cell chosen by a tile hash.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "meadow_ground",
+      "seamless": true
+    },
+    {
+      "id": "flowers_a",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/flowers-1.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell_overscan",
+      "purpose": "Wildflower decoration over meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "flowers"
+    },
+    {
+      "id": "rock_a",
+      "category": "terrain",
+      "path": "assets/raven_crown/terrain/rock-1.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell_overscan",
+      "purpose": "Boulder decoration over meadow.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "rocks"
+    },
+    {
+      "id": "hero_mounted_warlord_human",
+      "category": "hero",
+      "path": "assets/raven_crown/mounted/warlord-east.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.9
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Mounted human warlord facing east; the game draws the faction banner and selection.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "hero_mounted",
+      "facing": "right"
+    },
+    {
+      "id": "hero_mounted_warden_human",
+      "category": "hero",
+      "path": "assets/raven_crown/mounted/warden-east.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.9
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Mounted human warden facing east; the game draws the faction banner and selection.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "hero_mounted",
+      "facing": "right"
+    },
+    {
+      "id": "hero_mounted_ranger_human",
+      "category": "hero",
+      "path": "assets/raven_crown/mounted/ranger-east.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.9
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Mounted human ranger facing east; the game draws the faction banner and selection.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "hero_mounted",
+      "facing": "right"
+    },
+    {
+      "id": "hero_mounted_commander_orc",
+      "category": "hero",
+      "path": "assets/raven_crown/mounted/orc-commander-east.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.9
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Mounted orc commander facing east; the game draws the faction banner and selection.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "hero_mounted",
+      "facing": "right"
+    },
+    {
+      "id": "hero_portrait_warlord_human",
+      "category": "hero",
+      "path": "assets/raven_crown/portraits/hero-human-warlord.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Human warlord bust for the ribbon, carousel and Hero Details.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "hero_portrait"
+    },
+    {
+      "id": "hero_portrait_warden_human",
+      "category": "hero",
+      "path": "assets/raven_crown/portraits/hero-human-warden.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Human warden bust for the ribbon, carousel and Hero Details.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "hero_portrait"
+    },
+    {
+      "id": "hero_portrait_ranger_human",
+      "category": "hero",
+      "path": "assets/raven_crown/portraits/hero-human-ranger.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Human ranger bust for the ribbon, carousel and Hero Details.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "hero_portrait"
+    },
+    {
+      "id": "hero_portrait_captain_human",
+      "category": "hero",
+      "path": "assets/raven_crown/portraits/hero-human-captain.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Human captain bust for the ribbon, carousel and Hero Details.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "hero_portrait"
+    },
+    {
+      "id": "hero_portrait_commander_orc",
+      "category": "hero",
+      "path": "assets/raven_crown/portraits/hero-orc-commander.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Orc commander bust, used for every orc hero class.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "hero_portrait"
+    },
+    {
+      "id": "troop_portrait_spearmen",
+      "category": "troop",
+      "path": "assets/raven_crown/portraits/troop-spearmen.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Square spearmen portrait for troop slots and army screens (both civilizations).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "troop_portrait"
+    },
+    {
+      "id": "troop_portrait_archers",
+      "category": "troop",
+      "path": "assets/raven_crown/portraits/troop-archers.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Square archers portrait for troop slots and army screens (both civilizations).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "troop_portrait"
+    },
+    {
+      "id": "troop_portrait_cavalry",
+      "category": "troop",
+      "path": "assets/raven_crown/portraits/troop-cavalry.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Square cavalry portrait for troop slots and army screens (both civilizations).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "troop_portrait"
+    },
+    {
+      "id": "troop_portrait_giant_eagles",
+      "category": "troop",
+      "path": "assets/raven_crown/portraits/troop-fliers.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Square giant eagles portrait for troop slots and army screens (both civilizations).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "troop_portrait"
+    },
+    {
+      "id": "troop_portrait_heavy_shooters",
+      "category": "troop",
+      "path": "assets/raven_crown/portraits/troop-heavy-shooters.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Square heavy shooters portrait for troop slots and army screens (both civilizations).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "troop_portrait"
+    },
+    {
+      "id": "troop_portrait_dragons",
+      "category": "troop",
+      "path": "assets/raven_crown/portraits/troop-dragons.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Square dragons portrait for troop slots and army screens (both civilizations).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "troop_portrait"
+    },
+    {
+      "id": "city_thumbnail_castle",
+      "category": "city",
+      "path": "assets/raven_crown/portraits/city-human-castle.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Castle thumbnail for the Cities carousel and the ribbon.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "city_thumbnail"
+    },
+    {
+      "id": "city_thumbnail_fortress",
+      "category": "city",
+      "path": "assets/raven_crown/portraits/city-orc-fortress.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Fortress thumbnail for the Cities carousel and the ribbon.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "city_thumbnail"
+    },
+    {
+      "id": "city_thumbnail_town",
+      "category": "city",
+      "path": "assets/raven_crown/portraits/city-town.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Town thumbnail for the Cities carousel and the ribbon.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "city_thumbnail"
+    },
+    {
+      "id": "city_thumbnail_village",
+      "category": "city",
+      "path": "assets/raven_crown/portraits/city-village.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Village thumbnail for the Cities carousel and the ribbon.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "city_thumbnail"
+    },
+    {
+      "id": "troop_portrait_spearmen_orc",
+      "category": "troop",
+      "group": "troop_portrait_orc",
+      "path": "assets/raven_crown/portraits/troop-orc-spearmen.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Orc spearmen portrait. A1's pack has one set styled as human troops, so orc stacks keep the existing orc illustrations until A1 delivers these.",
+      "status": "final",
+      "fallback": {
+        "kind": "atlas",
+        "atlas": "res://assets/troops/troop-portraits.png",
+        "columns": 4,
+        "rows": 3,
+        "cell": [
+          1,
+          1
+        ]
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Legacy saves only: restored Orc cohorts (TAD v0.14). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+    },
+    {
+      "id": "troop_portrait_archers_orc",
+      "category": "troop",
+      "group": "troop_portrait_orc",
+      "path": "assets/raven_crown/portraits/troop-orc-archers.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Orc archers portrait. A1's pack has one set styled as human troops, so orc stacks keep the existing orc illustrations until A1 delivers these.",
+      "status": "final",
+      "fallback": {
+        "kind": "atlas",
+        "atlas": "res://assets/troops/troop-portraits.png",
+        "columns": 4,
+        "rows": 3,
+        "cell": [
+          2,
+          1
+        ]
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Legacy saves only: restored Orc cohorts (TAD v0.14). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+    },
+    {
+      "id": "troop_portrait_cavalry_orc",
+      "category": "troop",
+      "group": "troop_portrait_orc",
+      "path": "assets/raven_crown/portraits/troop-orc-cavalry.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Orc cavalry portrait. A1's pack has one set styled as human troops, so orc stacks keep the existing orc illustrations until A1 delivers these.",
+      "status": "final",
+      "fallback": {
+        "kind": "atlas",
+        "atlas": "res://assets/troops/troop-portraits.png",
+        "columns": 4,
+        "rows": 3,
+        "cell": [
+          3,
+          1
+        ]
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Legacy saves only: restored Orc cohorts (TAD v0.14). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+    },
+    {
+      "id": "troop_portrait_giant_eagles_orc",
+      "category": "troop",
+      "group": "troop_portrait_orc",
+      "path": "assets/raven_crown/portraits/troop-orc-fliers.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Orc giant eagles portrait. A1's pack has one set styled as human troops, so orc stacks keep the existing orc illustrations until A1 delivers these.",
+      "status": "final",
+      "fallback": {
+        "kind": "atlas",
+        "atlas": "res://assets/troops/troop-portraits.png",
+        "columns": 4,
+        "rows": 3,
+        "cell": [
+          0,
+          2
+        ]
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Legacy saves only: restored Orc cohorts (TAD v0.14). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+    },
+    {
+      "id": "troop_portrait_heavy_shooters_orc",
+      "category": "troop",
+      "group": "troop_portrait_orc",
+      "path": "assets/raven_crown/portraits/troop-orc-heavy-shooters.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Orc heavy shooters portrait. A1's pack has one set styled as human troops, so orc stacks keep the existing orc illustrations until A1 delivers these.",
+      "status": "final",
+      "fallback": {
+        "kind": "atlas",
+        "atlas": "res://assets/troops/troop-portraits.png",
+        "columns": 4,
+        "rows": 3,
+        "cell": [
+          1,
+          2
+        ]
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Legacy saves only: restored Orc cohorts (TAD v0.14). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+    },
+    {
+      "id": "troop_portrait_dragons_orc",
+      "category": "troop",
+      "group": "troop_portrait_orc",
+      "path": "assets/raven_crown/portraits/troop-orc-dragons.png",
+      "size": [
+        160,
+        160
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Orc dragons portrait. A1's pack has one set styled as human troops, so orc stacks keep the existing orc illustrations until A1 delivers these.",
+      "status": "final",
+      "fallback": {
+        "kind": "atlas",
+        "atlas": "res://assets/troops/troop-portraits.png",
+        "columns": 4,
+        "rows": 3,
+        "cell": [
+          2,
+          2
+        ]
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Legacy saves only: restored Orc cohorts (TAD v0.14). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
+    },
+    {
+      "id": "hero_portrait_warden_orc",
+      "category": "hero",
+      "path": "assets/raven_crown/portraits/hero-orc-warden.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Legacy Orc warden bust for restored v12 saves (TAD v0.14).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "hero_portrait"
+    },
+    {
+      "id": "hero_portrait_ranger_orc",
+      "category": "hero",
+      "path": "assets/raven_crown/portraits/hero-orc-ranger.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Legacy Orc ranger bust for restored v12 saves (TAD v0.14).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "hero_portrait"
+    },
+    {
+      "id": "site_eagle_nest",
+      "category": "site",
+      "path": "assets/raven_crown/objects/eagle_nest.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Eagle Roost / Eagle Nest recruitment site.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_dragon_lair",
+      "category": "site",
+      "path": "assets/raven_crown/objects/dragon_lair.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Neutral Dragon Lair (Dragons recruitment, TAD v0.14).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_mercenary_camp",
+      "category": "site",
+      "path": "assets/raven_crown/objects/mercenary_camp.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Mercenary Camp recruitment site.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_forest_encampment",
+      "category": "site",
+      "path": "assets/raven_crown/objects/forest_encampment.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Forest Encampment recruitment site.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_wyvern_roost",
+      "category": "site",
+      "path": "assets/raven_crown/objects/wyvern_roost.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Legacy Wyvern Roost recruitment site (restored saves).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_fountain",
+      "category": "site",
+      "path": "assets/raven_crown/objects/fountain.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Fountain of Endurance improvement site (hp).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_lodge",
+      "category": "site",
+      "path": "assets/raven_crown/objects/lodge.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Ranger's Lodge improvement site (scouting).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_library",
+      "category": "site",
+      "path": "assets/raven_crown/objects/library.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Library improvement site (experience).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_academy",
+      "category": "site",
+      "path": "assets/raven_crown/objects/academy.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Warrior's Academy improvement site (leadership).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_treasure_chest",
+      "category": "site",
+      "path": "assets/raven_crown/objects/treasure_chest.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Treasure chest, any reward tier.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_artifact_bag",
+      "category": "site",
+      "path": "assets/raven_crown/objects/artifact_bag.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Visible dropped artifact bag.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_artifact_standard",
+      "category": "site",
+      "path": "assets/raven_crown/objects/artifact_standard.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Standard artifact reward.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_artifact_ultimate",
+      "category": "site",
+      "path": "assets/raven_crown/objects/artifact_ultimate.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Ultimate artifact reward.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_fragment_obelisk",
+      "category": "site",
+      "path": "assets/raven_crown/objects/fragment_obelisk.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Map Fragment Site.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_neutral_guard",
+      "category": "site",
+      "path": "assets/raven_crown/objects/neutral_guard.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Guard badge or hostile neutral patrol.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_neutral_encounter",
+      "category": "site",
+      "path": "assets/raven_crown/objects/neutral_encounter.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Unhostile neutral encounter or offer.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_forge",
+      "category": "site",
+      "path": "assets/raven_crown/objects/forge.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Known Ancient Forge.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_buried_relic",
+      "category": "site",
+      "path": "assets/raven_crown/objects/buried_relic.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Revealed burial location.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "site_fallen_hero",
+      "category": "site",
+      "path": "assets/raven_crown/objects/fallen_hero.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Visible fallen hero memorial.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "site"
+    },
+    {
+      "id": "artifact_amulet_of_the_ancients",
+      "category": "artifact",
+      "path": "assets/raven_crown/artifacts/amulet_of_the_ancients.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Amulet Of The Ancients inventory illustration (equipment and backpack).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "artifact_icon"
+    },
+    {
+      "id": "artifact_armor_of_the_immortal",
+      "category": "artifact",
+      "path": "assets/raven_crown/artifacts/armor_of_the_immortal.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Armor Of The Immortal inventory illustration (equipment and backpack).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "artifact_icon"
+    },
+    {
+      "id": "artifact_boots_of_the_windwalker",
+      "category": "artifact",
+      "path": "assets/raven_crown/artifacts/boots_of_the_windwalker.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Boots Of The Windwalker inventory illustration (equipment and backpack).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "artifact_icon"
+    },
+    {
+      "id": "artifact_guard_shield",
+      "category": "artifact",
+      "path": "assets/raven_crown/artifacts/guard_shield.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Guard Shield inventory illustration (equipment and backpack).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "artifact_icon"
+    },
+    {
+      "id": "artifact_helm_of_sovereignty",
+      "category": "artifact",
+      "path": "assets/raven_crown/artifacts/helm_of_sovereignty.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Helm Of Sovereignty inventory illustration (equipment and backpack).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "artifact_icon"
+    },
+    {
+      "id": "artifact_iron_helm",
+      "category": "artifact",
+      "path": "assets/raven_crown/artifacts/iron_helm.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Iron Helm inventory illustration (equipment and backpack).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "artifact_icon"
+    },
+    {
+      "id": "artifact_marching_boots",
+      "category": "artifact",
+      "path": "assets/raven_crown/artifacts/marching_boots.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Marching Boots inventory illustration (equipment and backpack).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "artifact_icon"
+    },
+    {
+      "id": "artifact_merchant_ring",
+      "category": "artifact",
+      "path": "assets/raven_crown/artifacts/merchant_ring.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Merchant Ring inventory illustration (equipment and backpack).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "artifact_icon"
+    },
+    {
+      "id": "artifact_ring_of_abundance",
+      "category": "artifact",
+      "path": "assets/raven_crown/artifacts/ring_of_abundance.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Ring Of Abundance inventory illustration (equipment and backpack).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "artifact_icon"
+    },
+    {
+      "id": "artifact_scout_amulet",
+      "category": "artifact",
+      "path": "assets/raven_crown/artifacts/scout_amulet.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Scout Amulet inventory illustration (equipment and backpack).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "artifact_icon"
+    },
+    {
+      "id": "artifact_shield_of_eternity",
+      "category": "artifact",
+      "path": "assets/raven_crown/artifacts/shield_of_eternity.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Shield Of Eternity inventory illustration (equipment and backpack).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "artifact_icon"
+    },
+    {
+      "id": "artifact_steel_blade",
+      "category": "artifact",
+      "path": "assets/raven_crown/artifacts/steel_blade.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Steel Blade inventory illustration (equipment and backpack).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "artifact_icon"
+    },
+    {
+      "id": "artifact_sword_of_dominion",
+      "category": "artifact",
+      "path": "assets/raven_crown/artifacts/sword_of_dominion.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Sword Of Dominion inventory illustration (equipment and backpack).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "artifact_icon"
+    },
+    {
+      "id": "plate_battle_field",
+      "category": "plate",
+      "path": "assets/raven_crown/plates/battle-field.png",
+      "size": [
+        480,
+        240
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "cover",
+      "purpose": "Battle backdrop.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "plate"
+    },
+    {
+      "id": "plate_city_human",
+      "category": "plate",
+      "path": "assets/raven_crown/plates/city-human.png",
+      "size": [
+        480,
+        240
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "cover",
+      "purpose": "City Details scene art (human).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "plate"
+    },
+    {
+      "id": "plate_city_orc",
+      "category": "plate",
+      "path": "assets/raven_crown/plates/city-orc.png",
+      "size": [
+        480,
+        240
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "cover",
+      "purpose": "City Details scene art (legacy Orc saves).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "plate"
+    },
+    {
+      "id": "plate_journal_spread",
+      "category": "plate",
+      "path": "assets/raven_crown/plates/journal-spread.png",
+      "size": [
+        480,
+        240
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "cover",
+      "purpose": "Campaign journal header.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "plate"
+    },
+    {
+      "id": "plate_report_seal",
+      "category": "plate",
+      "path": "assets/raven_crown/plates/report-seal.png",
+      "size": [
+        480,
+        240
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "cover",
+      "purpose": "Kingdom Report header.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "plate"
+    },
+    {
+      "id": "ui_parchment",
+      "category": "interface",
+      "path": "assets/raven_crown/interface/parchment.png",
+      "size": [
+        384,
+        256
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "nine_slice",
+      "purpose": "A1 interface texture interface/parchment.png.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "ui"
+    },
+    {
+      "id": "ui_scroll_header",
+      "category": "interface",
+      "path": "assets/raven_crown/interface/scroll-header.png",
+      "size": [
+        384,
+        64
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "nine_slice",
+      "purpose": "A1 interface texture interface/scroll-header.png.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "ui"
+    },
+    {
+      "id": "ui_raven",
+      "category": "interface",
+      "path": "assets/raven_crown/interface/raven.png",
+      "size": [
+        96,
+        96
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "nine_slice",
+      "purpose": "A1 interface texture interface/raven.png.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "ui"
+    },
+    {
+      "id": "ui_slot_rail",
+      "category": "interface",
+      "path": "assets/raven_crown/interface/slot-rail.png",
+      "size": [
+        48,
+        20
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "nine_slice",
+      "purpose": "A1 interface texture interface/slot-rail.png.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "ui"
+    }
+  ]
+}

@@ -18,7 +18,17 @@ const FLOWER_BLUE := 5
 const STONES := 6
 const ROCK := 7
 
+const DOT_SIZE := 64
+const DOT_REACH := 32.0 / 30.0  # half the image over the disc's radius, leaving a clear border for filtering
+
+const MIST_SIZE := 128
+const MIST_SPAN := 4  # cells covered by one repeat of the mist
+const MIST_DARK := Color("1b212c")
+const MIST_LIGHT := Color("414a59")
+
 static var _atlas: ImageTexture
+static var _mist: ImageTexture
+static var _dot: ImageTexture
 
 static func atlas() -> ImageTexture:
     if _atlas == null:
@@ -27,6 +37,46 @@ static func atlas() -> ImageTexture:
 
 static func region(kind: int) -> Rect2:
     return Rect2(Vector2(kind % COLUMNS, kind / COLUMNS) * CELL, Vector2(CELL, CELL))
+
+## A white disc with a one-pixel soft edge, tinted and scaled by the caller.
+static func dot() -> ImageTexture:
+    if _dot == null:
+        var image := Image.create(DOT_SIZE, DOT_SIZE, false, Image.FORMAT_RGBA8)
+        var middle := Vector2.ONE * DOT_SIZE * 0.5
+        var radius := middle.x / DOT_REACH
+        for y in DOT_SIZE:
+            for x in DOT_SIZE:
+                var edge := radius + 0.5 - (Vector2(x, y) + Vector2.ONE * 0.5).distance_to(middle)
+                image.set_pixel(x, y, Color(1, 1, 1, clampf(edge, 0.0, 1.0)))
+        _dot = ImageTexture.create_from_image(image)
+    return _dot
+
+## Seamless drifting mist for unexplored land. It is one repeating image chosen only from the tile coordinate, so it says
+## nothing about the terrain, settlements or armies underneath.
+static func mist() -> ImageTexture:
+    if _mist == null:
+        var image := Image.create(MIST_SIZE, MIST_SIZE, false, Image.FORMAT_RGB8)
+        for y in MIST_SIZE:
+            for x in MIST_SIZE:
+                var at := Vector2(x, y) / float(MIST_SIZE)
+                var cloud := _periodic_noise(at, 4) * 0.55 + _periodic_noise(at, 8) * 0.30 + _periodic_noise(at, 16) * 0.15
+                image.set_pixel(x, y, MIST_DARK.lerp(MIST_LIGHT, smoothstep(0.25, 0.80, cloud)))
+        _mist = ImageTexture.create_from_image(image)
+    return _mist
+
+static func mist_region(tile: Vector2i) -> Rect2:
+    var side := float(MIST_SIZE) / MIST_SPAN
+    return Rect2(Vector2(posmod(tile.x, MIST_SPAN), posmod(tile.y, MIST_SPAN)) * side, Vector2.ONE * side)
+
+static func _periodic_noise(at: Vector2, cells: int) -> float:
+    var scaled := at * cells
+    var low := Vector2i(scaled.floor())
+    var blend := scaled - Vector2(low)
+    blend = blend * blend * (Vector2.ONE * 3.0 - blend * 2.0)
+    var corner := func(offset: Vector2i) -> float:
+        return hash01(Vector2i(posmod(low.x + offset.x, cells), posmod(low.y + offset.y, cells)), 90 + cells)
+    return lerpf(lerpf(corner.call(Vector2i.ZERO), corner.call(Vector2i.RIGHT), blend.x),
+        lerpf(corner.call(Vector2i.DOWN), corner.call(Vector2i.ONE), blend.x), blend.y)
 
 ## Deterministic 0..1 values for a tile; `salt` separates independent choices.
 static func hash01(tile: Vector2i, salt: int) -> float:

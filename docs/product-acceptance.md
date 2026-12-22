@@ -70,3 +70,16 @@ Playwright's WebKit is its own build; it cannot drive real iOS Safari. Real devi
 ## Known limits
 
 See "Remaining uncertainties" in the generated report. In short: emulation only, synthetic touch events, canvas map share not directly measurable, and mirror-based activation for outcome-focused steps.
+
+## v0.13 Raven Crown profile (primary: iPhone 14, 390x844, Extra Small, Human vs AI Orc)
+
+Run the reference profile with `npm run test:acceptance:primary`; the suspended sizes (375x667, 430x932) run with `npm run test:acceptance:compat`, or from the **product-acceptance** workflow (`workflow_dispatch`, input `profile`: primary, compat or all). All of it is emulated WebKit. Physical-device approval stays with the owner (#463).
+
+| Spec | Covers |
+| --- | --- |
+| `v013-default-campaign.spec.cjs` | New Campaign starts immediately; menu structure; Advanced Setup keeps the other configurations |
+| `v013-hud-acceptance.spec.cjs` | Screenshots at 390x844 of the initial campaign, a selected hero with six slots, the hidden and expanded movement dial, Hero Details from the portrait, both carousels overflowing (five heroes, four cities, chevrons), the movement frame at 0, 1, 3, 6, 9, 12 and 15 MP and default, minimum and maximum zoom. Every screen is audited from the rectangles the game publishes: nothing clipped or off screen, every enabled control at least 44x44pt, no overlapping controls |
+
+The showcase screens come from the deterministic `raven-showcase.save` fixture (`generate_browser_campaign_save.gd`): the Extra Small map with its northern half explored (river, bridges, roads, forest, mountains, snow), three extra owned hamlets and seven heroes whose remaining movement is exactly 6, 12, 1, 9, 0, 15 and 3 points. It is a test fixture only; the shipped scenario, its balance and fog are untouched.
+
+Screenshots are written to `test-results/acceptance/390x844/` and attached to the Playwright report.

@@ -6,6 +6,9 @@
     "test": "playwright test --config=playwright.iphone.config.cjs",
     "test:iphone": "playwright test --config=playwright.iphone.config.cjs",
     "test:acceptance": "playwright test --config=playwright.acceptance.config.cjs",
+    "test:acceptance:primary": "playwright test --config=playwright.acceptance.config.cjs --project=iphone14-390x844 --grep-invert @campaign",
+    "test:acceptance:campaign": "playwright test --config=playwright.acceptance.config.cjs --project=iphone14-390x844 --grep @campaign",
+    "test:acceptance:compat": "playwright test --config=playwright.acceptance.config.cjs --project=small-375x667 --project=large-430x932",
     "test:iphone:fast": "playwright test --config=playwright.iphone.config.cjs --grep @fast"
   },
   "devDependencies": {
