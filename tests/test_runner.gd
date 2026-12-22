@@ -206,6 +206,7 @@ func _run_tests() -> void:
     await _test_artifact_collection_scene()
     await _test_level_up_scene()
     await _test_resurrection_scene()
+    await _test_crown_progress_dialog()
     await _test_campaign_victory_scene()
     await _test_campaign_victory_narratives()
     await _test_single_player_defeat_screen()
@@ -8266,5 +8267,19 @@ func _test_fountain_scene() -> void:
     instance.reward_choices.get_child(1).pressed.emit()
     check(is_equal_approx(hero.defense_bonus, defense_before + 0.05) and not instance.visit_button.visible,
         "visiting the Fountain adds 5% troop defense once and hides the spent option")
+    instance.queue_free()
+    await process_frame
+
+func _test_crown_progress_dialog() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    instance.victory_progress_label.pressed.emit()
+    await process_frame
+    var progress = instance.get_node("CrownProgress")
+    check(progress.visible and progress.find_children("*", "TextureRect", true, false).size() == 3,
+        "the Crown dialog shows all three relic illustrations")
+    progress.hide()
+    await process_frame
     instance.queue_free()
     await process_frame
