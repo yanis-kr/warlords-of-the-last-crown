@@ -1390,6 +1390,7 @@ func _resize_board() -> void:
     dial.custom_minimum_size = Vector2(dial_extent, dial_extent)
     dial_toggle.custom_minimum_size = Vector2.ONE * maxf(touch_height, 48.0)
     formation_cancel.custom_minimum_size = Vector2(_u(132.0), maxf(touch_height, 48.0))
+    formation_cancel.add_theme_font_size_override("font_size", _font(16))
     control_cluster.offset_left = 8.0
     control_cluster.offset_right = 8.0
     control_cluster.offset_bottom = -8.0
@@ -4119,6 +4120,10 @@ func _on_tile_pressed(tile: Vector2i) -> void:
         return
     _close_unit_popup()  # the map answers a touch with a hint where the stack card lies
     if formation != Formation.NONE:
+        # Any square of a castle stands for the army in its gate, as in an ordinary tap.
+        var gate_tile: Vector2i = state.footprint_cells.get(tile, tile)
+        if formation == Formation.MERGE and state.army_id_at(state.player, gate_tile) != 0:
+            tile = gate_tile
         # The hero's own square, or for a merge any square without an army of ours, means the player has moved on.
         var tapped_id: int = state.army_id_at(state.player, tile)
         if tapped_id == state.army_id_at(state.player, state.selected_army(state.player).tile) \

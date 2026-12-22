@@ -3500,6 +3500,7 @@ func _test_formation_scene() -> void:
     var center: Vector2 = board._view_center
     var zoom: float = board._zoom
     instance.troop_button.pressed.emit()
+    check(not instance.troop_panel.merge_button.disabled, "Merge is enabled with another army beside the hero")
     instance.troop_panel.merge_button.pressed.emit()
     _click_tile(instance.board, ally_tile)
     check(game.selected_army(1).heroes.size() == 2 and game.factions[1].armies.size() == 1,
@@ -3585,6 +3586,16 @@ func _test_merge_never_locks_movement() -> void:
         "a pending split can be cancelled on the map too")
     Tap.press(instance, home)
     check(can_step.call(), "tapping the hero ends a pending split")
+    # An army in a castle gate can be chosen by touching any square of the castle.
+    var beside := home + Vector2i(1, 0)
+    var walls: Array = game.footprint_cells.keys().filter(func(tile: Vector2i) -> bool:
+        return tile != home and game.footprint_cells[tile] == home)
+    game.factions[1].armies[game.army_id_at(1, far)].tile = beside
+    Tap.press(instance, beside)
+    instance._begin_merge()
+    Tap.press(instance, walls.front())
+    check(game.factions[1].armies.size() == 1 and game.selected_army(1).tile == home,
+        "touching a castle merges with the army in its gate")
     instance.queue_free()
 
 func _test_combat_resolver() -> void:
@@ -7651,7 +7662,8 @@ func _test_tutorial_forge_scene() -> void:
     game.buried_relic_recovered = true
     instance._choose_tutorial_route("Crown")
     instance._open_troops()
-    check(instance.tutorial_hint.text.contains("Press Merge"), "the lesson prompts for Merge beside the forge")
+    check(instance.tutorial_hint.text.contains("Press Merge") and not instance.troop_panel.merge_button.disabled,
+        "the lesson prompts for an enabled Merge beside the forge")
     instance.troop_panel.merge_button.pressed.emit()
     check(instance.tutorial_hint.text.contains("Tap the Ranger"), "the Merge prompt identifies the Ranger")
     Tap.press(instance, map.BURIAL_TILE)
