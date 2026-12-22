@@ -34,7 +34,7 @@ async function tapControl(page, locator, wait = 700) {
   await page.waitForTimeout(wait);
 }
 
-test('@fast @mobile portrait HUD: toolbar, carousels, compass dial; hero card selects, the ribbon portrait opens details, one-tap city', async ({ page, request }, testInfo) => {
+test('@fast @mobile portrait HUD: toolbar, carousels, compass dial; cards select on one tap, the ribbon portrait opens details, a double tap opens the city', async ({ page, request }, testInfo) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   const frame = await openGame(page, request);
@@ -48,7 +48,7 @@ test('@fast @mobile portrait HUD: toolbar, carousels, compass dial; hero card se
   await expect(frame.getByRole('button', { name: 'End Turn', exact: true })).toBeVisible();
   for (const name of DIRECTIONS) await expect(region.getByRole('button', { name, exact: true })).toHaveCount(0);
   const hero = region.getByRole('button', { name: /^Warlord 1 \W+ \d+$/ });
-  const city = region.getByRole('button', { name: /Capital/ });
+  const city = region.getByRole('button', { name: /^(?!Manage ).*Capital/ });
   await expect(hero).toHaveCount(1);
   await expect(city).toHaveCount(1);
 
@@ -72,8 +72,15 @@ test('@fast @mobile portrait HUD: toolbar, carousels, compass dial; hero card se
   await frame.getByRole('button', { name: 'Done', exact: true }).evaluate(el => el.click());
   await expect(frame.getByRole('button', { name: 'End Turn', exact: true })).toBeVisible({ timeout: 10000 });
 
-  // City: one tap opens City Details.
+  // City: one tap selects it and leaves the map open; a double tap opens City Details.
   await tapControl(page, city, 1000);
+  await expect(frame.getByRole('button', { name: /^Manage .*Capital/ })).toHaveCount(1);
+  await expect(frame.getByRole('button', { name: 'End Turn', exact: true })).toBeVisible();
+  const card = (await city.first().getAttribute('data-rect')).split(',').map(Number);
+  const at = [(card[0] + card[2] / 2) * viewport.width, (card[1] + card[3] / 2) * viewport.height];
+  await page.touchscreen.tap(...at);
+  await page.waitForTimeout(120);
+  await page.touchscreen.tap(...at);
   await expect(frame.getByRole('button', { name: 'End Turn', exact: true })).toHaveCount(0, { timeout: 10000 });
   await page.screenshot({ path: testInfo.outputPath('hud-city-details.png') });
   expect(errors).toEqual([]);

@@ -770,19 +770,13 @@ func _build_unit_card(parent: VBoxContainer) -> void:
 ## Graphical stats for the selected stack (#531). Movement is army-wide; the card says which stack sets the pace.
 func _show_unit_card(troop: String) -> void:
     var army: Dictionary = state.selected_army(state.player)
-    var stats: Dictionary = UnitStats.describe(army, troop)
-    if stats.is_empty():
+    var lines: PackedStringArray = UnitStats.summary_lines(army, troop, SettlementSummary.troop_name(troop, ""))
+    if lines.is_empty():
         unit_card.hide()
         return
     var cohort: Dictionary = state.army_origins(army).get(troop, {})
     var origin: String = SettlementTroopSlots.dominant_origin(cohort)
     unit_card_art.texture = SettlementTroopSlots.portrait_for(troop, origin)
-    var lines := PackedStringArray()
-    lines.append("%s x%d" % [SettlementSummary.troop_name(troop, ""), stats.quantity])
-    lines.append("ATK %d  DEF %d  HP %d  ·  %s" % [stats.attack, stats.defense, stats.hp, "Flies" if stats.flies else "Walks"])
-    lines.append("Own pace %s  ·  Army %s" % [stats.base_text, stats.movement_text])
-    lines.append("Leadership %d (%d each)" % [stats.leadership_total, stats.leadership_each])
-    lines.append(str(stats.explanation))
     unit_card_text.text = "
 ".join(lines)
     unit_card.show()

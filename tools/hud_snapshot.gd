@@ -8,7 +8,9 @@ extends SceneTree
 ## "new" starts the default New Campaign; a save path resumes that campaign. "dial" reveals the movement dial and
 ## "select=N" selects the Nth hero card (default 1, 0 for none), "reveal" lifts the fog and "full" fits the whole map,
 ## "open=hero" opens Hero Details and "open=city" opens the capital, "tap=x,y" taps a tile, "at=x,y" centres the map there,
-## "tiers" gives the selected army every regular troop tier (display only).
+## "tiers" gives the selected army every regular troop tier (display only), "city" taps the first city card once,
+## "occupied" puts the capital under occupation (display only) and
+## "slot=N" taps the Nth troop slot (from 0) in the ribbon.
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -83,6 +85,16 @@ func _run() -> void:
 		instance._open_selected_details()
 	if args.has("open=city"):
 		instance._open_settlement_from_carousel(instance.state.factions[instance.state.player].capital.tile)
+	if args.has("occupied"):
+		instance.state.factions[instance.state.player].capital.occupation_turns = 2
+		instance._refresh()
+	if args.has("city"):
+		(instance.city_items.get_child(0) as Button).pressed.emit()
+	for arg: String in args:
+		if arg.begins_with("slot="):
+			for step in 4:
+				await process_frame
+			instance.troop_strip_items.find_child("TroopSlot" + arg.trim_prefix("slot="), true, false).pressed.emit()
 	if args.has("dial"):
 		instance.dial_toggle.pressed.emit()
 	for step in 20:

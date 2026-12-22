@@ -7,6 +7,7 @@ extends RefCounted
 const Battle = preload("res://scripts/core/battle.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const MovementFormat = preload("res://scripts/core/movement_format.gd")
+const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 
 static func describe(army: Dictionary, troop: String) -> Dictionary:
     var troops: Dictionary = army.get("troops", {})
@@ -27,6 +28,21 @@ static func describe(army: Dictionary, troop: String) -> Dictionary:
         "movement_text": MovementFormat.remaining_of_max(remaining_units, army_units),
         "limiting": limiting, "is_limiting": troop in limiting and troops.size() > 1,
         "explanation": _explain(troop, base_units, army_units, limiting, troops.size() > 1, army)}
+
+## The text of the unit card, shared by Hero Details and the map ribbon so both always agree (#551). Garrisoned troops
+## belong to no army, so only their own pace applies.
+static func summary_lines(army: Dictionary, troop: String, troop_name: String, garrisoned := false) -> PackedStringArray:
+    var stats := describe(army, troop)
+    var lines := PackedStringArray()
+    if stats.is_empty():
+        return lines
+    lines.append("%s x%d" % [troop_name, stats.quantity])
+    lines.append("ATK %d  DEF %d  HP %d  ·  %s" % [stats.attack, stats.defense, stats.hp, "Flies" if stats.flies else "Walks"])
+    lines.append("Own pace %s" % stats.base_text if garrisoned
+        else "Own pace %s  ·  Army %s" % [stats.base_text, stats.movement_text])
+    lines.append("Leadership %d (%d each)" % [stats.leadership_total, stats.leadership_each])
+    lines.append("In the garrison: moves only with a hero's army." if garrisoned else str(stats.explanation))
+    return lines
 
 ## Stacks whose pace sets the whole army's pace (all share the minimum).
 static func limiting_stacks(troops: Dictionary) -> Array[String]:
@@ -52,7 +68,7 @@ static func _explain(troop: String, base_units: int, army_units: int, limiting: 
     else:
         text = "Could move %s alone, but the army is held to %s by %s." % [
             MovementFormat.from_units(base_units), MovementFormat.from_units(Movement.allowance(army.troops)),
-            ", ".join(PackedStringArray(limiting.map(func(id: String) -> String: return id.replace("_", " ")))) ]
+            ", ".join(PackedStringArray(limiting.map(func(id: String) -> String: return SettlementSummary.troop_name(id, "")))) ]
     if bonus > 0:
         text += " A hero bonus adds %s." % MovementFormat.from_units(bonus)
     return text

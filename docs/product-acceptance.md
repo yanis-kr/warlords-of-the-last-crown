@@ -71,14 +71,16 @@ Playwright's WebKit is its own build; it cannot drive real iOS Safari. Real devi
 
 See "Remaining uncertainties" in the generated report. In short: emulation only, synthetic touch events, canvas map share not directly measurable, and mirror-based activation for outcome-focused steps.
 
-## v0.13 Raven Crown profile (primary: iPhone 14, 390x844, Extra Small, Human vs AI Orc)
+## v0.13 Raven Crown profile (primary: iPhone 14, 390x844, Extra Small, Blue Human vs automatic Orange Human)
+
+**Map HUD input rules.** A touch is tested against the carousels, chips, ribbon and buttons first and the map second, so a swipe that starts on a carousel scrolls only that carousel and never pans the map, selects a card or moves a hero. A hero or city card selects and centres on one tap and opens its details on a second tap within 450 ms. While a previewed route or its crossed swords lie beneath a carousel, that carousel shrinks to one chip; tapping the chip opens it again for that route.
 
 Run the reference profile with `npm run test:acceptance:primary`; the suspended sizes (375x667, 430x932) run with `npm run test:acceptance:compat`, or from the **product-acceptance** workflow (`workflow_dispatch`, input `profile`: primary, compat or all). All of it is emulated WebKit. Physical-device approval stays with the owner (#463).
 
 | Spec | Covers |
 | --- | --- |
 | `v013-default-campaign.spec.cjs` | New Campaign starts immediately; menu structure; Advanced Setup keeps the other configurations |
-| `v013-hud-acceptance.spec.cjs` | Screenshots at 390x844 of the initial campaign, a selected hero with six slots, the hidden and expanded movement dial, Hero Details from the portrait, both carousels overflowing (five heroes, four cities, chevrons), the movement frame at 0, 1, 3, 6, 9, 12 and 15 MP and default, minimum and maximum zoom. Every screen is audited from the rectangles the game publishes: nothing clipped or off screen, every enabled control at least 44x44pt, no overlapping controls |
+| `v013-hud-acceptance.spec.cjs` | Screenshots at 390x844 of the initial campaign, a selected hero with six slots, the hidden and expanded movement dial, Hero Details from the portrait, both carousels overflowing (five heroes, four cities, chevrons), the movement frame at 0, 1, 3, 6, 9, 12 and 15 MP and default, minimum and maximum zoom; a real swipe on the hero carousel (it scrolls, the map does not) and a carousel that becomes a chip while the previewed route lies beneath it, through several pans. Every screen is audited from the rectangles the game publishes: nothing clipped or off screen, every enabled control at least 44x44pt, no overlapping controls |
 
 The showcase screens come from the deterministic `raven-showcase.save` fixture (`generate_browser_campaign_save.gd`): the Extra Small map with its northern half explored (river, bridges, roads, forest, mountains, snow), three extra owned hamlets and seven heroes whose remaining movement is exactly 6, 12, 1, 9, 0, 15 and 3 points. It is a test fixture only; the shipped scenario, its balance and fog are untouched.
 

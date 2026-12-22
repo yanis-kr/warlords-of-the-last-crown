@@ -81,6 +81,18 @@ async function press(s, name, { wait = 900 } = {}) {
   expect(found, `control "${name}" must be present and enabled; visible: ${JSON.stringify((await visibleControls(s)).map(c => c.name))}`).toBe('ok');
   await s.page.waitForTimeout(wait);
 }
+// Opens a city for specs about what happens inside it: its card selects it, then the ribbon portrait opens it. The real
+// double tap on the card is covered by portrait-hud.spec.cjs and v013-hud-acceptance.spec.cjs.
+async function openCity(s, { wait = 1500 } = {}) {
+  const named = async pattern => {
+    const controls = await visibleControls(s);
+    const found = controls.find(c => pattern.test(c.name));
+    expect(found, `a control matching ${pattern}; visible: ${JSON.stringify(controls.map(c => c.name))}`).toBeTruthy();
+    return found.name;
+  };
+  await press(s, await named(/^(?!Manage ).*Capital$/), { wait: 700 });
+  await press(s, await named(/^Manage .*Capital$/), { wait });
+}
 const settlementText = s => s.frame.locator('#wotlc-visible-controls [aria-label="Settlement details"] p').allTextContents();
 
 // ---- authoritative state --------------------------------------------------------------------------------------
@@ -221,5 +233,5 @@ async function touchRegions(s) {
   }), [width, height]);
 }
 
-module.exports = { touchRegions, PLOTS, openCityTab, passTurn, absoluteTapBack, OUT, MAP, START_TILE, sizeOf, centeredTap, absoluteTap, tileXY, start, visibleControls, press, settlementText,
+module.exports = { openCity, touchRegions, PLOTS, openCityTab, passTurn, absoluteTapBack, OUT, MAP, START_TILE, sizeOf, centeredTap, absoluteTap, tileXY, start, visibleControls, press, settlementText,
   authoritative, readSave, shot, strictTap, screenDiff };

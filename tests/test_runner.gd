@@ -6603,7 +6603,11 @@ func _test_adventure_ribbons() -> void:
         and instance.troop_strip_items.find_child("SharedArmyMovementRing", true, false) != null
         and instance.troop_strip_items.find_child("TroopSlots", true, false).get_child_count() == 6,
         "the army ribbon above the map shows the hero portrait, name, movement and six troop slots")
+    var city_card_name: String = city_card.name
     city_card.pressed.emit()
+    check(not instance.settlement_management.visible and instance.map_focus_tile == instance.state.settlement_roster(1, 1).front(),
+        "the first tap on a city card selects and centres the city without opening it")
+    (instance.city_items.find_child(city_card_name, true, false) as Button).pressed.emit()
     check(instance.settlement_management.visible and instance.carousel_scroll.get_parent() == instance.settlement_management.body
         and not instance.hero_scroll.is_visible_in_tree(),
         "opening a city hands the horizontal roster to the settlement screen")

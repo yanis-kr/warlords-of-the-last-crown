@@ -19,7 +19,10 @@ test('@acceptance touch responsiveness: first-tap response on map, cards, tabs a
   const timings = [];
   const tap = async (point, label) => { timings.push({ label, ms: await H.strictTap(s, point, label) }); };
   // The city comes first: with the hero still visiting, the hub layout (and so each plot position) is the calibrated one.
-  await tap(s.size.layout.cityCard, 'city card');
+  await tap(s.size.layout.cityCard, 'city card'); // the first tap selects the city; its ribbon portrait opens it
+  const manage = (await H.visibleControls(s)).find(c => /^Manage /.test(c.name));
+  expect(manage, 'the first tap on the city card selects the city').toBeTruthy();
+  await H.press(s, manage.name, { wait: 1500 });
   for (const plot of ['Recruitment', 'Construction', 'Tavern']) {
     await tap(H.PLOTS[s.size.width][plot], `${plot} building plot`);
     await H.press(s, 'Back', { wait: 1500 }); // back to the city hub
@@ -53,12 +56,14 @@ test('@acceptance visual metrics: edge clipping, readability, map utilisation, t
   // can be measured here: report the figure as an uncertainty and guard against regressions with a lower floor.
   record(s, 'map utilisation (terrain rows only)', mapShare >= 0.3 ? 'pass' : 'fail', `terrain rows cover ${(mapShare * 100).toFixed(0)}% of screen height; #474 target of 70% map panel share is not directly measurable`);
   expect(mapShare, 'terrain should cover at least 30% of the screen height').toBeGreaterThanOrEqual(0.3);
-  // V-3 (visual): the player must SEE map across the viewport. Rows whose central band is terrain or drawn fog (green/teal
-  // ground) rather than the navy panel colour count as map; unexplored land is drawn as dim outlined ground, never as panel.
+  // V-3 (visual): the player must SEE map across the viewport. Rows whose central band is terrain (green/teal) or drawn
+  // mist count as map. Since v0.13 unexplored land is slate-grey mist (blue about 1.6 times red), never the navy of the
+  // panels (blue at least 2.4 times red).
+  const isMist = i => data[i + 1] > 25 && data[i + 2] >= data[i + 1] && data[i + 2] < data[i] * 1.9;
   let drawnRows = 0;
   for (let y = 0; y < h; y += 2) {
     let ground = 0, samples = 0;
-    for (let x = Math.floor(w * 0.2); x < w * 0.8; x += 4) { const i = (y * w + x) * 4; samples += 1; if (data[i + 1] >= data[i + 2] - 2 && data[i + 1] > 30) ground += 1; }
+    for (let x = Math.floor(w * 0.2); x < w * 0.8; x += 4) { const i = (y * w + x) * 4; samples += 1; if ((data[i + 1] >= data[i + 2] - 2 && data[i + 1] > 30) || isMist(i)) ground += 1; }
     if (ground > samples * 0.6) drawnRows += 2;
   }
   const drawnShare = drawnRows / h;

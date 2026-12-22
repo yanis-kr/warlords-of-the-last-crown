@@ -6,6 +6,10 @@ extends RefCounted
 
 const GameState = preload("res://scripts/core/game_state.gd")
 const Settlement = preload("res://scripts/core/settlement.gd")
+const CityAlert = preload("res://scripts/ui/city_alert.gd")
+const UnitStats = preload("res://scripts/core/unit_stats.gd")
+const Economy = preload("res://scripts/core/economy.gd")
+const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
 
 static func run(check: Callable, tree: SceneTree) -> void:
 	var previous: Vector2i = tree.root.size
@@ -113,5 +117,252 @@ static func run(check: Callable, tree: SceneTree) -> void:
 	await tree.process_frame
 	check.call(not instance.dial.visible, "the compass hides the dial again")
 
+	await _ribbon_variants(check, tree, instance)
+	await _carousel_collapse(check, tree, instance)
 	instance.free()
 	tree.root.size = previous
+	_city_alerts(check)
+	_text_contrast(check)
+
+## #548, #549, #551: one ribbon height for every selection, touch-sized slots in tier order and the stack card.
+static func _ribbon_variants(check: Callable, tree: SceneTree, instance) -> void:
+	var game = instance.state
+	var army: Dictionary = game.selected_army(1)
+	army.troops = {"dragons": 3, "heavy_shooters": 9, "spearmen": 1250, "cavalry": 24}
+	army.troop_origins = GameState.TroopRoster.from_counts(army.troops, "Human")
+	instance.board.selected = true
+	instance.map_focus_tile = Vector2i(-1, -1)
+	instance._refresh()
+	for step in 3:
+		await tree.process_frame
+	var ribbon: Rect2 = instance.troop_strip_scroll.get_global_rect()
+	var map: Rect2 = instance.map_shell.get_global_rect()
+	var slots: Control = instance.troop_strip_items.find_child("TroopSlots", true, false)
+	var names := PackedStringArray()
+	var inside := true
+	var touch := true
+	var last_end := -INF
+	var minimum: float = instance._u(44.0) - 0.5
+	for slot: Control in slots.get_children():
+		var rect := slot.get_global_rect()
+		inside = inside and ribbon.encloses(rect) and rect.position.x >= last_end
+		last_end = rect.end.x
+		if slot is Button:
+			names.append(slot.accessibility_name)
+			touch = touch and rect.size.x >= minimum and rect.size.y >= minimum
+	check.call(inside and touch, "all six slots fit the ribbon without overlap and each filled slot is a 44 pt target")
+	check.call(names.size() == 4 and names[0].begins_with("Spearmen") and names[1].begins_with("Cavalry")
+		and names[2].begins_with("Ballista") and names[3].begins_with("Dragons"),
+		"filled slots follow the fixed tier order whatever the army's own order (%s)" % ", ".join(names))
+	check.call(instance.short_count(999) == "999" and instance.short_count(1000) == "1k" and instance.short_count(1250) == "1.2k"
+		and instance.short_count(1999) == "1.9k" and instance.short_count(12999) == "12k",
+		"counts above 999 are abbreviated and never rounded up")
+
+	# The stack card reports the engine's own numbers, and looking spends nothing.
+	var spent: Vector2i = army.movement_spent
+	(slots.get_child(1) as Button).pressed.emit()
+	await tree.process_frame
+	await tree.process_frame
+	var expected := "\n".join(UnitStats.summary_lines(army, "cavalry", "Cavalry"))
+	check.call(instance.unit_popup.visible and instance.unit_popup_text.text == expected and expected.contains("Ballista Squads")
+		and expected.contains(UnitStats.describe(army, "cavalry").movement_text) and army.movement_spent == spent,
+		"tapping a slot shows that stack's stats, remaining movement and the stack that limits the army")
+	check.call(instance.map_shell.get_global_rect() == map and instance.unit_popup_close.size.x >= minimum
+		and instance.unit_popup_close.size.y >= minimum,
+		"the stack card overlays the map without moving it and has a touch-sized Close")
+	instance.unit_popup_close.pressed.emit()
+	check.call(not instance.unit_popup.visible, "Close hides the stack card")
+	(slots.get_child(1) as Button).pressed.emit()
+	instance._on_tile_pressed(army.tile)
+	check.call(not instance.unit_popup.visible, "touching the map closes the stack card, so it never covers the hint")
+	instance.board.selected = true
+	instance._refresh()
+	for step in 3:
+		await tree.process_frame
+
+	# City, occupied city and empty selection: the ribbon and the map keep exactly the same rectangles.
+	var capital: Dictionary = game.factions[1].capital
+	var shifts := PackedStringArray()
+	for variant: String in ["city", "occupied", "none"]:
+		instance.board.selected = false
+		instance.map_focus_tile = capital.tile if variant != "none" else Vector2i(-1, -1)
+		instance.inspecting_settlement = variant != "none"
+		capital.occupation_turns = 2 if variant == "occupied" else 0
+		instance._refresh()
+		for step in 3:
+			await tree.process_frame
+		if not instance.troop_strip_scroll.get_global_rect().is_equal_approx(ribbon) \
+				or not instance.map_shell.get_global_rect().is_equal_approx(map):
+			shifts.append("%s %s -> %s" % [variant, ribbon, instance.troop_strip_scroll.get_global_rect()])
+		var status: String = instance.troop_strip_items.find_child("SelectedHeroMovement", true, false).text
+		if variant == "city":
+			check.call(status.begins_with("Capital") and status.contains("+%d gold/day" % Economy.settlement_income(capital)),
+				"a selected city shows its status and income (%s)" % status.replace("\n", " / "))
+			check.call(instance.troop_strip_items.find_children("TroopSlot?", "Button", true, false).size() == capital.garrison.size(),
+				"a selected city's slots hold its garrison")
+		elif variant == "occupied":
+			check.call(status.contains("Occupied until day") and status.contains("Now +0")
+				and status.contains("Normal +%d" % Economy.normal_income(capital)),
+				"occupation shows current and normal income separately (%s)" % status.replace("\n", " / "))
+	capital.occupation_turns = 0
+	var rival_capital: Dictionary = game.factions[2].capital
+	check.call(instance._city_ribbon_status(rival_capital).begins_with("Capital"), "a captured capital still reads Capital")
+	check.call(shifts.is_empty(), "no selection changes the ribbon height or moves the map: %s" % ", ".join(shifts))
+	instance.board.selected = true
+	instance.map_focus_tile = Vector2i(-1, -1)
+	instance._refresh()
+	for step in 3:
+		await tree.process_frame
+
+## #552: a carousel gives way to a chip only while the pending route or its crossed swords lie beneath it.
+static func _carousel_collapse(check: Callable, tree: SceneTree, instance) -> void:
+	# From the middle of the map there is room to pan either way.
+	var home: Vector2i = instance.board.focus_tile
+	instance.board.focus_region(instance.state.map_size / 2, true)
+	var under := Vector2i(-1, -1)
+	for y in instance.state.map_size.y:
+		for x in instance.state.map_size.x:
+			var cell: Rect2 = instance.board.tile_screen_rect(Vector2i(x, y))
+			if cell.has_area() and instance.city_column.get_global_rect().has_point(cell.get_center()):
+				under = Vector2i(x, y)
+	check.call(under != Vector2i(-1, -1), "the test map reaches beneath the city carousel")
+	if under == Vector2i(-1, -1):
+		return
+	var kept_battle: Dictionary = instance.board.combat_preview
+	var kept_route: Dictionary = instance.board.preview
+	instance.board.preview = {}
+	instance.board.combat_preview = {"battle_tile": under}
+	instance._sync_carousel_collapse()
+	var chip: Button = instance.city_chip
+	check.call(chip.visible and not instance.city_column.visible and chip.custom_minimum_size.x >= instance._u(44.0)
+		and chip.custom_minimum_size.y >= instance._u(54.0) - 0.5 and chip.icon != null
+		and chip.get_node("ChipCount").text == str(instance.city_items.get_child_count()),
+		"crossed swords beneath the city carousel collapse it to a chip with its count")
+	instance._sync_carousel_collapse()
+	check.call(chip.visible, "the collapsed state is stable")
+	check.call(not chip.get_global_rect().intersects(instance.board.tile_screen_rect(under)),
+		"the chip never covers the square the player taps again")
+
+	# A guard beyond the end of the drawn route is still the square to tap again.
+	instance.board.combat_preview = {"battle_tile": instance.state.map_size / 2}
+	instance.combat_preview_tile = under
+	instance._sync_carousel_collapse()
+	check.call(chip.visible and not chip.get_global_rect().intersects(instance.board.tile_screen_rect(under)),
+		"a guarded target beneath the carousel collapses it although the route stops short of it")
+	instance.combat_preview_tile = Vector2i(-1, -1)
+	instance.board.combat_preview = {"battle_tile": under}
+	instance._sync_carousel_collapse()
+
+	# The shortest carousel at the closest zoom: wherever the square lies, at least four fifths of it stay free.
+	var area := Rect2(10, 100, 55, 160)
+	var most := 0.0
+	for y in range(60, 261):
+		var square: Array[Rect2] = [Rect2(4, y, 71, 71)]
+		var spot := Rect2(area.position + instance._chip_position(area, Vector2(54, 54), square), Vector2(54, 54))
+		most = maxf(most, spot.intersection(square[0]).get_area() / square[0].get_area())
+		if not area.grow(0.5).encloses(spot):
+			most = 1.0
+	check.call(most <= 0.2, "the chip leaves the square to tap free at every camera position (covers %.2f at most)" % most)
+
+	# The answer follows every camera change of a real one-finger pan, not only the first one.
+	var aside: Vector2 = Vector2.RIGHT * (instance.city_column.size.x + instance.board.tile_screen_rect(under).size.x)
+	_pan(instance.board, aside)
+	check.call(not chip.visible and instance.city_column.visible, "panning the target clear opens the carousel again")
+	_pan(instance.board, -aside)
+	check.call(chip.visible and not instance.city_column.visible, "panning it back beneath the carousel collapses it again")
+	chip.pressed.emit()
+	check.call(not chip.visible and instance.city_column.visible, "tapping the chip opens the carousel again for this route")
+	instance.board.combat_preview = {}
+	instance._sync_carousel_collapse()
+	check.call(instance.hero_column.visible and instance.city_column.visible and not instance.hero_chip.visible and not chip.visible,
+		"both carousels return when the route is cleared")
+	instance.board.combat_preview = {"battle_tile": under}
+	instance._sync_carousel_collapse()
+	check.call(chip.visible, "the same route ordered again collapses the carousel again")
+	instance.combat_preview_tile = under
+	instance.preview_destination = under
+	var hero_army: Dictionary = instance.state.selected_army(1)
+	instance._focus_hero_from_carousel(instance.state.army_id_at(1, hero_army.tile), hero_army.heroes[0].id)
+	check.call(instance.preview_destination == Vector2i(-1, -1) and instance.combat_preview_tile == Vector2i(-1, -1)
+		and instance.hero_column.visible and not instance.hero_chip.visible,
+		"a tap on a hero card drops the pending route, so the second tap of a double tap finds the card")
+	instance.board.focus_region(home, true)
+	instance.board.combat_preview = kept_battle
+	instance.board.preview = kept_route
+	await tree.process_frame
+
+## #542: WCAG contrast of the theme's text pairs. Ink on parchment is held to 10:1, every other pair to 4.5:1.
+static func _text_contrast(check: Callable) -> void:
+	var luminance := func(color: Color) -> float:
+		var linear := color.srgb_to_linear()
+		return 0.2126 * linear.r + 0.7152 * linear.g + 0.0722 * linear.b
+	var ratio := func(text: Color, ground: Color) -> float:
+		var a: float = luminance.call(text) + 0.05
+		var b: float = luminance.call(ground) + 0.05
+		return maxf(a, b) / minf(a, b)
+	check.call(ratio.call(RavenTheme.INK, RavenTheme.PARCHMENT) > 10.0,
+		"ink on parchment exceeds 10:1 (%.1f)" % ratio.call(RavenTheme.INK, RavenTheme.PARCHMENT))
+	var weak := PackedStringArray()
+	for pair: Array in [["ink on aged parchment", RavenTheme.INK, RavenTheme.PARCHMENT_DARK], ["cream on navy", RavenTheme.CREAM, RavenTheme.NAVY],
+			["brass on navy", RavenTheme.BRASS_LIGHT, RavenTheme.NAVY], ["cream on oak", RavenTheme.CREAM, RavenTheme.WOOD],
+			["cream on light oak", RavenTheme.CREAM, RavenTheme.WOOD_LIGHT], ["ink on brass", RavenTheme.INK, RavenTheme.BRASS]]:
+		if ratio.call(pair[1], pair[2]) < 4.5:
+			weak.append("%s %.1f" % [pair[0], ratio.call(pair[1], pair[2])])
+	check.call(weak.is_empty(), "every other text pair in the theme exceeds 4.5:1: %s" % ", ".join(weak))
+
+## One finger dragged across the map in eight steps, through the board's own touch handling.
+static func _pan(board: Control, by: Vector2) -> void:
+	var from := board.size / 2.0 - by / 2.0
+	var touch := InputEventScreenTouch.new()
+	touch.pressed = true
+	touch.position = from
+	board._gui_input(touch)
+	for step in range(1, 9):
+		var drag := InputEventScreenDrag.new()
+		drag.position = from + by * step / 8.0
+		board._gui_input(drag)
+	var release := InputEventScreenTouch.new()
+	release.position = from + by
+	board._gui_input(release)
+
+## #554: one alert per city, highest priority first, for every combination; derived each time, never stored.
+static func _city_alerts(check: Callable) -> void:
+	var order: Array[String] = [CityAlert.ATTACK, CityAlert.COMPLETE, CityAlert.ACTIONABLE, CityAlert.IN_PROGRESS]
+	var wrong := PackedStringArray()
+	for bits in 16:
+		var facts: Array = [bits & 8 != 0, bits & 4 != 0, bits & 2 != 0, bits & 1 != 0]
+		var first := facts.find(true)
+		var expected: String = order[first] if first >= 0 else CityAlert.NONE
+		if CityAlert.resolve(facts[0], facts[1], facts[2], facts[3]) != expected:
+			wrong.append(str(facts))
+	check.call(wrong.is_empty(), "city alerts follow the priority in all 16 combinations: %s" % ", ".join(wrong))
+	check.call(CityAlert.visitor_count_text(9) == "9" and CityAlert.visitor_count_text(12) == "9+", "more than nine visitors read 9+")
+
+	# The same order from real state: start building, complete it, acknowledge it, then bring a rival to the wall.
+	var game := GameState.new()
+	var capital: Dictionary = game.factions[1].capital
+	var tile: Vector2i = capital.tile
+	game.factions[1].gold = 100000
+	var describe := func(reports: Array) -> Dictionary: return CityAlert.describe(game, 1, capital, reports)
+	check.call(describe.call([]).alert == CityAlert.ACTIONABLE, "a city that can afford a building is actionable")
+	capital.pending_construction = {"building": "Market", "completes_day": game.day + 2}
+	var building: Dictionary = describe.call([])
+	check.call(building.alert == CityAlert.IN_PROGRESS and building.days == 2, "a building under way shows its days left")
+	capital.turn_updates = {"building": "Barracks"}
+	capital.notices_acknowledged = false
+	check.call(describe.call([]).alert == CityAlert.COMPLETE, "an unseen completion outranks the building under way")
+	var daily := {"kind": "daily", "payload": {}}
+	var battle := {"kind": "battle", "payload": {"defender_faction": 1, "tile": tile}}
+	var before := capital.duplicate(true)
+	check.call(describe.call([daily, battle, daily]).alert == CityAlert.ATTACK, "an attack since the last turn outranks everything")
+	check.call(describe.call([battle, daily, daily]).alert == CityAlert.COMPLETE, "an attack before the last turn no longer shows")
+	check.call(capital == before, "describing the alert stores nothing on the settlement")
+	capital.notices_acknowledged = true
+	check.call(describe.call([]).alert == CityAlert.IN_PROGRESS, "opening the city clears the completion")
+	# Any rival army the player can see next to the walls is an attack; the same army out of sight is not.
+	var rival: Dictionary = game.factions[2].armies.values()[0]
+	rival.tile = tile + Vector2i(1, 0)
+	game._visible[1][rival.tile] = true
+	check.call(describe.call([]).alert == CityAlert.ATTACK, "a visible rival beside the city is an attack")
+	game._visible[1].erase(rival.tile)
+	check.call(describe.call([]).alert == CityAlert.IN_PROGRESS, "a rival the player cannot see is never revealed by the badge")

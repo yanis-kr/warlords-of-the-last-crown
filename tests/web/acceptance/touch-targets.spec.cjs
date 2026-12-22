@@ -30,7 +30,7 @@ test('@acceptance touch targets: every control on the major screens is at least 
   await H.press(s, 'Menu', { wait: 900 });
   await audit(s, 'menu drawer', bad);
   await H.press(s, 'Close', { wait: 700 });
-  await H.press(s, 'Human Capital', { wait: 1500 });
+  await H.openCity(s);
   await audit(s, 'city hub', bad);
   await H.press(s, 'Transfer troops', { wait: 1200 });
   await audit(s, 'move troops sheet', bad);
@@ -38,7 +38,7 @@ test('@acceptance touch targets: every control on the major screens is at least 
   await H.openCityTab(s, 'Recruitment');
   await audit(s, 'recruitment', bad);
   await H.press(s, 'Close', { wait: 1200 });
-  await H.press(s, 'Human Capital', { wait: 1500 });
+  await H.openCity(s);
   // The Construction plot opens the building sheet; it offers Start Construction or a status-listed building.
   if (!(await H.visibleControls(s)).some(c => c.name === 'Transfer troops')) await H.press(s, 'Back', { wait: 900 }); // back to the hub
   await s.page.touchscreen.tap(...H.PLOTS[s.size.width].Construction);
@@ -48,7 +48,7 @@ test('@acceptance touch targets: every control on the major screens is at least 
     `the Construction sheet must open: ${seen}`).toBe(true);
   await audit(s, 'construction', bad);
   await H.press(s, 'Close', { wait: 1200 });
-  await H.press(s, 'Human Capital', { wait: 1500 });
+  await H.openCity(s);
   await H.openCityTab(s, 'Tavern');
   await audit(s, 'tavern', bad);
   await H.press(s, 'Back', { wait: 900 });

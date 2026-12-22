@@ -1,6 +1,7 @@
 // iPhone portrait acceptance (TAD v0.10 #449). Canvas taps use CSS pixels on the iPhone 13 profile (390x664 viewport).
 const { test, expect } = require('./helpers/test.cjs');
 const { openGame, startSmallCampaign, tapAndExpectScreenChange } = require('./helpers/portrait.cjs');
+const { readSave } = require('./acceptance/helpers.cjs');
 
 const END_TURN = [353, 23];
 const CONFIRM_END = [195, 444];
@@ -71,6 +72,9 @@ test('@fast @turn End Turn warning can be canceled or confirmed, and a saved han
   const handoff = await page.screenshot();
   await testInfo.attach('private-handoff.png', { body: handoff, contentType: 'image/png' });
   await tap(page, SAVE_CAMPAIGN, 1500);
+  // The game shows "Saving campaign…" until the browser has stored the save; reload only after that.
+  const game = page.frames().find(f => f !== page.mainFrame());
+  await expect.poll(async () => Boolean(await readSave(game)), { timeout: 15000, message: 'the browser must store the save' }).toBe(true);
 
   await page.reload();
   const reloaded = page.frameLocator('iframe[title="Game"]');
@@ -197,7 +201,7 @@ for (const [choice, button, recovered] of [['Later leaves the relic', [195, 357]
     const frame = await openGame(page, request);
     const region = await startSmallCampaign(page, frame);
     await page.waitForTimeout(2000);
-    const RELIC = [103, 280]; // measured from the portrait relic-route-preview screenshot (8-tile focus span)
+    const RELIC = [103, 311]; // the centre of the relic's square beside the capital (8-tile focus span, v0.13 ribbon)
     await tap(page, HERO_CARD_IDLE); // select the hero through its roster card (the hero sits at the map centre)
     await tap(page, RELIC, 1200);
     await testInfo.attach('relic-route-preview.png', { body: await page.screenshot(), contentType: 'image/png' });
@@ -243,9 +247,9 @@ test('@fast @movement @mobile first touch acts: with nothing selected, two taps 
   const frame = await openGame(page, request);
   const region = await startSmallCampaign(page, frame);
   await page.waitForTimeout(2000);
-  await tap(page, [103, 280], 1200); // first touch after entering the game: previews the route immediately
+  await tap(page, [103, 311], 1200); // first touch after entering the game: previews the route immediately
   await testInfo.attach('first-tap-preview.png', { body: await page.screenshot(), contentType: 'image/png' });
-  await tap(page, [103, 280], 1500); // second tap confirms; arriving opens the relic prompt
+  await tap(page, [103, 311], 1500); // second tap confirms; arriving opens the relic prompt
   await expect(mapVisible(region)).toBeHidden();
   expect(errors).toEqual([]);
 });

@@ -158,9 +158,8 @@ func _adjust_camera(previous_focal: Vector2, focal: Vector2, factor := 1.0) -> v
     var world_center := anchor + (size / 2.0 - focal) / next_cell
     var inner_edge := Vector2(0.5, 0.5)
     _view_center = _clamp_to_map(world_center.clamp(inner_edge, Vector2(state.map_size) - inner_edge), next_cell)
-    if not camera_is_adjusted:
-        camera_is_adjusted = true
-        camera_adjusted.emit()
+    camera_is_adjusted = true
+    camera_adjusted.emit()
     queue_redraw()
 
 func _gui_input(event: InputEvent) -> void:
@@ -495,10 +494,17 @@ func _draw_deferred_roads() -> void:
     if _road_cells.is_empty():
         return
     var side: float = _road_cells[0].cell.size.x
+    var shades := {}
     for road: Dictionary in _road_cells:
         road.connections = _known_road_connections(road.tile)
         road.hub = _road_hub(road.tile, road.cell.get_center(), side)
         road.remembered = road.visibility == Visibility.EXPLORED
+        shades[road.tile] = road.remembered
+    for road: Dictionary in _road_cells:
+        # Where a seen square meets a remembered one, a round joint of either shade would bulge over the other as a dark
+        # crescent: the two strokes simply meet on the shared edge.
+        road.joints = road.connections.filter(func(direction: Vector2i) -> bool:
+            return shades.get(road.tile + direction, road.remembered) == road.remembered)
     for layer in 3:
         for road: Dictionary in _road_cells:
             _draw_road_strokes(road, layer)
@@ -658,7 +664,7 @@ func _draw_road_joints(road: Dictionary, layer: int) -> void:
     var radius := _road_layer_width(layer, side) * 0.5
     if road.connections.size() != 2:
         _draw_dot(road.hub, radius, color)
-    for direction: Vector2i in road.connections:
+    for direction: Vector2i in road.joints:
         _draw_dot(center + Vector2(direction) * side * 0.5, radius, color)
 
 func _road_layer_width(layer: int, side: float) -> float:
