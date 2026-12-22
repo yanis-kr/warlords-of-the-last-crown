@@ -2955,6 +2955,7 @@ func _close_kingdom() -> void:
     _sync_web_semantics()
 
 func _show_settlement_management(tile: Vector2i, return_to_kingdom: bool, tab := 0) -> void:
+    _leave_formation()  # troops can move in the city, so a merge or split planned on the map ends here
     kingdom_detail = return_to_kingdom
     kingdom_overview.hide()
     # The city takes the whole screen from every route, including notices that first bring the map back (TAD v0.13 7.1).
