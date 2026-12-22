@@ -124,6 +124,15 @@ func _show_card(hero: Dictionary) -> void:
     card.visible = not hero.is_empty()
     if hero.is_empty():
         return
+    var points := CityUi.unit(self)
+    card.get_theme_stylebox("panel").set_content_margin_all(4 * points)
+    card_portrait.custom_minimum_size = Vector2(42, 42) * points
+    card_title.add_theme_font_size_override("font_size", int(15 * points))
+    card_troops.add_theme_font_size_override("font_size", int(12 * points))
+    RavenTheme.apply_brass_button(transfer_button, int(15 * points))
+    transfer_button.custom_minimum_size = Vector2(124, 44) * points
+    heading.add_theme_font_size_override("font_size", int(12 * points))
+    details.add_theme_font_size_override("font_size", int(14 * points))
     card_portrait.texture = HeroPresentation.portrait(hero, civilization)
     card_title.text = tr("%s is visiting") % hero.name
     card_troops.text = troop_line

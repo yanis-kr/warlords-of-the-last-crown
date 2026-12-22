@@ -4095,6 +4095,598 @@
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "ui"
+    },
+    {
+      "id": "building_barracks_human",
+      "category": "building",
+      "group": "city_building",
+      "path": "assets/raven_crown/buildings/barracks-human.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        1
+      ],
+      "scaling": "fit",
+      "purpose": "Barracks (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
+      "status": "temporary",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "filter": "linear"
+    },
+    {
+      "id": "building_archery_range_human",
+      "category": "building",
+      "group": "city_building",
+      "path": "assets/raven_crown/buildings/archery-range-human.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        1
+      ],
+      "scaling": "fit",
+      "purpose": "Archery Range (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
+      "status": "temporary",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "filter": "linear"
+    },
+    {
+      "id": "building_stables_human",
+      "category": "building",
+      "group": "city_building",
+      "path": "assets/raven_crown/buildings/stables-human.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        1
+      ],
+      "scaling": "fit",
+      "purpose": "Stables (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
+      "status": "temporary",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "filter": "linear"
+    },
+    {
+      "id": "building_aerie_human",
+      "category": "building",
+      "group": "city_building",
+      "path": "assets/raven_crown/buildings/aerie-human.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        1
+      ],
+      "scaling": "fit",
+      "purpose": "Aerie (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
+      "status": "temporary",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "filter": "linear"
+    },
+    {
+      "id": "building_siege_workshop_human",
+      "category": "building",
+      "group": "city_building",
+      "path": "assets/raven_crown/buildings/siege-workshop-human.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        1
+      ],
+      "scaling": "fit",
+      "purpose": "Siege Workshop (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
+      "status": "temporary",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "filter": "linear"
+    },
+    {
+      "id": "building_tavern_human",
+      "category": "building",
+      "group": "city_building",
+      "path": "assets/raven_crown/buildings/tavern-human.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        1
+      ],
+      "scaling": "fit",
+      "purpose": "Tavern (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
+      "status": "temporary",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "filter": "linear"
+    },
+    {
+      "id": "building_market_human",
+      "category": "building",
+      "group": "city_building",
+      "path": "assets/raven_crown/buildings/market-human.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        1
+      ],
+      "scaling": "fit",
+      "purpose": "Market (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
+      "status": "temporary",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "filter": "linear"
+    },
+    {
+      "id": "building_town_hall_human",
+      "category": "building",
+      "group": "city_building",
+      "path": "assets/raven_crown/buildings/town-hall-human.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        1
+      ],
+      "scaling": "fit",
+      "purpose": "Town Hall (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
+      "status": "temporary",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "filter": "linear"
+    },
+    {
+      "id": "building_city_hall_human",
+      "category": "building",
+      "group": "city_building",
+      "path": "assets/raven_crown/buildings/city-hall-human.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        1
+      ],
+      "scaling": "fit",
+      "purpose": "City Hall (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
+      "status": "temporary",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "filter": "linear"
+    },
+    {
+      "id": "building_city_walls_human",
+      "category": "building",
+      "group": "city_building",
+      "path": "assets/raven_crown/buildings/city-walls-human.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        1
+      ],
+      "scaling": "fit",
+      "purpose": "City Walls (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
+      "status": "temporary",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "filter": "linear"
+    },
+    {
+      "id": "city_backdrop_human",
+      "category": "plate",
+      "path": "assets/raven_crown/buildings/backdrop-human.png",
+      "size": [
+        780,
+        1160
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0
+      ],
+      "scaling": "cover",
+      "purpose": "Tall backdrop of the illustrated city: the keep at the top centre, open ground below for the ten building plots.",
+      "status": "temporary",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "notes": "600x892 stand-in composed by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "filter": "linear"
+    },
+    {
+      "id": "building_barracks_orc",
+      "category": "building",
+      "group": "city_building",
+      "path": "assets/raven_crown/buildings/barracks-orc.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        1
+      ],
+      "scaling": "fit",
+      "purpose": "Barracks (orc) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
+      "status": "temporary",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "filter": "linear"
+    },
+    {
+      "id": "building_archery_range_orc",
+      "category": "building",
+      "group": "city_building",
+      "path": "assets/raven_crown/buildings/archery-range-orc.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        1
+      ],
+      "scaling": "fit",
+      "purpose": "Archery Range (orc) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
+      "status": "temporary",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "filter": "linear"
+    },
+    {
+      "id": "building_stables_orc",
+      "category": "building",
+      "group": "city_building",
+      "path": "assets/raven_crown/buildings/stables-orc.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        1
+      ],
+      "scaling": "fit",
+      "purpose": "Stables (orc) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
+      "status": "temporary",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "filter": "linear"
+    },
+    {
+      "id": "building_aerie_orc",
+      "category": "building",
+      "group": "city_building",
+      "path": "assets/raven_crown/buildings/aerie-orc.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        1
+      ],
+      "scaling": "fit",
+      "purpose": "Aerie (orc) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
+      "status": "temporary",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "filter": "linear"
+    },
+    {
+      "id": "building_siege_workshop_orc",
+      "category": "building",
+      "group": "city_building",
+      "path": "assets/raven_crown/buildings/siege-workshop-orc.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        1
+      ],
+      "scaling": "fit",
+      "purpose": "Siege Workshop (orc) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
+      "status": "temporary",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "filter": "linear"
+    },
+    {
+      "id": "building_tavern_orc",
+      "category": "building",
+      "group": "city_building",
+      "path": "assets/raven_crown/buildings/tavern-orc.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        1
+      ],
+      "scaling": "fit",
+      "purpose": "Tavern (orc) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
+      "status": "temporary",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "filter": "linear"
+    },
+    {
+      "id": "building_market_orc",
+      "category": "building",
+      "group": "city_building",
+      "path": "assets/raven_crown/buildings/market-orc.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        1
+      ],
+      "scaling": "fit",
+      "purpose": "Market (orc) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
+      "status": "temporary",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "filter": "linear"
+    },
+    {
+      "id": "building_town_hall_orc",
+      "category": "building",
+      "group": "city_building",
+      "path": "assets/raven_crown/buildings/town-hall-orc.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        1
+      ],
+      "scaling": "fit",
+      "purpose": "Town Hall (orc) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
+      "status": "temporary",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "filter": "linear"
+    },
+    {
+      "id": "building_city_hall_orc",
+      "category": "building",
+      "group": "city_building",
+      "path": "assets/raven_crown/buildings/city-hall-orc.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        1
+      ],
+      "scaling": "fit",
+      "purpose": "City Hall (orc) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
+      "status": "temporary",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "filter": "linear"
+    },
+    {
+      "id": "building_city_walls_orc",
+      "category": "building",
+      "group": "city_building",
+      "path": "assets/raven_crown/buildings/city-walls-orc.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        1
+      ],
+      "scaling": "fit",
+      "purpose": "City Walls (orc) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
+      "status": "temporary",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "filter": "linear"
+    },
+    {
+      "id": "city_backdrop_orc",
+      "category": "plate",
+      "path": "assets/raven_crown/buildings/backdrop-orc.png",
+      "size": [
+        780,
+        1160
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0
+      ],
+      "scaling": "cover",
+      "purpose": "Tall backdrop of the illustrated city: the keep at the top centre, open ground below for the ten building plots.",
+      "status": "temporary",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "notes": "600x892 stand-in composed by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "filter": "linear"
     }
   ]
 }

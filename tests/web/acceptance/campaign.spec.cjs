@@ -23,7 +23,6 @@ function stepper(s) {
 test('@acceptance campaign day 1: recruitment, transfer, construction, movement, artifact', async ({ page, request }, testInfo) => {
   const s = await H.start(page, request, testInfo);
   const step = stepper(s);
-  const archeryPlot = s.size.width === 375 ? [315, 233] : [361, 335];
 
   const s0 = await step('fresh campaign state', async () => {
     const a = await H.authoritative(s);
@@ -41,10 +40,13 @@ test('@acceptance campaign day 1: recruitment, transfer, construction, movement,
   const s1 = await step('recruitment: buy for the visiting army and for the garrison', async () => {
     await open(s, 'Recruitment');
     await H.shot(s, '02-recruitment');
-    await H.press(s, 'Buy for Army', { wait: 1200 });
-    await H.press(s, 'Buy for Garrison', { wait: 1200 });
+    for (const destination of [/^To Warlord 1 /, /^To garrison /]) {
+      await H.touch(s, destination);
+      await H.touch(s, /^More Spearmen$/);
+      await H.touch(s, /^Recruit Selected$/);
+    }
     await H.shot(s, '03-recruited');
-    await H.press(s, 'Close', { wait: 1500 });
+    await H.closeCity(s);
     const a = await H.authoritative(s);
     expect(a.gold).toBe(s0.gold - 20);
     expect(a.hero.army.troops.spearmen).toBe(s0.hero.army.troops.spearmen + 1);
@@ -67,7 +69,7 @@ test('@acceptance campaign day 1: recruitment, transfer, construction, movement,
     expect((await names(s)).some(n => /^Move 1 Archers?$/.test(n)), 'the Move button names the previewed amount').toBe(true);
     await H.press(s, (await names(s)).find(n => /^Move 1 Archers?$/.test(n)), { wait: 1500 });
     await H.shot(s, '05-transfer-confirmed');
-    await H.press(s, 'Close', { wait: 1500 });
+    await H.closeCity(s);
     const a = await H.authoritative(s);
     expect(a.hero.army.troops.archers).toBe(s1.hero.army.troops.archers - 1);
     expect(a.capital.garrison.archers).toBe(1);
@@ -79,12 +81,12 @@ test('@acceptance campaign day 1: recruitment, transfer, construction, movement,
     await H.openCity(s);
     await H.openCityTab(s, 'Troops');
     await H.shot(s, '06-city-first-screen');
-    await H.strictTap(s, archeryPlot, 'Archery Range plot');
+    await H.strictTap(s, await H.plotPoint(s, 'Archery Range'), 'Archery Range plot');
     await H.shot(s, '07-archery-selected');
-    expect(await names(s)).toContain('Start Construction');
-    await H.press(s, 'Start Construction', { wait: 1500 });
+    expect(await names(s)).toContain('Build · 200 gold');
+    await H.touch(s, /^Build · 200 gold$/);
     await H.shot(s, '08-construction-started');
-    await H.press(s, 'Close', { wait: 1500 });
+    await H.closeCity(s);
     const a = await H.authoritative(s);
     expect(a.gold).toBe(s2.gold - 200);
     expect(a.capital.pending_construction).toMatchObject({ building: 'Archery Range' });
@@ -163,9 +165,9 @@ test('@acceptance multi-turn campaign: day progression, income, Tavern hire', as
   const hired = await step('Tavern: hire a hero for 500 gold', async () => {
     await open(s, 'Tavern');
     await H.shot(s, '21-tavern');
-    await H.press(s, 'Hire Hero', { wait: 1500 });
+    await H.press(s, (await names(s)).find(n => /^Hire .+ · \d+ gold$/.test(n)), { wait: 1500 });
     await H.shot(s, '22-tavern-hired');
-    await H.press(s, 'Close', { wait: 1500 });
+    await H.closeCity(s);
     const a = await H.authoritative(s);
     expect(a.gold).toBe(previous.gold - 500);
     expect(a.heroes.length).toBe(2);

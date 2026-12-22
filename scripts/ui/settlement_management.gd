@@ -13,16 +13,21 @@ const QuantityPicker = preload("res://scripts/ui/quantity_picker.gd")
 const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const Economy = preload("res://scripts/core/economy.gd")
-const ConstructionPanel = preload("res://scripts/ui/construction_panel.gd")
+const BuildTab = preload("res://scripts/ui/city_build_tab.gd")
+const BuildingDetails = preload("res://scripts/ui/city_building_sheet.gd")
+const RecruitTab = preload("res://scripts/ui/city_recruit_tab.gd")
+const StatusBanner = preload("res://scripts/ui/city_status_banner.gd")
+const TabStrip = preload("res://scripts/ui/city_tab_strip.gd")
 const TavernPanel = preload("res://scripts/ui/tavern_panel.gd")
-const RecruitmentPanel = preload("res://scripts/ui/recruitment_panel.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const CitySceneView = preload("res://scripts/ui/city_scene.gd")
 const GarrisonStrip = preload("res://scripts/ui/garrison_strip.gd")
-const ICON_GOLD = preload("res://assets/ui/hud-gold.svg")
-const ICON_CROWN = preload("res://assets/ui/hud-crown.svg")
-const RECRUITING_BUILDINGS := ["Barracks", "Archery Range", "Stables", "Aerie", "Siege Workshop"]
+## `tabs` keeps the order the rest of the game uses; the visible strip shows City, Build and Recruit.
+const TAB_CITY := 0
+const TAB_RECRUIT := 1
+const TAB_BUILD := 2
+const TAB_TAVERN := 3
 
 ## The two arrows between the Move troops cards; the one pointing at the destination is lit.
 class TransferArrows extends Control:
@@ -49,10 +54,13 @@ var navigation: HBoxContainer
 var roster_carousel: ScrollContainer
 var body: VBoxContainer
 var summary: Label
-var chips: HFlowContainer
 var scene: CitySceneView
-var construction_grid: Control
-var picked_on_scene := false
+var tab_strip: TabStrip
+var banner: StatusBanner
+var build_tab: BuildTab
+var building_sheet: BuildingDetails
+var recruit_tab: RecruitTab
+var recruit_focus := ""
 var opportunity_details: Label
 var dismiss_opportunities: Button
 var slots: SettlementTroopSlots
@@ -60,10 +68,7 @@ var hero_tabs: SettlementHeroTabs
 var quantity: QuantityPicker
 var message: Label
 var tab_details: Label
-var construction_view: ConstructionPanel
 var tavern_view: TavernPanel
-var recruitment_view: RecruitmentPanel
-var recruitment_actions: HBoxContainer
 var confirm: Button
 var accepted: Dictionary = {}
 var batches: Dictionary = {}
@@ -72,69 +77,66 @@ var transfer_to_army := false
 var discard_dialog: ConfirmationDialog
 var pending_direction := 0
 var back_button: Button
-var close_button: Button
-var info_bar: HBoxContainer
+var info_bar: VBoxContainer
 var info_gold: Label
+var info_coin: TextureRect
 var info_tier: Label
 var info_income: Label
 var strip: GarrisonStrip
 var hub_note: Label
 var sheet: PanelContainer
+var sheet_body: BoxContainer
+var sheet_side: VBoxContainer
 var sheet_selected: Label
 var sheet_amount: Label
 var sheet_arrows: TransferArrows
 var cancel_transfer: Button
 var dismiss_available := false
 var sub_card: PanelContainer
-const SUB_SHEET_TITLES := ["", "Recruitment", "Construction", "Tavern"]
-const PRIMARY_ACTIONS := ["Buy for", "Start Construction", "Hire", "Recruit All"]
+const PRIMARY_ACTIONS := ["Hire"]
+
+## Opaque to every edge of the screen, past the page margin, so no map shows around the city.
+func _draw() -> void:
+    draw_rect(Rect2(-global_position, get_viewport_rect().size), RavenTheme.WOOD_DARK)
 
 func _ready() -> void:
+    resized.connect(queue_redraw)
+    visibility_changed.connect(queue_redraw)
     shell = ResponsiveShell.new()
     add_child(shell)
     navigation = HBoxContainer.new()
     shell.add_header(navigation)
-    back_button = _header_button("back", tr("Back"))
+    navigation.add_theme_constant_override("separation", 10)
+    back_button = _header_button("back", tr("Back to map"))
     back_button.name = "CityBack"
+    back_button.text = tr("Map")
+    back_button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
     back_button.pressed.connect(_back)
     navigation.add_child(back_button)
-    var previous := Button.new()
-    previous.text = "<"  # compact arrow like the mockup header; the full name stays for screen readers and tooltips
-    previous.accessibility_name = tr("Previous City")
-    previous.tooltip_text = tr("Previous City")
-    previous.custom_minimum_size = Vector2(52, 44)
-    UiStyle.steel_button(previous)
-    previous.pressed.connect(_navigate.bind(-1))
-    navigation.add_child(previous)
-    shell.track_action(previous)
-    previous.hide()  # the mockup header is back and close only; other cities open from the map ribbon
-    shell.heading.reparent(navigation)
-    shell.heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    var names := VBoxContainer.new()
+    names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    names.alignment = BoxContainer.ALIGNMENT_CENTER
+    names.add_theme_constant_override("separation", -2)
+    navigation.add_child(names)
+    shell.heading.reparent(names)
     shell.heading.clip_text = true
-    shell.heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    shell.heading.add_theme_color_override("font_color", Color("e9c46a"))
-    var next := Button.new()
-    next.text = ">"
-    next.accessibility_name = tr("Next City")
-    next.tooltip_text = tr("Next City")
-    next.custom_minimum_size = Vector2(52, 44)
-    UiStyle.steel_button(next)
-    next.pressed.connect(_navigate.bind(1))
-    navigation.add_child(next)
-    shell.track_action(next)
-    next.hide()
-    close_button = _header_button("close", tr("Close"))
-    close_button.name = "CityClose"
-    close_button.pressed.connect(func() -> void: finished.emit())
-    navigation.add_child(close_button)
+    shell.heading.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+    shell.heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+    info_tier = CityUi.label("", 13, RavenTheme.PARCHMENT_DARK)
+    names.add_child(info_tier)
     _build_info_bar()
+    banner = StatusBanner.new()
+    shell.add_header(banner)
+    banner.choose_pressed.connect(func() -> void: tabs.current_tab = TAB_BUILD)
+    tab_strip = TabStrip.new()
+    shell.add_header(tab_strip)
+    tab_strip.tab_chosen.connect(func(tab: int) -> void: tabs.current_tab = tab)
     tabs = TabBar.new()
-    for title: String in ["Troops", "Recruitment", "Construction", "Tavern"]:
+    for title: String in ["City", "Recruit", "Build", "Tavern"]:
         tabs.add_tab(tr(title))
     tabs.tab_changed.connect(_tab_changed)
     shell.add_header(tabs)
-    shell.track_touch(tabs)
-    tabs.hide()  # the castle's plots open recruitment, construction and the Tavern (approved mockup)
+    tabs.hide()  # the model behind the visible strip; the Tavern is reached from its building
     body = VBoxContainer.new()
     body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -143,11 +145,6 @@ func _ready() -> void:
     scene.name = "CityScene"
     scene.building_selected.connect(_building_tapped)
     body.add_child(scene)
-    chips = HFlowContainer.new()
-    chips.name = "CityChips"
-    chips.add_theme_constant_override("h_separation", 6)
-    chips.add_theme_constant_override("v_separation", 6)
-    body.add_child(chips)
     summary = Label.new()
     summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     summary.add_theme_font_size_override("font_size", 12)
@@ -181,12 +178,11 @@ func _ready() -> void:
     slots.selection_changed.connect(func() -> void: presentation_changed.emit())  # keep the accessibility mirror current
     slots.selection_changed.connect(_limit_quantity)
     slots.selection_changed.connect(_auto_preview)
-    slots.recruitment_requested.connect(func() -> void: tabs.current_tab = 1)
+    slots.recruitment_requested.connect(func() -> void: tabs.current_tab = TAB_RECRUIT)
     body.add_child(slots)
     slots.set_compact_switching(true)
     # Transfer controls come straight after the city scene; the long status text moves below them (#472).
-    body.move_child(chips, scene.get_index() + 1)
-    body.move_child(slots, chips.get_index() + 1)
+    body.move_child(slots, scene.get_index() + 1)
     body.move_child(quantity, slots.get_index() + 1)
     hero_tabs = SettlementHeroTabs.new()
     hero_tabs.presentation_changed.connect(func() -> void: presentation_changed.emit())
@@ -200,18 +196,15 @@ func _ready() -> void:
     tab_details = Label.new()
     tab_details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     body.add_child(tab_details)
-    construction_view = ConstructionPanel.new()
-    body.add_child(construction_view)
-    construction_view.done_button.hide()
-    # The city scene is the building picker here; the card grid and dropdown would duplicate it.
-    construction_view.building_option.hide()
-    construction_grid = construction_view.cards["Barracks"].button.get_parent().get_parent()
-    construction_grid.hide()
-    construction_view.get_child(0).custom_minimum_size.x = 0
-    construction_view.summary.custom_minimum_size.x = 0
-    construction_view.start_button.pressed.connect(_refresh)
-    construction_view.presentation_changed.connect(func() -> void: presentation_changed.emit())
-    construction_view.hide()
+    build_tab = BuildTab.new()
+    build_tab.building_chosen.connect(open_building)
+    body.add_child(build_tab)
+    recruit_tab = RecruitTab.new()
+    body.add_child(recruit_tab)
+    shell.add_footer(recruit_tab.footer)
+    recruit_tab.purchased.connect(func(_message: String) -> void: _refresh())
+    recruit_tab.building_requested.connect(open_building)
+    recruit_tab.changed.connect(func() -> void: presentation_changed.emit())
     tavern_view = TavernPanel.new()
     body.add_child(tavern_view)
     tavern_view.presentation_changed.connect(func() -> void: presentation_changed.emit())
@@ -220,37 +213,15 @@ func _ready() -> void:
     tavern_view.summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     tavern_view.recruit_button.pressed.connect(_refresh)
     tavern_view.hide()
-    recruitment_view = RecruitmentPanel.new()
-    add_child(recruitment_view)
-    recruitment_view.summary.custom_minimum_size.x = 0
-    recruitment_view.box.reparent(body)
-    recruitment_actions = recruitment_view.shell.actions
-    recruitment_actions.reparent(shell.column)
-    shell.column.move_child(recruitment_actions, shell.actions.get_index())
-    recruitment_view.done.hide()
-    recruitment_view.recruit_all_panel.reparent(self)
-    recruitment_view.recruit_all_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    recruitment_view.bulk_opened.connect(func() -> void:
-        shell.hide()
-        presentation_changed.emit())
-    recruitment_view.bulk_closed.connect(func() -> void:
-        shell.show()
-        presentation_changed.emit())
-    recruitment_view.recruit_all_panel.presentation_changed.connect(func() -> void: presentation_changed.emit())
-    recruitment_view.purchase_completed.connect(_refresh)
-    recruitment_view.hide()
-    recruitment_view.box.hide()
-    recruitment_actions.hide()
     sub_card = PanelContainer.new()
-    sub_card.name = "BuildingSheet"
+    sub_card.name = "TavernCard"
     sub_card.add_theme_stylebox_override("panel", _card_style())
     body.add_child(sub_card)
     var sub_box := VBoxContainer.new()
     sub_box.add_theme_constant_override("separation", 8)
     sub_card.add_child(sub_box)
-    for sub_view: Control in [tab_details, construction_view, tavern_view, recruitment_view.box]:
+    for sub_view: Control in [tab_details, tavern_view]:
         sub_view.reparent(sub_box)
-    dismiss_opportunities.reparent(sub_box)  # a quiet button at the foot of the sheet, not a bar above it
     sub_card.hide()
     hub_note = Label.new()
     hub_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -265,6 +236,16 @@ func _ready() -> void:
     confirm.text = tr("Move troops")
     confirm.pressed.connect(_confirm_transfer)
     _build_transfer_sheet()
+    building_sheet = BuildingDetails.new()
+    add_child(building_sheet)
+    building_sheet.hide()
+    building_sheet.closed.connect(close_building)
+    building_sheet.building_chosen.connect(open_building)
+    building_sheet.build_requested.connect(_start_building)
+    building_sheet.visit_requested.connect(_visit)
+    CityUi.on_resize(self, func() -> void:
+        if visible and state != null:
+            _refresh.call_deferred())
     discard_dialog = ConfirmationDialog.new()
     discard_dialog.title = tr("Discard transfer preview?")
     discard_dialog.dialog_text = tr("Changing cities discards the unconfirmed transfer.")
@@ -286,46 +267,50 @@ func _header_button(kind: String, accessible: String) -> Button:
     shell.track_action(button)
     return button
 
-## Gold, settlement tier and daily income under the heading, as in the approved City Details mockup (#472).
+## Treasury and daily income at the right of the header; they stay on every tab (TAD v0.13 7.1).
 func _build_info_bar() -> void:
-    info_bar = HBoxContainer.new()
+    info_bar = VBoxContainer.new()
     info_bar.name = "CityInfoBar"
-    info_bar.add_theme_constant_override("separation", 8)
-    shell.add_header(info_bar)
-    info_bar.add_child(_info_icon(ICON_GOLD))
-    info_gold = Label.new()
-    info_gold.add_theme_font_size_override("font_size", 22)
-    info_gold.add_theme_color_override("font_color", Color("f1d8a1"))
-    info_bar.add_child(info_gold)
-    info_bar.add_child(_info_icon(ICON_CROWN))
-    info_tier = Label.new()
-    info_tier.add_theme_font_size_override("font_size", 22)
-    info_bar.add_child(info_tier)
-    info_income = Label.new()
-    info_income.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    info_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+    info_bar.add_theme_constant_override("separation", -2)
+    navigation.add_child(info_bar)
+    var treasury := HBoxContainer.new()
+    treasury.alignment = BoxContainer.ALIGNMENT_END
+    info_bar.add_child(treasury)
+    info_coin = CityUi.picture(CityUi.COIN, 0, 0)
+    treasury.add_child(info_coin)
+    info_gold = CityUi.label("", 18, RavenTheme.BRASS_LIGHT, true)
+    info_gold.name = "CityTreasury"
+    treasury.add_child(info_gold)
+    info_income = CityUi.label("", 13)
+    info_income.name = "CityIncome"
     info_income.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-    info_income.add_theme_font_size_override("font_size", 16)
-    info_income.add_theme_color_override("font_color", Color("9fb0c4"))
     info_bar.add_child(info_income)
 
-func _info_icon(texture: Texture2D) -> TextureRect:
-    var icon := TextureRect.new()
-    icon.texture = texture
-    icon.custom_minimum_size = Vector2(28, 28)
-    icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-    icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-    icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    return icon
-
 func _update_info_bar(city: Dictionary) -> void:
+    var points := CityUi.unit(self)
+    # Where height is scarce the construction status shares the header's row.
+    var home: Container = navigation if CityUi.shallow(self) else tab_strip.get_parent()
+    if banner.get_parent() != home:
+        banner.reparent(home, false)
+        home.move_child(banner, 2 if home == navigation else tab_strip.get_index())
+    banner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    banner.size_flags_stretch_ratio = 1.6
+    RavenTheme.title_label(shell.heading, int(23 * points))
+    RavenTheme.apply_wood_button(back_button, int(15 * points))
+    back_button.custom_minimum_size = Vector2(76, 44) * points
+    info_tier.add_theme_font_size_override("font_size", int(13 * points))
+    info_gold.add_theme_font_size_override("font_size", int(18 * points))
+    info_income.add_theme_font_size_override("font_size", int(13 * points))
+    info_coin.custom_minimum_size = Vector2(20, 20) * points
     info_gold.text = str(state.factions[state.player].gold)
     var tier := "Castle"
     if state.hamlets.has(city.tile):
         tier = "Town" if not city.get("buildings", []).is_empty() else "Village"
     info_tier.text = tr(tier)
-    info_income.text = tr("+%d GOLD / DAY") % Economy.settlement_income(city)
+    info_income.text = tr("+%d per day") % Economy.settlement_income(city)
     if Economy.is_occupied(city):
-        info_income.text = tr("OCCUPIED · DAY %d") % Economy.resume_day(city, state.day)
+        info_income.text = tr("No income until Day %d") % Economy.resume_day(city, state.day)
 
 func _card_style() -> StyleBoxFlat:
     var box := StyleBoxFlat.new()
@@ -342,7 +327,7 @@ func _build_transfer_sheet() -> void:
     sheet.name = "TransferSheet"
     sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     var backdrop := StyleBoxFlat.new()
-    backdrop.bg_color = Color("0b1422")
+    backdrop.bg_color = RavenTheme.WOOD_DARK
     sheet.add_theme_stylebox_override("panel", backdrop)
     sheet.hide()
     add_child(sheet)
@@ -372,7 +357,21 @@ func _build_transfer_sheet() -> void:
     header.add_child(sheet_close)
     slots.get_parent().remove_child(slots)
     slots.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-    column.add_child(slots)
+    slots.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    slots.size_flags_stretch_ratio = 1.4
+    # Rosters above the quantity in portrait, beside it when the window is too shallow for both.
+    sheet_body = BoxContainer.new()
+    sheet_body.name = "TransferBody"
+    sheet_body.vertical = true
+    sheet_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    sheet_body.add_theme_constant_override("separation", 10)
+    column.add_child(sheet_body)
+    sheet_body.add_child(slots)
+    sheet_side = VBoxContainer.new()
+    sheet_side.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    sheet_side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    sheet_side.add_theme_constant_override("separation", 10)
+    sheet_body.add_child(sheet_side)
     slots.rosters.add_theme_constant_override("separation", 6)
     slots.set_sheet_mode(true)
     var garrison_card := PanelContainer.new()
@@ -380,6 +379,7 @@ func _build_transfer_sheet() -> void:
     garrison_card.add_theme_stylebox_override("panel", _card_style())
     slots.rosters.add_child(garrison_card)
     slots.garrison_column.reparent(garrison_card)
+    garrison_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     sheet_arrows = TransferArrows.new()
     slots.rosters.add_child(sheet_arrows)
     var army_card := PanelContainer.new()
@@ -387,9 +387,10 @@ func _build_transfer_sheet() -> void:
     army_card.add_theme_stylebox_override("panel", _card_style())
     slots.rosters.add_child(army_card)
     slots.army_column.reparent(army_card)
+    army_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     var picker_card := PanelContainer.new()
     picker_card.add_theme_stylebox_override("panel", _card_style())
-    column.add_child(picker_card)
+    sheet_side.add_child(picker_card)
     var picker_box := VBoxContainer.new()
     picker_box.add_theme_constant_override("separation", 8)
     picker_card.add_child(picker_box)
@@ -418,7 +419,7 @@ func _build_transfer_sheet() -> void:
     dashed.set_corner_radius_all(12)
     dashed.set_content_margin_all(10)
     summary_panel.add_theme_stylebox_override("panel", dashed)
-    column.add_child(summary_panel)
+    sheet_side.add_child(summary_panel)
     message.add_theme_font_size_override("font_size", 17)
     message.add_theme_color_override("font_color", Color("b7c4d6"))
     summary_panel.add_child(message)
@@ -426,12 +427,12 @@ func _build_transfer_sheet() -> void:
     for before: Control in [picker_card, summary_panel, null]:
         var gap := Control.new()
         gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
-        column.add_child(gap)
+        sheet_side.add_child(gap)
         if before != null:
-            column.move_child(gap, before.get_index())
+            sheet_side.move_child(gap, before.get_index())
     var footer := HBoxContainer.new()
     footer.add_theme_constant_override("separation", 10)
-    column.add_child(footer)
+    sheet_side.add_child(footer)
     cancel_transfer = Button.new()
     cancel_transfer.name = "CancelTransfer"
     cancel_transfer.text = tr("Cancel")
@@ -448,7 +449,12 @@ func _build_transfer_sheet() -> void:
     shell.track_action(cancel_transfer)
     shell.track_action(confirm)
     shell.track_touch(quantity)
+    CityUi.on_resize(self, _arrange_sheet)
+    _arrange_sheet()
     _sync_sheet()
+
+func _arrange_sheet() -> void:
+    sheet_body.vertical = not CityUi.shallow(self)
 
 func _open_transfer(troop := "", from_army := false) -> void:
     if state == null or visitor_id == 0 or state.visiting_army_id(gate) != visitor_id:
@@ -459,6 +465,7 @@ func _open_transfer(troop := "", from_army := false) -> void:
     shell.hide()
     sheet.show()
     _sync_sheet()
+    CityUi.readable(sheet, CityUi.unit(self), 13.0)
     presentation_changed.emit()
 
 func _close_sheet() -> void:
@@ -469,14 +476,17 @@ func _close_sheet() -> void:
     _sync_sheet()
     presentation_changed.emit()
 
-## Header back: one step toward the map (the transfer sheet, then a building sheet, then the city).
+## The header button says where it leads.
+func name_way_back(to_report: bool) -> void:
+    back_button.text = tr("Kingdom") if to_report else tr("Map")
+    back_button.accessibility_name = tr("Back to Kingdom") if to_report else tr("Back to map")
+    back_button.tooltip_text = back_button.accessibility_name
+
 func _back() -> void:
     if sheet.visible:
         _close_sheet()
-    elif tabs.current_tab != 0:
-        tabs.current_tab = 0
-    else:
-        finished.emit()
+    close_building()
+    finished.emit()
 
 ## Selecting a stack (or changing the quantity) previews the move to the other side straight away.
 func _auto_preview() -> void:
@@ -504,12 +514,18 @@ func _sync_sheet() -> void:
         var source: Dictionary = visitor.get("troops", {}) if slots.selected_from_army else city.get("garrison", {})
         sheet_selected.text = tr("SELECTED  %d %s") % [int(source.get(troop, 0)), troop_label]
         sheet_amount.text = tr("%d TO MOVE") % int(quantity.value)
-        confirm.text = tr("Move %d %s") % [int(quantity.value), troop_label]
+        confirm.text = tr("Move %d %s") % [int(quantity.value), CityUi.counted(troop_label, int(quantity.value))]
     confirm.disabled = accepted.is_empty()
 
-func open(game_state, tile: Vector2i) -> void:
+func open(game_state, tile: Vector2i, tab := TAB_CITY) -> void:
     state = game_state
     gate = tile
+    recruit_focus = ""
+    building_sheet.hide()
+    tabs.set_block_signals(true)
+    tabs.current_tab = tab
+    tabs.set_block_signals(false)
+    recruit_tab.open(state, gate)
     _clear_preview()
     slots.clear_selection()
     sheet.hide()
@@ -558,22 +574,32 @@ func _refresh() -> void:
         strip.hide()
         hero_tabs.hide()
         quantity.hide()
-        recruitment_view.box.hide()
-        recruitment_actions.hide()
+        scene.hide()
+        banner.hide()
+        tab_strip.hide()
+        info_bar.hide()
+        info_tier.hide()
+        building_sheet.hide()
+        sub_card.hide()
+        build_tab.hide()
+        recruit_tab.hide()
+        recruit_tab.footer.hide()
         tab_details.hide()
-        construction_view.hide()
+        summary.show()
         tavern_view.hide()
         confirm.hide()
         opportunity_details.hide()
         dismiss_opportunities.hide()
         return
+    for control: Control in [banner, tab_strip, info_bar, info_tier]:
+        control.show()
     shell.heading.text = state.settlement_name(city)
     shell.heading.tooltip_text = shell.heading.text
     visitor_id = state.visiting_army_id(gate)
     var visitor: Dictionary = state.factions[state.player].armies.get(visitor_id, {})
     var visitor_troops: Dictionary = visitor.get("troops", {})
     var garrison: Dictionary = city.get("garrison", {})
-    scene.show_city(city)
+    scene.show_city(state, city)
     _update_info_bar(city)
     _update_summary()
     slots.set_transfer_available(not visitor.is_empty())
@@ -616,42 +642,7 @@ func _update_summary() -> void:
     if opportunity.get("available", false):
         lines.append(tr("City opportunities · %d available") % opportunity.get("actionable", []).size())
     _update_opportunity_details(city, opportunity)
-    _show_chips(city, visitor, defense)
     summary.text = "\n".join(lines)
-
-## Status chips under the city scene: garrison and visitor leadership, defense, income (#472).
-func _show_chips(city: Dictionary, visitor: Dictionary, defense: Dictionary) -> void:
-    for child: Node in chips.get_children():
-        chips.remove_child(child)
-        child.queue_free()
-    _add_chip(tr("Garrison"), "%d / %d" % [Movement.leadership_used(city.get("garrison", {})), city.garrison_capacity])
-    _add_chip(tr("Visiting army"), tr("none") if visitor.is_empty() else "%d / %d" % [
-        Movement.leadership_used(visitor.get("troops", {})), state.leadership(visitor)])
-    if defense.get("available", false):
-        _add_chip(tr("Defense"), str(defense.value))
-    for line: String in SettlementSummary.development(city, state.day):
-        if line.begins_with("Income"):
-            _add_chip(tr("Income"), line.get_slice("·", 1).strip_edges())
-
-func _add_chip(caption: String, value: String) -> void:
-    var panel := PanelContainer.new()
-    var frame := StyleBoxFlat.new()
-    frame.bg_color = Color("101b2b")
-    frame.border_color = Color("8d7a4a")
-    frame.set_border_width_all(1)
-    frame.set_corner_radius_all(8)
-    frame.content_margin_left = 8
-    frame.content_margin_right = 8
-    frame.content_margin_top = 3
-    frame.content_margin_bottom = 3
-    panel.add_theme_stylebox_override("panel", frame)
-    var label := Label.new()
-    label.text = "%s  %s" % [caption, value]
-    label.add_theme_font_size_override("font_size", 13)
-    label.add_theme_color_override("font_color", Color("e9c46a"))
-    label.accessibility_name = "%s %s" % [caption, value]
-    panel.add_child(label)
-    chips.add_child(panel)
 
 func _update_opportunity_details(city: Dictionary, opportunity: Dictionary) -> void:
     dismiss_opportunities.visible = opportunity.get("available", false)
@@ -709,76 +700,118 @@ func _apply_tab() -> void:
     if city.is_empty() or city.get("owner", 0) != state.player:
         _refresh()
         return
-    var troops := tabs.current_tab == 0
-    if troops:
+    var tab := tabs.current_tab
+    if tab == TAB_CITY:
         _update_summary()
-    else:
-        summary.hide()
-        opportunity_details.hide()
-        dismiss_opportunities.hide()
-    summary.visible = false
-    if is_instance_valid(roster_carousel):
-        roster_carousel.visible = false  # hero and city switching live on the map ribbons, not on the mockup's city screen
-    # The hub follows the mockup (no status text); the building sheets carry the dismiss control.
+    summary.hide()
     opportunity_details.hide()
-    dismiss_opportunities.visible = not troops and dismiss_available
-    scene.visible = troops  # the castle is the hub; the building sheets open straight onto their own panel
-    strip.visible = troops
-    chips.visible = false  # status chips are folded into the info bar and the Move troops cards
-    summary.visible = false
-    hero_tabs.visible = troops
-    confirm.disabled = accepted.is_empty()
-    recruitment_view.box.hide()
-    recruitment_actions.hide()
-    tab_details.visible = tabs.current_tab == 3
-    construction_view.hide()
+    if is_instance_valid(roster_carousel):
+        roster_carousel.visible = false  # hero and city switching live on the map ribbons, not on the city screen
+    scene.visible = tab == TAB_CITY
+    strip.visible = tab == TAB_CITY
+    hero_tabs.visible = tab == TAB_CITY and visitor_id != 0
+    build_tab.visible = tab == TAB_BUILD
+    recruit_tab.visible = tab == TAB_RECRUIT
+    recruit_tab.footer.visible = tab == TAB_RECRUIT
+    sub_card.visible = tab == TAB_TAVERN
+    tab_details.hide()
     tavern_view.hide()
-    sub_card.visible = not troops
-    if troops:
-        shell.heading.text = state.settlement_name(city)
-    else:
-        shell.heading.text = tr(SUB_SHEET_TITLES[tabs.current_tab])
-    match tabs.current_tab:
-        1:
-            recruitment_view.open(state, gate)
-            recruitment_view.hide()
-            recruitment_view.box.show()
-            recruitment_actions.show()
-        2:
-            construction_view.open(state, city)
-            # Opened from the tab strip the castle is not on screen, so the building cards pick the building.
-            construction_grid.visible = not picked_on_scene
-            picked_on_scene = false
-        3:
-            if city.get("buildings", {}).has("Tavern"):
-                tab_details.hide()
+    confirm.disabled = accepted.is_empty()
+    banner.show_status(state, city, tab != TAB_BUILD)
+    tab_strip.show_tabs(tab, CityUi.startable(state, city), CityUi.reserve_total(city))
+    _place_dismiss(tab)
+    match tab:
+        TAB_RECRUIT:
+            recruit_tab.refresh()
+        TAB_BUILD:
+            build_tab.show_city(state, city)
+        TAB_TAVERN:
+            if city.get("buildings", []).has("Tavern"):
                 tavern_view.open(state, gate)
             else:
                 tab_details.text = tr("No tavern is available here.")
+                tab_details.show()
+    if building_sheet.visible:
+        building_sheet.city = city
+        building_sheet.refresh()
     UiStyle.skin_buttons(sub_card, PackedStringArray(PRIMARY_ACTIONS))
-    UiStyle.skin_buttons(recruitment_actions, PackedStringArray(PRIMARY_ACTIONS))
+    if tab == TAB_TAVERN:
+        var points := CityUi.unit(self)
+        tavern_view.fit_width(minf(size.x - 84.0, 420.0 * points))
+        CityUi.readable(sub_card, points, 15.0)
+        _style_candidates(points)
+        tavern_view.heading.add_theme_font_size_override("font_size", int(18 * points))
+
+## The chosen hero stands out by a parchment row, as the chosen tab and destination do.
+func _style_candidates(points: float) -> void:
+    for row: Node in tavern_view.option.get_children():
+        var button := row as Button
+        button.add_theme_constant_override("icon_max_width", int(48 * points))
+        button.custom_minimum_size.y = 56 * points
+        button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+        for style: String in ["pressed", "hover_pressed"]:
+            button.add_theme_stylebox_override(style, CityUi.box(RavenTheme.PARCHMENT, RavenTheme.BRASS, 3, int(8 * points), 4 * points))
+        for color_name: String in ["font_pressed_color", "font_hover_pressed_color"]:
+            button.add_theme_color_override(color_name, RavenTheme.INK)
+
+## Puts off this city's suggestions: "Not now" takes the place of Choose once the buildings are in view. While something is
+## being built only troops can still be suggested, so the offer moves to Recruit and says what it hides.
+func _place_dismiss(tab: int) -> void:
+    if dismiss_opportunities.get_parent() != banner.extra:
+        dismiss_opportunities.reparent(banner.extra, false)
+    var points := CityUi.unit(self)
+    RavenTheme.apply_wood_button(dismiss_opportunities, int(14 * points))
+    dismiss_opportunities.custom_minimum_size = Vector2(74, 44) * points
+    var building: bool = state.settlement_at(gate).has("pending_construction")
+    dismiss_opportunities.text = tr("Hide troop\nalert") if building else tr("Hide city\nalerts")
+    dismiss_opportunities.accessibility_name = dismiss_opportunities.text.replace("\n", " ")
+    dismiss_opportunities.visible = dismiss_available and not dismiss_opportunities.disabled and tab == (TAB_RECRUIT if building else TAB_BUILD)
 
 func _building_tapped(building: String) -> void:
     var city: Dictionary = state.settlement_at(gate)
     if city.is_empty():
         return
-    if scene.status_of(building) == "built":
-        if building == "Tavern":
-            tabs.current_tab = 3
-            return
-        if building in RECRUITING_BUILDINGS:
-            tabs.current_tab = 1
-            return
-    picked_on_scene = true
-    tabs.current_tab = 2
-    construction_view._select_building(building)
+    if scene.status_of(building) == "built" and (building == "Tavern" or not CityUi.troop_of(building).is_empty()):
+        _visit(building)
+    else:
+        open_building(building)
+
+## Shows a building's details over the Build tab. Looking never spends anything.
+func open_building(building: String) -> void:
+    var city: Dictionary = state.settlement_at(gate)
+    if city.is_empty():
+        return
+    tabs.current_tab = TAB_BUILD
+    building_sheet.open(state, city, building)
+    presentation_changed.emit()
+
+func close_building() -> void:
+    building_sheet.hide()
+    presentation_changed.emit()
+
+func _start_building(building: String) -> void:
+    if state.start_construction(state.player, gate, building):
+        close_building()
+    _refresh()
+
+func _visit(building: String) -> void:
+    building_sheet.hide()
+    if building == "Tavern":
+        tabs.current_tab = TAB_TAVERN
+        return
+    recruit_focus = CityUi.troop_of(building)
+    tabs.current_tab = TAB_RECRUIT
 
 func _tab_changed(_index: int) -> void:
     shell.show()
-    recruitment_view.recruit_all_panel.hide()
+    building_sheet.hide()
     _clear_preview()
     if state != null:
+        if tabs.current_tab == TAB_RECRUIT:
+            recruit_tab.open(state, gate, recruit_focus)
+        recruit_focus = ""
         _apply_tab()
+        shell.content.scroll_vertical = 0
     presentation_changed.emit()
 
 func _navigate(direction: int) -> void:
@@ -799,6 +832,8 @@ func _change_city(direction: int) -> void:
         gate = next
         _clear_preview()
         slots.clear_selection()
+        building_sheet.hide()
+        recruit_tab.open(state, gate)
         _refresh()
         shell.content.scroll_vertical = 0
 
@@ -823,7 +858,7 @@ func _preview_transfer(troop: String, to_army: bool) -> void:
         message.text = tr("Transfer unavailable: %s") % str(preview.get("reason", "unavailable"))
         return
     accepted = preview
-    message.text = tr("Move %d %s to %s?") % [count, SettlementSummary.troop_name(troop, ""), tr("visiting army") if to_army else tr("garrison")]
+    message.text = tr("Move %d %s to %s?") % [count, CityUi.counted(SettlementSummary.troop_name(troop, ""), count), tr("visiting army") if to_army else tr("garrison")]
     _sync_sheet()
     presentation_changed.emit()
 

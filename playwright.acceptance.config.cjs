@@ -4,7 +4,7 @@
 // Set WARLORDS_WEB_URL + WARLORDS_EXPECTED_SHA to run against the deployed build.
 const { defineConfig, devices } = require('@playwright/test');
 const remoteURL = process.env.WARLORDS_WEB_URL;
-const local = 'http://127.0.0.1:4179';
+const local = `http://127.0.0.1:${process.env.WARLORDS_TEST_PORT || 4179}`; // another worktree may hold the default port
 if (remoteURL && !/^[0-9a-f]{40}$/i.test(process.env.WARLORDS_EXPECTED_SHA || '')) {
   throw new Error('Set WARLORDS_EXPECTED_SHA to the full deployed commit when testing WARLORDS_WEB_URL.');
 }

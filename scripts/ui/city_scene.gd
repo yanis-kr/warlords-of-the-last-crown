@@ -1,216 +1,201 @@
 extends Control
 
-## HoMM-style city view: a painted skyline with one tappable plot per building.
-## Built buildings are drawn in colour, unbuilt ones as dim foundations with their cost.
+## The illustrated city (TAD v0.13 7.1): a tall painted town with one plot per building. Built plots are in full colour,
+## available ones are cleared ground with a golden plus, work in progress stands in scaffolding and locked plots are grey
+## with a padlock. Every plot is a button, so a tap acts on release and assistive technology can reach it.
 signal building_selected(building: String)
 
 const Construction = preload("res://scripts/core/construction.gd")
-const BuildingIllustration = preload("res://scripts/ui/building_illustration.gd")
-## Building plots around the castle, as cell centres in a 350 x 332 design space (#472): two either side of the
-## castle, a row of four beneath it and two more centred below that.
-const DESIGN := Vector2(350, 290)
-const CELL := Vector2(82, 66)
-const LAYOUT := [
-    ["City Walls", 44, 36], ["Barracks", 44, 108], ["Town Hall", 306, 36], ["Archery Range", 306, 108],
-    ["Stables", 44, 188], ["Tavern", 131, 188], ["Aerie", 219, 188], ["Siege Workshop", 306, 188],
-    ["Market", 131, 258], ["City Hall", 219, 258],
-]
-const CASTLE = preload("res://assets/map-markers/castle-3x3-south.png")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
-const CASTLE_SIDE := 150.0
+## Plot centres: x as a fraction of the stage, the row (0 at the keep, 3 at the gate) and a small nudge down in rows.
+const LAYOUT := {
+    "Town Hall": [0.18, 0, 0.10], "City Hall": [0.50, 0, 0.0], "Aerie": [0.83, 0, 0.06],
+    "Barracks": [0.18, 1, 0.06], "Market": [0.51, 1, 0.0], "Archery Range": [0.83, 1, 0.04],
+    "Stables": [0.18, 2, 0.02], "Tavern": [0.50, 2, 0.0], "Siege Workshop": [0.83, 2, 0.02],
+    "City Walls": [0.50, 3, -0.03],
+}
+const ROWS := 4
+const HORIZON := 0.2  # where the ground starts in the backdrop
+
+class Plot extends Button:
+    var picture: TextureRect
+    var works: Control
+    var badge: StatusBadge
+    var tag: Label
+    var note: Label
+    var status := "locked"
+    var points := 1.0
+    var room := Vector2(-1e6, 1e6)  # how far left and right the name may reach inside the scene
+
+    func _init() -> void:
+        mouse_filter = Control.MOUSE_FILTER_PASS
+        for style: String in ["normal", "hover", "pressed", "disabled"]:
+            add_theme_stylebox_override(style, StyleBoxEmpty.new())
+        picture = CityUi.picture(null, 0, 0)
+        add_child(picture)
+        works = Control.new()
+        works.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        works.draw.connect(_draw_works)
+        add_child(works)
+        badge = StatusBadge.make("locked", 1.0)
+        add_child(badge)
+        tag = CityUi.label("", 12, RavenTheme.INK, true)
+        tag.add_theme_constant_override("shadow_offset_y", 0)
+        tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        add_child(tag)
+        note = CityUi.label("", 12, RavenTheme.CREAM, true)
+        note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        add_child(note)
+        button_down.connect(func() -> void: modulate = Color(1.3, 1.25, 1.1))
+        button_up.connect(func() -> void: modulate = Color.WHITE)
+
+    func arrange() -> void:
+        var tag_height := 17.0 * points
+        picture.position = Vector2(0, -0.10 * size.y)
+        picture.size = Vector2(size.x, size.y * 1.10 - tag_height * 0.8)
+        works.position = picture.position
+        works.size = picture.size
+        works.queue_redraw()
+        tag.add_theme_font_size_override("font_size", int(12.0 * points))
+        tag.reset_size()
+        tag.position = Vector2(clampf((size.x - tag.size.x) * 0.5, room.x, maxf(room.x, room.y - tag.size.x)), size.y - tag.size.y)
+        var side := (32.0 if status == "available" else 26.0) * points
+        badge.size = Vector2(side, side)
+        badge.position = picture.position + Vector2(picture.size.x * 0.5, picture.size.y * 0.56) - badge.size * 0.5
+        note.add_theme_font_size_override("font_size", int(13.0 * points))
+        note.reset_size()
+        # Troops in reserve, or days left, hang just above the building's own name and never over it.
+        note.position = Vector2((size.x - note.size.x) * 0.5, tag.position.y - note.size.y + 1.0 * points)
+        if note.visible and status != "available" and size.y < 95.0 * points:
+            # A short window has no height to spare: the sign joins the words so the building behind stays visible.
+            badge.size = Vector2.ONE * 18.0 * points
+            note.position.x = clampf(note.position.x + 7.0 * points, room.x + 14.0 * points, maxf(room.x + 14.0 * points, room.y - note.size.x))
+            badge.position = Vector2(note.position.x - 13.0 * points, note.position.y + (note.size.y - badge.size.y) * 0.5)
+        elif note.visible:
+            badge.position.y = minf(badge.position.y, note.position.y - side + 2.0 * points)
+
+    func _draw_works() -> void:
+        var area := works.size
+        var center := Vector2(area.x * 0.5, area.y * 0.84)
+        if status in ["available", "queued", "need_gold", "occupied"]:
+            var ring := PackedVector2Array()
+            for step in 33:
+                ring.append(center + Vector2(cos(step * TAU / 32.0) * area.x * 0.40, sin(step * TAU / 32.0) * area.y * 0.15))
+            works.draw_colored_polygon(ring.slice(0, 32), Color(0.16, 0.11, 0.05, 0.45))
+            var gold := RavenTheme.BRASS_LIGHT if status == "available" else Color(RavenTheme.PARCHMENT_DARK, 0.55)
+            for step in range(0, 32, 2):
+                works.draw_line(ring[step], ring[step + 1], gold, 2.4 * points, true)
+        elif status == "building":
+            var wood := Color("a9793f")
+            var left := area.x * 0.5 - area.y * 0.56
+            var right := area.x * 0.5 + area.y * 0.56
+            var bottom := area.y * 0.93
+            var top := area.y * 0.16
+            for pole in 5:
+                var x := lerpf(left, right, pole / 4.0)
+                works.draw_line(Vector2(x + points, top), Vector2(x + points, bottom), Color(0, 0, 0, 0.45), 3.0 * points)
+                works.draw_line(Vector2(x, top), Vector2(x, bottom), wood, 2.4 * points)
+            for level in 3:
+                var y := lerpf(top, bottom, 0.12 + level * 0.32)
+                works.draw_line(Vector2(left - 4.0 * points, y + points), Vector2(right + 4.0 * points, y + points), Color(0, 0, 0, 0.45), 4.0 * points)
+                works.draw_line(Vector2(left - 4.0 * points, y), Vector2(right + 4.0 * points, y), wood.lightened(0.2), 3.2 * points)
+                if level < 2:
+                    var step := (right - left) / 4.0
+                    works.draw_line(Vector2(left + step * (level * 3), y), Vector2(left + step * (level * 3 + 1), y + (bottom - top) * 0.32), wood, 1.8 * points)
 
 var city: Dictionary = {}
+var state
 var plots: Dictionary = {}
-var art: Dictionary = {}
-var selected := ""
+var stage := Rect2()
 
 func _ready() -> void:
-    custom_minimum_size = Vector2(0, 220)
+    clip_contents = true
     size_flags_horizontal = Control.SIZE_EXPAND_FILL
     size_flags_vertical = Control.SIZE_EXPAND_FILL
-    for entry: Array in LAYOUT:
-        var illustration := BuildingIllustration.new()
-        illustration.mouse_filter = Control.MOUSE_FILTER_IGNORE
-        add_child(illustration)
-        art[entry[0]] = illustration
+    for building: String in LAYOUT:
+        var plot := Plot.new()
+        plot.name = "Plot" + building.replace(" ", "")
+        plot.pressed.connect(func() -> void: building_selected.emit(building))
+        add_child(plot)
+        plots[building] = plot
     resized.connect(_layout)
+    CityUi.on_resize(self, _layout)
 
-func show_city(site: Dictionary) -> void:
+func show_city(game_state, site: Dictionary) -> void:
+    state = game_state
     city = site
-    for building: String in art:
-        art[building].show_building(building, site.get("civilization", "Human"))
+    for building: String in plots:
+        var plot: Plot = plots[building]
+        var now := CityUi.building_state(state, city, building)
+        plot.status = now.id
+        plot.picture.texture = CityUi.building_art(building, site.get("civilization", "Human"))
+        plot.picture.material = CityUi.grey_material() if now.id == "locked" else null
+        plot.picture.modulate = {"built": Color.WHITE, "building": Color(0.86, 0.80, 0.72, 0.8), "locked": Color(1, 1, 1, 0.85)}.get(now.id, Color(0.75, 0.70, 0.60, 0.40))
+        plot.badge.visible = now.id != "built"
+        plot.badge.status_id = CityUi.BADGES[now.id]
+        plot.tag.text = building
+        var quiet: bool = now.id == "locked"
+        var parchment := CityUi.box(Color("b9ae96") if quiet else RavenTheme.PARCHMENT, RavenTheme.BRASS_DARK, 1, 5, 1.0)
+        parchment.content_margin_left = 8.0
+        parchment.content_margin_right = 8.0
+        plot.tag.add_theme_stylebox_override("normal", parchment)
+        var troop := CityUi.troop_of(building)
+        plot.note.text = ""
+        var spoken := "%s, %s" % [building, now.text]
+        if now.id == "building":
+            plot.note.text = CityUi.days_text(CityUi.days_left(state, city))
+        elif now.id != "built":
+            plot.note.text = tr("Build") if now.id == "available" else now.text
+        elif not troop.is_empty():
+            var reserve := int(city.get("production", {}).get(troop, {}).get("reserve", 0))
+            plot.note.text = tr("%d ready") % reserve
+            spoken += ", %d %s in reserve" % [reserve, SettlementSummary.troop_name(troop, city.civilization)]
+        plot.note.visible = not plot.note.text.is_empty()
+        var empty_reserve: bool = now.id == "built" and plot.note.text.begins_with("0 ")
+        plot.note.add_theme_color_override("font_color", CityUi.MUTED if empty_reserve else RavenTheme.CREAM)
+        var fill: Color = {"available": Color("5a3d0c"), "locked": Color("33353a"), "need_gold": Color("5b2a1a"), "queued": Color("3a3222")}.get(now.id, RavenTheme.NAVY)
+        var pill := CityUi.box(fill, RavenTheme.BRASS_DARK if empty_reserve or now.id in ["locked", "queued"] else RavenTheme.BRASS, 2, 9, 1.0)
+        pill.content_margin_left = 8.0
+        pill.content_margin_right = 8.0
+        plot.note.add_theme_stylebox_override("normal", pill)
+        plot.accessibility_name = spoken
     _layout()
-    queue_redraw()
+
+const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 
 func status_of(building: String) -> String:
-    if city.is_empty():
-        return "locked"
-    if Construction._has_building(city.get("buildings", []), building):
-        return "built"
-    if city.get("pending_construction", {}).get("building", "") == building:
-        return "building"
-    for requirement: String in Construction.BUILDINGS[building].requires:
-        if not Construction._has_building(city.get("buildings", []), requirement):
-            return "locked"
-    return "available"
-
-## Uniform scale for art and plots; the plots spread over whatever height the screen leaves (#472).
-func _scale() -> float:
-    return minf(maxf(size.x, 1.0) / DESIGN.x, maxf(size.y, 1.0) / DESIGN.y)
-
-func _spread() -> Vector2:
-    return Vector2(maxf(size.x, 1.0) / DESIGN.x, maxf(size.y, 1.0) / DESIGN.y)
+    return CityUi.building_state(state, city, building).id if not city.is_empty() else "locked"
 
 func _layout() -> void:
-    var unit := _scale()
-    var spread := _spread()
-    for entry: Array in LAYOUT:
-        var rect := Rect2(Vector2(entry[1], entry[2]) * spread - CELL * unit * 0.5, CELL * unit)
-        plots[entry[0]] = rect
-        var illustration: Control = art[entry[0]]
-        var side := 46.0 * unit
-        illustration.size = Vector2(side, side)
-        illustration.position = rect.position + Vector2((rect.size.x - side) * 0.5, 2.0 * unit)
-        var status := status_of(entry[0])
-        illustration.visible = false  # plots draw the mockup's simple glyphs; the illustration nodes remain for the construction panel
+    if not is_inside_tree():
+        return
+    var points := CityUi.unit(self)
+    custom_minimum_size.y = (400.0 if CityUi.shallow(self) else 290.0) * points
+    # On a wide window the town keeps a sensible width in the middle.
+    var wide := minf(size.x, size.y * 1.9)
+    stage = Rect2((size.x - wide) * 0.5, 0, wide, size.y)
+    var ground := _backdrop_rect().position.y + _backdrop_rect().size.y * HORIZON * 0.92
+    var row_height := (size.y - ground) / ROWS
+    for building: String in plots:
+        var spot: Array = LAYOUT[building]
+        var plot: Plot = plots[building]
+        plot.points = points
+        plot.size = Vector2(wide * 0.325, row_height - 3.0 * points)
+        plot.position = Vector2(stage.position.x + wide * spot[0] - plot.size.x * 0.5, ground + (spot[1] + spot[2] * 0.6) * row_height)
+        plot.position.y = minf(plot.position.y, size.y - plot.size.y - 3.0 * points)
+        plot.room = Vector2(3.0 * points, size.x - 3.0 * points) - Vector2.ONE * plot.position.x
+        plot.arrange()
+    queue_redraw()
+
+func _backdrop_rect() -> Rect2:
+    var texture := ArtAssets.texture("city_backdrop_human")
+    var ratio := texture.get_height() / float(texture.get_width()) if texture != null else 1.5
+    var high := maxf(stage.size.x * ratio, size.y)
+    # A short window loses some sky rather than ground.
+    return Rect2(stage.get_center().x - high / ratio * 0.5, -minf(high - size.y, high * 0.09), high / ratio, high)
 
 func _draw() -> void:
-    var orc: bool = city.get("civilization", "Human") == "Orc"
-    var unit := _scale()
-    var horizon := size.y * 0.47
-    var plate := ArtAssets.plate("city_orc" if orc else "city_human")
-    if plate != null:
-        # Raven Crown city illustration (A1, PR #583) across the top, painted meadow in shade below, and the live
-        # building hotspots on top of both.
-        var ground := ArtAssets.texture("meadow_ground_1")
-        var tile_side := 96.0 * unit
-        var y := 0.0
-        while ground != null and y < size.y:
-            var x := 0.0
-            while x < size.x:
-                draw_texture_rect(ground, Rect2(x, y, tile_side, tile_side), false, Color(0.62, 0.66, 0.55))
-                x += tile_side
-            y += tile_side
-        var plate_height := minf(size.x * plate.get_height() / float(plate.get_width()), size.y)
-        draw_texture_rect(plate, Rect2(0.0, 0.0, size.x, plate_height), false)
-        for band in 6:
-            draw_rect(Rect2(0.0, plate_height + band * 4.0 * unit, size.x, 4.0 * unit), Color(0.05, 0.07, 0.03, 0.30 - band * 0.05))
-    else:
-        draw_rect(Rect2(0, 0, size.x, horizon), Color("5a3b30") if orc else Color("7fb2d8"))
-        draw_rect(Rect2(0, horizon * 0.6, size.x, horizon * 0.4), Color("8a5a44") if orc else Color("a8cfe6"))
-        draw_rect(Rect2(0, horizon, size.x, size.y - horizon), Color("4a4028") if orc else Color("4c7a36"))
-        draw_circle(Vector2(size.x * 0.5, horizon + 30.0 * unit), 170.0 * unit, Color(0, 0, 0, 0.12))
-        var side := CASTLE_SIDE * unit
-        draw_texture_rect(CASTLE, Rect2(Vector2((size.x - side) * 0.5, 4.0 * _spread().y), Vector2(side, side)), false)
-    var font := get_theme_default_font()
-    for entry: Array in LAYOUT:
-        var rect: Rect2 = plots.get(entry[0], Rect2())
-        var status := status_of(entry[0])
-        var frame := Rect2(rect.position + Vector2((rect.size.x - 46.0 * unit) * 0.5, 2.0 * unit), Vector2(46.0, 46.0) * unit).grow(2.0)
-        var border: Color = {"built": Color("8aa3c4"), "building": Color("ffd166"), "available": Color("e9c46a"),
-            "locked": Color("4a4f57")}[status]
-        var box := StyleBoxFlat.new()
-        box.bg_color = {"built": Color("2b4a73"), "building": Color("6b5320"), "available": Color("5e4a1f"), "locked": Color("2c2f34")}[status]
-        box.border_color = border
-        box.set_border_width_all(3 if entry[0] == selected else 2)
-        box.set_corner_radius_all(10)
-        if entry[0] == selected:
-            box.border_color = Color("ffd166")
-            box.shadow_color = Color(1.0, 0.82, 0.4, 0.5)
-            box.shadow_size = 6
-        draw_style_box(box, frame)
-        var ink: Color = {"built": Color("f3e3a8"), "building": Color("ffd166"), "available": Color("f0c75e"),
-            "locked": Color("8a9099")}[status]
-        _draw_glyph(entry[0], frame.get_center(), frame.size.x / 50.0, ink)
-        var label_color: Color = {"built": Color("f3e3a8"), "building": Color("ffd166"),
-            "available": Color("f4f4f4"), "locked": Color("c9d0d8")}[status]
-        var caption: String = entry[0]
-        if status == "available":
-            caption += " %dg" % Construction.BUILDINGS[entry[0]].cost
-        elif status == "building":
-            caption += " Day %d" % city.pending_construction.completes_day
-        var shadow := Vector2(1, 1)
-        var origin := rect.position + Vector2(0, rect.size.y - 3)
-        draw_string(font, origin + shadow, caption, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 12, Color(0, 0, 0, 0.8))
-        draw_string(font, origin, caption, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 12, label_color)
-        _draw_badge(Vector2(frame.end.x - 9.0, frame.position.y + 9.0), status)
-
-## Simple vector glyph per building, as in the approved City Details mockup (#472). c is the tile centre, k the scale.
-func _draw_glyph(building: String, c: Vector2, k: float, ink: Color) -> void:
-    var w := 2.4 * k
-    match building:
-        "City Walls":
-            draw_rect(Rect2(c + Vector2(-13, -2) * k, Vector2(26, 13) * k), ink)
-            for x: float in [-13.0, -5.0, 3.0]:
-                draw_rect(Rect2(c + Vector2(x, -9) * k, Vector2(5, 7) * k), ink)
-        "Barracks":
-            draw_line(c + Vector2(-8, 13) * k, c + Vector2(-8, -12) * k, ink, w)
-            draw_colored_polygon(PackedVector2Array([c + Vector2(-8, -12) * k, c + Vector2(12, -6) * k, c + Vector2(-8, 0) * k]), Color("d9534f"))
-        "Town Hall":
-            draw_colored_polygon(PackedVector2Array([c + Vector2(-14, -2) * k, c + Vector2(0, -13) * k, c + Vector2(14, -2) * k]), ink)
-            draw_rect(Rect2(c + Vector2(-11, -2) * k, Vector2(22, 14) * k), ink)
-            draw_rect(Rect2(c + Vector2(-3, 3) * k, Vector2(6, 9) * k), Color(0, 0, 0, 0.45))
-        "Archery Range":
-            for radius: float in [13.0, 8.0, 3.0]:
-                draw_arc(c, radius * k, 0.0, TAU, 24, ink, w)
-        "Stables":
-            draw_colored_polygon(PackedVector2Array([c + Vector2(-8, 13) * k, c + Vector2(-6, -2) * k, c + Vector2(-2, -12) * k,
-                c + Vector2(4, -13) * k, c + Vector2(12, -2) * k, c + Vector2(5, 0) * k, c + Vector2(4, 13) * k]), ink)
-        "Tavern":
-            draw_rect(Rect2(c + Vector2(-9, -8) * k, Vector2(16, 20) * k), ink)
-            draw_arc(c + Vector2(8, 2) * k, 6.0 * k, -PI / 2.0, PI / 2.0, 12, ink, w)
-        "Aerie":
-            draw_arc(c + Vector2(-7, 2) * k, 9.0 * k, PI * 1.05, PI * 1.9, 12, ink, w)
-            draw_arc(c + Vector2(7, 2) * k, 9.0 * k, PI * 1.1, PI * 1.95, 12, ink, w)
-            draw_circle(c + Vector2(0, 0) * k, 3.0 * k, ink)
-        "Siege Workshop":
-            draw_line(c + Vector2(-11, 11) * k, c + Vector2(7, -7) * k, ink, w * 1.4)
-            draw_rect(Rect2(c + Vector2(2, -13) * k, Vector2(12, 8) * k), ink)
-        "Market":
-            draw_circle(c, 12.0 * k, ink)
-            draw_line(c + Vector2(-5, -3) * k, c + Vector2(5, -3) * k, Color(0, 0, 0, 0.55), w)
-            draw_line(c + Vector2(-5, 3) * k, c + Vector2(5, 3) * k, Color(0, 0, 0, 0.55), w)
-            draw_line(c + Vector2(0, -7) * k, c + Vector2(0, 7) * k, Color(0, 0, 0, 0.55), w)
-        "City Hall":
-            draw_colored_polygon(PackedVector2Array([c + Vector2(-14, -4) * k, c + Vector2(0, -14) * k, c + Vector2(14, -4) * k]), ink)
-            for x: float in [-10.0, -3.0, 4.0]:
-                draw_rect(Rect2(c + Vector2(x, -2) * k, Vector2(6, 13) * k), ink)
-
-## Status badge in a plot corner: built tick, building hourglass, available plus, locked padlock (#472).
-func _draw_badge(center: Vector2, status: String) -> void:
-    var fill: Color = {"built": Color("2f8f4e"), "building": Color("c8941e"),
-        "available": Color("3a6ea5"), "locked": Color("4a4f57")}[status]
-    draw_circle(center, 11.0, Color(0, 0, 0, 0.55))
-    draw_circle(center, 9.5, fill)
-    draw_arc(center, 9.5, 0.0, TAU, 20, Color("e9dca8"), 1.5, true)
-    var ink := Color("fff6d6")
-    match status:
-        "built":
-            draw_polyline(PackedVector2Array([center + Vector2(-4, 0), center + Vector2(-1, 3.5), center + Vector2(4.5, -3.5)]), ink, 2.2, true)
-        "building":
-            draw_polyline(PackedVector2Array([center + Vector2(-3.5, -4.5), center + Vector2(3.5, -4.5), center + Vector2(-3.5, 4.5), center + Vector2(3.5, 4.5), center + Vector2(-3.5, -4.5)]), ink, 1.8, true)
-        "available":
-            draw_line(center + Vector2(-4.5, 0), center + Vector2(4.5, 0), ink, 2.2, true)
-            draw_line(center + Vector2(0, -4.5), center + Vector2(0, 4.5), ink, 2.2, true)
-        "locked":
-            draw_rect(Rect2(center + Vector2(-4, -0.5), Vector2(8, 6)), ink)
-            draw_arc(center + Vector2(0, -1.0), 3.0, PI, TAU, 8, ink, 1.8, true)
-
-func _gui_input(event: InputEvent) -> void:
-    var pressed := false
-    var at := Vector2.ZERO
-    if event is InputEventScreenTouch and event.pressed:
-        pressed = true
-        at = event.position
-    elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-        pressed = true
-        at = event.position
-    if not pressed:
-        return
-    for building: String in plots:
-        if plots[building].has_point(at):
-            selected = building
-            queue_redraw()
-            building_selected.emit(building)
-            accept_event()
-            return
+    draw_rect(Rect2(Vector2.ZERO, size), RavenTheme.WOOD_DARK)
+    var texture := ArtAssets.texture("city_backdrop_orc" if city.get("civilization", "Human") == "Orc" else "city_backdrop_human")
+    if texture != null:
+        draw_texture_rect(texture, _backdrop_rect(), false)

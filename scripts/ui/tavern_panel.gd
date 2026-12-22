@@ -5,21 +5,30 @@ signal finished
 signal presentation_changed
 
 const Heroes = preload("res://scripts/core/heroes.gd")
+const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 
 var state
 var tile: Vector2i
 var option: ChoiceStrip
+var heading: Label
 var summary: Label
+var box: VBoxContainer
 var recruit_button: Button
 var done: Button
 var hire_notice := ""
 var notice_key: Array = []
+var shown_tile := Vector2i(-1, -1)
 
 func _ready() -> void:
-    var box := VBoxContainer.new()
+    box = VBoxContainer.new()
     box.custom_minimum_size.x = 330
     box.add_theme_constant_override("separation", 8)
     add_child(box)
+    heading = Label.new()
+    heading.name = "TavernHeading"
+    heading.text = tr("Tavern · Hire a hero")
+    heading.add_theme_font_override("font", RavenTheme.body_font(true))
+    box.add_child(heading)
     option = ChoiceStrip.new()
     option.custom_minimum_size.y = 76
     option.item_selected.connect(func(_index: int) -> void:
@@ -32,6 +41,10 @@ func _ready() -> void:
     box.add_child(actions)
     recruit_button = _button(actions, "Hire Hero", _hire)
     done = _button(actions, "Done", func() -> void: finished.emit())
+
+## The city screen gives the page its full width, so the facts read in one line each.
+func fit_width(width: float) -> void:
+    box.custom_minimum_size.x = maxf(330.0, width)
 
 func open(game_state, capital_tile: Vector2i) -> void:
     state = game_state
@@ -52,16 +65,22 @@ func _button(parent: Container, label: String, action: Callable) -> Button:
     return button
 
 func _refresh_candidates() -> void:
+    # A refresh (a resize, a purchase) keeps the hero the player chose, so Hire never changes hands under the finger.
+    var chosen: int = option.get_selected_id() if option.selected >= 0 and shown_tile == tile else -1
+    shown_tile = tile
     option.clear()
     var status: Dictionary = state.tavern_status(state.player, tile)
     for candidate: Dictionary in status.get("candidates", []):
-        option.add_item("%s · %s" % [candidate.name, candidate.class], candidate.id)
+        option.add_icon_item(ArtAssets.hero_portrait(candidate, state.factions[state.player].civilization), "%s · %s" % [candidate.name, candidate.class], candidate.id)
         option.set_item_metadata(option.item_count - 1, candidate.class)
+        if candidate.id == chosen:
+            option.select(option.item_count - 1)
     _describe()
 
 func _describe() -> void:
     var status: Dictionary = state.tavern_status(state.player, tile)
     var restriction: String = state.hero_recruitment_restriction(state.player, tile)
+    recruit_button.text = tr("Hire Hero")
     recruit_button.disabled = option.item_count == 0 or not restriction.is_empty()
     if status.is_empty():
         summary.text = restriction
@@ -71,8 +90,9 @@ func _describe() -> void:
     if not hire_notice.is_empty():
         lines.append(hire_notice)
     if option.selected >= 0:
+        recruit_button.text = tr("Hire %s · %d gold") % [option.get_item_text(option.selected).get_slice(" · ", 0), status.price]
         var attributes: Dictionary = Heroes.CLASSES[option.get_selected_metadata()]
-        lines.append("%d leadership · %d MP alone · %d scouting" % [
+        lines.append("%d leadership · %d movement without troops · %d scouting" % [
             attributes.leadership, 12 + attributes.movement_bonus, attributes.scouting,
         ])
     if not status.pending.is_empty():

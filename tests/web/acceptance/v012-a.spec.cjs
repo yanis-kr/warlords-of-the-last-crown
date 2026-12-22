@@ -11,17 +11,12 @@ test('@acceptance v0.12 A: construction status, unfinished actions, Kingdom Repo
 
   await test.step('Construction shows status labels and never "Queued"', async () => {
     await H.openCity(s);
-    // The Construction plot opens an introduction first; Start Construction lists the buildings.
-    const plot = { 375: [144, 460], 390: H.PLOTS[390].Construction, 430: [165, 682] }[s.size.width];
-    await page.touchscreen.tap(...plot);
-    await page.waitForTimeout(1200);
-    await H.press(s, 'Start Construction', { wait: 1500 });
+    await H.openCityTab(s, 'Construction');
     const seen = await names(s);
-    expect(seen.some(n => /· (Built|Available|Locked|Building|Busy|Need gold)$/.test(n))).toBe(true);
-    expect(seen.join('|')).not.toMatch(/Queued/);
+    expect(seen.filter(n => H.BUILD_CARD.test(n)), 'every building card names its status').toHaveLength(10);
+    expect(seen.join('|')).not.toMatch(/Queued|Busy/);
     await H.shot(s, 'v012a-01-construction');
-    await H.press(s, 'Back', { wait: 900 });
-    await H.press(s, 'Close', { wait: 900 }).catch(() => {});
+    await H.closeCity(s, { wait: 900 });
   });
 
   await test.step('End Turn lists the unfinished decisions in a compact dialog', async () => {

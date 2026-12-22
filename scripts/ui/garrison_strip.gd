@@ -19,7 +19,7 @@ func _ready() -> void:
     var heading := HBoxContainer.new()
     add_child(heading)
     caption = Label.new()
-    caption.text = tr("GARRISON")
+    caption.text = tr("Garrison")
     caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     caption.add_theme_font_size_override("font_size", 14)
     caption.add_theme_color_override("font_color", Color("9fb0c4"))
@@ -36,7 +36,11 @@ func show_garrison(garrison: Dictionary, origins: Dictionary, can_transfer: bool
     for child: Node in tiles.get_children():
         tiles.remove_child(child)
         child.queue_free()
-    instruction.text = tr("TAP A STACK TO MOVE TROOPS") if can_transfer else tr("NO ARMY VISITING")
+    instruction.text = tr("Tap troops to move them") if can_transfer else tr("No army visiting")
+    var points := CityUi.unit(self)
+    for label: Label in [caption, instruction]:
+        label.add_theme_font_size_override("font_size", int(13 * points))
+    add_theme_constant_override("separation", int(2 * points))
     var keys := garrison.keys()
     keys.sort()
     var side := _tile_side()
@@ -53,15 +57,13 @@ func show_garrison(garrison: Dictionary, origins: Dictionary, can_transfer: bool
         tile.pressed.connect(func() -> void: stack_pressed.emit(troop))
         tiles.add_child(tile)
     for _empty in range(keys.size(), 5):
-        var slot := StackTile.placeholder()
-        slot.show_caption = false
+        # Plain, dim slots: a plus here would read as one of the city's building plots.
+        var slot := Panel.new()
+        slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        slot.add_theme_stylebox_override("panel", CityUi.box(Color(0.05, 0.07, 0.12, 0.5), Color("3b4356"), 1, 8, 0))
         slot.custom_minimum_size = Vector2(side, side)
         tiles.add_child(slot)
 
 ## Five square tiles in one row, each at least 44 css px: scale with the canvas stretch but stay inside the row.
 func _tile_side() -> float:
-    var height := float(get_window().size.y)
-    if OS.has_feature("web"):
-        height = float(JavaScriptBridge.eval("window.innerHeight"))
-    var target := maxf(44.0, ceilf(44.0 * get_viewport_rect().size.y / maxf(height, 1.0)))
-    return clampf(StackTile.SIZE.x * target / 44.0, 76.0, 104.0)
+    return ceilf(46.0 * CityUi.unit(self))

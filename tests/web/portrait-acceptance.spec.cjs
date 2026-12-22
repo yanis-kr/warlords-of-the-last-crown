@@ -11,16 +11,32 @@ const SAVE_CAMPAIGN = [231, 347];
 // Roster carousel cards (v0.13): heroes at the lower left, cities beside them; the dial is hidden unless the compass is used.
 const CITY_CARD = [104, 577];
 const HERO_CARD_IDLE = [43, 577];
-// City hub: building plots are canvas taps; Close (top right) returns to the map from any city sheet.
-const BARRACKS_PLOT = [62, 238];
-const TAVERN_PLOT = [150, 353];
-const MARKET_PLOT = [150, 454];
-const HIRE_HERO = [195, 285]; // the Hire Hero button (44pt tall) below the candidate rows and the cost lines
-const CITY_BACK = [356, 39];
-const START_CONSTRUCTION = [195, 235];  // Raven theme line heights (v0.13)
+// City screen (TAD v0.13 section 7.1): buildings and buttons are touched where the game publishes their rectangles.
+const BARRACKS_PLOT = /^Barracks, /;
+const TAVERN_PLOT = /^Tavern, /;
+const MARKET_PLOT = /^Market, /;
+const HIRE_HERO = /^Hire .+ · \d+ gold$/;
+const CITY_BACK = /^Back to map$/;
+const START_CONSTRUCTION = /^Build · \d+ gold$/;
 const GOLD_CLIP = { x: 55, y: 14, width: 150, height: 34 };
 
-const tap = async (page, [x, y], wait = 900) => { await page.touchscreen.tap(x, y); await page.waitForTimeout(wait); };
+// A real touch at a point, or at the centre of the enabled control with a matching name.
+async function tap(page, target, wait = 900) {
+  const [x, y] = target instanceof RegExp ? await centreOf(page, target) : target;
+  await page.touchscreen.tap(x, y);
+  await page.waitForTimeout(wait);
+}
+async function centreOf(page, pattern) {
+  const game = page.frames().find(f => f !== page.mainFrame());
+  await game.evaluate(() => window.wotlcRefreshTouchRects && window.wotlcRefreshTouchRects());
+  await page.waitForTimeout(300);
+  const controls = await game.locator('#wotlc-visible-controls button[data-rect]').evaluateAll(buttons => buttons.map(b =>
+    ({ name: b.getAttribute('aria-label'), disabled: b.disabled, rect: b.getAttribute('data-rect').split(',').map(Number) })));
+  const found = controls.find(c => !c.disabled && pattern.test(c.name));
+  expect(found, `a touchable control matching ${pattern}; visible: ${JSON.stringify(controls.map(c => c.name))}`).toBeTruthy();
+  const { width, height } = page.viewportSize();
+  return [(found.rect[0] + found.rect[2] / 2) * width, (found.rect[1] + found.rect[3] / 2) * height];
+}
 // The map screen shows the Menu button; city screens, prompts and warnings replace it.
 const mapVisible = region => region.locator('xpath=ancestor::body//button[@aria-label="Menu"]');
 
@@ -227,12 +243,16 @@ test('@extended @settlement @mobile city Recruitment tab buys troops for the arm
   await tap(page, CITY_CARD, 100);
   await tap(page, CITY_CARD, 1500);
   await tap(page, BARRACKS_PLOT, 1200);
-  const STOCK = { x: 75, y: 140, width: 260, height: 90 };
+  const STOCK = { x: 80, y: 190, width: 95, height: 60 }; // the Spearmen row: its price, ready number and next supply
   const before = await page.screenshot({ clip: STOCK });
-  await tap(page, [105, 625], 1200); // Buy for Army
+  await tap(page, /^To Warlord 1 /, 400);
+  await tap(page, /^More Spearmen$/, 400);
+  await tap(page, /^Recruit Selected$/, 1200);
   const afterArmy = await page.screenshot({ clip: STOCK });
   expect(await changed(page, before, afterArmy)).toBeGreaterThan(200);
-  await tap(page, [284, 625], 1200); // Buy for Garrison
+  await tap(page, /^To garrison /, 400);
+  await tap(page, /^More Spearmen$/, 400);
+  await tap(page, /^Recruit Selected$/, 1200);
   expect(await changed(page, afterArmy, await page.screenshot({ clip: STOCK }))).toBeGreaterThan(200);
   await testInfo.attach('city-recruitment-bought.png', { body: await page.screenshot(), contentType: 'image/png' });
   await tap(page, CITY_BACK, 1500);

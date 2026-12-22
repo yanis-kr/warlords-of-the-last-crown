@@ -137,7 +137,7 @@ The ≥ 70% requirement holds at both sizes with margin even with the carousels 
 
 **Merged armies and overflow.** A carousel shows one tile per army (lead hero portrait, a 3 px offset card behind it, a count badge). In the ribbon a merged army shows a "1/3" pager on the portrait; tapping the portrait cycles heroes; name and stats follow the shown hero while MP and troops stay army-wide. Seven tiles cannot fit at 375 (7 × 44 + 6 × 5 = 338 > 289), so any type outside the six goes on a second page of the troop row, swiped horizontally with "1/2" dots; cohorts of one type are summed and a tap shows the origin breakdown. Tapping the name/MP row opens the full army sheet. Nothing is discarded or hidden. This refines the "+" chip in §4.
 
-**City badges.** Two slots per tile: an alert slot top-right and an independent visitor slot bottom-left, each a glyph of at least 16 px with shape, colour and accessibility label. Alert priority, highest wins: **1 under attack** (red crossed swords) › **2 construction complete, unacknowledged** (green check) › **3 construction actionable** (gold hammer; slot idle and a project affordable and unlocked) › **4 in progress** (blue hourglass with days left). Visitor: blue shield with a count capped at "9+". Clearing: *under attack* is derived and clears when no hostile army is adjacent and no attack notice from the current day remains; *complete* is a saved notice that clears when City Details opens, the Kingdom Report row is tapped, or at the end of the owner's next turn (the v0.12 rule), never on a plain select-tap; the other badges are derived from state and never stored.
+**City badges.** *(Amended by §7.1: recruitment has its own slot.)* Two slots per tile: an alert slot top-right and an independent visitor slot bottom-left, each a glyph of at least 16 px with shape, colour and accessibility label. Alert priority, highest wins: **1 under attack** (red crossed swords) › **2 construction complete, unacknowledged** (green check) › **3 construction actionable** (gold hammer; slot idle and a project affordable and unlocked) › **4 in progress** (blue hourglass with days left). Visitor: blue shield with a count capped at "9+". Clearing: *under attack* is derived and clears when no hostile army is adjacent and no attack notice from the current day remains; *complete* is a saved notice that clears when City Details opens, the Kingdom Report row is tapped, or at the end of the owner's next turn (the v0.12 rule), never on a plain select-tap; the other badges are derived from state and never stored.
 
 ## 5. Exact movement frame
 
@@ -193,6 +193,29 @@ Road (all steps orthogonal): `(3,2) gate → (4,2) → (5,2) → (5,3) → (5,4)
 **Hero sheet** (02): portrait, class, level, XP, remaining/max MP, attack/defense/leadership/scouting, equipment, backpack, abilities, **six troop slots**, selected unit details and a contextual **Split / Done**. Persistent hero identity regardless of settlement culture (builds on v0.12 #529).
 
 **City scene** (03): illustrated settlement with **tappable building hotspots**, each with an icon plus colour status (reusing the v0.12 status model), a construction scroll with progress, garrison and visiting-hero panels, capacity-aware transfers (reusing the v0.12 transfer limit) and Build/Recruit. Every actual building is covered, including those absent from the illustration. Hotspot positions are data, so the art can change without code. The illustrated background is art; tags, badges and text are live nodes.
+
+### 7.1 City management revision (owner, 2026-12-22; supersedes conflicting text in §4.1, §7 and TAD v0.11 §8)
+
+Presentation only. Prices, durations, prerequisites, production, reserves, capacities, recruitment restrictions, AI policy, TAD v0.14 rules and saves do not change. Every state shown below is read from the engine (`Construction.status`, `preview_recruit_all`, `preview_garrison_transfer`, `Economy`); presentation code never recomputes a rule.
+
+**Test of success.** A first-time player who opens a city can say within a few seconds what is built, what is being built and when it finishes, what can be built, and which troops can be bought at what price.
+
+**Shell.** City management covers the whole portrait screen; no part of the adventure map shows, whichever route opened it (map, Kingdom Report, end-turn queue). Reference viewport: iPhone 14, 390×844, and the same phone inside Safari with its toolbars, 390×664; nothing needed for a decision or a purchase may fall below the fold at either. Top to bottom, on every tab:
+
+1. **Header:** Map button (returns to the map; it reads "Kingdom" and returns to the Kingdom Report when the city was opened there), city name and tier, treasury and daily income.
+2. **Construction status:** in progress = building illustration and name, progress bar, days left and completion day. Idle = "No construction in progress", how many buildings can be started now, and a Choose button when that number is not zero. Occupied cities say when work resumes. It is never inside a scroll area.
+3. **Tabs:** City | Build | Recruit, at least 44 pt high, selected state shown by shape as well as colour. Build carries the number of buildings that can be started; Recruit carries the number of troops in reserve.
+4. Tab content. The Tavern stays a page reached from its building, under the City tab: City returns to the illustrated city, Map to the map.
+
+**City.** An illustrated portrait city that grows with the player. Ten plots, positions as data. Built = full colour; available = cleared plot with a golden plus; under construction = scaffolding, hourglass and days left; locked = subdued with a padlock. Military buildings show the troops in reserve. A tap acts on release: built military building → Recruit at that troop; built Tavern → Tavern; everything else → that building's details on Build. The garrison and the visiting army are shown under the scene with Transfer troops, which stays separate from recruitment.
+
+**Build.** A grid of equal cards: illustration, name, one status line, and cost and days where they apply. Built, Available, Under construction, Locked and short of gold ("220 gold short") each differ in frame, icon and words, never colour alone. "Busy" is not shown on a card: the single construction slot is reported once, in the construction status, and the other buildings keep their own state. A tap opens a bottom sheet (purpose, benefit, prerequisites with their own state, cost, days, troop production and reserve capacity). Only its Build button spends gold; when building is impossible the sheet says why and, if another project holds the slot, on which day work can begin.
+
+**Recruit.** One row per troop type: portrait, name, reserve, price, production and next delivery, and minus / plus / Max. Rows without a building or without reserve say so. A fixed summary above the bottom edge shows troops selected, cost, treasury left and destination (Garrison, or the visiting army when there is one) with its room. **Recruit Selected** buys the chosen quantities. **Recruit All** first fills the rows with what the engine would buy and names what gold or room excludes; nothing is spent until the player confirms. Both go through `preview_recruit_all` / `recruit_all`, so a stale quote is refused rather than bought.
+
+**Cities carousel.** The alert slot (§4.1) keeps its priority: under attack › complete › construction available › in progress with days left. Numbers never sit on the city picture: a strip along the bottom of the tile holds the days left (hourglass, "3d") and the troops in reserve (soldier, "28") side by side. Attack, complete and construction-available badges stay top-right; the visitor badge stays on the left, above the strip.
+
+**Artwork.** Individual building illustrations and a tall city backdrop do not exist yet. Manifest entries `building_*` and `city_backdrop_*` define them for A1; until then the files are marked `temporary` and are cut from the approved city plate and map sprites, so final art replaces them without code changes.
 
 ## 8. Reports, battle presentation and victory
 
@@ -294,6 +317,10 @@ Epic: [#541](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/541).
 - [ ] #558 B3 City scene with building hotspots
 - [ ] #559 B4 Capacity-aware troop transfers
 - [ ] #560 B5 Persistent hero portraits and portrait pipeline
+- [ ] #595 B6 Construction status, Build tab and building sheet (§7.1)
+- [ ] #596 B7 Recruit tab (§7.1)
+- [ ] #597 B8 Construction and recruitment indicators on the Cities carousel (§7.1)
+- [ ] #598 A1 art for the city screen (§7.1; replaces the temporary files)
 
 ## Milestone C: reports, battle presentation, journal, acceptance
 - [ ] #561 C1 Scroll-style Kingdom Report

@@ -144,6 +144,7 @@ func _run_tests() -> void:
     await _test_adventure_ribbons()
     await _test_portrait_hud_geometry()
     await preload("res://tests/v013_hud_acceptance.gd").run(check, self)
+    await preload("res://tests/v013_city_acceptance.gd").run(check, self)
     await _test_touch_target_audit()
     await _test_first_tap_acts_immediately()
     await _test_tap_and_dial_move_identically()
@@ -3132,14 +3133,16 @@ func _test_settlement_visiting_hero_tabs_scene() -> void:
     check(tabs.details.visible, "tapping the visiting hero card opens the full hero sheet")
     tabs._card_input(_touch_press())
     check(not tabs.details.visible, "tapping the card again closes the sheet")
-    # Opened from the tab strip, Construction offers the building cards; arriving from a plot hides them.
+    # Opened from the tab strip, Build offers the building cards; arriving from a plot opens that building's details.
     panel.tabs.current_tab = 2
-    check(panel.construction_grid.visible and not panel.scene.visible,
-        "the Construction tab opened directly shows the building cards in place of the hidden castle")
+    check(panel.build_tab.is_visible_in_tree() and not panel.scene.visible and not panel.building_sheet.visible,
+        "the Build tab opened directly shows the building cards in place of the hidden castle")
     panel.tabs.current_tab = 0
     panel._building_tapped("Market")
-    check(panel.tabs.current_tab == 2 and not panel.construction_grid.visible,
-        "choosing a plot on the castle opens Construction without duplicating the picker")
+    check(panel.tabs.current_tab == 2 and panel.building_sheet.visible and panel.building_sheet.building == "Market"
+        and not game.factions[1].capital.has("pending_construction"),
+        "choosing a plot on the castle opens that building's details and starts nothing")
+    panel.close_building()
     panel.tabs.current_tab = 0
     check(panel.slots.army_slots.get_children().all(func(tile): return not tile.empty_slot or tile.disabled),
         "empty stack slots stay disabled whether or not transfers are available")
@@ -3279,27 +3282,26 @@ func _test_settlement_management_engine_scene() -> void:
         and reappeared_opportunities.actionable.any(func(key: String) -> bool: return key.begins_with("visitor:")),
         "a new visitor generation reopens only current selected-city actions without advancing the turn")
     managed.tabs.current_tab = 1
-    var embedded_recruitment = managed.recruitment_view
-    check(embedded_recruitment.box.visible and managed.recruitment_actions.visible,
-        "settlement recruitment tab embeds the existing authoritative controls")
-    embedded_recruitment.recruit_all_garrison.pressed.emit()
-    check(embedded_recruitment.recruit_all_panel.visible and not managed.shell.visible,
-        "embedded Recruit All opens its authoritative preview over settlement context")
-    embedded_recruitment.recruit_all_panel.canceled.emit()
-    check(managed.shell.visible and managed.tabs.current_tab == 1
-        and game.selected_army(1).tile == army.tile,
-        "canceling Recruit All preserves the settlement tab and selected army")
+    var embedded_recruitment = managed.recruit_tab
+    check(embedded_recruitment.is_visible_in_tree() and embedded_recruitment.footer.is_visible_in_tree(),
+        "settlement Recruit tab shows its troop rows and purchase summary")
     var gold_before: int = game.factions[1].gold
     var garrison_before: int = city.garrison.spearmen
-    embedded_recruitment.recruit_all_garrison.pressed.emit()
-    var recruit_preview = embedded_recruitment.recruit_all_panel
-    for index in recruit_preview.quantity_inputs.size():
-        var troop: String = recruit_preview.preview.entries[index].troop
-        recruit_preview.quantity_inputs[index].value = 1 if troop == "spearmen" else 0
-    recruit_preview.confirm_button.pressed.emit()
+    var offer: Dictionary = game.preview_recruit_all(1, city.tile, 0)
+    embedded_recruitment.recruit_everything.pressed.emit()
+    check(embedded_recruitment.quantities == offer.quantities and embedded_recruitment.preview.total_cost == offer.total_cost
+        and offer.total_cost > 0 and managed.shell.visible and game.factions[1].gold == gold_before
+        and city.garrison.spearmen == garrison_before,
+        "Recruit All fills in the engine's authoritative offer for review and spends nothing")
+    embedded_recruitment.garrison_button.pressed.emit()
+    check(managed.shell.visible and managed.tabs.current_tab == 1 and embedded_recruitment.recruit_selected.disabled
+        and game.selected_army(1).tile == army.tile and game.factions[1].gold == gold_before,
+        "clearing the Recruit All selection preserves the settlement tab, selected army and treasury")
+    embedded_recruitment.rows["spearmen"].plus.pressed.emit()
+    embedded_recruitment.recruit_selected.pressed.emit()
     check(managed.shell.visible and managed.tabs.current_tab == 1
         and game.factions[1].gold == gold_before - 10 and city.garrison.spearmen == garrison_before + 1,
-        "embedded Recruit All commits an authoritative purchase and returns to the same city tab")
+        "Recruit Selected commits an authoritative purchase and stays on the same city tab")
     managed.finished.emit()
     check(instance.kingdom_overview.visible
         and instance.kingdom_overview.targets.get_selected_metadata().tile == city.tile,
@@ -3341,19 +3343,22 @@ func _test_settlement_management_engine_scene() -> void:
     check(panel.message.text.contains("state_changed") and army.troops.spearmen == before_army + 2,
         "settlement management rejects stale transfer without moving troops")
     panel.tabs.current_tab = 1
-    check(panel.recruitment_view.box.visible and panel.recruitment_actions.visible,
-        "settlement recruitment tab retains existing controls")
+    check(panel.recruit_tab.is_visible_in_tree() and panel.recruit_tab.footer.is_visible_in_tree(),
+        "settlement recruitment tab shows its rows and purchase summary")
     panel.tabs.current_tab = 2
-    check(panel.construction_view.visible and (panel.construction_view.summary.text.contains("Cost") or panel.construction_view.summary.text.contains("Built")),
-        "settlement construction tab exposes shared construction controls")
+    check(panel.build_tab.is_visible_in_tree() and panel.build_tab.cards.size() == GameState.Construction.BUILDINGS.size(),
+        "settlement construction tab offers a card for every building")
     panel.tabs.current_tab = 3
     check(panel.tavern_view.visible or not panel.tab_details.text.is_empty(),
         "settlement Tavern tab shows offers or its empty state")
     panel.tabs.current_tab = 0
     panel.scene.building_selected.emit("Market")
-    check(panel.tabs.current_tab == 2 and panel.construction_view.building_option.get_item_text(
-        panel.construction_view.building_option.selected) == "Market" and not panel.summary.visible,
+    check(panel.tabs.current_tab == 2 and panel.building_sheet.visible and panel.building_sheet.building == "Market"
+        and not panel.summary.visible,
         "tapping a city scene building opens its construction card without the troop summary")
+    panel.close_building()
+    game.factions[1].gold = 400
+    panel._refresh()
     check(panel.scene.status_of("Barracks") == "built" and panel.scene.status_of("Stables") == "locked"
         and panel.scene.status_of("Market") == "available",
         "city scene reflects built, locked and available buildings")
@@ -3365,7 +3370,7 @@ func _test_settlement_management_engine_scene() -> void:
     panel.tabs.current_tab = 1
     city.owner = 2
     panel._refresh()
-    check(not panel.recruitment_view.box.visible and not panel.recruitment_actions.visible
+    check(not panel.recruit_tab.is_visible_in_tree() and not panel.recruit_tab.footer.is_visible_in_tree()
         and panel.summary.text.contains("no longer available"),
         "ownership change hides former recruitment details")
     instance.free()
@@ -3420,21 +3425,23 @@ func _test_settlement_management_engine_scene() -> void:
             responsive._close_sheet()
         responsive.tabs.current_tab = 1
         await process_frame
-        var recruitment_fits := view.encloses(responsive.recruitment_actions.get_global_rect())
-        for action: Button in responsive.recruitment_actions.get_children():
-            if action.visible:
+        var recruitment_fits := view.encloses(responsive.recruit_tab.footer.get_global_rect())
+        var recruit = responsive.recruit_tab
+        for action: Button in [recruit.recruit_everything, recruit.recruit_selected, recruit.garrison_button, recruit.army_button]:
+            if action.is_visible_in_tree():
                 recruitment_fits = recruitment_fits and view.encloses(action.get_global_rect()) and action.size.y >= 44
         check(recruitment_fits, "embedded recruitment actions stay visible at %s" % viewport_size)
         for tab in [2, 3]:
             responsive.tabs.current_tab = tab
             await process_frame
-            var visible_panel: Control = responsive.construction_view if tab == 2 else responsive.tavern_view
+            var visible_panel: Control = responsive.build_tab if tab == 2 else responsive.tavern_view
             if visible_panel.visible:
                 var rect := visible_panel.get_global_rect()
                 check(rect.position.x >= view.position.x and rect.end.x <= view.end.x,
                     "settlement tab %d remains horizontally visible at %s" % [tab, viewport_size])
                 if tab == 2:
-                    check(visible_panel.get_child(0).size.x >= visible_panel.size.x - 1.0,
+                    check(visible_panel.size.x >= visible_panel.get_parent_control().size.x - 1.0
+                        and visible_panel.get_child(0).get_child_count() > 0,
                         "construction cards use the available settlement width at %s" % viewport_size)
     responsive.queue_free()
     await process_frame
@@ -5799,19 +5806,20 @@ func _test_kingdom_overview() -> void:
     overview.tabs.tab_changed.emit(overview.Tab.RECRUITMENT)
     overview.targets.select(1)
     overview.action.pressed.emit()
-    var recruitment = instance.recruitment_panel
-    recruitment.maximum.button_pressed = true
-    var rival_spearman: Texture2D = recruitment.troop_portrait.texture
-    check(recruitment.visible and recruitment.to_army.disabled and not recruitment.to_garrison.disabled
-        and recruitment.summary.text.contains("Max garrison 12 · 120 gold")
-        and recruitment.capacity.text == "Garrison room 20"
+    var recruitment = instance.settlement_management.recruit_tab
+    var garrison_room: String = recruitment.garrison_button.text
+    recruitment.rows["spearmen"].most.pressed.emit()
+    var rival_spearman: Texture2D = recruitment.rows["spearmen"].portrait.texture
+    check(recruitment.is_visible_in_tree() and not recruitment.army_button.visible and not recruitment.recruit_selected.disabled
+        and recruitment.quantities == {"spearmen": 12} and recruitment.totals.text == "12 selected · 120 gold"
+        and garrison_room == "To garrison 10/30"
         and rival_spearman == ArtAssets.troop_portrait("spearmen"),
         "central recruitment offers a legal maximum and disables remote army recruitment")
-    recruitment.to_garrison.pressed.emit()
+    recruitment.recruit_selected.pressed.emit()
     check(annex.garrison.spearmen == 22 and annex.production.spearmen.reserve == 0
         and game.factions[1].gold == 280,
         "overview maximum purchase uses the same reserve and treasury command")
-    recruitment.find_child("RecruitmentDone", true, false).pressed.emit()
+    instance.settlement_management.back_button.pressed.emit()
     overview.tabs.current_tab = overview.Tab.SETTLEMENTS
     overview.tabs.tab_changed.emit(overview.Tab.SETTLEMENTS)
     overview.targets.select(1)
@@ -5819,13 +5827,14 @@ func _test_kingdom_overview() -> void:
     overview.action.pressed.emit()
     instance.settlement_management.tabs.current_tab = 2
     instance.settlement_management.tabs.tab_changed.emit(2)
-    var construction = instance.settlement_management.construction_view
-    construction.building_option.select(1)
-    construction.building_option.item_selected.emit(1)
-    check(construction.illustration.civilization == "Human" and construction.illustration.building == "Archery Range"
-        and construction.summary.text.contains("Cost · 200 gold"),
+    instance.settlement_management.build_tab.cards["Archery Range"].pressed.emit()
+    var construction = instance.settlement_management.building_sheet
+    construction.opened_at -= construction.GUARD_MS
+    check(construction.city.civilization == "Human" and construction.building == "Archery Range"
+        and instance.settlement_management.build_tab.cards["Archery Range"].picture.texture == ArtAssets.texture("building_archery_range_human")
+        and construction.action.text == "Build · 200 gold",
         "a rival settlement keeps its architectural style and shared construction price under Human ownership")
-    construction.start_button.pressed.emit()
+    construction.action.pressed.emit()
     check(game.settlement_at(construction_city).pending_construction.building == "Archery Range"
         and game.factions[1].gold == 80,
         "settlement management can initiate construction at the selected owned capital")
@@ -6867,10 +6876,11 @@ func _test_adventure_carousel() -> void:
     check(instance.campaign_button.visible and not instance.campaign_button.disabled,
         "A-1 regression: Campaign (save, load) stays reachable from the menu while a hero is selected")
     check(instance.settlement_management.find_child("CityBack", true, false) != null
-        and instance.settlement_management.find_child("CityClose", true, false) != null
+        and instance.settlement_management.find_child("CityBack", true, false).accessibility_name == "Back to map"
         and instance.settlement_management.find_child("TransferTroops", true, false) != null
-        and instance.settlement_management.find_child("CityInfoBar", true, false) != null,
-        "V-1 regression: City Details has the mockup's back/close header, gold-tier-income bar and Transfer troops button")
+        and instance.settlement_management.find_child("CityInfoBar", true, false) != null
+        and instance.settlement_management.find_child("ConstructionStatus", true, false) != null,
+        "V-1 regression: City Details has a way back to the map, treasury and income, construction status and Transfer troops")
     check(instance.settlement_management.find_child("TransferSheet", true, false) != null
         and instance.settlement_management.find_child("ConfirmTransfer", true, false) != null
         and instance.settlement_management.find_child("BuildingSheet", true, false) != null,

@@ -7,6 +7,7 @@ extends RefCounted
 ## next turn.
 
 const Construction = preload("res://scripts/core/construction.gd")
+const Economy = preload("res://scripts/core/economy.gd")
 
 const NONE := ""
 const ATTACK := "attack"
@@ -46,7 +47,14 @@ static func describe(state, player: int, settlement: Dictionary, reports: Array)
         IN_PROGRESS:
             text = "%s, %d day%s left" % [pending.building, days, "" if days == 1 else "s"]
     var visitor: Dictionary = state.factions[player].armies.get(state.visiting_army_id(tile), {})
-    return {"alert": alert, "text": text, "days": days, "visitors": visitor.get("heroes", []).size()}
+    return {"alert": alert, "text": text, "days": days, "visitors": visitor.get("heroes", []).size(),
+        "reserve": reserve_ready(settlement)}
+
+## Troops waiting in the settlement's reserves; none while it is occupied, because they cannot be recruited then.
+static func reserve_ready(settlement: Dictionary) -> int:
+    if Economy.is_occupied(settlement):
+        return 0
+    return CityUi.reserve_total(settlement)
 
 static func visitor_count_text(count: int) -> String:
     return "%d+" % MAX_VISITORS if count > MAX_VISITORS else str(count)

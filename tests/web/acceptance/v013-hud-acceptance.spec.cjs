@@ -186,7 +186,7 @@ test('@acceptance v0.13 HUD: default Extra Small campaign, selected hero, compas
     await page.waitForTimeout(1500);
     await H.shot(s, 'v013-08-city-details');
     expect(find(await regions(s), 'End Turn'), `a double touch (${interval} ms) opens City Details`).toBeFalsy();
-    await H.press(s, 'Close', { wait: 1200 });
+    await H.closeCity(s);
   });
   expect(errors).toEqual([]);
 });

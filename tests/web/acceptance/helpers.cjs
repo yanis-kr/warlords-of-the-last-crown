@@ -195,31 +195,36 @@ async function passTurn(s) {
   await press(s, 'Continue', { wait: 1500 });
   await expect(s.region.getByRole('button', { name: 'Menu', exact: true })).toBeVisible({ timeout: 15000 });
 }
-// The city is one hub screen: the castle with its building plots (canvas taps), a garrison strip and a Transfer troops
-// button. Recruitment, Construction and Tavern open by tapping the plot of that building. Coordinates are CSS pixels read
-// from the approved layout at each supported size; every tap is strict (a real touch, never retried).
-const PLOTS = {
-  // 390x844 hub plots, measured from the city screen (Barracks, Market, Tavern).
-  390: { Recruitment: [67, 308], Construction: [152, 600], Tavern: [152, 468] },
-  375: { Recruitment: [59, 233], Construction: [144, 460], Tavern: [144, 358] },
-  430: { Recruitment: [68, 335], Construction: [165, 682], Tavern: [165, 520] },
-};
-const TAB_MARKER = { Troops: 'Transfer troops', Recruitment: 'Buy for Army', Construction: null, Tavern: 'Hire Hero' };
+// The city fills the screen with three tabs: City (the illustrated town, the garrison and Transfer troops), Build (the
+// building cards) and Recruit (TAD v0.13 section 7.1). A finished Barracks opens Recruit and a finished Tavern opens the
+// Tavern page. Buildings are touched where the game says it draws them, so every tap is a real, strict touch at any size.
+const BUILD_CARD = / · (Built|Locked|\d+ days? left|From Day \d+|\d+ gold short|Available)/;
+const TAB_MARKER = { Troops: /^Transfer troops$/, Recruitment: /^Recruit Selected$/, Construction: BUILD_CARD, Tavern: /^Hire .+ · \d+ gold$/ };
+const PLOTS = { Recruitment: 'Barracks', Construction: 'Market', Tavern: 'Tavern' };
+
+// The centre of the one enabled control whose name matches, in CSS pixels.
+async function pointOf(s, pattern) {
+  const regions = (await touchRegions(s)).filter(c => !c.disabled && c.w > 0 && c.h > 0);
+  const found = regions.find(c => pattern.test(c.name));
+  expect(found, `a touchable control matching ${pattern}; touchable: ${JSON.stringify(regions.map(c => c.name))}`).toBeTruthy();
+  return [found.x + found.w / 2, found.y + found.h / 2];
+}
+const touch = async (s, pattern, label = String(pattern)) => strictTap(s, await pointOf(s, pattern), label);
+const plotPoint = (s, building) => pointOf(s, new RegExp(`^${building}, `));
+
 async function openCityTab(s, tab) {
-  if (tab !== 'Troops') {
-    const open = (await visibleControls(s)).map(c => c.name);
-    if (!open.includes('Transfer troops')) await press(s, 'Back', { wait: 900 }); // return to the hub from another sheet
-    await s.page.touchscreen.tap(...PLOTS[s.size.width][tab]);
-    await s.page.waitForTimeout(1200);
-  } else {
-    const open = (await visibleControls(s)).map(c => c.name);
-    if (!open.includes('Transfer troops')) await press(s, 'Back', { wait: 900 });
+  if (tab === 'Construction') await touch(s, /^Build tab$/, 'Build tab');
+  else {
+    await press(s, 'City tab', { wait: 900 });
+    if (tab !== 'Troops') {
+      await strictTap(s, await plotPoint(s, PLOTS[tab]), `${PLOTS[tab]} building`);
+      await s.page.waitForTimeout(700);
+    }
   }
   const seen = (await visibleControls(s)).map(c => c.name);
-  if (TAB_MARKER[tab]) expect(seen, `opening ${tab} must show its content`).toContain(TAB_MARKER[tab]);
-  if (tab === 'Construction') expect(seen.some(n => /· (Built|Available|Locked|Building|Busy|Need gold|Paused)$/.test(n)), `Construction lists buildings: ${seen}`).toBe(true);
+  expect(seen.some(n => TAB_MARKER[tab].test(n)), `opening ${tab} must show its content: ${seen}`).toBe(true);
 }
-const absoluteTapBack = s => press(s, 'Back', { wait: 1000 });
+const closeCity = (s, { wait = 1500 } = {}) => press(s, 'Back to map', { wait });
 
 // Effective touch regions in points, from the rectangles the game publishes (data-rect = fraction of the window, so
 // canvas stretch is already applied): { name, disabled, x, y, w, h } for every mirrored control that has a rectangle.
@@ -268,5 +273,5 @@ async function drag(page, [x1, y1], [x2, y2]) {
   await page.waitForTimeout(900);
 }
 
-module.exports = { gesture, pinch, drag, openCity, touchRegions, PLOTS, openCityTab, passTurn, absoluteTapBack, OUT, MAP, START_TILE, sizeOf, centeredTap, absoluteTap, tileXY, start, visibleControls, press, settlementText,
+module.exports = { gesture, pinch, drag, openCity, touchRegions, PLOTS, BUILD_CARD, pointOf, touch, plotPoint, openCityTab, closeCity, passTurn, OUT, MAP, START_TILE, sizeOf, centeredTap, absoluteTap, tileXY, start, visibleControls, press, settlementText,
   authoritative, readSave, shot, strictTap, screenDiff };

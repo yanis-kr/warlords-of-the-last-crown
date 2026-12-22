@@ -22,4 +22,4 @@ http.createServer((req, res) => {
     res.setHeader('Content-Type', types[path.extname(file)] || 'application/octet-stream');
     res.end(data);
   });
-}).listen(4179, '127.0.0.1');
+}).listen(Number(process.env.WARLORDS_TEST_PORT || 4179), '127.0.0.1');

@@ -36,23 +36,21 @@ test('@acceptance touch targets: every control on the major screens is at least 
   await audit(s, 'move troops sheet', bad);
   await H.press(s, 'Cancel move', { wait: 1000 });
   await H.openCityTab(s, 'Recruitment');
-  await audit(s, 'recruitment', bad);
-  await H.press(s, 'Close', { wait: 1200 });
-  await H.openCity(s);
-  // The Construction plot opens the building sheet; it offers Start Construction or a status-listed building.
-  if (!(await H.visibleControls(s)).some(c => c.name === 'Transfer troops')) await H.press(s, 'Back', { wait: 900 }); // back to the hub
-  await s.page.touchscreen.tap(...H.PLOTS[s.size.width].Construction);
-  await s.page.waitForTimeout(1500);
+  await audit(s, 'recruitment', bad, { minCount: 8 });
+  await H.openCityTab(s, 'Construction');
+  await audit(s, 'construction', bad, { minCount: 10 });
+  // A building card opens the building sheet, which offers the Build action.
+  await H.touch(s, /^Market · /, 'Market card');
   const seen = (await H.visibleControls(s)).map(c => c.name);
-  expect(seen.includes('Start Construction') || seen.some(n => /· (Built|Available|Locked|Building|Busy|Need gold|Paused)$/.test(n)),
-    `the Construction sheet must open: ${seen}`).toBe(true);
-  await audit(s, 'construction', bad);
-  await H.press(s, 'Close', { wait: 1200 });
+  expect(seen.some(n => /^Build · \d+ gold$/.test(n)), `the building sheet must open: ${seen}`).toBe(true);
+  await audit(s, 'building sheet', bad);
+  await H.press(s, 'Close details', { wait: 900 });
+  await H.closeCity(s);
   await H.openCity(s);
   await H.openCityTab(s, 'Tavern');
   await audit(s, 'tavern', bad);
-  await H.press(s, 'Back', { wait: 900 });
-  await H.press(s, 'Close', { wait: 1200 });
+  await H.press(s, 'City tab', { wait: 900 });
+  await H.closeCity(s);
   await H.press(s, 'Warlord 1 · 1', { wait: 900 });
   await audit(s, 'hero selected map and dial', bad, { minCount: 3 });
   await H.press(s, 'Hero and army details', { wait: 1200 });

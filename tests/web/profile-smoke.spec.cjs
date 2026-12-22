@@ -83,7 +83,7 @@ test('@fast @startup @mobile starts an exact build without browser errors or lay
       expect(manifest.ok()).toBeTruthy();
       expect((await manifest.json()).commit).toBe(process.env.WARLORDS_EXPECTED_SHA);
     } else {
-      expect((await request.get('http://127.0.0.1:4179/deploy')).ok()).toBeTruthy();
+      expect((await request.get(`http://127.0.0.1:${process.env.WARLORDS_TEST_PORT || 4179}/deploy`)).ok()).toBeTruthy();
     }
     const packPromise = page.waitForResponse(response => /\/index\.pck(?:\?|$)/.test(response.url()), { timeout: 60000 });
     await page.goto(baseURL);
@@ -176,7 +176,7 @@ test('@fast @mobile Legend respects simulated phone safe insets', async ({ page,
     expect(manifest.ok()).toBeTruthy();
     expect((await manifest.json()).commit).toBe(process.env.WARLORDS_EXPECTED_SHA);
   } else {
-    expect((await request.get('http://127.0.0.1:4179/deploy')).ok()).toBeTruthy();
+    expect((await request.get(`http://127.0.0.1:${process.env.WARLORDS_TEST_PORT || 4179}/deploy`)).ok()).toBeTruthy();
   }
   const packPromise = remote
     ? page.waitForResponse(response => /\/index\.pck(?:\?|$)/.test(response.url()), { timeout: 60000 })

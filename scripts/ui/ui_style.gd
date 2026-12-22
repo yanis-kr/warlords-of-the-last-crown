@@ -62,6 +62,8 @@ static func steel_button(button: Button) -> void:
 
 ## Drawn header glyphs ("back" arrow and "close" cross) so no font has to supply them on the web build.
 static var _glyphs: Dictionary = {}
+static var _window_key: Array = []
+static var _window_css := Vector2.ONE
 
 static func glyph(kind: String) -> Texture2D:
     if _glyphs.has(kind):
@@ -97,8 +99,13 @@ static func canvas_scale(node: Node) -> float:
     var height := float(window.size.y)
     if OS.has_feature("web"):
         # The window size is in device pixels on retina phones; innerWidth/innerHeight are CSS pixels.
-        width = float(JavaScriptBridge.eval("window.innerWidth"))
-        height = float(JavaScriptBridge.eval("window.innerHeight"))
+        # Asked once per frame and window size: a city refresh needs this dozens of times.
+        var key := [Engine.get_process_frames(), view]
+        if key != _window_key:
+            _window_key = key
+            _window_css = Vector2(float(JavaScriptBridge.eval("window.innerWidth")), float(JavaScriptBridge.eval("window.innerHeight")))
+        width = _window_css.x
+        height = _window_css.y
     return maxf(minf(height / maxf(view.y, 1.0), width / maxf(view.x, 1.0)), 0.01)
 
 ## Logical height of a 44 CSS px touch target on this phone.

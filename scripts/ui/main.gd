@@ -2124,28 +2124,49 @@ func _add_city_ribbon_card(tile: Vector2i, reports: Array) -> void:
         button.add_child(_selection_mark())
     button.tooltip_text = city_name
     button.accessibility_name = city_name
-    # Two independent badges (TAD v0.13 4.1): one alert top-right, visiting heroes bottom-left.
+    # TAD v0.13 4.1, 7.1: numbers sit in a strip along the bottom, days left then troops ready; an alert that needs a
+    # decision is the only badge top-right, visiting heroes stand on the left. The city art keeps the rest.
+    var strip := HBoxContainer.new()
+    strip.name = "CityStrip"
+    strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    strip.add_theme_constant_override("separation", 0)
+    button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
     var cue: Dictionary = CityAlert.describe(state, state.player, settlement, reports)
     var spoken := PackedStringArray()
     if cue.alert != CityAlert.NONE:
-        var alert := StatusBadge.make(CityAlert.GLYPHS[cue.alert], _u(19.0))
+        var working: bool = cue.alert == CityAlert.IN_PROGRESS
+        var alert: Control = _strip_cell("building", tr("%dd") % cue.days, Color("1d4a80")) if working else StatusBadge.make(CityAlert.GLYPHS[cue.alert], _u(18.0))
         alert.name = "CityAlert%d_%d" % [tile.x, tile.y]
         alert.set_meta("alert", cue.alert)
         alert.accessibility_name = cue.text
-        _pin_badge(alert, Control.PRESET_TOP_RIGHT)
-        button.add_child(alert)
+        if working:
+            strip.add_child(alert)
+        else:
+            _pin_badge(alert, Control.PRESET_TOP_RIGHT)
+            button.add_child(alert)
         spoken.append(cue.text)
-        if cue.alert == CityAlert.IN_PROGRESS:
-            var days := _badge_text(str(cue.days))
-            days.name = "CityAlertDays"
-            _pin_badge(days, Control.PRESET_BOTTOM_RIGHT)
-            button.add_child(days)
+    if cue.reserve > 0:
+        var troops := _strip_cell("troops", str(cue.reserve), Color("145050"))
+        troops.name = "CityTroops%d_%d" % [tile.x, tile.y]
+        troops.accessibility_name = tr("%d troops ready to recruit") % cue.reserve
+        strip.add_child(troops)
+        spoken.append(troops.accessibility_name)
+    if strip.get_child_count() > 0:
+        button.add_theme_constant_override("icon_max_width", int(card_px - _u(13.0)))
+        strip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+        strip.grow_vertical = Control.GROW_DIRECTION_BEGIN
+        button.add_child(strip)
+    else:
+        strip.queue_free()
     if cue.visitors > 0:
-        var visitors := StatusBadge.make("visitor", _u(19.0))
+        var visitors := StatusBadge.make("visitor", _u(17.0))
         visitors.name = "CityVisitors%d_%d" % [tile.x, tile.y]
         var count: String = CityAlert.visitor_count_text(cue.visitors)
         visitors.accessibility_name = "%s visiting hero%s" % [count, "" if cue.visitors == 1 else "es"]
         _pin_badge(visitors, Control.PRESET_BOTTOM_LEFT)
+        if cue.reserve > 0 or cue.alert == CityAlert.IN_PROGRESS:
+            visitors.offset_top -= _u(14.0)
+            visitors.offset_bottom -= _u(14.0)
         var number := _badge_text(count)
         number.name = "CityVisitorCount"
         number.add_theme_color_override("font_color", Color("173a6b"))
@@ -2157,6 +2178,24 @@ func _add_city_ribbon_card(tile: Vector2i, reports: Array) -> void:
     button.accessibility_description = ". ".join(spoken)
     if not spoken.is_empty():
         button.tooltip_text = "%s\n%s" % [city_name, "\n".join(spoken)]
+
+## One cell of the strip under a city picture: a small sign and its number.
+func _strip_cell(glyph: String, text: String, fill: Color) -> PanelContainer:
+    var cell := PanelContainer.new()
+    cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    var skin := CityUi.box(fill, RavenTheme.BRASS, 1, 2, 0.0)
+    cell.add_theme_stylebox_override("panel", skin)
+    var pair := HBoxContainer.new()
+    pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    pair.alignment = BoxContainer.ALIGNMENT_CENTER
+    pair.add_theme_constant_override("separation", int(_u(0.5)))
+    pair.add_child(StatusBadge.make(glyph, _u(8.0)))
+    var number := _badge_text(text)
+    number.name = "CityStripNumber"
+    pair.add_child(number)
+    cell.add_child(pair)
+    return cell
 
 func _badge_text(text: String) -> Label:
     var label := Label.new()
@@ -2915,13 +2954,17 @@ func _close_kingdom() -> void:
     board_and_controls.show()
     _sync_web_semantics()
 
-func _show_settlement_management(tile: Vector2i, return_to_kingdom: bool) -> void:
+func _show_settlement_management(tile: Vector2i, return_to_kingdom: bool, tab := 0) -> void:
+    _leave_formation()  # troops can move in the city, so a merge or split planned on the map ends here
     kingdom_detail = return_to_kingdom
     kingdom_overview.hide()
+    # The city takes the whole screen from every route, including notices that first bring the map back (TAD v0.13 7.1).
+    board_and_controls.hide()
     settlement_management.attach_roster_carousel(carousel_scroll)
     carousel_scroll.show()
     state.acknowledge_settlement_notices(tile)
-    settlement_management.open(state, tile)
+    settlement_management.open(state, tile, tab)
+    settlement_management.name_way_back(return_to_kingdom)
     _sync_web_semantics()
 
 func _manage_settlement_from_kingdom(tile: Vector2i) -> void:
@@ -2942,6 +2985,7 @@ func _close_settlement_management() -> void:
         carousel_scroll.hide()
         _resize_board()
     _refresh()
+    # The header button names where it leads: the Kingdom Report when the city was opened there, else the map (TAD v0.13 7.1).
     if kingdom_detail:
         kingdom_detail = false
         kingdom_overview.open_settlement(state, settlement_management.gate)
@@ -2950,14 +2994,10 @@ func _close_settlement_management() -> void:
     _sync_web_semantics()
 
 func _recruit_from_kingdom(tile: Vector2i) -> void:
-    kingdom_detail = true
-    kingdom_overview.hide()
-    recruitment_panel.open(state, tile)
+    _show_settlement_management(tile, true, SettlementManagement.TAB_RECRUIT)
 
 func _build_from_kingdom(capital: Dictionary) -> void:
-    kingdom_detail = true
-    kingdom_overview.hide()
-    construction_panel.open(state, capital)
+    _show_settlement_management(capital.tile, true, SettlementManagement.TAB_BUILD)
 
 func _tavern_from_kingdom(tile: Vector2i) -> void:
     kingdom_detail = true
@@ -4960,12 +5000,15 @@ func _sync_web_semantics() -> void:
         for control: Button in panel.find_children("*", "Button", true, false):
             if not control.is_visible_in_tree() or semantic_controls.has(control):
                 continue
+            # The open building sheet covers the rest of the city.
+            if panel == settlement_management and panel.building_sheet.visible and not panel.building_sheet.is_ancestor_of(control):
+                continue
             var label := control.accessibility_name if not control.accessibility_name.is_empty() else control.text
             if label.is_empty():
                 continue
             semantic_controls.append(control)
             entries.append({"name": label, "label": label, "disabled": control.disabled,
-                "pressed_state": control.toggle_mode, "selected": control.button_pressed})
+                "pressed_state": control.toggle_mode or control.has_meta("chosen"), "selected": control.button_pressed or bool(control.get_meta("chosen", false))})
     var route_status := ""
     if follow_button.is_visible_in_tree():
         route_status = move_hint.text
@@ -4994,13 +5037,11 @@ func _sync_web_semantics() -> void:
         for label: Label in settlement_management.find_children("*", "Label", true, false):
             if label.is_visible_in_tree() and not label.text.strip_edges().is_empty():
                 settlement_text.append(label.text)
-        var preview := settlement_management.recruitment_view.recruit_all_panel
-        if preview.is_visible_in_tree():
-            for index in preview.quantity_inputs.size():
-                var input: QuantityPicker = preview.quantity_inputs[index]
-                if input.is_visible_in_tree():
-                    settlement_text.append(tr("%s · Selected %d") % [
-                        str(preview.preview.entries[index].label), int(input.value)])
+        var recruiting := settlement_management.recruit_tab
+        if recruiting.is_visible_in_tree():
+            for troop: String in recruiting.rows:
+                if recruiting.rows[troop].controls.visible:
+                    settlement_text.append(tr("%s · Selected %d") % [recruiting.rows[troop].title.text, recruiting.quantities.get(troop, 0)])
     # Publish each control's drawn rectangle (fractions of the window) so acceptance tests can assert the effective touch
     # target after canvas scaling from authoritative geometry (#463 touch targets).
     var window_size := Vector2(get_viewport_rect().size)

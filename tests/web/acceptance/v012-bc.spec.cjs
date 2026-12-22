@@ -21,7 +21,7 @@ test('@acceptance v0.12 B: city Troops screen, hero card and Journal legend', as
       if (c.disabled || !c.w || !c.h) continue;
       expect(c.h, `${c.name} touch height`).toBeGreaterThanOrEqual(43.5);
     }
-    await H.press(s, 'Close', { wait: 1200 });
+    await H.closeCity(s);
   });
 
   await test.step('The Journal explains the map markers', async () => {
