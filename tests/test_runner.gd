@@ -4253,7 +4253,8 @@ func _test_forge_scene() -> void:
     var previous_size := root.size
     root.size = Vector2i(844, 390)
     var instance = _new_main_scene()
-    instance.state = GameState.new(1, 42, GameState.SMALL)
+    instance.state.scenario_id = GameState.SMALL
+    instance.state._scenario = GameState.SCENARIOS[GameState.SMALL]
     var forge: Vector2i = instance.state.burial_tile
     var start := forge + Vector2i.LEFT
     var army: Dictionary = instance.state.selected_army(1)

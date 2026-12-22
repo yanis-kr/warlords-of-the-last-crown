@@ -4,7 +4,10 @@ const Game = preload("res://scripts/core/game_state.gd")
 const AI = preload("res://scripts/core/computer_opponent.gd")
 
 static func _carrier(forge: Vector2i) -> Game:
-    var g := Game.new(1, 42, Game.SMALL)
+    # Use the compact test terrain with Small rules for frontier forging.
+    var g := Game.new(1, 42)
+    g.scenario_id = Game.SMALL
+    g._scenario = Game.SCENARIOS[Game.SMALL]
     g.ai_difficulties[1] = Game.AiDifficulty.NORMAL
     g.buried_relic_recovered = true
     g.burial_tile = forge

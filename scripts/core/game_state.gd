@@ -3879,7 +3879,7 @@ func collect_loot(actor: int) -> bool:
 func _take_loot(actor: int, army: Dictionary, recipient: Dictionary, manual: bool) -> void:
     var bag: Array = artifact_bags[army.tile]
     while not bag.is_empty():
-        if scenario_id == EXTRA_SMALL and not manual and recipient.backpack.size() >= AUTO_LOOT_LIMIT and not ai_difficulties.has(actor):
+        if scenario_id == EXTRA_SMALL and not manual and recipient.backpack.size() >= AUTO_LOOT_LIMIT:
             break
         _recover_artifact(actor, recipient, bag.pop_front(), army.heroes, army.tile, true)
     if bag.is_empty():
