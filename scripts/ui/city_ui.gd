@@ -116,6 +116,8 @@ static func troop_of(building: String) -> String:
 static func counted(plural: String, count: int) -> String:
     if count != 1:
         return plural
+    if plural.ends_with("Cyclopes"):
+        return plural.trim_suffix("es") + "s"
     return plural.trim_suffix("men") + "man" if plural.ends_with("men") else plural.trim_suffix("s")
 
 static func label(text: String, size: float, color := RavenTheme.CREAM, bold := false) -> Label:

@@ -25,6 +25,7 @@ class Plot extends Button:
     var note: Label
     var status := "locked"
     var points := 1.0
+    var room := Vector2(-1e6, 1e6)  # how far left and right the name may reach inside the scene
 
     func _init() -> void:
         mouse_filter = Control.MOUSE_FILTER_PASS
@@ -57,7 +58,7 @@ class Plot extends Button:
         works.queue_redraw()
         tag.add_theme_font_size_override("font_size", int(12.0 * points))
         tag.reset_size()
-        tag.position = Vector2((size.x - tag.size.x) * 0.5, size.y - tag.size.y)
+        tag.position = Vector2(clampf((size.x - tag.size.x) * 0.5, room.x, maxf(room.x, room.y - tag.size.x)), size.y - tag.size.y)
         var side := (32.0 if status == "available" else 26.0) * points
         badge.size = Vector2(side, side)
         badge.position = picture.position + Vector2(picture.size.x * 0.5, picture.size.y * 0.56) - badge.size * 0.5
@@ -65,7 +66,12 @@ class Plot extends Button:
         note.reset_size()
         # Troops in reserve, or days left, hang just above the building's own name and never over it.
         note.position = Vector2((size.x - note.size.x) * 0.5, tag.position.y - note.size.y + 1.0 * points)
-        if note.visible:
+        if note.visible and status != "available" and size.y < 95.0 * points:
+            # A short window has no height to spare: the sign joins the words so the building behind stays visible.
+            badge.size = Vector2.ONE * 18.0 * points
+            note.position.x = clampf(note.position.x + 7.0 * points, room.x + 14.0 * points, maxf(room.x + 14.0 * points, room.y - note.size.x))
+            badge.position = Vector2(note.position.x - 13.0 * points, note.position.y + (note.size.y - badge.size.y) * 0.5)
+        elif note.visible:
             badge.position.y = minf(badge.position.y, note.position.y - side + 2.0 * points)
 
     func _draw_works() -> void:
@@ -177,6 +183,7 @@ func _layout() -> void:
         plot.size = Vector2(wide * 0.325, row_height - 3.0 * points)
         plot.position = Vector2(stage.position.x + wide * spot[0] - plot.size.x * 0.5, ground + (spot[1] + spot[2] * 0.6) * row_height)
         plot.position.y = minf(plot.position.y, size.y - plot.size.y - 3.0 * points)
+        plot.room = Vector2(3.0 * points, size.x - 3.0 * points) - Vector2.ONE * plot.position.x
         plot.arrange()
     queue_redraw()
 

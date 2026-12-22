@@ -202,7 +202,7 @@ Presentation only. Prices, durations, prerequisites, production, reserves, capac
 
 **Shell.** City management covers the whole portrait screen; no part of the adventure map shows, whichever route opened it (map, Kingdom Report, end-turn queue). Reference viewport: iPhone 14, 390×844, and the same phone inside Safari with its toolbars, 390×664; nothing needed for a decision or a purchase may fall below the fold at either. Top to bottom, on every tab:
 
-1. **Header:** Map button (returns to the map; it reads "Report" and returns to the Kingdom Report when the city was opened there), city name and tier, treasury and daily income.
+1. **Header:** Map button (returns to the map; it reads "Kingdom" and returns to the Kingdom Report when the city was opened there), city name and tier, treasury and daily income.
 2. **Construction status:** in progress = building illustration and name, progress bar, days left and completion day. Idle = "No construction in progress", how many buildings can be started now, and a Choose button when that number is not zero. Occupied cities say when work resumes. It is never inside a scroll area.
 3. **Tabs:** City | Build | Recruit, at least 44 pt high, selected state shown by shape as well as colour. Build carries the number of buildings that can be started; Recruit carries the number of troops in reserve.
 4. Tab content. The Tavern stays a page reached from its building, under the City tab: City returns to the illustrated city, Map to the map.

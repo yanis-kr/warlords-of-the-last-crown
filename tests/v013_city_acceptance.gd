@@ -32,6 +32,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
 	await _ways_back(check, tree, instance, panel, home)
 	await _map_indicators(check, tree, instance, home)
 	await _fits(check, tree, instance, panel, home)
+	await _steady_choices(check, tree, instance, panel, home)
 	_save_and_resume(check, game, home)
 	instance.free()
 	tree.root.size = previous
@@ -296,7 +297,7 @@ static func _ways_back(check: Callable, tree: SceneTree, instance, panel, home: 
 		var label: String = panel.back_button.text
 		panel.back_button.pressed.emit()
 		await _frames(tree)
-		check.call(opened and not panel.is_visible_in_tree() and label == ("Report" if report else "Map")
+		check.call(opened and not panel.is_visible_in_tree() and label == ("Kingdom" if report else "Map")
 			and instance.kingdom_overview.visible == report and instance.board_and_controls.is_visible_in_tree() != report,
 			"after coming from %s the header button reads %s and returns there" % [route, label])
 		if report:
@@ -354,6 +355,15 @@ static func _fits(check: Callable, tree: SceneTree, instance, panel, home: Dicti
 			if not view.grow(1.0).encloses(control.get_global_rect()):
 				problems.append("%s is cut off" % control.name)
 		panel.close_building()
+		if panel.visitor_id != 0:
+			panel._open_transfer()
+			await _frames(tree)
+			for control: Control in [panel.quantity, panel.cancel_transfer, panel.confirm, panel.slots]:
+				if not control.is_visible_in_tree() or not view.grow(1.0).encloses(control.get_global_rect()):
+					problems.append("%s is cut off on the transfer sheet" % control.name)
+			panel._close_sheet()
+		else:
+			problems.append("no visiting army to check the transfer sheet with")
 		check.call(problems.is_empty(), "city controls are whole and touch sized at %s: %s" % [window, ", ".join(problems)])
 	# The fullest Recruit page: five troops on offer, too little gold and a note saying so, between Safari's bars.
 	tree.root.size = Vector2i(390, 664)
@@ -393,11 +403,78 @@ static func _fits(check: Callable, tree: SceneTree, instance, panel, home: Dicti
 	check.call(outside.is_empty() and panel.recruit_tab.preview.total_cost == 60 and panel.recruit_tab.note.text.contains("not enough gold")
 		and panel.get_viewport_rect().encloses(panel.recruit_tab.recruit_selected.get_global_rect()),
 		"five troops, the order and its explanation fit between Safari's bars: outside %s, note %s" % [outside, panel.recruit_tab.note.text])
+	# The longest explanation: an army with little room, and gold for only part of the order.
+	for people: String in ["Human", "Orc"]:
+		for purse: int in [400, 60]:
+			home.civilization = people
+			home.garrison_capacity = 10
+			game.factions[1].gold = purse
+			panel._refresh()
+			panel.recruit_tab.garrison_button.pressed.emit()
+			panel.recruit_tab.recruit_everything.pressed.emit()
+			await _frames(tree)
+			outside.clear()
+			for troop: String in panel.recruit_tab.rows:
+				if not list.encloses(panel.recruit_tab.rows[troop].get_global_rect()):
+					outside.append(troop)
+			check.call(outside.is_empty() and panel.get_viewport_rect().encloses(panel.recruit_tab.recruit_selected.get_global_rect()),
+				"a long Recruit All explanation leaves all rows and buttons in view (%s, %d gold): outside %s, note %s" % [people, purse, outside, panel.recruit_tab.note.text])
+	home.civilization = "Human"
+	home.garrison_capacity = 60
+	game.factions[1].gold = 60
+	panel._refresh()
+	for window: Vector2i in [Vector2i(320, 568), Vector2i(844, 390)]:
+		tree.root.size = window
+		await _frames(tree)
+		panel.recruit_tab.garrison_button.pressed.emit()
+		panel.recruit_tab.recruit_everything.pressed.emit()
+		await _frames(tree)
+		var picked: Array = panel.recruit_tab.rows.keys().filter(func(troop: String) -> bool: return int(panel.recruit_tab.quantities.get(troop, 0)) > 0)
+		check.call(not picked.is_empty() and panel.shell.content.get_global_rect().grow(1.0).encloses(panel.recruit_tab.rows[picked[0]].get_global_rect()),
+			"Recruit All brings the troop it chose into view at %s: %s" % [window, picked])
 	home.clear()
 	home.merge(kept)
 	game.factions[1].gold = gold
 	panel._refresh()
 	tree.root.size = Vector2i(390, 844)
+
+## A refresh never swaps the hero under the Hire button, and a hold never swallows a later activation.
+static func _steady_choices(check: Callable, tree: SceneTree, instance, panel, home: Dictionary) -> void:
+	var kept: Dictionary = home.duplicate(true)
+	if not home.buildings.has("Tavern"):
+		home.buildings.append("Tavern")
+	panel.open(instance.state, home.tile, panel.TAB_CITY)
+	panel._visit("Tavern")
+	await _frames(tree)
+	var tavern = panel.tavern_view
+	var offered: int = tavern.option.item_count
+	if offered > 1:
+		tavern.option.select(1)
+		tavern._describe()
+	var hero: int = tavern.option.get_selected_id()
+	var words: String = tavern.recruit_button.text
+	tree.root.size = Vector2i(390, 664)
+	await _frames(tree)
+	panel._refresh()
+	check.call(offered > 1 and tavern.option.get_selected_id() == hero and tavern.recruit_button.text == words,
+		"the chosen hero stays chosen when the window changes size: %d offered, %s" % [offered, tavern.recruit_button.text])
+	tree.root.size = Vector2i(390, 844)
+	home.clear()
+	home.merge(kept)
+	panel.open(instance.state, home.tile, panel.TAB_RECRUIT)
+	await _frames(tree)
+	var plus: Button = panel.recruit_tab.rows["spearmen"].plus
+	plus.button_down.emit()
+	panel.recruit_tab._repeated = true
+	plus.button_up.emit()
+	plus.pressed.emit()
+	var after_hold: int = int(panel.recruit_tab.quantities.get("spearmen", 0))
+	await _frames(tree)
+	plus.pressed.emit()
+	check.call(after_hold == 0 and int(panel.recruit_tab.quantities.get("spearmen", 0)) == 1,
+		"after a hold, plus answers a screen reader or keyboard at once: %d then %d" % [after_hold, int(panel.recruit_tab.quantities.get("spearmen", 0))])
+	check.call(CityUi.counted("Cyclopes", 1) == "Cyclops" and CityUi.counted("Archers", 1) == "Archer" and CityUi.counted("Spearmen", 1) == "Spearman",
+		"one troop is named in the singular")
 
 static func _save_and_resume(check: Callable, game, home: Dictionary) -> void:
 	var path := "user://test-city-resume-%d.save" % Time.get_ticks_usec()

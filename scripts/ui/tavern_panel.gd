@@ -17,6 +17,7 @@ var recruit_button: Button
 var done: Button
 var hire_notice := ""
 var notice_key: Array = []
+var shown_tile := Vector2i(-1, -1)
 
 func _ready() -> void:
     box = VBoxContainer.new()
@@ -64,11 +65,16 @@ func _button(parent: Container, label: String, action: Callable) -> Button:
     return button
 
 func _refresh_candidates() -> void:
+    # A refresh (a resize, a purchase) keeps the hero the player chose, so Hire never changes hands under the finger.
+    var chosen: int = option.get_selected_id() if option.selected >= 0 and shown_tile == tile else -1
+    shown_tile = tile
     option.clear()
     var status: Dictionary = state.tavern_status(state.player, tile)
     for candidate: Dictionary in status.get("candidates", []):
         option.add_icon_item(ArtAssets.hero_portrait(candidate, state.factions[state.player].civilization), "%s · %s" % [candidate.name, candidate.class], candidate.id)
         option.set_item_metadata(option.item_count - 1, candidate.class)
+        if candidate.id == chosen:
+            option.select(option.item_count - 1)
     _describe()
 
 func _describe() -> void:

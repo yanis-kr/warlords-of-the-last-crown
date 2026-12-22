@@ -151,7 +151,9 @@ func _build_row(troop: String) -> Row:
             _repeated = false
             _step = _add.bind(troop, 1 if button == row.plus else -1)
             _repeat.start(HOLD_SECONDS))
-        button.button_up.connect(func() -> void: _repeat.stop())
+        button.button_up.connect(func() -> void:
+            _repeat.stop()
+            set_deferred("_repeated", false))  # after this release's own "pressed"
     row.visit = Button.new()
     row.visit.name = "Visit" + troop
     row.visit.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -251,6 +253,19 @@ func _select_everything() -> void:
         for why: String in left_out:
             note.text += (" " if not note.text.is_empty() else "") + tr("Left out, %s: %s.") % [why, ", ".join(left_out[why])]
     refresh()
+    _reveal_selection.call_deferred()
+
+## Where the list has to scroll, the first troop just filled in comes into view, so the order can be read before paying.
+func _reveal_selection() -> void:
+    var holder := get_parent()
+    while holder != null and not holder is ScrollContainer:
+        holder = holder.get_parent()
+    if holder == null or not is_visible_in_tree():
+        return
+    for troop: String in rows:
+        if int(quantities.get(troop, 0)) > 0:
+            (holder as ScrollContainer).ensure_control_visible(rows[troop])
+            return
 
 ## "6 Archers (2 room each)" when room is what they lack; the size comes from the rule that fills armies.
 func _counted_out(line: Dictionary) -> String:

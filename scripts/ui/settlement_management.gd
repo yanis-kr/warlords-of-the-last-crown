@@ -85,6 +85,8 @@ var info_income: Label
 var strip: GarrisonStrip
 var hub_note: Label
 var sheet: PanelContainer
+var sheet_body: BoxContainer
+var sheet_side: VBoxContainer
 var sheet_selected: Label
 var sheet_amount: Label
 var sheet_arrows: TransferArrows
@@ -355,7 +357,21 @@ func _build_transfer_sheet() -> void:
     header.add_child(sheet_close)
     slots.get_parent().remove_child(slots)
     slots.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-    column.add_child(slots)
+    slots.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    slots.size_flags_stretch_ratio = 1.4
+    # Rosters above the quantity in portrait, beside it when the window is too shallow for both.
+    sheet_body = BoxContainer.new()
+    sheet_body.name = "TransferBody"
+    sheet_body.vertical = true
+    sheet_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    sheet_body.add_theme_constant_override("separation", 10)
+    column.add_child(sheet_body)
+    sheet_body.add_child(slots)
+    sheet_side = VBoxContainer.new()
+    sheet_side.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    sheet_side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    sheet_side.add_theme_constant_override("separation", 10)
+    sheet_body.add_child(sheet_side)
     slots.rosters.add_theme_constant_override("separation", 6)
     slots.set_sheet_mode(true)
     var garrison_card := PanelContainer.new()
@@ -363,6 +379,7 @@ func _build_transfer_sheet() -> void:
     garrison_card.add_theme_stylebox_override("panel", _card_style())
     slots.rosters.add_child(garrison_card)
     slots.garrison_column.reparent(garrison_card)
+    garrison_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     sheet_arrows = TransferArrows.new()
     slots.rosters.add_child(sheet_arrows)
     var army_card := PanelContainer.new()
@@ -370,9 +387,10 @@ func _build_transfer_sheet() -> void:
     army_card.add_theme_stylebox_override("panel", _card_style())
     slots.rosters.add_child(army_card)
     slots.army_column.reparent(army_card)
+    army_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     var picker_card := PanelContainer.new()
     picker_card.add_theme_stylebox_override("panel", _card_style())
-    column.add_child(picker_card)
+    sheet_side.add_child(picker_card)
     var picker_box := VBoxContainer.new()
     picker_box.add_theme_constant_override("separation", 8)
     picker_card.add_child(picker_box)
@@ -401,7 +419,7 @@ func _build_transfer_sheet() -> void:
     dashed.set_corner_radius_all(12)
     dashed.set_content_margin_all(10)
     summary_panel.add_theme_stylebox_override("panel", dashed)
-    column.add_child(summary_panel)
+    sheet_side.add_child(summary_panel)
     message.add_theme_font_size_override("font_size", 17)
     message.add_theme_color_override("font_color", Color("b7c4d6"))
     summary_panel.add_child(message)
@@ -409,12 +427,12 @@ func _build_transfer_sheet() -> void:
     for before: Control in [picker_card, summary_panel, null]:
         var gap := Control.new()
         gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
-        column.add_child(gap)
+        sheet_side.add_child(gap)
         if before != null:
-            column.move_child(gap, before.get_index())
+            sheet_side.move_child(gap, before.get_index())
     var footer := HBoxContainer.new()
     footer.add_theme_constant_override("separation", 10)
-    column.add_child(footer)
+    sheet_side.add_child(footer)
     cancel_transfer = Button.new()
     cancel_transfer.name = "CancelTransfer"
     cancel_transfer.text = tr("Cancel")
@@ -431,7 +449,12 @@ func _build_transfer_sheet() -> void:
     shell.track_action(cancel_transfer)
     shell.track_action(confirm)
     shell.track_touch(quantity)
+    CityUi.on_resize(self, _arrange_sheet)
+    _arrange_sheet()
     _sync_sheet()
+
+func _arrange_sheet() -> void:
+    sheet_body.vertical = not CityUi.shallow(self)
 
 func _open_transfer(troop := "", from_army := false) -> void:
     if state == null or visitor_id == 0 or state.visiting_army_id(gate) != visitor_id:
@@ -455,8 +478,8 @@ func _close_sheet() -> void:
 
 ## The header button says where it leads.
 func name_way_back(to_report: bool) -> void:
-    back_button.text = tr("Report") if to_report else tr("Map")
-    back_button.accessibility_name = tr("Back to Kingdom Report") if to_report else tr("Back to map")
+    back_button.text = tr("Kingdom") if to_report else tr("Map")
+    back_button.accessibility_name = tr("Back to Kingdom") if to_report else tr("Back to map")
     back_button.tooltip_text = back_button.accessibility_name
 
 func _back() -> void:
