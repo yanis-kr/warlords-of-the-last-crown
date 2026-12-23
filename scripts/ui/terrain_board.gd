@@ -85,6 +85,12 @@ var combat_preview: Dictionary
 ## GameState.battle_forecasts for the tapped square: [{tile, category, kind, offer}], one badge and one tile
 ## outline each (#562). Set by the owner of the tap; drawing them never starts anything.
 var forecasts: Array = []
+## The part of the map under the one-line hint, in board coordinates; badges keep clear of it.
+var hint_area := Rect2():
+    set(value):
+        if hint_area != value:
+            hint_area = value
+            queue_redraw()
 ## Transient presentation of the computer's visible turn: [{kind: move|attack, from, to, color}] (drawn last).
 var enemy_cues: Array = []
 # Tapped destination with no legal route: drawn as an unreachable marker (never color alone).
@@ -966,7 +972,7 @@ func _forecast_at(tile: Vector2i) -> String:
 
 ## Crossed swords and a few words next to each target, and its tile outlined in the same color (#562).
 func _draw_forecasts(origin: Vector2, cell_size: float) -> void:
-    var taken: Array[Rect2] = []
+    var taken := _forecast_obstacles(origin, cell_size)
     var shown := _forecasts_in_view(origin, cell_size)
     for forecast: Dictionary in shown:
         var color := BattleForecast.color(forecast.get("category", BattleForecast.UNKNOWN))
@@ -980,6 +986,16 @@ func _draw_forecasts(origin: Vector2, cell_size: float) -> void:
         var rect := _forecast_badge_rect(cell, category, taken)
         taken.append(rect)
         _draw_forecast_badge(rect, category)
+
+## What a badge must leave readable: the hint over the map, and the marker where the previewed route ends.
+func _forecast_obstacles(origin: Vector2, cell_size: float) -> Array[Rect2]:
+    var kept: Array[Rect2] = []
+    if hint_area.has_area():
+        kept.append(hint_area)
+    var steps: Array = preview.get("steps", [])
+    if not steps.is_empty():
+        kept.append(Rect2(origin + Vector2(steps.back().tile) * cell_size, Vector2.ONE * cell_size).grow(-cell_size * 0.12))
+    return kept
 
 ## A target panned out of view takes its badge along instead of leaving it at the edge.
 func _forecasts_in_view(origin: Vector2, cell_size: float) -> Array:

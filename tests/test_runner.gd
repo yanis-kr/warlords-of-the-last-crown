@@ -933,6 +933,16 @@ func _check_forecast_badges(board: Control) -> void:
         clear = clear and Rect2(Vector2.ZERO, board.size).encloses(badge) and not badge.intersects(cell) \
             and not taken.any(func(other: Rect2) -> bool: return other.intersects(badge))
         taken.append(badge)
+    board.hint_area = Rect2(120, 8, 400, 40)
+    board.preview = {"steps": [{"tile": Vector2i(4, 2), "day": 1}]}
+    var kept: Array[Rect2] = board._forecast_obstacles(Vector2.ZERO, 70.0)
+    var by_hint: Rect2 = board._forecast_badge_rect(Rect2(420, 60, 70, 70), "decisive_victory", kept)
+    var by_route: Rect2 = board._forecast_badge_rect(Rect2(350, 210, 70, 70), "crushing_defeat", kept)
+    check(kept.size() == 2 and not by_hint.intersects(board.hint_area) and by_hint.position.y > 130.0
+        and not by_route.intersects(kept[1]) and by_route.position.y > 280.0,
+        "a battle forecast moves below its target rather than cover the hint or the end of the route")
+    board.hint_area = Rect2()
+    board.preview = {}
     var tile: Vector2i = board.state.terrain.keys()[0]
     board.forecasts = [{"tile": tile, "category": "close_battle"}, {"tile": tile}, {"category": "close_battle"}]
     var at := -Vector2(tile) * 70.0

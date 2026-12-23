@@ -1484,7 +1484,10 @@ func _sync_adventure_message() -> void:
         bar.content_margin_left = _u(10.0)
         bar.content_margin_right = _u(10.0)
         move_hint.add_theme_stylebox_override("normal", bar)
+        board.hint_area = Rect2(map_shell.global_position - board.global_position + Vector2(spare, move_hint.offset_top),
+            Vector2(map_shell.size.x - spare * 2.0, move_hint.offset_bottom - move_hint.offset_top))
     else:
+        board.hint_area = Rect2()
         move_hint.vertical_alignment = VERTICAL_ALIGNMENT_TOP
         move_hint.remove_theme_stylebox_override("normal")
 
