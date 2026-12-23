@@ -119,8 +119,13 @@ static func _tapped_stack(check: Callable, tree: SceneTree) -> void:
     await tree.process_frame
     check.call(panel.disband_button.disabled and panel.to_ally.disabled and army.troops.spearmen == 8,
         "a tapped garrison stack never offers to disband or send the army's troops")
+    var slots = panel.settlement_slots
+    check.call(not panel.to_army.disabled and panel.to_garrison.disabled and slots.garrison_destination.text == "Garrison"
+        and slots.army_destination.text == "Move to the army", "a garrison stack can only go to the army")
     panel.settlement_slots.select_stack("spearmen", true)
     check.call(not panel.disband_button.disabled, "the army's own stack can be disbanded")
+    check.call(panel.to_army.disabled and not panel.to_garrison.disabled and slots.army_destination.text == "Visiting army"
+        and slots.garrison_destination.text == "Move to the garrison", "an army stack can only go to the garrison")
     panel.settlement_slots.clear_selection()
     check.call(panel.disband_button.disabled, "nothing tapped, nothing to disband")
     instance.free()
