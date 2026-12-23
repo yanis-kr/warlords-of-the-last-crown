@@ -133,8 +133,14 @@ var _shown_treasury: Array = []
 var _ending_seen := 0
 var victory_progress_label: Button
 var loot_here: Button
-var site_action: Button
-var site_callback: Callable
+var place_box: GridContainer  # what can be done where the hero stands, beside the movement dial (#682)
+var place_buttons := {}  # action of the place -> its button, in the order shown
+var site_action: Button:  # the first one shown
+    get:
+        for button: Button in place_buttons.values():
+            if button.visible:
+                return button
+        return place_buttons.values().front()
 var first_player_option: OptionButton
 var board: TerrainBoard
 var status_bar: HFlowContainer
@@ -302,6 +308,7 @@ var kingdom_detail := false
 var city_from_hero := false
 var merge_here_button: Button
 var meet_here_button: Button
+const PLACE_ACTIONS: Array[String] = ["enter", "recruit_city", "recruit_site", "chest", "excavate", "forge"]
 var encounter_ids: Array[Vector2i] = []
 var encounter_step := TerrainBoard.NO_FOCUS
 var encounter_on_the_way := false  # the zone was only a stop before another battle question
@@ -734,7 +741,6 @@ func _ready() -> void:
     RavenTheme.apply_wood_button(merge_here_button)
     merge_here_button.pressed.connect(_merge_here)
     merge_here_button.hide()
-    dial_dock.add_child(merge_here_button)
     # For heroes on one square, or on neighboring squares in contact (#660).
     meet_here_button = Button.new()
     meet_here_button.name = "MeetHere"
@@ -743,7 +749,6 @@ func _ready() -> void:
     RavenTheme.apply_wood_button(meet_here_button)
     meet_here_button.pressed.connect(_meet_here)
     meet_here_button.hide()
-    dial_dock.add_child(meet_here_button)
     loot_here = Button.new()
     loot_here.text = tr("Collect Loot")
     loot_here.custom_minimum_size.y = 44
@@ -752,27 +757,40 @@ func _ready() -> void:
     loot_here.pressed.connect(func() -> void:
         if state.collect_loot(state.player):
             _refresh(tr("Loot added to backpack")))
-    dial_dock.add_child(loot_here)
     whole_map_button = Button.new()
     whole_map_button.name = "WholeMap"
     whole_map_button.size_flags_horizontal = Control.SIZE_SHRINK_END
     RavenTheme.apply_wood_button(whole_map_button)
     whole_map_button.pressed.connect(_toggle_whole_map)
     whole_map_button.hide()
-    dial_dock.add_child(whole_map_button)
-    dial_dock.add_child(dial_toggle)
-    site_action = Button.new()
-    site_action.name = "SiteAction"
-    site_action.custom_minimum_size.y = 44
-    site_action.size_flags_horizontal = Control.SIZE_SHRINK_END
-    site_action.expand_icon = true
-    site_action.add_theme_constant_override("icon_max_width", 28)
-    RavenTheme.apply_wood_button(site_action)
-    site_action.pressed.connect(func() -> void:
-        if site_callback.is_valid():
-            site_callback.call())
-    site_action.hide()
-    dial_dock.add_child(site_action)
+    var view_row := HBoxContainer.new()
+    view_row.size_flags_horizontal = Control.SIZE_SHRINK_END
+    view_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    view_row.add_theme_constant_override("separation", 6)
+    dial_dock.add_child(view_row)
+    view_row.add_child(whole_map_button)
+    view_row.add_child(dial_toggle)
+    place_box = GridContainer.new()
+    place_box.name = "PlaceActions"
+    place_box.size_flags_horizontal = Control.SIZE_SHRINK_END
+    place_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    place_box.add_theme_constant_override("h_separation", 6)
+    place_box.add_theme_constant_override("v_separation", 6)
+    dial_dock.add_child(place_box)
+    for action: String in PLACE_ACTIONS:
+        var place_button := Button.new()
+        place_button.name = "Place" + action.to_pascal_case()
+        place_button.expand_icon = true
+        place_button.add_theme_constant_override("icon_max_width", 28)
+        RavenTheme.apply_wood_button(place_button)
+        place_button.pressed.connect(_use_place.bind(action))
+        place_button.hide()
+        place_buttons[action] = place_button
+        place_box.add_child(place_button)
+    for here: Button in [meet_here_button, merge_here_button, loot_here]:
+        place_box.add_child(here)
+    for here: Button in place_box.get_children():
+        here.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     dial_dock.add_child(dial)
     dial.name = "PermanentDirectionDial"
     _sync_adventure_message()
@@ -1518,10 +1536,9 @@ func _resize_board() -> void:
     # Cap the scale: an extreme canvas stretch must not let touch targets consume the map.
     var touch_height := clampf(ceilf(44.0 / canvas_scale), 44.0, 96.0)
     victory_progress_label.custom_minimum_size.y = touch_height
-    loot_here.custom_minimum_size.y = touch_height
-    site_action.custom_minimum_size.y = touch_height
-    site_action.add_theme_font_size_override("font_size", _font(14))
-    loot_here.add_theme_font_size_override("font_size", _font(14))
+    for here: Button in place_box.get_children():
+        here.custom_minimum_size = Vector2(_u(100.0), maxf(touch_height, 48.0))
+        here.add_theme_font_size_override("font_size", _font(14))
     for button: Button in command_frame.find_children("*", "Button", true, false):
         button.add_theme_font_size_override("font_size", _font(16))
         button.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -1565,10 +1582,6 @@ func _resize_board() -> void:
     dial_toggle.custom_minimum_size = Vector2.ONE * maxf(touch_height, 48.0)
     whole_map_button.custom_minimum_size = Vector2(_u(64.0), maxf(touch_height, 48.0))
     whole_map_button.add_theme_font_size_override("font_size", _font(16))
-    merge_here_button.custom_minimum_size = Vector2(_u(100.0), maxf(touch_height, 48.0))
-    merge_here_button.add_theme_font_size_override("font_size", _font(16))
-    meet_here_button.custom_minimum_size = merge_here_button.custom_minimum_size
-    meet_here_button.add_theme_font_size_override("font_size", _font(16))
     control_cluster.offset_left = 8.0
     control_cluster.offset_right = 8.0
     control_cluster.offset_bottom = -8.0
@@ -2047,18 +2060,29 @@ func _sync_dial_dock() -> void:
     if dial_dock == null or state == null:
         return
     _sync_whole_map_button()
-    var corner := Vector2(-8.0, -8.0)
-    var dock_size := dial_dock.get_combined_minimum_size()
+    var shown := place_box.get_children().filter(func(button: Button) -> bool: return button.visible).size()
+    place_box.visible = shown > 0
     var army: Dictionary = state.selected_army(state.player)
-    if board.selected and not army.is_empty():
+    var tile := board.tile_screen_rect(army.tile) if board.selected and not army.is_empty() else Rect2()
+    var corner := Vector2(-8.0, -8.0)
+    var dock_size := Vector2.ZERO
+    # The first place that keeps the hero's square free: the corner, the corner with one column fewer or more, above the
+    # square, beside it. On a very low screen with the dial open and four or more buttons there is none: then the corner.
+    var columns: int = 2 if shown > 3 else 1
+    for attempt: Array in [[columns, 0], [3 - columns, 0], [columns, 1], [3 - columns, 1], [3 - columns, 2], [columns, 2], [columns, 0]]:
+        place_box.columns = attempt[0]
+        dock_size = dial_dock.get_combined_minimum_size()
+        corner = Vector2(-8.0, -8.0)
         var map := map_shell.get_global_rect()
-        var tile := board.tile_screen_rect(army.tile)
-        if tile.has_area() and Rect2(map.end + corner - dock_size, dock_size).intersects(tile):
-            var above := tile.position.y - map.end.y - 8.0
-            if map.size.y + above >= dock_size.y:
-                corner.y = above
-            else:
-                corner.x = tile.position.x - map.end.x - 8.0
+        if not tile.has_area():
+            break
+        if attempt[1] == 1:
+            corner.y = tile.position.y - map.end.y - 8.0
+        elif attempt[1] == 2:
+            corner.x = tile.position.x - map.end.x - 8.0
+        var place := Rect2(map.end + corner - dock_size, dock_size)
+        if map.encloses(place) and not place.intersects(tile):
+            break
     dial_dock.offset_left = corner.x - dock_size.x
     dial_dock.offset_top = corner.y - dock_size.y
     dial_dock.offset_right = corner.x
@@ -5223,7 +5247,7 @@ func _present_attack_result(result: Dictionary) -> void:
             Outcome.MUTUAL_ELIMINATION:
                 _refresh("Both armies defeated.")
     pending_recruitment_tile = TerrainBoard.NO_FOCUS
-    if state.scenario_id == GameState.EXTRA_SMALL and result.outcome == Outcome.ATTACKER_WINS \
+    if tutorial == null and result.outcome == Outcome.ATTACKER_WINS \
             and not result.get("held", false) and not state.neutral_recruitment_site(state.player).is_empty():
         pending_recruitment_tile = state.selected_army(state.player).tile
     pending_interceptions = result.get("interceptions", []).duplicate()
@@ -5362,13 +5386,12 @@ func _refresh(hint: String = "") -> void:
     visit_button.text = "Actions" if has_marker and (can_collect or can_visit) else "Resurrect" if has_marker \
         else "Collect" if can_collect else "Visit"
     visit_button.visible = has_marker or can_collect or can_visit
-    neutral_recruit_button.visible = not state.neutral_recruitment_site(state.player).is_empty()
     excavate_button.visible = ordinary_move and state.can_excavate(state.player)
     # The pad and its toggle are only useful with a hero selected; unselected they were a dead, dimmed block (#474).
     dial.visible = (board.selected and not dial_user_hidden) or tutorial != null
     dial_toggle.visible = board.selected or tutorial != null
     loot_here.visible = board.selected and not army.is_empty() and state.artifact_bags.has(army.tile)
-    _sync_site_action(army)
+    _sync_place_buttons(army)
     merge_here_button.visible = board.selected and not state.companion_army_ids(state.player).is_empty()
     meet_here_button.visible = not _exchange_partners().is_empty()
     _sync_dial_dock()
@@ -5376,7 +5399,9 @@ func _refresh(hint: String = "") -> void:
     for direction: Vector2i in direction_buttons:
         if direction != Vector2i.ZERO:
             direction_buttons[direction].disabled = not ordinary_move
-    chest_button.visible = not state.chest_rewards(state.player).is_empty()
+    # The place buttons do the same; the menu has these only where there are none, as in the short tutorial.
+    chest_button.visible = not state.chest_rewards(state.player).is_empty() and not place_buttons.chest.visible
+    neutral_recruit_button.visible = not state.neutral_recruitment_site(state.player).is_empty() and not place_buttons.recruit_site.visible
     first_player_option.visible = not tutorial and not board.selected and state.factions.size() <= 2
     campaign_button.visible = not tutorial and guided == null
     troop_button.visible = not army.is_empty() or _inspected_friendly_settlement()
@@ -5489,7 +5514,7 @@ func _refresh(hint: String = "") -> void:
         if state.scenario_id != GameState.EXTRA_SMALL and army.tile == state.known_forge_tile(state.player):
             var ready: bool = army.heroes.any(func(hero: Dictionary) -> bool:
                 return state.carried_crown_relics(hero).size() == progress.total_relics)
-            hint = tr("Ancient Forge · Tap the hero's name") if ready else tr("Forge · One hero, all relics")
+            hint = tr("Ancient Forge · Tap Forge Crown") if place_buttons.forge.visible else tr("Ancient Forge · Tap the hero's name") if ready else tr("Forge · One hero, all relics")
         else:
             hint = "Tap a tile to move." if board.selected else "Tap your Warlord to select."
     move_hint.clip_text = not show_inspection
@@ -5574,7 +5599,8 @@ func _sync_web_semantics() -> void:
             entries.append({"name": label, "label": label,
                 "disabled": control.disabled, "pressed_state": false, "selected": false,
                 "current": control.get_meta("current_location", false)})
-    var strip_controls: Array[Button] = [victory_progress_label, site_action, loot_here, merge_here_button, meet_here_button, whole_map_button, dial_toggle, hero_chip, city_chip, unit_popup_close]
+    var strip_controls: Array[Button] = [victory_progress_label, whole_map_button, dial_toggle, hero_chip, city_chip, unit_popup_close]
+    strip_controls.append_array(place_box.get_children())
     for scroll: ScrollContainer in [hero_scroll, city_scroll]:
         strip_controls.append(scroll.get_meta("up"))
         strip_controls.append(scroll.get_meta("down"))
@@ -5883,7 +5909,7 @@ func _show_crown_progress(prompt := false) -> void:
     else:
         if prompt:
             rule.text = tr("You have all the Crown Relics!\nYou can now pursue Crown victory.\n\n")
-        rule.text += tr("1. Give one hero all the relics.\n    Backpack items count.\n2. Move that hero to the Ancient\n    Forge at the excavation site.\n3. Tap the hero's name there.\n4. Choose Forge the Lost Crown\n    and confirm to win.")
+        rule.text += tr("1. Give one hero all the relics.\n    Backpack items count.\n2. Move that hero to the Ancient\n    Forge at the excavation site.\n3. Tap Forge Crown there\n    and confirm to win.")
     list.add_child(rule)
     add_child(dialog)
     dialog.visibility_changed.connect(func() -> void:
@@ -5892,32 +5918,71 @@ func _show_crown_progress(prompt := false) -> void:
     dialog.popup_centered()
     _defer_web_semantics_sync()
 
-func _sync_site_action(army: Dictionary) -> void:
-    site_action.hide()
-    site_callback = Callable()
-    if not board.selected or army.is_empty() or (state.scenario_id != GameState.EXTRA_SMALL and guided == null):
-        return
+## Everything the selected hero can do where it stands: action -> [caption, picture, what it does].
+func _place_actions(army: Dictionary) -> Dictionary:
+    var found := {}
+    if tutorial != null or not board.selected or army.is_empty() or state.is_computer_turn():
+        return found
     var actor: int = state.player
+    var city: Dictionary = state.settlement_at(army.tile)
+    if city.get("owner", 0) == actor:
+        found.enter = [tr("Enter City"), ArtAssets.city_thumbnail(false), _open_settlement_from_carousel.bind(army.tile)]
+        if not Economy.is_occupied(city) and CityUi.reserve_total(city) > 0:
+            found.recruit_city = [tr("Recruit"), null, _recruit_in_city.bind(army.tile)]
     var site: Dictionary = state.neutral_recruitment_site(actor)
-    if army.tile == state.revealed_burial_tile(actor) and state.can_excavate(actor):
-        _set_site_action(tr("Excavate"), HUD_CROWN_ICON, _open_excavation)
-    elif not site.is_empty() and not site.production.is_empty():
+    if not site.is_empty() and not site.production.is_empty():
         var troop: String = site.production.keys()[0]
         var caption := tr("Recruit Dragons") if troop == "dragons" else tr("Recruit Eagles") if troop == "giant_eagles" else tr("Recruit")
-        _set_site_action(caption, ArtAssets.troop_portrait(troop), _open_neutral_recruitment)
-    elif not state.chest_rewards(actor).is_empty():
-        _set_site_action(tr("Open Chest"), HUD_GOLD_ICON, _open_chest)
-    elif state.settlement_at(army.tile).get("owner", 0) == actor:
-        _set_site_action(tr("Enter City"), ArtAssets.city_thumbnail(false), _open_settlement_from_carousel.bind(army.tile))
+        found.recruit_site = [caption, ArtAssets.troop_portrait(troop), _open_neutral_recruitment]
+    if not state.chest_rewards(actor).is_empty():
+        found.chest = [tr("Open Chest"), HUD_GOLD_ICON, _open_chest]
+    if army.tile == state.revealed_burial_tile(actor) and state.can_excavate(actor):
+        found.excavate = [tr("Excavate"), HUD_CROWN_ICON, _open_excavation]
+    if _forging_hero(army) != 0:
+        found.forge = [tr("Forge Crown"), HUD_CROWN_ICON, _ask_to_forge]
+    return found
 
-func _set_site_action(caption: String, art: Texture2D, action: Callable) -> void:
-    site_callback = action
-    site_action.text = caption
-    site_action.icon = art
-    site_action.show()
+func _sync_place_buttons(army: Dictionary) -> void:
+    var found := _place_actions(army)
+    for action: String in place_buttons:
+        var button: Button = place_buttons[action]
+        button.visible = found.has(action)
+        if button.visible:
+            button.text = found[action][0]
+            button.icon = found[action][1]
+
+## The rules are asked again at the press: a button that no longer applies does nothing and goes.
+func _use_place(action: String) -> void:
+    var found := _place_actions(state.selected_army(state.player))
+    if found.has(action):
+        found[action][2].call()
+    else:
+        _refresh()
+
+func _recruit_in_city(tile: Vector2i) -> void:
+    _focus_settlement_from_carousel(tile)
+    if map_focus_tile == tile:  # a pending decision comes first
+        _show_settlement_management(tile, false, SettlementManagement.TAB_RECRUIT)
+
+## The hero of the selected army who can forge the Lost Crown here; 0 when nobody can.
+func _forging_hero(army: Dictionary) -> int:
+    if state.scenario_id == GameState.EXTRA_SMALL or army.tile != state.known_forge_tile(state.player):
+        return 0
+    for hero: Dictionary in army.heroes:
+        for relic: String in state.carried_crown_relics(hero):
+            if state.can_forge_crown(state.player, hero.id, relic):
+                return hero.id
+    return 0
+
+func _ask_to_forge() -> void:
+    troop_panel.selected_hero_id = _forging_hero(state.selected_army(state.player))
+    board_and_controls.hide()
+    troop_panel.open(state)  # always the hero, also when a city was looked at last
+    if troop_panel.forge_button.is_visible_in_tree():
+        troop_panel.forge_button.pressed.emit()
 
 func _offer_dig_stop(destination: Vector2i, resume := Callable(), stop := Callable(), on_the_way := false) -> void:
-    if state.scenario_id != GameState.EXTRA_SMALL or guided != null or not state.last_interceptions.is_empty() or not board_and_controls.visible:
+    if tutorial != null or guided != null or not state.last_interceptions.is_empty() or not board_and_controls.visible:
         return
     var army: Dictionary = state.selected_army(state.player)
     if army.is_empty() or army.tile != state.revealed_burial_tile(state.player):

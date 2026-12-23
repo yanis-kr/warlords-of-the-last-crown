@@ -188,6 +188,7 @@ func _run_tests() -> void:
     await _test_default_campaign_menu()
     await preload("res://tests/guided_ui_acceptance.gd").run(check, self)
     await preload("res://tests/menu_acceptance.gd").run(check, self)
+    await preload("res://tests/site_actions_acceptance.gd").run(check, self)
     await _test_legend_screen()
     await _test_startup_main_menu()
     await _test_tutorial_forge_scene()
@@ -922,11 +923,11 @@ func _test_treasure_scene() -> void:
         and instance.reward_choices.get_child(2).text == "Give 100 XP to Aldric",
         "arriving at the chest opens the two reward choices")
     instance.reward_choices.get_child(3).pressed.emit()
-    check(instance.board_and_controls.visible and instance.chest_button.visible,
+    check(instance.board_and_controls.visible and instance.place_buttons.chest.visible,
         "deferring a chest returns to the map with a way to reopen it")
-    instance.chest_button.pressed.emit()
+    instance.place_buttons.chest.pressed.emit()
     instance.reward_choices.get_child(2).pressed.emit()
-    check(instance.board_and_controls.visible and not instance.chest_button.visible
+    check(instance.board_and_controls.visible and not instance.place_buttons.chest.visible
         and instance.state.selected_army(1).heroes[0].experience == 100,
         "choosing XP closes the panel and removes the claim action")
     instance.queue_free()
@@ -2316,10 +2317,10 @@ func _test_neutral_recruitment_scene() -> void:
     Tap.press(instance, army.tile)
     Tap.attack(instance, tile)
     instance.battle_report.finished.emit()
-    check(instance.neutral_recruit_button.visible, "the map offers recruitment after defeating the guardian")
+    check(instance.place_buttons.recruit_site.visible, "the map offers recruitment after defeating the guardian")
     check(instance.recruitment_panel.visible, "direct guardian victory offers recruitment after the report")
     instance._close_recruitment()
-    instance.neutral_recruit_button.pressed.emit()
+    instance.place_buttons.recruit_site.pressed.emit()
     var panel = instance.recruitment_panel
     check(panel.visible and panel.summary.text.contains("Eagle Nest") and panel.summary.text.contains("200 gold each")
         and not panel.to_garrison.visible, "the neutral panel offers the advertised price and only army recruitment")
@@ -2337,7 +2338,7 @@ func _test_neutral_recruitment_scene() -> void:
     instance.state.locations[forest].guarded = false
     instance.state.selected_army(1).tile = forest
     instance._refresh()
-    instance.neutral_recruit_button.pressed.emit()
+    instance.place_buttons.recruit_site.pressed.emit()
     check(panel.visible and panel.troop_option.get_item_text(0) == "Spearmen"
         and panel.troop_option.get_item_text(1) == "Archers" and panel.troop_option.get_item_text(2) == "Cavalry",
         "the Forest Encampment displays its Human troop names in the recruitment panel")
@@ -2352,7 +2353,7 @@ func _test_neutral_recruitment_scene() -> void:
     instance.state.locations[roost].guarded = false
     instance.state.selected_army(1).tile = roost
     instance._refresh()
-    instance.neutral_recruit_button.pressed.emit()
+    instance.place_buttons.recruit_site.pressed.emit()
     var eagle_art: Texture2D = panel.troop_portrait.texture
     check(panel.visible and panel.troop_option.get_item_text(0) == "Giant Eagles"
         and eagle_art == ArtAssets.troop_portrait("giant_eagles"),
@@ -4012,8 +4013,8 @@ func _test_forge_scene() -> void:
     for relic: String in Scenario.crown_relics():
         GameState.Artifacts.receive(hero, relic)
     Tap.press(instance, forge)
-    check(hint.text == "Ancient Forge · Tap the hero's name",
-        "selecting the army with the complete hoard directs the player to the hero screen")
+    check(hint.text == "Ancient Forge · Tap Forge Crown",
+        "selecting the army with the complete hoard directs the player to the button")
     instance._refresh("Route blocked.")
     check(hint.text == "Route blocked.", "location guidance does not hide explicit movement feedback")
     instance._open_troops()

@@ -1,4 +1,4 @@
-// The largest map in a browser (TAD v0.15 section 3): choose it, move, look at the whole map, end turns against five rivals.
+// The largest map in a browser (TAD v0.15 section 3): choose it, enter the city, move, look at the whole map, end turns against five rivals.
 // Emulated browsers, not physical devices. The times are written to the report; they depend on the machine and decide nothing.
 const { test, expect } = require('@playwright/test');
 const { openGame } = require('../helpers/portrait.cjs');
@@ -43,6 +43,9 @@ test('@maps a Large campaign is playable on this screen', async ({ page, request
   expect(near.squares).toBe(96);
   expect(near.cell, 'a square is large enough to tap').toBeGreaterThan(40);
   await shot('large-map');
+  await press('Enter City');
+  await shot('large-city');
+  await press('Back to map');
 
   await press('Show the whole map', 2500);
   const far = await camera();
