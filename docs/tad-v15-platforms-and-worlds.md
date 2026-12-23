@@ -7,7 +7,7 @@ Owner goal of 2026-12-23, epic #641. This amendment takes precedence over v0.14 
 | Area | Agent | Issues |
 | --- | --- | --- |
 | Rules, computer opponent, map generator, Army Power calculation, headless simulations | A2 | #646, #647 |
-| Hero, army and battle presentation | A3.1 | #650, #651, #652, #654, #655 |
+| Hero, army and battle presentation | A3.1 | #650, #651, #652, #654, #655, #658 (engine query), #659, #660, #661 |
 | Platforms, map view, tutorial, browser tests, this document, integration and release | A3.2 | #642, #643, #644, #645 |
 
 Out of scope: online multiplayer (#149), new civilizations, store releases.
@@ -78,9 +78,59 @@ Previous and Next step through the rounds and pause playback. Skip goes to the r
 
 The hero screen shows one prominent number that opens to troops, heroes, abilities and artifacts. The hero ribbon shows the number where there is room. An enemy or neutral army shows power only as far as scouting allows, and nothing when it is unknown.
 
+### Moving troops and artifacts: rules for every screen
+
+Owner decision of 2026-12-23. Moving things between heroes works as it does in Heroes of Might and Magic: the player sees both sides as pictures and drags from one to the other. This replaces the transfer controls of TAD §39 and §41.2 (approach list, quantities per row, Confirm and Cancel), v0.10 §7 ("tap-based controls are mandatory; drag-and-drop may only supplement"), v0.12 §4.2 and v0.13 §7 where they differ. The engine's rules on leadership, garrison capacity, terrain, contact, movement and Crown relics do not change.
+
+1. **No lists.** No dropdown, list of names, list of squares or quantity row appears when troops or artifacts move. Heroes, troops and artifacts are always pictures.
+2. **Drag is the main way.** Pick up a picture and drop it on the other side. While it is held, the places that accept it are marked. Dropped anywhere else, it returns to where it was.
+3. **Two taps do the same.** Tap a picture, then tap a marked place. This is for players who cannot drag; it uses the same pictures and adds no buttons.
+4. **A drop takes effect at once.** There is no Confirm. Dragging back returns the troops or the artifact, but not movement that a tired stack has cost the receiving army. So while a stack is held or chosen, the receiving side shows the movement it would have left, if that is less than now.
+5. **A stack moves whole.** If not all of it fits, as many as fit move, and the message line says how many stayed and why.
+6. **Part of a stack.** One button, "Divide", applies to the next stack moved: the drop then asks how many, with a single slider that starts at half. The movement shown under rule 4 follows the slider. Cancel there moves nothing. The button switches itself off afterwards.
+7. **Artifacts.** Dropped on its own slot, an artifact is worn, and the one it replaces goes into that hero's backpack. Dropped on the backpack or on a hero's portrait, it goes into that backpack.
+8. **A refusal says why** in one line on the same screen, for example how much leadership has to be freed, and nothing moves.
+
+### Hero screen (#659)
+
+**The army is visible as soon as the screen opens**, on every supported screen from 375x667, in the field and in a city. The order is: hero (portrait, name, class, level, experience, movement), the four values, **army**, equipment, backpack, and one line about the chosen item or stack. The army row has six places; its heading shows leadership used and available, and Army Power (#651). The backpack is one row, with an arrow when there are more artifacts than fit. Level Up stands by the portrait while a choice is waiting. Army, equipment and backpack fit on the screen together without scrolling. Abilities and the whole-army bonuses open from the portrait.
+
+Artifacts are worn, taken off and handed to another hero of the same army on this screen, by the rules above; the other heroes of the army are portraits that accept a drop. The separate Artifacts screen, the Artifacts button and the "Give to" buttons are removed. "Forge the Lost Crown" moves here and appears only when the hero can forge it. It still asks for confirmation, because it ends the campaign. The help texts that say "Open Artifacts" point to the hero screen instead.
+
+Tapping a stack shows its values and Disband. Disband asks how many with the same slider and still needs a confirmation, because it is permanent. The quantity, To Ally, Meet / Exchange, To Army and To Garrison controls are removed. In a city the hero screen shows only the hero's army; the garrison, Build and Tavern are on the city screen. Merge stays one button.
+
+**Split army** asks only which heroes leave, by tapping their portraits. The troops are divided in fair shares, as the engine suggests today, and the exchange screen opens with the two new armies, so the player adjusts by dragging. The quantity rows are removed. If the troops cannot be divided legally, the choice of heroes stays open, says why, and nothing changes.
+
+### Exchange screen (#660)
+
+**Opening it.** Select a hero and send it to another of your heroes on the map, with the same two taps as any other move. When it arrives on that square, the exchange opens. Battles, rewards and site questions come first; the exchange opens when they are closed. If the hero stops on the way, for example because it runs out of movement, nothing opens.
+
+Heroes who already share a square, or stand on neighboring squares in contact, open it with "Meet Hero", without spending movement, as the rules allow today. On neighboring squares it is offered only when each army could step onto the other's square, so that everything can also be dragged back. The button stands next to any other action of the square, and on the city screen when two or more armies are there. The player never sees a list of meeting squares.
+
+**Layout.** One screen with two equal halves: one above the other in a narrow panel, side by side in a wide one. Each half shows, always in this order:
+
+1. the hero's portrait, name, leadership used and available, and movement left;
+2. six troop places;
+3. seven equipment slots;
+4. the backpack in one row, with an arrow when there are more artifacts than fit.
+
+Below them are one message line, Divide and Done. Everything fits at 375x667 without scrolling, so a picture lifts as soon as the finger moves; there is no need to hold it first.
+
+An army with several heroes has one shared set of troops and a portrait for each hero. Tapping a portrait shows that hero's equipment and backpack. If more than two armies can take part, their portraits stand in the title row, which scrolls sideways if needed; tapping one brings that army into the second half.
+
+Merge is not part of the exchange. It keeps its own button.
+
+### Garrison (#661)
+
+A city uses the same screen and the same rules, with the garrison in the other half. The garrison has six troop places and its capacity, and no equipment or backpack. It replaces the "Move troops" sheet and its Cancel and Move buttons. With several armies in the city, their portraits stand in the title row, and tapping one makes it the visiting half. Without a visiting hero the garrison can be looked at, but nothing can be moved.
+
+### Engine (#658)
+
+The screens calculate no limits. For two armies in contact the engine answers, for one kind of troop, how many can move, what limits the number, and, for any chosen number, what movement the receiving army would have left. It answers the same for an army and a garrison. Asking never changes the campaign.
+
 ## 6. Tutorial
 
-The Guided Tutorial and How to Play teach the game as it is now: Human kingdoms, moving and selecting, building and recruiting, Army Power, battle forecasts and what changes a battle, artifacts, hero levels and moving troops. A step is one short instruction next to the control it is about, and the player performs the step with the same input as in a campaign. The wording fits touch and mouse.
+The Guided Tutorial and How to Play teach the game as it is now: Human kingdoms, moving and selecting, building and recruiting, Army Power, battle forecasts and what changes a battle, artifacts, hero levels, and dragging troops and artifacts between heroes. A step is one short instruction next to the control it is about, and the player performs the step with the same input as in a campaign. The wording fits touch and mouse.
 
 ## 7. Tests and evidence
 
