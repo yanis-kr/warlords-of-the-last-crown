@@ -102,8 +102,6 @@ func open_quote(quote: Dictionary, can_attack: bool, changed := false) -> void:
     for troop: String in quote.joining:
         lines.append("%s · %d" % [RosterNames.troop_name(troop, ""), quote.joining[troop]])
     lines.append(tr("Price: %d gold") % quote.price)
-    if not known_power.is_empty():
-        lines.append(tr("Army Power %s") % ArmyPowerSheet.known_text(known_power))
     if not quote.restriction.is_empty():
         lines.append(str(quote.restriction))
     lines.append(tr("The offer and your army will be checked again before joining."))

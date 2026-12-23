@@ -27,6 +27,7 @@ var enemy_cards: VBoxContainer
 ## Both powers as the engine gives them: the own army's total, and what scouting discloses about the defender (#651).
 var _own_power := {}
 var _enemy_power := {}
+var _walled := false
 
 func _ready() -> void:
     var shell := ResponsiveShell.new()
@@ -108,7 +109,8 @@ func _ink(text: String, font_size: int, bold := false) -> Label:
     return label
 
 ## Call before open().
-func show_power(own: Dictionary, enemy: Dictionary) -> void:
+func show_power(own: Dictionary, enemy: Dictionary, walled := false) -> void:
+    _walled = walled
     _own_power = own
     _enemy_power = enemy
 
@@ -136,6 +138,8 @@ func open(attacker: Dictionary, target_name: String, prediction: Dictionary, kno
         lines.append(tr("Your scouts know too little to say who will win."))
     else:
         lines.append(tr("An estimate. The battle can still turn out differently."))
+    if _walled and not _enemy_power.is_empty():
+        lines.append(tr("The defenders' power does not include their walls."))
     details.text = "\n".join(lines)
     scroll.scroll_vertical = 0
     confirm_button.disabled = not can_confirm

@@ -74,6 +74,7 @@ func show_power(power: Dictionary, army: Dictionary, civilization: String) -> vo
             _line(tr("%s fights with +%d attack and +%d defense from artifacts") % [hero.name, attack, defense])
     if army.heroes.size() > 1:
         _line(tr("Every hero fights. For the troops only the best hero's bonus counts."))
+    _line(tr("All values are rounded."))
     _line(tr("Walls, terrain and luck are not included. Before a battle, the colored forecast says who is likely to win."))
 
 ## As wide as the screen allows and as tall as its text; a longer sheet scrolls. The text has its height only once it is

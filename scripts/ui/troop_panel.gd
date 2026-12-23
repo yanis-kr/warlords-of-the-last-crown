@@ -945,7 +945,6 @@ func _describe_disband() -> void:
     disband_text.text = tr("Disband %d of %d %s? They leave for good.") % [pending_disband.quantity,
         int(disband_quantity.max_value), SettlementSummary.troop_name(pending_disband.troop, "")]
 
-## A question that must not be answered by accident: both answers are large, and the harmless one is ready.
 func _open_power() -> void:
     var power: Dictionary = state.army_power(state.player, state._selected_armies.get(state.player, 0))
     if power.is_empty():
@@ -957,7 +956,9 @@ func _open_power() -> void:
     if power_sheet.visible:
         power_sheet.fit(get_viewport_rect().size)
         power_sheet.popup_centered()
+        presentation_changed.emit()  # Close may have moved
 
+## A question that must not be answered by accident: both answers are large, and the harmless one is ready.
 func _ask(dialog: AcceptDialog) -> void:
     dialog.add_theme_stylebox_override("panel", RavenTheme.page_style())
     dialog.add_theme_font_override("title_font", RavenTheme.display_font())
