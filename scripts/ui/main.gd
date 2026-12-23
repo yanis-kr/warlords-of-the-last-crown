@@ -120,6 +120,7 @@ var day_label: Label
 var gold_label: Label
 ## Whose treasury the top bar last showed, and how much: [state, player, gold].
 var _shown_treasury: Array = []
+var _treasury_waits := false
 ## The campaign whose ending has already faded in; saving or reading histories builds the page again.
 var _ending_seen := 0
 var victory_progress_label: Button
@@ -3639,7 +3640,9 @@ func _accept_handoff() -> void:
         GameState.ExcavationResult.RECOVERED:
             hint = "Crown Relic recovered. Ancient Forge uncovered."
     _focus_large_campaign_region()
+    _treasury_waits = true  # the report may cover the map before anyone sees a glow
     _refresh(hint)
+    _treasury_waits = false
     var receipt: Dictionary = state.daily_report(state.player, false)
     var receipt_scope: Vector2i = receipt.get("turn", Vector2i(-1, -1))
     # When the rival opens the game, a lone player's first day has nothing to report yet.
@@ -3659,6 +3662,7 @@ func _accept_handoff() -> void:
         _defer_web_semantics_sync()
     else:
         board_and_controls.show()
+        _note_treasury()
 
 ## What the Kingdom Report shows beside the engine's receipt, read from the state as it is now.
 func _report_context(receipt: Dictionary, settlement_names: Dictionary) -> Dictionary:
@@ -5057,7 +5061,7 @@ func _toggle_map_view() -> void:
 
 ## Glows once when the player sees a changed treasury: after a purchase in a city or the daily report, back on the map.
 func _note_treasury() -> void:
-    if not board_and_controls.visible or new_day_report.visible or enemy_turn_running:
+    if not board_and_controls.visible or new_day_report.visible or enemy_turn_running or _treasury_waits:
         return
     var treasury := [state.get_instance_id(), state.player, int(state.factions[state.player].gold)]
     if _shown_treasury.slice(0, 2) == treasury.slice(0, 2) and _shown_treasury[2] != treasury[2]:

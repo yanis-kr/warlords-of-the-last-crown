@@ -90,6 +90,15 @@ static func _on_the_map(check: Callable, tree: SceneTree) -> void:
     instance._close_new_day_report()
     check.call(calm and unseen and instance.gold_label.modulate != Color.WHITE,
         "the treasury glows when a change comes into view, and only then")
+    # The same through a real new day: the map is refreshed before the report covers it.
+    await tree.create_timer(Motion.GLOW_SECONDS + 0.15).timeout
+    instance.state.end_turn(1)
+    instance.state.end_turn(2)
+    instance._accept_handoff()
+    var covered: bool = instance.new_day_report.visible and instance.gold_label.modulate == Color.WHITE
+    instance.new_day_report.hide()
+    instance._close_new_day_report()
+    check.call(covered and instance.gold_label.modulate != Color.WHITE, "a day's income glows when its report closes, not under it")
     instance.state.campaign_outcome = instance.GameState.CampaignOutcome.STEEL
     instance.state.winner = instance.state.player
     instance._show_finished_campaign()
