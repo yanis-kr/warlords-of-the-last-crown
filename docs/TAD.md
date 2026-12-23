@@ -3213,7 +3213,7 @@ The primary objective is to create a game that is simple to understand, difficul
 
 # 38. Guided Tutorial
 
-**Superseded in part by [TAD v0.15 §6](tad-v15-platforms-and-worlds.md):** the lesson has ten steps instead of the chapters of 38.3, is played with the real controls or with Next alone, and explains the Crown victory instead of playing it.
+**Superseded in part by [TAD v0.15 §6](tad-v15-platforms-and-worlds.md):** the lesson has eleven steps instead of the chapters of 38.3, is played with the real controls or with Next alone, and explains the Crown victory instead of playing it.
 
 Provide a separate Guided Tutorial accessible from the main menu at any time. The player only needs to press Continue. Preserve the existing player-driven tutorial and its acceptance criteria unless the owner separately decides otherwise.
 

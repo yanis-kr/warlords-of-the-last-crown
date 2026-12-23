@@ -4,7 +4,6 @@ extends MarginContainer
 signal finished
 signal merge_requested
 signal split_requested
-signal ally_meeting_requested(target_id: int)
 signal recruitment_requested
 signal construction_requested
 signal tavern_requested
@@ -32,6 +31,7 @@ const ArmyStacksPanel = preload("res://scripts/ui/army_stacks.gd")
 const UnitStats = preload("res://scripts/core/unit_stats.gd")
 const HERO_PORTRAITS = preload("res://assets/heroes/hero-portraits.png")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
+const RavenDialog = preload("res://scripts/ui/raven_dialog.gd")
 const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
 ## From this canvas width the panel has room for the army's heroes inside the card; a tablet or desktop is short, so
 ## the row they would take is worth saving.
@@ -46,9 +46,6 @@ var quantity: QuantityPicker
 var feedback: Label
 var to_army: Button
 var to_garrison: Button
-var to_ally: Button
-var meet_ally: Button
-var ally_option: ChoiceStrip
 var disband_button: Button
 var confirmation: ConfirmationDialog
 var pending_disband: Dictionary
@@ -181,20 +178,6 @@ func _ready() -> void:
     quantity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     transfer_details.add_child(quantity)
     shell.track_touch(quantity)
-    ally_option = ChoiceStrip.new()
-    ally_option.name = "TransferRecipient"
-    ally_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    transfer_details.add_child(ally_option)
-    shell.track_touch(ally_option)
-    ally_option.item_selected.connect(_recipient_selected)
-    var ally_buttons := HBoxContainer.new()
-    ally_buttons.add_theme_constant_override("separation", 8)
-    transfer_details.add_child(ally_buttons)
-    to_ally = _add_button(ally_buttons, "ToAlly", tr("To Ally"), _transfer_to_ally)
-    meet_ally = _add_button(ally_buttons, "MeetAlly", tr("Meet / Exchange"), _meet_with_ally)
-    UiStyle.steel_button(to_ally)
-    UiStyle.steel_button(meet_ally)
-    to_ally.custom_minimum_size.x = 104
     var actions := GridContainer.new()
     actions.columns = 2
     action_grid = actions
@@ -612,7 +595,6 @@ func _refresh() -> void:
         settlement_slots.show_reserves(capital.get("production", {}), capital.civilization, Economy.is_occupied(capital))
     to_army.visible = at_capital
     to_garrison.visible = at_capital
-    _refresh_transfer_recipients(faction.armies)
     disband_button.disabled = troops_in_army.is_empty()
     forge_button.visible = not _forger().is_empty()
     level_up_button.visible = not state.level_up_heroes(state.player).is_empty()
@@ -839,46 +821,6 @@ func _transfer_slot(troop: String, to_army: bool) -> void:
             feedback.text = tr("The destination does not have enough capacity.")
         settlement_slots.hint.text = feedback.text
 
-func _refresh_transfer_recipients(armies: Dictionary) -> void:
-    var selected := ally_option.get_selected_id()
-    ally_option.clear()
-    var adjacent: Array[int] = state.adjacent_transfer_armies(state.player)
-    var recipients: Array = state.army_roster(state.player, state.player)
-    var selected_army_id: int = state.army_id_at(state.player, state.selected_army(state.player).tile)
-    recipients.erase(selected_army_id)
-    ally_option.visible = not recipients.is_empty()
-    meet_ally.visible = ally_option.visible
-    for army_id: int in recipients:
-        var army: Dictionary = armies[army_id]
-        var hero: Dictionary = army.heroes.front()
-        var tile: Vector2i = army.tile
-        ally_option.add_item(tr("%s (%d, %d)") % [hero.name, tile.x, tile.y], army_id)
-        if army_id == selected:
-            ally_option.select(ally_option.item_count - 1)
-    to_ally.disabled = state.selected_army(state.player).troops.is_empty()
-    _recipient_selected(ally_option.selected)
-
-func _recipient_selected(_index: int) -> void:
-    if to_ally == null or ally_option == null:
-        return
-    to_ally.visible = ally_option.visible and state.adjacent_transfer_armies(state.player).has(ally_option.get_selected_id())
-
-func _transfer_to_ally() -> void:
-    if troop_option.selected < 0 or ally_option.selected < 0:
-        return
-    var troop: String = troop_option.get_selected_metadata()
-    if state.transfer_to_army(state.player, ally_option.get_selected_id(), troop, int(quantity.value)):
-        settlement_slots.clear_selection()
-        feedback.text = tr("Troops transferred.")
-        _refresh()
-    else:
-        feedback.text = tr("Check troop count, capacity and terrain.")
-
-func _meet_with_ally() -> void:
-    if ally_option.selected < 0:
-        return
-    ally_meeting_requested.emit(ally_option.get_selected_id())
-
 func _request_disband() -> void:
     if troop_option.selected < 0:
         return
@@ -962,31 +904,7 @@ func _open_power() -> void:
 
 ## A question that must not be answered by accident: both answers are large, and the harmless one is ready.
 func _ask(dialog: AcceptDialog) -> void:
-    dialog.add_theme_stylebox_override("panel", RavenTheme.page_style())
-    dialog.add_theme_font_override("title_font", RavenTheme.display_font())
-    dialog.add_theme_font_size_override("title_font_size", 25)
-    dialog.add_theme_constant_override("title_height", 44)
-    var border := StyleBoxFlat.new()
-    border.bg_color = RavenTheme.NAVY_DEEP
-    border.border_color = RavenTheme.BRASS
-    border.set_border_width_all(3)
-    border.set_corner_radius_all(4)
-    border.expand_margin_top = 48.0
-    for side: Side in [SIDE_LEFT, SIDE_RIGHT, SIDE_BOTTOM]:
-        border.set_expand_margin(side, 4.0)
-    dialog.add_theme_stylebox_override("embedded_border", border)
-    dialog.add_theme_stylebox_override("embedded_unfocused_border", border)
-    dialog.get_label().add_theme_color_override("font_color", RavenTheme.INK)
-    dialog.get_label().add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
-    dialog.get_label().add_theme_font_size_override("font_size", 23)
-    var cancel: Button = dialog.get_cancel_button() if dialog is ConfirmationDialog else dialog.get_ok_button()
-    for button: Button in [dialog.get_ok_button(), cancel]:
-        button.add_theme_font_size_override("font_size", 23)
-    dialog.add_theme_constant_override("buttons_min_width", 170)
-    dialog.add_theme_constant_override("buttons_min_height", int(UiStyle.touch_px(self)))
-    dialog.reset_size()
-    dialog.popup_centered()
-    cancel.grab_focus()
+    RavenDialog.ask(dialog, self)
 
 func _confirm_disband() -> void:
     if pending_disband.is_empty():
@@ -1072,17 +990,16 @@ func _army_stack_selected(troop: String) -> void:
     _choose_troop(troop)
     var army: Dictionary = state.selected_army(state.player)
     quantity.set_idle(false)
-    quantity.visible = ally_option.visible  # nobody else to send troops to: Disband asks for its own number
+    quantity.hide()  # Disband asks for its own number
     quantity.set_available(int(army.troops.get(troop, 1)))
 
-## Disband and To Ally take troops from the army, so in a settlement they need one of its stacks tapped: a tapped
+## Disband takes troops from the army, so in a settlement it needs one of its stacks tapped: a tapped
 ## garrison stack must never cost the army its troops.
 func _limit_army_actions() -> void:
     var from_army: bool = not settlement_slots.visible \
         or (settlement_slots.selected_from_army and not settlement_slots.selected_troop.is_empty())
     var idle: bool = not from_army or state.selected_army(state.player).get("troops", {}).is_empty()
     disband_button.disabled = idle
-    to_ally.disabled = idle
     # A troop can only go to the side it is not on.
     var chosen := not settlement_slots.selected_troop.is_empty()
     to_army.disabled = not chosen or settlement_slots.selected_from_army

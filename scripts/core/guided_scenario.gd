@@ -8,7 +8,7 @@ const RIVAL = Map.RIVAL
 const CHEST = Map.EXPERIENCE
 const BAND := Vector2i(9, 10)
 const CONTACT := Vector2i(8, 10)
-const ALLY := Vector2i(6, 10)
+const ALLY := Vector2i(8, 13)
 const SWORD := Vector2i(9, 12)
 const RING := Vector2i(11, 11)
 const OBELISKS := [Vector2i(11, 12), Vector2i(11, 10), Vector2i(11, 9), Vector2i(11, 8)]
@@ -65,7 +65,8 @@ const STEPS := [
     [3, "Your city", "build", "The Archery Range is under construction."],
     [3, "Your city", "day", "A new day: the Archery Range is ready."],
     [3, "Your city", "recruit", "The archers joined your army."],
-    [4, "Artifacts", "sword", "Your hero carries the Sword of Dominion."],
-    [4, "Artifacts", "obelisk", "You know the first piece of the map."],
-    [5, "Victory", "castle", "You captured the last rival castle."],
+    [4, "Two heroes", "share", "The archers now follow your second hero, Rowan."],
+    [5, "Artifacts", "sword", "Your hero carries the Sword of Dominion."],
+    [5, "Artifacts", "obelisk", "You know the first piece of the map."],
+    [6, "Victory", "castle", "You captured the last rival castle."],
 ]

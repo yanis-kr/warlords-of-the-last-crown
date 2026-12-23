@@ -21,7 +21,7 @@ const waitForStep = (frame, number, message) =>
 // Next only, to this step (0 is the end). Every press must change what the screen says; a press without effect fails.
 async function walkLesson(page, frame, { mouse = false, until = 0, onStep = async () => {} } = {}) {
   let last = null;
-  for (let press = 1; press <= 45; press += 1) {
+  for (let press = 1; press <= 52; press += 1) {
     const number = await stepNumber(frame);
     if (number !== last) await onStep(number);
     last = number;
@@ -31,7 +31,7 @@ async function walkLesson(page, frame, { mouse = false, until = 0, onStep = asyn
     await expect.poll(async () => String(await cardText(frame)) !== before,
       { timeout: 60000, message: `press ${press} did nothing; the card said ${before}` }).toBe(true);
   }
-  throw new Error('45 presses of Next did not finish the lesson');
+  throw new Error('52 presses of Next did not finish the lesson');
 }
 
 module.exports = { cardText, stepNumber, waitForStep, walkLesson, openGuidedTutorial };

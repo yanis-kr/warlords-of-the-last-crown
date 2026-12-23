@@ -36,6 +36,13 @@ func army() -> Dictionary:
             return candidate
     return {}
 
+## The other hero's army while it goes its own way.
+func ally() -> Dictionary:
+    for candidate: Dictionary in game.factions[1].armies.values():
+        if candidate.heroes.all(func(hero: Dictionary) -> bool: return hero.id != 1):
+            return candidate
+    return {}
+
 func hero() -> Dictionary:
     for candidate: Dictionary in army().get("heroes", []):
         if candidate.id == 1:
@@ -62,6 +69,8 @@ func reached(id: String) -> bool:
             return capital.buildings.has(RANGE)
         "recruit":
             return mine.troops.get("archers", 0) > 0
+        "share":
+            return ally().is_empty() or not ally().troops.is_empty()
         "sword":
             return not game.locations.has(Scenario.SWORD)
         "obelisk":

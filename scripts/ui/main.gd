@@ -21,7 +21,6 @@ const TroopPanel = preload("res://scripts/ui/troop_panel.gd")
 const CommandPanel = preload("res://scripts/ui/command_panel.gd")
 const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
 const ArmySplitPanel = preload("res://scripts/ui/army_split_panel.gd")
-const ArmyMeetingPreview = preload("res://scripts/ui/army_meeting_preview.gd")
 const BattleReport = preload("res://scripts/ui/battle_report.gd")
 const CaptureCard = preload("res://scripts/ui/capture_card.gd")
 const Sounds = preload("res://scripts/ui/sounds.gd")
@@ -253,9 +252,7 @@ var preview_destination := Vector2i(-1, -1)
 var troop_button: Button
 var troop_panel: TroopPanel
 var split_panel: ArmySplitPanel
-var meeting_panel: ArmyMeetingPreview
-var meeting_source_id := 0
-var meeting_target_id := 0
+var exchange_panel: ExchangePanel
 var battle_report: BattleReport
 ## A city just taken by the acting player, shown once the battle report is closed; {} when there is none.
 var pending_capture: Dictionary = {}
@@ -298,8 +295,10 @@ var queue_done_button: Button
 var queue_wait_button: Button
 var kingdom_detail := false
 var merge_here_button: Button
+var meet_here_button: Button
 var encounter_ids: Array[Vector2i] = []
 var encounter_step := TerrainBoard.NO_FOCUS
+var encounter_on_the_way := false  # the zone was only a stop before another battle question
 var attack_tile := Vector2i(-1, -1)
 
 func _input(event: InputEvent) -> void:
@@ -719,6 +718,15 @@ func _ready() -> void:
     merge_here_button.pressed.connect(_merge_here)
     merge_here_button.hide()
     dial_dock.add_child(merge_here_button)
+    # For heroes on one square, or on neighboring squares in contact (#660).
+    meet_here_button = Button.new()
+    meet_here_button.name = "MeetHere"
+    meet_here_button.text = tr("Meet Hero")
+    meet_here_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+    RavenTheme.apply_wood_button(meet_here_button)
+    meet_here_button.pressed.connect(_meet_here)
+    meet_here_button.hide()
+    dial_dock.add_child(meet_here_button)
     loot_here = Button.new()
     loot_here.text = tr("Collect Loot")
     loot_here.custom_minimum_size.y = 44
@@ -942,7 +950,6 @@ func _ready() -> void:
     troop_panel.finished.connect(_close_troops)
     troop_panel.merge_requested.connect(_merge_here)
     troop_panel.split_requested.connect(_begin_split)
-    troop_panel.ally_meeting_requested.connect(_open_ally_meeting)
     troop_panel.recruitment_requested.connect(_open_recruitment)
     troop_panel.construction_requested.connect(_open_construction)
     troop_panel.tavern_requested.connect(_open_tavern)
@@ -959,16 +966,11 @@ func _ready() -> void:
     split_panel.visibility_changed.connect(_defer_web_semantics_sync)
     layout.add_child(split_panel)
     split_panel.hide()
-    meeting_panel = ArmyMeetingPreview.new()
-    meeting_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    meeting_panel.canceled.connect(_close_ally_meeting)
-    meeting_panel.meeting_requested.connect(_commit_meeting_approach)
-    meeting_panel.approach_requested.connect(_approach_ally_meeting)
-    meeting_panel.exchange_preview_requested.connect(_preview_ally_exchange)
-    meeting_panel.troop_exchange_requested.connect(_commit_ally_exchange)
-    meeting_panel.artifact_exchange_requested.connect(_commit_ally_artifact_exchange)
-    layout.add_child(meeting_panel)
-    meeting_panel.hide()
+    exchange_panel = ExchangePanel.new()
+    exchange_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    exchange_panel.finished.connect(_close_exchange)
+    exchange_panel.presentation_changed.connect(_defer_web_semantics_sync)
+    layout.add_child(exchange_panel)
     battle_report = BattleReport.new()
     battle_report.size_flags_vertical = Control.SIZE_EXPAND_FILL
     battle_report.finished.connect(_close_battle_report)
@@ -1448,6 +1450,8 @@ func _fit_canvas() -> void:
 ## The map uses the whole screen; every other screen is a column in the middle.
 func _fit_panels() -> void:
     var edges := Vector2(8, 8) if board_and_controls.visible else UiStyle.panel_margin(size, 8.0)
+    if exchange_panel != null and exchange_panel.visible and size.x > size.y:
+        edges.x = maxf(8.0, floorf((size.x - ExchangePanel.WIDE) * 0.5))  # two armies side by side
     for edge: String in ["left", "right", "top", "bottom"]:
         screen_margin.add_theme_constant_override("margin_" + edge, int(edges.x if edge in ["left", "right"] else edges.y))
     if board_and_controls.visible:
@@ -1529,6 +1533,8 @@ func _resize_board() -> void:
     whole_map_button.add_theme_font_size_override("font_size", _font(16))
     merge_here_button.custom_minimum_size = Vector2(_u(100.0), maxf(touch_height, 48.0))
     merge_here_button.add_theme_font_size_override("font_size", _font(16))
+    meet_here_button.custom_minimum_size = merge_here_button.custom_minimum_size
+    meet_here_button.add_theme_font_size_override("font_size", _font(16))
     control_cluster.offset_left = 8.0
     control_cluster.offset_right = 8.0
     control_cluster.offset_bottom = -8.0
@@ -2856,256 +2862,60 @@ func _shared_movement_accessible_text(army: Dictionary) -> String:
         remaining = maximum * (spent.y - spent.x) / spent.y
     return "Army movement %.2f/%.2f, shared by all stacks" % [remaining, maximum]
 
-func _open_ally_meeting(target_id: int) -> void:
-    var selected: Dictionary = state.selected_army(state.player)
-    meeting_source_id = state.army_id_at(state.player, selected.get("tile", TerrainBoard.NO_FOCUS))
-    meeting_target_id = target_id
-    var fixture := _ally_meeting_fixture()
-    if fixture.is_empty():
-        troop_panel.feedback.text = tr("That army is no longer available for a meeting.")
+## The exchange screen for two of the player's armies on one square or in contact (#660).
+func _open_exchange(first_id: int, second_id: int) -> void:
+    if tutorial != null or handoff.visible or not state.can_exchange(state.player, first_id, second_id):
         return
+    _clear_encounter_preview()
+    preview_destination = Vector2i(-1, -1)
     troop_panel.hide()
-    meeting_panel.open_preview(fixture)
+    board_and_controls.hide()
+    exchange_panel.open(state, first_id, second_id)
+    _fit_panels()
 
-func _ally_meeting_fixture() -> Dictionary:
-    var armies: Dictionary = state.factions[state.player].armies
-    if not armies.has(meeting_source_id) or not armies.has(meeting_target_id):
-        return {}
-    var source: Dictionary = armies[meeting_source_id]
-    var target: Dictionary = armies[meeting_target_id]
-    var meeting := state.preview_meet(state.player, meeting_source_id, meeting_target_id)
-    var source_origins: Dictionary = state.army_origins(source)
-    var target_origins: Dictionary = state.army_origins(target)
-    var transfers: Array[Dictionary] = []
-    for side_roster: Dictionary in [{"side": "actor", "roster": source_origins}, {"side": "target", "roster": target_origins}]:
-        for troop: String in side_roster.roster:
-            for origin: String in TroopRoster.ORIGINS:
-                var maximum: int = side_roster.roster[troop].get(origin, 0)
-                if maximum == 0:
-                    continue
-                var from_side: String = side_roster.side
-                var to_side := "target" if from_side == "actor" else "actor"
-                transfers.append({"type": troop, "origin": origin, "label": RosterNames.troop_name(troop, ""),
-                    "maximum": maximum, "quantity": 0, "from_side": from_side, "to_side": to_side})
-    var source_name := state.army_display_name(state.player, meeting_source_id, state.player)
-    var target_name := state.army_display_name(state.player, meeting_target_id, state.player)
-    var source_strength: Dictionary = state.army_strength(state.player, meeting_source_id, state.player, "field")
-    var target_strength: Dictionary = state.army_strength(state.player, meeting_target_id, state.player, "field")
-    var contact_available := false
-    for approach: Dictionary in meeting.get("approaches", []):
-        if approach.cost == 0 and approach.tile == source.tile:
-            contact_available = true
-            break
-    var approaches: Array = meeting.get("approaches", [])
-    var chosen_destination: Vector2i = approaches.front().tile if not approaches.is_empty() else Vector2i.ZERO
-    var meeting_summary := tr("Choose a legal known contact cell. Contact opens without extra movement once reached.") \
-        if not approaches.is_empty() and not contact_available else \
-        tr("Already in contact. Troops can be exchanged without spending movement.") if contact_available else \
-        tr("A legal meeting contact is unavailable.")
-    var artifact_transfers := _artifact_exchange_transfers(source, target, "actor")
-    artifact_transfers.append_array(_artifact_exchange_transfers(target, source, "target"))
-    return {
-        "actor": {"id": meeting_source_id, "label": source_name,
-            "strength": str(source_strength.get("value", "—")),
-            "movement": _meeting_movement_text(meeting_source_id),
-            "capacity": "%d / %d" % [Movement.leadership_used(source.troops), state.leadership(source)]},
-        "target": {"id": meeting_target_id, "label": target_name,
-            "strength": str(target_strength.get("value", "—")),
-            "movement": _meeting_movement_text(meeting_target_id),
-            "capacity": "%d / %d" % [Movement.leadership_used(target.troops), state.leadership(target)]},
-        "active_side": "actor",
-        "meeting": {"can_meet": contact_available, "approach_available": not approaches.is_empty(),
-            "summary": meeting_summary, "approaches": approaches, "destination": chosen_destination,
-            "reasons": [] if not approaches.is_empty() else [tr("No legal contact is currently available.")]},
-        "exchange": {"valid": false, "pending": false, "transfers": transfers, "reasons": []},
-        "artifacts": {"transfers": artifact_transfers},
-    }
+func _meet_here() -> void:
+    var partners := _exchange_partners()
+    if not partners.is_empty():
+        _open_exchange(state.army_id_at(state.player, state.selected_army(state.player).tile), partners.front())
 
-func _artifact_exchange_transfers(source: Dictionary, target: Dictionary, from_side: String) -> Array[Dictionary]:
-    var transfers: Array[Dictionary] = []
-    var to_side := "target" if from_side == "actor" else "actor"
-    for source_hero: Dictionary in source.heroes:
-        var items: Array[Dictionary] = []
-        for slot: String in source_hero.equipment:
-            items.append({"id": source_hero.equipment[slot], "place": slot})
-        for artifact_id: String in source_hero.backpack:
-            items.append({"id": artifact_id, "place": "backpack"})
-        for item: Dictionary in items:
-            var artifact_id: String = str(item.id)
-            if not GameState.Artifacts.ITEMS.has(artifact_id):
-                continue
-            for target_hero: Dictionary in target.heroes:
-                var preview: Dictionary = state.preview_artifact(state.player, source_hero.id, item.place,
-                    target_hero.id, "backpack", artifact_id)
-                var reason: String = str(preview.get("message", _meeting_reason(str(preview.get("reason", "unavailable")))))
-                transfers.append({"id": artifact_id, "label": "%s · %s to %s" % [
-                    GameState.Artifacts.ITEMS[artifact_id].name, source_hero.name, target_hero.name],
-                    "from_side": from_side, "to_side": to_side, "from_hero_id": source_hero.id,
-                    "from_place": item.place, "to_hero_id": target_hero.id, "to_place": "backpack",
-                    "allowed": bool(preview.get("available", false)), "reason": reason})
-    return transfers
+## Armies the selected one can trade with now, those on its own square first.
+func _exchange_partners() -> Array[int]:
+    var ids: Array[int] = []
+    var army: Dictionary = state.selected_army(state.player)
+    if tutorial != null or not board.selected or army.is_empty():
+        return ids
+    ids = ExchangePanel.partner_ids(state, state.army_id_at(state.player, army.tile))
+    var here: Array[int] = state.companion_army_ids(state.player)
+    ids.sort_custom(func(a: int, b: int) -> bool:
+        return a < b if here.has(a) == here.has(b) else here.has(a))
+    return ids
 
-func _meeting_movement_text(army_id: int) -> String:
-    var movement: Dictionary = state.army_movement(state.player, army_id, state.player)
-    return MovementFormat.remaining_of_max(int(movement.get("spendable_units", 0)), int(movement.get("maximum_units", 0)))
-
-func _meeting_exchange_direction(quantities: Array) -> Array:
-    var source_id := 0
-    var target_id := 0
-    for entry: Dictionary in quantities:
-        if int(entry.get("quantity", 0)) <= 0:
-            continue
-        var from_side: String = str(entry.get("from_side", "actor"))
-        var next_source := meeting_source_id if from_side == "actor" else meeting_target_id
-        var next_target := meeting_target_id if from_side == "actor" else meeting_source_id
-        if source_id != 0 and (source_id != next_source or target_id != next_target):
-            return []
-        source_id = next_source
-        target_id = next_target
-    return [source_id, target_id] if source_id != 0 else []
-
-func _preview_ally_exchange(actor_id: int, target_id: int, quantities: Array) -> void:
-    if actor_id != meeting_source_id or target_id != meeting_target_id:
+func _close_exchange() -> void:
+    if not exchange_panel.visible:
         return
-    var direction: Array = _meeting_exchange_direction(quantities)
-    var batches := _meeting_batches(quantities)
-    var preview := state.preview_troops(state.player, direction[0], direction[1], batches) if direction.size() == 2 \
-        else {"available": false, "reason": "invalid_quantity"}
-    var fixture := _ally_meeting_fixture()
-    if fixture.is_empty():
-        return
-    fixture.active_side = meeting_panel.fixture.get("active_side", "actor")
-    var transfers: Array = fixture.exchange.transfers
-    for entry: Dictionary in quantities:
-        for transfer: Dictionary in transfers:
-            if transfer.type == entry.type and transfer.origin == entry.origin and transfer.from_side == entry.from_side:
-                transfer.quantity = int(entry.get("quantity", 0))
-    fixture.exchange.transfers = transfers
-    fixture.exchange.valid = bool(preview.get("available", false))
-    fixture.exchange.pending = false
-    fixture.exchange.reasons = [] if fixture.exchange.valid else [_meeting_reason(str(preview.get("reason", "invalid_quantity")))]
-    meeting_panel.update_preview(fixture)
+    exchange_panel.hide()
+    board_and_controls.show()
+    _refresh()
 
-func _commit_ally_exchange(actor_id: int, target_id: int, quantities: Array) -> void:
-    if actor_id != meeting_source_id or target_id != meeting_target_id:
+## A hero sent to another own hero: the exchange opens once battles, rewards and questions are closed, unless the
+## player has gone on by then.
+func _offer_exchange(army_id: int, tile: Vector2i) -> void:
+    if tutorial != null or not state.factions[state.player].armies.has(army_id):
         return
-    var direction: Array = _meeting_exchange_direction(quantities)
-    if direction.size() != 2:
-        _preview_ally_exchange(actor_id, target_id, quantities)
-        return
-    var batches := _meeting_batches(quantities)
-    var preview := state.preview_troops(state.player, direction[0], direction[1], batches)
-    var result := state.transfer_troops(state.player, direction[0], direction[1], batches, preview)
-    if result.get("success", false):
-        meeting_panel.hide()
-        _refresh(tr("Troops exchanged."))
-        troop_panel.open(state)
-    else:
-        _preview_ally_exchange(actor_id, target_id, quantities)
-        var fixture := meeting_panel.fixture.duplicate(true)
-        fixture.exchange.valid = false
-        fixture.exchange.reasons = [_meeting_reason(str(result.get("reason", "unavailable")))]
-        meeting_panel.update_preview(fixture)
-
-func _commit_ally_artifact_exchange(actor_id: int, target_id: int, artifact_id: String,
-        from_hero_id: int, from_place: String, to_hero_id: int, to_place: String) -> void:
-    if actor_id != meeting_source_id or target_id != meeting_target_id:
-        return
-    var preview: Dictionary = state.preview_artifact(state.player, from_hero_id, from_place,
-        to_hero_id, to_place, artifact_id)
-    var result: Dictionary = state.change_artifact(state.player, from_hero_id, from_place,
-        to_hero_id, to_place, artifact_id, preview)
-    var current := _ally_meeting_fixture()
-    if current.is_empty():
-        return
-    current.active_side = meeting_panel.fixture.get("active_side", "actor")
-    if not result.get("success", false):
-        for transfer: Dictionary in current.artifacts.transfers:
-            if transfer.id == artifact_id and transfer.from_hero_id == from_hero_id \
-                    and transfer.to_hero_id == to_hero_id and transfer.from_place == from_place:
-                transfer.allowed = false
-                transfer.reason = str(preview.get("message", _meeting_reason(str(result.get("reason", "unavailable")))))
-    meeting_panel.update_preview(current)
-    if result.get("success", false):
-        _refresh()
-
-func _meeting_batches(quantities: Array) -> Dictionary:
-    var batches := {}
-    for entry: Dictionary in quantities:
-        var quantity: int = int(entry.get("quantity", 0))
-        if quantity <= 0:
-            continue
-        var troop: String = str(entry.get("type", ""))
-        var origin: String = str(entry.get("origin", ""))
-        var cohort: Dictionary = batches.get(troop, {})
-        cohort[origin] = quantity
-        batches[troop] = cohort
-    return batches
-
-func _meeting_reason(reason: String) -> String:
-    match reason:
-        "capacity": return tr("The receiving army does not have enough leadership capacity.")
-        "terrain": return tr("This exchange would leave an army unable to remain on this terrain.")
-        "not_adjacent": return tr("The armies are no longer in contact.")
-        "mandatory_decision": return tr("Resolve the pending decision before exchanging troops.")
-        "state_changed": return tr("Army state changed. Review the exchange and try again.")
-        "invalid_quantity": return tr("Choose troops that are still available to exchange.")
-        _: return tr("The troop exchange is unavailable.")
-
-func _commit_meeting_approach(actor_id: int, target_id: int) -> void:
-    if actor_id != meeting_source_id or target_id != meeting_target_id:
-        return
-    var preview := state.preview_meet(state.player, actor_id, target_id)
-    for approach: Dictionary in preview.get("approaches", []):
-        if approach.cost == 0:
-            state.approach_meet(state.player, actor_id, target_id, approach.tile, preview)
-            meeting_panel.update_preview(_ally_meeting_fixture())
+    var campaign: int = state.get_instance_id()
+    var seat: int = state.player
+    while is_inside_tree() and state.get_instance_id() == campaign and state.player == seat \
+            and state.campaign_outcome == GameState.CampaignOutcome.ONGOING and board.selected:
+        var army: Dictionary = state.selected_army(seat)
+        if army.is_empty() or army.tile != tile or state.army_id_at(seat, tile) != army_id:
             return
-
-func _approach_ally_meeting(actor_id: int, target_id: int, destination: Vector2i) -> void:
-    if actor_id != meeting_source_id or target_id != meeting_target_id:
-        return
-    var preview := state.preview_meet(state.player, actor_id, target_id)
-    var result := state.approach_meet(state.player, actor_id, target_id, destination, preview)
-    var status: String = str(result.get("status", "unavailable"))
-    if status == "dig_stop":
-        meeting_panel.hide()
-        board_and_controls.show()
-        _refresh()
-        _offer_dig_stop(destination, func() -> void:
-            board_and_controls.hide()
-            _open_ally_meeting(target_id)
-            _approach_ally_meeting(actor_id, target_id, destination))
-        return
-    if status == "meeting":
-        meeting_panel.update_preview(_ally_meeting_fixture())
-        return
-    if status == "encounter":
-        var fixture := meeting_panel.fixture.duplicate(true)
-        fixture.meeting.reasons = [tr("A known encounter blocks this route. Resolve it on the map, then request the meeting again. No movement was spent.")]
-        meeting_panel.update_preview(fixture)
-        return
-    if status in ["day_stop", "intercepted", "reconfirm"]:
-        meeting_panel.hide()
-        troop_panel.hide()
-        board_and_controls.show()
-        _after_movement(tr("The army stopped before reaching the meeting point."), actor_id)
-        return
-    var current := _ally_meeting_fixture()
-    if current.is_empty():
-        meeting_panel.hide()
-        troop_panel.hide()
-        board_and_controls.show()
-        _refresh(_meeting_reason(str(result.get("reason", status))))
-        return
-    current.meeting.reasons = [_meeting_reason(str(result.get("reason", status)))]
-    meeting_panel.update_preview(current)
-
-func _close_ally_meeting() -> void:
-    meeting_panel.hide()
-    meeting_source_id = 0
-    meeting_target_id = 0
-    troop_panel.open(state)
+        var here: Array[int] = state.companion_army_ids(seat)
+        if here.is_empty():
+            return
+        if _map_is_free():
+            _open_exchange(army_id, here.front())
+            return
+        await get_tree().process_frame
 
 func _close_troops() -> void:
     troop_panel.hide()
@@ -3465,29 +3275,32 @@ func _begin_split() -> void:
     troop_panel.hide()
     var actor: int = state.player
     var source: Dictionary = state.selected_army(actor)
-    var source_id: int = state.army_id_at(actor, source.tile)
-    split_panel.open(source, func(hero_ids: Array) -> Dictionary:
-        return state.proportional_split(actor, source_id, hero_ids, source.tile).get("departing_troops", {}), state.factions[actor].civilization)
+    split_panel.open(source, state.factions[actor].civilization)
 
 func _cancel_split_setup() -> void:
     split_panel.hide()
     troop_panel.open(state)
 
-## The chosen heroes and troops form their own army on the same square. The army that stays remains selected.
-func _split_here(hero_ids: Array, troops: Dictionary) -> void:
+## The chosen heroes and a fair share of the troops form their own army on the same square; the exchange screen then
+## lets the player adjust the shares. The army that stays remains selected.
+func _split_here(hero_ids: Array) -> void:
     if _reorganizing_blocked():
         split_panel.hide()
         return
     var source: Dictionary = state.selected_army(state.player)
     var source_id: int = state.army_id_at(state.player, source.tile)
-    var batches: Dictionary = TroopRoster.select_counts(state.army_origins(source), troops)
-    var result: Dictionary = state.split(state.player, source_id, hero_ids, batches, source.tile,
-        state.preview_split(state.player, source_id, hero_ids, batches, source.tile))
-    if result.get("success", false):
-        split_panel.hide()
-        _finish_reorganizing(source_id, "Army split.")
-    else:
+    var shares: Dictionary = state.proportional_split(state.player, source_id, hero_ids, source.tile)
+    var result: Dictionary = shares
+    if shares.available:
+        var batches: Dictionary = TroopRoster.select_counts(state.army_origins(source), shares.departing_troops)
+        result = state.split(state.player, source_id, hero_ids, batches, source.tile,
+            state.preview_split(state.player, source_id, hero_ids, batches, source.tile))
+    if not result.get("success", false):
         split_panel.refuse(_formation_failure(false, str(result.get("reason", "unavailable"))))
+        return
+    split_panel.hide()
+    _finish_reorganizing(source_id, "Army split.")
+    _open_exchange(source_id, result.new_army_id)
 
 func _reorganizing_blocked() -> bool:
     if tutorial:
@@ -4625,7 +4438,7 @@ func _choose_tutorial_route(route: String) -> void:
     _close_reward()
 
 func _hide_tutorial_panels() -> void:
-    for panel: Control in [troop_panel, split_panel, battle_report, recruitment_panel, construction_panel,
+    for panel: Control in [troop_panel, split_panel, exchange_panel, battle_report, recruitment_panel, construction_panel,
             kingdom_overview, tavern_panel, excavation_panel, handoff, neutral_confirmation, report_history]:
         panel.hide()
     recruiting_at_neutral = false
@@ -4775,7 +4588,7 @@ func _on_tile_pressed(tile: Vector2i) -> void:
         if not siege_road.is_empty():
             preview_destination = siege_road.back()
             _refresh()
-            _follow_preview()
+            _follow_preview(true)
             if pending_interceptions.is_empty() and board_and_controls.visible and not reward_panel.visible:
                 if state.can_attack_settlement(state.player, tile):
                     attack_tile = tile
@@ -4904,11 +4717,13 @@ func _step_direction(direction: Vector2i) -> void:
         encounter_step = TerrainBoard.NO_FOCUS
         _after_movement(_movement_result(), original_id)
         _offer_dig_stop(destination)
+        _offer_exchange(original_id, destination)
 
-func _follow_preview() -> void:
+## `on_the_way`: the walk only leads up to a battle question, so meeting an own hero there opens nothing.
+func _follow_preview(on_the_way := false) -> void:
     if handoff.visible or board.preview.is_empty():
         return
-    if _ask_before_guardian_zone():
+    if _ask_before_guardian_zone(on_the_way):
         return
     var today_stop: Vector2i = board.preview.stops.front().tile
     var start: Vector2i = state.selected_army(state.player).tile
@@ -4923,11 +4738,13 @@ func _follow_preview() -> void:
     preview_destination = Vector2i(-1, -1)
     _after_movement(_movement_result(reached != today_stop and reached != state.revealed_burial_tile(state.player), reached != start), original_id)
     if reached != start:
-        _offer_dig_stop(target)
+        _offer_dig_stop(target, Callable(), Callable(), on_the_way)
+        if reached == target and not on_the_way:
+            _offer_exchange(original_id, target)
 
 ## A route that ends today in a guardian zone starts a battle there. With a defeat or an unknown outcome ahead the
 ## hero stops one square short and the player decides in the attack confirmation.
-func _ask_before_guardian_zone() -> bool:
+func _ask_before_guardian_zone(on_the_way: bool) -> bool:
     var guards: Array = board.preview.get("encounters", [])
     var path: Array = board.preview.get("path", [])
     if tutorial or guards.is_empty() or board.preview.today != path.size():
@@ -4937,7 +4754,7 @@ func _ask_before_guardian_zone() -> bool:
     if path.size() > 1:
         preview_destination = path[-2]
         _refresh()
-        _follow_preview()
+        _follow_preview(true)
         # A dig site on the way asks its own question. One at a time: moving on shows the battle again.
         var dig := get_node_or_null("ExcavationSite") as ConfirmationDialog
         if dig != null and dig.visible:
@@ -4949,7 +4766,7 @@ func _ask_before_guardian_zone() -> bool:
         if not pending_interceptions.is_empty() or not board_and_controls.visible or reward_panel.visible \
                 or state.selected_army(state.player).get("tile") != path[-2]:
             return true
-    _open_zone_confirmation(path.back())
+    _open_zone_confirmation(path.back(), on_the_way)
     return true
 
 ## The forecast categories of the fights that start on this square, one for each guard.
@@ -4963,7 +4780,8 @@ func _risky_zone(guards: Array, tile: Vector2i) -> bool:
         return category not in FAVORABLE_FORECASTS)
 
 ## Asks about every guard known now: the walk to this point may have discovered another one.
-func _open_zone_confirmation(tile: Vector2i) -> void:
+func _open_zone_confirmation(tile: Vector2i, on_the_way := false) -> void:
+    encounter_on_the_way = on_the_way
     var guards: Array = state.known_interceptors(state.player, tile)
     _clear_encounter_preview()
     if guards.is_empty():
@@ -5261,6 +5079,8 @@ func _attack_army() -> void:
         if confirmed and not army.is_empty() and state.move_direction(state.player, destination - army.tile):
             Sounds.play("step")
             _after_movement(_movement_result(), attacking_army_id)
+            if not encounter_on_the_way:
+                _offer_exchange(attacking_army_id, destination)
         else:
             _refresh()
         return
@@ -5450,6 +5270,7 @@ func _refresh(hint: String = "") -> void:
     loot_here.visible = board.selected and not army.is_empty() and state.artifact_bags.has(army.tile)
     _sync_site_action(army)
     merge_here_button.visible = board.selected and not state.companion_army_ids(state.player).is_empty()
+    meet_here_button.visible = not _exchange_partners().is_empty()
     _sync_dial_dock()
     direction_buttons[Vector2i.ZERO].disabled = not board.selected
     for direction: Vector2i in direction_buttons:
@@ -5654,7 +5475,7 @@ func _sync_web_semantics() -> void:
             entries.append({"name": label, "label": label,
                 "disabled": control.disabled, "pressed_state": false, "selected": false,
                 "current": control.get_meta("current_location", false)})
-    var strip_controls: Array[Button] = [victory_progress_label, site_action, loot_here, merge_here_button, whole_map_button, dial_toggle, hero_chip, city_chip, unit_popup_close]
+    var strip_controls: Array[Button] = [victory_progress_label, site_action, loot_here, merge_here_button, meet_here_button, whole_map_button, dial_toggle, hero_chip, city_chip, unit_popup_close]
     for scroll: ScrollContainer in [hero_scroll, city_scroll]:
         strip_controls.append(scroll.get_meta("up"))
         strip_controls.append(scroll.get_meta("down"))
@@ -5696,7 +5517,7 @@ func _sync_web_semantics() -> void:
             if not action_id.is_empty():
                 entry.action_id = action_id
             entries.append(entry)
-    for panel: Control in [recruitment_panel, troop_panel, split_panel, kingdom_overview, settlement_management, tavern_panel, report_history,
+    for panel: Control in [recruitment_panel, troop_panel, split_panel, exchange_panel, kingdom_overview, settlement_management, tavern_panel, report_history,
             battle_report, reward_panel, command_box, new_day_report, start_menu, campaign_introduction, guided_bar]:
         if not panel.is_visible_in_tree():
             continue
@@ -5712,10 +5533,12 @@ func _sync_web_semantics() -> void:
             semantic_controls.append(control)
             entries.append({"name": label, "label": label, "disabled": control.disabled,
                 "pressed_state": control.toggle_mode or control.has_meta("chosen"), "selected": control.button_pressed or bool(control.get_meta("chosen", false))})
-    if troop_panel.open_question() != null:
+    for asking: Control in [troop_panel, exchange_panel]:
+        if asking.open_question() == null:
+            continue
         entries.clear()
         semantic_controls.clear()
-        for control: Button in troop_panel.question_buttons():
+        for control: Button in asking.question_buttons():
             semantic_controls.append(control)
             var answer := control.accessibility_name if not control.accessibility_name.is_empty() else control.text
             entries.append({"name": answer, "label": answer, "disabled": control.disabled, "pressed_state": false, "selected": false})
@@ -5787,8 +5610,11 @@ func _sync_web_semantics() -> void:
             for troop: String in recruiting.rows:
                 if recruiting.rows[troop].controls.visible:
                     settlement_text.append(tr("%s · Selected %d") % [recruiting.rows[troop].title.text, recruiting.quantities.get(troop, 0)])
-    if troop_panel.open_question() != null:
-        settlement_text.append_array(troop_panel.question_text())
+    if exchange_panel.is_visible_in_tree():
+        settlement_text.append_array(exchange_panel.visible_text())
+    for asking: Control in [troop_panel, exchange_panel]:
+        if asking.open_question() != null:
+            settlement_text.append_array(asking.question_text())
     # Publish each control's drawn rectangle (fractions of the window) so acceptance tests can assert the effective touch
     # target after canvas scaling from authoritative geometry (#463 touch targets).
     var window_size := Vector2(get_viewport_rect().size)
@@ -5872,20 +5698,24 @@ func _check_crown_prompt(progress: Dictionary) -> void:
 func _offer_crown_victory(campaign_id: int, seat: int) -> void:
     while is_inside_tree() and state.get_instance_id() == campaign_id and state.player == seat \
             and state.campaign_outcome == GameState.CampaignOutcome.ONGOING and crown_prompted.has(seat):
-        if board_and_controls.visible and not enemy_turn_running and not handoff.visible \
-                and not battle_report.visible and not reward_panel.visible and not new_day_report.visible \
-                and not excavation_panel.visible and not troop_panel.visible \
-                and not kingdom_overview.visible and not campaign_introduction.visible and not start_menu.visible \
-                and not split_panel.visible and not meeting_panel.visible and not report_history.visible \
-                and not attack_confirmation.visible and not neutral_confirmation.visible \
-                and not recruitment_panel.visible and not construction_panel.visible and not tavern_panel.visible \
-                and not settlement_management.visible and not campaign_setup.visible \
-                and not get_children().any(func(child): return child is Window and child.visible):
+        if _map_is_free():
             _show_crown_progress(true)
             return
         await get_tree().process_frame
     if campaign_id == crown_campaign_id:
         crown_prompted.erase(seat)
+
+## Nothing covers the map and no question or battle is waiting for an answer.
+func _map_is_free() -> bool:
+    if not board_and_controls.visible or enemy_turn_running or not pending_interceptions.is_empty():
+        return false
+    for panel: Control in [handoff, battle_report, reward_panel, new_day_report, excavation_panel, troop_panel,
+            kingdom_overview, campaign_introduction, start_menu, split_panel, exchange_panel, report_history,
+            attack_confirmation, neutral_confirmation, recruitment_panel, construction_panel, tavern_panel,
+            settlement_management, campaign_setup]:
+        if panel.visible:
+            return false
+    return not get_children().any(func(child): return child is Window and child.visible)
 
 func _show_crown_progress(prompt := false) -> void:
     var dialog := AcceptDialog.new()
@@ -5954,8 +5784,6 @@ func _sync_site_action(army: Dictionary) -> void:
         _set_site_action(tr("Open Chest"), HUD_GOLD_ICON, _open_chest)
     elif state.settlement_at(army.tile).get("owner", 0) == actor:
         _set_site_action(tr("Enter City"), ArtAssets.city_thumbnail(false), _open_settlement_from_carousel.bind(army.tile))
-    elif not state.companion_army_ids(actor).is_empty():
-        _set_site_action(tr("Meet Hero"), HudIcons.compass(), _open_ally_meeting.bind(state.companion_army_ids(actor).front()))
 
 func _set_site_action(caption: String, art: Texture2D, action: Callable) -> void:
     site_callback = action
@@ -5963,7 +5791,7 @@ func _set_site_action(caption: String, art: Texture2D, action: Callable) -> void
     site_action.icon = art
     site_action.show()
 
-func _offer_dig_stop(destination: Vector2i, resume := Callable(), stop := Callable()) -> void:
+func _offer_dig_stop(destination: Vector2i, resume := Callable(), stop := Callable(), on_the_way := false) -> void:
     if state.scenario_id != GameState.EXTRA_SMALL or guided != null or not state.last_interceptions.is_empty() or not board_and_controls.visible:
         return
     var army: Dictionary = state.selected_army(state.player)
@@ -5991,7 +5819,7 @@ func _offer_dig_stop(destination: Vector2i, resume := Callable(), stop := Callab
         elif army.tile != destination:
             preview_destination = destination
             _refresh()
-            _follow_preview())
+            _follow_preview(on_the_way))
     dialog.visibility_changed.connect(func() -> void:
         if not dialog.visible:
             dialog.queue_free())

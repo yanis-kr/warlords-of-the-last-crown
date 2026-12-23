@@ -12,6 +12,7 @@ const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
 const SlotRow = preload("res://scripts/ui/slot_row.gd")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const ItemDrag = preload("res://scripts/ui/item_drag.gd")
+const HeroPresentation = preload("res://scripts/ui/hero_presentation.gd")
 
 const SLOTS := [["helmet", "Helm"], ["weapon", "Weapon"], ["armor", "Armor"], ["shield", "Shield"],
     ["ring", "Ring"], ["amulet", "Amulet"], ["boots", "Boots"]]
@@ -154,7 +155,7 @@ func _divider() -> Control:
     return line
 
 ## An item to tap. A Button, so a swipe that starts on it scrolls the screen and selects nothing.
-func _item_button() -> Button:
+static func _item_button() -> Button:
     var button := Button.new()
     button.focus_mode = Control.FOCUS_NONE
     button.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -163,7 +164,7 @@ func _item_button() -> Button:
     return button
 
 ## Crown relics shine in gold, so they are never taken for ordinary finds; `place` marks where the chosen item can go.
-func _tile_style(filled: bool, chosen: bool, crown := false, place := false) -> StyleBox:
+static func _tile_style(filled: bool, chosen: bool, crown := false, place := false) -> StyleBox:
     var box := StyleBoxFlat.new()
     box.bg_color = Color("4a3410") if crown else RavenTheme.NAVY_DEEP if filled else Color(RavenTheme.PARCHMENT_DARK, 0.7)
     box.border_color = Color("ffcf4d") if chosen else Color("ffda73") if crown else (RavenTheme.BRASS if filled else Color(RavenTheme.BRASS_DARK, 0.55))
@@ -223,7 +224,7 @@ func _slot_tile(slot: String, caption: String) -> Dictionary:
     return {"panel": button, "frame": frame, "item": item, "caption": caption, "icon": icon, "crown": crown}
 
 ## A small crown on the tile's corner, so a relic is known by more than its color.
-func _crown_mark(button: Button) -> HeroIcon:
+static func _crown_mark(button: Button) -> HeroIcon:
     var mark := HeroIcon.make("leadership", 26.0)
     mark.name = "CrownMark"
     mark.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -231,9 +232,10 @@ func _crown_mark(button: Button) -> HeroIcon:
     button.add_child(mark)
     return mark
 
-func _item_label(artifact_id: String) -> String:
+static func _item_label(artifact_id: String) -> String:
     var item: Dictionary = Artifacts.ITEMS[artifact_id]
-    return "%s, %s" % [tr(item.name), tr("Crown relic")] if item.ultimate else tr(item.name)
+    var words := HeroPresentation.tr_static(item.name)
+    return "%s, %s" % [words, HeroPresentation.tr_static("Crown relic")] if item.ultimate else words
 
 ## Values shown for one hero; shared with tests so the tiles cannot drift from the engine.
 static func stats(hero: Dictionary, leadership_used: int) -> Dictionary:
@@ -406,13 +408,16 @@ func _fill_backpack(items: Array) -> void:
         space.mouse_filter = Control.MOUSE_FILTER_IGNORE
         backpack_row.add_child(space)
     if pages > 1:
-        backpack_more = _more_button(pages)
+        backpack_more = _more_button(_page, pages)
+        backpack_more.pressed.connect(func() -> void:
+            _page = (_page + 1) % pages
+            _refresh_items(), CONNECT_DEFERRED)
         backpack_row.add_child(backpack_more)
 
-func _more_button(pages: int) -> Button:
+static func _more_button(page: int, pages: int) -> Button:
     var button := _item_button()
     button.name = "HeroBackpackMore"
-    button.accessibility_name = tr("More artifacts, %d of %d") % [_page + 1, pages]
+    button.accessibility_name = HeroPresentation.tr_static("More artifacts, %d of %d") % [page + 1, pages]
     var words := VBoxContainer.new()
     words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     words.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -426,13 +431,10 @@ func _more_button(pages: int) -> Button:
     arrow.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
     arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
     words.add_child(arrow)
-    var place := _label("%d / %d" % [_page + 1, pages], CAPTION, true)
+    var place := _label("%d / %d" % [page + 1, pages], CAPTION, true)
     place.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     place.mouse_filter = Control.MOUSE_FILTER_IGNORE
     words.add_child(place)
-    button.pressed.connect(func() -> void:
-        _page = (_page + 1) % pages
-        _refresh_items(), CONNECT_DEFERRED)
     return button
 
 func _effect(artifact_id: String) -> String:

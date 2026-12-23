@@ -146,14 +146,13 @@ The Guided Tutorial and How to Play teach the game as it is now: Human kingdoms,
 **The lesson is shown and played with the real controls (#644).** Until v0.14 one tap on the highlighted square, or Show me, carried out a whole step, so the lesson never showed how to move, open a city or attack.
 
 - **Two ways, at every step (owner decision, December 2026).** Next shows the next tap: an arrow and a ring point at the control, a mark shows the tap, and the control does what it always does. The player can tap it instead. Next alone finishes the lesson.
-- Ten steps in five chapters instead of 43: exploring (a chest), battle (a patrol, a level-up), your city (going home, building, ending the turn, recruiting), artifacts (the Sword, an obelisk) and victory (the last rival castle). The other way to win, with the Crown Relics, is explained at the end instead of played.
+- Eleven steps in six chapters instead of 43: exploring (a chest), battle (a patrol, a level-up), your city (going home, building, ending the turn, recruiting), two heroes (giving troops to the second hero), artifacts (the Sword, an obelisk) and victory (the last rival castle). The other way to win, with the Crown Relics, is explained at the end instead of played.
 - The card says which step of how many this is, what to tap and why. It stands below every screen, and Exit is always on it. Leaving keeps the progress; after coming back the card also offers Restart.
 - The instruction and the ring follow the player into the city, battle and hero screens. On a screen that has no part in the step, they show the way back.
 - A step ends when the campaign has reached its result, however the player got there. The lesson does not check taps.
 - Nobody gets stuck. If the hero has fallen, or the same tap has had no effect three times, Next goes back to the campaign as it was when the step began.
 - The lesson uses ordinary game commands. Its only exception is a rival who does nothing on its turn.
 - The words fit touch and mouse.
-- Troop transfers between a hero, a garrison and another hero join the lesson when their new screens are finished (#660, #661).
 - The Game Guide takes its numbers from the engine and explains what the lesson leaves out.
 
 ## 7. Tests and evidence

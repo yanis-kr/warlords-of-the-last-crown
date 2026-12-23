@@ -66,7 +66,8 @@ Luck changes each side's damage by up to a fifth in every round. The forecast le
             ["Leadership", "A hero can lead only so many troops. Stronger troops take more leadership:\n%s" % _leadership()],
             ["Sharing a square", "Your armies can stop on the same square. They stay separate until you merge them. The strongest one defends the square."],
             ["Merge", "Press Merge when two of your armies share a square. It costs no movement, and the new army is as tired as the more tired of the two. An army can have three heroes."],
-            ["Split", "An army with two or three heroes can split. Choose who goes and which troops they take. Both armies stay on the square, and it costs no movement."],
+            ["Split", "An army with two or three heroes can split. Choose who goes. The troops are shared out, and you can move them between the two armies right away. Both armies stay on the square, and it costs no movement."],
+            ["Exchange", "Send a hero to another of your heroes, or press Meet Hero when they stand together or side by side. Drag troops and artifacts from one to the other. Divide moves only part of a stack. It costs no movement, but tired troops slow the army that takes them."],
         ]},
         {"title": "Heroes", "art": "hero_portrait_warlord_human", "sections": [
             ["Three classes", "A Warlord makes troops attack harder. A Warden makes them harder to hurt. A Ranger moves farther and sees farther."],

@@ -180,7 +180,7 @@ static func _tapped_stack(check: Callable, tree: SceneTree) -> void:
     await tree.process_frame
     check.call(panel.garrison_card.visible and panel.unit_card.get_parent() == panel.garrison_card and not panel.disband_button.visible,
         "a garrison stack's values stand under the garrison")
-    check.call(panel.disband_button.disabled and panel.to_ally.disabled and army.troops.spearmen == 8,
+    check.call(panel.disband_button.disabled and army.troops.spearmen == 8,
         "a tapped garrison stack never offers to disband or send the army's troops")
     var slots = panel.settlement_slots
     check.call(not panel.to_army.disabled and panel.to_garrison.disabled and slots.garrison_destination.text == "Garrison"

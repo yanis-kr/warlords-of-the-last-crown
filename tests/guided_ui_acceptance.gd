@@ -9,7 +9,7 @@ const Lesson = preload("res://scripts/core/guided_tutorial.gd")
 const Scenario = Lesson.Scenario
 
 const SAVE := "user://guided-ui-test.save"
-const TAPS := 45  # Next alone needs about 40
+const TAPS := 52  # Next alone needs about 45
 
 static func run(check: Callable, tree: SceneTree) -> void:
     var window := tree.root.size
@@ -137,8 +137,11 @@ static func _wandering(game, check: Callable, tree: SceneTree, luck: int) -> voi
         await _settle(game, tree)
         if taps < 200 and dice.randf() < 0.35:
             trail.append(_stray_tap(game, dice))
+            check.call(game.guided != null, "only Exit leaves the lesson: %s" % trail[-1])
+            if game.guided == null:
+                return
             await _settle(game, tree)
-        if game.guided == null:
+        if game.guided == null or game.guided.finished:
             break
         game.guided_bar.continue_button.pressed.emit()
         taps += 1

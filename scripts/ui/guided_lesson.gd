@@ -68,6 +68,8 @@ static func _open_screen(ui, lesson: Tutorial, id: String) -> Dictionary:
         if id == "level" and ui.troop_panel.level_up_button.is_visible_in_tree():
             return _tap(ui.troop_panel.level_up_button, "This is your hero: skills, artifacts, troops. Open Level Up.")
         return _tap(_named(ui.troop_panel, "TroopDone"), "This is your hero: skills, artifacts and troops. Go back to the map.")
+    if ui.exchange_panel.visible:
+        return _exchange(ui.exchange_panel, lesson, id)
     if not ui.board_and_controls.visible:
         var other := _say("This screen is not part of the lesson. Next closes it.")
         other.close = true
@@ -86,6 +88,19 @@ static func _question(ui) -> Dictionary:
         if button != null:
             return _tap(button, entry[1])
     return _tap(choices.find_children("*", "Button", true, false).back(), "Close this to go on.")
+
+static func _exchange(panel, lesson: Tutorial, id: String) -> Dictionary:
+    if panel.open_question() != null:
+        return _tap(panel.question_buttons()[1], "This is not part of the lesson. Go back.")
+    var mine: int = 0 if lesson.game.factions[1].armies.get(panel.halves[0].army_id, {}) == lesson.army() else 1
+    if id == "share":
+        if panel.chosen.get("troop", "") == "archers":
+            for place: Button in panel.halves[1 - mine].troops.find_children("*", "Button", false, false):
+                return _tap(place, "Now tap a place of the other hero. Dragging works as well.")
+        for source: Dictionary in panel.halves[mine].sources:
+            if source.item.get("troop", "") == "archers":
+                return _tap(source.control, "Heroes who meet exchange troops and artifacts. Tap your archers.")
+    return _tap(panel.done_button, "Heroes who meet exchange troops and artifacts. Go back to the map.")
 
 static func _city(city, lesson: Tutorial, id: String) -> Dictionary:
     if city.sheet.visible:
@@ -124,7 +139,7 @@ static func _on_map(ui, lesson: Tutorial, id: String, army: Dictionary) -> Dicti
         "level":
             var figure := _named(ui.troop_strip_items, "SelectedHeroFigure")
             if figure == null or not _is_selected(ui, lesson, army):
-                return _select(army)
+                return _select(ui, lesson, army)
             return _tap(figure, "The battle gave your hero enough experience for a new level. Tap the portrait.")
         "home":
             return _travel(ui, lesson, army, Scenario.HOME, "Go home. Tap your city.", "Tap the city again to enter through its gate.")
@@ -134,10 +149,19 @@ static func _on_map(ui, lesson: Tutorial, id: String, army: Dictionary) -> Dicti
             if id == "build" and (kingdom.gold < 200 or kingdom.capital.has("pending_construction")):
                 return _tap(ui.end_turn_button, "That has to wait. End the turn: tomorrow brings new gold.")
             if not _is_selected(ui, lesson, army):
-                return _select(army)
+                return _select(ui, lesson, army)
             return _tap(ui.site_action, "Your hero stands in the gate. Enter the city.")
         "day":
             return _tap(ui.end_turn_button, "Building takes a day. When you have nothing left to do, end the turn.")
+        "share":
+            if army.troops.get("archers", 0) == 0:
+                return _say("The archers are gone. Next takes you back to the beginning of this step.")
+            if army.tile == lesson.ally().tile and _is_selected(ui, lesson, army):
+                if ui.meet_here_button.is_visible_in_tree():
+                    return _tap(ui.meet_here_button, "Rowan is here. Tap the button to exchange.")
+                return _say("Rowan has moved. Next takes you back to the beginning of this step.")
+            return _travel(ui, lesson, army, lesson.ally().tile, "Your second hero, Rowan, has no troops yet. Send your hero there: tap Rowan.",
+                "Tap Rowan again. When heroes meet, they can exchange.")
         "sword":
             return _travel(ui, lesson, army, Scenario.SWORD, "The Sword of Dominion lies to the east, one of the three Crown Relics. Tap it.",
                 "Tap it again to go there.")
@@ -156,13 +180,17 @@ static func _on_map(ui, lesson: Tutorial, id: String, army: Dictionary) -> Dicti
 static func _is_selected(ui, lesson: Tutorial, army: Dictionary) -> bool:
     return ui.board.selected and lesson.game.selected_army(1) == army
 
-static func _select(army: Dictionary) -> Dictionary:
+static func _select(ui, lesson: Tutorial, army: Dictionary) -> Dictionary:
+    var other := lesson.ally()
+    if not other.is_empty() and other.tile == army.tile:  # a tap on the square would not say which of the two
+        var card := _named(ui.hero_items, "HeroRibbonCard%d_1" % lesson.game.factions[1].armies.find_key(army))
+        return _tap(card if card != null else ui.hero_chip, "Two of your heroes stand here. Choose the first one in the list.")
     return _square(army.tile, "This is your hero. Tap the hero to give orders.")
 
 ## Two taps lead to a square: the first shows the way and the forecast, the second goes there.
 static func _travel(ui, lesson: Tutorial, army: Dictionary, tile: Vector2i, first: String, second: String) -> Dictionary:
     if not _is_selected(ui, lesson, army):
-        return _select(army)
+        return _select(ui, lesson, army)
     if ui.combat_preview_tile == tile:
         return _square(tile, second)
     if army.tile == tile and ui.site_action.is_visible_in_tree():

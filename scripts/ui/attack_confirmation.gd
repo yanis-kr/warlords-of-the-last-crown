@@ -139,7 +139,7 @@ func open(attacker: Dictionary, target_name: String, prediction: Dictionary, kno
     else:
         lines.append(tr("An estimate. The battle can still turn out differently."))
     if _walled and not _enemy_power.is_empty():
-        lines.append(tr("The defenders' power does not include their walls."))
+        lines.append(tr("The defenders' power does not include any walls."))
     details.text = "\n".join(lines)
     scroll.scroll_vertical = 0
     confirm_button.disabled = not can_confirm
