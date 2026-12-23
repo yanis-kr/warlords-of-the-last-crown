@@ -248,6 +248,7 @@ func _choose_speed(index: int) -> void:
 func _set_speed(index: int) -> void:
     timer.stop()
     _paused = false
+    replay_button.text = "Replay"
     if report.is_empty():
         return
     if index == PLAYBACK_SECONDS.size():

@@ -139,7 +139,10 @@ static func facts(report: Dictionary, number: int, side: int) -> Dictionary:
 static func value(kind: String, side: Dictionary, force: Dictionary) -> Dictionary:
     var missing := {"text": translated("not recorded"), "color": EVEN}
     if kind in ["attack", "defense"] and side.has(kind) and not side.get("has_troops", true):
-        return {"text": translated("no troops"), "color": EVEN}  # the bonus works on troops only
+        # The bonus works on troops only; walls protect the heroes too.
+        if kind == "defense" and side.get("walls", 0) > 0:
+            return {"text": translated("no troops") + " · " + translated("walls +%d") % side.walls, "color": GOOD}
+        return {"text": translated("no troops"), "color": EVEN}
     match kind:
         "attack":
             return _signed(side.attack) if side.has("attack") else missing
@@ -201,7 +204,7 @@ static func source_lines(report: Dictionary, number: int, side: int, own_side: b
     if details.is_empty():
         lines.append(translated("Bonus sources not recorded"))
     else:
-        if not own_side:
+        if not own_side and int(report.get("initial", [{}, {}])[side].get("heroes", 0)) > 0:
             lines.append(translated("Their heroes' skills and artifacts are unknown"))
         for entry: Array in [["_attack", "Attack"], ["_defense", "Defense"]] if own_side else []:
             var commander: Dictionary = details.get(own + entry[0], {}).get("commander", {})

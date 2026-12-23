@@ -46,6 +46,8 @@ static func run(check: Callable, tree: SceneTree) -> void:
         foreign += "\n".join(RoundPanel.source_lines(report, number, 0, false)) + "\n".join(RoundPanel.source_lines(report, number, 1, false))
     check.call(not ["Isolde", "Rowan", "Mira", "level-ups", "class", "own attack"].any(func(word: String) -> bool: return foreign.contains(word)),
         "battle rounds: an opponent's heroes, levels and artifacts stay unknown")
+    check.call(RoundPanel.value("defense", {"defense": 0.0, "walls": 5, "has_troops": false}, {}).text == "no troops · walls +5",
+        "battle rounds: walls are named even when only heroes are left")
     check.call(RoundPanel.value("attack", {"attack": 0.15, "has_troops": false}, {}).text == "no troops",
         "battle rounds: a troop bonus without troops is not shown as working")
     var old := {"rounds": [{"attacker_loss": {}, "defender_loss": {}}]}
@@ -71,6 +73,10 @@ static func run(check: Callable, tree: SceneTree) -> void:
     screen.replay_button.pressed.emit()
     check.call(screen.round_index == 2 and not screen.timer.is_stopped() and screen.replay_button.text == "Replay",
         "battle rounds: Play carries on from the shown round")
+    screen._step(1)
+    screen.double_button.button_pressed = true
+    screen._toggle_double()
+    check.call(screen.replay_button.text == "Replay" and not screen.timer.is_stopped(), "battle rounds: a new speed resumes and takes Play back")
     screen._skip()
     var ending: Array = screen.forces.duplicate(true)
     check.call(screen.next_button.disabled and screen.skip_button.disabled and screen.outcome_banner.modulate.a == 1.0,
