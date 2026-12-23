@@ -3252,7 +3252,7 @@ func _test_settlement_reserve_slots_scene() -> void:
     var city = instance.settlement_management
     panel.city_button.pressed.emit()
     city.tabs.current_tab = city.TAB_RECRUIT
-    check(city.recruit_tab.is_visible_in_tree() and not city.recruit_tab.recruit_everything.disabled, "a hero in a city can recruit")
+    check(city.recruit_tab.is_visible_in_tree() and not city.recruit_tab.select_button.disabled, "a hero in a city can recruit")
     city.back_button.pressed.emit()
     panel.hide()
     instance.recruitment_panel.open(instance.state, city.gate)
@@ -3263,11 +3263,11 @@ func _test_settlement_reserve_slots_scene() -> void:
     instance.state.factions[1].capital.occupation_turns = 1
     panel.city_button.pressed.emit()
     city.tabs.current_tab = city.TAB_RECRUIT
-    check(city.recruit_tab.recruit_everything.disabled, "occupation pauses recruitment")
+    check(city.recruit_tab.select_button.disabled, "occupation pauses recruitment")
     instance.state.factions[1].capital.occupation_turns = 0
     instance.state.factions[1].capital.production.clear()
     city._refresh()
-    check(city.recruit_tab.recruit_everything.disabled, "a settlement without production offers no recruitment")
+    check(city.recruit_tab.select_button.disabled, "a settlement without production offers no recruitment")
     instance.free()
 
 func _test_garrison_relay() -> void:
