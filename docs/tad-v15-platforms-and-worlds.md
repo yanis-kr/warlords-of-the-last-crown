@@ -174,7 +174,7 @@ City Management (v0.13 §7.1) is the only screen for an own city. Every way in o
 
 Two taps within the double-tap time (450 ms) count together on any squares of the same city, also when the first one moves the view. The square of the second tap decides.
 
-**A single tap stays as it was.** With another hero selected that can walk there, it shows the way, also to a hero in the gate (§5, Exchange screen). Otherwise a tap on the gate selects the hero in it, and a tap on a wall or an empty gate selects the city. A second tap after the double-tap time confirms the move as before, and arriving at another hero opens the exchange.
+**A single tap stays as it was.** With another hero selected that can walk there, it shows the way, also to a hero in the gate (§5, Exchange screen). Otherwise a tap on the gate selects the hero in it, and, with no hero selected, a tap on a wall or an empty gate selects the city. A second tap after the double-tap time confirms the move as before, and arriving at another hero opens the exchange.
 
 **The hero screen** opens from the hero's portrait in the ribbon and from the Heroes carousel, also for a hero in a city, and by a double tap on a selected hero outside a city. In a merged army the portrait still steps through the heroes (v0.13 §4.1); the name row beside it and the carousel open the screen.
 
@@ -278,7 +278,7 @@ What a hero can do where it stands is offered by buttons beside the movement dia
 
 | Rule | Now |
 | --- | --- |
-| v0.9 §2.1 rule 3, v0.10 §3: a double tap on a hero opens the hero screen | On the map, not when the hero stands in an own city: the city opens. The carousels (v0.13 §4.1) are unchanged |
+| v0.9 §2.1 rule 3, v0.10 §3: a double tap on a hero opens the hero screen | On the map, not when the hero stands in an own city: the city opens, except on the gate when another selected hero can walk there (§9.1). The carousels (v0.13 §4.1) are unchanged |
 | v0.9 §2.1 rule 2, v0.10 §4, TAD §7.1: a second tap on the same destination confirms the move, also a quick one | Unchanged on the gate. On the other squares of an own city only after the double-tap time |
 | §5, Exchange screen: a hero is sent to another hero with the same two taps as any move | Unchanged when tapping the gate. On the other squares of the city the second tap comes after the double-tap time |
 | v0.13 §7.1: the header has Back, name and tier, treasury and income | Also Previous, Next, the position and the world map. On a phone Back is an icon; its accessible name says where it leads |
