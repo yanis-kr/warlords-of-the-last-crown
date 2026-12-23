@@ -4466,7 +4466,9 @@ func _on_tile_pressed(tile: Vector2i) -> void:
         # A settlement is attacked from beside it: the second tap first walks the previewed road to its gate.
         var siege_road: Array = combat.path.slice(0, -1) if combat.get("siege", false) else []
         var target: bool = combat.get("kind", "") == "target"
-        if target:
+        # An army willing to join can be fought as well, so its first tap shows the forecast too; the second its offer.
+        var neutral_order: Dictionary = state.inspect_neutral_offer(state.player, tile)
+        if target or (neutral_order.has("target") and not tutorial):
             var tap := [tile, army.tile, state.army_id_at(state.player, army.tile),
                 state.battle_forecast(state.player, tile).get("category", "")]
             if combat_preview_tile != tile or combat_tap != tap:
@@ -4487,7 +4489,6 @@ func _on_tile_pressed(tile: Vector2i) -> void:
                 elif state.selected_army(state.player).get("tile", tile) == siege_road.back():
                     _refresh(tr("At the gate, but not enough movement left to attack today."))
             return
-        var neutral_order: Dictionary = state.inspect_neutral_offer(state.player, tile)
         if neutral_order.has("target"):
             preview_destination = Vector2i(-1, -1)
             attack_tile = tile
@@ -5241,7 +5242,8 @@ func _refresh(hint: String = "") -> void:
         hint = tr("Combat ahead. Tap again to attack.")
     elif hint.is_empty() and combat_preview_tile != TerrainBoard.NO_FOCUS:
         var category: String = _worst_forecast()
-        hint = (tr("%s · No way to reach it now.") if not board.combat_preview.get("reachable", true) \
+        hint = (tr("%s · Willing to join. Tap again.") if board.forecasts.front().get("offer", false) \
+            else tr("%s · No way to reach it now.") if not board.combat_preview.get("reachable", true) \
             else tr("%s · Tap again to attack.") if category in FAVORABLE_FORECASTS \
             else tr("%s · Tap again to decide.")) % _forecast_label(category)
     elif hint.is_empty() and not army.is_empty():

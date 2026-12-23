@@ -2540,8 +2540,13 @@ func _test_neutral_offer_scene() -> void:
     army.tile = tile + Vector2i.LEFT
     instance.state._update_scouting(1)
     Tap.press(instance, army.tile)
-    Tap.press(instance, tile)
     var panel = instance.neutral_confirmation
+    instance._on_tile_pressed(tile)
+    check(not panel.visible and instance.board.forecasts.size() == 1 and instance.board.forecasts[0].tile == tile
+        and instance.board.forecasts[0].category == instance.state.battle_forecast(1, tile).category
+        and instance.move_hint.text.contains("Willing to join") and instance.state.battle_count == 0,
+        "the first tap on an army willing to join shows its battle forecast on the map")
+    Tap.press(instance, tile)
     check(panel.visible and panel.attack_button.visible and panel.details.text.contains("Offer: paid")
         and instance.state.locations.has(tile), "contact preview offers recruitment and battle as separate choices")
     panel.attack_button.pressed.emit()
@@ -2588,8 +2593,11 @@ func _test_distant_neutral_offer_scene() -> void:
     await process_frame
     Tap.press(instance, army.tile)
     var before := game.snapshot()
-    Tap.press(instance, fixture.Target)
+    instance._on_tile_pressed(fixture.Target)
     var panel = instance.neutral_confirmation
+    check(not panel.visible and instance.board.forecasts.size() == 1 and instance.board.forecasts[0].category == "unknown",
+        "an offer too far to scout shows an Unknown forecast first")
+    Tap.press(instance, fixture.Target)
     check(panel.visible and panel.details.text.contains("Unknown · 1–20") \
         and panel.details.text.contains("Price: unknown") and not panel.details.text.contains("Archers")
         and not panel.attack_button.visible and game.snapshot() == before,

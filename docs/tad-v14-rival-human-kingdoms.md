@@ -18,7 +18,7 @@ Owner, 2026-12-22, #562. With an army selected, tapping an enemy always shows a 
 
 The forecast is one of six categories. Each has fixed words and a fixed color: Decisive Victory (dark green), Likely Victory (light green), Close Battle (yellow), Likely Defeat (orange), Crushing Defeat (red) and Unknown (gray). The first five are the engine's existing difficulty bands. Unknown covers poor scouting, an enemy that is only remembered, and a missing prediction. The map shows a small badge with crossed swords and the words beside the target, and outlines the target square in the same color. The badge moves below its target rather than cover the hint at the top of the map or the marker at the end of the route. There are no strength bars and no percentages, on the map or in the attack confirmation.
 
-The engine supplies the category from scouted knowledge only. Changing the selected army recalculates it. A second tap confirms an attack. A likely or crushing defeat needs a separate "Attack Anyway". Showing a forecast never starts a battle.
+The engine supplies the category from scouted knowledge only. Changing the selected army recalculates it. A second tap confirms an attack. A likely or crushing defeat needs a separate "Attack Anyway". Showing a forecast never starts a battle. An army willing to join shows its forecast like any other; the second tap opens its offer, which also has Attack. Walking past such an army shows no forecast for it, because it is no threat.
 
 ## Neutral armies on the map
 
