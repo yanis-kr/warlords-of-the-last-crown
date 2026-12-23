@@ -24,6 +24,7 @@ const ArmySplitPanel = preload("res://scripts/ui/army_split_panel.gd")
 const ArmyMeetingPreview = preload("res://scripts/ui/army_meeting_preview.gd")
 const BattleReport = preload("res://scripts/ui/battle_report.gd")
 const CaptureCard = preload("res://scripts/ui/capture_card.gd")
+const Sounds = preload("res://scripts/ui/sounds.gd")
 const GainNotice = preload("res://scripts/ui/gain_notice.gd")
 const NewDayReport = preload("res://scripts/ui/new_day_report.gd")
 const AttackConfirmation = preload("res://scripts/ui/attack_confirmation.gd")
@@ -399,6 +400,7 @@ func _scroll_local_point(scroll: ScrollContainer, viewport_position: Vector2) ->
     return scroll.get_global_transform_with_canvas().affine_inverse() * viewport_position
 
 func _ready() -> void:
+    add_child(Sounds.new())  # first, so that it sees every button made after it
     theme = RavenTheme.build()
     var background = ColorRect.new()
     background.color = RavenTheme.WOOD_DARK
@@ -659,6 +661,7 @@ func _ready() -> void:
         direction_button.custom_minimum_size = Vector2(48, 48)
         direction_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         direction_button.pressed.connect(_step_direction.bind(direction))
+        direction_button.set_meta("own_sound", true)  # a step is heard as a step, not as a click too
         dial.add_child(direction_button)
         direction_buttons[direction] = direction_button
     command_box.remove_child(dial)
@@ -1196,7 +1199,13 @@ func _resurrect_hero(hero_id: int, hero_name: String) -> void:
 ## The gain card over the map; the turn's next message or gain takes its place.
 func _show_gain(picture: Texture2D, title: String, lines: Array) -> void:
     if board_and_controls.visible and not reward_panel.visible:
-        GainNotice.present(map_shell, picture, title, PackedStringArray(lines.filter(func(line: String) -> bool: return not line.is_empty())))
+        Sounds.play("reward")
+        var notice := GainNotice.present(map_shell, picture, title, PackedStringArray(lines.filter(func(line: String) -> bool: return not line.is_empty())))
+        notice.tree_exited.connect(_gain_left)  # the mirrored text leaves with the card
+        _defer_web_semantics_sync()
+
+func _gain_left() -> void:
+    if is_inside_tree() and not is_queued_for_deletion():
         _defer_web_semantics_sync()
 
 func _level_up_line(hero: Dictionary) -> String:
@@ -3836,6 +3845,7 @@ func _accept_handoff() -> void:
             for hero: Dictionary in army.heroes:
                 hero_names[hero.id] = hero.name
         _show_quiet_backdrop()
+        Sounds.play("day")
         new_day_report.open(receipt, state.faction_label(state.player), settlement_names, hero_names, _report_context(receipt, settlement_names))
         _defer_web_semantics_sync()
     else:
@@ -4273,6 +4283,7 @@ func _show_capture() -> bool:
     for army: Dictionary in state.factions[state.player].armies.values():
         if army.tile == city.tile:
             captors.append_array(army.heroes)
+    Sounds.play("reward")
     _show_reward(tr("%s is yours") % state.settlement_name(city))
     _picture_reward(_city_thumbnail(city.tile))
     var frame := PanelContainer.new()
@@ -4404,6 +4415,8 @@ func _show_finished_campaign() -> void:
             _add_reward_choice("Hero Histories", _show_victor_history, actions).name = "HeroHistoriesAfterVictory"
     if _ending_seen != state.get_instance_id():
         _ending_seen = state.get_instance_id()
+        # Once per campaign, not each time the screen is built again; a draw is neither a triumph nor a loss.
+        Sounds.play({"Defeat": "defeat", "Campaign Draw": "day"}.get(ending.heading, "victory"))
         Motion.arrive(reward_choices)
     for button: Button in actions.get_children():
         button.custom_minimum_size = Vector2(0, PRESENTATION_ACTION_MIN_HEIGHT)
@@ -4774,6 +4787,8 @@ func _on_tile_pressed(tile: Vector2i) -> void:
                 return
             var original_id: int = state.army_id_at(state.player, army.tile)
             var moved: bool = state.move_hero(state.player, tile)
+            if moved:
+                Sounds.play("step")
             _after_movement(_movement_result(army.tile != tile, moved), original_id)
         elif tile == preview_destination and not board.preview.is_empty():
             _follow_preview()  # a second tap on the previewed destination confirms it (TAD v0.10 section 4)
@@ -4849,6 +4864,7 @@ func _step_direction(direction: Vector2i) -> void:
         return
     var original_id: int = state.army_id_at(state.player, state.selected_army(state.player).tile)
     if state.move_direction(state.player, direction):
+        Sounds.play("step")
         preview_destination = Vector2i(-1, -1)
         attack_tile = Vector2i(-1, -1)
         encounter_step = TerrainBoard.NO_FOCUS
@@ -4868,6 +4884,8 @@ func _follow_preview() -> void:
         return
     var target := preview_destination
     var reached: Vector2i = state.follow_route(state.player, preview_destination)
+    if reached != start:
+        Sounds.play("step")
     preview_destination = Vector2i(-1, -1)
     _after_movement(_movement_result(reached != today_stop and reached != state.revealed_burial_tile(state.player), reached != start), original_id)
     if reached != start:
@@ -5204,6 +5222,7 @@ func _attack_army() -> void:
             return
         _clear_encounter_preview()
         if confirmed and not army.is_empty() and state.move_direction(state.player, destination - army.tile):
+            Sounds.play("step")
             _after_movement(_movement_result(), attacking_army_id)
         else:
             _refresh()

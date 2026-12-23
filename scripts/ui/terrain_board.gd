@@ -88,15 +88,18 @@ var unreachable_tile := NO_FOCUS
 var camera_is_adjusted := false
 var _view_center := Vector2.ZERO
 var _zoom := 1.0
+var _whole := false  # the whole map is shown, whatever the size of the screen becomes
 var _mouse_down := false
 var _touches: Dictionary[int, Vector2] = {}
 var _press_position := Vector2.ZERO
 var _dragging := false
 
-func _ready() -> void:
-    clip_contents = true
+func _init() -> void:
     ground.setup(self)
     add_child(ground)
+
+func _ready() -> void:
+    clip_contents = true
     resized.connect(ground.queue_redraw)
     resized.connect(queue_redraw)
     visibility_changed.connect(_cancel_pointers)
@@ -105,31 +108,38 @@ func focus_region(tile := NO_FOCUS, reset := false) -> void:
     if reset or tile != focus_tile:
         camera_is_adjusted = false
         _zoom = 1.0
+        _whole = false
     focus_tile = tile
     queue_redraw()
 
 ## Follow the same selected army without discarding the player's zoom or pan.
 func follow_region(tile: Vector2i) -> void:
+    var cell_size := _cell_size() if state != null else 0.0
     focus_tile = tile
+    if camera_is_adjusted and cell_size > 0.0:  # the normal size depends on whether a square is followed
+        _zoom = cell_size / _default_cell_size()
     queue_redraw()
 
 ## A map that does not fit the screen at a readable size: larger than Extra Small.
 func is_large_map() -> bool:
     return state != null and state.map_size.x > SMALLEST_MAP and _overview_cell_size() < _normal_cell_size() * 0.5
 
-## True while squares are too small to play on. The map is then only for finding the way.
+## True while the whole map is on the screen, or its squares are too small to play on. The map is then only for finding
+## the way.
 func is_far() -> bool:
-    return is_large_map() and _cell_size() < TerrainGround.OVERVIEW_CELL
+    return is_large_map() and _cell_size() < maxf(TerrainGround.OVERVIEW_CELL, _overview_cell_size() * 1.01)
 
 ## Zooms out until the whole map is visible. The selection stays.
 func show_whole_map() -> void:
     _set_view(_overview_cell_size(), Vector2(state.map_size) * 0.5)
+    _whole = true
 
 ## Zooms to the normal size with this square in the middle. The selection stays.
 func look_at_tile(tile: Vector2i) -> void:
     _set_view(_normal_cell_size(), Vector2(tile) + Vector2(0.5, 0.5))
 
 func _set_view(cell_size: float, center: Vector2) -> void:
+    _whole = false
     _zoom = cell_size / _default_cell_size()
     _view_center = _clamp_to_map(center, cell_size)
     camera_is_adjusted = true
@@ -151,7 +161,7 @@ func _normal_cell_size() -> float:
     return maxf(maxf(_overview_cell_size(), filled), minf(floorf(minf(size.x, size.y) / FOCUS_SPAN), FOCUS_CELL))
 
 func _cell_size() -> float:
-    return _default_cell_size() * _zoom
+    return _overview_cell_size() if _whole else _default_cell_size() * _zoom
 
 ## Global screen rectangle of a map tile (clipped to the board); Rect2() when off the map.
 func tile_screen_rect(tile: Vector2i) -> Rect2:
@@ -184,6 +194,7 @@ func _adjust_camera(previous_focal: Vector2, focal: Vector2, factor := 1.0) -> v
     # In a very wide window the normal zoom is already close; there is always one step closer.
     var closest := maxf(_default_cell_size() * 1.25, minf(minf(size.x, size.y) / CLOSE_SPAN, CLOSE_CELL))
     var next_cell := clampf(previous_cell * factor, _overview_cell_size(), closest)
+    _whole = false
     _zoom = next_cell / _default_cell_size()
     var world_center := anchor + (size / 2.0 - focal) / next_cell
     var inner_edge := Vector2(0.5, 0.5)

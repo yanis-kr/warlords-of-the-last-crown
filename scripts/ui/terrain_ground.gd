@@ -2,7 +2,7 @@ extends Node2D
 
 ## The ground of the adventure map (TAD v0.15 §3): terrain, rivers, roads, bridges and mist. It is drawn once, in blocks
 ## of squares; panning and zooming only move the finished drawing, and a block is drawn again only when what the player
-## knows of it changes. Zoomed far out, the blocks are painted into one picture, so the cost never grows with the map.
+## knows of it changes or it comes back into view. Zoomed far out, the blocks are painted into one picture, so the cost never grows with the map.
 ## The board draws everything that stands on the ground.
 
 const TerrainDecals = preload("res://scripts/ui/terrain_decals.gd")
@@ -41,7 +41,7 @@ var overview: Sprite2D
 var picture: SubViewport
 var painters: Array[Array] = []  # pairs of blocks that are reused to paint the picture
 var blocks := {}  # block position -> [land Block, track Block]
-var painting := false  # a batch of blocks is on its way into the picture
+var painting := 0  # frames until the batch of blocks now on its way is in the picture
 var painted := {}  # block position -> what the player knew when it was painted into the picture
 var _knowledge := []
 var _signatures := {}  # block position -> what the player knows of it, for the present _knowledge
@@ -109,6 +109,11 @@ func show_view(origin: Vector2, cell: float) -> void:
             var at := Vector2i(x, y)
             if not blocks.has(at):
                 blocks[at] = [_make_block(lands, false), _make_block(tracks, true)]
+                # Peaks reach over the square above them, so the blocks lie in reading order, however the player got here.
+                var before := blocks.keys().filter(func(other: Vector2i) -> bool:
+                    return other.y < at.y or (other.y == at.y and other.x < at.x)).size()
+                lands.move_child(blocks[at][0], before)
+                tracks.move_child(blocks[at][1], before)
             _show_block(blocks[at], at, _signature(at))
 
 func _make_block(parent: Node, is_track: bool) -> Block:
@@ -153,7 +158,8 @@ func _forget() -> void:
     queue_redraw()
     mist.queue_redraw()
 
-## The visibility of every square of the block and of the squares around it that its drawing depends on.
+## What the drawing of a block depends on: the visibility of its squares and of those around it, and how far the bridges
+## that cross it are known.
 func _signature(at: Vector2i) -> PackedByteArray:
     if _signatures.has(at):
         return _signatures[at]
@@ -168,6 +174,14 @@ func _signature(at: Vector2i) -> PackedByteArray:
         for x in side:
             var tile := from + Vector2i(x, y)
             known[y * side + x] = 2 if seen.has(tile) else (1 if explored.has(tile) else 0)
+    for y in BLOCK:
+        for x in BLOCK:
+            var tile := at * BLOCK + Vector2i(x, y)
+            if board._known_terrain(tile) == Terrain.ROAD:
+                var axis: Vector2i = board._bridge_axis(tile)
+                if axis != Vector2i.ZERO:
+                    var span := _bridge_span(tile, axis)
+                    known.append_array([span.position.x, span.position.y, span.size.x, span.size.y])
     _signatures[at] = known
     return known
 
@@ -182,7 +196,7 @@ func _paint_picture() -> void:
         picture.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
         picture.render_target_update_mode = SubViewport.UPDATE_ONCE
         add_child(picture)
-        painting = false
+        painting = 0
         var canvas := Node2D.new()
         canvas.scale = Vector2.ONE * PICTURE_CELL / SIDE
         picture.add_child(canvas)
@@ -191,7 +205,7 @@ func _paint_picture() -> void:
         for index in PICTURE_BATCH:
             painters[index].append(_make_block(canvas, true))
         overview.texture = picture.get_texture()
-    if painting:
+    if painting > 0:
         return
     var unknown := PackedByteArray()  # a block without a known square stays mist
     unknown.resize((BLOCK + REACH * 2) * (BLOCK + REACH * 2))
@@ -212,16 +226,15 @@ func _paint_picture() -> void:
             _show_block(painters[index], waiting[index], _signature(waiting[index]))
             painted[waiting[index]] = _signature(waiting[index])
     # The blocks draw themselves after this; only the frame after that can take their picture. Until it has, they stay.
-    painting = true
-    var target := picture
-    await get_tree().process_frame
-    if target != picture:
-        return  # another campaign began
-    picture.render_target_update_mode = SubViewport.UPDATE_ONCE
-    await get_tree().process_frame
-    await get_tree().process_frame
-    if target == picture:
-        painting = false
+    painting = 3
+    set_process(true)
+
+func _process(_delta: float) -> void:
+    painting = maxi(painting - 1, 0) if picture != null else 0
+    if painting == 2:
+        picture.render_target_update_mode = SubViewport.UPDATE_ONCE
+    elif painting == 0:
+        set_process(false)
         board.queue_redraw()
 
 # ---- drawing a block ---------------------------------------------------------------------------------------------
@@ -483,21 +496,29 @@ func draw_tracks(block: Block) -> void:
     if not edges.indices.is_empty():
         RenderingServer.canvas_item_add_triangle_array(block.get_canvas_item(), edges.indices, edges.points, edges.colors)
 
+## The squares of the bridge that crosses this square, as far as they are known, and the known banks at its ends.
+func _bridge_span(tile: Vector2i, axis: Vector2i) -> Rect2i:
+    var start := tile
+    while board._known_terrain(start - axis) == Terrain.ROAD and board._bridge_axis(start - axis) == axis:
+        start -= axis
+    var length := 1
+    while board._known_terrain(start + axis * length) == Terrain.ROAD and board._bridge_axis(start + axis * length) == axis:
+        length += 1
+    var banks := int(board._known_terrain(start - axis) != -1) + 2 * int(board._known_terrain(start + axis * length) != -1)
+    return Rect2i(start, Vector2i(length, banks))
+
 ## One span per crossing. It reaches a little onto each known bank and never past the edge of what is known. A span that
 ## two blocks share is drawn whole by both, so neither covers a part of it.
 func _draw_bridge(block: Block, bridge: Dictionary) -> void:
     var axis: Vector2i = bridge.axis
-    var start: Vector2i = bridge.tile
-    while board._known_terrain(start - axis) == Terrain.ROAD and board._bridge_axis(start - axis) == axis:
-        start -= axis
+    var crossing := _bridge_span(bridge.tile, axis)
+    var start := crossing.position
+    var length := crossing.size.x
     var first_here: Vector2i = bridge.tile - axis
     if start != bridge.tile and first_here / BLOCK == block.at and first_here.x >= 0 and first_here.y >= 0:
         return  # drawn from an earlier square of this block
-    var length := 1
-    while board._known_terrain(start + axis * length) == Terrain.ROAD and board._bridge_axis(start + axis * length) == axis:
-        length += 1
-    var before := 0.25 if board._known_terrain(start - axis) != -1 else 0.0
-    var after := 0.25 if board._known_terrain(start + axis * length) != -1 else 0.0
+    var before := 0.25 if crossing.size.y & 1 else 0.0
+    var after := 0.25 if crossing.size.y & 2 else 0.0
     var along := Vector2(axis)
     var corner: Vector2 = Vector2(start - block.at * BLOCK) * SIDE
     var span := Rect2(corner - along * SIDE * before, Vector2.ONE * SIDE + along * SIDE * (float(length - 1) + before + after))

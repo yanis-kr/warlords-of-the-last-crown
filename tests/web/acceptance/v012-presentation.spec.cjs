@@ -88,7 +88,7 @@ test('@acceptance battle presenter: animated frames, changing quantities, result
   }
   const result = finalOf(await battleText(s));
   expect(result.reward, 'the result lists a battle reward').toBeGreaterThan(0);
-  expect(await names(s)).toEqual(expect.arrayContaining(['Skip', 'Replay', '2x', 'Done']));
+  expect(await names(s)).toEqual(expect.arrayContaining(['Skip to result', 'Replay', '2x', 'Done']));
   await H.press(s, 'Done', { wait: 1500 });
   const after = await H.authoritative(s);
   expect(after.gold, 'gold equals the reward shown once').toBe(before.gold + result.reward);
@@ -103,14 +103,14 @@ test('@acceptance battle presenter: skip, 2x and replay end identically; the Jou
   const s = await resume(page, request, testInfo, 'battle-presentation');
   const before = await H.authoritative(s);
   await startBattle(s);
-  await H.press(s, 'Skip', { wait: 700 });
+  await H.press(s, 'Skip to result', { wait: 700 });
   const skipped = await battleText(s);
   expect(roundOf(skipped)).toBe(99);
   await H.shot(s, 'v012p-03-skipped');
   await H.press(s, 'Replay', { wait: 400 });
   expect(roundOf(await battleText(s)), 'Replay restarts from the first round').toBeLessThan(99);
   await H.shot(s, 'v012p-04-replaying');
-  await H.press(s, 'Skip', { wait: 700 });
+  await H.press(s, 'Skip to result', { wait: 700 });
   expect(finalOf(await battleText(s))).toEqual(finalOf(skipped));
   await H.press(s, 'Replay', { wait: 300 });
   await H.press(s, '2x', { wait: 100 });

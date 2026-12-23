@@ -9,9 +9,14 @@ const Ground = preload("res://scripts/ui/terrain_ground.gd")
 
 static func run(check: Callable, tree: SceneTree) -> void:
     _choices(check)
+    var untouched = load("res://scripts/ui/terrain_board.gd").new()
+    check.call(untouched.ground.get_parent() == untouched, "a board that was never shown still owns, and frees, its ground")
+    untouched.free()
     for css: Vector2 in [Vector2(390, 844), Vector2(1280, 720)]:
         for map in Choices.MAPS.size():
             await _view(check, tree, css, map)
+    for css: Vector2 in [Vector2(820, 1180), Vector2(1920, 1080)]:  # all of Small fits here at a size that is almost playable
+        await _view(check, tree, css, 1)
 
 static func _choices(check: Callable) -> void:
     var path := "user://test-maps-%d.cfg" % Time.get_ticks_usec()
@@ -81,7 +86,15 @@ static func _view(check: Callable, tree: SceneTree, css: Vector2, map: int) -> v
         var before: Dictionary = game.state.snapshot()
         var corner: Vector2i = game.state.map_size - Vector2i(6, 6)
         board.ground.show_view(board._origin(board._cell_size()), board._cell_size())
-        check.call(board.ground.overview.visible and not board.ground.lands.visible, "%s: which is one picture, not thousands of squares" % name)
+        var tiny: bool = board._cell_size() < Ground.OVERVIEW_CELL
+        check.call(board.ground.overview.visible == tiny and board.ground.lands.visible != tiny, "%s: which is one picture where the squares are tiny" % name)
+        game._sync_whole_map_button()
+        check.call(button.text == "Back", "%s: the button now leads back" % name)
+        var across: Vector2 = board.size
+        board.size = Vector2(across.y, across.x)
+        check.call(board.is_far() and on_screen.call(Vector2i.ZERO) and on_screen.call(game.state.map_size - Vector2i.ONE),
+            "%s: the whole map still fits after the screen turned" % name)
+        board.size = across
         _click(board, corner)
         await tree.process_frame
         check.call(is_equal_approx(board._cell_size(), normal) and on_screen.call(corner) and game.state.snapshot() == before,
@@ -94,6 +107,10 @@ static func _view(check: Callable, tree: SceneTree, css: Vector2, map: int) -> v
         button.pressed.emit()
         await tree.process_frame
         check.call(on_screen.call(army.tile) and board.selected and not board.is_far(), "%s: the button leads back to the hero" % name)
+        board.focus_region(Vector2i(-1, -1), true)
+        board.look_at_tile(corner)
+        board.follow_region(corner)
+        check.call(is_equal_approx(board._cell_size(), normal), "%s: following a rival keeps the size of the squares" % name)
         var home: Vector2i = game.state.factions[1].capital.tile
         game._focus_settlement_from_carousel(home)
         await tree.process_frame
