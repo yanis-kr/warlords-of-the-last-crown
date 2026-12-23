@@ -5344,6 +5344,10 @@ func _test_consecutive_computer_turns() -> void:
     _mount_campaign_fixture(instance)
     await process_frame
     var game: GameState = instance.state
+    # Keep the human seat alive for this turn-order test. Hard can now
+    # collect the nearby Scout Amulet and reach Blue on the same turn.
+    game.factions[1].capital.garrison = {"archers": 20}
+    game.factions[1].capital.garrison_origins = {"archers": {"Human": 20}}
     game.factions[3] = Scenario.create_faction("Human", Vector2i(7, 10), 3)
     game.factions[3].tavern = {"generation": 0, "last_recruit_day": 0, "previously_recruited": false}
     game.factions[3].excavations = {}
