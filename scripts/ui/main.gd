@@ -910,6 +910,7 @@ func _ready() -> void:
     troop_panel.tavern_requested.connect(_open_tavern)
     troop_panel.artifacts_requested.connect(_open_artifacts)
     troop_panel.level_up_requested.connect(_open_level_up)
+    troop_panel.presentation_changed.connect(_defer_web_semantics_sync)
     layout.add_child(troop_panel)
     troop_panel.hide()
     split_panel = ArmySplitPanel.new()

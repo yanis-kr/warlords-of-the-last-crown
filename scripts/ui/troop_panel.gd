@@ -10,6 +10,8 @@ signal construction_requested
 signal tavern_requested
 signal artifacts_requested
 signal level_up_requested
+## What the panel shows changed without the panel opening or closing; assistive tools are told again.
+signal presentation_changed
 
 const Construction = preload("res://scripts/core/construction.gd")
 const Economy = preload("res://scripts/core/economy.gd")
@@ -136,6 +138,9 @@ func _ready() -> void:
     hero_sheet = HeroSheet.new()
     hero_sheet.slot_pressed.connect(_slot_pressed)
     hero_sheet.backpack_pressed.connect(_backpack_pressed)
+    hero_sheet.give_pressed.connect(_give_artifact)
+    hero_sheet.presentation_changed.connect(presentation_changed.emit)
+    hero_sheet.recipient_controls = _hero_tab_controls
     box.add_child(hero_sheet)
     army_stacks = ArmyStacksPanel.new()
     army_stacks.stack_selected.connect(_army_stack_selected)
@@ -411,16 +416,36 @@ func _add_button(parent: Container, node_name: String, label: String, action: Ca
 
 ## Tap a backpack item: wear it, replacing whatever occupies its slot (#471).
 func _backpack_pressed(artifact_id: String) -> void:
-    var army: Dictionary = state.selected_army(state.player)
-    for hero: Dictionary in army.heroes:
-        if hero.id == selected_hero_id:
-            if state.equip_artifact(state.player, hero.id, artifact_id, true):
-                feedback.text = tr("%s equipped.") % HeroSheet.Artifacts.ITEMS[artifact_id].name
-            else:
-                feedback.text = tr("That change is not allowed here.")
-            _refresh()
-            hero_sheet.show_answer(feedback.text)
+    var item: Dictionary = Artifacts.ITEMS[artifact_id]
+    _move_artifact(artifact_id, "backpack", selected_hero_id, item.slot, tr("%s equipped.") % item.name)
+
+## Hand an item to another hero of this army; it goes into the backpack (#556).
+func _give_artifact(artifact_id: String, from_place: String, hero_id: int) -> void:
+    for hero: Dictionary in state.selected_army(state.player).heroes:
+        if hero.id == hero_id:
+            _move_artifact(artifact_id, from_place, hero_id, "backpack",
+                tr("%s is now in %s's backpack.") % [Artifacts.ITEMS[artifact_id].name, hero.name])
             return
+
+## Move one artifact by the engine's rules and say what came of it where the player is looking. Changing the hero's own
+## equipment keeps the army's standing order; a hand-over between heroes follows the management rules.
+func _move_artifact(artifact_id: String, from_place: String, to_hero: int, to_place: String, done: String) -> void:
+    var result: Dictionary = state.preview_artifact(state.player, selected_hero_id, from_place, to_hero, to_place, artifact_id)
+    var moved := false
+    if result.available and to_hero == selected_hero_id:
+        moved = state.equip_artifact(state.player, to_hero, artifact_id, to_place != "backpack")
+    elif result.available:
+        result = state.change_artifact(state.player, selected_hero_id, from_place, to_hero, to_place, artifact_id, result)
+        moved = result.success
+    feedback.text = done if moved else tr(str(result.get("message", "That change is not allowed here.")))
+    _refresh()
+    hero_sheet.show_answer(feedback.text)
+
+func _hero_tab_controls() -> Dictionary:
+    var controls := {}
+    for tab: Node in hero_tabs.get_children():
+        controls[tab.get_meta("hero_id")] = tab
+    return controls
 
 ## Tap an artifact slot: wear the first fitting backpack item, or return the worn one (#471).
 func _slot_pressed(slot: String) -> void:
@@ -439,12 +464,8 @@ func _slot_pressed(slot: String) -> void:
             if wanted.is_empty():
                 feedback.text = tr("Nothing in the backpack fits the %s slot.") % slot
                 return
-        if state.equip_artifact(state.player, hero.id, wanted, equip):
-            feedback.text = tr("%s %s.") % [HeroSheet.Artifacts.ITEMS[wanted].name, tr("equipped") if equip else tr("returned to the backpack")]
-        else:
-            feedback.text = tr("That change is not allowed here.")
-        _refresh()
-        hero_sheet.show_answer(feedback.text)
+        _move_artifact(wanted, "backpack" if equip else slot, hero.id, slot if equip else "backpack",
+            tr("%s %s.") % [Artifacts.ITEMS[wanted].name, tr("equipped") if equip else tr("returned to the backpack")])
         return
 
 func _refresh() -> void:
@@ -568,6 +589,7 @@ func _refresh_hero_management(army: Dictionary) -> void:
     for hero: Dictionary in army.heroes:
         var button := Button.new()
         button.name = "HeroTab%d" % hero.id
+        button.set_meta("hero_id", hero.id)
         button.text = tr("%s\n%s · Level %d") % [hero.name, tr(hero.class), hero.level]
         button.add_theme_font_size_override("font_size", 19)
         button.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -605,7 +627,8 @@ func _refresh_hero_management(army: Dictionary) -> void:
         hero_xp_label.text = tr("%d XP · Highest level") % experience
     else:
         hero_xp_label.text = tr("%d / %d XP") % [experience, next_xp]
-    hero_sheet.show_hero(selected, Movement.leadership_used(army.troops), state.leadership(army) if army.heroes.size() > 1 else -1)
+    hero_sheet.show_hero(selected, Movement.leadership_used(army.troops), state.leadership(army) if army.heroes.size() > 1 else -1,
+        army.heroes.filter(func(hero: Dictionary) -> bool: return hero.id != selected.id))
     hero_extras.text = "\n".join(HeroPresentation.abilities(selected))
     hero_extras.visible = not hero_extras.text.is_empty()
     hero_tabs.visible = army.heroes.size() > 1
@@ -822,6 +845,7 @@ func _limit_army_actions() -> void:
     var idle: bool = not from_army or state.selected_army(state.player).get("troops", {}).is_empty()
     disband_button.disabled = idle
     to_ally.disabled = idle
+    presentation_changed.emit()
 
 ## Disband and the transfer buttons act on the stack that was tapped, in the field and in a settlement.
 func _choose_troop(troop: String) -> void:
