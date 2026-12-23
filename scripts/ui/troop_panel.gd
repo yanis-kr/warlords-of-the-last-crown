@@ -532,8 +532,12 @@ func _refresh() -> void:
     summary.text = "\n".join(lines)
     _refresh_hero_management(army)
     _refresh_hero_card(army, troops_in_army)
-    if not at_capital and unit_card.visible:
-        _show_unit_card(army_stacks.selected_troop)  # an item just worn can change the pace
+    if unit_card.visible:  # an item just worn can change the pace
+        if at_capital:
+            _show_unit_card(settlement_slots.selected_troop, settlement_slots.selected_from_army)
+        else:
+            _show_unit_card(army_stacks.selected_troop)
+    _limit_army_actions()
 
 func _display_army_name(army: Dictionary) -> String:
     if army.heroes.size() == 1:
@@ -810,6 +814,15 @@ func _army_stack_selected(troop: String) -> void:
     action_grid.show()
     quantity.set_available(int(army.troops.get(troop, 1)))
 
+## Disband and To Ally take troops from the army, so in a settlement they need one of its stacks tapped: a tapped
+## garrison stack must never cost the army its troops.
+func _limit_army_actions() -> void:
+    var from_army: bool = not settlement_slots.visible \
+        or (settlement_slots.selected_from_army and not settlement_slots.selected_troop.is_empty())
+    var idle: bool = not from_army or state.selected_army(state.player).get("troops", {}).is_empty()
+    disband_button.disabled = idle
+    to_ally.disabled = idle
+
 ## Disband and the transfer buttons act on the stack that was tapped, in the field and in a settlement.
 func _choose_troop(troop: String) -> void:
     for index in troop_option.item_count:
@@ -827,6 +840,7 @@ func _limit_quantity() -> void:
         quantity.hide()
         action_grid.hide()
         quantity.set_available(99)
+        _limit_army_actions()
         return
     quantity.show()
     action_grid.show()
@@ -836,4 +850,5 @@ func _limit_quantity() -> void:
     quantity.set_idle(false)
     quantity.set_available(int(source.get(settlement_slots.selected_troop, 1)))
     _choose_troop(settlement_slots.selected_troop)
+    _limit_army_actions()
     _show_unit_card(settlement_slots.selected_troop, settlement_slots.selected_from_army)
