@@ -64,10 +64,6 @@ static func mist() -> ImageTexture:
         _mist = ImageTexture.create_from_image(image)
     return _mist
 
-static func mist_region(tile: Vector2i) -> Rect2:
-    var side := float(MIST_SIZE) / MIST_SPAN
-    return Rect2(Vector2(posmod(tile.x, MIST_SPAN), posmod(tile.y, MIST_SPAN)) * side, Vector2.ONE * side)
-
 static func _periodic_noise(at: Vector2, cells: int) -> float:
     var scaled := at * cells
     var low := Vector2i(scaled.floor())
