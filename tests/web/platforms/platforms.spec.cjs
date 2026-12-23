@@ -139,6 +139,7 @@ test('@platform a campaign opens, moves and manages on this screen', async ({ pa
       await shot(name.replace(' ', '-'));
       expect((await camera()).army).toEqual(before.army);
     }
+    await press('Aldric · 1'); // the city screen cleared the selection
     await press('Hero and army details');
     for (const [w, h] of [[height, width], [width, height]]) {
       await page.setViewportSize({ width: w, height: h });

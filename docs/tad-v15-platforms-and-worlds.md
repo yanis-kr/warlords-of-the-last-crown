@@ -27,7 +27,7 @@ This section replaces "iPhone portrait only" in v0.10 §1 and wherever later ver
 **One interface.** There are no separate versions for a platform. Three shared rules adapt the same screens:
 
 1. **Canvas.** Up to 480 points on the shorter side, the logical canvas is 640 wide, as before. On a larger screen it grows with the screen, at 4/3 logical pixels per point. Text and controls keep the size they have on a phone and the extra room shows more of the game. The rule is `UiStyle.canvas_size`.
-2. **Panels.** The map uses the whole screen. Every other screen is a column of at most 860x1440 logical pixels (645x1080 points) in the middle, over the quiet landscape. The rule is `UiStyle.panel_margin`, applied once in `main.gd`.
+2. **Panels.** The map uses the whole screen. Every other screen is a column of at most 860x1440 logical pixels (645x1080 points) in the middle, over the quiet landscape. A window that is hardly wider than the column, such as a phone or a narrow split view, is filled from top to bottom. The rule is `UiStyle.panel_margin`, applied once in `main.gd`.
 3. **Map squares.** The normal zoom shows a square at the size it has on a phone, about 48 to 60 points. A small map on a wide screen is drawn larger so that it fills the width.
 
 A screen sizes things in points (`ui_unit`, `CityUi.unit`) and chooses between a narrow and a wide arrangement by the room it has, never by the device or the browser.
