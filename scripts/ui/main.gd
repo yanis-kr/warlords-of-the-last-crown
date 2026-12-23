@@ -5182,7 +5182,7 @@ func _present_attack_result(result: Dictionary) -> void:
             Outcome.MUTUAL_ELIMINATION:
                 _refresh("Both armies defeated.")
     pending_recruitment_tile = TerrainBoard.NO_FOCUS
-    if state.scenario_id == GameState.EXTRA_SMALL and result.outcome == Outcome.ATTACKER_WINS \
+    if tutorial == null and result.outcome == Outcome.ATTACKER_WINS \
             and not result.get("held", false) and not state.neutral_recruitment_site(state.player).is_empty():
         pending_recruitment_tile = state.selected_army(state.player).tile
     pending_interceptions = result.get("interceptions", []).duplicate()
@@ -5451,7 +5451,7 @@ func _refresh(hint: String = "") -> void:
         if state.scenario_id != GameState.EXTRA_SMALL and army.tile == state.known_forge_tile(state.player):
             var ready: bool = army.heroes.any(func(hero: Dictionary) -> bool:
                 return state.carried_crown_relics(hero).size() == progress.total_relics)
-            hint = tr("Ancient Forge · Tap the hero's name") if ready else tr("Forge · One hero, all relics")
+            hint = tr("Ancient Forge · Tap Forge Crown") if ready else tr("Forge · One hero, all relics")
         else:
             hint = "Tap a tile to move." if board.selected else "Tap your Warlord to select."
     move_hint.clip_text = not show_inspection
@@ -5828,7 +5828,7 @@ func _show_crown_progress(prompt := false) -> void:
     else:
         if prompt:
             rule.text = tr("You have all the Crown Relics!\nYou can now pursue Crown victory.\n\n")
-        rule.text += tr("1. Give one hero all the relics.\n    Backpack items count.\n2. Move that hero to the Ancient\n    Forge at the excavation site.\n3. Tap the hero's name there.\n4. Choose Forge the Lost Crown\n    and confirm to win.")
+        rule.text += tr("1. Give one hero all the relics.\n    Backpack items count.\n2. Move that hero to the Ancient\n    Forge at the excavation site.\n3. Tap Forge Crown there\n    and confirm to win.")
     list.add_child(rule)
     add_child(dialog)
     dialog.visibility_changed.connect(func() -> void:
@@ -5840,12 +5840,14 @@ func _show_crown_progress(prompt := false) -> void:
 func _sync_site_action(army: Dictionary) -> void:
     site_action.hide()
     site_callback = Callable()
-    if not board.selected or army.is_empty() or (state.scenario_id != GameState.EXTRA_SMALL and guided == null):
+    if tutorial != null or not board.selected or army.is_empty():
         return
     var actor: int = state.player
     var site: Dictionary = state.neutral_recruitment_site(actor)
     if army.tile == state.revealed_burial_tile(actor) and state.can_excavate(actor):
         _set_site_action(tr("Excavate"), HUD_CROWN_ICON, _open_excavation)
+    elif _forging_hero(army) != 0:
+        _set_site_action(tr("Forge Crown"), HUD_CROWN_ICON, _ask_to_forge)
     elif not site.is_empty() and not site.production.is_empty():
         var troop: String = site.production.keys()[0]
         var caption := tr("Recruit Dragons") if troop == "dragons" else tr("Recruit Eagles") if troop == "giant_eagles" else tr("Recruit")
@@ -5855,6 +5857,23 @@ func _sync_site_action(army: Dictionary) -> void:
     elif state.settlement_at(army.tile).get("owner", 0) == actor:
         _set_site_action(tr("Enter City"), ArtAssets.city_thumbnail(false), _open_settlement_from_carousel.bind(army.tile))
 
+## The hero of the selected army who can forge the Lost Crown here; 0 when nobody can.
+func _forging_hero(army: Dictionary) -> int:
+    if state.scenario_id == GameState.EXTRA_SMALL or army.tile != state.known_forge_tile(state.player):
+        return 0
+    for hero: Dictionary in army.heroes:
+        for relic: String in state.carried_crown_relics(hero):
+            if state.can_forge_crown(state.player, hero.id, relic):
+                return hero.id
+    return 0
+
+func _ask_to_forge() -> void:
+    troop_panel.selected_hero_id = _forging_hero(state.selected_army(state.player))
+    board_and_controls.hide()
+    troop_panel.open(state)  # always the hero, also when a city was looked at last
+    if troop_panel.forge_button.is_visible_in_tree():
+        troop_panel.forge_button.pressed.emit()
+
 func _set_site_action(caption: String, art: Texture2D, action: Callable) -> void:
     site_callback = action
     site_action.text = caption
@@ -5862,7 +5881,7 @@ func _set_site_action(caption: String, art: Texture2D, action: Callable) -> void
     site_action.show()
 
 func _offer_dig_stop(destination: Vector2i, resume := Callable(), stop := Callable(), on_the_way := false) -> void:
-    if state.scenario_id != GameState.EXTRA_SMALL or guided != null or not state.last_interceptions.is_empty() or not board_and_controls.visible:
+    if tutorial != null or guided != null or not state.last_interceptions.is_empty() or not board_and_controls.visible:
         return
     var army: Dictionary = state.selected_army(state.player)
     if army.is_empty() or army.tile != state.revealed_burial_tile(state.player):

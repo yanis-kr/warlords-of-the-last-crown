@@ -51,6 +51,8 @@ A screen sizes things in points (`ui_unit`, `CityUi.unit`) and chooses between a
 
 **Finding the way.** Maps larger than Extra Small have one more button, Map. It shows the whole map, where known cities are squares and visible heroes are discs in the color of their kingdom. A tap there goes to that place and gives no order; the button leads back to the hero. The selection stays. The lists of heroes and cities remain the main way to go somewhere. There is no permanent small map.
 
+**Places (#682).** A hero who stands in an own city, on a chest, at a recruitment site or at the dig site gets a button for it on every size: Enter City, Open Chest, Recruit, Excavate. At the forge a hero with every relic gets Forge Crown, which still asks before it wins. A hero who reaches the dig site too late in the day is asked whether to stop there. After winning a recruitment site the offer to recruit opens at once.
+
 **Speed.** Moving the map must stay fluent on the largest one. Drawing cost depends on what is on screen, not on the size of the map. Nothing is drawn while nothing changes, which saves battery.
 
 **Campaign maps (#647).** Use `GameState.new(first_player, match_seed, scenario_id)`. Extra Small (`extra_small`) and the authored Small (`small`) have fixed geography. Generated Small (`seeded_small`) mirrors its two starts. Standard (`standard`) and Large (`large`) use seeded terrain in four and six regions respectively. Browser fixtures use seat 1 and seed 42, with seed 17 for a second generated layout. Keep the scenario ID alongside the seed.

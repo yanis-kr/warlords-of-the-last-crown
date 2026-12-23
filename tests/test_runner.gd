@@ -186,6 +186,7 @@ func _run_tests() -> void:
     await _test_tutorial_menu()
     await _test_default_campaign_menu()
     await preload("res://tests/guided_ui_acceptance.gd").run(check, self)
+    await preload("res://tests/site_actions_acceptance.gd").run(check, self)
     await _test_legend_screen()
     await _test_startup_main_menu()
     await _test_tutorial_forge_scene()
@@ -4000,8 +4001,8 @@ func _test_forge_scene() -> void:
     for relic: String in Scenario.crown_relics():
         GameState.Artifacts.receive(hero, relic)
     Tap.press(instance, forge)
-    check(hint.text == "Ancient Forge · Tap the hero's name",
-        "selecting the army with the complete hoard directs the player to the hero screen")
+    check(hint.text == "Ancient Forge · Tap Forge Crown",
+        "selecting the army with the complete hoard directs the player to the button")
     instance._refresh("Route blocked.")
     check(hint.text == "Route blocked.", "location guidance does not hide explicit movement feedback")
     instance._open_troops()
