@@ -15,6 +15,28 @@ The query returns objects in coordinate order with `tile`, `kind` (a `GameState.
 
 Ranges are inclusive. Victory, defeat, mutual destruction and each friendly hero's survival are separate estimates. Percentage bands are rounded display ranges, not confidence intervals. They need not sum to 100. Casualties include all outcomes after recovery. Good and Excellent trim the outer 5% at each end. Label forecasts as estimates in the localized interface. The resolver samples undisclosed quantities uniformly inside each band, uses a coarse troop mix for Poor, and models hidden classes with uniform draws. Equipment and unpublished personal stats are never copied from opponents. The adjacent hint and AI use the same disclosures with midpoint quantities.
 
+## Battle forecast (#562)
+
+`GameState.battle_forecast(player, tile)` answers how the selected army would do against the enemy known on that tile. It returns `{}` when no army is selected or no enemy is known there, otherwise:
+
+| Key | Value |
+|---|---|
+| `tile` | The enemy's tile. Any known square of a settlement answers for its gate. |
+| `kind` | `field`, `neutral` (an army or a guarded site) or `settlement` |
+| `offer` | `true` when the neutral army also offers to join |
+| `category` | `decisive_victory`, `likely_victory`, `close_battle`, `likely_defeat`, `crushing_defeat` or `unknown` |
+
+`GameState.battle_forecasts(player, destination)` returns a list of the same entries for a tapped square: only the enemy on it, or else every known enemy on the eight neighboring squares and every guardian that would intercept there, in coordinate order. Armies that offer to join are left out of that second list. The map reads it as `TerrainBoard.forecasts`.
+
+- The categories are the five existing difficulties of `attack_prediction`, so the forecast and the attack confirmation always agree. They use the same troops, bonuses, artifacts, terrain and walls.
+- `unknown` means Poor disclosure (outside this army's scouting radius), a remembered enemy that is out of sight now, or a troop type from an old campaign. A moving army that is out of sight has no forecast at all.
+- Both queries are read-only: no campaign state, combat random numbers or saved data change. Results are computed from the current state at every call. Identical inputs reuse the last simulation, so any change of hero, troops, artifacts, position, merge or split gives a fresh answer.
+- `engagement_prediction(player, tile, battle_tile)` is the full prediction behind an attack the player asked for. Unlike `attack_prediction` it also answers for an army that offers to join.
+
+On the map the first tap on an enemy, or on an army that offers to join, shows the forecast. The second tap on the latter opens its offer. For the others the second tap attacks when the forecast is a victory or a close battle and contact is possible today. A likely or crushing defeat (Attack Anyway), an unknown enemy, an approach of several days, a settlement reached by walking and an attack from the direction controls ask in the attack confirmation first. Walking into a guardian's zone follows the same rule: with a defeat or an unknown outcome ahead, the hero stops one square short and the player decides. The direction pad asks before entering such a square too. Where several guards would fight one after another the game always asks, about each of them, because every forecast assumes an army without earlier losses.
+
+`GameState.scouted_landmarks(player)` gives every guarded marker a `leader`: the highest-ranking troop last seen there (`dragons`, `heavy_shooters`, `giant_eagles`, `cavalry`, `archers`, `spearmen`), or `""` for none. It names only the troop: numbers and other troops still follow the scouting tier, so a group may show a Dragon on the map while its forecast is `unknown`. Markers saved before this field existed have no `leader` until they are seen again.
+
 ## Timing
 
 Run the ordinary Godot test suite on the machine being evaluated. It prints elapsed microseconds for a 200-trial forecast at each tier. Set `PREDICTION_BUDGET_US` to a positive measured target budget to enforce that ceiling per tier. The fixture is an opening field army. Test larger sieges and record device, build and elapsed time when integrating the confirmation UI. Headless timings cannot establish physical browser responsiveness.

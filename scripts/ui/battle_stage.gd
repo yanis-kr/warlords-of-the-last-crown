@@ -74,6 +74,8 @@ func _flow(side: int) -> HFlowContainer:
 ## Rebuild both rosters from counts. `hit_sides` lists the sides that lost troops this step; they flash
 ## unless reduced motion is on.
 func show_state(names: Array, forces: Array, initial: Array, hit_sides: Array) -> void:
+    # Read for every battle picture: Settings may have changed since this stage was built.
+    reduced_motion = ReducedMotion.enabled()
     var kinds := maxi(initial[0].troops.size(), initial[1].troops.size())
     custom_minimum_size.y = 74.0 + ceilf(maxf(kinds, 1.0) / 3.0) * (StackTileScript.SIZE.y * TILE_SCALE + 4.0)
     for side in 2:
@@ -85,8 +87,7 @@ func show_state(names: Array, forces: Array, initial: Array, hit_sides: Array) -
             flow.remove_child(child)
             child.queue_free()
         _tiles[side] = {}
-        var keys: Array = initial[side].troops.keys()
-        keys.sort()
+        var keys := ArtAssets.ranked(initial[side].troops.keys())
         for troop: String in keys:
             if int(initial[side].troops[troop]) <= 0:
                 continue

@@ -40,6 +40,7 @@ const ConfirmDialog = preload("res://scripts/ui/confirm_dialog.gd")
 const MenuBackdrop = preload("res://scripts/ui/menu_backdrop.gd")
 const CampaignChoices = preload("res://scripts/ui/campaign_choices.gd")
 const ReducedMotion = preload("res://scripts/ui/reduced_motion.gd")
+const Motion = preload("res://scripts/ui/motion.gd")
 const ATTACK_ICON = preload("res://assets/ui/attack-icon.svg")
 const HUD_GOLD_ICON = preload("res://assets/ui/hud-gold.svg")
 const HUD_DAY_ICON = preload("res://assets/ui/hud-day.svg")
@@ -53,6 +54,7 @@ const DIRECTION_LABELS := ["NW", "N", "NE", "W", "Done", "E", "SW", "S", "SE"]
 const DIRECTION_NAMES := ["Northwest", "North", "Northeast", "West", "Done", "East", "Southwest", "South", "Southeast"]
 const CAROUSEL_TOUCH_DEADZONE := 8.0
 const CampaignSave = preload("res://scripts/core/campaign_save.gd")
+const HeroPresentation = preload("res://scripts/ui/hero_presentation.gd")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const MovementRing = preload("res://scripts/ui/movement_ring.gd")
 const HudIcons = preload("res://scripts/ui/hud_icons.gd")
@@ -117,6 +119,10 @@ var campaign_path := CampaignSave.PATH
 var player_label: Label
 var day_label: Label
 var gold_label: Label
+## Whose treasury the top bar last showed, and how much: [state, player, gold].
+var _shown_treasury: Array = []
+## The campaign whose ending has already faded in; saving or reading histories builds the page again.
+var _ending_seen := 0
 var victory_progress_label: Button
 var loot_here: Button
 var site_action: Button
@@ -248,6 +254,12 @@ var neutral_confirmation: NeutralOfferConfirmation
 var neutral_preview: Dictionary
 # Tile whose battle is previewed on the map (crossed swords); the next tap on it opens the attack confirmation.
 var combat_preview_tile := Vector2i(-1, -1)
+## What the first tap on a target showed. Only an unchanged picture lets the second tap attack.
+var combat_tap: Array = []
+const BattleForecast = preload("res://scripts/ui/battle_forecast.gd")
+## From best to worst for the player; an unknown enemy counts as the worst.
+const FORECAST_ORDER := ["decisive_victory", "likely_victory", "close_battle", "likely_defeat", "crushing_defeat", "unknown"]
+const FAVORABLE_FORECASTS := ["decisive_victory", "likely_victory", "close_battle"]
 var neutral_quote: Dictionary
 var confirmed_attack_forecast: Dictionary
 var confirmed_attack_army: Dictionary
@@ -904,6 +916,7 @@ func _ready() -> void:
     troop_panel.tavern_requested.connect(_open_tavern)
     troop_panel.artifacts_requested.connect(_open_artifacts)
     troop_panel.level_up_requested.connect(_open_level_up)
+    troop_panel.presentation_changed.connect(_defer_web_semantics_sync)
     layout.add_child(troop_panel)
     troop_panel.hide()
     split_panel = ArmySplitPanel.new()
@@ -1014,6 +1027,7 @@ func _ready() -> void:
         else:
             menu_backdrop.hide())
     neutral_confirmation.visibility_changed.connect(_defer_web_semantics_sync)
+    board_and_controls.visibility_changed.connect(_note_treasury, CONNECT_DEFERRED)
     campaign_introduction.visibility_changed.connect(_defer_web_semantics_sync)
     add_child(confirm_dialog)  # above everything else
     _refresh()
@@ -1480,7 +1494,10 @@ func _sync_adventure_message() -> void:
         bar.content_margin_left = _u(10.0)
         bar.content_margin_right = _u(10.0)
         move_hint.add_theme_stylebox_override("normal", bar)
+        board.hint_area = Rect2(map_shell.global_position - board.global_position + Vector2(spare, move_hint.offset_top),
+            Vector2(map_shell.size.x - spare * 2.0, move_hint.offset_bottom - move_hint.offset_top))
     else:
+        board.hint_area = Rect2()
         move_hint.vertical_alignment = VERTICAL_ALIGNMENT_TOP
         move_hint.remove_theme_stylebox_override("normal")
 
@@ -3007,7 +3024,7 @@ func _open_level_up(hero_id: int = 0) -> void:
         return
     troop_panel.hide()
     if hero_id == 0 and heroes.size() > 1:
-        _show_reward("Choose a hero to level up")
+        _show_reward(tr("Choose a hero to level up"))
         for hero: Dictionary in heroes:
             _add_reward_choice(hero.name, _open_level_up.bind(hero.id))
     else:
@@ -3016,11 +3033,49 @@ func _open_level_up(hero_id: int = 0) -> void:
             if candidate.id == hero_id:
                 hero = candidate
                 break
-        _show_reward("%s · Level %d" % [hero.name, hero.level + 1])
+        var rank: Dictionary = HeroPresentation.next_rank(hero)
+        var news := tr("reaches Level %d") % (hero.level + 1)
+        if not rank.is_empty():
+            news += "\n" + tr("and becomes %s") % tr(rank.title)
+        _show_reward("%s\n%s" % [hero.name, news])
+        var heading := _style_question(_font(30))
+        var portrait := TextureRect.new()
+        portrait.texture = HeroPresentation.portrait(hero, state.factions[state.player].civilization)
+        portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        portrait.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+        portrait.offset_bottom = _u(150)
+        heading.add_child(portrait)
+        heading.custom_minimum_size.y = _u(240 if rank.is_empty() else 276)
+        heading.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+        if not rank.is_empty():
+            var gift := Label.new()
+            gift.text = tr("%s: %s") % [tr(rank.title), tr(rank.description)]
+            gift.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+            gift.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+            gift.add_theme_font_size_override("font_size", _font(16))
+            reward_choices.add_child(gift)
         for option: String in hero.level_options:
-            _add_reward_choice(GameState.Heroes.IMPROVEMENTS[option].description,
+            var change: Dictionary = HeroPresentation.improvement(hero, option)
+            var choice := _add_reward_choice(tr("%s\n%s to %s") % [tr(change.name), change.before, change.after],
                 _choose_level_up.bind(hero.id, hero.level + 1, option))
-    _add_reward_choice("Back", _close_level_up)
+            RavenTheme.apply_brass_button(choice, _font(19))
+            choice.custom_minimum_size = Vector2(_u(320), _u(68))
+    if hero_id == 0 and heroes.size() > 1:
+        _style_question(_font(28))
+        for button: Button in reward_choices.find_children("*", "Button", true, false):
+            RavenTheme.apply_brass_button(button, _font(19))
+            button.custom_minimum_size = Vector2(_u(320), _u(52))
+    var back := _add_reward_choice(tr("Decide Later"), _close_level_up)
+    RavenTheme.apply_wood_button(back, _font(17))
+    back.custom_minimum_size = Vector2(_u(320), _u(48))
+
+## A question on the quiet landscape: the heading in the title lettering.
+func _style_question(font_size: int) -> Label:
+    _show_quiet_backdrop()
+    var heading: Label = reward_choices.get_child(0)
+    RavenTheme.title_label(heading, font_size)
+    return heading
 
 func _choose_level_up(hero_id: int, target_level: int, attribute: String) -> void:
     if state.level_up_hero(state.player, hero_id, target_level, attribute):
@@ -3031,6 +3086,7 @@ func _choose_level_up(hero_id: int, target_level: int, attribute: String) -> voi
 
 func _close_level_up() -> void:
     reward_panel.hide()
+    menu_backdrop.hide()
     troop_panel.open(state)
 
 func _open_artifacts() -> void:
@@ -3485,6 +3541,11 @@ func _sole_human_seat() -> bool:
 
 func _begin_handoff() -> void:
     preview_destination = Vector2i(-1, -1)
+    if state.campaign_outcome != GameState.CampaignOutcome.ONGOING:
+        # The turn change itself can end the campaign, for example with the last relic dug up: nobody plays on.
+        handoff.hide()
+        _show_finished_campaign()
+        return
     if not state.is_computer_turn() and state.campaign_outcome == GameState.CampaignOutcome.ONGOING \
             and _sole_human_seat() and not state.ai_difficulties.is_empty():
         _clear_selection()
@@ -4158,6 +4219,9 @@ func _show_finished_campaign() -> void:
         _add_reward_choice(_save_label(), _save_finished_campaign, actions)
         if state.winner != 0:
             _add_reward_choice("Hero Histories", _show_victor_history, actions).name = "HeroHistoriesAfterVictory"
+    if _ending_seen != state.get_instance_id():
+        _ending_seen = state.get_instance_id()
+        Motion.arrive(reward_choices)
     for button: Button in actions.get_children():
         button.custom_minimum_size = Vector2(0, PRESENTATION_ACTION_MIN_HEIGHT)
         UiStyle.keep_touch_height(button, PRESENTATION_ACTION_MIN_HEIGHT)
@@ -4457,15 +4521,23 @@ func _on_tile_pressed(tile: Vector2i) -> void:
         combat_preview_tile = Vector2i(-1, -1)
         _refresh()
     elif board.selected:
-        # First tap on a battle target previews the route with crossed swords; the second tap confirms (#503).
+        # First tap on a battle target previews the route and the forecast; the second tap attacks, unless the
+        # forecast is a defeat or unknown, which needs the confirmation dialog (#503, #562).
         var combat: Dictionary = {} if tutorial else state.preview_combat_route(state.player, tile)
         # A settlement is attacked from beside it: the second tap first walks the previewed road to its gate.
         var siege_road: Array = combat.path.slice(0, -1) if combat.get("siege", false) else []
-        if combat.get("kind", "") == "target" and combat_preview_tile != tile and (combat.reachable or not combat.siege):
-            combat_preview_tile = tile
-            preview_destination = Vector2i(-1, -1)
-            _refresh(tr("Combat ahead. Tap again to attack."))
-            return
+        var target: bool = combat.get("kind", "") == "target"
+        # An army willing to join can be fought as well, so its first tap shows the forecast too; the second its offer.
+        var neutral_order: Dictionary = state.inspect_neutral_offer(state.player, tile)
+        if target or (neutral_order.has("target") and not tutorial):
+            var tap := [tile, army.tile, state.army_id_at(state.player, army.tile),
+                state.battle_forecast(state.player, tile).get("category", "")]
+            if combat_preview_tile != tile or combat_tap != tap:
+                combat_preview_tile = tile
+                combat_tap = tap
+                preview_destination = Vector2i(-1, -1)
+                _refresh()
+                return
         combat_preview_tile = Vector2i(-1, -1)
         if not siege_road.is_empty():
             preview_destination = siege_road.back()
@@ -4478,7 +4550,6 @@ func _on_tile_pressed(tile: Vector2i) -> void:
                 elif state.selected_army(state.player).get("tile", tile) == siege_road.back():
                     _refresh(tr("At the gate, but not enough movement left to attack today."))
             return
-        var neutral_order: Dictionary = state.inspect_neutral_offer(state.player, tile)
         if neutral_order.has("target"):
             preview_destination = Vector2i(-1, -1)
             attack_tile = tile
@@ -4489,13 +4560,13 @@ func _on_tile_pressed(tile: Vector2i) -> void:
             preview_destination = Vector2i(-1, -1)
             attack_tile = tile
             encounter_step = TerrainBoard.NO_FOCUS
-            _open_attack_confirmation(field_order)
+            _open_attack_confirmation(field_order, target)
             return
         if _visible_adjacent_hostile(tile):
             preview_destination = Vector2i(-1, -1)
             attack_tile = tile
             encounter_step = TerrainBoard.NO_FOCUS
-            _open_attack_confirmation()
+            _open_attack_confirmation({}, target)
             return
         if state.can_attack_army(state.player, tile) or state.can_attack_settlement(state.player, tile) \
                 or state.can_attack_neutral(state.player, tile):
@@ -4522,7 +4593,11 @@ func _on_tile_pressed(tile: Vector2i) -> void:
             _follow_preview()  # a second tap on the previewed destination confirms it (TAD v0.10 section 4)
         else:
             preview_destination = tile
-            _refresh("No known route to that tile.")
+            var seen: Dictionary = {} if tutorial else state.battle_forecast(state.player, tile)
+            _refresh(tr("No known route to that tile.") if seen.is_empty() \
+                else tr("%s · Out of sight. Scout closer.") % _forecast_label(seen.category) \
+                if state.tile_visibility(state.player, tile) != GameState.Visibility.VISIBLE \
+                else tr("%s · No way to reach it now.") % _forecast_label(seen.category))
     elif not tutorial:
         # A discovered wall may select its gate only when both cells are known.
         # Otherwise the gate's location would leak through the camera and HUD.
@@ -4582,6 +4657,10 @@ func _step_direction(direction: Vector2i) -> void:
         else:
             _refresh()
         return
+    if not tutorial and guided == null and state.direction_cost(state.player, direction) > 0 \
+            and _risky_zone(state.known_interceptors(state.player, destination), destination):
+        _open_zone_confirmation(destination)
+        return
     var original_id: int = state.army_id_at(state.player, state.selected_army(state.player).tile)
     if state.move_direction(state.player, direction):
         preview_destination = Vector2i(-1, -1)
@@ -4592,6 +4671,8 @@ func _step_direction(direction: Vector2i) -> void:
 
 func _follow_preview() -> void:
     if handoff.visible or board.preview.is_empty():
+        return
+    if _ask_before_guardian_zone():
         return
     var today_stop: Vector2i = board.preview.stops.front().tile
     var start: Vector2i = state.selected_army(state.player).tile
@@ -4605,6 +4686,55 @@ func _follow_preview() -> void:
     _after_movement(_movement_result(reached != today_stop and reached != state.revealed_burial_tile(state.player), reached != start), original_id)
     if reached != start:
         _offer_dig_stop(target)
+
+## A route that ends today in a guardian zone starts a battle there. With a defeat or an unknown outcome ahead the
+## hero stops one square short and the player decides in the attack confirmation.
+func _ask_before_guardian_zone() -> bool:
+    var guards: Array = board.preview.get("encounters", [])
+    var path: Array = board.preview.get("path", [])
+    if tutorial or guided != null or guards.is_empty() or board.preview.today != path.size():
+        return false
+    if not _risky_zone(guards, path.back()):
+        return false
+    if path.size() > 1:
+        preview_destination = path[-2]
+        _refresh()
+        _follow_preview()
+        # A dig site on the way asks its own question. One at a time: moving on shows the battle again.
+        var dig := get_node_or_null("ExcavationSite") as ConfirmationDialog
+        if dig != null and dig.visible:
+            dig.get_cancel_button().pressed.connect(func() -> void:
+                if board_and_controls.visible and pending_interceptions.is_empty():
+                    preview_destination = path.back()
+                    _refresh())
+            return true
+        if not pending_interceptions.is_empty() or not board_and_controls.visible or reward_panel.visible \
+                or state.selected_army(state.player).get("tile") != path[-2]:
+            return true
+    _open_zone_confirmation(path.back())
+    return true
+
+## The forecast categories of the fights that start on this square, one for each guard.
+func _zone_forecasts(guards: Array, tile: Vector2i) -> Array:
+    return guards.map(func(guard: Vector2i) -> String:
+        return GameState.CombatPrediction.category(state.engagement_prediction(state.player, guard, tile)))
+
+## Several guards fight one after another, and each forecast assumes an army without losses, so they always ask.
+func _risky_zone(guards: Array, tile: Vector2i) -> bool:
+    return guards.size() > 1 or _zone_forecasts(guards, tile).any(func(category: String) -> bool:
+        return category not in FAVORABLE_FORECASTS)
+
+## Asks about every guard known now: the walk to this point may have discovered another one.
+func _open_zone_confirmation(tile: Vector2i) -> void:
+    var guards: Array = state.known_interceptors(state.player, tile)
+    _clear_encounter_preview()
+    if guards.is_empty():
+        _refresh()
+        return
+    encounter_step = tile
+    encounter_ids.assign(guards)
+    attack_tile = guards.front()
+    _open_attack_confirmation()
 
 func _join_neutrals() -> void:
     if handoff.visible:
@@ -4727,7 +4857,11 @@ func _visible_adjacent_hostile(tile: Vector2i) -> bool:
             return true
     return false
 
-func _open_attack_confirmation(order: Dictionary = {}) -> void:
+## The prediction for the attack being confirmed, on the square where that battle would be fought.
+func _attack_forecast() -> Dictionary:
+    return state.engagement_prediction(state.player, attack_tile, encounter_step)
+
+func _open_attack_confirmation(order: Dictionary = {}, second_tap := false) -> void:
     if handoff.visible or not board.selected or state.selected_army(state.player).is_empty():
         return
     if order.is_empty() and encounter_step == TerrainBoard.NO_FOCUS:
@@ -4740,7 +4874,7 @@ func _open_attack_confirmation(order: Dictionary = {}) -> void:
     targeted_attack_order = order.duplicate(true)
     confirmed_attack_army = state.selected_army(state.player).duplicate(true)
     attacking_army_id = state.army_id_at(state.player, confirmed_attack_army.tile)
-    confirmed_attack_forecast = order.prediction if order.has("prediction") else state.attack_prediction(state.player, attack_tile)
+    confirmed_attack_forecast = order.prediction if order.has("prediction") else _attack_forecast()
     var target_name := tr("Army at %d, %d") % [attack_tile.x, attack_tile.y]
     if not state.settlement_at(attack_tile).is_empty() and _visible_adjacent_hostile(attack_tile):
         target_name = state.settlement_name(state.settlement_at(attack_tile))
@@ -4750,7 +4884,6 @@ func _open_attack_confirmation(order: Dictionary = {}) -> void:
         if confirmed_attack_forecast.get("tier", GameState.CombatPrediction.Tier.POOR) > GameState.CombatPrediction.Tier.POOR:
             neutral_name = str(state.locations[attack_tile].get("name", neutral_name))
         target_name = neutral_name + " (%d, %d)" % [attack_tile.x, attack_tile.y]
-    board_and_controls.hide()
     var note := ""
     var can_confirm := true
     var approaches := false
@@ -4771,8 +4904,16 @@ func _open_attack_confirmation(order: Dictionary = {}) -> void:
         can_confirm = false
         var reach: Dictionary = state.attack_movement(state.player, attack_tile)
         note = (tr("Not enough movement. ") + reach.reason if reach.required_units > 0 else reach.reason) if not reach.reason.is_empty() else tr("Not enough movement or terrain prevents this attack.")
+    var category: String = GameState.CombatPrediction.category(confirmed_attack_forecast)
+    if second_tap and can_confirm and not tutorial and guided == null and category in FAVORABLE_FORECASTS \
+            and order.get("status", "ready") == "ready":
+        _confirm_attack()
+        return
+    board_and_controls.hide()
     attack_confirmation.open(confirmed_attack_army, target_name, confirmed_attack_forecast,
         _known_protected_reward_labels(attack_tile), note, can_confirm, approaches)
+    if category in ["likely_defeat", "crushing_defeat"]:
+        attack_confirmation.confirm_button.text = tr("Attack Anyway")
     _refresh_tutorial()
     _sync_web_semantics()
 
@@ -4809,7 +4950,7 @@ func _confirm_attack() -> void:
         targeted_attack_order.clear()
         _handle_targeted_attack_result(result)
         return
-    var current: Dictionary = state.attack_prediction(state.player, attack_tile)
+    var current := _attack_forecast()
     if confirmed_attack_army != state.selected_army(state.player) or current != confirmed_attack_forecast \
             or (encounter_step == TerrainBoard.NO_FOCUS and not _is_adjacent_hostile(attack_tile)):
         _refresh(tr("Attack changed. Review it again."))
@@ -4872,6 +5013,8 @@ func _attack_army() -> void:
         if confirmed and attack_tile != danger.back():
             attack_tile = danger[danger.find(attack_tile) + 1]
             _refresh()
+            if not tutorial and guided == null:
+                _open_attack_confirmation()
             return
         _clear_encounter_preview()
         if confirmed and not army.is_empty() and state.move_direction(state.player, destination - army.tile):
@@ -4936,6 +5079,7 @@ func _clear_encounter_preview() -> void:
     encounter_ids.clear()
     encounter_step = TerrainBoard.NO_FOCUS
     board.preview = {}
+    board.forecasts = []
     preview_destination = Vector2i(-1, -1)
     attack_tile = Vector2i(-1, -1)
     combat_preview_tile = Vector2i(-1, -1)
@@ -4959,6 +5103,15 @@ func _movement_result(blocked := false, moved := true) -> String:
         return "%s · stopped" % state.locations[army.tile].name
     return ""
 
+func _forecast_label(category: String) -> String:
+    return BattleForecast.label(category)
+
+func _worst_forecast() -> String:
+    var worst := 0
+    for forecast: Dictionary in board.forecasts:
+        worst = maxi(worst, FORECAST_ORDER.find(forecast.category))
+    return FORECAST_ORDER[worst]
+
 func _toggle_map_view() -> void:
     focus_selected_army = not focus_selected_army
     var army: Dictionary = state.selected_army(state.player)
@@ -4967,6 +5120,16 @@ func _toggle_map_view() -> void:
     else:
         board.focus_region(TerrainBoard.NO_FOCUS, true)
     _refresh()
+
+## Glows once when the player sees a changed treasury: after a purchase in a city or the daily report, back on the map.
+## Always called deferred: at the end of the frame it is settled which screen is in view.
+func _note_treasury() -> void:
+    if not board_and_controls.visible or new_day_report.visible or enemy_turn_running:
+        return
+    var treasury := [state.get_instance_id(), state.player, int(state.factions[state.player].gold)]
+    if _shown_treasury.slice(0, 2) == treasury.slice(0, 2) and _shown_treasury[2] != treasury[2]:
+        Motion.glow(gold_label)
+    _shown_treasury = treasury
 
 func _refresh(hint: String = "") -> void:
     var faction: Dictionary = state.factions[state.player]
@@ -4979,6 +5142,7 @@ func _refresh(hint: String = "") -> void:
     gold_label.visible = not tutorial and guided == null
     gold_label.text = str(faction.gold)  # the coin beside it names the currency, as in 01-map.png
     gold_label.accessibility_name = tr("%d gold") % faction.gold
+    _note_treasury.call_deferred()
     _sync_adventure_status()
     var progress: Dictionary = state.victory_progress(state.player)
     var progress_format := tr("Crown Relics %d / %d · Rivals %d") if tutorial else tr("Relics %d/%d · Rivals %d")
@@ -5012,6 +5176,9 @@ func _refresh(hint: String = "") -> void:
     board.reachable = state.reachable_tiles(state.player) if ordinary_move else {}
     board.preview = state.preview_route(state.player, preview_destination) if ordinary_move else {}
     board.combat_preview = state.preview_combat_route(state.player, combat_preview_tile)         if ordinary_move and combat_preview_tile != Vector2i(-1, -1) else {}
+    var tapped := combat_preview_tile if combat_preview_tile != TerrainBoard.NO_FOCUS else preview_destination
+    board.forecasts = state.battle_forecasts(state.player, tapped) \
+        if ordinary_move and not tutorial and tapped != TerrainBoard.NO_FOCUS else []
     board.unreachable_tile = preview_destination if ordinary_move and board.preview.is_empty()         and preview_destination != Vector2i(-1, -1) else TerrainBoard.NO_FOCUS
     _sync_carousel_collapse()
     var visit: Dictionary = state.improvement_visit(state.player)
@@ -5127,10 +5294,25 @@ func _refresh(hint: String = "") -> void:
             hint = tr("Route to Day %d · %d stops") % [stops.back().day, stops.size()]
         else:
             hint = tr("Tap again or press Move.")
+            var guards: Array = board.preview.encounters
+            if guards.size() > 1:
+                hint = tr("%d battles there · Tap again to decide.") % guards.size()
+            elif not guards.is_empty():
+                hint = tr("Battle there: %s · Tap again.") % _forecast_label(_zone_forecasts(guards, stops.back().tile).front())
+            elif not board.forecasts.is_empty():
+                hint = tr("Enemy nearby: %s · Tap again.") % _forecast_label(_worst_forecast())
             var friend_id: int = state.army_id_at(state.player, stops.back().tile)
             if friend_id != 0:
                 hint = tr("Tap again to join %s. To switch, tap the hero card.") \
                     % faction.armies[friend_id].heroes.front().name
+    elif hint.is_empty() and combat_preview_tile != TerrainBoard.NO_FOCUS and board.forecasts.is_empty():
+        hint = tr("Combat ahead. Tap again to attack.")
+    elif hint.is_empty() and combat_preview_tile != TerrainBoard.NO_FOCUS:
+        var category: String = _worst_forecast()
+        hint = (tr("%s · Willing to join. Tap again.") if board.forecasts.front().get("offer", false) \
+            else tr("%s · No way to reach it now.") if not board.combat_preview.get("reachable", true) \
+            else tr("%s · Tap again to attack.") if category in FAVORABLE_FORECASTS \
+            else tr("%s · Tap again to decide.")) % _forecast_label(category)
     elif hint.is_empty() and not army.is_empty():
         if state.scenario_id != GameState.EXTRA_SMALL and army.tile == state.known_forge_tile(state.player):
             var ready: bool = army.heroes.any(func(hero: Dictionary) -> bool:
@@ -5284,7 +5466,7 @@ func _sync_web_semantics() -> void:
             semantic_controls.append(control)
             entries.append({"name": control.text, "label": control.text, "disabled": false, "pressed_state": false, "selected": false})
     var route_status := ""
-    if follow_button.is_visible_in_tree():
+    if follow_button.is_visible_in_tree() or (move_hint.is_visible_in_tree() and not board.forecasts.is_empty()):
         route_status = move_hint.text
     if attack_confirmation.is_visible_in_tree():
         route_status = attack_confirmation.visible_text()
@@ -5319,6 +5501,8 @@ func _sync_web_semantics() -> void:
     if battle_report.is_visible_in_tree():
         # The battle presenter is mirrored too: round heading, each side's roster and the result lines.
         settlement_text.append(battle_report.heading.text)
+        for title: Label in battle_report.stage.side_titles:
+            settlement_text.append(title.text)
         for column: Label in battle_report.columns:
             settlement_text.append(column.text)
         for shown: Label in [battle_report.drops, battle_report.outcome_label]:
@@ -5344,7 +5528,7 @@ func _sync_web_semantics() -> void:
             entries[index].rect = "%.5f,%.5f,%.5f,%.5f,%d" % [box.position.x / window_size.x, box.position.y / window_size.y,
                 box.size.x / window_size.x, box.size.y / window_size.y, 0 if box.size.is_equal_approx(full.size) else 1]
     var payload := JSON.stringify(entries)
-    var script := "(()=>{let r=document.getElementById('wotlc-visible-controls');if(!r){r=document.createElement('div');r.id='wotlc-visible-controls';r.setAttribute('role','region');r.setAttribute('aria-label','Adventure map');r.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%%);white-space:nowrap';document.body.appendChild(r)};const focused=document.activeElement,focusIndex=[...r.children].indexOf(focused),same=b=>b?.getAttribute('data-key')||b?.getAttribute('aria-label'),focusName=same(focused);r.replaceChildren();r.setAttribute('data-map-viewport',%s);JSON.parse(%s).forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label;b.setAttribute('aria-label',x.name);if(x.action_id)b.setAttribute('data-game-action',x.action_id);if(x.key)b.setAttribute('data-key',x.key);b.disabled=x.disabled;if(x.rect)b.setAttribute('data-rect',x.rect);if(x.pressed_state)b.setAttribute('aria-pressed',String(x.selected));if(x.current)b.setAttribute('aria-current','location');b.addEventListener('focus',()=>window.wotlcFocusVisibleControl(i));b.addEventListener('click',()=>window.wotlcActivateVisibleControl(i));r.appendChild(b)});if(focusIndex>=0&&r.children[focusIndex]&&same(r.children[focusIndex])===focusName)r.children[focusIndex].focus();const t=JSON.parse(%s);if(t.length){const s=document.createElement('div');s.setAttribute('role','region');s.setAttribute('aria-label','Settlement details');t.forEach(v=>{const p=document.createElement('p');p.textContent=v;s.appendChild(p)});r.appendChild(s)}if(%s){const s=document.createElement('div');s.setAttribute('role','status');s.setAttribute('aria-live','polite');s.textContent=%s;r.appendChild(s)}})()" % [JSON.stringify(_map_viewport_fraction()), JSON.stringify(payload), JSON.stringify(JSON.stringify(settlement_text)), JSON.stringify(not route_status.is_empty()), JSON.stringify(route_status)]
+    var script := "(()=>{let r=document.getElementById('wotlc-visible-controls');if(!r){r=document.createElement('div');r.id='wotlc-visible-controls';r.setAttribute('role','region');r.setAttribute('aria-label','Adventure map');r.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%%);white-space:nowrap';document.body.appendChild(r)};const focused=document.activeElement,focusIndex=[...r.children].indexOf(focused),same=b=>b?.getAttribute('data-key')||b?.getAttribute('aria-label'),focusName=same(focused);r.replaceChildren();r.setAttribute('data-map-viewport',%s);r.setAttribute('data-battle-motion',%s);JSON.parse(%s).forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label;b.setAttribute('aria-label',x.name);if(x.action_id)b.setAttribute('data-game-action',x.action_id);if(x.key)b.setAttribute('data-key',x.key);b.disabled=x.disabled;if(x.rect)b.setAttribute('data-rect',x.rect);if(x.pressed_state)b.setAttribute('aria-pressed',String(x.selected));if(x.current)b.setAttribute('aria-current','location');b.addEventListener('focus',()=>window.wotlcFocusVisibleControl(i));b.addEventListener('click',()=>window.wotlcActivateVisibleControl(i));r.appendChild(b)});if(focusIndex>=0&&r.children[focusIndex]&&same(r.children[focusIndex])===focusName)r.children[focusIndex].focus();const t=JSON.parse(%s);if(t.length){const s=document.createElement('div');s.setAttribute('role','region');s.setAttribute('aria-label','Settlement details');t.forEach(v=>{const p=document.createElement('p');p.textContent=v;s.appendChild(p)});r.appendChild(s)}if(%s){const s=document.createElement('div');s.setAttribute('role','status');s.setAttribute('aria-live','polite');s.textContent=%s;r.appendChild(s)}})()" % [JSON.stringify(_map_viewport_fraction()), JSON.stringify("reduced" if battle_report.stage.reduced_motion else "full"), JSON.stringify(payload), JSON.stringify(JSON.stringify(settlement_text)), JSON.stringify(not route_status.is_empty()), JSON.stringify(route_status)]
     JavaScriptBridge.eval(script)
 
 func _refresh_semantic_rects(_args: Array) -> void:

@@ -45,6 +45,7 @@ func _ready() -> void:
     enemy_cards = _side_panel(sides, "EnemyCards")
     var notes := PanelContainer.new()
     notes.add_theme_stylebox_override("panel", RavenTheme.page_style())
+    notes.mouse_filter = Control.MOUSE_FILTER_PASS  # a finger drag on a page scrolls the screen
     content.add_child(notes)
     details = _ink("", 20)
     notes.add_child(details)
@@ -63,6 +64,7 @@ func _ready() -> void:
 func _build_verdict() -> PanelContainer:
     verdict = PanelContainer.new()
     verdict.name = "Verdict"
+    verdict.mouse_filter = Control.MOUSE_FILTER_PASS
     var row := HBoxContainer.new()
     row.alignment = BoxContainer.ALIGNMENT_CENTER
     row.add_theme_constant_override("separation", 12)
@@ -83,6 +85,7 @@ func _side_panel(parent: Control, panel_name: String) -> VBoxContainer:
     var panel := PanelContainer.new()
     panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     panel.size_flags_stretch_ratio = 1.0
+    panel.mouse_filter = Control.MOUSE_FILTER_PASS
     panel.add_theme_stylebox_override("panel", RavenTheme.page_style())
     parent.add_child(panel)
     var column := VBoxContainer.new()

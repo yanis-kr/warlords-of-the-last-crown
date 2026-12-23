@@ -1071,6 +1071,8 @@ Random combat outcomes must remain deterministic across save and reload.
 
 ## 12.6 Attack confirmation and probabilistic battle prediction
 
+*Superseded in part by v0.14 (#562): on the map the first tap shows a one-word forecast, and the second tap attacks without this dialog when the forecast is a victory or a close battle and contact is possible today. All other attacks use the dialog as described here. See `docs/combat-predictions.md`.*
+
 Selecting another faction's hostile army, a hostile neutral army, a guardian or an enemy settlement while a valid attacking army is selected opens a confirmation dialog. If no attacker is selected, show inspection and allow the player to select an eligible attacker before confirming. Friendly armies and nonhostile neutral recruitment offers use their existing interaction rules.
 
 For an adjacent hostile army, mark its direction control with a battle icon. Pressing that direction opens confirmation for that specific target; it does not immediately move or attack. If several hostile armies are adjacent, each applicable direction identifies its own target. With an army selected, tapping a known distant enemy army opens confirmation for that target; confirming orders a legal approach and engagement subject to the movement, encounter and revalidation rules below.

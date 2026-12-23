@@ -3,7 +3,8 @@ extends RefCounted
 const Game = preload("res://scripts/core/game_state.gd")
 
 # TAD v0.11 #503: a tapped square that would trigger combat previews crossed swords (first tap) and only the
-# second tap opens the attack confirmation. Combat is decided by the engine; hidden enemies are never revealed.
+# second tap acts. Combat is decided by the engine; hidden enemies are never revealed. With #562 the first tap names
+# the forecast, and a second tap attacks at once unless that forecast is a defeat or unknown.
 static func run(tree: SceneTree, check: Callable) -> void:
     var instance = load("res://scenes/main.tscn").instantiate()
     instance.campaign_path = "user://combat-preview-test.save"
@@ -32,7 +33,7 @@ static func run(tree: SceneTree, check: Callable) -> void:
     instance.board.selected = true
     # Direct attack on a visible guarding enemy two tiles away: path then crossed swords on the target.
     var guard: Vector2i = home + Vector2i(2, 0)
-    game.locations[guard] = {"name": "East Guard", "guarded": true, "guardians": {"spearmen": 1}, "neutral_encounter": true}
+    game.locations[guard] = {"name": "East Guard", "guarded": true, "guardians": {"dragons": 40}, "neutral_encounter": true}
     game._update_scouting(game.player)
     instance._refresh()
     var direct: Dictionary = game.preview_combat_route(game.player, guard)
@@ -44,9 +45,15 @@ static func run(tree: SceneTree, check: Callable) -> void:
     check.call(instance.combat_preview_tile == guard and not instance.board.combat_preview.is_empty()
         and not instance.attack_confirmation.visible and game.snapshot() == before,
         "first tap previews the battle without opening the confirmation or changing the campaign")
+    check.call(instance.board.forecasts == [game.battle_forecast(game.player, guard)]
+        and instance.board.forecasts[0].category == "crushing_defeat"
+        and instance.move_hint.text.begins_with("Crushing Defeat"),
+        "the first tap already shows the forecast")
     instance._on_tile_pressed(guard)
     check.call(instance.attack_confirmation.visible and instance.attack_tile == guard,
         "second tap on the same enemy opens the attack confirmation")
+    check.call(instance.attack_confirmation.confirm_button.text == "Attack Anyway" and game.battle_count == 0,
+        "attacking into a defeat needs a deliberate Attack Anyway")
     instance.attack_confirmation.cancel_button.pressed.emit()
     instance._clear_selection()
     instance.board.selected = true
@@ -124,4 +131,127 @@ static func run(tree: SceneTree, check: Callable) -> void:
     game._explored[game.player].erase(hidden)
     game.factions[game.player].get("scouted_landmarks", {}).erase(hidden)
     check.call(game.preview_combat_route(game.player, hidden).is_empty(), "an unseen enemy is not revealed by the preview")
+    game.locations.erase(hidden)
+    _second_tap(instance, check, home)
     instance.free()
+
+static func _second_tap(instance, check: Callable, home: Vector2i) -> void:
+    var game = instance.state
+    var guard := home + Vector2i(0, -3)
+    var zone := guard + Vector2i.DOWN
+    # A dangerous zone square: the hero stops in front of it and the player decides.
+    game.selected_army(game.player).tile = home
+    game.selected_army(game.player).movement_spent = Vector2i(0, 1)
+    game.locations[guard].guardians = {"dragons": 40}
+    game._update_scouting(game.player)
+    instance._clear_selection()
+    instance.board.selected = true
+    instance._refresh()
+    instance._on_tile_pressed(zone)
+    check.call(instance.board.forecasts.size() == 1 and instance.board.forecasts[0].tile == guard
+        and instance.move_hint.text.contains("Crushing Defeat") and not instance.board.preview.is_empty()
+        and game.selected_army(game.player).tile == home,
+        "a square next to an enemy shows the route and that enemy's forecast together")
+    instance._on_tile_pressed(zone)
+    var stop: Vector2i = game.selected_army(game.player).tile
+    check.call(instance.attack_confirmation.visible and game.battle_count == 0 and stop != zone
+        and instance.attack_confirmation.confirm_button.text == "Attack Anyway",
+        "walking into a defeat stops one square short and asks")
+    instance.attack_confirmation.cancel_button.pressed.emit()
+    check.call(game.selected_army(game.player).tile == stop and game.battle_count == 0
+        and game.locations.has(guard), "declining keeps the hero in front of the zone")
+    instance._on_tile_pressed(zone)
+    instance._on_tile_pressed(zone)
+    instance.attack_confirmation.confirm_button.pressed.emit()
+    check.call(game.battle_count == 1, "Attack Anyway enters the zone and fights")
+    if instance.battle_report.visible:
+        instance.battle_report.done.pressed.emit()
+    # A favorable fight starts with the second tap; the first one never does.
+    game.locations.erase(guard)
+    game.locations[home + Vector2i(2, 0)] = {"name": "East Guard", "guarded": true, "guardians": {"spearmen": 1},
+        "neutral_encounter": true}
+    check.call(game.add_scenario_army(game.player, Game.Scenario.create_warlord_army(90, home, {"spearmen": 16}))
+        and game.select_army(game.player, game.army_id_at(game.player, home)), "a strong hero faces a single spearman")
+    game._update_scouting(game.player)
+    instance.reward_panel.hide()
+    instance.board_and_controls.show()
+    instance._clear_selection()
+    instance.board.selected = true
+    instance._refresh()
+    var target := home + Vector2i(2, 0)
+    instance._on_tile_pressed(target)
+    check.call(instance.board.forecasts[0].category == "decisive_victory" and game.battle_count == 1
+        and instance.move_hint.text.contains("Tap again to attack"), "the first tap on a weak enemy still only previews")
+    # The picture changed since the first tap, so the next tap previews again.
+    game.locations[target].guardians = {"dragons": 40}
+    instance._on_tile_pressed(target)
+    check.call(game.battle_count == 1 and not instance.attack_confirmation.visible
+        and instance.board.forecasts[0].category == "crushing_defeat", "a changed forecast is shown before anything happens")
+    game.locations[target].guardians = {"spearmen": 1}
+    instance._on_tile_pressed(target)
+    instance._on_tile_pressed(target)
+    check.call(game.battle_count == 2 and instance.battle_report.visible and not game.locations.has(target),
+        "the second tap on a weak enemy attacks without another question")
+    if instance.battle_report.visible:
+        instance.battle_report.done.pressed.emit()
+    _zones(instance, check, home)
+
+static func _guard(game, tile: Vector2i, troops: Dictionary) -> void:
+    game.locations[tile] = {"name": "Guard", "guarded": true, "guardians": troops, "neutral_encounter": true}
+
+static func _ready_hero(instance, home: Vector2i) -> void:
+    var game = instance.state
+    var army: Dictionary = game.selected_army(game.player)
+    army.tile = home
+    army.movement_spent = Vector2i(0, 1)
+    army.troops = {"spearmen": 16}
+    game._update_scouting(game.player)
+    instance.reward_panel.hide()
+    instance.board_and_controls.show()
+    instance._clear_selection()
+    instance.board.selected = true
+    instance._refresh()
+
+static func _zones(instance, check: Callable, home: Vector2i) -> void:
+    var game = instance.state
+    var guard := home + Vector2i(2, 0)
+    var beside := home + Vector2i.RIGHT
+    var battles: int = game.battle_count
+    # The direction pad follows the same rule as a tap.
+    _guard(game, guard, {"dragons": 40})
+    _ready_hero(instance, home)
+    instance._step_direction(Vector2i.RIGHT)
+    check.call(instance.attack_confirmation.visible and game.battle_count == battles
+        and game.selected_army(game.player).tile == home
+        and instance.attack_confirmation.confirm_button.text == "Attack Anyway",
+        "the direction pad asks before walking into a defeat")
+    instance.attack_confirmation.cancel_button.pressed.emit()
+    # A stronger enemy that would not fight there is not named as the battle.
+    _guard(game, guard, {"spearmen": 1})
+    var bystander := home + Vector2i(1, 1)
+    check.call(game.add_scenario_army(2, Game.Scenario.create_warlord_army(91, bystander, {"spearmen": 1})),
+        "a rival army stands next to the square")
+    for rival: Dictionary in game.factions[2].armies.values():
+        if rival.tile == bystander:
+            rival.troops = {"dragons": 40}
+    _ready_hero(instance, home)
+    instance._on_tile_pressed(beside)
+    check.call(instance.board.forecasts.size() == 2 and instance._worst_forecast() == "crushing_defeat"
+        and instance.move_hint.text.contains("Battle there: Decisive Victory"),
+        "the hint names the fight that will happen, not a stronger neighbor")
+    for id: int in game.factions[2].armies.keys():
+        if game.factions[2].armies[id].tile == bystander:
+            game.factions[2].armies.erase(id)
+    # Two weak guards fight in turn: each is favorable alone, but the player is asked about both.
+    _guard(game, home + Vector2i(2, 1), {"spearmen": 1})
+    _ready_hero(instance, home)
+    instance._on_tile_pressed(beside)
+    check.call(instance.move_hint.text.contains("2 battles there"), "two guards are announced as two battles")
+    instance._on_tile_pressed(beside)
+    check.call(instance.attack_confirmation.visible and game.battle_count == battles,
+        "two guards ask before the first battle")
+    instance.attack_confirmation.confirm_button.pressed.emit()
+    check.call(instance.attack_confirmation.visible and game.battle_count == battles, "and ask about the second guard")
+    instance.attack_confirmation.confirm_button.pressed.emit()
+    check.call(game.battle_count == battles + 2 and game.selected_army(game.player).tile == beside,
+        "both battles then follow each other")

@@ -40,7 +40,7 @@ static func topics() -> Array[Dictionary]:
             ["Terrain", "Grass costs 1 point and roads cost half. Forest and hills cost 2, snow 2 and swamp 3. Mountains and water stop everyone who cannot fly. An army flies only when all its troops do."],
         ]},
         {"title": "Fighting", "art": "plate_battle_field", "sections": [
-            ["Before you attack", "Tap an enemy to compare both sides. The forecast tells you whether the odds are in your favor. Tap again to attack."],
+            ["Before you attack", "Tap an enemy to compare both sides. The forecast tells you whether the odds are in your favor. Tap again to attack, or to read the offer of an army that is willing to join."],
             ["In battle", "Battles are fought automatically. Troops, hero bonuses and artifacts all count. City walls help the defender."],
             ["Afterwards", "The report shows who fell, who survived and what you won. To bring back a fallen hero, stop an army with room for one more hero where they fell and pay in gold. Your kingdom needs a free hero place too."],
             ["Troops", _troops()],
@@ -70,6 +70,7 @@ static func topics() -> Array[Dictionary]:
         ]},
         {"title": "Artifacts", "art": "artifact_sword_of_dominion", "sections": [
             ["Wearing them", "A hero wears one artifact of each kind. A better one is put on by itself, and the other goes into the backpack. You can change this on the hero screen."],
+            ["Moving them", "On the hero screen, hold an artifact and drag it to its slot, the backpack or another hero of the same army. Or tap it, then tap the marked place or Give. An artifact stays if the troops need its leadership."],
             ["What they do", "Artifacts raise attack, defense, leadership, movement, sight or income. Tap one to read its effect."],
             ["Treasure chests", "A chest offers a choice: gold for the kingdom or experience for the hero."],
             ["Crown relics", "Relics are artifacts too. Equipped and backpack relics both count. Only equipped relics grant bonuses."],

@@ -66,7 +66,7 @@ test('@acceptance capture a settlement: battle, occupation, level-up choice, inc
     await H.shot(s, 'v013-66-level-up');
     // The capture award (200 XP) carries this hero past two levels, so a second choice follows the first.
     for (const level of [2, 3]) {
-      const offered = (await H.touchRegions(s)).filter(c => !c.disabled && c.w > 0 && c.name !== 'Back');
+      const offered = (await H.touchRegions(s)).filter(c => !c.disabled && c.w > 0 && !['Back', 'Decide Later'].includes(c.name));
       expect(offered.length, `level ${level}: ${JSON.stringify(offered.map(c => c.name))}`).toBe(3);
       await touch(offered[0].name, `level ${level} choice "${offered[0].name}"`);
       await H.shot(s, `v013-67-level-${level}-chosen`);
