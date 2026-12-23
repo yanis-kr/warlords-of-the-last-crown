@@ -97,7 +97,7 @@ for (const [width, height] of [[390, 844], [375, 667]]) {
         Aldric: { worn: { weapon: SWORD }, packed: [BOOTS, MARCHING].sort() },
         Mira: { worn: { helmet: HELM }, packed: [IRON] },
       };
-      expect(await heroes()).toMatchObject(expected);
+      expect(await heroes()).toEqual(expected);
       await page.reload();
       await expect(frame.locator('#status')).toBeHidden({ timeout: 45000 });
       await expect.poll(async () => names().catch(() => []), { timeout: 45000 }).toContain('Continue Campaign');

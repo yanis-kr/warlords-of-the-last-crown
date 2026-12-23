@@ -141,6 +141,7 @@ func _ready() -> void:
     hero_sheet.give_pressed.connect(_give_artifact)
     hero_sheet.presentation_changed.connect(presentation_changed.emit)
     hero_sheet.recipient_controls = _hero_tab_controls
+    hero_sheet.drag.blocked = func() -> bool: return confirmation.visible
     box.add_child(hero_sheet)
     army_stacks = ArmyStacksPanel.new()
     army_stacks.stack_selected.connect(_army_stack_selected)
@@ -437,6 +438,8 @@ func _move_artifact(artifact_id: String, from_place: String, to_hero: int, to_pl
     elif result.available:
         result = state.change_artifact(state.player, selected_hero_id, from_place, to_hero, to_place, artifact_id, result)
         moved = result.success
+        if result.reason == "mandatory_decision":
+            result.message = "Choose the waiting reward first."
     feedback.text = done if moved else tr(str(result.get("message", "That change is not allowed here.")))
     _refresh()
     hero_sheet.show_answer(feedback.text)

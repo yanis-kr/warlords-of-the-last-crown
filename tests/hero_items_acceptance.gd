@@ -9,11 +9,12 @@ const CampaignSave = preload("res://scripts/core/campaign_save.gd")
 
 const FINGER := 7  # Safari gives fingers arbitrary numbers
 
-static func _touch(tree: SceneTree, at: Vector2, pressed: bool) -> void:
+static func _touch(tree: SceneTree, at: Vector2, pressed: bool, finger := FINGER, canceled := false) -> void:
     var event := InputEventScreenTouch.new()
     event.position = tree.root.get_final_transform() * at
     event.pressed = pressed
-    event.index = FINGER
+    event.canceled = canceled
+    event.index = finger
     Input.parse_input_event(event)
     Input.flush_buffered_events()
 
@@ -86,6 +87,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
         and _packed(sheet, Artifacts.HELM).has_node("CrownMark") and not _packed(sheet, Artifacts.IRON_HELM).has_node("CrownMark"),
         "Crown relics carry a crown, worn or packed; ordinary finds do not")
     await _own_items(check, tree, game, army, sheet)
+    await _interrupted(check, tree, instance, army, panel)
     await _hand_over(check, tree, game, army, panel)
     await _sizes(check, tree, army, panel)
     instance.free()
@@ -136,6 +138,44 @@ static func _own_items(check: Callable, tree: SceneTree, game, army: Dictionary,
     check.call(not hero.equipment.has("boots") and hero.backpack.has(Artifacts.BOOTS), "a worn item goes to the tapped backpack place")
     await _tap(tree, sheet.backpack_place)
     check.call(not hero.equipment.has("boots"), "the free place does nothing without a worn item selected")
+
+## Whatever ends a carry early, the item stays where it was and can be used again.
+static func _interrupted(check: Callable, tree: SceneTree, instance, army: Dictionary, panel) -> void:
+    var sheet: HeroSheet = panel.hero_sheet
+    var before := JSON.stringify(army.heroes)
+    for cause: String in ["a second finger", "a cancelled touch", "closing the screen"]:
+        await _settle(tree)
+        var from := _middle(_packed(sheet, Artifacts.HELM))
+        var target := _middle(sheet.slot_tiles.helmet.panel)
+        _touch(tree, from, true)
+        await tree.create_timer(0.4).timeout
+        var carried: bool = sheet.drag.is_carrying()
+        _slide(tree, target)
+        match cause:
+            "a second finger":
+                _touch(tree, from, true, FINGER + 1)
+                _touch(tree, from, false, FINGER + 1)
+            "a cancelled touch":
+                _touch(tree, target, false, FINGER, true)
+            "closing the screen":
+                instance._close_troops()
+                await _settle(tree)
+        if cause != "a cancelled touch":
+            _touch(tree, target, false)
+        await _settle(tree)
+        if cause == "closing the screen":
+            instance._open_troops()
+            await _settle(tree)
+        check.call(carried and not sheet.drag.is_carrying() and JSON.stringify(army.heroes) == before
+            and not _packed(sheet, Artifacts.HELM).disabled, "%s puts the carried item back" % cause)
+    panel.confirmation.popup_centered()
+    await _settle(tree)
+    _touch(tree, _middle(_packed(sheet, Artifacts.HELM)), true)
+    await tree.create_timer(0.4).timeout
+    check.call(not sheet.drag.is_carrying(), "an open question keeps the items behind it still")
+    _touch(tree, _middle(_packed(sheet, Artifacts.HELM)), false)
+    panel.confirmation.hide()
+    await _settle(tree)
 
 static func _hand_over(check: Callable, tree: SceneTree, game, army: Dictionary, panel) -> void:
     var sheet: HeroSheet = panel.hero_sheet

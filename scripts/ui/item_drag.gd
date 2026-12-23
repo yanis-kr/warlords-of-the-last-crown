@@ -20,6 +20,8 @@ signal dropped(item: Dictionary, target: Dictionary)
 var sources: Callable
 ## (item) -> Array of {control: Control, ...}; the rest of the dictionary is handed back in `dropped`.
 var targets: Callable
+## () -> bool: an open question covers the items.
+var blocked: Callable
 var scroll: ScrollContainer
 
 var _source: Dictionary = {}
@@ -90,7 +92,7 @@ func _input(event: InputEvent) -> void:
         _move(event.position)
 
 func _press(position: Vector2, touch: bool) -> void:
-    if not sources.is_valid() or (scroll != null and not scroll.get_global_rect().has_point(position)):
+    if not sources.is_valid() or (blocked.is_valid() and blocked.call()) or (scroll != null and not scroll.get_global_rect().has_point(position)):
         return
     for candidate: Dictionary in sources.call():
         var control: Control = candidate.control
