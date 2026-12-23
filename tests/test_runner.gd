@@ -4141,6 +4141,8 @@ func _test_single_player_defeat_screen() -> void:
     check(instance.reward_choices.get_child(0).text == "Defeat" and story.text.begins_with("Your kingdom has fallen.")
         and story.text.contains(instance.state.faction_label(2)) and not story.text.contains("earned the throne"),
         "a computer victory shows the local player's defeat")
+    var scenario: String = instance.state.scenario_id
+    instance.state.scenario_id = GameState.STANDARD
     instance.state.campaign_outcome = GameState.CampaignOutcome.CROWN
     instance._show_finished_campaign()
     await process_frame
@@ -4148,6 +4150,13 @@ func _test_single_player_defeat_screen() -> void:
     check(instance.reward_choices.get_child(0).text == "Defeat" and not story.text.contains("has fallen")
         and story.text.begins_with("The " + instance.state.faction_label(2) + " has forged the Last Crown"),
         "a defeat by the Crown names the Crown and does not claim the local kingdom fell")
+    instance.state.scenario_id = GameState.EXTRA_SMALL
+    instance._show_finished_campaign()
+    await process_frame
+    story = instance.reward_choices.get_node("VictoryNarrative")
+    check(story.text.contains(" holds all three crown relics") and not story.text.contains("forged"),
+        "a defeat on Extra Small names the three relics, because nothing is forged there")
+    instance.state.scenario_id = scenario
     instance.state.campaign_outcome = GameState.CampaignOutcome.STEEL
     instance.state.winner = 1
     instance._show_finished_campaign()
