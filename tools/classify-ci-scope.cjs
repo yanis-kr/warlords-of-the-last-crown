@@ -38,10 +38,10 @@ function classify(paths) {
   return groups.size ? { tier: 'extended', groups: [...groups] } : { tier: 'full', groups: ['all'] };
 }
 
-// Shared UI, layout, touch handling and navigation (scripts/ui, scenes, assets, browser tests) can break
+// Shared UI, layout, touch handling and navigation (scripts/ui, scenes, assets, the web page, browser tests and their configuration) can break
 // screens far from the edited file, and the fast suite cannot see that. Pull requests touching them run the
 // matching Extended browser groups before merge; docs and engine-only changes stay on the fast suite.
-const sharedUiPrefixes = ['scripts/ui/', 'scenes/', 'assets/', 'tests/web/'];
+const sharedUiPrefixes = ['scripts/ui/', 'scenes/', 'assets/', 'tests/web/', 'web/', 'playwright.', 'project.godot', 'package'];
 function shouldRunExtendedBeforeMerge(paths) {
   return Array.isArray(paths) && paths.some(file => typeof file === 'string'
     && sharedUiPrefixes.some(prefix => file.startsWith(prefix)));

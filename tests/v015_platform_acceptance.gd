@@ -15,13 +15,16 @@ static func run(check: Callable, tree: SceneTree) -> void:
         var canvas := Vector2(UiStyle.canvas_size(screen))
         check.call(absf(canvas.x / screen.x - 4.0 / 3.0) < 0.01 and absf(canvas.y / screen.y - 4.0 / 3.0) < 0.01,
             "%s shows more instead of larger" % screen)
+    check.call(UiStyle.panel_margin(Vector2(640, 1934), 8.0) == Vector2(8, 8), "a narrow split view is used from top to bottom")
     for screen in LARGE:
         await _screens(check, tree, screen)
     await _screens(check, tree, Vector2(390, 844))
 
 static func _screens(check: Callable, tree: SceneTree, css: Vector2) -> void:
     var window := tree.root.size
+    var canvas := tree.root.content_scale_size
     tree.root.size = Vector2i(css)  # the panels measure the window they are in
+    tree.root.content_scale_size = UiStyle.canvas_size(css)
     var frame := SubViewport.new()
     var base := Vector2(UiStyle.canvas_size(css))
     var zoom := minf(css.x / base.x, css.y / base.y)
@@ -58,6 +61,11 @@ static func _screens(check: Callable, tree: SceneTree, css: Vector2) -> void:
     for step in 4:
         await tree.process_frame
     _column(check, game, game.troop_panel, name + " hero")
+    if game.size.x > UiStyle.PANEL_SIZE.x + 16.0:
+        check.call(game.menu_backdrop.visible, "%s: the landscape is behind the hero screen" % name)
+        game.troop_panel.hide()
+        game._close_level_up()
+        check.call(game.menu_backdrop.visible, "%s: and still there after choosing a level-up" % name)
     game._close_troops()
     for step in 2:
         await tree.process_frame
@@ -81,6 +89,7 @@ static func _screens(check: Callable, tree: SceneTree, css: Vector2) -> void:
     check.call(small.is_empty() and overlapping.is_empty(), "%s: every building can be touched on its own %s %s" % [name, small, overlapping])
     frame.queue_free()
     tree.root.size = window
+    tree.root.content_scale_size = canvas
     await tree.process_frame
 
 static func _column(check: Callable, game, panel: Control, name: String) -> void:

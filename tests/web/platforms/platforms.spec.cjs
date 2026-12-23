@@ -128,7 +128,7 @@ test('@platform a campaign opens, moves and manages on this screen', async ({ pa
     await press('Back to map');
   });
 
-  if (testInfo.project.metadata.rotates) await test.step('turning the device keeps the campaign and the selection', async () => {
+  if (testInfo.project.metadata.rotates) await test.step('turning the device keeps the campaign, the selection and the open screen', async () => {
     const before = await camera();
     const { width, height } = page.viewportSize();
     for (const [name, w, h] of [['turned', height, width], ['turned back', width, height]]) {
@@ -139,6 +139,13 @@ test('@platform a campaign opens, moves and manages on this screen', async ({ pa
       await shot(name.replace(' ', '-'));
       expect((await camera()).army).toEqual(before.army);
     }
+    await press('Hero and army details');
+    for (const [w, h] of [[height, width], [width, height]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await drawn(1500);
+      await fits('hero, turned');
+    }
+    await press('Close'); // the hero screen is still open
   });
 
   expect(errors).toEqual([]);

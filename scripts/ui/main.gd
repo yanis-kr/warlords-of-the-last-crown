@@ -3125,6 +3125,7 @@ func _choose_level_up(hero_id: int, target_level: int, attribute: String) -> voi
 func _close_level_up() -> void:
     reward_panel.hide()
     menu_backdrop.hide()
+    _fit_panels()
     troop_panel.open(state)
 
 func _open_artifacts() -> void:
@@ -4290,6 +4291,7 @@ func _show_victor_history() -> void:
     reward_panel.hide()
     menu_backdrop.hide()
     board_and_controls.hide()
+    _fit_panels()
     kingdom_overview.open(state, state.winner)
 
 func _save_finished_campaign() -> void:
@@ -4497,6 +4499,7 @@ func _begin_first_turn() -> void:
     menu_backdrop.hide()
     opening_rival_turn = state.is_computer_turn()
     if opening_rival_turn:
+        _fit_panels()
         _begin_handoff()
     else:
         board_and_controls.show()

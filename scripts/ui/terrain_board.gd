@@ -168,7 +168,8 @@ func _clamp_to_map(center: Vector2, cell_size: float) -> Vector2:
 func _adjust_camera(previous_focal: Vector2, focal: Vector2, factor := 1.0) -> void:
     var previous_cell := _cell_size()
     var anchor := (previous_focal - _origin(previous_cell)) / previous_cell
-    var closest := maxf(_overview_cell_size(), minf(minf(size.x, size.y) / CLOSE_SPAN, CLOSE_CELL))
+    # In a very wide window the normal zoom is already close; there is always one step closer.
+    var closest := maxf(_default_cell_size() * 1.25, minf(minf(size.x, size.y) / CLOSE_SPAN, CLOSE_CELL))
     var next_cell := clampf(previous_cell * factor, _overview_cell_size(), closest)
     _zoom = next_cell / _default_cell_size()
     var world_center := anchor + (size / 2.0 - focal) / next_cell

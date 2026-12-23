@@ -30,7 +30,7 @@ This section replaces "iPhone portrait only" in v0.10 §1 and wherever later ver
 2. **Panels.** The map uses the whole screen. Every other screen is a column of at most 860x1440 logical pixels (645x1080 points) in the middle, over the quiet landscape. The rule is `UiStyle.panel_margin`, applied once in `main.gd`.
 3. **Map squares.** The normal zoom shows a square at the size it has on a phone, about 48 to 60 points. A small map on a wide screen is drawn larger so that it fills the width.
 
-A screen sizes things in points (`ui_unit`, `CityUi.unit`) and chooses between a narrow and a wide arrangement by the size of its own container, never by the device or the browser.
+A screen sizes things in points (`ui_unit`, `CityUi.unit`) and chooses between a narrow and a wide arrangement by the room it has, never by the device or the browser.
 
 **Input.** Touch and mouse do the same things: tap or click, drag to move the map, pinch or wheel to zoom at the pointer, drag or wheel to scroll a list. Every control is at least 44x44 points on every platform. Nothing needs hovering or a keyboard.
 
@@ -84,7 +84,8 @@ The Guided Tutorial and How to Play teach the game as it is now: Human kingdoms,
 | --- | --- |
 | Every pull request | Engine tests; the fast iPhone tests |
 | Pull requests that change the interface | Also the extended iPhone tests, and one campaign opening on iPad (portrait, landscape) and desktop |
-| Nightly, on request and before a release | All of it, plus the large desktop, Android Chrome and the iPhone acceptance suite |
+| Nightly and on request | All of it, plus the large desktop and Android Chrome |
+| Before a release, started by hand | The iPhone acceptance suite |
 
 No test is repeated to make it pass. Engine simulations belong to the engine tests and are not repeated in browsers.
 
