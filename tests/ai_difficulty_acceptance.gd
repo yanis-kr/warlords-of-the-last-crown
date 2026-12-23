@@ -330,6 +330,14 @@ static func _contested_road() -> GameState:
 static func _verify_crown_goals(check: Callable) -> void:
     var game := _contested_road()
     var army := game.selected_army(2)
+    var free_site: Vector2i = army.tile + Vector2i.LEFT
+    game.locations[free_site] = {"artifact": GameState.Artifacts.RING}
+    game._update_scouting(2)
+    check.call(ComputerOpponent._movement_destination(game, army, {}) == free_site
+        and ComputerOpponent.play_turn(game) and not game.locations.has(free_site),
+        "Hard collects a visible free artifact despite a rival in the opposite direction")
+    game = _contested_road()
+    army = game.selected_army(2)
     var bag: Vector2i = army.tile + Vector2i.LEFT
     var hidden: Vector2i = army.tile + Vector2i(0, 4)
     game._explored[2][hidden] = true

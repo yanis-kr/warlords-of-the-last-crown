@@ -3347,7 +3347,14 @@ func _test_settlement_tavern_notice() -> void:
     instance.kingdom_overview.action.pressed.emit()
     var managed = instance.settlement_management
     await process_frame
-    managed.tabs.current_tab = 3
+    var price: int = game.tavern_status(1, city.tile).price
+    game.factions[1].gold = price - 1
+    managed._refresh()
+    check(managed.hire_offer.visible and managed.hire_offer.text.contains("Need 1g more"), "City shows hire shortfall")
+    game.factions[1].gold = price
+    managed._refresh()
+    check(managed.hire_offer.text.contains("%dg · Can hire" % price), "Exact gold permits hire")
+    managed.hire_offer.pressed.emit()
     await process_frame
     check(managed.tavern_view.visible and not managed.tavern_view.recruit_button.disabled,
         "the settlement Tavern tab offers a hire")
@@ -7162,7 +7169,8 @@ func _test_merged_army_ribbon() -> void:
     var part := func(node_name: String) -> Node: return strip.find_child(node_name, true, false)
     var cards: Array = instance.hero_items.get_children()
     var card: Button = instance.hero_items.find_child("HeroRibbonCard%d_*" % army_id, true, false)
-    check(cards.size() == 2 and card.find_child("ArmyHeroCount", true, false).text == "×3"
+    check(cards.size() == 2 and card.find_child("CompanionPortrait", true, false).texture != null
+        and card.find_child("ArmyHeroCount", true, false).text == "×3"
         and card.find_child("MergedArmyCard", true, false) != null and card.find_child("LevelUpBadge8", true, false) != null
         and card.accessibility_name == "%s and 2 more · %d !" % [army.heroes[0].name, army.heroes[0].level]
         and card.tooltip_text.contains("Aster 9"),
@@ -7170,7 +7178,7 @@ func _test_merged_army_ribbon() -> void:
     var other: Button = cards[1] if cards[0] == card else cards[0]
     check(other.find_child("ArmyHeroCount", true, false) == null and other.find_child("MergedArmyCard", true, false) == null
         and not other.button_pressed, "an independent army on the same square keeps its own plain card")
-    check(part.call("HeroPager").text == "1/3" and part.call("ShownHeroLevelUp") == null
+    check(part.call("HeroPager").text == "Next 1/3" and part.call("ShownHeroLevelUp") == null
         and part.call("SelectedHeroTitle").text == army.heroes[0].name, "the ribbon says which of the three heroes is shown")
     check(range(6).all(func(index: int) -> bool: return part.call("TroopSlot%d" % index) is Button)
         and part.call("TroopPage") == null, "five troop tiers and Dragons fill the six slots without a second page")
@@ -7204,12 +7212,12 @@ func _test_merged_army_ribbon() -> void:
     for cell: float in [20.0, 24.0, 31.0, 33.0, 60.0]:
         check((board._army_count_y(cell) + 0.35) * cell > maxf(7.0, cell * 0.17) + cell * 0.18,
             "the army count leaves the level-up notice clear at %d px" % cell)
-    check(seen == [["2/3", "Aster 8", true], ["3/3", "Aster 9", false], ["1/3", army.heroes[0].name, false]]
+    check(seen == [["Next 2/3", "Aster 8", true], ["Next 3/3", "Aster 9", false], ["Next 1/3", army.heroes[0].name, false]]
         and part.call("SelectedHeroMovement").text == movement and game.snapshot() == before,
         "tapping the portrait steps through the heroes; movement and troops stay the army's")
     part.call("SelectedHeroFigure").pressed.emit()
     card.pressed.emit()
-    check(instance.carousel_selected_hero_id == 8 and part.call("HeroPager").text == "2/3",
+    check(instance.carousel_selected_hero_id == 8 and part.call("HeroPager").text == "Next 2/3",
         "tapping the army's card keeps the hero already shown")
     part.call("RibbonDetails").pressed.emit()
     check(instance.troop_panel.visible and instance.troop_panel.selected_hero_id == 8,
@@ -8487,6 +8495,8 @@ func _test_xs_context() -> void:
 func _test_xs_names() -> void:
     var game := GameState.new(1, 42)
     var copy := GameState.new()
+    check(ArtAssets.hero_portrait(game.selected_army(2).heroes[0], "Human") == ArtAssets.texture("hero_portrait_ranger_human"),
+        "Isolde has her own founder portrait")
     check(game.selected_army(1).heroes[0].name == "Aldric" and game.selected_army(2).heroes[0].name == "Isolde"
         and copy.restore_snapshot(game.snapshot()) and copy.factions == game.factions,
         "XS founder and rival names persist alongside seeded recruits")

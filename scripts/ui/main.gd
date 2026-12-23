@@ -2206,6 +2206,13 @@ func _add_hero_ribbon_card(army_id: int, army: Dictionary, civilization: String)
         behind.offset_right = _u(3.0)
         behind.offset_bottom = _u(3.0)
         button.add_child(behind)
+        var companion := TextureRect.new()
+        companion.name = "CompanionPortrait"
+        companion.texture = _hero_portrait(army.heroes[1], civilization)
+        companion.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        companion.custom_minimum_size = Vector2.ONE * floorf(card_px * 0.46)
+        _pin_badge(companion, Control.PRESET_BOTTOM_LEFT)
+        button.add_child(companion)
         var count := _badge_text("×%d" % group)
         count.name = "ArmyHeroCount"
         count.add_theme_stylebox_override("normal", _count_badge_style())
@@ -2427,7 +2434,7 @@ func _refresh_contextual_troop_strip() -> void:
         ring.accessibility_description = _shared_movement_accessible_text(movement_army)
         figure.add_child(ring)
     if group > 1:
-        var pager := _badge_text("%d/%d" % [hero_number, group])
+        var pager := _badge_text(tr("Next %d/%d") % [hero_number, group])
         pager.name = "HeroPager"
         pager.add_theme_stylebox_override("normal", _count_badge_style())
         _pin_badge(pager, Control.PRESET_BOTTOM_RIGHT)

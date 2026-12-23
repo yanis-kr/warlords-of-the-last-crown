@@ -25,6 +25,9 @@ func _init() -> void:
     name = "ArmyStacks"
     add_theme_constant_override("separation", 6)
     heading = RavenTheme.ribbon(tr("Army"))
+    heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    heading.get_theme_stylebox("normal").content_margin_bottom = 10.0
     add_child(heading)
     var panel := PanelContainer.new()
     panel.add_theme_stylebox_override("panel", RavenTheme.page_style())
