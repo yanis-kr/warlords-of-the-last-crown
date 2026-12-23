@@ -5,8 +5,8 @@ const { tapControl } = require('./helpers/menu.cjs');
 const { readSave } = require('./acceptance/helpers.cjs');
 
 const END_TURN = [353, 23];
-const CONFIRM_END = [195, 444];
-const CONTINUE_PLAYING = [195, 406];
+const CONFIRM_END = /^End Turn$/;
+const CONTINUE_PLAYING = /^Continue playing$/;
 const READY = [145, 347];
 const SAVE_CAMPAIGN = [231, 347];
 // Roster carousel cards (v0.13): heroes at the lower left, cities beside them; the dial is hidden unless the compass is used.
