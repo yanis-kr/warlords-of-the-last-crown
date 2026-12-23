@@ -228,6 +228,7 @@ static func _tutorial(check: Callable, tree: SceneTree) -> void:
     game.locations.erase(map.RIDERS)
     game.locations.erase(map.INFANTRY)
     game.hamlets[map.HAMLET].owner = 1
+    await _ranger_hire(check, tree, instance, game, map)
     var ranger: int = Exchange._army(game, "Ranger", "Rowan", map.CAPITAL, {"archers": 1})
     for other: int in game.factions[1].armies:
         if other != ranger and game.factions[1].armies[other].tile == map.CAPITAL:
@@ -252,4 +253,54 @@ static func _tutorial(check: Callable, tree: SceneTree) -> void:
     city.back_button.pressed.emit()
     instance.troop_panel.finished.emit()
     check.call(instance.board_and_controls.visible and not instance.tutorial_hint.text.contains("Dragons"), "the way back leads on: %s" % instance.tutorial_hint.text)
+    # Leaving the tutorial from a city opened by the hero leaves no city behind.
+    instance._open_troops()
+    instance.troop_panel.city_button.pressed.emit()
+    check.call(city.visible, "a city is open when the tutorial ends")
+    instance._leave_tutorial()
+    await Exchange._settle(tree)
+    check.call(not city.visible and not instance.troop_panel.visible and not instance.city_from_hero and instance.tutorial == null,
+        "leaving the tutorial closes the city and the hero screen")
     instance.free()
+
+## The step that hires the Ranger names the Tavern only in the capital: Roadwatch, where the Warlord stands, has none.
+static func _ranger_hire(check: Callable, tree: SceneTree, instance: Node, game, map) -> void:
+    var city = instance.settlement_management
+    var hint: Label = instance.tutorial_hint
+    var warlord: Dictionary = game.selected_army(1)
+    var start: Vector2i = warlord.tile
+    game.factions[1].gold = 5000
+    warlord.tile = map.HAMLET
+    instance._open_troops()
+    await Exchange._settle(tree)
+    check.call(instance.troop_panel.visible and hint.text.begins_with("Open Kingdom"), "in Roadwatch the hero screen sends the player home: %s" % hint.text)
+    instance.troop_panel.city_button.pressed.emit()
+    await Exchange._settle(tree)
+    check.call(city.visible and city.gate == map.HAMLET and hint.text.begins_with("Open Kingdom"), "and so does the city of Roadwatch: %s" % hint.text)
+    city.back_button.pressed.emit()
+    instance.troop_panel.finished.emit()
+    warlord.tile = map.CAPITAL
+    instance._open_troops()
+    await Exchange._settle(tree)
+    check.call(hint.text.begins_with("Press Open City"), "in the capital the hero screen names the way: %s" % hint.text)
+    instance.troop_panel.city_button.pressed.emit()
+    await Exchange._settle(tree)
+    check.call(hint.text == "Tap the Tavern to hire a Ranger.", "the capital says what to tap: %s" % hint.text)
+    city.back_button.pressed.emit()
+    instance.troop_panel.finished.emit()
+    # With the Warlord away the Ranger forms an army of its own, as the tutorial wants.
+    warlord.tile = map.HAMLET
+    instance._show_settlement_management(map.CAPITAL, false)
+    city.tabs.current_tab = city.TAB_TAVERN
+    check.call(hint.text.begins_with("Choose the Ranger"), "the Tavern's page says what to choose: %s" % hint.text)
+    var option = city.tavern_view.option
+    for index: int in option.item_count:
+        if option.get_item_metadata(index) == "Ranger":
+            option.select(index)
+    city.tavern_view.recruit_button.pressed.emit()
+    var hired: int = game.visiting_army_id(map.CAPITAL)
+    check.call(hired != 0 and game.factions[1].armies[hired].heroes[0].class == "Ranger" and hint.text == "Tap the Dragons in the garrison.",
+        "after the hire the hint moves on in the same city: %s" % hint.text)
+    city.back_button.pressed.emit()
+    game.factions[1].armies.erase(hired)
+    warlord.tile = start

@@ -249,7 +249,7 @@ var troop_button: Button
 var troop_panel: TroopPanel
 var split_panel: ArmySplitPanel
 var exchange_panel: ExchangePanel
-var exchange_opener: Control  # the city or hero screen to return to; null for the map
+var exchange_opener: Control  # the city screen to return to; null for the map
 var battle_report: BattleReport
 ## A city just taken by the acting player, shown once the battle report is closed; {} when there is none.
 var pending_capture: Dictionary = {}
@@ -1026,6 +1026,7 @@ func _ready() -> void:
     settlement_management.size_flags_vertical = Control.SIZE_EXPAND_FILL
     settlement_management.finished.connect(_close_settlement_management)
     settlement_management.presentation_changed.connect(_defer_web_semantics_sync)
+    settlement_management.presentation_changed.connect(_refresh_tutorial)  # its tabs and a hire change the next step
     settlement_management.opportunities_changed.connect(_refresh_adventure_carousel)
     settlement_management.garrison_requested.connect(func(troop: String) -> void: _open_garrison(settlement_management.gate, troop))
     settlement_management.meet_requested.connect(_meet_from_city)
@@ -2867,14 +2868,15 @@ func _show_exchange(army_id: int, with: Variant, opener: Control) -> void:
     for screen: Control in [troop_panel, settlement_management, board_and_controls]:
         screen.hide()
     exchange_panel.open(state, army_id, with)
+    _refresh_tutorial()  # only now the screen knows its two sides
     _fit_panels()
 
-## The garrison beside the army in the city, from the city screen or the hero screen (#661).
+## The garrison beside the army in the city, from the city screen (#661).
 func _open_garrison(gate: Vector2i, troop := "") -> void:
     var city: Dictionary = state.settlement_at(gate)
     if city.is_empty() or city.owner != state.player:
         return
-    _show_exchange(state.visiting_army_id(gate), gate, settlement_management if settlement_management.visible else troop_panel)
+    _show_exchange(state.visiting_army_id(gate), gate, settlement_management)
     if not troop.is_empty():
         exchange_panel.choose_troop(gate, troop)
 
@@ -2911,8 +2913,6 @@ func _close_exchange() -> void:
     if opener == settlement_management:
         settlement_management.show()
         settlement_management._refresh()
-    elif opener == troop_panel:
-        troop_panel.open(state)
     else:
         board_and_controls.show()
     _fit_panels()

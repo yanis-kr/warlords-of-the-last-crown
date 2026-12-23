@@ -278,7 +278,7 @@ What a hero can do where it stands is offered by buttons beside the movement dia
 | v0.13 §7.1: the header has Back, name and tier, treasury and income | Also Previous, Next, the position and the world map. On a phone Back is an icon; its accessible name says where it leads |
 | v0.13 §7.1 as built: cities are changed only on the map | Also in the city |
 | §3: no permanent small map | Still true for the adventure map. The small map is in City Management |
-| §5: Build and Tavern are on the city screen | Unchanged. Shortcuts on the hero screen lead there |
+| §5: Build and Tavern are on the city screen | Unchanged. Open City on the hero screen leads there |
 | v0.10 §3: secondary actions are in the menu | Actions of a place are at the dial (§9.6) |
 | §2: nothing needs a keyboard | Unchanged. Escape and Tab are an addition |
 
