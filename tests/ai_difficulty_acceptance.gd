@@ -7,6 +7,7 @@ const Difficulty = GameState.AiDifficulty
 
 static func run(check: Callable) -> void:
     _verify_resources(check)
+    _verify_frontier_defense(check)
     _verify_combat_decisions(check)
     _verify_rival_priority(check)
     _verify_rival_settlement_priority(check)
@@ -370,3 +371,26 @@ static func _verify_crown_goals(check: Callable) -> void:
             and game.campaign_outcome == GameState.CampaignOutcome.CROWN
             and army.tile == game.burial_tile and game.known_forge_tile(2) == army.tile,
             "the carrier scouts past a rival distraction, discovers the Forge and confirms there")
+
+static func _verify_frontier_defense(check: Callable) -> void:
+    for visible in [false, true]:
+        var game := GameState.new(1, 8901, GameState.SMALL)
+        game.ai_difficulties[1] = Difficulty.HARD
+        game.factions[1].gold = 5000
+        var gate: Vector2i = game.hamlets.keys()[2]
+        var city: Dictionary = game.hamlets[gate]
+        city.owner = 1
+        city.garrison.clear()
+        city.garrison_origins.clear()
+        city.buildings.append("Barracks")
+        city.production.spearmen = {"reserve": 12, "days_remaining": 1}
+        var approach := gate + game.settlement_gate_facing(gate)
+        game.selected_army(2).tile = approach
+        if visible:
+            game.selected_army(1).tile = approach + game.settlement_gate_facing(gate)
+        game._update_scouting(1)
+        check.call((game.tile_visibility(1, approach) == GameState.Visibility.VISIBLE) == visible, "scouting fixture")
+        check.call(game.recruitment_limit(1, gate, "spearmen", false) == 12, "frontier reserve can legally defend")
+        ComputerOpponent._develop_kingdom(game)
+        check.call(city.garrison.get("spearmen", 0) == (12 if visible else 0),
+            "defend an exposed hamlet only against a visible rival, visible=%s" % visible)
