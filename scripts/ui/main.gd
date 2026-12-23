@@ -1035,6 +1035,7 @@ func _ready() -> void:
     tavern_panel = TavernPanel.new()
     tavern_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
     tavern_panel.finished.connect(_close_tavern)
+    tavern_panel.presentation_changed.connect(_refresh_tutorial)
     layout.add_child(tavern_panel)
     tavern_panel.hide()
     resized.connect(_resize_board)

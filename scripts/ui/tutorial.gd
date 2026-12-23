@@ -76,6 +76,8 @@ func instruction(ui) -> String:
             if ui.troop_panel.visible and is_same(state.selected_army(1), ranger):
                 return tr("Press Open City, then tap the Dragons in the garrison.")
             if ui.settlement_management.visible and ui.settlement_management.gate == Map.CAPITAL:
+                if ui.settlement_management.tabs.current_tab != ui.settlement_management.TAB_CITY:
+                    return tr("Open the City tab, then tap the Dragons in the garrison.")
                 return tr("Tap the Dragons in the garrison.")
             if ui.exchange_panel.visible and is_same(ui.exchange_panel.halves[1].side, Map.CAPITAL):
                 return tr("Choose the Dragons, then tap the green row.")
