@@ -192,7 +192,7 @@ static func _tapped_stack(check: Callable, tree: SceneTree) -> void:
     panel.army_stacks._choose("spearmen")
     await tree.process_frame
     panel.disband_button.pressed.emit()
-    check.call(panel.garrison_button.visible and panel.pending_disband.get("troop", "") == "spearmen"
+    check.call(panel.city_button.visible and panel.pending_disband.get("troop", "") == "spearmen"
         and panel.unit_card.visible and panel.unit_card_text.text.contains(" MP"),
         "Disband in a city means the tapped stack, whose card gives its pace")
     panel.pending_disband.clear()
@@ -255,7 +255,7 @@ static func _in_view(check: Callable, tree: SceneTree) -> void:
             for part: Control in [panel.hero_card_frame, panel.hero_tabs, panel.army_stacks, panel.hero_sheet._slots, panel.hero_sheet.backpack_row]:
                 if not part.is_visible_in_tree() or not shown.encloses(part.get_global_rect()):
                     hidden.append("%s %s" % [part.name, part.get_global_rect()])
-            check.call(hidden.is_empty() and panel.garrison_button.visible == in_city and panel.shell.content.scroll_vertical == 0,
+            check.call(hidden.is_empty() and panel.city_button.visible == in_city and panel.shell.content.scroll_vertical == 0,
                 "heroes, army, equipment and backpack are in view at once at %s, %s %s" % [screen, "city" if in_city else "field", hidden])
     panel.hero_sheet._select_backpack("iron_helm")
     panel.army_stacks._choose("spearmen")

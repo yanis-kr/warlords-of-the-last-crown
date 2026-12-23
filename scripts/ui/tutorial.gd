@@ -60,15 +60,27 @@ func instruction(ui) -> String:
         if not home.get("pending_recruits", []).is_empty():
             return tr("Press End Turn. The Ranger and your income arrive when your next turn begins.")
         target = Map.CAPITAL
-        if ui.tavern_panel.visible:
+        var city_shown: bool = ui.settlement_management.visible and ui.settlement_management.gate == Map.CAPITAL
+        if ui.tavern_panel.visible or city_shown and ui.settlement_management.tavern_view.is_visible_in_tree():
             return tr("Choose the Ranger candidate and place the hiring order.")
-        if ui.troop_panel.visible:
-            return tr("Open the Tavern to hire a Ranger.")
+        # Other cities have no Tavern, so only the capital's screens name it.
+        if ui.troop_panel.visible and state.selected_army(1).get("tile") == Map.CAPITAL:
+            return tr("Press Open City, then tap the Tavern to hire a Ranger.")
+        if city_shown:
+            return tr("Tap the Tavern to hire a Ranger.")
         return tr("Open Kingdom and choose the home capital's Tavern. Keep the Warlord out of the capital so the Ranger forms a new army.")
     if not ranger.troops.has("dragons") and state.fragment_count(1) < Map.FRAGMENT_COUNT:
         target = ranger.tile
-        if ui.troop_panel.visible:
-            return tr("Press Garrison, tap the Dragons and then the green row. Then press Done twice.")
+        # The Dragons wait in the capital, and only the Ranger there is to take them.
+        if is_same(state.factions[1].armies.get(state.visiting_army_id(Map.CAPITAL)), ranger):
+            if ui.troop_panel.visible and is_same(state.selected_army(1), ranger):
+                return tr("Press Open City, then tap the Dragons in the garrison.")
+            if ui.settlement_management.visible and ui.settlement_management.gate == Map.CAPITAL:
+                if ui.settlement_management.tabs.current_tab != ui.settlement_management.TAB_CITY:
+                    return tr("Open the City tab, then tap the Dragons in the garrison.")
+                return tr("Tap the Dragons in the garrison.")
+            if ui.exchange_panel.visible and is_same(ui.exchange_panel.halves[1].side, Map.CAPITAL):
+                return tr("Choose the Dragons, then tap the green row.")
         return tr("Select the Ranger at the capital, press Done on the dial, and open Manage Capital to transfer the dragons.")
     if state.locations.has(Map.EXPERIENCE):
         target = Map.EXPERIENCE

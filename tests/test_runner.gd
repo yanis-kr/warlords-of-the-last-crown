@@ -2703,9 +2703,11 @@ func _test_main_scene() -> void:
     check(instance.troop_panel.visible and not instance.board.is_visible_in_tree(),
         "capital controls open in place of the map")
     var capital_gate: Vector2i = instance.state.factions[1].capital.tile
-    instance.troop_panel.garrison_button.pressed.emit()
+    instance.troop_panel.city_button.pressed.emit()
+    instance.settlement_management.garrison_requested.emit("")
     instance.exchange_panel._move({"kind": "troop", "side": capital_gate, "troop": "spearmen"}, {})
     instance.exchange_panel.done_button.pressed.emit()
+    instance.settlement_management.back_button.pressed.emit()
     check(instance.troop_panel.summary.text.contains("Garrison 0 / 30")
         and instance.state.selected_army(1).troops.spearmen == 18,
         "capital controls can empty the garrison and display the updated leadership")
@@ -2757,8 +2759,8 @@ func _test_main_scene() -> void:
     _click_tile(board, Vector2i(5, 4))
     check(instance.troop_button.text == "Manage Army", "traveling army can open troop management")
     instance.troop_button.pressed.emit()
-    check(not instance.troop_panel.garrison_button.visible,
-        "traveling army has no remote garrison transfers")
+    check(not instance.troop_panel.city_button.visible,
+        "traveling army has no remote way into a city")
     instance.troop_panel.find_child("TroopDone", true, false).pressed.emit()
     instance.first_player_option.select(1)
     instance._open_campaign_menu(true)
@@ -3245,19 +3247,25 @@ func _test_settlement_reserve_slots_scene() -> void:
     await process_frame
     instance.troop_button.pressed.emit()
     var panel = instance.troop_panel
-    check(panel.recruit_button.is_visible_in_tree() and not panel.recruit_button.disabled, "a hero in a city can recruit")
-    panel.recruit_button.pressed.emit()
-    check(instance.recruitment_panel.visible and not panel.visible, "Recruit opens the authoritative recruitment panel")
+    var city = instance.settlement_management
+    panel.city_button.pressed.emit()
+    city.tabs.current_tab = city.TAB_RECRUIT
+    check(city.recruit_tab.is_visible_in_tree() and not city.recruit_tab.recruit_everything.disabled, "a hero in a city can recruit")
+    city.back_button.pressed.emit()
+    panel.hide()
+    instance.recruitment_panel.open(instance.state, city.gate)
     instance.recruitment_panel.to_garrison.pressed.emit()
     instance.recruitment_panel.done.pressed.emit()
     check(panel.visible and panel.summary.text.contains("Garrison 11 / 30") \
         and instance.state.factions[1].capital.garrison.spearmen == 11, "returning from a purchase shows the new garrison")
     instance.state.factions[1].capital.occupation_turns = 1
-    panel._refresh()
-    check(panel.recruit_button.disabled, "occupation pauses recruitment")
+    panel.city_button.pressed.emit()
+    city.tabs.current_tab = city.TAB_RECRUIT
+    check(city.recruit_tab.recruit_everything.disabled, "occupation pauses recruitment")
+    instance.state.factions[1].capital.occupation_turns = 0
     instance.state.factions[1].capital.production.clear()
-    panel._refresh()
-    check(not panel.recruit_button.visible, "a settlement without production does not advertise recruitment")
+    city._refresh()
+    check(city.recruit_tab.recruit_everything.disabled, "a settlement without production offers no recruitment")
     instance.free()
 
 func _test_garrison_relay() -> void:
@@ -5351,11 +5359,11 @@ func _test_responsive_troop_layout() -> void:
             and done.size.x * scale.x >= 43.5 and done.size.y * scale.y >= 43.5
         check(fits, "army management keeps a scrollable body and touch-sized Done at %s" % window_size)
         var offices_fit := true
-        for office: Button in [panel.garrison_button, panel.recruit_button, panel.build_button]:
+        for office: Button in [panel.city_button]:
             var place: Rect2 = office.get_global_rect()
             offices_fit = offices_fit and office.is_visible_in_tree() and place.size.y * scale.y >= 43.5 \
                 and place.position.x >= viewport.position.x and place.end.x <= viewport.end.x
-        check(offices_fit, "Garrison, Recruit and Build fit with touch-sized targets at %s" % window_size)
+        check(offices_fit, "Open City fits with a touch-sized target at %s" % window_size)
         instance.free()
     root.size = previous_size
 
@@ -5386,7 +5394,8 @@ func _test_recruitment_scene() -> void:
     _mount_campaign_fixture(instance)
     await process_frame
     instance.troop_button.pressed.emit()
-    instance.troop_panel.recruit_button.pressed.emit()
+    instance.troop_panel.hide()
+    instance.recruitment_panel.open(instance.state, instance.state.factions[1].capital.tile)
     var panel = instance.recruitment_panel
     check(panel.visible and panel.summary.text.contains("Available · 12 / 32"),
         "capital recruitment displays the available opening batch")
@@ -5415,7 +5424,8 @@ func _test_recruitment_capacity_warnings() -> void:
     army.troops = {"spearmen": 59}
     settlement.garrison.spearmen = 28
     instance.troop_button.pressed.emit()
-    instance.troop_panel.recruit_button.pressed.emit()
+    instance.troop_panel.hide()
+    instance.recruitment_panel.open(instance.state, instance.state.factions[1].capital.tile)
     var panel = instance.recruitment_panel
     panel.quantity.value = 3
     check(panel.to_army.disabled and panel.to_garrison.disabled and panel.restrictions.visible
@@ -5484,8 +5494,9 @@ func _test_local_settlement_details() -> void:
     details = panel.summary.text
     check(details.contains("Under occupation") and details.contains("Current income · 0")
         and details.contains("available · paused"), "occupied settlements show interrupted income and production")
-    panel.build_button.pressed.emit()
-    check(instance.construction_panel.visible, "the local action still opens construction details")
+    panel.city_button.pressed.emit()
+    instance.settlement_management.tabs.current_tab = instance.settlement_management.TAB_BUILD
+    check(instance.settlement_management.build_tab.is_visible_in_tree(), "the way into the city still leads to construction")
     instance.free()
 
 func _test_construction() -> void:
@@ -5539,7 +5550,8 @@ func _test_construction_scene() -> void:
     _mount_campaign_fixture(instance)
     await process_frame
     instance.troop_button.pressed.emit()
-    instance.troop_panel.build_button.pressed.emit()
+    instance.troop_panel.hide()
+    instance.construction_panel.open(instance.state, instance.state.factions[1].capital)
     var panel = instance.construction_panel
     check(panel.cards.size() == GameState.Construction.BUILDINGS.size()
         and panel.cards["Barracks"].button.text.contains("Built")

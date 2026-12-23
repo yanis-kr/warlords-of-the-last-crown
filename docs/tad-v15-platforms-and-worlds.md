@@ -108,7 +108,7 @@ Owner decision of 2026-12-23. Moving things between heroes works as it does in H
 
 Artifacts are worn, taken off and handed to another hero of the same army on this screen, by the rules above; the other heroes of the army are portraits that accept a drop. The separate Artifacts screen, the Artifacts button and the "Give to" buttons are removed. "Forge the Lost Crown" moves here and appears only when the hero can forge it. It still asks for confirmation, because it ends the campaign. The help texts that say "Open Artifacts" point to the hero screen instead.
 
-Tapping a stack shows its values and Disband. Disband asks how many with the same slider and still needs a confirmation, because it is permanent. The quantity, To Ally, Meet / Exchange, To Army and To Garrison controls are removed. In a city the hero screen shows only the hero's army; the garrison, Build and Tavern are on the city screen. Merge stays one button.
+Tapping a stack shows its values and Disband. Disband asks how many with the same slider and still needs a confirmation, because it is permanent. The quantity, To Ally, Meet / Exchange, To Army and To Garrison controls are removed. In a city the hero screen shows only the hero's army; the garrison, recruits, buildings and Tavern are on the city screen, which one button, Open City, opens; the city's header then says Hero and leads back. Merge stays one button.
 
 **Split army** asks only which heroes leave, by tapping their portraits. The troops are divided in fair shares, as the engine suggests today, and the exchange screen opens with the two new armies, so the player adjusts by dragging. The quantity rows are removed. If the troops cannot be divided legally, the choice of heroes stays open, says why, and nothing changes.
 
@@ -302,7 +302,7 @@ What a hero can do where it stands is offered by buttons beside the movement dia
 | v0.13 §7.1: the header has Back, name and tier, treasury and income | Also Previous, Next, the position and the world map. On a phone Back is an icon; its accessible name says where it leads |
 | v0.13 §7.1 as built: cities are changed only on the map | Also in the city |
 | §3: no permanent small map | Still true for the adventure map. The small map is in City Management |
-| §5: Build and Tavern are on the city screen | Unchanged. Shortcuts on the hero screen lead there |
+| §5: Build and Tavern are on the city screen | Unchanged. Open City on the hero screen leads there |
 | v0.10 §3: secondary actions are in the menu | Actions of a place are at the dial (§9.6) |
 | TAD §16.8, §25.2, §26.2 and §41.5, v0.8 management, v0.9 §5.1, v0.13 §7.1 and the recruit contract: one destination, chosen by the player; Recruit Selected and Recruit All | In a city the hero comes first, then the garrison, in one purchase (§9.9). The existing engine functions stay |
 | §2: nothing needs a keyboard | Unchanged. Escape and Tab are an addition |
