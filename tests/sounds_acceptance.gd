@@ -14,11 +14,13 @@ static func run(check: Callable, tree: SceneTree) -> void:
     var before := Sounds.enabled
     Sounds.save(false, path)
     check.call(not Sounds.saved(path) and not Sounds.enabled, "sounds: the choice is kept on the device")
+    var motion_before := ReducedMotion.override
     ReducedMotion.save_mode(2, path)
     check.call(not Sounds.saved(path) and ReducedMotion.saved_mode(path) == 2, "sounds: choosing the animations keeps the sound choice")
     Sounds.save(true, path)
     check.call(ReducedMotion.saved_mode(path) == 2, "sounds: choosing the sound keeps the animation choice")
     Sounds.save(false, path)
+    ReducedMotion.override = motion_before
     for kind: String in Sounds.STREAMS:
         var stream: AudioStreamWAV = Sounds.STREAMS[kind]
         check.call(stream.get_length() < 1.5 and stream.loop_mode == AudioStreamWAV.LOOP_DISABLED, "sounds: %s is short and does not repeat" % kind)
