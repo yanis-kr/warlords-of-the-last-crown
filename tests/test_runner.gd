@@ -48,6 +48,7 @@ func _run_tests() -> void:
     await preload("res://tests/v012_milestone_c_acceptance.gd").run(check, self)
     await preload("res://tests/battle_round_acceptance.gd").run(check, self)
     await preload("res://tests/gains_acceptance.gd").run(check, self)
+    await preload("res://tests/sounds_acceptance.gd").run(check, self)
     preload("res://tests/obelisk_marker_acceptance.gd").run(check)
     preload("res://tests/recruit_all_acceptance.gd").run(check)
     preload("res://tests/management_query_acceptance.gd").run(check)
@@ -7759,7 +7760,7 @@ func _test_startup_main_menu() -> void:
     var version: Label = menu.find_child("VersionText", true, false)
     check(version.text.contains("Version %s" % ProjectSettings.get_setting("application/config/version"))
         and version.text.contains(instance._build_commit())
-        and _start_page_fits(instance, ["Back", "AnimationsSystem", "AnimationsOn", "AnimationsOff"]),
+        and _start_page_fits(instance, ["Back", "AnimationsSystem", "AnimationsOn", "AnimationsOff", "SoundOn", "SoundOff"]),
         "Settings holds the animation choice and About names the version and build")
     _press_start_menu(instance, "Back")
     _press_start_menu(instance, "ResumeCampaign")
