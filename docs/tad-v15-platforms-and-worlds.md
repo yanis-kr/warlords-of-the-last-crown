@@ -170,7 +170,7 @@ City Management (v0.13 §7.1) is the only screen for an own city. Every way in o
 
 **The city comes before the hero.** A double tap on any known square of an own city, its gate included, opens City Management: also when a hero stands in the gate, and also when a hero elsewhere is selected. It gives no order, moves nobody and leaves no route preview. Two taps within the double-tap time (450 ms) count together on any squares of the same city, also when the first one moves the view.
 
-**A single tap stays as it was.** With another hero selected that can walk there, it shows the way, also to a hero in the gate (§5, Exchange screen). Otherwise it selects the hero in the gate, or the city when the gate is empty. A second tap after the double-tap time confirms the move as before, and arriving at another hero opens the exchange. Only a quick second tap on an own city no longer sends a hero there.
+**A single tap stays as it was.** With another hero selected that can walk there, it shows the way, also to a hero in the gate (§5, Exchange screen). Otherwise a tap on the gate selects the hero in it, and a tap on a wall or an empty gate selects the city. A second tap after the double-tap time confirms the move as before, and arriving at another hero opens the exchange. Only a quick second tap on an own city no longer sends a hero there.
 
 **The hero screen** opens from the hero's portrait in the ribbon and from the Heroes carousel, also for a hero in a city, and by a double tap on a selected hero outside a city. In a merged army the portrait still steps through the heroes (v0.13 §4.1); the name row beside it and the carousel open the screen.
 
@@ -248,7 +248,7 @@ What a hero can do where it stands is offered by buttons beside the movement dia
 | --- | --- |
 | Tap an own hero, in a city or not; no other hero selected, or none that can walk there | Selects it |
 | Tap an own hero, in a city or not; another hero selected that can walk there | Shows the way to it |
-| Tap an own city with an empty gate, no hero selected | Selects the city |
+| Tap a wall of an own city, or its empty gate; no hero selected | Selects the city |
 | Tap an own city with an empty gate, hero elsewhere selected | Shows the way there |
 | Second tap on an own city after more than 450 ms, way shown | Moves the hero; at another hero the exchange opens (§5) |
 | Second tap on another hero outside a city, way shown | Moves the hero; the exchange opens (§5) |
