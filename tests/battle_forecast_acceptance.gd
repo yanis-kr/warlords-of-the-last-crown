@@ -12,6 +12,7 @@ const Far := Vector2i(13, 8)
 static func run(check: Callable) -> void:
     _categories(check)
     _power(check)
+    _power_orders(check)
     _calibrate_power(check)
     _targets(check)
     _fog(check)
@@ -316,3 +317,30 @@ static func _calibrate_power(check: Callable) -> void:
                     wins += 1
     print("Higher Army Power won %d/%d field battles" % [wins, fights])
     check.call(wins * 2 > fights, "higher field strength wins a majority across troop compositions")
+
+static func _power_orders(check: Callable) -> void:
+    var game := Game.new(1, 42)
+    var gate: Vector2i = game.factions[1].capital.tile
+    var id: int = game.army_roster(1, 1).front()
+    var before := game.army_power(1, id)
+    check.call(game.recruit_troops(1, gate, "spearmen", 2, true) and game.army_power(1, id).total > before.total,
+        "actual recruitment increases field power")
+    var stationed := game.garrison_power(1, gate)
+    var batches := {"spearmen": {"Human": 2}}
+    var deposit := game.preview_garrison_transfer(1, id, gate, false, batches)
+    check.call(game.transfer_garrison(1, id, gate, false, batches, deposit).success
+        and game.army_power(1, id) == before and game.garrison_power(1, gate).total > stationed.total,
+        "deposit restores original field score and increases stationed power")
+    var hero: Dictionary = game.selected_army(1).heroes.front()
+    Game.Heroes.add_experience(hero, Game.Heroes.experience_for_level(2), game.match_seed)
+    check.call(game.army_power(1, id) == before, "unspent XP grants no combat stats")
+    var choice: String = hero.level_options.front()
+    var expected: float = before.attack_detail.troop_bonus + (0.05 if choice == "attack_bonus" else 0.0)
+    check.call(game.level_up_hero(1, hero.id, 2, choice)
+        and is_equal_approx(game.army_power(1, id).attack_detail.troop_bonus, expected),
+        "level choice applies only the selected benefit")
+    hero.level = 10
+    var general := game.army_power(1, id)
+    hero.level = 15
+    check.call(is_equal_approx(general.attack_detail.troop_bonus, expected + 0.15)
+        and game.army_power(1, id) == general, "field rank counts once and siege rank stays situational")
