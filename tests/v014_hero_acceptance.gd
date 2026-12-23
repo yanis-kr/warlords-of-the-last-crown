@@ -281,7 +281,7 @@ static func _in_view(check: Callable, tree: SceneTree) -> void:
     panel.disband_button.pressed.emit()
     panel.confirmation.hide()
     panel._confirm_disband()
-    check.call(army.troops == {"giant_eagles": 1} and panel.unit_card.is_visible_in_tree() and panel.unit_card_text.text.contains("only flying troops"),
+    check.call(army.troops == {"giant_eagles": 1} and panel.unit_card.is_visible_in_tree() and panel.unit_card_text.text.contains("At least one must stay: only flying troops"),
         "a refused Disband says why in the stack's own card")
     instance.free()
     tree.root.content_scale_size = canvas

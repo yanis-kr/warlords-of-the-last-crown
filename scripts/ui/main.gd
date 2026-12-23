@@ -2572,6 +2572,9 @@ func _refresh_contextual_troop_strip() -> void:
     title.add_theme_color_override("font_color", RavenTheme.CREAM)
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     name_parts.add_child(title)
+    if not movement_army.is_empty():
+        _add_ribbon_power(name_parts, title, movement_text,
+            shown_army.troops.keys().any(func(troop: String) -> bool: return not ArtAssets.TROOP_ORDER.has(troop)))
     var movement := Label.new()
     movement.name = "SelectedHeroMovement"
     movement.text = movement_text
@@ -2616,6 +2619,30 @@ func _refresh_contextual_troop_strip() -> void:
         var place := troop_page * TROOP_SLOTS + index
         slots.add_child(_troop_slot(index, stacks[place] if place < stacks.size() else [], civilization))
     _refresh_unit_popup()
+
+## The army's power beside the hero's name, left out where the name needs the room (#651).
+func _add_ribbon_power(parts: HBoxContainer, title: Label, movement_text: String, paged: bool) -> void:
+    var power: Dictionary = state.army_power(state.player, state._selected_armies.get(state.player, 0))
+    if power.is_empty():
+        return
+    var label := Label.new()
+    label.name = "SelectedArmyPower"
+    label.text = tr("Power %d") % power.total
+    label.accessibility_name = tr("Army Power %d") % power.total
+    label.add_theme_font_size_override("font_size", _font(14))
+    label.add_theme_color_override("font_color", RavenTheme.CREAM)
+    var room := size.x - _u(RIBBON_PORTRAIT_CSS) - _u(88.0 if paged else 44.0)
+    var needed := 0.0
+    for part: Array in [[title.text, 18], [label.text, 14], [movement_text, 16]]:
+        needed += get_theme_default_font().get_string_size(part[0], HORIZONTAL_ALIGNMENT_LEFT, -1, _font(part[1])).x + _u(6.0)
+    if needed > room:
+        label.free()
+        return
+    parts.add_child(label)
+    var gap := Control.new()
+    gap.custom_minimum_size.x = _u(6.0)
+    gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    parts.add_child(gap)
 
 func _troop_page_button(pages: int) -> Button:
     var button := Button.new()
@@ -4941,6 +4968,7 @@ func _open_neutral_preview(order: Dictionary) -> void:
     neutral_quote.clear()
     attack_tile = order.target
     board_and_controls.hide()
+    neutral_confirmation.known_power = state.known_army_power(state.player, attack_tile)
     neutral_confirmation.open_preview(neutral_preview, state.can_attack_neutral(state.player, attack_tile))
     _refresh_tutorial()
     _sync_web_semantics()
@@ -5103,6 +5131,8 @@ func _open_attack_confirmation(order: Dictionary = {}, second_tap := false) -> v
         _confirm_attack()
         return
     board_and_controls.hide()
+    attack_confirmation.show_power(state.army_power(state.player, state._selected_armies.get(state.player, 0)),
+        state.known_army_power(state.player, attack_tile), not state.settlement_at(attack_tile).is_empty())
     attack_confirmation.open(confirmed_attack_army, target_name, confirmed_attack_forecast,
         _known_protected_reward_labels(attack_tile), note, can_confirm, approaches)
     if category in ["likely_defeat", "crushing_defeat"]:
@@ -5302,6 +5332,11 @@ func _movement_result(blocked := false, moved := true) -> String:
     if state.locations.has(army.tile):
         return "%s · stopped" % state.locations[army.tile].name
     return ""
+
+## "Likely victory (Power 120–180)" as far as scouting allows; the forecast alone otherwise.
+func _with_known_power(forecast: String, tile: Vector2i) -> String:
+    var power := ArmyPowerSheet.known_text(state.known_army_power(state.player, tile))
+    return forecast if power.is_empty() else tr("%s (Power %s)") % [forecast, power]
 
 func _forecast_label(category: String) -> String:
     return BattleForecast.label(category)
@@ -5513,7 +5548,7 @@ func _refresh(hint: String = "") -> void:
         hint = (tr("%s · Willing to join. Tap again.") if board.forecasts.front().get("offer", false) \
             else tr("%s · No way to reach it now.") if not board.combat_preview.get("reachable", true) \
             else tr("%s · Tap again to attack.") if category in FAVORABLE_FORECASTS \
-            else tr("%s · Tap again to decide.")) % _forecast_label(category)
+            else tr("%s · Tap again to decide.")) % _with_known_power(_forecast_label(category), combat_preview_tile)
     elif hint.is_empty() and not army.is_empty():
         if state.scenario_id != GameState.EXTRA_SMALL and army.tile == state.known_forge_tile(state.player):
             var ready: bool = army.heroes.any(func(hero: Dictionary) -> bool:
@@ -5734,6 +5769,8 @@ func _sync_web_semantics() -> void:
             for troop: String in recruiting.rows:
                 if recruiting.rows[troop].controls.visible:
                     settlement_text.append(tr("%s · Selected %d") % [recruiting.rows[troop].title.text, recruiting.quantities.get(troop, 0)])
+    if troop_panel.open_question() != null:
+        settlement_text.append_array(troop_panel.question_text())
     # Publish each control's drawn rectangle (fractions of the window) so acceptance tests can assert the effective touch
     # target after canvas scaling from authoritative geometry (#463 touch targets).
     var window_size := Vector2(get_viewport_rect().size)

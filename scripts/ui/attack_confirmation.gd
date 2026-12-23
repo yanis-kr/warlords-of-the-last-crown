@@ -24,6 +24,10 @@ var verdict_label: Label
 ## The two sides next to each other: the attacker on the left, the scouted defender on the right.
 var army_cards: VBoxContainer
 var enemy_cards: VBoxContainer
+## Both powers as the engine gives them: the own army's total, and what scouting discloses about the defender (#651).
+var _own_power := {}
+var _enemy_power := {}
+var _walled := false
 
 func _ready() -> void:
     var shell := ResponsiveShell.new()
@@ -104,6 +108,16 @@ func _ink(text: String, font_size: int, bold := false) -> Label:
     label.add_theme_color_override("font_color", RavenTheme.INK)
     return label
 
+## Call before open().
+func show_power(own: Dictionary, enemy: Dictionary, walled := false) -> void:
+    _walled = walled
+    _own_power = own
+    _enemy_power = enemy
+
+func _add_power(column: VBoxContainer, text: String) -> void:
+    if not text.is_empty():
+        column.add_child(_ink(tr("Power %s") % text, 21, true))
+
 func open(attacker: Dictionary, target_name: String, prediction: Dictionary, known_rewards: Array = [],
         order_note := "", can_confirm := true, approaches := false) -> void:
     title_label.text = tr("Attack %s?") % target_name
@@ -124,6 +138,8 @@ func open(attacker: Dictionary, target_name: String, prediction: Dictionary, kno
         lines.append(tr("Your scouts know too little to say who will win."))
     else:
         lines.append(tr("An estimate. The battle can still turn out differently."))
+    if _walled and not _enemy_power.is_empty():
+        lines.append(tr("The defenders' power does not include their walls."))
     details.text = "\n".join(lines)
     scroll.scroll_vertical = 0
     confirm_button.disabled = not can_confirm
@@ -173,6 +189,7 @@ func _add_row(column: VBoxContainer, picture: Texture2D, title: String, amount: 
 func _build_army_cards(attacker: Dictionary) -> void:
     _clear(army_cards)
     army_cards.add_child(_ink(tr("Your army"), 23, true))
+    _add_power(army_cards, str(_own_power.total) if not _own_power.is_empty() else "")
     for hero: Dictionary in attacker.get("heroes", []):
         var picture: Texture2D = HeroPresentation.portrait(hero, "Human") if hero.has("class") else null
         _add_row(army_cards, picture, str(hero.get("name", hero.get("class", tr("Hero")))), "")
@@ -186,6 +203,7 @@ func _build_enemy_cards(prediction: Dictionary) -> void:
     _clear(enemy_cards)
     var known: Dictionary = prediction.get("enemy", {})
     enemy_cards.add_child(_ink(tr("Defenders"), 23, true))
+    _add_power(enemy_cards, ArmyPowerSheet.known_text(_enemy_power))
     for hero: Dictionary in known.get("heroes", []):
         var picture: Texture2D = HeroPresentation.portrait(hero, "Human") if hero.has("class") else null
         _add_row(enemy_cards, picture, str(hero.get("class", tr("Enemy hero"))), "")
