@@ -11,6 +11,7 @@ const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const BattleStage = preload("res://scripts/ui/battle_stage.gd")
+const Motion = preload("res://scripts/ui/motion.gd")
 const BattleForecast = preload("res://scripts/ui/battle_forecast.gd")
 const BattleEvents = preload("res://scripts/core/battle_events.gd")
 const PLAYBACK_SECONDS := [1.6, 0.8, 0.25]
@@ -294,6 +295,7 @@ func _render() -> void:
 func _show_outcome() -> void:
     var finished: bool = round_index == report.rounds.size()
     # The space stays reserved, so nothing jumps when the last round ends.
+    var just_finished := finished and is_zero_approx(outcome_banner.modulate.a)
     outcome_banner.modulate.a = 1.0 if finished else 0.0
     var winner := -1
     match report.outcome:
@@ -319,6 +321,8 @@ func _show_outcome() -> void:
     ribbon.content_margin_bottom = 4
     outcome_banner.add_theme_stylebox_override("panel", ribbon)
     outcome_label.add_theme_color_override("font_color", BattleForecast.text_color(category))
+    if just_finished:
+        Motion.settle(outcome_banner)
 
 func _result_text() -> String:
     if report.get("captured", false):

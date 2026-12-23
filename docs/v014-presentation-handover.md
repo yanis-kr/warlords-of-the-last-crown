@@ -11,11 +11,11 @@ Working notes for whoever continues the player-facing work. Mechanics, army mana
 | Kingdom names, level-up wording | #607 | Merged (#608), b9c9567 |
 | Start screens | #609 | Merged (#611) and live, 2550284 |
 | Kingdom Report, Journal, ending | #561, #563 | Merged (#614) and live, 9f053a9 |
-| Battle question, battle result, forecast badges, neutral figures | #562, #613 | Merged (#622), f9fba5c |
-| Hero sheet | #556 | Branch `v014-hero`, in review |
+| Battle question, battle result, forecast badges, neutral figures | #562, #613 | Merged (#622) and live, f9fba5c. Forecast before an offer to join: branch `v014-forecast-motion` |
+| Hero sheet | #556 | #624. Moving artifacts: `item_drag.gd` (hold, carry, drop), `hero_sheet.gd` (places and marks), `troop_panel.gd` (the engine calls) |
 | Portraits | #560 | Live; the owner chose Set A |
 | Building art | #598 | Final pictures needed from the art agent or the owner |
-| Motion and polish | #564, #235 | Branch `v014-motion`: `motion.gd`, next |
+| Motion and polish | #564, #235 | Branch `v014-forecast-motion`: `motion.gd`, three short movements |
 
 ## Things to know
 

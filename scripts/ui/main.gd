@@ -40,6 +40,7 @@ const ConfirmDialog = preload("res://scripts/ui/confirm_dialog.gd")
 const MenuBackdrop = preload("res://scripts/ui/menu_backdrop.gd")
 const CampaignChoices = preload("res://scripts/ui/campaign_choices.gd")
 const ReducedMotion = preload("res://scripts/ui/reduced_motion.gd")
+const Motion = preload("res://scripts/ui/motion.gd")
 const ATTACK_ICON = preload("res://assets/ui/attack-icon.svg")
 const HUD_GOLD_ICON = preload("res://assets/ui/hud-gold.svg")
 const HUD_DAY_ICON = preload("res://assets/ui/hud-day.svg")
@@ -118,6 +119,10 @@ var campaign_path := CampaignSave.PATH
 var player_label: Label
 var day_label: Label
 var gold_label: Label
+## Whose treasury the top bar last showed, and how much: [state, player, gold].
+var _shown_treasury: Array = []
+## The campaign whose ending has already faded in; saving or reading histories builds the page again.
+var _ending_seen := 0
 var victory_progress_label: Button
 var loot_here: Button
 var site_action: Button
@@ -1020,6 +1025,7 @@ func _ready() -> void:
         else:
             menu_backdrop.hide())
     neutral_confirmation.visibility_changed.connect(_defer_web_semantics_sync)
+    board_and_controls.visibility_changed.connect(_note_treasury, CONNECT_DEFERRED)
     campaign_introduction.visibility_changed.connect(_defer_web_semantics_sync)
     add_child(confirm_dialog)  # above everything else
     _refresh()
@@ -4193,6 +4199,9 @@ func _show_finished_campaign() -> void:
         _add_reward_choice(_save_label(), _save_finished_campaign, actions)
         if state.winner != 0:
             _add_reward_choice("Hero Histories", _show_victor_history, actions).name = "HeroHistoriesAfterVictory"
+    if _ending_seen != state.get_instance_id():
+        _ending_seen = state.get_instance_id()
+        Motion.arrive(reward_choices)
     for button: Button in actions.get_children():
         button.custom_minimum_size = Vector2(0, PRESENTATION_ACTION_MIN_HEIGHT)
         UiStyle.keep_touch_height(button, PRESENTATION_ACTION_MIN_HEIGHT)
@@ -4498,7 +4507,9 @@ func _on_tile_pressed(tile: Vector2i) -> void:
         # A settlement is attacked from beside it: the second tap first walks the previewed road to its gate.
         var siege_road: Array = combat.path.slice(0, -1) if combat.get("siege", false) else []
         var target: bool = combat.get("kind", "") == "target"
-        if target:
+        # An army willing to join can be fought as well, so its first tap shows the forecast too; the second its offer.
+        var neutral_order: Dictionary = state.inspect_neutral_offer(state.player, tile)
+        if target or (neutral_order.has("target") and not tutorial):
             var tap := [tile, army.tile, state.army_id_at(state.player, army.tile),
                 state.battle_forecast(state.player, tile).get("category", "")]
             if combat_preview_tile != tile or combat_tap != tap:
@@ -4519,7 +4530,6 @@ func _on_tile_pressed(tile: Vector2i) -> void:
                 elif state.selected_army(state.player).get("tile", tile) == siege_road.back():
                     _refresh(tr("At the gate, but not enough movement left to attack today."))
             return
-        var neutral_order: Dictionary = state.inspect_neutral_offer(state.player, tile)
         if neutral_order.has("target"):
             preview_destination = Vector2i(-1, -1)
             attack_tile = tile
@@ -5086,6 +5096,16 @@ func _toggle_map_view() -> void:
         board.focus_region(TerrainBoard.NO_FOCUS, true)
     _refresh()
 
+## Glows once when the player sees a changed treasury: after a purchase in a city or the daily report, back on the map.
+## Always called deferred: at the end of the frame it is settled which screen is in view.
+func _note_treasury() -> void:
+    if not board_and_controls.visible or new_day_report.visible or enemy_turn_running:
+        return
+    var treasury := [state.get_instance_id(), state.player, int(state.factions[state.player].gold)]
+    if _shown_treasury.slice(0, 2) == treasury.slice(0, 2) and _shown_treasury[2] != treasury[2]:
+        Motion.glow(gold_label)
+    _shown_treasury = treasury
+
 func _refresh(hint: String = "") -> void:
     var faction: Dictionary = state.factions[state.player]
     var army: Dictionary = state.selected_army(state.player)
@@ -5097,6 +5117,7 @@ func _refresh(hint: String = "") -> void:
     gold_label.visible = not tutorial and guided == null
     gold_label.text = str(faction.gold)  # the coin beside it names the currency, as in 01-map.png
     gold_label.accessibility_name = tr("%d gold") % faction.gold
+    _note_treasury.call_deferred()
     _sync_adventure_status()
     var progress: Dictionary = state.victory_progress(state.player)
     var progress_format := tr("Crown Relics %d / %d · Rivals %d") if tutorial else tr("Relics %d/%d · Rivals %d")
@@ -5263,7 +5284,8 @@ func _refresh(hint: String = "") -> void:
         hint = tr("Combat ahead. Tap again to attack.")
     elif hint.is_empty() and combat_preview_tile != TerrainBoard.NO_FOCUS:
         var category: String = _worst_forecast()
-        hint = (tr("%s · No way to reach it now.") if not board.combat_preview.get("reachable", true) \
+        hint = (tr("%s · Willing to join. Tap again.") if board.forecasts.front().get("offer", false) \
+            else tr("%s · No way to reach it now.") if not board.combat_preview.get("reachable", true) \
             else tr("%s · Tap again to attack.") if category in FAVORABLE_FORECASTS \
             else tr("%s · Tap again to decide.")) % _forecast_label(category)
     elif hint.is_empty() and not army.is_empty():
@@ -5450,6 +5472,8 @@ func _sync_web_semantics() -> void:
     if battle_report.is_visible_in_tree():
         # The battle presenter is mirrored too: round heading, each side's roster and the result lines.
         settlement_text.append(battle_report.heading.text)
+        for title: Label in battle_report.stage.side_titles:
+            settlement_text.append(title.text)
         for column: Label in battle_report.columns:
             settlement_text.append(column.text)
         for shown: Label in [battle_report.drops, battle_report.outcome_label]:
@@ -5475,7 +5499,7 @@ func _sync_web_semantics() -> void:
             entries[index].rect = "%.5f,%.5f,%.5f,%.5f,%d" % [box.position.x / window_size.x, box.position.y / window_size.y,
                 box.size.x / window_size.x, box.size.y / window_size.y, 0 if box.size.is_equal_approx(full.size) else 1]
     var payload := JSON.stringify(entries)
-    var script := "(()=>{let r=document.getElementById('wotlc-visible-controls');if(!r){r=document.createElement('div');r.id='wotlc-visible-controls';r.setAttribute('role','region');r.setAttribute('aria-label','Adventure map');r.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%%);white-space:nowrap';document.body.appendChild(r)};const focused=document.activeElement,focusIndex=[...r.children].indexOf(focused),same=b=>b?.getAttribute('data-key')||b?.getAttribute('aria-label'),focusName=same(focused);r.replaceChildren();r.setAttribute('data-map-viewport',%s);JSON.parse(%s).forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label;b.setAttribute('aria-label',x.name);if(x.action_id)b.setAttribute('data-game-action',x.action_id);if(x.key)b.setAttribute('data-key',x.key);b.disabled=x.disabled;if(x.rect)b.setAttribute('data-rect',x.rect);if(x.pressed_state)b.setAttribute('aria-pressed',String(x.selected));if(x.current)b.setAttribute('aria-current','location');b.addEventListener('focus',()=>window.wotlcFocusVisibleControl(i));b.addEventListener('click',()=>window.wotlcActivateVisibleControl(i));r.appendChild(b)});if(focusIndex>=0&&r.children[focusIndex]&&same(r.children[focusIndex])===focusName)r.children[focusIndex].focus();const t=JSON.parse(%s);if(t.length){const s=document.createElement('div');s.setAttribute('role','region');s.setAttribute('aria-label','Settlement details');t.forEach(v=>{const p=document.createElement('p');p.textContent=v;s.appendChild(p)});r.appendChild(s)}if(%s){const s=document.createElement('div');s.setAttribute('role','status');s.setAttribute('aria-live','polite');s.textContent=%s;r.appendChild(s)}})()" % [JSON.stringify(_map_viewport_fraction()), JSON.stringify(payload), JSON.stringify(JSON.stringify(settlement_text)), JSON.stringify(not route_status.is_empty()), JSON.stringify(route_status)]
+    var script := "(()=>{let r=document.getElementById('wotlc-visible-controls');if(!r){r=document.createElement('div');r.id='wotlc-visible-controls';r.setAttribute('role','region');r.setAttribute('aria-label','Adventure map');r.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%%);white-space:nowrap';document.body.appendChild(r)};const focused=document.activeElement,focusIndex=[...r.children].indexOf(focused),same=b=>b?.getAttribute('data-key')||b?.getAttribute('aria-label'),focusName=same(focused);r.replaceChildren();r.setAttribute('data-map-viewport',%s);r.setAttribute('data-battle-motion',%s);JSON.parse(%s).forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label;b.setAttribute('aria-label',x.name);if(x.action_id)b.setAttribute('data-game-action',x.action_id);if(x.key)b.setAttribute('data-key',x.key);b.disabled=x.disabled;if(x.rect)b.setAttribute('data-rect',x.rect);if(x.pressed_state)b.setAttribute('aria-pressed',String(x.selected));if(x.current)b.setAttribute('aria-current','location');b.addEventListener('focus',()=>window.wotlcFocusVisibleControl(i));b.addEventListener('click',()=>window.wotlcActivateVisibleControl(i));r.appendChild(b)});if(focusIndex>=0&&r.children[focusIndex]&&same(r.children[focusIndex])===focusName)r.children[focusIndex].focus();const t=JSON.parse(%s);if(t.length){const s=document.createElement('div');s.setAttribute('role','region');s.setAttribute('aria-label','Settlement details');t.forEach(v=>{const p=document.createElement('p');p.textContent=v;s.appendChild(p)});r.appendChild(s)}if(%s){const s=document.createElement('div');s.setAttribute('role','status');s.setAttribute('aria-live','polite');s.textContent=%s;r.appendChild(s)}})()" % [JSON.stringify(_map_viewport_fraction()), JSON.stringify("reduced" if battle_report.stage.reduced_motion else "full"), JSON.stringify(payload), JSON.stringify(JSON.stringify(settlement_text)), JSON.stringify(not route_status.is_empty()), JSON.stringify(route_status)]
     JavaScriptBridge.eval(script)
 
 func _refresh_semantic_rects(_args: Array) -> void:
