@@ -17,7 +17,7 @@ const stateful = ['upgrade.spec.cjs'];
 const smokeOnly = ['profile-smoke.spec.cjs'];
 module.exports = defineConfig({
   testDir: './tests/web',
-  testIgnore: '**/acceptance/**', // product acceptance runs separately (playwright.acceptance.config.cjs)
+  testIgnore: ['**/acceptance/**', '**/platforms/**'], // product acceptance runs separately (playwright.acceptance.config.cjs)
   outputDir: './test-results/iphone',
   timeout: 90000,
   expect: { timeout: 10000 },
@@ -27,7 +27,7 @@ module.exports = defineConfig({
   use: { baseURL: rootURL, headless: true, screenshot: 'only-on-failure', trace: 'off', video: 'off' },
   projects: [
     // iPhone portrait is the only supported orientation (TAD v0.10 section 1).
-    { name: 'iphone-portrait', use: { ...iphone('iPhone 13'), baseURL: gameURL }, testIgnore: [...stateful, ...smokeOnly, '**/acceptance/**'] },
+    { name: 'iphone-portrait', use: { ...iphone('iPhone 13'), baseURL: gameURL }, testIgnore: [...stateful, ...smokeOnly, '**/acceptance/**', '**/platforms/**'] },
     // Representative small and large iPhone portrait sizes (safe areas included by the device descriptors).
     { name: 'iphone-small', use: { ...iphone('iPhone SE'), baseURL: gameURL }, testMatch: smokeOnly },
     { name: 'iphone-large', use: { ...iphone('iPhone 14 Pro Max'), baseURL: gameURL }, testMatch: smokeOnly },

@@ -61,6 +61,9 @@ const FOG_CELL_LINE := Color(0.62, 0.68, 0.76, 0.07)
 const FOG_FEATHER := 0.38
 const MAP_EDGE := Color("8d7a4a")
 const CLOSE_SPAN := 5.5
+## Larger screens show more squares, not larger ones: a phone's square is just under this size.
+const FOCUS_CELL := 80.0
+const CLOSE_CELL := 160.0
 const DRAG_THRESHOLD := 8.0
 const WHEEL_ZOOM := 1.2
 const NO_FOCUS := Vector2i(-1, -1)
@@ -130,7 +133,9 @@ func _default_cell_size() -> float:
     var overview := _overview_cell_size()
     if not is_centered():
         return overview
-    return maxf(overview, floorf(minf(size.x, size.y) / FOCUS_SPAN))
+    # A small map on a wide screen is drawn larger, so no empty band stands beside it.
+    var filled := minf(size.x / state.map_size.x, CLOSE_CELL)
+    return maxf(maxf(overview, filled), minf(floorf(minf(size.x, size.y) / FOCUS_SPAN), FOCUS_CELL))
 
 func _cell_size() -> float:
     return _default_cell_size() * _zoom
@@ -163,7 +168,7 @@ func _clamp_to_map(center: Vector2, cell_size: float) -> Vector2:
 func _adjust_camera(previous_focal: Vector2, focal: Vector2, factor := 1.0) -> void:
     var previous_cell := _cell_size()
     var anchor := (previous_focal - _origin(previous_cell)) / previous_cell
-    var closest := maxf(_overview_cell_size(), minf(size.x, size.y) / CLOSE_SPAN)
+    var closest := maxf(_overview_cell_size(), minf(minf(size.x, size.y) / CLOSE_SPAN, CLOSE_CELL))
     var next_cell := clampf(previous_cell * factor, _overview_cell_size(), closest)
     _zoom = next_cell / _default_cell_size()
     var world_center := anchor + (size / 2.0 - focal) / next_cell
