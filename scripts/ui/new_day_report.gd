@@ -10,6 +10,8 @@ const Movement = preload("res://scripts/core/movement.gd")
 const Battle = preload("res://scripts/core/battle.gd")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const Motion = preload("res://scripts/ui/motion.gd")
+## Within this many squares a battle in the open is told as "near" a city.
+const NEAR := 10
 
 var report_panel: PanelContainer
 var heading: Label
@@ -252,11 +254,15 @@ func _text(content: String, font_size: float, bold := false) -> Label:
 func _by_position(a: Vector2i, b: Vector2i) -> bool:
     return a.y < b.y or (a.y == b.y and a.x < b.x)
 
+## What happened and what waits for the player come first; routine income is last.
 func _build_rows() -> void:
     CityUi.clear(rows)
     _build_war()
+    _build_heroes()
     _build_treasury()
     _build_cities()
+
+func _build_heroes() -> void:
     var levelups: Array = _receipt.get("levelups", [])
     var fallen: Array = _context.get("fallen", [])
     if not levelups.is_empty() or not fallen.is_empty():
@@ -282,16 +288,15 @@ func _build_war() -> void:
         var other := _faction(int(event.get("defender" if attacked else "attacker", 0)))
         var line := tr("Day %d · you attacked the %s") % [int(event.day), other] if attacked \
             else tr("Day %d · the %s attacked you") % [int(event.day), other]
-        var place := _settlement(tile) if _names.has(tile) else "%d, %d" % [tile.x + 1, tile.y + 1]
-        var title := tr("Both armies lost at %s") % place
+        var where := _where(tile)
+        var title := tr("Both armies lost %s") % where
         var won := false
         if event.get("captured", false):
             won = attacked
             title = (tr("%s was captured") if won else tr("%s was lost")) % _settlement(tile)
         elif int(event.get("outcome", Battle.Outcome.MUTUAL_ELIMINATION)) != Battle.Outcome.MUTUAL_ELIMINATION:
             won = (int(event.outcome) == Battle.Outcome.ATTACKER_WINS) == attacked
-            title = tr("Victory at %s") if won else tr("Defeat at %s")
-            title = title % place
+            title = (tr("Victory %s") if won else tr("Defeat %s")) % where
         _card(title, [["visitor", line]], null, "built" if won else "battle", tile)
 
 func _build_treasury() -> void:
@@ -305,7 +310,21 @@ func _build_treasury() -> void:
     _section(tr("Gold"))
     _card(tr("Treasury %d  (was %d, %+d)") % [treasury, previous, treasury - previous], lines, null, "need_gold")
 
-## One card for each city: its income, what was finished overnight and what is being built.
+## Where a battle was, in names the player knows: map squares have no numbers on screen.
+func _where(tile: Vector2i) -> String:
+    if _names.has(tile):
+        return tr("at %s") % _settlement(tile)
+    var gates: Array = _names.keys().filter(func(gate: Vector2i) -> bool: return (gate - tile).length_squared() <= NEAR * NEAR)
+    if gates.is_empty():
+        return tr("in the field")
+    var closest: Vector2i = gates[0]
+    for gate: Vector2i in gates:
+        var nearer := (gate - tile).length_squared() - (closest - tile).length_squared()
+        if nearer < 0 or (nearer == 0 and _by_position(gate, closest)):
+            closest = gate
+    return tr("near %s") % _settlement(closest)
+
+## Cities with news first, then those that could build. Two or more with neither share one card.
 func _build_cities() -> void:
     var income: Dictionary = _receipt.get("income", {})
     var settlements: Dictionary = _receipt.get("settlements", {})
@@ -321,6 +340,9 @@ func _build_cities() -> void:
     _section(tr("Cities"))
     var ordered: Array = gates.keys()
     ordered.sort_custom(_by_position)
+    var news := []
+    var waiting := []
+    var quiet := []
     for gate: Vector2i in ordered:
         var lines := []
         var update: Dictionary = settlements.get(gate, {})
@@ -340,6 +362,7 @@ func _build_cities() -> void:
                 lines.append(["locked", tr("Under occupation · income +%d resumes on Day %d") % [int(entry.normal), int(entry.resumes)]])
             else:
                 lines.append(["built", tr("Recovered · income +%d resumes today") % int(entry.normal)])
+        var has_news := not lines.is_empty()
         if construction.has(gate):
             lines.append(["building", tr("%s is being built · ready on Day %d") % [
                 _display_name(str(construction[gate].building)), int(construction[gate].completes_day)]])
@@ -348,7 +371,20 @@ func _build_cities() -> void:
         var title := _settlement(gate)
         if income.has(gate):
             title = tr("%s  %+d gold") % [title, int(income[gate])]
-        _card(title, lines, ArtAssets.city_thumbnail(not gate in _context.get("castles", [])), "built", gate)
+        (news if has_news else waiting if gate in idle and not construction.has(gate) else quiet).append([gate, title, lines])
+    for city: Array in news + waiting + (quiet if quiet.size() < 2 else []):
+        _card(city[1], city[2], ArtAssets.city_thumbnail(not city[0] in _context.get("castles", [])), "built", city[0])
+    if quiet.size() < 2:
+        return
+    var together := 0
+    var building := []
+    for city: Array in quiet:
+        together += int(income.get(city[0], 0))
+        if construction.has(city[0]):
+            building.append(["building", tr("%s: %s ready on Day %d") % [_settlement(city[0]),
+                _display_name(str(construction[city[0]].building)), int(construction[city[0]].completes_day)]])
+    var others := tr("%d cities  %+d gold") if quiet.size() == ordered.size() else tr("%d other cities  %+d gold")
+    _card(others % [quiet.size(), together], building, ArtAssets.city_thumbnail(true), "built")
 
 func _faction(id: int) -> String:
     return tr("neutral troops") if id == 0 else str(_context.get("factions", {}).get(id, tr("enemy")))
