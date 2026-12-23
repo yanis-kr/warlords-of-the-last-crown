@@ -1,4 +1,4 @@
-// v0.11 product acceptance: artifact management (unequip, equip, transfer between heroes) and the four improvement
+// Product acceptance: artifact management by taps on the hero screen (take off, wear, give to another hero, #659) and the four improvement
 // sites (Fountain, Ranger's Lodge, Library, Warrior's Academy), on the deterministic showcase fixture. Every action
 // is checked against the game's confirmed save before and after. Run: npm run test:acceptance
 const fs = require('node:fs');
@@ -31,13 +31,23 @@ test('@acceptance artifacts and improvement sites on the showcase campaign', asy
   });
   const boots = base.equipment.boots;
 
-  await step('Artifacts screen: Unequip moves the boots to the backpack', async () => {
+  // Tap an item, then the place that takes it.
+  const openHero = async () => {
     await H.press(s, await aldricCard(), { wait: 900 });
     await H.press(s, 'Hero and army details', { wait: 1200 });
-    await H.press(s, 'Artifacts', { wait: 1200 });
-    await H.shot(s, '60-artifacts-screen');
-    await H.press(s, 'Unequip', { wait: 900 });
-    await H.press(s, 'Close', { wait: 1200 });
+  };
+  const tapPlace = async pattern => {
+    const name = (await H.visibleControls(s)).map(c => c.name).find(n => pattern.test(n || ''));
+    expect(name, `${pattern} is on the hero screen`).toBeTruthy();
+    await H.press(s, name, { wait: 900 });
+  };
+
+  await step('Hero screen: the boots and then the backpack takes them off', async () => {
+    await openHero();
+    expect((await H.visibleControls(s)).map(c => c.name)).not.toContain('Artifacts');
+    await H.shot(s, '60-hero-screen');
+    await tapPlace(/^Boots: /);
+    await tapPlace(/^Free backpack place$/);
     await H.press(s, 'Done', { wait: 1000 });
     const { h } = await hero();
     expect(h.equipment.boots).toBeUndefined();
@@ -45,15 +55,11 @@ test('@acceptance artifacts and improvement sites on the showcase campaign', asy
     expect(h.backpack).toHaveLength(3);
   });
 
-  await step('Artifacts screen: Equip puts the selected backpack artifact (Iron Helm) into its slot', async () => {
-    await H.press(s, await aldricCard(), { wait: 900 });
-    await H.press(s, 'Hero and army details', { wait: 1200 });
-    await H.press(s, 'Artifacts', { wait: 1200 });
-    const names = (await H.visibleControls(s)).map(c => c.name);
-    expect(names).toEqual(expect.arrayContaining(['Equip', 'Iron Helm (Backpack)']));
-    await H.shot(s, '61-artifacts-equip');
-    await H.press(s, 'Equip', { wait: 900 });
-    await H.press(s, 'Close', { wait: 1200 });
+  await step('Hero screen: the Iron Helm and then its slot puts it on', async () => {
+    await openHero();
+    await tapPlace(/^Iron Helm$/);
+    await H.shot(s, '61-item-chosen');
+    await tapPlace(/^Helm: empty$/);
     await H.press(s, 'Done', { wait: 1000 });
     const { h } = await hero();
     expect(Object.values(h.equipment)).toContain('iron_helm');
@@ -61,18 +67,16 @@ test('@acceptance artifacts and improvement sites on the showcase campaign', asy
     expect(h.backpack).toHaveLength(2);
   });
 
-  await step('Artifacts screen: Transfer gives the selected artifact (Iron Helm) to Mira', async () => {
-    await H.press(s, await aldricCard(), { wait: 900 });
-    await H.press(s, 'Hero and army details', { wait: 1200 });
-    await H.press(s, 'Artifacts', { wait: 1200 });
-    await H.press(s, 'Transfer', { wait: 1200 });
-    await H.shot(s, '62-artifacts-transferred');
-    await H.press(s, 'Close', { wait: 1200 });
+  await step('Hero screen: the Iron Helm and then Mira gives it to Mira', async () => {
+    await openHero();
+    await tapPlace(/^Helm: Iron Helm$/);
+    await tapPlace(/^Mira$/);
+    await H.shot(s, '62-item-given');
     await H.press(s, 'Done', { wait: 1000 });
     const w = await hero('Aldric');
     const mira = w.a.heroes.find(x => x.name === 'Mira');
     const held = [...Object.values(mira.equipment), ...mira.backpack];
-    expect(held, 'Mira must now hold the transferred artifact').toContain('iron_helm');
+    expect(held, 'Mira must now hold the given artifact').toContain('iron_helm');
     expect(Object.values(w.h.equipment)).not.toContain('iron_helm');
     expect(w.h.backpack).not.toContain('iron_helm');
   });

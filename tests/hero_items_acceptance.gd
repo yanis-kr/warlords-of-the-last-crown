@@ -29,6 +29,14 @@ static func _settle(tree: SceneTree) -> void:
     for frame in 4:
         await tree.process_frame
 
+## Rest for `seconds` by the clock the game uses. An engine timer also counts a slow frame from before the touch, so on a
+## busy computer it can end before the finger has rested long enough, and the move is then rightly taken for a swipe.
+static func _rest(tree: SceneTree, seconds: float) -> void:
+    var until := Time.get_ticks_msec() + ceili(seconds * 1000.0)
+    while Time.get_ticks_msec() < until:
+        await tree.process_frame
+    await tree.process_frame
+
 static func _middle(control: Control) -> Vector2:
     return control.get_global_rect().get_center()
 
@@ -38,7 +46,7 @@ static func _drag(tree: SceneTree, from: Control, to: Control, hold := 0.4) -> v
     var end := _middle(to)
     _touch(tree, start, true)
     if hold > 0.0:
-        await tree.create_timer(hold).timeout
+        await _rest(tree, hold)
     for step in 5:
         _slide(tree, start.lerp(end, (step + 1) / 5.0))
         await tree.process_frame
@@ -49,7 +57,7 @@ static func _tap(tree: SceneTree, control: Control, hold := 0.0) -> void:
     var at := _middle(control)
     _touch(tree, at, true)
     if hold > 0.0:
-        await tree.create_timer(hold).timeout
+        await _rest(tree, hold)
     _touch(tree, at, false)
     await _settle(tree)
 
@@ -115,7 +123,7 @@ static func _own_items(check: Callable, tree: SceneTree, game, army: Dictionary,
     check.call(JSON.stringify(army.heroes) == before, "a swipe that starts on an item never moves it")
     var at := _middle(sheet.slot_tiles.helmet.panel)
     _touch(tree, _middle(_packed(sheet, Artifacts.HELM)), true)
-    await tree.create_timer(0.4).timeout
+    await _rest(tree, 0.4)
     var carried: bool = sheet.drag.is_carrying()
     _slide(tree, at)
     sheet.drag.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
@@ -138,6 +146,9 @@ static func _own_items(check: Callable, tree: SceneTree, game, army: Dictionary,
     check.call(not hero.equipment.has("boots") and hero.backpack.has(Artifacts.BOOTS), "a worn item goes to the tapped backpack place")
     await _tap(tree, sheet.backpack_place)
     check.call(not hero.equipment.has("boots"), "the free place does nothing without a worn item selected")
+    await _tap(tree, _packed(sheet, Artifacts.BOOTS))
+    await _tap(tree, _packed(sheet, Artifacts.BOOTS))
+    check.call(sheet.chosen().is_empty() and hero.backpack.has(Artifacts.BOOTS), "a second tap on an item lets go of it")
 
 ## Whatever ends a carry early, the item stays where it was and can be used again.
 static func _interrupted(check: Callable, tree: SceneTree, instance, army: Dictionary, panel) -> void:
@@ -148,7 +159,7 @@ static func _interrupted(check: Callable, tree: SceneTree, instance, army: Dicti
         var from := _middle(_packed(sheet, Artifacts.HELM))
         var target := _middle(sheet.slot_tiles.helmet.panel)
         _touch(tree, from, true)
-        await tree.create_timer(0.4).timeout
+        await _rest(tree, 0.4)
         var carried: bool = sheet.drag.is_carrying()
         _slide(tree, target)
         match cause:
@@ -171,7 +182,7 @@ static func _interrupted(check: Callable, tree: SceneTree, instance, army: Dicti
     panel.confirmation.popup_centered()
     await _settle(tree)
     _touch(tree, _middle(_packed(sheet, Artifacts.HELM)), true)
-    await tree.create_timer(0.4).timeout
+    await _rest(tree, 0.4)
     check.call(not sheet.drag.is_carrying(), "an open question keeps the items behind it still")
     _touch(tree, _middle(_packed(sheet, Artifacts.HELM)), false)
     panel.confirmation.hide()
@@ -187,12 +198,15 @@ static func _hand_over(check: Callable, tree: SceneTree, game, army: Dictionary,
         and not Artifacts.bonus(hero, "defense_bonus") > 0.0 and panel.selected_hero_id == hero.id,
         "an item dragged to another hero belongs to that hero alone, and its bonus leaves with it")
     await _tap(tree, _packed(sheet, Artifacts.HELM))
-    check.call(sheet.give_row.visible and sheet.give_row.get_child_count() == 1, "a selected item offers the army's other heroes")
-    await _tap(tree, sheet.give_row.get_child(0))
-    check.call(mira.backpack == [Artifacts.IRON_HELM, Artifacts.HELM] and sheet.item_effect.text.contains("Mira"),
-        "Give to Mira hands it over and says so")
-    panel._select_hero(mira.id)
-    await _settle(tree)
+    var tabs: Dictionary = panel._hero_tab_controls()
+    check.call(tabs[mira.id].text.contains("Give it here") and not tabs[hero.id].text.contains("Give it here"),
+        "a selected item marks the army's other hero as a place for it, and only that one")
+    await _tap(tree, tabs[mira.id])
+    check.call(mira.backpack == [Artifacts.IRON_HELM, Artifacts.HELM] and sheet.item_name.text.contains("Mira")
+        and panel.selected_hero_id == hero.id and not panel._hero_tab_controls()[mira.id].text.contains("Give it here"),
+        "a tap on the marked hero hands it over and says so")
+    await _tap(tree, panel._hero_tab_controls()[mira.id])
+    check.call(panel.selected_hero_id == mira.id, "with nothing selected the same tap shows that hero")
     check.call(sheet.slot_tiles.helmet.item.text == "—" and _packed(sheet, Artifacts.HELM) != null,
         "the other hero's items are shown on that hero")
     await _drag(tree, _packed(sheet, Artifacts.HELM), sheet.slot_tiles.helmet.panel)
@@ -205,9 +219,9 @@ static func _hand_over(check: Callable, tree: SceneTree, game, army: Dictionary,
     await _settle(tree)
     var before := JSON.stringify(army.heroes)
     await _drag(tree, sheet.slot_tiles.helmet.panel, sheet.backpack_place)
-    var refused: bool = JSON.stringify(army.heroes) == before and sheet.item_effect.text.contains("leadership capacity")
+    var refused: bool = JSON.stringify(army.heroes) == before and sheet.item_name.text.contains("the troops need its leadership. Free 10 first")
     await _drag(tree, sheet.slot_tiles.helmet.panel, panel._hero_tab_controls()[hero.id])
-    check.call(refused and JSON.stringify(army.heroes) == before and sheet.item_effect.text.contains("leadership capacity"),
+    check.call(refused and JSON.stringify(army.heroes) == before and sheet.item_name.text.contains("the troops need its leadership. Free 10 first"),
         "an item the troops depend on stays, with the reason")
 
     var path := "user://test-items-kept-%d.save" % Time.get_ticks_usec()
@@ -228,8 +242,8 @@ static func _sizes(check: Callable, tree: SceneTree, army: Dictionary, panel) ->
         var scale: float = minf(float(window.x) / panel.get_viewport_rect().size.x, float(window.y) / panel.get_viewport_rect().size.y)
         var small := []
         var touched: Array = sheet.slot_tiles.values().map(func(tile: Dictionary) -> Control: return tile.panel)
-        touched.append_array([_packed(sheet, Artifacts.BOOTS), sheet.backpack_place, sheet.item_action,
-            sheet.give_row.get_child(0), panel._hero_tab_controls()[mira.id]])
+        touched.append_array([_packed(sheet, Artifacts.BOOTS), sheet.backpack_place, panel.portrait_button,
+            panel._hero_tab_controls()[mira.id]])
         for control: Control in touched:
             if minf(control.size.x, control.size.y) * scale < 43.5:
                 small.append("%s %s" % [control.name, control.size * scale])
@@ -239,10 +253,14 @@ static func _sizes(check: Callable, tree: SceneTree, army: Dictionary, panel) ->
     sheet._select_backpack(Artifacts.BOOTS)
     await _settle(tree)
     var shown: Rect2 = panel.shell.content.get_global_rect()
-    check.call(shown.encloses(sheet.item_action.get_global_rect()) and shown.encloses(sheet.give_row.get_global_rect())
-        and shown.encloses(sheet.slot_tiles.boots.panel.get_global_rect()),
-        "on the smallest phone a selected item brings its text and buttons into view and keeps its slot there")
+    check.call(panel.shell.content.scroll_vertical == 0 and shown.encloses(sheet.detail.get_global_rect())
+        and shown.encloses(sheet.slot_tiles.boots.panel.get_global_rect()) and shown.encloses(panel.army_stacks.get_global_rect())
+        and shown.encloses(panel._hero_tab_controls()[mira.id].get_global_rect()),
+        "on the smallest phone the heroes, the army, the slots and a selected item's text are in view without scrolling")
     # Lifting an item at the lower edge keeps the screen still; carrying it away and back to the edge scrolls.
+    # Everything fits, so the backpack is pushed to the lower edge by a tall abilities text.
+    panel.portrait_button.pressed.emit()
+    panel.hero_facts.custom_minimum_size.y = 300
     var view: ScrollContainer = panel.shell.content
     view.scroll_vertical = 0
     await _settle(tree)
@@ -252,16 +270,16 @@ static func _sizes(check: Callable, tree: SceneTree, army: Dictionary, panel) ->
     var held: int = view.scroll_vertical
     var from := _middle(item)
     _touch(tree, from, true)
-    await tree.create_timer(0.7).timeout
+    await _rest(tree, 0.7)
     var still: bool = sheet.drag.is_carrying() and view.scroll_vertical == held
     _slide(tree, view.get_global_rect().get_center())
     await _settle(tree)
     _slide(tree, from)
-    await tree.create_timer(0.2).timeout
+    await _rest(tree, 0.2)
     check.call(still and view.scroll_vertical > held, "only a carried item brought to the edge scrolls the screen")
     _touch(tree, from, false)
     await _settle(tree)
     army.heroes.erase(mira)
     panel._refresh()
     sheet._select_backpack(Artifacts.BOOTS)
-    check.call(not sheet.give_row.visible, "a hero alone has nobody to give to")
+    check.call(not panel.hero_tabs.visible and sheet._drag_targets(sheet.chosen()).size() == 1, "a hero alone has nobody to give to")

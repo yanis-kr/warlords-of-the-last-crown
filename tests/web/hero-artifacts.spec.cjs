@@ -49,14 +49,27 @@ for (const [width, height] of [[390, 844], [375, 667]]) {
       const shown = await names();
       expect(shown).toEqual(expect.arrayContaining(['Boots: Boots of the Windwalker, Crown relic', 'Sword of Dominion, Crown relic', 'Helm of Sovereignty, Crown relic', 'Iron Helm', 'Marching Boots']));
       const small = (await H.touchRegions(s)).filter(c => !c.clipped && c.w > 0 && (Object.values(SLOT).some(p => p.test(c.name)) || FREE.test(c.name)
-        || /^(Iron Helm|Marching Boots|Mira|Wear|Take Off)$|Crown relic/.test(c.name)) && Math.min(c.w, c.h) < 43.5);
+        || /^(Iron Helm|Marching Boots|Mira|Abilities of Aldric)$|Crown relic/.test(c.name)) && Math.min(c.w, c.h) < 43.5);
       expect(small, 'touch targets under 44 pt').toEqual([]);
       await shot('hero-items');
     });
+    await test.step('a stack offers Disband, and the question can be answered by touch', async () => {
+      const stack = (await names()).find(n => /^.+ · \d+ \(.*(Human|Orc|Unknown).*\)$/.test(n || ''));
+      expect(stack, 'the army row is on the screen').toBeTruthy();
+      const exactly = new RegExp(`^${stack.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+      await tap(exactly, 'choose a stack');
+      await tap(/^Disband…$/, 'Disband…');
+      await shows(['Disband', 'Cancel'], ['Done']); // nothing behind the question can be reached
+      const answers = (await H.touchRegions(s)).filter(c => /^(Disband|Cancel|One fewer|One more)$/.test(c.name));
+      expect(answers.filter(c => Math.min(c.w, c.h) < 43.5), 'answers under 44 pt').toEqual([]);
+      await shot('hero-disband');
+      await tap(/^Cancel$/, 'Cancel');
+      await shows([stack, 'Done'], ['Cancel']);
+    });
     await test.step('a swipe over an item moves nothing', async () => {
-      const before = (await names()).filter(n => !/^Give to/.test(n)).sort();
+      const before = (await names()).sort();
       await drag(/^Iron Helm$/, SLOT.helmet, 30);
-      expect((await names()).filter(n => !/^Give to/.test(n)).sort()).toEqual(before);
+      expect((await names()).sort()).toEqual(before);
     });
     await test.step('drag: wear, swap and take off', async () => {
       await drag(/^Iron Helm$/, SLOT.helmet);
@@ -72,17 +85,19 @@ for (const [width, height] of [[390, 844], [375, 667]]) {
       await shot('hero-item-selected');
       await tap(SLOT.boots, 'put them in the boots slot');
       await shows(['Boots: Marching Boots', 'Boots of the Windwalker, Crown relic']);
+      await tap(SLOT.boots, 'select the worn boots');
       await tap(FREE, 'take them off');
       await shows(['Boots: empty', 'Marching Boots']);
       await tap(/^Sword of Dominion/, 'select the Sword');
       await tap(SLOT.weapon, 'put it in the weapon slot');
       await shows(['Weapon: Sword of Dominion, Crown relic']);
     });
-    await test.step('hand over: drag to the other hero, and Give to', async () => {
+    await test.step('hand over: drag to the other hero, or tap the item and then that hero', async () => {
       await drag(/^Helm of Sovereignty/, /^Mira$/);
       await shows([], ['Helm of Sovereignty, Crown relic']);
       await tap(/^Iron Helm$/, 'select Iron Helm');
-      await tap(/^Give to Mira$/, 'Give to Mira');
+      await shot('hero-item-give');
+      await tap(/^Mira$/, 'give it to Mira');
       await shows([], ['Iron Helm']);
       await tap(/^Mira$/, 'show Mira');
       await shows(['Helm: empty', 'Iron Helm', 'Helm of Sovereignty, Crown relic']);

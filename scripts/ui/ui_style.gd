@@ -111,6 +111,8 @@ static func panel_margin(screen: Vector2, smallest: float) -> Vector2:
 ## CSS pixels per logical pixel for the running canvas (the smaller axis ratio, because the canvas keeps its aspect).
 static func canvas_scale(node: Node) -> float:
     var window := node.get_window()
+    while window != null and window.is_embedded() and window.get_parent() != null:
+        window = window.get_parent().get_window()  # a dialog is drawn on the game's canvas; its own size says nothing
     if window == null:
         return 1.0
     var view := window.get_visible_rect().size

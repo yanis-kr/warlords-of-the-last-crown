@@ -35,7 +35,6 @@ const KingdomOverview = preload("res://scripts/ui/kingdom_overview.gd")
 const ReportHistory = preload("res://scripts/ui/report_history.gd")
 const SettlementManagement = preload("res://scripts/ui/settlement_management.gd")
 const TavernPanel = preload("res://scripts/ui/tavern_panel.gd")
-const ArtifactPanel = preload("res://scripts/ui/artifact_panel.gd")
 const CampaignSetup = preload("res://scripts/ui/campaign_setup.gd")
 const CampaignIntroduction = preload("res://scripts/ui/campaign_introduction.gd")
 const StartMenu = preload("res://scripts/ui/start_menu.gd")
@@ -281,7 +280,6 @@ var pending_recruitment_tile := TerrainBoard.NO_FOCUS
 var recruitment_panel: RecruitmentPanel
 var construction_panel: ConstructionPanel
 var tavern_panel: TavernPanel
-var artifact_panel: ArtifactPanel
 var kingdom_overview: KingdomOverview
 var report_history: ReportHistory
 var report_history_button: Button
@@ -295,9 +293,6 @@ var queue_completion: HBoxContainer
 var queue_done_button: Button
 var queue_wait_button: Button
 var kingdom_detail := false
-var return_to_artifacts_after_troops := false
-var artifact_return_hero_id := 0
-var artifact_return_id := ""
 var merge_here_button: Button
 var encounter_ids: Array[Vector2i] = []
 var encounter_step := TerrainBoard.NO_FOCUS
@@ -948,7 +943,7 @@ func _ready() -> void:
     troop_panel.recruitment_requested.connect(_open_recruitment)
     troop_panel.construction_requested.connect(_open_construction)
     troop_panel.tavern_requested.connect(_open_tavern)
-    troop_panel.artifacts_requested.connect(_open_artifacts)
+    troop_panel.crown_forged.connect(_crown_forged)
     troop_panel.level_up_requested.connect(_open_level_up)
     troop_panel.presentation_changed.connect(_defer_web_semantics_sync)
     layout.add_child(troop_panel)
@@ -1036,12 +1031,6 @@ func _ready() -> void:
     tavern_panel.finished.connect(_close_tavern)
     layout.add_child(tavern_panel)
     tavern_panel.hide()
-    artifact_panel = ArtifactPanel.new()
-    artifact_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    artifact_panel.finished.connect(_close_artifacts)
-    artifact_panel.manage_troops_requested.connect(_manage_troops_from_artifacts)
-    layout.add_child(artifact_panel)
-    artifact_panel.hide()
     resized.connect(_resize_board)
     board_and_controls.visibility_changed.connect(_sync_adventure_status)
     board_and_controls.visibility_changed.connect(_fit_panels)
@@ -1052,7 +1041,7 @@ func _ready() -> void:
     get_window().size_changed.connect(_resize_board)
     _resize_board.call_deferred()
     for panel: Control in [troop_panel, tavern_panel, battle_report, kingdom_overview, settlement_management, reward_panel,
-            artifact_panel, artifact_panel.forge_button, report_history]:
+            troop_panel.forge_button, report_history]:
         panel.visibility_changed.connect(_refresh_tutorial)
         panel.visibility_changed.connect(_defer_web_semantics_sync)
     attack_confirmation.visibility_changed.connect(_defer_web_semantics_sync)
@@ -3087,18 +3076,8 @@ func _close_ally_meeting() -> void:
     meeting_target_id = 0
     troop_panel.open(state)
 
-func _close_troops(restore_artifacts := true) -> void:
+func _close_troops() -> void:
     troop_panel.hide()
-    if not restore_artifacts:
-        return_to_artifacts_after_troops = false
-        artifact_return_hero_id = 0
-        artifact_return_id = ""
-    if restore_artifacts and return_to_artifacts_after_troops:
-        return_to_artifacts_after_troops = false
-        artifact_panel.open(state, artifact_return_hero_id, artifact_return_id)
-        artifact_return_hero_id = 0
-        artifact_return_id = ""
-        return
     if kingdom_detail:
         kingdom_detail = false
         kingdom_overview.open(state)
@@ -3204,25 +3183,11 @@ func _close_level_up() -> void:
     _fit_panels()
     troop_panel.open(state)
 
-func _open_artifacts() -> void:
+func _crown_forged() -> void:
     troop_panel.hide()
-    artifact_panel.open(state)
-
-func _close_artifacts() -> void:
-    artifact_panel.hide()
-    if state.campaign_outcome == GameState.CampaignOutcome.ONGOING:
-        troop_panel.open(state)
-    else:
-        board_and_controls.show()
+    kingdom_detail = false
+    board_and_controls.show()
     _refresh()
-
-func _manage_troops_from_artifacts() -> void:
-    return_to_artifacts_after_troops = true
-    artifact_return_hero_id = artifact_panel.hero_picker.get_selected_id()
-    var selected_item: Dictionary = artifact_panel.items.get_selected_metadata()
-    artifact_return_id = str(selected_item.get("id", ""))
-    artifact_panel.hide()
-    troop_panel.open(state)
 
 func _open_tavern() -> void:
     var capital: Dictionary = state.managed_settlement(state.player)
@@ -3497,7 +3462,7 @@ func _reorganizing_blocked() -> bool:
         return false
     if status.required is int:
         kingdom_detail = false
-        _close_troops(false)
+        _close_troops()
         _focus_queue_requirement()
     else:
         _refuse_reorganizing(tr("Resolve the pending decision before reorganizing."))
@@ -3509,7 +3474,7 @@ func _finish_reorganizing(army_id: int, message: String) -> void:
     board.selected = true
     if camera_army_id != 0:
         camera_army_id = army_id  # the camera stays where the player put it
-    _close_troops(false)
+    _close_troops()
     _refresh(message)
 
 func _refuse_reorganizing(message: String) -> void:
@@ -3549,7 +3514,7 @@ func _end_turn() -> void:
             _guided_continue()
         return
     if not board_and_controls.visible or handoff.visible or battle_report.visible or reward_panel.visible or campaign_setup.visible or excavation_panel.visible \
-            or artifact_panel.visible or campaign_introduction.visible or start_menu.visible or confirm_dialog.visible:
+            or campaign_introduction.visible or start_menu.visible or confirm_dialog.visible:
         return
     if tutorial:
         if not state.end_turn(state.player):
@@ -4528,7 +4493,7 @@ func _guided_present() -> void:
 func _guided_target_rect() -> Rect2:
     if guided == null or reward_panel.visible or handoff.visible or battle_report.visible or kingdom_overview.visible \
             or troop_panel.visible or recruitment_panel.visible or construction_panel.visible or tavern_panel.visible \
-            or artifact_panel.visible or excavation_panel.visible or start_menu.visible:
+            or excavation_panel.visible or start_menu.visible:
         return Rect2()
     var step := guided.current()
     if step.is_empty():
@@ -4588,7 +4553,7 @@ func _choose_tutorial_route(route: String) -> void:
 
 func _hide_tutorial_panels() -> void:
     for panel: Control in [troop_panel, split_panel, battle_report, recruitment_panel, construction_panel,
-            kingdom_overview, tavern_panel, artifact_panel, excavation_panel, handoff, neutral_confirmation, report_history]:
+            kingdom_overview, tavern_panel, excavation_panel, handoff, neutral_confirmation, report_history]:
         panel.hide()
     recruiting_at_neutral = false
     kingdom_detail = false
@@ -5529,7 +5494,7 @@ func _refresh(hint: String = "") -> void:
         if state.scenario_id != GameState.EXTRA_SMALL and army.tile == state.known_forge_tile(state.player):
             var ready: bool = army.heroes.any(func(hero: Dictionary) -> bool:
                 return state.carried_crown_relics(hero).size() == progress.total_relics)
-            hint = tr("Ancient Forge · Open Artifacts") if ready else tr("Forge · One hero, all relics")
+            hint = tr("Ancient Forge · Tap the hero's name") if ready else tr("Forge · One hero, all relics")
         else:
             hint = "Tap a tile to move." if board.selected else "Tap your Warlord to select."
     move_hint.clip_text = not show_inspection
@@ -5654,7 +5619,7 @@ func _sync_web_semantics() -> void:
             if not action_id.is_empty():
                 entry.action_id = action_id
             entries.append(entry)
-    for panel: Control in [recruitment_panel, troop_panel, split_panel, kingdom_overview, settlement_management, artifact_panel, tavern_panel, report_history,
+    for panel: Control in [recruitment_panel, troop_panel, split_panel, kingdom_overview, settlement_management, tavern_panel, report_history,
             battle_report, reward_panel, command_box, new_day_report, start_menu, campaign_introduction]:
         if not panel.is_visible_in_tree():
             continue
@@ -5670,6 +5635,13 @@ func _sync_web_semantics() -> void:
             semantic_controls.append(control)
             entries.append({"name": label, "label": label, "disabled": control.disabled,
                 "pressed_state": control.toggle_mode or control.has_meta("chosen"), "selected": control.button_pressed or bool(control.get_meta("chosen", false))})
+    if troop_panel.open_question() != null:
+        entries.clear()
+        semantic_controls.clear()
+        for control: Button in troop_panel.question_buttons():
+            semantic_controls.append(control)
+            var answer := control.accessibility_name if not control.accessibility_name.is_empty() else control.text
+            entries.append({"name": answer, "label": answer, "disabled": control.disabled, "pressed_state": false, "selected": false})
     if confirm_dialog.visible:
         # The question covers everything, so nothing else can be reached.
         entries.clear()
@@ -5745,6 +5717,8 @@ func _sync_web_semantics() -> void:
         for index in mini(entries.size(), semantic_controls.size()):
             var full := semantic_controls[index].get_global_rect()
             var box := _visible_touch_rect(semantic_controls[index])
+            if semantic_controls[index].get_window() != get_window():
+                box.position += Vector2(semantic_controls[index].get_window().position)  # inside a dialog
             entries[index].rect = "%.5f,%.5f,%.5f,%.5f,%d" % [box.position.x / window_size.x, box.position.y / window_size.y,
                 box.size.x / window_size.x, box.size.y / window_size.y, 0 if box.size.is_equal_approx(full.size) else 1]
     var payload := JSON.stringify(entries)
@@ -5821,7 +5795,7 @@ func _offer_crown_victory(campaign_id: int, seat: int) -> void:
             and state.campaign_outcome == GameState.CampaignOutcome.ONGOING and crown_prompted.has(seat):
         if board_and_controls.visible and not enemy_turn_running and not handoff.visible \
                 and not battle_report.visible and not reward_panel.visible and not new_day_report.visible \
-                and not artifact_panel.visible and not excavation_panel.visible and not troop_panel.visible \
+                and not excavation_panel.visible and not troop_panel.visible \
                 and not kingdom_overview.visible and not campaign_introduction.visible and not start_menu.visible \
                 and not split_panel.visible and not meeting_panel.visible and not report_history.visible \
                 and not attack_confirmation.visible and not neutral_confirmation.visible \
@@ -5875,7 +5849,7 @@ func _show_crown_progress(prompt := false) -> void:
     else:
         if prompt:
             rule.text = tr("You have all the Crown Relics!\nYou can now pursue Crown victory.\n\n")
-        rule.text += tr("1. Give one hero all the relics.\n    Backpack items count.\n2. Move that hero to the Ancient\n    Forge at the excavation site.\n3. Open Artifacts and select a relic.\n4. Choose Forge the Lost Crown\n    and confirm to win.")
+        rule.text += tr("1. Give one hero all the relics.\n    Backpack items count.\n2. Move that hero to the Ancient\n    Forge at the excavation site.\n3. Tap the hero's name there.\n4. Choose Forge the Lost Crown\n    and confirm to win.")
     list.add_child(rule)
     add_child(dialog)
     dialog.visibility_changed.connect(func() -> void:

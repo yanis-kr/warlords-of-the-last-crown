@@ -8,7 +8,8 @@ signal ally_meeting_requested(target_id: int)
 signal recruitment_requested
 signal construction_requested
 signal tavern_requested
-signal artifacts_requested
+## The Lost Crown was forged: the campaign is won.
+signal crown_forged
 signal level_up_requested
 ## What the panel shows changed without the panel opening or closing; assistive tools are told again.
 signal presentation_changed
@@ -32,6 +33,9 @@ const UnitStats = preload("res://scripts/core/unit_stats.gd")
 const HERO_PORTRAITS = preload("res://assets/heroes/hero-portraits.png")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
+## From this canvas width the panel has room for the army's heroes inside the card; a tablet or desktop is short, so
+## the row they would take is worth saving.
+const WIDE := 860.0
 const HERO_CLASSES := ["Warlord", "Warden", "Ranger"]
 
 var state
@@ -52,7 +56,8 @@ var merge_button: Button
 var split_button: Button
 var build_button: Button
 var tavern_button: Button
-var artifacts_button: Button
+var forge_button: Button
+var forge_confirmation: ConfirmationDialog
 var level_up_button: Button
 var shell: ResponsiveShell
 var settlement_slots: SettlementTroopSlots
@@ -61,8 +66,7 @@ var hero_details: Label
 var hero_xp: ProgressBar
 var hero_sheet: HeroSheet
 var army_stacks: ArmyStacksPanel
-var unit_card: PanelContainer
-var unit_card_art: TextureRect
+var unit_card: HBoxContainer
 var unit_card_title: Label
 var unit_card_text: Label
 var hero_extras: Label
@@ -78,10 +82,16 @@ var card_movement_value: Label
 var hero_card_frame: PanelContainer
 var card_title: Label
 var card_stats: Label
+## Abilities and whole-army bonuses, opened from the portrait.
+var portrait_button: Button
+var hero_facts: VBoxContainer
+var disband_quantity: QuantityPicker
+var disband_text: Label
 var card_leadership: ProgressBar
-var card_actions: HBoxContainer
 var transfer_controls: VBoxContainer
 var action_grid: GridContainer
+## A garrison stack's values stand below the garrison, where it was tapped; an army stack's in the hero sheet.
+var garrison_card: PanelContainer
 var formation_grid: GridContainer
 var selected_hero_id := -1
 
@@ -108,9 +118,6 @@ func _ready() -> void:
     summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     summary_scroll.add_child(summary)
-    artifacts_button = _add_button(heading, "OpenArtifacts", "Artifacts",
-        func() -> void: artifacts_requested.emit())
-    artifacts_button.size_flags_horizontal = Control.SIZE_SHRINK_END
     level_up_button = _add_button(heading, "OpenLevelUp", "Level Up", func() -> void: level_up_requested.emit())
     level_up_button.size_flags_horizontal = Control.SIZE_SHRINK_END
     hero_tabs = HFlowContainer.new()
@@ -140,12 +147,13 @@ func _ready() -> void:
     hero_sheet.give_pressed.connect(_give_artifact)
     hero_sheet.presentation_changed.connect(presentation_changed.emit)
     hero_sheet.recipient_controls = _hero_tab_controls
-    hero_sheet.drag.blocked = func() -> bool: return confirmation.visible
+    hero_sheet.drag.blocked = func() -> bool: return confirmation.visible or forge_confirmation.visible
     box.add_child(hero_sheet)
+    hero_sheet.places_marked.connect(_mark_recipients)
     army_stacks = ArmyStacksPanel.new()
     army_stacks.stack_selected.connect(_army_stack_selected)
     box.add_child(army_stacks)
-    _build_unit_card(box)
+    _build_unit_card()
     hero_extras = Label.new()
     hero_extras.name = "HeroAbilities"
     hero_extras.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -191,7 +199,6 @@ func _ready() -> void:
     box.add_child(actions)
     to_army = _add_button(actions, "ToArmy", "To Army", _transfer.bind(true))
     to_garrison = _add_button(actions, "ToGarrison", "To Garrison", _transfer.bind(false))
-    disband_button = _add_button(actions, "Disband", "Disband…", _request_disband)
     settlement_slots = SettlementTroopSlots.new()
     settlement_slots.transfer_requested.connect(_transfer_slot)
     settlement_slots.selection_changed.connect(_limit_quantity)
@@ -222,15 +229,27 @@ func _ready() -> void:
     quantity.hide()
     action_grid.hide()
     confirmation = ConfirmationDialog.new()
-    confirmation.title = "Disband troops"
-    confirmation.ok_button_text = "Disband"
+    confirmation.title = tr("Disband troops")
+    confirmation.ok_button_text = tr("Disband")
+    _build_disband_question()
     confirmation.transient = true
     confirmation.exclusive = true
-    confirmation.get_ok_button().custom_minimum_size = Vector2(84, 54)
-    confirmation.get_cancel_button().custom_minimum_size = Vector2(84, 54)
     confirmation.confirmed.connect(_confirm_disband)
     confirmation.canceled.connect(func() -> void: pending_disband.clear())
     add_child(confirmation)
+    forge_button = _add_button(box, "ForgeCrown", tr("Forge the Lost Crown"), func() -> void: _ask(forge_confirmation))
+    UiStyle.gold_button(forge_button)
+    forge_button.add_theme_font_size_override("font_size", 25)
+    forge_confirmation = ConfirmationDialog.new()
+    forge_confirmation.title = tr("Ancient Forge")
+    forge_confirmation.dialog_text = tr("Forge the Lost Crown and win the campaign?")
+    forge_confirmation.ok_button_text = tr("Forge the Lost Crown")
+    forge_confirmation.transient = true
+    forge_confirmation.exclusive = true
+    forge_confirmation.confirmed.connect(_confirm_forge)
+    add_child(forge_confirmation)
+    for dialog: ConfirmationDialog in [confirmation, forge_confirmation]:
+        dialog.visibility_changed.connect(presentation_changed.emit)
     get_window().size_changed.connect(_reorder_management_sections)
     _reorder_management_sections()
 
@@ -255,7 +274,12 @@ func _style_bar(bar: ProgressBar, fill: Color) -> void:
 func _build_hero_card(box: VBoxContainer) -> void:
     hero_card_frame = PanelContainer.new()
     hero_card_frame.name = "HeroCardFrame"
-    hero_card_frame.add_theme_stylebox_override("panel", RavenTheme.page_style())
+    var frame: StyleBoxTexture = RavenTheme.page_style().duplicate()
+    frame.content_margin_left = 22.0
+    frame.content_margin_right = 22.0
+    frame.content_margin_top = 18.0
+    frame.content_margin_bottom = 22.0
+    hero_card_frame.add_theme_stylebox_override("panel", frame)
     box.add_child(hero_card_frame)
     var rows := VBoxContainer.new()
     rows.add_theme_constant_override("separation", 6)
@@ -277,16 +301,17 @@ func _build_hero_card(box: VBoxContainer) -> void:
     portrait_frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
     hero_card.add_child(portrait_frame)
     card_portrait = TextureRect.new()
-    card_portrait.custom_minimum_size = Vector2(164, 164)
+    card_portrait.custom_minimum_size = Vector2(128, 128)
     card_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     card_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
     portrait_frame.add_child(card_portrait)
+    _build_portrait_button(portrait_frame)
     var column := VBoxContainer.new()
     column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     column.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-    column.add_theme_constant_override("separation", 4)
+    column.add_theme_constant_override("separation", 3)
     hero_card.add_child(column)
-    card_title = _ink_label(36)
+    card_title = _ink_label(32)
     card_title.clip_text = true
     card_title.add_theme_font_override("font", RavenTheme.display_font())
     column.add_child(card_title)
@@ -298,7 +323,7 @@ func _build_hero_card(box: VBoxContainer) -> void:
     card_level = _ink_label(23)
     level_row.add_child(card_level)
     hero_xp.reparent(column)
-    hero_xp.custom_minimum_size = Vector2(0, 34)
+    hero_xp.custom_minimum_size = Vector2(0, 28)
     _style_bar(hero_xp, Color("d9a93c"))
     _bar_text(hero_xp_label)
     card_movement = ProgressBar.new()
@@ -307,7 +332,7 @@ func _build_hero_card(box: VBoxContainer) -> void:
     card_movement.min_value = 0.0
     card_movement.max_value = 1.0
     card_movement.step = 0.001
-    card_movement.custom_minimum_size = Vector2(0, 34)
+    card_movement.custom_minimum_size = Vector2(0, 28)
     card_movement.accessibility_name = tr("Movement points remaining")
     column.add_child(card_movement)
     card_movement_value = Label.new()
@@ -317,23 +342,59 @@ func _build_hero_card(box: VBoxContainer) -> void:
     card_leadership.visible = false  # leadership has its own tile; the bar stays as engine-facing state
     card_leadership.show_percentage = false
     column.add_child(card_leadership)
+    level_up_button.reparent(hero_card)
+    level_up_button.custom_minimum_size.x = 118
+    level_up_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+    level_up_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    UiStyle.gold_button(level_up_button)
+    level_up_button.add_theme_font_size_override("font_size", 22)
+    var values := MarginContainer.new()  # clear of the ornaments in the lower corners
+    for side: String in ["margin_left", "margin_right"]:
+        values.add_theme_constant_override(side, 12)
+    rows.add_child(values)
+    hero_sheet.stats_row.reparent(values)
+    hero_facts = VBoxContainer.new()
+    hero_facts.name = "HeroFacts"
+    var facts_area := MarginContainer.new()
+    facts_area.add_theme_constant_override("margin_left", 20)
+    facts_area.add_child(hero_facts)
+    rows.add_child(facts_area)
     card_stats = _ink_label(20)
     card_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    rows.add_child(card_stats)
-    hero_extras.reparent(rows)
+    hero_facts.add_child(card_stats)
+    hero_extras.reparent(hero_facts)
     hero_extras.add_theme_font_size_override("font_size", 20)
     hero_extras.add_theme_color_override("font_color", RavenTheme.INK)
     hero_extras.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
-    card_actions = HBoxContainer.new()
-    box.add_child(card_actions)
-    artifacts_button.reparent(card_actions)
-    level_up_button.reparent(card_actions)
-    artifacts_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    level_up_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    UiStyle.steel_button(artifacts_button)
-    UiStyle.gold_button(level_up_button)
-    for button: Button in [artifacts_button, level_up_button]:
-        button.add_theme_font_size_override("font_size", 23)
+    hero_facts.visibility_changed.connect(func() -> void: facts_area.visible = hero_facts.visible)
+    hero_facts.hide()
+
+## The portrait opens what the hero is capable of; a band across its foot says so.
+func _build_portrait_button(portrait_frame: PanelContainer) -> void:
+    portrait_button = Button.new()
+    portrait_button.name = "HeroAbilitiesToggle"
+    portrait_button.focus_mode = Control.FOCUS_NONE
+    portrait_button.mouse_filter = Control.MOUSE_FILTER_PASS
+    for state_name: String in ["normal", "hover", "pressed", "disabled", "focus"]:
+        portrait_button.add_theme_stylebox_override(state_name, StyleBoxEmpty.new())
+    portrait_button.pressed.connect(_toggle_facts)
+    portrait_frame.add_child(portrait_button)
+    var band := Label.new()
+    band.text = tr("Abilities")
+    band.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+    band.offset_top = -26.0
+    band.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    band.add_theme_font_size_override("font_size", 17)
+    band.add_theme_color_override("font_color", RavenTheme.CREAM)
+    var shade := StyleBoxFlat.new()
+    shade.bg_color = Color(RavenTheme.NAVY_DEEP, 0.82)
+    band.add_theme_stylebox_override("normal", shade)
+    portrait_button.add_child(band)
+
+func _toggle_facts() -> void:
+    hero_facts.visible = not hero_facts.visible
+    presentation_changed.emit()
 
 func _ink_label(font_size: int, bold := false) -> Label:
     return HeroSheet._label("", font_size, bold)
@@ -358,6 +419,7 @@ func _refresh_hero_card(army: Dictionary, troops_in_army: Dictionary) -> void:
     if hero.is_empty() and not army.heroes.is_empty():
         hero = army.heroes.front()
     card_portrait.texture = _hero_portrait(hero) if not hero.is_empty() else null
+    portrait_button.accessibility_name = tr("Abilities of %s") % hero.get("name", "")
     card_title.text = str(hero.name) if not hero.is_empty() else _display_army_name(army)
     card_class.text = HeroPresentation.class_and_rank(hero) if not hero.is_empty() else ""
     card_level.text = tr("Level %d") % hero.level if not hero.is_empty() else ""
@@ -378,14 +440,19 @@ func _refresh_hero_card(army: Dictionary, troops_in_army: Dictionary) -> void:
         _format_percent(HeroPresentation.commander_bonus(army.heroes, "defense_bonus"))]
 
 func _reorder_management_sections() -> void:
-    if management_box == null or hero_card == null or settlement_slots == null or management_heading == null:
+    if management_box == null or hero_card == null or settlement_slots == null or management_heading == null or forge_button == null:
         return
-    # Portrait order: who is commanding, what they carry, the two-sided troop bar, then actions.
-    # The unit card sits right under the row its stack was tapped in.
-    var in_city := settlement_slots.visible
-    var order: Array[Control] = [hero_card_frame, card_actions, hero_tabs, hero_details, hero_sheet, army_stacks,
-        null if in_city else unit_card, feedback, transfer_controls, troop_option, settlement_slots,
-        unit_card if in_city else null, action_grid, formation_grid, management_heading]
+    var wide := get_viewport_rect().size.x >= WIDE
+    var home: Control = hero_card if wide else management_box
+    if hero_tabs.get_parent() != home:
+        hero_tabs.reparent(home, false)
+        hero_tabs.custom_minimum_size.x = 250.0 if wide else 0.0
+        hero_tabs.size_flags_horizontal = Control.SIZE_SHRINK_END if wide else Control.SIZE_EXPAND_FILL
+        hero_tabs.size_flags_vertical = Control.SIZE_SHRINK_CENTER if wide else Control.SIZE_FILL
+    # Who commands and their four values, the army, what the hero carries; then the older transfer controls until the
+    # exchange and garrison screens replace them (#660, #661).
+    var order: Array[Control] = [hero_card_frame, forge_button, hero_tabs, hero_details, army_stacks, hero_sheet,
+        feedback, transfer_controls, troop_option, settlement_slots, garrison_card, action_grid, formation_grid, management_heading]
     var index := 0
     for section: Control in order:
         if section != null and section.get_parent() == management_box:  # the XP bar now lives inside the hero card
@@ -395,6 +462,8 @@ func _reorder_management_sections() -> void:
 func open(game_state) -> void:
     state = game_state
     pending_disband.clear()
+    hero_facts.hide()
+    hero_sheet.select_artifact("")
     settlement_slots.clear_selection()
     quantity.value = 1
     feedback.text = " "
@@ -437,10 +506,57 @@ func _move_artifact(artifact_id: String, from_place: String, to_hero: int, to_pl
         result = state.change_artifact(state.player, selected_hero_id, from_place, to_hero, to_place, artifact_id, result)
         moved = result.success
         if result.reason == "mandatory_decision":
-            result.message = "Choose the waiting reward first."
-    feedback.text = done if moved else tr(str(result.get("message", "That change is not allowed here.")))
+            result.message = tr("Choose the waiting reward first.")
+    var answer := done
+    if not moved:
+        answer = tr("%s must stay: the troops need its leadership. Free %d first.") % [
+            tr(Artifacts.ITEMS[result.artifact].name), result.shortfall] if result.get("reason", "") == "capacity" \
+            else tr(str(result.get("message", "That change is not allowed here.")))
+    feedback.text = " "
     _refresh()
-    hero_sheet.show_answer(feedback.text)
+    if moved:
+        hero_sheet.select_artifact("")  # let go, so that a tap on another hero shows that hero again
+    hero_sheet.show_answer(answer)
+
+## The other heroes of the army take the chosen or carried item: their portraits are marked and say so.
+func _mark_recipients(item: Dictionary) -> void:
+    if not item.is_empty() and unit_card.visible:
+        settlement_slots.clear_selection()  # one thing is chosen at a time: an item or a stack
+    for tab: Button in hero_tabs.get_children():
+        var takes: bool = not item.is_empty() and tab.get_meta("hero_id") != selected_hero_id
+        tab.text = tr("%s\nGive it here") % tab.accessibility_name if takes else tab.get_meta("label")
+        for state_name: String in ["normal", "hover"]:
+            if takes:
+                var box := StyleBoxFlat.new()
+                box.bg_color = Color("1f4a2c")
+                box.border_color = Color("6fd08c")
+                box.set_border_width_all(4)
+                box.set_corner_radius_all(4)
+                box.set_content_margin_all(8)
+                tab.add_theme_stylebox_override(state_name, box)
+            else:
+                tab.remove_theme_stylebox_override(state_name)
+
+## With an item chosen, a tap on another hero hands it over; otherwise it shows that hero.
+func _hero_tab_pressed(hero_id: int) -> void:
+    var item := hero_sheet.chosen()
+    if item.is_empty() or hero_id == selected_hero_id:
+        _select_hero(hero_id)
+    else:
+        _give_artifact(item.id, item.place, hero_id)
+
+## The hero of this army who can forge the Lost Crown here, as {hero_id, artifact}; {} when nobody can.
+func _forger() -> Dictionary:
+    for hero: Dictionary in state.selected_army(state.player).get("heroes", []):
+        for artifact_id: String in state.carried_crown_relics(hero):
+            if state.can_forge_crown(state.player, hero.id, artifact_id):
+                return {"hero_id": hero.id, "artifact": artifact_id}
+    return {}
+
+func _confirm_forge() -> void:
+    var forger := _forger()
+    if not forger.is_empty() and state.forge_crown(state.player, forger.hero_id, forger.artifact):
+        crown_forged.emit()
 
 func _hero_tab_controls() -> Dictionary:
     var controls := {}
@@ -463,7 +579,7 @@ func _slot_pressed(slot: String) -> void:
                     wanted = candidate
                     break
             if wanted.is_empty():
-                feedback.text = tr("Nothing in the backpack fits the %s slot.") % slot
+                hero_sheet.show_answer(tr("Nothing in the backpack fits the %s slot.") % slot)
                 return
         _move_artifact(wanted, "backpack" if equip else slot, hero.id, slot if equip else "backpack",
             tr("%s %s.") % [Artifacts.ITEMS[wanted].name, tr("equipped") if equip else tr("returned to the backpack")])
@@ -479,7 +595,6 @@ func _refresh() -> void:
     var army_origins: Dictionary = state.army_origins(army)
     var garrison_origins: Dictionary = state.garrison_origins(capital) if at_capital else {}
     settlement_slots.visible = at_capital
-    army_stacks.visible = not at_capital
     _reorder_management_sections()
     army_stacks.show_army(troops_in_army, army_origins)
     if at_capital:
@@ -489,8 +604,7 @@ func _refresh() -> void:
     to_garrison.visible = at_capital
     _refresh_transfer_recipients(faction.armies)
     disband_button.disabled = troops_in_army.is_empty()
-    artifacts_button.visible = army.heroes.any(func(hero: Dictionary) -> bool:
-        return not hero.equipment.is_empty() or not hero.backpack.is_empty())
+    forge_button.visible = not _forger().is_empty()
     level_up_button.visible = not state.level_up_heroes(state.player).is_empty()
     # Merge joins armies on one square; Split needs a second hero to stay behind (#599).
     merge_button.visible = not state.companion_army_ids(state.player).is_empty()
@@ -591,6 +705,7 @@ func _refresh_hero_management(army: Dictionary) -> void:
         button.name = "HeroTab%d" % hero.id
         button.set_meta("hero_id", hero.id)
         button.text = tr("%s\n%s · Level %d") % [hero.name, tr(hero.class), hero.level]
+        button.set_meta("label", button.text)
         button.add_theme_font_size_override("font_size", 19)
         button.alignment = HORIZONTAL_ALIGNMENT_LEFT
         button.tooltip_text = "%s · %s · Level %d" % [hero.name, hero.class, hero.level]
@@ -602,7 +717,7 @@ func _refresh_hero_management(army: Dictionary) -> void:
         button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         button.icon = _hero_portrait(hero)
         button.expand_icon = true
-        button.pressed.connect(_select_hero.bind(hero.id))
+        button.pressed.connect(_hero_tab_pressed.bind(hero.id))
         hero_tabs.add_child(button)
         shell.track_action(button)
         if hero.id == selected_hero_id:
@@ -622,7 +737,7 @@ func _refresh_hero_management(army: Dictionary) -> void:
     hero_xp.tooltip_text = "%d XP to level %d" % [maxi(next_xp - selected.get("experience", 0), 0), level + 1]
     var experience: int = selected.get("experience", 0)
     if not selected.get("level_options", []).is_empty():
-        hero_xp_label.text = tr("%d XP · Ready for level %d") % [experience, level + 1]
+        hero_xp_label.text = tr("Ready for level %d") % (level + 1)
     elif level >= Heroes.MAX_LEVEL:
         hero_xp_label.text = tr("%d XP · Highest level") % experience
     else:
@@ -758,16 +873,83 @@ func _request_disband() -> void:
     if troop_option.selected < 0:
         return
     var troop: String = troop_option.get_selected_metadata()
-    var count := int(quantity.value)
-    if count > state.selected_army(state.player).troops.get(troop, 0):
-        feedback.text = "The army has fewer troops."
+    var held: int = state.selected_army(state.player).troops.get(troop, 0)
+    if held < 1:
         return
-    pending_disband = {"player": state.player, "troop": troop, "quantity": count}
-    confirmation.dialog_text = "%s · Quantity %d\nDisbanded troops are removed permanently." % [
-        SettlementSummary.troop_name(troop, ""), count,
-    ]
-    confirmation.popup_centered()
-    confirmation.get_cancel_button().grab_focus()
+    pending_disband = {"player": state.player, "troop": troop, "quantity": 1}
+    disband_quantity.set_available(held)
+    disband_quantity.value = 1
+    disband_quantity.visible = held > 1
+    _describe_disband()
+    _ask(confirmation)
+
+func _build_disband_question() -> void:
+    var question := VBoxContainer.new()
+    question.add_theme_constant_override("separation", 12)
+    confirmation.add_child(question)
+    disband_text = Label.new()
+    disband_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    disband_text.custom_minimum_size.x = 440
+    disband_text.add_theme_color_override("font_color", RavenTheme.INK)
+    disband_text.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
+    disband_text.add_theme_font_size_override("font_size", 23)
+    question.add_child(disband_text)
+    disband_quantity = QuantityPicker.new()
+    disband_quantity.compact = true
+    disband_quantity.slider.accessibility_name = tr("How many to disband")
+    disband_quantity.minus.accessibility_name = tr("One fewer")
+    disband_quantity.plus.accessibility_name = tr("One more")
+    disband_quantity.value_label.add_theme_font_size_override("font_size", 25)
+    disband_quantity.value_label.add_theme_color_override("font_color", RavenTheme.INK)
+    for step: Button in [disband_quantity.minus, disband_quantity.plus]:
+        step.add_theme_font_size_override("font_size", 34)
+    question.add_child(disband_quantity)
+    disband_quantity.value_changed.connect(func(count: float) -> void:
+        if not pending_disband.is_empty():
+            pending_disband.quantity = int(count)
+            _describe_disband())
+
+## The question that covers the screen, or null.
+func open_question() -> ConfirmationDialog:
+    return confirmation if confirmation.visible else forge_confirmation if forge_confirmation.visible else null
+
+func question_buttons() -> Array[Button]:
+    var question := open_question()
+    var buttons: Array[Button] = [question.get_ok_button(), question.get_cancel_button()]
+    if question == confirmation and disband_quantity.visible:
+        buttons.append_array([disband_quantity.minus, disband_quantity.plus])
+    return buttons
+
+func _describe_disband() -> void:
+    disband_text.text = tr("Disband %d of %d %s? They leave for good.") % [pending_disband.quantity,
+        int(disband_quantity.max_value), SettlementSummary.troop_name(pending_disband.troop, "")]
+
+## A question that must not be answered by accident: both answers are large, and the harmless one is ready.
+func _ask(dialog: ConfirmationDialog) -> void:
+    dialog.add_theme_stylebox_override("panel", RavenTheme.page_style())
+    dialog.add_theme_font_override("title_font", RavenTheme.display_font())
+    dialog.add_theme_font_size_override("title_font_size", 25)
+    dialog.add_theme_constant_override("title_height", 44)
+    var border := StyleBoxFlat.new()
+    border.bg_color = RavenTheme.NAVY_DEEP
+    border.border_color = RavenTheme.BRASS
+    border.set_border_width_all(3)
+    border.set_corner_radius_all(4)
+    border.expand_margin_top = 48.0
+    for side: Side in [SIDE_LEFT, SIDE_RIGHT, SIDE_BOTTOM]:
+        border.set_expand_margin(side, 4.0)
+    dialog.add_theme_stylebox_override("embedded_border", border)
+    dialog.add_theme_stylebox_override("embedded_unfocused_border", border)
+    dialog.get_label().add_theme_color_override("font_color", RavenTheme.INK)
+    dialog.get_label().add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
+    dialog.get_label().add_theme_font_size_override("font_size", 23)
+    for button: Button in [dialog.get_ok_button(), dialog.get_cancel_button()]:
+        button.add_theme_font_size_override("font_size", 23)
+    dialog.add_theme_constant_override("buttons_min_width", 170)
+    dialog.add_theme_constant_override("buttons_min_height", int(UiStyle.touch_px(self)))
+    dialog.reset_size()
+    dialog.popup_centered()
+    dialog.get_cancel_button().grab_focus()
 
 func _confirm_disband() -> void:
     if pending_disband.is_empty():
@@ -777,36 +959,48 @@ func _confirm_disband() -> void:
     pending_disband.clear()
     if success:
         settlement_slots.clear_selection()
-        feedback.text = "Troops disbanded."
+        feedback.text = tr("Troops disbanded.")
         _refresh()
     else:
-        feedback.text = "Cannot disband these troops here."
+        # Only an army over water or mountains is refused: without a flyer it could not stay there.
+        var over_ground: bool = Movement.is_ground_passable(state.terrain, state.selected_army(state.player).tile)
+        unit_card_text.text = tr("They cannot be disbanded now.") if over_ground \
+            else tr("They must stay: only flying troops can hold this square.")
 
-func _build_unit_card(parent: VBoxContainer) -> void:
-    unit_card = PanelContainer.new()
+## The chosen stack in the place of the chosen item, with Disband beside its values.
+func _build_unit_card() -> void:
+    unit_card = HBoxContainer.new()
     unit_card.name = "UnitStatsCard"
-    unit_card.add_theme_stylebox_override("panel", RavenTheme.page_style())
-    var row := HBoxContainer.new()
-    row.add_theme_constant_override("separation", 12)
-    unit_card.add_child(row)
-    unit_card_art = TextureRect.new()
-    unit_card_art.custom_minimum_size = Vector2(120, 120)
-    unit_card_art.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-    unit_card_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-    unit_card_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-    row.add_child(unit_card_art)
+    unit_card.add_theme_constant_override("separation", 12)
     var column := VBoxContainer.new()
     column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    column.add_theme_constant_override("separation", 2)
-    row.add_child(column)
-    unit_card_title = _ink_label(25, true)
+    column.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    column.add_theme_constant_override("separation", 0)
+    unit_card.add_child(column)
+    unit_card_title = _ink_label(21, true)
     column.add_child(unit_card_title)
-    unit_card_text = _ink_label(20)
+    unit_card_text = _ink_label(19)
     unit_card_text.name = "UnitStatsText"
     unit_card_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     column.add_child(unit_card_text)
+    disband_button = _add_button(unit_card, "Disband", tr("Disband…"), _request_disband)
+    disband_button.custom_minimum_size.x = 124
+    disband_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+    disband_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    RavenTheme.apply_wood_button(disband_button, 20)
     unit_card.hide()
-    parent.add_child(unit_card)
+    unit_card.visibility_changed.connect(_swap_detail)
+    hero_sheet.detail_area.add_child(unit_card)
+    garrison_card = PanelContainer.new()
+    garrison_card.add_theme_stylebox_override("panel", RavenTheme.page_style())
+    garrison_card.hide()
+    management_box.add_child(garrison_card)
+
+## One line about the chosen item or stack: whichever was chosen last.
+func _swap_detail() -> void:
+    var below := unit_card.get_parent() == garrison_card
+    hero_sheet.detail.visible = below or not unit_card.visible
+    garrison_card.visible = below and unit_card.visible
 
 ## What the selected stack is worth (#531). Movement is army-wide; the card says which stack sets the pace.
 ## Garrisoned troops belong to no army, so only their own pace applies to them.
@@ -818,23 +1012,28 @@ func _show_unit_card(troop: String, from_army := true) -> void:
     if facts.is_empty():
         unit_card.hide()
         return
-    var origins: Dictionary = state.army_origins(army) if from_army else state.garrison_origins(site)
-    unit_card_art.texture = SettlementTroopSlots.portrait_for(troop, SettlementTroopSlots.dominant_origin(origins.get(troop, {})))
-    unit_card_title.text = "%s · %d" % [SettlementSummary.troop_name(troop, ""), facts.quantity]
+    unit_card_title.text = tr("%s · %d · %d leadership") % [SettlementSummary.troop_name(troop, ""), facts.quantity, facts.leadership_total]
     unit_card_text.text = "\n".join(PackedStringArray([
         tr("Attack %d · Defense %d · Health %d") % [facts.attack, facts.defense, facts.hp],
-        tr("Leadership %d each, %d in all") % [facts.leadership_each, facts.leadership_total],
         (tr("Flies %s") if facts.flies else tr("Walks %s")) % facts.base_text + " · " + (facts.explanation if from_army else tr("Garrison troops stay until a hero takes them.")),
     ]))
+    disband_button.visible = from_army
+    hero_sheet.select_artifact("")
+    var place: Container = hero_sheet.detail_area if from_army else garrison_card
+    if unit_card.get_parent() != place:
+        unit_card.reparent(place, false)
     unit_card.show()
+    _swap_detail()
 
 func _army_stack_selected(troop: String) -> void:
+    if settlement_slots.visible:
+        settlement_slots.select_stack(troop, true)  # one selection for both rows; _limit_quantity shows it
+        return
     _show_unit_card(troop)
     _choose_troop(troop)
     var army: Dictionary = state.selected_army(state.player)
     quantity.set_idle(false)
-    quantity.show()
-    action_grid.show()
+    quantity.visible = ally_option.visible  # nobody else to send troops to: Disband asks for its own number
     quantity.set_available(int(army.troops.get(troop, 1)))
 
 ## Disband and To Ally take troops from the army, so in a settlement they need one of its stacks tapped: a tapped
@@ -862,7 +1061,7 @@ func _limit_quantity() -> void:
     if settlement_slots.selected_troop.is_empty():
         army_stacks.clear_selection()
         unit_card.hide()
-        if army_stacks.visible:
+        if not settlement_slots.visible:
             troop_option.select(-1)
         quantity.set_idle(true)
         quantity.hide()
@@ -872,6 +1071,7 @@ func _limit_quantity() -> void:
         return
     quantity.show()
     action_grid.show()
+    army_stacks.select(settlement_slots.selected_troop if settlement_slots.selected_from_army else "")
     var site: Dictionary = state.managed_settlement(state.player)
     var army: Dictionary = state.selected_army(state.player)
     var source: Dictionary = army.get("troops", {}) if settlement_slots.selected_from_army else site.get("garrison", {})

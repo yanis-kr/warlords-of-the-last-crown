@@ -70,7 +70,7 @@ static func topics() -> Array[Dictionary]:
         ]},
         {"title": "Artifacts", "art": "artifact_sword_of_dominion", "sections": [
             ["Wearing them", "A hero wears one artifact of each kind. A better one is put on by itself, and the other goes into the backpack. You can change this on the hero screen."],
-            ["Moving them", "On the hero screen, hold an artifact and drag it to its slot, the backpack or another hero of the same army. Or tap it, then tap the marked place or Give. An artifact stays if the troops need its leadership."],
+            ["Moving them", "On the hero screen, hold an artifact and drag it to its slot, the backpack or another hero of the same army. Or tap it, then tap a green place or the other hero. An artifact stays if the troops need its leadership."],
             ["What they do", "Artifacts raise attack, defense, leadership, movement, sight or income. Tap one to read its effect."],
             ["Treasure chests", "A chest offers a choice: gold for the kingdom or experience for the hero."],
             ["Crown relics", "Relics are artifacts too. Equipped and backpack relics both count. Only equipped relics grant bonuses."],
