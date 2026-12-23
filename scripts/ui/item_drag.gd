@@ -23,6 +23,8 @@ var targets: Callable
 ## () -> bool: an open question covers the items.
 var blocked: Callable
 var scroll: ScrollContainer
+## A screen that never scrolls: a finger lifts an item as soon as it moves, without resting first.
+var at_once := false
 
 var _source: Dictionary = {}
 var _touch := false
@@ -115,7 +117,7 @@ func _move(position: Vector2) -> void:
     if not _lifted:
         if not _moved:
             return
-        if _touch:
+        if _touch and not at_once:
             _forget()  # a swipe: leave it to the scrolling screen
             return
         _lift()

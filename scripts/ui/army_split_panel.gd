@@ -1,13 +1,10 @@
 extends HBoxContainer
 
-const RosterNames = preload("res://scripts/ui/settlement_summary.gd")
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
-const QuantityPicker = preload("res://scripts/ui/quantity_picker.gd")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 
-const CityUi = preload("res://scripts/ui/city_ui.gd")
-
-signal split_requested(hero_ids: Array, troops: Dictionary)
+## The troops are divided in fair shares; the exchange screen follows to adjust them.
+signal split_requested(hero_ids: Array)
 signal canceled
 signal presentation_changed
 
@@ -15,9 +12,6 @@ var hero_buttons: Dictionary  # hero ID -> toggle, pressed when the hero leaves
 var hero_rows: BoxContainer
 var split_button: Button
 var feedback: Label
-var suggest: Callable  # departing hero IDs -> troop counts
-var troop_rows: GridContainer
-var quantities: Dictionary
 
 func _ready() -> void:
     alignment = BoxContainer.ALIGNMENT_CENTER
@@ -34,35 +28,25 @@ func _ready() -> void:
     RavenTheme.title_label(title, 40)
     box.add_child(title)
     var hero_label := Label.new()
-    hero_label.text = "Tap the heroes who leave"
+    hero_label.text = tr("Tap the heroes who leave")
     hero_label.add_theme_font_size_override("font_size", 24)
     box.add_child(hero_label)
     hero_rows = BoxContainer.new()
     hero_rows.add_theme_constant_override("separation", 6)
     box.add_child(hero_rows)
     var troop_label := Label.new()
-    troop_label.text = "Troops who leave with them. The rest stay."
+    troop_label.text = tr("The troops are shared out by leadership. You can move them between the armies next.")
     troop_label.add_theme_font_size_override("font_size", 24)
     troop_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     box.add_child(troop_label)
-    var scroll := ScrollContainer.new()
-    # The list takes whatever height is left, so Split and Cancel stay on a short screen.
-    scroll.custom_minimum_size.y = 96
-    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-    box.add_child(scroll)
-    troop_rows = GridContainer.new()
-    troop_rows.columns = 3
-    troop_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    scroll.add_child(troop_rows)
     feedback = Label.new()
     feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     feedback.hide()
     box.add_child(feedback)
     var actions := HBoxContainer.new()
     box.add_child(actions)
-    RavenTheme.apply_wood_button(_button(actions, "Cancel", func() -> void: canceled.emit()), 24)
-    split_button = _button(actions, "Split", _request_split)
+    RavenTheme.apply_wood_button(_button(actions, tr("Cancel"), func() -> void: canceled.emit()), 24)
+    split_button = _button(actions, tr("Split"), _request_split)
     RavenTheme.apply_brass_button(split_button, 24)
     get_viewport().size_changed.connect(_arrange_heroes)
     _arrange_heroes()
@@ -72,8 +56,8 @@ func _arrange_heroes() -> void:
     var view := get_viewport_rect().size
     hero_rows.vertical = view.y >= view.x
 
-func open(army: Dictionary, suggestion := Callable(), civilization := "Human") -> void:
-    suggest = suggestion
+func open(army: Dictionary, civilization := "Human") -> void:
+    refuse("")
     for child in hero_rows.get_children():
         hero_rows.remove_child(child)
         child.queue_free()
@@ -90,46 +74,11 @@ func open(army: Dictionary, suggestion := Callable(), civilization := "Human") -
     if not army.heroes.is_empty():
         hero_buttons[army.heroes.back().id].button_pressed = true
     _refresh_heroes()
-    for child in troop_rows.get_children():
-        troop_rows.remove_child(child)
-        child.queue_free()
-    quantities.clear()
-    # The ribbon's tier order; a type that only an old save holds comes last.
-    var troop_names: Array = ArtAssets.TROOP_ORDER.filter(func(troop: String) -> bool: return army.troops.has(troop))
-    troop_names.append_array(army.troops.keys().filter(func(troop: String) -> bool: return not troop_names.has(troop)))
-    for troop: String in troop_names:
-        troop_rows.add_child(CityUi.picture(ArtAssets.troop_portrait(troop, civilization), 64, 64))
-        var label := Label.new()
-        label.text = RosterNames.troop_name(troop, "")
-        label.add_theme_font_size_override("font_size", 22)
-        troop_rows.add_child(label)
-        var quantity := QuantityPicker.new()
-        quantity.compact = true
-        quantity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-        quantity.min_value = 0
-        quantity.max_value = army.troops[troop]
-        quantity.value = 0
-        quantity.minus.accessibility_name = "Fewer %s leave" % label.text
-        quantity.plus.accessibility_name = "More %s leave" % label.text
-        quantity.slider.accessibility_name = "%s who leave" % label.text
-        quantity.value_changed.connect(func(_value: float) -> void: presentation_changed.emit())
-        troop_rows.add_child(quantity)
-        quantities[troop] = quantity
-    _suggest_troops()
     show()
 
 func _on_hero_toggled() -> void:
-    _refresh_heroes()
-    _suggest_troops()
-
-## Starts from a fair share for whoever leaves; the player can change it.
-func _suggest_troops() -> void:
     refuse("")
-    if not suggest.is_valid() or split_button.disabled:
-        return
-    var share: Dictionary = suggest.call(departing_hero_ids())
-    for troop: String in quantities:
-        quantities[troop].value = share.get(troop, 0)
+    _refresh_heroes()
 
 func refuse(reason: String) -> void:
     feedback.text = reason
@@ -138,7 +87,7 @@ func refuse(reason: String) -> void:
 ## Somebody has to leave and somebody has to stay.
 func _refresh_heroes() -> void:
     for button: Button in hero_buttons.values():
-        button.text = "%s %s" % [button.get_meta("hero"), "leaves" if button.button_pressed else "stays"]
+        button.text = "%s %s" % [button.get_meta("hero"), tr("leaves") if button.button_pressed else tr("stays")]
         # Gold marks who leaves; the word says it too.
         if button.button_pressed:
             RavenTheme.apply_brass_button(button, 22)
@@ -160,9 +109,4 @@ func _button(parent: BoxContainer, label: String, action: Callable) -> Button:
     return button
 
 func _request_split() -> void:
-    var troops := {}
-    for troop: String in quantities:
-        var amount: int = int(quantities[troop].value)
-        if amount > 0:
-            troops[troop] = amount
-    split_requested.emit(departing_hero_ids(), troops)
+    split_requested.emit(departing_hero_ids())
