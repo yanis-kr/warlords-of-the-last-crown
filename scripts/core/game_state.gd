@@ -2818,7 +2818,7 @@ func _exchange_side(actor: int, side: Variant, viewer: int) -> Dictionary:
         "capacity": leadership(army), "movement": Movement.army_remaining(army)}
 
 ## How many of one troop type can move, and what keeps the rest: "capacity", "terrain" or a reason nothing can move.
-## short_one and short_all are the leadership the receiver must free for one more troop and for the whole stack.
+## short_one and short_all are the leadership the receiver must free for one more troop and for all that can leave.
 func exchange_limit(actor: int, from: Variant, to: Variant, troop: String, viewer_id := 0) -> Dictionary:
     var viewer: int = player if viewer_id == 0 else viewer_id
     var source := _exchange_side(actor, from, viewer)
@@ -2847,11 +2847,20 @@ func exchange_limit(actor: int, from: Variant, to: Variant, troop: String, viewe
         else:
             result.reason = preview.reason
             high = mid - 1
+    # Over water the last flyer cannot leave its army, however much leadership the receiver frees.
+    var can_leave := held
+    if from is int:
+        var rest: Dictionary = source.troops.duplicate()
+        rest.erase(troop)
+        if not _can_stop_at(factions[actor].armies[from].tile, rest):
+            can_leave = held - 1
+    if result.reason == "capacity" and result.max == can_leave:
+        result.reason = "terrain"
     if result.reason == "capacity":
         var each: int = Movement.TROOPS.get(troop, {}).get("leadership", 0)
         var room: int = target.capacity - Movement.leadership_used(target.troops)
         result.short_one = maxi(0, (result.max + 1) * each - room)
-        result.short_all = maxi(0, held * each - room)
+        result.short_all = maxi(0, can_leave * each - room)
     return result
 
 ## One chosen number: whether it can move, the batches to hand to the transfer, and the receiving army's movement now

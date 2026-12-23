@@ -38,13 +38,17 @@ owner gets `unavailable` and no numbers. The examples are in
 `tests/exchange_limits_acceptance.gd`.
 
 * `exchange_limit(actor, from, to, troop)` returns `max` (how many can move), `held`
-  and `reason`: what keeps the rest, empty when the whole stack fits. `capacity` is
-  leadership or garrison capacity, `terrain` means ground troops over water or a last
-  flyer that has to stay; `not_adjacent`, `not_local` and `unavailable` mean that
-  nothing can move. For `capacity`, `short_one` and `short_all` say how much
-  leadership the receiver has to free for one more troop and for the whole stack.
+  and `reason`: what keeps the rest, empty when the whole stack fits or there is none
+  of that troop (`held` 0, also for distant armies). `capacity` is leadership or
+  garrison capacity. `terrain` means that the last flyer has to stay with an army over
+  water; it is also the answer when leadership is short but freeing it would not help.
+  `not_adjacent`, `not_local` and `unavailable` mean that nothing can move; ground
+  troops beside a water square have no contact with it, so they get `not_adjacent`.
+  For `capacity`, `short_one` and `short_all` say how much leadership the receiver has
+  to free for one more troop and for all that can leave; otherwise both are 0.
 * `exchange_quote(actor, from, to, troop, quantity)` answers for one number:
-  `available`, `reason`, the receiving army's `movement_now` and `movement_left`, and
+  `available`, `reason` (`invalid_quantity` for none or more than there are; otherwise
+  the preview's own answer), the receiving army's `movement_now` and `movement_left`, and
   the `batches` to pass on to the preview and transfer. A garrison gives its fresh
   troops first. When a garrison receives, both movement values are 0.
 * `can_exchange(actor, first_id, second_id)` is true when each army is in contact
