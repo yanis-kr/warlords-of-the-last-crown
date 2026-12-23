@@ -1,7 +1,7 @@
 extends PanelContainer
 
-## One half of the exchange screen (#660): the heroes of an army, its troops, and the equipment and backpack of the hero
-## shown. It draws and reports; the panel decides what a tap or a drop does.
+## One half of the exchange screen: the heroes of an army, its troops, and the equipment and backpack of the hero shown
+## (#660), or a city's garrison (#661). It draws and reports; the panel decides what a tap or a drop does.
 const Movement = preload("res://scripts/core/movement.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
@@ -21,7 +21,8 @@ const GREEN := Color("2f8f4e")
 ## A picture or a free place was tapped: kind is "hero", "troops", "slot" or "backpack", `item` what lies there or {}.
 signal tapped(kind: String, key: Variant, item: Dictionary)
 
-var army_id := 0
+## Whose half this is, as the engine names it: an army ID, the gate of a city for its garrison, or 0 for nobody.
+var side: Variant = 0
 var hero: Dictionary = {}
 var heading: Label
 var leadership: Label
@@ -34,7 +35,9 @@ var backpack: SlotRow
 var zones := {}
 ## [{control, item, art}] for the drag.
 var sources: Array = []
-var _army: Dictionary = {}
+var _troops: Dictionary = {}
+var _heroes: Array = []
+var _owner := ""
 var _movement_text := ""
 var _page := 0
 var _packed := 0
@@ -101,24 +104,15 @@ func _add_mark(zone: Control) -> void:
     mark.hide()
     zone.add_child(mark)
 
-func show_army(state, id: int, hero_id := -1) -> void:
-    if id != army_id:
+func is_garrison() -> bool:
+    return side is Vector2i
+
+func show_side(state, shown: Variant, hero_id := -1) -> void:
+    if not is_same(shown, side):
         _page = 0
         _packed = 0
-    army_id = id
-    _army = state.factions[state.player].armies[id]
+    side = shown
     _civilization = state.factions[state.player].civilization
-    var before: int = hero.get("id", -1)
-    hero = _army.heroes.front()
-    for member: Dictionary in _army.heroes:
-        if member.id == hero_id:
-            hero = member
-    var packed: int = hero.backpack.size()
-    if before != hero.id:
-        _page = 0
-    elif packed > _packed:
-        _page = packed  # what was just packed is at the end
-    _packed = packed
     # As large as the width allows up to this; a phone held sideways has no height to spare.
     var tile := Vector2.ONE * ceilf(UiStyle.touch_px(self) * (1.7 if get_viewport_rect().size.y > 600.0 else 1.0))
     for row: SlotRow in [troops, slots, backpack]:
@@ -130,13 +124,47 @@ func show_army(state, id: int, hero_id := -1) -> void:
     for key: Array in zones.keys():
         if key[1] != null:
             zones.erase(key)
+    for part: Control in [heroes_row, movement, slots.get_parent(), backpack.get_parent()]:
+        part.visible = not is_garrison()
+    if is_garrison():
+        _show_garrison(state)
+    else:
+        _show_army(state, hero_id)
+
+func _show_garrison(state) -> void:
+    var city: Dictionary = state.settlement_at(side)
+    hero = {}
+    _heroes = []
+    _troops = city.garrison
+    _owner = tr("Garrison")
+    heading.text = tr("%s garrison") % state.settlement_name(city)
+    leadership.text = tr("Capacity %d / %d") % [Movement.leadership_used(_troops), city.garrison_capacity]
+    _movement_text = ""
+    _show_troops(state.garrison_origins(city))
+
+func _show_army(state, hero_id: int) -> void:
+    var army: Dictionary = state.factions[state.player].armies[side]
+    _heroes = army.heroes
+    _troops = army.troops
+    _owner = _heroes.front().name
+    var before: int = hero.get("id", -1)
+    hero = _heroes.front()
+    for member: Dictionary in _heroes:
+        if member.id == hero_id:
+            hero = member
+    var packed: int = hero.backpack.size()
+    if before != hero.id:
+        _page = 0
+    elif packed > _packed:
+        _page = packed  # what was just packed is at the end
+    _packed = packed
     _show_heroes()
     heading.text = hero.name
-    leadership.text = tr("Leadership %d / %d") % [Movement.leadership_used(_army.troops), state.leadership(_army)]
-    var left: Dictionary = state.army_movement(state.player, id, state.player)
+    leadership.text = tr("Leadership %d / %d") % [Movement.leadership_used(_troops), state.leadership(army)]
+    var left: Dictionary = state.army_movement(state.player, side, state.player)
     _movement_text = tr("Movement %s") % MovementFormat.remaining_of_max(int(left.get("spendable_units", 0)), int(left.get("maximum_units", 0)))
     show_movement_left(-1)
-    _show_troops(state.army_origins(_army))
+    _show_troops(state.army_origins(army))
     for slot: Array in HeroSheet.SLOTS:
         var id_here: String = hero.equipment.get(slot[0], "")
         var button := _place("slot", slot[0], id_here, slot[0], tr(slot[1]))
@@ -155,7 +183,7 @@ func _show_heroes() -> void:
         heroes_row.remove_child(child)
         child.queue_free()
     var side := UiStyle.touch_px(self)
-    for member: Dictionary in _army.heroes:
+    for member: Dictionary in _heroes:
         var button := HeroSheet._item_button()
         button.custom_minimum_size = Vector2(side, side)
         button.accessibility_name = tr("%s, equipment and backpack") % member.name
@@ -163,7 +191,7 @@ func _show_heroes() -> void:
         var frame := PanelContainer.new()
         frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
         frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-        frame.add_theme_stylebox_override("panel", HeroSheet._tile_style(true, member.id == hero.id and _army.heroes.size() > 1))
+        frame.add_theme_stylebox_override("panel", HeroSheet._tile_style(true, member.id == hero.id and _heroes.size() > 1))
         button.add_child(frame)
         var art := TextureRect.new()
         art.texture = HeroPresentation.portrait(member, _civilization)
@@ -177,16 +205,16 @@ func _show_heroes() -> void:
         button.pressed.connect(tapped.emit.bind("hero", member.id, {}), CONNECT_DEFERRED)
 
 func _show_troops(origins: Dictionary) -> void:
-    for troop: String in ArtAssets.ranked(_army.troops.keys()):
+    for troop: String in ArtAssets.ranked(_troops.keys()):
         var cohort: Dictionary = origins.get(troop, {})
         var parts := PackedStringArray()
         for origin: String in TroopRoster.ORIGINS:
             if cohort.get(origin, 0) > 0:
                 parts.append("%s %d" % [origin, cohort[origin]])
-        var item := {"kind": "troop", "army": army_id, "troop": troop}
-        var tile := StackTile.new().setup("", _army.troops[troop],
+        var item := {"kind": "troop", "side": side, "troop": troop}
+        var tile := StackTile.new().setup("", _troops[troop],
             SettlementTroopSlots.portrait_for(troop, SettlementTroopSlots.dominant_origin(cohort)),
-            "%s: %s · %d (%s)" % [_army.heroes.front().name, SettlementSummary.troop_name(troop, ""), _army.troops[troop], ", ".join(parts)])
+            "%s: %s · %d (%s)" % [_owner, SettlementSummary.troop_name(troop, ""), _troops[troop], ", ".join(parts)])
         tile.show_caption = false
         tile.caption_color = RavenTheme.INK
         tile.set_meta("item", item)
@@ -221,7 +249,7 @@ func _place(kind: String, key: Variant, artifact_id: String, picture: String, ca
     var button := HeroSheet._item_button()
     var filled := not artifact_id.is_empty()
     var ultimate: bool = filled and Artifacts.ITEMS[artifact_id].ultimate
-    button.accessibility_name = "%s, %s: %s" % [hero.name, caption, HeroSheet._item_label(artifact_id) if filled else tr("empty")]
+    button.accessibility_name = "%s, %s: %s" % [hero.get("name", _owner), caption, HeroSheet._item_label(artifact_id) if filled else tr("empty")]
     var frame := PanelContainer.new()
     frame.name = "frame"
     frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -241,7 +269,7 @@ func _place(kind: String, key: Variant, artifact_id: String, picture: String, ca
         HeroSheet._crown_mark(button)
     var item := {}
     if filled:
-        item = {"kind": "artifact", "army": army_id, "hero": hero.id, "place": key if kind == "slot" else "backpack", "id": artifact_id}
+        item = {"kind": "artifact", "side": side, "hero": hero.id, "place": key if kind == "slot" else "backpack", "id": artifact_id}
         button.set_meta("item", item)
         sources.append({"control": button, "item": item, "art": ArtAssets.artifact_icon(artifact_id)})
     button.pressed.connect(tapped.emit.bind(kind, key, item), CONNECT_DEFERRED)

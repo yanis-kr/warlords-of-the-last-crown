@@ -106,8 +106,8 @@ static func _open(check: Callable, tree: SceneTree, instance: Node, game, id: in
         "a hero on the next square can be met, but not merged with")
     await Items._tap(tree, instance.meet_here_button)
     var panel = instance.exchange_panel
-    check.call(panel.visible and not instance.board.is_visible_in_tree() and panel.halves[0].army_id == id
-        and panel.halves[1].army_id == other_id and game.snapshot() == before, "Meet Hero opens both armies and spends nothing")
+    check.call(panel.visible and not instance.board.is_visible_in_tree() and panel.halves[0].side == id
+        and panel.halves[1].side == other_id and game.snapshot() == before, "Meet Hero opens both armies and spends nothing")
     check.call(panel.shell.heading.visible and not panel.partners.visible, "two armies need no choice of a partner")
     check.call(panel.find_children("*", "OptionButton", true, false).is_empty() and panel.find_children("*", "SpinBox", true, false).is_empty(),
         "no list of heroes, squares or quantities")
@@ -179,7 +179,7 @@ static func _limits(check: Callable, tree: SceneTree, instance: Node, game, army
     _fill(army, {"spearmen": fits + 3})
     panel.refresh()
     await _settle(tree)
-    var limit: Dictionary = game.exchange_limit(game.player, panel.halves[0].army_id, panel.halves[1].army_id, "spearmen")
+    var limit: Dictionary = game.exchange_limit(game.player, panel.halves[0].side, panel.halves[1].side, "spearmen")
     await Items._drag(tree, _source(panel.halves[0], "troop", "spearmen"), panel.halves[1].troops, 0.0)
     check.call(limit.max == fits and other.troops.spearmen == fits + 1 and army.troops.spearmen == 3
         and panel.message.text.contains("3 stayed: Mira needs %d more leadership" % limit.short_all),
@@ -193,7 +193,7 @@ static func _limits(check: Callable, tree: SceneTree, instance: Node, game, army
     army.movement_spent = Vector2i(1, 2)
     panel.refresh()
     await _settle(tree)
-    var quote: Dictionary = game.exchange_quote(game.player, panel.halves[0].army_id, panel.halves[1].army_id, "spearmen", 4)
+    var quote: Dictionary = game.exchange_quote(game.player, panel.halves[0].side, panel.halves[1].side, "spearmen", 4)
     await Items._tap(tree, _source(panel.halves[0], "troop", "spearmen"))
     check.call(quote.movement_left < quote.movement_now and panel.halves[1].movement.text.contains("then"),
         "while troops are chosen, the receiving side shows the movement it would lose: %s" % panel.halves[1].movement.text)
@@ -269,7 +269,7 @@ static func _sizes(check: Callable, tree: SceneTree, instance: Node, game, army:
         if portrait.accessibility_name == "Exchange with Rowan":
             await Items._tap(tree, portrait)
             break
-    check.call(panel.halves[1].army_id == extra, "tapping its portrait brings it into the second half")
+    check.call(panel.halves[1].side == extra, "tapping its portrait brings it into the second half")
     await Items._tap(tree, panel.halves[0].heroes_row.get_child(1))
     var seen := {}
     for page in 2:
@@ -305,7 +305,7 @@ static func _arrival(check: Callable, tree: SceneTree, instance: Node, game, arm
     question.hide()
     question.queue_free()
     await _settle(tree)
-    check.call(panel.visible and panel.halves[1].army_id == other_id, "then the exchange opens")
+    check.call(panel.visible and panel.halves[1].side == other_id, "then the exchange opens")
     panel.done_button.pressed.emit()
     await _settle(tree)
     check.call(not panel.visible and instance.board_and_controls.visible, "and does not open again after Done")

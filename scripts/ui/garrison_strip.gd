@@ -1,7 +1,7 @@
 extends VBoxContainer
 
 ## City Details garrison strip (#472): the city's stacks in one row under the castle, as in the approved mockup.
-## Tapping a stack asks the city screen to open the Move troops sheet with that stack selected.
+## Tapping a stack shows the garrison on the exchange screen, with that stack chosen (#661).
 signal stack_pressed(troop: String)
 
 const StackTile = preload("res://scripts/ui/stack_tile.gd")
@@ -51,7 +51,6 @@ func show_garrison(garrison: Dictionary, origins: Dictionary, can_transfer: bool
         var tile := StackTile.new()
         tile.show_caption = false
         tile.custom_minimum_size = Vector2(side, side)
-        tile.disabled = not can_transfer
         tile.setup(display, garrison[troop], SettlementTroopSlots.portrait_for(troop, single_origin if not single_origin.is_empty() else SettlementTroopSlots.dominant_origin(cohort)), "%s · %d" % [display, garrison[troop]])
         tile.set_meta("troop", troop)
         tile.pressed.connect(func() -> void: stack_pressed.emit(troop))

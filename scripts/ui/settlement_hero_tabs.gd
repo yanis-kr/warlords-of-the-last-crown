@@ -4,6 +4,7 @@ extends VBoxContainer
 ## hero and the troops they bring, as in the approved City Details mockup (#472).
 signal presentation_changed
 signal transfer_pressed
+signal meet_pressed
 const HeroPresentation = preload("res://scripts/ui/hero_presentation.gd")
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 
@@ -20,6 +21,8 @@ var civilization := "Human"
 var troop_line := ""
 var details_open := false
 var transfer_button: Button
+## Another own hero is within reach of the visitor.
+var meet_button: Button
 
 func _ready() -> void:
     heading = Label.new()
@@ -72,6 +75,12 @@ func _ready() -> void:
     transfer_button.add_theme_font_size_override("font_size", 18)
     transfer_button.pressed.connect(func() -> void: transfer_pressed.emit())
     row.add_child(transfer_button)
+    meet_button = Button.new()
+    meet_button.name = "MeetFromCity"
+    meet_button.text = tr("Meet Hero")
+    meet_button.pressed.connect(meet_pressed.emit)
+    meet_button.hide()
+    add_child(meet_button)
     details = Label.new()
     details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     details.add_theme_font_size_override("font_size", 13)
@@ -131,6 +140,8 @@ func _show_card(hero: Dictionary) -> void:
     card_troops.add_theme_font_size_override("font_size", int(12 * points))
     RavenTheme.apply_brass_button(transfer_button, int(15 * points))
     transfer_button.custom_minimum_size = Vector2(124, 44) * points
+    RavenTheme.apply_wood_button(meet_button, int(15 * points))
+    meet_button.custom_minimum_size.y = 44 * points
     heading.add_theme_font_size_override("font_size", int(12 * points))
     details.add_theme_font_size_override("font_size", int(14 * points))
     card_portrait.texture = HeroPresentation.portrait(hero, civilization)

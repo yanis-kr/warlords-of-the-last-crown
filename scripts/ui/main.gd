@@ -249,6 +249,7 @@ var troop_button: Button
 var troop_panel: TroopPanel
 var split_panel: ArmySplitPanel
 var exchange_panel: ExchangePanel
+var exchange_opener: Control  # the city or hero screen to return to; null for the map
 var battle_report: BattleReport
 ## A city just taken by the acting player, shown once the battle report is closed; {} when there is none.
 var pending_capture: Dictionary = {}
@@ -948,6 +949,10 @@ func _ready() -> void:
     troop_panel.merge_requested.connect(_merge_here)
     troop_panel.split_requested.connect(_begin_split)
     troop_panel.recruitment_requested.connect(_open_recruitment)
+    troop_panel.garrison_requested.connect(func() -> void:
+        var city: Dictionary = state.managed_settlement(state.player)
+        if not city.is_empty():
+            _open_garrison(city.tile))
     troop_panel.construction_requested.connect(_open_construction)
     troop_panel.tavern_requested.connect(_open_tavern)
     troop_panel.crown_forged.connect(_crown_forged)
@@ -1026,6 +1031,8 @@ func _ready() -> void:
     settlement_management.finished.connect(_close_settlement_management)
     settlement_management.presentation_changed.connect(_defer_web_semantics_sync)
     settlement_management.opportunities_changed.connect(_refresh_adventure_carousel)
+    settlement_management.garrison_requested.connect(func(troop: String) -> void: _open_garrison(settlement_management.gate, troop))
+    settlement_management.meet_requested.connect(_meet_from_city)
     layout.add_child(settlement_management)
     settlement_management.hide()
     tavern_panel = TavernPanel.new()
@@ -2864,10 +2871,29 @@ func _open_exchange(first_id: int, second_id: int) -> void:
         return
     _clear_encounter_preview()
     preview_destination = Vector2i(-1, -1)
-    troop_panel.hide()
-    board_and_controls.hide()
-    exchange_panel.open(state, first_id, second_id)
+    _show_exchange(first_id, second_id, null)
+
+func _show_exchange(army_id: int, with: Variant, opener: Control) -> void:
+    exchange_opener = opener
+    for screen: Control in [troop_panel, settlement_management, board_and_controls]:
+        screen.hide()
+    exchange_panel.open(state, army_id, with)
     _fit_panels()
+
+## The garrison beside the army in the city, from the city screen or the hero screen (#661).
+func _open_garrison(gate: Vector2i, troop := "") -> void:
+    var city: Dictionary = state.settlement_at(gate)
+    if city.is_empty() or city.owner != state.player:
+        return
+    _show_exchange(state.visiting_army_id(gate), gate, settlement_management if settlement_management.visible else troop_panel)
+    if not troop.is_empty():
+        exchange_panel.choose_troop(gate, troop)
+
+func _meet_from_city() -> void:
+    var visitor: int = state.visiting_army_id(settlement_management.gate)
+    var partners := ExchangePanel.partner_ids(state, visitor)
+    if tutorial == null and guided == null and not partners.is_empty():
+        _show_exchange(visitor, partners.front(), settlement_management)
 
 func _meet_here() -> void:
     var partners := _exchange_partners()
@@ -2890,8 +2916,17 @@ func _close_exchange() -> void:
     if not exchange_panel.visible:
         return
     exchange_panel.hide()
-    board_and_controls.show()
+    var opener := exchange_opener
+    exchange_opener = null
     _refresh()
+    if opener == settlement_management:
+        settlement_management.show()
+        settlement_management._refresh()
+    elif opener == troop_panel:
+        troop_panel.open(state)
+    else:
+        board_and_controls.show()
+    _fit_panels()
 
 ## A hero sent to another own hero: the exchange opens once battles, rewards and questions are closed, unless the
 ## player has gone on by then.

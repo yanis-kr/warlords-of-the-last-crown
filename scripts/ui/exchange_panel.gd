@@ -1,7 +1,7 @@
 class_name ExchangePanel
 extends MarginContainer
 
-## Two heroes and what they carry, one above the other (#660). Drag a picture to the other half, or tap it and then a
+## Two heroes and what they carry, one above the other (#660), or a hero and the garrison of a city (#661). Drag a picture to the other half, or tap it and then a
 ## green place. A drop takes effect at once. The engine gives every limit and reason; nothing is calculated here.
 const ResponsiveShell = preload("res://scripts/ui/responsive_shell.gd")
 const Half = preload("res://scripts/ui/exchange_half.gd")
@@ -95,7 +95,7 @@ func _ready() -> void:
     shell.add_action(done_button)
     drag = ItemDrag.new()
     drag.at_once = true  # the screen does not scroll, so a finger need not rest first
-    drag.sources = func() -> Array: return halves[0].sources + halves[1].sources if is_visible_in_tree() else []
+    drag.sources = func() -> Array: return halves[0].sources + halves[1].sources if is_visible_in_tree() and halves[0].visible else []
     drag.targets = func(item: Dictionary) -> Array: return _targets(item, true)
     drag.blocked = func() -> bool: return division.visible
     drag.picked_up.connect(_show_choice)  # only shown: a slow tap lifts the picture too and must still count as a tap
@@ -111,14 +111,21 @@ func _ready() -> void:
             refresh.call_deferred())
     hide()
 
-func open(game_state, first_id: int, second_id: int) -> void:
+## The army of the player and what it trades with: another army, or the gate of a city for its garrison. Without a
+## visiting hero (0) the garrison can only be looked at.
+func open(game_state, army_id: int, with: Variant) -> void:
     state = game_state
     chosen = {}
     divide_button.set_pressed_no_signal(false)
     show()
     _arrange()
-    halves[0].show_army(state, first_id)
-    halves[1].show_army(state, second_id)
+    shell.heading.text = tr("Garrison") if with is Vector2i else tr("Exchange")
+    halves[0].visible = army_id != 0
+    divide_button.visible = army_id != 0
+    halves[0].side = army_id
+    if army_id != 0:
+        halves[0].show_side(state, army_id)
+    halves[1].show_side(state, with)
     _show_partners()
     _choose({})
 
@@ -138,14 +145,19 @@ func _arrange() -> void:
 
 func refresh() -> void:
     _arrange()
+    if not halves.all(_is_still_here):
+        finished.emit()
+        return
     for half: Half in halves:
-        if not state.factions[state.player].armies.has(half.army_id):
-            finished.emit()
-            return
-    for half: Half in halves:
-        half.show_army(state, half.army_id, half.hero.get("id", -1))
+        if half.visible:
+            half.show_side(state, half.side, half.hero.get("id", -1))
     _show_partners()  # troops that went may have opened or closed the way to another army
     _choose({})
+
+func _is_still_here(half: Half) -> bool:
+    if half.is_garrison():
+        return state.settlement_at(half.side).get("owner", 0) == state.player
+    return not half.visible or state.factions[state.player].armies.has(half.side)
 
 ## Own armies that can trade with this one in both directions.
 static func partner_ids(game_state, army_id: int) -> Array[int]:
@@ -159,9 +171,11 @@ func _show_partners() -> void:
     for child: Node in _partner_row.get_children():
         _partner_row.remove_child(child)
         child.queue_free()
-    var ids := partner_ids(state, halves[0].army_id)
-    if not ids.has(halves[1].army_id):
-        ids.push_front(halves[1].army_id)
+    # In a city the portraits choose who visits the garrison; elsewhere whom the first hero meets.
+    var place := halves[0] if halves[1].is_garrison() else halves[1]
+    var ids: Array[int] = state.army_ids_at(state.player, halves[1].side) if halves[1].is_garrison() else partner_ids(state, halves[0].side)
+    if place.visible and not ids.has(place.side):
+        ids.push_front(place.side)
     partners.visible = ids.size() > 1
     shell.heading.visible = not partners.visible
     var side := UiStyle.touch_px(self)
@@ -172,32 +186,36 @@ func _show_partners() -> void:
         button.icon = HeroPresentation.portrait(hero, state.factions[state.player].civilization)
         button.expand_icon = true
         button.accessibility_name = tr("Exchange with %s") % hero.name
-        button.set_meta("chosen", id == halves[1].army_id)
+        button.set_meta("chosen", id == place.side)
         for look: String in ["normal", "hover", "pressed", "focus"]:
-            button.add_theme_stylebox_override(look, HeroSheet._tile_style(true, id == halves[1].army_id))
+            button.add_theme_stylebox_override(look, HeroSheet._tile_style(true, id == place.side))
         button.pressed.connect(func() -> void:
-            halves[1].show_army(state, id)
+            place.show_side(state, id)
             _show_partners()
             _choose({}), CONNECT_DEFERRED)
         _partner_row.add_child(button)
 
-func _index_of(army_id: int) -> int:
-    return 0 if halves[0].army_id == army_id else 1
+func _index_of(side: Variant) -> int:
+    return 0 if is_same(halves[0].side, side) else 1
 
 func _owner(half: Half) -> String:
-    return str(state.factions[state.player].armies[half.army_id].heroes.front().name)
+    if half.is_garrison():
+        return tr("the garrison")
+    return str(state.factions[state.player].armies[half.side].heroes.front().name)
 
 ## Where this thing can go: [{control, half, key}]. A stack may be let go anywhere over the other half.
 func _targets(item: Dictionary, dragging := false) -> Array:
     var result := []
-    if item.is_empty():
+    if item.is_empty() or not halves[0].visible:
         return result
     if item.kind == "troop":
-        var other := 1 - _index_of(item.army)
+        var other := 1 - _index_of(item.side)
         result.append({"control": halves[other] if dragging else halves[other].zones[["troops", null]],
             "half": other, "key": ["troops", null]})
         return result
     for index in 2:
+        if halves[index].is_garrison():
+            continue  # a garrison carries nothing
         for key: Array in halves[index].zones:
             var here: int = key[1] if key[0] == "hero" else halves[index].hero.id
             var fits: bool = key[0] == "hero" and here != item.hero \
@@ -210,7 +228,7 @@ func _targets(item: Dictionary, dragging := false) -> Array:
 func _tapped(kind: String, key: Variant, item: Dictionary, index: int) -> void:
     if kind == "page":
         var kept := chosen
-        halves[index].show_army(state, halves[index].army_id, halves[index].hero.id)
+        halves[index].show_side(state, halves[index].side, halves[index].hero.id)
         _choose(kept)
         return
     if not chosen.is_empty() and item != chosen:
@@ -219,10 +237,16 @@ func _tapped(kind: String, key: Variant, item: Dictionary, index: int) -> void:
                 _move(chosen, target)
                 return
     if kind == "hero":
-        halves[index].show_army(state, halves[index].army_id, key)
+        halves[index].show_side(state, halves[index].side, key)
         _choose({})
         return
     _choose({} if item == chosen else item)
+
+## The stack the player tapped on the screen before is chosen already.
+func choose_troop(side: Variant, troop: String) -> void:
+    for source: Dictionary in halves[_index_of(side)].sources:
+        if source.item.get("troop", "") == troop:
+            _choose(source.item)
 
 func _choose(item: Dictionary) -> void:
     chosen = item
@@ -235,8 +259,11 @@ func _show_choice(item: Dictionary) -> void:
         halves[index].mark(item, targets.filter(func(target: Dictionary) -> bool: return target.half == index)
             .map(func(target: Dictionary) -> Array: return target.key))
         halves[index].show_movement_left(-1)
-    if item.is_empty():
-        message.text = tr("Drag troops and artifacts to the other hero, or tap one and then a green place.")
+    if not halves[0].visible:
+        message.text = tr("No hero is in the city, so these troops stay where they are.")
+    elif item.is_empty():
+        message.text = tr("Drag troops to the other side, or tap them and then the green row.") if halves[1].is_garrison() \
+            else tr("Drag troops and artifacts to the other hero, or tap one and then a green place.")
     elif item.kind == "troop":
         _describe_troop(item)
     else:
@@ -247,7 +274,7 @@ func _show_choice(item: Dictionary) -> void:
     presentation_changed.emit()
 
 func _limit(item: Dictionary) -> Dictionary:
-    return state.exchange_limit(state.player, item.army, halves[1 - _index_of(item.army)].army_id, item.troop)
+    return state.exchange_limit(state.player, item.side, halves[1 - _index_of(item.side)].side, item.troop)
 
 func _describe_troop(item: Dictionary) -> void:
     var limit := _limit(item)
@@ -262,13 +289,16 @@ func _describe_troop(item: Dictionary) -> void:
 
 ## The receiving army's movement, when these troops would lower it.
 func _show_movement_after(item: Dictionary, quantity: int) -> void:
-    var half := halves[1 - _index_of(item.army)]
-    var quote: Dictionary = state.exchange_quote(state.player, item.army, half.army_id, item.troop, quantity)
+    var half := halves[1 - _index_of(item.side)]
+    var quote: Dictionary = state.exchange_quote(state.player, item.side, half.side, item.troop, quantity)
     half.show_movement_left(quote.movement_left if quote.available and quote.movement_left < quote.movement_now else -1)
 
 func _why_stay(limit: Dictionary, item: Dictionary) -> String:
     match limit.reason:
-        "capacity": return tr("%s needs %d more leadership for all of them.") % [_owner(halves[1 - _index_of(item.army)]), limit.short_all]
+        "capacity":
+            if halves[1 - _index_of(item.side)].is_garrison():
+                return tr("The garrison needs %d more capacity for all of them.") % limit.short_all
+            return tr("%s needs %d more leadership for all of them.") % [_owner(halves[1 - _index_of(item.side)]), limit.short_all]
         "terrain": return tr("Only flying troops can hold that square, so one must stay.")
         "not_adjacent": return tr("The way between the two heroes is blocked for them.")
         "mandatory_decision": return tr("Choose the waiting reward first.")
@@ -286,15 +316,21 @@ func _move(item: Dictionary, target: Dictionary) -> void:
     _move_troops(item, limit.max, limit)
 
 func _move_troops(item: Dictionary, quantity: int, limit: Dictionary) -> void:
-    var to := halves[1 - _index_of(item.army)]
+    var to := halves[1 - _index_of(item.side)]
     var name_of := func(count: int) -> String: return CityUi.counted(SettlementSummary.troop_name(item.troop, ""), count)
     if quantity <= 0:
         _choose({})
         _say(tr("%s stay. %s") % [name_of.call(2), _why_stay(limit, item)])
         return
-    var quote: Dictionary = state.exchange_quote(state.player, item.army, to.army_id, item.troop, quantity)
-    var result: Dictionary = state.transfer_troops(state.player, item.army, to.army_id, quote.batches,
-        state.preview_troops(state.player, item.army, to.army_id, quote.batches))
+    var quote: Dictionary = state.exchange_quote(state.player, item.side, to.side, item.troop, quantity)
+    var result: Dictionary
+    if halves[1].is_garrison():
+        var army_id: int = halves[0].side
+        result = state.transfer_garrison(state.player, army_id, halves[1].side, not to.is_garrison(), quote.batches,
+            state.preview_garrison_transfer(state.player, army_id, halves[1].side, not to.is_garrison(), quote.batches))
+    else:
+        result = state.transfer_troops(state.player, item.side, to.side, quote.batches,
+            state.preview_troops(state.player, item.side, to.side, quote.batches))
     if not result.get("success", false):
         _choose({})
         _say(_why_stay({"reason": result.get("reason", ""), "short_all": 0}, item))
@@ -321,7 +357,7 @@ func _move_artifact(item: Dictionary, target: Dictionary) -> void:
             _: _say(tr("That change is not allowed here."))
         return
     var receiver := ""
-    for member: Dictionary in state.factions[state.player].armies[half.army_id].heroes:
+    for member: Dictionary in state.factions[state.player].armies[half.side].heroes:
         if member.id == to_hero:
             receiver = member.name
     refresh()
@@ -385,9 +421,9 @@ func _division_changed(count: float) -> void:
     if _pending.is_empty():
         return
     var item: Dictionary = _pending.item
-    var to := halves[1 - _index_of(item.army)]
+    var to := halves[1 - _index_of(item.side)]
     division_text.text = tr("%d of %d %s go to %s.") % [int(count), _pending.limit.held, SettlementSummary.troop_name(item.troop, ""), _owner(to)]
-    var quote: Dictionary = state.exchange_quote(state.player, item.army, to.army_id, item.troop, int(count))
+    var quote: Dictionary = state.exchange_quote(state.player, item.side, to.side, item.troop, int(count))
     if quote.available and quote.movement_left < quote.movement_now:
         division_text.text += " " + tr("%s movement left.") % MovementFormat.from_units(quote.movement_left)
     _show_movement_after(item, int(count))
@@ -406,8 +442,8 @@ func question_text() -> PackedStringArray:
 func visible_text() -> PackedStringArray:
     var lines := PackedStringArray()
     for half: Half in halves:
-        lines.append(half.heading.text)
-        lines.append(half.leadership.text)
-        lines.append(half.movement.text)
+        for label: Label in [half.heading, half.leadership, half.movement]:
+            if label.is_visible_in_tree():
+                lines.append(label.text)
     lines.append(message.text)
     return lines

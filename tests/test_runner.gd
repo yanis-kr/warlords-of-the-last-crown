@@ -42,6 +42,7 @@ func _run_tests() -> void:
     await preload("res://tests/army_power_presentation_acceptance.gd").run(check, self)
     await preload("res://tests/hero_items_acceptance.gd").run(check, self)
     await preload("res://tests/exchange_screen_acceptance.gd").run(check, self)
+    await preload("res://tests/garrison_screen_acceptance.gd").run(check, self)
     await preload("res://tests/v014_motion_acceptance.gd").run(check, self)
     await preload("res://tests/v015_platform_acceptance.gd").run(check, self)
     await preload("res://tests/v015_maps_acceptance.gd").run(check, self)
@@ -190,7 +191,6 @@ func _run_tests() -> void:
     await _test_tutorial_forge_scene()
     await _test_formation_scene()
     await _test_merge_never_locks_movement()
-    await _test_settlement_slot_transfer_scene()
     await _test_settlement_visiting_hero_tabs_scene()
     await _test_settlement_reserve_slots_scene()
     await _test_field_battle_scene()
@@ -2700,13 +2700,14 @@ func _test_main_scene() -> void:
     instance.troop_button.pressed.emit()
     check(instance.troop_panel.visible and not instance.board.is_visible_in_tree(),
         "capital controls open in place of the map")
-    instance.troop_panel.troop_option.select(1)
-    instance.troop_panel.quantity.value = 10
-    instance.troop_panel.find_child("ToArmy", true, false).pressed.emit()
+    var capital_gate: Vector2i = instance.state.factions[1].capital.tile
+    instance.troop_panel.garrison_button.pressed.emit()
+    instance.exchange_panel._move({"kind": "troop", "side": capital_gate, "troop": "spearmen"}, {})
+    instance.exchange_panel.done_button.pressed.emit()
     check(instance.troop_panel.summary.text.contains("Garrison 0 / 30")
         and instance.state.selected_army(1).troops.spearmen == 18,
         "capital controls can empty the garrison and display the updated leadership")
-    instance.troop_panel.quantity.value = 1
+    instance.troop_panel.army_stacks._choose("spearmen")
     instance.troop_panel.disband_button.pressed.emit()
     var dialog: ConfirmationDialog = instance.troop_panel.confirmation
     check(dialog.visible and instance.state.selected_army(1).troops.spearmen == 18,
@@ -2716,7 +2717,6 @@ func _test_main_scene() -> void:
     check(instance.troop_panel.pending_disband.is_empty()
         and instance.state.selected_army(1).troops.spearmen == 18, "cancel preserves the army")
     instance.troop_panel.disband_button.pressed.emit()
-    instance.troop_panel.quantity.value = 2
     dialog.confirmed.emit()
     dialog.hide()
     check(instance.state.selected_army(1).troops.spearmen == 17,
@@ -2755,7 +2755,7 @@ func _test_main_scene() -> void:
     _click_tile(board, Vector2i(5, 4))
     check(instance.troop_button.text == "Manage Army", "traveling army can open troop management")
     instance.troop_button.pressed.emit()
-    check(not instance.troop_panel.to_army.visible and not instance.troop_panel.to_garrison.visible,
+    check(not instance.troop_panel.garrison_button.visible,
         "traveling army has no remote garrison transfers")
     instance.troop_panel.find_child("TroopDone", true, false).pressed.emit()
     instance.first_player_option.select(1)
@@ -3016,72 +3016,10 @@ func _test_settlement_visiting_hero_tabs_scene() -> void:
         "choosing a plot on the castle opens that building's details and starts nothing")
     panel.close_building()
     panel.tabs.current_tab = 0
-    check(panel.slots.army_slots.get_children().all(func(tile): return not tile.empty_slot or tile.disabled),
-        "empty stack slots stay disabled whether or not transfers are available")
     army.tile = Vector2i(-1, -1)
     panel._refresh()
     check(tabs.tabs.get_child_count() == 0 and tabs.details.text.contains("No visiting heroes"),
         "a remote settlement does not expose the selected army's heroes")
-    instance.free()
-
-func _test_settlement_slot_transfer_scene() -> void:
-    var instance = _new_main_scene()
-    _mount_campaign_fixture(instance)
-    await process_frame
-    instance.troop_button.pressed.emit()
-    var panel = instance.troop_panel
-    var slots = panel.settlement_slots
-    var game = instance.state
-    var army: Dictionary = game.selected_army(1)
-    var garrison: Dictionary = game.factions[1].capital.garrison
-    var before_army: int = army.troops.spearmen
-    var before_garrison: int = garrison.spearmen
-    check(slots.visible and slots.army_destination.disabled and slots.garrison_destination.disabled,
-        "settlement roster requires a source before choosing a destination")
-    var source: Button = slots.garrison_slots.get_child(0)
-    source.pressed.emit()
-    check(not slots.army_destination.disabled and slots.garrison_destination.disabled,
-        "selecting a garrison troop enables the army destination")
-    var drag := {"kind": "settlement_troop", "troop": "spearmen", "from_army": false}
-    check(slots._can_drop(Vector2.ZERO, drag, true) and not slots._can_drop(Vector2.ZERO, drag, false)
-        and not slots._can_drop(Vector2.ZERO, {"kind": "other"}, true), "drag accepts only the opposite settlement destination")
-    panel.quantity.max_value = 99  # the picker normally caps at the source stack; lift it to exercise the engine message
-    panel.quantity.value = before_garrison + 1
-    slots._drop(Vector2.ZERO, drag, true)
-    check(army.troops.spearmen == before_army and garrison.spearmen == before_garrison
-        and slots.hint.text.contains("Only 10 available"), "invalid slot transfer preserves both rosters and reports why")
-    panel.quantity.value = 2
-    slots._drop(Vector2.ZERO, drag, true)
-    check(army.troops.spearmen == before_army + 2 and garrison.spearmen == before_garrison - 2
-        and slots.selected_troop.is_empty(), "drag transfer moves the chosen quantity and clears the source")
-    army.troop_origins.spearmen = {"Human": 5, "Orc": 5}
-    game.factions[1].capital.garrison_origins.spearmen = {"Orc": before_garrison - 2}
-    panel._refresh()
-    var mixed: Button
-    for button: Button in slots.army_slots.get_children():
-        if button.get_meta("troop") == "spearmen":
-            mixed = button
-    var orc: Button = slots.garrison_slots.get_child(0)
-    var orc_portrait: Texture2D = orc.portrait
-    check(mixed != null and mixed.portrait != null and mixed.text.contains("Human 5") and mixed.text.contains("Orc 5")
-        and orc.text.contains("Orc Spearmen") and orc_portrait == ArtAssets.troop_portrait("spearmen", "Orc")
-        and orc_portrait != ArtAssets.troop_portrait("spearmen", "Human"),
-        "mixed troops show their cohorts with the majority-origin portrait and Orc troops use Orc artwork in a Human capital")
-    mixed.pressed.emit()
-    panel.quantity.value = 1
-    slots.garrison_destination.pressed.emit()
-    check(game.army_origins(army).spearmen == {"Human": 4, "Orc": 5}
-        and game.garrison_origins(game.factions[1].capital).spearmen == {"Human": 1, "Orc": 8},
-        "slot transfer preserves engine-apportioned mixed origin counts")
-    # Move-all empties the source stack (its tile disappears) and merging into an existing stack adds to it.
-    var troop_before: int = army.troops.spearmen + garrison.spearmen
-    var garrison_stack: int = garrison.spearmen
-    slots.garrison_slots.get_child(0).pressed.emit()
-    panel.quantity.value = garrison_stack
-    slots.army_destination.pressed.emit()
-    check(not garrison.has("spearmen") and army.troops.spearmen + 0 == troop_before
-        and slots.garrison_slots.get_children().all(func(tile): return not tile.has_meta("troop") or tile.get_meta("troop") != "spearmen"),
-        "move-all empties the garrison stack, merges into the army stack and removes its tile")
     instance.free()
 
 func _test_settlement_tavern_notice() -> void:
@@ -3198,36 +3136,11 @@ func _test_settlement_management_engine_scene() -> void:
     var before_army: int = army.troops.spearmen
     var before_city: int = city.garrison.spearmen
     panel.open(game, city.tile)
-    panel.quantity.value = 2
-    panel._preview_transfer("spearmen", true)
-    check(not panel.confirm.disabled and army.troops.spearmen == before_army
-        and city.garrison.spearmen == before_city,
-        "settlement transfer preview does not mutate visitor or garrison")
     panel._navigate(1)
-    panel.discard_dialog.canceled.emit()
-    check(panel.gate == city.tile and not panel.confirm.disabled,
-        "canceling city navigation keeps its unconfirmed transfer preview")
-    panel._navigate(1)
-    panel.discard_dialog.confirmed.emit()
-    check(panel.gate == annex.tile and panel.confirm.disabled and panel.tabs.current_tab == 0,
-        "confirming city navigation discards preview and preserves the tab")
+    check(panel.gate == annex.tile and panel.tabs.current_tab == 0, "the next city keeps the tab")
     panel._navigate(-1)
-    panel._preview_transfer("spearmen", true)
-    panel.slots._choose_source("spearmen", true, "Spearmen")
-    check(panel.slots.selected_from_army and not panel.confirm.disabled and panel.message.text.contains("garrison"),
-        "choosing a stack previews its move to the other side at once")
-    panel.slots.clear_selection()
-    check(panel.confirm.disabled, "clearing the selected stack invalidates the previous preview")
-    panel._preview_transfer("spearmen", true)
-    panel._confirm_transfer()
-    check(army.troops.spearmen == before_army + 2 and city.garrison.spearmen == before_city - 2
-        and panel.slots.selected_troop.is_empty(),
-        "settlement management commits the explicit authoritative garrison transfer")
-    panel._preview_transfer("spearmen", true)
-    city.garrison.spearmen -= 1
-    panel._confirm_transfer()
-    check(panel.message.text.contains("state_changed") and army.troops.spearmen == before_army + 2,
-        "settlement management rejects stale transfer without moving troops")
+    check(panel.gate == city.tile and army.troops.spearmen == before_army and city.garrison.spearmen == before_city,
+        "looking through the cities moves no troops")
     panel.tabs.current_tab = 1
     check(panel.recruit_tab.is_visible_in_tree() and panel.recruit_tab.footer.is_visible_in_tree(),
         "settlement recruitment tab shows its rows and purchase summary")
@@ -3251,8 +3164,8 @@ func _test_settlement_management_engine_scene() -> void:
     army.tile = Vector2i(-1, -1)
     panel.tabs.current_tab = 0
     panel._refresh()
-    check(panel.slots.garrison_slots.get_child_count() > 0 and not panel.slots.transfer_available,
-        "remote garrison remains visible with transfers disabled")
+    check(panel.strip.is_visible_in_tree() and panel.strip.instruction.text == "No army visiting" and not panel.hero_tabs.visible,
+        "a garrison without a visitor stays in view")
     panel.tabs.current_tab = 1
     city.owner = 2
     panel._refresh()
@@ -3300,15 +3213,6 @@ func _test_settlement_management_engine_scene() -> void:
             if action.visible:
                 fits = fits and view.encloses(action.get_global_rect()) and action.size.y >= 44
         check(fits, "settlement header and footer stay visible at %s" % viewport_size)
-        if viewport_size == Vector2i(390, 844):
-            responsive._open_transfer("spearmen", true)
-            await process_frame
-            check(responsive.slots.rosters.vertical and responsive.slots.army_column.visible
-                and responsive.slots.garrison_column.visible and not responsive.slots.side_switch.visible
-                and responsive.slots.selected_troop == "spearmen" and responsive.sheet.visible
-                and responsive.slots.garrison_column.get_global_rect().end.y <= responsive.slots.army_column.get_global_rect().position.y + 1.0,
-                "the Move troops sheet stacks the garrison above the army, both visible, retaining the transfer source")
-            responsive._close_sheet()
         responsive.tabs.current_tab = 1
         await process_frame
         var recruitment_fits := view.encloses(responsive.recruit_tab.footer.get_global_rect())
@@ -3339,29 +3243,19 @@ func _test_settlement_reserve_slots_scene() -> void:
     await process_frame
     instance.troop_button.pressed.emit()
     var panel = instance.troop_panel
-    var slots = panel.settlement_slots
-    var reserve_label: Label = slots.reserves.get_child(0).get_child(1)
-    check(slots.reserves_heading.visible and slots.open_recruitment.visible \
-        and reserve_label.text.contains("12 in reserve") and reserve_label.text.contains("10 gold each"),
-        "unbought troops are shown separately with available quantity and price")
-    slots.open_recruitment.pressed.emit()
-    check(instance.recruitment_panel.visible and not panel.visible, "reserve control opens the authoritative recruitment panel")
+    check(panel.recruit_button.is_visible_in_tree() and not panel.recruit_button.disabled, "a hero in a city can recruit")
+    panel.recruit_button.pressed.emit()
+    check(instance.recruitment_panel.visible and not panel.visible, "Recruit opens the authoritative recruitment panel")
     instance.recruitment_panel.to_garrison.pressed.emit()
     instance.recruitment_panel.done.pressed.emit()
-    reserve_label = slots.reserves.get_child(0).get_child(1)
-    check(panel.visible and reserve_label.text.contains("11 in reserve") \
-        and instance.state.factions[1].capital.garrison.spearmen == 11,
-        "returning from a purchase refreshes reserve stock and the garrison independently")
+    check(panel.visible and panel.summary.text.contains("Garrison 11 / 30") \
+        and instance.state.factions[1].capital.garrison.spearmen == 11, "returning from a purchase shows the new garrison")
     instance.state.factions[1].capital.occupation_turns = 1
     panel._refresh()
-    reserve_label = slots.reserves.get_child(0).get_child(1)
-    check(slots.open_recruitment.disabled and slots.reserves_heading.text.contains("paused") \
-        and reserve_label.text.contains("11 in reserve"),
-        "occupation pauses recruitment while preserving the displayed reserve")
+    check(panel.recruit_button.disabled, "occupation pauses recruitment")
     instance.state.factions[1].capital.production.clear()
     panel._refresh()
-    check(not slots.reserves_heading.visible and not slots.open_recruitment.visible and slots.reserves.get_child_count() == 0,
-        "a settlement without production does not advertise recruitment")
+    check(not panel.recruit_button.visible, "a settlement without production does not advertise recruitment")
     instance.free()
 
 func _test_garrison_relay() -> void:
@@ -5445,13 +5339,10 @@ func _test_responsive_troop_layout() -> void:
             and viewport.encloses(done.get_global_rect()) and done.is_visible_in_tree() \
             and done.size.x * scale.x >= 43.5 and done.size.y * scale.y >= 43.5
         check(fits, "army management keeps a scrollable body and touch-sized Done at %s" % window_size)
-        var slots = panel.settlement_slots
-        var slot_bounds: Rect2 = slots.get_global_rect()
-        var rosters_fit: bool = slot_bounds.position.x >= viewport.position.x \
-            and slot_bounds.end.x <= viewport.end.x
-        for control: Control in [slots.army_destination, slots.garrison_destination, slots.army_slots.get_child(0), slots.garrison_slots.get_child(0)]:
-            rosters_fit = rosters_fit and control.size.y * scale.y >= 43.5 and control.size.x * scale.x >= 43.5
-        check(rosters_fit, "side-by-side rosters fit horizontally with touch-sized targets at %s" % window_size)
+        var offices: Array = [panel.garrison_button, panel.recruit_button, panel.build_button]
+        check(offices.all(func(button: Button) -> bool: return button.is_visible_in_tree() and button.size.y * scale.y >= 43.5
+            and button.get_global_rect().position.x >= viewport.position.x and button.get_global_rect().end.x <= viewport.end.x),
+            "Garrison, Recruit and Build fit with touch-sized targets at %s" % window_size)
         instance.free()
     root.size = previous_size
 
@@ -5482,7 +5373,7 @@ func _test_recruitment_scene() -> void:
     _mount_campaign_fixture(instance)
     await process_frame
     instance.troop_button.pressed.emit()
-    instance.troop_panel.settlement_slots.open_recruitment.pressed.emit()
+    instance.troop_panel.recruit_button.pressed.emit()
     var panel = instance.recruitment_panel
     check(panel.visible and panel.summary.text.contains("Available · 12 / 32"),
         "capital recruitment displays the available opening batch")
@@ -5511,7 +5402,7 @@ func _test_recruitment_capacity_warnings() -> void:
     army.troops = {"spearmen": 59}
     settlement.garrison.spearmen = 28
     instance.troop_button.pressed.emit()
-    instance.troop_panel.settlement_slots.open_recruitment.pressed.emit()
+    instance.troop_panel.recruit_button.pressed.emit()
     var panel = instance.recruitment_panel
     panel.quantity.value = 3
     check(panel.to_army.disabled and panel.to_garrison.disabled and panel.restrictions.visible
@@ -5841,9 +5732,9 @@ func _test_kingdom_overview() -> void:
     var troop_panel = instance.troop_panel
     check(troop_panel.hero_card.get_index() < troop_panel.hero_tabs.get_index()
         and troop_panel.hero_tabs.get_index() < troop_panel.hero_details.get_index()
-        and troop_panel.hero_details.get_index() < troop_panel.settlement_slots.get_index()
-        and troop_panel.settlement_slots.get_index() < troop_panel.management_heading.get_index(),
-        "portrait army details lead with the hero card, then tabs, details and the two-sided troop bar")
+        and troop_panel.hero_details.get_index() < troop_panel.army_stacks.get_index()
+        and troop_panel.army_stacks.get_index() < troop_panel.formation_grid.get_index(),
+        "portrait army details lead with the hero card, then tabs, details, the army and the city's offices")
     check(troop_panel.card_title.text.contains("Scout") and troop_panel.card_leadership.max_value > 0,
         "the hero card shows the selected hero and a leadership bar")
     instance._close_troops()
@@ -6838,10 +6729,8 @@ func _test_adventure_carousel() -> void:
         and instance.settlement_management.find_child("CityInfoBar", true, false) != null
         and instance.settlement_management.find_child("ConstructionStatus", true, false) != null,
         "V-1 regression: City Details has a way back to the map, treasury and income, construction status and Transfer troops")
-    check(instance.settlement_management.find_child("TransferSheet", true, false) != null
-        and instance.settlement_management.find_child("ConfirmTransfer", true, false) != null
-        and instance.settlement_management.find_child("BuildingSheet", true, false) != null,
-        "V-2/V-4 regression: troop transfer is a Move troops sheet and building screens use the sheet card")
+    check(instance.settlement_management.find_child("BuildingSheet", true, false) != null,
+        "V-4 regression: building screens use the sheet card")
     check(group_heading.text == "Army 7 · 2 heroes"
         and group.find_child("HeroCard%d_%d" % [army_id, army.heroes[0].id], true, false) != null
         and group.find_child("HeroCard%d_%d" % [army_id, second_hero_id], true, false) != null
