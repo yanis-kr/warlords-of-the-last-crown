@@ -5096,7 +5096,7 @@ func _toggle_map_view() -> void:
 
 ## Glows once when the player sees a changed treasury: after a purchase in a city or the daily report, back on the map.
 func _note_treasury() -> void:
-    if not board_and_controls.visible or new_day_report.visible:
+    if not board_and_controls.visible or new_day_report.visible or enemy_turn_running:
         return
     var treasury := [state.get_instance_id(), state.player, int(state.factions[state.player].gold)]
     if _shown_treasury.slice(0, 2) == treasury.slice(0, 2) and _shown_treasury[2] != treasury[2]:

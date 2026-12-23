@@ -23,6 +23,7 @@ static func settle(caption: Control) -> void:
     var tween := _begin(caption)
     if tween != null:
         caption.pivot_offset = caption.size / 2.0
+        caption.scale = Vector2.ONE * 1.18
         tween.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
         # Set anew in every step: a container that sorts its children puts their scale back to one.
         tween.tween_property(caption, "scale", Vector2.ONE, VERDICT_SECONDS).from(Vector2.ONE * 1.18)

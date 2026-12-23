@@ -81,6 +81,11 @@ static func _on_the_map(check: Callable, tree: SceneTree) -> void:
     instance.board_and_controls.hide()
     instance.state.factions[instance.state.player].gold += 50
     instance._refresh()
+    # The rival's turn shows the map with the new income already paid; the glow waits for the player.
+    instance.board_and_controls.show()
+    instance.enemy_turn_running = true
+    instance._refresh()
+    instance.enemy_turn_running = false
     var unseen: bool = instance.gold_label.modulate == Color.WHITE
     instance._close_new_day_report()
     check.call(calm and unseen and instance.gold_label.modulate != Color.WHITE,
