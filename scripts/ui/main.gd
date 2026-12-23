@@ -3474,15 +3474,25 @@ func _show_end_turn_warning(result: Dictionary) -> void:
             first_entry = entry
             first_name = who
         lines.append("%s\n%s" % [heading, "; ".join(PackedStringArray(reasons.get(entry, [])))])
-    list.text = ("\n\n" if get_viewport_rect().size.y > get_viewport_rect().size.x else "\n").join(lines)
+    var tall := get_viewport_rect().size.y > get_viewport_rect().size.x
+    list.text = ("\n\n" if tall else "\n").join(lines)
+    var actions: BoxContainer = null
+    if not tall:  # a wide screen is short: the buttons stand side by side
+        frame.custom_minimum_size.x = _u(560)
+        actions = HBoxContainer.new()
+        reward_choices.add_child(actions)
     if first_entry != null:
-        var go := _add_reward_choice(tr("Go to %s") % first_name, _go_to_unfinished.bind(first_entry))
+        var go := _add_reward_choice(tr("Go to %s") % first_name, _go_to_unfinished.bind(first_entry), actions)
         go.name = "EndTurnGo"
-    var cancel := _add_reward_choice(tr("Continue playing"), _close_reward)
+    var cancel := _add_reward_choice(tr("Continue playing"), _close_reward, actions)
     cancel.name = "EndTurnCancel"
-    var confirm := _add_reward_choice(tr("End Turn"), _confirm_queue_end)
+    var confirm := _add_reward_choice(tr("End Turn"), _confirm_queue_end, actions)
     confirm.name = "EndTurnConfirm"
     RavenTheme.apply_brass_button(confirm, _font(16))
+    if actions != null:
+        for button: Button in actions.get_children():
+            button.custom_minimum_size.x = 0
+            button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 func _go_to_unfinished(entry: Variant) -> void:
     reward_panel.hide()

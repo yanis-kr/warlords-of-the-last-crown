@@ -24,6 +24,7 @@ test('@acceptance v0.12 A: construction status, unfinished actions, Kingdom Repo
     const seen = await names(s);
     expect(seen).toEqual(expect.arrayContaining([expect.stringMatching(/^Go to ./), 'Continue playing', 'End Turn']));
     await H.shot(s, 'v012a-02-end-turn-warning');
+    await H.expectTouchSize(s, 'end-turn warning', /^End Turn$/);
     await H.press(s, 'Continue playing', { wait: 900 });
   });
 

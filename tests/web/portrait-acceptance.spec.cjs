@@ -211,7 +211,7 @@ test('@extended @movement @mobile pinch zooms, one-finger pan moves the camera, 
   expect(errors).toEqual([]);
 });
 
-for (const [choice, button, recovered] of [['Later leaves the relic', [195, 357], false], ['Pick up dismisses the prompt', [195, 326], true]]) {
+for (const [choice, button, recovered] of [['Later leaves the relic', /^Later$/, false], ['Pick up dismisses the prompt', /^Pick up with /, true]]) {
   test(`@extended @movement @mobile tapping a relic previews the route, confirms, and the prompt: ${choice}`, async ({ page, request }, testInfo) => {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
