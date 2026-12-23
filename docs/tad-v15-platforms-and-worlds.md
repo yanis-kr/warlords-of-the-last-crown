@@ -87,7 +87,7 @@ Previous and Next step through the rounds and pause playback. Skip goes to the r
 
 ### Showing Army Power (#651)
 
-The hero screen shows one prominent number that opens to troops, heroes, abilities and artifacts. The hero ribbon shows the number where there is room. An enemy or neutral army shows power only as far as scouting allows, and nothing when it is unknown.
+The hero screen shows one prominent number that opens to troops, heroes, abilities and artifacts. The hero ribbon shows the number where there is room. An enemy or neutral army shows power only as far as scouting allows, as a number or a range, and nothing when it is unknown: in the hint after the first tap, in the attack question beside the player's own power, and in a neutral offer.
 
 ### Moving troops and artifacts: rules for every screen
 
