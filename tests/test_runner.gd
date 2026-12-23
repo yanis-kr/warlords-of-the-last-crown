@@ -1364,24 +1364,17 @@ func _test_artifact_equipment_scene() -> void:
     army.heroes.append(companion)
     GameState.Artifacts.receive(army.heroes[0], GameState.Artifacts.HELM)
     instance._open_troops()
-    check(instance.troop_panel.artifacts_button.visible, "army management offers artifacts when the army owns one")
-    instance.troop_panel.artifacts_button.pressed.emit()
-    var panel = instance.artifact_panel
-    check(panel.visible and panel.items.get_item_text(0).contains("Helm of Sovereignty")
-        and panel.recipient.get_selected_id() == 3, "artifact controls identify the item and eligible recipient")
-    # v0.11 acceptance: the Artifacts screen uses the mockup header (Back and Close, titled) and a gold primary action.
-    var names: Array = panel.find_children("*", "Button", true, false).map(func(b: Button) -> String: return b.accessibility_name)
-    check(names.has("Back") and names.has("Close") and panel.equip_button.has_theme_stylebox_override("normal"),
-        "the Artifacts screen has the mockup Back and Close header and a styled primary action")
-    panel.equip_button.pressed.emit()
-    check(panel.equip_button.text == "Equip" and panel.items.get_item_text(0).contains("Backpack"),
-        "unequipping refreshes the item location")
-    panel.transfer_button.pressed.emit()
+    var panel = instance.troop_panel
+    var sheet: HeroSheet = panel.hero_sheet
+    check(panel.find_child("OpenArtifacts", true, false) == null and sheet.slot_tiles.helmet.item.text == "Helm of Sovereignty",
+        "the hero screen shows the artifacts itself, without a second screen")
+    panel._slot_pressed("helmet")
+    check(sheet.slot_tiles.helmet.item.text == "—" and army.heroes[0].backpack.has(GameState.Artifacts.HELM),
+        "taking an artifact off refreshes where it is")
+    panel._give_artifact(GameState.Artifacts.HELM, "backpack", 3)
     var updated_companion: Dictionary = instance.state._owned_hero_location(1, 3).hero
-    check(panel.hero_picker.get_selected_id() == 3 and updated_companion.backpack.has(GameState.Artifacts.HELM),
-        "transferring updates the selected hero and their backpack in the game scene")
-    panel.finished.emit()
-    check(instance.troop_panel.visible and not panel.visible, "leaving artifacts returns to army management")
+    check(updated_companion.backpack.has(GameState.Artifacts.HELM) and army.heroes[0].backpack.is_empty(),
+        "handing over updates both heroes in the game scene")
     instance._close_troops()
     check(instance.board.selected and instance.state.selected_army(1) == army,
         "artifact management and closing the panel retain the selected army")
@@ -1391,23 +1384,14 @@ func _test_artifact_equipment_scene() -> void:
     current_companion.leadership = 0
     current_army.troops = {"spearmen": 36}
     instance._open_troops()
-    instance.troop_panel.artifacts_button.pressed.emit()
-    panel.hero_picker.select(panel.hero_picker.get_item_index(companion.id))
-    panel._refresh_inventory()
-    panel.equip_button.pressed.emit()
-    check(panel.equip_button.text == "Unequip", "the transferred Helm equips on the selected companion")
-    panel.equip_button.pressed.emit()
-    check(panel.effect.text == "Cannot remove Helm of Sovereignty. Removing this artifact reduces leadership capacity to 30, but your army currently uses 36. Transfer troops out of the army to free at least 6 leadership capacity first."
-        and panel.manage_troops_button.visible,
-        "leadership artifact removal explains the exact capacity shortfall and offers troop management")
-    panel.manage_troops_button.pressed.emit()
-    check(not panel.visible and instance.troop_panel.visible,
-        "artifact validation opens the same Army Management screen directly")
+    panel._hero_tab_pressed(3)
+    panel._backpack_pressed(GameState.Artifacts.HELM)
+    check(current_companion.equipment.get("helmet") == GameState.Artifacts.HELM, "the handed-over Helm is worn by the companion")
+    panel._slot_pressed("helmet")
+    check(current_companion.equipment.get("helmet") == GameState.Artifacts.HELM and panel.visible
+        and sheet.item_name.text == "Helm of Sovereignty must stay: the troops need its leadership. Free 6 first.",
+        "a refusal names the item, the reason and the exact shortfall in one line, and nothing moves")
     instance._close_troops()
-    check(panel.visible and panel.hero_picker.get_selected_id() == companion.id
-        and panel.items.get_selected_metadata().id == GameState.Artifacts.HELM,
-        "returning from troop management preserves artifact and hero context")
-    panel.finished.emit()
     instance._close_troops()
     instance.queue_free()
     await process_frame
@@ -4378,25 +4362,25 @@ func _test_forge_scene() -> void:
     for relic: String in Scenario.crown_relics():
         GameState.Artifacts.receive(hero, relic)
     Tap.press(instance, forge)
-    check(hint.text == "Ancient Forge · Open Artifacts",
-        "selecting the army with the complete hoard directs the player to Artifacts")
+    check(hint.text == "Ancient Forge · Tap the hero portrait",
+        "selecting the army with the complete hoard directs the player to the hero screen")
     instance._refresh("Route blocked.")
     check(hint.text == "Route blocked.", "location guidance does not hide explicit movement feedback")
-    instance._open_artifacts()
-    var panel = instance.artifact_panel
-    check(panel.forge_button.visible, "selecting a required relic at the forge offers to forge")
+    instance._open_troops()
+    var panel = instance.troop_panel
+    check(panel.forge_button.is_visible_in_tree(), "the hero screen of the hero with every relic offers to forge")
     panel.forge_button.pressed.emit()
     check(panel.forge_confirmation.visible, "forging opens an explicit confirmation")
     panel.forge_confirmation.get_cancel_button().pressed.emit()
     await process_frame
     check(not panel.forge_confirmation.visible and instance.state.campaign_outcome == GameState.CampaignOutcome.ONGOING,
-        "canceling the forge keeps the inventory open and the campaign ongoing")
+        "canceling the forge keeps the hero screen open and the campaign ongoing")
     panel.forge_button.pressed.emit()
     panel.forge_confirmation.get_ok_button().pressed.emit()
     await process_frame
     check(not panel.visible and instance.reward_panel.visible
         and instance.reward_choices.get_child(0).text == "Victory of the Crown",
-        "confirming forging closes inventory and presents the Crown ending")
+        "confirming forging closes the hero screen and presents the Crown ending")
     instance.queue_free()
     await process_frame
     root.size = previous_size
@@ -8099,13 +8083,14 @@ func _test_tutorial_forge_scene() -> void:
     instance.merge_here_button.pressed.emit()
     check(game.selected_army(1).heroes.size() == 2, "Merge joins the Warlord and the Ranger in the lesson")
     instance._open_troops()
-    instance.troop_panel.artifacts_button.pressed.emit()
-    check(instance.tutorial_hint.text.contains("transfer the Crown Relics"),
-        "opening Artifacts prompts for relic transfer")
-    var panel = instance.artifact_panel
-    panel.hero_picker.select(panel.hero_picker.get_item_index(3))
-    panel.hero_picker.item_selected.emit(panel.hero_picker.selected)
-    panel.transfer_button.pressed.emit()
+    var panel = instance.troop_panel
+    check(instance.tutorial_hint.text.contains("onto that hero's portrait") and not panel.forge_button.visible,
+        "the hero screen prompts for bringing the relics together")
+    for hero: Dictionary in game.selected_army(1).heroes.duplicate():
+        if hero.id != 3:
+            panel._select_hero(hero.id)
+            for relic: String in game.carried_crown_relics(hero):
+                panel._give_artifact(relic, "backpack" if hero.backpack.has(relic) else GameState.Artifacts.ITEMS[relic].slot, 3)
     check(instance.tutorial_hint.text.contains("then confirm to win"), "the lesson updates after relic transfer")
     panel.forge_button.pressed.emit()
     panel.forge_confirmation.get_ok_button().pressed.emit()
@@ -8382,7 +8367,7 @@ func _test_artifact_slot_tap() -> void:
     var sheet: HeroSheet = panel.hero_sheet
     check(sheet.slot_tiles.helmet.item.text == "Iron Helm", "a received helm is worn and shown in its slot")
     sheet.slot_pressed.emit("weapon")
-    check(hero.equipment.get("weapon", "").is_empty() and panel.feedback.text.contains("fits"),
+    check(hero.equipment.get("weapon", "").is_empty() and sheet.item_name.text.contains("fits"),
         "tapping an empty slot with nothing fitting explains why")
     sheet.slot_pressed.emit("helmet")
     check(not hero.equipment.has("helmet") and hero.backpack == [GameState.Artifacts.IRON_HELM]

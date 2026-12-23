@@ -5,6 +5,7 @@ extends RefCounted
 const HeroSheet = preload("res://scripts/ui/hero_sheet.gd")
 const HeroPresentation = preload("res://scripts/ui/hero_presentation.gd")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
+const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const Heroes = preload("res://scripts/core/heroes.gd")
 const Battle = preload("res://scripts/core/battle.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
@@ -15,6 +16,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
     _level_up_figures(check)
     await _items(check, tree)
     await _tapped_stack(check, tree)
+    await _in_view(check, tree)
 
 static func _troop_order(check: Callable) -> void:
     check.call(ArtAssets.ranked(["dragons", "archers", "wyverns", "spearmen", "heavy_shooters"])
@@ -76,18 +78,44 @@ static func _items(check: Callable, tree: SceneTree) -> void:
     sheet.show_hero(hero, 20)
     var own_limit: String = sheet.tiles.leadership.value.text
     sheet._select_backpack(Artifacts.SWORD)
-    check.call(orders.is_empty() and sheet.item_name.text == sword.name and sheet.item_effect.text.contains(sword.description)
-        and sheet.item_action.visible, "tapping a backpack item explains it and moves nothing")
-    sheet.item_action.pressed.emit()
+    check.call(orders.is_empty() and sheet.item_name.text == sword.name and sheet.item_effect.text.contains(sword.description),
+        "tapping a backpack item explains it and moves nothing")
+    sheet.slot_tiles[sword.slot].panel.pressed.emit()
     hero.backpack = []
     hero.equipment = {sword.slot: Artifacts.SWORD}
     sheet.show_hero(hero, 20)
-    sheet.item_action.pressed.emit()
+    sheet._place_tapped()
     check.call(orders == ["wear " + Artifacts.SWORD, "take off " + str(sword.slot)],
-        "Wear and Take Off act on the item being read, which stays chosen after it is worn")
+        "the marked places act on the item being read, which stays chosen after it is worn")
     sheet.show_hero(hero, 54, 130)
     check.call(own_limit == "20 / %d" % HeroPresentation.capacity(hero) and sheet.tiles.leadership.value.text == "54 / 130",
         "leadership counts against the hero's limit alone, or the whole army's when heroes share it")
+    # Twenty artifacts still take one row; the arrow leads through all of them and back.
+    hero.equipment = {}
+    hero.backpack = []
+    for i in 20:
+        hero.backpack.append("iron_helm" if i % 2 == 0 else "marching_boots")
+    sheet.select_artifact("")
+    sheet.show_hero(hero, 20)
+    var seen := 0
+    var pages := 0
+    var first_page: String = ""
+    while pages < 10:
+        var name_now: String = sheet.backpack_more.accessibility_name
+        if name_now == first_page:
+            break
+        if pages == 0:
+            first_page = name_now
+        pages += 1
+        check.call(sheet.backpack_row.get_child_count() == HeroSheet.PLACES and sheet.backpack_place != null,
+            "every backpack page is one row with a free place")
+        seen += sheet.backpack_row.get_children().filter(func(tile: Node) -> bool: return tile.has_meta("artifact")).size()
+        sheet.backpack_more.pressed.emit()
+        await tree.process_frame
+    check.call(pages == 4 and seen == 20, "the arrow shows every artifact once and starts again (%d pages, %d items)" % [pages, seen])
+    hero.backpack = hero.backpack.slice(0, HeroSheet.PLACES - 1)
+    sheet.show_hero(hero, 20)
+    check.call(sheet.backpack_more == null and sheet.backpack_row.get_child_count() == HeroSheet.PLACES, "what fits in one row needs no arrow")
     sheet.queue_free()
     await tree.process_frame
 
@@ -109,6 +137,28 @@ static func _tapped_stack(check: Callable, tree: SceneTree) -> void:
     check.call(panel.settlement_slots.visible and panel.pending_disband.get("troop", "") == "spearmen"
         and panel.unit_card.visible and panel.unit_card_text.text.contains(" MP"),
         "Disband in a city means the tapped stack, whose card gives its pace")
+    # Tapped in the army row at the top it is the same selection, and its values stand in the place of the item's.
+    panel.pending_disband.clear()
+    panel.confirmation.hide()
+    panel.settlement_slots.clear_selection()
+    panel.army_stacks._choose("spearmen")
+    check.call(panel.unit_card.visible and not panel.hero_sheet.detail.visible and panel.settlement_slots.selected_troop == "spearmen"
+        and panel.settlement_slots.selected_from_army and panel.disband_button.is_visible_in_tree(),
+        "a stack tapped in the army row shows its values and Disband")
+    panel.disband_button.pressed.emit()
+    var held: int = instance.state.selected_army(1).troops.spearmen
+    panel.disband_quantity.value = 3
+    check.call(panel.confirmation.visible and panel.pending_disband.quantity == 3 and panel.disband_text.text.contains("3 of %d" % held)
+        and instance.state.selected_army(1).troops.spearmen == held, "the question asks how many with one slider and removes nobody yet")
+    panel.disband_quantity.value = 1
+    await tree.process_frame
+    await tree.process_frame
+    var touch: float = UiStyle.touch_px(panel) - 0.5
+    var small: Array[String] = []
+    for control: Control in [panel.confirmation.get_ok_button(), panel.confirmation.get_cancel_button(), panel.disband_quantity.minus, panel.disband_quantity.plus]:
+        if minf(control.size.x, control.size.y) < touch:
+            small.append("%s %s" % [control.name, control.size])
+    check.call(small.is_empty(), "every answer in the Disband question is at least 44 pt %s" % [small])
     panel.confirmation.hide()
     panel.pending_disband.clear()
     var game = instance.state
@@ -147,4 +197,50 @@ static func _tapped_stack(check: Callable, tree: SceneTree) -> void:
     panel.settlement_slots.clear_selection()
     check.call(panel.disband_button.disabled, "nothing tapped, nothing to disband")
     instance.free()
+    await tree.process_frame
+
+## The army, the equipment and the backpack are on the screen as soon as it opens (#659), for two heroes, in a city and
+## in the field, on every supported screen; and one thing is chosen at a time.
+static func _in_view(check: Callable, tree: SceneTree) -> void:
+    var instance = load("res://scenes/main.tscn").instantiate()
+    instance.campaign_path = "user://test-view-%d.save" % Time.get_ticks_usec()
+    instance.show_campaign_introduction = false
+    tree.root.add_child(instance)
+    if instance.start_menu.visible or instance.reward_panel.visible:
+        instance._hide_start_menu()
+        instance._close_reward()
+    var game = instance.state
+    var army: Dictionary = game.selected_army(game.player)
+    army.heroes.append(Heroes.create(game._next_hero_id, "Warden", "Mira"))
+    game._next_hero_id += 1
+    army.combined_number = 1
+    army.heroes[0].backpack.assign(["iron_helm", "marching_boots"])
+    var window: Vector2i = tree.root.size
+    var canvas: Vector2i = tree.root.content_scale_size
+    var home: Vector2i = army.tile
+    var panel = instance.troop_panel
+    for in_city: bool in [true, false]:
+        army.tile = home if in_city else home + Vector2i(3, 0)
+        for screen: Vector2i in [Vector2i(375, 667), Vector2i(390, 844), Vector2i(430, 932), Vector2i(768, 1024), Vector2i(1024, 768), Vector2i(1280, 720)]:
+            tree.root.size = screen
+            tree.root.content_scale_size = UiStyle.canvas_size(Vector2(screen))
+            instance._open_troops()
+            for frame in 6:
+                await tree.process_frame
+            var shown: Rect2 = panel.shell.content.get_global_rect()
+            var hidden: Array[String] = []
+            for part: Control in [panel.hero_card_frame, panel.hero_tabs, panel.army_stacks, panel.hero_sheet._slots, panel.hero_sheet.backpack_row]:
+                if not part.is_visible_in_tree() or not shown.encloses(part.get_global_rect()):
+                    hidden.append("%s %s" % [part.name, part.get_global_rect()])
+            check.call(hidden.is_empty() and panel.settlement_slots.visible == in_city and panel.shell.content.scroll_vertical == 0,
+                "heroes, army, equipment and backpack are in view at once at %s, %s %s" % [screen, "city" if in_city else "field", hidden])
+    panel.hero_sheet._select_backpack("iron_helm")
+    panel.army_stacks._choose("spearmen")
+    check.call(panel.hero_sheet.chosen().is_empty() and panel.unit_card.visible, "choosing a stack lets go of the item")
+    panel.hero_sheet._select_backpack("iron_helm")
+    check.call(panel.army_stacks.selected_troop.is_empty() and not panel.unit_card.visible and panel.hero_sheet.detail.visible,
+        "choosing an item lets go of the stack")
+    instance.free()
+    tree.root.content_scale_size = canvas
+    tree.root.size = window
     await tree.process_frame

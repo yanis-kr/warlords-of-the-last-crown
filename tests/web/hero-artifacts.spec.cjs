@@ -49,14 +49,14 @@ for (const [width, height] of [[390, 844], [375, 667]]) {
       const shown = await names();
       expect(shown).toEqual(expect.arrayContaining(['Boots: Boots of the Windwalker, Crown relic', 'Sword of Dominion, Crown relic', 'Helm of Sovereignty, Crown relic', 'Iron Helm', 'Marching Boots']));
       const small = (await H.touchRegions(s)).filter(c => !c.clipped && c.w > 0 && (Object.values(SLOT).some(p => p.test(c.name)) || FREE.test(c.name)
-        || /^(Iron Helm|Marching Boots|Mira|Wear|Take Off)$|Crown relic/.test(c.name)) && Math.min(c.w, c.h) < 43.5);
+        || /^(Iron Helm|Marching Boots|Mira|Abilities of Aldric)$|Crown relic/.test(c.name)) && Math.min(c.w, c.h) < 43.5);
       expect(small, 'touch targets under 44 pt').toEqual([]);
       await shot('hero-items');
     });
     await test.step('a swipe over an item moves nothing', async () => {
-      const before = (await names()).filter(n => !/^Give to/.test(n)).sort();
+      const before = (await names()).sort();
       await drag(/^Iron Helm$/, SLOT.helmet, 30);
-      expect((await names()).filter(n => !/^Give to/.test(n)).sort()).toEqual(before);
+      expect((await names()).sort()).toEqual(before);
     });
     await test.step('drag: wear, swap and take off', async () => {
       await drag(/^Iron Helm$/, SLOT.helmet);
@@ -78,11 +78,12 @@ for (const [width, height] of [[390, 844], [375, 667]]) {
       await tap(SLOT.weapon, 'put it in the weapon slot');
       await shows(['Weapon: Sword of Dominion, Crown relic']);
     });
-    await test.step('hand over: drag to the other hero, and Give to', async () => {
+    await test.step('hand over: drag to the other hero, or tap the item and then that hero', async () => {
       await drag(/^Helm of Sovereignty/, /^Mira$/);
       await shows([], ['Helm of Sovereignty, Crown relic']);
       await tap(/^Iron Helm$/, 'select Iron Helm');
-      await tap(/^Give to Mira$/, 'Give to Mira');
+      await shot('hero-item-give');
+      await tap(/^Mira$/, 'give it to Mira');
       await shows([], ['Iron Helm']);
       await tap(/^Mira$/, 'show Mira');
       await shows(['Helm: empty', 'Iron Helm', 'Helm of Sovereignty, Crown relic']);

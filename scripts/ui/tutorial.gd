@@ -113,13 +113,11 @@ func instruction(ui) -> String:
         return tr("Press Merge to join the Warlord and the Ranger.")
     if army.get("tile") != target:
         return tr("Select the combined army and bring it to the Ancient Forge.")
-    if ui.artifact_panel.visible:
-        if ui.artifact_panel.forge_button.visible:
-            return tr("Press Forge the Lost Crown, then confirm to win.")
-        return tr("In Artifacts, transfer the Crown Relics to one hero. Then select any Crown Relic on that hero.")
     if ui.troop_panel.visible:
-        return tr("Open Artifacts to bring all three Crown Relics together on one hero.")
-    return tr("Open Manage Army at the Ancient Forge, then open Artifacts.")
+        if ui.troop_panel.forge_button.visible:
+            return tr("Press Forge the Lost Crown, then confirm to win.")
+        return tr("Bring all three Crown Relics together on one hero: hold each relic and drag it onto that hero's portrait.")
+    return tr("Tap the hero portrait at the Ancient Forge.")
 
 func _army_with_class(state, hero_class: String) -> Dictionary:
     for army: Dictionary in state.factions[1].armies.values():

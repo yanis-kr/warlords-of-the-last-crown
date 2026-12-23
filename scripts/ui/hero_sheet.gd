@@ -1,10 +1,9 @@
 class_name HeroSheet
 extends VBoxContainer
 
-## Hero characteristics, equipment and backpack for the Hero and Army panel (#471, #556) on Raven Crown parchment.
-## A tap on an item only selects it: the line below names it and says what it does, with buttons to wear it, take it off
-## or give it to another hero of the army. With an item selected, a tap on the marked place puts it there. Holding an
-## item and dragging it does the same. Presentation only; every change goes through the panel signals.
+## Hero characteristics, equipment and backpack for the Hero and Army panel (#471, #556, #659) on Raven Crown parchment.
+## A tap on an item only selects it: the line below says what it does, and the places that take it are marked. A tap on
+## a marked place, or dragging the item there, moves it. Presentation only; every change goes through the panel signals.
 const Heroes = preload("res://scripts/core/heroes.gd")
 const Battle = preload("res://scripts/core/battle.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
@@ -18,30 +17,38 @@ const SLOTS := [["helmet", "Helm"], ["weapon", "Weapon"], ["armor", "Armor"], ["
     ["ring", "Ring"], ["amulet", "Amulet"], ["boots", "Boots"]]
 const CAPTION := 18
 const BODY := 21
+## Backpack places in the row, as many as there are equipment slots, so both rows line up.
+const PLACES := 7
 
 ## Wear the first fitting backpack item in this slot, or put the worn one back (#471).
 signal slot_pressed(slot: String)
 ## Wear this backpack item.
 signal backpack_pressed(artifact_id: String)
+## The places for this {id, place} are marked now; {} when nothing is chosen or carried.
+signal places_marked(item: Dictionary)
+signal presentation_changed
 ## Hand this item, worn in `from_place` or in the "backpack", to another hero's backpack.
 signal give_pressed(artifact_id: String, from_place: String, hero_id: int)
-signal presentation_changed
 
 var tiles: Dictionary = {}
 var slot_tiles: Dictionary = {}
 var backpack_label: Label
-var backpack_row: HFlowContainer
-## What the selected slot or backpack item is and does, with the one action it allows.
+var backpack_row: SlotRow
+## Shows the next artifacts when the row cannot hold them all.
+var backpack_more: Button
+## What the selected slot or backpack item is and does.
+var detail: VBoxContainer
+## Holds the line about the chosen thing, clear of the ornaments in the lower corners.
+var detail_area: MarginContainer
 var item_name: Label
 var item_effect: Label
-var item_action: Button
-var give_row: HFlowContainer
 ## The empty place at the end of the backpack: where a worn item goes.
 var backpack_place: Button
 var drag: ItemDrag
 ## () -> {hero_id: Control}: where the army's other heroes can be dropped on.
 var recipient_controls: Callable
-var _stats: HBoxContainer
+## The four values; the panel shows them with the hero, above the army.
+var stats_row: HBoxContainer
 var _slots: SlotRow
 var _backpack_area: VBoxContainer
 var _others: Array = []
@@ -49,32 +56,33 @@ var _hero: Dictionary = {}
 var _hero_id := -1
 var _selected_slot := ""
 var _selected_item := ""
+var _page := 0
+var _packed := 0
 
 func _init() -> void:
     name = "HeroSheet"
     add_theme_constant_override("separation", 6)
-    var stat_panel := PanelContainer.new()
-    stat_panel.name = "HeroStatTiles"
-    stat_panel.add_theme_stylebox_override("panel", RavenTheme.page_style())
-    add_child(stat_panel)
-    _stats = HBoxContainer.new()
-    _stats.add_theme_constant_override("separation", 4)
-    stat_panel.add_child(_stats)
+    stats_row = HBoxContainer.new()
+    stats_row.name = "HeroStatTiles"
+    stats_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    stats_row.add_theme_constant_override("separation", 6)
+    add_child(stats_row)
     for entry: Array in [["attack", "Attack"], ["defense", "Defense"], ["leadership", "Leadership"], ["scouting", "Scouting"]]:
         if not tiles.is_empty():
-            _stats.add_child(_divider())
+            stats_row.add_child(_divider())
         tiles[entry[0]] = _stat_tile(entry[0], tr(entry[1]))
-    add_child(RavenTheme.ribbon(tr("Equipment")))
     var panel := PanelContainer.new()
     panel.name = "HeroArtifactPanel"
     # Seven slots in a row need the full width to stay 44 points wide.
     var frame: StyleBoxTexture = RavenTheme.page_style().duplicate()
     frame.content_margin_left = 16.0
     frame.content_margin_right = 16.0
+    frame.content_margin_top = 18.0
+    frame.content_margin_bottom = 26.0
     panel.add_theme_stylebox_override("panel", frame)
     add_child(panel)
     var column := VBoxContainer.new()
-    column.add_theme_constant_override("separation", 8)
+    column.add_theme_constant_override("separation", 4)
     panel.add_child(column)
     _slots = SlotRow.new()
     _slots.gap = 0.0  # the tiles touch, so seven of them stay 44 pt wide on the smallest phone; the pictures keep a gap
@@ -87,43 +95,32 @@ func _init() -> void:
         slot_tiles[slot[0]].panel.pressed.connect(_slot_tapped.bind(slot[0]))
     _backpack_area = VBoxContainer.new()
     _backpack_area.name = "HeroBackpackArea"
+    _backpack_area.add_theme_constant_override("separation", 0)
     column.add_child(_backpack_area)
-    backpack_label = _label("", BODY)
+    backpack_label = _label("", CAPTION, true)
     backpack_label.name = "HeroBackpack"
     _backpack_area.add_child(backpack_label)
-    backpack_row = HFlowContainer.new()
+    backpack_row = SlotRow.new()
     backpack_row.name = "HeroBackpackRow"
-    backpack_row.add_theme_constant_override("h_separation", 6)
-    backpack_row.add_theme_constant_override("v_separation", 6)
+    backpack_row.gap = 0.0
+    backpack_row.tile_size = _slots.tile_size
+    backpack_row.caption_height = 0.0
     _backpack_area.add_child(backpack_row)
-    var detail := HBoxContainer.new()
+    detail = VBoxContainer.new()
     detail.name = "HeroItemDetail"
-    detail.add_theme_constant_override("separation", 10)
-    column.add_child(detail)
-    var words := VBoxContainer.new()
-    words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-    words.add_theme_constant_override("separation", 0)
-    detail.add_child(words)
+    detail.custom_minimum_size.y = 58  # name and one line, so choosing does not move the screen
+    detail.add_theme_constant_override("separation", 0)
+    detail_area = MarginContainer.new()
+    detail_area.add_theme_constant_override("margin_left", 22)
+    detail_area.add_theme_constant_override("margin_right", 8)
+    column.add_child(detail_area)
+    detail_area.add_child(detail)
     item_name = _label("", BODY, true)
     item_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    words.add_child(item_name)
+    detail.add_child(item_name)
     item_effect = _label("", 20)
     item_effect.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    words.add_child(item_effect)
-    item_action = Button.new()
-    item_action.name = "HeroItemAction"
-    item_action.custom_minimum_size = Vector2(150, 72)
-    item_action.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-    UiStyle.keep_touch_height(item_action)
-    RavenTheme.apply_wood_button(item_action, 21)
-    item_action.pressed.connect(_act)
-    detail.add_child(item_action)
-    give_row = HFlowContainer.new()
-    give_row.name = "HeroGiveRow"
-    give_row.add_theme_constant_override("h_separation", 8)
-    give_row.add_theme_constant_override("v_separation", 8)
-    column.add_child(give_row)
+    detail.add_child(item_effect)
     drag = ItemDrag.new()
     drag.name = "ItemDrag"
     drag.sources = _drag_sources
@@ -180,20 +177,22 @@ func _tile_style(filled: bool, chosen: bool, crown := false, place := false) -> 
     return box
 
 func _stat_tile(key: String, caption: String) -> Dictionary:
-    var column := VBoxContainer.new()
-    column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    column.add_theme_constant_override("separation", 0)
-    var icon := HeroIcon.make(key, 38.0)
-    icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-    column.add_child(icon)
-    var label := _label(caption, CAPTION)
-    label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    column.add_child(label)
-    var value := _label("", 28, true)
-    value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    column.add_child(value)
-    _stats.add_child(column)
-    return {"panel": column, "value": value, "icon": icon}
+    var tile := HBoxContainer.new()
+    tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    tile.size_flags_stretch_ratio = 1.4 if key == "leadership" else 1.0  # "124 / 148" needs the most room
+    tile.alignment = BoxContainer.ALIGNMENT_CENTER
+    tile.add_theme_constant_override("separation", 4)
+    var icon := HeroIcon.make(key, 32.0)
+    icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    tile.add_child(icon)
+    var words := VBoxContainer.new()
+    words.add_theme_constant_override("separation", -4)
+    tile.add_child(words)
+    var value := _label("", 25, true)
+    words.add_child(value)
+    words.add_child(_label(caption, 16))
+    stats_row.add_child(tile)
+    return {"panel": tile, "value": value, "icon": icon}
 
 func _slot_tile(slot: String, caption: String) -> Dictionary:
     var button := _item_button()
@@ -256,12 +255,16 @@ func show_hero(hero: Dictionary, leadership_used: int, leadership_limit := -1, o
         values.leadership = "%d / %d" % [leadership_used, leadership_limit]
     for key: String in tiles:
         tiles[key].value.text = str(values[key])
+    var backpack: Array = hero.get("backpack", [])
     if _hero_id != int(hero.get("id", -1)):
         _selected_slot = ""
         _selected_item = ""
         _hero_id = int(hero.get("id", -1))
+        _page = 0
+    elif backpack.size() > _packed:
+        _page = backpack.size()  # what was just packed is at the end; _refresh_items stops at the last page
+    _packed = backpack.size()
     _hero = hero
-    var backpack: Array = hero.get("backpack", [])
     if not _selected_item.is_empty() and not backpack.has(_selected_item):
         # The chosen item was just put on: keep it chosen where it now is. One given away is no longer chosen.
         var slot: String = Artifacts.ITEMS[_selected_item].slot
@@ -277,12 +280,18 @@ func select_artifact(slot: String) -> void:
     _refresh_items()
     _reveal_detail()
 
-## With a backpack item chosen, a tap on its slot puts it there; any other tap only selects.
+## With a backpack item chosen, a tap on its slot puts it there; a second tap on a worn item lets go of it.
 func _slot_tapped(slot: String) -> void:
     if not _selected_item.is_empty() and Artifacts.ITEMS[_selected_item].slot == slot:
         backpack_pressed.emit(_selected_item)
     else:
-        select_artifact(slot)
+        select_artifact("" if _selected_slot == slot else slot)
+
+func _item_tapped(artifact_id: String) -> void:
+    if _selected_item == artifact_id:
+        select_artifact("")
+    else:
+        _select_backpack(artifact_id)
 
 func _place_tapped() -> void:
     if not _hero.get("equipment", {}).get(_selected_slot, "").is_empty():
@@ -320,8 +329,6 @@ func _drag_targets(item: Dictionary) -> Array:
         result.append({"control": slot_tiles[Artifacts.ITEMS[item.id].slot].panel, "kind": "wear"})
     else:
         result.append({"control": _backpack_area, "kind": "take_off"})
-    for button: Control in give_row.get_children():
-        result.append({"control": button, "kind": "give", "hero_id": button.get_meta("hero_id")})
     if recipient_controls.is_valid():
         var controls: Dictionary = recipient_controls.call()
         for other: Dictionary in _others:
@@ -346,6 +353,7 @@ func _mark_places(artifact_id: String, place: String) -> void:
     if backpack_place != null:
         (backpack_place.get_child(0) as PanelContainer).add_theme_stylebox_override("panel",
             _tile_style(false, false, false, not artifact_id.is_empty() and place != "backpack"))
+    places_marked.emit({} if artifact_id.is_empty() else {"id": artifact_id, "place": place})
 
 func _select_backpack(artifact_id: String) -> void:
     _selected_item = artifact_id
@@ -353,14 +361,14 @@ func _select_backpack(artifact_id: String) -> void:
     _refresh_items()
     _reveal_detail()
 
-## On a small phone the item's text and buttons lie below the screen; a selection brings them up.
+## Where the item's text lies below the screen, a selection brings it up.
 func _reveal_detail() -> void:
     if drag.scroll == null or chosen().is_empty():
         return
     await get_tree().process_frame  # the row has its new height only after the next layout
     await get_tree().process_frame
     if is_visible_in_tree() and not drag.is_carrying():
-        drag.scroll.ensure_control_visible(give_row if give_row.visible else item_action)
+        drag.scroll.ensure_control_visible(detail)
 
 func _refresh_items() -> void:
     var equipment: Dictionary = _hero.get("equipment", {})
@@ -377,92 +385,100 @@ func _refresh_items() -> void:
     for child: Node in backpack_row.get_children():
         backpack_row.remove_child(child)
         child.queue_free()
-    for artifact_id: String in _hero.get("backpack", []):
-        backpack_row.add_child(_backpack_tile(artifact_id))
-    backpack_place = _backpack_tile("")
-    backpack_row.add_child(backpack_place)
+    _fill_backpack(_hero.get("backpack", []))
     var item := chosen()
     _mark_places(item.get("id", ""), item.get("place", ""))
     _show_detail(equipment)
-    _show_recipients(item)
     presentation_changed.emit()
 
-func _show_recipients(item: Dictionary) -> void:
-    for child: Node in give_row.get_children():
-        give_row.remove_child(child)
-        child.queue_free()
-    give_row.visible = not item.is_empty() and not _others.is_empty()
-    if not give_row.visible:
-        return
-    for other: Dictionary in _others:
-        var button := Button.new()
-        button.text = tr("Give to %s") % other.name
-        button.set_meta("hero_id", other.id)
-        button.custom_minimum_size = Vector2(190, 72)
-        button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-        button.clip_text = true
-        UiStyle.keep_touch_height(button)
-        RavenTheme.apply_wood_button(button, 21)
-        # Deferred: the answer rebuilds this row, and a button must not be freed inside its own press.
-        button.pressed.connect(func() -> void: give_pressed.emit(item.id, item.place, other.id), CONNECT_DEFERRED)
-        give_row.add_child(button)
+## One row: the artifacts, then the free place. More than fit are shown in pages, with an arrow as the last place.
+func _fill_backpack(items: Array) -> void:
+    backpack_more = null
+    var per_page := PLACES - 1
+    var pages := 1
+    if items.size() > per_page:
+        per_page = PLACES - 2
+        pages = ceili(float(items.size()) / per_page)
+    _page = clampi(_page, 0, pages - 1)
+    for artifact_id: String in items.slice(_page * per_page, (_page + 1) * per_page):
+        backpack_row.add_child(_backpack_tile(artifact_id))
+    backpack_place = _backpack_tile("")
+    backpack_row.add_child(backpack_place)
+    while backpack_row.get_child_count() < (PLACES if pages == 1 else PLACES - 1):
+        var space := Control.new()
+        space.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        backpack_row.add_child(space)
+    if pages > 1:
+        backpack_more = _more_button(pages)
+        backpack_row.add_child(backpack_more)
+
+func _more_button(pages: int) -> Button:
+    var button := _item_button()
+    button.name = "HeroBackpackMore"
+    button.accessibility_name = tr("More artifacts, %d of %d") % [_page + 1, pages]
+    var words := VBoxContainer.new()
+    words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    words.alignment = BoxContainer.ALIGNMENT_CENTER
+    words.add_theme_constant_override("separation", -6)
+    words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    button.add_child(words)
+    var arrow := TextureRect.new()
+    arrow.texture = UiStyle.glyph("back")
+    arrow.flip_h = true
+    arrow.modulate = RavenTheme.INK
+    arrow.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+    arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    words.add_child(arrow)
+    var place := _label("%d / %d" % [_page + 1, pages], CAPTION, true)
+    place.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    place.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    words.add_child(place)
+    button.pressed.connect(func() -> void:
+        _page = (_page + 1) % pages
+        _refresh_items(), CONNECT_DEFERRED)
+    return button
 
 func _effect(artifact_id: String) -> String:
     var item: Dictionary = Artifacts.ITEMS[artifact_id]
     return tr("Crown relic") + " · " + tr(item.description) if item.ultimate else tr(item.description)
 
 func _show_detail(equipment: Dictionary) -> void:
-    item_action.show()
-    if not _selected_item.is_empty():
-        var item: Dictionary = Artifacts.ITEMS[_selected_item]
-        var worn: String = equipment.get(item.slot, "")
-        item_name.text = tr(item.name)
-        item_name.show()
-        item_effect.text = _effect(_selected_item)
-        if not worn.is_empty():
+    var item := chosen()
+    item_name.visible = true
+    if not item.is_empty():
+        item_name.text = tr(Artifacts.ITEMS[item.id].name)
+        item_effect.text = _effect(item.id)
+        var worn: String = equipment.get(Artifacts.ITEMS[item.id].slot, "")
+        if item.place == "backpack" and not worn.is_empty():
             item_effect.text += "\n" + tr("Replaces %s (%s)") % [tr(Artifacts.ITEMS[worn].name), tr(Artifacts.ITEMS[worn].description)]
-        item_action.text = tr("Wear")
-        return
-    var worn_id: String = equipment.get(_selected_slot, "")
-    if not worn_id.is_empty():
-        item_name.text = tr(Artifacts.ITEMS[worn_id].name)
-        item_name.show()
-        item_effect.text = _effect(worn_id)
-        item_action.text = tr("Take Off")
-        return
-    item_action.hide()
-    item_name.text = tr("Empty slot") if not _selected_slot.is_empty() else ""
-    item_name.visible = not item_name.text.is_empty()
-    if _selected_slot.is_empty():
-        item_effect.text = tr("Tap an item to see what it does, or hold it and drag it.")
-        return
-    item_effect.text = tr("Nothing in the backpack fits here.")
-    for artifact_id: String in _hero.get("backpack", []):
-        if Artifacts.ITEMS[artifact_id].slot == _selected_slot:
-            item_effect.text = "%s · %s" % [tr(Artifacts.ITEMS[artifact_id].name), tr(Artifacts.ITEMS[artifact_id].description)]
-            item_action.text = tr("Wear")
-            item_action.show()
-            return
+    elif _selected_slot.is_empty():
+        item_name.visible = false
+        item_effect.text = tr("Tap an item, then a green place, or drag it.")
+    else:
+        item_name.text = tr("Empty slot")
+        item_effect.text = tr("Nothing in the backpack fits here.")
+        for artifact_id: String in _hero.get("backpack", []):
+            if Artifacts.ITEMS[artifact_id].slot == _selected_slot:
+                item_effect.text = tr("%s in the backpack fits here.") % tr(Artifacts.ITEMS[artifact_id].name)
+                break
 
-## What came of Wear or Take Off, under the item, where the player is looking.
+## What came of the last move, or why it is not possible, where the player is looking.
 func show_answer(answer: String) -> void:
-    item_effect.text = "%s\n%s" % [answer, item_effect.text]
-
-func _act() -> void:
-    if not _selected_item.is_empty():
-        backpack_pressed.emit(_selected_item)
-    elif not _selected_slot.is_empty():
-        slot_pressed.emit(_selected_slot)
+    item_name.text = answer
+    item_name.show()
 
 ## One backpack item, or the empty place behind the last one when `artifact_id` is "".
 func _backpack_tile(artifact_id: String) -> Button:
     var free := artifact_id.is_empty()
     var ultimate: bool = not free and Artifacts.ITEMS[artifact_id].ultimate
     var button := _item_button()
-    button.custom_minimum_size = Vector2.ONE * maxf(76.0, UiStyle.touch_px(self) if is_inside_tree() else 0.0)
     button.accessibility_name = tr("Free backpack place") if free else _item_label(artifact_id)
     var panel := PanelContainer.new()
     panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    panel.offset_left = 3.0
+    panel.offset_right = -3.0
+    panel.offset_top = 2.0
+    panel.offset_bottom = -2.0
     panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
     panel.add_theme_stylebox_override("panel", _tile_style(not free, not free and _selected_item == artifact_id, ultimate))
     button.add_child(panel)
@@ -476,5 +492,5 @@ func _backpack_tile(artifact_id: String) -> Button:
     panel.add_child(icon)
     if ultimate:
         _crown_mark(button)
-    button.pressed.connect(_select_backpack.bind(artifact_id), CONNECT_DEFERRED)
+    button.pressed.connect(_item_tapped.bind(artifact_id), CONNECT_DEFERRED)
     return button
