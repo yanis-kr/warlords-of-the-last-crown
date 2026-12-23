@@ -49,6 +49,8 @@ var round_index: int
 ## The one authoritative playback path: every mode (animated, 2x, skip, replay, instant) applies these events in order.
 var events: Array[Dictionary] = []
 var _cursor := 0
+## Stopped by Previous or Next: Replay then reads Play and carries on from here.
+var _paused := false
 var _finished_once := false
 
 func _ready() -> void:
@@ -149,6 +151,7 @@ func _ready() -> void:
     timer = Timer.new()
     timer.timeout.connect(_advance)
     add_child(timer)
+    get_viewport().size_changed.connect(_fit_scroll, CONNECT_DEFERRED)
 
 func _playback_button(parent: Container, label: String, handler: Callable) -> Button:
     var button := Button.new()
@@ -168,6 +171,7 @@ func _toggle_double() -> void:
 ## Jump to the final state by folding the remaining rounds, exactly what normal playback would reach.
 func _skip() -> void:
     timer.stop()
+    _paused = false
     _last_hit = []
     _play_until(report.rounds.size())
     _last_hit = []
@@ -179,6 +183,7 @@ func _step(by: int) -> void:
     if events.is_empty() or target == round_index:
         return
     timer.stop()
+    _paused = target < report.rounds.size()
     if target < round_index:
         _rewind()
         _play_until(target)
@@ -191,6 +196,10 @@ func _step(by: int) -> void:
 ## Presentation only: restarts from the stored report. No combat is re-run and no reward is granted again.
 func _replay() -> void:
     if report.is_empty():
+        return
+    if _paused:
+        _set_speed(speed.selected)
+        _render()
         return
     open(report, names[0], names[1], viewer_side)
 
@@ -238,6 +247,7 @@ func _choose_speed(index: int) -> void:
 
 func _set_speed(index: int) -> void:
     timer.stop()
+    _paused = false
     if report.is_empty():
         return
     if index == PLAYBACK_SECONDS.size():
@@ -339,12 +349,13 @@ func _show_round() -> void:
     var total: int = report.rounds.size()
     round_panel.visible = round_index > 0 and not events.is_empty()
     if round_panel.visible:
-        round_panel.show_round(report, round_index, forces, names)
+        round_panel.show_round(report, round_index, forces, names, viewer_side)
     # Above the two force sheets during the battle, below them once the result is in; the artifacts sheet stays first.
     round_panel.get_parent().move_child(round_panel, 2 if round_index == total else 1)
     previous_button.disabled = events.is_empty() or round_index <= 1
     next_button.disabled = events.is_empty() or round_index >= total
     skip_button.disabled = round_index >= total
+    replay_button.text = "Play" if _paused else "Replay"
 
 ## The result from the reader's own side, shown only once the last round has been played.
 func _show_outcome() -> void:

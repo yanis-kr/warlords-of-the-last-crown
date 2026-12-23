@@ -37,14 +37,21 @@ static func run(check: Callable, tree: SceneTree) -> void:
         "battle rounds: luck and bonuses are signed percentages")
     check.call(RoundPanel.value("luck", {"luck": 0.1}, {}).color == RoundPanel.GOOD and RoundPanel.value("luck", {"luck": -0.1}, {}).color == RoundPanel.BAD
         and RoundPanel.value("luck", {"luck": 0.0}, {}).color == RoundPanel.EVEN, "battle rounds: good, bad and neutral luck have their own colors")
-    var sources := "\n".join(RoundPanel.source_lines(report, 1, 0))
+    var sources := "\n".join(RoundPanel.source_lines(report, 1, 0, true))
     check.call(sources.contains("Attack: Isolde, class +10%, level-ups +5%") and sources.contains("Defense: Rowan, class +10%"),
         "battle rounds: the sources name the hero who leads each bonus")
-    check.call("\n".join(RoundPanel.source_lines(report, 1, 1)).contains("City Walls: +5"), "battle rounds: the sources name the walls")
+    check.call("\n".join(RoundPanel.source_lines(report, 1, 1, false)).contains("City Walls: +5"), "battle rounds: the sources name the walls")
+    var foreign := ""
+    for number in range(1, total + 1):
+        foreign += "\n".join(RoundPanel.source_lines(report, number, 0, false)) + "\n".join(RoundPanel.source_lines(report, number, 1, false))
+    check.call(not ["Isolde", "Rowan", "Mira", "level-ups", "class", "own attack"].any(func(word: String) -> bool: return foreign.contains(word)),
+        "battle rounds: an opponent's heroes, levels and artifacts stay unknown")
+    check.call(RoundPanel.value("attack", {"attack": 0.15, "has_troops": false}, {}).text == "no troops",
+        "battle rounds: a troop bonus without troops is not shown as working")
     var old := {"rounds": [{"attacker_loss": {}, "defender_loss": {}}]}
     check.call(["attack", "defense", "luck", "damage", "losses"].all(func(kind: String) -> bool:
         return RoundPanel.value(kind, RoundPanel.facts(old, 1, 0), {}).text == "not recorded")
-        and RoundPanel.source_lines(old, 1, 0)[0] == "Bonus sources not recorded", "battle rounds: an old report's gaps are named, not filled")
+        and RoundPanel.source_lines(old, 1, 0, true)[0] == "Bonus sources not recorded", "battle rounds: an old report's gaps are named, not filled")
 
     var screen = BattleReport.new()
     tree.root.add_child(screen)
@@ -60,6 +67,10 @@ static func run(check: Callable, tree: SceneTree) -> void:
     screen._step(-1)
     check.call(second == [screen.forces, screen.round_index] and screen.timer.is_stopped() and screen.heading.text.begins_with("Round 2"),
         "battle rounds: stepping forward and back returns to the same round and pauses playback")
+    check.call(screen.replay_button.text == "Play", "battle rounds: a paused battle offers Play")
+    screen.replay_button.pressed.emit()
+    check.call(screen.round_index == 2 and not screen.timer.is_stopped() and screen.replay_button.text == "Replay",
+        "battle rounds: Play carries on from the shown round")
     screen._skip()
     var ending: Array = screen.forces.duplicate(true)
     check.call(screen.next_button.disabled and screen.skip_button.disabled and screen.outcome_banner.modulate.a == 1.0,
@@ -73,5 +84,24 @@ static func run(check: Callable, tree: SceneTree) -> void:
     screen.presented.connect(func() -> void: heard[0] += 1)
     screen.round_panel.details_button.pressed.emit()
     check.call(screen.round_panel._sources.visible and heard[0] == 1, "battle rounds: the sources open on request")
+    var recovering: Dictionary = report.duplicate(true)
+    recovering.saved_troops = {"spearmen": 4}
+    screen.round_panel.show_round(recovering, total, screen.forces, screen.names, 0)
+    check.call("\n".join(screen.round_panel.spoken).contains("Recovered · +4 · 0"), "battle rounds: troops saved after the battle have their own row")
+    var previous_size := tree.root.size
+    var fits := true
+    for size: Vector2i in [Vector2i(390, 844), Vector2i(390, 664), Vector2i(390, 844)]:
+        tree.root.size = size
+        for frame in 4:
+            await tree.process_frame
+        fits = fits and screen.get_viewport_rect().encloses(screen.done.get_global_rect())
+    tree.root.size = previous_size
+    check.call(fits, "battle rounds: the buttons stay on the screen when the phone's bars come and go")
+    var single: Dictionary = report.duplicate(true)
+    single.rounds = [report.rounds[-1]]
+    screen.open(single, "Blue", "Orange")
+    screen._step(1)
+    check.call(screen.round_index == 1 and screen.next_button.disabled and screen.previous_button.disabled and screen.replay_button.text == "Replay",
+        "battle rounds: a battle of one round has nothing to step through")
     screen.queue_free()
     await tree.process_frame

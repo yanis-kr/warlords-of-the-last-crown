@@ -15,7 +15,7 @@ const SIDES := ["attacker", "defender"]
 const GOOD := Color("1f6b2e")
 const BAD := Color("a3261c")
 const EVEN := Color("5b4a3a")
-const ROWS := [["attack", "Attack bonus"], ["defense", "Defense bonus"], ["luck", "Luck"], ["damage", "Damage dealt"],
+const ROWS := [["attack", "Troop attack"], ["defense", "Troop defense"], ["luck", "Luck"], ["damage", "Damage dealt"],
     ["losses", "Troops lost"], ["left", "Troops left"]]
 
 var details_button: Button
@@ -49,7 +49,7 @@ func _init() -> void:
     _box.add_child(_foot)
 
 ## `number` counts from 1; `forces` are the survivors after that round.
-func show_round(report: Dictionary, number: int, forces: Array, names: Array) -> void:
+func show_round(report: Dictionary, number: int, forces: Array, names: Array, viewer_side: int) -> void:
     var points := CityUi.unit(self)
     _box.add_theme_constant_override("separation", int(6 * points))
     _table.add_theme_constant_override("separation", int(3 * points))
@@ -61,21 +61,27 @@ func show_round(report: Dictionary, number: int, forces: Array, names: Array) ->
     _table.add_child(_row(CityUi.label(str(names[0]), 13 * points, RavenTheme.INK, true),
         CityUi.label(tr("Round %d") % number, 15 * points, RavenTheme.INK, true),
         CityUi.label(str(names[1]), 13 * points, RavenTheme.INK, true)))
-    for row: Array in ROWS:
+    var rows: Array = ROWS.duplicate()
+    if number == report.rounds.size() and not report.get("saved_troops", {}).is_empty():
+        rows.append(["recovered", "Recovered"])
+    for row: Array in rows:
         var middle := HBoxContainer.new()
         middle.alignment = BoxContainer.ALIGNMENT_CENTER
         middle.add_theme_constant_override("separation", int(5 * points))
-        middle.add_child(CityUi.picture(BattleIcons.texture(row[0]), 18 * points, 18 * points))
+        middle.add_child(CityUi.picture(BattleIcons.texture("left" if row[0] == "recovered" else row[0]), 18 * points, 18 * points))
         middle.add_child(CityUi.label(tr(row[1]), 13 * points, RavenTheme.INK))
         var values := []
         for side in 2:
             var shown := value(row[0], sides[side], forces[side])
+            if row[0] == "recovered":
+                var saved := _total(report.saved_troops) if side == int(report.outcome) else 0
+                shown = {"text": "+%d" % saved if saved > 0 else "0", "color": GOOD if saved > 0 else EVEN}
             values.append(CityUi.label(shown.text, 15 * points, shown.color, true))
         spoken.append("%s · %s · %s" % [tr(row[1]), values[0].text, values[1].text])
         _table.add_child(_row(values[0], middle, values[1]))
     _sources.add_theme_constant_override("separation", int(8 * points))
     for side in 2:
-        var text := CityUi.label("\n".join(source_lines(report, number, side)), 13 * points, RavenTheme.INK)
+        var text := CityUi.label("\n".join(source_lines(report, number, side, side == viewer_side)), 13 * points, RavenTheme.INK)
         text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         text.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -112,6 +118,8 @@ static func facts(report: Dictionary, number: int, side: int) -> Dictionary:
     var details: Dictionary = round.get("details", {})
     var attack: Dictionary = details.get(own + "_attack", {})
     var defense: Dictionary = details.get(own + "_defense", {})
+    if attack.has("ordinary_base"):
+        result.has_troops = int(attack.ordinary_base) > 0
     if attack.has("troop_bonus"):
         result.attack = float(attack.troop_bonus)
     if defense.has("troop_bonus"):
@@ -130,6 +138,8 @@ static func facts(report: Dictionary, number: int, side: int) -> Dictionary:
 ## What one cell says and in which color: green helps that army, red hurts it, brown is neither.
 static func value(kind: String, side: Dictionary, force: Dictionary) -> Dictionary:
     var missing := {"text": translated("not recorded"), "color": EVEN}
+    if kind in ["attack", "defense"] and side.has(kind) and not side.get("has_troops", true):
+        return {"text": translated("no troops"), "color": EVEN}  # the bonus works on troops only
     match kind:
         "attack":
             return _signed(side.attack) if side.has("attack") else missing
@@ -177,8 +187,9 @@ static func _force_text(troops: int, heroes: int) -> String:
 static func translated(text: String) -> String:
     return TranslationServer.translate(text)
 
-## Where the numbers of one side come from, one short line each.
-static func source_lines(report: Dictionary, number: int, side: int) -> PackedStringArray:
+## Where the numbers of one side come from, one short line each. The opponent's heroes, levels and artifacts stay unknown
+## (ReportProjection blanks them for the same reason), so for that side only its walls and losses are named.
+static func source_lines(report: Dictionary, number: int, side: int, own_side: bool) -> PackedStringArray:
     var lines := PackedStringArray()
     var rounds: Array = report.get("rounds", [])
     var own: String = SIDES[side]
@@ -190,7 +201,9 @@ static func source_lines(report: Dictionary, number: int, side: int) -> PackedSt
     if details.is_empty():
         lines.append(translated("Bonus sources not recorded"))
     else:
-        for entry: Array in [["_attack", "Attack"], ["_defense", "Defense"]]:
+        if not own_side:
+            lines.append(translated("Their heroes' skills and artifacts are unknown"))
+        for entry: Array in [["_attack", "Attack"], ["_defense", "Defense"]] if own_side else []:
             var commander: Dictionary = details.get(own + entry[0], {}).get("commander", {})
             if commander.is_empty():
                 lines.append(translated(entry[1] + ": no troop bonus"))
@@ -205,10 +218,10 @@ static func source_lines(report: Dictionary, number: int, side: int) -> PackedSt
         var walls := int(details.get(own + "_defense", {}).get("wall_defense", 0))
         if walls > 0:
             lines.append(translated("City Walls: +%d defense for everyone") % walls)
-        var strikes: Dictionary = details.get(own + "_attack", {}).get("hero_attacks", {})
+        var strikes: Dictionary = details.get(own + "_attack", {}).get("hero_attacks", {}) if own_side else {}
         for id: Variant in strikes:
             var from_items := int(strikes[id].get("artifact_attack", 0))
-            var line: String = translated("%s strikes for %d") % [hero_names.get(id, translated("Hero")), int(strikes[id].get("base_attack", 0)) + from_items]
+            var line: String = translated("%s: own attack %d") % [hero_names.get(id, translated("Hero")), int(strikes[id].get("base_attack", 0)) + from_items]
             if from_items > 0:
                 line += translated(" (%d from artifacts)") % from_items
             lines.append(line)
@@ -217,5 +230,5 @@ static func source_lines(report: Dictionary, number: int, side: int) -> PackedSt
         if int(lost.get(troop, 0)) > 0:
             lines.append(translated("Lost %d %s") % [int(lost[troop]), CityUi.counted(Names.troop_name(troop, ""), int(lost[troop]))])
     for id: Variant in round.get(own + "_loss", {}).get("hero_ids", []):
-        lines.append(translated("%s fell") % hero_names.get(id, translated("A hero")))
+        lines.append(translated("%s fell") % (hero_names.get(id, translated("A hero")) if own_side else translated("A hero")))
     return lines

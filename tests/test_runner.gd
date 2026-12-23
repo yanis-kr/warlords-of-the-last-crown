@@ -2173,8 +2173,9 @@ func _test_long_end_turn_warning() -> void:
         var entries := []
         var reasons := {}
         for index in 12:
-            entries.append(100 + index)
-            reasons[100 + index] = ["Can still move · 8 MP left", "Can recruit 12 Spearmen and build an Archery Range"]
+            # The first one is a real hero, whose picture takes room too.
+            entries.append(instance.state.factions[1].armies.keys().front() if index == 0 else 100 + index)
+            reasons[entries[-1]] = ["Can still move · 8 MP left", "Can recruit 12 Spearmen and build an Archery Range"]
         instance._show_end_turn_warning({"entries": entries, "blocking": entries, "reasons": reasons})
         for frame in 4:
             await process_frame
