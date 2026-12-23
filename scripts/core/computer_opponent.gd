@@ -258,6 +258,8 @@ static func _play_army(game: GameState, army_id: int) -> void:
             return
         if not visited.has(army.tile):
             _recruit_local(game)
+        if game.collect_loot(game.player) and game.campaign_outcome != GameState.CampaignOutcome.ONGOING:
+            return
         _claim_here(game, army)
         # Digging requires a fresh turn. Hold the site after arrival.
         if army.tile == game.revealed_burial_tile(game.player):

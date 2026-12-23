@@ -9,8 +9,8 @@ const { seedAndResumeRouteConsent } = require('../helpers/campaign-fixture.cjs')
 
 test.setTimeout(600000);
 
-const WARLORD = /^Warlord 1 · \d+( !)?$/, ROWAN = /^Rowan · \d+( !)?$/;
-const MERGED = /^(Warlord 1|Rowan) and 1 more · \d+( !)?$/; // a merged army is one card
+const WARLORD = /^Aldric · \d+( !)?$/, ROWAN = /^Rowan · \d+( !)?$/;
+const MERGED = /^(Aldric|Rowan) and 1 more · \d+( !)?$/; // a merged army is one card
 const total = armies => Object.values(armies).reduce((sum, army) => {
   for (const [troop, count] of Object.entries(army.troops)) sum[troop] = (sum[troop] || 0) + count;
   return sum;

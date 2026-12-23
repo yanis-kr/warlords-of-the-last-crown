@@ -333,6 +333,13 @@ func _draw() -> void:
 
     _draw_enemy_cues(origin, cell_size)
     _draw_forecasts(origin, cell_size)
+    # Draw after armies and cities so an occupied bag remains visible.
+    for tile: Vector2i in state.artifact_bags:
+        if state.tile_visibility(state.player, tile) == Visibility.VISIBLE:
+            var badge := _tile_center(tile, origin, cell_size) + Vector2(-0.26, 0.24) * cell_size
+            draw_circle(badge, cell_size * 0.23, Color("271d34"))
+            draw_circle(badge, cell_size * 0.23, Color("f6d783"), false, 1.5, true)
+            _draw_chest_marker(badge, cell_size * 0.42, false)
     if state.terrain.has(tutorial_target):
         var cell := Rect2(origin + Vector2(tutorial_target) * cell_size, Vector2.ONE * cell_size)
         draw_rect(cell, Color("fff5b5"), false, 2.0)

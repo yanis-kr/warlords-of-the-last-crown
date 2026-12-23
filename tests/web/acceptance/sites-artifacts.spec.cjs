@@ -18,10 +18,10 @@ test('@acceptance artifacts and improvement sites on the showcase campaign', asy
   const frame = page.frameLocator('iframe[title="Game"]');
   const s = { page, frame, size, testInfo, shots: [], region: frame.getByRole('region', { name: 'Adventure map' }) };
   const step = async (title, body) => { try { const out = await test.step(title, body); record(s, title, 'pass'); return out; } catch (e) { record(s, title, 'fail', String(e.message).split('\n')[0]); throw e; } };
-  const hero = async (name = 'Warlord 1') => { const a = await H.authoritative(s); return { a, h: a.heroes.find(x => x.name === name) }; };
+  const hero = async (name = 'Aldric') => { const a = await H.authoritative(s); return { a, h: a.heroes.find(x => x.name === name) }; };
   await page.waitForTimeout(1500);
 
-  const base = await step('baseline: Warlord 1 carries Boots, backpack holds Iron Helm and Sword', async () => {
+  const base = await step('baseline: Aldric carries Boots, backpack holds Iron Helm and Sword', async () => {
     const { h } = await hero();
     expect(Object.values(h.equipment)).toHaveLength(1);
     expect(h.backpack).toHaveLength(2);
@@ -30,7 +30,7 @@ test('@acceptance artifacts and improvement sites on the showcase campaign', asy
   const boots = base.equipment.boots;
 
   await step('Artifacts screen: Unequip moves the boots to the backpack', async () => {
-    await H.press(s, 'Warlord 1 · 1', { wait: 900 });
+    await H.press(s, 'Aldric · 1', { wait: 900 });
     await H.press(s, 'Hero and army details', { wait: 1200 });
     await H.press(s, 'Artifacts', { wait: 1200 });
     await H.shot(s, '60-artifacts-screen');
@@ -44,7 +44,7 @@ test('@acceptance artifacts and improvement sites on the showcase campaign', asy
   });
 
   await step('Artifacts screen: Equip puts the selected backpack artifact (Iron Helm) into its slot', async () => {
-    await H.press(s, 'Warlord 1 · 1', { wait: 900 });
+    await H.press(s, 'Aldric · 1', { wait: 900 });
     await H.press(s, 'Hero and army details', { wait: 1200 });
     await H.press(s, 'Artifacts', { wait: 1200 });
     const names = (await H.visibleControls(s)).map(c => c.name);
@@ -60,14 +60,14 @@ test('@acceptance artifacts and improvement sites on the showcase campaign', asy
   });
 
   await step('Artifacts screen: Transfer gives the selected artifact (Iron Helm) to Mira', async () => {
-    await H.press(s, 'Warlord 1 · 1', { wait: 900 });
+    await H.press(s, 'Aldric · 1', { wait: 900 });
     await H.press(s, 'Hero and army details', { wait: 1200 });
     await H.press(s, 'Artifacts', { wait: 1200 });
     await H.press(s, 'Transfer', { wait: 1200 });
     await H.shot(s, '62-artifacts-transferred');
     await H.press(s, 'Close', { wait: 1200 });
     await H.press(s, 'Done', { wait: 1000 });
-    const w = await hero('Warlord 1');
+    const w = await hero('Aldric');
     const mira = w.a.heroes.find(x => x.name === 'Mira');
     const held = [...Object.values(mira.equipment), ...mira.backpack];
     expect(held, 'Mira must now hold the transferred artifact').toContain('iron_helm');
@@ -77,16 +77,16 @@ test('@acceptance artifacts and improvement sites on the showcase campaign', asy
 
   // The roster card gains a "!" suffix once the hero has a level-up waiting (after the Library), so match by prefix.
   const go = async direction => {
-    const card = (await H.visibleControls(s)).map(c => c.name).find(n => n && n.startsWith('Warlord 1 · 1'));
+    const card = (await H.visibleControls(s)).map(c => c.name).find(n => n && n.startsWith('Aldric · 1'));
     if (card && !(await H.visibleControls(s)).some(c => c.name === direction)) await H.press(s, card, { wait: 700 });
     await H.press(s, direction, { wait: 1200 });
   };
-  // Arriving at a site stops the hero; the player then taps Visit and chooses the hero (Warlord 1) to receive the bonus.
+  // Arriving at a site stops the hero; the player then taps Visit and chooses the hero (Aldric) to receive the bonus.
   const visit = async site => {
     // v0.12 (#538): arriving at a site opens the visit choice itself; the Menu path remains as a fallback.
     let names = (await H.visibleControls(s)).map(c => c.name);
-    expect(names, `the visit choice must open on arrival at ${site}`).toContain('Visit with Warlord 1');
-    await H.press(s, 'Visit with Warlord 1', { wait: 1200 });
+    expect(names, `the visit choice must open on arrival at ${site}`).toContain('Visit with Aldric');
+    await H.press(s, 'Visit with Aldric', { wait: 1200 });
     if ((await H.visibleControls(s)).some(c => c.name === 'Campaign')) await H.press(s, 'Menu', { wait: 700 });  // close the drawer if it stayed open
   };
   const before = await hero();
@@ -95,7 +95,7 @@ test('@acceptance artifacts and improvement sites on the showcase campaign', asy
 
   await step('Fountain of Endurance is already visited: walking onto it changes no hero attribute', async () => {
     for (const d of ['Move North East', 'Move North East', 'Move North']) await go(d);
-    // The Fountain was already used by Warlord 1; arrival offers it to Mira, which this step declines.
+    // The Fountain was already used by Aldric; arrival offers it to Mira, which this step declines.
     if ((await H.visibleControls(s)).some(c => c.name === 'Back')) await H.press(s, 'Back', { wait: 900 });
     const { h, a } = await hero();
     expect(a.tile).toEqual({ x: before.a.tile.x + 2, y: before.a.tile.y - 3 });

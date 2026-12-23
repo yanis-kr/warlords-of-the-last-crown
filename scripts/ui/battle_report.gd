@@ -21,6 +21,7 @@ var outcome_banner: PanelContainer
 var outcome_label: Label
 ## What was left on the battlefield, shared by both sides.
 var drops: Label
+var recovery_rows := VBoxContainer.new()
 var columns: Array[Label]
 var battle_scroll: ScrollContainer
 var speed: OptionButton
@@ -83,7 +84,8 @@ func _ready() -> void:
     drops.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     drops.add_theme_font_size_override("font_size", 22)
     drops.add_theme_color_override("font_color", RavenTheme.INK)
-    drop_sheet.add_child(drops)
+    drop_sheet.add_child(recovery_rows)
+    recovery_rows.add_child(drops)
     drop_sheet.hide()
     written.add_child(drop_sheet)
     written.add_child(sides)
@@ -260,7 +262,27 @@ func _render() -> void:
         heading.text = _result_text()
     var dropped := _ground_drop_lines(report)
     drops.text = "\n".join(dropped)
-    drops.get_parent().visible = round_index == report.rounds.size() and not dropped.is_empty()
+    for child in recovery_rows.get_children():
+        if child != drops:
+            recovery_rows.remove_child(child)
+            child.queue_free()
+    drops.visible = not dropped.is_empty()
+    var recovery: Dictionary = report.get("artifact_recovery", {})
+    if _hero_side(report, recovery.get("hero_id", -1)) != viewer_side:
+        recovery = {}
+    for id: String in recovery.get("items", []):
+        var item: Dictionary = Artifacts.ITEMS[id]
+        var row := Button.new()
+        row.flat = true
+        row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        row.icon = preload("res://scripts/ui/art_assets.gd").artifact_icon(id)
+        row.expand_icon = true
+        row.custom_minimum_size.y = 48
+        row.add_theme_constant_override("icon_max_width", 42)
+        row.text = (tr("Crown · ") if item.ultimate else tr("Recovered · ")) + tr(item.name)
+        row.add_theme_color_override("font_color", Color("85500c") if item.ultimate else RavenTheme.INK)
+        recovery_rows.add_child(row)
+    recovery_rows.get_parent().visible = round_index == report.rounds.size() and (drops.visible or recovery_rows.get_child_count() > 1)
     _show_outcome()
     for side in range(2):
         columns[side].text = _describe_force(side)
@@ -414,7 +436,15 @@ static func _artifact_report_lines(result: Dictionary, reporting_side := 0) -> P
         relic_ids.sort()
         for artifact_id: String in relic_ids:
             var artifact_name: String = Artifacts.ITEMS.get(artifact_id, {}).get("name", artifact_id)
-            lines.append("%s · +%d XP" % [artifact_name, int(relic_awards[artifact_id])])
+            # Live reports store one award per hero. Older playback fixtures store the total.
+            var award: Variant = relic_awards[artifact_id]
+            var total := 0
+            if award is Dictionary:
+                for points: int in award.values():
+                    total += points
+            else:
+                total = int(award)
+            lines.append("%s · +%d XP" % [artifact_name, total])
     return lines
 
 static func _ground_drop_lines(result: Dictionary) -> PackedStringArray:
