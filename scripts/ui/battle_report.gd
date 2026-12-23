@@ -13,8 +13,11 @@ const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const BattleStage = preload("res://scripts/ui/battle_stage.gd")
 const Motion = preload("res://scripts/ui/motion.gd")
 const BattleForecast = preload("res://scripts/ui/battle_forecast.gd")
+const RoundPanel = preload("res://scripts/ui/battle_round_panel.gd")
 const BattleEvents = preload("res://scripts/core/battle_events.gd")
 const PLAYBACK_SECONDS := [1.6, 0.8, 0.25]
+## Kept free for the phone's notch and home bar.
+const SAFE_MARGIN := 140.0
 const DEFAULT_PREFERENCE_PATH := "user://preferences.cfg"
 
 var heading: Label
@@ -32,6 +35,9 @@ var done: Button
 var stage: BattleStage
 var double_button: Button
 var skip_button: Button
+var previous_button: Button
+var next_button: Button
+var round_panel: RoundPanel
 var replay_button: Button
 var double_speed := false
 var _last_hit: Array = []
@@ -89,6 +95,10 @@ func _ready() -> void:
     recovery_rows.add_child(drops)
     drop_sheet.hide()
     written.add_child(drop_sheet)
+    round_panel = RoundPanel.new()
+    round_panel.details_toggled.connect(func() -> void: presented.emit())
+    round_panel.hide()
+    written.add_child(round_panel)
     written.add_child(sides)
     for side in range(2):
         var label := Label.new()
@@ -107,9 +117,14 @@ func _ready() -> void:
     controls.name = "PlaybackControls"
     controls.add_theme_constant_override("separation", 6)
     box.add_child(controls)
+    previous_button = _playback_button(controls, "Previous", _step.bind(-1))
+    previous_button.accessibility_name = "Previous round"
+    next_button = _playback_button(controls, "Next", _step.bind(1))
+    next_button.accessibility_name = "Next round"
     double_button = _playback_button(controls, "2x", _toggle_double)
     double_button.toggle_mode = true
     skip_button = _playback_button(controls, "Skip", _skip)
+    skip_button.accessibility_name = "Skip to result"
     replay_button = _playback_button(controls, "Replay", _replay)
     var actions := HBoxContainer.new()
     box.add_child(actions)
@@ -158,6 +173,21 @@ func _skip() -> void:
     _last_hit = []
     _render()
 
+## One round back or forward, by hand: playback stops there. Going back folds the same recorded events again.
+func _step(by: int) -> void:
+    var target := clampi(round_index + by, 1, report.get("rounds", []).size())
+    if events.is_empty() or target == round_index:
+        return
+    timer.stop()
+    if target < round_index:
+        _rewind()
+        _play_until(target)
+        _last_hit = []
+    else:
+        _play_until(target)
+    battle_scroll.scroll_vertical = 0
+    _render()
+
 ## Presentation only: restarts from the stored report. No combat is re-run and no reward is granted again.
 func _replay() -> void:
     if report.is_empty():
@@ -170,12 +200,8 @@ func open(result: Dictionary, attacker_name: String, defender_name: String, repo
     names = [attacker_name, defender_name]
     viewer_side = clampi(reporting_side, 0, 1)
     _last_hit = []
-    forces = result.initial.duplicate(true)
-    for force: Dictionary in forces:
-        force.damage = 0.0
-    round_index = 0
     events = BattleEvents.from_report(result)
-    _cursor = 1 if not events.is_empty() else 0  # event 0 is battle_start, already shown as the initial forces
+    _rewind()
     if events.is_empty():
         round_index = result.get("rounds", []).size()  # a stored report without usable round data: nothing to play back
         for side in 2:
@@ -186,6 +212,13 @@ func open(result: Dictionary, attacker_name: String, defender_name: String, repo
     show()
     _render()
     _set_speed(speed.selected)
+
+func _rewind() -> void:
+    forces = report.initial.duplicate(true)
+    for force: Dictionary in forces:
+        force.damage = 0.0
+    round_index = 0
+    _cursor = 1 if not events.is_empty() else 0  # event 0 is battle_start, already shown as the initial forces
 
 ## Saved playback mode (#296); falls back to Normal when missing or invalid.
 static func load_playback_preference(path: String) -> int:
@@ -287,9 +320,31 @@ func _render() -> void:
     _show_outcome()
     for side in range(2):
         columns[side].text = _describe_force(side)
+    _show_round()
     stage.show_state(names, forces, report.initial, _last_hit)
     _last_hit = []
+    _fit_scroll.call_deferred()
     presented.emit()
+
+## The pages take the height the armies and the buttons leave, so a round is readable without scrolling where possible.
+func _fit_scroll() -> void:
+    if not is_inside_tree() or not visible:
+        return
+    var room := get_viewport_rect().size.y
+    var others: float = battle_scroll.get_parent().get_combined_minimum_size().y - battle_scroll.custom_minimum_size.y
+    battle_scroll.custom_minimum_size.y = clampf(room - others - SAFE_MARGIN, clampf(room * 0.32, 110.0, 440.0), 620.0)
+
+## The round just fought comes first while the battle runs; afterwards the result does, with the last round below it.
+func _show_round() -> void:
+    var total: int = report.rounds.size()
+    round_panel.visible = round_index > 0 and not events.is_empty()
+    if round_panel.visible:
+        round_panel.show_round(report, round_index, forces, names)
+    # Above the two force sheets during the battle, below them once the result is in; the artifacts sheet stays first.
+    round_panel.get_parent().move_child(round_panel, 2 if round_index == total else 1)
+    previous_button.disabled = events.is_empty() or round_index <= 1
+    next_button.disabled = events.is_empty() or round_index >= total
+    skip_button.disabled = round_index >= total
 
 ## The result from the reader's own side, shown only once the last round has been played.
 func _show_outcome() -> void:
