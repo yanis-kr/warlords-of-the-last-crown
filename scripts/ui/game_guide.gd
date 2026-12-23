@@ -54,7 +54,7 @@ static func topics() -> Array[Dictionary]:
             ["Hiring troops", "Each military building trains one kind of troop. New recruits arrive every %d days and wait in the city until you hire them." % Production.CYCLE_DAYS],
             ["Prices", _prices()],
             ["Dragons", "Dragons cannot be trained. Hire one at a dragon lair for %d gold." % Production.NEUTRAL_LINES.dragons.price],
-            ["Garrison", "Recruits join the garrison that defends the city. A visiting hero can take them along."],
+            ["Garrison", "Recruits join the garrison that defends the city. Tap them on the city screen to hand troops to a visiting hero, or back."],
         ]},
         {"title": "Armies", "art": "troop_portrait_cavalry", "sections": [
             ["Leadership", "A hero can lead only so many troops. Stronger troops take more leadership:\n%s" % _leadership()],

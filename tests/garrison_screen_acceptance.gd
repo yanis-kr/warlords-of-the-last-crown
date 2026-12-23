@@ -62,7 +62,10 @@ static func run(check: Callable, tree: SceneTree) -> void:
     check.call(city.garrison.spearmen == 30 and army.troops.spearmen == 10 and panel.message.text.contains("20 Spearmen went")
         and panel.message.text.contains("10 stayed: The garrison needs 10 more capacity"), "a full garrison says why the rest stayed: %s" % panel.message.text)
     # Divide asks how many here too.
-    await Items._tap(tree, panel.divide_button)
+    var listed: Array[Button] = [panel.divide_button]
+    instance.semantic_controls = listed
+    instance._activate_semantic_control([0])
+    check.call(panel.divide_button.button_pressed, "Divide switches on from the list for assistive tools too")
     await Items._drag(tree, Exchange._source(other, "troop", "spearmen"), panel.halves[0], 0.0)
     check.call(panel.division.visible and city.garrison.spearmen == 30, "Divide asks before troops leave the garrison")
     panel.division_quantity.value = 3

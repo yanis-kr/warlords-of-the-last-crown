@@ -124,7 +124,7 @@ func show_side(state, shown: Variant, hero_id := -1) -> void:
     for key: Array in zones.keys():
         if key[1] != null:
             zones.erase(key)
-    for part: Control in [heroes_row, movement, slots.get_parent(), backpack.get_parent()]:
+    for part: Control in [movement, slots.get_parent(), backpack.get_parent()]:
         part.visible = not is_garrison()
     if is_garrison():
         _show_garrison(state)
@@ -137,6 +137,15 @@ func _show_garrison(state) -> void:
     _heroes = []
     _troops = city.garrison
     _owner = tr("Garrison")
+    for child: Node in heroes_row.get_children():
+        heroes_row.remove_child(child)
+        child.queue_free()
+    var view := TextureRect.new()
+    view.texture = ArtAssets.settlement_thumbnail(state, side)
+    view.custom_minimum_size = Vector2.ONE * UiStyle.touch_px(self)
+    view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    view.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    heroes_row.add_child(view)
     heading.text = tr("%s garrison") % state.settlement_name(city)
     leadership.text = tr("Capacity %d / %d") % [Movement.leadership_used(_troops), city.garrison_capacity]
     _movement_text = ""

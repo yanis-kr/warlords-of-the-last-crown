@@ -3298,7 +3298,7 @@ func _test_formation_scene() -> void:
     check(game.army_ids_at(1, ally_tile) == ([1, ally_id] as Array[int]) and board.selected,
         "a second tap walks onto the other hero's square")
     check(instance.exchange_panel.visible and not instance.board.is_visible_in_tree()
-        and instance.exchange_panel.halves[0].army_id == 1 and instance.exchange_panel.halves[1].army_id == ally_id,
+        and instance.exchange_panel.halves[0].side == 1 and instance.exchange_panel.halves[1].side == ally_id,
         "arriving at another own hero opens the exchange of the two armies")
     instance.exchange_panel.done_button.pressed.emit()
     check(not instance.exchange_panel.visible and instance.board.is_visible_in_tree() and board.selected
@@ -3360,8 +3360,8 @@ func _test_formation_scene() -> void:
         and not instance.split_panel.visible and whole.keys().all(func(troop: String) -> bool:
             return game.factions[1].armies[ids[0]].troops.get(troop, 0) + game.factions[1].armies[ids[1]].troops.get(troop, 0) == whole[troop]),
         "Split leaves two armies on the same square with all the troops between them")
-    check(instance.exchange_panel.visible and instance.exchange_panel.halves[0].army_id == ids[0]
-        and instance.exchange_panel.halves[1].army_id == ids[1], "the exchange opens after a split to adjust the shares")
+    check(instance.exchange_panel.visible and instance.exchange_panel.halves[0].side == ids[0]
+        and instance.exchange_panel.halves[1].side == ids[1], "the exchange opens after a split to adjust the shares")
     instance.exchange_panel.finished.emit()
     check(instance.merge_here_button.is_visible_in_tree(), "the two armies can walk away or merge again")
     instance.free()
@@ -5339,10 +5339,12 @@ func _test_responsive_troop_layout() -> void:
             and viewport.encloses(done.get_global_rect()) and done.is_visible_in_tree() \
             and done.size.x * scale.x >= 43.5 and done.size.y * scale.y >= 43.5
         check(fits, "army management keeps a scrollable body and touch-sized Done at %s" % window_size)
-        var offices: Array = [panel.garrison_button, panel.recruit_button, panel.build_button]
-        check(offices.all(func(button: Button) -> bool: return button.is_visible_in_tree() and button.size.y * scale.y >= 43.5
-            and button.get_global_rect().position.x >= viewport.position.x and button.get_global_rect().end.x <= viewport.end.x),
-            "Garrison, Recruit and Build fit with touch-sized targets at %s" % window_size)
+        var offices_fit := true
+        for office: Button in [panel.garrison_button, panel.recruit_button, panel.build_button]:
+            var place: Rect2 = office.get_global_rect()
+            offices_fit = offices_fit and office.is_visible_in_tree() and place.size.y * scale.y >= 43.5 \
+                and place.position.x >= viewport.position.x and place.end.x <= viewport.end.x
+        check(offices_fit, "Garrison, Recruit and Build fit with touch-sized targets at %s" % window_size)
         instance.free()
     root.size = previous_size
 

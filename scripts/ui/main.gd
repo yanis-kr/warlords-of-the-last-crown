@@ -2330,15 +2330,8 @@ func _add_hero_ribbon_card(army_id: int, army: Dictionary, civilization: String)
         _pin_badge(badge, Control.PRESET_TOP_RIGHT)
         button.add_child(badge)
 
-## The thumbnail for the settlement at `tile`: a capital is its civilization's castle or fortress, a hamlet is a village
-## until it has a building and then a town. Uses only what the player may know (an owned hamlet's buildings).
 func _city_thumbnail(tile: Vector2i) -> Texture2D:
-    for faction: Dictionary in state.factions.values():
-        if faction.capital.tile == tile:
-            return ArtAssets.city_thumbnail_kind("fortress" if faction.civilization == "Orc" else "castle")
-    var hamlet: Dictionary = state.hamlets.get(tile, {})
-    var built: bool = not hamlet.get("buildings", []).is_empty() and hamlet.get("owner", -1) == state.player
-    return ArtAssets.city_thumbnail_kind("town" if built else "village")
+    return ArtAssets.settlement_thumbnail(state, tile)
 
 func _add_city_ribbon_card(tile: Vector2i, reports: Array) -> void:
     var settlement: Dictionary = state.settlement_at(tile)
@@ -5663,7 +5656,10 @@ func _activate_semantic_control(args: Array) -> void:
     if index >= 0 and index < semantic_controls.size():
         var control := semantic_controls[index]
         if is_instance_valid(control) and control.is_visible_in_tree() and not control.disabled:
-            control.pressed.emit()
+            if control.toggle_mode:  # as a tap does: switch first, or a button of a group stays on
+                control.button_pressed = control.button_group != null or not control.button_pressed
+            if is_instance_valid(control):
+                control.pressed.emit()
 
 func _focus_semantic_control(args: Array) -> void:
     var index := int(args[0]) if not args.is_empty() else -1
