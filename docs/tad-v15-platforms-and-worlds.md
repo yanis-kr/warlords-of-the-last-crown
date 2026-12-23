@@ -51,6 +51,8 @@ A screen sizes things in points (`ui_unit`, `CityUi.unit`) and chooses between a
 
 **Generated maps.** The contract between the generator and the screens is open: #647. It will state which sizes are generated from a seed, what every generated map guarantees, and how a saved campaign keeps its map.
 
+**Loot and excavation (#664).** On every size, battle spoils enter the backpack without changing equipment. Automatic pickup stops at 12 backpack items. The player can collect the remainder explicitly. If a second defender holds the square, overflow stays on the winner’s square. A player-controlled hero pauses at a revealed dig site. The Extra Small Crown victory exception remains unchanged.
+
 ## 4. Army Power
 
 The engine calculates one number for an army or garrison, together with its parts. No screen calculates power. The contract is open: #646, with a proposal from the presentation side in its comments. The colored battle forecast of v0.14 stays the answer to "can I win?". There are no relative strength bars.
