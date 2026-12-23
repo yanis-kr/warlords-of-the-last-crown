@@ -285,7 +285,8 @@ func restore_snapshot(data: Dictionary, migrate_army_numbers := true, migrate_fo
     for field: String in SNAPSHOT_FIELDS:
         set(field, restored[field])
     _scenario = rules
-    _name_xs_founders()
+    if scenario_id == EXTRA_SMALL:
+        _name_founders()  # saves from before the founders had names
     _evaluate_xs_crown()
     return true
 
@@ -685,13 +686,11 @@ func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
         factions[faction_id].tavern = {"generation": 0, "last_recruit_day": 0, "previously_recruited": false}
         _refresh_candidates(faction_id)
         _update_scouting(faction_id)
-    _name_xs_founders()
+    _name_founders()
     return true
 
-func _name_xs_founders() -> void:
-    if scenario_id != EXTRA_SMALL:
-        return
-    var founders := {1: "Aldric", 2: "Isolde"}
+func _name_founders() -> void:
+    var founders := {1: "Aldric", 2: "Isolde", 3: "Berengar", 4: "Morwen", 5: "Hadrian", 6: "Ysolda"}
     var roster := []
     for faction: Dictionary in factions.values():
         for army: Dictionary in faction.armies.values():
@@ -699,7 +698,7 @@ func _name_xs_founders() -> void:
     for marker: Dictionary in fallen_heroes.values():
         roster.append(marker.hero)
     for hero: Dictionary in roster:
-        if founders.has(hero.id) and hero.name == "Warlord %d" % hero.id:
+        if hero.id <= factions.size() and founders.has(hero.id) and hero.name == "Warlord %d" % hero.id:
             var candidate: String = founders[hero.id]
             if roster.any(func(other: Dictionary) -> bool: return other.name == candidate):
                 candidate += " of " + ("Westmere" if hero.id == 1 else "Eastmere")

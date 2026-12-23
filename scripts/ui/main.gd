@@ -174,6 +174,7 @@ var command_scroll: ScrollContainer
 var command_box: VBoxContainer
 var dial: GridContainer
 var dial_toggle: Button
+var whole_map_button: Button
 var dial_dock: VBoxContainer
 var ui_unit := 1.64
 ## Developer snapshots only (tools/hud_snapshot.gd): treat the window as this many CSS px, like a retina browser.
@@ -726,6 +727,13 @@ func _ready() -> void:
         if state.collect_loot(state.player):
             _refresh(tr("Loot added to backpack")))
     dial_dock.add_child(loot_here)
+    whole_map_button = Button.new()
+    whole_map_button.name = "WholeMap"
+    whole_map_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+    RavenTheme.apply_wood_button(whole_map_button)
+    whole_map_button.pressed.connect(_toggle_whole_map)
+    whole_map_button.hide()
+    dial_dock.add_child(whole_map_button)
     dial_dock.add_child(dial_toggle)
     site_action = Button.new()
     site_action.name = "SiteAction"
@@ -1515,6 +1523,8 @@ func _resize_board() -> void:
     var dial_extent := dial_button * 3.0 + 6.0
     dial.custom_minimum_size = Vector2(dial_extent, dial_extent)
     dial_toggle.custom_minimum_size = Vector2.ONE * maxf(touch_height, 48.0)
+    whole_map_button.custom_minimum_size = Vector2(_u(64.0), maxf(touch_height, 48.0))
+    whole_map_button.add_theme_font_size_override("font_size", _font(16))
     merge_here_button.custom_minimum_size = Vector2(_u(100.0), maxf(touch_height, 48.0))
     merge_here_button.add_theme_font_size_override("font_size", _font(16))
     control_cluster.offset_left = 8.0
@@ -1948,11 +1958,36 @@ func _sync_carousel_collapse() -> void:
     if changed:
         _defer_web_semantics_sync()
 
+## Maps larger than Extra Small get one button between the whole map and the place the player works at.
+func _sync_whole_map_button() -> void:
+    var was := [whole_map_button.visible, whole_map_button.text]
+    whole_map_button.visible = board.is_large_map() and tutorial == null and guided == null
+    var far := whole_map_button.visible and board.is_far()
+    whole_map_button.text = tr("Back") if far else tr("Map")
+    whole_map_button.accessibility_name = tr("Back from the whole map") if far else tr("Show the whole map")
+    _sync_full_map_button()
+    if was != [whole_map_button.visible, whole_map_button.text]:
+        _defer_web_semantics_sync()
+
+func _toggle_whole_map() -> void:
+    if not board.is_far():
+        board.show_whole_map()
+        return
+    var army: Dictionary = state.selected_army(state.player)
+    if board.is_centered():
+        board.look_at_tile(board.focus_tile)
+    elif not army.is_empty():
+        board.look_at_tile(army.tile)
+    else:
+        var homes: Array = state.owned_settlements(state.player)
+        board.look_at_tile(homes[0].tile if not homes.is_empty() else state.map_size / 2)
+
 ## The movement pad and its compass never cover the selected hero's square (#555). They sit in the lower right corner and
 ## step above the square, or to its left where the map is too short, only while it would lie beneath them.
 func _sync_dial_dock() -> void:
     if dial_dock == null or state == null:
         return
+    _sync_whole_map_button()
     var corner := Vector2(-8.0, -8.0)
     var dock_size := dial_dock.get_combined_minimum_size()
     var army: Dictionary = state.selected_army(state.player)
@@ -2669,7 +2704,7 @@ func _close_unit_popup() -> void:
 
 ## The stack card lies over the Full Map button, so the button waits until the card is closed.
 func _sync_full_map_button() -> void:
-    full_map_button.visible = map_focus_tile != TerrainBoard.NO_FOCUS and not unit_popup.visible
+    full_map_button.visible = map_focus_tile != TerrainBoard.NO_FOCUS and not unit_popup.visible and not whole_map_button.visible
 
 ## Tapping a troop slot opens that stack's card over the top of the map; tapping it again closes it.
 func _troop_slot_tapped(troop: String) -> void:
@@ -5293,7 +5328,7 @@ func _refresh(hint: String = "") -> void:
     var army: Dictionary = state.selected_army(state.player)
     player_label.text = "Player %d · %s" % [state.player, state.faction_label(state.player)]
     # A single human against the computer needs no seat label (01-map.png); hot-seat games keep it.
-    player_label.visible = state.computer_faction == 0 or state.ai_difficulties.size() > 1
+    player_label.visible = CampaignChoices.local_seat(state) == 0  # several people share the device
     top_spacer.visible = not player_label.visible
     day_label.text = "Day %d" % state.day
     gold_label.visible = not tutorial and guided == null
@@ -5558,7 +5593,7 @@ func _sync_web_semantics() -> void:
             entries.append({"name": label, "label": label,
                 "disabled": control.disabled, "pressed_state": false, "selected": false,
                 "current": control.get_meta("current_location", false)})
-    var strip_controls: Array[Button] = [victory_progress_label, site_action, loot_here, merge_here_button, dial_toggle, hero_chip, city_chip, unit_popup_close]
+    var strip_controls: Array[Button] = [victory_progress_label, site_action, loot_here, merge_here_button, whole_map_button, dial_toggle, hero_chip, city_chip, unit_popup_close]
     for scroll: ScrollContainer in [hero_scroll, city_scroll]:
         strip_controls.append(scroll.get_meta("up"))
         strip_controls.append(scroll.get_meta("down"))

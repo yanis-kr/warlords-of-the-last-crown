@@ -52,6 +52,8 @@ const CLOSE_SPAN := 5.5
 ## Larger screens show more squares, not larger ones: a phone's square is just under this size.
 const FOCUS_CELL := 80.0
 const CLOSE_CELL := 160.0
+const SMALLEST_MAP := 24  # Extra Small
+const FAR_MARKER := 11.0
 const DRAG_THRESHOLD := 8.0
 const WHEEL_ZOOM := 1.2
 const NO_FOCUS := Vector2i(-1, -1)
@@ -111,6 +113,29 @@ func follow_region(tile: Vector2i) -> void:
     focus_tile = tile
     queue_redraw()
 
+## A map that does not fit the screen at a readable size: larger than Extra Small.
+func is_large_map() -> bool:
+    return state != null and state.map_size.x > SMALLEST_MAP and _overview_cell_size() < _normal_cell_size() * 0.5
+
+## True while squares are too small to play on. The map is then only for finding the way.
+func is_far() -> bool:
+    return is_large_map() and _cell_size() < TerrainGround.OVERVIEW_CELL
+
+## Zooms out until the whole map is visible. The selection stays.
+func show_whole_map() -> void:
+    _set_view(_overview_cell_size(), Vector2(state.map_size) * 0.5)
+
+## Zooms to the normal size with this square in the middle. The selection stays.
+func look_at_tile(tile: Vector2i) -> void:
+    _set_view(_normal_cell_size(), Vector2(tile) + Vector2(0.5, 0.5))
+
+func _set_view(cell_size: float, center: Vector2) -> void:
+    _zoom = cell_size / _default_cell_size()
+    _view_center = _clamp_to_map(center, cell_size)
+    camera_is_adjusted = true
+    camera_adjusted.emit()
+    queue_redraw()
+
 func is_centered() -> bool:
     return focus_tile != NO_FOCUS
 
@@ -118,12 +143,12 @@ func _overview_cell_size() -> float:
     return minf(size.x / state.map_size.x, size.y / state.map_size.y)
 
 func _default_cell_size() -> float:
-    var overview := _overview_cell_size()
-    if not is_centered():
-        return overview
+    return _normal_cell_size() if is_centered() else _overview_cell_size()
+
+func _normal_cell_size() -> float:
     # A small map on a wide screen is drawn larger, so no empty band stands beside it.
     var filled := minf(size.x / state.map_size.x, CLOSE_CELL)
-    return maxf(maxf(overview, filled), minf(floorf(minf(size.x, size.y) / FOCUS_SPAN), FOCUS_CELL))
+    return maxf(maxf(_overview_cell_size(), filled), minf(floorf(minf(size.x, size.y) / FOCUS_SPAN), FOCUS_CELL))
 
 func _cell_size() -> float:
     return _default_cell_size() * _zoom
@@ -249,7 +274,11 @@ func _finish_pointer(position: Vector2) -> void:
         return
     var cell_size := _cell_size()
     var tile := Vector2i(((position - _origin(cell_size)) / cell_size).floor())
-    if state.terrain.has(tile):
+    if not state.terrain.has(tile):
+        return
+    if is_far():
+        look_at_tile(tile)
+    else:
         tile_pressed.emit(tile)
 
 func _draw() -> void:
@@ -299,6 +328,8 @@ func _draw() -> void:
     for faction_id: int in state.factions:
         _draw_faction(state.factions[faction_id], state.faction_color(faction_id), origin, cell_size)
 
+    if is_far():
+        _draw_far_markers(origin, cell_size, cells_by_gate)
     _draw_enemy_cues(origin, cell_size)
     _draw_forecasts(origin, cell_size)
     # Draw after armies and cities so an occupied bag remains visible.
@@ -311,6 +342,33 @@ func _draw() -> void:
     if state.terrain.has(tutorial_target):
         var cell := Rect2(origin + Vector2(tutorial_target) * cell_size, Vector2.ONE * cell_size)
         draw_rect(cell, Color("fff5b5"), false, 2.0)
+
+## Known cities as squares and visible heroes as discs in the color of their kingdom, at one size however far the zoom.
+## The player's own have a light rim, the selected hero a gold ring.
+func _draw_far_markers(origin: Vector2, cell_size: float, cells_by_gate: Dictionary) -> void:
+    for settlement: Dictionary in state.settlements():
+        if state.tile_visibility(state.player, settlement.tile) == Visibility.UNEXPLORED:
+            continue
+        var owner: int = state.scouted_settlement_owner(state.player, settlement)
+        var color: Color = Color("81909c") if owner < 0 else (Color("edca73") if owner == 0 else banner_color(state.faction_color(owner)))
+        var middle := _tile_center(settlement.tile, origin, cell_size)
+        var cells: Array = cells_by_gate.get(settlement.tile, [])
+        if not cells.is_empty():  # on the walls, so that a hero in the gate does not hide it
+            middle = cells.reduce(func(sum: Vector2, tile: Vector2i) -> Vector2: return sum + _tile_center(tile, origin, cell_size),
+                Vector2.ZERO) / cells.size()
+        var box := Rect2(middle, Vector2.ZERO).grow(FAR_MARKER * 0.8)
+        draw_rect(box.grow(3.0), Color.WHITE if owner == state.player else Color("25313b"))
+        draw_rect(box, color)
+    var active: Dictionary = state.selected_army(state.player)
+    for faction_id: int in state.factions:
+        for army: Dictionary in state.factions[faction_id].armies.values():
+            if state.tile_visibility(state.player, army.tile) != Visibility.VISIBLE:
+                continue
+            var center := _tile_center(army.tile, origin, cell_size)
+            if selected and army == active:
+                draw_circle(center, FAR_MARKER + 8.0, Color("f4cf62"), false, 3.0, true)
+            draw_circle(center, FAR_MARKER + 3.0, Color.WHITE if faction_id == state.player else Color("25313b"), true, -1, true)
+            draw_circle(center, FAR_MARKER, banner_color(state.faction_color(faction_id)), true, -1, true)
 
 # The computer's visible movement: a trail from where an army began to where it stopped, ending in a pawn, and
 # crossed swords where it struck. Shapes plus colour, so the cue never relies on colour alone.

@@ -42,6 +42,7 @@ func _run_tests() -> void:
     await preload("res://tests/hero_items_acceptance.gd").run(check, self)
     await preload("res://tests/v014_motion_acceptance.gd").run(check, self)
     await preload("res://tests/v015_platform_acceptance.gd").run(check, self)
+    await preload("res://tests/v015_maps_acceptance.gd").run(check, self)
     preload("res://tests/v012_artifact_combat_acceptance.gd").run(check)
     preload("res://tests/v012_visit_audit_acceptance.gd").run(check)
     preload("res://tests/v012_milestone_b_acceptance.gd").run(check)
@@ -7582,6 +7583,8 @@ func _test_map_settlement_focus() -> void:
     game.hamlets[site].owner = 2
     instance.full_map_button.pressed.emit()
     _click_tile(board, site)
+    check(board.focus_tile != site and not board.is_far(), "a tap on the whole map only goes to the place")
+    _click_tile(board, site)
     check(game.tile_visibility(1, site) == Visibility.EXPLORED and board.focus_tile == site
         and instance.move_hint.text == "Eastford · Neutral (last seen)",
         "a remembered site shows the last observed owner after an unseen capture")
@@ -7804,7 +7807,7 @@ func _test_default_campaign_menu() -> void:
     await process_frame
     check(menu.page == "setup" and menu.choices.kingdom == 1 and menu.choices.difficulty == GameState.AiDifficulty.NORMAL
         and menu.choices.first_turn == 0, "New Campaign opens on Blue, Normal, the player first")
-    check(_start_page_fits(instance, ["Back", "KingdomBlue", "KingdomOrange", "DifficultyEasy", "DifficultyNormal",
+    check(_start_page_fits(instance, ["Back", "MapExtra Small", "MapSmall", "MapStandard", "MapLarge", "KingdomBlue", "KingdomOrange", "DifficultyEasy", "DifficultyNormal",
         "DifficultyHard", "FirstTurnPlayer", "FirstTurnComputer", "FirstTurnRandom", "StartCampaign"]),
         "every campaign choice and Start fit one screen with Safari's bars showing")
     _press_start_menu(instance, "StartCampaign")

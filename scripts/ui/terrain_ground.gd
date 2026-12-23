@@ -24,7 +24,6 @@ const ROAD_EDGE := Color("7d5a2e")
 const ROAD_BODY := Color("bd935a")
 const ROAD_LIGHT := Color("d2ad74")
 const FOG_OUTSIDE := Color("160f09")
-const FOG_INSIDE := Color("2a2217")
 const FOG_CELL_LINE := Color(0.62, 0.68, 0.76, 0.07)
 const FOG_FEATHER := 0.38
 const REMEMBERED_SHADE := Color(0.04, 0.07, 0.11, 0.45)
@@ -35,6 +34,7 @@ const GROUND_SHADES := {
 
 var board  # the terrain board: the campaign, and what the player knows of each square
 var world: Node2D  # map coordinates, SIDE per square
+var mist: Node2D
 var lands: Node2D
 var tracks: Node2D
 var overview: Sprite2D
@@ -64,8 +64,14 @@ func setup(owner_board: Control) -> void:
     board = owner_board
     show_behind_parent = true
     world = Node2D.new()
-    world.draw.connect(func() -> void: world.draw_rect(Rect2(Vector2.ZERO, Vector2(board.state.map_size) * SIDE), FOG_INSIDE))
     add_child(world)
+    # The mist lies under the whole map as one repeated picture; the blocks cover it where the land is known.
+    mist = Node2D.new()
+    mist.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+    mist.scale = Vector2.ONE * SIDE * TerrainDecals.MIST_SPAN / TerrainDecals.MIST_SIZE
+    mist.draw.connect(func() -> void:
+        mist.draw_texture_rect(TerrainDecals.mist(), Rect2(Vector2.ZERO, Vector2(board.state.map_size) * SIDE / mist.scale), true))
+    world.add_child(mist)
     overview = Sprite2D.new()
     overview.centered = false
     overview.scale = Vector2.ONE * SIDE / PICTURE_CELL
@@ -144,7 +150,7 @@ func _forget() -> void:
         picture = null
         painters.clear()
     queue_redraw()
-    world.queue_redraw()
+    mist.queue_redraw()
 
 ## The visibility of every square of the block and of the squares around it that its drawing depends on.
 func _signature(at: Vector2i) -> PackedByteArray:
@@ -170,6 +176,7 @@ func _paint_picture() -> void:
     if picture == null:
         picture = SubViewport.new()
         picture.disable_3d = true
+        picture.transparent_bg = true
         picture.size = state.map_size * PICTURE_CELL
         picture.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
         picture.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -182,12 +189,14 @@ func _paint_picture() -> void:
         for index in PICTURE_BATCH:
             painters[index].append(_make_block(canvas, true))
         overview.texture = picture.get_texture()
+    var unknown := PackedByteArray()  # a block without a known square stays mist
+    unknown.resize((BLOCK + REACH * 2) * (BLOCK + REACH * 2))
     var waiting: Array[Vector2i] = []
     var count: Vector2i = (state.map_size + Vector2i.ONE * (BLOCK - 1)) / BLOCK
     for y in count.y:
         for x in count.x:
             var at := Vector2i(x, y)
-            if painted.get(at) != _signature(at):
+            if painted.get(at, unknown) != _signature(at):
                 waiting.append(at)
     if waiting.is_empty():
         return
@@ -220,7 +229,6 @@ func _cell(block: Block, tile: Vector2i) -> Rect2:
 
 func draw_land(block: Block) -> void:
     var state = board.state
-    var mist: Array[Vector2i] = []
     var remembered: Array[Rect2] = []
     var meadows := {}  # picture -> cells
     var shades: Array = []
@@ -235,7 +243,6 @@ func draw_land(block: Block) -> void:
         var visibility: int = state.tile_visibility(state.player, tile) if state.terrain.has(tile) else Visibility.UNEXPLORED
         _outline(grid[visibility], cell)
         if visibility == Visibility.UNEXPLORED:
-            mist.append(tile)
             continue
         if visibility == Visibility.EXPLORED:
             remembered.append(cell)
@@ -266,8 +273,6 @@ func draw_land(block: Block) -> void:
                 var neighbor: int = board._blend_neighbor(tile + direction, visibility)
                 if neighbor >= 0 and neighbor != kind:
                     _add_blend(blends, cell, Vector2(direction), neighbor)
-    for tile in mist:
-        block.draw_texture_rect_region(TerrainDecals.mist(), _cell(block, tile), TerrainDecals.mist_region(tile))
     for id: String in meadows:
         for cell: Rect2 in meadows[id]:
             block.draw_texture_rect(ArtAssets.texture(id), cell, false)
@@ -415,7 +420,7 @@ func draw_tracks(block: Block) -> void:
     var state = board.state
     var roads: Array[Dictionary] = []
     var bridges: Array[Dictionary] = []
-    var mist := {"points": PackedVector2Array(), "colors": PackedColorArray(), "indices": PackedInt32Array()}
+    var edges := {"points": PackedVector2Array(), "colors": PackedColorArray(), "indices": PackedInt32Array()}
     var home := Rect2i(block.at * BLOCK, Vector2i.ONE * BLOCK)
     # A road that comes from another block is drawn from one square earlier. That covers its end there exactly, and the
     # border of the track never crosses its surface.
@@ -430,7 +435,7 @@ func draw_tracks(block: Block) -> void:
         var cell := _cell(block, tile)
         var inside := home.has_point(tile)
         if inside:
-            _add_mist_edges(tile, cell, mist)
+            _add_mist_edges(tile, cell, edges)
         if state.terrain[tile] != Terrain.ROAD:
             continue
         var axis: Vector2i = board._bridge_axis(tile)
@@ -462,8 +467,8 @@ func draw_tracks(block: Block) -> void:
             _draw_road_pebbles(block, road)
     for bridge in bridges:
         _draw_bridge(block, bridge)
-    if not mist.indices.is_empty():
-        RenderingServer.canvas_item_add_triangle_array(block.get_canvas_item(), mist.indices, mist.points, mist.colors)
+    if not edges.indices.is_empty():
+        RenderingServer.canvas_item_add_triangle_array(block.get_canvas_item(), edges.indices, edges.points, edges.colors)
 
 ## One span per crossing. It reaches a little onto each known bank and never past the edge of what is known. A span that
 ## two blocks share is drawn whole by both, so neither covers a part of it.
@@ -487,7 +492,7 @@ func _draw_bridge(block: Block, bridge: Dictionary) -> void:
 
 ## The mist thins out over the first part of a known square instead of ending on a hard line. It depends only on which
 ## squares are known, never on what is hidden.
-func _add_mist_edges(tile: Vector2i, cell: Rect2, mist: Dictionary) -> void:
+func _add_mist_edges(tile: Vector2i, cell: Rect2, edges: Dictionary) -> void:
     var dense := Color(TerrainDecals.MIST_DARK.lerp(TerrainDecals.MIST_LIGHT, 0.4), 0.85)
     for direction: Vector2i in CARDINAL_DIRECTIONS:
         var next := tile + direction
@@ -496,7 +501,7 @@ func _add_mist_edges(tile: Vector2i, cell: Rect2, mist: Dictionary) -> void:
         var outer := cell.get_center() + Vector2(direction) * SIDE * 0.5
         var half_edge := Vector2(-direction.y, direction.x) * SIDE * 0.5
         var inset := Vector2(direction) * SIDE * FOG_FEATHER
-        _add_quad(mist, [outer - half_edge, outer + half_edge, outer + half_edge - inset, outer - half_edge - inset], dense, Color(dense, 0.0))
+        _add_quad(edges, [outer - half_edge, outer + half_edge, outer + half_edge - inset, outer - half_edge - inset], dense, Color(dense, 0.0))
 
 ## One layer of a sandy dirt track (0 border, 1 body, 2 worn middle), drawn from the road topology: every arm runs from
 ## the square's centre to the midpoint of the shared edge, so neighbours always meet. Two-arm squares bend through a
