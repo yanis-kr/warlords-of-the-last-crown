@@ -192,3 +192,66 @@ static func _second_tap(instance, check: Callable, home: Vector2i) -> void:
     instance._on_tile_pressed(target)
     check.call(game.battle_count == 2 and instance.battle_report.visible and not game.locations.has(target),
         "the second tap on a weak enemy attacks without another question")
+    if instance.battle_report.visible:
+        instance.battle_report.done.pressed.emit()
+    _zones(instance, check, home)
+
+static func _guard(game, tile: Vector2i, troops: Dictionary) -> void:
+    game.locations[tile] = {"name": "Guard", "guarded": true, "guardians": troops, "neutral_encounter": true}
+
+static func _ready_hero(instance, home: Vector2i) -> void:
+    var game = instance.state
+    var army: Dictionary = game.selected_army(game.player)
+    army.tile = home
+    army.movement_spent = Vector2i(0, 1)
+    army.troops = {"spearmen": 16}
+    game._update_scouting(game.player)
+    instance.reward_panel.hide()
+    instance.board_and_controls.show()
+    instance._clear_selection()
+    instance.board.selected = true
+    instance._refresh()
+
+static func _zones(instance, check: Callable, home: Vector2i) -> void:
+    var game = instance.state
+    var guard := home + Vector2i(2, 0)
+    var beside := home + Vector2i.RIGHT
+    var battles: int = game.battle_count
+    # The direction pad follows the same rule as a tap.
+    _guard(game, guard, {"dragons": 40})
+    _ready_hero(instance, home)
+    instance._step_direction(Vector2i.RIGHT)
+    check.call(instance.attack_confirmation.visible and game.battle_count == battles
+        and game.selected_army(game.player).tile == home
+        and instance.attack_confirmation.confirm_button.text == "Attack Anyway",
+        "the direction pad asks before walking into a defeat")
+    instance.attack_confirmation.cancel_button.pressed.emit()
+    # A stronger enemy that would not fight there is not named as the battle.
+    _guard(game, guard, {"spearmen": 1})
+    var bystander := home + Vector2i(1, 1)
+    check.call(game.add_scenario_army(2, Game.Scenario.create_warlord_army(91, bystander, {"spearmen": 1})),
+        "a rival army stands next to the square")
+    for rival: Dictionary in game.factions[2].armies.values():
+        if rival.tile == bystander:
+            rival.troops = {"dragons": 40}
+    _ready_hero(instance, home)
+    instance._on_tile_pressed(beside)
+    check.call(instance.board.forecasts.size() == 2 and instance._worst_forecast() == "crushing_defeat"
+        and instance.move_hint.text.contains("Battle there: Decisive Victory"),
+        "the hint names the fight that will happen, not a stronger neighbor")
+    for id: int in game.factions[2].armies.keys():
+        if game.factions[2].armies[id].tile == bystander:
+            game.factions[2].armies.erase(id)
+    # Two weak guards fight in turn: each is favorable alone, but the player is asked about both.
+    _guard(game, home + Vector2i(2, 1), {"spearmen": 1})
+    _ready_hero(instance, home)
+    instance._on_tile_pressed(beside)
+    check.call(instance.move_hint.text.contains("2 battles there"), "two guards are announced as two battles")
+    instance._on_tile_pressed(beside)
+    check.call(instance.attack_confirmation.visible and game.battle_count == battles,
+        "two guards ask before the first battle")
+    instance.attack_confirmation.confirm_button.pressed.emit()
+    check.call(instance.attack_confirmation.visible and game.battle_count == battles, "and ask about the second guard")
+    instance.attack_confirmation.confirm_button.pressed.emit()
+    check.call(game.battle_count == battles + 2 and game.selected_army(game.player).tile == beside,
+        "both battles then follow each other")
