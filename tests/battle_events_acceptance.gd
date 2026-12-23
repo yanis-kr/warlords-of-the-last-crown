@@ -37,11 +37,17 @@ static func run(check: Callable) -> void:
         "round damage accounts for the applied walls and troop defense, including partial HP")
     var slow := {"troops": {}, "heroes": [{"id": 3, "class": "Ranger", "hp": 4000}]}
     var long_report := Battle.finalize_report(Battle.resolve(slow, slow, 42, 0, false, true))
-    check.call(long_report.detailed_rounds == Battle.DETAIL_ROUND_LIMIT
-        and long_report.rounds[Battle.DETAIL_ROUND_LIMIT - 1].has("details")
-        and not long_report.rounds[Battle.DETAIL_ROUND_LIMIT].has("details")
-        and long_report.rounds.back().has("attacker_loss"),
-        "long battles explicitly limit detailed rounds while retaining the original casualty stream")
+    check.call(long_report.detailed_rounds == long_report.rounds.size() and long_report.detailed_rounds > 128
+        and long_report.rounds.back().details.is_read_only(), "live playback retains every round")
+    for row: Dictionary in resolved.rounds:
+        for side: String in ["attacker", "defender"]:
+            var attack: Dictionary = row.details[side + "_attack"]
+            check.call(attack.effective_attack * row[side + "_multiplier"] == row[side + "_raw"],
+                "effective attack and actual roll reproduce raw damage exactly")
+    var final: Dictionary = resolved.rounds.back().details
+    check.call(final.attacker_left.troops == resolved.attacker.troops and final.defender_left.troops == resolved.defender.troops
+        and final.attacker_left.hero_ids == [1] and final.defender_left.hero_ids.is_empty(),
+        "both last-round rosters reflect simultaneous damage")
 
     var game := Game.new(1, 42)
     var attacking_army := game.selected_army(1)
