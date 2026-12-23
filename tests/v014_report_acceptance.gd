@@ -12,6 +12,7 @@ const PLACE := Vector2i(4, 4)
 
 static func run(check: Callable, tree: SceneTree) -> void:
     await _war_news(check, tree)
+    await _quiet_cities(check, tree)
     await _battle_banner(check, tree)
     await _fallen_and_backdrop(check, tree)
     _hired_hero(check)
@@ -33,6 +34,45 @@ static func _war_news(check: Callable, tree: SceneTree) -> void:
         var titles: Array = report.rows.find_children("*", "Label", true, false).map(
             func(label: Label) -> String: return label.text)
         check.call(titles.has(row[4]), "the report tells a battle from the reader's side: %s" % row[4])
+    for row: Array in [[PLACE + Vector2i(2, 0), "Victory east of Stonegate"],
+            [PLACE + Vector2i(0, 3), "Victory south of Stonegate"], [PLACE + Vector2i(-2, -2), "Victory northwest of Stonegate"],
+            [PLACE + Vector2i(1, -3), "Victory north of Stonegate"], [PLACE + Vector2i(30, 0), "Victory in the field"]]:
+        report.open({"turn": Vector2i(1, 3), "levelups": [7], "events": [{"tile": row[0], "day": 2, "attacker": 1, "defender": 2,
+            "outcome": win, "captured": false}]}, "Blue Kingdom", {PLACE: "Stonegate", PLACE + Vector2i(5, 5): "Farhold"}, {7: "Mira"},
+            {"viewer": 1, "factions": {1: "Blue Kingdom", 2: "Orange Kingdom"}})
+        var told := _titles(report)
+        check.call(told.has(row[1]) and told.find("Mira can level up") > told.find(row[1])
+            and told.find("Mira can level up") < told.find("Gold"), "%s; a waiting level-up comes before the gold" % row[1])
+    report.queue_free()
+    await tree.process_frame
+
+static func _titles(report: Control) -> Array:
+    return report.rows.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
+
+## Cities that need nothing share one card, so news is not lost among them; none of the income is dropped.
+static func _quiet_cities(check: Callable, tree: SceneTree) -> void:
+    var report := NewDayReport.new()
+    tree.root.add_child(report)
+    var gates: Array[Vector2i] = [Vector2i(1, 1), Vector2i(2, 2), Vector2i(3, 3), Vector2i(4, 4)]
+    var names := {gates[0]: "Ashby", gates[1]: "Birch", gates[2]: "Corby", gates[3]: "Dale"}
+    var receipt := {"turn": Vector2i(1, 9), "income": {gates[0]: 75, gates[1]: 125, gates[2]: 50, gates[3]: 200},
+        "settlements": {gates[3]: {"building": "Market"}}}
+    var chosen: Array[Vector2i] = []
+    report.settlement_selected.connect(func(tile: Vector2i) -> void: chosen.append(tile))
+    report.open(receipt, "Blue Kingdom", names, {}, {"viewer": 1, "idle": [gates[2]],
+        "construction": {gates[1]: {"building": "Town Hall", "completes_day": 11}}})
+    var told := _titles(report)
+    check.call(told.find("Dale  +200 gold") > 0 and told.find("Dale  +200 gold") < told.find("Corby  +50 gold")
+        and told.find("Corby  +50 gold") < told.find("2 other cities  +200 gold") and told.has("Birch: Town Hall ready on Day 11"),
+        "cities with news come first, then those that can build, then the quiet ones together")
+    for button: Button in report.rows.find_children("*", "Button", true, false):
+        button.pressed.emit()
+    check.call(chosen == [gates[3], gates[2]], "the cities that need the player still open with one tap")
+    report.open(receipt, "Blue Kingdom", names, {}, {"viewer": 1, "idle": [gates[1], gates[2]]})
+    check.call(_titles(report).has("Ashby  +75 gold"), "a single quiet city keeps its own card")
+    receipt.settlements = {}
+    report.open(receipt, "Blue Kingdom", names, {}, {"viewer": 1})
+    check.call(_titles(report).has("4 cities  +450 gold") and _titles(report).has("Ashby, Birch, Corby, Dale"), "when no city has news one card names them all")
     report.queue_free()
     await tree.process_frame
 
