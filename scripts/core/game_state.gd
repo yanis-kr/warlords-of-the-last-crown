@@ -2407,7 +2407,7 @@ func movement_left(faction_id: int) -> int:
 # Read-only explicit-ID queries. Non-owners receive the same unavailable result
 # regardless of whether an army exists, so this cannot probe hidden forces.
 func army_strength(faction_id: int, army_id: int, viewer_id: int, context := "field") -> Dictionary:
-    var result := {"available": false, "scale": 10, "context": context, "reason": "unavailable"}
+    var result := {"available": false, "scale": 1, "context": context, "reason": "unavailable"}
     if context != "field" or viewer_id != faction_id or not factions.has(faction_id):
         return result
     var army: Dictionary = factions[faction_id].armies.get(army_id, {})
@@ -2415,7 +2415,7 @@ func army_strength(faction_id: int, army_id: int, viewer_id: int, context := "fi
         return result
     result.available = true
     result.reason = ""
-    result.value = int(floor(Battle._power(Battle._combatants(army), 0, false, false) / 10.0 + 0.5))
+    result.value = Battle.army_power(army).total
     return result
 
 func settlement_defense_strength(faction_id: int, tile: Vector2i, viewer_id: int) -> Dictionary:
@@ -4129,3 +4129,29 @@ func _update_scouting(faction_id: int) -> void:
             observed_owners[settlement.tile] = settlement.owner
     if buried_relic_recovered and visible.has(burial_tile):
         faction.forge_seen = true
+
+func army_power(actor: int, army_id: int) -> Dictionary:
+    if actor != player or not factions[actor].armies.has(army_id):
+        return {}
+    return Battle.army_power(factions[actor].armies[army_id])
+
+func garrison_power(actor: int, gate: Vector2i) -> Dictionary:
+    var city := settlement_at(gate)
+    if actor != player or city.get("owner") != actor:
+        return {}
+    return Battle.army_power({"troops": city.garrison, "heroes": []})
+
+func known_army_power(actor: int, tile: Vector2i) -> Dictionary:
+    var target := _observed_defense(actor, _known_settlement_gate(tile), true)
+    if target.is_empty() or target.tier == CombatPrediction.Tier.POOR:
+        return {}
+    # Even Excellent scouting hides equipment. Never price a hidden hero.
+    if not target.known.heroes.is_empty():
+        return {}
+    var bounds := []
+    for index in [0, 1]:
+        var counts := {}
+        for troop: String in target.known.troops:
+            counts[troop] = target.known.troops[troop][index]
+        bounds.append(Battle.army_power({"troops": counts, "heroes": []}).total)
+    return {"low": bounds[0], "high": bounds[1], "exact": bounds[0] == bounds[1], "remembered": false}
