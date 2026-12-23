@@ -17,7 +17,7 @@ async function pixels(page) {
 test('@acceptance touch responsiveness: first-tap response on map, cards, tabs and plots', async ({ page, request }, testInfo) => {
   const s = await H.start(page, request, testInfo);
   const timings = [];
-  const tap = async (point, label) => { timings.push({ label, ms: await H.strictTap(s, point, label) }); };
+  const tap = async (point, label) => { const ms = await H.strictTap(s, point, label); timings.push({ label, ms, ...s.lastTap }); };
   // The city comes first: with the hero still visiting, the hub layout (and so each plot position) is the calibrated one.
   await tap(s.size.layout.cityCard, 'city card'); // the first tap selects the city; its ribbon portrait opens it
   const manage = (await H.visibleControls(s)).find(c => /^Manage /.test(c.name));
@@ -33,6 +33,8 @@ test('@acceptance touch responsiveness: first-tap response on map, cards, tabs a
   await tap(s.size.layout.heroCard, 'hero card');
   await tap(H.tileXY(page, { x: 5, y: 7 }), 'tile preview');
   await tap(H.tileXY(page, { x: 5, y: 7 }), 'tile confirm move');
+  // ms contains the screenshots (shots, shotMs), their comparison and 650 ms or more of fixed waits, so it is far more than
+  // the game's own response; tools/measure-tap-response.cjs measures that directly (#594).
   // An ignored tap fails the strict check regardless of time; this budget only catches a sluggish response. A hosted
   // runner renders the WebGL canvas in software, so it gets a wider budget than a developer machine.
   const budget = process.env.CI ? 6000 : 2500;
