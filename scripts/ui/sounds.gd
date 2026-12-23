@@ -52,7 +52,9 @@ func _play(kind: String) -> void:
     played.append(kind)
     if played.size() > 16:
         played.pop_front()
-    _players[kind].play()
+    # A browser without audio gets Godot's silent driver, which would log a warning for every sound.
+    if AudioServer.get_driver_name() != "Dummy":
+        _players[kind].play()
 
 static func saved(path := PREFERENCE_PATH) -> bool:
     var config := ConfigFile.new()
