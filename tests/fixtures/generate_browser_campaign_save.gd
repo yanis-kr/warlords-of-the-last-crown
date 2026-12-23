@@ -305,6 +305,7 @@ func _write_capture_fixture(directory: String, with_friend := false) -> bool:
 func _write_combat_preview_fixture(directory: String) -> bool:
 	# #503: a lone hero with a neutral guard three squares east (direct attack), a guard two squares north-east whose
 	# zone squares are adjacent to it, a plain square for ordinary movement and a guard that nobody has scouted.
+	# East is a sure defeat, so the second tap asks first; North is a sure victory, so it attacks at once (#562).
 	var game := Game.new(1, 42)
 	var gate: Vector2i = game.selected_army(1).tile
 	for dx in range(-9, 10):
@@ -315,8 +316,8 @@ func _write_combat_preview_fixture(directory: String) -> bool:
 				game.locations.erase(cell)
 	var guards := {"East Guard": Vector2i(3, 0), "North Guard": Vector2i(3, -3), "Hidden Guard": Vector2i(-2, 7)}
 	for name: String in guards:
-		game.locations[gate + guards[name]] = {"name": name, "guarded": true, "guardians": {"spearmen": 2},
-			"neutral_encounter": true}
+		game.locations[gate + guards[name]] = {"name": name, "guarded": true,
+			"guardians": {"dragons": 1} if name == "East Guard" else {"spearmen": 2}, "neutral_encounter": true}
 	game._update_scouting(1)
 	game._visible[1].erase(gate + guards["Hidden Guard"])
 	game._explored[1].erase(gate + guards["Hidden Guard"])
