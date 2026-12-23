@@ -126,6 +126,24 @@ static func _tapped_stack(check: Callable, tree: SceneTree) -> void:
     check.call(not panel.disband_button.disabled, "the army's own stack can be disbanded")
     check.call(panel.to_army.disabled and not panel.to_garrison.disabled and slots.army_destination.text == "Visiting army"
         and slots.garrison_destination.text == "Move to the garrison", "an army stack can only go to the garrison")
+    # The longest names keep every word: each line fits its tile.
+    game.managed_settlement(game.player).garrison = {"spearmen": 1, "archers": 1, "giant_eagles": 1, "heavy_shooters": 1}
+    game.managed_settlement(game.player).garrison_origins = {"spearmen": {"Human": 1}, "archers": {"Orc": 1}, "giant_eagles": {"Human": 1}, "heavy_shooters": {"Human": 1}}
+    var window: Vector2i = tree.root.size
+    tree.root.size = Vector2i(375, 667)
+    panel._refresh()
+    for frame in 5:
+        await tree.process_frame
+    var cut: Array[String] = []
+    for tile in slots.garrison_slots.get_children():
+        var lines: int = tile.caption_lines
+        for word: String in tile.caption.split(" ", false):
+            if tile.get_theme_default_font().get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, tile.caption_size).x > tile.size.x:
+                cut.append(word)
+        if tile.caption.split(" ", false).size() > lines or tile.size.y - tile.size.x < lines * tile.get_theme_default_font().get_height(tile.caption_size) - 2.0:
+            cut.append("%s: %s" % [tile.caption, tile.size])
+    check.call(cut.is_empty(), "long troop names are shown whole %s" % [cut])
+    tree.root.size = window
     panel.settlement_slots.clear_selection()
     check.call(panel.disband_button.disabled, "nothing tapped, nothing to disband")
     instance.free()

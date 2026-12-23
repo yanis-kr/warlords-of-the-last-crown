@@ -6,8 +6,8 @@ extends Button
 ## the same pressed/disabled/drag behaviour; `description` carries the full text for tooltips, a11y and tests.
 
 const SIZE := Vector2(72, 96)
-## Room under the square picture for the caption line.
-const CAPTION_HEIGHT := 24.0
+## Room under the square picture for a caption of two lines.
+const CAPTION_HEIGHT := 42.0
 const GOLD := Color("ffcf4d")
 const EDGE := Color("c9973a")
 const EMPTY_EDGE := Color("8a6a35")
@@ -27,7 +27,7 @@ var show_caption := true
 ## Ink on parchment, cream on wood. Two lines let long names such as "Heavy Shooters" stay whole.
 var caption_color := Color("f6e7c1")
 var caption_size := 16
-var caption_lines := 1
+var caption_lines := 2
 
 func _init() -> void:
     custom_minimum_size = SIZE
@@ -79,7 +79,7 @@ func _draw() -> void:
     box.bg_color = FILL
     box.border_color = GOLD if selected else EDGE
     if selected:
-        box.shadow_color = Color(0.1, 0.06, 0.02, 0.8) if caption_lines > 1 else Color(GOLD, 0.45)
+        box.shadow_color = Color(0.1, 0.06, 0.02, 0.8) if caption_color.get_luminance() < 0.5 else Color(GOLD, 0.45)
         box.shadow_size = 6
     draw_style_box(box, frame)
     if portrait != null:
@@ -96,7 +96,7 @@ func _draw() -> void:
     if show_caption:
         if caption_lines > 1:
             draw_multiline_string(font, Vector2(0, frame.end.y + caption_size + 2), caption, HORIZONTAL_ALIGNMENT_CENTER,
-                size.x, caption_size, caption_lines, caption_color)
+                size.x, caption_size, caption_lines, GOLD if selected and caption_color.get_luminance() > 0.5 else caption_color)
         else:
             draw_string(font, Vector2(0, size.y - 6), caption, HORIZONTAL_ALIGNMENT_CENTER, size.x, caption_size,
                 GOLD if selected else caption_color)
