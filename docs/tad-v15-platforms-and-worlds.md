@@ -168,9 +168,13 @@ Owner requirements of 2026-12-23, from playing on a physical iPhone. Issues: #68
 
 City Management (v0.13 §7.1) is the only screen for an own city. Every way in opens it on the tab the player asked for. The old construction screen, and the old recruitment screen for own cities, are removed once a written comparison shows that nothing is lost. Neutral recruitment keeps its screen.
 
-**The city comes before the hero.** A double tap on any known square of an own city, its gate included, opens City Management: also when a hero stands in the gate, and also when a hero elsewhere is selected. It gives no order, moves nobody and leaves no route preview. Two taps within the double-tap time (450 ms) count together on any squares of the same city, also when the first one moves the view.
+**The city comes before the hero.** A double tap on any known square of an own city opens City Management, also when a hero stands in the gate. It gives no order, moves nobody and leaves no route preview.
 
-**A single tap stays as it was.** With another hero selected that can walk there, it shows the way, also to a hero in the gate (§5, Exchange screen). Otherwise a tap on the gate selects the hero in it, and a tap on a wall or an empty gate selects the city. A second tap after the double-tap time confirms the move as before, and arriving at another hero opens the exchange. Only a quick second tap on an own city no longer sends a hero there.
+**The gate is the one exception (owner decision, 2026-12-23).** With another hero selected that can walk there, a double tap on the gate sends that hero to it, as on any other square; with a hero in the gate, the exchange opens on arrival. A double tap anywhere else in the city opens City Management, whoever is selected.
+
+Two taps within the double-tap time (450 ms) count together on any squares of the same city, also when the first one moves the view. The square of the second tap decides.
+
+**A single tap stays as it was.** With another hero selected that can walk there, it shows the way, also to a hero in the gate (§5, Exchange screen). Otherwise a tap on the gate selects the hero in it, and, with no hero selected, a tap on a wall or an empty gate selects the city. A second tap after the double-tap time confirms the move as before, and arriving at another hero opens the exchange.
 
 **The hero screen** opens from the hero's portrait in the ribbon and from the Heroes carousel, also for a hero in a city, and by a double tap on a selected hero outside a city. In a merged army the portrait still steps through the heroes (v0.13 §4.1); the name row beside it and the carousel open the screen.
 
@@ -252,7 +256,9 @@ What a hero can do where it stands is offered by buttons beside the movement dia
 | Tap an own city with an empty gate, hero elsewhere selected | Shows the way there |
 | Second tap on an own city after more than 450 ms, way shown | Moves the hero; at another hero the exchange opens (§5) |
 | Second tap on another hero outside a city, way shown | Moves the hero; the exchange opens (§5) |
-| **Double tap on the map on an own city, any square, hero in the gate or not** | **City Management, City tab** |
+| **Double tap on the map on an own city, any square but the gate** | **City Management, City tab** |
+| **Double tap on the gate; no other hero selected, or none that can walk there** | **City Management, City tab**, also with a hero in the gate |
+| **Double tap on the gate; another hero selected that can walk there** | **Moves that hero**; at another hero the exchange opens (§5) |
 | Double tap on the map on the selected hero outside a city | Hero screen |
 | Portrait in the ribbon, one hero; double tap in the Heroes carousel | Hero screen |
 | Portrait in the ribbon, merged army | Next hero of the army; the name row opens the hero screen |
@@ -272,9 +278,9 @@ What a hero can do where it stands is offered by buttons beside the movement dia
 
 | Rule | Now |
 | --- | --- |
-| v0.9 §2.1 rule 3, v0.10 §3: a double tap on a hero opens the hero screen | On the map, not when the hero stands in an own city: the city opens. The carousels (v0.13 §4.1) are unchanged |
-| v0.9 §2.1 rule 2, v0.10 §4, TAD §7.1: a second tap on the same destination confirms the move, also a quick one | On an own city only after the double-tap time |
-| §5, Exchange screen: a hero is sent to another hero with the same two taps as any move | Unchanged, but to a hero in an own city the second tap comes after the double-tap time |
+| v0.9 §2.1 rule 3, v0.10 §3: a double tap on a hero opens the hero screen | On the map, not when the hero stands in an own city: the city opens, except on the gate when another selected hero can walk there (§9.1). The carousels (v0.13 §4.1) are unchanged |
+| v0.9 §2.1 rule 2, v0.10 §4, TAD §7.1: a second tap on the same destination confirms the move, also a quick one | Unchanged on the gate. On the other squares of an own city only after the double-tap time |
+| §5, Exchange screen: a hero is sent to another hero with the same two taps as any move | Unchanged when tapping the gate. On the other squares of the city the second tap comes after the double-tap time |
 | v0.13 §7.1: the header has Back, name and tier, treasury and income | Also Previous, Next, the position and the world map. On a phone Back is an icon; its accessible name says where it leads |
 | v0.13 §7.1 as built: cities are changed only on the map | Also in the city |
 | §3: no permanent small map | Still true for the adventure map. The small map is in City Management |
@@ -286,7 +292,7 @@ What a hero can do where it stands is offered by buttons beside the movement dia
 
 Each issue is checked at 375x667, 390x844 and 430x932; at 390x664 and 390x553 for the height Safari's controls leave, also changing while a window is open; on a supported iPad in both directions; in desktop Chrome; and on all four map sizes. The tests cover at least:
 
-- double tap on an occupied and an empty city, and the hero's portrait;
+- double tap on the gate and on another square of a city, with a hero in the gate and without, with and without another hero selected; and the hero's portrait;
 - the right tab from every Build and Recruit shortcut;
 - changing cities, and which city a purchase reaches;
 - the position of markers on the world map, and that it gives away nothing unknown;
