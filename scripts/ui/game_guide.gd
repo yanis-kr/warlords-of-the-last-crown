@@ -31,17 +31,23 @@ static func topics() -> Array[Dictionary]:
         ]},
         {"title": "Your turn", "art": "plate_journal_spread", "sections": [
             ["What to do each day", "Move your heroes, collect what you find, build in your cities and recruit troops. Then press End Turn."],
-            ["The rival", "Your rival takes a turn next. You see only what happens within sight of your heroes and cities."],
+            ["Your rivals", "Every rival kingdom then takes its own turn. You see only what happens within sight of your heroes and cities."],
             ["The Kingdom Report", "Each new day opens with a report of your income, finished buildings, new troops and battles. Tap an entry to go there."],
         ]},
         {"title": "Moving", "art": "hero_mounted_ranger_human", "sections": [
             ["Tap twice", "Select a hero, tap a destination to see the route, then tap again to go. A long route continues on later days when you press Move again."],
+            ["Looking around", "Drag the map to move it. Pinch, or turn the mouse wheel, to zoom. Tap a hero or city in the Heroes and Cities lists to go there."],
+            ["Large maps", "On maps larger than Extra Small, Map shows the whole land. Tap a place to go there. This moves no hero. Back returns to your hero."],
             ["Pace", "The slowest troop sets the pace of the whole army. A hero without troops has %d movement points a day.\n%s" % [Movement.INDEPENDENT_HERO_POINTS, _paces()]],
             ["Terrain", "Grass costs 1 point and roads cost half. Forest and hills cost 2, snow 2 and swamp 3. Mountains and water stop everyone who cannot fly. An army flies only when all its troops do."],
         ]},
         {"title": "Fighting", "art": "plate_battle_field", "sections": [
             ["Before you attack", "Tap an enemy to compare both sides. The forecast tells you whether the odds are in your favor. Tap again to attack, or to read the offer of an army that is willing to join."],
-            ["In battle", "Battles are fought automatically. Troops, hero bonuses and artifacts all count. City walls help the defender."],
+            ["What decides a battle", "Heroes fight beside their troops with their own attack and defense, and artifacts add to both.
+Bonuses for troops do not add up between heroes: only the hero with the best bonus counts.
+City walls make every defender harder to hurt.
+Luck changes each side's damage by up to a fifth in every round. The forecast leaves luck out."],
+            ["Who falls first", "Battles are fought automatically, round by round. Troops fall in this order: %s. Heroes fall last." % ", ".join(Battle.TROOPS.keys().map(_name))],
             ["Afterwards", "The report shows who fell, who survived and what you won. To bring back a fallen hero, stop an army with room for one more hero where they fell and pay in gold. Your kingdom needs a free hero place too."],
             ["Troops", _troops()],
         ]},
