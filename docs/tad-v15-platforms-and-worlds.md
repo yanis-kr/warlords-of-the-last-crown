@@ -168,11 +168,11 @@ Owner requirements of 2026-12-23, from playing on a physical iPhone. Issues: #68
 
 City Management (v0.13 §7.1) is the only screen for an own city. Every way in opens it on the tab the player asked for. The old construction screen, and the old recruitment screen for own cities, are removed once a written comparison shows that nothing is lost. Neutral recruitment keeps its screen.
 
-**The city comes before the hero.** A double tap on any known square of an own city, its gate included, opens City Management: also when a hero stands in the gate, and also when a hero elsewhere is selected. It gives no order, moves nobody and leaves no route preview.
+**The city comes before the hero.** A double tap on any known square of an own city, its gate included, opens City Management: also when a hero stands in the gate, and also when a hero elsewhere is selected. It gives no order, moves nobody and leaves no route preview. Two taps within the double-tap time (450 ms) count together on any squares of the same city, also when the first one moves the view.
 
-**A single tap stays as it was.** It selects the hero in the gate, or shows the way there for the selected hero. A second tap on the same square after the double-tap time (450 ms) confirms that move as before. A quick second tap on an own city therefore no longer sends a hero there.
+**A single tap stays as it was.** With another hero selected that can walk there, it shows the way, also to a hero in the gate (§5, Exchange screen). Otherwise it selects the hero in the gate, or the city when the gate is empty. A second tap after the double-tap time confirms the move as before, and arriving at another hero opens the exchange. Only a quick second tap on an own city no longer sends a hero there.
 
-**The hero screen** opens from the hero's portrait in the ribbon and from the Heroes carousel, also for a hero in a city, and by a double tap on a hero outside a city.
+**The hero screen** opens from the hero's portrait in the ribbon and from the Heroes carousel, also for a hero in a city, and by a double tap on a selected hero outside a city. In a merged army the portrait still steps through the heroes (v0.13 §4.1); the name row beside it and the carousel open the screen.
 
 Back leads to where the player came from: the map, the hero screen or the Kingdom Report.
 
@@ -187,7 +187,7 @@ The header has Previous and Next, the city's name and its place in the list, for
 
 | | Phone in portrait | iPad and desktop (column of up to 645 points) |
 | --- | --- | --- |
-| Header, one row | Back as an icon, ‹, name with "City · 2/5" beneath, ›, gold and income | The same with "Map" or "Kingdom" written beside the icon |
+| Header, one row | Back as an icon, ‹, name with tier and position ("City · 2/5") on a second line, ›, gold and income | The same with "Map" or "Kingdom" written beside the icon |
 | Below | Construction status, then the tabs | Small world map at the left, about 110 points high, beside construction status and tabs |
 | World map | In an upper corner of the picture on the City tab, about 72 points, clear of every building. On the other tabs a tap on the name opens it large | Always visible |
 
@@ -227,7 +227,7 @@ What a hero can do where it stands is offered by buttons beside the movement dia
 
 | Place | Buttons |
 | --- | --- |
-| Own city | Enter City; Recruit, when the city has troops to offer and is not occupied (opens the Recruit tab) |
+| Own city | Enter City; Recruit, when the city has troops to offer and is not under occupation after a conquest (opens the Recruit tab) |
 | Dragon Lair, eagle site, other recruitment site | Recruit Dragons, Recruit Eagles, Recruit |
 | Treasure chest | Open Chest |
 | Known burial place, when the hero can dig today | Excavate |
@@ -246,14 +246,18 @@ What a hero can do where it stands is offered by buttons beside the movement dia
 
 | Input | Result |
 | --- | --- |
-| Tap an own hero | Selects it |
-| Tap an own city with a hero in the gate | Selects the hero |
-| Tap an empty own city, no hero selected | Selects the city |
-| Tap an own city, hero elsewhere selected | Shows the way there |
-| Second tap there after more than 450 ms | Moves the hero |
-| **Double tap on an own city, any square, occupied or not** | **City Management, City tab** |
-| Double tap on a hero outside a city | Hero screen |
-| Portrait in the ribbon; double tap in the Heroes carousel | Hero screen |
+| Tap an own hero, in a city or not; no other hero selected, or none that can walk there | Selects it |
+| Tap an own hero, in a city or not; another hero selected that can walk there | Shows the way to it |
+| Tap an own city with an empty gate, no hero selected | Selects the city |
+| Tap an own city with an empty gate, hero elsewhere selected | Shows the way there |
+| Second tap on an own city after more than 450 ms, way shown | Moves the hero; at another hero the exchange opens (§5) |
+| Second tap on another hero outside a city, way shown | Moves the hero; the exchange opens (§5) |
+| **Double tap on the map on an own city, any square, hero in the gate or not** | **City Management, City tab** |
+| Double tap on the map on the selected hero outside a city | Hero screen |
+| Portrait in the ribbon, one hero; double tap in the Heroes carousel | Hero screen |
+| Portrait in the ribbon, merged army | Next hero of the army; the name row opens the hero screen |
+| Menu: "Manage" with a city's name | City Management, City tab |
+| Menu: the same button for an army in the field | Hero screen |
 | Double tap in the Cities carousel; Enter City | City Management, City tab |
 | Build, from any screen | City Management, Build tab |
 | Recruit for an own city, from any screen | City Management, Recruit tab |
@@ -268,9 +272,10 @@ What a hero can do where it stands is offered by buttons beside the movement dia
 
 | Rule | Now |
 | --- | --- |
-| v0.9 §2.1 rule 3, v0.10 §3, v0.13 §4.1: a double tap on a hero opens the hero screen | Not when the hero stands in an own city: the city opens |
-| v0.10 §4: a second tap on the same destination confirms the move | On an own city only after the double-tap time |
-| v0.13 §7.1: the header has Back, name and tier, treasury and income | Also Previous, Next, the position and the world map |
+| v0.9 §2.1 rule 3, v0.10 §3: a double tap on a hero opens the hero screen | On the map, not when the hero stands in an own city: the city opens. The carousels (v0.13 §4.1) are unchanged |
+| v0.9 §2.1 rule 2, v0.10 §4, TAD §7.1: a second tap on the same destination confirms the move, also a quick one | On an own city only after the double-tap time |
+| §5, Exchange screen: a hero is sent to another hero with the same two taps as any move | Unchanged, but to a hero in an own city the second tap comes after the double-tap time |
+| v0.13 §7.1: the header has Back, name and tier, treasury and income | Also Previous, Next, the position and the world map. On a phone Back is an icon; its accessible name says where it leads |
 | v0.13 §7.1 as built: cities are changed only on the map | Also in the city |
 | §3: no permanent small map | Still true for the adventure map. The small map is in City Management |
 | §5: Build and Tavern are on the city screen | Unchanged. Shortcuts on the hero screen lead there |
