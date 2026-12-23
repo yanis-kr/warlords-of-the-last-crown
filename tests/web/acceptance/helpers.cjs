@@ -171,11 +171,18 @@ async function strictTap(s, point, label, { minChange = 300, timeout = 6000 } = 
   const before = await s.page.screenshot();
   const started = Date.now();
   await s.page.touchscreen.tap(point[0], point[1]);
-  let changed = 0;
+  let changed = 0, shots = 0, shotMs = 0;
   while (Date.now() - started < timeout) {
     await s.page.waitForTimeout(150);
-    changed = await screenDiff(s.page, before, await s.page.screenshot());
-    if (changed >= minChange) { await s.page.waitForTimeout(500); return Date.now() - started; }
+    const from = Date.now(), after = await s.page.screenshot();
+    shots += 1;
+    shotMs += Date.now() - from;
+    changed = await screenDiff(s.page, before, after);
+    if (changed >= minChange) {
+      await s.page.waitForTimeout(500);
+      s.lastTap = { shots, shotMs }; // how much of the returned time is the test's own screenshots (#594)
+      return Date.now() - started;
+    }
   }
   throw new Error(`Tap "${label}" at (${Math.round(point[0])}, ${Math.round(point[1])}) was ignored: only ${changed} pixels changed in ${timeout} ms (never retried)`);
 }

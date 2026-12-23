@@ -27,11 +27,8 @@ test('@acceptance shared square, Merge, Split, capture and garrison transfer nev
   await page.setViewportSize({ width: 390, height: 664 }); // the fixture seeding flow is laid out for 390x664, then resized
   const errors = await seedAndResumeRouteConsent(page, { request, fixtureBytes: [...fs.readFileSync(fixture)], testInfo, finalViewport: { width: w, height: h } });
   const s = { page, size: H.sizeOf(page), testInfo, shots: [], errors: [] };
-  const attach = async () => {
-    for (const f of page.frames()) if (await f.locator('#wotlc-visible-controls').count()) s.frame = f;
-    s.region = s.frame.getByRole('region', { name: 'Adventure map' });
-  };
-  await attach();
+  s.frame = page.frameLocator('iframe[title="Game"]'); // stays valid when a reload replaces the frame
+  s.region = s.frame.getByRole('region', { name: 'Adventure map' });
   const names = async () => (await H.visibleControls(s)).map(c => c.name);
   const touch = (pattern, label, minChange = 150) => H.pointOf(s, pattern).then(point => H.strictTap(s, point, label, { minChange }));
   const select = async pattern => { await H.press(s, (await names()).find(n => pattern.test(n)), { wait: 1500 }); };
@@ -42,9 +39,10 @@ test('@acceptance shared square, Merge, Split, capture and garrison transfer nev
   };
   const resume = async () => { // a real page reload, then the ordinary Continue button
     await page.reload();
-    await expect(page.frameLocator('iframe[title="Game"]').locator('#status')).toBeHidden({ timeout: 45000 });
+    // A hidden #status alone also matches a frame that has not loaded yet; the published Continue control proves the game runs.
+    await expect(s.frame.locator('#wotlc-visible-controls button[aria-label^="Continue"]').first()).toBeAttached({ timeout: 45000 });
+    await expect(s.frame.locator('#status')).toBeHidden();
     await page.waitForTimeout(2500);
-    await attach();
     await touch(/^Continue/, 'Continue');
     await expect(s.region.getByRole('button', { name: /Capital/ }).first()).toBeVisible({ timeout: 40000 });
     await page.waitForTimeout(1500);
