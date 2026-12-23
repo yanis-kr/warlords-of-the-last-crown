@@ -3494,7 +3494,15 @@ func _show_end_turn_warning(result: Dictionary) -> void:
     list.add_theme_color_override("font_color", RavenTheme.INK)
     list.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    frame.add_child(list)
+    # A long list scrolls inside the page, so the buttons below always stay on the screen.
+    var scroll := ScrollContainer.new()
+    scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    scroll.add_child(list)
+    frame.add_child(scroll)
+    var tallest := get_viewport_rect().size.y * 0.42
+    var fit := func() -> void: scroll.custom_minimum_size.y = minf(list.get_minimum_size().y, tallest)
+    list.minimum_size_changed.connect(fit)
+    list.resized.connect(fit)
     var first_entry: Variant = null
     var first_name := ""
     var lines := PackedStringArray()
