@@ -141,7 +141,16 @@ The screens calculate no limits. For two armies in contact the engine answers, f
 
 ## 6. Tutorial
 
-The Guided Tutorial and How to Play teach the game as it is now: Human kingdoms, moving and selecting, building and recruiting, Army Power, battle forecasts and what changes a battle, artifacts, hero levels, and dragging troops and artifacts between heroes. A step is one short instruction next to the control it is about, and the player performs the step with the same input as in a campaign. The wording fits touch and mouse.
+The Guided Tutorial and How to Play teach the game as it is now: Human kingdoms, moving and selecting, building and recruiting, Army Power, battle forecasts and what changes a battle, artifacts, hero levels and troop transfers.
+
+**The player does each step with the real controls (#644).** Until v0.14 one tap on the highlighted square, or Show me, carried out a whole step, so the lesson never showed how to move, open a city or attack.
+
+- Every step names one thing to do, on the screen where it is done, and rings the control or square. When the task opens another screen, the instruction and the ring follow it there.
+- The step ends when the campaign has reached the step's result, however the player got there. The lesson does not check taps.
+- **Show me** still carries out any step, so the lesson can be finished by pressing one button (TAD §38). The lesson keeps the campaign as it was when the step began. Show me goes back to that first, so a player who did something else is never stuck.
+- The lesson uses ordinary game commands. It has no rules of its own.
+- The words fit touch and mouse: "tap" for both, and pinch or wheel for zooming.
+- The Game Guide takes its numbers from the engine and explains what the lesson leaves out.
 
 ## 7. Tests and evidence
 
