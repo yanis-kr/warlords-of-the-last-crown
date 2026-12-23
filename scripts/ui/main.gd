@@ -2859,7 +2859,7 @@ func _shared_movement_accessible_text(army: Dictionary) -> String:
 
 ## The exchange screen for two of the player's armies on one square or in contact (#660).
 func _open_exchange(first_id: int, second_id: int) -> void:
-    if handoff.visible or not state.can_exchange(state.player, first_id, second_id):
+    if tutorial != null or guided != null or handoff.visible or not state.can_exchange(state.player, first_id, second_id):
         return
     _clear_encounter_preview()
     preview_destination = Vector2i(-1, -1)
@@ -2894,12 +2894,11 @@ func _close_exchange() -> void:
 
 ## A hero sent to another own hero: the exchange opens once battles, rewards and questions are closed, unless the
 ## player has gone on by then.
-func _offer_exchange(army_id: int) -> void:
+func _offer_exchange(army_id: int, tile: Vector2i) -> void:
     if tutorial != null or guided != null or not state.factions[state.player].armies.has(army_id):
         return
     var campaign: int = state.get_instance_id()
     var seat: int = state.player
-    var tile: Vector2i = state.factions[seat].armies[army_id].tile
     while is_inside_tree() and state.get_instance_id() == campaign and state.player == seat \
             and state.campaign_outcome == GameState.CampaignOutcome.ONGOING and board.selected:
         var army: Dictionary = state.selected_army(seat)
@@ -4546,7 +4545,7 @@ func _on_tile_pressed(tile: Vector2i) -> void:
         if not siege_road.is_empty():
             preview_destination = siege_road.back()
             _refresh()
-            _follow_preview()
+            _follow_preview(true)
             if pending_interceptions.is_empty() and board_and_controls.visible and not reward_panel.visible:
                 if state.can_attack_settlement(state.player, tile):
                     attack_tile = tile
@@ -4675,9 +4674,10 @@ func _step_direction(direction: Vector2i) -> void:
         encounter_step = TerrainBoard.NO_FOCUS
         _after_movement(_movement_result(), original_id)
         _offer_dig_stop(destination)
-        _offer_exchange(original_id)
+        _offer_exchange(original_id, destination)
 
-func _follow_preview() -> void:
+## `on_the_way`: the walk only leads up to a battle question, so meeting an own hero there opens nothing.
+func _follow_preview(on_the_way := false) -> void:
     if handoff.visible or board.preview.is_empty():
         return
     if _ask_before_guardian_zone():
@@ -4696,8 +4696,8 @@ func _follow_preview() -> void:
     _after_movement(_movement_result(reached != today_stop and reached != state.revealed_burial_tile(state.player), reached != start), original_id)
     if reached != start:
         _offer_dig_stop(target)
-        if reached == target:
-            _offer_exchange(original_id)
+        if reached == target and not on_the_way:
+            _offer_exchange(original_id, target)
 
 ## A route that ends today in a guardian zone starts a battle there. With a defeat or an unknown outcome ahead the
 ## hero stops one square short and the player decides in the attack confirmation.
@@ -4711,7 +4711,7 @@ func _ask_before_guardian_zone() -> bool:
     if path.size() > 1:
         preview_destination = path[-2]
         _refresh()
-        _follow_preview()
+        _follow_preview(true)
         # A dig site on the way asks its own question. One at a time: moving on shows the battle again.
         var dig := get_node_or_null("ExcavationSite") as ConfirmationDialog
         if dig != null and dig.visible:
@@ -5035,6 +5035,7 @@ func _attack_army() -> void:
         if confirmed and not army.is_empty() and state.move_direction(state.player, destination - army.tile):
             Sounds.play("step")
             _after_movement(_movement_result(), attacking_army_id)
+            _offer_exchange(attacking_army_id, destination)
         else:
             _refresh()
         return

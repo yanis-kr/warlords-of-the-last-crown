@@ -21,8 +21,6 @@ const MovementFormat = preload("res://scripts/core/movement_format.gd")
 const WIDE := 1180.0
 
 signal finished
-## Something moved: the map and the ribbon are out of date.
-signal changed
 signal presentation_changed
 
 var state
@@ -100,7 +98,7 @@ func _ready() -> void:
     drag.sources = func() -> Array: return halves[0].sources + halves[1].sources if is_visible_in_tree() else []
     drag.targets = func(item: Dictionary) -> Array: return _targets(item, true)
     drag.blocked = func() -> bool: return division.visible
-    drag.picked_up.connect(_choose)
+    drag.picked_up.connect(_show_choice)  # only shown: a slow tap lifts the picture too and must still count as a tap
     drag.released.connect(func(_item: Dictionary) -> void: _choose({}))  # let go in the open, nothing stays chosen
     drag.dropped.connect(_move)
     add_child(drag)
@@ -146,6 +144,7 @@ func refresh() -> void:
             return
     for half: Half in halves:
         half.show_army(state, half.army_id, half.hero.get("id", -1))
+    _show_partners()  # troops that went may have opened or closed the way to another army
     _choose({})
 
 ## Own armies that can trade with this one in both directions.
@@ -225,9 +224,12 @@ func _tapped(kind: String, key: Variant, item: Dictionary, index: int) -> void:
         return
     _choose({} if item == chosen else item)
 
-## Choose or pick up a picture; {} lets go. The pictures stay as they are, so a drag keeps its source.
 func _choose(item: Dictionary) -> void:
     chosen = item
+    _show_choice(item)
+
+## Marks the chosen or carried picture and its places; {} shows none. The pictures stay as they are, so a drag keeps its source.
+func _show_choice(item: Dictionary) -> void:
     var targets := _targets(item)
     for index in 2:
         halves[index].mark(item, targets.filter(func(target: Dictionary) -> bool: return target.half == index)
@@ -302,7 +304,6 @@ func _move_troops(item: Dictionary, quantity: int, limit: Dictionary) -> void:
     if quantity == limit.max and limit.max < limit.held:
         answer += " " + tr("%d stayed: %s") % [limit.held - limit.max, _why_stay(limit, item)]
     _say(answer)
-    changed.emit()
 
 func _move_artifact(item: Dictionary, target: Dictionary) -> void:
     var half := halves[target.half]
@@ -315,7 +316,7 @@ func _move_artifact(item: Dictionary, target: Dictionary) -> void:
         match result.get("reason", ""):
             "capacity": _say(tr("%s must stay: the troops need its leadership. Free %d first.") % [
                 tr(Artifacts.ITEMS[preview.artifact].name), preview.shortfall])
-            "not_adjacent": _say(tr("The two heroes are not next to each other."))
+            "not_adjacent": _say(tr("The way between the two heroes is blocked."))
             "mandatory_decision": _say(tr("Choose the waiting reward first."))
             _: _say(tr("That change is not allowed here."))
         return
@@ -326,7 +327,6 @@ func _move_artifact(item: Dictionary, target: Dictionary) -> void:
     refresh()
     _say((tr("%s now wears %s.") % [receiver, tr(Artifacts.ITEMS[item.id].name)]) if to_place != "backpack"
         else tr("%s is now in %s's backpack.") % [tr(Artifacts.ITEMS[item.id].name), receiver])
-    changed.emit()
 
 func _say(text: String) -> void:
     message.text = text
