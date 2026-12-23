@@ -28,3 +28,26 @@ The deterministic examples are in `tests/meeting_acceptance.gd`.
   actor-visible invalidated order types and refreshed strength/movement or
   settlement-defense queries. State-changing confirmations respect mandatory
   decisions and retain the current selection.
+
+## Limits for the exchange screens (#658)
+
+Read-only. A side is an army ID, or the gate tile of a city for its garrison. Every
+answer is taken from `preview_troops` or `preview_garrison_transfer`, so it always
+agrees with the transfer. All three accept the optional viewer ID; anybody but the
+owner gets `unavailable` and no numbers. The examples are in
+`tests/exchange_limits_acceptance.gd`.
+
+* `exchange_limit(actor, from, to, troop)` returns `max` (how many can move), `held`
+  and `reason`: what keeps the rest, empty when the whole stack fits. `capacity` is
+  leadership or garrison capacity, `terrain` means ground troops over water or a last
+  flyer that has to stay; `not_adjacent`, `not_local` and `unavailable` mean that
+  nothing can move. For `capacity`, `short_one` and `short_all` say how much
+  leadership the receiver has to free for one more troop and for the whole stack.
+* `exchange_quote(actor, from, to, troop, quantity)` answers for one number:
+  `available`, `reason`, the receiving army's `movement_now` and `movement_left`, and
+  the `batches` to pass on to the preview and transfer. A garrison gives its fresh
+  troops first. When a garrison receives, both movement values are 0.
+* `can_exchange(actor, first_id, second_id)` is true when each army is in contact
+  with the other by its own movement, so that goods can go both ways. It is used to
+  offer Meet Hero. It does not look at mandatory decisions: a transfer still answers
+  `mandatory_decision` while one is open.

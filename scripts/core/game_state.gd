@@ -2794,6 +2794,103 @@ func max_garrison_transfer(actor: int, army_id: int, gate: Vector2i, to_army: bo
             high = mid - 1
     return {"max": best, "held": held, "limited": best < held}
 
+## Limits for the exchange screens (#658). A side is an army ID, or the gate of a city for its garrison. Every answer
+## comes from the preview the transfer itself uses, so it cannot disagree with what the transfer accepts.
+func _preview_exchange(actor: int, from: Variant, to: Variant, batches: Dictionary, viewer: int) -> Dictionary:
+    if from is Vector2i and to is int:
+        return preview_garrison_transfer(actor, to, from, true, batches, viewer)
+    if from is int and to is Vector2i:
+        return preview_garrison_transfer(actor, from, to, false, batches, viewer)
+    if from is int and to is int:
+        return preview_troops(actor, from, to, batches, viewer)
+    return {"available": false, "reason": "unavailable"}
+
+# The troops of one side with their room, or nothing for anybody but their owner.
+func _exchange_side(actor: int, side: Variant, viewer: int) -> Dictionary:
+    if actor != viewer or not factions.has(actor):
+        return {}
+    if side is Vector2i:
+        var city := settlement_at(side)
+        return {} if city.get("owner") != actor else {"troops": city.garrison, "origins": garrison_origins(city),
+            "capacity": city.garrison_capacity}
+    var army: Dictionary = factions[actor].armies.get(side, {})
+    return {} if army.is_empty() else {"troops": army.troops, "origins": army_origins(army),
+        "capacity": leadership(army), "movement": Movement.army_remaining(army)}
+
+## How many of one troop type can move, and what keeps the rest: "capacity", "terrain" or a reason nothing can move.
+## short_one and short_all are the leadership the receiver must free for one more troop and for the whole stack.
+func exchange_limit(actor: int, from: Variant, to: Variant, troop: String, viewer_id := 0) -> Dictionary:
+    var viewer: int = player if viewer_id == 0 else viewer_id
+    var source := _exchange_side(actor, from, viewer)
+    var target := _exchange_side(actor, to, viewer)
+    if source.is_empty() or target.is_empty():
+        return {"max": 0, "held": 0, "reason": "unavailable", "short_one": 0, "short_all": 0}
+    var held: int = source.troops.get(troop, 0)
+    var result := {"max": held, "held": held, "reason": "", "short_one": 0, "short_all": 0}
+    if held == 0:
+        return result
+    var whole := _preview_exchange(actor, from, to, {troop: source.origins[troop]}, viewer)
+    if whole.available:
+        return result
+    # Below the whole stack the terrain answer is the same for every number and only leadership grows with it.
+    var low := 1
+    var high := held - 1
+    result.max = 0
+    result.reason = whole.reason
+    while low <= high:
+        @warning_ignore("integer_division")
+        var mid := (low + high) / 2
+        var preview := _preview_exchange(actor, from, to, TroopRoster.select_counts(source.origins, {troop: mid}), viewer)
+        if preview.available:
+            result.max = mid
+            low = mid + 1
+        else:
+            result.reason = preview.reason
+            high = mid - 1
+    if result.reason == "capacity":
+        var each: int = Movement.TROOPS.get(troop, {}).get("leadership", 0)
+        var room: int = target.capacity - Movement.leadership_used(target.troops)
+        result.short_one = maxi(0, (result.max + 1) * each - room)
+        result.short_all = maxi(0, held * each - room)
+    return result
+
+## One chosen number: whether it can move, the batches to hand to the transfer, and the receiving army's movement now
+## and afterwards. A garrison has no movement, so both are 0 when it receives.
+func exchange_quote(actor: int, from: Variant, to: Variant, troop: String, quantity: int, viewer_id := 0) -> Dictionary:
+    var viewer: int = player if viewer_id == 0 else viewer_id
+    var source := _exchange_side(actor, from, viewer)
+    var target := _exchange_side(actor, to, viewer)
+    var result := {"available": false, "reason": "unavailable", "batches": {}, "movement_now": 0, "movement_left": 0}
+    if source.is_empty() or target.is_empty():
+        return result
+    result.movement_now = target.get("movement", 0)
+    result.movement_left = result.movement_now
+    if quantity <= 0 or quantity > source.troops.get(troop, 0):
+        result.reason = "invalid_quantity"
+        return result
+    result.batches = TroopRoster.select_counts(source.origins, {troop: quantity})
+    var preview := _preview_exchange(actor, from, to, result.batches, viewer)
+    result.available = preview.available
+    result.reason = preview.reason
+    if preview.available and to is int:
+        result.movement_left = Movement.army_remaining({"heroes": factions[actor].armies[to].heroes,
+            "troops": preview.army_troops if from is Vector2i else preview.target_troops,
+            "movement_spent": preview.spent if from is Vector2i else preview.target_spent})
+    return result
+
+## Whether two armies can hand troops and artifacts over in both directions, so that everything can also go back.
+func can_exchange(actor: int, first_id: int, second_id: int, viewer_id := 0) -> bool:
+    var viewer: int = player if viewer_id == 0 else viewer_id
+    if actor != viewer or not factions.has(actor) or first_id == second_id:
+        return false
+    var armies: Dictionary = factions[actor].armies
+    if not armies.has(first_id) or not armies.has(second_id):
+        return false
+    var first: Dictionary = armies[first_id]
+    var second: Dictionary = armies[second_id]
+    return _meeting_contact(first.tile, second.tile, first, terrain, _wall_access) \
+        and _meeting_contact(second.tile, first.tile, second, terrain, _wall_access)
+
 func preview_garrison_transfer(actor: int, army_id: int, gate: Vector2i, to_army: bool,
         batches: Dictionary, viewer_id := 0) -> Dictionary:
     var viewer: int = player if viewer_id == 0 else viewer_id
