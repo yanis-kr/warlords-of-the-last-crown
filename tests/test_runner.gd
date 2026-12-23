@@ -46,6 +46,7 @@ func _run_tests() -> void:
     preload("res://tests/v012_visit_audit_acceptance.gd").run(check)
     preload("res://tests/v012_milestone_b_acceptance.gd").run(check)
     await preload("res://tests/v012_milestone_c_acceptance.gd").run(check, self)
+    await preload("res://tests/battle_round_acceptance.gd").run(check, self)
     preload("res://tests/obelisk_marker_acceptance.gd").run(check)
     preload("res://tests/recruit_all_acceptance.gd").run(check)
     preload("res://tests/management_query_acceptance.gd").run(check)
@@ -241,6 +242,7 @@ func _run_tests() -> void:
     await _test_daily_report_and_scoped_confirmation()
     await _test_report_history_navigation()
     await _test_end_turn_warning_layout()
+    await _test_long_end_turn_warning()
     await _test_queue_merge_decisions()
     await _test_neutral_recruitment_scene()
     await _test_neutral_offer_scene()
@@ -2158,6 +2160,32 @@ func _test_end_turn_warning_layout() -> void:
         check(instance.reward_picture.texture != null and instance.reward_picture.visible == (viewport_size.y > viewport_size.x),
             "End Turn illustrates the first destination on portrait screens at %s" % viewport_size)
         check(fits, "End Turn warning controls and scroll area fit with 44px targets at %s" % viewport_size)
+        instance.free()
+    root.size = previous_size
+
+## Many heroes and cities still leave every button of the warning on a short phone screen.
+func _test_long_end_turn_warning() -> void:
+    var previous_size := root.size
+    for viewport_size: Vector2i in [Vector2i(390, 664), Vector2i(390, 844), Vector2i(844, 390)]:
+        root.size = viewport_size
+        var instance = _new_main_scene()
+        _mount_campaign_fixture(instance)
+        await process_frame
+        var entries := []
+        var reasons := {}
+        for index in 12:
+            # The first one is a real hero, whose picture takes room too.
+            entries.append(instance.state.factions[1].armies.keys().front() if index == 0 else 100 + index)
+            reasons[entries[-1]] = ["Can still move · 8 MP left", "Can recruit 12 Spearmen and build an Archery Range"]
+        instance._show_end_turn_warning({"entries": entries, "blocking": entries, "reasons": reasons})
+        for frame in 4:
+            await process_frame
+        var viewport: Rect2 = instance.get_viewport_rect()
+        var list: Label = instance.reward_choices.find_child("UnfinishedActions", true, false)
+        var fits: bool = viewport.encloses(list.get_parent().get_global_rect()) and list.size.y > list.get_parent().size.y
+        for button_name: String in ["EndTurnGo", "EndTurnCancel", "EndTurnConfirm"]:
+            fits = fits and viewport.encloses(instance.reward_choices.find_child(button_name, true, false).get_global_rect())
+        check(fits, "a long end-turn list scrolls and leaves its buttons on the screen at %s" % viewport_size)
         instance.free()
     root.size = previous_size
 
