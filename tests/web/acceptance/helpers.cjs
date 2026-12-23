@@ -215,6 +215,12 @@ async function pointOf(s, pattern) {
   return [found.x + found.w / 2, found.y + found.h / 2];
 }
 const touch = async (s, pattern, label = String(pattern)) => strictTap(s, await pointOf(s, pattern), label);
+// Every control on the open screen is at least 44 x 44pt (0.5pt rounding allowance); `needed` must be among them.
+async function expectTouchSize(s, screen, needed) {
+  const regions = (await touchRegions(s)).filter(c => !c.disabled && !c.clipped && c.w > 0 && c.h > 0);
+  expect(regions.some(c => needed.test(c.name)), `${screen} offers ${needed}: ${JSON.stringify(regions.map(c => c.name))}`).toBe(true);
+  expect(regions.filter(c => c.w < 43.5 || c.h < 43.5).map(c => `${c.name} ${c.w.toFixed(1)} x ${c.h.toFixed(1)}`), `${screen}: controls under 44pt`).toEqual([]);
+}
 const plotPoint = (s, building) => pointOf(s, new RegExp(`^${building}, `));
 
 async function openCityTab(s, tab) {
@@ -311,5 +317,5 @@ async function sweep(page, [x1, y1], [x2, y2], { sweeps = 9, sweepMs = 600 } = {
   return { done };
 }
 
-module.exports = { gesture, pinch, drag, sweep, openCity, touchRegions, PLOTS, BUILD_CARD, pointOf, touch, plotPoint, openCityTab, closeCity, passTurn, OUT, MAP, START_TILE, sizeOf, centeredTap, absoluteTap, tileXY, start, visibleControls, press, settlementText,
+module.exports = { expectTouchSize, gesture, pinch, drag, sweep, openCity, touchRegions, PLOTS, BUILD_CARD, pointOf, touch, plotPoint, openCityTab, closeCity, passTurn, OUT, MAP, START_TILE, sizeOf, centeredTap, absoluteTap, tileXY, start, visibleControls, press, settlementText,
   authoritative, readSave, shot, strictTap, screenDiff };

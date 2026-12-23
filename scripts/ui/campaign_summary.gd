@@ -7,10 +7,11 @@ extends VBoxContainer
 
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const StatusBadge = preload("res://scripts/ui/status_badge.gd")
+const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const TILES := [
-    ["captured", "Cities captured", "visitor"], ["lost_settlements", "Cities lost", "locked"], ["battles_won", "Battles won", "built"],
+    ["captured", "Cities captured", "city:castle"], ["lost_settlements", "Cities lost", "city:village"], ["battles_won", "Battles won", "built"],
     ["battles_lost", "Battles lost", "battle"], ["heroes_defeated", "Heroes defeated", "troops"],
-    ["artifacts_found", "Artifacts found", "levelup"],
+    ["artifacts_found", "Artifacts found", "artifact:iron_helm"],
 ]
 
 var timeline_box: VBoxContainer
@@ -73,15 +74,25 @@ func show_summary(stats: Dictionary, records: Array, viewer: int) -> void:
         timeline_box.add_child(empty)
     timeline_button.toggled.connect(func(open: bool) -> void: timeline_box.visible = open)
 
-func _tile(value: int, caption: String, badge_id: String) -> Control:
+## `picture` is a badge ID, or "city:<kind>" and "artifact:<id>" for the game's own artwork.
+func _tile(value: int, caption: String, picture: String) -> Control:
     var points := CityUi.unit(self) if is_inside_tree() else 1.0
     var panel := PanelContainer.new()
-    panel.add_theme_stylebox_override("panel", RavenTheme.panel_style("parchment"))
+    var page: StyleBox = RavenTheme.panel_style("parchment").duplicate()
+    page.content_margin_left = 15.0 * points  # captions wrap clear of the painted corners
+    page.content_margin_right = 15.0 * points
+    panel.add_theme_stylebox_override("panel", page)
     panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     var column := VBoxContainer.new()
     column.alignment = BoxContainer.ALIGNMENT_CENTER
     panel.add_child(column)
-    var badge := StatusBadge.make(badge_id, 24.0 * points)
+    var badge: Control
+    if picture.begins_with("city:"):
+        badge = CityUi.picture(ArtAssets.city_thumbnail_kind(picture.trim_prefix("city:")), 28.0 * points, 24.0 * points)
+    elif picture.begins_with("artifact:"):
+        badge = CityUi.picture(ArtAssets.artifact_icon(picture.trim_prefix("artifact:")), 28.0 * points, 24.0 * points)
+    else:
+        badge = StatusBadge.make(picture, 24.0 * points)
     badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
     column.add_child(badge)
     var number := Label.new()

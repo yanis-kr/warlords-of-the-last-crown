@@ -5,8 +5,8 @@ const { tapControl } = require('./helpers/menu.cjs');
 const { readSave } = require('./acceptance/helpers.cjs');
 
 const END_TURN = [353, 23];
-const CONFIRM_END = [195, 444];
-const CONTINUE_PLAYING = [195, 406];
+const CONFIRM_END = /^End Turn$/;
+const CONTINUE_PLAYING = /^Continue playing$/;
 const READY = [145, 347];
 const SAVE_CAMPAIGN = [231, 347];
 // Roster carousel cards (v0.13): heroes at the lower left, cities beside them; the dial is hidden unless the compass is used.
@@ -211,7 +211,7 @@ test('@extended @movement @mobile pinch zooms, one-finger pan moves the camera, 
   expect(errors).toEqual([]);
 });
 
-for (const [choice, button, recovered] of [['Later leaves the relic', [195, 357], false], ['Pick up dismisses the prompt', [195, 326], true]]) {
+for (const [choice, button, recovered] of [['Later leaves the relic', /^Later$/, false], ['Pick up dismisses the prompt', /^Pick up with /, true]]) {
   test(`@extended @movement @mobile tapping a relic previews the route, confirms, and the prompt: ${choice}`, async ({ page, request }, testInfo) => {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));

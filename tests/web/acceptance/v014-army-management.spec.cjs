@@ -106,6 +106,7 @@ test('@acceptance shared square, Merge, Split, capture and garrison transfer nev
     await H.shot(s, 'v014-04-hero-screen');
     await touch(/^Split army$/, 'Split army on the hero screen');
     await H.shot(s, 'v014-05-split-screen');
+    await H.expectTouchSize(s, 'split screen', /^Split$/);
     await touch(/^Split$/, 'Split');
     await H.shot(s, 'v014-06-split');
     expect(await names()).toContain('Merge');

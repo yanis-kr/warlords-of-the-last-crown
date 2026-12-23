@@ -103,7 +103,9 @@ test('@acceptance campaign day 1: recruitment, transfer, construction, movement,
     await H.shot(s, '10-route-preview');
     await H.strictTap(s, relic, 'relic tile (confirm move)');
     await H.shot(s, '11-relic-prompt');
-    await H.centeredTap(page, [195, 326], 1500); // Pick up with Warlord 1
+    await H.expectTouchSize(s, 'artifact pickup', /^Pick up with /);
+    await H.touch(s, /^Pick up with Warlord 1$/);
+    await page.waitForTimeout(1500);
     const a = await H.authoritative(s);
     expect(a.tile).toEqual({ x: 3, y: 3 });
     expect(Object.values(a.hero.equipment)).toContain('iron_helm');

@@ -5,6 +5,8 @@ const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const QuantityPicker = preload("res://scripts/ui/quantity_picker.gd")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 
+const CityUi = preload("res://scripts/ui/city_ui.gd")
+
 signal split_requested(hero_ids: Array, troops: Dictionary)
 signal canceled
 signal presentation_changed
@@ -19,18 +21,29 @@ var quantities: Dictionary
 
 func _ready() -> void:
     alignment = BoxContainer.ALIGNMENT_CENTER
+    var frame := PanelContainer.new()
+    frame.add_theme_stylebox_override("panel", RavenTheme.panel_style("wood"))
+    add_child(frame)
     var box := VBoxContainer.new()
-    box.custom_minimum_size.x = 520
+    box.custom_minimum_size.x = 560
     box.add_theme_constant_override("separation", 8)
-    add_child(box)
+    frame.add_child(box)
+    var title := Label.new()
+    title.text = tr("Split army")
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    RavenTheme.title_label(title, 40)
+    box.add_child(title)
     var hero_label := Label.new()
     hero_label.text = "Tap the heroes who leave"
+    hero_label.add_theme_font_size_override("font_size", 24)
     box.add_child(hero_label)
     hero_rows = BoxContainer.new()
     hero_rows.add_theme_constant_override("separation", 6)
     box.add_child(hero_rows)
     var troop_label := Label.new()
-    troop_label.text = "Troops who leave with them"
+    troop_label.text = "Troops who leave with them. The rest stay."
+    troop_label.add_theme_font_size_override("font_size", 24)
+    troop_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     box.add_child(troop_label)
     var scroll := ScrollContainer.new()
     # The list takes whatever height is left, so Split and Cancel stay on a short screen.
@@ -39,7 +52,7 @@ func _ready() -> void:
     scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
     box.add_child(scroll)
     troop_rows = GridContainer.new()
-    troop_rows.columns = 2
+    troop_rows.columns = 3
     troop_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     scroll.add_child(troop_rows)
     feedback = Label.new()
@@ -48,8 +61,9 @@ func _ready() -> void:
     box.add_child(feedback)
     var actions := HBoxContainer.new()
     box.add_child(actions)
-    _button(actions, "Cancel", func() -> void: canceled.emit())
+    RavenTheme.apply_wood_button(_button(actions, "Cancel", func() -> void: canceled.emit()), 24)
     split_button = _button(actions, "Split", _request_split)
+    RavenTheme.apply_brass_button(split_button, 24)
     get_viewport().size_changed.connect(_arrange_heroes)
     _arrange_heroes()
 
@@ -84,8 +98,10 @@ func open(army: Dictionary, suggestion := Callable(), civilization := "Human") -
     var troop_names: Array = ArtAssets.TROOP_ORDER.filter(func(troop: String) -> bool: return army.troops.has(troop))
     troop_names.append_array(army.troops.keys().filter(func(troop: String) -> bool: return not troop_names.has(troop)))
     for troop: String in troop_names:
+        troop_rows.add_child(CityUi.picture(ArtAssets.troop_portrait(troop, civilization), 64, 64))
         var label := Label.new()
         label.text = RosterNames.troop_name(troop, "")
+        label.add_theme_font_size_override("font_size", 22)
         troop_rows.add_child(label)
         var quantity := QuantityPicker.new()
         quantity.compact = true
@@ -123,6 +139,11 @@ func refuse(reason: String) -> void:
 func _refresh_heroes() -> void:
     for button: Button in hero_buttons.values():
         button.text = "%s %s" % [button.get_meta("hero"), "leaves" if button.button_pressed else "stays"]
+        # Gold marks who leaves; the word says it too.
+        if button.button_pressed:
+            RavenTheme.apply_brass_button(button, 22)
+        else:
+            RavenTheme.apply_wood_button(button, 22)
     split_button.disabled = departing_hero_ids().size() in [0, hero_buttons.size()]
     presentation_changed.emit()
 

@@ -219,6 +219,10 @@ const LOCAL_BUILD := "local build"
 var menu_backdrop: MenuBackdrop
 var reward_panel: CenterContainer
 var reward_choices: VBoxContainer
+## The wooden card around the choices; the campaign menu and the ending fill the screen without it.
+var reward_frame: PanelContainer
+## A picture of what the choice is about, above the heading.
+var reward_picture: TextureRect
 var campaign_setup: CampaignSetup
 var campaign_setup_from_startup := false
 var campaign_setup_scenario := GameState.STANDARD
@@ -518,6 +522,7 @@ func _ready() -> void:
     full_map_button.text = "Full Map"
     full_map_button.position = Vector2(8, 8)
     full_map_button.custom_minimum_size = Vector2(88, 44)
+    UiStyle.keep_touch_height(full_map_button)
     full_map_button.pressed.connect(_show_full_map)
     board.add_child(full_map_button)
     command_frame = CommandPanel.new()
@@ -878,7 +883,18 @@ func _ready() -> void:
     layout.add_child(reward_panel)
     reward_choices = VBoxContainer.new()
     reward_choices.add_theme_constant_override("separation", 8)
-    reward_panel.add_child(reward_choices)
+    reward_frame = PanelContainer.new()
+    reward_panel.add_child(reward_frame)
+    var reward_column := VBoxContainer.new()
+    reward_column.add_theme_constant_override("separation", 8)
+    reward_frame.add_child(reward_column)
+    reward_picture = TextureRect.new()
+    reward_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    reward_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    reward_picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+    reward_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    reward_column.add_child(reward_picture)
+    reward_column.add_child(reward_choices)
     reward_panel.hide()
     campaign_setup = CampaignSetup.new()
     campaign_setup.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1082,22 +1098,11 @@ func _close_excavation(hint := "") -> void:
 
 const CHEST_ART := preload("res://assets/map-markers/treasure-chest.png")
 
-## Puts the chest illustration above the heading without shifting the choice buttons' child indices.
-func _add_chest_art() -> void:
-    var art := TextureRect.new()
-    art.texture = CHEST_ART
-    art.custom_minimum_size = Vector2(96, 96)
-    art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-    art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-    art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    var title: Node = reward_choices.get_child(0)
-    var header := VBoxContainer.new()
-    header.name = "RewardHeader"
-    reward_choices.remove_child(title)
-    header.add_child(art)
-    header.add_child(title)
-    reward_choices.add_child(header)
-    reward_choices.move_child(header, 0)
+## Shows what the choice is about above the heading. A short, wide screen keeps its height for the buttons.
+func _picture_reward(picture: Texture2D, side := 96) -> void:
+    reward_picture.texture = picture
+    reward_picture.custom_minimum_size = Vector2.ONE * _u(side)
+    reward_picture.visible = picture != null and get_viewport_rect().size.y > get_viewport_rect().size.x
 
 func _open_chest() -> void:
     var status: Dictionary = state.chest_status(state.player)
@@ -1105,12 +1110,13 @@ func _open_chest() -> void:
         # Guarded: say why nothing happened instead of showing a bare "stopped".
         var locked_army: Dictionary = state.selected_army(state.player)
         _show_reward(state.locations[locked_army.tile].name)
-        _add_chest_art()
+        _picture_reward(CHEST_ART)
         var why := Label.new()
         why.name = "ChestLocked"
         why.text = status.reason
         why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-        why.custom_minimum_size.x = 280
+        why.custom_minimum_size.x = _u(280)
+        why.add_theme_font_size_override("font_size", _font(16))
         why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         reward_choices.add_child(why)
         _add_reward_choice("OK", _close_reward)
@@ -1120,7 +1126,7 @@ func _open_chest() -> void:
         return
     var army: Dictionary = state.selected_army(state.player)
     _show_reward(state.locations[army.tile].name)
-    _add_chest_art()
+    _picture_reward(CHEST_ART)
     _add_reward_choice("Take %d gold" % rewards.gold, _claim_chest.bind(GameState.ChestReward.GOLD))
     for hero: Dictionary in army.heroes:
         _add_reward_choice("Give %d XP to %s" % [rewards.experience, hero.name],
@@ -1134,6 +1140,7 @@ func _open_site() -> void:
     var has_marker: bool = not state.resurrection_options(state.player).is_empty()
     if has_marker and has_site:
         _show_reward("Choose an action on this tile")
+        _picture_reward(ArtAssets.site("fallen_hero"))
         _add_reward_choice("Resurrect Hero", _open_resurrection)
         if artifact_id.is_empty():
             _add_reward_choice("Visit %s" % visit.name, _open_improvement)
@@ -1152,6 +1159,7 @@ func _open_resurrection() -> void:
     if options.is_empty():
         return
     _show_reward("Resurrect a fallen hero")
+    _picture_reward(ArtAssets.site("fallen_hero"))
     for option in options:
         var label: String = "%s · %d gold" % [option.name, option.cost]
         var available: bool = option.restriction.is_empty()
@@ -1178,6 +1186,7 @@ func _open_artifact_site(artifact_id: String) -> void:
     var tile: Vector2i = army.tile
     var item: Dictionary = GameState.Artifacts.ITEMS[artifact_id]
     _show_reward("Pick up %s? %s" % [item.name, item.description])
+    _picture_reward(ArtAssets.artifact_icon(artifact_id))
     for hero: Dictionary in army.heroes:
         _add_reward_choice("Pick up with %s" % hero.name,
             _collect_artifact.bind(campaign, actor, scope, army_id, tile, artifact_id, hero.id))
@@ -1200,6 +1209,9 @@ func _open_improvement() -> void:
     if visit.is_empty() or visit.heroes.is_empty():
         return
     _show_reward("%s: %s" % [visit.name, visit.description])
+    var site: Dictionary = state.locations[state.selected_army(state.player).tile]
+    var attribute := str(site.improvement.get("attribute", ""))
+    _picture_reward(ArtAssets.site(TerrainBoard.IMPROVEMENT_SITE_KEYS.get(attribute, "")))
     for hero: Dictionary in visit.heroes:
         _add_reward_choice("Visit with %s" % hero.name, _visit_improvement.bind(hero.id, visit.description))
     _add_reward_choice("Back", _close_reward)
@@ -1208,14 +1220,21 @@ func _visit_improvement(hero_id: int, description: String) -> void:
     if state.visit_improvement(state.player, hero_id):
         _close_reward(description)
 
-func _show_reward(heading: String) -> void:
+func _show_reward(heading: String, framed := true) -> void:
     _hide_start_menu()
+    _show_quiet_backdrop()
+    reward_picture.hide()
+    reward_frame.add_theme_stylebox_override("panel", RavenTheme.panel_style("wood") if framed else StyleBoxEmpty.new())
     for child in reward_choices.get_children():
         reward_choices.remove_child(child)
         child.queue_free()
     var title := Label.new()
     title.text = heading
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    if framed:
+        RavenTheme.title_label(title, _font(26))
+        title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        title.custom_minimum_size.x = _u(300)
     reward_choices.add_child(title)
     board_and_controls.hide()
     reward_panel.show()
@@ -1224,7 +1243,8 @@ func _show_reward(heading: String) -> void:
 func _add_reward_choice(label: String, action: Callable, container: Container = null) -> Button:
     var button := Button.new()
     button.text = label
-    button.custom_minimum_size = Vector2(260, 44)
+    button.custom_minimum_size = Vector2(_u(300), _u(48))
+    RavenTheme.apply_wood_button(button, _font(16))
     button.pressed.connect(action)
     if container == null:
         container = reward_choices
@@ -3025,6 +3045,7 @@ func _open_level_up(hero_id: int = 0) -> void:
     troop_panel.hide()
     if hero_id == 0 and heroes.size() > 1:
         _show_reward(tr("Choose a hero to level up"))
+        _picture_reward(HeroPresentation.portrait(heroes.front(), state.factions[state.player].civilization))
         for hero: Dictionary in heroes:
             _add_reward_choice(hero.name, _open_level_up.bind(hero.id))
     else:
@@ -3038,16 +3059,7 @@ func _open_level_up(hero_id: int = 0) -> void:
         if not rank.is_empty():
             news += "\n" + tr("and becomes %s") % tr(rank.title)
         _show_reward("%s\n%s" % [hero.name, news])
-        var heading := _style_question(_font(30))
-        var portrait := TextureRect.new()
-        portrait.texture = HeroPresentation.portrait(hero, state.factions[state.player].civilization)
-        portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-        portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-        portrait.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-        portrait.offset_bottom = _u(150)
-        heading.add_child(portrait)
-        heading.custom_minimum_size.y = _u(240 if rank.is_empty() else 276)
-        heading.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+        _picture_reward(HeroPresentation.portrait(hero, state.factions[state.player].civilization), 150)
         if not rank.is_empty():
             var gift := Label.new()
             gift.text = tr("%s: %s") % [tr(rank.title), tr(rank.description)]
@@ -3062,20 +3074,12 @@ func _open_level_up(hero_id: int = 0) -> void:
             RavenTheme.apply_brass_button(choice, _font(19))
             choice.custom_minimum_size = Vector2(_u(320), _u(68))
     if hero_id == 0 and heroes.size() > 1:
-        _style_question(_font(28))
         for button: Button in reward_choices.find_children("*", "Button", true, false):
             RavenTheme.apply_brass_button(button, _font(19))
             button.custom_minimum_size = Vector2(_u(320), _u(52))
     var back := _add_reward_choice(tr("Decide Later"), _close_level_up)
     RavenTheme.apply_wood_button(back, _font(17))
     back.custom_minimum_size = Vector2(_u(320), _u(48))
-
-## A question on the quiet landscape: the heading in the title lettering.
-func _style_question(font_size: int) -> Label:
-    _show_quiet_backdrop()
-    var heading: Label = reward_choices.get_child(0)
-    RavenTheme.title_label(heading, font_size)
-    return heading
 
 func _choose_level_up(hero_id: int, target_level: int, attribute: String) -> void:
     if state.level_up_hero(state.player, hero_id, target_level, attribute):
@@ -3474,49 +3478,61 @@ func _show_end_turn_warning(result: Dictionary) -> void:
     var reasons: Dictionary = result.get("reasons", {})
     var frame := PanelContainer.new()
     frame.name = "UnfinishedFrame"
-    var style := StyleBoxFlat.new()
-    style.bg_color = Color("101b2b")
-    style.border_color = Color("e9c46a")
-    style.set_border_width_all(2)
-    style.set_corner_radius_all(12)
-    style.set_content_margin_all(12)
-    frame.add_theme_stylebox_override("panel", style)
-    frame.custom_minimum_size.x = 300
+    frame.add_theme_stylebox_override("panel", RavenTheme.page_style())
+    frame.custom_minimum_size.x = _u(300)
     reward_choices.add_child(frame)
     var list := Label.new()
     list.name = "UnfinishedActions"
+    list.add_theme_font_size_override("font_size", _font(15))
+    list.add_theme_color_override("font_color", RavenTheme.INK)
     list.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     frame.add_child(list)
     var first_entry: Variant = null
+    var first_name := ""
     var lines := PackedStringArray()
     for entry in blocking:
         var heading := ""
+        var who := ""
         if entry is int:
             var army: Dictionary = state.factions[state.player].armies.get(entry, {})
             var heroes: Array = army.get("heroes", [])
-            heading = tr("Hero: %s") % (str(heroes[0].get("name", tr("Army"))) if not heroes.is_empty() else tr("Army"))
+            who = str(heroes[0].get("name", tr("Army"))) if not heroes.is_empty() else tr("Army")
+            if first_entry == null and not heroes.is_empty():
+                _picture_reward(HeroPresentation.portrait(heroes[0], state.factions[state.player].civilization), 64)
+            heading = tr("Hero: %s") % who
         elif entry is Vector2i:
-            heading = tr("City: %s") % state.settlement_name(state.settlement_at(entry))
+            who = state.settlement_name(state.settlement_at(entry))
+            if first_entry == null:
+                _picture_reward(_city_thumbnail(entry), 64)
+            heading = tr("City: %s") % who
         if first_entry == null:
             first_entry = entry
-        lines.append("%s · %s" % [heading, "; ".join(PackedStringArray(reasons.get(entry, [])))])
-    list.text = "\n".join(lines)
-    var touch_height := maxf(PRESENTATION_ACTION_MIN_HEIGHT,
-        ceilf(44.0 * get_viewport_rect().size.y / maxf(float(get_window().size.y), 1.0)))
+            first_name = who
+        lines.append("%s\n%s" % [heading, "; ".join(PackedStringArray(reasons.get(entry, [])))])
+    var tall := get_viewport_rect().size.y > get_viewport_rect().size.x
+    list.text = ("\n\n" if tall else "\n").join(lines)
+    var actions: BoxContainer = null
+    if not tall:  # a wide screen is short: the buttons stand side by side
+        frame.custom_minimum_size.x = _u(560)
+        actions = HBoxContainer.new()
+        reward_choices.add_child(actions)
     if first_entry != null:
-        var go := _add_reward_choice(tr("Go there"), _go_to_unfinished.bind(first_entry))
+        var go := _add_reward_choice(tr("Go to %s") % first_name, _go_to_unfinished.bind(first_entry), actions)
         go.name = "EndTurnGo"
-        go.custom_minimum_size.y = touch_height
-    var cancel := _add_reward_choice(tr("Continue playing"), _close_reward)
+    var cancel := _add_reward_choice(tr("Continue playing"), _close_reward, actions)
     cancel.name = "EndTurnCancel"
-    cancel.custom_minimum_size.y = touch_height
-    var confirm := _add_reward_choice(tr("End Turn"), _confirm_queue_end)
+    var confirm := _add_reward_choice(tr("End Turn"), _confirm_queue_end, actions)
     confirm.name = "EndTurnConfirm"
-    confirm.custom_minimum_size.y = touch_height
+    RavenTheme.apply_brass_button(confirm, _font(16))
+    if actions != null:
+        for button: Button in actions.get_children():
+            button.custom_minimum_size.x = 0
+            button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 func _go_to_unfinished(entry: Variant) -> void:
     reward_panel.hide()
+    menu_backdrop.hide()
     pending_end_turn_scope = Vector2i(-1, -1)
     pending_end_turn_state = null
     board_and_controls.show()
@@ -3532,6 +3548,7 @@ func _confirm_queue_end() -> void:
             or pending_end_turn_scope != state.turn_scope():
         return
     reward_panel.hide()
+    menu_backdrop.hide()
     board_and_controls.show()
     _request_queue_end(true)
 
@@ -3858,8 +3875,7 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
         heading = "Campaign · Map seed %d" % state.match_seed
     elif state.factions.size() > 2:
         heading = tr("%s Campaign · Map seed %d") % [state.scenario_id.capitalize(), state.match_seed]
-    _show_reward(heading)
-    _show_quiet_backdrop()
+    _show_reward(heading, false)
     RavenTheme.title_label(reward_choices.get_child(0), _font(28))
     if not startup:
         _add_reward_choice(_save_label(), _save_from_menu).name = "SaveCampaign"
@@ -4158,9 +4174,8 @@ func _show_finished_campaign() -> void:
             if state.campaign_outcome == GameState.CampaignOutcome.CROWN \
             else tr("Your kingdom has fallen. The %s now rules the land.\n\nRaise a new banner and try again.")
         ending = {"heading": "Defeat", "narrative": loss % state.faction_label(state.winner)}
-    _show_reward(tr(ending.heading))
+    _show_reward(tr(ending.heading), false)
     RavenTheme.title_label(reward_choices.get_child(0), _font(34))
-    _show_quiet_backdrop()
     # The illuminated chronicle opens the ending where the screen has the height for it.
     if get_viewport_rect().size.y > get_viewport_rect().size.x and not CityUi.compact(self):
         var chronicle := CityUi.picture(ArtAssets.plate("journal_spread"), _u(250), _u(104))
