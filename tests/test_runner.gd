@@ -941,8 +941,11 @@ func _check_forecast_badges(board: Control) -> void:
     check(kept.size() == 2 and not by_hint.intersects(board.hint_area) and by_hint.position.y > 130.0
         and not by_route.intersects(kept[1]) and by_route.position.y > 280.0,
         "a battle forecast moves below its target rather than cover the hint or the end of the route")
-    board.hint_area = Rect2()
     board.preview = {}
+    board.combat_preview = {"battle_tile": Vector2i(4, 2)}
+    check(board._forecast_obstacles(Vector2.ZERO, 70.0) == kept, "the battle marker of an attack is kept clear in the same way")
+    board.combat_preview = {}
+    board.hint_area = Rect2()
     var tile: Vector2i = board.state.terrain.keys()[0]
     board.forecasts = [{"tile": tile, "category": "close_battle"}, {"tile": tile}, {"category": "close_battle"}]
     var at := -Vector2(tile) * 70.0
@@ -8326,6 +8329,33 @@ func _test_xs_context() -> void:
         prompt.get_cancel_button().pressed.emit()
         prompt.hide()
     check(army.tile == target, "Continue Moving resumes the route")
+    # The dig site lies just before a guarded square: one question at a time, and no battle without the second one.
+    var guard := Vector2i(7, 4)
+    var had_guard: Variant = game.locations.get(guard)
+    game.terrain[guard] = Terrain.GRASSLAND
+    game.locations[guard] = {"name": "Guard", "guarded": true, "guardians": {"dragons": 40}, "neutral_encounter": true}
+    await process_frame
+    army.tile = Vector2i(4, 4)
+    army.movement_spent = Vector2i(0, 1)
+    game._update_scouting(1)
+    instance.preview_destination = target
+    instance._refresh()
+    instance._follow_preview()
+    prompt = instance.get_node_or_null("ExcavationSite")
+    check(army.tile == site and prompt != null and prompt.visible and not instance.attack_confirmation.visible,
+        "the dig site and the battle ahead do not ask at the same time")
+    if prompt:
+        prompt.get_cancel_button().pressed.emit()
+        prompt.hide()
+    check(army.tile == site and instance.preview_destination == target and instance.move_hint.text.contains("Crushing Defeat")
+        and game.battle_count == 0, "moving on from the dig site shows the battle ahead again and starts nothing")
+    game.locations.erase(guard)
+    if had_guard != null:
+        game.locations[guard] = had_guard
+    army.tile = target
+    game._update_scouting(1)
+    instance._refresh()
+    await process_frame
     instance._step_direction(Vector2i.LEFT)
     await process_frame
     prompt = instance.get_node_or_null("ExcavationSite")

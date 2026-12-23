@@ -4629,6 +4629,14 @@ func _ask_before_guardian_zone() -> bool:
         preview_destination = path[-2]
         _refresh()
         _follow_preview()
+        # A dig site on the way asks its own question. One at a time: moving on shows the battle again.
+        var dig := get_node_or_null("ExcavationSite") as ConfirmationDialog
+        if dig != null and dig.visible:
+            dig.get_cancel_button().pressed.connect(func() -> void:
+                if board_and_controls.visible and pending_interceptions.is_empty():
+                    preview_destination = path.back()
+                    _refresh())
+            return true
         if not pending_interceptions.is_empty() or not board_and_controls.visible or reward_panel.visible \
                 or state.selected_army(state.player).get("tile") != path[-2]:
             return true

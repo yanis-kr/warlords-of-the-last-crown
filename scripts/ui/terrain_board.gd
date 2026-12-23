@@ -987,14 +987,17 @@ func _draw_forecasts(origin: Vector2, cell_size: float) -> void:
         taken.append(rect)
         _draw_forecast_badge(rect, category)
 
-## What a badge must leave readable: the hint over the map, and the marker where the previewed route ends.
+## What a badge must leave readable: the hint over the map, and the marker where the route ends or the battle starts.
 func _forecast_obstacles(origin: Vector2, cell_size: float) -> Array[Rect2]:
     var kept: Array[Rect2] = []
     if hint_area.has_area():
         kept.append(hint_area)
     var steps: Array = preview.get("steps", [])
-    if not steps.is_empty():
-        kept.append(Rect2(origin + Vector2(steps.back().tile) * cell_size, Vector2.ONE * cell_size).grow(-cell_size * 0.12))
+    var marked: Array = [steps.back().tile] if not steps.is_empty() else []
+    if combat_preview.has("battle_tile") and _forecast_at(combat_preview.battle_tile).is_empty():
+        marked.append(combat_preview.battle_tile)
+    for tile: Vector2i in marked:
+        kept.append(Rect2(origin + Vector2(tile) * cell_size, Vector2.ONE * cell_size).grow(-cell_size * 0.12))
     return kept
 
 ## A target panned out of view takes its badge along instead of leaving it at the edge.
