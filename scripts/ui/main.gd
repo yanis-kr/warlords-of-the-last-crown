@@ -116,6 +116,8 @@ var guided: GuidedTutorial
 var guided_bar: GuidedTutorialBar
 var guided_coach: GuidedCoach
 var guided_done := ""  # what the last step achieved
+var guided_resumed := false  # only then the card offers to start again
+var guided_reveal_until := 0  # a new screen may scroll while it opens; after that the player scrolls
 var guided_next := {}  # GuidedLesson.next: what to tap and why
 var guided_presses := []  # what Next tapped in this step
 var pre_lesson_state: GameState
@@ -3161,6 +3163,7 @@ func _open_level_up(hero_id: int = 0) -> void:
     if heroes.is_empty():
         return
     troop_panel.hide()
+    var wide := minf(_u(320), size.x - 100.0)  # the smallest phone is 320 points across, frame included
     if hero_id == 0 and heroes.size() > 1:
         _show_reward(tr("Choose a hero to level up"))
         _picture_reward(HeroPresentation.portrait(heroes.front(), state.factions[state.player].civilization))
@@ -3177,7 +3180,9 @@ func _open_level_up(hero_id: int = 0) -> void:
         if not rank.is_empty():
             news += "\n" + tr("and becomes %s") % tr(rank.title)
         _show_reward("%s\n%s" % [hero.name, news])
-        _picture_reward(HeroPresentation.portrait(hero, state.factions[state.player].civilization), 150)
+        _picture_reward(HeroPresentation.portrait(hero, state.factions[state.player].civilization), 150 if guided == null else 84)
+        if guided != null and size.y < _u(600):
+            reward_picture.hide()  # the smallest phone also has to show the lesson card
         if not rank.is_empty():
             var gift := Label.new()
             gift.text = tr("%s: %s") % [tr(rank.title), tr(rank.description)]
@@ -3191,14 +3196,14 @@ func _open_level_up(hero_id: int = 0) -> void:
                 _choose_level_up.bind(hero.id, hero.level + 1, option))
             choice.name = "LevelOption%d" % hero.level_options.find(option)
             RavenTheme.apply_brass_button(choice, _font(19))
-            choice.custom_minimum_size = Vector2(_u(320), _u(68))
+            choice.custom_minimum_size = Vector2(wide, _u(68))
     if hero_id == 0 and heroes.size() > 1:
         for button: Button in reward_choices.find_children("*", "Button", true, false):
             RavenTheme.apply_brass_button(button, _font(19))
-            button.custom_minimum_size = Vector2(_u(320), _u(52))
+            button.custom_minimum_size = Vector2(wide, _u(52))
     var back := _add_reward_choice(tr("Decide Later"), _close_level_up)
     RavenTheme.apply_wood_button(back, _font(17))
-    back.custom_minimum_size = Vector2(_u(320), _u(48))
+    back.custom_minimum_size = Vector2(wide, _u(48))
 
 func _choose_level_up(hero_id: int, target_level: int, attribute: String) -> void:
     if state.level_up_hero(state.player, hero_id, target_level, attribute):
@@ -4477,13 +4482,15 @@ func _start_guided_tutorial() -> void:
     if guided == null:
         pre_lesson_state = state
     guided = GuidedTutorial.new()
-    guided_done = tr("Welcome back. The lesson goes on where you left it.") if guided.resume() else ""
+    guided_resumed = guided.resume()
+    guided_done = tr("Welcome back. The lesson goes on where you left it.") if guided_resumed else ""
     _guided_begin()
 
 func _restart_guided_tutorial() -> void:
     if guided == null:
         return
     guided.restart()
+    guided_resumed = false
     guided_done = ""
     _guided_begin()
 
@@ -4525,29 +4532,36 @@ func _guided_sync() -> void:
             _defer_web_semantics_sync()
         return
     var next := GuidedLesson.next(self, guided)
+    if Time.get_ticks_msec() < guided_reveal_until:
+        _guided_reveal(next)
     if next == guided_next and guided_bar.shows(guided.current(), guided_done):
         return
     var moved: bool = next.get("tile") != guided_next.get("tile") or next.get("control") != guided_next.get("control")
     guided_next = next
     guided_bar.show_step(guided.current(), next.text, guided_done)
-    guided_bar.restart_button.visible = board_and_controls.visible  # the other screens need the room
+    guided_bar.restart_button.visible = guided_resumed and board_and_controls.visible
     if moved:
         board.tutorial_target = next.get("tile", TerrainBoard.NO_FOCUS)
         board.queue_redraw()
-        if next.has("tile") and board.tile_screen_rect(next.tile).size.x < board._cell_size() - 1.0:
-            board.look_at_tile(next.tile)  # out of sight, or cut off at the edge
-        elif next.has("control"):
-            _guided_scroll_to.call_deferred(next.control)
+        guided_reveal_until = Time.get_ticks_msec() + 700
+        _guided_reveal(next)
     _defer_web_semantics_sync()
 
-func _guided_scroll_to(control: Variant) -> void:
-    if not is_instance_valid(control):
-        return
-    var parent: Node = control.get_parent()
-    while parent != null and parent != self:
-        if parent is ScrollContainer:
-            parent.ensure_control_visible(control)
-        parent = parent.get_parent()
+## Brings what the lesson asks for into view.
+func _guided_reveal(next: Dictionary) -> void:
+    if next.has("tile"):
+        if map_shell.size.y > adventure_column.size.y:
+            adventure_column.queue_sort()  # filled while hidden, it kept the height it had without the card
+            return
+        var seen: Vector2 = board.tile_screen_rect(next.tile).size
+        if minf(seen.x, seen.y) < board._cell_size() - 1.0:  # out of sight, or cut off at the edge
+            board.look_at_tile(next.tile)
+    elif next.has("control"):
+        var parent: Node = next.control.get_parent()
+        while parent != null and parent != self:
+            if parent is ScrollContainer:
+                parent.ensure_control_visible(next.control)
+            parent = parent.get_parent()
 
 ## Where the coach points: the square or the button the lesson asks for next.
 func _guided_target_rect() -> Rect2:
@@ -4556,6 +4570,8 @@ func _guided_target_rect() -> Rect2:
     if Engine.get_process_frames() % GUIDED_SYNC_FRAMES == 0:
         _guided_sync()
     guided_coach.bottom_inset = maxf(0.0, guided_coach.size.y - guided_bar.get_global_rect().position.y) if guided_bar.is_visible_in_tree() else 0.0
+    battle_report.below = guided_bar.size.y + 12.0
+    guided_coach.from_below = not board.combat_preview.is_empty()  # the forecast stands above the square
     if guided_next.has("tile"):
         return board.tile_screen_rect(guided_next.tile) if board.is_visible_in_tree() else Rect2()
     var control: Variant = guided_next.get("control")
@@ -4578,6 +4594,7 @@ func _guided_continue() -> void:
         _guided_begin()
         return
     guided_done = ""
+    guided_resumed = false
     guided_coach.tap(_guided_press.bind(guided_next))
 
 func _guided_press(next: Dictionary) -> void:
@@ -4621,6 +4638,7 @@ func _leave_tutorial() -> void:
         _close_guided_screens()
         guided = null
         guided_next = {}
+        battle_report.below = 0.0
     guided_coach.stop()
     guided_bar.hide()
     tutorial_bar.hide()

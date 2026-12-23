@@ -183,7 +183,7 @@ func _run_tests() -> void:
     await _test_fountain_scene()
     await _test_tutorial_menu()
     await _test_default_campaign_menu()
-    await _test_guided_tutorial_ui()
+    await preload("res://tests/guided_ui_acceptance.gd").run(check, self)
     await _test_legend_screen()
     await _test_startup_main_menu()
     await _test_tutorial_forge_scene()
@@ -7892,104 +7892,6 @@ func _test_default_campaign_menu() -> void:
     instance.free()
     DirAccess.remove_absolute(path)
     root.size = previous_size
-
-func _test_guided_tutorial_ui() -> void:
-    var hud_prior_size := root.size
-    root.size = Vector2i(390, 844)
-    var instance = _new_main_scene()
-    var path: String = instance.campaign_path
-    root.add_child(instance)
-    await process_frame
-    _press_start_menu(instance, "OpenHowToPlay")
-    var start: Button = instance.start_menu.find_child("StartGuidedTutorial", true, false)
-    check(start != null, "How to Play offers the Guided Tutorial")
-    if start == null:
-        instance.free()
-        DirAccess.remove_absolute(path)
-        return
-    start.pressed.emit()
-    await process_frame
-    var bar = instance.guided_bar
-    var before := FileAccess.get_file_as_bytes(path)
-    check(bar.visible and instance.state.scenario_id == GameState.TUTORIAL and not instance.tutorial_bar.visible
-        and bar.progress_label.text.to_upper().contains("STEP 1 OF") and not bar.continue_button.disabled,
-        "the Guided Lesson opens on step 1 in its isolated game with Continue enabled")
-    var lesson_state: Dictionary = instance.state.snapshot()
-    instance.campaign_button.pressed.emit()
-    Tap.press(instance, Vector2i.ZERO)
-    instance._end_turn()
-    instance._save_campaign(false, func(_message: String) -> void: pass)
-    await process_frame
-    check(not instance.campaign_button.visible and not instance.reward_panel.visible
-        and instance.state.snapshot() == lesson_state and FileAccess.get_file_as_bytes(path) == before,
-        "the Guided Lesson blocks the Campaign menu, Save, End Turn and board commands")
-    var off_target: Vector2i = instance.guided.current().camera + Vector2i(5, 5)
-    Tap.press(instance, off_target)
-    check(instance.guided.index == 0, "tapping a tile other than the highlighted one does not activate the step")
-    Tap.press(instance, instance.guided.current().camera)
-    await process_frame
-    check(instance.guided.index == 1 and bar.progress_label.text.to_upper().contains("STEP 2 OF"),
-        "tapping the highlighted tile activates the current step exactly once")
-    instance._restart_guided_tutorial()
-    var total: int = instance.guided.current().total
-    var steps := 0
-    while not instance.guided.current().is_empty() and steps < total + 2:
-        var expected: String = instance.guided.current().expected
-        bar.continue_button.pressed.emit()
-        await process_frame
-        steps += 1
-        if instance.guided.index != steps:
-            check(false, "Continue advances exactly one scripted step (stuck at %s)" % expected)
-            break
-    check(steps == total and instance.guided.finished and bar.continue_button.disabled
-        and bar.progress_label.text == "Lesson complete" and not instance.reward_panel.visible,
-        "Continue replays every lesson step and ends on the completion prompt without a campaign-finished dialog")
-    bar.restart_button.pressed.emit()
-    await process_frame
-    check(instance.guided.index == 0 and bar.progress_label.text.to_upper().contains("STEP 1 OF"),
-        "Restart Lesson starts a fresh seeded game")
-    bar.exit_button.pressed.emit()
-    await process_frame
-    check(instance.guided == null and not bar.visible and FileAccess.get_file_as_bytes(path) == before,
-        "Exit Lesson releases the lesson and leaves the campaign save untouched")
-    instance._start_guided_tutorial()
-    await process_frame
-    for _step in range(4):
-        bar.continue_button.pressed.emit()
-        await process_frame
-    check(instance.guided.index == 4, "four lesson steps complete before exiting")
-    var gold_before: int = instance.state.factions[1].gold
-    var day_before: int = instance.state.day
-    bar.exit_button.pressed.emit()
-    await process_frame
-    instance._start_guided_tutorial()
-    await process_frame
-    check(instance.guided.index == 4 and instance.state.factions[1].gold == gold_before
-        and instance.state.day == day_before and bar.progress_label.text.to_upper().contains("STEP 5 OF"),
-        "re-entering the Guided Lesson resumes at the saved step with the same game state")
-    while instance.guided.current().highlight != "map":
-        bar.continue_button.pressed.emit()
-        await process_frame
-    await process_frame
-    await process_frame
-    await process_frame  # deferred touch-height updates settle before the layout is read
-    await process_frame
-    await process_frame
-    await process_frame
-    var coach_target: Rect2 = instance.guided_coach.current_target()
-    var tile_rect: Rect2 = instance.board.tile_screen_rect(instance.guided.current().camera)
-    check(instance.guided_coach.visible and coach_target.has_area() and coach_target == tile_rect,
-        "the coach rings the highlighted tile and follows the camera")
-    bar.restart_button.pressed.emit()
-    await process_frame
-    bar.exit_button.pressed.emit()
-    await process_frame
-    check(instance._saved_guided_step() == 0 and not instance.guided_coach.visible,
-        "restarting clears the resume point and exiting hides the coach")
-    DirAccess.remove_absolute(ProjectSettings.globalize_path(instance.GUIDED_PROGRESS_PATH))
-    instance.free()
-    DirAccess.remove_absolute(path)
-    root.size = hud_prior_size
 
 func _test_tutorial_menu() -> void:
     var instance = _new_main_scene()

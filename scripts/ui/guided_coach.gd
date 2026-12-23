@@ -12,6 +12,7 @@ var _time := 0.0
 var tap_seconds := 0.45
 var _tap: Tween
 var _press := 0.0  # how far the shown tap is, 0 to 1
+var from_below := false
 var top_inset := 0.0
 var bottom_inset := 0.0  # the coach card sits at the bottom edge and is never dimmed
 
@@ -85,7 +86,7 @@ func _draw() -> void:
         draw_circle(hole.get_center(), reach * 0.45, Color(1.0, 0.95, 0.8, 0.75))
         draw_arc(hole.get_center(), reach * (0.45 + 0.75 * spread), 0.0, TAU, 40, Color(1.0, 0.95, 0.8, 1.0 - 0.6 * spread), 4.0, true)
     # The arrow sits above the target (below it when the target hugs the top edge) and bobs toward it.
-    var above := hole.position.y > 70.0
+    var above := hole.position.y > 70.0 and not from_below
     var dir := 1.0 if above else -1.0
     var tip := Vector2(hole.get_center().x, (hole.position.y - 4.0 if above else hole.end.y + 4.0) - dir * (4.0 + 6.0 * pulse))
     var points := PackedVector2Array([tip, tip + Vector2(-12, -18 * dir), tip + Vector2(-5, -18 * dir),

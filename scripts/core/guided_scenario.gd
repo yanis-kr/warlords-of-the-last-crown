@@ -42,11 +42,16 @@ static func create() -> Game:
     for tile in OBELISKS:
         g.locations[tile] = {"name": "Obelisk", "guarded": false, "fragment": true}
     g.burial_tile = FORGE
+    var guard: Dictionary = g.factions[2].armies.values()[0]
+    guard.troops = {"archers": 3}
+    guard.troop_origins = Game.TroopRoster.from_counts({"archers": 3}, "Human")
     for id in g.factions:
         g.factions[id].scouted_landmarks = {}
         g._explored[id].clear()
         g._update_scouting(id)
-    if not g.add_scenario_army(1, Sites.create_warlord_army(3, ALLY, {})):
+    var ally := Sites.create_warlord_army(3, ALLY, {})
+    ally.heroes[0].name = "Rowan"
+    if not g.add_scenario_army(1, ally):
         return null
     return g
 

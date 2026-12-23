@@ -49,12 +49,12 @@ static func _open_screen(ui, lesson: Tutorial, id: String) -> Dictionary:
     if ui.battle_report.visible:
         var report = ui.battle_report
         if report.done.is_visible_in_tree() and not report.done.disabled:
-            return _tap(report.done, "The battle is over. Here you see who fell and what your heroes gained.")
+            return _tap(report.done, "Here you see who fell and what your hero gained.")
         return _tap(report.skip_button, "Battles run by themselves, round by round. Watch, or skip to the result.")
     if ui.attack_confirmation.visible:
         var wanted: Vector2i = {"patrol": Scenario.BAND, "castle": Scenario.RIVAL}.get(id, NONE)
         if ui.attack_tile == wanted and not ui.attack_confirmation.confirm_button.disabled:
-            return _tap(ui.attack_confirmation.confirm_button, "Compare both armies and the forecast, then attack.")
+            return _tap(ui.attack_confirmation.confirm_button, "Army Power sums up troops and heroes. Compare both sides, then attack.")
         return _tap(ui.attack_confirmation.cancel_button, "Not this battle yet. Go back to the map.")
     if ui.neutral_confirmation.visible:
         return _tap(ui.neutral_confirmation.cancel_button, "This is not part of the lesson. Go back.")
@@ -64,9 +64,9 @@ static func _open_screen(ui, lesson: Tutorial, id: String) -> Dictionary:
         return _city(ui.settlement_management, lesson, id)
     if ui.troop_panel.visible:
         if ui.troop_panel.open_question() != null:
-            return _tap(ui.troop_panel.question_buttons()[1], "This is not part of the lesson. Go back.")
+            return _tap(ui.troop_panel.question_buttons().slice(0, 2).back(), "This is not part of the lesson. Go back.")
         if id == "level" and ui.troop_panel.level_up_button.is_visible_in_tree():
-            return _tap(ui.troop_panel.level_up_button, "This is your hero: skills, artifacts and troops. Open Level Up.")
+            return _tap(ui.troop_panel.level_up_button, "This is your hero: skills, artifacts, troops. Open Level Up.")
         return _tap(_named(ui.troop_panel, "TroopDone"), "This is your hero: skills, artifacts and troops. Go back to the map.")
     if not ui.board_and_controls.visible:
         var other := _say("This screen is not part of the lesson. Next closes it.")
@@ -81,7 +81,7 @@ static func _question(ui) -> Dictionary:
     for entry: Array in [["EndTurnConfirm", "The game reminds you of what is left to do today. End the turn anyway."],
             ["TakeGold", "A chest gives gold or experience. Take the gold: it helps to pay for a building."],
             ["PickUp0", "A hero wears an artifact at once. The Sword makes the whole army stronger."],
-            ["LevelOption0", "Choose what your hero becomes better at. The choice is permanent."]]:
+            ["LevelOption0", "Choose what your hero becomes better at, for good."]]:
         var button := _named(choices, entry[0])
         if button != null:
             return _tap(button, entry[1])
@@ -120,7 +120,7 @@ static func _on_map(ui, lesson: Tutorial, id: String, army: Dictionary) -> Dicti
                 "The bright squares are as far as your hero gets today. Tap the chest again to go.")
         "patrol":
             return _travel(ui, lesson, army, Scenario.BAND, "A patrol guards the road. Tap it to see your chances.",
-                "The forecast compares both armies. Tap the patrol again to attack.")
+                "The forecast compares both armies and their heroes. Tap the patrol again to attack.")
         "level":
             var figure := _named(ui.troop_strip_items, "SelectedHeroFigure")
             if figure == null or not _is_selected(ui, lesson, army):
@@ -157,7 +157,7 @@ static func _is_selected(ui, lesson: Tutorial, army: Dictionary) -> bool:
     return ui.board.selected and lesson.game.selected_army(1) == army
 
 static func _select(army: Dictionary) -> Dictionary:
-    return _square(army.tile, "This is your hero with an army. Tap the hero to select it.")
+    return _square(army.tile, "This is your hero. Tap the hero to give orders.")
 
 ## Two taps lead to a square: the first shows the way and the forecast, the second goes there.
 static func _travel(ui, lesson: Tutorial, army: Dictionary, tile: Vector2i, first: String, second: String) -> Dictionary:
