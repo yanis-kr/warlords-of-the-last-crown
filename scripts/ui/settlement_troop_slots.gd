@@ -10,6 +10,7 @@ const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const SlotRow = preload("res://scripts/ui/slot_row.gd")
 const StackTile = preload("res://scripts/ui/stack_tile.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
+const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
 const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const Production = preload("res://scripts/core/production.gd")
 const NEUTRAL_CELL := 11
@@ -144,6 +145,10 @@ func _destination(parent: Container, label: String, to_army: bool) -> Button:
     var button := Button.new()
     button.text = label
     button.custom_minimum_size.y = 44
+    # Without a troop to receive this is only the row's heading, so it must not look like a button that fails.
+    button.add_theme_stylebox_override("disabled", StyleBoxEmpty.new())
+    button.add_theme_color_override("font_disabled_color", RavenTheme.BRASS_LIGHT)
+    button.add_theme_font_size_override("font_size", 21)
     button.pressed.connect(_choose_destination.bind(to_army))
     button.set_drag_forwarding(Callable(), _can_drop.bind(to_army), _drop.bind(to_army))
     parent.add_child(button)
@@ -246,6 +251,9 @@ func _show_slots(container: SlotRow, troops: Dictionary, origins: Dictionary, fr
         var display_name := SettlementSummary.cohort_name(troop, single_origin) if not single_origin.is_empty() else SettlementSummary.troop_name(troop, "")
         var detail := "%s · %d (%s)" % [display_name, troops[troop], ", ".join(description)]
         button.show_caption = not sheet_mode
+        button.caption_color = RavenTheme.CREAM
+        button.caption_size = 16
+        button.caption_lines = 2
         button.setup(display_name.replace("Orc ", "").replace("Human ", ""), troops[troop], _portrait(troop, single_origin), detail)
         button.selected = selected_troop == troop and selected_from_army == from_army
         button.set_meta("troop", troop)
@@ -364,7 +372,9 @@ func _update_hint() -> void:
     if not transfer_available:
         hint.text = tr("No visiting army. Garrison transfers are unavailable.")
         return
-    hint.text = tr("Select a troop, choose a quantity above, then tap the other destination.") if selected_troop.is_empty() else \
-        tr("Selected %s from %s. Tap the other destination.") % [selected_description, tr("army") if selected_from_army else tr("garrison")]
+    hint.text = tr("Tap a troop to move it between the army and the garrison.") if selected_troop.is_empty() else \
+        tr("Selected %s from %s. Choose how many above, then where to.") % [selected_description, tr("army") if selected_from_army else tr("garrison")]
     army_destination.disabled = selected_troop.is_empty() or selected_from_army
     garrison_destination.disabled = selected_troop.is_empty() or not selected_from_army
+    army_destination.text = tr("Visiting army") if army_destination.disabled else tr("Move to the army")
+    garrison_destination.text = tr("Garrison") if garrison_destination.disabled else tr("Move to the garrison")

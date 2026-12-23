@@ -5699,7 +5699,7 @@ func _test_recruitment_scene() -> void:
     _mount_campaign_fixture(instance)
     await process_frame
     instance.troop_button.pressed.emit()
-    instance.troop_panel.recruit_button.pressed.emit()
+    instance.troop_panel.settlement_slots.open_recruitment.pressed.emit()
     var panel = instance.recruitment_panel
     check(panel.visible and panel.summary.text.contains("Available · 12 / 32"),
         "capital recruitment displays the available opening batch")
@@ -5728,7 +5728,7 @@ func _test_recruitment_capacity_warnings() -> void:
     army.troops = {"spearmen": 59}
     settlement.garrison.spearmen = 28
     instance.troop_button.pressed.emit()
-    instance.troop_panel.recruit_button.pressed.emit()
+    instance.troop_panel.settlement_slots.open_recruitment.pressed.emit()
     var panel = instance.recruitment_panel
     panel.quantity.value = 3
     check(panel.to_army.disabled and panel.to_garrison.disabled and panel.restrictions.visible
