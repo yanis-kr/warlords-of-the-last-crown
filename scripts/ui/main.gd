@@ -5160,6 +5160,7 @@ func _refresh(hint: String = "") -> void:
     _note_treasury.call_deferred()
     _sync_adventure_status()
     var progress: Dictionary = state.victory_progress(state.player)
+    _check_crown_prompt(progress)
     var progress_format := tr("Crown Relics %d / %d · Rivals %d") if tutorial else tr("Relics %d/%d · Rivals %d")
     victory_progress_label.text = progress_format % [
         progress.relics, progress.total_relics, progress.rivals,
@@ -5581,19 +5582,61 @@ func _focus_semantic_control(args: Array) -> void:
         if is_instance_valid(control) and control.is_visible_in_tree() and control.focus_mode != Control.FOCUS_NONE:
             control.grab_focus()
 
-func _show_crown_progress() -> void:
+# Track each human seat independently. Reloading a campaign starts a new session.
+var crown_prompted := {}
+var crown_campaign_id := 0
+
+func _check_crown_prompt(progress: Dictionary) -> void:
+    if state.scenario_id == GameState.EXTRA_SMALL or tutorial or guided != null or state.is_computer_turn():
+        return
+    if crown_campaign_id != state.get_instance_id():
+        crown_campaign_id = state.get_instance_id()
+        crown_prompted.clear()
+    if progress.total_relics == 0 or progress.relics != progress.total_relics:
+        crown_prompted.erase(state.player)
+    elif not crown_prompted.has(state.player):
+        crown_prompted[state.player] = true
+        _offer_crown_victory.call_deferred(crown_campaign_id, state.player)
+
+func _offer_crown_victory(campaign_id: int, seat: int) -> void:
+    while is_inside_tree() and state.get_instance_id() == campaign_id and state.player == seat \
+            and state.campaign_outcome == GameState.CampaignOutcome.ONGOING and crown_prompted.has(seat):
+        if board_and_controls.visible and not enemy_turn_running and not handoff.visible \
+                and not battle_report.visible and not reward_panel.visible and not new_day_report.visible \
+                and not artifact_panel.visible and not excavation_panel.visible and not troop_panel.visible \
+                and not kingdom_overview.visible and not campaign_introduction.visible and not start_menu.visible \
+                and not split_panel.visible and not meeting_panel.visible and not report_history.visible \
+                and not attack_confirmation.visible and not neutral_confirmation.visible \
+                and not recruitment_panel.visible and not construction_panel.visible and not tavern_panel.visible \
+                and not settlement_management.visible and not campaign_setup.visible \
+                and not get_children().any(func(child): return child is Window and child.visible):
+            _show_crown_progress(true)
+            return
+        await get_tree().process_frame
+    if campaign_id == crown_campaign_id:
+        crown_prompted.erase(seat)
+
+func _show_crown_progress(prompt := false) -> void:
     var dialog := AcceptDialog.new()
     dialog.name = "CrownProgress"
-    dialog.title = tr("Crown Relics")
+    dialog.title = tr("Crown Victory") if prompt else tr("Crown Relics")
     RavenTheme.apply_brass_button(dialog.get_ok_button(), _font(16))
     dialog.get_ok_button().custom_minimum_size = Vector2(_u(112), _u(44))
     var list := VBoxContainer.new()
     dialog.add_child(list)
     list.add_theme_constant_override("separation", int(_u(8)))
-    var holders: Dictionary = state.crown_holders(state.player)
+    var rows := list
+    if not prompt and state.scenario_id != GameState.EXTRA_SMALL:
+        var scroll := ScrollContainer.new()
+        scroll.custom_minimum_size.y = minf(_u(150), get_viewport_rect().size.y * 0.3)
+        scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+        rows = VBoxContainer.new()
+        scroll.add_child(rows)
+        list.add_child(scroll)
+    var holders: Dictionary = {} if prompt else state.crown_holders(state.player)
     for relic: String in holders:
         var row := HBoxContainer.new()
-        list.add_child(row)
+        rows.add_child(row)
         var art := TextureRect.new()
         art.texture = ArtAssets.artifact_icon(relic)
         art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -5609,7 +5652,12 @@ func _show_crown_progress() -> void:
     var rule := Label.new()
     rule.add_theme_font_size_override("font_size", _font(15))
     rule.add_theme_color_override("font_color", RavenTheme.CREAM)
-    rule.text = tr("Hold all three across your heroes.\nRivals may remain.") if state.scenario_id == GameState.EXTRA_SMALL else tr("Bring all relics on one hero\nto the Ancient Forge and forge.")
+    if state.scenario_id == GameState.EXTRA_SMALL:
+        rule.text = tr("Hold all three across your heroes.\nRivals may remain.")
+    else:
+        if prompt:
+            rule.text = tr("You have all the Crown Relics!\nYou can now pursue Crown victory.\n\n")
+        rule.text += tr("1. Give one hero all the relics.\n    Backpack items count.\n2. Move that hero to the Ancient\n    Forge at the excavation site.\n3. Open Artifacts and select a relic.\n4. Choose Forge the Lost Crown\n    and confirm to win.")
     list.add_child(rule)
     add_child(dialog)
     dialog.visibility_changed.connect(func() -> void:
