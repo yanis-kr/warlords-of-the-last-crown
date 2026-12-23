@@ -3496,6 +3496,11 @@ func _sole_human_seat() -> bool:
 
 func _begin_handoff() -> void:
     preview_destination = Vector2i(-1, -1)
+    if state.campaign_outcome != GameState.CampaignOutcome.ONGOING:
+        # The turn change itself can end the campaign, for example with the last relic dug up: nobody plays on.
+        handoff.hide()
+        _show_finished_campaign()
+        return
     if not state.is_computer_turn() and state.campaign_outcome == GameState.CampaignOutcome.ONGOING \
             and _sole_human_seat() and not state.ai_difficulties.is_empty():
         _clear_selection()

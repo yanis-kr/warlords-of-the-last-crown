@@ -215,6 +215,7 @@ func _run_tests() -> void:
     await _test_campaign_victory_scene()
     await _test_campaign_victory_narratives()
     await _test_single_player_defeat_screen()
+    await _test_campaign_ends_as_the_turn_changes()
     await _test_forge_scene()
     await _test_campaign_draw_scene()
     await _test_save_resume_scene()
@@ -4399,6 +4400,41 @@ func _test_campaign_draw() -> void:
     var restored := GameState.new()
     check(restored.restore_snapshot(game.snapshot()) and restored.campaign_outcome == GameState.CampaignOutcome.DRAW
         and restored.winner == 0, "a saved draw resumes with no winner")
+
+## A turn change can end the campaign, for example when the rival's last dig succeeds. The lone player sees the ending at
+## once and never the pass-the-device screen (#628).
+func _test_campaign_ends_as_the_turn_changes() -> void:
+    for winner: int in [1, 2]:
+        var instance = _new_main_scene()
+        instance.show_campaign_introduction = false
+        root.add_child(instance)
+        await process_frame
+        instance._start_default_campaign()
+        instance._hide_start_menu()
+        await process_frame
+        var game: GameState = instance.state
+        if winner == 1:
+            game.factions[2].armies.clear()  # nothing of the rival is left when the turn passes
+            game.factions[2].capital.owner = 1
+        else:
+            var digger: int = game.factions[2].armies.keys()[0]
+            var army: Dictionary = game.factions[2].armies[digger]
+            army.tile = game.burial_tile
+            game.factions[2].excavations[digger] = {"tile": game.burial_tile, "hero": army.heroes[0].id}
+            for item: String in game._scenario_relics:
+                if item != game._scenario.BURIED_RELIC:
+                    game._recover_artifact(2, army.heroes[0], item, army.heroes, army.tile)
+        check(game.player == 1 and game.campaign_outcome == GameState.CampaignOutcome.ONGOING, "the campaign is still open")
+        instance._end_turn()
+        if instance.reward_choices.find_child("EndTurnConfirm", true, false) != null:
+            instance._confirm_queue_end()
+        await process_frame
+        await process_frame
+        check(game.campaign_outcome != GameState.CampaignOutcome.ONGOING and game.winner == winner, "the turn change ended the campaign")
+        check(not instance.handoff.visible and instance.reward_panel.visible
+            and (instance.reward_choices.get_child(0).text == "Defeat") == (winner == 2),
+            "a campaign that ends as the turn changes shows the %s at once" % ("defeat" if winner == 2 else "victory"))
+        instance.free()
 
 ## Against the computer, a computer victory is the local player's defeat: the screen says so and summarises the local
 ## kingdom, never the victor's "you have earned the throne".
