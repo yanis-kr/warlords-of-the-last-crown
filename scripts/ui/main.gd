@@ -24,6 +24,7 @@ const ArmySplitPanel = preload("res://scripts/ui/army_split_panel.gd")
 const ArmyMeetingPreview = preload("res://scripts/ui/army_meeting_preview.gd")
 const BattleReport = preload("res://scripts/ui/battle_report.gd")
 const CaptureCard = preload("res://scripts/ui/capture_card.gd")
+const Sounds = preload("res://scripts/ui/sounds.gd")
 const GainNotice = preload("res://scripts/ui/gain_notice.gd")
 const NewDayReport = preload("res://scripts/ui/new_day_report.gd")
 const AttackConfirmation = preload("res://scripts/ui/attack_confirmation.gd")
@@ -396,6 +397,7 @@ func _scroll_local_point(scroll: ScrollContainer, viewport_position: Vector2) ->
     return scroll.get_global_transform_with_canvas().affine_inverse() * viewport_position
 
 func _ready() -> void:
+    add_child(Sounds.new())  # first, so that it sees every button made after it
     theme = RavenTheme.build()
     var background = ColorRect.new()
     background.color = RavenTheme.WOOD_DARK
@@ -1184,6 +1186,7 @@ func _resurrect_hero(hero_id: int, hero_name: String) -> void:
 ## The gain card over the map; the turn's next message or gain takes its place.
 func _show_gain(picture: Texture2D, title: String, lines: Array) -> void:
     if board_and_controls.visible and not reward_panel.visible:
+        Sounds.play("reward")
         GainNotice.present(map_shell, picture, title, PackedStringArray(lines.filter(func(line: String) -> bool: return not line.is_empty())))
 
 func _level_up_line(hero: Dictionary) -> String:
@@ -3769,6 +3772,7 @@ func _accept_handoff() -> void:
             for hero: Dictionary in army.heroes:
                 hero_names[hero.id] = hero.name
         _show_quiet_backdrop()
+        Sounds.play("day")
         new_day_report.open(receipt, state.faction_label(state.player), settlement_names, hero_names, _report_context(receipt, settlement_names))
         _defer_web_semantics_sync()
     else:
@@ -4195,6 +4199,7 @@ func _show_capture() -> bool:
     var city: Dictionary = state.settlement_at(capture.tile)
     if city.is_empty() or city.owner != state.player:
         return false
+    Sounds.play("reward")
     _show_reward(tr("%s is yours") % state.settlement_name(city))
     _picture_reward(_city_thumbnail(city.tile))
     var frame := PanelContainer.new()
@@ -4264,6 +4269,7 @@ func _show_finished_campaign() -> void:
             if state.campaign_outcome == GameState.CampaignOutcome.CROWN \
             else tr("Your kingdom has fallen. The %s now rules the land.\n\nRaise a new banner and try again.")
         ending = {"heading": "Defeat", "narrative": loss % state.faction_label(state.winner)}
+    Sounds.play("defeat" if ending.heading == "Defeat" else "victory")
     _show_reward(tr(ending.heading), false)
     RavenTheme.title_label(reward_choices.get_child(0), _font(34))
     # The illuminated chronicle opens the ending where the screen has the height for it.

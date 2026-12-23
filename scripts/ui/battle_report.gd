@@ -13,6 +13,7 @@ const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const BattleStage = preload("res://scripts/ui/battle_stage.gd")
 const Motion = preload("res://scripts/ui/motion.gd")
 const BattleForecast = preload("res://scripts/ui/battle_forecast.gd")
+const Sounds = preload("res://scripts/ui/sounds.gd")
 const RoundPanel = preload("res://scripts/ui/battle_round_panel.gd")
 const BattleEvents = preload("res://scripts/core/battle_events.gd")
 const PLAYBACK_SECONDS := [1.6, 0.8, 0.25]
@@ -333,6 +334,8 @@ func _render() -> void:
         columns[side].text = _describe_force(side)
     _show_round()
     stage.show_state(names, forces, report.initial, _last_hit)
+    if not _last_hit.is_empty():
+        Sounds.play("hit")
     _last_hit = []
     _fit_scroll.call_deferred()
     presented.emit()
@@ -390,6 +393,7 @@ func _show_outcome() -> void:
     outcome_label.add_theme_color_override("font_color", BattleForecast.text_color(category))
     if just_finished:
         Motion.settle(outcome_banner)
+        Sounds.play("victory" if winner == viewer_side else "defeat")
 
 func _result_text() -> String:
     if report.get("captured", false):
