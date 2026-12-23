@@ -18,14 +18,21 @@ static func present(parent: Control, picture: Texture2D, title: String, text: Pa
     notice._fill(picture, title, text)
     return notice
 
-static func dismiss(parent: Control) -> void:
+static func current(parent: Control) -> Control:
     for child: Node in parent.get_children():
-        if child.name.begins_with("GainNotice"):
-            parent.remove_child(child)
-            child.queue_free()
+        if child.has_meta("gain_notice") and not child.is_queued_for_deletion():
+            return child
+    return null
+
+static func dismiss(parent: Control) -> void:
+    var notice := current(parent)
+    if notice != null:
+        parent.remove_child(notice)
+        notice.queue_free()
 
 func _init() -> void:
     name = "GainNotice"
+    set_meta("gain_notice", true)
     mouse_filter = Control.MOUSE_FILTER_IGNORE
     accessibility_live = AccessibilityServer.LIVE_POLITE
     add_theme_stylebox_override("panel", RavenTheme.page_style())
