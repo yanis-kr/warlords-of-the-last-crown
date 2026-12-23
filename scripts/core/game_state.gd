@@ -4129,3 +4129,29 @@ func _update_scouting(faction_id: int) -> void:
             observed_owners[settlement.tile] = settlement.owner
     if buried_relic_recovered and visible.has(burial_tile):
         faction.forge_seen = true
+
+func army_power(actor: int, army_id: int) -> Dictionary:
+    if actor != player or not factions[actor].armies.has(army_id):
+        return {}
+    return Battle.army_power(factions[actor].armies[army_id])
+
+func garrison_power(actor: int, gate: Vector2i) -> Dictionary:
+    var city := settlement_at(gate)
+    if actor != player or city.get("owner") != actor:
+        return {}
+    return Battle.army_power({"troops": city.garrison, "heroes": []})
+
+func known_army_power(actor: int, tile: Vector2i) -> Dictionary:
+    var target := _observed_defense(actor, _known_settlement_gate(tile), true)
+    if target.is_empty() or target.tier == CombatPrediction.Tier.POOR:
+        return {}
+    # Even Excellent scouting hides equipment. Never price a hidden hero.
+    if not target.known.heroes.is_empty():
+        return {}
+    var bounds := []
+    for index in [0, 1]:
+        var counts := {}
+        for troop: String in target.known.troops:
+            counts[troop] = target.known.troops[troop][index]
+        bounds.append(Battle.army_power({"troops": counts, "heroes": []}).total)
+    return {"low": bounds[0], "high": bounds[1], "exact": bounds[0] == bounds[1], "remembered": false}

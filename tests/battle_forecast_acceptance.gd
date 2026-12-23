@@ -11,6 +11,8 @@ const Far := Vector2i(13, 8)
 # #562: one read-only query answers "how would this fight go" for every kind of enemy, from what the player knows.
 static func run(check: Callable) -> void:
     _categories(check)
+    _power(check)
+    _calibrate_power(check)
     _targets(check)
     _fog(check)
     _threats(check)
@@ -214,6 +216,8 @@ static func _read_only(check: Callable) -> void:
     var control := Game.new()
     check.call(control.restore_snapshot(game.snapshot()), "a control campaign exists")
     var before := game.snapshot()
+    game.army_power(1, game._selected_armies[1]).clear()
+    game.known_army_power(1, Near).clear()
     for x in range(6, 15):
         for y in range(5, 12):
             game.battle_forecast(1, Vector2i(x, y))
@@ -252,3 +256,60 @@ static func _leaders(check: Callable) -> void:
     for tile: Vector2i in old.factions[1].scouted_landmarks:
         old.factions[1].scouted_landmarks[tile].erase("leader")
     check.call(Game.new().restore_snapshot(old), "a campaign saved before leaders were stored still loads")
+
+static func _power(check: Callable) -> void:
+    var game := _fixture({"archers": 10})
+    var id: int = game._selected_armies[1]
+    var army := game.selected_army(1)
+    var hero: Dictionary = army.heroes[0]
+    hero["class"] = "Warlord"
+    hero.attack_bonus = 0.0
+    hero.equipment = {}
+    var base := game.army_power(1, id)
+    check.call(is_equal_approx(base.by_troop.archers.attack, 44.0), "class affects only ordinary attack")
+    hero.equipment.weapon = Game.Battle.Artifacts.SWORD
+    var equipped := game.army_power(1, id)
+    check.call(equipped.total > base.total and is_equal_approx(equipped.attack - base.attack, 8.0),
+        "equipping the Sword adds exactly twenty percent of ordinary attack")
+    var second := hero.duplicate(true)
+    second.id = 99
+    army.heroes.append(second)
+    var merged := game.army_power(1, id)
+    check.call(merged.heroes.size() == 2 and merged.by_troop == equipped.by_troop and merged.total > equipped.total,
+        "merged heroes each fight but only one commands")
+    army.heroes.pop_back()
+    army.troops.archers = 5
+    check.call(game.army_power(1, id).total < equipped.total, "losses immediately reduce power")
+    var city: Dictionary = game.factions[1].capital
+    city.garrison = {"dragons": 1}
+    check.call(game.garrison_power(1, city.tile).total == roundi(sqrt(30.0 * 225.0)), "dragon garrison without walls")
+    check.call(game.army_power(2, id).is_empty() and game.garrison_power(1, game.factions[2].capital.tile).is_empty(),
+        "no rival breakdown")
+    _guard(game, Near, {"archers": 8})
+    var exact := game.known_army_power(1, Near)
+    check.call(exact.get("exact", false) and exact.low == roundi(sqrt(32.0 * 67.2)), "excellent sees exact neutral power")
+    hero.scouting = 3
+    var band := game.known_army_power(1, Near)
+    game.locations[Near].guardians.archers = 10
+    check.call(not band.get("exact", true) and game.known_army_power(1, Near) == band, "same band hides exact strength")
+    hero.scouting = 2
+    check.call(game.known_army_power(1, Near).is_empty(), "poor scouting hides strength")
+
+static func _calibrate_power(check: Callable) -> void:
+    var forces := []
+    for troops: Dictionary in [{"spearmen": 24}, {"archers": 14}, {"cavalry": 8}, {"giant_eagles": 6},
+            {"heavy_shooters": 3}, {"dragons": 1}, {"spearmen": 10, "archers": 7}, {"cavalry": 3, "archers": 6}]:
+        forces.append({"troops": troops, "heroes": []})
+    var wins := 0
+    var fights := 0
+    for left: Dictionary in forces:
+        for right: Dictionary in forces:
+            if Game.Battle.army_power(left).total <= Game.Battle.army_power(right).total:
+                continue
+            for seed_index in range(16):
+                var result := Game.Battle.resolve(left, right, seed_index)
+                fights += 1
+                if result.outcome == Game.Battle.Outcome.ATTACKER_WINS:
+                    wins += 1
+    print("Higher Army Power won %d/%d field battles" % [wins, fights])
+    check.call(wins * 2 > fights, "higher field strength wins a majority across troop compositions")
