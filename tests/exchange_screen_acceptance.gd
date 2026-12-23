@@ -390,6 +390,24 @@ static func _battles(check: Callable, tree: SceneTree, instance: Node, game, arm
         await _settle(tree)
     check.call(panel.visible, "after the battles the exchange opens")
     panel.done_button.pressed.emit()
+    # The same battles on the way to somewhere else, such as a city's gate.
+    _guard(game, home + Vector2i(2, -1), {"spearmen": 1})
+    _guard(game, home + Vector2i(2, 1), {"spearmen": 1})
+    _ready_hero(instance, game, army, id, home)
+    instance.preview_destination = zone
+    instance._refresh()
+    instance._follow_preview(true)
+    question.confirm_button.pressed.emit()
+    question.confirm_button.pressed.emit()
+    for report in 5:
+        await _settle(tree)
+        if instance.battle_report.visible:
+            instance.battle_report.done.pressed.emit()
+        if instance.reward_panel.visible:
+            instance._close_reward()
+    await _settle(tree)
+    check.call(game.battle_count == battles + 4 and army.tile == zone and instance.board_and_controls.visible and not panel.visible,
+        "battles on the way to another target open no exchange")
 
 static func _campaign(tree: SceneTree) -> Node:
     var instance = load("res://scenes/main.tscn").instantiate()

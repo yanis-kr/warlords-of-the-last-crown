@@ -294,6 +294,7 @@ var merge_here_button: Button
 var meet_here_button: Button
 var encounter_ids: Array[Vector2i] = []
 var encounter_step := TerrainBoard.NO_FOCUS
+var encounter_on_the_way := false  # the zone was only a stop before another battle question
 var attack_tile := Vector2i(-1, -1)
 
 func _input(event: InputEvent) -> void:
@@ -4680,7 +4681,7 @@ func _step_direction(direction: Vector2i) -> void:
 func _follow_preview(on_the_way := false) -> void:
     if handoff.visible or board.preview.is_empty():
         return
-    if _ask_before_guardian_zone():
+    if _ask_before_guardian_zone(on_the_way):
         return
     var today_stop: Vector2i = board.preview.stops.front().tile
     var start: Vector2i = state.selected_army(state.player).tile
@@ -4695,13 +4696,13 @@ func _follow_preview(on_the_way := false) -> void:
     preview_destination = Vector2i(-1, -1)
     _after_movement(_movement_result(reached != today_stop and reached != state.revealed_burial_tile(state.player), reached != start), original_id)
     if reached != start:
-        _offer_dig_stop(target)
+        _offer_dig_stop(target, Callable(), Callable(), on_the_way)
         if reached == target and not on_the_way:
             _offer_exchange(original_id, target)
 
 ## A route that ends today in a guardian zone starts a battle there. With a defeat or an unknown outcome ahead the
 ## hero stops one square short and the player decides in the attack confirmation.
-func _ask_before_guardian_zone() -> bool:
+func _ask_before_guardian_zone(on_the_way: bool) -> bool:
     var guards: Array = board.preview.get("encounters", [])
     var path: Array = board.preview.get("path", [])
     if tutorial or guided != null or guards.is_empty() or board.preview.today != path.size():
@@ -4723,7 +4724,7 @@ func _ask_before_guardian_zone() -> bool:
         if not pending_interceptions.is_empty() or not board_and_controls.visible or reward_panel.visible \
                 or state.selected_army(state.player).get("tile") != path[-2]:
             return true
-    _open_zone_confirmation(path.back())
+    _open_zone_confirmation(path.back(), on_the_way)
     return true
 
 ## The forecast categories of the fights that start on this square, one for each guard.
@@ -4737,7 +4738,8 @@ func _risky_zone(guards: Array, tile: Vector2i) -> bool:
         return category not in FAVORABLE_FORECASTS)
 
 ## Asks about every guard known now: the walk to this point may have discovered another one.
-func _open_zone_confirmation(tile: Vector2i) -> void:
+func _open_zone_confirmation(tile: Vector2i, on_the_way := false) -> void:
+    encounter_on_the_way = on_the_way
     var guards: Array = state.known_interceptors(state.player, tile)
     _clear_encounter_preview()
     if guards.is_empty():
@@ -5035,7 +5037,8 @@ func _attack_army() -> void:
         if confirmed and not army.is_empty() and state.move_direction(state.player, destination - army.tile):
             Sounds.play("step")
             _after_movement(_movement_result(), attacking_army_id)
-            _offer_exchange(attacking_army_id, destination)
+            if not encounter_on_the_way:
+                _offer_exchange(attacking_army_id, destination)
         else:
             _refresh()
         return
@@ -5746,7 +5749,7 @@ func _set_site_action(caption: String, art: Texture2D, action: Callable) -> void
     site_action.icon = art
     site_action.show()
 
-func _offer_dig_stop(destination: Vector2i, resume := Callable(), stop := Callable()) -> void:
+func _offer_dig_stop(destination: Vector2i, resume := Callable(), stop := Callable(), on_the_way := false) -> void:
     if state.scenario_id != GameState.EXTRA_SMALL or guided != null or not state.last_interceptions.is_empty() or not board_and_controls.visible:
         return
     var army: Dictionary = state.selected_army(state.player)
@@ -5774,7 +5777,7 @@ func _offer_dig_stop(destination: Vector2i, resume := Callable(), stop := Callab
         elif army.tile != destination:
             preview_destination = destination
             _refresh()
-            _follow_preview())
+            _follow_preview(on_the_way))
     dialog.visibility_changed.connect(func() -> void:
         if not dialog.visible:
             dialog.queue_free())
