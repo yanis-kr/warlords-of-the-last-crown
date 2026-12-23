@@ -434,7 +434,8 @@ func draw_tracks(block: Block) -> void:
         # crescent: the two strokes simply meet on the shared edge.
         road.joints = road.connections.filter(func(direction: Vector2i) -> bool:
             var next: Vector2i = tile + direction
-            return state.terrain.get(next, -1) != Terrain.ROAD or board._bridge_axis(next) != Vector2i.ZERO \n                or state.tile_visibility(state.player, next) == visibility)
+            var ends_here: bool = state.terrain.get(next, -1) != Terrain.ROAD or board._bridge_axis(next) != Vector2i.ZERO
+            return ends_here or state.tile_visibility(state.player, next) == visibility)
         roads.append(road)
     for layer in 3:
         for road in roads:
