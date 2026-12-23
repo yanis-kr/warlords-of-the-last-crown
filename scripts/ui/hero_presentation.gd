@@ -9,6 +9,9 @@ const HERO_PORTRAITS = preload("res://assets/heroes/hero-portraits.png")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const IMPROVEMENT_NAMES := {"attack_bonus": "Troop attack", "defense_bonus": "Troop defense",
     "leadership": "Leadership", "movement_bonus": "Movement bonus", "scouting": "Scouting range"}
+## What a level-up choice does, in the player's words.
+const IMPROVEMENT_EFFECTS := {"attack_bonus": "Your troops deal more damage", "defense_bonus": "Your troops take less damage",
+    "leadership": "Room for more troops", "movement_bonus": "Travel farther each day", "scouting": "See farther on the map"}
 const HERO_CLASSES := ["Warlord", "Warden", "Ranger"]
 
 ## Class portrait: the Raven Crown bust (shared with the HUD), else the older sheet (Human top row, Orc below).
@@ -79,6 +82,31 @@ static func improvement(hero: Dictionary, attribute: String) -> Dictionary:
                 values.append(str(Heroes.highest([candidate], attribute)))
     return {"name": IMPROVEMENT_NAMES[attribute], "before": values[0], "after": values[1]}
 
+## What the choice changes for the hero's army. Only leadership adds up; of the rest the best hero counts, so a choice
+## that another hero in the army already matches says so. In battles for a settlement the siege rank counts as well, and
+## there this hero may lead although the other one leads in the field.
+static func improvement_effect(hero: Dictionary, attribute: String, army_heroes: Array) -> String:
+    var after := hero.duplicate(true)
+    after[attribute] = after.get(attribute, 0) + Heroes.IMPROVEMENTS[attribute].amount
+    after.level = int(after.get("level", 1)) + 1
+    var others := army_heroes.filter(func(other: Dictionary) -> bool: return other.id != hero.id)
+    if attribute != "leadership" and not others.is_empty():
+        var gains := false
+        for siege: String in {"attack_bonus": ["", "siege_attack"], "defense_bonus": ["", "siege_defense"]}.get(attribute, [""]):
+            var rival := 0.0
+            for other: Dictionary in others:
+                rival = maxf(rival, _contribution(other, attribute, siege))
+            var own := _contribution(after, attribute, siege)
+            gains = gains or (own > rival and not is_equal_approx(own, rival))
+        if not gains:
+            return tr_static("No gain beside another hero")
+    return tr_static(IMPROVEMENT_EFFECTS[attribute])
+
+static func _contribution(hero: Dictionary, attribute: String, siege: String) -> float:
+    if not attribute in ["attack_bonus", "defense_bonus"]:
+        return Heroes.highest([hero], attribute)
+    return commander_bonus([hero], attribute) + (Heroes.milestone_bonus(hero, siege) if siege != "" else 0.0)
+
 static func capacity(hero: Dictionary) -> int:
     var base: int = hero.get("leadership", 0) + int(Artifacts.bonus(hero, "leadership"))
     return base * (100 + int(Heroes.milestone_bonus(hero, "leadership_percent"))) / 100
@@ -114,7 +142,7 @@ static func details(hero: Dictionary) -> String:
     var choices: Array = hero.get("level_options", [])
     if not choices.is_empty():
         lines.append("Level-up choice pending · " + ", ".join(choices.map(
-            func(option: String) -> String: return Heroes.IMPROVEMENTS[option].description)))
+            func(option: String) -> String: return Heroes.IMPROVEMENTS[option].description.replace(" percentage points", "%"))))
     return "\n".join(lines)
 
 

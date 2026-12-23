@@ -52,9 +52,58 @@ static func _level_up_figures(check: Callable) -> void:
         true_to_rules = true_to_rules and shown.before != shown.after and not str(shown.name).is_empty()
     check.call(true_to_rules and JSON.stringify(hero) == before,
         "every level-up choice shows a real change and changes nothing by being shown")
+    # Of two heroes the better one counts, except for leadership: a choice without effect on the army says so.
+    var stronger: Dictionary = Heroes.create(8, "Ranger", "Orla")
+    stronger.attack_bonus = 0.5
+    stronger.scouting = hero.scouting + 1
+    stronger.leadership = 500
+    var already := "No gain beside another hero"
+    check.call(HeroPresentation.improvement_effect(hero, "attack_bonus", [hero, stronger]) == already
+        and HeroPresentation.improvement_effect(hero, "scouting", [hero, stronger]) == already
+        and HeroPresentation.improvement_effect(hero, "leadership", [hero, stronger]) == "Room for more troops"
+        and HeroPresentation.improvement_effect(hero, "defense_bonus", [hero, stronger]) == "Your troops take less damage"
+        and HeroPresentation.improvement_effect(hero, "attack_bonus", [hero]) == "Your troops deal more damage",
+        "a level-up choice says what it does for this army")
+    _no_gain_matches_the_rules(check)
     var leadership: Dictionary = HeroPresentation.improvement(hero, "leadership")
     hero.leadership += Heroes.IMPROVEMENTS.leadership.amount
     check.call(leadership.after == str(HeroPresentation.capacity(hero)), "the promised leadership is what the hero then has")
+
+## "No gain" stands exactly where the engine's own figures for the army stay the same, in the field and at a settlement.
+static func _no_gain_matches_the_rules(check: Callable) -> void:
+    var wrong: Array[String] = []
+    var seen := {true: 0, false: 0}
+    for own_class: String in Heroes.CLASSES:
+        for other_class: String in Heroes.CLASSES:
+            for level: int in [1, 4, 9, 14, 15, 19]:
+                for other_level: int in [1, 5, 10, 15, 20]:
+                    for extra: int in [0, 1, 5]:
+                        for attribute: String in ["attack_bonus", "defense_bonus", "movement_bonus", "scouting"]:
+                            var hero: Dictionary = Heroes.create(7, own_class, "Mira")
+                            var other: Dictionary = Heroes.create(8, other_class, "Orla")
+                            hero.level = level
+                            other.level = other_level
+                            other[attribute] = other.get(attribute, 0) + extra * Heroes.IMPROVEMENTS[attribute].amount
+                            var line: String = HeroPresentation.improvement_effect(hero, attribute, [hero, other])
+                            var after: Dictionary = hero.duplicate(true)
+                            after.level += 1
+                            after[attribute] = after.get(attribute, 0) + Heroes.IMPROVEMENTS[attribute].amount
+                            # Without this hero the army has the other one's figures; the choice counts if it leads them.
+                            var gains := _army_figures([after, other], attribute) != _army_figures([other], attribute)
+                            seen[gains] += 1
+                            if gains == (line == "No gain beside another hero"):
+                                wrong.append("%s %d with %s %d +%d %s" % [own_class, level, other_class, other_level, extra, attribute])
+    check.call(wrong.is_empty() and seen[true] > 0 and seen[false] > 0,
+        "a choice says No gain exactly when the army's figures stay the other hero's %s" % [wrong.slice(0, 5)])
+
+static func _army_figures(heroes: Array, attribute: String) -> Array:
+    if attribute in ["attack_bonus", "defense_bonus"]:
+        var units: Array[Dictionary] = []
+        for hero: Dictionary in heroes:
+            units.append({"hero": hero})
+        var siege := "siege_attack" if attribute == "attack_bonus" else "siege_defense"
+        return [roundi(Battle._bonus(units, attribute) * 1000.0), roundi(Battle._bonus(units, attribute, siege) * 1000.0)]
+    return [Heroes.highest(heroes, attribute)]
 
 ## The value battles and movement use, read from the engine itself.
 static func _in_the_rules(hero: Dictionary, attribute: String) -> String:
