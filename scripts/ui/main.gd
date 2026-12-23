@@ -8,8 +8,8 @@ const Tutorial = preload("res://scripts/ui/tutorial.gd")
 const GuidedTutorial = preload("res://scripts/core/guided_tutorial.gd")
 const GuidedTutorialBar = preload("res://scripts/ui/guided_tutorial_bar.gd")
 const GuidedCoach = preload("res://scripts/ui/guided_coach.gd")
-const GuidedScenario = preload("res://scripts/core/guided_scenario.gd")
-const GUIDED_PROGRESS_PATH := "user://guided_progress.cfg"
+const GuidedLesson = preload("res://scripts/ui/guided_lesson.gd")
+const GUIDED_SYNC_FRAMES := 6  # how often the lesson looks at what the player did
 const GameState = preload("res://scripts/core/game_state.gd")
 const ComputerOpponent = preload("res://scripts/core/computer_opponent.gd")
 const Movement = preload("res://scripts/core/movement.gd")
@@ -115,7 +115,9 @@ var tutorial_bar: HBoxContainer
 var guided: GuidedTutorial
 var guided_bar: GuidedTutorialBar
 var guided_coach: GuidedCoach
-var guided_completed := ""
+var guided_done := ""  # what the last step achieved
+var guided_next := {}  # GuidedLesson.next: what to tap and why
+var guided_presses := []  # what Next tapped in this step
 var pre_lesson_state: GameState
 var tutorial_hint: Label
 var campaign_path := CampaignSave.PATH
@@ -496,7 +498,6 @@ func _ready() -> void:
     board_and_controls.size_flags_vertical = Control.SIZE_EXPAND_FILL
     board_and_controls.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     layout.add_child(board_and_controls)
-    layout.move_child(guided_bar, board_and_controls.get_index() + 1)  # the lesson card sits at the bottom, as in the mockup
     adventure_column = VBoxContainer.new()
     adventure_column.name = "AdventureColumn"
     adventure_column.add_theme_constant_override("separation", 4)
@@ -1053,6 +1054,7 @@ func _ready() -> void:
     neutral_confirmation.visibility_changed.connect(_defer_web_semantics_sync)
     board_and_controls.visibility_changed.connect(_note_treasury, CONNECT_DEFERRED)
     campaign_introduction.visibility_changed.connect(_defer_web_semantics_sync)
+    layout.move_child(guided_bar, -1)  # the lesson card stays below every screen
     add_child(confirm_dialog)  # above everything else
     _refresh()
     if state.is_computer_turn():
@@ -1135,7 +1137,7 @@ func _open_chest() -> void:
     var army: Dictionary = state.selected_army(state.player)
     _show_reward(state.locations[army.tile].name)
     _picture_reward(CHEST_ART)
-    _add_reward_choice("Take %d gold" % rewards.gold, _claim_chest.bind(GameState.ChestReward.GOLD))
+    _add_reward_choice("Take %d gold" % rewards.gold, _claim_chest.bind(GameState.ChestReward.GOLD)).name = "TakeGold"
     for hero: Dictionary in army.heroes:
         _add_reward_choice("Give %d XP to %s" % [rewards.experience, hero.name],
             _claim_chest.bind(GameState.ChestReward.EXPERIENCE, hero.id))
@@ -1216,7 +1218,7 @@ func _open_artifact_site(artifact_id: String) -> void:
     _picture_reward(ArtAssets.artifact_icon(artifact_id))
     for hero: Dictionary in army.heroes:
         _add_reward_choice("Pick up with %s" % hero.name,
-            _collect_artifact.bind(campaign, actor, scope, army_id, tile, artifact_id, hero.id))
+            _collect_artifact.bind(campaign, actor, scope, army_id, tile, artifact_id, hero.id)).name = "PickUp%d" % army.heroes.find(hero)
     _add_reward_choice("Later", _close_reward)
 
 func _collect_artifact(campaign, actor: int, scope: Vector2i, army_id: int, tile: Vector2i,
@@ -1325,7 +1327,7 @@ func _after_movement(hint: String, original_army_id := 0) -> void:
 # site for the Visit action in the drawer.
 func _offer_site_reward() -> void:
     _open_chest()
-    if reward_panel.visible or guided != null or tutorial != null \
+    if reward_panel.visible or tutorial != null \
             or state.campaign_outcome != GameState.CampaignOutcome.ONGOING:
         return
     if not state.available_artifact(state.player).is_empty():
@@ -1542,7 +1544,7 @@ func _sync_command_height() -> void:
     command_scroll.custom_minimum_size.y = 0.0
 
 func _toggle_command_drawer() -> void:
-    if not board_and_controls.visible or handoff.visible or guided != null:
+    if not board_and_controls.visible or handoff.visible:
         return
     command_frame.visible = not command_frame.visible
     if command_frame.visible:
@@ -3160,6 +3162,7 @@ func _open_level_up(hero_id: int = 0) -> void:
             var change: Dictionary = HeroPresentation.improvement(hero, option)
             var choice := _add_reward_choice(tr("%s\n%s to %s") % [tr(change.name), change.before, change.after],
                 _choose_level_up.bind(hero.id, hero.level + 1, option))
+            choice.name = "LevelOption%d" % hero.level_options.find(option)
             RavenTheme.apply_brass_button(choice, _font(19))
             choice.custom_minimum_size = Vector2(_u(320), _u(68))
     if hero_id == 0 and heroes.size() > 1:
@@ -3509,10 +3512,6 @@ func _build_commit() -> String:
 func _end_turn() -> void:
     if enemy_turn_running:
         return
-    if guided != null:
-        if guided.current().get("highlight", "") in ["end_turn", "confirm_end"]:
-            _guided_continue()
-        return
     if not board_and_controls.visible or handoff.visible or battle_report.visible or reward_panel.visible or campaign_setup.visible or excavation_panel.visible \
             or campaign_introduction.visible or start_menu.visible or confirm_dialog.visible:
         return
@@ -3537,6 +3536,11 @@ func _request_queue_end(confirmed: bool) -> void:
         pending_end_turn_state = null
     var result: Dictionary = state.actions.request_end_for_turn(state, scope, confirmed, "")
     if result.ended:
+        if guided != null:  # the lesson's rival does nothing on its turn
+            state.end_turn(state.player)
+            _clear_selection()
+            _accept_handoff()
+            return
         _begin_handoff()
     elif result.blocked == "stale_turn":
         return
@@ -4446,96 +4450,121 @@ func _start_guided_tutorial() -> void:
     if guided == null:
         pre_lesson_state = state
     guided = GuidedTutorial.new()
-    guided_completed = ""
-    var resumed := _saved_guided_step()
-    if resumed > 0 and resumed < GuidedScenario.STEPS.size():
-        if guided.resume_to(resumed):
-            guided_completed = tr("Resumed the lesson")
-        else:
-            guided.restart()
-    state = guided.game
-    board.state = state
-    _clear_selection()
-    guided_bar.show()
-    board_and_controls.show()
-    _close_reward()
-    _guided_present()
+    guided_done = tr("Welcome back. The lesson goes on where you left it.") if guided.resume() else ""
+    _guided_begin()
 
-## Restart follows the engine contract: new seeded game, pending tokens invalidated.
 func _restart_guided_tutorial() -> void:
     if guided == null:
         return
     guided.restart()
-    guided_completed = ""
+    guided_done = ""
+    _guided_begin()
+
+## Shows the lesson's campaign from the beginning of the current step.
+func _guided_begin() -> void:
+    _close_guided_screens()
     state = guided.game
     board.state = state
+    guided_presses = []
+    guided_next = {}
     _clear_selection()
-    _guided_present()
+    board.focus_region(guided.army().get("tile", TerrainBoard.NO_FOCUS), true)
+    guided_bar.show()
+    guided_coach.start(_guided_target_rect)
+    guided.store()
+    _close_reward()
+    _guided_sync()
 
-func _guided_present() -> void:
-    if guided == null:
+func _close_guided_screens() -> void:
+    _hide_tutorial_panels()
+    for panel: Control in [settlement_management, attack_confirmation, new_day_report, command_frame, confirm_dialog]:
+        panel.hide()
+
+## Reads the screen again: which step is this, what comes next and where is it. Whatever the player did counts.
+func _guided_sync() -> void:
+    if guided == null or enemy_turn_running:
         return
-    var step := guided.current()
-    if step.is_empty():
-        guided_bar.show_finished(guided_completed)
-        board.tutorial_target = TerrainBoard.NO_FOCUS
-        guided_coach.stop()
-        _store_guided_step(0)
-    else:
-        guided_bar.show_step(step, guided_completed)
-        guided_coach.start(_guided_target_rect)
-        _store_guided_step(guided.index)
-        board.focus_region(step.camera, true)
-        board.tutorial_target = step.camera
-    _refresh()
+    if not battle_report.visible and not new_day_report.visible:  # the card does not tell the result before the battle does
+        var achieved := guided.advance()
+        if not achieved.is_empty():
+            guided_done = tr(achieved)
+            guided_presses = []
+            guided.store()
+    if guided.finished:
+        if guided_bar.show_finished(guided_done):
+            guided_next = {}
+            guided_coach.stop()
+            board.tutorial_target = TerrainBoard.NO_FOCUS
+            _defer_web_semantics_sync()
+        return
+    var next := GuidedLesson.next(self, guided)
+    if next == guided_next and guided_bar.shows(guided.current(), guided_done):
+        return
+    var moved: bool = next.get("tile") != guided_next.get("tile") or next.get("control") != guided_next.get("control")
+    guided_next = next
+    guided_bar.show_step(guided.current(), next.text, guided_done)
+    guided_bar.restart_button.visible = board_and_controls.visible  # the other screens need the room
+    if moved:
+        board.tutorial_target = next.get("tile", TerrainBoard.NO_FOCUS)
+        board.queue_redraw()
+        if next.has("tile") and board.tile_screen_rect(next.tile).size.x < board._cell_size() - 1.0:
+            board.look_at_tile(next.tile)  # out of sight, or cut off at the edge
+        elif next.has("control"):
+            _guided_scroll_to.call_deferred(next.control)
+    _defer_web_semantics_sync()
 
-## Screen rectangle of the current step's target: a HUD control, otherwise the highlighted tile.
+func _guided_scroll_to(control: Variant) -> void:
+    if not is_instance_valid(control):
+        return
+    var parent: Node = control.get_parent()
+    while parent != null and parent != self:
+        if parent is ScrollContainer:
+            parent.ensure_control_visible(control)
+        parent = parent.get_parent()
+
+## Where the coach points: the square or the button the lesson asks for next.
 func _guided_target_rect() -> Rect2:
-    if guided == null or reward_panel.visible or handoff.visible or battle_report.visible or kingdom_overview.visible \
-            or troop_panel.visible or recruitment_panel.visible or construction_panel.visible or tavern_panel.visible \
-            or excavation_panel.visible or start_menu.visible:
-        return Rect2()
-    var step := guided.current()
-    if step.is_empty():
-        return Rect2()
-    var controls := {"end_turn": end_turn_button, "confirm_end": end_turn_button, "next_hero": next_hero_button}
-    if controls.has(step.highlight):
-        var control: Control = controls[step.highlight]
-        return control.get_global_rect() if control.is_visible_in_tree() else Rect2()
-    guided_coach.bottom_inset = maxf(0.0, guided_coach.size.y - guided_bar.get_global_rect().position.y) if guided_bar.is_visible_in_tree() else 0.0
-    return board.tile_screen_rect(step.camera)
-
-func _saved_guided_step() -> int:
-    var config := ConfigFile.new()
-    return int(config.get_value("guided", "step", 0)) if config.load(GUIDED_PROGRESS_PATH) == OK else 0
-
-func _store_guided_step(step_index: int) -> void:
-    var config := ConfigFile.new()
-    config.set_value("guided", "step", step_index)
-    config.save(GUIDED_PROGRESS_PATH)
-
-func _guided_continue() -> void:
     if guided == null:
+        return Rect2()
+    if Engine.get_process_frames() % GUIDED_SYNC_FRAMES == 0:
+        _guided_sync()
+    guided_coach.bottom_inset = maxf(0.0, guided_coach.size.y - guided_bar.get_global_rect().position.y) if guided_bar.is_visible_in_tree() else 0.0
+    if guided_next.has("tile"):
+        return board.tile_screen_rect(guided_next.tile) if board.is_visible_in_tree() else Rect2()
+    var control: Variant = guided_next.get("control")
+    return control.get_global_rect() if is_instance_valid(control) and control.is_visible_in_tree() else Rect2()
+
+## Next: shows the tap, then does exactly what that tap does.
+func _guided_continue() -> void:
+    if guided == null or guided_coach.tapping():
         return
-    var token := guided.begin()
-    if token.is_empty():
+    _guided_sync()
+    if guided.finished:
+        _leave_tutorial()
         return
-    guided_bar.continue_button.disabled = true
-    board.focus_region(token.camera, true)
-    var outcome := guided.execute(token)
-    state = guided.game
-    board.state = state
-    if outcome.is_empty():
-        guided_bar.continue_button.disabled = false
+    var press := [guided_next.text, state.snapshot().hash()]
+    guided_presses.append(press)
+    var known: bool = guided_next.has("tile") or guided_next.has("control") or guided_next.has("close")
+    if not known or guided_presses.count(press) > 3:  # the same tap again and again without effect: no way on from here
+        guided.rewind()
+        guided_done = tr("Back at the beginning of this step.")
+        _guided_begin()
         return
-    if not outcome.ok:
-        guided_bar.show_failure(outcome.expected)
-        _refresh()
-        return
-    guided_completed = token.expected
-    if state.campaign_outcome != GameState.CampaignOutcome.ONGOING:
-        guided_completed += " · " + tr("Victory achieved")
-    _guided_present()
+    guided_done = ""
+    guided_coach.tap(_guided_press.bind(guided_next))
+
+func _guided_press(next: Dictionary) -> void:
+    if guided == null or next != guided_next:
+        return  # the player was faster
+    if next.has("tile"):
+        board.tile_pressed.emit(next.tile)
+    elif next.has("control"):
+        if is_instance_valid(next.control) and next.control.is_visible_in_tree() and not next.control.disabled:
+            next.control.pressed.emit()
+    else:
+        _close_guided_screens()
+        _close_reward()
+    _guided_sync()
 
 func _open_tutorial_options() -> void:
     _hide_tutorial_panels()
@@ -4562,8 +4591,9 @@ func _leave_tutorial() -> void:
     _hide_tutorial_panels()
     tutorial = null
     if guided != null:
-        guided.exit_lesson()
+        _close_guided_screens()
         guided = null
+        guided_next = {}
     guided_coach.stop()
     guided_bar.hide()
     tutorial_bar.hide()
@@ -4627,12 +4657,6 @@ func _can_join_friend(army: Dictionary, tile: Vector2i) -> bool:
     return not state.preview_route(state.player, tile).is_empty()
 
 func _on_tile_pressed(tile: Vector2i) -> void:
-    if guided != null:
-        # The highlighted tile is the lesson's real control: tapping it activates the step once.
-        var step := guided.current()
-        if not step.is_empty() and not handoff.visible and tile == step.camera and not guided.running:
-            _guided_continue()
-        return
     if handoff.visible:
         return
     _close_unit_popup()  # the map answers a touch with a hint where the stack card lies
@@ -4823,7 +4847,7 @@ func _step_direction(direction: Vector2i) -> void:
         else:
             _refresh()
         return
-    if not tutorial and guided == null and state.direction_cost(state.player, direction) > 0 \
+    if not tutorial and state.direction_cost(state.player, direction) > 0 \
             and _risky_zone(state.known_interceptors(state.player, destination), destination):
         _open_zone_confirmation(destination)
         return
@@ -4861,7 +4885,7 @@ func _follow_preview() -> void:
 func _ask_before_guardian_zone() -> bool:
     var guards: Array = board.preview.get("encounters", [])
     var path: Array = board.preview.get("path", [])
-    if tutorial or guided != null or guards.is_empty() or board.preview.today != path.size():
+    if tutorial or guards.is_empty() or board.preview.today != path.size():
         return false
     if not _risky_zone(guards, path.back()):
         return false
@@ -5074,7 +5098,7 @@ func _open_attack_confirmation(order: Dictionary = {}, second_tap := false) -> v
         var reach: Dictionary = state.attack_movement(state.player, attack_tile)
         note = (tr("Not enough movement. ") + reach.reason if reach.required_units > 0 else reach.reason) if not reach.reason.is_empty() else tr("Not enough movement or terrain prevents this attack.")
     var category: String = GameState.CombatPrediction.category(confirmed_attack_forecast)
-    if second_tap and can_confirm and not tutorial and guided == null and category in FAVORABLE_FORECASTS \
+    if second_tap and can_confirm and not tutorial and category in FAVORABLE_FORECASTS \
             and order.get("status", "ready") == "ready":
         _confirm_attack()
         return
@@ -5182,7 +5206,7 @@ func _attack_army() -> void:
         if confirmed and attack_tile != danger.back():
             attack_tile = danger[danger.find(attack_tile) + 1]
             _refresh()
-            if not tutorial and guided == null:
+            if not tutorial:
                 _open_attack_confirmation()
             return
         _clear_encounter_preview()
@@ -5212,7 +5236,7 @@ func _present_attack_result(result: Dictionary) -> void:
         return
     pending_capture = {}
     if result.get("captured", false):
-        if guided == null and tutorial == null:
+        if tutorial == null:
             # The engine has already fought any ambush at the gate, so the captor may be gone or no longer selected.
             var ambushes: Array = result.get("interceptions", [])
             pending_capture = {"result": result, "tile": ambushes.back().trigger_tile if not ambushes.is_empty()
@@ -5312,10 +5336,10 @@ func _refresh(hint: String = "") -> void:
     var army: Dictionary = state.selected_army(state.player)
     player_label.text = "Player %d · %s" % [state.player, state.faction_label(state.player)]
     # A single human against the computer needs no seat label (01-map.png); hot-seat games keep it.
-    player_label.visible = CampaignChoices.local_seat(state) == 0  # several people share the device
+    player_label.visible = CampaignChoices.local_seat(state) == 0 and guided == null  # several people share the device
     top_spacer.visible = not player_label.visible
     day_label.text = "Day %d" % state.day
-    gold_label.visible = not tutorial and guided == null
+    gold_label.visible = not tutorial
     gold_label.text = str(faction.gold)  # the coin beside it names the currency, as in 01-map.png
     gold_label.accessibility_name = tr("%d gold") % faction.gold
     _note_treasury.call_deferred()
@@ -5342,7 +5366,7 @@ func _refresh(hint: String = "") -> void:
         elif board.selected and focus_selected_army and not army.is_empty():
             board.focus_region(army.tile)
             camera_army_id = state.army_id_at(state.player, army.tile)
-        elif focus_selected_army and not army.is_empty() and tutorial == null and guided == null:
+        elif focus_selected_army and not army.is_empty() and tutorial == null:
             # Fogged campaign maps are unreadable when fitted whole on a phone: frame the current army.
             board.focus_region(army.tile)
         else:
@@ -5620,7 +5644,7 @@ func _sync_web_semantics() -> void:
                 entry.action_id = action_id
             entries.append(entry)
     for panel: Control in [recruitment_panel, troop_panel, split_panel, kingdom_overview, settlement_management, tavern_panel, report_history,
-            battle_report, reward_panel, command_box, new_day_report, start_menu, campaign_introduction]:
+            battle_report, reward_panel, command_box, new_day_report, start_menu, campaign_introduction, guided_bar]:
         if not panel.is_visible_in_tree():
             continue
         for control: Button in panel.find_children("*", "Button", true, false):
@@ -5671,7 +5695,7 @@ func _sync_web_semantics() -> void:
         for label: Label in crown.find_children("*", "Label", true, false):
             if label.visible:
                 settlement_text.append(label.text)
-    for screen: Control in [start_menu, campaign_introduction, confirm_dialog]:
+    for screen: Control in [start_menu, campaign_introduction, confirm_dialog, guided_bar]:
         if screen.is_visible_in_tree():
             for label: Label in screen.find_children("*", "Label", true, false):
                 if label.is_visible_in_tree() and not label.text.is_empty():
@@ -5861,7 +5885,7 @@ func _show_crown_progress(prompt := false) -> void:
 func _sync_site_action(army: Dictionary) -> void:
     site_action.hide()
     site_callback = Callable()
-    if not board.selected or army.is_empty() or state.scenario_id != GameState.EXTRA_SMALL or guided != null:
+    if not board.selected or army.is_empty() or (state.scenario_id != GameState.EXTRA_SMALL and guided == null):
         return
     var actor: int = state.player
     var site: Dictionary = state.neutral_recruitment_site(actor)
