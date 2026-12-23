@@ -1,0 +1,8 @@
+{"covered":472,"ground":480,"map":"extra_small","opening_options":[16,16],"seed":8901,"sites":38}
+{"covered":1122,"ground":1404,"map":"small","opening_options":[7,7],"seed":8901,"sites":37}
+{"covered":1002,"ground":1314,"map":"seeded_small","opening_options":[6,6],"seed":8901,"sites":37}
+{"covered":1055,"ground":1314,"map":"seeded_small","opening_options":[5,5],"seed":9201,"sites":37}
+{"covered":2889,"ground":3508,"map":"standard","opening_options":[7,7,7,7],"seed":8901,"sites":65}
+{"covered":2766,"ground":3648,"map":"standard","opening_options":[8,8,8,8],"seed":9201,"sites":65}
+{"covered":5742,"ground":8064,"map":"large","opening_options":[7,7,7,4,4,5],"seed":8901,"sites":99}
+{"covered":6052,"ground":8394,"map":"large","opening_options":[7,7,7,4,4,5],"seed":9201,"sites":99}
