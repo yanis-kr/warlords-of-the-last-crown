@@ -8,9 +8,10 @@ echo 'Acquire::http::Timeout "30"; Acquire::https::Timeout "30"; Acquire::Retrie
   | sudo tee /etc/apt/apt.conf.d/99-ci-timeouts > /dev/null
 packages="$HOME/.cache/wotlc-apt"
 mkdir -p "$packages/partial"
-printf 'Dir::Cache::archives "%s";
+sudo tee /etc/apt/apt.conf.d/99-ci-packages > /dev/null <<EOF
+Dir::Cache::archives "$packages";
 APT::Keep-Downloaded-Packages "true";
-' "$packages"   | sudo tee /etc/apt/apt.conf.d/99-ci-packages > /dev/null
+EOF
 echo "Packages from the cache: $(find "$packages" -name '*.deb' | wc -l)"
 for attempt in 1 2 3; do
   if timeout --kill-after=10 180 npx playwright install --with-deps "${@:-webkit}"; then
