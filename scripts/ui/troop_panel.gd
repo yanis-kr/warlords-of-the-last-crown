@@ -5,6 +5,7 @@ signal finished
 signal merge_requested
 signal split_requested
 signal recruitment_requested
+signal garrison_requested
 signal construction_requested
 signal tavern_requested
 ## The Lost Crown was forged: the campaign is won.
@@ -26,7 +27,6 @@ const Artifacts = preload("res://scripts/core/artifacts.gd")
 const MovementRing = preload("res://scripts/ui/movement_ring.gd")
 const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const ResponsiveShell = preload("res://scripts/ui/responsive_shell.gd")
-const SettlementTroopSlots = preload("res://scripts/ui/settlement_troop_slots.gd")
 const ArmyStacksPanel = preload("res://scripts/ui/army_stacks.gd")
 const UnitStats = preload("res://scripts/core/unit_stats.gd")
 const HERO_PORTRAITS = preload("res://assets/heroes/hero-portraits.png")
@@ -41,23 +41,20 @@ const HERO_CLASSES := ["Warlord", "Warden", "Ranger"]
 var state
 var summary: Label
 var summary_scroll: ScrollContainer
-var troop_option: ChoiceStrip
-var quantity: QuantityPicker
 var feedback: Label
-var to_army: Button
-var to_garrison: Button
 var disband_button: Button
 var confirmation: ConfirmationDialog
 var pending_disband: Dictionary
 var merge_button: Button
 var split_button: Button
 var build_button: Button
+var garrison_button: Button
+var recruit_button: Button
 var tavern_button: Button
 var forge_button: Button
 var forge_confirmation: ConfirmationDialog
 var level_up_button: Button
 var shell: ResponsiveShell
-var settlement_slots: SettlementTroopSlots
 var hero_tabs: HFlowContainer
 var hero_details: Label
 var hero_xp: ProgressBar
@@ -86,10 +83,6 @@ var disband_quantity: QuantityPicker
 var disband_text: Label
 var card_leadership: ProgressBar
 var power_sheet: ArmyPowerSheet
-var transfer_controls: VBoxContainer
-var action_grid: GridContainer
-## A garrison stack's values stand below the garrison, where it was tapped; an army stack's in the hero sheet.
-var garrison_card: PanelContainer
 var formation_grid: GridContainer
 var selected_hero_id := -1
 
@@ -159,37 +152,6 @@ func _ready() -> void:
     box.add_child(hero_extras)
     hero_details.hide()  # the sheet shows the same facts as tiles; the text stays for assistive tools and tests
     _build_hero_card(box)
-    var transfer_details := VBoxContainer.new()
-    transfer_controls = transfer_details
-    transfer_details.name = "TroopTransferControls"
-    box.add_child(transfer_details)
-    troop_option = ChoiceStrip.new()
-    troop_option.name = "TransferTroop"
-    troop_option.visible = false  # the stack tiles below are the selector (#473)
-    box.add_child(troop_option)
-    shell.track_touch(troop_option)
-    quantity = QuantityPicker.new()
-    quantity.name = "TransferQuantity"
-    quantity.set_idle(true)
-    quantity.min_value = 1
-    quantity.max_value = 99
-    quantity.value = 1
-    quantity.prefix = "Quantity"
-    quantity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    transfer_details.add_child(quantity)
-    shell.track_touch(quantity)
-    var actions := GridContainer.new()
-    actions.columns = 2
-    action_grid = actions
-    box.add_child(actions)
-    to_army = _add_button(actions, "ToArmy", "To Army", _transfer.bind(true))
-    to_garrison = _add_button(actions, "ToGarrison", "To Garrison", _transfer.bind(false))
-    settlement_slots = SettlementTroopSlots.new()
-    settlement_slots.transfer_requested.connect(_transfer_slot)
-    settlement_slots.selection_changed.connect(_limit_quantity)
-    settlement_slots.recruitment_requested.connect(func() -> void: recruitment_requested.emit())
-    box.add_child(settlement_slots)
-    settlement_slots.set_compact_switching(true)  # portrait: army above garrison, full-width stacks
     feedback = Label.new()
     feedback.text = " "
     feedback.add_theme_font_size_override("font_size", 20)
@@ -202,6 +164,8 @@ func _ready() -> void:
     merge_button = _add_button(formation, "MergeArmies", "Merge", func() -> void: merge_requested.emit())
     split_button = _add_button(formation, "SplitArmy", "Split army", func() -> void: split_requested.emit())
     UiStyle.steel_button(split_button)
+    garrison_button = _add_button(formation, "OpenGarrison", tr("Garrison"), garrison_requested.emit)
+    recruit_button = _add_button(formation, "OpenRecruitment", tr("Recruit"), recruitment_requested.emit)
     build_button = _add_button(formation, "BuildCapital", "Build", func() -> void: construction_requested.emit())
     tavern_button = _add_button(formation, "OpenTavern", "Tavern", func() -> void: tavern_requested.emit())
     # Bottom row as in the hero mockup: Split army (when a second hero can leave) and Done.
@@ -211,8 +175,6 @@ func _ready() -> void:
     UiStyle.steel_button(merge_button)
     UiStyle.gold_button(_add_button(shell.actions, "TroopDone", "Done", func() -> void: finished.emit()))
     management_heading.hide()  # the tiles carry the stats; the text summary stays for assistive tools and tests
-    quantity.hide()
-    action_grid.hide()
     confirmation = ConfirmationDialog.new()
     confirmation.title = tr("Disband troops")
     confirmation.ok_button_text = tr("Disband")
@@ -433,7 +395,7 @@ func _refresh_hero_card(army: Dictionary, troops_in_army: Dictionary) -> void:
         _format_percent(HeroPresentation.commander_bonus(army.heroes, "defense_bonus"))]
 
 func _reorder_management_sections() -> void:
-    if management_box == null or hero_card == null or settlement_slots == null or management_heading == null or forge_button == null:
+    if management_box == null or hero_card == null or management_heading == null or forge_button == null:
         return
     var wide := get_viewport_rect().size.x >= WIDE
     var home: Control = hero_card if wide else management_box
@@ -442,10 +404,9 @@ func _reorder_management_sections() -> void:
         hero_tabs.custom_minimum_size.x = 250.0 if wide else 0.0
         hero_tabs.size_flags_horizontal = Control.SIZE_SHRINK_END if wide else Control.SIZE_EXPAND_FILL
         hero_tabs.size_flags_vertical = Control.SIZE_SHRINK_CENTER if wide else Control.SIZE_FILL
-    # Who commands and their four values, the army, what the hero carries; then the older transfer controls until the
-    # exchange and garrison screens replace them (#660, #661).
+    # Who commands and their four values, the army, what the hero carries; in a city then the way to its garrison and offices.
     var order: Array[Control] = [hero_card_frame, forge_button, hero_tabs, hero_details, army_stacks, hero_sheet,
-        feedback, transfer_controls, troop_option, settlement_slots, garrison_card, action_grid, formation_grid, management_heading]
+        feedback, formation_grid, management_heading]
     var index := 0
     for section: Control in order:
         if section != null and section.get_parent() == management_box:  # the XP bar now lives inside the hero card
@@ -457,8 +418,8 @@ func open(game_state) -> void:
     pending_disband.clear()
     hero_facts.hide()
     hero_sheet.select_artifact("")
-    settlement_slots.clear_selection()
-    quantity.value = 1
+    army_stacks.clear_selection()
+    unit_card.hide()
     feedback.text = " "
     _refresh()
     summary_scroll.scroll_vertical = 0
@@ -514,7 +475,7 @@ func _move_artifact(artifact_id: String, from_place: String, to_hero: int, to_pl
 ## The other heroes of the army take the chosen or carried item: their portraits are marked and say so.
 func _mark_recipients(item: Dictionary) -> void:
     if not item.is_empty() and unit_card.visible:
-        settlement_slots.clear_selection()  # one thing is chosen at a time: an item or a stack
+        _clear_stack()  # one thing is chosen at a time: an item or a stack
     for tab: Button in hero_tabs.get_children():
         var takes: bool = not item.is_empty() and tab.get_meta("hero_id") != selected_hero_id
         tab.text = tr("%s\nGive it here") % tab.accessibility_name if takes else tab.get_meta("label")
@@ -587,26 +548,22 @@ func _refresh() -> void:
     var garrison: Dictionary = capital.get("garrison", {})
     var army_origins: Dictionary = state.army_origins(army)
     var garrison_origins: Dictionary = state.garrison_origins(capital) if at_capital else {}
-    settlement_slots.visible = at_capital
     _reorder_management_sections()
     army_stacks.show_army(troops_in_army, army_origins)
-    if at_capital:
-        settlement_slots.show_rosters(troops_in_army, garrison, army_origins, garrison_origins)
-        settlement_slots.show_reserves(capital.get("production", {}), capital.civilization, Economy.is_occupied(capital))
-    to_army.visible = at_capital
-    to_garrison.visible = at_capital
     disband_button.disabled = troops_in_army.is_empty()
     forge_button.visible = not _forger().is_empty()
     level_up_button.visible = not state.level_up_heroes(state.player).is_empty()
     # Merge joins armies on one square; Split needs a second hero to stay behind (#599).
     merge_button.visible = not state.companion_army_ids(state.player).is_empty()
     split_button.visible = army.heroes.size() > 1
-    build_button.visible = at_capital
+    for button: Button in [garrison_button, recruit_button, build_button]:
+        button.visible = at_capital
+    recruit_button.visible = not capital.get("production", {}).is_empty()
+    recruit_button.text = tr("Recruit (%d)") % CityUi.reserve_total(capital) if at_capital else tr("Recruit")
+    recruit_button.disabled = at_capital and Economy.is_occupied(capital)
     tavern_button.visible = at_capital and capital.buildings.has("Tavern")
     var troops := troops_in_army.merged(garrison).keys()
     troops.sort()
-    var selected: String = troop_option.get_selected_metadata() if troop_option.selected >= 0 else ""
-    troop_option.clear()
     var lines := PackedStringArray()
     summary_scroll.custom_minimum_size.y = 156 if at_capital else 96
     if at_capital:
@@ -648,23 +605,14 @@ func _refresh() -> void:
                     if at_capital:
                         detail += " / %d" % garrison_cohort.get(origin, 0)
                     lines.append(detail)
-        troop_option.add_item(label)
-        troop_option.set_item_metadata(troop_option.item_count - 1, troop)
-        if troop == selected:
-            troop_option.select(troop_option.item_count - 1)
-    if not at_capital and army_stacks.selected_troop.is_empty():
-        troop_option.select(-1)  # no highlighted stack means nothing is chosen for disband or transfer
     if at_capital:
         lines.append_array(_settlement_details(capital, army.heroes))
     summary.text = "\n".join(lines)
     _refresh_hero_management(army)
     _refresh_hero_card(army, troops_in_army)
     if unit_card.visible:  # an item just worn can change the pace
-        if at_capital:
-            _show_unit_card(settlement_slots.selected_troop, settlement_slots.selected_from_army)
-        else:
-            _show_unit_card(army_stacks.selected_troop)
-    _limit_army_actions()
+        _show_unit_card(army_stacks.selected_troop)
+    presentation_changed.emit()
 
 func _display_army_name(army: Dictionary) -> String:
     if army.heroes.size() == 1:
@@ -794,37 +742,8 @@ func _settlement_details(settlement: Dictionary, visitors: Array) -> PackedStrin
         lines.append("Tavern candidates · " + ", ".join(candidates))
     return lines
 
-func _transfer(to_army: bool) -> void:
-    if troop_option.selected < 0:
-        return
-    var troop: String = troop_option.get_selected_metadata()
-    if state.transfer_at_capital(state.player, troop, int(quantity.value), to_army):
-        settlement_slots.clear_selection()
-        feedback.text = "Troops transferred."
-        _refresh()
-    else:
-        feedback.text = "Check troop count and capacity."
-
-func _transfer_slot(troop: String, to_army: bool) -> void:
-    if state.transfer_at_capital(state.player, troop, int(quantity.value), to_army):
-        settlement_slots.clear_selection()
-        feedback.text = tr("Troops transferred.")
-        _refresh()
-    else:
-        var site: Dictionary = state.managed_settlement(state.player)
-        var army: Dictionary = state.selected_army(state.player)
-        var source: Dictionary = site.get("garrison", {}) if to_army else army.get("troops", {})
-        var available: int = source.get(troop, 0)
-        if int(quantity.value) > available:
-            feedback.text = tr("Only %d available in the selected source.") % available
-        else:
-            feedback.text = tr("The destination does not have enough capacity.")
-        settlement_slots.hint.text = feedback.text
-
 func _request_disband() -> void:
-    if troop_option.selected < 0:
-        return
-    var troop: String = troop_option.get_selected_metadata()
+    var troop: String = army_stacks.selected_troop
     var held: int = state.selected_army(state.player).troops.get(troop, 0)
     if held < 1:
         return
@@ -914,7 +833,7 @@ func _confirm_disband() -> void:
         pending_disband.quantity)
     pending_disband.clear()
     if success:
-        settlement_slots.clear_selection()
+        _clear_stack()
         feedback.text = tr("Troops disbanded.")
         _refresh()
     else:
@@ -948,91 +867,31 @@ func _build_unit_card() -> void:
     unit_card.hide()
     unit_card.visibility_changed.connect(_swap_detail)
     hero_sheet.detail_area.add_child(unit_card)
-    garrison_card = PanelContainer.new()
-    garrison_card.add_theme_stylebox_override("panel", RavenTheme.page_style())
-    garrison_card.hide()
-    management_box.add_child(garrison_card)
 
 ## One line about the chosen item or stack: whichever was chosen last.
 func _swap_detail() -> void:
-    var below := unit_card.get_parent() == garrison_card
-    hero_sheet.detail.visible = below or not unit_card.visible
-    garrison_card.visible = below and unit_card.visible
+    hero_sheet.detail.visible = not unit_card.visible
 
 ## What the selected stack is worth (#531). Movement is army-wide; the card says which stack sets the pace.
-## Garrisoned troops belong to no army, so only their own pace applies to them.
-func _show_unit_card(troop: String, from_army := true) -> void:
+func _show_unit_card(troop: String) -> void:
     var army: Dictionary = state.selected_army(state.player)
-    var site: Dictionary = state.managed_settlement(state.player)
-    var group: Dictionary = army if from_army else {"troops": site.get("garrison", {}), "heroes": [], "movement_spent": Vector2i(0, 1)}
-    var facts: Dictionary = UnitStats.describe(group, troop)
+    var facts: Dictionary = UnitStats.describe(army, troop)
     if facts.is_empty():
         unit_card.hide()
         return
     unit_card_title.text = tr("%s · %d · %d leadership") % [SettlementSummary.troop_name(troop, ""), facts.quantity, facts.leadership_total]
     unit_card_text.text = "\n".join(PackedStringArray([
         tr("Attack %d · Defense %d · Health %d") % [facts.attack, facts.defense, facts.hp],
-        (tr("Flies %s") if facts.flies else tr("Walks %s")) % facts.base_text + " · " + (facts.explanation if from_army else tr("Garrison troops stay until a hero takes them.")),
+        (tr("Flies %s") if facts.flies else tr("Walks %s")) % facts.base_text + " · " + facts.explanation,
     ]))
-    disband_button.visible = from_army
     hero_sheet.select_artifact("")
-    var place: Container = hero_sheet.detail_area if from_army else garrison_card
-    if unit_card.get_parent() != place:
-        unit_card.reparent(place, false)
     unit_card.show()
     _swap_detail()
 
 func _army_stack_selected(troop: String) -> void:
-    if settlement_slots.visible:
-        settlement_slots.select_stack(troop, true)  # one selection for both rows; _limit_quantity shows it
-        return
     _show_unit_card(troop)
-    _choose_troop(troop)
-    var army: Dictionary = state.selected_army(state.player)
-    quantity.set_idle(false)
-    quantity.hide()  # Disband asks for its own number
-    quantity.set_available(int(army.troops.get(troop, 1)))
-
-## Disband takes troops from the army, so in a settlement it needs one of its stacks tapped: a tapped
-## garrison stack must never cost the army its troops.
-func _limit_army_actions() -> void:
-    var from_army: bool = not settlement_slots.visible \
-        or (settlement_slots.selected_from_army and not settlement_slots.selected_troop.is_empty())
-    var idle: bool = not from_army or state.selected_army(state.player).get("troops", {}).is_empty()
-    disband_button.disabled = idle
-    # A troop can only go to the side it is not on.
-    var chosen := not settlement_slots.selected_troop.is_empty()
-    to_army.disabled = not chosen or settlement_slots.selected_from_army
-    to_garrison.disabled = not chosen or not settlement_slots.selected_from_army
     presentation_changed.emit()
 
-## Disband and the transfer buttons act on the stack that was tapped, in the field and in a settlement.
-func _choose_troop(troop: String) -> void:
-    for index in troop_option.item_count:
-        if troop_option.get_item_metadata(index) == troop:
-            troop_option.select(index)
-
-## Cap the quantity picker at what the selected stack holds (#473).
-func _limit_quantity() -> void:
-    if settlement_slots.selected_troop.is_empty():
-        army_stacks.clear_selection()
-        unit_card.hide()
-        if not settlement_slots.visible:
-            troop_option.select(-1)
-        quantity.set_idle(true)
-        quantity.hide()
-        action_grid.hide()
-        quantity.set_available(99)
-        _limit_army_actions()
-        return
-    quantity.show()
-    action_grid.show()
-    army_stacks.select(settlement_slots.selected_troop if settlement_slots.selected_from_army else "")
-    var site: Dictionary = state.managed_settlement(state.player)
-    var army: Dictionary = state.selected_army(state.player)
-    var source: Dictionary = army.get("troops", {}) if settlement_slots.selected_from_army else site.get("garrison", {})
-    quantity.set_idle(false)
-    quantity.set_available(int(source.get(settlement_slots.selected_troop, 1)))
-    _choose_troop(settlement_slots.selected_troop)
-    _limit_army_actions()
-    _show_unit_card(settlement_slots.selected_troop, settlement_slots.selected_from_army)
+func _clear_stack() -> void:
+    army_stacks.clear_selection()
+    unit_card.hide()

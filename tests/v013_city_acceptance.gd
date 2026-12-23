@@ -357,14 +357,13 @@ static func _fits(check: Callable, tree: SceneTree, instance, panel, home: Dicti
 				problems.append("%s is cut off" % control.name)
 		panel.close_building()
 		if panel.visitor_id != 0:
-			panel._open_transfer()
+			panel.tabs.current_tab = panel.TAB_CITY
 			await _frames(tree)
-			for control: Control in [panel.quantity, panel.cancel_transfer, panel.confirm, panel.slots]:
-				if not control.is_visible_in_tree() or not view.grow(1.0).encloses(control.get_global_rect()):
-					problems.append("%s is cut off on the transfer sheet" % control.name)
-			panel._close_sheet()
+			var transfer: Button = panel.hero_tabs.transfer_button
+			if not transfer.is_visible_in_tree() or minf(transfer.size.x, transfer.size.y) < 43.5 * points:
+				problems.append("Transfer troops is hidden or small")
 		else:
-			problems.append("no visiting army to check the transfer sheet with")
+			problems.append("no visiting army to check Transfer troops with")
 		check.call(problems.is_empty(), "city controls are whole and touch sized at %s: %s" % [window, ", ".join(problems)])
 	# The fullest Recruit page: five troops on offer, too little gold and a note saying so, between Safari's bars.
 	tree.root.size = Vector2i(390, 664)

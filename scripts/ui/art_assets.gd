@@ -151,6 +151,16 @@ static func troop_portrait(troop: String, civilization := "") -> Texture2D:
 static func city_thumbnail_kind(kind: String) -> Texture2D:
     return texture("city_thumbnail_%s" % kind)
 
+## The thumbnail for the settlement at `tile`: a capital is its civilization's castle or fortress, a hamlet is a village
+## until it has a building and then a town. Uses only what the player may know (an owned hamlet's buildings).
+static func settlement_thumbnail(state, tile: Vector2i) -> Texture2D:
+    for faction: Dictionary in state.factions.values():
+        if faction.capital.tile == tile:
+            return city_thumbnail_kind("fortress" if faction.civilization == "Orc" else "castle")
+    var hamlet: Dictionary = state.hamlets.get(tile, {})
+    var built: bool = not hamlet.get("buildings", []).is_empty() and hamlet.get("owner", -1) == state.player
+    return city_thumbnail_kind("town" if built else "village")
+
 static func city_thumbnail(hamlet: bool) -> Texture2D:
     return city_thumbnail_kind("village" if hamlet else "castle")
 

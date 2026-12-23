@@ -59,6 +59,10 @@ func _ready() -> void:
         add_child(overlay)
     set_process(false)
 
+## Where the finger or pointer was last.
+func at() -> Vector2:
+    return _at
+
 func is_carrying() -> bool:
     return _lifted
 

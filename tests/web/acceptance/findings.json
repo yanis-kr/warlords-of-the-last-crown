@@ -54,7 +54,7 @@
       "severity": "high",
       "title": "Troop transfer is inline in the Troops tab rather than the mockup's Move troops modal; garrison row below the fold at 375",
       "status": "fixed",
-      "evidence": "fixed: troop transfer is a Move troops sheet (garrison card, arrows, army card, live summary, Cancel and Move N). Regressions: test_runner 'V-2/V-4 regression', campaign.spec transfer step"
+      "evidence": "fixed: troops move on the exchange screen, the garrison beside the visiting army (#661). Regressions: garrison_screen_acceptance, campaign.spec transfer step"
     },
     {
       "id": "V-3",

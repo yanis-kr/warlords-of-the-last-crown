@@ -218,13 +218,12 @@ static func _one_row(check: Callable, tree: SceneTree) -> void:
 		var panel = instance.troop_panel
 		for full: bool in [false, true]:
 			if full:
-				panel.settlement_slots.show_rosters(troops, troops, origins, origins)
 				panel.army_stacks.show_army(troops, origins)
 				panel.army_stacks.show()
 			for step in 5:
 				await tree.process_frame
 			var scale: float = float(window.x) / panel.get_viewport_rect().size.x
-			var rows := {"artifact": panel.hero_sheet._slots, "army": panel.settlement_slots.army_slots, "garrison": panel.settlement_slots.garrison_slots}
+			var rows := {"artifact": panel.hero_sheet._slots}
 			if full:
 				rows["field army"] = panel.army_stacks.tiles
 			for key: String in rows:
@@ -265,7 +264,7 @@ static func _stable_layout(check: Callable, tree: SceneTree) -> void:
 		tree.root.size = Vector2i(390, height)
 		for step in 3:
 			await tree.process_frame
-		var share: float = instance.troop_panel.settlement_slots.army_slots.size.x / instance.troop_panel.get_viewport_rect().size.x
+		var share: float = instance.troop_panel.army_stacks.tiles.size.x / instance.troop_panel.get_viewport_rect().size.x
 		narrowest = minf(narrowest, share)
 		widest = maxf(widest, share)
 	check.call(widest - narrowest < 0.005, "Hero and Army settles at every window height, with or without a scrollbar (%.4f to %.4f)" % [narrowest, widest])

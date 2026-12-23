@@ -140,20 +140,16 @@ static func _tapped_stack(check: Callable, tree: SceneTree) -> void:
     instance.troop_button.pressed.emit()
     await tree.process_frame
     var panel = instance.troop_panel
-    panel.settlement_slots.select_stack("spearmen", true)
+    panel.army_stacks._choose("spearmen")
     await tree.process_frame
     panel.disband_button.pressed.emit()
-    check.call(panel.settlement_slots.visible and panel.pending_disband.get("troop", "") == "spearmen"
+    check.call(panel.garrison_button.visible and panel.pending_disband.get("troop", "") == "spearmen"
         and panel.unit_card.visible and panel.unit_card_text.text.contains(" MP"),
         "Disband in a city means the tapped stack, whose card gives its pace")
-    # Tapped in the army row at the top it is the same selection, and its values stand in the place of the item's.
     panel.pending_disband.clear()
     panel.confirmation.hide()
-    panel.settlement_slots.clear_selection()
-    panel.army_stacks._choose("spearmen")
-    check.call(panel.unit_card.visible and not panel.hero_sheet.detail.visible and panel.settlement_slots.selected_troop == "spearmen"
-        and panel.settlement_slots.selected_from_army and panel.disband_button.is_visible_in_tree(),
-        "a stack tapped in the army row shows its values and Disband")
+    check.call(not panel.hero_sheet.detail.visible and panel.disband_button.is_visible_in_tree(),
+        "its values stand in the place of the item's, with Disband")
     panel.disband_button.pressed.emit()
     var held: int = instance.state.selected_army(1).troops.spearmen
     panel.disband_quantity.value = 3
@@ -172,43 +168,8 @@ static func _tapped_stack(check: Callable, tree: SceneTree) -> void:
     check.call(small.is_empty(), "every answer in the Disband question is at least 44 pt %s" % [small])
     panel.confirmation.hide()
     panel.pending_disband.clear()
-    var game = instance.state
-    var army: Dictionary = game.selected_army(game.player)
-    game.managed_settlement(game.player).garrison = {"spearmen": 10}
-    panel._refresh()
-    panel.settlement_slots.select_stack("spearmen", false)
-    await tree.process_frame
-    check.call(panel.garrison_card.visible and panel.unit_card.get_parent() == panel.garrison_card and not panel.disband_button.visible,
-        "a garrison stack's values stand under the garrison")
-    check.call(panel.disband_button.disabled and army.troops.spearmen == 8,
-        "a tapped garrison stack never offers to disband or send the army's troops")
-    var slots = panel.settlement_slots
-    check.call(not panel.to_army.disabled and panel.to_garrison.disabled and slots.garrison_destination.text == "Garrison"
-        and slots.army_destination.text == "Move to the army", "a garrison stack can only go to the army")
-    panel.settlement_slots.select_stack("spearmen", true)
-    check.call(not panel.disband_button.disabled, "the army's own stack can be disbanded")
-    check.call(panel.to_army.disabled and not panel.to_garrison.disabled and slots.army_destination.text == "Visiting army"
-        and slots.garrison_destination.text == "Move to the garrison", "an army stack can only go to the garrison")
-    # The longest names keep every word: each line fits its tile.
-    game.managed_settlement(game.player).garrison = {"spearmen": 1, "archers": 1, "giant_eagles": 1, "heavy_shooters": 1}
-    game.managed_settlement(game.player).garrison_origins = {"spearmen": {"Human": 1}, "archers": {"Orc": 1}, "giant_eagles": {"Human": 1}, "heavy_shooters": {"Human": 1}}
-    var window: Vector2i = tree.root.size
-    tree.root.size = Vector2i(375, 667)
-    panel._refresh()
-    for frame in 5:
-        await tree.process_frame
-    var cut: Array[String] = []
-    for tile in slots.garrison_slots.get_children():
-        var lines: int = tile.caption_lines
-        for word: String in tile.caption.split(" ", false):
-            if tile.get_theme_default_font().get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, tile.caption_size).x > tile.size.x:
-                cut.append(word)
-        if tile.caption.split(" ", false).size() > lines or tile.size.y - tile.size.x < lines * tile.get_theme_default_font().get_height(tile.caption_size) - 2.0:
-            cut.append("%s: %s" % [tile.caption, tile.size])
-    check.call(cut.is_empty(), "long troop names are shown whole %s" % [cut])
-    tree.root.size = window
-    panel.settlement_slots.clear_selection()
-    check.call(panel.disband_button.disabled, "nothing tapped, nothing to disband")
+    panel._clear_stack()
+    check.call(not panel.disband_button.is_visible_in_tree(), "nothing tapped, nothing to disband")
     instance.free()
     await tree.process_frame
 
@@ -245,7 +206,7 @@ static func _in_view(check: Callable, tree: SceneTree) -> void:
             for part: Control in [panel.hero_card_frame, panel.hero_tabs, panel.army_stacks, panel.hero_sheet._slots, panel.hero_sheet.backpack_row]:
                 if not part.is_visible_in_tree() or not shown.encloses(part.get_global_rect()):
                     hidden.append("%s %s" % [part.name, part.get_global_rect()])
-            check.call(hidden.is_empty() and panel.settlement_slots.visible == in_city and panel.shell.content.scroll_vertical == 0,
+            check.call(hidden.is_empty() and panel.garrison_button.visible == in_city and panel.shell.content.scroll_vertical == 0,
                 "heroes, army, equipment and backpack are in view at once at %s, %s %s" % [screen, "city" if in_city else "field", hidden])
     panel.hero_sheet._select_backpack("iron_helm")
     panel.army_stacks._choose("spearmen")

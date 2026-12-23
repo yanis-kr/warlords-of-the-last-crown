@@ -5,12 +5,13 @@ extends MarginContainer
 signal finished
 signal presentation_changed
 signal opportunities_changed
+## The garrison is to be shown beside the visiting army, with this troop chosen ("" for none) (#661).
+signal garrison_requested(troop: String)
+## The visiting army wants to trade with another own hero within reach.
+signal meet_requested
 
 const ResponsiveShell = preload("res://scripts/ui/responsive_shell.gd")
-const SettlementTroopSlots = preload("res://scripts/ui/settlement_troop_slots.gd")
 const SettlementHeroTabs = preload("res://scripts/ui/settlement_hero_tabs.gd")
-const QuantityPicker = preload("res://scripts/ui/quantity_picker.gd")
-const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const Economy = preload("res://scripts/core/economy.gd")
 const Construction = preload("res://scripts/core/construction.gd")
@@ -30,23 +31,6 @@ const TAB_RECRUIT := 1
 const TAB_BUILD := 2
 const TAB_TAVERN := 3
 
-## The two arrows between the Move troops cards; the one pointing at the destination is lit.
-class TransferArrows extends Control:
-    var down_active := false
-    var up_active := false
-
-    func _init() -> void:
-        custom_minimum_size = Vector2(0, 40)
-        mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-    func _draw() -> void:
-        var middle := size.x / 2.0
-        var y := size.y / 2.0
-        var lit := Color("e9c46a")
-        var dim := Color("e9c46a", 0.35)
-        draw_colored_polygon(PackedVector2Array([Vector2(middle - 40, y - 12), Vector2(middle - 58, y + 12), Vector2(middle - 22, y + 12)]), lit if up_active else dim)
-        draw_colored_polygon(PackedVector2Array([Vector2(middle + 40, y + 12), Vector2(middle + 22, y - 12), Vector2(middle + 58, y - 12)]), lit if down_active else dim)
-
 var state
 var gate := Vector2i(-1, -1)
 var shell: ResponsiveShell
@@ -64,20 +48,13 @@ var recruit_tab: RecruitTab
 var recruit_focus := ""
 var opportunity_details: Label
 var dismiss_opportunities: Button
-var slots: SettlementTroopSlots
 var hero_tabs: SettlementHeroTabs
-var quantity: QuantityPicker
-var message: Label
 var tab_details: Label
 var hire_offer := Button.new()
 var tavern_view: TavernPanel
-var confirm: Button
-var accepted: Dictionary = {}
-var batches: Dictionary = {}
 var visitor_id := 0
-var transfer_to_army := false
-var discard_dialog: ConfirmationDialog
-var pending_direction := 0
+## Whether heroes may meet in this campaign; the tutorials do without.
+var can_meet := true
 var back_button: Button
 var info_bar: VBoxContainer
 var info_gold: Label
@@ -85,14 +62,6 @@ var info_coin: TextureRect
 var info_tier: Label
 var info_income: Label
 var strip: GarrisonStrip
-var hub_note: Label
-var sheet: PanelContainer
-var sheet_body: BoxContainer
-var sheet_side: VBoxContainer
-var sheet_selected: Label
-var sheet_amount: Label
-var sheet_arrows: TransferArrows
-var cancel_transfer: Button
 var dismiss_available := false
 var sub_card: PanelContainer
 const PRIMARY_ACTIONS := ["Hire"]
@@ -171,33 +140,13 @@ func _ready() -> void:
     dismiss_opportunities.pressed.connect(_dismiss_opportunities)
     body.add_child(dismiss_opportunities)
     shell.track_touch(dismiss_opportunities)
-    quantity = QuantityPicker.new()
-    quantity.min_value = 1
-    quantity.set_idle(true)
-    quantity.max_value = 9999
-    quantity.value = 1
-    quantity.prefix = tr("Quantity")
-    quantity.value_changed.connect(func(_value: float) -> void: _auto_preview())
-    body.add_child(quantity)
-    shell.track_touch(quantity)
-    slots = SettlementTroopSlots.new()
-    slots.transfer_requested.connect(_preview_transfer)
-    slots.selection_changed.connect(_clear_preview)
-    slots.selection_changed.connect(func() -> void: presentation_changed.emit())  # keep the accessibility mirror current
-    slots.selection_changed.connect(_limit_quantity)
-    slots.selection_changed.connect(_auto_preview)
-    slots.recruitment_requested.connect(func() -> void: tabs.current_tab = TAB_RECRUIT)
-    body.add_child(slots)
-    slots.set_compact_switching(true)
-    # Transfer controls come straight after the city scene; the long status text moves below them (#472).
-    body.move_child(slots, scene.get_index() + 1)
-    body.move_child(quantity, slots.get_index() + 1)
     hero_tabs = SettlementHeroTabs.new()
     hero_tabs.presentation_changed.connect(func() -> void: presentation_changed.emit())
-    hero_tabs.transfer_pressed.connect(func() -> void: _open_transfer())
+    hero_tabs.transfer_pressed.connect(func() -> void: garrison_requested.emit(""))
+    hero_tabs.meet_pressed.connect(meet_requested.emit)
     body.add_child(hero_tabs)
     strip = GarrisonStrip.new()
-    strip.stack_pressed.connect(func(troop: String) -> void: _open_transfer(troop, false))
+    strip.stack_pressed.connect(garrison_requested.emit)
     body.add_child(strip)
     body.move_child(strip, hero_tabs.get_index())
     body.move_child(summary, body.get_child_count() - 1)  # details trail the scene, garrison strip and visiting card
@@ -231,19 +180,7 @@ func _ready() -> void:
     for sub_view: Control in [tab_details, tavern_view]:
         sub_view.reparent(sub_box)
     sub_card.hide()
-    hub_note = Label.new()
-    hub_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    hub_note.hide()
-    shell.add_footer(hub_note)
-    shell.actions.hide()  # navigation lives in the header; the transfer sheet owns Cancel and Move
-    message = Label.new()
-    message.name = "TransferSummary"
-    message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    confirm = Button.new()
-    confirm.name = "ConfirmTransfer"
-    confirm.text = tr("Move troops")
-    confirm.pressed.connect(_confirm_transfer)
-    _build_transfer_sheet()
+    shell.actions.hide()  # navigation lives in the header
     building_sheet = BuildingDetails.new()
     add_child(building_sheet)
     building_sheet.hide()
@@ -254,14 +191,6 @@ func _ready() -> void:
     CityUi.on_resize(self, func() -> void:
         if visible and state != null:
             _refresh.call_deferred())
-    discard_dialog = ConfirmationDialog.new()
-    discard_dialog.title = tr("Discard transfer preview?")
-    discard_dialog.dialog_text = tr("Changing cities discards the unconfirmed transfer.")
-    discard_dialog.ok_button_text = tr("Discard")
-    discard_dialog.get_ok_button().custom_minimum_size = Vector2(84, 44)
-    discard_dialog.get_cancel_button().custom_minimum_size = Vector2(84, 44)
-    discard_dialog.confirmed.connect(_discard_and_navigate)
-    add_child(discard_dialog)
 
 func _header_button(kind: String, accessible: String) -> Button:
     var button := Button.new()
@@ -329,160 +258,6 @@ func _card_style() -> StyleBoxFlat:
     box.set_content_margin_all(12)
     return box
 
-## The Move troops sheet (#473): two cards, the quantity, a live summary and Cancel / Move, over the city screen.
-func _build_transfer_sheet() -> void:
-    sheet = PanelContainer.new()
-    sheet.name = "TransferSheet"
-    sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    var backdrop: StyleBoxTexture = RavenTheme.panel_style("wood").duplicate()
-    backdrop.set_content_margin_all(8.0)
-    sheet.add_theme_stylebox_override("panel", backdrop)
-    sheet.hide()
-    add_child(sheet)
-    var inset := MarginContainer.new()
-    for side: String in ["left", "top", "right", "bottom"]:
-        inset.add_theme_constant_override("margin_" + side, 12)
-    sheet.add_child(inset)
-    var column := VBoxContainer.new()
-    column.add_theme_constant_override("separation", 10)
-    inset.add_child(column)
-    var header := HBoxContainer.new()
-    column.add_child(header)
-    var sheet_back := _header_button("back", tr("Cancel move"))
-    sheet_back.name = "TransferBack"
-    sheet_back.pressed.connect(_close_sheet)
-    header.add_child(sheet_back)
-    var title := Label.new()
-    title.text = tr("Move troops")
-    title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    RavenTheme.title_label(title, 34)
-    header.add_child(title)
-    var sheet_close := _header_button("close", tr("Close"))
-    sheet_close.name = "TransferClose"
-    sheet_close.pressed.connect(_close_sheet)
-    header.add_child(sheet_close)
-    slots.get_parent().remove_child(slots)
-    slots.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-    slots.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    slots.size_flags_stretch_ratio = 1.4
-    # Rosters above the quantity in portrait, beside it when the window is too shallow for both.
-    sheet_body = BoxContainer.new()
-    sheet_body.name = "TransferBody"
-    sheet_body.vertical = true
-    sheet_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    sheet_body.add_theme_constant_override("separation", 10)
-    column.add_child(sheet_body)
-    sheet_body.add_child(slots)
-    sheet_side = VBoxContainer.new()
-    sheet_side.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    sheet_side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    sheet_side.add_theme_constant_override("separation", 10)
-    sheet_body.add_child(sheet_side)
-    slots.rosters.add_theme_constant_override("separation", 6)
-    slots.set_sheet_mode(true)
-    var garrison_card := PanelContainer.new()
-    garrison_card.name = "GarrisonCard"
-    garrison_card.add_theme_stylebox_override("panel", _card_style())
-    slots.rosters.add_child(garrison_card)
-    slots.garrison_column.reparent(garrison_card)
-    garrison_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    sheet_arrows = TransferArrows.new()
-    slots.rosters.add_child(sheet_arrows)
-    var army_card := PanelContainer.new()
-    army_card.name = "ArmyCard"
-    army_card.add_theme_stylebox_override("panel", _card_style())
-    slots.rosters.add_child(army_card)
-    slots.army_column.reparent(army_card)
-    army_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    var picker_card := PanelContainer.new()
-    picker_card.add_theme_stylebox_override("panel", _card_style())
-    sheet_side.add_child(picker_card)
-    var picker_box := VBoxContainer.new()
-    picker_box.add_theme_constant_override("separation", 8)
-    picker_card.add_child(picker_box)
-    var picker_heading := HBoxContainer.new()
-    picker_box.add_child(picker_heading)
-    sheet_selected = Label.new()
-    sheet_selected.name = "TransferSelected"
-    sheet_selected.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    sheet_selected.add_theme_font_size_override("font_size", 20)
-    picker_heading.add_child(sheet_selected)
-    sheet_amount = Label.new()
-    sheet_amount.name = "TransferAmount"
-    sheet_amount.add_theme_font_size_override("font_size", 20)
-    sheet_amount.add_theme_color_override("font_color", Color("e9c46a"))
-    picker_heading.add_child(sheet_amount)
-    quantity.get_parent().remove_child(quantity)
-    picker_box.add_child(quantity)
-    quantity.heading.hide()  # the card heading carries "N to move"
-    for button: Button in [quantity.minus, quantity.plus, quantity.preset_one, quantity.preset_half, quantity.preset_all]:
-        UiStyle.steel_button(button)
-    var summary_panel := PanelContainer.new()
-    var dashed := StyleBoxFlat.new()
-    dashed.bg_color = Color("0f1b2e")
-    dashed.border_color = Color("3f5876")
-    dashed.set_border_width_all(2)
-    dashed.set_corner_radius_all(12)
-    dashed.set_content_margin_all(10)
-    summary_panel.add_theme_stylebox_override("panel", dashed)
-    sheet_side.add_child(summary_panel)
-    message.add_theme_font_size_override("font_size", 17)
-    message.add_theme_color_override("font_color", Color("b7c4d6"))
-    summary_panel.add_child(message)
-    # On taller phones the spare height is shared between the sections instead of leaving one hole above the footer (#472 / #473).
-    for before: Control in [picker_card, null]:
-        var gap := Control.new()
-        gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
-        sheet_side.add_child(gap)
-        if before != null:
-            sheet_side.move_child(gap, before.get_index())
-    var footer := HBoxContainer.new()
-    footer.add_theme_constant_override("separation", 10)
-    sheet_side.add_child(footer)
-    cancel_transfer = Button.new()
-    cancel_transfer.name = "CancelTransfer"
-    cancel_transfer.text = tr("Cancel")
-    cancel_transfer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    cancel_transfer.size_flags_stretch_ratio = 0.8
-    UiStyle.steel_button(cancel_transfer)
-    UiStyle.keep_touch_height(cancel_transfer, 44.0, true)
-    cancel_transfer.pressed.connect(_close_sheet)
-    footer.add_child(cancel_transfer)
-    confirm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    confirm.size_flags_stretch_ratio = 1.4
-    UiStyle.gold_button(confirm)
-    footer.add_child(confirm)
-    shell.track_action(cancel_transfer)
-    shell.track_action(confirm)
-    shell.track_touch(quantity)
-    CityUi.on_resize(self, _arrange_sheet)
-    _arrange_sheet()
-    _sync_sheet()
-
-func _arrange_sheet() -> void:
-    sheet_body.vertical = not CityUi.shallow(self)
-
-func _open_transfer(troop := "", from_army := false) -> void:
-    if state == null or visitor_id == 0 or state.visiting_army_id(gate) != visitor_id:
-        return
-    slots.clear_selection()
-    if not troop.is_empty():
-        slots.select_stack(troop, from_army)
-    shell.hide()
-    sheet.show()
-    _sync_sheet()
-    CityUi.readable(sheet, CityUi.unit(self), 13.0)
-    presentation_changed.emit()
-
-func _close_sheet() -> void:
-    _clear_preview()
-    slots.clear_selection()
-    sheet.hide()
-    shell.show()
-    _sync_sheet()
-    presentation_changed.emit()
-
 ## The header button says where it leads.
 func name_way_back(to_report: bool) -> void:
     back_button.text = tr("Kingdom") if to_report else tr("Map")
@@ -490,39 +265,8 @@ func name_way_back(to_report: bool) -> void:
     back_button.tooltip_text = back_button.accessibility_name
 
 func _back() -> void:
-    if sheet.visible:
-        _close_sheet()
     close_building()
     finished.emit()
-
-## Selecting a stack (or changing the quantity) previews the move to the other side straight away.
-func _auto_preview() -> void:
-    if state == null or slots.selected_troop.is_empty():
-        _clear_preview()
-        _sync_sheet()
-        return
-    _preview_transfer(slots.selected_troop, not slots.selected_from_army)
-
-func _sync_sheet() -> void:
-    if sheet == null:
-        return
-    var troop: String = slots.selected_troop
-    var city: Dictionary = state.settlement_at(gate) if state != null else {}
-    sheet_arrows.up_active = not troop.is_empty() and slots.selected_from_army
-    sheet_arrows.down_active = not troop.is_empty() and not slots.selected_from_army
-    sheet_arrows.queue_redraw()
-    if troop.is_empty() or city.is_empty():
-        sheet_selected.text = tr("SELECT A STACK")
-        sheet_amount.text = ""
-        confirm.text = tr("Move troops")
-    else:
-        var troop_label := SettlementSummary.troop_name(troop, city.get("civilization", "Human"))
-        var visitor: Dictionary = state.factions[state.player].armies.get(visitor_id, {})
-        var source: Dictionary = visitor.get("troops", {}) if slots.selected_from_army else city.get("garrison", {})
-        sheet_selected.text = tr("SELECTED  %d %s") % [int(source.get(troop, 0)), troop_label]
-        sheet_amount.text = tr("%d TO MOVE") % int(quantity.value)
-        confirm.text = tr("Move %d %s") % [int(quantity.value), CityUi.counted(troop_label, int(quantity.value))]
-    confirm.disabled = accepted.is_empty()
 
 func open(game_state, tile: Vector2i, tab := TAB_CITY) -> void:
     state = game_state
@@ -533,11 +277,6 @@ func open(game_state, tile: Vector2i, tab := TAB_CITY) -> void:
     tabs.current_tab = tab
     tabs.set_block_signals(false)
     recruit_tab.open(state, gate)
-    _clear_preview()
-    slots.clear_selection()
-    sheet.hide()
-    shell.show()
-    hub_note.hide()
     _refresh()
     show()
     shell.content.scroll_vertical = 0
@@ -577,10 +316,8 @@ func _refresh() -> void:
         shell.heading.text = tr("Settlement unavailable")
         shell.heading.tooltip_text = ""
         summary.text = tr("This settlement is no longer available.")
-        slots.hide()
         strip.hide()
         hero_tabs.hide()
-        quantity.hide()
         scene.hide()
         hire_offer.hide()
         banner.hide()
@@ -595,7 +332,6 @@ func _refresh() -> void:
         tab_details.hide()
         summary.show()
         tavern_view.hide()
-        confirm.hide()
         opportunity_details.hide()
         dismiss_opportunities.hide()
         return
@@ -610,13 +346,8 @@ func _refresh() -> void:
     scene.show_city(state, city)
     _update_info_bar(city)
     _update_summary()
-    slots.set_transfer_available(not visitor.is_empty())
     strip.show_garrison(garrison, state.garrison_origins(city), not visitor.is_empty())
-    hero_tabs.transfer_button.disabled = visitor.is_empty()
-    var hero_name: String = tr("Visiting army") if visitor.get("heroes", []).is_empty() else ("%s's army" % visitor.heroes.front().name)
-    slots.set_card_headings(hero_name, tr("LEADERSHIP %d / %d") % [Movement.leadership_used(visitor_troops), state.leadership(visitor) if not visitor.is_empty() else 0],
-        tr("%s garrison") % state.settlement_name(city), tr("CAPACITY %d / %d") % [Movement.leadership_used(garrison), city.garrison_capacity])
-    slots.show_rosters(visitor_troops, garrison, state.army_origins(visitor) if not visitor.is_empty() else {}, state.garrison_origins(city))
+    hero_tabs.meet_button.visible = can_meet and not visitor.is_empty() and not ExchangePanel.partner_ids(state, visitor_id).is_empty()
     var troop_names := PackedStringArray()
     var visitor_origins: Dictionary = state.army_origins(visitor) if not visitor.is_empty() else {}
     for troop: String in visitor_troops.keys():
@@ -625,7 +356,6 @@ func _refresh() -> void:
         troop_names.append("%d %s" % [visitor_troops[troop], (SettlementSummary.cohort_name(troop, origin) if not origin.is_empty() else SettlementSummary.troop_name(troop, "")).to_upper()])
     # A hero's portrait follows the hero's own kingdom, never the culture of the settlement visited (#529).
     hero_tabs.show_heroes(visitor.get("heroes", []), state.factions[state.player].civilization, " · ".join(troop_names))
-    slots.show_reserves(city.get("production", {}), city.civilization, Economy.is_occupied(city))
     _apply_tab()
     opportunities_changed.emit()
     presentation_changed.emit()
@@ -749,7 +479,6 @@ func _apply_tab() -> void:
     sub_card.visible = tab == TAB_TAVERN
     tab_details.hide()
     tavern_view.hide()
-    confirm.disabled = accepted.is_empty()
     banner.show_status(state, city, tab != TAB_BUILD)
     tab_strip.show_tabs(tab, CityUi.startable(state, city), CityUi.reserve_total(city))
     _place_dismiss(tab)
@@ -836,9 +565,7 @@ func _visit(building: String) -> void:
     tabs.current_tab = TAB_RECRUIT
 
 func _tab_changed(_index: int) -> void:
-    shell.show()
     building_sheet.hide()
-    _clear_preview()
     if state != null:
         if tabs.current_tab == TAB_RECRUIT:
             recruit_tab.open(state, gate, recruit_focus)
@@ -848,88 +575,13 @@ func _tab_changed(_index: int) -> void:
     presentation_changed.emit()
 
 func _navigate(direction: int) -> void:
-    if not accepted.is_empty():
-        pending_direction = direction
-        discard_dialog.popup_centered()
-        return
-    _change_city(direction)
-
-func _discard_and_navigate() -> void:
-    var direction := pending_direction
-    pending_direction = 0
     _change_city(direction)
 
 func _change_city(direction: int) -> void:
     var next: Variant = state.navigate_settlement(state.player, gate, direction)
     if next is Vector2i:
         gate = next
-        _clear_preview()
-        slots.clear_selection()
         building_sheet.hide()
         recruit_tab.open(state, gate)
         _refresh()
         shell.content.scroll_vertical = 0
-
-func _preview_transfer(troop: String, to_army: bool) -> void:
-    _clear_preview()
-    var city: Dictionary = state.settlement_at(gate)
-    var visitor: Dictionary = state.factions[state.player].armies.get(visitor_id, {})
-    if city.is_empty() or visitor.is_empty() or state.visiting_army_id(gate) != visitor_id:
-        message.text = tr("The visiting army is no longer available.")
-        _refresh()
-        return
-    var source: Dictionary = state.garrison_origins(city) if to_army else state.army_origins(visitor)
-    var available: int = (city.garrison if to_army else visitor.troops).get(troop, 0)
-    var count := int(quantity.value)
-    if count > available:
-        message.text = tr("Only %d are available in the selected source.") % available
-        return
-    batches = TroopRoster.select_counts(source, {troop: count})
-    transfer_to_army = to_army
-    var preview: Dictionary = state.preview_garrison_transfer(state.player, visitor_id, gate, to_army, batches)
-    if not preview.get("available", false):
-        message.text = tr("Transfer unavailable: %s") % str(preview.get("reason", "unavailable"))
-        return
-    accepted = preview
-    message.text = tr("Move %d %s to %s?") % [count, CityUi.counted(SettlementSummary.troop_name(troop, ""), count), tr("visiting army") if to_army else tr("garrison")]
-    _sync_sheet()
-    presentation_changed.emit()
-
-func _confirm_transfer() -> void:
-    if accepted.is_empty():
-        return
-    var result: Dictionary = state.transfer_garrison(state.player, visitor_id, gate, transfer_to_army, batches, accepted)
-    _clear_preview()
-    slots.clear_selection()
-    _refresh()
-    message.text = tr("Troops transferred.") if result.get("success", false) else tr("Transfer unavailable: %s") % str(result.get("reason", "unavailable"))
-    hub_note.text = message.text
-    hub_note.show()
-    sheet.hide()
-    shell.show()
-    _sync_sheet()
-    presentation_changed.emit()
-
-func _clear_preview() -> void:
-    accepted.clear()
-    batches.clear()
-    if confirm != null:
-        confirm.disabled = true
-    if message != null:
-        message.text = ""
-
-## Cap the quantity picker at what the selected stack holds (#473).
-func _limit_quantity() -> void:
-    if slots.selected_troop.is_empty():
-        quantity.set_idle(true)
-        quantity.set_available(9999)
-        return
-    var city: Dictionary = state.settlement_at(gate)
-    var visitor: Dictionary = state.factions[state.player].armies.get(visitor_id, {})
-    var source: Dictionary = visitor.get("troops", {}) if slots.selected_from_army else city.get("garrison", {})
-    quantity.set_idle(false)
-    var limit: Dictionary = state.max_garrison_transfer(state.player, visitor_id, gate, not slots.selected_from_army, slots.selected_troop)
-    # The picker tops out at the largest move the destination accepts, never at what the source merely holds.
-    quantity.set_available(maxi(1, int(limit.max)) if int(limit.held) > 0 else int(source.get(slots.selected_troop, 1)))
-    if bool(limit.limited) and int(limit.held) > 0:
-        message.text = tr("Destination room limits this move to %d of %d.") % [int(limit.max), int(limit.held)]
