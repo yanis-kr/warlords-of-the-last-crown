@@ -251,6 +251,9 @@ func _show_slots(container: SlotRow, troops: Dictionary, origins: Dictionary, fr
         var display_name := SettlementSummary.cohort_name(troop, single_origin) if not single_origin.is_empty() else SettlementSummary.troop_name(troop, "")
         var detail := "%s · %d (%s)" % [display_name, troops[troop], ", ".join(description)]
         button.show_caption = not sheet_mode
+        button.caption_color = RavenTheme.CREAM
+        button.caption_size = 16
+        button.caption_lines = 2
         button.setup(display_name.replace("Orc ", "").replace("Human ", ""), troops[troop], _portrait(troop, single_origin), detail)
         button.selected = selected_troop == troop and selected_from_army == from_army
         button.set_meta("troop", troop)

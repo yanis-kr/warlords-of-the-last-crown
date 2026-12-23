@@ -25,9 +25,9 @@ var empty_slot := false
 ## Roster strips and the transfer sheet draw square tiles without the caption line (approved mockups).
 var show_caption := true
 ## Ink on parchment, cream on wood. Two lines let long names such as "Heavy Shooters" stay whole.
-var caption_color := Color("f6e7c1")
-var caption_size := 16
-var caption_lines := 2
+var caption_color := Color("c5d0de")
+var caption_size := 13
+var caption_lines := 1
 
 func _init() -> void:
     custom_minimum_size = SIZE
