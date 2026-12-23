@@ -6,12 +6,15 @@ const HeroSheet = preload("res://scripts/ui/hero_sheet.gd")
 const HeroPresentation = preload("res://scripts/ui/hero_presentation.gd")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const Heroes = preload("res://scripts/core/heroes.gd")
+const Battle = preload("res://scripts/core/battle.gd")
+const GameState = preload("res://scripts/core/game_state.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
 
 static func run(check: Callable, tree: SceneTree) -> void:
     _troop_order(check)
     _level_up_figures(check)
     await _items(check, tree)
+    await _tapped_stack(check, tree)
 
 static func _troop_order(check: Callable) -> void:
     check.call(ArtAssets.ranked(["dragons", "archers", "wyverns", "spearmen", "heavy_shooters"])
@@ -19,6 +22,26 @@ static func _troop_order(check: Callable) -> void:
         "troops are listed from the lowest rank to the highest, unknown ones last")
 
 static func _level_up_figures(check: Callable) -> void:
+    # Every class at every level: what a choice promises is what the hero then has, class bonus and new rank included.
+    var wrong: Array[String] = []
+    for hero_class: String in Heroes.CLASSES:
+        for level in range(1, Heroes.MAX_LEVEL):
+            for attribute: String in Heroes.IMPROVEMENTS:
+                var chosen: Dictionary = Heroes.create(7, hero_class, "Mira")
+                chosen.level = level
+                chosen.level_options = [attribute]
+                var promised: Dictionary = HeroPresentation.improvement(chosen, attribute)
+                if promised.before != _in_the_rules(chosen, attribute) or not Heroes.improve(chosen, attribute, 1) \
+                        or promised.after != _in_the_rules(chosen, attribute):
+                    wrong.append("%s %d %s" % [hero_class, level, attribute])
+    check.call(wrong.is_empty(), "level-up choices promise what the rules give %s" % [wrong.slice(0, 5)])
+    var captain: Dictionary = Heroes.create(7, "Warlord", "Mira")
+    captain.level = 4
+    check.call(HeroPresentation.next_rank(captain).title == "Captain" and HeroPresentation.improvement(captain, "leadership").after == "92",
+        "a rank earned with the level is announced and counted")
+    captain.level = 5
+    check.call(HeroPresentation.class_and_rank(captain) == "Warlord · Captain" and HeroPresentation.next_rank(captain).is_empty(),
+        "a hero with a rank still shows the class")
     var hero: Dictionary = Heroes.create(7, "Warlord", "Mira")
     var before: String = JSON.stringify(hero)
     var true_to_rules := true
@@ -30,6 +53,15 @@ static func _level_up_figures(check: Callable) -> void:
     var leadership: Dictionary = HeroPresentation.improvement(hero, "leadership")
     hero.leadership += Heroes.IMPROVEMENTS.leadership.amount
     check.call(leadership.after == str(HeroPresentation.capacity(hero)), "the promised leadership is what the hero then has")
+
+## The value battles and movement use, read from the engine itself.
+static func _in_the_rules(hero: Dictionary, attribute: String) -> String:
+    if attribute in ["attack_bonus", "defense_bonus"]:
+        var units: Array[Dictionary] = [{"hero": hero}]
+        return "+%d%%" % roundi(Battle._bonus(units, attribute) * 100.0)
+    if attribute == "leadership":
+        return str(GameState.new().leadership({"heroes": [hero]}))
+    return ("+%d" if attribute == "movement_bonus" else "%d") % Heroes.highest([hero], attribute)
 
 static func _items(check: Callable, tree: SceneTree) -> void:
     var sheet := HeroSheet.new()
@@ -57,4 +89,26 @@ static func _items(check: Callable, tree: SceneTree) -> void:
     check.call(own_limit == "20 / %d" % HeroPresentation.capacity(hero) and sheet.tiles.leadership.value.text == "54 / 130",
         "leadership counts against the hero's limit alone, or the whole army's when heroes share it")
     sheet.queue_free()
+    await tree.process_frame
+
+## In a city the first troop by name used to be disbanded, whichever stack was tapped.
+static func _tapped_stack(check: Callable, tree: SceneTree) -> void:
+    var instance = load("res://scenes/main.tscn").instantiate()
+    instance.campaign_path = "user://test-stack-%d.save" % Time.get_ticks_usec()
+    instance.show_campaign_introduction = false
+    tree.root.add_child(instance)
+    if instance.start_menu.visible or instance.reward_panel.visible:
+        instance._hide_start_menu()
+        instance._close_reward()
+    instance.troop_button.pressed.emit()
+    await tree.process_frame
+    var panel = instance.troop_panel
+    panel.settlement_slots.select_stack("spearmen", true)
+    await tree.process_frame
+    panel.disband_button.pressed.emit()
+    check.call(panel.settlement_slots.visible and panel.pending_disband.get("troop", "") == "spearmen"
+        and panel.unit_card.visible and panel.unit_card_text.text.contains(" MP"),
+        "Disband in a city means the tapped stack, whose card gives its pace")
+    panel.confirmation.hide()
+    instance.free()
     await tree.process_frame

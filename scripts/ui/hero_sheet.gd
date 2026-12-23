@@ -278,6 +278,10 @@ func _show_detail(equipment: Dictionary) -> void:
             item_action.show()
             return
 
+## What came of Wear or Take Off, under the item, where the player is looking.
+func show_answer(answer: String) -> void:
+    item_effect.text = "%s\n%s" % [answer, item_effect.text]
+
 func _act() -> void:
     if not _selected_item.is_empty():
         backpack_pressed.emit(_selected_item)
