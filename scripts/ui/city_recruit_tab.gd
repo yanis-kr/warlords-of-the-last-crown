@@ -1,7 +1,8 @@
 extends VBoxContainer
 
-## Recruit tab (TAD v0.13 7.1): one row per troop type and a fixed purchase summary (`footer`, placed under the scroll
-## area by the city screen). Every number, limit and purchase comes from preview_recruit_all / recruit_all.
+## Recruit tab (TAD v0.13 7.1, v0.15 9.9): one row per troop type and a fixed purchase summary (`footer`, placed under
+## the scroll area by the city screen). The hero in the city takes the troops first, the garrison the rest. Every number,
+## limit, split and purchase comes from preview_recruit_split / recruit_split.
 signal purchased(message: String)
 signal building_requested(building: String)
 signal changed
@@ -26,24 +27,53 @@ class Row extends PanelContainer:
     var count: Label
     var visit: Button
 
+## What the hero, or the garrison, gets out of this order.
+class ArmyBox extends Button:
+    var title: Label
+    var room: Label
+    var troops: HFlowContainer
+
+    func _init() -> void:
+        size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        var margin := MarginContainer.new()
+        margin.name = "Margin"
+        margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+        add_child(margin)
+        var column := VBoxContainer.new()
+        column.name = "Column"
+        column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        margin.add_child(column)
+        title = CityUi.label("", 14, RavenTheme.CREAM, true)
+        title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+        column.add_child(title)
+        room = CityUi.label("", 13)
+        room.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+        column.add_child(room)
+        troops = HFlowContainer.new()
+        troops.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        column.add_child(troops)
+        # A button does not grow with what it holds.
+        margin.minimum_size_changed.connect(func() -> void: custom_minimum_size.y = margin.get_combined_minimum_size().y)
+
 var state
 var gate := Vector2i.ZERO
-var destination := 0
+var army_id := 0  # the army served first; 0 when no hero is here
 var quantities: Dictionary = {}
 var preview: Dictionary = {}
 var rows: Dictionary = {}
 var footer: PanelContainer
-var garrison_button: Button
-var army_button: Button
-var destination_row: HBoxContainer
+var hero_side: ArmyBox
+var garrison_side: ArmyBox
+var sides: HBoxContainer
 var footer_box: BoxContainer
 var note: Label
 var totals: Label
 var remaining: Label
-var recruit_selected: Button
-var recruit_everything: Button
+var recruit_button: Button
+var select_button: Button
 var focus_troop := ""
-var blocked: Dictionary = {}  # why some rows cannot take one more: "gold", "capacity"
+var _message := ""  # what the last purchase or refusal said; the next change of the order replaces it
 var _repeat: Timer
 var _step := Callable()
 var _repeated := false
@@ -67,15 +97,20 @@ func _ready() -> void:
     footer_box = BoxContainer.new()
     footer_box.vertical = true
     footer.add_child(footer_box)
-    destination_row = HBoxContainer.new()
-    destination_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    footer_box.add_child(destination_row)
+    sides = HBoxContainer.new()
+    sides.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    footer_box.add_child(sides)
+    hero_side = ArmyBox.new()
+    hero_side.name = "RecruitHero"
+    hero_side.pressed.connect(_next_army)
+    garrison_side = ArmyBox.new()
+    garrison_side.name = "RecruitGarrison"
+    for side: ArmyBox in [hero_side, garrison_side]:
+        sides.add_child(side)
     var box := VBoxContainer.new()
     box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     box.alignment = BoxContainer.ALIGNMENT_CENTER
     footer_box.add_child(box)
-    garrison_button = _destination_button("RecruitToGarrison", 0)
-    army_button = _destination_button("RecruitToArmy", 1)
     note = CityUi.label("", 13, RavenTheme.BRASS_LIGHT)
     note.name = "RecruitNote"
     note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -92,17 +127,16 @@ func _ready() -> void:
     var buttons := HBoxContainer.new()
     buttons.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     footer_box.add_child(buttons)
-    recruit_everything = Button.new()
-    recruit_everything.name = "RecruitAll"
-    recruit_everything.text = tr("Recruit All")
-    recruit_everything.pressed.connect(_select_everything)
-    recruit_selected = Button.new()
-    recruit_selected.name = "RecruitSelected"
-    recruit_selected.pressed.connect(_commit)
-    for button: Button in [recruit_everything, recruit_selected]:
+    select_button = Button.new()
+    select_button.name = "RecruitSelectAll"
+    select_button.pressed.connect(_select_everything)
+    recruit_button = Button.new()
+    recruit_button.name = "RecruitOrder"
+    recruit_button.pressed.connect(_commit)
+    for button: Button in [select_button, recruit_button]:
         button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         buttons.add_child(button)
-    recruit_selected.size_flags_stretch_ratio = 1.5
+    recruit_button.size_flags_stretch_ratio = 2.0
 
 func _build_row(troop: String) -> Row:
     var row := Row.new()
@@ -177,83 +211,80 @@ func _control(parent: Container, text: String, node_name: String, action: Callab
     parent.add_child(button)
     return button
 
-func _destination_button(node_name: String, side: int) -> Button:
-    var button := Button.new()
-    button.name = node_name
-    button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    button.clip_text = true
-    button.pressed.connect(func() -> void:
-        destination = state.visiting_army_id(gate) if side == 1 else 0
-        quantities.clear()
-        note.text = ""
-        refresh())
-    destination_row.add_child(button)
-    return button
-
 func open(game_state, tile: Vector2i, troop := "") -> void:
     state = game_state
-    if gate != tile:
-        destination = 0
     gate = tile
+    army_id = state.visiting_army_id(gate)
     focus_troop = troop
     quantities.clear()
-    note.text = ""
+    _message = ""
     refresh()
 
 func city() -> Dictionary:
     return state.settlement_at(gate)
 
-## The engine's quote for these quantities; empty when it refuses them.
-func _quote(wanted: Dictionary) -> Dictionary:
-    var quote: Dictionary = state.preview_recruit_all(state.player, gate, destination, wanted)
-    return quote if quote.get("available", false) else {}
+## The player's armies at this gate: the one the map has selected first, then the others.
+func _armies() -> Array[int]:
+    var found: Array[int] = []
+    var first: int = state.visiting_army_id(gate)
+    if first != 0:
+        found.append(first)
+        for id: int in state.factions[state.player].armies:
+            if id != first and state.factions[state.player].armies[id].tile == gate:
+                found.append(id)
+    return found
 
-func _with(troop: String, count: int) -> Dictionary:
-    var wanted: Dictionary = quantities.duplicate()
-    wanted[troop] = count
-    return wanted
+## Serves the next army in the city. The order stays and is divided again; the map keeps its selection.
+func _next_army() -> void:
+    var here := _armies()
+    if here.size() < 2:
+        return
+    army_id = here[(here.find(army_id) + 1) % here.size()]
+    _message = ""
+    if not quantities.is_empty() and not state.preview_recruit_split(state.player, gate, army_id, quantities).available:
+        quantities.clear()
+        _message = tr("The order does not fit with %s. Choose again.") % _army_name()
+    refresh()
 
-func _add(troop: String, step: int) -> void:
-    var count: int = quantities.get(troop, 0) + step
-    if count < 0 or _quote(_with(troop, count)).is_empty():
+func _army_name() -> String:
+    var heroes: Array = state.factions[state.player].armies.get(army_id, {}).get("heroes", [])
+    if heroes.is_empty():
+        return tr("Army")
+    return str(heroes.front().name) + (" +%d" % (heroes.size() - 1) if heroes.size() > 1 else "")
+
+func _line(troop: String) -> Dictionary:
+    for line: Dictionary in preview.get("lines", []):
+        if line.troop == troop:
+            return line
+    return {}
+
+func _choose(troop: String, count: int) -> void:
+    if count < 0 or count > int(_line(troop).get("maximum", 0)):
         return
     quantities[troop] = count
-    note.text = ""
+    _message = ""
     refresh()
+
+func _add(troop: String, step: int) -> void:
+    _choose(troop, int(quantities.get(troop, 0)) + step)
 
 func _maximum(troop: String) -> void:
-    var low := 0
-    var high := int(city().production.get(troop, {}).get("reserve", 0))
-    while low < high:
-        @warning_ignore("integer_division")
-        var middle := (low + high + 1) / 2
-        if _quote(_with(troop, middle)).is_empty():
-            high = middle - 1
-        else:
-            low = middle
-    quantities[troop] = low
-    note.text = ""
-    refresh()
+    _choose(troop, int(_line(troop).get("maximum", 0)))
 
-## Fills the rows with what the engine would buy. Nothing is spent until Recruit Selected.
+func _all_selected() -> bool:
+    return _count() > 0 and preview.lines.all(func(line: Dictionary) -> bool: return line.selected == line.maximum)
+
+## Fills the rows with everything the engine would sell, or empties them again. Nothing is spent.
 func _select_everything() -> void:
-    var offer: Dictionary = state.preview_recruit_all(state.player, gate, destination)
-    if not offer.get("available", false):
-        refresh()
-        return
-    quantities = offer.quantities.duplicate()
-    var total := 0
-    var left_out := {}
-    for line: Dictionary in offer.lines:
-        total += int(line.selected)
-        if int(line.excluded) > 0 and not line.exclusions.is_empty():
-            left_out.get_or_add(_reasons(line.exclusions), PackedStringArray()).append(_counted_out(line))
-    note.text = "" if not left_out.is_empty() else (tr("Review, then press Recruit Selected.") if total > 0 else tr("Nothing can be recruited."))
-    if not left_out.is_empty():
-        for why: String in left_out:
-            note.text += (" " if not note.text.is_empty() else "") + tr("Left out, %s: %s.") % [why, ", ".join(left_out[why])]
+    _message = ""
+    if _all_selected():
+        quantities.clear()
+    else:
+        var offer: Dictionary = state.preview_recruit_split(state.player, gate, army_id)
+        if offer.available:
+            quantities = offer.quantities.duplicate()
+            _reveal_selection.call_deferred()
     refresh()
-    _reveal_selection.call_deferred()
 
 ## Where the list has to scroll, the first troop just filled in comes into view, so the order can be read before paying.
 func _reveal_selection() -> void:
@@ -267,37 +298,32 @@ func _reveal_selection() -> void:
             (holder as ScrollContainer).ensure_control_visible(rows[troop])
             return
 
-## "6 Archers (2 room each)" when room is what they lack; the size comes from the rule that fills armies.
-func _counted_out(line: Dictionary) -> String:
-    var words := "%d %s" % [line.excluded, SettlementSummary.troop_name(line.troop, city().civilization)]
-    var room := Movement.leadership_used({line.troop: 1})
-    return words + (tr(" (%d room each)") % room if "capacity" in line.exclusions and room > 1 else "")
-
-func _reasons(ids: Array) -> String:
-    var words := PackedStringArray()
-    for id: String in ids:
-        words.append({"gold": tr("not enough gold"), "capacity": tr("no room"), "no_reserve": tr("none in reserve"), "production_unavailable": tr("no building")}.get(id, id))
-    return ", ".join(words)
-
 func _commit() -> void:
-    if preview.is_empty() or not preview.get("available", false):
+    if not preview.get("available", false):
         return
-    var result: Dictionary = state.recruit_all(state.player, gate, destination, preview)
-    if result.get("success", false):
-        var count := _count()
-        quantities.clear()
-        note.text = (tr("%d troop joined the %s for %d gold.") if count == 1 else tr("%d troops joined the %s for %d gold.")) % [count, tr("garrison") if destination == 0 else tr("visiting army"), int(result.total_cost)]
-        purchased.emit(note.text)
-        return
+    var bought := preview
+    var result: Dictionary = state.recruit_split(state.player, gate, army_id, preview)
     quantities.clear()
-    note.text = tr("Nothing was bought. Finish the decision waiting on the map first.") if result.get("reason", "") == "mandatory_decision" else tr("The city changed, so nothing was bought. Choose again.")
+    if result.get("success", false):
+        var parts := PackedStringArray()
+        if bought.hero.get("cost", 0) > 0:
+            parts.append(tr("%d joined %s") % [_sum(bought.hero.quantities), _army_name()])
+        if bought.garrison.cost > 0:
+            parts.append(tr("%d joined the garrison") % _sum(bought.garrison.quantities))
+        _message = ", ".join(parts) + "."
+        purchased.emit(_message)
+        return
+    _message = tr("Nothing was bought. Finish the decision waiting on the map first.") if result.get("reason", "") == "mandatory_decision" else tr("The city changed, so nothing was bought. Choose again.")
     refresh()
 
 func _count() -> int:
-    var count := 0
-    for troop: String in quantities:
-        count += int(quantities[troop])
-    return count
+    return _sum(quantities)
+
+func _sum(amounts: Dictionary) -> int:
+    var sum := 0
+    for troop: String in amounts:
+        sum += int(amounts[troop])
+    return sum
 
 func refresh() -> void:
     var site := city()
@@ -305,19 +331,18 @@ func refresh() -> void:
         return
     var points := CityUi.unit(self)
     var occupied := Economy.is_occupied(site)
-    var visitor: int = state.visiting_army_id(gate)
-    if destination != 0 and destination != visitor:
-        destination = 0
+    var here := _armies()
+    if army_id not in here and (army_id != 0 or not here.is_empty()):
+        army_id = 0 if here.is_empty() else here.front()
         quantities.clear()
-    preview = _quote(quantities)
-    if preview.is_empty() and not quantities.is_empty():
+    preview = state.preview_recruit_split(state.player, gate, army_id, quantities)
+    if not preview.available and not quantities.is_empty():
         quantities.clear()
-        preview = _quote(quantities)
+        preview = state.preview_recruit_split(state.player, gate, army_id, quantities)
     add_theme_constant_override("separation", int((2 if CityUi.compact(self) else 4) * points))
-    blocked.clear()
     for troop: String in rows:
         _show_row(rows[troop], troop, site, occupied, points)
-    _show_footer(site, visitor, occupied, points)
+    _show_footer(site, here, occupied, points)
     changed.emit()
 
 func _show_row(row: Row, troop: String, site: Dictionary, occupied: bool, points: float) -> void:
@@ -338,7 +363,9 @@ func _show_row(row: Row, troop: String, site: Dictionary, occupied: bool, points
     line_box.get_child(0).add_theme_constant_override("separation", int(5 * points))
     line_box.add_theme_constant_override("separation", int(3 * points))
     row.portrait.texture = ArtAssets.troop_portrait(troop, site.civilization)
-    row.portrait.custom_minimum_size = Vector2(50, 44) * points
+    # The smallest iPhones give the picture less, so that "Ballista Squads" is whole.
+    var slim := get_viewport().get_visible_rect().size.x / points < 389.0
+    row.portrait.custom_minimum_size = Vector2(34 if slim else 50, 44) * points
     row.portrait.material = null if built else CityUi.grey_material()
     row.title.text = SettlementSummary.troop_name(troop, site.civilization)
     row.minus.accessibility_name = tr("Fewer %s") % row.title.text
@@ -366,16 +393,14 @@ func _show_row(row: Row, troop: String, site: Dictionary, occupied: bool, points
     row.controls.visible = built and reserve > 0
     row.controls.add_theme_constant_override("separation", int(3 * points))
     row.count.text = str(chosen)
-    row.count.custom_minimum_size.x = 25 * points
+    row.count.custom_minimum_size.x = (21 if slim else 25) * points
     row.count.add_theme_font_size_override("font_size", int(18 * points))
     for button: Button in [row.minus, row.plus, row.most]:
         RavenTheme.apply_wood_button(button, int((14 if button == row.most else 22) * points))
         button.custom_minimum_size = Vector2(44, 44) * points
     row.minus.disabled = chosen <= 0
-    # Asked of the engine for the whole order, so a button is live exactly when a tap would add a troop.
-    var can_add: bool = built and chosen < reserve and not _quote(_with(troop, chosen + 1)).is_empty()
-    if built and chosen < reserve and not can_add:
-        blocked["gold" if int(made.price) > int(preview.get("gold_remaining", 0)) else "capacity"] = true
+    # The engine's limit for the whole order, so a button is live exactly when a tap would add a troop.
+    var can_add: bool = chosen < int(_line(troop).get("maximum", 0))
     row.plus.disabled = not can_add
     row.most.disabled = not can_add
     row.visit.visible = not built
@@ -384,81 +409,108 @@ func _show_row(row: Row, troop: String, site: Dictionary, occupied: bool, points
     RavenTheme.apply_wood_button(row.visit, int(14 * points))
     row.visit.custom_minimum_size = Vector2(64, 44) * points
 
-func _show_footer(site: Dictionary, visitor: int, occupied: bool, points: float) -> void:
+func _show_footer(site: Dictionary, here: Array[int], occupied: bool, points: float) -> void:
     footer.add_theme_stylebox_override("panel", CityUi.box(RavenTheme.NAVY_DEEP, RavenTheme.BRASS, 2, int(8 * points), 7 * points))
     footer_box.vertical = not CityUi.shallow(self)
     footer_box.add_theme_constant_override("separation", int((10 if not footer_box.vertical else (3 if CityUi.compact(self) else 5)) * points))
     footer_box.get_child(1).add_theme_constant_override("separation", int(2 * points))
-    destination_row.add_theme_constant_override("separation", int(5 * points))
-    var army: Dictionary = state.factions[state.player].armies.get(visitor, {})
-    garrison_button.text = tr("To garrison %d/%d") % [_used(site.get("garrison", {}), destination == 0), int(site.garrison_capacity)]
-    army_button.visible = not army.is_empty()
-    if not army.is_empty():
-        var leader: String = tr("army") if army.heroes.is_empty() else str(army.heroes.front().name)
-        army_button.text = tr("To %s %d/%d") % [leader, _used(army.troops, destination != 0), state.leadership(army)]
-    for button: Button in [garrison_button, army_button]:
-        var on := (button == army_button) == (destination != 0)
-        RavenTheme.apply_wood_button(button, int(14 * points))
-        button.custom_minimum_size.y = 44 * points
-        var cramped := CityUi.shallow(self) or CityUi.narrow(self)
-        button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if cramped else TextServer.AUTOWRAP_OFF
-        button.add_theme_font_size_override("font_size", int((12 if cramped else 14) * points))
-        button.accessibility_description = tr("Selected destination") if on else ""
-        button.set_meta("chosen", on)
-        if on:
-            var skin := CityUi.box(RavenTheme.PARCHMENT, RavenTheme.BRASS, 3, int(8 * points), 4)
-            for style: String in ["normal", "hover", "pressed"]:
-                button.add_theme_stylebox_override(style, skin)
-            for color_name: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-                button.add_theme_color_override(color_name, RavenTheme.INK)
+    sides.add_theme_constant_override("separation", int(5 * points))
+    var hero: Dictionary = preview.hero
+    hero_side.visible = not hero.is_empty()
+    if not hero.is_empty():
+        var place := " %d/%d" % [here.find(army_id) + 1, here.size()] if here.size() > 1 else ""
+        _show_side(hero_side, "1 · " + _army_name() + place, tr("Leadership"), hero, tr("Gets troops first"), tr("Over leadership"), points)
+        hero_side.accessibility_description = tr("Shows the next army in the city") if here.size() > 1 else ""
+    _show_side(garrison_side, tr("Garrison") if hero.is_empty() else "2 · " + tr("Garrison"), tr("Room"), preview.garrison,
+        tr("Gets every troop") if hero.is_empty() else tr("Gets the rest"), tr("Over capacity"), points)
+    # Only a hero's box with another army behind it answers a tap.
+    hero_side.disabled = here.size() < 2
+    garrison_side.disabled = true
     var count := _count()
-    var gold: int = state.factions[state.player].gold
-    totals.text = tr("%d selected · %d gold") % [count, int(preview.get("total_cost", 0))]
+    totals.text = tr("%d selected") % count
     totals.add_theme_font_size_override("font_size", int(16 * points))
-    remaining.text = tr("%d gold left") % int(preview.get("gold_remaining", gold))
+    remaining.text = tr("%d gold left") % int(preview.gold_remaining)
     remaining.accessibility_name = tr("Treasury after purchase")
     remaining.add_theme_font_size_override("font_size", int(15 * points))
     note.add_theme_font_size_override("font_size", int(13 * points))
-    var advice := _advice(site, occupied)
-    if note.text.is_empty() or note.get_meta("advice", "") == note.text:
-        note.text = advice
-        note.set_meta("advice", advice)
+    note.text = _message if not _message.is_empty() else _advice(site, occupied)
     note.visible = not note.text.is_empty()
-    RavenTheme.apply_wood_button(recruit_everything, int(16 * points))
-    RavenTheme.apply_brass_button(recruit_selected, int(17 * points))
-    recruit_selected.text = tr("Recruit Selected")
-    recruit_selected.disabled = count == 0
-    recruit_everything.disabled = occupied or not _can_buy_any()
-    for button: Button in [recruit_selected, recruit_everything]:
+    RavenTheme.apply_wood_button(select_button, int(16 * points))
+    RavenTheme.apply_brass_button(recruit_button, int(17 * points))
+    select_button.text = tr("Clear") if _all_selected() else tr("Select all")
+    select_button.disabled = count == 0 and not preview.lines.any(func(line: Dictionary) -> bool: return line.maximum > 0)
+    recruit_button.text = tr("Choose troops") if count == 0 else tr("Recruit %d · %d gold") % [count, int(preview.total_cost)]
+    recruit_button.disabled = count == 0
+    for button: Button in [recruit_button, select_button]:
         button.custom_minimum_size.y = 48 * points
 
-## Leadership the destination holds, including what is selected for it.
-func _used(pool: Dictionary, chosen: bool) -> int:
-    if chosen and preview.has("capacity_remaining"):
-        return int(preview.capacity) - int(preview.capacity_remaining)
-    return Movement.leadership_used(pool)
+func _show_side(side: ArmyBox, title: String, room_name: String, part: Dictionary, idle: String, over: String, points: float) -> void:
+    var skin := CityUi.box(Color("1c2740"), RavenTheme.BRASS_LIGHT if part.cost > 0 else RavenTheme.BRASS_DARK, int(2 * points), int(8 * points), 0)
+    for style: String in ["normal", "hover", "pressed", "disabled"]:
+        side.add_theme_stylebox_override(style, skin)
+    side.get_node("Margin").custom_minimum_size.y = 44 * points
+    for edge: String in ["left", "right"]:
+        side.get_node("Margin").add_theme_constant_override("margin_" + edge, int(7 * points))
+    for edge: String in ["top", "bottom"]:
+        side.get_node("Margin").add_theme_constant_override("margin_" + edge, int(3 * points))
+    side.get_node("Margin/Column").add_theme_constant_override("separation", 0)
+    side.title.text = title
+    side.title.add_theme_font_size_override("font_size", int(14 * points))
+    var full: bool = part.capacity_after >= part.capacity
+    side.room.text = "%s %d/%d" % [room_name, part.capacity_after, part.capacity]
+    side.room.add_theme_font_size_override("font_size", int(13 * points))
+    side.room.add_theme_color_override("font_color", CityUi.SHORT if part.capacity_after > part.capacity else (RavenTheme.BRASS_LIGHT if full else RavenTheme.PARCHMENT_DARK))
+    CityUi.clear(side.troops)
+    side.troops.add_theme_constant_override("h_separation", int(5 * points))
+    side.troops.add_theme_constant_override("v_separation", 0)
+    var spoken := PackedStringArray()
+    for troop: String in part.quantities:
+        var joining := int(part.quantities[troop])
+        if joining == 0:
+            continue
+        spoken.append("%d %s" % [joining, CityUi.counted(rows[troop].title.text, joining)])
+        var pair := HBoxContainer.new()
+        pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        pair.add_theme_constant_override("separation", int(2 * points))
+        pair.add_child(CityUi.picture(rows[troop].portrait.texture, 17 * points, 17 * points))
+        pair.add_child(CityUi.label(str(joining), 13 * points, RavenTheme.CREAM, true))
+        side.troops.add_child(pair)
+    if spoken.is_empty():
+        var words := over if part.capacity_after > part.capacity else (tr("Full") if full else idle)
+        side.troops.add_child(CityUi.label(words, 12 * points, CityUi.MUTED))
+        spoken.append(words)
+    side.accessibility_name = "%s. %s. %s" % [title, side.room.text, ", ".join(spoken)]
 
-func _can_buy_any() -> bool:
-    for line: Dictionary in preview.get("lines", []):
-        if int(line.selected) > 0 or line.exclusions == ["unselected"]:
-            return true
-    return false
+## One or two names; more would crowd out the rows, whose plus buttons show which troops are meant.
+func _names(troops: PackedStringArray) -> String:
+    return ", ".join(troops) if troops.size() < 3 else tr("troops")
 
+## The one or two things worth knowing about this order before paying.
 func _advice(site: Dictionary, occupied: bool) -> String:
     if occupied:
         return tr("City occupied. Recruiting resumes on Day %d.") % Economy.resume_day(site, state.day)
     if CityUi.reserve_total(site) == 0:
         return tr("No troops are ready to recruit.")
-    if preview.is_empty() and str(state.preview_recruit_all(state.player, gate, destination, {}).get("reason", "")) == "capacity":
-        return tr("Already over capacity. Move troops out first.")
-    var room := PackedStringArray()
-    for troop: String in quantities:
-        var each := Movement.leadership_used({troop: 1})
-        if each > 1 and int(quantities[troop]) > 0:
-            room.append("%d %s = %d" % [quantities[troop], rows[troop].title.text, each * int(quantities[troop])])
-    var filled := "" if room.is_empty() else tr("Room used: %s. ") % ", ".join(room)
-    if blocked.has("capacity"):
-        return filled + tr("No room for some troops here.")
-    if blocked.has("gold"):
-        return filled + tr("Not enough gold for more of some troops.")
-    return filled
+    var said := PackedStringArray()
+    var hero: Dictionary = preview.hero
+    if hero.is_empty():
+        said.append(tr("No hero here. Troops join the garrison."))
+    elif hero.movement_after < hero.movement_before:
+        said.append(tr("%s will move %d a day, not %d.") % [_army_name(), hero.movement_after, hero.movement_before])
+    var garrison: Dictionary = preview.garrison
+    var short := {"capacity": PackedStringArray(), "gold": PackedStringArray(), "pushes": PackedStringArray()}
+    for line: Dictionary in preview.get("lines", []):
+        if line.selected == line.maximum and short.has(line.exclusion):
+            # The garrison has room for one, but it would join the hero and send smaller troops there instead.
+            var pushes: bool = line.exclusion == "capacity" and garrison.capacity - garrison.capacity_after >= Movement.TROOPS[line.troop].leadership
+            short["pushes" if pushes else line.exclusion].append(rows[line.troop].title.text)
+    if not short.capacity.is_empty():
+        if garrison.capacity_after >= garrison.capacity and (hero.is_empty() or hero.capacity_after >= hero.capacity):
+            said.append(tr("The garrison is full.") if hero.is_empty() else tr("%s and the garrison are full.") % _army_name())
+        else:
+            said.append(tr("No room for more %s.") % _names(short.capacity))
+    if not short.pushes.is_empty():
+        said.append(tr("More %s would push smaller troops out.") % _names(short.pushes))
+    if not short.gold.is_empty():
+        said.append(tr("Not enough gold for more %s.") % _names(short.gold))
+    return " ".join(said)

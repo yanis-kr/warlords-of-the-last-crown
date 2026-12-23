@@ -151,10 +151,17 @@ static func _recruitment(check: Callable, tree: SceneTree, instance, panel, home
 	home.production["spearmen"] = {"reserve": 12, "days_remaining": 2}
 	home.garrison = {"spearmen": 10}
 	home.garrison_capacity = 30
+	# The hero starts with his leadership used up, so the first orders show the garrison's side.
+	var army: Dictionary = game.factions[1].armies[game.visiting_army_id(home.tile)]
+	var kept_army: Dictionary = army.duplicate(true)
+	army.troops = {"spearmen": game.leadership(army)}
 	panel.open(game, home.tile, panel.TAB_RECRUIT)
 	await _frames(tree)
 	var spear = recruit.rows["spearmen"]
 	var archer = recruit.rows["archers"]
+	check.call(recruit.recruit_button.disabled and recruit.recruit_button.text == "Choose troops" and recruit.select_button.text == "Select all"
+		and recruit.quantities.is_empty() and recruit.hero_side.accessibility_name.contains("Full"),
+		"the order starts empty, and a full hero says so: %s" % recruit.hero_side.accessibility_name)
 	check.call(spear.controls.visible and archer.controls.visible and spear.supply.text == "+16 in 2 days"
 		and recruit.rows["cavalry"].visit.visible and not recruit.rows["cavalry"].controls.visible,
 		"every built troop has a counter and its next supply; the others point to the missing building")
@@ -164,39 +171,87 @@ static func _recruitment(check: Callable, tree: SceneTree, instance, panel, home
 	spear.minus.pressed.emit()
 	archer.most.pressed.emit()
 	var cost: int = int(Production.LINES["spearmen"].price) + 6 * int(Production.LINES["archers"].price)
-	check.call(recruit.quantities == {"spearmen": 1, "archers": 6} and recruit.totals.text == "7 selected · %d gold" % cost
+	check.call(recruit.quantities == {"spearmen": 1, "archers": 6} and recruit.totals.text == "7 selected"
+		and recruit.recruit_button.text == "Recruit 7 · %d gold" % cost
 		and recruit.remaining.text == "%d gold left" % (gold - cost) and game.factions[1].gold == gold,
 		"minus, plus and Max build a mixed order whose totals are shown before anything is spent")
-	recruit.recruit_selected.pressed.emit()
-	check.call(game.factions[1].gold == gold - cost and home.garrison == {"spearmen": 11, "archers": 6}
+	recruit.recruit_button.pressed.emit()
+	check.call(game.factions[1].gold == gold - cost and recruit.note.text == "7 joined the garrison." and home.garrison == {"spearmen": 11, "archers": 6}
 		and home.production.spearmen.reserve == 11 and home.production.archers.reserve == 0 and recruit.quantities.is_empty(),
-		"Recruit Selected buys exactly the order shown")
+		"Recruit buys exactly the order shown")
 	check.call(not archer.controls.visible and home.production.archers.reserve == 0, "an empty reserve offers no counter")
-	# Recruit All limited by gold, then by room; both say what is left out.
+	# Select all limited by gold, then by room; both say what is left out.
 	game.factions[1].gold = 35
 	recruit.open(game, home.tile)
-	recruit.recruit_everything.pressed.emit()
-	check.call(recruit.quantities.get("spearmen", 0) == 3 and recruit.note.text.contains("not enough gold") and game.factions[1].gold == 35,
-		"Recruit All within a small treasury selects what fits and says the rest lacks gold")
+	recruit.select_button.pressed.emit()
+	check.call(recruit.quantities.get("spearmen", 0) == 3 and recruit.note.text == "Not enough gold for more Spearmen." and game.factions[1].gold == 35
+		and recruit.select_button.text == "Clear", "Select all within a small treasury takes what it pays for, and spends nothing: %s" % recruit.note.text)
+	recruit.select_button.pressed.emit()
+	check.call(recruit.quantities.is_empty() and recruit.select_button.text == "Select all", "Clear empties the order")
 	game.factions[1].gold = 5000
 	home.garrison = {"spearmen": 28}
 	recruit.open(game, home.tile)
-	recruit.recruit_everything.pressed.emit()
-	check.call(recruit.quantities.get("spearmen", 0) == 2 and recruit.note.text.contains("no room") and spear.plus.disabled,
-		"Recruit All with little room selects what fits and says the rest has no room")
-	# The visiting army is a separate destination, and disappears when it leaves.
-	recruit.army_button.pressed.emit()
-	var visitor: int = game.visiting_army_id(home.tile)
-	var army: Dictionary = game.factions[1].armies[visitor]
-	var had: int = army.troops.get("spearmen", 0)
+	recruit.select_button.pressed.emit()
+	check.call(recruit.quantities.get("spearmen", 0) == 2 and recruit.note.text == "%s and the garrison are full." % recruit._army_name() and spear.plus.disabled,
+		"with little room Select all takes what fits, and says that both sides are full: %s" % recruit.note.text)
+	# The hero first, then the garrison, in two taps; slower troops are announced before paying.
+	home.garrison = {"spearmen": 28}
+	home.production.spearmen.reserve = 12
+	army.troops = {"spearmen": game.leadership(army) - 5}
+	recruit.open(game, home.tile)
+	recruit.select_button.pressed.emit()
+	var had: int = army.troops.spearmen
+	check.call(recruit.preview.hero.quantities.spearmen == 5 and recruit.preview.garrison.quantities.spearmen == 2
+		and recruit.hero_side.accessibility_name.contains("5 Spearmen") and recruit.garrison_side.accessibility_name.contains("2 Spearmen")
+		and recruit.hero_side.room.text == "Leadership %d/%d" % [had + 5, had + 5] and recruit.garrison_side.room.text == "Room 30/30",
+		"before payment each side shows what it gets and its room: %s | %s" % [recruit.hero_side.accessibility_name, recruit.garrison_side.accessibility_name])
+	recruit.recruit_button.pressed.emit()
+	check.call(army.troops.spearmen == had + 5 and home.garrison.spearmen == 30
+		and recruit.note.text == "5 joined %s, 2 joined the garrison." % recruit._army_name(), "one purchase fills the hero, then the garrison: %s" % recruit.note.text)
+	home.garrison = {"spearmen": 20}
+	army.troops = {"cavalry": 2}
+	recruit.open(game, home.tile)
 	spear.plus.pressed.emit()
-	recruit.recruit_selected.pressed.emit()
-	check.call(army.troops.spearmen == had + 1 and home.garrison.spearmen == 28, "recruiting to the visiting army leaves the garrison alone")
+	check.call(recruit.note.text.begins_with("%s will move %d a day, not %d." % [recruit._army_name(), recruit.preview.hero.movement_after, recruit.preview.hero.movement_before])
+		and recruit.preview.hero.movement_after < recruit.preview.hero.movement_before, "troops that slow the hero are announced before payment: %s" % recruit.note.text)
+	# Several armies in the city: the box shows the next one, and the map keeps its selection.
+	var selected: int = game.selected_army_id(1) if game.has_method("selected_army_id") else game._selected_armies[1]
+	var other: Dictionary = army.duplicate(true)
+	other.heroes[0].id = 9901
+	other.heroes[0].name = "Rowan"
+	other.troops = {"spearmen": game.leadership(other)}
+	game.factions[1].armies[9901] = other
+	recruit.refresh()
+	var first_name: String = recruit.hero_side.title.text
+	recruit.hero_side.pressed.emit()
+	check.call(not recruit.hero_side.disabled and first_name.ends_with("1/2") and recruit.hero_side.title.text == "1 · Rowan 2/2"
+		and recruit.quantities == {"spearmen": 1} and game._selected_armies[1] == selected and recruit.recruit_button.disabled == recruit.quantities.is_empty(),
+		"a tap on the hero's box serves the next army and keeps the order: %s, %s" % [first_name, recruit.hero_side.title.text])
+	game.factions[1].armies.erase(9901)
+	recruit.refresh()
+	check.call(recruit.quantities.is_empty() and recruit.hero_side.disabled, "when that army is gone the order is cleared")
+	# A larger troop that would push smaller ones out of the hero's army.
+	home.garrison = {"spearmen": 23}
+	army.troops = {"spearmen": game.leadership(army) - 8}
+	for troop: String in ["cavalry", "giant_eagles"]:
+		home.buildings.append(Production.LINES[troop].building)
+		home.production[troop] = {"reserve": 2, "days_remaining": 2}
+	recruit.open(game, home.tile)
+	recruit.rows["cavalry"].most.pressed.emit()
+	check.call(recruit.rows["giant_eagles"].plus.disabled and recruit.note.text.contains("More %s would push smaller troops out." % recruit.rows["giant_eagles"].title.text),
+		"an Eagle that would push the Cavalry out is explained, although the garrison has room: %s" % recruit.note.text)
+	for troop: String in ["cavalry", "giant_eagles"]:
+		home.buildings.erase(Production.LINES[troop].building)
+		home.production.erase(troop)
+	# Without a hero everything joins the garrison.
 	var tile: Vector2i = army.tile
 	army.tile = Vector2i(-1, -1)
 	panel._refresh()
-	check.call(not recruit.army_button.visible and recruit.destination == 0, "without a visiting army only the garrison can receive troops")
+	check.call(not recruit.hero_side.visible and recruit.army_id == 0 and recruit.quantities.is_empty() and recruit.note.text.begins_with("No hero here."),
+		"without a hero in the city the troops join the garrison: %s" % recruit.note.text)
 	army.tile = tile
+	army.merge(kept_army, true)
+	panel._refresh()
 	# A full reserve, then a purchase quoted before the city changed.
 	home.production.spearmen = {"reserve": int(Production.LINES["spearmen"].cap), "days_remaining": 1}
 	recruit.open(game, home.tile)
@@ -204,7 +259,7 @@ static func _recruitment(check: Callable, tree: SceneTree, instance, panel, home
 	spear.plus.pressed.emit()
 	home.production.spearmen.reserve = 5
 	gold = game.factions[1].gold
-	recruit.recruit_selected.pressed.emit()
+	recruit.recruit_button.pressed.emit()
 	check.call(game.factions[1].gold == gold and recruit.quantities.is_empty() and recruit.note.text.contains("nothing was bought"),
 		"an order quoted before the city changed buys nothing and asks again")
 	home.production.spearmen = {"reserve": 0, "days_remaining": 1}
@@ -243,21 +298,24 @@ static func _refusals_and_names(check: Callable, tree: SceneTree, instance, pane
 	var site: Dictionary = game.locations.get(army.tile, {}).duplicate(true)
 	game.locations[army.tile] = {"chest": {"gold": 1}}
 	var gold: int = game.factions[1].gold
-	recruit.recruit_selected.pressed.emit()
+	recruit.recruit_button.pressed.emit()
 	check.call(game.factions[1].gold == gold and recruit.note.text.contains("Finish the decision") and recruit.quantities.is_empty(),
 		"with a decision waiting on the map nothing is bought and the reason is given: %s" % recruit.note.text)
 	if had_site:
 		game.locations[army.tile] = site
 	else:
 		game.locations.erase(army.tile)
+	var had_troops: Dictionary = army.troops
+	army.troops = {"spearmen": game.leadership(army)}
 	home.garrison = {"spearmen": int(home.garrison_capacity) + 5}
 	recruit.open(game, home.tile)
-	check.call(spear.plus.disabled and spear.most.disabled and recruit.recruit_everything.disabled and recruit.note.text.contains("over capacity"),
-		"a garrison over its capacity takes no more troops and says what to do: %s" % recruit.note.text)
+	check.call(spear.plus.disabled and spear.most.disabled and recruit.select_button.disabled and recruit.garrison_side.accessibility_name.contains("Over capacity"),
+		"with a full hero, a garrison over its capacity takes no more troops and says so: %s" % recruit.garrison_side.accessibility_name)
+	army.troops = had_troops
 	home.garrison = {"spearmen": 10}
 	home.occupied_this_turn = true
 	panel._refresh()
-	check.call(spear.plus.disabled and recruit.recruit_everything.disabled and recruit.recruit_selected.disabled and spear.supply.text == "Production paused"
+	check.call(spear.plus.disabled and recruit.select_button.disabled and recruit.recruit_button.disabled and spear.supply.text == "Production paused"
 		and recruit.note.text.contains("Day %d" % Economy.resume_day(home, game.day)) and CityUi.startable(game, home) == 0,
 		"an occupied city recruits and builds nothing and names the day it resumes: %s" % recruit.note.text)
 	home.occupied_this_turn = false
@@ -337,7 +395,7 @@ static func _fits(check: Callable, tree: SceneTree, instance, panel, home: Dicti
 			await _frames(tree)
 			var must: Array[Control] = [panel.back_button, panel.banner, panel.tab_strip, panel.info_gold]
 			if tab == panel.TAB_RECRUIT:
-				must.append_array([panel.recruit_tab.recruit_selected, panel.recruit_tab.recruit_everything, panel.recruit_tab.garrison_button])
+				must.append_array([panel.recruit_tab.recruit_button, panel.recruit_tab.select_button, panel.recruit_tab.garrison_side])
 			# On an iPhone 14, with or without Safari's bars, every plot, card and troop is in view without scrolling.
 			if window.x == 390:
 				var shown: Dictionary = {panel.TAB_CITY: panel.scene.plots, panel.TAB_BUILD: panel.build_tab.cards, panel.TAB_RECRUIT: panel.recruit_tab.rows}[tab]
@@ -378,7 +436,7 @@ static func _fits(check: Callable, tree: SceneTree, instance, panel, home: Dicti
 		home.production[troop] = {"reserve": int(Production.LINES[troop].cap), "days_remaining": 3}
 	game.factions[1].gold = 60
 	panel.open(game, home.tile, panel.TAB_RECRUIT)
-	panel.recruit_tab.recruit_everything.pressed.emit()
+	panel.recruit_tab.select_button.pressed.emit()
 	await _frames(tree)
 	var list: Rect2 = panel.shell.content.get_global_rect().grow(1.0)
 	var outside := PackedStringArray()
@@ -400,8 +458,8 @@ static func _fits(check: Callable, tree: SceneTree, instance, panel, home: Dicti
 	check.call(squeezed.is_empty(), "troop names of both peoples are whole and rows stay inside the frame: %s" % ", ".join(squeezed))
 	home.civilization = "Human"
 	panel._refresh()
-	check.call(outside.is_empty() and panel.recruit_tab.preview.total_cost == 60 and panel.recruit_tab.note.text.contains("not enough gold")
-		and panel.get_viewport_rect().encloses(panel.recruit_tab.recruit_selected.get_global_rect()),
+	check.call(outside.is_empty() and panel.recruit_tab.preview.total_cost == 60 and panel.recruit_tab.note.text.contains("Not enough gold")
+		and panel.get_viewport_rect().encloses(panel.recruit_tab.recruit_button.get_global_rect()),
 		"five troops, the order and its explanation fit between Safari's bars: outside %s, note %s" % [outside, panel.recruit_tab.note.text])
 	# The longest explanation: an army with little room, and gold for only part of the order.
 	for people: String in ["Human", "Orc"]:
@@ -409,16 +467,15 @@ static func _fits(check: Callable, tree: SceneTree, instance, panel, home: Dicti
 			home.civilization = people
 			home.garrison_capacity = 10
 			game.factions[1].gold = purse
-			panel._refresh()
-			panel.recruit_tab.garrison_button.pressed.emit()
-			panel.recruit_tab.recruit_everything.pressed.emit()
+			panel.recruit_tab.open(game, home.tile)
+			panel.recruit_tab.select_button.pressed.emit()
 			await _frames(tree)
 			outside.clear()
 			for troop: String in panel.recruit_tab.rows:
 				if not list.encloses(panel.recruit_tab.rows[troop].get_global_rect()):
 					outside.append(troop)
-			check.call(outside.is_empty() and panel.get_viewport_rect().encloses(panel.recruit_tab.recruit_selected.get_global_rect()),
-				"a long Recruit All explanation leaves all rows and buttons in view (%s, %d gold): outside %s, note %s" % [people, purse, outside, panel.recruit_tab.note.text])
+			check.call(outside.is_empty() and panel.get_viewport_rect().encloses(panel.recruit_tab.recruit_button.get_global_rect()),
+				"a long Select all explanation leaves all rows and buttons in view (%s, %d gold): outside %s, note %s" % [people, purse, outside, panel.recruit_tab.note.text])
 	home.civilization = "Human"
 	home.garrison_capacity = 60
 	game.factions[1].gold = 60
@@ -426,12 +483,12 @@ static func _fits(check: Callable, tree: SceneTree, instance, panel, home: Dicti
 	for window: Vector2i in [Vector2i(320, 568), Vector2i(844, 390)]:
 		tree.root.size = window
 		await _frames(tree)
-		panel.recruit_tab.garrison_button.pressed.emit()
-		panel.recruit_tab.recruit_everything.pressed.emit()
+		panel.recruit_tab.open(game, home.tile)
+		panel.recruit_tab.select_button.pressed.emit()
 		await _frames(tree)
 		var picked: Array = panel.recruit_tab.rows.keys().filter(func(troop: String) -> bool: return int(panel.recruit_tab.quantities.get(troop, 0)) > 0)
 		check.call(not picked.is_empty() and panel.shell.content.get_global_rect().grow(1.0).encloses(panel.recruit_tab.rows[picked[0]].get_global_rect()),
-			"Recruit All brings the troop it chose into view at %s: %s" % [window, picked])
+			"Select all brings the troop it chose into view at %s: %s" % [window, picked])
 	home.clear()
 	home.merge(kept)
 	game.factions[1].gold = gold
