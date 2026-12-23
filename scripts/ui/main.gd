@@ -3010,7 +3010,7 @@ func _open_level_up(hero_id: int = 0) -> void:
                 break
         var rank: Dictionary = HeroPresentation.next_rank(hero)
         # On its side a phone has no height for three lines and tall buttons.
-        var lying := get_viewport_rect().size.x > get_viewport_rect().size.y and CityUi.compact(self)
+        var lying := get_viewport_rect().size.x > get_viewport_rect().size.y and CityUi.shallow(self)
         var line_break := " " if lying else "\n"
         var news := tr("reaches Level %d") % (hero.level + 1)
         if not rank.is_empty():

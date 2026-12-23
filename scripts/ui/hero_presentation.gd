@@ -83,19 +83,29 @@ static func improvement(hero: Dictionary, attribute: String) -> Dictionary:
     return {"name": IMPROVEMENT_NAMES[attribute], "before": values[0], "after": values[1]}
 
 ## What the choice changes for the hero's army. Only leadership adds up; of the rest the best hero counts, so a choice
-## that another hero in the army already matches says so.
+## that another hero in the army already matches says so. In battles for a settlement the siege rank counts as well, and
+## there this hero may lead although the other one leads in the field.
 static func improvement_effect(hero: Dictionary, attribute: String, army_heroes: Array) -> String:
     var after := hero.duplicate(true)
     after[attribute] = after.get(attribute, 0) + Heroes.IMPROVEMENTS[attribute].amount
     after.level = int(after.get("level", 1)) + 1
     var others := army_heroes.filter(func(other: Dictionary) -> bool: return other.id != hero.id)
     if attribute != "leadership" and not others.is_empty():
-        var commands: bool = attribute in ["attack_bonus", "defense_bonus"]
-        var rival: float = commander_bonus(others, attribute) if commands else float(Heroes.highest(others, attribute))
-        var own: float = commander_bonus([after], attribute) if commands else float(Heroes.highest([after], attribute))
-        if rival > own or is_equal_approx(rival, own):
+        var gains := false
+        for siege: String in {"attack_bonus": ["", "siege_attack"], "defense_bonus": ["", "siege_defense"]}.get(attribute, [""]):
+            var rival := 0.0
+            for other: Dictionary in others:
+                rival = maxf(rival, _contribution(other, attribute, siege))
+            var own := _contribution(after, attribute, siege)
+            gains = gains or (own > rival and not is_equal_approx(own, rival))
+        if not gains:
             return tr_static("No gain beside another hero")
     return tr_static(IMPROVEMENT_EFFECTS[attribute])
+
+static func _contribution(hero: Dictionary, attribute: String, siege: String) -> float:
+    if not attribute in ["attack_bonus", "defense_bonus"]:
+        return Heroes.highest([hero], attribute)
+    return commander_bonus([hero], attribute) + (Heroes.milestone_bonus(hero, siege) if siege != "" else 0.0)
 
 static func capacity(hero: Dictionary) -> int:
     var base: int = hero.get("leadership", 0) + int(Artifacts.bonus(hero, "leadership"))
