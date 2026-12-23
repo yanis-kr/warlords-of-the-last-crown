@@ -13,10 +13,7 @@ static func texts(root: Node) -> String:
     return "\n".join(found)
 
 static func gain(instance: Node) -> Node:
-    for child: Node in instance.map_shell.get_children():
-        if child is Notice:
-            return child
-    return null
+    return Notice.current(instance.map_shell)
 
 static func press(instance: Node, text: String) -> bool:
     for button: Button in instance.reward_choices.find_children("*", "Button", true, false):
@@ -81,7 +78,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
         "gains: every card stands in the middle of the map")
     var cards := 0
     for child: Node in instance.map_shell.get_children():
-        cards += int(child is Notice)
+        cards += int(child.has_meta("gain_notice"))
     check.call(cards == 1 and gain(instance).mouse_filter == Control.MOUSE_FILTER_IGNORE
         and gain(instance).find_children("*", "Control", true, false).all(func(part: Control) -> bool: return part.mouse_filter == Control.MOUSE_FILTER_IGNORE),
         "gains: a new card replaces the old one and never takes a tap")
@@ -103,6 +100,31 @@ static func run(check: Callable, tree: SceneTree) -> void:
     instance.pending_capture = {"tile": city.tile, "result": {}}
     instance._show_capture()
     check.call(press(instance, "Enter City") and instance.settlement_management.visible, "gains: Enter City opens the new city")
+    instance._close_settlement_management() if instance.has_method("_close_settlement_management") else instance.settlement_management.hide()
+    # An ambush at the gate was already fought: another army is selected, or none is left.
+    var ambush: Dictionary = preload("res://tests/battle_round_acceptance.gd").example().duplicate(true)
+    ambush.merge({"neutral_name": "Bandits", "trigger_tile": city.tile})
+    var taken := {"captured": true, "capture_target": "Eastford", "outcome": 0, "rounds": [], "interceptions": [ambush]}
+    var armies: Dictionary = state.factions[state.player].armies
+    var captors: Dictionary = armies.duplicate()
+    armies.clear()
+    instance._present_attack_result(taken)
+    check.call(instance.battle_report.visible and not instance.pending_capture.is_empty(), "gains: the ambush at the gate is shown before the city")
+    instance.battle_report._skip()
+    instance.battle_report.done.pressed.emit()
+    check.call(instance.reward_panel.visible and texts(instance.reward_choices).contains("Eastford is yours")
+        and not texts(instance.reward_choices).contains("can level up"), "gains: a fallen captor's city is announced without its hero's level-up")
+    instance._leave_capture()
+    taken.interceptions = []
+    instance._present_attack_result(taken)
+    check.call(not instance.reward_panel.visible and instance.pending_capture.is_empty(), "gains: a lost army never breaks the battle flow")
+    armies.merge(captors)
+    instance.reward_panel.hide()
+    instance.board_and_controls.show()
+    instance._show_gain(null, "+250 gold", ["Treasury 650"])
+    var shown := gain(instance) != null
+    instance._forget_gains()
+    check.call(shown and gain(instance) == null and instance.pending_capture.is_empty(), "gains: a hand-over takes the last player's card away")
     instance.pending_capture = {"tile": city.tile, "result": {}}
     city.owner = 2
     check.call(not instance._show_capture(), "gains: a city that is not the player's is never celebrated")

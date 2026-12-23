@@ -1185,6 +1185,7 @@ func _resurrect_hero(hero_id: int, hero_name: String) -> void:
 func _show_gain(picture: Texture2D, title: String, lines: Array) -> void:
     if board_and_controls.visible and not reward_panel.visible:
         GainNotice.present(map_shell, picture, title, PackedStringArray(lines.filter(func(line: String) -> bool: return not line.is_empty())))
+        _defer_web_semantics_sync()
 
 func _level_up_line(hero: Dictionary) -> String:
     return tr("%s can level up") % hero.name if not hero.get("level_options", []).is_empty() else ""
@@ -3603,6 +3604,7 @@ func _sole_human_seat() -> bool:
     return state.factions.size() - state.ai_difficulties.size() == 1
 
 func _begin_handoff() -> void:
+    _forget_gains()
     preview_destination = Vector2i(-1, -1)
     if state.campaign_outcome != GameState.CampaignOutcome.ONGOING:
         # The turn change itself can end the campaign, for example with the last relic dug up: nobody plays on.
@@ -4017,6 +4019,7 @@ func _start_configured_campaign(starter: int, seats: Array[Dictionary]) -> void:
 
 ## Puts a freshly created campaign on the board and opens it.
 func _adopt_new_campaign(candidate: GameState) -> void:
+    _forget_gains()
     state = candidate
     presented_daily_turn_scope = Vector2i(-1, -1)
     pending_end_turn_scope = Vector2i(-1, -1)
@@ -4145,7 +4148,13 @@ func _lock_save_choices() -> void:
         for choice: Button in reward_choices.find_children("*", "Button", true, false):
             choice.disabled = true
 
+## Nothing gained by one player or campaign is shown to the next.
+func _forget_gains() -> void:
+    pending_capture = {}
+    GainNotice.dismiss(map_shell)
+
 func _resume_campaign(startup: bool) -> void:
+    _forget_gains()
     var saved := CampaignSave.read(campaign_path)
     if saved.error != OK:
         var message := "Could not read the saved campaign."
@@ -4195,6 +4204,10 @@ func _show_capture() -> bool:
     var city: Dictionary = state.settlement_at(capture.tile)
     if city.is_empty() or city.owner != state.player:
         return false
+    var captors := []
+    for army: Dictionary in state.factions[state.player].armies.values():
+        if army.tile == city.tile:
+            captors.append_array(army.heroes)
     _show_reward(tr("%s is yours") % state.settlement_name(city))
     _picture_reward(_city_thumbnail(city.tile))
     var frame := PanelContainer.new()
@@ -4205,7 +4218,7 @@ func _show_capture() -> bool:
     var list := VBoxContainer.new()
     list.add_theme_constant_override("separation", int(_u(6)))
     frame.add_child(list)
-    for entry: Array in CaptureCard.rows(city, state.day, capture.result, state.selected_army(state.player).get("heroes", [])):
+    for entry: Array in CaptureCard.rows(city, state.day, capture.result, captors):
         var row := HBoxContainer.new()
         row.add_theme_constant_override("separation", int(_u(8)))
         row.add_child(StatusBadge.make(entry[0], _u(20)))
@@ -4552,6 +4565,7 @@ func _begin_first_turn() -> void:
 func _reset(next_scenario := "") -> void:
     if handoff.visible:
         return
+    _forget_gains()
     state.reset(first_player_option.get_selected_id(), next_scenario)
     board.focus_region(TerrainBoard.NO_FOCUS, true)
     _clear_selection()
@@ -5148,7 +5162,10 @@ func _present_attack_result(result: Dictionary) -> void:
     pending_capture = {}
     if result.get("captured", false):
         if guided == null and tutorial == null:
-            pending_capture = {"tile": state.selected_army(state.player).tile, "result": result}
+            # The engine has already fought any ambush at the gate, so the captor may be gone or no longer selected.
+            var ambushes: Array = result.get("interceptions", [])
+            pending_capture = {"result": result, "tile": ambushes.back().trigger_tile if not ambushes.is_empty()
+                else state.selected_army(state.player).get("tile", TerrainBoard.NO_FOCUS)}
         if result.has("capture_experience"):
             _refresh("%s captured · %d XP shared." % [result.capture_target, result.capture_experience])
         else:
@@ -5607,6 +5624,9 @@ func _sync_web_semantics() -> void:
         for label: Label in new_day_report.rows.find_children("*", "Label", true, false):
             if label.is_visible_in_tree() and not label.text.strip_edges().is_empty():
                 settlement_text.append(label.text)
+    var gain := GainNotice.current(map_shell)
+    if gain != null and gain.is_visible_in_tree():
+        settlement_text.append_array([gain.heading.text, gain.lines.text])
     if battle_report.is_visible_in_tree():
         # The battle presenter is mirrored too: round heading, each side's roster and the result lines.
         settlement_text.append(battle_report.heading.text)
