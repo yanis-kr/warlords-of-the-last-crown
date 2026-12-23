@@ -45,7 +45,7 @@ test('@maps a Large campaign is playable on this screen', async ({ page, request
   await shot('large-map');
   await press('Enter City');
   await shot('large-city');
-  await press('Map');
+  await press('Back to map');
 
   await press('Show the whole map', 2500);
   const far = await camera();
