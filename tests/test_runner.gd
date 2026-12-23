@@ -41,6 +41,7 @@ func _run_tests() -> void:
     await preload("res://tests/v014_hero_acceptance.gd").run(check, self)
     await preload("res://tests/army_power_presentation_acceptance.gd").run(check, self)
     await preload("res://tests/hero_items_acceptance.gd").run(check, self)
+    await preload("res://tests/exchange_screen_acceptance.gd").run(check, self)
     await preload("res://tests/v014_motion_acceptance.gd").run(check, self)
     await preload("res://tests/v015_platform_acceptance.gd").run(check, self)
     await preload("res://tests/v015_maps_acceptance.gd").run(check, self)
@@ -189,7 +190,6 @@ func _run_tests() -> void:
     await _test_tutorial_forge_scene()
     await _test_formation_scene()
     await _test_merge_never_locks_movement()
-    await _test_adjacent_army_transfer_scene()
     await _test_settlement_slot_transfer_scene()
     await _test_settlement_visiting_hero_tabs_scene()
     await _test_settlement_reserve_slots_scene()
@@ -255,8 +255,6 @@ func _run_tests() -> void:
     await _test_neutral_offer_layout()
     await _test_tutorial_neutral_offer_scene()
     await _test_army_split_panel_multi_hero()
-    await _test_army_split_preview_fixture()
-    await _test_army_meeting_preview_fixture()
     # Drain queued carousel/control frees and their renderer resources before
     # SceneTree shutdown so the checked Godot runner can detect real leaks.
     await process_frame
@@ -283,184 +281,13 @@ func _test_army_split_panel_multi_hero() -> void:
     panel.hero_buttons[1].button_pressed = false
     panel.hero_buttons[1].pressed.emit()
     check(not panel.split_button.disabled, "Split is available again once a hero stays")
-    panel.quantities.spearmen.value = 4
-    var plotted: Array = []
-    panel.split_requested.connect(func(hero_ids: Array, troops: Dictionary) -> void:
-        plotted.assign([hero_ids, troops]))
-    panel._request_split()
-    check(plotted.size() == 2 and plotted[0] == [2, 3] and plotted[1] == {"spearmen": 4},
-        "Army Management can explicitly split two selected heroes with their troop allocation")
+    var leaving: Array = []
+    panel.split_requested.connect(func(hero_ids: Array) -> void: leaving.assign(hero_ids))
+    panel.split_button.pressed.emit()
+    check(leaving == [2, 3] and panel.find_children("*", "HSlider", true, false).is_empty(),
+        "Split asks only which heroes leave, without quantity rows")
     panel.queue_free()
     await process_frame
-
-func _test_army_split_preview_fixture() -> void:
-    var Preview = preload("res://scripts/ui/army_split_preview.gd")
-    var panel = Preview.new()
-    root.add_child(panel)
-    panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    await process_frame
-    var fixture := {
-        "source": {"id": 101, "label": "Army 7", "heroes": [
-            {"id": 12, "label": "Warlord", "can_depart": true},
-            {"id": 23, "label": "Ranger", "can_depart": true},
-            {"id": 34, "label": "Sage", "can_depart": false},
-        ], "troops": [
-            {"type": "spearmen", "label": "Spearmen", "origins": {"Human": 6, "Neutral": 2}},
-        ]},
-        "destinations": [{"id": 88, "label": "East gate"}],
-        "selected_destination_id": 88,
-        "departing_hero_ids": [23],
-        "active_side": "left",
-        "pending": false,
-        "preview": {"valid": true, "reasons": [], "allocations": {"spearmen": {"Human": 2, "Neutral": 1}},
-            "sides": {"left": {"label": "Staying · Army 7", "heroes": "Warlord + Sage", "used_capacity": "4 / 10"},
-                "right": {"label": "Departing", "heroes": "Ranger", "used_capacity": "3 / 8"}}},
-    }
-    panel.open_preview(fixture)
-    check(panel.source_label.text.contains("Army 7") and panel._selected_destination() == 88,
-        "split preview shows the explicit source and selected destination")
-    check(panel.other_summary.text.contains("Departing") and panel.side_summary.text.contains("Staying"),
-        "split preview keeps both side summaries visible")
-    check(panel.allocation_inputs["spearmen|Human"].value == 4
-        and panel.allocation_inputs["spearmen|Neutral"].value == 1,
-        "left-side split preview renders engine allocations as retained origin quantities")
-    check(panel.confirm_button.disabled == false and not panel.hero_inputs[34].button_pressed
-        and panel.hero_inputs[34].disabled, "split preview enables only the supplied legal hero choices")
-    var preview_request: Array = []
-    panel.preview_requested.connect(func(source_id: int, heroes: Array, allocations: Dictionary, destination_id: int) -> void:
-        preview_request.assign([source_id, heroes, allocations, destination_id])
-    )
-    panel._show_right()
-    check(panel.allocation_inputs["spearmen|Human"].value == 2,
-        "switching to the departing side shows its engine supplied origin quantity")
-    panel._show_left()
-    panel.allocation_inputs["spearmen|Human"].value = 3
-    check(panel.confirm_button.disabled and preview_request.size() == 4
-        and preview_request[0] == 101 and preview_request[1] == [23]
-        and preview_request[2].spearmen.Human == 3 and preview_request[3] == 88,
-        "split edits request a fresh explicit-id preview and disable stale confirmation")
-    fixture.pending = false
-    fixture.preview.allocations.spearmen.Human = 3
-    panel.update_preview(fixture)
-    var confirmed: Array = []
-    panel.split_requested.connect(func(source_id: int, heroes: Array, allocations: Dictionary, destination_id: int) -> void:
-        confirmed.assign([source_id, heroes, allocations, destination_id])
-    )
-    panel.confirm_button.emit_signal("pressed")
-    check(confirmed.size() == 4 and confirmed[0] == 101 and confirmed[1] == [23]
-        and confirmed[2].spearmen.Human == 3 and confirmed[2].spearmen.Neutral == 1
-        and confirmed[3] == 88, "valid split confirmation emits the authoritative preview inputs only")
-    var balance_request: Array = []
-    panel.auto_balance_requested.connect(func(source_id: int, heroes: Array, destination_id: int) -> void:
-        balance_request.assign([source_id, heroes, destination_id])
-    )
-    panel._auto_balance()
-    check(balance_request == [101, [23], 88], "Auto-balance delegates the split suggestion to the engine")
-    check(fixture.preview.allocations.spearmen.Human == 3,
-        "split preview interactions do not mutate the supplied fixture")
-    var prior_size := root.size
-    for viewport_size: Vector2i in [Vector2i(320, 568), Vector2i(844, 390), Vector2i(390, 844), Vector2i(768, 1024), Vector2i(1280, 720)]:
-        root.size = viewport_size
-        await process_frame
-        await process_frame
-        var view := panel.get_viewport_rect()
-        var fits := view.encloses(panel.get_global_rect())
-        for action: Control in [panel.left_button, panel.right_button, panel.destination_option, panel.confirm_button]:
-            fits = fits and view.encloses(action.get_global_rect()) and action.size.y >= 44
-        check(fits, "split preview keeps navigation and confirmation visible at %s" % viewport_size)
-    panel.queue_free()
-    await process_frame
-    root.size = prior_size
-
-func _test_army_meeting_preview_fixture() -> void:
-    var Preview = preload("res://scripts/ui/army_meeting_preview.gd")
-    var panel = Preview.new()
-    root.add_child(panel)
-    panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    await process_frame
-    var fixture := {
-        "actor": {"id": 41, "label": "Army 4", "strength": "28", "movement": "1/4 MP", "capacity": "18 / 30"},
-        "target": {"id": 82, "label": "Eastford Garrison", "strength": "16", "movement": "—", "capacity": "12 / 24"},
-        "active_side": "actor",
-        "meeting": {"can_meet": true, "approach_available": false, "summary": "Adjacent · no movement spent", "reasons": []},
-        "exchange": {"valid": true, "pending": false, "transfers": [
-            {"type": "spearmen", "label": "Spearmen", "origin": "Human", "from_side": "actor", "to_side": "target", "maximum": 6, "quantity": 3},
-            {"type": "spearmen", "label": "Spearmen", "origin": "Neutral", "from_side": "target", "to_side": "actor", "maximum": 2, "quantity": 1},
-        ]},
-        "artifacts": {"transfers": [
-            {"id": "iron_helm", "label": "Iron Helm", "from_side": "actor", "to_side": "target", "from_hero_id": 14, "from_place": "backpack", "to_hero_id": 24, "to_place": "backpack", "allowed": true},
-            {"id": "helm_of_sovereignty", "label": "Helm of Sovereignty", "from_side": "target", "to_side": "actor", "from_hero_id": 24, "from_place": "helmet", "to_hero_id": 14, "to_place": "backpack", "allowed": false, "reason": "This hero needs the Helm to lead the current army."},
-        ]},
-    }
-    panel.open_preview(fixture)
-    check(panel.active_summary.text.contains("Army 4") and panel.other_summary.text.contains("Eastford")
-        and panel.meeting_button.text == "Meet" and not panel.meeting_button.disabled,
-        "meeting preview keeps both identities and uses fixture meeting eligibility")
-    var meetings: Array = []
-    panel.meeting_requested.connect(func(actor_id: int, target_id: int) -> void: meetings.assign([actor_id, target_id]))
-    panel.meeting_button.pressed.emit()
-    check(meetings == [41, 82], "adjacent Meet request carries explicit participant identities")
-    var requested_quantities: Array = []
-    var confirmed: Array = []
-    panel.exchange_preview_requested.connect(func(_actor: int, _target: int, quantities: Array) -> void: requested_quantities.assign(quantities))
-    panel.troop_exchange_requested.connect(func(actor_id: int, target_id: int, quantities: Array) -> void: confirmed.assign([actor_id, target_id, quantities]))
-    panel.quantity_inputs[0].value = 5
-    check(requested_quantities.size() == 1 and requested_quantities[0].quantity == 5
-        and requested_quantities[0].origin == "Human" and panel.confirm_exchange.disabled
-        and panel.fixture.exchange.pending,
-        "troop exchange editing requests a new origin-aware preview and disables stale confirmation")
-    var refreshed_fixture: Dictionary = fixture.duplicate(true)
-    refreshed_fixture.exchange.transfers[0].quantity = 5
-    panel.update_preview(refreshed_fixture)
-    check(not panel.confirm_exchange.disabled,
-        "a fresh valid troop exchange preview re-enables confirmation")
-    panel.confirm_exchange.pressed.emit()
-    check(confirmed.size() == 3 and confirmed[0] == 41 and confirmed[1] == 82
-        and confirmed[2][0].quantity == 5, "troop exchange confirmation carries the explicit preview quantities")
-    panel._select_side("target")
-    check(panel.quantity_inputs.size() == 1 and panel.quantity_inputs[0].max_value == 2
-        and panel._quantities()[0].from_side == "target" and panel._quantities()[0].to_side == "actor",
-        "switching sides exposes target-origin troops for a separately directed atomic exchange")
-    var artifact_request: Array = []
-    panel.artifact_exchange_requested.connect(func(actor_id: int, target_id: int, artifact_id: String,
-            from_hero_id: int, from_place: String, to_hero_id: int, to_place: String) -> void:
-        artifact_request.assign([actor_id, target_id, artifact_id, from_hero_id, from_place, to_hero_id, to_place]))
-    for button: Button in panel.artifact_rows.find_children("*", "Button", true, false):
-        if button.text == "Transfer": button.pressed.emit()
-    var helm_reason_visible := false
-    for message: Label in panel.artifact_rows.find_children("*", "Label", true, false):
-        helm_reason_visible = helm_reason_visible or message.text.contains("needs the Helm")
-    check(artifact_request == [41, 82, "iron_helm", 14, "backpack", 24, "backpack"]
-        and helm_reason_visible
-        and panel.artifact_rows.find_children("*", "Button", true, false).back().disabled,
-        "artifact preview separates valid exchange from the exact leadership error")
-    var approach_fixture: Dictionary = fixture.duplicate(true)
-    approach_fixture.meeting = {"can_meet": false, "approach_available": true, "destination": Vector2i(8, 6),
-        "approaches": [{"tile": Vector2i(8, 6), "cost": 6}, {"tile": Vector2i(8, 7), "cost": 10}],
-        "summary": "Route to the known gate", "reasons": []}
-    panel.update_preview(approach_fixture)
-    var approaches: Array = []
-    panel.approach_requested.connect(func(actor_id: int, target_id: int, destination: Vector2i) -> void: approaches.assign([actor_id, target_id, destination]))
-    panel.meeting_button.pressed.emit()
-    check(panel.meeting_button.text == "Approach" and approaches == [41, 82, Vector2i(8, 6)]
-        and panel.approach_picker.visible and panel.approach_picker.get_item_text(0).contains("1.5 MP"),
-        "distant meeting shows costs in movement points and routes through the selected known destination")
-    check(fixture.active_side == "actor" and fixture.meeting.can_meet
-        and fixture.exchange.transfers[0].quantity == 3, "meeting preview requests leave their deterministic fixture unchanged")
-    var prior_size := root.size
-    for viewport_size: Vector2i in [Vector2i(320, 568), Vector2i(844, 390), Vector2i(390, 844), Vector2i(768, 1024), Vector2i(1280, 720)]:
-        root.size = viewport_size
-        await process_frame
-        await process_frame
-        var view := panel.get_viewport_rect()
-        var footer_cancel: Button = panel.shell.actions.get_child(0)
-        var fits := view.encloses(panel.get_global_rect()) and view.encloses(footer_cancel.get_global_rect())
-        for button: Button in [panel.meeting_button, panel.confirm_exchange, footer_cancel]:
-            fits = fits and button.custom_minimum_size.y >= 44
-        check(fits, "meeting and exchange controls stay in bounds with touch targets at %s" % viewport_size)
-    panel.queue_free()
-    await process_frame
-    root.size = prior_size
 
 func _check_opening(game) -> void:
     check(game.map_size == Vector2i(24, 24), "Extra Small is 24 × 24")
@@ -3134,101 +2961,6 @@ func _test_adjacent_army_transfer() -> void:
         and source.troops.giant_eagles == 1 and target.troops.giant_eagles == 2,
         "airborne donors retain a flyer when giving troops to an adjacent friendly army")
 
-func _test_adjacent_army_transfer_scene() -> void:
-    var previous_size := root.size
-    root.size = Vector2i(390, 664)
-    var instance = _new_main_scene()
-    _mount_campaign_fixture(instance)
-    await process_frame
-    var game: GameState = instance.state
-    var source := game.selected_army(1)
-    var original_archers: int = source.troops.get("archers", 0)
-    var allied_tile: Vector2i = source.tile + Vector2i.RIGHT
-    var ally := Scenario.create_warlord_army(3, allied_tile, {})
-    var added := game.add_scenario_army(1, ally)
-    source.heroes.front().backpack.append("steel_blade")
-    instance.troop_button.pressed.emit()
-    var panel = instance.troop_panel
-    var allied_id := game.army_id_at(1, allied_tile)
-    check(added and panel.visible and panel.to_ally.visible and panel.ally_option.get_selected_id() == allied_id,
-        "Manage Army exposes the adjacent friendly recipient and the To Ally action")
-    await process_frame
-    await process_frame
-    check(panel.to_ally.is_visible_in_tree() and panel.ally_option.is_visible_in_tree()
-        and panel.to_ally.size.y >= 44 and panel.ally_option.size.y >= 44,
-        "portrait shows both the recipient and transfer controls at touch size")
-    check(panel.meet_ally.is_visible_in_tree() and panel.meet_ally.size.y >= 44,
-        "portrait keeps the shared meeting entry touch-sized beside direct transfer")
-    panel.meet_ally.pressed.emit()
-    check(instance.meeting_panel.visible and instance.meeting_panel.fixture.meeting.can_meet
-        and instance.meeting_panel.fixture.actor.id == game.army_id_at(1, source.tile)
-        and instance.meeting_panel.fixture.target.id == allied_id,
-        "shared exchange opens from the adjacent army using the authoritative meeting preview")
-    var origins: Dictionary = game.army_origins(source)
-    var archer_count: int = origins.get("archers", {}).get("Human", 0)
-    check(instance.meeting_panel.fixture.exchange.transfers.any(
-        func(row: Dictionary) -> bool: return row.type == "archers" and row.origin == "Human" and row.maximum == archer_count),
-        "shared exchange exposes fixture quantities with troop origin preserved")
-    instance.meeting_panel.canceled.emit()
-    check(panel.visible and not instance.meeting_panel.visible,
-        "cancel returns from shared exchange to troop management")
-    if added:
-        var target: Dictionary = game.factions[1].armies[allied_id]
-        panel.meet_ally.pressed.emit()
-        var exchange = instance.meeting_panel
-        var blade_transfer: Button
-        for action: Button in exchange.artifact_rows.find_children("*", "Button", true, false):
-            if action.text == "Transfer":
-                blade_transfer = action
-                break
-        if blade_transfer != null:
-            blade_transfer.pressed.emit()
-        check(blade_transfer != null and not source.heroes.front().backpack.has("steel_blade")
-            and target.heroes.front().backpack.has("steel_blade"),
-            "shared artifact exchange previews and commits a backpack transfer through the engine")
-        var actor_input := -1
-        var actor_row := 0
-        for transfer: Dictionary in exchange.fixture.exchange.transfers:
-            if transfer.from_side == "actor":
-                if transfer.type == "archers" and transfer.origin == "Human":
-                    actor_input = actor_row
-                    break
-                actor_row += 1
-        if actor_input >= 0:
-            exchange.quantity_inputs[actor_input].value = 1
-        check(actor_input >= 0 and not exchange.confirm_exchange.disabled,
-            "shared exchange previews an origin-aware actor-to-target batch with the engine")
-        if actor_input >= 0 and not exchange.confirm_exchange.disabled:
-            exchange.confirm_exchange.pressed.emit()
-        check(source.troops.archers == original_archers - 1 and target.troops.get("archers", 0) == 1
-            and game.army_origins(target).get("archers", {}).get("Human", 0) == 1,
-            "engine preview and commit move the selected troop and preserve its Human origin: source=%s target=%s origins=%s meeting_visible=%s" % [source.troops, target.troops, game.army_origins(target), exchange.visible])
-        panel.meet_ally.pressed.emit()
-        exchange = instance.meeting_panel
-        exchange._select_side("target")
-        var target_input := -1
-        var target_row := 0
-        for transfer: Dictionary in exchange.fixture.exchange.transfers:
-            if transfer.from_side == "target":
-                if transfer.type == "archers" and transfer.origin == "Human":
-                    target_input = target_row
-                    break
-                target_row += 1
-        if target_input >= 0:
-            exchange.quantity_inputs[target_input].value = 1
-        check(target_input >= 0 and not exchange.confirm_exchange.disabled,
-            "shared exchange previews a separately directed target-to-actor batch")
-        if target_input >= 0 and not exchange.confirm_exchange.disabled:
-            exchange.confirm_exchange.pressed.emit()
-        check(source.troops.archers == original_archers and target.troops.get("archers", 0) == 0,
-            "target-to-actor commit restores the original composition without merging: source=%s target=%s origins=%s" % [source.troops, target.troops, game.army_origins(target)])
-        panel.quantity.value = 2
-        panel.to_ally.pressed.emit()
-        check(target.troops == {"archers": 2} and source.troops.archers == 6 and panel.feedback.text == "Troops transferred.",
-            "To Ally gives the selected troop and quantity without merging armies")
-    instance.free()
-    root.size = previous_size
-
 func _touch_press() -> InputEventScreenTouch:
     var press := InputEventScreenTouch.new()
     press.pressed = true
@@ -3671,6 +3403,12 @@ func _test_formation_scene() -> void:
     Tap.press(instance, ally_tile)
     check(game.army_ids_at(1, ally_tile) == ([1, ally_id] as Array[int]) and board.selected,
         "a second tap walks onto the other hero's square")
+    check(instance.exchange_panel.visible and not instance.board.is_visible_in_tree()
+        and instance.exchange_panel.halves[0].army_id == 1 and instance.exchange_panel.halves[1].army_id == ally_id,
+        "arriving at another own hero opens the exchange of the two armies")
+    instance.exchange_panel.done_button.pressed.emit()
+    check(not instance.exchange_panel.visible and instance.board.is_visible_in_tree() and board.selected
+        and instance.meet_here_button.is_visible_in_tree(), "Done returns to the map, where Meet Hero opens it again")
     await process_frame
     game.selected_army(1).movement_spent = Vector2i(1, 1)
     check(instance._shared_movement_accessible_text(game.selected_army(1)).contains("movement 0.00/")
@@ -3704,13 +3442,12 @@ func _test_formation_scene() -> void:
     check(instance.split_panel.visible and not instance.board.is_visible_in_tree(),
         "split controls open the hero and troop assignment screen")
     check(instance.split_panel.departing_hero_ids() == [1], "the hero who joined last is ready to leave")
-    check(instance.split_panel.quantities.spearmen.value > 0, "the split screen suggests a share of the troops")
-    check(instance.split_panel.hero_buttons.values().all(func(button: Button) -> bool: return button.icon != null)
-        and instance.split_panel.quantities.spearmen.plus.accessibility_name == "More Spearmen leave",
-        "the split screen shows each hero's face and names every troop control")
-    instance._split_here([1, ally_id + 100], {})
+    check(instance.split_panel.hero_buttons.values().all(func(button: Button) -> bool: return button.icon != null),
+        "the split screen shows each hero's face")
+    var unsplit: Dictionary = game.snapshot()
+    instance._split_here([1, ally_id + 100])
     check(instance.split_panel.visible and instance.split_panel.feedback.visible
-        and instance.split_panel.feedback.text.contains("Cannot split"),
+        and instance.split_panel.feedback.text.contains("Cannot split") and game.snapshot() == unsplit,
         "a refused split keeps the choices on screen and says why")
     var original_size := root.size
     for size: Vector2i in [Vector2i(390, 844), Vector2i(844, 390), Vector2i(1280, 720)]:
@@ -3722,14 +3459,17 @@ func _test_formation_scene() -> void:
     root.size = original_size
     for frame in 3:
         await process_frame
-    for troop: String in instance.split_panel.quantities:
-        instance.split_panel.quantities[troop].value = 4 if troop == "spearmen" else 0
-    instance.split_panel._request_split()
+    var whole: Dictionary = game.selected_army(1).troops.duplicate()
+    instance.split_panel.split_button.pressed.emit()
     var ids: Array[int] = game.army_ids_at(1, ally_tile)
-    check(ids.size() == 2 and ids[0] == ally_id and game.factions[1].armies[ids[1]].troops == {"spearmen": 4}
-        and game.factions[1].armies[ids[1]].heroes[0].id == 1 and not instance.split_panel.visible
-        and instance.merge_here_button.is_visible_in_tree(),
-        "Split leaves two armies on the same square, ready to walk away or merge again")
+    check(ids.size() == 2 and ids[0] == ally_id and game.factions[1].armies[ids[1]].heroes[0].id == 1
+        and not instance.split_panel.visible and whole.keys().all(func(troop: String) -> bool:
+            return game.factions[1].armies[ids[0]].troops.get(troop, 0) + game.factions[1].armies[ids[1]].troops.get(troop, 0) == whole[troop]),
+        "Split leaves two armies on the same square with all the troops between them")
+    check(instance.exchange_panel.visible and instance.exchange_panel.halves[0].army_id == ids[0]
+        and instance.exchange_panel.halves[1].army_id == ids[1], "the exchange opens after a split to adjust the shares")
+    instance.exchange_panel.finished.emit()
+    check(instance.merge_here_button.is_visible_in_tree(), "the two armies can walk away or merge again")
     instance.free()
 
 ## Found on the owner's iPhone: Merge with no army beside the hero locked every movement control.

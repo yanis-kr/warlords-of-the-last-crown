@@ -152,16 +152,34 @@ static func _opponents(check: Callable, tree: SceneTree, instance: Node, game, a
     await tree.process_frame
     check.call(question.visible and question.visible_text().count("Power ") == 1 and question.visible_text().contains("Power %d" % own),
         "after a known opponent, an unknown one shows only the player's own power")
-    question.show_power({"total": own}, known, true)
-    question.open(army, "City", instance.confirmed_attack_forecast)
-    check.call(question.visible_text().contains("does not include their walls"), "a city's power names the walls it leaves out")
-    question.hide()
+    question.cancel_button.pressed.emit()
+    # Beside the opponent's city, through the map's own question.
+    led.tile = home + Vector2i(0, 3)
+    var gate: Vector2i = game.factions[rival].capital.tile
+    game.factions[rival].capital.garrison = {"dragons": 30}
+    game.factions[rival].capital.garrison_origins = {"dragons": {"Human": 30}}
+    army.tile = gate + Vector2i(0, 1)
+    game.terrain[army.tile] = Game.Movement.Terrain.GRASSLAND
+    game._update_scouting(game.player)
+    instance._clear_selection()
+    instance.board.selected = true
+    instance.encounter_step = instance.TerrainBoard.NO_FOCUS
+    instance.attack_tile = gate
+    instance._open_attack_confirmation()
+    check.call(question.visible and not game.known_army_power(game.player, gate).is_empty()
+        and question.visible_text().contains("does not include any walls"), "a city's power names the walls it leaves out")
+    question.cancel_button.pressed.emit()
+    army.tile = home
+    game._update_scouting(game.player)
     # A neutral offer: the number while approaching, none beside the exact troops of the quote.
     var offer = instance.neutral_confirmation
-    offer.known_power = {"low": 40, "high": 60, "exact": false}
-    offer.open_preview({"status": "approach", "contact_day": 2, "risks": [], "disclosure": {"troops": {"spearmen": [5, 9]},
-        "intention": "paid", "price": [40, 60], "known_guardians": []}}, false)
-    check.call(offer.details.text.contains("Army Power 40–60"), "a neutral offer names the known power")
+    game.locations[guard].join_offer = "paid"
+    game.locations[guard].guardians = {"spearmen": 6}
+    game._update_scouting(game.player)
+    instance._refresh()
+    instance._open_neutral_preview(game.inspect_neutral_offer(game.player, guard))
+    check.call(offer.visible and offer.details.text.contains("Army Power %s" % ArmyPowerSheet.known_text(game.known_army_power(game.player, guard))),
+        "a neutral offer names the known power")
     offer.open_quote({"joining": {"spearmen": 7}, "price": 50, "restriction": ""}, false)
     check.call(offer.visible and not offer.details.text.contains("Power"), "the exact quote needs no estimate")
     offer.hide()

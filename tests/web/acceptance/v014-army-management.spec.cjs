@@ -56,6 +56,8 @@ test('@acceptance shared square, Merge, Split, capture and garrison transfer nev
     await select(WARLORD);
     expect(await names(), 'no Merge while the friend stands beside the hero').not.toContain('Merge');
     await step('West');
+    await H.shot(s, 'v015-exchange-on-arrival'); // #660
+    await touch(/^Done$/, 'Done on the exchange screen');
     await H.shot(s, 'v014-01-shared-square');
     expect(await names()).toContain('Merge');
     const a = await H.authoritative(s);
@@ -108,6 +110,8 @@ test('@acceptance shared square, Merge, Split, capture and garrison transfer nev
     await H.shot(s, 'v014-05-split-screen');
     await H.expectTouchSize(s, 'split screen', /^Split$/);
     await touch(/^Split$/, 'Split');
+    await H.shot(s, 'v015-exchange-after-split'); // the shares can be adjusted here (#660)
+    await touch(/^Done$/, 'Done on the exchange screen');
     await H.shot(s, 'v014-06-split');
     expect(await names()).toContain('Merge');
     const a = await H.authoritative(s);
