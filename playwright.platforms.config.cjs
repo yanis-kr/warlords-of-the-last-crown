@@ -24,6 +24,8 @@ module.exports = defineConfig({
     { name: 'desktop-chromium-large', ...desktop(1920, 1080) },
     // One pixel per point: without a GPU, Chromium needs minutes for the full resolution of a phone.
     { name: 'android-chromium', use: { ...devices['Pixel 7'], deviceScaleFactor: 1, browserName: 'chromium', baseURL }, metadata: {} },
+    // The iPhone has its own suites; here it only plays the largest map.
+    { name: 'iphone-maps', testMatch: 'maps.spec.cjs', use: { ...devices['iPhone 13'], browserName: 'webkit', baseURL }, metadata: {} },
   ],
   webServer: base.webServer,
 });

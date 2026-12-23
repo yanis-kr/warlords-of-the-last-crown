@@ -45,9 +45,13 @@ A screen sizes things in points (`ui_unit`, `CityUi.unit`) and chooses between a
 | Standard | 64x64 | 4 |
 | Large | 96x96 | 6 |
 
+**Choosing a map.** New Campaign offers all four sizes. Extra Small is one fixed map. The others are generated, so every campaign gets a new one, and every kingdom but the player's is a computer rival of the chosen difficulty.
+
 **View.** Every size follows the same rules: choosing a hero or city brings it into view, the view never leaves the map, and the player can zoom out until the whole map is visible. Settlements, gates, roads, rivers, bridges, neutral armies, artifacts and terrain look the same on every size.
 
-**Speed.** Moving the map must stay fluent on the largest one. Drawing cost depends on what is on screen, not on the size of the map.
+**Finding the way.** Maps larger than Extra Small have one more button, Map. It shows the whole map, where known cities are squares and visible heroes are discs in the color of their kingdom. A tap there goes to that place and gives no order; the button leads back to the hero. The selection stays. The lists of heroes and cities remain the main way to go somewhere. There is no permanent small map.
+
+**Speed.** Moving the map must stay fluent on the largest one. Drawing cost depends on what is on screen, not on the size of the map. Nothing is drawn while nothing changes, which saves battery.
 
 **Campaign maps (#647).** Use `GameState.new(first_player, match_seed, scenario_id)`. Extra Small (`extra_small`) and the authored Small (`small`) have fixed geography. Generated Small (`seeded_small`) mirrors its two starts. Standard (`standard`) and Large (`large`) use seeded terrain in four and six regions respectively. Browser fixtures use seat 1 and seed 42, with seed 17 for a second generated layout. Keep the scenario ID alongside the seed.
 
@@ -145,7 +149,7 @@ The Guided Tutorial and How to Play teach the game as it is now: Human kingdoms,
 | --- | --- |
 | Every pull request | Engine tests; the fast iPhone tests |
 | Pull requests that change the interface | Also the extended iPhone tests, and one campaign opening on iPad (portrait, landscape) and desktop |
-| Nightly and on request | All of it, plus the large desktop and Android Chrome |
+| Nightly and on request | All of it, plus the large desktop, Android Chrome and a campaign on the Large map on every profile and an iPhone |
 | Before a release, started by hand | The iPhone acceptance suite |
 
 No test is repeated to make it pass. Engine simulations belong to the engine tests and are not repeated in browsers.

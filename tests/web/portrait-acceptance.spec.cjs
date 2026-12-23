@@ -246,7 +246,7 @@ test('@extended @settlement @mobile city Recruitment tab buys troops for the arm
   await tap(page, BARRACKS_PLOT, 1200);
   const STOCK = { x: 80, y: 190, width: 95, height: 60 }; // the Spearmen row: its price, ready number and next supply
   const before = await page.screenshot({ clip: STOCK });
-  await tap(page, /^To Warlord 1 /, 400);
+  await tap(page, /^To Aldric /, 400);
   await tap(page, /^More Spearmen$/, 400);
   await tap(page, /^Recruit Selected$/, 1200);
   const afterArmy = await page.screenshot({ clip: STOCK });

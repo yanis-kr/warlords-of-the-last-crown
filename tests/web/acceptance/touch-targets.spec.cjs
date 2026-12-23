@@ -51,7 +51,7 @@ test('@acceptance touch targets: every control on the major screens is at least 
   await audit(s, 'tavern', bad);
   await H.press(s, 'City tab', { wait: 900 });
   await H.closeCity(s);
-  await H.press(s, 'Warlord 1 · 1', { wait: 900 });
+  await H.press(s, 'Aldric · 1', { wait: 900 });
   await audit(s, 'hero selected map and dial', bad, { minCount: 3 });
   await H.press(s, 'Hero and army details', { wait: 1200 });
   await audit(s, 'hero and army details', bad);
