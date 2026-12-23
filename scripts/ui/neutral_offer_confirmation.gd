@@ -27,6 +27,7 @@ func _ready() -> void:
     scroll = shell.content
     var page := PanelContainer.new()
     page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    page.mouse_filter = Control.MOUSE_FILTER_PASS  # a finger drag on the page scrolls it
     page.add_theme_stylebox_override("panel", RavenTheme.page_style())
     scroll.add_child(page)
     var column := VBoxContainer.new()
