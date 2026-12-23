@@ -5,6 +5,7 @@ extends RefCounted
 
 const GameState = preload("res://scripts/core/game_state.gd")
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
+const BlockingWindow = preload("res://scripts/ui/blocking_window.gd")
 
 ## The visible heights that Safari leaves are among them.
 const SCREENS := [Vector2(375, 667), Vector2(390, 844), Vector2(430, 932), Vector2(390, 664), Vector2(390, 553),
@@ -25,6 +26,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
     await _scrolls(main, check, tree)
     await _keyboard(main, check, tree)
     await _held_touch(main, check, tree)
+    await _two_windows(main, check, tree)
     main.free()
     main = await _game(tree, Vector2(390, 664), GameState.EXTRA_SMALL)
     await _lesson(main, check, tree)
@@ -174,10 +176,14 @@ static func _blocks(main, check: Callable, tree: SceneTree, size: String) -> voi
         for turn in 3:
             await _mouse(tree, middle, wheel, true)
             await _mouse(tree, middle, wheel, false)
-    for code: Key in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_TAB, KEY_SPACE]:
-        if code != KEY_SPACE:
-            await _key(tree, code)
+    for code: Key in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_TAB]:
+        await _key(tree, code)
     check.call(main.command_frame.visible and _game_now(main) == before, "%s: wheel and keys do not reach the map" % size)
+    main.command_frame.first_focus.grab_focus()
+    await _key(tree, KEY_ENTER)
+    check.call(not main.command_frame.visible and _game_now(main) == before, "%s: Enter on Close only closes the menu" % size)
+    await _open(main, tree)
+    main.command_frame.frame.size.y = 200
     # A pinch beside the menu: it closes only when both fingers are up.
     await _touch(tree, middle, true, 0)
     await _touch(tree, below, true, 1)
@@ -215,6 +221,13 @@ static func _scrolls(main, check: Callable, tree: SceneTree) -> void:
         check.call(pressed.is_empty() and main.command_frame.visible and not button.disabled and not main.first_player_option.get_popup().visible,
             "a drag that begins on %s presses nothing %s" % [button.text, pressed])
         check.call(list.scroll_vertical != was, "and scrolls the menu (from %d)" % was)
+        list.ensure_control_visible(button)
+        await _frames(tree)
+        from = button.get_global_rect().get_center()
+        for slant: Vector2 in [Vector2(0.3, 0), Vector2(-0.3, 0), Vector2(0.3, 0.2)]:
+            await _swipe(tree, from, from + button.size * slant)
+            check.call(pressed.is_empty() and main.command_frame.visible and not button.disabled and not main.first_player_option.get_popup().visible,
+                "a sideways drag on %s presses nothing %s" % [button.text, pressed])
     check.call(_game_now(main) == before, "scrolling the menu leaves the game alone")
     list.scroll_vertical = 0
     await _frames(tree)
@@ -228,6 +241,11 @@ static func _scrolls(main, check: Callable, tree: SceneTree) -> void:
     main._close_report_history()
     await _frames(tree)
     check.call(main.board_and_controls.visible and not main.command_frame.visible, "back on the map without the menu")
+    await _open(main, tree)
+    list.ensure_control_visible(main.next_hero_button)
+    await _frames(tree)
+    await _tap(tree, main.next_hero_button.get_global_rect().get_center())
+    check.call(main.board_and_controls.visible and not main.command_frame.visible, "a command that stays on the map closes the menu too")
 
 static func _keyboard(main, check: Callable, tree: SceneTree) -> void:
     main.actions_button.grab_focus()
@@ -244,6 +262,28 @@ static func _keyboard(main, check: Callable, tree: SceneTree) -> void:
     await _key(tree, KEY_ESCAPE)
     check.call(not main.command_frame.visible and focus.call() == main.actions_button, "Escape closes it and the menu button has the focus again")
     check.call(main.screen_margin.focus_behavior_recursive == Control.FOCUS_BEHAVIOR_INHERITED, "the game can have the focus again")
+
+## A question opened from the menu: the menu goes, the question stays, and afterwards the game can have the focus again.
+static func _two_windows(main, check: Callable, tree: SceneTree) -> void:
+    main.actions_button.grab_focus()
+    await _open(main, tree)
+    var question := BlockingWindow.new()
+    var answer := Button.new()
+    question.frame = answer
+    question.first_focus = answer
+    question.add_child(answer)
+    main.add_child(question)
+    question.show()
+    main.command_frame.hide()
+    await _frames(tree)
+    main.actions_button.grab_focus()
+    check.call(tree.root.gui_get_focus_owner() == answer, "only the question can have the focus")
+    question.hide()
+    await _frames(tree)
+    check.call(tree.root.gui_get_focus_owner() == main.actions_button, "then the menu button has it again")
+    question.show()
+    question.free()
+    check.call(main.screen_margin.focus_behavior_recursive == Control.FOCUS_BEHAVIOR_INHERITED, "a window that is removed while open blocks nothing")
 
 ## A finger that is on the map when the menu opens.
 static func _held_touch(main, check: Callable, tree: SceneTree) -> void:

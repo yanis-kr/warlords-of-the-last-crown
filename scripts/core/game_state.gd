@@ -3329,8 +3329,16 @@ func recruit_all(actor: int, tile: Vector2i, destination_army_id: int, accepted:
         return {"success": false, "reason": "empty_allocation"}
     if actions.status(self, actor).blocked != "":
         return {"success": false, "reason": "mandatory_decision"}
-    var settlement := settlement_at(tile)
     var army: Dictionary = factions[actor].armies.get(destination_army_id, {}) if destination_army_id != 0 else {}
+    _add_recruits(settlement_at(tile), army, quantities)
+    factions[actor].gold -= current.total_cost
+    if not army.is_empty():
+        _invalidate_army_orders(actor, [destination_army_id])
+    actions.observe_cities(self, actor)
+    return {"success": true, "reason": "", "total_cost": current.total_cost}
+
+# Moves bought troops from the reserve into the army, or into the garrison when it is empty.
+func _add_recruits(settlement: Dictionary, army: Dictionary, quantities: Dictionary) -> void:
     var pool: Dictionary = settlement.garrison if army.is_empty() else army.troops
     var roster := garrison_origins(settlement) if army.is_empty() else army_origins(army)
     for troop: String in Production.RECRUIT_ALL_ORDER:
@@ -3340,14 +3348,175 @@ func recruit_all(actor: int, tile: Vector2i, destination_army_id: int, accepted:
         TroopRoster.add(roster, troop, settlement.civilization, count)
         pool[troop] = pool.get(troop, 0) + count
         settlement.production[troop].reserve -= count
-    factions[actor].gold -= current.total_cost
     if army.is_empty():
         settlement.garrison_origins = roster
     else:
         army.troop_origins = roster
-        _invalidate_army_orders(actor, [destination_army_id])
+
+# One order for a city: the army at its gate is filled first, strongest troops first,
+# and the garrison takes the rest. army_id 0 means that no hero is there.
+# A null quantities value asks for everything that can be bought, the army's part first.
+func preview_recruit_split(actor: int, tile: Vector2i, army_id: int, quantities = null) -> Dictionary:
+    var result := {"available": false, "reason": "unavailable", "tile": tile, "army_id": army_id,
+        "quantities": {}, "lines": [], "total_cost": 0, "hero": {}, "garrison": {}}
+    if not _can_act(actor) or not factions.has(actor):
+        return result
+    var settlement := settlement_at(tile)
+    if settlement.get("owner") != actor:
+        return result
+    var army: Dictionary = {}
+    if army_id != 0:
+        army = factions[actor].armies.get(army_id, {})
+        if army.is_empty() or army.tile != tile:
+            result.reason = "invalid_destination"
+            return result
+    var gold: int = factions[actor].gold
+    var garrison := _recruit_side(settlement.garrison, settlement.garrison_capacity)
+    var hero := {}
+    if not army.is_empty():
+        hero = _recruit_side(army.troops, leadership(army))
+        @warning_ignore("integer_division")
+        hero.movement_before = Movement.army_allowance(army) / Movement.UNITS_PER_POINT
+        hero.movement_after = hero.movement_before
+    result.merge({"gold": gold, "gold_remaining": gold, "hero": hero, "garrison": garrison}, true)
+    if Economy.is_occupied(settlement):
+        result.reason = "occupation"
+        return result
+    var reserves := {}
+    for troop: String in Production.RECRUIT_ALL_ORDER:
+        var stock: Dictionary = settlement.production.get(troop, {})
+        reserves[troop] = stock.get("reserve", 0) if settlement.buildings.has(Production.LINES[troop].building) else 0
+    var hero_room: int = hero.get("room", 0)
+    var order := {}
+    if quantities == null:
+        order = _largest_recruit_order(reserves, gold, hero_room, garrison.room)
+    elif quantities is Dictionary:
+        for key: Variant in quantities:
+            if not Production.RECRUIT_ALL_ORDER.has(key) or not quantities[key] is int or quantities[key] < 0:
+                result.reason = "invalid_quantity"
+                return result
+        for troop: String in Production.RECRUIT_ALL_ORDER:
+            order[troop] = quantities.get(troop, 0)
+    else:
+        result.reason = "invalid_quantity"
+        return result
+    var split := _split_recruits(order, reserves, gold, hero_room, garrison.room)
+    if split.reason != "":
+        result.reason = "invalid_allocation"
+        return result
+    for troop: String in Production.RECRUIT_ALL_ORDER:
+        var count: int = order[troop]
+        # The most that plus and Max can reach from here, one troop at a time.
+        var trial := order.duplicate()
+        var stopped := ""
+        while stopped == "":
+            trial[troop] += 1
+            stopped = _split_recruits(trial, reserves, gold, hero_room, garrison.room).reason
+        var maximum: int = trial[troop] - 1
+        var stock: Dictionary = settlement.production.get(troop, {})
+        var reserve: int = stock.get("reserve", 0)
+        var exclusions := []
+        if stock.is_empty() or not settlement.buildings.has(Production.LINES[troop].building):
+            exclusions.append("production_unavailable")
+        elif reserve <= 0:
+            exclusions.append("no_reserve")
+        elif reserve > count:
+            trial[troop] = count + 1
+            if _split_recruits(trial, reserves, split.cost + Production.LINES[troop].price, hero_room, garrison.room).reason == "capacity":
+                exclusions.append("capacity")
+            if gold - split.cost < Production.LINES[troop].price:
+                exclusions.append("gold")
+            if exclusions.is_empty():
+                exclusions.append("unselected")
+        result.quantities[troop] = count
+        result.lines.append({"troop": troop, "reserve": reserve, "selected": count, "maximum": maximum,
+            "hero": split.hero[troop], "garrison": split.garrison[troop], "price": Production.LINES[troop].price,
+            "excluded": maxi(0, reserve - count),
+            "exclusion": "" if exclusions.is_empty() else exclusions.front(), "exclusions": exclusions})
+    _fill_recruit_side(garrison, split.garrison)
+    if not army.is_empty():
+        _fill_recruit_side(hero, split.hero)
+        var joined := army.duplicate()
+        joined.troops = army.troops.duplicate()
+        for troop: String in split.hero:
+            if split.hero[troop] > 0:
+                joined.troops[troop] = joined.troops.get(troop, 0) + split.hero[troop]
+        @warning_ignore("integer_division")
+        hero.movement_after = Movement.army_allowance(joined) / Movement.UNITS_PER_POINT
+    result.merge({"available": true, "reason": "", "total_cost": split.cost, "gold_remaining": gold - split.cost,
+        "state": {"settlement": settlement.duplicate(true), "army": army.duplicate(true)}}, true)
+    return result
+
+func recruit_split(actor: int, tile: Vector2i, army_id: int, accepted: Dictionary) -> Dictionary:
+    var quantities: Variant = accepted.get("quantities")
+    if not quantities is Dictionary:
+        return {"success": false, "reason": "invalid_preview"}
+    var current := preview_recruit_split(actor, tile, army_id, quantities)
+    if current != accepted:
+        return {"success": false, "reason": "state_changed", "preview": current}
+    if not current.available:
+        return {"success": false, "reason": current.reason}
+    if current.total_cost == 0:
+        return {"success": false, "reason": "empty_allocation"}
+    if actions.status(self, actor).blocked != "":
+        return {"success": false, "reason": "mandatory_decision"}
+    var settlement := settlement_at(tile)
+    if current.garrison.cost > 0:
+        _add_recruits(settlement, {}, current.garrison.quantities)
+    if army_id != 0 and current.hero.cost > 0:
+        _add_recruits(settlement, factions[actor].armies[army_id], current.hero.quantities)
+        _invalidate_army_orders(actor, [army_id])
+    factions[actor].gold -= current.total_cost
     actions.observe_cities(self, actor)
     return {"success": true, "reason": "", "total_cost": current.total_cost}
+
+# A side that is over its capacity has no room, and does not stop the other side.
+func _recruit_side(pool: Dictionary, capacity: int) -> Dictionary:
+    var used := Movement.leadership_used(pool)
+    return {"quantities": {}, "cost": 0, "capacity": capacity, "capacity_used": used,
+        "capacity_after": used, "room": maxi(0, capacity - used) if used >= 0 else 0}
+
+func _fill_recruit_side(side: Dictionary, quantities: Dictionary) -> void:
+    side.quantities = quantities
+    for troop: String in quantities:
+        side.cost += quantities[troop] * Production.LINES[troop].price
+        side.capacity_after += quantities[troop] * Movement.TROOPS[troop].leadership
+
+func _largest_recruit_order(reserves: Dictionary, gold: int, hero_room: int, garrison_room: int) -> Dictionary:
+    var order := {}
+    for room: int in [hero_room, garrison_room]:
+        for troop: String in Production.RECRUIT_ALL_ORDER:
+            var price: int = Production.LINES[troop].price
+            var weight: int = Movement.TROOPS[troop].leadership
+            var chosen: int = order.get(troop, 0)
+            @warning_ignore("integer_division")
+            var count := mini(reserves[troop] - chosen, mini(gold / price, room / weight))
+            order[troop] = chosen + count
+            gold -= count * price
+            room -= count * weight
+    return order
+
+# The one place that decides who gets what. "reason" says why the order cannot be bought.
+func _split_recruits(order: Dictionary, reserves: Dictionary, gold: int, hero_room: int, garrison_room: int) -> Dictionary:
+    var split := {"reason": "", "cost": 0, "hero": {}, "garrison": {}}
+    for troop: String in Production.RECRUIT_ALL_ORDER:
+        var count: int = order[troop]
+        if count > reserves[troop]:
+            split.reason = "reserve"
+            return split
+        var weight: int = Movement.TROOPS[troop].leadership
+        @warning_ignore("integer_division")
+        var joining := mini(count, hero_room / weight)
+        split.hero[troop] = joining
+        split.garrison[troop] = count - joining
+        split.cost += count * Production.LINES[troop].price
+        hero_room -= joining * weight
+        garrison_room -= (count - joining) * weight
+    if garrison_room < 0:
+        split.reason = "capacity"
+    elif split.cost > gold:
+        split.reason = "gold"
+    return split
 
 func recruit_troops(acting_player: int, tile: Vector2i, troop: String, quantity: int, into_army: bool) -> bool:
     if quantity <= 0 or quantity > recruitment_limit(acting_player, tile, troop, into_army):

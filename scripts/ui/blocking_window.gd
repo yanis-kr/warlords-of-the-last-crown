@@ -15,7 +15,8 @@ var spared: Array[Control] = []
 var closes_outside := true  # false for a question that needs a decision
 var _down := {}  # every finger, and the mouse as -1, that went down since the window opened
 var _leaving := false
-var _resting := {}  # control -> its own focus behavior
+static var _open: Array[Control] = []  # the windows on screen, the last one in front
+static var _resting := {}  # control -> its own focus behavior
 var _return_focus: Control
 var _focus_shown := false
 
@@ -31,9 +32,12 @@ func _init() -> void:
     add_child(shade)
     hide()
     visibility_changed.connect(_visibility_changed)
+    tree_exiting.connect(func() -> void:
+        _open.erase(self)
+        _rest())
 
 func _visibility_changed() -> void:
-    if is_visible_in_tree() == not _resting.is_empty():
+    if is_visible_in_tree() == _open.has(self):
         return
     _down.clear()
     _leaving = false
@@ -41,12 +45,17 @@ func _visibility_changed() -> void:
         move_to_front()  # the control in front gets the taps
         _return_focus = get_viewport().gui_get_focus_owner()
         _focus_shown = _return_focus != null and _return_focus.has_focus(true)
-        _rest(true)
+        _open.append(self)
+        _rest()
         if first_focus != null:
             first_focus.grab_focus(not _focus_shown)
         return
     var holder := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
-    _rest(false)
+    _open.erase(self)
+    _rest()
+    for other: Control in _open:  # opened from this one: it gives the focus back to where this one got it from
+        if is_instance_valid(other._return_focus) and is_ancestor_of(other._return_focus):
+            other._return_focus = _return_focus
     if holder != null and not is_ancestor_of(holder):
         return  # what opened next has it already
     if is_instance_valid(_return_focus) and _return_focus.is_visible_in_tree():
@@ -54,21 +63,23 @@ func _visibility_changed() -> void:
     elif holder != null:
         holder.release_focus()
 
-## Everything beside the window can no longer be reached with Tab or the arrow keys.
-func _rest(on: bool) -> void:
-    if on:
-        for other: Node in get_parent().get_children():
-            if other is Control and other != self:
-                _resting[other] = other.focus_behavior_recursive
-                other.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
-        for control: Control in spared:
-            _resting[control] = control.focus_behavior_recursive
-            control.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_ENABLED
-        return
+## Everything beside the window in front can no longer be reached with Tab or the arrow keys.
+static func _rest() -> void:
     for control: Variant in _resting:
         if is_instance_valid(control):
             control.focus_behavior_recursive = _resting[control]
     _resting.clear()
+    if _open.is_empty():
+        return
+    var front: Control = _open.back()
+    for other: Node in front.get_parent().get_children():
+        if other is Control and other != front:
+            _resting[other] = other.focus_behavior_recursive
+            other.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+    for control: Control in front.spared:
+        if not _resting.has(control):
+            _resting[control] = control.focus_behavior_recursive
+        control.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_ENABLED
 
 ## A tap outside ends the window only when the last finger is up, so nothing of that gesture reaches the game.
 func _input(event: InputEvent) -> void:

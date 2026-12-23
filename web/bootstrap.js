@@ -10,11 +10,12 @@
            var(--game-safe-left, env(safe-area-inset-left, 0px));
   `;
   // A browser may lay the page out taller than what it shows, for example under its own controls. The game then ends
-  // where the visible part ends. While the player has the page zoomed in, nothing changes.
+  // where the visible part ends. While the player has the page zoomed in, its height stays as it is.
   const view = window.visualViewport;
   const fit = () => {
+    if (view.scale !== 1) return;
     document.body.style.setProperty('--game-covered', '0px');
-    const covered = view.scale === 1 ? document.body.getBoundingClientRect().bottom - view.offsetTop - view.height : 0;
+    const covered = document.body.getBoundingClientRect().bottom - view.offsetTop - view.height;
     document.body.style.setProperty('--game-covered', Math.max(0, Math.round(covered)) + 'px');
   };
   if (view) {

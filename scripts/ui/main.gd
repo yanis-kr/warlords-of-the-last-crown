@@ -367,10 +367,11 @@ func _input(event: InputEvent) -> void:
         var along := delta.y if vertical else delta.x
         var across := delta.x if vertical else delta.y
         if not carousel_touch_dragging:
-            if absf(across) > CAROUSEL_TOUCH_DEADZONE and absf(across) > absf(along):
+            var in_menu := carousel_touch_scroll == command_scroll  # there a drag in any direction presses nothing
+            if not in_menu and absf(across) > CAROUSEL_TOUCH_DEADZONE and absf(across) > absf(along):
                 carousel_touch_index = -1
                 return
-            if absf(along) < CAROUSEL_TOUCH_DEADZONE:
+            if (delta.length() if in_menu else absf(along)) < CAROUSEL_TOUCH_DEADZONE:
                 return
             carousel_touch_dragging = true
             # Godot emits a compatibility mouse release after touch input. Once
@@ -1086,7 +1087,6 @@ func _ready() -> void:
         if not board_and_controls.is_visible_in_tree():
             command_frame.hide())
     command_frame.visibility_changed.connect(_menu_changed)
-    command_frame.resized.connect(_fit_menu)
     guided_bar.resized.connect(_fit_menu)
     _resize_board()
     # The canvas reaches its real phone size after startup (and on rotation), so touch targets must follow it.
@@ -5755,6 +5755,12 @@ func _sync_web_semantics() -> void:
     for asking: Control in [troop_panel, exchange_panel]:
         if asking.open_question() != null:
             settlement_text.append_array(asking.question_text())
+    if command_frame.visible:
+        settlement_text.clear()
+        route_status = ""
+        for label: Label in command_frame.find_children("*", "Label", true, false) + guided_bar.find_children("*", "Label", true, false):
+            if label.is_visible_in_tree() and not label.text.is_empty():
+                settlement_text.append(label.text)
     # Publish each control's drawn rectangle (fractions of the window) so acceptance tests can assert the effective touch
     # target after canvas scaling from authoritative geometry (#463 touch targets).
     var window_size := Vector2(get_viewport_rect().size)
