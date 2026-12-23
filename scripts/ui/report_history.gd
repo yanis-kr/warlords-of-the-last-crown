@@ -133,8 +133,8 @@ static func describe(record: Dictionary, viewer: int, settlement_names := {}) ->
     var outcome: int = payload.get("outcome", 2)
     var own_attacker: bool = payload.get("attacker_faction", -1) == viewer
     var result := "Mutual elimination" if outcome == 2 else ("Victory" if (outcome == 0) == own_attacker else "Defeat")
-    var lines := PackedStringArray(["Day %d · Battle at %s · %s" % [payload.get("day", 0),
-        settlement_names.get(tile, "%d, %d" % [tile.x + 1, tile.y + 1]), result]])
+    var lines := PackedStringArray(["Day %d · Battle %s · %s" % [payload.get("day", 0),
+        NewDayReport.place_words(tile, settlement_names), result]])
     for side in ["attacker", "defender"]:
         var force: Dictionary = payload.get(side, {})
         var troops: Dictionary = force.get("troops", {})
