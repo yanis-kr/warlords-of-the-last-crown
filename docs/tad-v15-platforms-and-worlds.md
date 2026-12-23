@@ -7,8 +7,8 @@ Owner goal of 2026-12-23, epic #641. This amendment takes precedence over v0.14 
 | Area | Agent | Issues |
 | --- | --- | --- |
 | Rules, computer opponent, map generator, Army Power calculation, headless simulations | A2 | #646, #647 |
-| Hero, army and battle presentation | A3.1 | #650, #651, #652, #654, #655, #658 (engine query), #659, #660, #661 |
-| Platforms, map view, tutorial, browser tests, this document, integration and release | A3.2 | #642, #643, #644, #645 |
+| Hero, army and battle presentation | A3.1 | #650, #651, #652, #654, #655, #658 (engine query), #659, #660, #661, #685, #686, #687 |
+| Platforms, map view, tutorial, browser tests, this document, integration and release | A3.2 | #642, #643, #644, #645, #682, #688, #689 |
 
 Out of scope: online multiplayer (#149), new civilizations, store releases.
 
@@ -171,3 +171,145 @@ Reports say "emulated" for every browser profile. Tests on physical devices are 
 ## 8. Saves
 
 Campaigns saved by v0.14 and earlier continue unchanged, on the map they were started on.
+
+## 9. City management, menu and place buttons
+
+Owner requirements of 2026-12-23, from playing on a physical iPhone. Issues: #685, #686, #687, #688, #689 and #682. Presentation only: no rule, price, restriction, confirmation or save changes. §9.7 also lists the older rules this section replaces. The layouts are proposals until captures at the sizes of §9.8 confirm them.
+
+### 9.1 One city screen (#685)
+
+City Management (v0.13 §7.1) is the only screen for an own city. Every way in opens it on the tab the player asked for. The old construction screen, and the old recruitment screen for own cities, are removed once a written comparison shows that nothing is lost. Neutral recruitment keeps its screen.
+
+**The city comes before the hero.** A double tap on any known square of an own city opens City Management, also when a hero stands in the gate. It gives no order, moves nobody and leaves no route preview.
+
+**The gate is the one exception (owner decision, 2026-12-23).** With another hero selected that can walk there, a double tap on the gate sends that hero to it, as on any other square; with a hero in the gate, the exchange opens on arrival. A double tap anywhere else in the city opens City Management, whoever is selected.
+
+Two taps within the double-tap time (450 ms) count together on any squares of the same city, also when the first one moves the view. The square of the second tap decides.
+
+**A single tap stays as it was.** With another hero selected that can walk there, it shows the way, also to a hero in the gate (§5, Exchange screen). Otherwise a tap on the gate selects the hero in it, and, with no hero selected, a tap on a wall or an empty gate selects the city. A second tap after the double-tap time confirms the move as before, and arriving at another hero opens the exchange.
+
+**The hero screen** opens from the hero's portrait in the ribbon and from the Heroes carousel, also for a hero in a city, and by a double tap on a selected hero outside a city. In a merged army the portrait still steps through the heroes (v0.13 §4.1); the name row beside it and the carousel open the screen.
+
+Back leads to where the player came from: the map, the hero screen or the Kingdom Report.
+
+### 9.2 From city to city (#686)
+
+The header has Previous and Next, the city's name and its place in the list, for example "Riverford · 2/5". The order is that of the Cities carousel and wraps around. Only the player's own cities take part. With one city the arrows and the number are hidden.
+
+- **The tab stays.** The garrison is on the City tab, so it stays in view as well. On the Tavern page, a city without a Tavern shows its City tab.
+- **Everything shown is the new city's at once.** Chosen quantities, destination, an open building sheet, a held stack and open questions are cleared.
+- **An order goes to the city on screen**, never to the one before it, however quickly the player taps.
+- The new city's notices count as seen, as when it is opened from the map. Back selects the city shown last.
+
+| | Phone in portrait | iPad and desktop (column of up to 645 points) |
+| --- | --- | --- |
+| Header, one row | Back as an icon, ‹, name with tier and position ("City · 2/5") on a second line, ›, gold and income | The same with "Map" or "Kingdom" written beside the icon |
+| Below | Construction status, then the tabs | Small world map at the left, about 110 points high, beside construction status and tabs |
+| World map | In an upper corner of the picture on the City tab, about 72 points, clear of every building. On the other tabs a tap on the name opens it large | Always visible |
+
+Nothing needed for a decision or a purchase falls below the fold at 390x664.
+
+### 9.3 World map in the city (#687)
+
+A small picture of the whole world in its true proportions shows where the city lies. The city on screen has a gold marker, larger than the others; the player's other cities have plain ones. It works on every map size and on generated maps.
+
+**It shows only what the player knows.** Unexplored land is hidden, remembered land looks remembered, and nothing unknown can be read from it: no city, hero, site or relic.
+
+A tap opens it large, as a blocking window (§9.4). There a tap on another own city shows that city and keeps the tab. It reuses the far view of the adventure map (§3) where practical and is drawn again only when something changes.
+
+### 9.4 Blocking windows: one rule (#688, #689)
+
+A window is **blocking** when the player has to answer or close it before the game goes on: the menu, questions, sheets and enlarged pictures. Hints, gain notices and the tutorial card are not. For every blocking window:
+
+1. **Only the window gets input.** The game behind it is dimmed and receives nothing: no tap, double tap, swipe, drag, pinch, wheel or key; no hero, city, carousel, ribbon, dial, place button or End Turn.
+2. **The same holds for a keyboard and a screen reader.** Focus stays inside the window, and the browser's accessibility list holds only the window.
+3. **A gesture belongs to where it began.** The one that closes a window ends with it, to the last finger, and never reaches the game. One that began on the map before the window opened does not continue afterwards.
+4. **Closing changes nothing.** Camera, selection, route preview and campaign stay as they were, and focus returns to the control that opened the window.
+5. **It fits what is visible.** The whole frame is inside the visible area and the safe areas, also when the browser's controls appear or go. The title and the way out are always visible; what does not fit scrolls up and down by touch and wheel, never sideways. Text and touch targets are not made smaller to fit.
+6. **The way out.** Escape does what the harmless answer does. A tap outside closes a window that only shows or offers something, such as the menu. It does not answer a question that needs a decision.
+7. **What is hidden rests.** Nothing behind the window is updated without need.
+
+One shared piece of code provides this. New windows use it.
+
+### 9.5 The menu (#688)
+
+The menu is a blocking window. It opens at the upper left, by its button, in the Raven Crown style, with a fixed header and Close. A tap outside closes it. Every command can be reached and pressed, the last one included, and a drag that begins on a command scrolls and presses nothing.
+
+On a phone it is nearly as wide as the screen and as tall as its content or the visible height allows. On iPad and desktop it is a panel of about 360 points under the button.
+
+### 9.6 Place buttons at the movement dial (#682)
+
+What a hero can do where it stands is offered by buttons beside the movement dial, on every map size. The engine decides what is possible; costs, restrictions and confirmations stay.
+
+| Place | Buttons |
+| --- | --- |
+| Own city | Enter City; Recruit, when the city has troops to offer and is not under occupation after a conquest (opens the Recruit tab) |
+| Dragon Lair, eagle site, other recruitment site | Recruit Dragons, Recruit Eagles, Recruit |
+| Treasure chest | Open Chest |
+| Known burial place, when the hero can dig today | Excavate |
+| Ancient Forge, with a hero who can forge | Forge Crown |
+| Another own hero in contact | Meet Hero |
+| Shared square, or loot on the ground | Merge and the loot button, as today |
+
+- **All that apply are shown**, in the order of the table, not only the first.
+- They are right at once after a move, a selection, a purchase, digging, a battle and a new turn. A button that no longer applies is gone, and pressing it in the last moment does nothing.
+- **They do not depend on the dial.** The dial is closed at first; the buttons are there whether it is open or closed.
+- They stand above the dial in the lower right corner, within reach of the thumb: one column, two when there are more than three. They cover neither a direction of the dial nor the selected hero's square; the group steps aside as the dial does today.
+- **The menu loses only true duplicates.** A command leaves it when a place button does the same in every case. Digging is possible on other squares than the known burial place, so Excavate stays in the menu for those. Visit, Collect and Resurrect stay in the menu unless they get a place button too.
+- The question at the dig site and the offer to recruit after a battle, both from #682, are part of this.
+
+### 9.7 What leads where
+
+| Input | Result |
+| --- | --- |
+| Tap an own hero, in a city or not; no other hero selected, or none that can walk there | Selects it |
+| Tap an own hero, in a city or not; another hero selected that can walk there | Shows the way to it |
+| Tap a wall of an own city, or its empty gate; no hero selected | Selects the city |
+| Tap an own city with an empty gate, hero elsewhere selected | Shows the way there |
+| Second tap on an own city after more than 450 ms, way shown | Moves the hero; at another hero the exchange opens (§5) |
+| Second tap on another hero outside a city, way shown | Moves the hero; the exchange opens (§5) |
+| **Double tap on the map on an own city, any square but the gate** | **City Management, City tab** |
+| **Double tap on the gate; no other hero selected, or none that can walk there** | **City Management, City tab**, also with a hero in the gate |
+| **Double tap on the gate; another hero selected that can walk there** | **Moves that hero**; at another hero the exchange opens (§5) |
+| Double tap on the map on the selected hero outside a city | Hero screen |
+| Portrait in the ribbon, one hero; double tap in the Heroes carousel | Hero screen |
+| Portrait in the ribbon, merged army | Next hero of the army; the name row opens the hero screen |
+| Menu: "Manage" with a city's name | City Management, City tab |
+| Menu: the same button for an army in the field | Hero screen |
+| Double tap in the Cities carousel; Enter City | City Management, City tab |
+| Build, from any screen | City Management, Build tab |
+| Recruit for an own city, from any screen | City Management, Recruit tab |
+| Tavern, from any screen | City Management, Tavern page |
+| Recruit at a neutral site | Neutral recruitment |
+| Previous, Next, or a city on the large world map | That city, same tab |
+| Back in a city | Map, hero screen or Kingdom Report, wherever the player came from |
+| Menu button | Opens the menu |
+| Close, Escape or a tap outside the menu | Closes it and nothing else |
+
+**Older rules this replaces**
+
+| Rule | Now |
+| --- | --- |
+| v0.9 §2.1 rule 3, v0.10 §3: a double tap on a hero opens the hero screen | On the map, not when the hero stands in an own city: the city opens, except on the gate when another selected hero can walk there (§9.1). The carousels (v0.13 §4.1) are unchanged |
+| v0.9 §2.1 rule 2, v0.10 §4, TAD §7.1: a second tap on the same destination confirms the move, also a quick one | Unchanged on the gate. On the other squares of an own city only after the double-tap time |
+| §5, Exchange screen: a hero is sent to another hero with the same two taps as any move | Unchanged when tapping the gate. On the other squares of the city the second tap comes after the double-tap time |
+| v0.13 §7.1: the header has Back, name and tier, treasury and income | Also Previous, Next, the position and the world map. On a phone Back is an icon; its accessible name says where it leads |
+| v0.13 §7.1 as built: cities are changed only on the map | Also in the city |
+| §3: no permanent small map | Still true for the adventure map. The small map is in City Management |
+| §5: Build and Tavern are on the city screen | Unchanged. Shortcuts on the hero screen lead there |
+| v0.10 §3: secondary actions are in the menu | Actions of a place are at the dial (§9.6) |
+| §2: nothing needs a keyboard | Unchanged. Escape and Tab are an addition |
+
+### 9.8 Acceptance
+
+Each issue is checked at 375x667, 390x844 and 430x932; at 390x664 and 390x553 for the height Safari's controls leave, also changing while a window is open; on a supported iPad in both directions; in desktop Chrome; and on all four map sizes. The tests cover at least:
+
+- double tap on the gate and on another square of a city, with a hero in the gate and without, with and without another hero selected; and the hero's portrait;
+- the right tab from every Build and Recruit shortcut;
+- changing cities, and which city a purchase reaches;
+- the position of markers on the world map, and that it gives away nothing unknown;
+- reaching and pressing the last command of the menu;
+- every kind of input against an open window, and a tap that closes it;
+- several place buttons at once, and buttons that no longer apply.
+
+These run in emulated browsers and in the engine tests, by the tiers of §7. The owner's check on a physical iPhone is recorded separately and only when it was done.
