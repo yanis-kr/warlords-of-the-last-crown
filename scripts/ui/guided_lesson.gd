@@ -92,7 +92,9 @@ static func _question(ui) -> Dictionary:
 static func _exchange(panel, lesson: Tutorial, id: String) -> Dictionary:
     if panel.open_question() != null:
         return _tap(panel.question_buttons()[1], "This is not part of the lesson. Go back.")
-    var mine: int = 0 if lesson.game.factions[1].armies.get(panel.halves[0].army_id, {}) == lesson.army() else 1
+    if panel.halves[1].is_garrison():
+        return _tap(panel.done_button, "Here troops move between the city and your hero. Go back.")
+    var mine: int = 0 if lesson.game.factions[1].armies.get(panel.halves[0].side, {}) == lesson.army() else 1
     if id == "share":
         if panel.chosen.get("troop", "") == "archers":
             for place: Button in panel.halves[1 - mine].troops.find_children("*", "Button", false, false):
@@ -103,8 +105,6 @@ static func _exchange(panel, lesson: Tutorial, id: String) -> Dictionary:
     return _tap(panel.done_button, "Heroes who meet exchange troops and artifacts. Go back to the map.")
 
 static func _city(city, lesson: Tutorial, id: String) -> Dictionary:
-    if city.sheet.visible:
-        return _tap(_named(city.sheet, "TransferClose"), "Here troops move between the city and the army. Close it for now.")
     var sheet = city.building_sheet
     if sheet.visible:
         if id == "build" and sheet.building == Tutorial.RANGE and not sheet.action.disabled:

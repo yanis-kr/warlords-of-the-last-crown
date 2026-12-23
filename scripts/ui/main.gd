@@ -3118,7 +3118,7 @@ func _show_settlement_management(tile: Vector2i, return_to_kingdom: bool, tab :=
     settlement_management.attach_roster_carousel(carousel_scroll)
     carousel_scroll.show()
     state.acknowledge_settlement_notices(tile)
-    settlement_management.can_meet = tutorial == null and guided == null
+    settlement_management.can_meet = tutorial == null
     settlement_management.open(state, tile, tab)
     settlement_management.name_way_back(return_to_kingdom)
     _sync_web_semantics()

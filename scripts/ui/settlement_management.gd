@@ -53,7 +53,7 @@ var tab_details: Label
 var hire_offer := Button.new()
 var tavern_view: TavernPanel
 var visitor_id := 0
-## Whether heroes may meet in this campaign; the tutorials do without.
+## Whether heroes may meet in this campaign; the short tutorial does without.
 var can_meet := true
 var back_button: Button
 var info_bar: VBoxContainer
