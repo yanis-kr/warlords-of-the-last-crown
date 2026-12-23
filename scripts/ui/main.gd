@@ -3018,6 +3018,7 @@ func _open_level_up(hero_id: int = 0) -> void:
                 hero = candidate
                 break
         var rank: Dictionary = HeroPresentation.next_rank(hero)
+        var small := size.y < _u(600)
         # On its side a phone has no height for three lines and tall buttons.
         var lying := get_viewport_rect().size.x > get_viewport_rect().size.y and CityUi.shallow(self)
         var line_break := " " if lying else "\n"
@@ -3026,7 +3027,7 @@ func _open_level_up(hero_id: int = 0) -> void:
             news += line_break + tr("and becomes %s") % tr(rank.title)
         _show_reward(hero.name + line_break + news)
         _picture_reward(HeroPresentation.portrait(hero, state.factions[state.player].civilization), 150 if guided == null else 84)
-        if guided != null and size.y < _u(600):
+        if guided != null and small:
             reward_picture.hide()  # the smallest phone also has to show the lesson card
         if not rank.is_empty():
             var gift := Label.new()
@@ -3041,8 +3042,8 @@ func _open_level_up(hero_id: int = 0) -> void:
             var choice := _add_reward_choice("%s\n%s" % [tr("%s: %s to %s") % [tr(change.name), change.before, change.after], effect],
                 _choose_level_up.bind(hero.id, hero.level + 1, option))
             choice.name = "LevelOption%d" % hero.level_options.find(option)
-            RavenTheme.apply_brass_button(choice, _font(19))
-            choice.custom_minimum_size = Vector2(wide, _u(50.0 if lying else 68.0))
+            RavenTheme.apply_brass_button(choice, _font(17 if small else 19))
+            choice.custom_minimum_size = Vector2(wide, _u(50.0 if lying else 56.0 if small else 68.0))
             choice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # the smallest phone needs a third line
     if hero_id == 0 and heroes.size() > 1:
         for button: Button in reward_choices.find_children("*", "Button", true, false):
@@ -4367,11 +4368,25 @@ func _close_guided_screens() -> void:
     _hide_tutorial_panels()
     for panel: Control in [settlement_management, attack_confirmation, new_day_report, command_frame, confirm_dialog]:
         panel.hide()
+    _guided_free_questions(true)
+
+## A question over a screen keeps every tap for itself. In the lesson the card below it must still work.
+func _guided_free_questions(close := false) -> void:
+    for asking: Control in [troop_panel, exchange_panel]:
+        var question: AcceptDialog = asking.open_question()
+        if question == null:
+            continue
+        if question.exclusive:
+            question.exclusive = false
+            question.visibility_changed.connect(func() -> void: question.exclusive = true, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+        if close:
+            question.hide()
 
 ## Reads the screen again: which step is this, what comes next and where is it. Whatever the player did counts.
 func _guided_sync() -> void:
     if guided == null or enemy_turn_running:
         return
+    _guided_free_questions()
     if not battle_report.visible and not new_day_report.visible:  # the card does not tell the result before the battle does
         var achieved := guided.advance()
         if not achieved.is_empty():
@@ -4443,8 +4458,10 @@ func _guided_continue() -> void:
     guided_presses.append(press)
     var known: bool = guided_next.has("tile") or guided_next.has("control") or guided_next.has("close")
     if not known or guided_presses.count(press) > 3:  # the same tap again and again without effect: no way on from here
+        var step := guided.index
         guided.rewind()
-        guided_done = tr("Back at the beginning of this step.")
+        guided_done = tr("Back at the beginning of this step.") if guided.index == step else tr("Back at an earlier step, to try another way.")
+        guided_resumed = true  # so the card offers to start again
         _guided_begin()
         return
     guided_done = ""
@@ -4452,6 +4469,7 @@ func _guided_continue() -> void:
     guided_coach.tap(_guided_press.bind(guided_next))
 
 func _guided_press(next: Dictionary) -> void:
+    _guided_sync()
     if guided == null or next != guided_next:
         return  # the player was faster
     if next.has("tile"):
@@ -5583,6 +5601,11 @@ func _sync_web_semantics() -> void:
             semantic_controls.append(control)
             var answer := control.accessibility_name if not control.accessibility_name.is_empty() else control.text
             entries.append({"name": answer, "label": answer, "disabled": control.disabled, "pressed_state": false, "selected": false})
+        if guided != null:
+            for control: Button in [guided_bar.continue_button, guided_bar.exit_button]:
+                semantic_controls.append(control)
+                var card_label := control.accessibility_name if not control.accessibility_name.is_empty() else control.text
+                entries.append({"name": card_label, "label": card_label, "disabled": false, "pressed_state": false, "selected": false})
     if confirm_dialog.visible:
         # The question covers everything, so nothing else can be reached.
         entries.clear()

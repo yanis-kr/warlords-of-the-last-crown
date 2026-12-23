@@ -27,6 +27,19 @@ static func run(check: Callable) -> void:
     game.commit_route(1, Scenario.HOME)
     check.call(game.snapshot() != step and lesson.rewind() and game.snapshot() == step, "a step can begin again")
 
+    lesson.index = 3
+    lesson._starts[3] = step
+    lesson._failures = 0  # as advance() does when the lesson gets further
+    var went := []
+    for failure in 4:
+        lesson.rewind()
+        went.append(lesson.index)
+        lesson.index = 3  # it comes to the same step again without getting past it
+    check.call(went == [3, 1, 1, 0], "a step that fails again goes back further: %s" % [went])
+
+    lesson.index = 1
+    lesson._starts = {0: opening, 1: step}
+    lesson.game.restore_snapshot(step)
     lesson.store()
     var other := Guided.new()
     check.call(other.resume() and other.index == 1 and other.game.snapshot() == step, "the lesson goes on where it was left")

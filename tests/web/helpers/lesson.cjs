@@ -31,6 +31,7 @@ async function walkLesson(page, frame, { mouse = false, until = 0, onStep = asyn
     const title = lines.findIndex(text => /^Step \d+ of \d+ /.test(text));
     // A step that has just begun first says what the last one achieved.
     const before = lines[title + (last !== null && number !== last ? 2 : 1)];
+    expect(before, 'the card says what to do').toBeTruthy();
     last = number;
     await tapControl(page, frame, 'Next', { mouse, wait: 500 });
     await expect.poll(async () => !(await cardText(frame)).includes(before),

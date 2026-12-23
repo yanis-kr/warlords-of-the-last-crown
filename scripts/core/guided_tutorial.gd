@@ -11,7 +11,9 @@ const PROGRESS_PATH := "user://guided_progress.cfg"
 var game: Game
 var index := 0
 var finished := false
-var _start := {}  # the campaign as it was when this step began
+var _starts := {}  # step index -> the campaign as it was when that step began
+var _failed_at := 0  # the furthest step that could not be finished
+var _failures := 0  # how often, since the lesson last got past it
 
 func _init() -> void:
     restart()
@@ -20,7 +22,8 @@ func restart() -> void:
     game = Scenario.create()
     index = 0
     finished = false
-    _start = game.snapshot()
+    _starts = {0: game.snapshot()}
+    _failures = 0
 
 func current() -> Dictionary:
     if finished or game == null:
@@ -84,17 +87,30 @@ const RANGE := "Archery Range"
 ## Goes on to the first step whose result is still missing. Returns what was achieved, or "".
 func advance() -> String:
     var achieved := ""
+    if not finished and game.winner == 1:  # the last castle fell early
+        index = Scenario.STEPS.size()
+        finished = true
+        return Scenario.STEPS.back()[3]
     while not finished and reached(current().id):
         achieved = current().result
         index += 1
         finished = index == Scenario.STEPS.size()
     if not achieved.is_empty() and not finished:
-        _start = game.snapshot()
+        _starts[index] = game.snapshot()
+        if index > _failed_at:
+            _failures = 0
     return achieved
 
-## Takes back everything done since the step began.
+## Takes back everything done since the step began. What went wrong may lie further back, such as troops given away, so
+## every new failure before the lesson gets past that step goes back one step more, in the end to the opening.
 func rewind() -> bool:
-    return game.restore_snapshot(_start)
+    _failed_at = maxi(_failed_at, index) if _failures > 0 else index
+    var goal := clampi(_failed_at - _failures, 0, index)
+    _failures += 1
+    while not _starts.has(goal):  # after coming back only the step itself and the opening are known
+        goal -= 1
+    index = goal
+    return game.restore_snapshot(_starts[goal])
 
 ## Leaving and coming back continues at the beginning of the step.
 func store() -> void:
@@ -104,7 +120,7 @@ func store() -> void:
         DirAccess.remove_absolute(PROGRESS_PATH)
         return
     var kept := Game.new()
-    if kept.restore_snapshot(_start) and Saves.write(kept, false, SAVE_PATH) == OK:
+    if kept.restore_snapshot(_starts[index]) and Saves.write(kept, false, SAVE_PATH) == OK:
         config.set_value("guided", "lesson_step", index)
         config.save(PROGRESS_PATH)
 
@@ -121,5 +137,6 @@ func resume() -> bool:
     game = saved.state
     index = step
     finished = false
-    _start = game.snapshot()
+    _starts = {0: Scenario.create().snapshot(), index: game.snapshot()}
+    _failures = 0
     return true

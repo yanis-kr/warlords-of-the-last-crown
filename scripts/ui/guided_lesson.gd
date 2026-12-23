@@ -102,7 +102,7 @@ static func _exchange(panel, lesson: Tutorial, id: String) -> Dictionary:
         for source: Dictionary in panel.halves[mine].sources:
             if source.item.get("troop", "") == "archers":
                 return _tap(source.control, "Heroes who meet exchange troops and artifacts. Tap your archers.")
-    return _tap(panel.done_button, "Heroes who meet exchange troops and artifacts. Go back to the map.")
+    return _tap(panel.done_button, "Artifacts change hands in the same way. Go back to the map.")
 
 static func _city(city, lesson: Tutorial, id: String) -> Dictionary:
     var sheet = city.building_sheet

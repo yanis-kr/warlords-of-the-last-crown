@@ -17,8 +17,8 @@ const Sounds = preload("res://scripts/ui/sounds.gd")
 const RoundPanel = preload("res://scripts/ui/battle_round_panel.gd")
 const BattleEvents = preload("res://scripts/core/battle_events.gd")
 const PLAYBACK_SECONDS := [1.6, 0.8, 0.25]
-## Kept free for the phone's notch and home bar.
 var below := 0.0  # room that something under this screen needs, such as the card of the Guided Tutorial
+## Kept free for the phone's notch and home bar.
 const SAFE_MARGIN := 140.0
 const DEFAULT_PREFERENCE_PATH := "user://preferences.cfg"
 

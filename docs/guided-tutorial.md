@@ -15,4 +15,4 @@ The rules are in [TAD v0.15 §6](tad-v15-platforms-and-worlds.md). This page say
 
 **A new or changed screen** that the lesson passes through needs its button in `GuidedLesson`. A screen without a part in the lesson is closed by Next.
 
-**Tests**: `tests/guided_acceptance.gd` (steps), `tests/guided_ui_acceptance.gd` (Next only, by hand, leaving, stray taps, four screen sizes), `tests/web/guided-lesson.spec.cjs` (iPhone) and `tests/web/platforms/lesson.spec.cjs` (iPad, desktop, Android Chrome).
+**Tests**: `tests/guided_acceptance.gd` (steps), `tests/guided_ui_acceptance.gd` (Next only on four screen sizes, the first three steps by hand, leaving, troops given away, open questions, stray taps), `tests/web/guided-lesson.spec.cjs` (iPhone) and `tests/web/platforms/lesson.spec.cjs` (iPad, desktop, Android Chrome).

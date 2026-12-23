@@ -60,13 +60,13 @@ static func create() -> Game:
 const STEPS := [
     [1, "Exploring", "chest", "You reached the chest and took its treasure."],
     [2, "Battle", "patrol", "The patrol is defeated."],
-    [2, "Battle", "level", "Your hero is stronger."],
+    [2, "Battle", "level", "Your hero is ready to go on."],
     [3, "Your city", "home", "Your hero is back in the city."],
     [3, "Your city", "build", "The Archery Range is under construction."],
     [3, "Your city", "day", "A new day: the Archery Range is ready."],
     [3, "Your city", "recruit", "The archers joined your army."],
-    [4, "Two heroes", "share", "The archers now follow your second hero, Rowan."],
-    [5, "Artifacts", "sword", "Your hero carries the Sword of Dominion."],
+    [4, "Two heroes", "share", "That is how heroes share their troops."],
+    [5, "Artifacts", "sword", "The Sword of Dominion belongs to your kingdom."],
     [5, "Artifacts", "obelisk", "You know the first piece of the map."],
     [6, "Victory", "castle", "You captured the last rival castle."],
 ]

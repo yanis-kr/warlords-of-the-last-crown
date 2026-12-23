@@ -150,7 +150,7 @@ The Guided Tutorial and How to Play teach the game as it is now: Human kingdoms,
 - The card says which step of how many this is, what to tap and why. It stands below every screen, and Exit is always on it. Leaving keeps the progress; after coming back the card also offers Restart.
 - The instruction and the ring follow the player into the city, battle and hero screens. On a screen that has no part in the step, they show the way back.
 - A step ends when the campaign has reached its result, however the player got there. The lesson does not check taps.
-- Nobody gets stuck. If the hero has fallen, or the same tap has had no effect three times, Next goes back to the campaign as it was when the step began.
+- Nobody gets stuck. If the hero has fallen, or the same tap has had no effect three times, Next goes back to the campaign as it was when the step began. If that step fails again, it goes back one step further each time, and the card offers Restart.
 - The lesson uses ordinary game commands. Its only exception is a rival who does nothing on its turn.
 - The words fit touch and mouse.
 - The Game Guide takes its numbers from the engine and explains what the lesson leaves out.

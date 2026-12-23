@@ -1,6 +1,6 @@
 extends RefCounted
 
-## The Guided Tutorial as a player meets it (TAD v0.15 §6): Next alone finishes it, the game's own controls finish it, and
+## The Guided Tutorial as a player meets it (TAD v0.15 §6): Next alone finishes it, its first steps work by hand, and
 ## whatever the player does in between, there is a way on.
 
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
@@ -9,7 +9,7 @@ const Lesson = preload("res://scripts/core/guided_tutorial.gd")
 const Scenario = Lesson.Scenario
 
 const SAVE := "user://guided-ui-test.save"
-const TAPS := 52  # Next alone needs about 45
+const TAPS := 46  # Next alone needs 45; more means that a tap did nothing
 
 static func run(check: Callable, tree: SceneTree) -> void:
     var window := tree.root.size
@@ -18,6 +18,8 @@ static func run(check: Callable, tree: SceneTree) -> void:
         await _with_game(tree, css, _next_only.bind(check, tree, css))
     await _with_game(tree, Vector2(390, 664), _by_hand.bind(check, tree))
     await _with_game(tree, Vector2(390, 664), _leaving.bind(check, tree))
+    await _with_game(tree, Vector2(390, 664), _given_away.bind(check, tree))
+    await _with_game(tree, Vector2(390, 664), _question_open.bind(check, tree))
     for luck in int(OS.get_environment("WANDER")) if OS.has_environment("WANDER") else 2:
         await _with_game(tree, Vector2(390, 664), _wandering.bind(check, tree, luck))
     tree.root.size = window
@@ -49,6 +51,57 @@ static func _settle(game, tree: SceneTree) -> void:
         await tree.create_timer(0.35).timeout
     game._guided_sync()
 
+static func _next_until(game, tree: SceneTree, done: Callable, most := 60) -> bool:
+    for tap in most:
+        await _settle(game, tree)
+        if done.call():
+            return true
+        game.guided_bar.continue_button.pressed.emit()
+    return false
+
+## Every soldier goes to Rowan on the real exchange screen: the last castle cannot be taken then, yet Next finds a way on.
+static func _given_away(game, check: Callable, tree: SceneTree) -> void:
+    await _next_until(game, tree, func() -> bool: return game.exchange_panel.visible)
+    for troop: String in ["dragons", "archers"]:
+        var halves: Array = game.exchange_panel.halves
+        var mine: int = 0 if game.state.factions[1].armies[halves[0].side] == game.guided.army() else 1
+        for source: Dictionary in halves[mine].sources:
+            if source.item.get("troop", "") == troop:
+                source.control.pressed.emit()
+                break
+        await tree.process_frame
+        halves[1 - mine].troops.get_child(5).pressed.emit()
+        await _settle(game, tree)
+    check.call(game.guided.army().troops.is_empty() and game.guided.current().id == "sword", "the hero has given every soldier away")
+    var restart := [false]
+    var finished: bool = await _next_until(game, tree, func() -> bool:
+        restart[0] = restart[0] or game.guided_bar.restart_button.visible
+        return game.guided.finished, 200)
+    check.call(finished, "Next still leads to the end (step %s)" % game.guided.current().get("id", "end"))
+    check.call(restart[0], "after going back the card offers to start again")
+
+## Real clicks on the card work while a question of the hero screen is open.
+static func _question_open(game, check: Callable, tree: SceneTree) -> void:
+    game.board.tile_pressed.emit(Scenario.HOME)
+    for button: Button in [game.guided_bar.continue_button, game.guided_bar.exit_button]:
+        if not game.troop_panel.visible:
+            game._open_selected_details()
+        await _settle(game, tree)
+        game.troop_panel._ask(game.troop_panel.power_sheet)
+        await _settle(game, tree)
+        check.call(game.troop_panel.open_question() != null, "the question is open")
+        for down: bool in [true, false]:
+            var click := InputEventMouseButton.new()
+            click.button_index = MOUSE_BUTTON_LEFT
+            click.pressed = down
+            click.position = tree.root.get_final_transform() * button.get_global_rect().get_center()
+            click.global_position = click.position
+            tree.root.push_input(click)
+            await tree.process_frame
+        await _settle(game, tree)
+        check.call(game.troop_panel.open_question() == null, "%s works over an open question" % button.name)
+    check.call(game.guided == null and game.troop_panel.power_sheet.exclusive, "Exit leaves the lesson, and questions keep their taps again")
+
 static func _next_only(game, check: Callable, tree: SceneTree, css: Vector2) -> void:
     var campaign: Dictionary = game.pre_lesson_state.snapshot()
     var numbers := {}
@@ -64,6 +117,11 @@ static func _next_only(game, check: Callable, tree: SceneTree, css: Vector2) -> 
             lost += "\n%s target %s card %s" % [game.guided_next.text, target, card]
         game.guided_bar.continue_button.pressed.emit()
         taps += 1
+    var lesson: Dictionary = game.state.snapshot()
+    game._open_campaign_menu()
+    game._save_campaign(false, func(_message: String) -> void: pass)
+    check.call(not game.reward_panel.visible and game.state.snapshot() == lesson and not FileAccess.file_exists(SAVE),
+        "%s: no campaign menu and no saving in the lesson" % css)
     check.call(lost.is_empty(), "%s: what to tap is on the screen and the card never covers it%s" % [css, lost])
     check.call(game.guided.finished and numbers.size() == Scenario.STEPS.size() and game.state.winner == 1,
         "%s: Next alone finishes every step (%d taps, step %s)" % [css, taps, game.guided.current().get("id", "end")])
@@ -107,7 +165,7 @@ static func _leaving(game, check: Callable, tree: SceneTree) -> void:
     while game.guided.current().number < 4:
         await _settle(game, tree)
         game.guided_bar.continue_button.pressed.emit()
-    var before: Dictionary = game.guided._start
+    var before: Dictionary = game.guided._starts[game.guided.index]
     game.guided_bar.exit_button.pressed.emit()
     check.call(game.guided == null and game.start_menu.visible, "the lesson can be left at any point")
     game._start_guided_tutorial()
