@@ -71,6 +71,7 @@ static func _targets(check: Callable) -> void:
 
     game.selected_army(2).tile = Far
     game.selected_army(2).troops = {"spearmen": 1}
+    check.call(game.known_army_power(1, Far).is_empty(), "scouting cannot price hidden enemy equipment")
     game._update_scouting(1)
     var field := game.battle_forecast(1, Far)
     check.call(field.kind == "field" and field.category == "decisive_victory"
@@ -105,6 +106,7 @@ static func _fog(check: Callable) -> void:
     _guard(game, Far, {"spearmen": 1})
     game._visible[1].erase(Far)
     check.call(_category(game, Far) == "unknown", "a remembered neutral army is Unknown")
+    check.call(game.known_army_power(1, Far).is_empty(), "memory cannot price current guards")
     game.locations[Far].guardians = {"dragons": 40}
     check.call(game.battle_forecast(1, Far) == {"tile": Far, "kind": "neutral", "offer": false, "category": "unknown"},
         "an unseen change stays hidden")
@@ -145,6 +147,7 @@ static func _threats(check: Callable) -> void:
         "a tapped enemy is the only forecast")
     game.selected_army(2).tile = step + Vector2i(1, 1)
     game.selected_army(2).troops = {"spearmen": 1}
+    check.call(game.known_army_power(1, step + Vector2i(1, 1)).is_empty(), "scouting cannot price hidden enemy equipment")
     game._update_scouting(1)
     var tiles: Array = game.battle_forecasts(1, step).map(func(forecast: Dictionary) -> Vector2i: return forecast.tile)
     check.call(tiles == [Far, step + Vector2i(1, 1)], "several neighbors are all listed in a fixed order")

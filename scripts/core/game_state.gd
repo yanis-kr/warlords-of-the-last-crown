@@ -2407,7 +2407,7 @@ func movement_left(faction_id: int) -> int:
 # Read-only explicit-ID queries. Non-owners receive the same unavailable result
 # regardless of whether an army exists, so this cannot probe hidden forces.
 func army_strength(faction_id: int, army_id: int, viewer_id: int, context := "field") -> Dictionary:
-    var result := {"available": false, "scale": 10, "context": context, "reason": "unavailable"}
+    var result := {"available": false, "scale": 1, "context": context, "reason": "unavailable"}
     if context != "field" or viewer_id != faction_id or not factions.has(faction_id):
         return result
     var army: Dictionary = factions[faction_id].armies.get(army_id, {})
@@ -2415,7 +2415,7 @@ func army_strength(faction_id: int, army_id: int, viewer_id: int, context := "fi
         return result
     result.available = true
     result.reason = ""
-    result.value = int(floor(Battle._power(Battle._combatants(army), 0, false, false) / 10.0 + 0.5))
+    result.value = Battle.army_power(army).total
     return result
 
 func settlement_defense_strength(faction_id: int, tile: Vector2i, viewer_id: int) -> Dictionary:
