@@ -3009,10 +3009,13 @@ func _open_level_up(hero_id: int = 0) -> void:
                 hero = candidate
                 break
         var rank: Dictionary = HeroPresentation.next_rank(hero)
+        # On its side a phone has no height for three lines and tall buttons.
+        var lying := get_viewport_rect().size.x > get_viewport_rect().size.y and CityUi.compact(self)
+        var line_break := " " if lying else "\n"
         var news := tr("reaches Level %d") % (hero.level + 1)
         if not rank.is_empty():
-            news += "\n" + tr("and becomes %s") % tr(rank.title)
-        _show_reward("%s\n%s" % [hero.name, news])
+            news += line_break + tr("and becomes %s") % tr(rank.title)
+        _show_reward(hero.name + line_break + news)
         _picture_reward(HeroPresentation.portrait(hero, state.factions[state.player].civilization), 150)
         if not rank.is_empty():
             var gift := Label.new()
@@ -3023,10 +3026,11 @@ func _open_level_up(hero_id: int = 0) -> void:
             reward_choices.add_child(gift)
         for option: String in hero.level_options:
             var change: Dictionary = HeroPresentation.improvement(hero, option)
-            var choice := _add_reward_choice(tr("%s\n%s to %s") % [tr(change.name), change.before, change.after],
+            var effect := HeroPresentation.improvement_effect(hero, option, state.selected_army(state.player).heroes)
+            var choice := _add_reward_choice("%s\n%s" % [tr("%s: %s to %s") % [tr(change.name), change.before, change.after], effect],
                 _choose_level_up.bind(hero.id, hero.level + 1, option))
             RavenTheme.apply_brass_button(choice, _font(19))
-            choice.custom_minimum_size = Vector2(_u(320), _u(68))
+            choice.custom_minimum_size = Vector2(_u(320), _u(50.0 if lying else 68.0))
     if hero_id == 0 and heroes.size() > 1:
         for button: Button in reward_choices.find_children("*", "Button", true, false):
             RavenTheme.apply_brass_button(button, _font(19))
@@ -4183,9 +4187,12 @@ func _show_finished_campaign() -> void:
     # Single player: when the computer kingdom wins, the local player has lost, so the screen is a defeat rather
     # than the victor's narrative (hot-seat keeps the winner's screen; both seats are local there).
     if state.winner != 0 and state.ai_difficulties.has(state.winner) and state.ai_difficulties.size() < state.factions.size():
-        var loss := tr("The %s has forged the Last Crown and now rules the land.\n\nRaise a new banner and try again.") \
-            if state.campaign_outcome == GameState.CampaignOutcome.CROWN \
-            else tr("Your kingdom has fallen. The %s now rules the land.\n\nRaise a new banner and try again.")
+        var loss := tr("Your kingdom has fallen. The %s now rules the land.\n\nRaise a new banner and try again.")
+        if state.campaign_outcome == GameState.CampaignOutcome.CROWN:
+            # Extra Small has no forge: holding all three relics wins there.
+            loss = tr("The %s holds all three crown relics and now rules the land.\n\nRaise a new banner and try again.") \
+                if state.scenario_id == GameState.EXTRA_SMALL \
+                else tr("The %s has forged the Last Crown and now rules the land.\n\nRaise a new banner and try again.")
         ending = {"heading": "Defeat", "narrative": loss % state.faction_label(state.winner)}
     _show_reward(tr(ending.heading), false)
     RavenTheme.title_label(reward_choices.get_child(0), _font(34))

@@ -52,6 +52,18 @@ static func _level_up_figures(check: Callable) -> void:
         true_to_rules = true_to_rules and shown.before != shown.after and not str(shown.name).is_empty()
     check.call(true_to_rules and JSON.stringify(hero) == before,
         "every level-up choice shows a real change and changes nothing by being shown")
+    # Of two heroes the better one counts, except for leadership: a choice without effect on the army says so.
+    var stronger: Dictionary = Heroes.create(8, "Ranger", "Orla")
+    stronger.attack_bonus = 0.5
+    stronger.scouting = hero.scouting + 1
+    stronger.leadership = 500
+    var already := "No gain beside another hero"
+    check.call(HeroPresentation.improvement_effect(hero, "attack_bonus", [hero, stronger]) == already
+        and HeroPresentation.improvement_effect(hero, "scouting", [hero, stronger]) == already
+        and HeroPresentation.improvement_effect(hero, "leadership", [hero, stronger]) == "Room for more troops"
+        and HeroPresentation.improvement_effect(hero, "defense_bonus", [hero, stronger]) == "Your troops take less damage"
+        and HeroPresentation.improvement_effect(hero, "attack_bonus", [hero]) == "Your troops deal more damage",
+        "a level-up choice says what it does for this army")
     var leadership: Dictionary = HeroPresentation.improvement(hero, "leadership")
     hero.leadership += Heroes.IMPROVEMENTS.leadership.amount
     check.call(leadership.after == str(HeroPresentation.capacity(hero)), "the promised leadership is what the hero then has")
