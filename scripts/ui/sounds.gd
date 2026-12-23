@@ -2,6 +2,7 @@ extends Node
 
 ## Short, quiet sound effects (#655). One node under the main scene plays them; code anywhere calls `Sounds.play(kind)`
 ## and nothing happens without that node, with sound off, or before the browser allows audio (the first touch).
+## A button with the meta "own_sound" does not click.
 ## Only the player's own actions and screens call it, so a sound never gives away what a rival does.
 
 const PREFERENCE_PATH := "user://preferences.cfg"
@@ -37,7 +38,7 @@ func _ready() -> void:
     get_tree().node_added.connect(_watch)
 
 func _watch(node: Node) -> void:
-    if node is BaseButton and not node.pressed.is_connected(_tap):
+    if node is BaseButton and not node.has_meta("own_sound") and not node.pressed.is_connected(_tap):
         node.pressed.connect(_tap)
 
 func _tap() -> void:

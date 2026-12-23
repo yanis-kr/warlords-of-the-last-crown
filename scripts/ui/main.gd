@@ -657,6 +657,7 @@ func _ready() -> void:
         direction_button.custom_minimum_size = Vector2(48, 48)
         direction_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         direction_button.pressed.connect(_step_direction.bind(direction))
+        direction_button.set_meta("own_sound", true)  # a step is heard as a step, not as a click too
         dial.add_child(direction_button)
         direction_buttons[direction] = direction_button
     command_box.remove_child(dial)
