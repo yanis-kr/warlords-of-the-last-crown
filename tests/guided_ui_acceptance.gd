@@ -9,7 +9,7 @@ const Lesson = preload("res://scripts/core/guided_tutorial.gd")
 const Scenario = Lesson.Scenario
 
 const SAVE := "user://guided-ui-test.save"
-const TAPS := 46  # Next alone needs 45; more means that a tap did nothing
+const TAPS := 45  # Next alone needs 44; more means that a tap did nothing
 
 static func run(check: Callable, tree: SceneTree) -> void:
     var window := tree.root.size

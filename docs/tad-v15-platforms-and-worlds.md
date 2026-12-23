@@ -323,6 +323,8 @@ Owner decisions of 2026-12-23. **Troops join the hero in the city first, up to t
 2. Two boxes, the hero's and the garrison's, show at once which troops each gets and how much room is left.
 3. One button names the number and the price, for example "Recruit 31 · 1375 gold". Everything is bought, or nothing.
 
+**How much one troop takes.** Every troop takes a fixed amount of a hero's leadership, and the same amount of a garrison's room: Spearmen 1, Archers 2, Cavalry 4, Giant Eagles 6, Ballista Squads 12. Each row shows it under the price, as the Leadership crown and the number. The same crown stands before "Leadership" and "Room" in the two boxes. While nothing is chosen and nothing else has to be said, the line under the boxes explains it; without a hero, the garrison's box does. The number is the size of one troop and does not change with the amount chosen; the boxes show what the whole order takes.
+
 **Who gets what.** The hero takes the strongest troops first, in the game's order: Ballista, Eagles, Cavalry, Archers, Spearmen. Only whole troops join, and smaller ones may fill what a larger one leaves. When gold is short, the hero is filled first. If the new troops make him slower, the screen says so before payment: "Aldric will move 6 a day, not 8."
 
 - A side that is full, or over its capacity, gets nothing; the other still does.

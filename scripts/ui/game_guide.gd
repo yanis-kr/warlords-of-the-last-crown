@@ -63,7 +63,7 @@ Luck changes each side's damage by up to a fifth in every round. The forecast al
             ["Garrison", "Recruits join the hero in the city first, up to his leadership. The rest join the garrison, which defends the city. Tap troops on the city screen to move them between the two."],
         ]},
         {"title": "Armies", "art": "troop_portrait_cavalry", "sections": [
-            ["Leadership", "A hero can lead only so many troops. Stronger troops take more leadership:\n%s" % _leadership()],
+            ["Leadership", "A hero can lead only so many troops. Stronger troops take more leadership, and the same amount of room in a garrison. The Recruit screen shows it beside a crown:\n%s" % _leadership()],
             ["Sharing a square", "Your armies can stop on the same square. They stay separate until you merge them. The strongest one defends the square."],
             ["Merge", "Press Merge when two of your armies share a square. It costs no movement, and the new army is as tired as the more tired of the two. An army can have three heroes."],
             ["Split", "An army with two or three heroes can split. Choose who goes. The troops are shared out, and you can move them between the two armies right away. Both armies stay on the square, and it costs no movement."],

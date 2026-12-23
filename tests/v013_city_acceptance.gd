@@ -162,6 +162,14 @@ static func _recruitment(check: Callable, tree: SceneTree, instance, panel, home
 	check.call(recruit.recruit_button.disabled and recruit.recruit_button.text == "Choose troops" and recruit.select_button.text == "Select all"
 		and recruit.quantities.is_empty() and recruit.hero_side.accessibility_name.contains("Full"),
 		"the order starts empty, and a full hero says so: %s" % recruit.hero_side.accessibility_name)
+	var sizes := {}
+	for troop: String in recruit.rows:
+		var row = recruit.rows[troop]
+		if row.size_label.is_visible_in_tree() and row.size_icon.is_visible_in_tree() and row.plus.accessibility_description.contains(" %s " % row.size_label.text):
+			sizes[troop] = int(row.size_label.text)
+	check.call(sizes == {"spearmen": 1, "archers": 2, "cavalry": 4, "giant_eagles": 6, "heavy_shooters": 12}
+		and recruit.hero_side.crown.is_visible_in_tree() and recruit.garrison_side.crown.is_visible_in_tree(),
+		"every row, built or not, shows what one troop takes of leadership or room: %s" % sizes)
 	check.call(spear.controls.visible and archer.controls.visible and spear.supply.text == "+16 in 2 days"
 		and recruit.rows["cavalry"].visit.visible and not recruit.rows["cavalry"].controls.visible,
 		"every built troop has a counter and its next supply; the others point to the missing building")
@@ -255,7 +263,7 @@ static func _recruitment(check: Callable, tree: SceneTree, instance, panel, home
 	# A full reserve, then a purchase quoted before the city changed.
 	home.production.spearmen = {"reserve": int(Production.LINES["spearmen"].cap), "days_remaining": 1}
 	recruit.open(game, home.tile)
-	check.call(spear.supply.text == "Full · +%d/%d days" % [int(Production.LINES["spearmen"].batch), Production.CYCLE_DAYS], "a full reserve says so instead of promising more")
+	check.call(spear.supply.text == "Full", "a full reserve says so instead of promising more")
 	spear.plus.pressed.emit()
 	home.production.spearmen.reserve = 5
 	gold = game.factions[1].gold
@@ -315,7 +323,7 @@ static func _refusals_and_names(check: Callable, tree: SceneTree, instance, pane
 	home.garrison = {"spearmen": 10}
 	home.occupied_this_turn = true
 	panel._refresh()
-	check.call(spear.plus.disabled and recruit.select_button.disabled and recruit.recruit_button.disabled and spear.supply.text == "Production paused"
+	check.call(spear.plus.disabled and recruit.select_button.disabled and recruit.recruit_button.disabled and spear.supply.text == "Paused"
 		and recruit.note.text.contains("Day %d" % Economy.resume_day(home, game.day)) and CityUi.startable(game, home) == 0,
 		"an occupied city recruits and builds nothing and names the day it resumes: %s" % recruit.note.text)
 	home.occupied_this_turn = false
@@ -384,7 +392,7 @@ static func _map_indicators(check: Callable, tree: SceneTree, instance, home: Di
 ## Nothing important may be cut off or need scrolling in the area Safari leaves on an iPhone 14, or at the other sizes.
 static func _fits(check: Callable, tree: SceneTree, instance, panel, home: Dictionary) -> void:
 	instance._show_settlement_management(home.tile, false)
-	for window: Vector2i in [Vector2i(390, 844), Vector2i(390, 664), Vector2i(320, 568), Vector2i(844, 390)]:
+	for window: Vector2i in [Vector2i(390, 844), Vector2i(390, 664), Vector2i(375, 667), Vector2i(430, 932), Vector2i(320, 568), Vector2i(844, 390)]:
 		tree.root.size = window
 		await _frames(tree)
 		var view: Rect2 = panel.get_viewport_rect()
@@ -397,7 +405,7 @@ static func _fits(check: Callable, tree: SceneTree, instance, panel, home: Dicti
 			if tab == panel.TAB_RECRUIT:
 				must.append_array([panel.recruit_tab.recruit_button, panel.recruit_tab.select_button, panel.recruit_tab.garrison_side])
 			# On an iPhone 14, with or without Safari's bars, every plot, card and troop is in view without scrolling.
-			if window.x == 390:
+			if window.x in [375, 390, 430]:
 				var shown: Dictionary = {panel.TAB_CITY: panel.scene.plots, panel.TAB_BUILD: panel.build_tab.cards, panel.TAB_RECRUIT: panel.recruit_tab.rows}[tab]
 				var area: Rect2 = panel.shell.content.get_global_rect().grow(1.0)
 				for key: String in shown:
@@ -476,8 +484,24 @@ static func _fits(check: Callable, tree: SceneTree, instance, panel, home: Dicti
 					outside.append(troop)
 			check.call(outside.is_empty() and panel.get_viewport_rect().encloses(panel.recruit_tab.recruit_button.get_global_rect()),
 				"a long Select all explanation leaves all rows and buttons in view (%s, %d gold): outside %s, note %s" % [people, purse, outside, panel.recruit_tab.note.text])
+	# The smallest usual iPhone, with a hero who gets slower and too little gold for the rest.
 	home.civilization = "Human"
 	home.garrison_capacity = 60
+	game.factions[1].gold = 700
+	tree.root.size = Vector2i(375, 667)
+	await _frames(tree)
+	panel.recruit_tab.open(game, home.tile)
+	panel.recruit_tab.select_button.pressed.emit()
+	await _frames(tree)
+	list = panel.shell.content.get_global_rect().grow(1.0)
+	outside.clear()
+	for troop: String in panel.recruit_tab.rows:
+		var row = panel.recruit_tab.rows[troop]
+		var needed: float = row.title.get_theme_font("font").get_string_size(row.title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, row.title.get_theme_font_size("font_size")).x
+		if not list.encloses(row.get_global_rect()) or needed > row.title.size.x + 1.0:
+			outside.append(troop)
+	check.call(outside.is_empty() and panel.recruit_tab.note.text.contains("will move") and panel.recruit_tab.note.text.ends_with("Gold is short."),
+		"at 375x667 five whole troops and both warnings fit: outside %s, note %s" % [outside, panel.recruit_tab.note.text])
 	game.factions[1].gold = 60
 	panel._refresh()
 	for window: Vector2i in [Vector2i(320, 568), Vector2i(844, 390)]:

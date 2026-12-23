@@ -19,6 +19,8 @@ class Row extends PanelContainer:
     var portrait: TextureRect
     var title: Label
     var supply: Label
+    var size_icon: HeroIcon
+    var size_label: Label
     var cost: HBoxContainer
     var controls: HBoxContainer
     var minus: Button
@@ -30,6 +32,7 @@ class Row extends PanelContainer:
 ## What the hero, or the garrison, gets out of this order.
 class ArmyBox extends Button:
     var title: Label
+    var crown: HeroIcon
     var room: Label
     var troops: HFlowContainer
 
@@ -49,7 +52,13 @@ class ArmyBox extends Button:
         column.add_child(title)
         room = CityUi.label("", 13)
         room.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-        column.add_child(room)
+        room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        var line := HBoxContainer.new()
+        line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        column.add_child(line)
+        crown = HeroIcon.make("leadership", 13)
+        line.add_child(crown)
+        line.add_child(room)
         troops = HFlowContainer.new()
         troops.mouse_filter = Control.MOUSE_FILTER_IGNORE
         column.add_child(troops)
@@ -167,9 +176,18 @@ func _build_row(troop: String) -> Row:
     row.cost = HBoxContainer.new()
     row.cost.mouse_filter = Control.MOUSE_FILTER_IGNORE
     column.add_child(row.cost)
+    # What one troop takes of a hero's leadership, and the same of a garrison's room; then the next supply.
+    var last := HBoxContainer.new()
+    last.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    column.add_child(last)
+    row.size_icon = HeroIcon.make("leadership", 12)
+    last.add_child(row.size_icon)
+    row.size_label = CityUi.label(str(Movement.TROOPS[troop].leadership), 12, RavenTheme.CREAM, true)
+    row.size_label.name = "Size_" + troop
+    row.size_label.accessibility_name = _size_words(troop)
+    last.add_child(row.size_label)
     row.supply = CityUi.label("", 12, CityUi.MUTED)
-    row.supply.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    column.add_child(row.supply)
+    last.add_child(row.supply)
     row.controls = HBoxContainer.new()
     row.controls.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     line.add_child(row.controls)
@@ -195,6 +213,9 @@ func _build_row(troop: String) -> Row:
     row.visit.pressed.connect(func() -> void: building_requested.emit(Production.LINES[troop].building))
     line.add_child(row.visit)
     return row
+
+func _size_words(troop: String) -> String:
+    return tr("Each takes %d leadership or garrison room") % Movement.TROOPS[troop].leadership
 
 ## A tap on minus or plus. A hold has already counted by the time the finger lifts.
 func _tapped(troop: String, step: int) -> void:
@@ -370,6 +391,7 @@ func _show_row(row: Row, troop: String, site: Dictionary, occupied: bool, points
     row.title.text = SettlementSummary.troop_name(troop, site.civilization)
     row.minus.accessibility_name = tr("Fewer %s") % row.title.text
     row.plus.accessibility_name = tr("More %s") % row.title.text
+    row.plus.accessibility_description = _size_words(troop)
     row.most.accessibility_name = tr("Max %s") % row.title.text
     row.title.add_theme_font_size_override("font_size", int(15 * points))
     row.title.add_theme_color_override("font_color", RavenTheme.CREAM if built else CityUi.MUTED)
@@ -381,13 +403,16 @@ func _show_row(row: Row, troop: String, site: Dictionary, occupied: bool, points
     else:
         row.cost.add_child(CityUi.label(tr("Needs %s") % made.building, 13 * points, CityUi.MUTED))
     row.supply.visible = built
+    row.supply.get_parent().add_theme_constant_override("separation", int(3 * points))
+    row.size_icon.custom_minimum_size = Vector2(12, 12) * points
+    row.size_label.add_theme_font_size_override("font_size", int(12 * points))
     row.supply.add_theme_font_size_override("font_size", int(12 * points))
     row.supply.add_theme_color_override("font_color", RavenTheme.PARCHMENT_DARK)
     var left := int(stock.get("days_remaining", 0))
     if occupied:
-        row.supply.text = tr("Production paused")
+        row.supply.text = tr("Paused")
     elif reserve >= int(made.cap):
-        row.supply.text = tr("Full · +%d/%d days") % [made.batch, Production.CYCLE_DAYS]
+        row.supply.text = tr("Full")
     else:
         row.supply.text = tr("+%d in %s") % [mini(made.batch, int(made.cap) - reserve), CityUi.days_text(left)]
     row.controls.visible = built and reserve > 0
@@ -422,7 +447,7 @@ func _show_footer(site: Dictionary, here: Array[int], occupied: bool, points: fl
         _show_side(hero_side, "1 · " + _army_name() + place, tr("Leadership"), hero, tr("Gets troops first"), tr("Over leadership"), points)
         hero_side.accessibility_description = tr("Shows the next army in the city") if here.size() > 1 else ""
     _show_side(garrison_side, tr("Garrison") if hero.is_empty() else "2 · " + tr("Garrison"), tr("Room"), preview.garrison,
-        tr("Gets every troop") if hero.is_empty() else tr("Gets the rest"), tr("Over capacity"), points)
+        tr("The crown: room one troop takes") if hero.is_empty() else tr("Gets the rest"), tr("Over capacity"), points)
     # Only a hero's box with another army behind it answers a tap.
     hero_side.disabled = here.size() < 2
     garrison_side.disabled = true
@@ -459,6 +484,8 @@ func _show_side(side: ArmyBox, title: String, room_name: String, part: Dictionar
     var full: bool = part.capacity_after >= part.capacity
     side.room.text = "%s %d/%d" % [room_name, part.capacity_after, part.capacity]
     side.room.add_theme_font_size_override("font_size", int(13 * points))
+    side.crown.custom_minimum_size = Vector2(13, 13) * points
+    side.crown.get_parent().add_theme_constant_override("separation", int(3 * points))
     side.room.add_theme_color_override("font_color", CityUi.SHORT if part.capacity_after > part.capacity else (RavenTheme.BRASS_LIGHT if full else RavenTheme.PARCHMENT_DARK))
     CityUi.clear(side.troops)
     side.troops.add_theme_constant_override("h_separation", int(5 * points))
@@ -497,6 +524,7 @@ func _advice(site: Dictionary, occupied: bool) -> String:
         said.append(tr("No hero here. Troops join the garrison."))
     elif hero.movement_after < hero.movement_before:
         said.append(tr("%s will move %d a day, not %d.") % [_army_name(), hero.movement_after, hero.movement_before])
+    var slower := not said.is_empty() and not hero.is_empty()  # then the rest is brief, to stay on one line
     var garrison: Dictionary = preview.garrison
     var short := {"capacity": PackedStringArray(), "gold": PackedStringArray(), "pushes": PackedStringArray()}
     for line: Dictionary in preview.get("lines", []):
@@ -506,11 +534,13 @@ func _advice(site: Dictionary, occupied: bool) -> String:
             short["pushes" if pushes else line.exclusion].append(rows[line.troop].title.text)
     if not short.capacity.is_empty():
         if garrison.capacity_after >= garrison.capacity and (hero.is_empty() or hero.capacity_after >= hero.capacity):
-            said.append(tr("The garrison is full.") if hero.is_empty() else tr("%s and the garrison are full.") % _army_name())
+            said.append(tr("The garrison is full.") if hero.is_empty() else tr("Both are full.") if slower else tr("%s and the garrison are full.") % _army_name())
         else:
-            said.append(tr("No room for more %s.") % _names(short.capacity))
+            said.append(tr("Room is short.") if slower else tr("No room for more %s.") % _names(short.capacity))
     if not short.pushes.is_empty():
         said.append(tr("More %s would push smaller troops out.") % _names(short.pushes))
     if not short.gold.is_empty():
-        said.append(tr("Not enough gold for more %s.") % _names(short.gold))
+        said.append(tr("Gold is short.") if slower else tr("Not enough gold for more %s.") % _names(short.gold))
+    if said.is_empty() and _count() == 0:
+        return tr("The crown: leadership or room one troop takes")
     return " ".join(said)
