@@ -2551,6 +2551,8 @@ func _test_neutral_offer_scene() -> void:
     Tap.press(instance, tile)
     check(panel.visible and panel.attack_button.visible and panel.details.text.contains("Offer: paid")
         and instance.state.locations.has(tile), "contact preview offers recruitment and battle as separate choices")
+    check(panel.pictures.visible and panel.pictures.get_child_count() == instance.state.locations[tile].guardians.size(),
+        "the offer pictures each scouted troop type")
     panel.attack_button.pressed.emit()
     check(instance.attack_confirmation.visible and instance.state.locations.has(tile) and army.tile != tile,
         "choosing battle opens a separate attack confirmation without recruiting")
@@ -2604,6 +2606,7 @@ func _test_distant_neutral_offer_scene() -> void:
         and panel.details.text.contains("Price: unknown") and not panel.details.text.contains("Archers")
         and not panel.attack_button.visible and game.snapshot() == before,
         "distant offer preview uses only the selected army's poor disclosure and does not mutate state")
+    check(not panel.pictures.visible, "an unscouted group shows no troop picture")
     panel.hide()
     panel.canceled.emit()
     check(game.snapshot() == before, "canceling a distant offer leaves movement and campaign state unchanged")
