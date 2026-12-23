@@ -181,7 +181,10 @@ static func _badge(check: Callable, tree: SceneTree) -> void:
 			game.select_army(1, id)
 	waiting.level_options = ["movement_bonus"]
 	instance.troop_panel.open(game)
-	check.call(instance.troop_panel.hero_extras.visible and instance.troop_panel.hero_extras.text.contains("Level-up choice pending · +1 movement point"),
+	check.call(not instance.troop_panel.hero_facts.visible and instance.troop_panel.level_up_button.is_visible_in_tree(),
+		"Level Up stands by the portrait, and the abilities stay closed until asked for")
+	instance.troop_panel.portrait_button.pressed.emit()
+	check.call(instance.troop_panel.hero_extras.is_visible_in_tree() and instance.troop_panel.hero_extras.text.contains("Level-up choice pending · +1 movement point"),
 		"Hero and Army shows the waiting level-up")
 	instance._open_level_up(40)
 	instance._choose_level_up(40, waiting.level + 1, "movement_bonus")

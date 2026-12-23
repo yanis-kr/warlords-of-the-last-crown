@@ -1,9 +1,8 @@
 class_name ArmyStacks
 extends VBoxContainer
 
-## The hero's own army as a framed row of graphical stack tiles (#471/#473), shown when the army is not in a
-## settlement (inside one, the settlement rosters use the same tiles). Tapping a tile selects that troop for
-## the transfer, split and disband controls.
+## The hero's own army as a framed row of graphical stack tiles (#471/#473), in view as soon as the hero screen opens
+## (#659). Tapping a tile selects that troop: its values, Disband and the transfer controls.
 
 signal stack_selected(troop: String)
 
@@ -23,14 +22,20 @@ var heading: Label
 
 func _init() -> void:
     name = "ArmyStacks"
-    add_theme_constant_override("separation", 6)
-    heading = RavenTheme.ribbon(tr("Army"))
+    add_theme_constant_override("separation", 2)
+    heading = RavenTheme.ribbon(tr("Army"), 25)
     heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    heading.get_theme_stylebox("normal").content_margin_bottom = 10.0
+    heading.get_theme_stylebox("normal").content_margin_bottom = 8.0
     add_child(heading)
     var panel := PanelContainer.new()
-    panel.add_theme_stylebox_override("panel", RavenTheme.page_style())
+    # Six places need the width; the ornaments stay clear of the pictures.
+    var frame: StyleBoxTexture = RavenTheme.page_style().duplicate()
+    frame.content_margin_left = 16.0
+    frame.content_margin_right = 16.0
+    frame.content_margin_top = 16.0
+    frame.content_margin_bottom = 12.0
+    panel.add_theme_stylebox_override("panel", frame)
     add_child(panel)
     tiles = SlotRow.new()
     tiles.tile_size = Vector2(92, 92)
@@ -67,14 +72,15 @@ func show_army(troops: Dictionary, origins: Dictionary) -> void:
         tiles.add_child(StackTile.placeholder())
 
 func _choose(troop: String) -> void:
+    select(troop)
+    stack_selected.emit(troop)
+
+## Highlight this stack without announcing it; "" highlights none.
+func select(troop: String) -> void:
     selected_troop = troop
     for tile: Node in tiles.get_children():
         if tile is StackTile and tile.has_meta("troop"):
-            tile.selected = tile.get_meta("troop") == troop
-    stack_selected.emit(troop)
+            tile.selected = not troop.is_empty() and tile.get_meta("troop") == troop
 
 func clear_selection() -> void:
-    selected_troop = ""
-    for tile: Node in tiles.get_children():
-        if tile is StackTile:
-            tile.selected = false
+    select("")
