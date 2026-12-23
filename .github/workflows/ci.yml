@@ -228,8 +228,10 @@ jobs:
           cache: npm
       - uses: actions/cache@v4
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-webkit-${{ hashFiles('package-lock.json') }}
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/wotlc-apt
+          key: playwright-${{ runner.os }}-webkit-packages-${{ hashFiles('package-lock.json') }}
       - run: npm ci
       - name: Install headless WebKit and operating system dependencies
         run: bash tests/tools/install_webkit.sh
@@ -266,8 +268,10 @@ jobs:
           cache: npm
       - uses: actions/cache@v4
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-webkit-${{ hashFiles('package-lock.json') }}
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/wotlc-apt
+          key: playwright-${{ runner.os }}-webkit-packages-${{ hashFiles('package-lock.json') }}
       - run: npm ci
       - name: Install headless WebKit and operating system dependencies
         run: bash tests/tools/install_webkit.sh
@@ -309,8 +313,10 @@ jobs:
           cache: npm
       - uses: actions/cache@v4
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-platforms-${{ hashFiles('package-lock.json') }}
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/wotlc-apt
+          key: playwright-${{ runner.os }}-platforms-packages-${{ hashFiles('package-lock.json') }}
       - run: npm ci
       - name: Install headless WebKit and Chromium with their operating system dependencies
         run: bash tests/tools/install_webkit.sh webkit chromium
@@ -347,8 +353,10 @@ jobs:
           cache: npm
       - uses: actions/cache@v4
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-webkit-${{ hashFiles('package-lock.json') }}
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/wotlc-apt
+          key: playwright-${{ runner.os }}-webkit-packages-${{ hashFiles('package-lock.json') }}
       - run: npm ci
       - name: Install headless WebKit and operating system dependencies
         run: bash tests/tools/install_webkit.sh
