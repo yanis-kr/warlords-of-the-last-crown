@@ -1691,7 +1691,7 @@ func _resolve_battle(tile: Vector2i, defender: Dictionary, defender_faction := 0
     var held: bool = not intercept and not result.attacker.heroes.is_empty() and army_ids_at(defender_faction, tile).size() > 1
     # The victor cannot enter a square held by a second defender. Leave its
     # overflow with the victor, without moving casualty markers off the battle.
-    var loot_tile: Vector2i = attacker.tile if held and scenario_id == EXTRA_SMALL else drop
+    var loot_tile: Vector2i = attacker.tile if held else drop
     _recover_battle_artifacts(loot_tile, attacker.heroes, defender.heroes, result)
     _record_fallen(player, drop, attacker.heroes, result.attacker.heroes)
     _record_fallen(defender_faction, drop, defender.heroes, result.defender.heroes)
@@ -1851,15 +1851,14 @@ func _recover_battle_artifacts(tile: Vector2i, attackers: Array, defenders: Arra
     else:
         var faction_id: int = player if result.outcome == Battle.Outcome.ATTACKER_WINS else result.defender_faction
         var recipient := Artifacts.first_hero(winners)
-        if scenario_id == EXTRA_SMALL:
-            var room := maxi(0, AUTO_LOOT_LIMIT - recipient.backpack.size())
-            if fallen.size() > room:
-                var extra := fallen.slice(room)
-                artifact_bags.get_or_add(tile, []).append_array(extra)
-                result.artifact_drop = {"tile": tile, "items": extra, "overflow": true}
-                fallen = fallen.slice(0, room)
-                if fallen.is_empty():
-                    return
+        var room := maxi(0, AUTO_LOOT_LIMIT - recipient.backpack.size())
+        if fallen.size() > room:
+            var extra := fallen.slice(room)
+            artifact_bags.get_or_add(tile, []).append_array(extra)
+            result.artifact_drop = {"tile": tile, "items": extra, "overflow": true}
+            fallen = fallen.slice(0, room)
+            if fallen.is_empty():
+                return
         result.artifact_recovery = {"hero_id": recipient.id, "items": fallen}
         for artifact_id: String in fallen:
             var award := _recover_artifact(faction_id, recipient, artifact_id, winners, tile, true)
@@ -3924,7 +3923,7 @@ func follow_route(acting_player: int, destination: Vector2i) -> Vector2i:
     return _walk_route(preview_route(acting_player, destination))
 
 func _paused_at_dig(route: Dictionary, end: Vector2i) -> bool:
-    return scenario_id == EXTRA_SMALL and not ai_difficulties.has(player) and end == revealed_burial_tile(player) \
+    return not ai_difficulties.has(player) and end == revealed_burial_tile(player) \
         and route.path.has(end) and campaign_outcome == CampaignOutcome.ONGOING
 
 func _walk_route(preview: Dictionary, confirm_encounter := Callable()) -> Vector2i:
@@ -3949,7 +3948,7 @@ func _walk_route(preview: Dictionary, confirm_encounter := Callable()) -> Vector
                 or locations.get(tile, {}).get("guarded", false):
             break
         var stop := _is_location_stop(player, tile)
-        if scenario_id == EXTRA_SMALL and not ai_difficulties.has(player) and tile == revealed_burial_tile(player):
+        if not ai_difficulties.has(player) and tile == revealed_burial_tile(player):
             stop = true
         _take_step(tile, cost)
         if not last_interceptions.is_empty() or stop or campaign_outcome != CampaignOutcome.ONGOING:
@@ -4133,7 +4132,7 @@ func collect_loot(actor: int) -> bool:
 func _take_loot(actor: int, army: Dictionary, recipient: Dictionary, manual: bool) -> void:
     var bag: Array = artifact_bags[army.tile]
     while not bag.is_empty():
-        if scenario_id == EXTRA_SMALL and not manual and recipient.backpack.size() >= AUTO_LOOT_LIMIT:
+        if not manual and recipient.backpack.size() >= AUTO_LOOT_LIMIT:
             break
         _recover_artifact(actor, recipient, bag.pop_front(), army.heroes, army.tile, true)
     if bag.is_empty():
@@ -4142,7 +4141,7 @@ func _take_loot(actor: int, army: Dictionary, recipient: Dictionary, manual: boo
 
 func _recover_artifact(faction_id: int, recipient: Dictionary, artifact_id: String, heroes: Array,
         tile: Vector2i, loot := false) -> Dictionary:
-    if loot and scenario_id == EXTRA_SMALL:
+    if loot:
         recipient.backpack.append(artifact_id)
     else:
         Artifacts.receive(recipient, artifact_id)
