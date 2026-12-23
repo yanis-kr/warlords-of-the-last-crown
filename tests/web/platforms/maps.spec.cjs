@@ -46,6 +46,10 @@ test('@maps a Large campaign is playable on this screen', async ({ page, request
   await press('Enter City');
   await shot('large-city');
   await press('Back to map');
+  await press('Recruit');
+  expect(await controlNames(frame), 'Recruit opens the Recruit tab').toContain('Back to map');
+  await shot('large-recruit');
+  await press('Back to map');
 
   await press('Show the whole map', 2500);
   const far = await camera();
