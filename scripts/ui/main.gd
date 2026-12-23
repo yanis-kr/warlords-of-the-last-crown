@@ -3704,7 +3704,8 @@ func _run_visible_computer_turn() -> void:
     if not state.is_computer_turn():
         return
     var human := _human_faction()
-    var orc_name: String = state.faction_label(state.player)
+    var rival_name: String = state.faction_label(state.player)
+    var several: bool = state.ai_difficulties.size() > 1
     var orc_day: int = state.day
     _clear_selection()
     handoff.hide()
@@ -3716,7 +3717,7 @@ func _run_visible_computer_turn() -> void:
         if state.tile_visibility(human, landing) != GameState.Visibility.VISIBLE or cues.size() >= ENEMY_CUE_LIMIT:
             return
         var origin: Vector2i = data.from if state.tile_visibility(human, data.from) == GameState.Visibility.VISIBLE else landing
-        cues.append({"kind": kind, "from": origin, "to": landing, "color": state.faction_color(state.player)})
+        cues.append({"kind": kind, "from": origin, "to": landing, "color": state.faction_color(state.player), "name": state.faction_label(state.player)})
     # One pass round the seats at most; anything left (the human was eliminated) continues on the deferred path.
     for _seat in range(state.factions.size()):
         if not state.is_computer_turn():
@@ -3728,7 +3729,8 @@ func _run_visible_computer_turn() -> void:
     enemy_turn_running = true
     board_and_controls.show()
     _refresh("")
-    _show_enemy_banner("%s · Day %d\nThe enemy is deciding its moves…" % [orc_name, orc_day])
+    _show_enemy_banner("Your rivals · Day %d\nThey are deciding their moves…" % orc_day if several
+        else "%s · Day %d\nThe enemy is deciding its moves…" % [rival_name, orc_day])
     await get_tree().create_timer(0.2 if ReducedMotion.enabled() else 0.7).timeout
     var delay := 0.2 if ReducedMotion.enabled() else 0.6
     var shown: Array = []
@@ -3737,10 +3739,10 @@ func _run_visible_computer_turn() -> void:
         board.enemy_cues = shown
         board.follow_region(cue.to)
         board.queue_redraw()
-        enemy_banner.text = "%s attacks!" % orc_name if cue.kind == "attack" else "%s army on the move" % orc_name
+        enemy_banner.text = "%s attacks!" % cue.name if cue.kind == "attack" else "%s army on the move" % cue.name
         await get_tree().create_timer(delay).timeout
     if cues.is_empty():
-        enemy_banner.text = "The enemy keeps out of sight…"
+        enemy_banner.text = "Your rivals keep out of sight…" if several else "The enemy keeps out of sight…"
         await get_tree().create_timer(delay).timeout
     _hide_enemy_banner()
     enemy_turn_running = false
@@ -3917,8 +3919,8 @@ func _request_chosen_campaign(choices: CampaignChoices) -> void:
         _start_chosen_campaign(choices)
 
 func _start_chosen_campaign(choices: CampaignChoices) -> void:
-    var candidate := GameState.new()
-    if not candidate.reset(choices.starting_seat(), GameState.EXTRA_SMALL, choices.seats()):
+    var candidate: GameState = choices.create()
+    if candidate == null:
         push_error("The chosen campaign could not be created.")
         return
     _adopt_new_campaign(candidate)

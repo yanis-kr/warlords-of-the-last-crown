@@ -1,9 +1,10 @@
 extends RefCounted
 
 ## The New Campaign choices (issue #609): what the player picked, how it is remembered and how it becomes engine seats.
-## Extra Small with one human and one computer kingdom; both kingdoms are Human.
+## One human kingdom against computer rivals, one to five of them depending on the map; all kingdoms are Human.
 
 const FactionSetup = preload("res://scripts/core/faction_setup.gd")
+const GameState = preload("res://scripts/core/game_state.gd")
 const PREFERENCE_PATH := "user://preferences.cfg"
 const SECTION := "campaign"
 const DIFFICULTIES: Array[String] = ["Easy", "Normal", "Hard"]  # index = FactionSetup.AiDifficulty
@@ -12,6 +13,12 @@ const PLAYER_FIRST := 0
 const COMPUTER_FIRST := 1
 const RANDOM_FIRST := 2
 
+## The maps to choose from. All but Extra Small are generated: every campaign gets a new one.
+const MAPS: Array[String] = ["Extra Small", "Small", "Standard", "Large"]
+const MAP_SCENARIOS: Array[String] = [GameState.EXTRA_SMALL, GameState.SEEDED_SMALL, GameState.STANDARD, GameState.LARGE]
+const SEED_ATTEMPTS := 20
+
+var map := 0
 var difficulty: int = FactionSetup.AiDifficulty.NORMAL
 var kingdom := 1
 var first_turn := PLAYER_FIRST
@@ -20,6 +27,7 @@ static func load_saved(path := PREFERENCE_PATH) -> RefCounted:
     var choices := new()
     var config := ConfigFile.new()
     if config.load(path) == OK:
+        choices.map = _choice(config, "map", choices.map, 0, MAPS.size() - 1)
         choices.difficulty = _choice(config, "difficulty", choices.difficulty, 0, 2)
         choices.kingdom = _choice(config, "kingdom", choices.kingdom, 1, 2)
         choices.first_turn = _choice(config, "first_turn", choices.first_turn, 0, 2)
@@ -32,6 +40,7 @@ static func _choice(config: ConfigFile, key: String, fallback: int, low: int, hi
 func save(path := PREFERENCE_PATH) -> void:
     var config := ConfigFile.new()
     config.load(path)  # keeps the other preferences
+    config.set_value(SECTION, "map", map)
     config.set_value(SECTION, "difficulty", difficulty)
     config.set_value(SECTION, "kingdom", kingdom)
     config.set_value(SECTION, "first_turn", first_turn)
@@ -42,16 +51,40 @@ func rival() -> int:
 
 func seats() -> Array[Dictionary]:
     var result: Array[Dictionary] = []
-    for color: String in KINGDOMS:
-        result.append({"color": color, "civilization": "Human"})
-    result[rival() - 1]["ai_difficulty"] = difficulty
+    var colors: Array = FactionSetup.COLORS.keys().slice(0, kingdoms_on(map))  # Blue and Orange come first
+    for color: String in colors:
+        result.append({"color": color, "civilization": "Human", "ai_difficulty": difficulty})
+    result[kingdom - 1].erase("ai_difficulty")
     return result
+
+static func kingdoms_on(map_index: int) -> int:
+    return GameState.SCENARIOS[MAP_SCENARIOS[map_index]].FACTION_COUNT
+
+## "40 × 40 squares, one rival. A new map every time."
+static func map_note(map_index: int) -> String:
+    var side: int = GameState.SCENARIOS[MAP_SCENARIOS[map_index]].MAP_SIZE.x
+    var rivals := kingdoms_on(map_index) - 1
+    var note := TranslationServer.translate("%d × %d squares, one rival.") % [side, side] if rivals == 1 \
+        else TranslationServer.translate("%d × %d squares, %d rivals.") % [side, side, rivals]
+    return note if map_index == 0 else "%s %s" % [note, TranslationServer.translate("A new map every time.")]
+
+## The campaign these choices describe, or null when none could be made.
+func create() -> GameState:
+    var first := starting_seat()
+    if map == 0:
+        var fixed := GameState.new()
+        return fixed if fixed.reset(first, MAP_SCENARIOS[map], seats()) else null
+    for attempt in SEED_ATTEMPTS:
+        var game := GameState.new(1, randi_range(1, 2147483647))
+        if game.reset(first, MAP_SCENARIOS[map], seats()):
+            return game
+    return null
 
 ## The seat that opens. Random is settled here, once per campaign.
 func starting_seat() -> int:
     match first_turn:
         COMPUTER_FIRST: return rival()
-        RANDOM_FIRST: return randi_range(1, 2)
+        RANDOM_FIRST: return randi_range(1, kingdoms_on(map))
     return kingdom
 
 ## The seat played on this device, or 0 when every seat is (or more than one is).

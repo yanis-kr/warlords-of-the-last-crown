@@ -23,9 +23,6 @@ const DIFFICULTY_NOTES: Array[String] = [
     "The rival attacks when the odds are in its favor.",
     "The rival starts richer, earns more and takes even fights.",
 ]
-const FIRST_TURN_NOTES: Array[String] = [
-    "You move first.", "The rival moves first.", "Chance decides who moves first.",
-]
 const MOTION_LABELS: Array[String] = ["System", "On", "Off"]
 const MOTION_MODES: Array[int] = [0, 2, 1]  # Animations System / On / Off as reduced-motion modes
 const MOTION_NOTES: Array[String] = [
@@ -155,6 +152,12 @@ func _build_setup() -> void:
     _header(tr("New Campaign"), _leave_setup)
     var body := _scroll_body()
     var sheet := _sheet(body, "wood")
+    _section(sheet, tr("Map"))
+    var notes: Array[String] = []
+    for index in CampaignChoices.MAPS.size():
+        notes.append(CampaignChoices.map_note(index))
+    _segments(sheet, "Map", tr("Map"), CampaignChoices.MAPS, choices.map, notes,
+        func(index: int) -> void: choices.map = index)
     _section(sheet, tr("Your kingdom"))
     var kingdoms := HBoxContainer.new()
     kingdoms.add_theme_constant_override("separation", int(_u(10)))
@@ -166,13 +169,8 @@ func _build_setup() -> void:
     _segments(sheet, "Difficulty", tr("Difficulty"), CampaignChoices.DIFFICULTIES, choices.difficulty, DIFFICULTY_NOTES,
         func(index: int) -> void: choices.difficulty = index)
     _section(sheet, tr("First turn"))
-    _segments(sheet, "FirstTurn", tr("First Turn"), ["Player", "Computer", "Random"], choices.first_turn, FIRST_TURN_NOTES,
+    _segments(sheet, "FirstTurn", tr("First Turn"), ["Player", "Computer", "Random"], choices.first_turn, [],
         func(index: int) -> void: choices.first_turn = index)
-    var fixed := HBoxContainer.new()
-    fixed.add_theme_constant_override("separation", int(_u(10)))
-    sheet.add_child(fixed)
-    _fact(fixed, tr("Opponent"), tr("Computer"))
-    _fact(fixed, tr("Map"), tr("Extra Small"))
     if not saved_summary.is_empty():
         _column.add_child(_text(tr("Saved campaign kept: %s") % saved_summary, 14, true, true))
     _menu_button("StartCampaign", tr("Start Campaign"), _start, true)
@@ -195,7 +193,9 @@ func _kingdom_card(seat: int, group: ButtonGroup) -> Button:
     card.button_group = group
     card.button_pressed = choices.kingdom == seat
     card.accessibility_name = tr("%s Kingdom") % color
-    card.custom_minimum_size.y = _u(118)
+    # The cards give up height first, so that every choice fits a small phone without scrolling.
+    var spare := get_viewport_rect().size.y / _unit - (664.0 if saved_summary.is_empty() else 692.0)
+    card.custom_minimum_size.y = _u(clampf(80.0 + spare, 64.0, 118.0))
     card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _style_choice(card)
     var stack := VBoxContainer.new()
@@ -429,12 +429,6 @@ func _ink(text: String, css: int) -> Label:
     label.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
     return label
 
-func _fact(parent: Control, title: String, value: String) -> void:
-    var label := _text("%s: %s" % [title, value], 15, true)
-    label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    label.add_theme_color_override("font_color", RavenTheme.PARCHMENT_DARK)
-    parent.add_child(label)
-
 ## A wide menu button; `detail` is a second, quieter line.
 func _menu_button(id: String, text: String, action: Callable, primary := false, detail := "", parent: Control = null) -> Button:
     var button := Button.new()
@@ -486,16 +480,18 @@ func _style_choice(button: Button) -> void:
     for color_name: String in ["font_pressed_color", "font_hover_pressed_color"]:
         button.add_theme_color_override(color_name, RavenTheme.INK)
 
-## One row of choices with a line below that explains the chosen one.
+## One row of choices, with a line below that explains the chosen one where the names do not say enough.
 func _segments(parent: Control, id: String, title: String, labels: Array[String], selected: int, notes: Array[String], choose: Callable) -> void:
     var row := HBoxContainer.new()
     row.name = id
     row.add_theme_constant_override("separation", int(_u(6)))
     parent.add_child(row)
-    var note := _text(tr(notes[selected]), 14, true)
-    note.name = id + "Note"
-    note.add_theme_color_override("font_color", RavenTheme.PARCHMENT)
-    parent.add_child(note)
+    var note: Label = null
+    if not notes.is_empty():
+        note = _text(tr(notes[selected]), 14, true)
+        note.name = id + "Note"
+        note.add_theme_color_override("font_color", RavenTheme.PARCHMENT)
+        parent.add_child(note)
     var group := ButtonGroup.new()
     for index in labels.size():
         var button := Button.new()
@@ -509,9 +505,14 @@ func _segments(parent: Control, id: String, title: String, labels: Array[String]
         button.custom_minimum_size.y = _touch(48)
         button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         _style_choice(button)
+        if labels.size() > 3:  # four names share the row: longer ones take two lines
+            if " " in button.text:
+                button.autowrap_mode = TextServer.AUTOWRAP_WORD
+            button.add_theme_font_size_override("font_size", _font(15))
         row.add_child(button)
         button.toggled.connect(func(chosen: bool) -> void:
             if chosen:
-                note.text = tr(notes[index])
+                if note != null:
+                    note.text = tr(notes[index])
                 choose.call(index)
             presentation_changed.emit())
