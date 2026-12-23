@@ -110,5 +110,18 @@ static func _tapped_stack(check: Callable, tree: SceneTree) -> void:
         and panel.unit_card.visible and panel.unit_card_text.text.contains(" MP"),
         "Disband in a city means the tapped stack, whose card gives its pace")
     panel.confirmation.hide()
+    panel.pending_disband.clear()
+    var game = instance.state
+    var army: Dictionary = game.selected_army(game.player)
+    game.managed_settlement(game.player).garrison = {"spearmen": 10}
+    panel._refresh()
+    panel.settlement_slots.select_stack("spearmen", false)
+    await tree.process_frame
+    check.call(panel.disband_button.disabled and panel.to_ally.disabled and army.troops.spearmen == 8,
+        "a tapped garrison stack never offers to disband or send the army's troops")
+    panel.settlement_slots.select_stack("spearmen", true)
+    check.call(not panel.disband_button.disabled, "the army's own stack can be disbanded")
+    panel.settlement_slots.clear_selection()
+    check.call(panel.disband_button.disabled, "nothing tapped, nothing to disband")
     instance.free()
     await tree.process_frame
