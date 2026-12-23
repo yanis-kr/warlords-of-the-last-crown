@@ -6225,11 +6225,11 @@ func _test_kingdom_world_actions() -> void:
     await process_frame
     await process_frame
     var cell: float = instance.board._cell_size()
-    check(target.tile == hamlet.tile and instance.board.focus_tile == target.tile and instance.full_map_button.visible
+    check(target.tile == hamlet.tile and instance.board.focus_tile == target.tile and instance.whole_map_button.visible
         and Rect2(Vector2.ZERO, instance.board.size).encloses(Rect2(instance.board._tile_center(target.tile, instance.board._origin(cell), cell) - Vector2.ONE * cell * 0.5, Vector2.ONE * cell)),
         "Show on Map brings the selected settlement fully into the viewport (the camera is clamped to the map)")
-    instance.full_map_button.pressed.emit()
-    check(not instance.board.is_centered(), "Full Map restores the fit-to-board view")
+    instance.whole_map_button.pressed.emit()
+    check(instance.board.is_far(), "Map shows the whole map again")
     instance.kingdom_button.pressed.emit()
     var marker_tile := Vector2i(4, 5)
     game.fallen_heroes[99] = {"hero": GameState.Heroes.create(99, "Warden", "Fallen Warden"),
