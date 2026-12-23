@@ -4305,11 +4305,11 @@
       ],
       "scaling": "fit",
       "purpose": "Barracks (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
-      "status": "temporary",
+      "status": "final",
       "fallback": {
         "kind": "procedural"
       },
-      "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "notes": "Original generated illustration. See buildings/README.md (#598).",
       "filter": "linear"
     },
     {
@@ -4332,11 +4332,11 @@
       ],
       "scaling": "fit",
       "purpose": "Archery Range (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
-      "status": "temporary",
+      "status": "final",
       "fallback": {
         "kind": "procedural"
       },
-      "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "notes": "Original generated illustration. See buildings/README.md (#598).",
       "filter": "linear"
     },
     {
@@ -4359,11 +4359,11 @@
       ],
       "scaling": "fit",
       "purpose": "Stables (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
-      "status": "temporary",
+      "status": "final",
       "fallback": {
         "kind": "procedural"
       },
-      "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "notes": "Original generated illustration. See buildings/README.md (#598).",
       "filter": "linear"
     },
     {
@@ -4386,11 +4386,11 @@
       ],
       "scaling": "fit",
       "purpose": "Aerie (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
-      "status": "temporary",
+      "status": "final",
       "fallback": {
         "kind": "procedural"
       },
-      "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "notes": "Original generated illustration. See buildings/README.md (#598).",
       "filter": "linear"
     },
     {
@@ -4413,11 +4413,11 @@
       ],
       "scaling": "fit",
       "purpose": "Siege Workshop (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
-      "status": "temporary",
+      "status": "final",
       "fallback": {
         "kind": "procedural"
       },
-      "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "notes": "Original generated illustration. See buildings/README.md (#598).",
       "filter": "linear"
     },
     {
@@ -4440,11 +4440,11 @@
       ],
       "scaling": "fit",
       "purpose": "Tavern (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
-      "status": "temporary",
+      "status": "final",
       "fallback": {
         "kind": "procedural"
       },
-      "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "notes": "Original generated illustration. See buildings/README.md (#598).",
       "filter": "linear"
     },
     {
@@ -4467,11 +4467,11 @@
       ],
       "scaling": "fit",
       "purpose": "Market (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
-      "status": "temporary",
+      "status": "final",
       "fallback": {
         "kind": "procedural"
       },
-      "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "notes": "Original generated illustration. See buildings/README.md (#598).",
       "filter": "linear"
     },
     {
@@ -4494,11 +4494,11 @@
       ],
       "scaling": "fit",
       "purpose": "Town Hall (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
-      "status": "temporary",
+      "status": "final",
       "fallback": {
         "kind": "procedural"
       },
-      "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "notes": "Original generated illustration. See buildings/README.md (#598).",
       "filter": "linear"
     },
     {
@@ -4521,11 +4521,11 @@
       ],
       "scaling": "fit",
       "purpose": "City Hall (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
-      "status": "temporary",
+      "status": "final",
       "fallback": {
         "kind": "procedural"
       },
-      "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "notes": "Original generated illustration. See buildings/README.md (#598).",
       "filter": "linear"
     },
     {
@@ -4548,11 +4548,11 @@
       ],
       "scaling": "fit",
       "purpose": "City Walls (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
-      "status": "temporary",
+      "status": "final",
       "fallback": {
         "kind": "procedural"
       },
-      "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "notes": "Original generated illustration. See buildings/README.md (#598).",
       "filter": "linear"
     },
     {
@@ -4574,11 +4574,11 @@
       ],
       "scaling": "cover",
       "purpose": "Tall backdrop of the illustrated city: the keep at the top centre, open ground below for the ten building plots.",
-      "status": "temporary",
+      "status": "final",
       "fallback": {
         "kind": "procedural"
       },
-      "notes": "600x892 stand-in composed by tools/build-city-art.cjs; A1 replaces it (#598).",
+      "notes": "Original generated illustration. See buildings/README.md (#598).",
       "filter": "linear"
     },
     {
