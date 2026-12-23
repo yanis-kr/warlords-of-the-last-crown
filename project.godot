@@ -2,7 +2,7 @@ config_version=5
 [application]
 config/name="Turn-Based Strategy — POC"
 run/main_scene="res://scenes/main.tscn"
-config/version="0.1.0"
+config/version="0.14.0"
 [display]
 window/size/viewport_width=640
 window/size/viewport_height=480

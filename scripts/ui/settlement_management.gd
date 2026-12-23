@@ -306,7 +306,7 @@ func _update_info_bar(city: Dictionary) -> void:
     info_gold.text = str(state.factions[state.player].gold)
     var tier := "Castle"
     if state.hamlets.has(city.tile):
-        tier = "Town" if not city.get("buildings", []).is_empty() else "Village"
+        tier = Construction.classification(city.get("buildings", []))
     info_tier.text = tr(tier)
     info_income.text = tr("+%d per day") % Economy.settlement_income(city)
     if Economy.is_occupied(city):

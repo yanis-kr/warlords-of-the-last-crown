@@ -67,7 +67,6 @@ const NO_FOCUS := Vector2i(-1, -1)
 ## Badge text of 13 points and a badge of 22 points on the 390-point phone, at every map zoom.
 const FORECAST_FONT := 21
 const FORECAST_HEIGHT := 36.0
-const NOTICE_COLOR := Color("ffe3a6")
 
 static var _edge_blend_colors := PackedColorArray([
     Color(1.0, 1.0, 1.0, 0.5), Color(1.0, 1.0, 1.0, 0.5),
@@ -1295,10 +1294,14 @@ func _draw_settlement_glyph(center: Vector2, cell_size: float, kind: String) -> 
             draw_colored_polygon(PackedVector2Array([center + Vector2(-0.25, -0.6) * radius, center + Vector2(0.6, -0.25) * radius,
                 center + Vector2(-0.25, 0.1) * radius]), Color("2b2118"))
 
+## A decision waits for this hero: the purple arrow of the level-up badge on the hero card.
 func _draw_notice(center: Vector2, cell_size: float) -> void:
     var radius := maxf(2.0, cell_size * 0.18)
     draw_circle(center, radius + 1.0, Color("25313b"))
-    draw_circle(center, radius, NOTICE_COLOR)
+    draw_circle(center, radius, Color("7a4fb0"))
+    draw_line(center + Vector2(0, 0.6) * radius, center + Vector2(0, -0.1) * radius, Color.WHITE, maxf(1.5, radius * 0.34), true)
+    draw_colored_polygon(PackedVector2Array([center + Vector2(0, -0.65) * radius, center + Vector2(0.55, 0.0) * radius,
+        center + Vector2(-0.55, 0.0) * radius]), Color.WHITE)
 
 func _draw_faction(faction: Dictionary, color: Color, origin: Vector2, cell_size: float) -> void:
     var active: Dictionary = state.selected_army(state.player)

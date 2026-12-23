@@ -22,7 +22,7 @@ test('@acceptance v0.12 A: construction status, unfinished actions, Kingdom Repo
   await test.step('End Turn lists the unfinished decisions in a compact dialog', async () => {
     await H.press(s, 'End Turn', { wait: 1200 });
     const seen = await names(s);
-    expect(seen).toEqual(expect.arrayContaining(['Go there', 'Continue playing', 'End Turn']));
+    expect(seen).toEqual(expect.arrayContaining([expect.stringMatching(/^Go to ./), 'Continue playing', 'End Turn']));
     await H.shot(s, 'v012a-02-end-turn-warning');
     await H.press(s, 'Continue playing', { wait: 900 });
   });
