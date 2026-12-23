@@ -407,18 +407,28 @@ static func _boxes_whole(check: Callable, tree: SceneTree, instance, panel, home
 	other.heroes[0].id = 9901
 	game.factions[1].armies[9901] = other
 	home.garrison_capacity = 120
-	for window: Vector2i in [Vector2i(320, 568), Vector2i(375, 667), Vector2i(390, 664), Vector2i(430, 932), Vector2i(844, 390), Vector2i(820, 1180), Vector2i(1280, 720)]:
+	var gold: int = game.factions[1].gold
+	var stock: Dictionary = home.production.duplicate(true)
+	game.factions[1].gold = 90000
+	home.production.spearmen.reserve = 400
+	for window: Vector2i in [Vector2i(320, 568), Vector2i(375, 667), Vector2i(390, 664), Vector2i(430, 932), Vector2i(667, 375), Vector2i(844, 390), Vector2i(820, 1180), Vector2i(1280, 720)]:
 		tree.root.size = window
 		panel.open(game, home.tile, panel.TAB_RECRUIT)
-		await _frames(tree)
-		var cut := PackedStringArray()
-		for label: Label in [recruit.hero_side.place, recruit.hero_side.room, recruit.garrison_side.title, recruit.garrison_side.room]:
-			var needed: float = label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
-			if needed > label.size.x + 1.0:
-				cut.append("%s needs %d of %d" % [label.text, needed, label.size.x])
-		check.call(cut.is_empty() and recruit.hero_side.place.text == "+1 1/2" and int(recruit.hero_side.room.text.get_slice("/", 1)) >= 100
-			and recruit.garrison_side.room.text.ends_with("/120") and recruit.hero_side.get_node("Margin").get_combined_minimum_size().x <= recruit.hero_side.size.x + 1.0,
-			"room and position are whole at %s: %s, %s, %s" % [window, recruit.hero_side.room.text, recruit.hero_side.title.size.x, ", ".join(cut)])
+		for filled: bool in [false, true]:
+			if filled:
+				recruit.select_button.pressed.emit()
+			await _frames(tree)
+			var cut := PackedStringArray()
+			for label: Label in [recruit.hero_side.place, recruit.hero_side.room, recruit.garrison_side.title, recruit.garrison_side.room]:
+				var needed: float = label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
+				if needed > label.size.x + 1.0:
+					cut.append("%s needs %d of %d" % [label.text, needed, label.size.x])
+			check.call(cut.is_empty() and recruit.hero_side.place.text == "+1 1/2" and int(recruit.hero_side.room.text.get_slice("/", 1)) >= 100
+				and recruit.garrison_side.room.text.ends_with("120/120" if filled else "/120") and (recruit.preview.total_cost > 0) == filled
+				and panel.get_viewport_rect().grow(1.0).encloses(recruit.footer.get_global_rect()),
+				"room and position are whole at %s, order %s: %s, %s, footer %s, %s" % [window, "filled" if filled else "empty", recruit.hero_side.room.text, recruit.garrison_side.room.text, recruit.footer.get_global_rect(), ", ".join(cut)])
+	game.factions[1].gold = gold
+	home.production = stock
 	game.factions[1].armies.erase(9901)
 	game.factions[1].armies[id] = kept
 	home.garrison_capacity = capacity

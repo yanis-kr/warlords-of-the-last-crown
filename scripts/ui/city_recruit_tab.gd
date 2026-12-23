@@ -70,7 +70,7 @@ class ArmyBox extends Button:
         troops.mouse_filter = Control.MOUSE_FILTER_IGNORE
         column.add_child(troops)
         # A button does not grow with what it holds.
-        margin.minimum_size_changed.connect(func() -> void: custom_minimum_size.y = margin.get_combined_minimum_size().y)
+        margin.minimum_size_changed.connect(func() -> void: custom_minimum_size = margin.get_combined_minimum_size())
 
 var state
 var gate := Vector2i.ZERO
@@ -469,6 +469,7 @@ func _show_footer(site: Dictionary, here: Array[int], occupied: bool, points: fl
     garrison_side.disabled = true
     var count := _count()
     totals.text = tr("%d selected") % count
+    totals.visible = footer_box.vertical  # in landscape the button beside it says the number
     totals.add_theme_font_size_override("font_size", int(16 * points))
     remaining.text = tr("%d gold left") % int(preview.gold_remaining)
     remaining.accessibility_name = tr("Treasury after purchase")
@@ -504,7 +505,12 @@ func _show_side(side: ArmyBox, title: String, place: String, room_name: String, 
     var full: bool = part.capacity_after >= part.capacity
     var numbers := "%d/%d" % [part.capacity_after, part.capacity]
     # Small boxes show the crown and the numbers, never a number cut in half.
-    side.room.text = numbers if CityUi.narrow(self) or CityUi.shallow(self) else room_name + " " + numbers
+    var small := CityUi.narrow(self) or CityUi.shallow(self)
+    side.room.text = numbers if small else room_name + " " + numbers
+    # There the box is never narrower than its numbers, whatever the button beside it needs. A hero's name may be cut.
+    side.room.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING if small else TextServer.OVERRUN_TRIM_ELLIPSIS
+    side.title.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING if small and side == garrison_side else TextServer.OVERRUN_TRIM_ELLIPSIS
+    side.title.custom_minimum_size.x = 45 * points if small and side == hero_side else 0.0
     side.room.add_theme_font_size_override("font_size", int(13 * points))
     side.crown.custom_minimum_size = Vector2(13, 13) * points
     side.crown.get_parent().add_theme_constant_override("separation", int(3 * points))

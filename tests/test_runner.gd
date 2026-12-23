@@ -5669,12 +5669,12 @@ func _test_kingdom_overview() -> void:
     overview.targets.select(1)
     overview.action.pressed.emit()
     var recruitment = instance.settlement_management.recruit_tab
-    var garrison_room: String = recruitment.garrison_side.room.text
+    var garrison_room: String = recruitment.garrison_side.accessibility_name
     recruitment.rows["spearmen"].most.pressed.emit()
     var rival_spearman: Texture2D = recruitment.rows["spearmen"].portrait.texture
     check(recruitment.is_visible_in_tree() and not recruitment.hero_side.visible and not recruitment.recruit_button.disabled
         and recruitment.quantities == {"spearmen": 12} and recruitment.recruit_button.text == "Recruit 12 · 120 gold"
-        and garrison_room == "Room 10/30"
+        and garrison_room.contains("Room 10/30")
         and rival_spearman == ArtAssets.troop_portrait("spearmen"),
         "central recruitment offers a legal maximum and disables remote army recruitment")
     recruitment.recruit_button.pressed.emit()
