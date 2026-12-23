@@ -9,6 +9,7 @@ extends SceneTree
 ## "select=N" selects the Nth hero card (default 1, 0 for none), "reveal" lifts the fog and "full" fits the whole map,
 ## "open=hero" opens Hero Details and "open=city" opens the capital, "tap=x,y" taps a tile, "at=x,y" centres the map there,
 ## "tiers" gives the selected army every regular troop tier (display only), "city" taps the first city card once,
+## "neutrals" stands one neutral army of every troop type around the selected hero (display only),
 ## "occupied" puts the capital under occupation (display only) and
 ## "slot=N" taps the Nth troop slot (from 0) in the ribbon.
 
@@ -73,6 +74,21 @@ func _run() -> void:
 		var army: Dictionary = instance.state.selected_army(instance.state.player)
 		army.troops = {"spearmen": 128, "archers": 64, "cavalry": 24, "giant_eagles": 12, "heavy_shooters": 9, "dragons": 3}
 		army.troop_origins = instance.state.TroopRoster.from_counts(army.troops, "Human")
+		instance._refresh()
+	if args.has("neutrals"):
+		var game = instance.state
+		var home: Vector2i = game.selected_army(game.player).tile
+		var ranks: Array = game.Guardians.RANKS.duplicate()
+		for ring in range(2, 5):
+			for y in range(-ring, ring + 1):
+				for x in range(1, ring + 1):
+					var tile := home + Vector2i(x, y)
+					if ranks.is_empty() or maxi(absi(x), absi(y)) != ring or (x + y) % 2 != 0 or not game.terrain.has(tile) \
+							or game.locations.has(tile) or not game.settlement_at(tile).is_empty():
+						continue
+					game.locations[tile] = {"name": "Guard", "guarded": true, "neutral_encounter": true,
+						"guardians": {ranks.pop_back(): 4, "spearmen": 30}}
+		game._update_scouting(game.player)
 		instance._refresh()
 	for arg: String in args:
 		var pair := arg.get_slice("=", 1).split(",")

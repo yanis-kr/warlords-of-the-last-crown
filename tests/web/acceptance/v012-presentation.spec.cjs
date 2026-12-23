@@ -41,8 +41,8 @@ const finalOf = text => {
 
 async function startBattle(s) {
   await H.strictTap(s, at(s, 3, 0), 'East Guard (first tap)');
+  // The forecast is a likely victory, so the second tap attacks without a dialog (#562).
   await H.strictTap(s, at(s, 3, 0), 'East Guard (second tap)');
-  await H.press(s, 'Approach and attack', { wait: 0 });
 }
 async function untilFinished(s, timeout = 20000) {
   await expect.poll(async () => roundOf(await battleText(s)), { timeout, intervals: [100] }).toBe(99);

@@ -50,6 +50,7 @@ const FIRST_CAPTURE_XP := 200
 const HARD_OPENING_GOLD_BONUS := 600
 const HARD_OPENING_SPEARMEN := 12
 const HARD_SETTLEMENT_INCOME_PERCENT := 25
+const NO_TILE := Vector2i(-1, -1)
 const SNAPSHOT_FIELDS := [
     "scenario_id", "map_size", "terrain", "locations", "factions", "hamlets", "player", "ai_difficulties", "day", "battle_count",
     "campaign_outcome", "winner", "_scenario_relics", "burial_tile", "buried_relic_recovered", "artifact_bags",
@@ -110,6 +111,7 @@ var _targeted_attacks: Dictionary = {}
 var _neutral_approaches: Dictionary = {}
 var _meet_approaches: Dictionary = {}
 var _next_army_id: int
+var _predictions := {}  # derived from the state on demand; never saved
 var _next_hero_id: int
 
 func _init(first_player: int = 1, initial_seed: int = 1, initial_scenario := EXTRA_SMALL) -> void:
@@ -966,12 +968,92 @@ func attack_prediction(acting_player: int, tile: Vector2i, preview_seed := 0) ->
     tile = _known_settlement_gate(tile)
     return _attack_prediction_at(acting_player, tile, preview_seed, tile)
 
-func _attack_prediction_at(acting_player: int, tile: Vector2i, preview_seed: int, battle_tile: Vector2i) -> Dictionary:
-    var target := _observed_defense(acting_player, tile)
+func _attack_prediction_at(acting_player: int, tile: Vector2i, preview_seed: int, battle_tile: Vector2i,
+        include_offers := false) -> Dictionary:
+    var target := _observed_defense(acting_player, tile, include_offers)
     if target.is_empty():
         return {}
-    return CombatPrediction.predict(selected_army(player), target.known, target.tier, preview_seed,
-        target.walls, target.settlement, not is_wall(battle_tile) and Movement.is_ground_passable(terrain, battle_tile))
+    # Keyed by everything the simulation reads, so a changed army or a new observation is always computed afresh.
+    var inputs := [selected_army(player), target.known, target.tier, preview_seed, target.walls, target.settlement,
+        not is_wall(battle_tile) and Movement.is_ground_passable(terrain, battle_tile)]
+    if not _predictions.has(inputs):
+        if _predictions.size() >= 32:
+            _predictions.clear()
+        _predictions[inputs.duplicate(true)] = CombatPrediction.predict.callv(inputs)
+    return _predictions[inputs].duplicate(true)
+
+# The prediction behind an attack the player asked for. Unlike attack_prediction it also answers for an army that
+# offers to join, and for a guardian that intercepts on a neighboring battle tile.
+func engagement_prediction(acting_player: int, tile: Vector2i, battle_tile := NO_TILE) -> Dictionary:
+    tile = _known_settlement_gate(tile)
+    return _attack_prediction_at(acting_player, tile, 0, tile if battle_tile == NO_TILE else battle_tile, true)
+
+# Read-only forecast for the selected army against the enemy known on this tile: {} when none is known, otherwise
+# tile, kind (field, neutral, settlement), offer (it would also join) and one of CombatPrediction's categories.
+func battle_forecast(acting_player: int, tile: Vector2i) -> Dictionary:
+    return _battle_forecast_at(acting_player, _known_settlement_gate(tile), NO_TILE)
+
+func _battle_forecast_at(acting_player: int, tile: Vector2i, battle_tile: Vector2i) -> Dictionary:
+    if not _can_act(acting_player) or selected_army(player).is_empty():
+        return {}
+    var forecast := _known_enemy(tile)
+    if forecast.is_empty():
+        return {}
+    var prediction: Dictionary
+    if battle_tile == NO_TILE and forecast.kind != "settlement" and not forecast.offer:
+        # The same order the attack itself uses, including where its approach would start the battle.
+        prediction = preview_targeted_attack(acting_player, tile).get("prediction", {})
+    else:
+        prediction = engagement_prediction(acting_player, tile, battle_tile)
+    forecast.category = CombatPrediction.category(prediction)
+    return forecast
+
+# The enemy on the tapped tile, or else every known enemy that borders it or intercepts on the way there.
+# Armies that offer to join are no threat to a passer-by and are left out of the second list.
+func battle_forecasts(acting_player: int, destination: Vector2i) -> Array[Dictionary]:
+    var result: Array[Dictionary] = []
+    if not _can_act(acting_player):
+        return result
+    destination = _known_settlement_gate(destination)
+    var target := battle_forecast(acting_player, destination)
+    if not target.is_empty():
+        result.append(target)
+        return result
+    var battle_tiles := {}
+    for direction: Vector2i in Movement.DIRECTIONS:
+        battle_tiles[_known_settlement_gate(destination + direction)] = NO_TILE
+    for guard: Vector2i in known_interceptors(acting_player, destination):
+        battle_tiles[guard] = destination
+    var route := preview_route(acting_player, destination)
+    for guard: Vector2i in route.get("encounters", []):
+        battle_tiles[guard] = route.path.back()
+    var tiles := battle_tiles.keys()
+    tiles.sort()
+    for tile: Vector2i in tiles:
+        var forecast := _battle_forecast_at(acting_player, tile, battle_tiles[tile])
+        if not forecast.is_empty() and not forecast.offer:
+            result.append(forecast)
+    return result
+
+# Only what the acting faction sees now or remembers. Moving armies are never remembered.
+func _known_enemy(tile: Vector2i) -> Dictionary:
+    var visibility := tile_visibility(player, tile)
+    if visibility == Visibility.UNEXPLORED:
+        return {}
+    if visibility == Visibility.VISIBLE:
+        var site: Dictionary = locations.get(tile, {})
+        if site.get("guarded", false) and not site.get("guardians", {}).is_empty():
+            return {"tile": tile, "kind": "neutral", "offer": site.has("join_offer")}
+    else:
+        var memory: Dictionary = factions[player].get("scouted_landmarks", {}).get(tile, {})
+        if memory.get("guarded", false):
+            return {"tile": tile, "kind": "neutral", "offer": not memory.get("hostile", false)}
+    var settlement := settlement_at(tile)
+    if not settlement.is_empty() and scouted_settlement_owner(player, settlement) != player:
+        return {"tile": tile, "kind": "settlement", "offer": false}
+    if visibility == Visibility.VISIBLE and _army_faction_at(tile, player) != 0:
+        return {"tile": tile, "kind": "field", "offer": false}
+    return {}
 
 func _observed_defense(acting_player: int, tile: Vector2i, include_offers := false) -> Dictionary:
     if not _can_act(acting_player) or tile_visibility(player, tile) != Visibility.VISIBLE:
@@ -3794,6 +3876,7 @@ func _observe_landmarks(memory: Dictionary, visible: Dictionary) -> void:
                 "ultimate": kind == Landmark.ARTIFACT and Artifacts.ITEMS[site.artifact].ultimate,
                 # What the visible building improves, so the map can draw the right kind of site (#470).
                 "improves": str(site.improvement.get("attribute", "")) if kind == Landmark.IMPROVEMENT else "",
+                "leader": Guardians.leader(site),
             }
             var reward_kind := Landmark.RECRUITMENT if site.has("production") else kind
             var previous: Dictionary = memory.get(tile, {})
