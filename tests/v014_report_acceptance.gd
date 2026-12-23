@@ -34,7 +34,9 @@ static func _war_news(check: Callable, tree: SceneTree) -> void:
         var titles: Array = report.rows.find_children("*", "Label", true, false).map(
             func(label: Label) -> String: return label.text)
         check.call(titles.has(row[4]), "the report tells a battle from the reader's side: %s" % row[4])
-    for row: Array in [[PLACE + Vector2i(2, 1), "Victory near Stonegate"], [PLACE + Vector2i(30, 0), "Victory in the field"]]:
+    for row: Array in [[PLACE + Vector2i(2, 0), "Victory east of Stonegate"],
+            [PLACE + Vector2i(0, 3), "Victory south of Stonegate"], [PLACE + Vector2i(-2, -2), "Victory northwest of Stonegate"],
+            [PLACE + Vector2i(1, -3), "Victory north of Stonegate"], [PLACE + Vector2i(30, 0), "Victory in the field"]]:
         report.open({"turn": Vector2i(1, 3), "levelups": [7], "events": [{"tile": row[0], "day": 2, "attacker": 1, "defender": 2,
             "outcome": win, "captured": false}]}, "Blue Kingdom", {PLACE: "Stonegate", PLACE + Vector2i(5, 5): "Farhold"}, {7: "Mira"},
             {"viewer": 1, "factions": {1: "Blue Kingdom", 2: "Orange Kingdom"}})
@@ -70,7 +72,7 @@ static func _quiet_cities(check: Callable, tree: SceneTree) -> void:
     check.call(_titles(report).has("Ashby  +75 gold"), "a single quiet city keeps its own card")
     receipt.settlements = {}
     report.open(receipt, "Blue Kingdom", names, {}, {"viewer": 1})
-    check.call(_titles(report).has("4 cities  +450 gold"), "when no city has news there are no others")
+    check.call(_titles(report).has("4 cities  +450 gold") and _titles(report).has("Ashby, Birch, Corby, Dale"), "when no city has news one card names them all")
     report.queue_free()
     await tree.process_frame
 

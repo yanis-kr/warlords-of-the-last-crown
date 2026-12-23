@@ -27,10 +27,10 @@ Owner, 2026-12-22, #613. A visible neutral army is drawn as a figure of its high
 
 The report opens at the start of the player's turn and answers one question: what happened since I last played? It is one carved-wood sheet with the day in the title face, the week below it and parchment cards under four headings. A heading without news is left out.
 
-1. **Battles:** each battle since the previous report, with the verdict from the player's side, the day and the opponent. A captured or lost city says so by name.
-2. **Treasury:** the treasury now, before, and the difference, with other income and expenses.
-3. **Cities:** one card for each city with its income, finished buildings, new troops, hired heroes, occupation, and the building in progress with its finishing day, or "Ready to build" when the engine would accept a construction order.
-4. **Heroes:** heroes who fell since yesterday and heroes who can level up.
+1. **Battles:** each battle since the previous report, with the verdict from the player's side, the day and the opponent. A captured or lost city says so by name. A battle in the open is told by its direction from the nearest city in the report, within 10 squares, otherwise "in the field"; the map shows no square numbers.
+2. **Heroes:** heroes who fell since yesterday and heroes who can level up.
+3. **Treasury:** the treasury now, before, and the difference, with other income and expenses.
+4. **Cities:** a card for a city with its income, finished buildings, new troops, hired heroes, occupation, and the building in progress with its finishing day, or "Ready to build" when the engine would accept a construction order. Cities with news come first, then those that can build. Two or more with neither share one card with their total income, names and buildings in progress; it has no arrow.
 
 Every value comes from the engine's daily receipt or directly from the campaign state; the screen calculates no result of its own. A card with an arrow opens its city or hero, or shows the place on the map. A quiet day makes a short sheet and a busy one scrolls; Continue always stays on screen. The seal illustration is left out when Safari's bars make the screen short.
 

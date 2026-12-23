@@ -10,7 +10,7 @@ const Movement = preload("res://scripts/core/movement.gd")
 const Battle = preload("res://scripts/core/battle.gd")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const Motion = preload("res://scripts/ui/motion.gd")
-## Within this many squares a battle in the open is told as "near" a city.
+## Within this many squares a battle in the open is told by its direction from a city.
 const NEAR := 10
 
 var report_panel: PanelContainer
@@ -288,7 +288,7 @@ func _build_war() -> void:
         var other := _faction(int(event.get("defender" if attacked else "attacker", 0)))
         var line := tr("Day %d · you attacked the %s") % [int(event.day), other] if attacked \
             else tr("Day %d · the %s attacked you") % [int(event.day), other]
-        var where := _where(tile)
+        var where := place_words(tile, _names)
         var title := tr("Both armies lost %s") % where
         var won := false
         if event.get("captured", false):
@@ -311,18 +311,24 @@ func _build_treasury() -> void:
     _card(tr("Treasury %d  (was %d, %+d)") % [treasury, previous, treasury - previous], lines, null, "need_gold")
 
 ## Where a battle was, in names the player knows: map squares have no numbers on screen.
-func _where(tile: Vector2i) -> String:
-    if _names.has(tile):
-        return tr("at %s") % _settlement(tile)
-    var gates: Array = _names.keys().filter(func(gate: Vector2i) -> bool: return (gate - tile).length_squared() <= NEAR * NEAR)
-    if gates.is_empty():
-        return tr("in the field")
-    var closest: Vector2i = gates[0]
-    for gate: Vector2i in gates:
-        var nearer := (gate - tile).length_squared() - (closest - tile).length_squared()
-        if nearer < 0 or (nearer == 0 and _by_position(gate, closest)):
+static func place_words(tile: Vector2i, names: Dictionary) -> String:
+    if names.has(tile):
+        return tr_static("at %s") % names[tile]
+    var closest: Variant = null
+    for gate: Vector2i in names:
+        var away := (gate - tile).length_squared()
+        if away <= NEAR * NEAR and (closest == null or away < (closest - tile).length_squared()
+                or (away == (closest - tile).length_squared() and gate < closest)):
             closest = gate
-    return tr("near %s") % _settlement(closest)
+    if closest == null:
+        return tr_static("in the field")
+    # The direction tells several battles around one city apart.
+    var side := posmod(roundi(Vector2(tile - closest).angle() / (PI / 4.0)), 8)
+    return tr_static(["east of %s", "southeast of %s", "south of %s", "southwest of %s",
+        "west of %s", "northwest of %s", "north of %s", "northeast of %s"][side]) % names[closest]
+
+static func tr_static(text: String) -> String:
+    return TranslationServer.translate(text)
 
 ## Cities with news first, then those that could build. Two or more with neither share one card.
 func _build_cities() -> void:
@@ -378,13 +384,21 @@ func _build_cities() -> void:
         return
     var together := 0
     var building := []
+    var idle_names := PackedStringArray()
+    var picture: Vector2i = quiet[0][0]
     for city: Array in quiet:
+        if city[0] in _context.get("castles", []):
+            picture = city[0]
         together += int(income.get(city[0], 0))
         if construction.has(city[0]):
             building.append(["building", tr("%s: %s ready on Day %d") % [_settlement(city[0]),
                 _display_name(str(construction[city[0]].building)), int(construction[city[0]].completes_day)]])
+        else:
+            idle_names.append(_settlement(city[0]))
+    if not idle_names.is_empty():
+        building.append(["need_gold", ", ".join(idle_names)])
     var others := tr("%d cities  %+d gold") if quiet.size() == ordered.size() else tr("%d other cities  %+d gold")
-    _card(others % [quiet.size(), together], building, ArtAssets.city_thumbnail(true), "built")
+    _card(others % [quiet.size(), together], building, ArtAssets.city_thumbnail(not picture in _context.get("castles", [])), "built")
 
 func _faction(id: int) -> String:
     return tr("neutral troops") if id == 0 else str(_context.get("factions", {}).get(id, tr("enemy")))
