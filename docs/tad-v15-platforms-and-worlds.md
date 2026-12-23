@@ -6,8 +6,8 @@ Owner goal of 2026-12-23, epic #641. This amendment takes precedence over v0.14 
 
 | Area | Agent | Issues |
 | --- | --- | --- |
-| Rules, computer opponent, map generator, Army Power calculation, headless simulations | A2 | #646, #647 |
-| Hero, army and battle presentation | A3.1 | #650, #651, #652, #654, #655, #658 (engine query), #659, #660, #661, #685, #686, #687 |
+| Rules, computer opponent, map generator, Army Power calculation, headless simulations | A2 | #646, #647, #694 |
+| Hero, army and battle presentation | A3.1 | #650, #651, #652, #654, #655, #658 (engine query), #659, #660, #661, #685, #686, #687, #695 |
 | Platforms, map view, tutorial, browser tests, this document, integration and release | A3.2 | #642, #643, #644, #645, #682, #688, #689 |
 
 Out of scope: online multiplayer (#149), new civilizations, store releases.
@@ -286,6 +286,7 @@ What a hero can do where it stands is offered by buttons beside the movement dia
 | §3: no permanent small map | Still true for the adventure map. The small map is in City Management |
 | §5: Build and Tavern are on the city screen | Unchanged. Shortcuts on the hero screen lead there |
 | v0.10 §3: secondary actions are in the menu | Actions of a place are at the dial (§9.6) |
+| v0.13 §7.1, v0.8 management and the recruit contract: the player chooses the garrison or the visiting army; Recruit Selected and Recruit All | In a city the hero comes first, then the garrison, in one purchase (§9.9) |
 | §2: nothing needs a keyboard | Unchanged. Escape and Tab are an addition |
 
 ### 9.8 Acceptance
@@ -301,3 +302,19 @@ Each issue is checked at 375x667, 390x844 and 430x932; at 390x664 and 390x553 fo
 - several place buttons at once, and buttons that no longer apply.
 
 These run in emulated browsers and in the engine tests, by the tiers of §7. The owner's check on a physical iPhone is recorded separately and only when it was done.
+
+### 9.9 Recruiting in a city (#694, #695)
+
+Owner decisions of 2026-12-23. **Troops join the hero in the city first, up to the leadership limit. The rest join the garrison.** It is one purchase, and there is no destination to choose. To strengthen a city, the player moves troops to the garrison afterwards.
+
+1. The amounts start at 0. The player sets them with minus, plus and Max, or fills in everything possible with **Select all**, which spends nothing.
+2. Two boxes, the hero's and the garrison's, show at once which troops each gets and how much room is left.
+3. One button names the number and the price, for example "Recruit 31 · 1375 gold". Everything is bought, or nothing.
+
+**Who gets what.** The hero takes the strongest troops first, in the game's order: Ballista, Eagles, Cavalry, Archers, Spearmen. Only whole troops join, and smaller ones may fill what a larger one leaves. When gold is short, the hero is filled first. If the new troops make him slower, the screen says so before payment: "Aldric will move 6 a day, not 8."
+
+- A side that is full, or over its capacity, gets nothing; the other still does.
+- Without a hero in the city everything joins the garrison, and the screen says so.
+- With several armies in the city, the selected one is served, or else the first. A tap on the hero's box shows the next. A merged army counts as one, with its common leadership.
+
+The engine gives every number, including the split; the screen calculates none. Prices, reserves, capacities and restrictions do not change, nor does how the computer opponent buys. Neutral sites keep their screen: there the hero is the only destination.
