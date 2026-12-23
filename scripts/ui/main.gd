@@ -81,6 +81,7 @@ const DIAL_BUTTON_CSS_PX := 50.0
 const TROOP_SLOTS := 6
 # HUD sizes are authored in CSS px (what a finger sees) and converted with ui_unit, the logical px per CSS px.
 const RIBBON_PORTRAIT_CSS := 58.0
+const RIBBON_WIDTH_CSS := 420.0
 const CARD_CSS := 48.0
 const CARD_GAP_CSS := 4.0
 const MAX_HERO_CARDS := 5
@@ -284,6 +285,7 @@ var kingdom_overview: KingdomOverview
 var report_history: ReportHistory
 var report_history_button: Button
 var settlement_management: SettlementManagement
+var screen_margin: MarginContainer
 var kingdom_button: Button
 var queue_navigation: HBoxContainer
 var next_hero_button: Button
@@ -409,6 +411,7 @@ func _ready() -> void:
     menu_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     menu_backdrop.hide()
     var margin := MarginContainer.new()
+    screen_margin = margin
     margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     for side in ["left", "top", "right", "bottom"]:
         margin.add_theme_constant_override("margin_" + side, 8)  # near full-bleed like the mockup (about 5 CSS px)
@@ -1033,6 +1036,7 @@ func _ready() -> void:
     artifact_panel.hide()
     resized.connect(_resize_board)
     board_and_controls.visibility_changed.connect(_sync_adventure_status)
+    board_and_controls.visibility_changed.connect(_fit_panels)
     board_and_controls.visibility_changed.connect(_defer_web_semantics_sync)
     command_frame.hide()
     _resize_board()
@@ -1431,9 +1435,30 @@ func _update_ui_unit() -> bool:
     card_gap = _u(CARD_GAP_CSS)
     return changed
 
+## A larger screen gets a larger logical canvas instead of larger controls (TAD v0.15 §2).
+func _fit_canvas() -> void:
+    if not OS.has_feature("web"):
+        return
+    var wanted := UiStyle.canvas_size(Vector2(float(JavaScriptBridge.eval("window.innerWidth")),
+        float(JavaScriptBridge.eval("window.innerHeight"))))
+    if get_window().content_scale_size != wanted:
+        get_window().content_scale_size = wanted
+
+## The map uses the whole screen; every other screen is a column in the middle.
+func _fit_panels() -> void:
+    var edges := Vector2(8, 8) if board_and_controls.visible else UiStyle.panel_margin(size, 8.0)
+    for edge: String in ["left", "right", "top", "bottom"]:
+        screen_margin.add_theme_constant_override("margin_" + edge, int(edges.x if edge in ["left", "right"] else edges.y))
+    if board_and_controls.visible:
+        menu_backdrop.hide()
+    elif edges.x > 8.0 and not menu_backdrop.visible:
+        _show_quiet_backdrop()
+
 func _resize_board() -> void:
     if map_shell == null or not is_instance_valid(map_shell):
         return
+    _fit_canvas()
+    _fit_panels()
     if _update_ui_unit():
         _apply_hud_scale()
         campaign_introduction.fit(ui_unit)
@@ -1477,6 +1502,11 @@ func _resize_board() -> void:
     for slot: Control in troop_strip.find_children("TroopSlot?", "Control", true, false):
         if slot.name != "TroopSlots":
             slot.custom_minimum_size = _troop_slot_size()
+    # On a wide screen the ribbon's content stays as wide as on a phone, in the middle.
+    var ribbon_width := _u(RIBBON_WIDTH_CSS)
+    var wide := size.x > ribbon_width + _u(60.0)
+    troop_strip_items.size_flags_horizontal = Control.SIZE_EXPAND | (Control.SIZE_SHRINK_CENTER if wide else Control.SIZE_FILL)
+    troop_strip_items.custom_minimum_size.x = ribbon_width if wide else 0.0
     troop_strip_scroll.custom_minimum_size.y = maxf(portrait_px, _ribbon_heading_height() + _u(3.0) + _troop_slot_size().y) + 10.0
     # Carousel cards and their scroll controls keep at least 44 CSS px on either axis.
     card_px = maxf(_u(CARD_CSS), touch_height)
@@ -1501,10 +1531,7 @@ func _resize_board() -> void:
     control_cluster.offset_bottom = -8.0
     control_cluster.offset_top = -8.0
     _fit_ribbons(_carousel_budget())
-    if portrait:
-        command_frame.offset_left = -minf(360.0, map_shell.size.x - 16.0)
-    else:
-        command_frame.offset_left = -276.0
+    command_frame.offset_left = -minf(360.0, map_shell.size.x - 16.0)
     command_frame.offset_right = -8.0
     command_frame.offset_top = -minf(440.0, map_shell.size.y - 16.0)
     command_frame.offset_bottom = -8.0
@@ -3139,6 +3166,7 @@ func _choose_level_up(hero_id: int, target_level: int, attribute: String) -> voi
 func _close_level_up() -> void:
     reward_panel.hide()
     menu_backdrop.hide()
+    _fit_panels()
     troop_panel.open(state)
 
 func _open_artifacts() -> void:
@@ -4364,6 +4392,7 @@ func _show_victor_history() -> void:
     reward_panel.hide()
     menu_backdrop.hide()
     board_and_controls.hide()
+    _fit_panels()
     kingdom_overview.open(state, state.winner)
 
 func _save_finished_campaign() -> void:
@@ -4571,6 +4600,7 @@ func _begin_first_turn() -> void:
     menu_backdrop.hide()
     opening_rival_turn = state.is_computer_turn()
     if opening_rival_turn:
+        _fit_panels()
         _begin_handoff()
     else:
         board_and_controls.show()
@@ -5686,6 +5716,20 @@ func _sync_web_semantics() -> void:
 
 func _refresh_semantic_rects(_args: Array) -> void:
     _sync_web_semantics()
+    JavaScriptBridge.eval("document.getElementById('wotlc-visible-controls')?.setAttribute('data-map-camera',%s)" % JSON.stringify(_map_camera_fraction()))
+
+## Where the map is drawn, for browser tests that touch squares: the corner of square 0,0 and the size of a square, as
+## fractions of the window's width and height, then the map size and the selected army's square.
+func _map_camera_fraction() -> String:
+    if not board.is_visible_in_tree() or state == null:
+        return ""
+    var view := get_viewport_rect().size
+    var cell: float = board._cell_size()
+    var corner: Vector2 = board.global_position + board._origin(cell)
+    var army: Dictionary = state.selected_army(state.player)
+    var at: Vector2i = army.get("tile", TerrainBoard.NO_FOCUS)
+    return "%.6f,%.6f,%.6f,%.6f,%d,%d,%d,%d" % [corner.x / view.x, corner.y / view.y, cell / view.x, cell / view.y,
+        state.map_size.x, state.map_size.y, at.x, at.y]
 
 func _semantic_action_id(control: Button) -> String:
     if control == battle_report.done:

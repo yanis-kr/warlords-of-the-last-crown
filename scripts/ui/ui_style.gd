@@ -89,6 +89,25 @@ static func glyph(kind: String) -> Texture2D:
     _glyphs[kind] = texture
     return texture
 
+## The logical canvas (TAD v0.15 §2). Up to PHONE_WIDTH points the shorter side of the screen is 640 logical pixels, as on
+## every iPhone. A larger screen keeps that scale, so controls keep their size and the extra room shows more of the game.
+const CANVAS_BASE := Vector2(640, 480)
+const PHONE_WIDTH := 480.0
+
+static func canvas_size(css: Vector2) -> Vector2i:
+    if minf(css.x, css.y) <= PHONE_WIDTH:
+        return Vector2i(CANVAS_BASE)
+    return Vector2i((css * CANVAS_BASE.x / PHONE_WIDTH).round())
+
+## Full-screen panels are as wide as this at most and stand in the middle of a larger screen.
+## A narrow window, such as a phone or a split view, is filled from top to bottom.
+const PANEL_SIZE := Vector2(860, 1440)
+
+static func panel_margin(screen: Vector2, smallest: float) -> Vector2:
+    if screen.x <= PANEL_SIZE.x + smallest * 2.0:
+        return Vector2.ONE * smallest
+    return ((screen - PANEL_SIZE) * 0.5).floor().max(Vector2.ONE * smallest)
+
 ## CSS pixels per logical pixel for the running canvas (the smaller axis ratio, because the canvas keeps its aspect).
 static func canvas_scale(node: Node) -> float:
     var window := node.get_window()

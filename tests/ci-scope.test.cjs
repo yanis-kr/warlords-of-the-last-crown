@@ -54,6 +54,9 @@ test('shared UI, layout, touch and browser-test changes run Extended before merg
   assert.equal(shouldRunExtendedBeforeMerge(['scripts/ui/settlement_management.gd']), true);
   assert.equal(shouldRunExtendedBeforeMerge(['tests/web/helpers/portrait.cjs']), true);
   assert.equal(shouldRunExtendedBeforeMerge(['assets/map-markers/site-lodge.png']), true);
+  assert.equal(shouldRunExtendedBeforeMerge(['web/index.html']), true);
+  assert.equal(shouldRunExtendedBeforeMerge(['playwright.platforms.config.cjs']), true);
+  assert.equal(shouldRunExtendedBeforeMerge(['project.godot']), true);
   assert.equal(shouldRunExtendedBeforeMerge(['scripts/core/game_state.gd']), false);
   assert.equal(shouldRunExtendedBeforeMerge(['docs/TAD.md']), false);
   assert.equal(shouldRunExtendedBeforeMerge([]), false);
