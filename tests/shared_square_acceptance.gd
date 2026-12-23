@@ -17,6 +17,7 @@ static func run(check: Callable) -> void:
 	_saving(check)
 	_field_battle(check)
 	_fallen_artifacts(check)
+	_held_loot(check)
 	_siege(check)
 	_gate(check)
 	_computer(check)
@@ -251,3 +252,26 @@ static func _computer(check: Callable) -> void:
 	check.call(not game.reachable_tiles(1).has(FIELD + Vector2i.RIGHT) and game.direction_cost(1, Vector2i.RIGHT) == 0
 		and not game.move_direction(1, Vector2i.RIGHT), "the computer opponent never walks onto its own army")
 	check.call(game.preview_merge(1, 1, _friend(game)).available, "it still merges with an army beside it")
+
+static func _held_loot(check: Callable) -> void:
+	var game := _open_field()
+	var target := FIELD + Vector2i.RIGHT
+	game.selected_army(2).tile = target
+	game.selected_army(2).troops = {"spearmen": 1}
+	var strong := _add(game, 2, 4, target, {"spearmen": 6})
+	var holder: Dictionary = game.factions[2].armies[strong].heroes[0]
+	game.buried_relic_recovered = true
+	holder.backpack.append(Game.Artifacts.HELM)
+	var victor := game.selected_army(1)
+	victor.troops = {"dragons": 6}
+	victor.troop_origins = {}
+	for i in Game.AUTO_LOOT_LIMIT:
+		victor.heroes[0].backpack.append(Game.Artifacts.IRON_HELM)
+	game._update_scouting(1)
+	var result := game.attack_army(1, target)
+	check.call(result.get("held", false) and game.victory_progress(2).relics == 0
+		and result.get("artifact_drop", {}).get("tile") == FIELD
+		and game.artifact_bags.get(FIELD) == [Game.Artifacts.HELM],
+		"the second defender cannot reclaim the victorious army's overflow")
+	check.call(game.collect_loot(1) and game.victory_progress(1).relics == 1
+		and not game.collect_loot(1), "the winning army can collect once without attacking again")

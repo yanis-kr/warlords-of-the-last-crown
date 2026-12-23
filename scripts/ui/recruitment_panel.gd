@@ -8,6 +8,7 @@ signal bulk_closed
 signal purchase_completed
 
 const Production = preload("res://scripts/core/production.gd")
+const Movement = preload("res://scripts/core/movement.gd")
 const Economy = preload("res://scripts/core/economy.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const SettlementTroopSlots = preload("res://scripts/ui/settlement_troop_slots.gd")
@@ -174,6 +175,10 @@ func _refresh() -> void:
     recruit_all_garrison.disabled = occupied
     recruit_all_visitor.disabled = occupied
     var rooms := PackedStringArray()
+    if neutral:
+        var army: Dictionary = state.selected_army(state.player)
+        rooms.append(tr("In army %d") % army.troops.get(troop, 0))
+        rooms.append(tr("Leadership %d/%d") % [Movement.leadership_used(army.troops), state.leadership(army)])
     if army_quote.has("capacity"):
         rooms.append("Army room %d" % army_quote.capacity)
     if garrison_quote.has("capacity"):
