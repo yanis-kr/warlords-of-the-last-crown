@@ -4364,7 +4364,7 @@ func _test_forge_scene() -> void:
     for relic: String in Scenario.crown_relics():
         GameState.Artifacts.receive(hero, relic)
     Tap.press(instance, forge)
-    check(hint.text == "Ancient Forge · Tap the hero portrait",
+    check(hint.text == "Ancient Forge · Tap the hero's name",
         "selecting the army with the complete hoard directs the player to the hero screen")
     instance._refresh("Route blocked.")
     check(hint.text == "Route blocked.", "location guidance does not hide explicit movement feedback")
@@ -8084,7 +8084,10 @@ func _test_tutorial_forge_scene() -> void:
         and instance.merge_here_button.is_visible_in_tree(), "the lesson prompts for Merge once both stand on the forge")
     instance.merge_here_button.pressed.emit()
     check(game.selected_army(1).heroes.size() == 2, "Merge joins the Warlord and the Ranger in the lesson")
-    instance._open_troops()
+    # The lesson names the control that opens the screen for a merged army; the portrait only shows the next hero.
+    check(instance.tutorial_hint.text.contains("Tap the hero's name"), "the lesson says how to open the hero screen")
+    instance.troop_strip_items.find_child("RibbonDetails", true, false).pressed.emit()
+    check(instance.troop_panel.visible, "the hero's name opens the hero screen of a merged army")
     var panel = instance.troop_panel
     check(instance.tutorial_hint.text.contains("onto that hero's portrait") and not panel.forge_button.visible,
         "the hero screen prompts for bringing the relics together")

@@ -5457,7 +5457,7 @@ func _refresh(hint: String = "") -> void:
         if state.scenario_id != GameState.EXTRA_SMALL and army.tile == state.known_forge_tile(state.player):
             var ready: bool = army.heroes.any(func(hero: Dictionary) -> bool:
                 return state.carried_crown_relics(hero).size() == progress.total_relics)
-            hint = tr("Ancient Forge · Tap the hero portrait") if ready else tr("Forge · One hero, all relics")
+            hint = tr("Ancient Forge · Tap the hero's name") if ready else tr("Forge · One hero, all relics")
         else:
             hint = "Tap a tile to move." if board.selected else "Tap your Warlord to select."
     move_hint.clip_text = not show_inspection
@@ -5598,6 +5598,13 @@ func _sync_web_semantics() -> void:
             semantic_controls.append(control)
             entries.append({"name": label, "label": label, "disabled": control.disabled,
                 "pressed_state": control.toggle_mode or control.has_meta("chosen"), "selected": control.button_pressed or bool(control.get_meta("chosen", false))})
+    if troop_panel.open_question() != null:
+        entries.clear()
+        semantic_controls.clear()
+        for control: Button in troop_panel.question_buttons():
+            semantic_controls.append(control)
+            var answer := control.accessibility_name if not control.accessibility_name.is_empty() else control.text
+            entries.append({"name": answer, "label": answer, "disabled": control.disabled, "pressed_state": false, "selected": false})
     if confirm_dialog.visible:
         # The question covers everything, so nothing else can be reached.
         entries.clear()
@@ -5673,6 +5680,8 @@ func _sync_web_semantics() -> void:
         for index in mini(entries.size(), semantic_controls.size()):
             var full := semantic_controls[index].get_global_rect()
             var box := _visible_touch_rect(semantic_controls[index])
+            if semantic_controls[index].get_window() != get_window():
+                box.position += Vector2(semantic_controls[index].get_window().position)  # inside a dialog
             entries[index].rect = "%.5f,%.5f,%.5f,%.5f,%d" % [box.position.x / window_size.x, box.position.y / window_size.y,
                 box.size.x / window_size.x, box.size.y / window_size.y, 0 if box.size.is_equal_approx(full.size) else 1]
     var payload := JSON.stringify(entries)
@@ -5803,7 +5812,7 @@ func _show_crown_progress(prompt := false) -> void:
     else:
         if prompt:
             rule.text = tr("You have all the Crown Relics!\nYou can now pursue Crown victory.\n\n")
-        rule.text += tr("1. Give one hero all the relics.\n    Backpack items count.\n2. Move that hero to the Ancient\n    Forge at the excavation site.\n3. Tap the hero's portrait there.\n4. Choose Forge the Lost Crown\n    and confirm to win.")
+        rule.text += tr("1. Give one hero all the relics.\n    Backpack items count.\n2. Move that hero to the Ancient\n    Forge at the excavation site.\n3. Tap the hero's name there.\n4. Choose Forge the Lost Crown\n    and confirm to win.")
     list.add_child(rule)
     add_child(dialog)
     dialog.visibility_changed.connect(func() -> void:

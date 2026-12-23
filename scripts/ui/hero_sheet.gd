@@ -266,9 +266,6 @@ func show_hero(hero: Dictionary, leadership_used: int, leadership_limit := -1, o
     _packed = backpack.size()
     _hero = hero
     if not _selected_item.is_empty() and not backpack.has(_selected_item):
-        # The chosen item was just put on: keep it chosen where it now is. One given away is no longer chosen.
-        var slot: String = Artifacts.ITEMS[_selected_item].slot
-        _selected_slot = slot if hero.get("equipment", {}).get(slot, "") == _selected_item else ""
         _selected_item = ""
     backpack_label.text = tr("Backpack") if not backpack.is_empty() else tr("Backpack is empty")
     _refresh_items()

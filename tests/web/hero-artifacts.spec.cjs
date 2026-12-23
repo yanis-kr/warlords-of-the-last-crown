@@ -53,6 +53,19 @@ for (const [width, height] of [[390, 844], [375, 667]]) {
       expect(small, 'touch targets under 44 pt').toEqual([]);
       await shot('hero-items');
     });
+    await test.step('a stack offers Disband, and the question can be answered by touch', async () => {
+      const stack = (await names()).find(n => /^.+ · \d+ \(.*(Human|Orc|Unknown).*\)$/.test(n || ''));
+      expect(stack, 'the army row is on the screen').toBeTruthy();
+      const exactly = new RegExp(`^${stack.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+      await tap(exactly, 'choose a stack');
+      await tap(/^Disband…$/, 'Disband…');
+      await shows(['Disband', 'Cancel'], ['Done']); // nothing behind the question can be reached
+      const answers = (await H.touchRegions(s)).filter(c => /^(Disband|Cancel|One fewer|One more)$/.test(c.name));
+      expect(answers.filter(c => Math.min(c.w, c.h) < 43.5), 'answers under 44 pt').toEqual([]);
+      await shot('hero-disband');
+      await tap(/^Cancel$/, 'Cancel');
+      await shows([stack, 'Done'], ['Cancel']);
+    });
     await test.step('a swipe over an item moves nothing', async () => {
       const before = (await names()).sort();
       await drag(/^Iron Helm$/, SLOT.helmet, 30);
@@ -72,6 +85,7 @@ for (const [width, height] of [[390, 844], [375, 667]]) {
       await shot('hero-item-selected');
       await tap(SLOT.boots, 'put them in the boots slot');
       await shows(['Boots: Marching Boots', 'Boots of the Windwalker, Crown relic']);
+      await tap(SLOT.boots, 'select the worn boots');
       await tap(FREE, 'take them off');
       await shows(['Boots: empty', 'Marching Boots']);
       await tap(/^Sword of Dominion/, 'select the Sword');

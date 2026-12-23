@@ -84,9 +84,11 @@ static func _items(check: Callable, tree: SceneTree) -> void:
     hero.backpack = []
     hero.equipment = {sword.slot: Artifacts.SWORD}
     sheet.show_hero(hero, 20)
+    check.call(sheet.chosen().is_empty(), "an item just put on is let go")
+    sheet.slot_tiles[sword.slot].panel.pressed.emit()
     sheet._place_tapped()
     check.call(orders == ["wear " + Artifacts.SWORD, "take off " + str(sword.slot)],
-        "the marked places act on the item being read, which stays chosen after it is worn")
+        "the marked places act on the item being read")
     sheet.show_hero(hero, 54, 130)
     check.call(own_limit == "20 / %d" % HeroPresentation.capacity(hero) and sheet.tiles.leadership.value.text == "54 / 130",
         "leadership counts against the hero's limit alone, or the whole army's when heroes share it")
@@ -112,6 +114,13 @@ static func _items(check: Callable, tree: SceneTree) -> void:
         seen += sheet.backpack_row.get_children().filter(func(tile: Node) -> bool: return tile.has_meta("artifact")).size()
         sheet.backpack_more.pressed.emit()
         await tree.process_frame
+    sheet._select_backpack("iron_helm")
+    sheet.backpack_more.pressed.emit()
+    await tree.process_frame
+    orders.clear()
+    sheet.slot_tiles.helmet.panel.pressed.emit()
+    check.call(orders == ["wear iron_helm"], "an item stays chosen while the pages turn")
+    sheet.select_artifact("")
     check.call(pages == 4 and seen == 20, "the arrow shows every artifact once and starts again (%d pages, %d items)" % [pages, seen])
     hero.backpack = hero.backpack.slice(0, HeroSheet.PLACES - 1)
     sheet.show_hero(hero, 20)
@@ -150,7 +159,9 @@ static func _tapped_stack(check: Callable, tree: SceneTree) -> void:
     panel.disband_quantity.value = 3
     check.call(panel.confirmation.visible and panel.pending_disband.quantity == 3 and panel.disband_text.text.contains("3 of %d" % held)
         and instance.state.selected_army(1).troops.spearmen == held, "the question asks how many with one slider and removes nobody yet")
+    var before_answer: int = panel.question_buttons().size()
     panel.disband_quantity.value = 1
+    check.call(before_answer == 4 and panel.open_question() == panel.confirmation, "assistive tools get the question's own buttons")
     await tree.process_frame
     await tree.process_frame
     var touch: float = UiStyle.touch_px(panel) - 0.5
@@ -167,6 +178,8 @@ static func _tapped_stack(check: Callable, tree: SceneTree) -> void:
     panel._refresh()
     panel.settlement_slots.select_stack("spearmen", false)
     await tree.process_frame
+    check.call(panel.garrison_card.visible and panel.unit_card.get_parent() == panel.garrison_card and not panel.disband_button.visible,
+        "a garrison stack's values stand under the garrison")
     check.call(panel.disband_button.disabled and panel.to_ally.disabled and army.troops.spearmen == 8,
         "a tapped garrison stack never offers to disband or send the army's troops")
     var slots = panel.settlement_slots
@@ -240,6 +253,36 @@ static func _in_view(check: Callable, tree: SceneTree) -> void:
     panel.hero_sheet._select_backpack("iron_helm")
     check.call(panel.army_stacks.selected_troop.is_empty() and not panel.unit_card.visible and panel.hero_sheet.detail.visible,
         "choosing an item lets go of the stack")
+    # A longer visit: the line about a stack, the waiting level-up and a turned tablet, with the screen open.
+    tree.root.size = Vector2i(375, 667)
+    tree.root.content_scale_size = UiStyle.canvas_size(Vector2(375, 667))
+    army.heroes[0].level_options = ["movement_bonus"]
+    panel._refresh()
+    panel.army_stacks._choose("spearmen")
+    for frame in 6:
+        await tree.process_frame
+    var view: Rect2 = panel.shell.content.get_global_rect()
+    check.call(view.encloses(panel.unit_card.get_global_rect()) and view.encloses(panel.level_up_button.get_global_rect()),
+        "a stack's values and Level Up are in view on the smallest phone")
+    for turned: Array in [[Vector2i(1024, 768), true], [Vector2i(390, 844), false], [Vector2i(768, 1024), true]]:
+        tree.root.size = turned[0]
+        tree.root.content_scale_size = UiStyle.canvas_size(Vector2(turned[0]))
+        for frame in 6:
+            await tree.process_frame
+        check.call((panel.hero_tabs.get_parent() == panel.hero_card) == turned[1] and panel.hero_tabs.get_child_count() == 2,
+            "the heroes move with the screen while it is open: %s" % turned[0])
+    # Only flyers can hold a square over water, and the reason stands where the player is looking.
+    var sea := army.tile as Vector2i
+    game.terrain[sea] = GameState.Movement.Terrain.WATER
+    army.troops = {"giant_eagles": 1}
+    army.troop_origins = {"giant_eagles": {"Human": 1}}
+    panel._refresh()
+    panel.army_stacks._choose("giant_eagles")
+    panel.disband_button.pressed.emit()
+    panel.confirmation.hide()
+    panel._confirm_disband()
+    check.call(army.troops == {"giant_eagles": 1} and panel.unit_card.is_visible_in_tree() and panel.unit_card_text.text.contains("only flying troops"),
+        "a refused Disband says why in the stack's own card")
     instance.free()
     tree.root.content_scale_size = canvas
     tree.root.size = window

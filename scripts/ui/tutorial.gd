@@ -117,7 +117,7 @@ func instruction(ui) -> String:
         if ui.troop_panel.forge_button.visible:
             return tr("Press Forge the Lost Crown, then confirm to win.")
         return tr("Bring all three Crown Relics together on one hero: hold each relic and drag it onto that hero's portrait.")
-    return tr("Tap the hero portrait at the Ancient Forge.")
+    return tr("Tap the hero's name above the map to open the hero screen.")
 
 func _army_with_class(state, hero_class: String) -> Dictionary:
     for army: Dictionary in state.factions[1].armies.values():

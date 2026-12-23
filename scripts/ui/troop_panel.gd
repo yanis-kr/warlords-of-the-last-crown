@@ -90,6 +90,8 @@ var disband_text: Label
 var card_leadership: ProgressBar
 var transfer_controls: VBoxContainer
 var action_grid: GridContainer
+## A garrison stack's values stand below the garrison, where it was tapped; an army stack's in the hero sheet.
+var garrison_card: PanelContainer
 var formation_grid: GridContainer
 var selected_hero_id := -1
 
@@ -246,6 +248,8 @@ func _ready() -> void:
     forge_confirmation.exclusive = true
     forge_confirmation.confirmed.connect(_confirm_forge)
     add_child(forge_confirmation)
+    for dialog: ConfirmationDialog in [confirmation, forge_confirmation]:
+        dialog.visibility_changed.connect(presentation_changed.emit)
     get_window().size_changed.connect(_reorder_management_sections)
     _reorder_management_sections()
 
@@ -448,7 +452,7 @@ func _reorder_management_sections() -> void:
     # Who commands and their four values, the army, what the hero carries; then the older transfer controls until the
     # exchange and garrison screens replace them (#660, #661).
     var order: Array[Control] = [hero_card_frame, forge_button, hero_tabs, hero_details, army_stacks, hero_sheet,
-        feedback, transfer_controls, troop_option, settlement_slots, action_grid, formation_grid, management_heading]
+        feedback, transfer_controls, troop_option, settlement_slots, garrison_card, action_grid, formation_grid, management_heading]
     var index := 0
     for section: Control in order:
         if section != null and section.get_parent() == management_box:  # the XP bar now lives inside the hero card
@@ -510,6 +514,8 @@ func _move_artifact(artifact_id: String, from_place: String, to_hero: int, to_pl
             else tr(str(result.get("message", "That change is not allowed here.")))
     feedback.text = " "
     _refresh()
+    if moved:
+        hero_sheet.select_artifact("")  # let go, so that a tap on another hero shows that hero again
     hero_sheet.show_answer(answer)
 
 ## The other heroes of the army take the chosen or carried item: their portraits are marked and say so.
@@ -891,6 +897,8 @@ func _build_disband_question() -> void:
     disband_quantity = QuantityPicker.new()
     disband_quantity.compact = true
     disband_quantity.slider.accessibility_name = tr("How many to disband")
+    disband_quantity.minus.accessibility_name = tr("One fewer")
+    disband_quantity.plus.accessibility_name = tr("One more")
     disband_quantity.value_label.add_theme_font_size_override("font_size", 25)
     disband_quantity.value_label.add_theme_color_override("font_color", RavenTheme.INK)
     for step: Button in [disband_quantity.minus, disband_quantity.plus]:
@@ -900,6 +908,17 @@ func _build_disband_question() -> void:
         if not pending_disband.is_empty():
             pending_disband.quantity = int(count)
             _describe_disband())
+
+## The question that covers the screen, or null.
+func open_question() -> ConfirmationDialog:
+    return confirmation if confirmation.visible else forge_confirmation if forge_confirmation.visible else null
+
+func question_buttons() -> Array[Button]:
+    var question := open_question()
+    var buttons: Array[Button] = [question.get_ok_button(), question.get_cancel_button()]
+    if question == confirmation and disband_quantity.visible:
+        buttons.append_array([disband_quantity.minus, disband_quantity.plus])
+    return buttons
 
 func _describe_disband() -> void:
     disband_text.text = tr("Disband %d of %d %s? They leave for good.") % [pending_disband.quantity,
@@ -940,10 +959,13 @@ func _confirm_disband() -> void:
     pending_disband.clear()
     if success:
         settlement_slots.clear_selection()
-        feedback.text = "Troops disbanded."
+        feedback.text = tr("Troops disbanded.")
         _refresh()
     else:
-        feedback.text = "Cannot disband these troops here."
+        # Only an army over water or mountains is refused: without a flyer it could not stay there.
+        var over_ground: bool = Movement.is_ground_passable(state.terrain, state.selected_army(state.player).tile)
+        unit_card_text.text = tr("They cannot be disbanded now.") if over_ground \
+            else tr("They must stay: only flying troops can hold this square.")
 
 ## The chosen stack in the place of the chosen item, with Disband beside its values.
 func _build_unit_card() -> void:
@@ -961,7 +983,7 @@ func _build_unit_card() -> void:
     unit_card_text.name = "UnitStatsText"
     unit_card_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     column.add_child(unit_card_text)
-    disband_button = _add_button(unit_card, "Disband", tr("Disband"), _request_disband)
+    disband_button = _add_button(unit_card, "Disband", tr("Disband…"), _request_disband)
     disband_button.custom_minimum_size.x = 124
     disband_button.size_flags_horizontal = Control.SIZE_SHRINK_END
     disband_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -969,10 +991,16 @@ func _build_unit_card() -> void:
     unit_card.hide()
     unit_card.visibility_changed.connect(_swap_detail)
     hero_sheet.detail_area.add_child(unit_card)
+    garrison_card = PanelContainer.new()
+    garrison_card.add_theme_stylebox_override("panel", RavenTheme.page_style())
+    garrison_card.hide()
+    management_box.add_child(garrison_card)
 
 ## One line about the chosen item or stack: whichever was chosen last.
 func _swap_detail() -> void:
-    hero_sheet.detail.visible = not unit_card.visible
+    var below := unit_card.get_parent() == garrison_card
+    hero_sheet.detail.visible = below or not unit_card.visible
+    garrison_card.visible = below and unit_card.visible
 
 ## What the selected stack is worth (#531). Movement is army-wide; the card says which stack sets the pace.
 ## Garrisoned troops belong to no army, so only their own pace applies to them.
@@ -991,7 +1019,11 @@ func _show_unit_card(troop: String, from_army := true) -> void:
     ]))
     disband_button.visible = from_army
     hero_sheet.select_artifact("")
+    var place: Container = hero_sheet.detail_area if from_army else garrison_card
+    if unit_card.get_parent() != place:
+        unit_card.reparent(place, false)
     unit_card.show()
+    _swap_detail()
 
 func _army_stack_selected(troop: String) -> void:
     if settlement_slots.visible:
