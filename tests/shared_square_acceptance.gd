@@ -85,6 +85,8 @@ static func _merging(check: Callable) -> void:
 	check.call(game.merge(1, 1, friend, preview).success and game.factions[1].armies.keys() == [friend]
 		and game.selected_army(1).heroes.size() == 2 and game.selected_army(1).troops == {"spearmen": 10}
 		and game.selected_army(1).tile == FIELD, "two armies on one square merge into one")
+	check.call(game.army_power(1, 1).is_empty() and game.army_power(1, friend).heroes.size() == 2,
+		"only the combined army has power after merging")
 	var tired := _open_field(FIELD)
 	tired.selected_army(1).movement_spent = Vector2i(1, 1)
 	check.call(tired.preview_merge(1, 1, _friend(tired)).available, "an army without movement can still merge where it stands")
@@ -108,6 +110,8 @@ static func _splitting(check: Callable) -> void:
 		and game.factions[1].armies[result.new_army_id].movement_spent == Vector2i(1, 1)
 		and game.selected_army(1).troops == {"spearmen": 6},
 		"the departing hero and troops form a second army on the same square, equally tired")
+	check.call(game.army_power(1, friend).by_troop.spearmen.count == 6
+		and game.army_power(1, result.new_army_id).by_troop.spearmen.count == 4, "split scores use separate rosters")
 	check.call(game.preview_split(1, friend, [3], {}, FIELD).reason == "hero_selection", "a lone hero cannot split")
 	var mixed := _open_field(FIELD)
 	mixed.merge(1, 1, _friend(mixed), mixed.preview_merge(1, 1, _friend(mixed)))
