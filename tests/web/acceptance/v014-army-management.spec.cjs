@@ -142,6 +142,10 @@ test('@acceptance shared square, Merge, Split, capture and garrison transfer nev
     await expect.poll(async () => (await names()).includes('Done'), { timeout: 60000 }).toBe(true);
     await page.waitForTimeout(3000);
     await touch(/^Done$/, 'Done');
+    // The capture has a card of its own: what the city gives, then Continue back to the map.
+    await expect.poll(async () => (await names()).includes('Enter City'), { timeout: 30000 }).toBe(true);
+    await H.shot(s, 'v015-captured-card');
+    await touch(/^Continue$/, 'Continue');
     await expect.poll(async () => (await names()).includes('End Turn'), { timeout: 30000 }).toBe(true);
     await H.shot(s, 'v014-09-captured');
   });

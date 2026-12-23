@@ -23,6 +23,8 @@ const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
 const ArmySplitPanel = preload("res://scripts/ui/army_split_panel.gd")
 const ArmyMeetingPreview = preload("res://scripts/ui/army_meeting_preview.gd")
 const BattleReport = preload("res://scripts/ui/battle_report.gd")
+const CaptureCard = preload("res://scripts/ui/capture_card.gd")
+const GainNotice = preload("res://scripts/ui/gain_notice.gd")
 const NewDayReport = preload("res://scripts/ui/new_day_report.gd")
 const AttackConfirmation = preload("res://scripts/ui/attack_confirmation.gd")
 const NeutralOfferConfirmation = preload("res://scripts/ui/neutral_offer_confirmation.gd")
@@ -249,6 +251,8 @@ var meeting_panel: ArmyMeetingPreview
 var meeting_source_id := 0
 var meeting_target_id := 0
 var battle_report: BattleReport
+## A city just taken by the acting player, shown once the battle report is closed; {} when there is none.
+var pending_capture: Dictionary = {}
 var new_day_report: NewDayReport
 var presented_daily_turn_scope := Vector2i(-1, -1)
 var pending_end_turn_scope := Vector2i(-1, -1)
@@ -1172,6 +1176,18 @@ func _open_resurrection() -> void:
 func _resurrect_hero(hero_id: int, hero_name: String) -> void:
     if state.resurrect_hero(state.player, hero_id):
         _close_reward("%s returns. Army movement is spent." % hero_name)
+        for hero: Dictionary in state.selected_army(state.player).get("heroes", []):
+            if hero.id == hero_id:
+                _show_gain(HeroPresentation.portrait(hero, state.factions[state.player].civilization), tr("%s returns") % hero_name,
+                    [tr("Army movement is spent for today.")])
+
+## The gain card over the map; the turn's next message or gain takes its place.
+func _show_gain(picture: Texture2D, title: String, lines: Array) -> void:
+    if board_and_controls.visible and not reward_panel.visible:
+        GainNotice.present(map_shell, picture, title, PackedStringArray(lines.filter(func(line: String) -> bool: return not line.is_empty())))
+
+func _level_up_line(hero: Dictionary) -> String:
+    return tr("%s can level up") % hero.name if not hero.get("level_options", []).is_empty() else ""
 
 func _open_artifact_site(artifact_id: String) -> void:
     var actor: int = state.player
@@ -1202,7 +1218,10 @@ func _collect_artifact(campaign, actor: int, scope: Vector2i, army_id: int, tile
             or not army.heroes.any(func(hero: Dictionary) -> bool: return hero.id == hero_id):
         return
     if state.collect_artifact(actor, hero_id):
-        _close_reward("Recovered %s." % GameState.Artifacts.ITEMS[artifact_id].name)
+        var item: Dictionary = GameState.Artifacts.ITEMS[artifact_id]
+        _close_reward("Recovered %s." % item.name)
+        _show_gain(ArtAssets.artifact_icon(artifact_id), tr(item.name), [tr(item.description),
+            GainNotice.holder_line(state.selected_army(actor).get("heroes", []), artifact_id)])
 
 func _open_improvement() -> void:
     var visit: Dictionary = state.improvement_visit(state.player)
@@ -1217,8 +1236,13 @@ func _open_improvement() -> void:
     _add_reward_choice("Back", _close_reward)
 
 func _visit_improvement(hero_id: int, description: String) -> void:
+    var visit: Dictionary = state.improvement_visit(state.player)
+    var picture := reward_picture.texture
     if state.visit_improvement(state.player, hero_id):
         _close_reward(description)
+        for hero: Dictionary in state.selected_army(state.player).get("heroes", []):
+            if hero.id == hero_id:
+                _show_gain(picture, tr(visit.name), ["%s: %s" % [hero.name, tr(description)], _level_up_line(hero)])
 
 func _show_reward(heading: String, framed := true) -> void:
     _hide_start_menu()
@@ -1253,11 +1277,18 @@ func _add_reward_choice(label: String, action: Callable, container: Container = 
 
 func _claim_chest(reward: GameState.ChestReward, hero_id: int = 0) -> void:
     var tile: Vector2i = state.selected_army(state.player).get("tile", TerrainBoard.NO_FOCUS)
+    var offered: Dictionary = state.chest_rewards(state.player)
     if state.claim_chest(state.player, reward, hero_id):
         if tutorial and ((tile == Tutorial.Map.EXPERIENCE and reward != GameState.ChestReward.EXPERIENCE) \
                 or (tile == Tutorial.Map.GOLD and reward != GameState.ChestReward.GOLD)):
             tutorial.wrong_reward = true
         _close_reward("Treasure claimed.")
+        if reward == GameState.ChestReward.GOLD:
+            _show_gain(CHEST_ART, tr("+%d gold") % offered.gold, [tr("Treasury %d") % state.factions[state.player].gold])
+        else:
+            for hero: Dictionary in state.selected_army(state.player).heroes:
+                if hero.id == hero_id:
+                    _show_gain(CHEST_ART, tr("+%d XP for %s") % [offered.experience, hero.name], [_level_up_line(hero)])
 
 func _close_reward(hint := "") -> void:
     reward_panel.hide()
@@ -4155,6 +4186,48 @@ func _play_interception() -> bool:
     _refresh_tutorial()
     return true
 
+## The player's own capture, once, when the campaign goes on: what the city gives and what it needs.
+func _show_capture() -> bool:
+    var capture := pending_capture
+    pending_capture = {}
+    if capture.is_empty() or state.campaign_outcome != GameState.CampaignOutcome.ONGOING:
+        return false
+    var city: Dictionary = state.settlement_at(capture.tile)
+    if city.is_empty() or city.owner != state.player:
+        return false
+    _show_reward(tr("%s is yours") % state.settlement_name(city))
+    _picture_reward(_city_thumbnail(city.tile))
+    var frame := PanelContainer.new()
+    frame.name = "CaptureFacts"
+    frame.add_theme_stylebox_override("panel", RavenTheme.page_style())
+    frame.custom_minimum_size.x = _u(300)
+    reward_choices.add_child(frame)
+    var list := VBoxContainer.new()
+    list.add_theme_constant_override("separation", int(_u(6)))
+    frame.add_child(list)
+    for entry: Array in CaptureCard.rows(city, state.day, capture.result, state.selected_army(state.player).get("heroes", [])):
+        var row := HBoxContainer.new()
+        row.add_theme_constant_override("separation", int(_u(8)))
+        row.add_child(StatusBadge.make(entry[0], _u(20)))
+        var words := CityUi.label(entry[1], _font(15), RavenTheme.INK)
+        words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        row.add_child(words)
+        list.add_child(row)
+    _add_reward_choice(tr("Enter City"), _enter_captured.bind(city.tile))
+    RavenTheme.apply_brass_button(_add_reward_choice(tr("Continue"), _leave_capture), _font(16))
+    Motion.settle(reward_choices.get_child(0))
+    return true
+
+func _enter_captured(tile: Vector2i) -> void:
+    pending_recruitment_tile = TerrainBoard.NO_FOCUS
+    _close_reward()
+    _open_settlement_from_carousel(tile)
+
+func _leave_capture() -> void:
+    _close_reward()
+    _offer_pending_recruitment()
+
 func _offer_pending_recruitment() -> bool:
     var tile := pending_recruitment_tile
     pending_recruitment_tile = TerrainBoard.NO_FOCUS
@@ -4172,6 +4245,8 @@ func _close_battle_report() -> void:
     board_and_controls.show()
     _refresh_tutorial()
     _show_finished_campaign()
+    if _show_capture():
+        return
     if _offer_pending_recruitment():
         return
     if not state.last_interceptions.is_empty() and not state.is_wall(state.last_interceptions.back().trigger_tile) \
@@ -5070,7 +5145,10 @@ func _present_attack_result(result: Dictionary) -> void:
     if result.is_empty():
         _refresh("Cannot attack this army.")
         return
+    pending_capture = {}
     if result.get("captured", false):
+        if guided == null and tutorial == null:
+            pending_capture = {"tile": state.selected_army(state.player).tile, "result": result}
         if result.has("capture_experience"):
             _refresh("%s captured · %d XP shared." % [result.capture_target, result.capture_experience])
         else:
@@ -5090,7 +5168,7 @@ func _present_attack_result(result: Dictionary) -> void:
         pending_recruitment_tile = state.selected_army(state.player).tile
     pending_interceptions = result.get("interceptions", []).duplicate()
     if result.rounds.is_empty():
-        if not _play_interception():
+        if not _play_interception() and not _show_capture():
             _offer_pending_recruitment()
     else:
         board_and_controls.hide()
