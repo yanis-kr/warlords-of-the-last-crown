@@ -82,14 +82,23 @@ static func _on_the_map(check: Callable, tree: SceneTree) -> void:
     instance.state.factions[instance.state.player].gold += 50
     instance._refresh()
     # The rival's turn shows the map with the new income already paid; the glow waits for the player.
-    instance.board_and_controls.show()
     instance.enemy_turn_running = true
+    instance.board_and_controls.show()
     instance._refresh()
     instance.enemy_turn_running = false
     var unseen: bool = instance.gold_label.modulate == Color.WHITE
     instance._close_new_day_report()
     check.call(calm and unseen and instance.gold_label.modulate != Color.WHITE,
         "the treasury glows when a change comes into view, and only then")
+    # A purchase in a city glows as soon as the city closes.
+    await tree.create_timer(Motion.GLOW_SECONDS + 0.15).timeout
+    instance._open_settlement_from_carousel(instance.state.factions[instance.state.player].capital.tile)
+    var in_city: bool = not instance.board_and_controls.visible
+    instance.state.factions[instance.state.player].gold -= 30
+    instance._refresh()
+    var still: bool = instance.gold_label.modulate == Color.WHITE
+    instance._close_settlement_management()
+    check.call(in_city and still and instance.gold_label.modulate != Color.WHITE, "a purchase glows when its city closes")
     # The same through a real new day: the map is refreshed before the report covers it.
     await tree.create_timer(Motion.GLOW_SECONDS + 0.15).timeout
     instance.state.end_turn(1)

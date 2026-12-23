@@ -1024,6 +1024,7 @@ func _ready() -> void:
         else:
             menu_backdrop.hide())
     neutral_confirmation.visibility_changed.connect(_defer_web_semantics_sync)
+    board_and_controls.visibility_changed.connect(_note_treasury)  # whichever screen closed, the map is in view again
     campaign_introduction.visibility_changed.connect(_defer_web_semantics_sync)
     add_child(confirm_dialog)  # above everything else
     _refresh()
@@ -5434,6 +5435,8 @@ func _sync_web_semantics() -> void:
     if battle_report.is_visible_in_tree():
         # The battle presenter is mirrored too: round heading, each side's roster and the result lines.
         settlement_text.append(battle_report.heading.text)
+        for title: Label in battle_report.stage.side_titles:
+            settlement_text.append(title.text)
         for column: Label in battle_report.columns:
             settlement_text.append(column.text)
         for shown: Label in [battle_report.drops, battle_report.outcome_label]:
