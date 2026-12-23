@@ -255,14 +255,16 @@ func _build_hero_card(box: VBoxContainer) -> void:
     card_title = _ink_label(32)
     card_title.clip_text = true
     card_title.add_theme_font_override("font", RavenTheme.display_font())
-    column.add_child(card_title)
-    var level_row := HBoxContainer.new()
-    level_row.add_theme_constant_override("separation", 12)
-    column.add_child(level_row)
+    card_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    var title_row := HBoxContainer.new()
+    title_row.add_theme_constant_override("separation", 12)
+    title_row.add_child(card_title)
+    column.add_child(title_row)
     card_class = _ink_label(23, true)
-    level_row.add_child(card_class)
+    card_class.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS  # next to Level Up a long rank gives way, not the screen
+    column.add_child(card_class)
     card_level = _ink_label(23)
-    level_row.add_child(card_level)
+    title_row.add_child(card_level)
     hero_xp.reparent(column)
     hero_xp.custom_minimum_size = Vector2(0, 28)
     _style_bar(hero_xp, Color("d9a93c"))
