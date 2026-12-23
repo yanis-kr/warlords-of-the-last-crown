@@ -20,6 +20,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
     await _with_game(tree, Vector2(390, 664), _leaving.bind(check, tree))
     await _with_game(tree, Vector2(390, 664), _given_away.bind(check, tree))
     await _with_game(tree, Vector2(390, 664), _question_open.bind(check, tree))
+    await _with_game(tree, Vector2(390, 664), _question_after_the_end.bind(check, tree))
     for luck in int(OS.get_environment("WANDER")) if OS.has_environment("WANDER") else 2:
         await _with_game(tree, Vector2(390, 664), _wandering.bind(check, tree, luck))
     tree.root.size = window
@@ -101,6 +102,19 @@ static func _question_open(game, check: Callable, tree: SceneTree) -> void:
         await _settle(game, tree)
         check.call(game.troop_panel.open_question() == null, "%s works over an open question" % button.name)
     check.call(game.guided == null and game.troop_panel.power_sheet.exclusive, "Exit leaves the lesson, and questions keep their taps again")
+
+## After the last step the card still works over an open question.
+static func _question_after_the_end(game, check: Callable, tree: SceneTree) -> void:
+    check.call(await _next_until(game, tree, func() -> bool: return game.guided.finished), "the lesson ends")
+    if game.battle_report.visible:
+        game._close_battle_report()
+    await _settle(game, tree)
+    game.troop_panel.open(game.state)
+    await _settle(game, tree)
+    game.troop_panel._ask(game.troop_panel.power_sheet)
+    await _settle(game, tree)
+    check.call(game.troop_panel.open_question() != null and not game.troop_panel.open_question().exclusive, "a question leaves the card its taps")
+    game.troop_panel.open_question().hide()
 
 static func _next_only(game, check: Callable, tree: SceneTree, css: Vector2) -> void:
     var campaign: Dictionary = game.pre_lesson_state.snapshot()

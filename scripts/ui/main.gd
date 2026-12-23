@@ -4424,7 +4424,7 @@ func _guided_free_questions(close := false) -> void:
             continue
         if question.exclusive:
             question.exclusive = false
-            question.visibility_changed.connect(func() -> void: question.exclusive = true, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+            question.visibility_changed.connect(question.set.bind("exclusive", true), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
         if close:
             question.hide()
 
