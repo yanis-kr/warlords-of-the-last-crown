@@ -96,11 +96,33 @@ static func run(check: Callable, tree: SceneTree) -> void:
     instance._refresh()
     instance._open_troops()
     await Exchange._settle(tree)
-    check.call(instance.troop_panel.garrison_button.is_visible_in_tree(), "the hero screen in a city leads to the garrison")
-    instance.troop_panel.garrison_button.pressed.emit()
-    check.call(panel.visible and not instance.troop_panel.visible and panel.halves[1].is_garrison(), "it opens the same screen")
+    var hero_screen = instance.troop_panel
+    var ways: Array = hero_screen.formation_grid.get_children().filter(func(way: Control) -> bool: return way.is_visible_in_tree())
+    check.call(ways == [hero_screen.city_button] and hero_screen.city_button.text == "Open City", "the hero screen in a city has one way into it: %s" % [ways])
+    hero_screen.city_button.pressed.emit()
+    check.call(management.visible and not hero_screen.visible and management.gate == gate and management.back_button.text == "Hero"
+        and management.back_button.accessibility_name == "Back to hero", "it opens that city, whose header names the way back")
+    management.garrison_requested.emit("")
+    check.call(panel.visible and not management.visible and panel.halves[1].is_garrison(), "the garrison is one tap further")
     panel.done_button.pressed.emit()
-    check.call(instance.troop_panel.visible and not instance.board_and_controls.visible, "Done leads back to the hero")
+    check.call(management.visible and not hero_screen.visible and management.back_button.text == "Hero", "Done leads back to the city")
+    management.back_button.pressed.emit()
+    check.call(hero_screen.visible and not management.visible and not instance.board_and_controls.visible, "and the city back to the hero")
+    # Opened from the Kingdom Report, the hero's Done still leads there after a look at the city.
+    hero_screen.finished.emit()
+    instance._open_kingdom()
+    instance._manage_from_kingdom(id)
+    hero_screen.city_button.pressed.emit()
+    management.back_button.pressed.emit()
+    check.call(hero_screen.visible and not instance.kingdom_overview.visible, "back to the hero, not past the hero screen")
+    hero_screen.finished.emit()
+    check.call(instance.kingdom_overview.visible and not hero_screen.visible, "the hero's Done leads on to the Kingdom Report")
+    instance._close_kingdom()
+    # A city opened from the map still leads back to the map.
+    instance._open_settlement_from_carousel(gate)
+    check.call(management.visible and management.back_button.text == "Map", "from the map the header says Map")
+    management.back_button.pressed.emit()
+    check.call(instance.board_and_controls.visible and not hero_screen.visible, "and leads there")
     instance._close_troops()
     # From the Kingdom Report the way back leads to the report.
     instance._show_settlement_management(gate, true)
@@ -195,7 +217,7 @@ static func _visitors(check: Callable, tree: SceneTree, instance: Node, game, ar
     management._refresh()
     check.call(not management.hero_tabs.meet_button.visible, "alone in the city there is nobody to meet")
 
-## The tutorial's step for the two dragons, by its own words: Garrison, the Dragons, the green row, Done twice.
+## The tutorial's step for the two dragons, by its own words: Open City, the Dragons, the green row, and back.
 static func _tutorial(check: Callable, tree: SceneTree) -> void:
     var instance = await Exchange._campaign(tree)
     instance._start_tutorial()
@@ -214,14 +236,20 @@ static func _tutorial(check: Callable, tree: SceneTree) -> void:
     instance._open_troops()
     instance._refresh()
     await Exchange._settle(tree)
-    check.call(instance.tutorial_hint.text.contains("Press Garrison"), "the tutorial says how to take the dragons: %s" % instance.tutorial_hint.text)
-    instance.troop_panel.garrison_button.pressed.emit()
+    var city = instance.settlement_management
+    check.call(instance.tutorial_hint.text.begins_with("Press Open City"), "the tutorial says how to take the dragons: %s" % instance.tutorial_hint.text)
+    instance.troop_panel.city_button.pressed.emit()
+    await Exchange._settle(tree)
+    check.call(city.visible and instance.tutorial_hint.text == "Tap the Dragons in the garrison.", "in the city it says what to tap: %s" % instance.tutorial_hint.text)
+    city.strip.stack_pressed.emit("dragons")
     await Exchange._settle(tree)
     var panel = instance.exchange_panel
-    await Items._tap(tree, Exchange._source(panel.halves[1], "troop", "dragons"))
+    check.call(panel.visible and panel.chosen.get("troop") == "dragons" and instance.tutorial_hint.text.contains("green row"),
+        "beside the garrison the dragons are chosen: %s" % instance.tutorial_hint.text)
     await Items._tap(tree, panel.halves[0].troops.get_child(1))
-    check.call(game.factions[1].armies[ranger].troops.get("dragons") == 2, "two taps bring both dragons: %s" % panel.message.text)
+    check.call(game.factions[1].armies[ranger].troops.get("dragons") == 2, "one more tap brings both dragons: %s" % panel.message.text)
     panel.done_button.pressed.emit()
+    city.back_button.pressed.emit()
     instance.troop_panel.finished.emit()
-    check.call(instance.board_and_controls.visible and not instance.tutorial_hint.text.contains("Garrison"), "Done twice leads on: %s" % instance.tutorial_hint.text)
+    check.call(instance.board_and_controls.visible and not instance.tutorial_hint.text.contains("Dragons"), "the way back leads on: %s" % instance.tutorial_hint.text)
     instance.free()

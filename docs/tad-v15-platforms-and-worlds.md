@@ -108,7 +108,7 @@ Owner decision of 2026-12-23. Moving things between heroes works as it does in H
 
 Artifacts are worn, taken off and handed to another hero of the same army on this screen, by the rules above; the other heroes of the army are portraits that accept a drop. The separate Artifacts screen, the Artifacts button and the "Give to" buttons are removed. "Forge the Lost Crown" moves here and appears only when the hero can forge it. It still asks for confirmation, because it ends the campaign. The help texts that say "Open Artifacts" point to the hero screen instead.
 
-Tapping a stack shows its values and Disband. Disband asks how many with the same slider and still needs a confirmation, because it is permanent. The quantity, To Ally, Meet / Exchange, To Army and To Garrison controls are removed. In a city the hero screen shows only the hero's army; the garrison, Build and Tavern are on the city screen. Merge stays one button.
+Tapping a stack shows its values and Disband. Disband asks how many with the same slider and still needs a confirmation, because it is permanent. The quantity, To Ally, Meet / Exchange, To Army and To Garrison controls are removed. In a city the hero screen shows only the hero's army; the garrison, recruits, buildings and Tavern are on the city screen, which one button, Open City, opens; the city's header then says Hero and leads back. Merge stays one button.
 
 **Split army** asks only which heroes leave, by tapping their portraits. The troops are divided in fair shares, as the engine suggests today, and the exchange screen opens with the two new armies, so the player adjusts by dragging. The quantity rows are removed. If the troops cannot be divided legally, the choice of heroes stays open, says why, and nothing changes.
 

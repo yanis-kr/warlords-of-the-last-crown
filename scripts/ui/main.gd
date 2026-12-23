@@ -291,6 +291,8 @@ var queue_completion: HBoxContainer
 var queue_done_button: Button
 var queue_wait_button: Button
 var kingdom_detail := false
+## The city was opened from the hero screen, and leads back to it.
+var city_from_hero := false
 var merge_here_button: Button
 var meet_here_button: Button
 var encounter_ids: Array[Vector2i] = []
@@ -948,13 +950,7 @@ func _ready() -> void:
     troop_panel.finished.connect(_close_troops)
     troop_panel.merge_requested.connect(_merge_here)
     troop_panel.split_requested.connect(_begin_split)
-    troop_panel.recruitment_requested.connect(_open_recruitment)
-    troop_panel.garrison_requested.connect(func() -> void:
-        var city: Dictionary = state.managed_settlement(state.player)
-        if not city.is_empty():
-            _open_garrison(city.tile))
-    troop_panel.construction_requested.connect(_open_construction)
-    troop_panel.tavern_requested.connect(_open_tavern)
+    troop_panel.city_requested.connect(_open_city_from_hero)
     troop_panel.crown_forged.connect(_crown_forged)
     troop_panel.level_up_requested.connect(_open_level_up)
     troop_panel.presentation_changed.connect(_defer_web_semantics_sync)
@@ -1049,7 +1045,7 @@ func _ready() -> void:
     # The canvas reaches its real phone size after startup (and on rotation), so touch targets must follow it.
     get_window().size_changed.connect(_resize_board)
     _resize_board.call_deferred()
-    for panel: Control in [troop_panel, tavern_panel, battle_report, kingdom_overview, settlement_management, reward_panel,
+    for panel: Control in [troop_panel, exchange_panel, tavern_panel, battle_report, kingdom_overview, settlement_management, reward_panel,
             troop_panel.forge_button, report_history]:
         panel.visibility_changed.connect(_refresh_tutorial)
         panel.visibility_changed.connect(_defer_web_semantics_sync)
@@ -2950,13 +2946,6 @@ func _close_troops() -> void:
     _refresh()
     board_and_controls.show()
 
-func _open_recruitment() -> void:
-    var capital: Dictionary = state.managed_settlement(state.player)
-    if capital.is_empty():
-        return
-    troop_panel.hide()
-    recruitment_panel.open(state, capital.tile)
-
 func _open_neutral_recruitment() -> void:
     var site: Dictionary = state.neutral_recruitment_site(state.player)
     if site.is_empty():
@@ -2980,13 +2969,6 @@ func _close_recruitment() -> void:
         _sync_web_semantics()
     else:
         _return_from_settlement()
-
-func _open_construction() -> void:
-    var capital: Dictionary = state.managed_settlement(state.player)
-    if capital.is_empty():
-        return
-    troop_panel.hide()
-    construction_panel.open(state, capital)
 
 func _close_construction() -> void:
     construction_panel.hide()
@@ -3058,13 +3040,6 @@ func _crown_forged() -> void:
     board_and_controls.show()
     _refresh()
 
-func _open_tavern() -> void:
-    var capital: Dictionary = state.managed_settlement(state.player)
-    if capital.is_empty():
-        return
-    troop_panel.hide()
-    tavern_panel.open(state, capital.tile)
-
 func _close_tavern() -> void:
     tavern_panel.hide()
     if settlement_management.visible:
@@ -3110,6 +3085,7 @@ func _close_kingdom() -> void:
 
 func _show_settlement_management(tile: Vector2i, return_to_kingdom: bool, tab := 0) -> void:
     kingdom_detail = return_to_kingdom
+    city_from_hero = false
     kingdom_overview.hide()
     # The city takes the whole screen from every route, including notices that first bring the map back (TAD v0.13 7.1).
     board_and_controls.hide()
@@ -3120,6 +3096,18 @@ func _show_settlement_management(tile: Vector2i, return_to_kingdom: bool, tab :=
     settlement_management.open(state, tile, tab)
     settlement_management.name_way_back(return_to_kingdom)
     _sync_web_semantics()
+
+## The city the selected hero stands in; its header button leads back to the hero, whose Done still leads where it did.
+func _open_city_from_hero() -> void:
+    var city: Dictionary = state.managed_settlement(state.player)
+    if city.is_empty():
+        return
+    var from_report := kingdom_detail
+    troop_panel.hide()
+    _show_settlement_management(city.tile, false)
+    kingdom_detail = from_report
+    city_from_hero = true
+    settlement_management.name_way_back(false, true)
 
 func _manage_settlement_from_kingdom(tile: Vector2i) -> void:
     _show_settlement_management(tile, true)
@@ -3139,8 +3127,11 @@ func _close_settlement_management() -> void:
         carousel_scroll.hide()
         _resize_board()
     _refresh()
-    # The header button names where it leads: the Kingdom Report when the city was opened there, else the map (TAD v0.13 7.1).
-    if kingdom_detail:
+    # The header button names where it leads: the hero screen or the Kingdom Report when the city was opened there, else the map (TAD v0.13 7.1).
+    if city_from_hero:
+        city_from_hero = false
+        troop_panel.open(state)
+    elif kingdom_detail:
         kingdom_detail = false
         kingdom_overview.open_settlement(state, settlement_management.gate)
     else:
@@ -4435,6 +4426,9 @@ func _hide_tutorial_panels() -> void:
         panel.hide()
     recruiting_at_neutral = false
     kingdom_detail = false
+    city_from_hero = false
+    if settlement_management.visible:
+        _close_settlement_management()
 
 func _leave_tutorial() -> void:
     _hide_tutorial_panels()

@@ -4,10 +4,7 @@ extends MarginContainer
 signal finished
 signal merge_requested
 signal split_requested
-signal recruitment_requested
-signal garrison_requested
-signal construction_requested
-signal tavern_requested
+signal city_requested
 ## The Lost Crown was forged: the campaign is won.
 signal crown_forged
 signal level_up_requested
@@ -47,10 +44,7 @@ var confirmation: ConfirmationDialog
 var pending_disband: Dictionary
 var merge_button: Button
 var split_button: Button
-var build_button: Button
-var garrison_button: Button
-var recruit_button: Button
-var tavern_button: Button
+var city_button: Button
 var forge_button: Button
 var forge_confirmation: ConfirmationDialog
 var level_up_button: Button
@@ -158,16 +152,14 @@ func _ready() -> void:
     feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     box.add_child(feedback)
     var formation := GridContainer.new()
-    formation.columns = 2
     formation_grid = formation
     box.add_child(formation)
     merge_button = _add_button(formation, "MergeArmies", "Merge", func() -> void: merge_requested.emit())
     split_button = _add_button(formation, "SplitArmy", "Split army", func() -> void: split_requested.emit())
     UiStyle.steel_button(split_button)
-    garrison_button = _add_button(formation, "OpenGarrison", tr("Garrison"), garrison_requested.emit)
-    recruit_button = _add_button(formation, "OpenRecruitment", tr("Recruit"), recruitment_requested.emit)
-    build_button = _add_button(formation, "BuildCapital", "Build", func() -> void: construction_requested.emit())
-    tavern_button = _add_button(formation, "OpenTavern", "Tavern", func() -> void: tavern_requested.emit())
+    # One way into the city; its garrison, recruits, buildings and Tavern are there (#652).
+    city_button = _add_button(formation, "OpenCity", tr("Open City"), city_requested.emit)
+    city_button.add_theme_font_size_override("font_size", 25)
     # Bottom row as in the hero mockup: Split army (when a second hero can leave) and Done.
     split_button.reparent(shell.actions)
     merge_button.reparent(shell.actions)
@@ -402,7 +394,7 @@ func _reorder_management_sections() -> void:
         hero_tabs.custom_minimum_size.x = 250.0 if wide else 0.0
         hero_tabs.size_flags_horizontal = Control.SIZE_SHRINK_END if wide else Control.SIZE_EXPAND_FILL
         hero_tabs.size_flags_vertical = Control.SIZE_SHRINK_CENTER if wide else Control.SIZE_FILL
-    # Who commands and their four values, the army, what the hero carries; in a city then the way to its garrison and offices.
+    # Who commands and their four values, the army, what the hero carries; in a city then the way into it.
     var order: Array[Control] = [hero_card_frame, forge_button, hero_tabs, hero_details, army_stacks, hero_sheet,
         feedback, formation_grid, management_heading]
     var index := 0
@@ -554,12 +546,7 @@ func _refresh() -> void:
     # Merge joins armies on one square; Split needs a second hero to stay behind (#599).
     merge_button.visible = not state.companion_army_ids(state.player).is_empty()
     split_button.visible = army.heroes.size() > 1
-    for button: Button in [garrison_button, recruit_button, build_button]:
-        button.visible = at_capital
-    recruit_button.visible = not capital.get("production", {}).is_empty()
-    recruit_button.text = tr("Recruit (%d)") % CityUi.reserve_total(capital) if at_capital else tr("Recruit")
-    recruit_button.disabled = at_capital and Economy.is_occupied(capital)
-    tavern_button.visible = at_capital and capital.buildings.has("Tavern")
+    city_button.visible = at_capital
     var troops := troops_in_army.merged(garrison).keys()
     troops.sort()
     var lines := PackedStringArray()

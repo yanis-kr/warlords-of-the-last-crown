@@ -259,9 +259,9 @@ func _card_style() -> StyleBoxFlat:
     return box
 
 ## The header button says where it leads.
-func name_way_back(to_report: bool) -> void:
-    back_button.text = tr("Kingdom") if to_report else tr("Map")
-    back_button.accessibility_name = tr("Back to Kingdom") if to_report else tr("Back to map")
+func name_way_back(to_report: bool, to_hero := false) -> void:
+    back_button.text = tr("Hero") if to_hero else tr("Kingdom") if to_report else tr("Map")
+    back_button.accessibility_name = tr("Back to hero") if to_hero else tr("Back to Kingdom") if to_report else tr("Back to map")
     back_button.tooltip_text = back_button.accessibility_name
 
 func _back() -> void:
