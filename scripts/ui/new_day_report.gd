@@ -9,6 +9,7 @@ signal hero_selected(hero_id: int)
 const Movement = preload("res://scripts/core/movement.gd")
 const Battle = preload("res://scripts/core/battle.gd")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
+const Motion = preload("res://scripts/ui/motion.gd")
 
 var report_panel: PanelContainer
 var heading: Label
@@ -102,6 +103,7 @@ func open(receipt: Dictionary, incoming_faction_name: String, settlement_names :
     show()
     scroll.scroll_vertical = 0
     _fit()
+    Motion.arrive(report_panel)
     done.grab_focus()
 
 ## A quiet day makes a short report; a busy one fills the screen and scrolls. Continue stays on screen either way.
