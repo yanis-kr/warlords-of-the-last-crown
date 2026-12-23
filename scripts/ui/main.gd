@@ -19,6 +19,7 @@ const Outcome = GameState.Battle.Outcome
 const TerrainBoard = preload("res://scripts/ui/terrain_board.gd")
 const TroopPanel = preload("res://scripts/ui/troop_panel.gd")
 const CommandPanel = preload("res://scripts/ui/command_panel.gd")
+const BlockingWindow = preload("res://scripts/ui/blocking_window.gd")
 const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
 const ArmySplitPanel = preload("res://scripts/ui/army_split_panel.gd")
 const BattleReport = preload("res://scripts/ui/battle_report.gd")
@@ -115,6 +116,7 @@ var guided: GuidedTutorial
 var guided_bar: GuidedTutorialBar
 var guided_coach: GuidedCoach
 var guided_done := ""  # what the last step achieved
+var guided_went_back := false  # a step could not be finished: the card keeps offering to start again
 var guided_resumed := false  # only then the card offers to start again
 var guided_reveal_until := 0  # a new screen may scroll while it opens; after that the player scrolls
 var guided_next := {}  # GuidedLesson.next: what to tap and why
@@ -172,7 +174,7 @@ var inspecting_settlement := false
 var move_hint: Label
 var board_and_controls: BoxContainer
 var map_shell: Control
-var command_frame: PanelContainer
+var command_frame: BlockingWindow  # the menu: it blocks the game until it is closed
 var command_scroll: ScrollContainer
 var command_box: VBoxContainer
 var dial: GridContainer
@@ -201,6 +203,7 @@ var direction_buttons: Dictionary
 var semantic_controls: Array[Button] = []
 var semantic_callback: JavaScriptObject
 var semantic_focus_callback: JavaScriptObject
+var semantic_escape_callback
 var semantic_refresh_callback
 var semantic_advanced_callback
 var semantic_sync_pending := false
@@ -253,7 +256,7 @@ var troop_button: Button
 var troop_panel: TroopPanel
 var split_panel: ArmySplitPanel
 var exchange_panel: ExchangePanel
-var exchange_opener: Control  # the city or hero screen to return to; null for the map
+var exchange_opener: Control  # the city screen to return to; null for the map
 var battle_report: BattleReport
 ## A city just taken by the acting player, shown once the battle report is closed; {} when there is none.
 var pending_capture: Dictionary = {}
@@ -295,6 +298,8 @@ var queue_completion: HBoxContainer
 var queue_done_button: Button
 var queue_wait_button: Button
 var kingdom_detail := false
+## The city was opened from the hero screen, and leads back to it.
+var city_from_hero := false
 var merge_here_button: Button
 var meet_here_button: Button
 var encounter_ids: Array[Vector2i] = []
@@ -311,13 +316,7 @@ func _input(event: InputEvent) -> void:
             return
     var scrolls := _gesture_scrolls()
     if scrolls.is_empty():
-        carousel_touch_index = -1
-        carousel_touch_dragging = false
-        if is_instance_valid(carousel_touch_button):
-            carousel_touch_button.disabled = false
-        carousel_touch_button = null
-        carousel_touch_scroll = null
-        suppress_carousel_emulated_release = false
+        _drop_carousel_touch()
         return
     if event is InputEventScreenTouch:
         var touch := event as InputEventScreenTouch
@@ -341,7 +340,7 @@ func _input(event: InputEvent) -> void:
                 for candidate: Node in scroll.find_children("*", "BaseButton", true, false):
                     var button := candidate as BaseButton
                     var button_position := button.get_global_transform_with_canvas().affine_inverse() * touch.position
-                    if Rect2(Vector2.ZERO, button.size).has_point(button_position):
+                    if button.is_visible_in_tree() and not button.disabled and Rect2(Vector2.ZERO, button.size).has_point(button_position):
                         carousel_touch_button = button
                         break
                 break
@@ -363,10 +362,11 @@ func _input(event: InputEvent) -> void:
         var along := delta.y if vertical else delta.x
         var across := delta.x if vertical else delta.y
         if not carousel_touch_dragging:
-            if absf(across) > CAROUSEL_TOUCH_DEADZONE and absf(across) > absf(along):
+            var in_menu := carousel_touch_scroll == command_scroll  # there a drag in any direction presses nothing
+            if not in_menu and absf(across) > CAROUSEL_TOUCH_DEADZONE and absf(across) > absf(along):
                 carousel_touch_index = -1
                 return
-            if absf(along) < CAROUSEL_TOUCH_DEADZONE:
+            if (delta.length() if in_menu else absf(along)) < CAROUSEL_TOUCH_DEADZONE:
                 return
             carousel_touch_dragging = true
             # Godot emits a compatibility mouse release after touch input. Once
@@ -381,15 +381,27 @@ func _input(event: InputEvent) -> void:
         else:
             carousel_touch_scroll.scroll_horizontal = roundi(carousel_touch_scroll_start - along)
 
+func _drop_carousel_touch() -> void:
+    carousel_touch_index = -1
+    carousel_touch_dragging = false
+    if is_instance_valid(carousel_touch_button):
+        carousel_touch_button.disabled = false
+    carousel_touch_button = null
+    carousel_touch_scroll = null
+    suppress_carousel_emulated_release = false
+
 func _gesture_scrolls() -> Array[ScrollContainer]:
     var scrolls: Array[ScrollContainer] = []
+    if command_frame != null and command_frame.visible:
+        scrolls.append(command_scroll)
+        return scrolls
     for scroll: ScrollContainer in [carousel_scroll, hero_scroll, city_scroll]:
         if scroll != null and scroll.is_visible_in_tree():
             scrolls.append(scroll)
     return scrolls
 
 func _scroll_is_vertical(scroll: ScrollContainer) -> bool:
-    return scroll == hero_scroll or scroll == city_scroll
+    return scroll in [hero_scroll, city_scroll, command_scroll]
 
 func _scroll_local_point(scroll: ScrollContainer, viewport_position: Vector2) -> Vector2:
     # InputEvent positions are in viewport space; ribbon geometry and scroll
@@ -533,25 +545,41 @@ func _ready() -> void:
     UiStyle.keep_touch_height(full_map_button)
     full_map_button.pressed.connect(_show_full_map)
     board.add_child(full_map_button)
-    command_frame = CommandPanel.new()
+    command_frame = BlockingWindow.new()
     command_frame.name = "AdventureActionDrawer"
-    command_frame.z_index = 14
-    command_frame.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-    command_frame.offset_left = -276
-    command_frame.offset_right = -8
-    command_frame.offset_top = -440
-    command_frame.offset_bottom = -8
-    map_shell.add_child(command_frame)
+    command_frame.frame = CommandPanel.new()
+    command_frame.add_child(command_frame.frame)
+    add_child(command_frame)
     var close_actions_button := Button.new()
     close_actions_button.name = "CloseActions"
     close_actions_button.text = tr("Close")
     close_actions_button.custom_minimum_size.y = 44
     close_actions_button.pressed.connect(_toggle_command_drawer)
+    command_frame.first_focus = close_actions_button
+    command_frame.spared = [guided_bar]
     var box := VBoxContainer.new()
-    box.custom_minimum_size.x = 260
     box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     box.add_theme_constant_override("separation", 3)
-    command_frame.add_child(box)
+    command_frame.frame.add_child(box)
+    # The title and Close stay; everything under them scrolls.
+    var menu_header := HBoxContainer.new()
+    box.add_child(menu_header)
+    var menu_title := Label.new()
+    menu_title.text = tr("Menu")
+    menu_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    RavenTheme.title_label(menu_title, _font(22))
+    menu_header.add_child(menu_title)
+    menu_header.add_child(close_actions_button)
+    command_scroll = ScrollContainer.new()
+    command_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    command_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    box.add_child(command_scroll)
+    command_box = VBoxContainer.new()
+    command_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    command_box.add_theme_constant_override("separation", 3)
+    command_scroll.add_child(command_box)
+    command_box.minimum_size_changed.connect(_fit_menu)
+    box = command_box
     var campaign_status := HFlowContainer.new()
     campaign_status.alignment = FlowContainer.ALIGNMENT_CENTER
     campaign_status.add_theme_constant_override("h_separation", 8)
@@ -630,18 +658,6 @@ func _ready() -> void:
         meter_style.bg_color = Color("dab978") if style_name == "fill" else Color("293a4b")
         movement_meter.add_theme_stylebox_override(style_name, meter_style)
     box.add_child(movement_meter)
-    command_scroll = ScrollContainer.new()
-    command_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-    command_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    box.add_child(command_scroll)
-    var action_box := VBoxContainer.new()
-    action_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    action_box.add_theme_constant_override("separation", 3)
-    command_scroll.add_child(action_box)
-    command_box = action_box
-    command_box.minimum_size_changed.connect(_sync_command_height)
-    command_box.add_child(close_actions_button)
-    box = action_box
     dial = GridContainer.new()
     dial.columns = 3
     box.add_child(dial)
@@ -846,6 +862,7 @@ func _ready() -> void:
     first_player_option.add_item("Start as Blue (Player 1)", 1)
     first_player_option.add_item("Start as Orange (Player 2)", 2)
     first_player_option.custom_minimum_size.y = 56
+    first_player_option.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE  # a drag that begins on it only scrolls
     box.add_child(first_player_option)
     campaign_button = Button.new()
     campaign_button.name = "Campaign"
@@ -902,6 +919,9 @@ func _ready() -> void:
     queue_wait_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     queue_wait_button.pressed.connect(_finish_queue_action.bind("wait"))
     queue_completion.add_child(queue_wait_button)
+    for command: Button in command_box.find_children("*", "Button", true, false):
+        if command != first_player_option:
+            command.pressed.connect(command_frame.hide)  # after its own work, so the map or the new screen is free
     _add_handoff(layout)
     reward_panel = CenterContainer.new()
     reward_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -951,13 +971,7 @@ func _ready() -> void:
     troop_panel.finished.connect(_close_troops)
     troop_panel.merge_requested.connect(_merge_here)
     troop_panel.split_requested.connect(_begin_split)
-    troop_panel.recruitment_requested.connect(_open_recruitment)
-    troop_panel.garrison_requested.connect(func() -> void:
-        var city: Dictionary = state.managed_settlement(state.player)
-        if not city.is_empty():
-            _open_garrison(city.tile))
-    troop_panel.construction_requested.connect(_open_construction)
-    troop_panel.tavern_requested.connect(_open_tavern)
+    troop_panel.city_requested.connect(_open_city_from_hero)
     troop_panel.crown_forged.connect(_crown_forged)
     troop_panel.level_up_requested.connect(_open_level_up)
     troop_panel.presentation_changed.connect(_defer_web_semantics_sync)
@@ -1033,6 +1047,7 @@ func _ready() -> void:
     settlement_management.size_flags_vertical = Control.SIZE_EXPAND_FILL
     settlement_management.finished.connect(_close_settlement_management)
     settlement_management.presentation_changed.connect(_defer_web_semantics_sync)
+    settlement_management.presentation_changed.connect(_refresh_tutorial)  # its tabs and a hire change the next step
     settlement_management.opportunities_changed.connect(_refresh_adventure_carousel)
     settlement_management.garrison_requested.connect(func(troop: String) -> void: _open_garrison(settlement_management.gate, troop))
     settlement_management.meet_requested.connect(_meet_from_city)
@@ -1041,18 +1056,23 @@ func _ready() -> void:
     tavern_panel = TavernPanel.new()
     tavern_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
     tavern_panel.finished.connect(_close_tavern)
+    tavern_panel.presentation_changed.connect(_refresh_tutorial)
     layout.add_child(tavern_panel)
     tavern_panel.hide()
     resized.connect(_resize_board)
     board_and_controls.visibility_changed.connect(_sync_adventure_status)
     board_and_controls.visibility_changed.connect(_fit_panels)
     board_and_controls.visibility_changed.connect(_defer_web_semantics_sync)
-    command_frame.hide()
+    board_and_controls.visibility_changed.connect(func() -> void:
+        if not board_and_controls.is_visible_in_tree():
+            command_frame.hide())
+    command_frame.visibility_changed.connect(_menu_changed)
+    guided_bar.resized.connect(_fit_menu)
     _resize_board()
     # The canvas reaches its real phone size after startup (and on rotation), so touch targets must follow it.
     get_window().size_changed.connect(_resize_board)
     _resize_board.call_deferred()
-    for panel: Control in [troop_panel, tavern_panel, battle_report, kingdom_overview, settlement_management, reward_panel,
+    for panel: Control in [troop_panel, exchange_panel, tavern_panel, battle_report, kingdom_overview, settlement_management, reward_panel,
             troop_panel.forge_button, report_history]:
         panel.visibility_changed.connect(_refresh_tutorial)
         panel.visibility_changed.connect(_defer_web_semantics_sync)
@@ -1502,10 +1522,13 @@ func _resize_board() -> void:
     site_action.custom_minimum_size.y = touch_height
     site_action.add_theme_font_size_override("font_size", _font(14))
     loot_here.add_theme_font_size_override("font_size", _font(14))
-    for button: Button in command_box.find_children("*", "Button", true, false):
+    for button: Button in command_frame.find_children("*", "Button", true, false):
+        button.add_theme_font_size_override("font_size", _font(16))
         button.mouse_filter = Control.MOUSE_FILTER_PASS
         button.custom_minimum_size.y = touch_height
+    command_frame.first_focus.custom_minimum_size.x = touch_height * 1.6
     map_view_button.custom_minimum_size.y = touch_height
+    movement_label.add_theme_font_size_override("font_size", _font(16))
     actions_button.custom_minimum_size.y = touch_height
     actions_button.custom_minimum_size.x = maxf(actions_button.custom_minimum_size.x, touch_height)
     end_turn_button.custom_minimum_size.y = touch_height
@@ -1551,24 +1574,41 @@ func _resize_board() -> void:
     control_cluster.offset_bottom = -8.0
     control_cluster.offset_top = -8.0
     _fit_ribbons(_carousel_budget())
-    command_frame.offset_left = -minf(360.0, map_shell.size.x - 16.0)
-    command_frame.offset_right = -8.0
-    command_frame.offset_top = -minf(440.0, map_shell.size.y - 16.0)
-    command_frame.offset_bottom = -8.0
-    _sync_command_height()
+    _fit_menu()
 
-func _sync_command_height() -> void:
-    if command_scroll == null or command_box == null:
+## At the upper left: over the menu button and nearly as wide as the screen on a phone, a panel under the button on
+## larger screens. As tall as its content, or as the screen allows; in the lesson the card below stays free.
+func _fit_menu() -> void:
+    if not command_frame.visible:
         return
-    command_scroll.custom_minimum_size.y = 0.0
+    var free := command_frame.get_parent_area_size()
+    if guided != null and guided_bar.is_visible_in_tree():
+        free.y = guided_bar.get_global_rect().position.y - global_position.y
+    command_frame.offset_bottom = free.y - command_frame.get_parent_area_size().y
+    var edge := 8.0
+    var top := edge
+    var wide := free.x - edge * 2.0
+    if free.x > _u(600.0):
+        wide = _u(360.0)
+        top = maxf(edge, actions_button.get_global_rect().end.y - global_position.y + edge)
+    var panel := command_frame.frame
+    var needed := panel.get_combined_minimum_size().y + command_box.get_combined_minimum_size().y
+    panel.position = Vector2(edge, top)
+    panel.size = Vector2(wide, minf(needed, free.y - top - edge))
+
+func _menu_changed() -> void:
+    if command_frame.visible:
+        command_scroll.scroll_vertical = 0
+        _fit_menu()
+        _fit_menu.call_deferred()  # wrapped texts know their height only at the new width
+        board._cancel_pointers()  # a finger that is still on the map does nothing more
+        _drop_carousel_touch()
+    _defer_web_semantics_sync()
 
 func _toggle_command_drawer() -> void:
     if not board_and_controls.visible or handoff.visible:
         return
     command_frame.visible = not command_frame.visible
-    if command_frame.visible:
-        command_scroll.scroll_vertical = 0
-    _defer_web_semantics_sync()
 
 func _sync_adventure_status() -> void:
     if status_bar == null:
@@ -2879,14 +2919,15 @@ func _show_exchange(army_id: int, with: Variant, opener: Control) -> void:
     for screen: Control in [troop_panel, settlement_management, board_and_controls]:
         screen.hide()
     exchange_panel.open(state, army_id, with)
+    _refresh_tutorial()  # only now the screen knows its two sides
     _fit_panels()
 
-## The garrison beside the army in the city, from the city screen or the hero screen (#661).
+## The garrison beside the army in the city, from the city screen (#661).
 func _open_garrison(gate: Vector2i, troop := "") -> void:
     var city: Dictionary = state.settlement_at(gate)
     if city.is_empty() or city.owner != state.player:
         return
-    _show_exchange(state.visiting_army_id(gate), gate, settlement_management if settlement_management.visible else troop_panel)
+    _show_exchange(state.visiting_army_id(gate), gate, settlement_management)
     if not troop.is_empty():
         exchange_panel.choose_troop(gate, troop)
 
@@ -2923,8 +2964,6 @@ func _close_exchange() -> void:
     if opener == settlement_management:
         settlement_management.show()
         settlement_management._refresh()
-    elif opener == troop_panel:
-        troop_panel.open(state)
     else:
         board_and_controls.show()
     _fit_panels()
@@ -2958,13 +2997,6 @@ func _close_troops() -> void:
     _refresh()
     board_and_controls.show()
 
-func _open_recruitment() -> void:
-    var capital: Dictionary = state.managed_settlement(state.player)
-    if capital.is_empty():
-        return
-    troop_panel.hide()
-    recruitment_panel.open(state, capital.tile)
-
 func _open_neutral_recruitment() -> void:
     var site: Dictionary = state.neutral_recruitment_site(state.player)
     if site.is_empty():
@@ -2988,13 +3020,6 @@ func _close_recruitment() -> void:
         _sync_web_semantics()
     else:
         _return_from_settlement()
-
-func _open_construction() -> void:
-    var capital: Dictionary = state.managed_settlement(state.player)
-    if capital.is_empty():
-        return
-    troop_panel.hide()
-    construction_panel.open(state, capital)
 
 func _close_construction() -> void:
     construction_panel.hide()
@@ -3072,13 +3097,6 @@ func _crown_forged() -> void:
     board_and_controls.show()
     _refresh()
 
-func _open_tavern() -> void:
-    var capital: Dictionary = state.managed_settlement(state.player)
-    if capital.is_empty():
-        return
-    troop_panel.hide()
-    tavern_panel.open(state, capital.tile)
-
 func _close_tavern() -> void:
     tavern_panel.hide()
     if settlement_management.visible:
@@ -3124,6 +3142,7 @@ func _close_kingdom() -> void:
 
 func _show_settlement_management(tile: Vector2i, return_to_kingdom: bool, tab := 0) -> void:
     kingdom_detail = return_to_kingdom
+    city_from_hero = false
     kingdom_overview.hide()
     # The city takes the whole screen from every route, including notices that first bring the map back (TAD v0.13 7.1).
     board_and_controls.hide()
@@ -3134,6 +3153,18 @@ func _show_settlement_management(tile: Vector2i, return_to_kingdom: bool, tab :=
     settlement_management.open(state, tile, tab)
     settlement_management.name_way_back(return_to_kingdom)
     _sync_web_semantics()
+
+## The city the selected hero stands in; its header button leads back to the hero, whose Done still leads where it did.
+func _open_city_from_hero() -> void:
+    var city: Dictionary = state.managed_settlement(state.player)
+    if city.is_empty():
+        return
+    var from_report := kingdom_detail
+    troop_panel.hide()
+    _show_settlement_management(city.tile, false)
+    kingdom_detail = from_report
+    city_from_hero = true
+    settlement_management.name_way_back(false, true)
 
 func _manage_settlement_from_kingdom(tile: Vector2i) -> void:
     _show_settlement_management(tile, true)
@@ -3153,8 +3184,11 @@ func _close_settlement_management() -> void:
         carousel_scroll.hide()
         _resize_board()
     _refresh()
-    # The header button names where it leads: the Kingdom Report when the city was opened there, else the map (TAD v0.13 7.1).
-    if kingdom_detail:
+    # The header button names where it leads: the hero screen or the Kingdom Report when the city was opened there, else the map (TAD v0.13 7.1).
+    if city_from_hero:
+        city_from_hero = false
+        troop_panel.open(state)
+    elif kingdom_detail:
         kingdom_detail = false
         kingdom_overview.open_settlement(state, settlement_management.gate)
     else:
@@ -4340,6 +4374,7 @@ func _start_guided_tutorial() -> void:
         pre_lesson_state = state
     guided = GuidedTutorial.new()
     guided_resumed = guided.resume()
+    guided_went_back = false
     guided_done = tr("Welcome back. The lesson goes on where you left it.") if guided_resumed else ""
     _guided_begin()
 
@@ -4348,6 +4383,7 @@ func _restart_guided_tutorial() -> void:
         return
     guided.restart()
     guided_resumed = false
+    guided_went_back = false
     guided_done = ""
     _guided_begin()
 
@@ -4380,7 +4416,7 @@ func _guided_free_questions(close := false) -> void:
             continue
         if question.exclusive:
             question.exclusive = false
-            question.visibility_changed.connect(func() -> void: question.exclusive = true, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+            question.visibility_changed.connect(question.set.bind("exclusive", true), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
         if close:
             question.hide()
 
@@ -4410,7 +4446,7 @@ func _guided_sync() -> void:
     var moved: bool = next.get("tile") != guided_next.get("tile") or next.get("control") != guided_next.get("control")
     guided_next = next
     guided_bar.show_step(guided.current(), next.text, guided_done)
-    guided_bar.restart_button.visible = guided_resumed and board_and_controls.visible
+    guided_bar.restart_button.visible = (guided_resumed or guided_went_back) and board_and_controls.visible
     if moved:
         board.tutorial_target = next.get("tile", TerrainBoard.NO_FOCUS)
         board.queue_redraw()
@@ -4463,7 +4499,7 @@ func _guided_continue() -> void:
         var step := guided.index
         guided.rewind()
         guided_done = tr("Back at the beginning of this step.") if guided.index == step else tr("Back at an earlier step, to try another way.")
-        guided_resumed = true  # so the card offers to start again
+        guided_went_back = true
         _guided_begin()
         return
     guided_done = ""
@@ -4504,6 +4540,9 @@ func _hide_tutorial_panels() -> void:
         panel.hide()
     recruiting_at_neutral = false
     kingdom_detail = false
+    city_from_hero = false
+    if settlement_management.visible:
+        _close_settlement_management()
 
 func _leave_tutorial() -> void:
     _hide_tutorial_panels()
@@ -5400,9 +5439,6 @@ func _refresh(hint: String = "") -> void:
     attack_button.visible = ordinary_move and (not offer.is_empty() or encounter_step != TerrainBoard.NO_FOCUS) \
         and (siege or neutral or state.can_attack_army(state.player, attack_tile))
     join_button.visible = not offer.is_empty()
-    # Keep the board in place between taps when Move first appears.
-    encounter_actions.custom_minimum_size.y = follow_button.custom_minimum_size.y \
-        if ordinary_move and not tutorial else 0
     if join_button.visible:
         var recruits := PackedStringArray()
         for troop: String in offer.joining:
@@ -5498,6 +5534,8 @@ func _sync_web_semantics() -> void:
         window.set("wotlcActivateVisibleControl", semantic_callback)
         semantic_focus_callback = JavaScriptBridge.create_callback(_focus_semantic_control)
         window.set("wotlcFocusVisibleControl", semantic_focus_callback)
+        semantic_escape_callback = JavaScriptBridge.create_callback(func(_args: Array) -> void: command_frame.hide())
+        window.set("wotlcEscape", semantic_escape_callback)
         # Acceptance tests ask for a fresh mirror once layout has settled, so published rectangles are final geometry.
         semantic_refresh_callback = JavaScriptBridge.create_callback(_refresh_semantic_rects)
         window.set("wotlcRefreshTouchRects", semantic_refresh_callback)
@@ -5579,7 +5617,7 @@ func _sync_web_semantics() -> void:
                 entry.action_id = action_id
             entries.append(entry)
     for panel: Control in [recruitment_panel, troop_panel, split_panel, exchange_panel, kingdom_overview, settlement_management, tavern_panel, report_history,
-            battle_report, reward_panel, command_box, new_day_report, start_menu, campaign_introduction, guided_bar]:
+            battle_report, reward_panel, command_frame, new_day_report, start_menu, campaign_introduction, guided_bar]:
         if not panel.is_visible_in_tree():
             continue
         for control: Button in panel.find_children("*", "Button", true, false):
@@ -5608,6 +5646,11 @@ func _sync_web_semantics() -> void:
                 semantic_controls.append(control)
                 var card_label := control.accessibility_name if not control.accessibility_name.is_empty() else control.text
                 entries.append({"name": card_label, "label": card_label, "disabled": false, "pressed_state": false, "selected": false})
+    if command_frame.visible:  # the menu blocks everything but itself and the card of the lesson
+        for index in range(semantic_controls.size() - 1, -1, -1):
+            if not command_frame.is_ancestor_of(semantic_controls[index]) and not guided_bar.is_ancestor_of(semantic_controls[index]):
+                semantic_controls.remove_at(index)
+                entries.remove_at(index)
     if confirm_dialog.visible:
         # The question covers everything, so nothing else can be reached.
         entries.clear()
@@ -5682,6 +5725,12 @@ func _sync_web_semantics() -> void:
     for asking: Control in [troop_panel, exchange_panel]:
         if asking.open_question() != null:
             settlement_text.append_array(asking.question_text())
+    if command_frame.visible:
+        settlement_text.clear()
+        route_status = ""
+        for label: Label in command_frame.find_children("*", "Label", true, false) + guided_bar.find_children("*", "Label", true, false):
+            if label.is_visible_in_tree() and not label.text.is_empty():
+                settlement_text.append(label.text)
     # Publish each control's drawn rectangle (fractions of the window) so acceptance tests can assert the effective touch
     # target after canvas scaling from authoritative geometry (#463 touch targets).
     var window_size := Vector2(get_viewport_rect().size)
@@ -5693,8 +5742,9 @@ func _sync_web_semantics() -> void:
                 box.position += Vector2(semantic_controls[index].get_window().position)  # inside a dialog
             entries[index].rect = "%.5f,%.5f,%.5f,%.5f,%d" % [box.position.x / window_size.x, box.position.y / window_size.y,
                 box.size.x / window_size.x, box.size.y / window_size.y, 0 if box.size.is_equal_approx(full.size) else 1]
+            entries[index].focus = semantic_controls[index].has_focus()
     var payload := JSON.stringify(entries)
-    var script := "(()=>{let r=document.getElementById('wotlc-visible-controls');if(!r){r=document.createElement('div');r.id='wotlc-visible-controls';r.setAttribute('role','region');r.setAttribute('aria-label','Adventure map');r.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%%);white-space:nowrap';document.body.appendChild(r)};const focused=document.activeElement,focusIndex=[...r.children].indexOf(focused),same=b=>b?.getAttribute('data-key')||b?.getAttribute('aria-label'),focusName=same(focused);r.replaceChildren();r.setAttribute('data-map-viewport',%s);r.setAttribute('data-battle-motion',%s);JSON.parse(%s).forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label;b.setAttribute('aria-label',x.name);if(x.action_id)b.setAttribute('data-game-action',x.action_id);if(x.key)b.setAttribute('data-key',x.key);b.disabled=x.disabled;if(x.rect)b.setAttribute('data-rect',x.rect);if(x.pressed_state)b.setAttribute('aria-pressed',String(x.selected));if(x.current)b.setAttribute('aria-current','location');b.addEventListener('focus',()=>window.wotlcFocusVisibleControl(i));b.addEventListener('click',()=>window.wotlcActivateVisibleControl(i));r.appendChild(b)});if(focusIndex>=0&&r.children[focusIndex]&&same(r.children[focusIndex])===focusName)r.children[focusIndex].focus();const t=JSON.parse(%s);if(t.length){const s=document.createElement('div');s.setAttribute('role','region');s.setAttribute('aria-label','Settlement details');t.forEach(v=>{const p=document.createElement('p');p.textContent=v;s.appendChild(p)});r.appendChild(s)}if(%s){const s=document.createElement('div');s.setAttribute('role','status');s.setAttribute('aria-live','polite');s.textContent=%s;r.appendChild(s)}})()" % [JSON.stringify(_map_viewport_fraction()), JSON.stringify("reduced" if battle_report.stage.reduced_motion else "full"), JSON.stringify(payload), JSON.stringify(JSON.stringify(settlement_text)), JSON.stringify(not route_status.is_empty()), JSON.stringify(route_status)]
+    var script := "(()=>{let r=document.getElementById('wotlc-visible-controls');if(!r){r=document.createElement('div');r.id='wotlc-visible-controls';r.setAttribute('role','region');r.setAttribute('aria-label','Adventure map');r.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%%);white-space:nowrap';document.body.appendChild(r);r.addEventListener('keydown',e=>{if(e.key==='Escape')window.wotlcEscape()})};const focused=document.activeElement,focusIndex=[...r.children].indexOf(focused),same=b=>b?.getAttribute('data-key')||b?.getAttribute('aria-label'),focusName=same(focused);r.replaceChildren();r.setAttribute('data-map-viewport',%s);r.setAttribute('data-battle-motion',%s);JSON.parse(%s).forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label;b.setAttribute('aria-label',x.name);if(x.action_id)b.setAttribute('data-game-action',x.action_id);if(x.key)b.setAttribute('data-key',x.key);b.disabled=x.disabled;if(x.rect)b.setAttribute('data-rect',x.rect);if(x.pressed_state)b.setAttribute('aria-pressed',String(x.selected));if(x.current)b.setAttribute('aria-current','location');b.addEventListener('focus',()=>window.wotlcFocusVisibleControl(i));b.addEventListener('click',()=>window.wotlcActivateVisibleControl(i));r.appendChild(b)});if(focusIndex>=0&&r.children[focusIndex]&&same(r.children[focusIndex])===focusName)r.children[focusIndex].focus();else if(focusIndex>=0){const at=JSON.parse(%s).findIndex(x=>x.focus);if(at>=0)r.children[at].focus()};const t=JSON.parse(%s);if(t.length){const s=document.createElement('div');s.setAttribute('role','region');s.setAttribute('aria-label','Settlement details');t.forEach(v=>{const p=document.createElement('p');p.textContent=v;s.appendChild(p)});r.appendChild(s)}if(%s){const s=document.createElement('div');s.setAttribute('role','status');s.setAttribute('aria-live','polite');s.textContent=%s;r.appendChild(s)}})()" % [JSON.stringify(_map_viewport_fraction()), JSON.stringify("reduced" if battle_report.stage.reduced_motion else "full"), JSON.stringify(payload), JSON.stringify(payload), JSON.stringify(JSON.stringify(settlement_text)), JSON.stringify(not route_status.is_empty()), JSON.stringify(route_status)]
     JavaScriptBridge.eval(script)
 
 func _refresh_semantic_rects(_args: Array) -> void:
@@ -5730,6 +5780,8 @@ func _defer_web_semantics_sync() -> void:
 
 func _flush_web_semantics_sync() -> void:
     semantic_sync_pending = false
+    if guided != null and guided.finished:
+        _guided_free_questions()  # nothing else watches the screen after the last step
     _sync_web_semantics()
 
 func _activate_semantic_control(args: Array) -> void:
@@ -5785,7 +5837,7 @@ func _map_is_free() -> bool:
     for panel: Control in [handoff, battle_report, reward_panel, new_day_report, excavation_panel, troop_panel,
             kingdom_overview, campaign_introduction, start_menu, split_panel, exchange_panel, report_history,
             attack_confirmation, neutral_confirmation, recruitment_panel, construction_panel, tavern_panel,
-            settlement_management, campaign_setup]:
+            settlement_management, campaign_setup, command_frame]:
         if panel.visible:
             return false
     return not get_children().any(func(child): return child is Window and child.visible)

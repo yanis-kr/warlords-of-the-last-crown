@@ -108,7 +108,7 @@ Owner decision of 2026-12-23. Moving things between heroes works as it does in H
 
 Artifacts are worn, taken off and handed to another hero of the same army on this screen, by the rules above; the other heroes of the army are portraits that accept a drop. The separate Artifacts screen, the Artifacts button and the "Give to" buttons are removed. "Forge the Lost Crown" moves here and appears only when the hero can forge it. It still asks for confirmation, because it ends the campaign. The help texts that say "Open Artifacts" point to the hero screen instead.
 
-Tapping a stack shows its values and Disband. Disband asks how many with the same slider and still needs a confirmation, because it is permanent. The quantity, To Ally, Meet / Exchange, To Army and To Garrison controls are removed. In a city the hero screen shows only the hero's army; the garrison, Build and Tavern are on the city screen. Merge stays one button.
+Tapping a stack shows its values and Disband. Disband asks how many with the same slider and still needs a confirmation, because it is permanent. The quantity, To Ally, Meet / Exchange, To Army and To Garrison controls are removed. In a city the hero screen shows only the hero's army; the garrison, recruits, buildings and Tavern are on the city screen, which one button, Open City, opens; the city's header then says Hero and leads back. Merge stays one button.
 
 **Split army** asks only which heroes leave, by tapping their portraits. The troops are divided in fair shares, as the engine suggests today, and the exchange screen opens with the two new armies, so the player adjusts by dragging. The quantity rows are removed. If the troops cannot be divided legally, the choice of heroes stays open, says why, and nothing changes.
 
@@ -229,13 +229,19 @@ A window is **blocking** when the player has to answer or close it before the ga
 6. **The way out.** Escape does what the harmless answer does. A tap outside closes a window that only shows or offers something, such as the menu. It does not answer a question that needs a decision.
 7. **What is hidden rests.** Nothing behind the window is updated without need.
 
-One shared piece of code provides this. New windows use it.
+One shared piece of code provides this: `scripts/ui/blocking_window.gd`. New windows use it.
+
+The card of the Guided Tutorial stays usable below a blocking window.
 
 ### 9.5 The menu (#688)
 
 The menu is a blocking window. It opens at the upper left, by its button, in the Raven Crown style, with a fixed header and Close. A tap outside closes it. Every command can be reached and pressed, the last one included, and a drag that begins on a command scrolls and presses nothing.
 
 On a phone it is nearly as wide as the screen and as tall as its content or the visible height allows. On iPad and desktop it is a panel of about 360 points under the button.
+
+**A command closes the menu.** Coming back from the screen it opened leads to the map, not to the menu.
+
+**The game ends where the visible page ends.** When the browser shows less of the page than it laid out, for example under its own controls, `web/bootstrap.js` makes the game that much shorter (`visualViewport`). While the page is zoomed in, the height stays as it is.
 
 ### 9.6 Place buttons at the movement dial (#682)
 
@@ -296,7 +302,7 @@ What a hero can do where it stands is offered by buttons beside the movement dia
 | v0.13 §7.1: the header has Back, name and tier, treasury and income | Also Previous, Next, the position and the world map. On a phone Back is an icon; its accessible name says where it leads |
 | v0.13 §7.1 as built: cities are changed only on the map | Also in the city |
 | §3: no permanent small map | Still true for the adventure map. The small map is in City Management |
-| §5: Build and Tavern are on the city screen | Unchanged. Shortcuts on the hero screen lead there |
+| §5: Build and Tavern are on the city screen | Unchanged. Open City on the hero screen leads there |
 | v0.10 §3: secondary actions are in the menu | Actions of a place are at the dial (§9.6) |
 | TAD §16.8, §25.2, §26.2 and §41.5, v0.8 management, v0.9 §5.1, v0.13 §7.1 and the recruit contract: one destination, chosen by the player; Recruit Selected and Recruit All | In a city the hero comes first, then the garrison, in one purchase (§9.9). The existing engine functions stay |
 | §2: nothing needs a keyboard | Unchanged. Escape and Tab are an addition |

@@ -117,7 +117,10 @@ static func _no_scrolling(check: Callable, tree: SceneTree) -> void:
     var foe := {"troops": {"spearmen": 9, "cavalry": 4}, "heroes": []}
     var result: Dictionary = Battle.finalize_report(Battle.resolve_encounter(army, foe, 11, 0, false, true, true))
     var view: Control = main.battle_report  # with the game's own theme and width
+    var chosen_speed: int = view.speed.selected
+    view.speed.select(1)  # Normal, whatever this machine last played
     view.open(result, "Blue Kingdom", "Road Guardians", 0)
+    check.call(view.round_index == 0 and result.rounds.size() > 1, "the battle starts before its first round")
     var hidden: Array[String] = []
     for step in result.rounds.size():
         view._step(1)
@@ -127,7 +130,9 @@ static func _no_scrolling(check: Callable, tree: SceneTree) -> void:
         if pages.size.y > view.battle_scroll.size.y + 1.0:
             hidden.append("round %d: %d of %d" % [view.round_index, view.battle_scroll.size.y, pages.size.y])
     var bottom: float = view.done.get_global_rect().end.y
-    check.call(view.round_index == result.rounds.size() and hidden.is_empty() and bottom <= tree.root.get_visible_rect().size.y,
+    var free: float = tree.root.get_visible_rect().size.y - view.SAFE_MARGIN / 2.0
+    view.speed.select(chosen_speed)
+    check.call(view.round_index == result.rounds.size() and hidden.is_empty() and bottom <= free,
         "a usual battle needs no scrolling at 390x844 %s" % [hidden])
     main.queue_free()
     tree.root.size = window
