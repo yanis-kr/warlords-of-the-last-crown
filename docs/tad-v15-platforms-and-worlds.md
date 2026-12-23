@@ -141,7 +141,19 @@ The screens calculate no limits. For two armies in contact the engine answers, f
 
 ## 6. Tutorial
 
-The Guided Tutorial and How to Play teach the game as it is now: Human kingdoms, moving and selecting, building and recruiting, Army Power, battle forecasts and what changes a battle, artifacts, hero levels, and dragging troops and artifacts between heroes. A step is one short instruction next to the control it is about, and the player performs the step with the same input as in a campaign. The wording fits touch and mouse.
+The Guided Tutorial and How to Play teach the game as it is now: Human kingdoms, moving and selecting, building and recruiting, Army Power, battle forecasts and what changes a battle, artifacts, hero levels and troop transfers.
+
+**The lesson is shown and played with the real controls (#644).** Until v0.14 one tap on the highlighted square, or Show me, carried out a whole step, so the lesson never showed how to move, open a city or attack.
+
+- **Two ways, at every step (owner decision, December 2026).** Next shows the next tap: an arrow and a ring point at the control, a mark shows the tap, and the control does what it always does. The player can tap it instead. Next alone finishes the lesson.
+- Eleven steps in six chapters instead of 43: exploring (a chest), battle (a patrol, a level-up), your city (going home, building, ending the turn, recruiting), two heroes (giving troops to the second hero), artifacts (the Sword, an obelisk) and victory (the last rival castle). The other way to win, with the Crown Relics, is explained at the end instead of played.
+- The card says which step of how many this is, what to tap and why. It stands below every screen, and Exit is always on it. Leaving keeps the progress; after coming back the card also offers Restart.
+- The instruction and the ring follow the player into the city, battle and hero screens. On a screen that has no part in the step, they show the way back.
+- A step ends when the campaign has reached its result, however the player got there. The lesson does not check taps.
+- Nobody gets stuck. If the hero has fallen, or the same tap has had no effect three times, Next goes back to the campaign as it was when the step began. If that step fails again, it goes back one step further each time, and the card offers Restart.
+- The lesson uses ordinary game commands. Its only exception is a rival who does nothing on its turn.
+- The words fit touch and mouse.
+- The Game Guide takes its numbers from the engine and explains what the lesson leaves out.
 
 ## 7. Tests and evidence
 

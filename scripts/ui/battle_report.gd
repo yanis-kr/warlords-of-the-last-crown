@@ -17,6 +17,7 @@ const Sounds = preload("res://scripts/ui/sounds.gd")
 const RoundPanel = preload("res://scripts/ui/battle_round_panel.gd")
 const BattleEvents = preload("res://scripts/core/battle_events.gd")
 const PLAYBACK_SECONDS := [1.6, 0.8, 0.25]
+var below := 0.0  # room that something under this screen needs, such as the card of the Guided Tutorial
 ## Kept free for the phone's notch and home bar.
 const SAFE_MARGIN := 140.0
 const DEFAULT_PREFERENCE_PATH := "user://preferences.cfg"
@@ -344,7 +345,7 @@ func _render() -> void:
 func _fit_scroll() -> void:
     if not is_inside_tree() or not visible:
         return
-    var room := get_viewport_rect().size.y
+    var room := get_viewport_rect().size.y - below
     var others: float = battle_scroll.get_parent().get_combined_minimum_size().y - battle_scroll.custom_minimum_size.y
     battle_scroll.custom_minimum_size.y = clampf(room - others - SAFE_MARGIN, clampf(room * 0.32, 110.0, 440.0), 860.0)
 

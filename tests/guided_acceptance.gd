@@ -1,61 +1,57 @@
 extends RefCounted
 
+## The campaign of the Guided Tutorial and its steps, without a screen. The screen is in guided_ui_acceptance.gd.
+
 const Guided = preload("res://scripts/core/guided_tutorial.gd")
+const Scenario = Guided.Scenario
 const Game = Guided.Game
 
 static func run(check: Callable) -> void:
-    var campaign := Game.new(2, 912)
-    var saved := campaign.snapshot()
-    const PATH := "user://guided-isolation.save"
-    var written := preload("res://scripts/core/campaign_save.gd").write(campaign, true, PATH)
-    var bytes := FileAccess.get_file_as_bytes(PATH)
     var lesson := Guided.new()
     var opening := lesson.game.snapshot()
-    var stale := lesson.begin()
-    check.call(lesson.begin().is_empty() and lesson.execute({}).is_empty() and lesson.game.snapshot() == opening,
-        "double Continue and invalid callbacks leave the reserved step untouched")
-    lesson.restart()
-    var first := lesson.begin()
-    check.call(lesson.execute(stale).is_empty() and lesson.execute(first).get("ok", false)
-        and lesson.execute(first).is_empty() and lesson.index == 1, "restart rejects stale animations and repeated activation")
-    lesson.exit_lesson()
-    check.call(lesson.finished and lesson.game == null and lesson.current().is_empty()
-        and lesson.begin().is_empty(), "skipping disposes only the isolated lesson")
-    lesson.restart()
-    check.call(lesson.game.snapshot() == opening, "restart restores the complete seeded opening")
-    var trace := _play(lesson, check)
-    lesson.restart()
-    check.call(not trace.is_empty() and _play(lesson, check) == trace,
-        "all guided commands replay identically across the Steel checkpoint and Crown branch")
-    check.call(written == OK and not bytes.is_empty() and FileAccess.get_file_as_bytes(PATH) == bytes
-        and campaign.snapshot() == saved, "guided completion, restart and exit preserve campaign data and its save")
-    DirAccess.remove_absolute(PATH)
-
-static func _play(lesson: Guided, check: Callable) -> Array:
-    var trace := []
     var ids := {}
-    var chapters := {}
-    var endings := []
-    while not lesson.finished and trace.size() < Guided.Scenario.STEPS.size():
-        var token := lesson.begin()
-        if token.is_empty() or ids.has(token.id) or token.explanation.is_empty() or token.expected.is_empty() \
-                or token.command.is_empty() or token.highlight.is_empty() or token.pointer.tile != token.camera \
-                or not lesson.game.terrain.has(token.camera) or token.number != trace.size() + 1:
-            check.call(false, "guided metadata missing or repeated at step %d" % lesson.index)
-            return []
-        ids[token.id] = true
-        chapters[token.chapter] = true
-        var before := lesson.game.snapshot()
-        var result := lesson.execute(token)
-        if not result.get("ok", false):
-            check.call(false, "guided step %s expected %s" % [token.id, token.expected])
-            return []
-        if token.id in ["pan", "zoom", "preview", "forecast", "warning", "offer"]:
-            check.call(lesson.game.snapshot() == before, "guided %s consumes no movement, resources or random state" % token.id)
-        if token.id in ["steel", "crown"]:
-            endings.append(lesson.game.campaign_outcome)
-        trace.append([token.id, result, lesson.game.snapshot()])
-    check.call(lesson.finished and lesson.current().is_empty() and chapters.keys() == range(1, 13)
-        and endings == [Game.CampaignOutcome.STEEL, Game.CampaignOutcome.CROWN] and lesson.game.winner == 1,
-        "every guided chapter uses executable steps and both legal victory paths")
-    return trace
+    for row: Array in Scenario.STEPS:
+        ids[row[2]] = true
+        check.call(not lesson.reached(row[2]) or row[2] in ["home", "level"], "the lesson does not begin with %s done" % row[2])
+        check.call(not row[3].is_empty() and not row[1].is_empty(), "step %s has a name and a result" % row[2])
+    check.call(ids.size() == Scenario.STEPS.size() and lesson.current().total == ids.size() and lesson.current().number == 1,
+        "every step is there once")
+    check.call(lesson.advance().is_empty() and lesson.index == 0, "nothing done, nothing achieved")
+    check.call(Guided.new().game.snapshot() == opening, "the lesson always begins with the same campaign")
+
+    var game := lesson.game
+    check.call(game.commit_route(1, Scenario.CHEST).status == "arrived" and lesson.advance().is_empty(), "reaching the chest is not enough")
+    check.call(game.claim_chest(1, Game.ChestReward.GOLD) and lesson.advance() == Scenario.STEPS[0][3] and lesson.current().id == "patrol",
+        "taking the treasure ends the step")
+    var step := game.snapshot()
+    game.commit_route(1, Scenario.HOME)
+    check.call(game.snapshot() != step and lesson.rewind() and game.snapshot() == step, "a step can begin again")
+
+    lesson.index = 3
+    lesson._starts[3] = step
+    lesson._failures = 0  # as advance() does when the lesson gets further
+    var went := []
+    for failure in 4:
+        lesson.rewind()
+        went.append(lesson.index)
+        lesson.index = 3  # it comes to the same step again without getting past it
+    check.call(went == [3, 1, 1, 0], "a step that fails again goes back further: %s" % [went])
+
+    lesson.index = 1
+    lesson._starts = {0: opening, 1: step}
+    lesson.game.restore_snapshot(step)
+    lesson.store()
+    var other := Guided.new()
+    check.call(other.resume() and other.index == 1 and other.game.snapshot() == step, "the lesson goes on where it was left")
+    lesson.restart()
+    check.call(lesson.index == 0 and lesson.game.snapshot() == opening, "it can start again")
+    lesson.store()
+    check.call(not FileAccess.file_exists(Guided.SAVE_PATH) and not Guided.new().resume(), "then there is nothing to go on with")
+    var old := ConfigFile.new()
+    old.set_value("guided", "step", 20)  # written by v0.14, whose lesson had other steps
+    old.save(Guided.PROGRESS_PATH)
+    check.call(not Guided.new().resume(), "progress of the former lesson is ignored")
+    DirAccess.remove_absolute(Guided.PROGRESS_PATH)
+
+    lesson.game.factions[1].armies.erase(1)
+    check.call(lesson.army().is_empty() and lesson.hero().is_empty() and lesson.advance().is_empty(), "without the hero no step is reached")
