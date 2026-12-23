@@ -46,6 +46,7 @@ func _run_tests() -> void:
     preload("res://tests/v012_milestone_b_acceptance.gd").run(check)
     await preload("res://tests/v012_milestone_c_acceptance.gd").run(check, self)
     await preload("res://tests/battle_round_acceptance.gd").run(check, self)
+    await preload("res://tests/gains_acceptance.gd").run(check, self)
     preload("res://tests/obelisk_marker_acceptance.gd").run(check)
     preload("res://tests/recruit_all_acceptance.gd").run(check)
     preload("res://tests/management_query_acceptance.gd").run(check)
@@ -5631,6 +5632,8 @@ func _test_capital_capture_scene() -> void:
         "capturing the capital keeps the surviving hero selected")
     if instance.battle_report.visible:
         instance.battle_report.finished.emit()
+    if instance.pending_capture.is_empty() and instance.reward_panel.visible:
+        instance._leave_capture()
     check(instance.troop_button.visible and instance.kingdom_button.visible,
         "settlement management and kingdom navigation remain available with a selected hero")
     instance.troop_button.pressed.emit()

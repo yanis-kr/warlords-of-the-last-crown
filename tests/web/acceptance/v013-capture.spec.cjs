@@ -48,6 +48,10 @@ test('@acceptance capture a settlement: battle, occupation, level-up choice, inc
     await page.waitForTimeout(3000);
     await H.shot(s, 'v013-63-siege-battle');
     await touch(/^Done$/, 'Done');
+    // The capture has a card of its own: what the city gives, then Continue back to the map.
+    await expect.poll(async () => (await names()).includes('Enter City'), { timeout: 30000 }).toBe(true);
+    await H.shot(s, 'v015-captured-card');
+    await touch(/^Continue$/, 'Continue');
     await expect.poll(async () => (await names()).includes('End Turn'), { timeout: 30000 }).toBe(true);
     await touch(/^Eastford/, 'the captured settlement on the city carousel');
     await H.shot(s, 'v013-64-occupied');
