@@ -10,8 +10,8 @@ static func run(check: Callable) -> void:
     var army: Dictionary = game.factions[1].armies[id]
     var before := game.snapshot()
     var strength := game.army_strength(1, id, 1)
-    var expected := int(floor(Battle._power(Battle._combatants(army), 0, false, false) / 10.0 + 0.5))
-    check.call(strength.available and strength.value == expected and strength.scale == 10,
+    var expected: int = game.army_power(1, id).total
+    check.call(strength.available and strength.value == expected and strength.scale == 1,
         "explicit army strength uses field combat power")
     check.call(game.army_strength(1, id, 2) == game.army_strength(1, -1, 2),
         "strength query does not expose hidden army existence")

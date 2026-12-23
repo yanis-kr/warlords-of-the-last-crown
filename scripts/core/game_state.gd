@@ -6,6 +6,7 @@ const SmallScenario = preload("res://scripts/core/small_scenario.gd")
 const SeededSmallScenario = preload("res://scripts/core/seeded_small_scenario.gd")
 const StandardScenario = preload("res://scripts/core/standard_scenario.gd")
 const LargeScenario = preload("res://scripts/core/large_scenario.gd")
+const MAP_GENERATOR_VERSION := 1
 const EXTRA_SMALL := "extra_small"
 const SMALL := "small"
 const SEEDED_SMALL := "seeded_small"
@@ -102,6 +103,7 @@ var artifact_bags: Dictionary
 var fallen_heroes: Dictionary
 var excavation_result := ExcavationResult.NONE
 var match_seed: int
+var generator_version := MAP_GENERATOR_VERSION
 var actions := ActionQueue.new()
 var _first_player: int
 var _visible: Dictionary
@@ -122,6 +124,7 @@ func snapshot() -> Dictionary:
     var data := {}
     for field: String in SNAPSHOT_FIELDS:
         data[field] = get(field)
+    data.generator_version = generator_version
     data.action_navigation = actions.snapshot()
     data.targeted_attacks = _targeted_attacks
     data.neutral_approaches = _neutral_approaches
@@ -133,6 +136,9 @@ func snapshot() -> Dictionary:
 
 func restore_snapshot(data: Dictionary, migrate_army_numbers := true, migrate_footprints := false) -> bool:
     data = data.duplicate(true)
+    var version: Variant = data.get("generator_version", 0)
+    if not version is int or version < 0:
+        return false
     var history: Variant = data.get("report_history", {})
     var next_report_id: Variant = data.get("next_report_id", 1)
     if not history is Dictionary or not next_report_id is int or next_report_id < 1:
@@ -278,6 +284,7 @@ func restore_snapshot(data: Dictionary, migrate_army_numbers := true, migrate_fo
     var stats: Variant = data.get("campaign_stats", {})
     _campaign_stats = stats.duplicate(true) if stats is Dictionary else {}
     var restored := data.duplicate(true)
+    generator_version = version
     actions.restore(restored.get("action_navigation", {}))
     _targeted_attacks = restored.get("targeted_attacks", {})
     _neutral_approaches = restored.get("neutral_approaches", {})
@@ -610,6 +617,26 @@ func daily_income(acting_player: int) -> int:
             income += int(Artifacts.bonus(hero, "income"))
     return income
 
+# Only new maps must contain every objective. A saved campaign can have collected any of them.
+static func _valid_opening(layout: Dictionary, cells: Dictionary, scenario: String) -> bool:
+    if scenario == TUTORIAL:
+        return Footprints.connected(layout.terrain, cells)
+    var rules = SCENARIOS[scenario]
+    if layout.locations.has(layout.burial_tile) or layout.factions.size() != rules.FACTION_COUNT:
+        return false
+    var missing: Array = rules.crown_relics()
+    missing.erase(rules.BURIED_RELIC)
+    var fragments := 0
+    var lairs := 0
+    for site: Dictionary in layout.locations.values():
+        missing.erase(site.get("artifact", ""))
+        if site.get("fragment", false):
+            fragments += 1
+        if site.get("production", {}).has("dragons"):
+            lairs += 1
+    return missing.is_empty() and fragments >= rules.FRAGMENT_COUNT and lairs > 0 \
+        and Footprints.connected(layout.terrain, cells, layout.locations.keys() + [layout.burial_tile])
+
 func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
     var selected_scenario: String = next_scenario if SCENARIOS.has(next_scenario) else scenario_id
     var rules = SCENARIOS[selected_scenario]
@@ -627,11 +654,12 @@ func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
     if not cells.is_empty():
         Footprints.connect_roads(layout.terrain, cells, layout.locations)
     if cells.is_empty() or not Guardians.valid(layout, cells, true) \
-            or not Footprints.valid_positions(layout, cells) or not Footprints.connected(layout.terrain, cells):
+            or not Footprints.valid_positions(layout, cells) or not _valid_opening(layout, cells, selected_scenario):
         return false
     footprint_cells = cells
     _record_gate_orientation(layout.factions, layout.hamlets)
     actions.reset()
+    generator_version = MAP_GENERATOR_VERSION
     scenario_id = selected_scenario
     _scenario = rules
     map_size = _scenario.MAP_SIZE
@@ -2406,7 +2434,7 @@ func movement_left(faction_id: int) -> int:
 # Read-only explicit-ID queries. Non-owners receive the same unavailable result
 # regardless of whether an army exists, so this cannot probe hidden forces.
 func army_strength(faction_id: int, army_id: int, viewer_id: int, context := "field") -> Dictionary:
-    var result := {"available": false, "scale": 10, "context": context, "reason": "unavailable"}
+    var result := {"available": false, "scale": 1, "context": context, "reason": "unavailable"}
     if context != "field" or viewer_id != faction_id or not factions.has(faction_id):
         return result
     var army: Dictionary = factions[faction_id].armies.get(army_id, {})
@@ -2414,7 +2442,7 @@ func army_strength(faction_id: int, army_id: int, viewer_id: int, context := "fi
         return result
     result.available = true
     result.reason = ""
-    result.value = int(floor(Battle._power(Battle._combatants(army), 0, false, false) / 10.0 + 0.5))
+    result.value = Battle.army_power(army).total
     return result
 
 func settlement_defense_strength(faction_id: int, tile: Vector2i, viewer_id: int) -> Dictionary:
@@ -4128,3 +4156,29 @@ func _update_scouting(faction_id: int) -> void:
             observed_owners[settlement.tile] = settlement.owner
     if buried_relic_recovered and visible.has(burial_tile):
         faction.forge_seen = true
+
+func army_power(actor: int, army_id: int) -> Dictionary:
+    if actor != player or not factions[actor].armies.has(army_id):
+        return {}
+    return Battle.army_power(factions[actor].armies[army_id])
+
+func garrison_power(actor: int, gate: Vector2i) -> Dictionary:
+    var city := settlement_at(gate)
+    if actor != player or city.get("owner") != actor:
+        return {}
+    return Battle.army_power({"troops": city.garrison, "heroes": []})
+
+func known_army_power(actor: int, tile: Vector2i) -> Dictionary:
+    var target := _observed_defense(actor, _known_settlement_gate(tile), true)
+    if target.is_empty() or target.tier == CombatPrediction.Tier.POOR:
+        return {}
+    # Even Excellent scouting hides equipment. Never price a hidden hero.
+    if not target.known.heroes.is_empty():
+        return {}
+    var bounds := []
+    for index in [0, 1]:
+        var counts := {}
+        for troop: String in target.known.troops:
+            counts[troop] = target.known.troops[troop][index]
+        bounds.append(Battle.army_power({"troops": counts, "heroes": []}).total)
+    return {"low": bounds[0], "high": bounds[1], "exact": bounds[0] == bounds[1], "remembered": false}
