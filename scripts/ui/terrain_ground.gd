@@ -416,27 +416,42 @@ func draw_tracks(block: Block) -> void:
     var roads: Array[Dictionary] = []
     var bridges: Array[Dictionary] = []
     var mist := {"points": PackedVector2Array(), "colors": PackedColorArray(), "indices": PackedInt32Array()}
-    for tile in _tiles(block):
+    var home := Rect2i(block.at * BLOCK, Vector2i.ONE * BLOCK)
+    # A road that comes from another block is drawn from one square earlier. That covers its end there exactly, and the
+    # border of the track never crosses its surface.
+    var tiles := _tiles(block)
+    for step in BLOCK:
+        for beside: Vector2i in [Vector2i(step, -1), Vector2i(step, BLOCK), Vector2i(-1, step), Vector2i(BLOCK, step)]:
+            if board._known_terrain(home.position + beside) == Terrain.ROAD:
+                tiles.append(home.position + beside)
+    for tile in tiles:
         if board._known_terrain(tile) == -1:
             continue
         var cell := _cell(block, tile)
-        _add_mist_edges(tile, cell, mist)
+        var inside := home.has_point(tile)
+        if inside:
+            _add_mist_edges(tile, cell, mist)
         if state.terrain[tile] != Terrain.ROAD:
             continue
         var axis: Vector2i = board._bridge_axis(tile)
         if axis != Vector2i.ZERO:
-            bridges.append({"tile": tile, "cell": cell, "axis": axis})
+            if inside:
+                bridges.append({"tile": tile, "cell": cell, "axis": axis})
             continue
         var visibility: int = state.tile_visibility(state.player, tile)
         var road := {"tile": tile, "cell": cell, "connections": board._known_road_connections(tile), "remembered": visibility == Visibility.EXPLORED,
+            "inside": inside, "broad": 1.7 if block.get_viewport() == picture else 1.0,  # roads stay visible from far away
             "hub": cell.get_center() + Vector2(TerrainDecals.hash01(tile, 61) - 0.5, TerrainDecals.hash01(tile, 62) - 0.5) * SIDE * 0.10}
         # Where a seen square meets a remembered one, a round joint of either shade would bulge over the other as a dark
         # crescent: the two strokes simply meet on the shared edge.
         road.joints = road.connections.filter(func(direction: Vector2i) -> bool:
             var next: Vector2i = tile + direction
+            if not inside and not home.has_point(next):
+                return false
             var ends_here: bool = state.terrain.get(next, -1) != Terrain.ROAD or board._bridge_axis(next) != Vector2i.ZERO
             return ends_here or state.tile_visibility(state.player, next) == visibility)
-        roads.append(road)
+        if inside or road.connections.any(func(direction: Vector2i) -> bool: return home.has_point(tile + direction)):
+            roads.append(road)
     for layer in 3:
         for road in roads:
             _draw_road_strokes(block, road, layer)
@@ -491,7 +506,7 @@ func _draw_road_strokes(block: Block, road: Dictionary, layer: int) -> void:
     var hub: Vector2 = road.hub
     var connections: Array[Vector2i] = road.connections
     var color := _road_layer_color(layer, road.remembered)
-    var width := _road_layer_width(layer)
+    var width: float = _road_layer_width(layer) * road.broad
     if connections.size() == 2:
         var a := center + Vector2(connections[0]) * SIDE * 0.5
         var c := center + Vector2(connections[1]) * SIDE * 0.5
@@ -507,8 +522,8 @@ func _draw_road_strokes(block: Block, road: Dictionary, layer: int) -> void:
 ## Round joints where two squares meet, and at the centre of ends and junctions.
 func _draw_road_joints(block: Block, road: Dictionary, layer: int) -> void:
     var color := _road_layer_color(layer, road.remembered)
-    var radius := _road_layer_width(layer) * 0.5
-    if road.connections.size() != 2:
+    var radius: float = _road_layer_width(layer) * 0.5 * road.broad
+    if road.connections.size() != 2 and road.inside:
         _draw_dot(block, road.hub, radius, color)
     for direction: Vector2i in road.joints:
         _draw_dot(block, road.cell.get_center() + Vector2(direction) * SIDE * 0.5, radius, color)
