@@ -61,7 +61,7 @@ func _ready() -> void:
     box.add_child(feedback)
     var actions := HBoxContainer.new()
     box.add_child(actions)
-    _button(actions, "Cancel", func() -> void: canceled.emit())
+    RavenTheme.apply_wood_button(_button(actions, "Cancel", func() -> void: canceled.emit()), 24)
     split_button = _button(actions, "Split", _request_split)
     RavenTheme.apply_brass_button(split_button, 24)
     get_viewport().size_changed.connect(_arrange_heroes)
