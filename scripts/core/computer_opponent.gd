@@ -435,7 +435,9 @@ static func _choose_target(game: GameState, army: Dictionary, visited: Dictionar
         # Complete carriers instead use scouting value alone until the Forge comes into view.
         goals = _scouted_goals(game)
         # Land on a free artifact before merely approaching a rival.
-        if game.ai_difficulty(game.player) == AiDifficulty.HARD:
+        var opening_hamlet := game.day <= 3 and goals.any(func(goal: Dictionary) -> bool:
+            return game.tile_visibility(game.player, goal.tile) == Visibility.VISIBLE and game.hamlets.get(goal.tile, {}).get("owner", -1) == 0)
+        if game.ai_difficulty(game.player) == AiDifficulty.HARD and not opening_hamlet:
             var pickup := NO_TARGET
             for goal: Dictionary in goals:
                 var site: Vector2i = goal.tile
