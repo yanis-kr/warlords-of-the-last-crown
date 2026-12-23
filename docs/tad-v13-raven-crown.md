@@ -241,6 +241,8 @@ Daily reports become **scrolls**; scouting and battle become **opposing heraldic
 
 Optional, restrained, off under `prefers-reduced-motion` (reusing v0.12 `reduced_motion.gd`): banner sway, torch flicker, raven idle, scroll unfurl. No gameplay timing depends on it. Budget: no per-frame shaders; verified at 30 fps on emulation (labelled as emulation).
 
+Delivered for v0.14 (#564, #235; decision D4: one owner, one slice): the Kingdom Report and the ending fade in, the battle verdict settles into place, the treasury glows when it changes, next to the existing battle strike and the computer's move cues. Each lasts under a second, plays once and has its final state from the first frame; `motion.gd` holds them. Endless map motion (banner sway, torches, the raven) is left out: it would redraw the whole map on every frame of a phone for decoration only.
+
 ## 10. Asset production strategy
 
 | Asset class | Approx. count | Source |

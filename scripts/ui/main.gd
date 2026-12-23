@@ -40,6 +40,7 @@ const ConfirmDialog = preload("res://scripts/ui/confirm_dialog.gd")
 const MenuBackdrop = preload("res://scripts/ui/menu_backdrop.gd")
 const CampaignChoices = preload("res://scripts/ui/campaign_choices.gd")
 const ReducedMotion = preload("res://scripts/ui/reduced_motion.gd")
+const Motion = preload("res://scripts/ui/motion.gd")
 const ATTACK_ICON = preload("res://assets/ui/attack-icon.svg")
 const HUD_GOLD_ICON = preload("res://assets/ui/hud-gold.svg")
 const HUD_DAY_ICON = preload("res://assets/ui/hud-day.svg")
@@ -118,6 +119,8 @@ var campaign_path := CampaignSave.PATH
 var player_label: Label
 var day_label: Label
 var gold_label: Label
+## Whose treasury the top bar last showed, and how much: [state, player, gold].
+var _shown_treasury: Array = []
 var victory_progress_label: Button
 var loot_here: Button
 var site_action: Button
@@ -4181,6 +4184,7 @@ func _show_finished_campaign() -> void:
         _add_reward_choice(_save_label(), _save_finished_campaign, actions)
         if state.winner != 0:
             _add_reward_choice("Hero Histories", _show_victor_history, actions).name = "HeroHistoriesAfterVictory"
+    Motion.arrive(reward_choices)
     for button: Button in actions.get_children():
         button.custom_minimum_size = Vector2(0, PRESENTATION_ACTION_MIN_HEIGHT)
         UiStyle.keep_touch_height(button, PRESENTATION_ACTION_MIN_HEIGHT)
@@ -5058,6 +5062,10 @@ func _refresh(hint: String = "") -> void:
     gold_label.visible = not tutorial and guided == null
     gold_label.text = str(faction.gold)  # the coin beside it names the currency, as in 01-map.png
     gold_label.accessibility_name = tr("%d gold") % faction.gold
+    var treasury := [state.get_instance_id(), state.player, int(faction.gold)]
+    if _shown_treasury.slice(0, 2) == treasury.slice(0, 2) and _shown_treasury[2] != treasury[2]:
+        Motion.glow(gold_label)
+    _shown_treasury = treasury
     _sync_adventure_status()
     var progress: Dictionary = state.victory_progress(state.player)
     var progress_format := tr("Crown Relics %d / %d · Rivals %d") if tutorial else tr("Relics %d/%d · Rivals %d")
