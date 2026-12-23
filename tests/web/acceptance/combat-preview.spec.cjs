@@ -164,6 +164,7 @@ async function colorPixels(page, rect, [r, g, b], tolerance = 18) {
       await H.shot(s, `57-battle-${reducedMotion}`);
       const text = await shown.innerText();
       expect(text).toMatch(/Attacker · 1 hero/);
+      await expect(s.region, 'the preference reaches the battle').toHaveAttribute('data-battle-motion', reducedMotion === 'reduce' ? 'reduced' : 'full');
       expect(text.match(/Defender/g), 'one defender').toHaveLength(1);
     });
   }

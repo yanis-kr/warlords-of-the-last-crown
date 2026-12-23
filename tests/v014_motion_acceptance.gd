@@ -77,6 +77,7 @@ static func _on_the_map(check: Callable, tree: SceneTree) -> void:
     instance.board_and_controls.show()
     instance._refresh()
     instance._refresh()
+    await tree.process_frame
     var calm: bool = instance.gold_label.modulate == Color.WHITE
     instance.board_and_controls.hide()
     instance.state.factions[instance.state.player].gold += 50
@@ -85,9 +86,12 @@ static func _on_the_map(check: Callable, tree: SceneTree) -> void:
     instance.enemy_turn_running = true
     instance.board_and_controls.show()
     instance._refresh()
+    await tree.process_frame
     instance.enemy_turn_running = false
     var unseen: bool = instance.gold_label.modulate == Color.WHITE
+    instance.board_and_controls.hide()  # the report covers the map
     instance._close_new_day_report()
+    await tree.process_frame
     check.call(calm and unseen and instance.gold_label.modulate != Color.WHITE,
         "the treasury glows when a change comes into view, and only then")
     # A purchase in a city glows as soon as the city closes.
@@ -96,18 +100,35 @@ static func _on_the_map(check: Callable, tree: SceneTree) -> void:
     var in_city: bool = not instance.board_and_controls.visible
     instance.state.factions[instance.state.player].gold -= 30
     instance._refresh()
+    await tree.process_frame
     var still: bool = instance.gold_label.modulate == Color.WHITE
     instance._close_settlement_management()
+    await tree.process_frame
     check.call(in_city and still and instance.gold_label.modulate != Color.WHITE, "a purchase glows when its city closes")
     # The same through a real new day: the map is refreshed before the report covers it.
     await tree.create_timer(Motion.GLOW_SECONDS + 0.15).timeout
     instance.state.end_turn(1)
     instance.state.end_turn(2)
     instance._accept_handoff()
+    await tree.process_frame
     var covered: bool = instance.new_day_report.visible and instance.gold_label.modulate == Color.WHITE
     instance.new_day_report.hide()
     instance._close_new_day_report()
+    await tree.process_frame
     check.call(covered and instance.gold_label.modulate != Color.WHITE, "a day's income glows when its report closes, not under it")
+    # Following the report's link into a city keeps the glow for the way back to the map.
+    await tree.create_timer(Motion.GLOW_SECONDS + 0.15).timeout
+    instance.state.end_turn(1)
+    instance.state.end_turn(2)
+    instance._accept_handoff()
+    await tree.process_frame
+    instance.new_day_report.hide()
+    instance._report_open_settlement(instance.state.factions[instance.state.player].capital.tile)
+    await tree.process_frame
+    var linked: bool = not instance.board_and_controls.visible and instance.gold_label.modulate == Color.WHITE
+    instance._close_settlement_management()
+    await tree.process_frame
+    check.call(linked and instance.gold_label.modulate != Color.WHITE, "the report's link to a city keeps the glow for the map")
     instance.state.campaign_outcome = instance.GameState.CampaignOutcome.STEEL
     instance.state.winner = instance.state.player
     instance._show_finished_campaign()
