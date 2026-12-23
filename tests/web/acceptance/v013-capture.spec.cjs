@@ -31,7 +31,7 @@ test('@acceptance capture a settlement: battle, occupation, level-up choice, inc
   const hamlet = a => Object.values(a.c.hamlets).find(c => c.name === 'Eastford');
 
   await test.step('two touches on the distant hamlet walk to its gate and open the attack confirmation', async () => {
-    await H.press(s, 'Warlord 1 · 1', { wait: 1500 });
+    await H.press(s, 'Aldric · 1', { wait: 1500 });
     await H.shot(s, 'v013-60-hostile-settlement');
     const gate = [290, 492]; // measured on v013-60: two squares right of the hero
     await H.strictTap(s, gate, 'Eastford gate (first touch)');
@@ -59,7 +59,7 @@ test('@acceptance capture a settlement: battle, occupation, level-up choice, inc
   });
 
   await test.step('the level-up choice is made in Hero Details', async () => {
-    await H.press(s, 'Warlord 1 · 1 !', { wait: 1200 });
+    await H.press(s, 'Aldric · 1 !', { wait: 1200 });
     await touch(/^Hero and army details$/, 'the hero portrait');
     await H.shot(s, 'v013-65-hero-details');
     await touch(/^Level Up$/, 'Level Up');
@@ -115,7 +115,7 @@ test('@acceptance capture a settlement: battle, occupation, level-up choice, inc
   // hero beneath it. The exact geometry for every camera position is checked in tests/v013_hud_acceptance.gd.
   await test.step('#555: the open movement pad steps aside for the selected hero', async () => {
     const pad = async () => (await H.touchRegions(s)).filter(c => /^Move (North|South|East|West)/.test(c.name || ''));
-    await H.press(s, (await names()).find(n => /^Warlord 1 · \d+$/.test(n)), { wait: 1500 });
+    await H.press(s, (await names()).find(n => /^Aldric · \d+$/.test(n)), { wait: 1500 });
     await H.press(s, 'Show or hide the movement dial', { wait: 900 });
     const corner = await pad();
     expect(corner.length).toBe(8);

@@ -82,9 +82,15 @@ var reachable: Dictionary
 var preview: Dictionary
 # Authoritative combat preview (GameState.preview_combat_route): route up to the battle tile, drawn with crossed swords.
 var combat_preview: Dictionary
-## Battle forecasts to show: [{tile, category}], one badge and one tile outline each (#562). Set by the owner of the
-## tap; drawing them never starts anything.
+## GameState.battle_forecasts for the tapped square: [{tile, category, kind, offer}], one badge and one tile
+## outline each (#562). Set by the owner of the tap; drawing them never starts anything.
 var forecasts: Array = []
+## The part of the map under the one-line hint, in board coordinates; badges keep clear of it.
+var hint_area := Rect2():
+    set(value):
+        if hint_area != value:
+            hint_area = value
+            queue_redraw()
 ## Transient presentation of the computer's visible turn: [{kind: move|attack, from, to, color}] (drawn last).
 var enemy_cues: Array = []
 # Tapped destination with no legal route: drawn as an unreachable marker (never color alone).
@@ -333,6 +339,13 @@ func _draw() -> void:
 
     _draw_enemy_cues(origin, cell_size)
     _draw_forecasts(origin, cell_size)
+    # Draw after armies and cities so an occupied bag remains visible.
+    for tile: Vector2i in state.artifact_bags:
+        if state.tile_visibility(state.player, tile) == Visibility.VISIBLE:
+            var badge := _tile_center(tile, origin, cell_size) + Vector2(-0.26, 0.24) * cell_size
+            draw_circle(badge, cell_size * 0.23, Color("271d34"))
+            draw_circle(badge, cell_size * 0.23, Color("f6d783"), false, 1.5, true)
+            _draw_chest_marker(badge, cell_size * 0.42, false)
     if state.terrain.has(tutorial_target):
         var cell := Rect2(origin + Vector2(tutorial_target) * cell_size, Vector2.ONE * cell_size)
         draw_rect(cell, Color("fff5b5"), false, 2.0)
@@ -959,7 +972,7 @@ func _forecast_at(tile: Vector2i) -> String:
 
 ## Crossed swords and a few words next to each target, and its tile outlined in the same color (#562).
 func _draw_forecasts(origin: Vector2, cell_size: float) -> void:
-    var taken: Array[Rect2] = []
+    var taken := _forecast_obstacles(origin, cell_size)
     var shown := _forecasts_in_view(origin, cell_size)
     for forecast: Dictionary in shown:
         var color := BattleForecast.color(forecast.get("category", BattleForecast.UNKNOWN))
@@ -973,6 +986,16 @@ func _draw_forecasts(origin: Vector2, cell_size: float) -> void:
         var rect := _forecast_badge_rect(cell, category, taken)
         taken.append(rect)
         _draw_forecast_badge(rect, category)
+
+## What a badge must leave readable: the hint over the map, and the marker where the previewed route ends.
+func _forecast_obstacles(origin: Vector2, cell_size: float) -> Array[Rect2]:
+    var kept: Array[Rect2] = []
+    if hint_area.has_area():
+        kept.append(hint_area)
+    var steps: Array = preview.get("steps", [])
+    if not steps.is_empty():
+        kept.append(Rect2(origin + Vector2(steps.back().tile) * cell_size, Vector2.ONE * cell_size).grow(-cell_size * 0.12))
+    return kept
 
 ## A target panned out of view takes its badge along instead of leaving it at the edge.
 func _forecasts_in_view(origin: Vector2, cell_size: float) -> Array:
@@ -1287,9 +1310,21 @@ func _draw_faction(faction: Dictionary, color: Color, origin: Vector2, cell_size
         # Armies on one square ride side by side, the selected one in front, with their number beside them.
         var group: Array = squares[tile]
         for index in range(group.size() - 1, -1, -1):
-            _draw_army(faction, group[index], (index - (group.size() - 1) / 2.0) * 0.3, active, color, origin, cell_size)
+            _draw_army(faction, group[index], (index - (group.size() - 1) / 2.0) * 0.3, active, color, origin, cell_size,
+                _pips_fit(group.size(), cell_size))
         if group.size() > 1 and cell_size >= 14.0:
-            _draw_army_count(_tile_center(tile, origin, cell_size) + Vector2(0.36, 0.3) * cell_size, group.size(), cell_size)
+            _draw_army_count(_tile_center(tile, origin, cell_size) + Vector2(0.36, _army_count_y(cell_size)) * cell_size, group.size(), cell_size)
+
+## Zoomed out further than this, the pips of two armies on one square would run together, so only their number shows.
+const PIPS_SHARED_CELL := 32.0
+
+## Hero pips have room on a square with one army, or with two when zoomed in; three rows would leave the square.
+static func _pips_fit(armies: int, cell_size: float) -> bool:
+    return armies < 3 and cell_size >= (PIPS_SHARED_CELL if armies == 2 else 14.0)
+
+## Above the hero pips while they show; without them lower down, clear of the level-up notice.
+static func _army_count_y(cell_size: float) -> float:
+    return 0.12 if cell_size >= PIPS_SHARED_CELL else 0.3
 
 func _draw_army_count(center: Vector2, count: int, cell_size: float) -> void:
     var radius := maxf(7.0, cell_size * 0.17)
@@ -1300,7 +1335,7 @@ func _draw_army_count(center: Vector2, count: int, cell_size: float) -> void:
         HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, font_size, Color.WHITE)
 
 func _draw_army(faction: Dictionary, army: Dictionary, shift: float, active: Dictionary, color: Color,
-        origin: Vector2, cell_size: float) -> void:
+        origin: Vector2, cell_size: float, pips: bool) -> void:
     var marker := _tile_center(army.tile, origin, cell_size)
     var badge := _army_badge_center(faction, army, origin, cell_size) + Vector2(shift * cell_size, 0)
     var radius := cell_size * 0.37
@@ -1322,6 +1357,20 @@ func _draw_army(faction: Dictionary, army: Dictionary, shift: float, active: Dic
     if faction == state.factions[state.player] and army.heroes.any(func(hero: Dictionary) -> bool:
             return not hero.get("level_options", []).is_empty()):
         _draw_notice(marker + Vector2(0.35, -0.35) * cell_size, cell_size)
+    if faction == state.factions[state.player] and army.heroes.size() > 1 and pips:
+        # A merged army is one rider with a pip per hero; armies that only share a square are separate riders.
+        var pip := _hero_pip_radius(cell_size)
+        for spot: Vector2 in _hero_pips(army.heroes.size(), shift, cell_size):
+            draw_circle(badge + spot, pip + 1.5, Color("25313b"), true, -1, true)
+            draw_circle(badge + spot, pip, Color("f4cf62"), true, -1, true)
+
+func _hero_pip_radius(cell_size: float) -> float:
+    return maxf(2.0, cell_size * 0.055)
+
+## Offsets from the army's badge. Rows spread further apart than their riders, so two rows never read as one.
+func _hero_pips(heroes: int, shift: float, cell_size: float) -> Array:
+    return range(heroes).map(func(index: int) -> Vector2:
+        return Vector2((index - (heroes - 1) / 2.0) * _hero_pip_radius(cell_size) * 2.5 + shift * 0.8 * cell_size, cell_size * 0.42))
 
 ## An unframed mounted hero: contact shadow, the painted rider, and a swallow-tailed banner on a lance in the faction
 ## colour. Sized from the tile so it works at every zoom (presentation only).

@@ -8,6 +8,7 @@ const Target := Vector2i(14, 8)
 
 static func run(check: Callable) -> void:
     _knowledge_and_consent(check)
+    _dig_stop(check)
     _approach_and_resume(check)
     _persistent_intent(check)
     _persistent_guardians(check)
@@ -373,3 +374,21 @@ static func _neutral_contact_terrain(check: Callable) -> void:
     check.call(order.get("enters_zone", false) and game.terrain[order.approach] == Game.Movement.Terrain.WATER
         and order.prediction == expected and order.prediction != game.attack_prediction(1, Target, 13),
         "zone forecasts use the aerial trigger terrain instead of the guardian's ground tile")
+
+static func _dig_stop(check: Callable) -> void:
+    for resume in [true, false]:
+        var game := _fixture()
+        game.burial_tile = Start + Vector2i.RIGHT
+        for index in game.fragment_total():
+            game.factions[1].fragments[Vector2i(index, 0)] = true
+        var preview := game.preview_targeted_attack(1, Target, 13)
+        var result := game.commit_targeted_attack(1, Target, preview)
+        check.call(result.status == "dig_stop" and game.selected_army(1).tile == game.burial_tile
+            and game.battle_count == 0, "a targeted attack pauses on a revealed excavation site")
+        if resume:
+            var next := game.continue_targeted_attack(1)
+            check.call(next.status in ["reconfirm", "attacked", "day_stop"]
+                and next.status != "dig_stop", "resuming preserves attack consent and does not prompt twice")
+        else:
+            check.call(game.cancel_targeted_attack(1) and game.targeted_attack_intent(1).is_empty(),
+                "Stop Here discards the pending attack")

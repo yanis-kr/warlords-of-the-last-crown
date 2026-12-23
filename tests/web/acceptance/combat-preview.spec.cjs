@@ -60,6 +60,7 @@ async function colorPixels(page, rect, [r, g, b], tolerance = 18) {
     const at = (dx, dy) => [size.layout.cx + dx * size.layout.tile, heroY + dy * size.layout.tile];
     const heroTile = at(0, 0);
     const names = async () => (await H.visibleControls(s)).map(c => c.name);
+    const status = async () => (await s.region.getByRole('status').allTextContents()).join(' ');
 
     const baseline = await step('baseline: no battle fought, hero on its start tile', async () => {
       const a = await H.authoritative(s);
@@ -78,10 +79,11 @@ async function colorPixels(page, rect, [r, g, b], tolerance = 18) {
       const markerDelta = await swordPixels(page, marker, size.layout.tile) - markerBefore;
       expect(markerDelta, 'crossed swords at the battle square').toBeGreaterThan(80);
       expect(Math.abs(await swordPixels(page, at(0, 0), size.layout.tile) - heroBefore), 'no swords on the hero square').toBeLessThan(markerDelta / 2);
-      expect(await names(), 'the first tap must not open the attack confirmation').not.toContain('Approach and attack');
+      expect(await names(), 'the first tap must not open the attack confirmation').not.toContain('Attack Anyway');
+      expect(await status(), 'the first tap names the forecast (#562)').toContain('Crushing Defeat');
       await H.strictTap(s, target, 'East Guard (second tap)');
       await H.shot(s, '52-direct-attack-confirm');
-      expect(await names(), 'the second tap opens the attack confirmation').toEqual(expect.arrayContaining(['Cancel', 'Approach and attack']));
+      expect(await names(), 'attacking into a sure defeat asks first').toEqual(expect.arrayContaining(['Cancel', 'Attack Anyway']));
       expect(await swordPixels(page, marker, size.layout.tile) - markerBefore, 'the marker is replaced by the confirmation').toBeLessThan(80);
     });
 
@@ -115,6 +117,13 @@ async function colorPixels(page, rect, [r, g, b], tolerance = 18) {
       expect(await colorPixels(page, mapBox, [255, 138, 128]), 'combat route is red').toBeGreaterThan(40);
       const yellow = await colorPixels(page, mapBox, [255, 224, 138], 10);
       expect(yellow, `no yellow ordinary-move route on a combat route (found ${yellow})`).toBeLessThan(25);
+    });
+
+    await step('a weak guard: the first tap promises a victory and still does not attack', async () => {
+      await H.strictTap(s, at(3, -3), 'North Guard (first tap)');
+      await H.shot(s, '56-favourable-forecast');
+      expect(await status()).toContain('Decisive Victory');
+      expect(await names(), 'no dialog').not.toContain('Cancel');
     });
 
     await step('ordinary movement keeps the normal marker and moves on the second tap', async () => {

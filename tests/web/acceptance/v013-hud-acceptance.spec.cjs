@@ -93,7 +93,7 @@ test('@acceptance v0.13 HUD: default Extra Small campaign, selected hero, compas
     expect(names.some(n => /^Move /.test(n)), 'the dial is hidden by default').toBe(false);
     expect(names).not.toContain('Artifacts');
     expect(names).not.toContain('Details');
-    const heroCard = live.find(c => /^Warlord 1 · \d+$/.test(c.name));
+    const heroCard = live.find(c => /^Aldric · \d+$/.test(c.name));
     const cityCard = live.find(c => /Capital/.test(c.name || ''));
     expect(heroCard, 'hero carousel card').toBeTruthy();
     expect(cityCard, 'city carousel card').toBeTruthy();
@@ -104,7 +104,7 @@ test('@acceptance v0.13 HUD: default Extra Small campaign, selected hero, compas
   });
 
   await test.step('selected hero: portrait opens details, six slots, compass', async () => {
-    await H.press(s, 'Warlord 1 · 1', { wait: 1200 });
+    await H.press(s, 'Aldric · 1', { wait: 1200 });
     await H.shot(s, 'v013-02-selected-hero');
     const live = await audit(s, 'selected hero');
     const figure = find(live, 'Hero and army details');
@@ -234,7 +234,7 @@ test('@acceptance v0.13 HUD showcase: carousels, movement frame at 0-15 MP, zoom
   });
 
   // The fixture sets the remaining movement of seven heroes to exactly these points (ring bands: red <=3, yellow <=6, green <=12, purple pass beyond 12).
-  const heroes = [['Warlord 1 · 1', 6], ['Warden 2 · 1', 12], ['Ranger 3 · 1', 1], ['Warlord 4 · 1', 9], ['Ranger 5 · 1', 0], ['Warden 6 · 1', 15], ['Warlord 7 · 1', 3]];
+  const heroes = [['Aldric · 1', 6], ['Warden 2 · 1', 12], ['Ranger 3 · 1', 1], ['Warlord 4 · 1', 9], ['Ranger 5 · 1', 0], ['Warden 6 · 1', 15], ['Warlord 7 · 1', 3]];
   for (const [name, mp] of heroes) {
     await test.step(`movement frame at ${mp} MP (${name})`, async () => {
       // Scroll the carousel back to the top, then until the card is on screen.
@@ -253,7 +253,7 @@ test('@acceptance v0.13 HUD showcase: carousels, movement frame at 0-15 MP, zoom
   }
 
   await test.step('the default zoom keeps every control reachable', async () => {
-    await H.press(s, 'Warlord 1 · 1', { wait: 1200 });
+    await H.press(s, 'Aldric · 1', { wait: 1200 });
     await H.shot(s, 'v013-30-zoom-default');
     await audit(s, 'zoom default');
   });
@@ -264,7 +264,7 @@ test('@acceptance v0.13 HUD showcase: carousels, movement frame at 0-15 MP, zoom
     const selected = () => s.frame.locator('#wotlc-visible-controls button[aria-pressed="true"]')
       .evaluateAll(buttons => buttons.map(b => b.getAttribute('aria-label')).filter(name => / · \d+$/.test(name)));
     expect(find(await regions(s), 'Heroes, scroll up').disabled, 'the list starts at its top').toBe(true);
-    expect(await selected()).toEqual(['Warlord 1 · 1']);
+    expect(await selected()).toEqual(['Aldric · 1']);
     const before = await page.screenshot({ clip: MAP });
     const card = find(await regions(s), 'Warden 2 · 1');
     const at = [card.x + card.w / 2, card.y + card.h / 2];
@@ -273,7 +273,7 @@ test('@acceptance v0.13 HUD showcase: carousels, movement frame at 0-15 MP, zoom
     expect(find(after, 'Heroes, scroll up').disabled, 'the swipe scrolled the list').toBe(false);
     expect(await H.screenDiff(page, before, await page.screenshot({ clip: MAP })), 'changed map pixels').toBeLessThan(0.03 * 175 * 560 * 9);
     for (let i = 0; i < 6 && !find(await regions(s), 'Heroes, scroll up').disabled; i++) await H.press(s, 'Heroes, scroll up', { wait: 500 });
-    expect(await selected(), 'the swipe did not select another hero').toEqual(['Warlord 1 · 1']);
+    expect(await selected(), 'the swipe did not select another hero').toEqual(['Aldric · 1']);
   });
 
   await test.step('a carousel becomes a chip while the route lies beneath it, and follows every pan', async () => {
@@ -298,7 +298,7 @@ test('@acceptance v0.13 HUD showcase: carousels, movement frame at 0-15 MP, zoom
   });
 
   await test.step('minimum and maximum zoom keep every control reachable', async () => {
-    await H.press(s, 'Warlord 1 · 1', { wait: 1200 });
+    await H.press(s, 'Aldric · 1', { wait: 1200 });
     await pinch(s.page, 150, 20); // pinch in to the full-map minimum
     await pinch(s.page, 150, 20);
     await H.shot(s, 'v013-31-zoom-minimum');

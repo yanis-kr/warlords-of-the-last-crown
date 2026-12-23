@@ -107,7 +107,11 @@ Fallen heroes do not prevent faction elimination.
 
 ## 2.2 Victory of the Crown (ultimate artifact victory)
 
-One living hero must carry every Crown Relic required by the scenario. Relics in that hero's equipment and backpack count. Ultimate artifacts cannot be destroyed or sold.
+**Extra Small exception (#615).** A kingdom wins immediately when its living heroes collectively hold the Helm of Sovereignty, Sword of Dominion and Ring of Abundance in equipment or backpacks. Guard Shield is ordinary. No forge, confirmation or elimination is required. Crown takes precedence over simultaneous Steel. This also applies on restoring an ongoing campaign.
+
+In XS, battle spoils go to the first surviving hero's backpack without changing equipment. Automatic pickup stops at 12 backpack items. The remaining ground bag persists until collected. Explicit Collect Loot uses unlimited backpack storage. Computer players may also collect explicitly.
+
+**Other scenarios.** One living hero must carry every Crown Relic required by the scenario. Relics in that hero's equipment and backpack count. Ultimate artifacts cannot be destroyed or sold.
 
 The carrying hero must stand on the **Ancient Forge**, the exact tile where the buried Crown Relic was excavated. On that tile, selecting any required Crown Relic carried by that hero offers **Forge the Lost Crown**. Confirming the action awards Victory of the Crown and ends the campaign immediately. Finding, recovering, trading or assembling the relics leaves the campaign in progress until that confirmation.
 
@@ -1066,6 +1070,8 @@ Provide the scouting-dependent pre-combat assessment and confirmation defined in
 Random combat outcomes must remain deterministic across save and reload.
 
 ## 12.6 Attack confirmation and probabilistic battle prediction
+
+*Superseded in part by v0.14 (#562): on the map the first tap shows a one-word forecast, and the second tap attacks without this dialog when the forecast is a victory or a close battle and contact is possible today. All other attacks use the dialog as described here. See `docs/combat-predictions.md`.*
 
 Selecting another faction's hostile army, a hostile neutral army, a guardian or an enemy settlement while a valid attacking army is selected opens a confirmation dialog. If no attacker is selected, show inspection and allow the player to select an eligible attacker before confirming. Friendly armies and nonhostile neutral recruitment offers use their existing interaction rules.
 

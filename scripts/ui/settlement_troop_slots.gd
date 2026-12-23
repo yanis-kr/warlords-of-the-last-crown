@@ -204,8 +204,7 @@ func show_reserves(stock: Dictionary, civilization: String, occupied: bool) -> v
     reserves_heading.text = tr("Unpurchased reserves · recruitment paused during occupation") if occupied else tr("Unpurchased reserves")
     open_recruitment.visible = not stock.is_empty() and not sheet_mode
     open_recruitment.disabled = occupied
-    var keys := stock.keys()
-    keys.sort()
+    var keys := ArtAssets.ranked(stock.keys())
     for troop: String in keys:
         if not Production.LINES.has(troop):
             continue
@@ -232,8 +231,9 @@ func _show_slots(container: SlotRow, troops: Dictionary, origins: Dictionary, fr
     for child: Node in container.get_children():
         container.remove_child(child)
         child.queue_free()
-    var keys := troops.keys()
-    keys.sort()
+    # The ribbon's tier order; a type that only an old save holds comes last.
+    var keys: Array = ArtAssets.TROOP_ORDER.filter(func(troop: String) -> bool: return troops.has(troop))
+    keys.append_array(troops.keys().filter(func(troop: String) -> bool: return not keys.has(troop)))
     for troop: String in keys:
         var button := StackTile.new()
         button.disabled = not transfer_available
@@ -252,7 +252,7 @@ func _show_slots(container: SlotRow, troops: Dictionary, origins: Dictionary, fr
         button.pressed.connect(_choose_source.bind(troop, from_army, detail))
         button.set_drag_forwarding(_start_drag.bind(button, troop, from_army), Callable(), Callable())
         container.add_child(button)
-    for _empty in range(keys.size(), 5):
+    for _empty in range(keys.size(), ArtAssets.TROOP_ORDER.size()):
         var empty := StackTile.placeholder()
         empty.show_caption = not sheet_mode
         container.add_child(empty)

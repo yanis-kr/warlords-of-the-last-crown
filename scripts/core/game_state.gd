@@ -50,6 +50,7 @@ const FIRST_CAPTURE_XP := 200
 const HARD_OPENING_GOLD_BONUS := 600
 const HARD_OPENING_SPEARMEN := 12
 const HARD_SETTLEMENT_INCOME_PERCENT := 25
+const NO_TILE := Vector2i(-1, -1)
 const SNAPSHOT_FIELDS := [
     "scenario_id", "map_size", "terrain", "locations", "factions", "hamlets", "player", "ai_difficulties", "day", "battle_count",
     "campaign_outcome", "winner", "_scenario_relics", "burial_tile", "buried_relic_recovered", "artifact_bags",
@@ -110,6 +111,7 @@ var _targeted_attacks: Dictionary = {}
 var _neutral_approaches: Dictionary = {}
 var _meet_approaches: Dictionary = {}
 var _next_army_id: int
+var _predictions := {}  # derived from the state on demand; never saved
 var _next_hero_id: int
 
 func _init(first_player: int = 1, initial_seed: int = 1, initial_scenario := EXTRA_SMALL) -> void:
@@ -283,6 +285,8 @@ func restore_snapshot(data: Dictionary, migrate_army_numbers := true, migrate_fo
     for field: String in SNAPSHOT_FIELDS:
         set(field, restored[field])
     _scenario = rules
+    _name_xs_founders()
+    _evaluate_xs_crown()
     return true
 
 func first_player() -> int:
@@ -335,7 +339,26 @@ func _faction_survives(faction_id: int) -> bool:
             return true
     return false
 
+func crown_holders(actor: int) -> Dictionary:
+    var holders := {}
+    for relic: String in _scenario_relics:
+        holders[relic] = ""
+    for army: Dictionary in factions[actor].armies.values():
+        for hero: Dictionary in army.heroes:
+            for relic: String in carried_crown_relics(hero):
+                holders[relic] = hero.get("name", "Hero")
+    return holders
+
+func _evaluate_xs_crown() -> void:
+    if scenario_id != EXTRA_SMALL or campaign_outcome != CampaignOutcome.ONGOING or _scenario_relics.is_empty():
+        return
+    for actor: int in factions:
+        if victory_progress(actor).relics == _scenario_relics.size():
+            _finish_victory(actor, CampaignOutcome.CROWN)
+            return
+
 func _evaluate_victory() -> void:
+    _evaluate_xs_crown()
     if campaign_outcome != CampaignOutcome.ONGOING:
         return
     var living: Array[int] = []
@@ -662,7 +685,25 @@ func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
         factions[faction_id].tavern = {"generation": 0, "last_recruit_day": 0, "previously_recruited": false}
         _refresh_candidates(faction_id)
         _update_scouting(faction_id)
+    _name_xs_founders()
     return true
+
+func _name_xs_founders() -> void:
+    if scenario_id != EXTRA_SMALL:
+        return
+    var founders := {1: "Aldric", 2: "Isolde"}
+    var roster := []
+    for faction: Dictionary in factions.values():
+        for army: Dictionary in faction.armies.values():
+            roster.append_array(army.heroes)
+    for marker: Dictionary in fallen_heroes.values():
+        roster.append(marker.hero)
+    for hero: Dictionary in roster:
+        if founders.has(hero.id) and hero.name == "Warlord %d" % hero.id:
+            var candidate: String = founders[hero.id]
+            if roster.any(func(other: Dictionary) -> bool: return other.name == candidate):
+                candidate += " of " + ("Westmere" if hero.id == 1 else "Eastmere")
+            hero.name = candidate
 
 func _apply_faction_setup(faction_id: int, settings: Dictionary) -> void:
     var faction: Dictionary = factions[faction_id]
@@ -927,12 +968,92 @@ func attack_prediction(acting_player: int, tile: Vector2i, preview_seed := 0) ->
     tile = _known_settlement_gate(tile)
     return _attack_prediction_at(acting_player, tile, preview_seed, tile)
 
-func _attack_prediction_at(acting_player: int, tile: Vector2i, preview_seed: int, battle_tile: Vector2i) -> Dictionary:
-    var target := _observed_defense(acting_player, tile)
+func _attack_prediction_at(acting_player: int, tile: Vector2i, preview_seed: int, battle_tile: Vector2i,
+        include_offers := false) -> Dictionary:
+    var target := _observed_defense(acting_player, tile, include_offers)
     if target.is_empty():
         return {}
-    return CombatPrediction.predict(selected_army(player), target.known, target.tier, preview_seed,
-        target.walls, target.settlement, not is_wall(battle_tile) and Movement.is_ground_passable(terrain, battle_tile))
+    # Keyed by everything the simulation reads, so a changed army or a new observation is always computed afresh.
+    var inputs := [selected_army(player), target.known, target.tier, preview_seed, target.walls, target.settlement,
+        not is_wall(battle_tile) and Movement.is_ground_passable(terrain, battle_tile)]
+    if not _predictions.has(inputs):
+        if _predictions.size() >= 32:
+            _predictions.clear()
+        _predictions[inputs.duplicate(true)] = CombatPrediction.predict.callv(inputs)
+    return _predictions[inputs].duplicate(true)
+
+# The prediction behind an attack the player asked for. Unlike attack_prediction it also answers for an army that
+# offers to join, and for a guardian that intercepts on a neighboring battle tile.
+func engagement_prediction(acting_player: int, tile: Vector2i, battle_tile := NO_TILE) -> Dictionary:
+    tile = _known_settlement_gate(tile)
+    return _attack_prediction_at(acting_player, tile, 0, tile if battle_tile == NO_TILE else battle_tile, true)
+
+# Read-only forecast for the selected army against the enemy known on this tile: {} when none is known, otherwise
+# tile, kind (field, neutral, settlement), offer (it would also join) and one of CombatPrediction's categories.
+func battle_forecast(acting_player: int, tile: Vector2i) -> Dictionary:
+    return _battle_forecast_at(acting_player, _known_settlement_gate(tile), NO_TILE)
+
+func _battle_forecast_at(acting_player: int, tile: Vector2i, battle_tile: Vector2i) -> Dictionary:
+    if not _can_act(acting_player) or selected_army(player).is_empty():
+        return {}
+    var forecast := _known_enemy(tile)
+    if forecast.is_empty():
+        return {}
+    var prediction: Dictionary
+    if battle_tile == NO_TILE and forecast.kind != "settlement" and not forecast.offer:
+        # The same order the attack itself uses, including where its approach would start the battle.
+        prediction = preview_targeted_attack(acting_player, tile).get("prediction", {})
+    else:
+        prediction = engagement_prediction(acting_player, tile, battle_tile)
+    forecast.category = CombatPrediction.category(prediction)
+    return forecast
+
+# The enemy on the tapped tile, or else every known enemy that borders it or intercepts on the way there.
+# Armies that offer to join are no threat to a passer-by and are left out of the second list.
+func battle_forecasts(acting_player: int, destination: Vector2i) -> Array[Dictionary]:
+    var result: Array[Dictionary] = []
+    if not _can_act(acting_player):
+        return result
+    destination = _known_settlement_gate(destination)
+    var target := battle_forecast(acting_player, destination)
+    if not target.is_empty():
+        result.append(target)
+        return result
+    var battle_tiles := {}
+    for direction: Vector2i in Movement.DIRECTIONS:
+        battle_tiles[_known_settlement_gate(destination + direction)] = NO_TILE
+    for guard: Vector2i in known_interceptors(acting_player, destination):
+        battle_tiles[guard] = destination
+    var route := preview_route(acting_player, destination)
+    for guard: Vector2i in route.get("encounters", []):
+        battle_tiles[guard] = route.path.back()
+    var tiles := battle_tiles.keys()
+    tiles.sort()
+    for tile: Vector2i in tiles:
+        var forecast := _battle_forecast_at(acting_player, tile, battle_tiles[tile])
+        if not forecast.is_empty() and not forecast.offer:
+            result.append(forecast)
+    return result
+
+# Only what the acting faction sees now or remembers. Moving armies are never remembered.
+func _known_enemy(tile: Vector2i) -> Dictionary:
+    var visibility := tile_visibility(player, tile)
+    if visibility == Visibility.UNEXPLORED:
+        return {}
+    if visibility == Visibility.VISIBLE:
+        var site: Dictionary = locations.get(tile, {})
+        if site.get("guarded", false) and not site.get("guardians", {}).is_empty():
+            return {"tile": tile, "kind": "neutral", "offer": site.has("join_offer")}
+    else:
+        var memory: Dictionary = factions[player].get("scouted_landmarks", {}).get(tile, {})
+        if memory.get("guarded", false):
+            return {"tile": tile, "kind": "neutral", "offer": not memory.get("hostile", false)}
+    var settlement := settlement_at(tile)
+    if not settlement.is_empty() and scouted_settlement_owner(player, settlement) != player:
+        return {"tile": tile, "kind": "settlement", "offer": false}
+    if visibility == Visibility.VISIBLE and _army_faction_at(tile, player) != 0:
+        return {"tile": tile, "kind": "field", "offer": false}
+    return {}
 
 func _observed_defense(acting_player: int, tile: Vector2i, include_offers := false) -> Dictionary:
     if not _can_act(acting_player) or tile_visibility(player, tile) != Visibility.VISIBLE:
@@ -1102,10 +1223,10 @@ func continue_targeted_attack(acting_player: int) -> Dictionary:
 func _execute_and_store_targeted_attack(acting_player: int, tile: Vector2i, current: Dictionary) -> Dictionary:
     var result := _execute_targeted_attack(acting_player, tile, current)
     _targeted_attacks.erase(acting_player)
-    if result.status in ["day_stop", "reconfirm"]:
+    if result.status in ["day_stop", "reconfirm", "dig_stop"]:
         _targeted_attacks[acting_player] = {"target": current.target.duplicate(), "army": current.army,
             "force": current.force, "prediction": current.prediction.duplicate(true), "seed": current.seed,
-            "start": result.tile, "route": _targeted_route_signature(current, current.route.get("today", 0)),
+            "start": result.tile, "route": _targeted_route_signature(current, result.get("walked", current.route.get("today", 0))),
             "needs_confirmation": result.status == "reconfirm"}
     return result
 
@@ -1153,6 +1274,8 @@ func _execute_targeted_attack(acting_player: int, tile: Vector2i, current: Dicti
             if current.enters_zone and last_interceptions[0].guardian_tile == tile:
                 return {"status": "attacked", "tile": end, "battle": last_interceptions[0], "reports": last_interceptions}
             return {"status": "intercepted", "tile": end, "reports": last_interceptions}
+        if _paused_at_dig(route, end):
+            return {"status": "dig_stop", "tile": end, "walked": route.path.find(end) + 1}
         if renewed.required:
             return {"status": "reconfirm", "tile": end, "preview": preview_targeted_attack(acting_player, tile, current.seed)}
         if end != route.stops.front().tile:
@@ -1315,15 +1438,18 @@ func _execute_neutral_approach(acting_player: int, current: Dictionary) -> Dicti
     if not last_interceptions.is_empty():
         return {"status": "intercepted", "tile": end, "reports": last_interceptions}
     var fresh := inspect_neutral_offer(acting_player, current.target)
-    var signature := _targeted_route_signature(current, route.today)
+    var digging := _paused_at_dig(route, end)
+    var signature := _targeted_route_signature(current, route.path.find(end) + 1 if digging else route.today)
     var changed: bool = end != route.stops.front().tile or fresh.get("disclosure") != current.disclosure \
         or fresh.get("force") != current.force or _targeted_route_signature(fresh) != signature
-    if not changed and fresh.status == "contact":
+    if not digging and not changed and fresh.status == "contact":
         return {"status": "contact", "tile": end}
     _neutral_approaches[acting_player] = {"army": current.army, "target": current.target,
         "start": end, "route": signature, "force": current.force,
         "disclosure": current.disclosure.duplicate(true),
-        "reconfirm": changed}
+        "reconfirm": changed and not digging}
+    if digging:
+        return {"status": "dig_stop", "tile": end}
     return {"status": "reconfirm" if changed else "day_stop", "tile": end, "preview": fresh}
 
 func _valid_neutral_approaches(intents: Variant, seats: Dictionary) -> bool:
@@ -1693,9 +1819,18 @@ func _recover_battle_artifacts(tile: Vector2i, attackers: Array, defenders: Arra
     else:
         var faction_id: int = player if result.outcome == Battle.Outcome.ATTACKER_WINS else result.defender_faction
         var recipient := Artifacts.first_hero(winners)
+        if scenario_id == EXTRA_SMALL:
+            var room := maxi(0, AUTO_LOOT_LIMIT - recipient.backpack.size())
+            if fallen.size() > room:
+                var extra := fallen.slice(room)
+                artifact_bags.get_or_add(tile, []).append_array(extra)
+                result.artifact_drop = {"tile": tile, "items": extra}
+                fallen = fallen.slice(0, room)
+                if fallen.is_empty():
+                    return
         result.artifact_recovery = {"hero_id": recipient.id, "items": fallen}
         for artifact_id: String in fallen:
-            var award := _recover_artifact(faction_id, recipient, artifact_id, winners, tile)
+            var award := _recover_artifact(faction_id, recipient, artifact_id, winners, tile, true)
             if not award.is_empty():
                 var by_relic: Dictionary = result.artifact_recovery.get_or_add("experience_by_relic", {})
                 by_relic[artifact_id] = award
@@ -2458,6 +2593,9 @@ func approach_meet(actor: int, source_id: int, target_id: int, contact: Vector2i
     var report := {"status": "reconfirm", "tile": end, "reports": last_interceptions.duplicate(true)}
     if intercepted:
         report.status = "intercepted"
+    elif _paused_at_dig(option.route, end):
+        report.status = "dig_stop"
+        _meet_approaches.erase(actor)
     elif end == contact and factions[actor].armies.has(source_id) and factions[actor].armies.has(target_id):
         var updated := preview_meet(actor, source_id, target_id)
         if updated.get("target_tile") == current.target_tile and updated.get("available", false) \
@@ -2811,6 +2949,7 @@ func change_artifact(actor: int, from_id: int, from_place: String, to_id: int, t
     _apply_equipment(source.hero, current.source_after)
     if from_id != to_id:
         _apply_equipment(target.hero, current.target_after)
+    _evaluate_xs_crown()
     var affected := [source.army_id]
     if target.army_id != source.army_id:
         affected.append(target.army_id)
@@ -3308,6 +3447,7 @@ func equip_artifact(acting_player: int, hero_id: int, artifact_id: String, equip
     _apply_equipment(hero, updated)
     actions.observe_cities(self, acting_player)
     _update_scouting(player)
+    _evaluate_xs_crown()
     return true
 
 func exchange_artifact(acting_player: int, from_id: int, to_id: int, artifact_id: String) -> bool:
@@ -3326,6 +3466,7 @@ func exchange_artifact(acting_player: int, from_id: int, to_id: int, artifact_id
     _apply_equipment(recipient, updated_recipient)
     actions.observe_cities(self, acting_player)
     _update_scouting(player)
+    _evaluate_xs_crown()
     return true
 
 func _can_change_equipment(before: Array, after: Array) -> bool:
@@ -3644,6 +3785,10 @@ func follow_route(acting_player: int, destination: Vector2i) -> Vector2i:
         return Vector2i(-1, -1)
     return _walk_route(preview_route(acting_player, destination))
 
+func _paused_at_dig(route: Dictionary, end: Vector2i) -> bool:
+    return scenario_id == EXTRA_SMALL and not ai_difficulties.has(player) and end == revealed_burial_tile(player) \
+        and route.path.has(end) and campaign_outcome == CampaignOutcome.ONGOING
+
 func _walk_route(preview: Dictionary, confirm_encounter := Callable()) -> Vector2i:
     var army := selected_army(player)
     last_interceptions = []
@@ -3666,6 +3811,8 @@ func _walk_route(preview: Dictionary, confirm_encounter := Callable()) -> Vector
                 or locations.get(tile, {}).get("guarded", false):
             break
         var stop := _is_location_stop(player, tile)
+        if scenario_id == EXTRA_SMALL and not ai_difficulties.has(player) and tile == revealed_burial_tile(player):
+            stop = true
         _take_step(tile, cost)
         if not last_interceptions.is_empty() or stop or campaign_outcome != CampaignOutcome.ONGOING:
             break
@@ -3729,6 +3876,7 @@ func _observe_landmarks(memory: Dictionary, visible: Dictionary) -> void:
                 "ultimate": kind == Landmark.ARTIFACT and Artifacts.ITEMS[site.artifact].ultimate,
                 # What the visible building improves, so the map can draw the right kind of site (#470).
                 "improves": str(site.improvement.get("attribute", "")) if kind == Landmark.IMPROVEMENT else "",
+                "leader": Guardians.leader(site),
             }
             var reward_kind := Landmark.RECRUITMENT if site.has("production") else kind
             var previous: Dictionary = memory.get(tile, {})
@@ -3822,6 +3970,7 @@ func _resolve_excavations() -> void:
                     factions[faction_id].forge_seen = true
             excavation_result = ExcavationResult.RECOVERED
     faction.excavations.clear()
+    _evaluate_xs_crown()
 
 func has_fragment(faction_id: int, tile: Vector2i) -> bool:
     return factions[faction_id].fragments.has(tile)
@@ -3830,13 +3979,35 @@ func _explore_arrival(faction_id: int, army: Dictionary) -> void:
     _discover_fragment(faction_id, army)
     if artifact_bags.has(army.tile) and _can_stop_at(army.tile, army.troops):
         var recipient := Artifacts.first_hero(army.heroes)
-        for artifact_id: String in artifact_bags[army.tile]:
-            _recover_artifact(faction_id, recipient, artifact_id, army.heroes, army.tile)
+        _take_loot(faction_id, army, recipient, false)
+
+const AUTO_LOOT_LIMIT := 12
+
+func collect_loot(actor: int) -> bool:
+    if actor != player or campaign_outcome != CampaignOutcome.ONGOING:
+        return false
+    var army := selected_army(actor)
+    if army.is_empty() or not artifact_bags.has(army.tile) or not _can_stop_at(army.tile, army.troops):
+        return false
+    _take_loot(actor, army, Artifacts.first_hero(army.heroes), true)
+    return true
+
+func _take_loot(actor: int, army: Dictionary, recipient: Dictionary, manual: bool) -> void:
+    var bag: Array = artifact_bags[army.tile]
+    while not bag.is_empty():
+        if scenario_id == EXTRA_SMALL and not manual and recipient.backpack.size() >= AUTO_LOOT_LIMIT:
+            break
+        _recover_artifact(actor, recipient, bag.pop_front(), army.heroes, army.tile, true)
+    if bag.is_empty():
         artifact_bags.erase(army.tile)
+    _evaluate_xs_crown()
 
 func _recover_artifact(faction_id: int, recipient: Dictionary, artifact_id: String, heroes: Array,
-        tile: Vector2i) -> Dictionary:
-    Artifacts.receive(recipient, artifact_id)
+        tile: Vector2i, loot := false) -> Dictionary:
+    if loot and scenario_id == EXTRA_SMALL:
+        recipient.backpack.append(artifact_id)
+    else:
+        Artifacts.receive(recipient, artifact_id)
     _count(faction_id, "artifacts_found")
     _record_hero_event(recipient, "Artifact acquired", tile, Artifacts.ITEMS[artifact_id].name)
     var recovered: Dictionary = factions[faction_id].recovered_relics

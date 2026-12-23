@@ -129,6 +129,13 @@ static func hero_portrait(hero: Dictionary, civilization: String) -> Texture2D:
         return texture("hero_portrait_%s_orc" % orc_class) if file_exists("hero_portrait_%s_orc" % orc_class)             else texture("hero_portrait_commander_orc")
     return texture("hero_portrait_%s_human" % String(hero["class"]).to_lower())
 
+## Troop names from the lowest rank to the highest; troops only old saves know come last.
+static func ranked(troops: Array) -> Array:
+    var known := TROOP_ORDER.filter(func(troop: String) -> bool: return troops.has(troop))
+    var others := troops.filter(func(troop: String) -> bool: return not TROOP_ORDER.has(troop))
+    others.sort()
+    return known + others
+
 static func has_troop_portrait(troop: String) -> bool:
     return TROOP_ORDER.has(troop)
 

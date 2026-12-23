@@ -3,9 +3,11 @@ extends HBoxContainer
 const RosterNames = preload("res://scripts/ui/settlement_summary.gd")
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const QuantityPicker = preload("res://scripts/ui/quantity_picker.gd")
+const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 
 signal split_requested(hero_ids: Array, troops: Dictionary)
 signal canceled
+signal presentation_changed
 
 var hero_buttons: Dictionary  # hero ID -> toggle, pressed when the hero leaves
 var hero_rows: BoxContainer
@@ -56,7 +58,7 @@ func _arrange_heroes() -> void:
     var view := get_viewport_rect().size
     hero_rows.vertical = view.y >= view.x
 
-func open(army: Dictionary, suggestion := Callable()) -> void:
+func open(army: Dictionary, suggestion := Callable(), civilization := "Human") -> void:
     suggest = suggestion
     for child in hero_rows.get_children():
         hero_rows.remove_child(child)
@@ -66,6 +68,9 @@ func open(army: Dictionary, suggestion := Callable()) -> void:
         var button := _button(hero_rows, "", _on_hero_toggled)
         button.toggle_mode = true
         button.set_meta("hero", str(hero.get("name", hero.class)))
+        button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+        button.icon = ArtAssets.hero_portrait(hero, civilization)
+        button.add_theme_constant_override("icon_max_width", 52)
         hero_buttons[hero.id] = button
     # The last hero to join is the likeliest to leave.
     if not army.heroes.is_empty():
@@ -75,18 +80,23 @@ func open(army: Dictionary, suggestion := Callable()) -> void:
         troop_rows.remove_child(child)
         child.queue_free()
     quantities.clear()
-    var troop_names: Array = army.troops.keys()
-    troop_names.sort()
+    # The ribbon's tier order; a type that only an old save holds comes last.
+    var troop_names: Array = ArtAssets.TROOP_ORDER.filter(func(troop: String) -> bool: return army.troops.has(troop))
+    troop_names.append_array(army.troops.keys().filter(func(troop: String) -> bool: return not troop_names.has(troop)))
     for troop: String in troop_names:
         var label := Label.new()
         label.text = RosterNames.troop_name(troop, "")
-        label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         troop_rows.add_child(label)
         var quantity := QuantityPicker.new()
         quantity.compact = true
+        quantity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         quantity.min_value = 0
         quantity.max_value = army.troops[troop]
         quantity.value = 0
+        quantity.minus.accessibility_name = "Fewer %s leave" % label.text
+        quantity.plus.accessibility_name = "More %s leave" % label.text
+        quantity.slider.accessibility_name = "%s who leave" % label.text
+        quantity.value_changed.connect(func(_value: float) -> void: presentation_changed.emit())
         troop_rows.add_child(quantity)
         quantities[troop] = quantity
     _suggest_troops()
@@ -114,6 +124,7 @@ func _refresh_heroes() -> void:
     for button: Button in hero_buttons.values():
         button.text = "%s %s" % [button.get_meta("hero"), "leaves" if button.button_pressed else "stays"]
     split_button.disabled = departing_hero_ids().size() in [0, hero_buttons.size()]
+    presentation_changed.emit()
 
 func departing_hero_ids() -> Array:
     return hero_buttons.keys().filter(func(id: int) -> bool: return hero_buttons[id].button_pressed)

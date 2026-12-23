@@ -8,6 +8,7 @@ extends VBoxContainer
 signal stack_selected(troop: String)
 
 const StackTile = preload("res://scripts/ui/stack_tile.gd")
+const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const SlotRow = preload("res://scripts/ui/slot_row.gd")
 const SettlementTroopSlots = preload("res://scripts/ui/settlement_troop_slots.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
@@ -39,8 +40,7 @@ func show_army(troops: Dictionary, origins: Dictionary) -> void:
         child.queue_free()
     if not troops.has(selected_troop):
         selected_troop = ""
-    var keys := troops.keys()
-    keys.sort()
+    var keys := ArtAssets.ranked(troops.keys())
     for troop: String in keys:
         var cohort: Dictionary = origins.get(troop, {})
         var single_origin: String = cohort.keys().front() if cohort.size() == 1 else ""

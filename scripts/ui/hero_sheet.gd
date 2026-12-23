@@ -130,10 +130,11 @@ func _item_button() -> Button:
         button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
     return button
 
-func _tile_style(filled: bool, chosen: bool) -> StyleBox:
+## Crown relics shine in gold, so they are never taken for ordinary finds.
+func _tile_style(filled: bool, chosen: bool, crown := false) -> StyleBox:
     var box := StyleBoxFlat.new()
-    box.bg_color = RavenTheme.NAVY_DEEP if filled else Color(RavenTheme.PARCHMENT_DARK, 0.7)
-    box.border_color = Color("ffcf4d") if chosen else (RavenTheme.BRASS if filled else Color(RavenTheme.BRASS_DARK, 0.55))
+    box.bg_color = Color("4a3410") if crown else RavenTheme.NAVY_DEEP if filled else Color(RavenTheme.PARCHMENT_DARK, 0.7)
+    box.border_color = Color("ffcf4d") if chosen else Color("ffda73") if crown else (RavenTheme.BRASS if filled else Color(RavenTheme.BRASS_DARK, 0.55))
     box.set_border_width_all(5 if chosen else 3)
     box.set_corner_radius_all(4)
     if chosen:
@@ -230,7 +231,8 @@ func _refresh_items() -> void:
         var tile: Dictionary = slot_tiles[slot[0]]
         var artifact_id: String = equipment.get(slot[0], "")
         var filled := not artifact_id.is_empty()
-        tile.frame.add_theme_stylebox_override("panel", _tile_style(filled, _selected_slot == slot[0]))
+        tile.frame.add_theme_stylebox_override("panel", _tile_style(filled, _selected_slot == slot[0],
+            filled and Artifacts.ITEMS[artifact_id].ultimate))
         tile.item.text = Artifacts.ITEMS[artifact_id].name if filled else "—"
         tile.panel.accessibility_name = "%s: %s" % [tile.caption, tr(Artifacts.ITEMS[artifact_id].name) if filled else tr("empty")]
         tile.icon.tint = Color.WHITE if filled else Color(RavenTheme.INK, 0.45)
@@ -290,7 +292,7 @@ func _backpack_tile(artifact_id: String) -> Control:
     var panel := PanelContainer.new()
     panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    panel.add_theme_stylebox_override("panel", _tile_style(true, _selected_item == artifact_id))
+    panel.add_theme_stylebox_override("panel", _tile_style(true, _selected_item == artifact_id, item.ultimate))
     button.add_child(panel)
     var icon := HeroIcon.make(item.slot, 0.0)
     icon.art = ArtAssets.artifact_icon(artifact_id)

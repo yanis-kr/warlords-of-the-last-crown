@@ -4,7 +4,10 @@ const Heroes = preload("res://scripts/core/heroes.gd")
 const REFRESH_DAYS := 3
 const BASE_PRICE := 500
 const NAMES := {
-    "Human": ["Alden", "Mara", "Rowan", "Elin", "Corin", "Lysa", "Gareth", "Tessa"],
+    "Human": ["Alden", "Mara", "Rowan", "Elin", "Corin", "Lysa", "Gareth", "Tessa",
+        "Cedric", "Valerian", "Edric", "Alaric", "Roderic", "Godric", "Roland", "Tristan",
+        "Elowen", "Rowena", "Lyanna", "Aveline", "Osric", "Emrys", "Gawain", "Bryn",
+        "Maelis", "Helena", "Ansel", "Beatrix", "Cerys", "Leofric", "Sigrid", "Owyn"],
     "Orc": ["Brakka", "Dorga", "Rokan", "Vesh", "Dren", "Korga", "Nesh", "Grath"],
 }
 

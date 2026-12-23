@@ -39,13 +39,13 @@ func _initialize() -> void:
 		printerr("Paired hidden-force fixture did not round-trip through CampaignSave.read")
 		quit(9)
 		return
-	if not _write_gate_fixtures(output_path.get_base_dir()) or not _write_queue_fixture(output_path.get_base_dir()) \
+	if not _write_crown_battle(output_path.get_base_dir()) or not _write_gate_fixtures(output_path.get_base_dir()) or not _write_queue_fixture(output_path.get_base_dir()) \
 			or not _write_carousel_overflow_fixture(output_path.get_base_dir()) \
 			or not _write_settlement_heroes_fixture(output_path.get_base_dir()) \
 			or not _write_showcase_fixture(output_path.get_base_dir()) \
 			or not _write_raven_showcase_fixture(output_path.get_base_dir()) \
 			or not _write_combat_preview_fixture(output_path.get_base_dir()) \
-			or not _write_capture_fixture(output_path.get_base_dir()) \
+			or not _write_capture_fixture(output_path.get_base_dir()) 			or not _write_capture_fixture(output_path.get_base_dir(), true) \
 			or not _write_report_history_fixture(output_path.get_base_dir()):
 		quit(10)
 		return
@@ -246,9 +246,10 @@ func _write_raven_showcase_fixture(directory: String) -> bool:
 		return false
 	return true
 
-func _write_capture_fixture(directory: String) -> bool:
+func _write_capture_fixture(directory: String, with_friend := false) -> bool:
 	# #575: Extra Small against the automatic Orange kingdom. A lightly held Orange hamlet lies two squares from the
 	# selected Blue hero, who is ten points short of level 2, so the capture award also brings a level-up choice.
+	# With a friend (army-management.save), a second Blue army stands one square behind the hero (#599, #557).
 	var Settlement = load("res://scripts/core/settlement.gd")
 	var Footprints = load("res://scripts/core/footprints.gd")
 	var game := Game.new(1, 42)
@@ -275,6 +276,14 @@ func _write_capture_fixture(directory: String) -> bool:
 	army.troops = {"spearmen": 20, "archers": 10}
 	army.troop_origins = Game.TroopRoster.from_counts(army.troops, "Human")
 	army.heroes[0].experience = Game.Heroes.experience_for_level(2) - 10
+	if with_friend:
+		var behind: Vector2i = army.tile + Footprints.orientations(cells)[gate]
+		var friend: Dictionary = Game.Scenario.create_warlord_army(game._next_hero_id, behind, {"spearmen": 6, "cavalry": 2})
+		friend.heroes[0] = Game.Heroes.create(game._next_hero_id, "Ranger", "Rowan")
+		friend.troop_origins = Game.TroopRoster.from_counts(friend.troops, "Human")
+		if not game.add_scenario_army(1, friend):
+			printerr("Army management fixture could not place the friend at %s" % behind)
+			return false
 	game._update_scouting(1)
 	for tile: Vector2i in cells:
 		if cells[tile] == gate:
@@ -283,7 +292,7 @@ func _write_capture_fixture(directory: String) -> bool:
 	if game.preview_combat_route(1, gate).is_empty():
 		printerr("Capture fixture hero at %s cannot attack the hamlet at %s" % [army.tile, gate])
 		return false
-	var output_path := directory.path_join("capture.save")
+	var output_path := directory.path_join("army-management.save" if with_friend else "capture.save")
 	if CampaignSave.write(game, false, output_path) != OK:
 		printerr("Could not write capture fixture")
 		return false
@@ -296,6 +305,7 @@ func _write_capture_fixture(directory: String) -> bool:
 func _write_combat_preview_fixture(directory: String) -> bool:
 	# #503: a lone hero with a neutral guard three squares east (direct attack), a guard two squares north-east whose
 	# zone squares are adjacent to it, a plain square for ordinary movement and a guard that nobody has scouted.
+	# East is a sure defeat, so the second tap asks first; North is a sure victory, so it attacks at once (#562).
 	var game := Game.new(1, 42)
 	var gate: Vector2i = game.selected_army(1).tile
 	for dx in range(-9, 10):
@@ -306,8 +316,8 @@ func _write_combat_preview_fixture(directory: String) -> bool:
 				game.locations.erase(cell)
 	var guards := {"East Guard": Vector2i(3, 0), "North Guard": Vector2i(3, -3), "Hidden Guard": Vector2i(-2, 7)}
 	for name: String in guards:
-		game.locations[gate + guards[name]] = {"name": name, "guarded": true, "guardians": {"spearmen": 2},
-			"neutral_encounter": true}
+		game.locations[gate + guards[name]] = {"name": name, "guarded": true,
+			"guardians": {"dragons": 1} if name == "East Guard" else {"spearmen": 2}, "neutral_encounter": true}
 	game._update_scouting(1)
 	game._visible[1].erase(gate + guards["Hidden Guard"])
 	game._explored[1].erase(gate + guards["Hidden Guard"])
@@ -428,3 +438,24 @@ func _write_queue_fixture(directory: String) -> bool:
 	metadata_file.store_string(JSON.stringify(metadata))
 	metadata_file.close()
 	return true
+
+func _write_crown_battle(directory: String) -> bool:
+	var game := Game.new(1, 42)
+	var army := game.selected_army(1)
+	var rival := game.selected_army(2)
+	rival.tile = army.tile + Vector2i.RIGHT
+	rival.troops = {}
+	rival.heroes[0].hp = 1
+	game.buried_relic_recovered = true
+	game._recover_artifact(2, rival.heroes[0], Game.Artifacts.HELM, rival.heroes, rival.tile)
+	for tile: Vector2i in Game.Scenario.GUARDED_RELICS:
+		Game.Artifacts.receive(army.heroes[0], Game.Scenario.GUARDED_RELICS[tile])
+		game.factions[1].recovered_relics[Game.Scenario.GUARDED_RELICS[tile]] = true
+		game.locations.erase(tile)
+	game._update_scouting(1)
+	game._update_scouting(2)
+	var path := directory.path_join("xs-crown.save")
+	if CampaignSave.write(game, false, path) != OK:
+		return false
+	var restored := CampaignSave.read(path)
+	return restored.error == OK and restored.state.snapshot() == game.snapshot()

@@ -38,6 +38,7 @@ func _run_tests() -> void:
     preload("res://tests/v012_milestone_a_acceptance.gd").run(check)
     await preload("res://tests/v012_report_layout_acceptance.gd").run(check, self)
     await preload("res://tests/v014_report_acceptance.gd").run(check, self)
+    await preload("res://tests/v014_hero_acceptance.gd").run(check, self)
     preload("res://tests/v012_artifact_combat_acceptance.gd").run(check)
     preload("res://tests/v012_visit_audit_acceptance.gd").run(check)
     preload("res://tests/v012_milestone_b_acceptance.gd").run(check)
@@ -56,6 +57,7 @@ func _run_tests() -> void:
     preload("res://tests/action_queue_acceptance.gd").run(check)
     preload("res://tests/footprint_acceptance.gd").run(check)
     preload("res://tests/prediction_acceptance.gd").run(check)
+    preload("res://tests/battle_forecast_acceptance.gd").run(check)
     preload("res://tests/battle_events_acceptance.gd").run(check)
     preload("res://tests/new_day_report_acceptance.gd").run(check)
     preload("res://tests/report_history_ui_acceptance.gd").run(check)
@@ -85,6 +87,7 @@ func _run_tests() -> void:
     _test_excavation(2)
     _test_shared_excavation()
     _test_interrupted_excavation()
+    _test_xs_names()
     _test_artifact_recovery()
     _test_post_battle_position()
     _test_quantity_picker()
@@ -202,10 +205,13 @@ func _run_tests() -> void:
     await _test_treasure_scene()
     await _test_fragment_scene()
     await _test_excavation_scene()
+    await _test_xs_context()
     await _test_artifact_equipment_scene()
     await _test_artifact_collection_scene()
     await _test_level_up_scene()
     await _test_resurrection_scene()
+    await _test_crown_progress_dialog()
+    await _test_xs_crown_battle()
     await _test_campaign_victory_scene()
     await _test_campaign_victory_narratives()
     await _test_single_player_defeat_screen()
@@ -889,6 +895,12 @@ func _test_monster_marker_knowledge() -> void:
         "a neutral army that offers to join is shown by its troops too")
     check(board._neutral_sprite({}) == null and board._neutral_sprite({"leader": ""}) == null,
         "an observation that names no troop keeps the generic guard marker")
+    game.locations[tile].guardians = {"archers": 17}
+    var changed: Dictionary = game.scouted_landmarks(1)[tile].duplicate()
+    check(observed.leader == "spearmen" and changed.leader == "archers", "the marker names the leading troop (#562)")
+    changed.leader = observed.leader
+    check(changed == observed,
+        "nothing else about a visible group reaches the marker: no numbers and no other troops")
     human.tile = Vector2i(2, 5)
     game._update_scouting(1)
     game.locations.erase(tile)
@@ -922,6 +934,16 @@ func _check_forecast_badges(board: Control) -> void:
         clear = clear and Rect2(Vector2.ZERO, board.size).encloses(badge) and not badge.intersects(cell) \
             and not taken.any(func(other: Rect2) -> bool: return other.intersects(badge))
         taken.append(badge)
+    board.hint_area = Rect2(120, 8, 400, 40)
+    board.preview = {"steps": [{"tile": Vector2i(4, 2), "day": 1}]}
+    var kept: Array[Rect2] = board._forecast_obstacles(Vector2.ZERO, 70.0)
+    var by_hint: Rect2 = board._forecast_badge_rect(Rect2(420, 60, 70, 70), "decisive_victory", kept)
+    var by_route: Rect2 = board._forecast_badge_rect(Rect2(350, 210, 70, 70), "crushing_defeat", kept)
+    check(kept.size() == 2 and not by_hint.intersects(board.hint_area) and by_hint.position.y > 130.0
+        and not by_route.intersects(kept[1]) and by_route.position.y > 280.0,
+        "a battle forecast moves below its target rather than cover the hint or the end of the route")
+    board.hint_area = Rect2()
+    board.preview = {}
     var tile: Vector2i = board.state.terrain.keys()[0]
     board.forecasts = [{"tile": tile, "category": "close_battle"}, {"tile": tile}, {"category": "close_battle"}]
     var at := -Vector2(tile) * 70.0
@@ -1054,7 +1076,7 @@ func _test_treasure_scene() -> void:
     instance.follow_button.pressed.emit()
     check(instance.reward_panel.visible and not instance.board_and_controls.visible
         and instance.reward_choices.get_child(1).text == "Take 150 gold"
-        and instance.reward_choices.get_child(2).text == "Give 100 XP to Warlord 1",
+        and instance.reward_choices.get_child(2).text == "Give 100 XP to Aldric",
         "arriving at the chest opens the two reward choices")
     instance.reward_choices.get_child(3).pressed.emit()
     check(instance.board_and_controls.visible and instance.chest_button.visible,
@@ -1179,11 +1201,40 @@ func _test_interrupted_excavation() -> void:
 func _test_artifact_recovery() -> void:
     var tile := Vector2i(5, 4)
     var relic := GameState.Artifacts.HELM
+    for full in [false, true]:
+        var campaign := _field_battle_fixture(42, tile)
+        var victor: Dictionary = campaign.selected_army(1).heroes[0]
+        var rival := campaign.selected_army(2)
+        campaign.buried_relic_recovered = true
+        victor.equipment = {"helmet": GameState.Artifacts.IRON_HELM}
+        victor.backpack = [GameState.Artifacts.SWORD, GameState.Artifacts.RING]
+        for site: Dictionary in campaign.locations.values():
+            if site.get("artifact", "") in victor.backpack:
+                site.erase("artifact")
+        if full:
+            while victor.backpack.size() < GameState.AUTO_LOOT_LIMIT:
+                victor.backpack.append("guard_shield")
+        campaign._recover_artifact(2, rival.heroes[0], relic, rival.heroes, tile)
+        check(campaign.victory_progress(2).relics == 1 and campaign.victory_progress(1).relics == 2,
+            "rival holds the third XS relic")
+        var battle := campaign.attack_army(1, tile)
+        check(battle.outcome == Battle.Outcome.ATTACKER_WINS and campaign.selected_army(2).is_empty(),
+            "the last rival hero falls")
+        if full:
+            var loaded := GameState.new()
+            check(campaign.artifact_bags.get(tile) == [relic] and loaded.restore_snapshot(campaign.snapshot())
+                and loaded.collect_loot(1) and not loaded.collect_loot(1), "overflow persists and can be taken once")
+            campaign = loaded
+        victor = campaign.selected_army(1).heroes[0]
+        check(victor.equipment.helmet == GameState.Artifacts.IRON_HELM and victor.backpack.count(relic) == 1
+            and campaign.victory_progress(1).relics == 3 and campaign.winner == 1
+            and campaign.campaign_outcome == GameState.CampaignOutcome.CROWN,
+            "battle recovery wins without replacing equipment or taking the rival city")
     var game := _field_battle_fixture(42, tile)
     game._recover_artifact(2, game.selected_army(2).heroes[0], relic, game.selected_army(2).heroes, game.selected_army(2).tile)
     var result := game.attack_army(1, tile)
     check(result.outcome == Battle.Outcome.ATTACKER_WINS
-        and game.selected_army(1).heroes[0].equipment == {"helmet": relic}
+        and game.selected_army(1).heroes[0].backpack == [relic]
         and game.selected_army(2).is_empty() and game.artifact_bags.is_empty(),
         "a winning attacker recovers the fallen defender's artifact")
     check(game.selected_army(1).heroes[0].experience == result.rewards.experience + 300
@@ -1202,7 +1253,7 @@ func _test_artifact_recovery() -> void:
     GameState.Artifacts.receive(attacker.heroes[0], relic)
     result = game.attack_army(1, tile)
     check(result.outcome == Battle.Outcome.DEFENDER_WINS
-        and game.selected_army(2).heroes[0].equipment == {"helmet": relic}
+        and game.selected_army(2).heroes[0].backpack == [relic]
         and game.selected_army(1).is_empty() and game.artifact_bags.is_empty(),
         "a winning defender recovers the fallen attacker's artifact")
     check(game.selected_army(2).heroes[0].experience == result.rewards.experience + 300,
@@ -1241,8 +1292,8 @@ func _test_artifact_recovery() -> void:
         "a ground army cannot recover an artifact stranded above water")
     game.selected_army(1).troops = {"giant_eagles": 1}
     check(game.move_direction(1, Vector2i.RIGHT) and not game.artifact_bags.has(tile)
-        and game.selected_army(1).heroes[0].equipment == {"helmet": relic},
-        "a legal flying arrival claims the bag once and equips the artifact")
+        and game.selected_army(1).heroes[0].backpack == [relic],
+        "a legal flying arrival claims the bag once and stores the artifact")
     game.reset(1)
     check(game.artifact_bags.is_empty() and game.selected_army(1).heroes[0].equipment.is_empty(),
         "reset clears old bags and artifact ownership")
@@ -1577,7 +1628,7 @@ func _test_improvement_scene() -> void:
     check(instance.visit_button.visible, "the map offers a visit while standing at the Library")
     instance.visit_button.pressed.emit()
     check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text.contains("200 XP")
-        and instance.reward_choices.get_child(1).text == "Visit with Warlord 1",
+        and instance.reward_choices.get_child(1).text == "Visit with Aldric",
         "the visit panel describes the benefit and names the eligible hero")
     instance.reward_choices.get_child(1).pressed.emit()
     check(not instance.reward_panel.visible and not instance.visit_button.visible
@@ -1638,10 +1689,10 @@ func _test_neutral_battle_scene() -> void:
     instance.state.locations[tile] = {"name": "Road Guardians", "guarded": true,
         "neutral_encounter": true, "guardians": {"spearmen": 1}}
     Tap.press(instance, Vector2i(4, 4))
-    Tap.press(instance, tile)
-    check(instance.attack_confirmation.visible and instance.attack_confirmation.title_label.text.contains("Road Guardians")
-        and instance.state.battle_count == 0, "the map requests confirmation before fighting a neutral army")
-    instance.attack_confirmation.confirm_button.pressed.emit()
+    instance._on_tile_pressed(tile)
+    check(instance.board.forecasts.size() == 1 and instance.state.battle_count == 0,
+        "the map shows a forecast before fighting a neutral army")
+    instance._on_tile_pressed(tile)
     check(instance.battle_report.visible and instance.battle_report.columns[1].text.contains("Road Guardians"),
         "the existing combat report identifies the defending neutral army")
     check(instance.battle_report.done.is_visible_in_tree()
@@ -1659,7 +1710,7 @@ func _test_protected_reward_confirmation_scene() -> void:
     var chest := Vector2i(6, 4)
     var hidden := Vector2i(16, 16)
     game.locations[guardian] = {"name": "Guardians", "guarded": true,
-        "neutral_encounter": true, "guardians": {"spearmen": 1}}
+        "neutral_encounter": true, "guardians": {"dragons": 40}}
     game.locations[chest] = {"name": "Chest", "guarded": false,
         "chest": {"gold": 10, "experience": 5}, "protected_by": [guardian]}
     game.locations[hidden] = {"name": "Hidden", "guarded": false,
@@ -1848,8 +1899,7 @@ func _test_selection_after_defeat() -> void:
     _mount_campaign_fixture(instance)
     await process_frame
     Tap.press(instance, attacker.tile)
-    Tap.press(instance, fixture.Target)
-    instance.attack_confirmation.confirm_button.pressed.emit()
+    Tap.attack(instance, fixture.Target)
     check(game.battle_count == 1 and not instance.board.selected and not game.selected_army(1).is_empty(),
         "defeat clears selection instead of silently selecting the surviving fallback army")
     instance.queue_free()
@@ -2395,8 +2445,7 @@ func _test_neutral_recruitment_scene() -> void:
     army.tile = tile + Vector2i.UP
     instance.state._update_scouting(1)
     Tap.press(instance, army.tile)
-    Tap.press(instance, tile)
-    instance.attack_confirmation.confirm_button.pressed.emit()
+    Tap.attack(instance, tile)
     instance.battle_report.finished.emit()
     check(instance.neutral_recruit_button.visible, "the map offers recruitment after defeating the guardian")
     instance.neutral_recruit_button.pressed.emit()
@@ -3587,6 +3636,9 @@ func _test_formation_scene() -> void:
         "split controls open the hero and troop assignment screen")
     check(instance.split_panel.departing_hero_ids() == [1], "the hero who joined last is ready to leave")
     check(instance.split_panel.quantities.spearmen.value > 0, "the split screen suggests a share of the troops")
+    check(instance.split_panel.hero_buttons.values().all(func(button: Button) -> bool: return button.icon != null)
+        and instance.split_panel.quantities.spearmen.plus.accessibility_name == "More Spearmen leave",
+        "the split screen shows each hero's face and names every troop control")
     instance._split_here([1, ally_id + 100], {})
     check(instance.split_panel.visible and instance.split_panel.feedback.visible
         and instance.split_panel.feedback.text.contains("Cannot split"),
@@ -3818,8 +3870,8 @@ func _test_multi_faction_battles() -> void:
     check(second.get("defender_faction") == 4 and second.get("outcome") == Battle.Outcome.DEFENDER_WINS
         and game.factions[4].gold > 400 and second_defender.heroes[0].experience > 0,
         "a victorious fourth faction receives its gold and hero XP")
-    check(relic in second_defender.heroes[0].equipment.values() and game.factions[4].recovered_relics.has(relic),
-        "the actual defender equips the recovered relic and gets discovery credit")
+    check(relic in second_defender.heroes[0].backpack and game.factions[4].recovered_relics.has(relic),
+        "the actual defender stores the recovered relic and gets discovery credit")
     check(game.factions[2] == observer and game.factions[3].gold == 400,
         "uninvolved factions gain no rewards and take no losses")
 
@@ -4042,7 +4094,7 @@ func _test_resurrection() -> void:
     check(fight.outcome == Battle.Outcome.ATTACKER_WINS and game.active_hero_count(2) == 0
         and game.fallen_heroes[2].hero.history.back().event == "Fallen"
         and game.fallen_heroes[2].hero.equipment.is_empty()
-        and game.selected_army(1).heroes[0].equipment.helmet == GameState.Artifacts.HELM,
+        and game.selected_army(1).heroes[0].backpack.has(GameState.Artifacts.HELM),
         "death opens the living slot, records history and preserves the artifact with its new owner")
     check(game.resurrection_options(1).is_empty() and not game.resurrect_hero(2, 2),
         "a marker cannot be used by an enemy or the inactive faction")
@@ -4186,31 +4238,15 @@ func _test_campaign_victories() -> void:
     army.tile = Scenario.BURIAL_TILE
     army.movement_spent = Vector2i(0, 1)
     check(game.start_excavation(1, 1) and game.end_turn(1) and game.end_turn(2)
-        and game.campaign_outcome == outcomes.ONGOING
-        and game.victory_progress(1).relics == 3 and game.victory_progress(1).rivals == 1
-        and game.known_forge_tile(1) == Scenario.BURIAL_TILE
-        and not game.can_forge_crown(1, 1, relics.HELM),
-        "excavation uncovers the forge, but distributed relics cannot win")
-    check(game.exchange_artifact(1, 3, 1, relics.RING) and game.can_forge_crown(1, 1, relics.SWORD)
-        and game.campaign_outcome == outcomes.ONGOING,
-        "transferring the missing relic enables forging, counting equipment and backpack")
-    army.tile += Vector2i.LEFT
-    var path := "user://ancient_forge_test.save"
-    check(CampaignSave.write(game, false, path) == OK, "the assembled relics can be saved away from the forge")
-    var loaded := CampaignSave.read(path)
-    DirAccess.remove_absolute(path)
-    check(loaded.error == OK, "the Ancient Forge campaign can be resumed")
-    if loaded.error != OK:
-        return
-    var resumed: GameState = loaded.state
-    check(resumed.known_forge_tile(1) == Scenario.BURIAL_TILE
-        and not resumed.forge_crown(1, 1, relics.SWORD),
-        "the known forge survives resume and cannot be used from an adjacent tile")
-    resumed.selected_army(1).tile = Scenario.BURIAL_TILE
-    check(not resumed.forge_crown(2, 1, relics.SWORD)
-        and resumed.forge_crown(1, 1, relics.SWORD) and resumed.campaign_outcome == outcomes.CROWN
-        and resumed.winner == 1 and not resumed.forge_crown(1, 1, relics.SWORD),
-        "only active hero confirmation at the forge awards Crown victory once")
+        and game.campaign_outcome == outcomes.CROWN and game.winner == 1
+        and game.victory_progress(1).relics == 3 and game.victory_progress(1).rivals == 1,
+        "XS excavation wins with distributed relics and a surviving rival")
+    var legacy := game.snapshot()
+    legacy.campaign_outcome = outcomes.ONGOING
+    legacy.winner = 0
+    var resumed := GameState.new()
+    check(resumed.restore_snapshot(legacy) and resumed.campaign_outcome == outcomes.CROWN and resumed.winner == 1,
+        "legacy XS saves with all relics finish on restore")
     game.reset(1)
     check(game.campaign_outcome == outcomes.ONGOING and game.winner == 0
         and game.victory_progress(1) == {"relics": 0, "total_relics": 3, "rivals": 1},
@@ -4222,22 +4258,24 @@ func _test_campaign_victories() -> void:
     relics.receive(game.selected_army(2).heroes[0], relics.RING)
     game.factions[2].capital.owner = 1
     game.attack_army(1, tile)
-    check(game.campaign_outcome == outcomes.STEEL and game.winner == 1,
-        "defeating the last rival awards Steel even when it yields the final relic")
+    check(game.campaign_outcome == outcomes.CROWN and game.winner == 1,
+        "defeating the last rival awards Crown when it yields the final relic")
 
     game = GameState.new()
     relics.receive(game.selected_army(1).heroes[0], relics.HELM)
     relics.receive(game.selected_army(1).heroes[0], relics.SWORD)
     game.artifact_bags[tile] = [relics.RING]
     check(game.victory_progress(1).relics == 2 and game.move_direction(1, Vector2i.RIGHT)
-        and game.campaign_outcome == outcomes.ONGOING,
-        "recovering the final relic from a loot bag leaves the campaign in progress")
+        and game.campaign_outcome == outcomes.CROWN,
+        "recovering the final relic from a loot bag wins Crown")
 
 func _test_forge_scene() -> void:
     var previous_size := root.size
     root.size = Vector2i(844, 390)
     var instance = _new_main_scene()
-    var forge: Vector2i = Scenario.BURIAL_TILE
+    instance.state.scenario_id = GameState.SMALL
+    instance.state._scenario = GameState.SCENARIOS[GameState.SMALL]
+    var forge: Vector2i = instance.state.burial_tile
     var start := forge + Vector2i.LEFT
     var army: Dictionary = instance.state.selected_army(1)
     army.tile = start
@@ -4292,8 +4330,7 @@ func _test_campaign_victory_scene() -> void:
         and instance.victory_progress_label.text.contains("Rivals 1"),
         "the map displays both progress counters")
     Tap.press(instance, Vector2i(4, 4))
-    Tap.press(instance, tile)
-    instance.attack_confirmation.confirm_button.pressed.emit()
+    Tap.attack(instance, tile)
     await process_frame
     check(instance.battle_report.visible and not instance.reward_panel.visible,
         "the decisive battle report plays before the final campaign presentation")
@@ -4439,8 +4476,7 @@ func _test_campaign_draw_scene() -> void:
     _mount_campaign_fixture(instance)
     await process_frame
     Tap.press(instance, Vector2i(4, 4))
-    Tap.press(instance, Vector2i(5, 4))
-    instance.attack_confirmation.confirm_button.pressed.emit()
+    Tap.attack(instance, Vector2i(5, 4))
     instance.battle_report.done.pressed.emit()
     check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text == "Campaign Draw"
         and instance.reward_choices.find_child("NewCampaignAfterVictory", true, false).text == "New Campaign",
@@ -5023,14 +5059,8 @@ func _test_computer_opponent() -> void:
     GameState.Artifacts.receive(army.heroes[0], GameState.Artifacts.SWORD)
     GameState.Artifacts.receive(army.heroes[0], GameState.Artifacts.HELM)
     check(ComputerOpponent.play_turn(game) and game.victory_progress(1).relics == 3
-        and game.campaign_outcome == GameState.CampaignOutcome.ONGOING,
-        "a computer collecting the last relic still needs the Ancient Forge")
-    check(game.end_turn(2), "the campaign continues after the computer has collected every relic")
-    army.tile = game.burial_tile
-    game.buried_relic_recovered = true
-    game._update_scouting(1)
-    check(ComputerOpponent.play_turn(game) and game.campaign_outcome == GameState.CampaignOutcome.CROWN
-        and game.winner == 1, "a computer wins Crown by explicitly forging under the shared rules")
+        and game.campaign_outcome == GameState.CampaignOutcome.CROWN,
+        "an XS computer collecting the last relic wins immediately")
 
 func _test_computer_crown_assembly() -> void:
     var standard := GameState.new(1, 42, GameState.STANDARD)
@@ -5304,11 +5334,11 @@ func _test_field_battle_scene() -> void:
     _mount_campaign_fixture(instance)
     await process_frame
     _click_tile(instance.board, Vector2i(4, 4))
-    _click_tile(instance.board, Vector2i(5, 4))
-    check(instance.attack_confirmation.visible and instance.state.battle_count == 0
-        and instance.attack_confirmation.verdict_label.text.contains("Victory"),
-        "enemy marker offers an attack and estimate without starting the battle")
-    instance.attack_confirmation.confirm_button.pressed.emit()
+    instance._on_tile_pressed(Vector2i(5, 4))
+    check(instance.state.battle_count == 0 and instance.move_hint.text.contains("Victory")
+        and instance.board.forecasts[0].kind == "field",
+        "the first tap on an enemy army shows the forecast without starting the battle")
+    instance._on_tile_pressed(Vector2i(5, 4))
     check(instance.move_hint.text.begins_with("Victory")
         and instance.state.selected_army(1).tile == Vector2i(5, 4) and instance.board.selected,
         "confirming an attack resolves the battle and keeps the surviving hero selected")
@@ -5468,10 +5498,10 @@ func _test_capital_capture_scene() -> void:
     _mount_campaign_fixture(instance)
     await process_frame
     _click_tile(instance.board, Vector2i(4, 4))
-    _click_tile(instance.board, Vector2i(5, 4))
-    check(instance.attack_confirmation.visible and instance.attack_confirmation.title_label.text.contains("Capital"),
-        "enemy capital offers the siege action on the map")
-    instance.attack_confirmation.confirm_button.pressed.emit()
+    instance._on_tile_pressed(Vector2i(5, 4))
+    check(capital.owner == 2 and instance.board.forecasts[0].kind == "settlement",
+        "enemy capital shows the siege forecast on the map")
+    instance._on_tile_pressed(Vector2i(5, 4))
     check(capital.owner == 1 and instance.move_hint.text == "Capital captured · 200 XP shared."
         and instance.troop_button.text == "Manage Capital" and instance.board.selected,
         "capturing the capital keeps the surviving hero selected")
@@ -7032,6 +7062,96 @@ func _test_adventure_carousel() -> void:
     check(slot_texture != null and slot_texture in shared_portraits and slot_texture.get_reference_count() > 0,
         "troop slots draw the manifest's shared cached portrait instead of a per-card copy, which outlives the carousel")
     await _test_ribbon_swipe_isolation()
+    await _test_merged_army_ribbon()
+
+func _test_merged_army_ribbon() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game: GameState = instance.state
+    var army: Dictionary = game.selected_army(1)
+    var army_id: int = game.army_id_at(1, army.tile)
+    game.factions[1].armies[700] = Scenario.create_warlord_army(7, army.tile, {"spearmen": 1})
+    for id: int in [8, 9]:
+        army.heroes.append(GameState.Heroes.create(id, "Ranger", "Aster %d" % id))
+    army.heroes[1].level_options = ["scouting"]
+    army.troops = {}
+    for troop: String in ArtAssets.TROOP_ORDER:
+        army.troops[troop] = 3
+    instance.board.selected = true
+    instance.carousel_selected_hero_id = army.heroes[0].id
+    instance._refresh()
+    var strip: Control = instance.troop_strip_items
+    var part := func(node_name: String) -> Node: return strip.find_child(node_name, true, false)
+    var cards: Array = instance.hero_items.get_children()
+    var card: Button = instance.hero_items.find_child("HeroRibbonCard%d_*" % army_id, true, false)
+    check(cards.size() == 2 and card.find_child("ArmyHeroCount", true, false).text == "×3"
+        and card.find_child("MergedArmyCard", true, false) != null and card.find_child("LevelUpBadge8", true, false) != null
+        and card.accessibility_name == "%s and 2 more · %d !" % [army.heroes[0].name, army.heroes[0].level]
+        and card.tooltip_text.contains("Aster 9"),
+        "a merged army is one stacked card with its hero count, names and any waiting level-up")
+    var other: Button = cards[1] if cards[0] == card else cards[0]
+    check(other.find_child("ArmyHeroCount", true, false) == null and other.find_child("MergedArmyCard", true, false) == null
+        and not other.button_pressed, "an independent army on the same square keeps its own plain card")
+    check(part.call("HeroPager").text == "1/3" and part.call("ShownHeroLevelUp") == null
+        and part.call("SelectedHeroTitle").text == army.heroes[0].name, "the ribbon says which of the three heroes is shown")
+    check(range(6).all(func(index: int) -> bool: return part.call("TroopSlot%d" % index) is Button)
+        and part.call("TroopPage") == null, "five troop tiers and Dragons fill the six slots without a second page")
+    var movement: String = part.call("SelectedHeroMovement").text
+    var before: Dictionary = game.snapshot()
+    var seen: Array = []
+    for turn in 3:
+        part.call("SelectedHeroFigure").pressed.emit()
+        seen.append([part.call("HeroPager").text, part.call("SelectedHeroTitle").text, part.call("ShownHeroLevelUp") != null])
+    part.call("SelectedHeroFigure").grab_focus()
+    for turn in 3:
+        part.call("SelectedHeroFigure").pressed.emit()
+        check(part.call("SelectedHeroFigure").has_focus(true), "keyboard focus stays on the portrait from hero to hero")
+    part.call("SelectedHeroFigure").grab_focus(true)
+    for turn in 3:
+        part.call("SelectedHeroFigure").pressed.emit()
+        check(part.call("SelectedHeroFigure").has_focus() and not part.call("SelectedHeroFigure").has_focus(true),
+            "a touch never leaves a focus frame on the portrait")
+    var board = instance.board
+    for cell: float in [board.PIPS_SHARED_CELL, 40.0, 60.0]:
+        var pip: float = board._hero_pip_radius(cell)
+        var rows: Array = [-0.15, 0.15].map(func(shift: float) -> Array:
+            return board._hero_pips(3, shift, cell).map(func(spot: Vector2) -> Vector2: return spot + Vector2(shift * cell, 0)))
+        var disc := Vector2(0.36, board._army_count_y(cell)) * cell
+        check(rows[1][0].x - rows[0][2].x > (rows[0][1].x - rows[0][0].x) * 1.4,
+            "two merged armies on one square keep two separate rows of pips at %d px" % cell)
+        check(rows[1].all(func(spot: Vector2) -> bool: return spot.distance_to(disc) > maxf(7.0, cell * 0.17) + pip),
+            "the army count never covers a hero pip at %d px" % cell)
+    check(board._pips_fit(1, 16.0) and board._pips_fit(2, 32.0) and not board._pips_fit(2, 31.0)
+        and not board._pips_fit(3, 60.0), "hero pips show only where they stay on their own square")
+    for cell: float in [20.0, 24.0, 31.0, 33.0, 60.0]:
+        check((board._army_count_y(cell) + 0.35) * cell > maxf(7.0, cell * 0.17) + cell * 0.18,
+            "the army count leaves the level-up notice clear at %d px" % cell)
+    check(seen == [["2/3", "Aster 8", true], ["3/3", "Aster 9", false], ["1/3", army.heroes[0].name, false]]
+        and part.call("SelectedHeroMovement").text == movement and game.snapshot() == before,
+        "tapping the portrait steps through the heroes; movement and troops stay the army's")
+    part.call("SelectedHeroFigure").pressed.emit()
+    card.pressed.emit()
+    check(instance.carousel_selected_hero_id == 8 and part.call("HeroPager").text == "2/3",
+        "tapping the army's card keeps the hero already shown")
+    part.call("RibbonDetails").pressed.emit()
+    check(instance.troop_panel.visible and instance.troop_panel.selected_hero_id == 8,
+        "the name row opens the hero screen on the shown hero")
+    instance.troop_panel.finished.emit()
+    army.troops.wyverns = 2
+    instance._refresh()
+    check(part.call("TroopPage").text == "1/2" and part.call("TroopSlot5") is Button, "an old save's extra troops add a second page")
+    part.call("TroopPage").pressed.emit()
+    check(part.call("TroopPage").text == "2/2" and part.call("TroopSlot0").tooltip_text == "Wyverns x2"
+        and not part.call("TroopSlot1") is Button, "the second page shows the extra troops")
+    part.call("TroopSlot0").pressed.emit()
+    check(instance.unit_popup.visible and instance.unit_popup_text.text.begins_with("Wyverns x2"),
+        "a troop type without statistics still opens its card")
+    instance._close_unit_popup()
+    part.call("TroopPage").pressed.emit()
+    check(part.call("TroopSlot0").tooltip_text.begins_with("Spearmen"), "the pager returns to the first page")
+    instance.free()
+    check(not GameState.Production.LINES.has("wyverns"), "Wyverns can never be recruited")
 
 func _test_ribbon_swipe_isolation() -> void:
     var previous_size := root.size
@@ -7046,7 +7166,7 @@ func _test_ribbon_swipe_isolation() -> void:
         "HeroRibbonCard%d_%d" % [army_id, army.heroes.front().id], true, false)
     first_card.pressed.emit()
     for index: int in range(901, 913):
-        army.heroes.append(GameState.Heroes.create(index, "Ranger", "Aster %d" % index))
+        game.factions[1].armies[index] = Scenario.create_warlord_army(index, army.tile, {"spearmen": 1})
     instance._refresh()
     await process_frame
     await process_frame
@@ -8164,5 +8284,114 @@ func _test_fountain_scene() -> void:
     instance.reward_choices.get_child(1).pressed.emit()
     check(is_equal_approx(hero.defense_bonus, defense_before + 0.05) and not instance.visit_button.visible,
         "visiting the Fountain adds 5% troop defense once and hides the spent option")
+    instance.queue_free()
+    await process_frame
+
+func _test_crown_progress_dialog() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    instance.victory_progress_label.pressed.emit()
+    await process_frame
+    var progress = instance.get_node("CrownProgress")
+    check(progress.visible and progress.find_children("*", "TextureRect", true, false).size() == 3,
+        "the Crown dialog shows all three relic illustrations")
+    progress.hide()
+    await process_frame
+    instance.queue_free()
+    await process_frame
+
+func _test_xs_context() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var game: GameState = instance.state
+    var army := game.selected_army(1)
+    var site := Vector2i(5, 4)
+    var target := Vector2i(6, 4)
+    game.burial_tile = site
+    game.terrain[site] = Terrain.GRASSLAND
+    game.terrain[target] = Terrain.GRASSLAND
+    game.locations.erase(target)
+    game._update_scouting(1)
+    instance.board.selected = true
+    instance.preview_destination = target
+    instance._refresh()
+    check(game.revealed_burial_tile(1) != site, "no excavation hint before fragment discovery")
+    for index in game.fragment_total():
+        game.factions[1].fragments[Vector2i(index, 0)] = true
+    instance._follow_preview()
+    var prompt = instance.get_node_or_null("ExcavationSite")
+    check(army.tile == site and prompt != null and prompt.visible, "revealed dig interrupts the route")
+    if prompt:
+        prompt.get_cancel_button().pressed.emit()
+        prompt.hide()
+    check(army.tile == target, "Continue Moving resumes the route")
+    instance._step_direction(Vector2i.LEFT)
+    await process_frame
+    prompt = instance.get_node_or_null("ExcavationSite")
+    if prompt:
+        prompt.hide()
+    check(army.tile == site and not game.can_excavate(1), "Stop Here preserves movement spent")
+    game.end_turn(1)
+    game.end_turn(2)
+    instance._refresh()
+    check(instance.site_action.visible and instance.site_action.text == "Excavate", "fresh turn offers excavation")
+    instance.site_action.pressed.emit()
+    check(instance.excavation_panel.visible, "the contextual action opens excavation")
+    instance._close_excavation()
+    army.tile = Vector2i(6, 17)
+    game.locations[army.tile].guarded = false
+    game.locations[army.tile].guardians.clear()
+    instance._refresh()
+    instance._offer_site_reward()
+    check(instance.recruitment_panel.visible, "Dragon Lair offers recruitment")
+    instance._close_recruitment()
+    check(instance.site_action.visible and instance.site_action.text == "Recruit Dragons", "dragons remain available")
+    instance.site_action.pressed.emit()
+    check(instance.recruitment_panel.visible, "Dragon Lair reopens without moving")
+    instance.queue_free()
+    await process_frame
+
+func _test_xs_names() -> void:
+    var game := GameState.new(1, 42)
+    var copy := GameState.new()
+    check(game.selected_army(1).heroes[0].name == "Aldric" and game.selected_army(2).heroes[0].name == "Isolde"
+        and copy.restore_snapshot(game.snapshot()) and copy.factions == game.factions,
+        "XS founder and rival names persist alongside seeded recruits")
+    game.selected_army(1).heroes[0].name = "Warlord 1"
+    game.selected_army(2).heroes[0].name = "Mira"
+    check(copy.restore_snapshot(game.snapshot()) and copy.selected_army(1).heroes[0].name == "Aldric"
+        and copy.selected_army(2).heroes[0].name == "Mira", "legacy placeholders migrate without renaming named heroes")
+
+func _test_xs_crown_battle() -> void:
+    var instance = _new_main_scene()
+    var target := Vector2i(5, 4)
+    var game := _field_battle_fixture(42, target)
+    instance.state = game
+    var enemy := game.selected_army(2)
+    var army := game.selected_army(1)
+    game.buried_relic_recovered = true
+    game._recover_artifact(2, enemy.heroes[0], GameState.Artifacts.HELM, enemy.heroes, target)
+    for tile: Vector2i in Scenario.GUARDED_RELICS:
+        game._recover_artifact(1, army.heroes[0], Scenario.GUARDED_RELICS[tile], army.heroes, tile)
+        game.locations.erase(tile)
+    _mount_campaign_fixture(instance)
+    await process_frame
+    check(instance.victory_progress_label.text.contains("2/3"), "rival-held Helm leaves progress at two")
+    Tap.press(instance, army.tile)
+    Tap.press(instance, target)
+    instance.attack_confirmation.confirm_button.pressed.emit()
+    await process_frame
+    var report = instance.battle_report
+    report._set_speed(3)
+    var recovered = report.recovery_rows.get_child(-1)
+    check(report.columns[0].text.contains("Helm of Sovereignty · +300 XP"), "per-hero relic XP renders as a shared total")
+    check(report.visible and not instance.reward_panel.visible and recovered is Button and recovered.icon != null
+        and recovered.text.contains("Helm of Sovereignty") and instance.victory_progress_label.text.contains("3/3"),
+        "the final Crown relic is illustrated before the ending")
+    report.done.pressed.emit()
+    check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text == "Victory of the Crown",
+        "closing the recovery report reveals Crown victory")
     instance.queue_free()
     await process_frame

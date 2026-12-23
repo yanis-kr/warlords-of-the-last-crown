@@ -85,8 +85,7 @@ func show_state(names: Array, forces: Array, initial: Array, hit_sides: Array) -
             flow.remove_child(child)
             child.queue_free()
         _tiles[side] = {}
-        var keys: Array = initial[side].troops.keys()
-        keys.sort()
+        var keys := ArtAssets.ranked(initial[side].troops.keys())
         for troop: String in keys:
             if int(initial[side].troops[troop]) <= 0:
                 continue

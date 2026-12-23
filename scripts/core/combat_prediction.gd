@@ -13,6 +13,15 @@ const PROFILES := [
 ]
 const SIMULATIONS := 200
 const DIFFICULTIES := {95: "trivial", 75: "easy", 45: "moderate", 20: "hard", 0: "deadly"}
+const UNKNOWN := "unknown"
+const CATEGORIES := {"trivial": "decisive_victory", "easy": "likely_victory", "moderate": "close_battle",
+    "hard": "likely_defeat", "deadly": "crushing_defeat"}
+
+# The one-word forecast. A Poor observation knows neither troop types nor numbers, so it never names a winner.
+static func category(prediction: Dictionary) -> String:
+    if prediction.get("tier", Tier.POOR) == Tier.POOR:
+        return UNKNOWN
+    return CATEGORIES.get(prediction.get("difficulty", ""), UNKNOWN)
 
 static func tier_for(heroes: Array) -> int:
     var radius := Heroes.highest(heroes, "scouting")
