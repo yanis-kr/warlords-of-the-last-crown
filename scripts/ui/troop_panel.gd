@@ -355,7 +355,7 @@ func _refresh_hero_card(army: Dictionary, troops_in_army: Dictionary) -> void:
         hero = army.heroes.front()
     card_portrait.texture = _hero_portrait(hero) if not hero.is_empty() else null
     card_title.text = str(hero.name) if not hero.is_empty() else _display_army_name(army)
-    card_class.text = tr(HeroPresentation.title(hero)) if not hero.is_empty() else ""
+    card_class.text = HeroPresentation.class_and_rank(hero) if not hero.is_empty() else ""
     card_level.text = tr("Level %d") % hero.level if not hero.is_empty() else ""
     var used := Movement.leadership_used(troops_in_army)
     var limit: int = state.leadership(army)
@@ -370,8 +370,8 @@ func _refresh_hero_card(army: Dictionary, troops_in_army: Dictionary) -> void:
     # Only the best commander counts, so with several heroes the army's bonus can differ from the shown hero's.
     card_stats.visible = army.heroes.size() > 1
     card_stats.text = tr("Whole army: troop attack +%s, troop defense +%s") % [
-        _format_percent(_highest_commander_bonus(army.heroes, "attack_bonus")),
-        _format_percent(_highest_commander_bonus(army.heroes, "defense_bonus"))]
+        _format_percent(HeroPresentation.commander_bonus(army.heroes, "attack_bonus")),
+        _format_percent(HeroPresentation.commander_bonus(army.heroes, "defense_bonus"))]
 
 func _reorder_management_sections() -> void:
     if management_box == null or hero_card == null or settlement_slots == null or management_heading == null:
@@ -419,6 +419,7 @@ func _backpack_pressed(artifact_id: String) -> void:
             else:
                 feedback.text = tr("That change is not allowed here.")
             _refresh()
+            hero_sheet.show_answer(feedback.text)
             return
 
 ## Tap an artifact slot: wear the first fitting backpack item, or return the worn one (#471).
@@ -443,6 +444,7 @@ func _slot_pressed(slot: String) -> void:
         else:
             feedback.text = tr("That change is not allowed here.")
         _refresh()
+        hero_sheet.show_answer(feedback.text)
         return
 
 func _refresh() -> void:
@@ -494,8 +496,8 @@ func _refresh() -> void:
         _format_movement(movement), MovementFormat.from_units(Movement.army_allowance(army)),
         Heroes.highest(army.heroes, "scouting"),
     ])
-    var attack_bonus := _highest_commander_bonus(army.heroes, "attack_bonus")
-    var defense_bonus := _highest_commander_bonus(army.heroes, "defense_bonus")
+    var attack_bonus := HeroPresentation.commander_bonus(army.heroes, "attack_bonus")
+    var defense_bonus := HeroPresentation.commander_bonus(army.heroes, "defense_bonus")
     lines.append("Commander bonuses · Troop attack %s · Troop defense %s" % [
         _format_percent(attack_bonus), _format_percent(defense_bonus),
     ])
@@ -530,6 +532,8 @@ func _refresh() -> void:
     summary.text = "\n".join(lines)
     _refresh_hero_management(army)
     _refresh_hero_card(army, troops_in_army)
+    if not at_capital and unit_card.visible:
+        _show_unit_card(army_stacks.selected_troop)  # an item just worn can change the pace
 
 func _display_army_name(army: Dictionary) -> String:
     if army.heroes.size() == 1:
@@ -560,7 +564,7 @@ func _refresh_hero_management(army: Dictionary) -> void:
     for hero: Dictionary in army.heroes:
         var button := Button.new()
         button.name = "HeroTab%d" % hero.id
-        button.text = tr("%s\n%s · Level %d") % [hero.name, HeroPresentation.title(hero), hero.level]
+        button.text = tr("%s\n%s · Level %d") % [hero.name, tr(hero.class), hero.level]
         button.add_theme_font_size_override("font_size", 19)
         button.alignment = HORIZONTAL_ALIGNMENT_LEFT
         button.tooltip_text = "%s · %s · Level %d" % [hero.name, hero.class, hero.level]
@@ -592,9 +596,9 @@ func _refresh_hero_management(army: Dictionary) -> void:
     hero_xp.tooltip_text = "%d XP to level %d" % [maxi(next_xp - selected.get("experience", 0), 0), level + 1]
     var experience: int = selected.get("experience", 0)
     if not selected.get("level_options", []).is_empty():
-        hero_xp_label.text = tr("Ready for level %d") % (level + 1)
+        hero_xp_label.text = tr("%d XP · Ready for level %d") % [experience, level + 1]
     elif level >= Heroes.MAX_LEVEL:
-        hero_xp_label.text = tr("Highest level")
+        hero_xp_label.text = tr("%d XP · Highest level") % experience
     else:
         hero_xp_label.text = tr("%d / %d XP") % [experience, next_xp]
     hero_sheet.show_hero(selected, Movement.leadership_used(army.troops), state.leadership(army) if army.heroes.size() > 1 else -1)
@@ -633,13 +637,6 @@ func _gcd(a: int, b: int) -> int:
         a = b
         b = remainder
     return a
-
-func _highest_commander_bonus(heroes: Array, attribute: String) -> float:
-    var highest := 0.0
-    for hero: Dictionary in heroes:
-        highest = maxf(highest, hero.get(attribute, 0.0) + Artifacts.bonus(hero, attribute)
-            + Heroes.milestone_bonus(hero, attribute))
-    return highest
 
 func _format_percent(value: float) -> String:
     return "%d%%" % roundi(value * 100.0)
@@ -800,20 +797,24 @@ func _show_unit_card(troop: String, from_army := true) -> void:
     unit_card_text.text = "\n".join(PackedStringArray([
         tr("Attack %d · Defense %d · Health %d") % [facts.attack, facts.defense, facts.hp],
         tr("Leadership %d each, %d in all") % [facts.leadership_each, facts.leadership_total],
-        (tr("Flies") if facts.flies else tr("Walks")) + " · " + (facts.explanation if from_army else tr("Garrison troops stay until a hero takes them.")),
+        (tr("Flies %s") if facts.flies else tr("Walks %s")) % facts.base_text + " · " + (facts.explanation if from_army else tr("Garrison troops stay until a hero takes them.")),
     ]))
     unit_card.show()
 
 func _army_stack_selected(troop: String) -> void:
     _show_unit_card(troop)
-    for index in troop_option.item_count:
-        if troop_option.get_item_metadata(index) == troop:
-            troop_option.select(index)
+    _choose_troop(troop)
     var army: Dictionary = state.selected_army(state.player)
     quantity.set_idle(false)
     quantity.show()
     action_grid.show()
     quantity.set_available(int(army.troops.get(troop, 1)))
+
+## Disband and the transfer buttons act on the stack that was tapped, in the field and in a settlement.
+func _choose_troop(troop: String) -> void:
+    for index in troop_option.item_count:
+        if troop_option.get_item_metadata(index) == troop:
+            troop_option.select(index)
 
 ## Cap the quantity picker at what the selected stack holds (#473).
 func _limit_quantity() -> void:
@@ -834,4 +835,5 @@ func _limit_quantity() -> void:
     var source: Dictionary = army.get("troops", {}) if settlement_slots.selected_from_army else site.get("garrison", {})
     quantity.set_idle(false)
     quantity.set_available(int(source.get(settlement_slots.selected_troop, 1)))
+    _choose_troop(settlement_slots.selected_troop)
     _show_unit_card(settlement_slots.selected_troop, settlement_slots.selected_from_army)
