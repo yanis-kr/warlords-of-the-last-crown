@@ -348,7 +348,7 @@ static func _road_network(terrain: Dictionary, cells: Dictionary, start: Vector2
 
 # Interaction anchors are endpoints. Flood from the surrounding world, never
 # using a gate to connect otherwise isolated regions. Ignore mobile occupants.
-static func connected(terrain: Dictionary, cells: Dictionary) -> bool:
+static func connected(terrain: Dictionary, cells: Dictionary, objectives: Array = []) -> bool:
     var gates := {}
     for gate in cells.values():
         gates[gate] = true
@@ -364,11 +364,16 @@ static func connected(terrain: Dictionary, cells: Dictionary) -> bool:
         if cells.has(first) or visited.has(first) or not Movement.is_ground_passable(terrain, first):
             continue
         var remaining := gates.duplicate()
+        for objective: Vector2i in objectives:
+            remaining[objective] = true
         var queue: Array[Vector2i] = [first]
         visited[first] = true
         var index := 0
         while index < queue.size():
             var tile := queue[index]
+            remaining.erase(tile)
+            if remaining.is_empty():
+                return true
             index += 1
             for direction: Vector2i in Movement.DIRECTIONS:
                 var next: Vector2i = tile + direction
