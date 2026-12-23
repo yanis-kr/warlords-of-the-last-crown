@@ -73,6 +73,18 @@ static func title_label(label: Label, size := 26) -> void:
     label.add_theme_font_size_override("font_size", size)
     label.add_theme_color_override("font_color", BRASS_LIGHT)
 
+## Section heading on a navy heraldic band, used between parchment panels.
+static func ribbon(text: String, size := 28) -> Label:
+    var label := Label.new()
+    label.text = text
+    label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title_label(label, size)
+    label.add_theme_color_override("font_color", CREAM)
+    var band: StyleBoxTexture = panel_style("navy").duplicate()
+    band.set_content_margin_all(4.0)
+    label.add_theme_stylebox_override("normal", band)
+    return label
+
 # ---- skins -----------------------------------------------------------------------------------------------------
 
 const A1_TOOLBAR := "res://assets/raven_crown/interface/toolbar-style.tres"

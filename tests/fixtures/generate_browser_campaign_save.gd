@@ -151,6 +151,11 @@ func _write_showcase_fixture(directory: String) -> bool:
 	if loaded.get("error") != OK or loaded.state.snapshot() != game.snapshot():
 		printerr("Showcase fixture did not round-trip")
 		return false
+	# The hero screen spec also needs a second item for two slots, to swap one for the other (#556).
+	army.heroes[0].backpack.append_array(["marching_boots", Game.Artifacts.HELM])
+	if CampaignSave.write(game, false, directory.path_join("hero-artifacts.save")) != OK:
+		printerr("Could not write hero artifacts fixture")
+		return false
 	return true
 
 ## v0.13 Raven Crown visual showcase (a TEST FIXTURE, never shipped): the Extra Small map with the whole northern half

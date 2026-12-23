@@ -8,9 +8,10 @@ extends Button
 const SIZE := Vector2(72, 96)
 ## Room under the square picture for the caption line.
 const CAPTION_HEIGHT := 24.0
-const GOLD := Color("e9c46a")
-const EDGE := Color("3f5876")
-const FILL := Color("101b2b")
+const GOLD := Color("ffcf4d")
+const EDGE := Color("c9973a")
+const EMPTY_EDGE := Color("8a6a35")
+const FILL := Color("0c1630")
 
 var portrait: Texture2D
 var caption := ""
@@ -23,6 +24,10 @@ var selected := false:
 var empty_slot := false
 ## Roster strips and the transfer sheet draw square tiles without the caption line (approved mockups).
 var show_caption := true
+## Ink on parchment, cream on wood. Two lines let long names such as "Heavy Shooters" stay whole.
+var caption_color := Color("c5d0de")
+var caption_size := 13
+var caption_lines := 1
 
 func _init() -> void:
     custom_minimum_size = SIZE
@@ -62,32 +67,36 @@ func _notification(what: int) -> void:
 func _draw() -> void:
     var frame := Rect2(Vector2(2, 2), Vector2(size.x - 4, size.x - 4))
     var box := StyleBoxFlat.new()
-    box.set_corner_radius_all(8)
-    box.set_border_width_all(3 if selected else 2)
+    box.set_corner_radius_all(5)
+    box.set_border_width_all(5 if selected else 3)
     if empty_slot:
         box.bg_color = Color(FILL, 0.5)
-        box.border_color = EDGE
+        box.border_color = EMPTY_EDGE
         draw_style_box(box, frame)
         var font := get_theme_default_font()
-        draw_string(font, Vector2(0, frame.get_center().y + 10), "+", HORIZONTAL_ALIGNMENT_CENTER, size.x, 28, EDGE)
+        draw_string(font, Vector2(0, frame.get_center().y + 10), "+", HORIZONTAL_ALIGNMENT_CENTER, size.x, 28, EMPTY_EDGE)
         return
     box.bg_color = FILL
     box.border_color = GOLD if selected else EDGE
     if selected:
-        box.shadow_color = Color(GOLD, 0.45)
+        box.shadow_color = Color(0.1, 0.06, 0.02, 0.8) if caption_lines > 1 else Color(GOLD, 0.45)
         box.shadow_size = 6
     draw_style_box(box, frame)
     if portrait != null:
         draw_texture_rect(portrait, frame.grow(-4), false, Color.WHITE if not disabled else Color(1, 1, 1, 0.5))
     var font := get_theme_default_font()
     var badge_text := str(count)
-    var badge_width := maxf(24.0, 9.0 * badge_text.length() + 12.0)
-    var badge := Rect2(Vector2(frame.end.x - badge_width - 3, frame.end.y - 25), Vector2(badge_width, 22))
+    var badge_width := maxf(28.0, 11.0 * badge_text.length() + 12.0)
+    var badge := Rect2(Vector2(frame.end.x - badge_width - 3, frame.end.y - 29), Vector2(badge_width, 26))
     var badge_box := StyleBoxFlat.new()
     badge_box.bg_color = Color(0, 0, 0, 0.8)
     badge_box.set_corner_radius_all(7)
     draw_style_box(badge_box, badge)
-    draw_string(font, badge.position + Vector2(0, 17), badge_text, HORIZONTAL_ALIGNMENT_CENTER, badge_width, 16, Color.WHITE)
+    draw_string(font, badge.position + Vector2(0, 20), badge_text, HORIZONTAL_ALIGNMENT_CENTER, badge_width, 20, Color.WHITE)
     if show_caption:
-        draw_string(font, Vector2(0, size.y - 6), caption, HORIZONTAL_ALIGNMENT_CENTER, size.x, 13,
-            GOLD if selected else Color("c5d0de"))
+        if caption_lines > 1:
+            draw_multiline_string(font, Vector2(0, frame.end.y + caption_size + 2), caption, HORIZONTAL_ALIGNMENT_CENTER,
+                size.x, caption_size, caption_lines, caption_color)
+        else:
+            draw_string(font, Vector2(0, size.y - 6), caption, HORIZONTAL_ALIGNMENT_CENTER, size.x, caption_size,
+                GOLD if selected else caption_color)

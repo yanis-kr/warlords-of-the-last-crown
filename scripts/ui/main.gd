@@ -54,6 +54,7 @@ const DIRECTION_LABELS := ["NW", "N", "NE", "W", "Done", "E", "SW", "S", "SE"]
 const DIRECTION_NAMES := ["Northwest", "North", "Northeast", "West", "Done", "East", "Southwest", "South", "Southeast"]
 const CAROUSEL_TOUCH_DEADZONE := 8.0
 const CampaignSave = preload("res://scripts/core/campaign_save.gd")
+const HeroPresentation = preload("res://scripts/ui/hero_presentation.gd")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const MovementRing = preload("res://scripts/ui/movement_ring.gd")
 const HudIcons = preload("res://scripts/ui/hud_icons.gd")
@@ -930,6 +931,7 @@ func _ready() -> void:
     troop_panel.tavern_requested.connect(_open_tavern)
     troop_panel.artifacts_requested.connect(_open_artifacts)
     troop_panel.level_up_requested.connect(_open_level_up)
+    troop_panel.presentation_changed.connect(_defer_web_semantics_sync)
     layout.add_child(troop_panel)
     troop_panel.hide()
     split_panel = ArmySplitPanel.new()
@@ -1095,9 +1097,9 @@ func _close_excavation(hint := "") -> void:
 const CHEST_ART := preload("res://assets/map-markers/treasure-chest.png")
 
 ## Shows what the choice is about above the heading. A short, wide screen keeps its height for the buttons.
-func _picture_reward(picture: Texture2D) -> void:
+func _picture_reward(picture: Texture2D, side := 96) -> void:
     reward_picture.texture = picture
-    reward_picture.custom_minimum_size = Vector2.ONE * _u(96)
+    reward_picture.custom_minimum_size = Vector2.ONE * _u(side)
     reward_picture.visible = picture != null and get_viewport_rect().size.y > get_viewport_rect().size.x
 
 func _open_chest() -> void:
@@ -3033,7 +3035,7 @@ func _open_level_up(hero_id: int = 0) -> void:
         return
     troop_panel.hide()
     if hero_id == 0 and heroes.size() > 1:
-        _show_reward("Choose a hero to level up")
+        _show_reward(tr("Choose a hero to level up"))
         for hero: Dictionary in heroes:
             _add_reward_choice(hero.name, _open_level_up.bind(hero.id))
     else:
@@ -3042,12 +3044,32 @@ func _open_level_up(hero_id: int = 0) -> void:
             if candidate.id == hero_id:
                 hero = candidate
                 break
-        _show_reward("%s · Level %d" % [hero.name, hero.level + 1])
-        _picture_reward(ArtAssets.hero_portrait(hero, state.factions[state.player].civilization))
+        var rank: Dictionary = HeroPresentation.next_rank(hero)
+        var news := tr("reaches Level %d") % (hero.level + 1)
+        if not rank.is_empty():
+            news += "\n" + tr("and becomes %s") % tr(rank.title)
+        _show_reward("%s\n%s" % [hero.name, news])
+        _picture_reward(HeroPresentation.portrait(hero, state.factions[state.player].civilization), 150)
+        if not rank.is_empty():
+            var gift := Label.new()
+            gift.text = tr("%s: %s") % [tr(rank.title), tr(rank.description)]
+            gift.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+            gift.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+            gift.add_theme_font_size_override("font_size", _font(16))
+            reward_choices.add_child(gift)
         for option: String in hero.level_options:
-            _add_reward_choice(GameState.Heroes.IMPROVEMENTS[option].description,
+            var change: Dictionary = HeroPresentation.improvement(hero, option)
+            var choice := _add_reward_choice(tr("%s\n%s to %s") % [tr(change.name), change.before, change.after],
                 _choose_level_up.bind(hero.id, hero.level + 1, option))
-    _add_reward_choice("Back", _close_level_up)
+            RavenTheme.apply_brass_button(choice, _font(19))
+            choice.custom_minimum_size = Vector2(_u(320), _u(68))
+    if hero_id == 0 and heroes.size() > 1:
+        for button: Button in reward_choices.find_children("*", "Button", true, false):
+            RavenTheme.apply_brass_button(button, _font(19))
+            button.custom_minimum_size = Vector2(_u(320), _u(52))
+    var back := _add_reward_choice(tr("Decide Later"), _close_level_up)
+    RavenTheme.apply_wood_button(back, _font(17))
+    back.custom_minimum_size = Vector2(_u(320), _u(48))
 
 func _choose_level_up(hero_id: int, target_level: int, attribute: String) -> void:
     if state.level_up_hero(state.player, hero_id, target_level, attribute):
@@ -3522,6 +3544,11 @@ func _sole_human_seat() -> bool:
 
 func _begin_handoff() -> void:
     preview_destination = Vector2i(-1, -1)
+    if state.campaign_outcome != GameState.CampaignOutcome.ONGOING:
+        # The turn change itself can end the campaign, for example with the last relic dug up: nobody plays on.
+        handoff.hide()
+        _show_finished_campaign()
+        return
     if not state.is_computer_turn() and state.campaign_outcome == GameState.CampaignOutcome.ONGOING \
             and _sole_human_seat() and not state.ai_difficulties.is_empty():
         _clear_selection()
