@@ -3099,8 +3099,10 @@ func _open_report_history() -> void:
     var records: Array = state.report_history(state.player, handoff.visible)
     board_and_controls.hide()
     _show_quiet_backdrop()
-    # Places named in the player's own records, also after they changed hands.
+    # The player's cities, and places named in their own records, also after they changed hands.
     var places := {}
+    for own: Dictionary in state.owned_settlements(state.player):
+        places[own.tile] = state.settlement_name(own)
     for record: Dictionary in records:
         for tile: Vector2i in record.payload.get("settlements", {}).keys() + [record.payload.get("tile", TerrainBoard.NO_FOCUS)]:
             var settlement: Dictionary = state.settlement_at(tile)

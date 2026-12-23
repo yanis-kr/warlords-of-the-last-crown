@@ -347,7 +347,7 @@ func _fit_scroll() -> void:
         return
     var room := get_viewport_rect().size.y - below
     var others: float = battle_scroll.get_parent().get_combined_minimum_size().y - battle_scroll.custom_minimum_size.y
-    battle_scroll.custom_minimum_size.y = clampf(room - others - SAFE_MARGIN, clampf(room * 0.32, 110.0, 440.0), 620.0)
+    battle_scroll.custom_minimum_size.y = clampf(room - others - SAFE_MARGIN, clampf(room * 0.32, 110.0, 440.0), 860.0)
 
 ## The round just fought comes first while the battle runs; afterwards the result does, with the last round below it.
 func _show_round() -> void:
@@ -437,7 +437,8 @@ func _describe_force(side: int) -> String:
         lines.append("Heroes · %d left of %d" % [remaining.heroes, initial.heroes])
     lines.append("Troops lost in total · %d" % (initial_total - left_total))
     lines.append("Damage inflicted · %.1f" % remaining.damage)
-    lines.append("Exposed · %s" % exposed)
+    if round_index < report.rounds.size():  # who is hit next means nothing once the battle is over
+        lines.append("Exposed · %s" % exposed)
     var winning_side := 0 if report.outcome == Battle.Outcome.ATTACKER_WINS else 1
     var viewer_is_reward_recipient := side == viewer_side and side == winning_side
     if side == winning_side and viewer_is_reward_recipient \
