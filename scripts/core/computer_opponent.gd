@@ -605,7 +605,7 @@ static func _develop_kingdom(game: GameState) -> void:
             if game.construction_restriction(faction_id, tile, "Tavern").is_empty():
                 game.start_construction(faction_id, tile, "Tavern")
             continue
-        if tile == game.factions[faction_id].capital.tile and _capital_threatened(game, tile):
+        if _settlement_threatened(game, tile):
             for troop: String in ARMY_RECRUITS:
                 var limit := game.recruitment_limit(faction_id, tile, troop, false)
                 if limit > 0:
@@ -615,7 +615,7 @@ static func _develop_kingdom(game: GameState) -> void:
                 game.start_construction(faction_id, tile, building)
                 break
 
-static func _capital_threatened(game: GameState, gate: Vector2i) -> bool:
+static func _settlement_threatened(game: GameState, gate: Vector2i) -> bool:
     for rival: int in game.factions:
         if rival == game.player:
             continue
