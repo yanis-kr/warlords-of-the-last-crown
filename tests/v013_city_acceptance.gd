@@ -211,7 +211,7 @@ static func _recruitment(check: Callable, tree: SceneTree, instance, panel, home
 	var had: int = army.troops.spearmen
 	check.call(recruit.preview.hero.quantities.spearmen == 5 and recruit.preview.garrison.quantities.spearmen == 2
 		and recruit.hero_side.accessibility_name.contains("5 Spearmen") and recruit.garrison_side.accessibility_name.contains("2 Spearmen")
-		and recruit.hero_side.room.text == "Leadership %d/%d" % [had + 5, had + 5] and recruit.garrison_side.room.text == "Room 30/30",
+		and recruit.hero_side.accessibility_name.contains("Leadership %d/%d" % [had + 5, had + 5]) and recruit.garrison_side.accessibility_name.contains("Room 30/30"),
 		"before payment each side shows what it gets and its room: %s | %s" % [recruit.hero_side.accessibility_name, recruit.garrison_side.accessibility_name])
 	recruit.recruit_button.pressed.emit()
 	check.call(army.troops.spearmen == had + 5 and home.garrison.spearmen == 30
@@ -230,11 +230,11 @@ static func _recruitment(check: Callable, tree: SceneTree, instance, panel, home
 	other.troops = {"spearmen": game.leadership(other)}
 	game.factions[1].armies[9901] = other
 	recruit.refresh()
-	var first_name: String = recruit.hero_side.title.text
+	var first_name: String = recruit.hero_side.accessibility_name
 	recruit.hero_side.pressed.emit()
-	check.call(not recruit.hero_side.disabled and first_name.ends_with("1/2") and recruit.hero_side.title.text == "1 · Rowan 2/2"
+	check.call(not recruit.hero_side.disabled and first_name.contains(" 1/2. ") and first_name.ends_with("Shows the next army in the city") and recruit.hero_side.title.text == "1 · Rowan" and recruit.hero_side.place.text == "2/2"
 		and recruit.quantities == {"spearmen": 1} and game._selected_armies[1] == selected and recruit.recruit_button.disabled == recruit.quantities.is_empty(),
-		"a tap on the hero's box serves the next army and keeps the order: %s, %s" % [first_name, recruit.hero_side.title.text])
+		"a tap on the hero's box serves the next army and keeps the order: %s, %s" % [first_name, recruit.hero_side.accessibility_name])
 	game.factions[1].armies.erase(9901)
 	recruit.refresh()
 	check.call(recruit.quantities.is_empty() and recruit.hero_side.disabled, "when that army is gone the order is cleared")
@@ -389,6 +389,40 @@ static func _map_indicators(check: Callable, tree: SceneTree, instance, home: Di
 		check.call(apart and card.get_global_rect().grow(1.0).encloses(troops.get_global_rect()) and troops.mouse_filter == Control.MOUSE_FILTER_IGNORE,
 			"the two indicators do not overlap, stay on the card and let taps through")
 
+## The room numbers, "Garrison", and the place of a merged army among several are whole at every size; only a hero's name may be cut.
+static func _boxes_whole(check: Callable, tree: SceneTree, instance, panel, home: Dictionary) -> void:
+	var game = instance.state
+	var recruit = panel.recruit_tab
+	var id: int = game.visiting_army_id(home.tile)
+	var army: Dictionary = game.factions[1].armies[id]
+	var kept: Dictionary = army.duplicate(true)
+	var capacity: int = home.garrison_capacity
+	var second: Dictionary = army.heroes[0].duplicate(true)
+	second.id = 9902
+	army.heroes[0].name = "Seraphine"
+	army.heroes.append(second)
+	for hero: Dictionary in army.heroes:
+		hero.leadership = 120
+	var other: Dictionary = kept.duplicate(true)
+	other.heroes[0].id = 9901
+	game.factions[1].armies[9901] = other
+	home.garrison_capacity = 120
+	for window: Vector2i in [Vector2i(320, 568), Vector2i(375, 667), Vector2i(390, 664), Vector2i(430, 932), Vector2i(844, 390), Vector2i(820, 1180), Vector2i(1280, 720)]:
+		tree.root.size = window
+		panel.open(game, home.tile, panel.TAB_RECRUIT)
+		await _frames(tree)
+		var cut := PackedStringArray()
+		for label: Label in [recruit.hero_side.place, recruit.hero_side.room, recruit.garrison_side.title, recruit.garrison_side.room]:
+			var needed: float = label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
+			if needed > label.size.x + 1.0:
+				cut.append("%s needs %d of %d" % [label.text, needed, label.size.x])
+		check.call(cut.is_empty() and recruit.hero_side.place.text == "+1 1/2" and int(recruit.hero_side.room.text.get_slice("/", 1)) >= 100
+			and recruit.garrison_side.room.text.ends_with("/120") and recruit.hero_side.get_node("Margin").get_combined_minimum_size().x <= recruit.hero_side.size.x + 1.0,
+			"room and position are whole at %s: %s, %s, %s" % [window, recruit.hero_side.room.text, recruit.hero_side.title.size.x, ", ".join(cut)])
+	game.factions[1].armies.erase(9901)
+	game.factions[1].armies[id] = kept
+	home.garrison_capacity = capacity
+
 ## Nothing important may be cut off or need scrolling in the area Safari leaves on an iPhone 14, or at the other sizes.
 static func _fits(check: Callable, tree: SceneTree, instance, panel, home: Dictionary) -> void:
 	instance._show_settlement_management(home.tile, false)
@@ -431,6 +465,7 @@ static func _fits(check: Callable, tree: SceneTree, instance, panel, home: Dicti
 		else:
 			problems.append("no visiting army to check Transfer troops with")
 		check.call(problems.is_empty(), "city controls are whole and touch sized at %s: %s" % [window, ", ".join(problems)])
+	await _boxes_whole(check, tree, instance, panel, home)
 	# The fullest Recruit page: five troops on offer, too little gold and a note saying so, between Safari's bars.
 	tree.root.size = Vector2i(390, 664)
 	var game = instance.state

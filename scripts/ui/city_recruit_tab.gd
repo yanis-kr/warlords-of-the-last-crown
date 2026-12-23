@@ -32,6 +32,7 @@ class Row extends PanelContainer:
 ## What the hero, or the garrison, gets out of this order.
 class ArmyBox extends Button:
     var title: Label
+    var place: Label  # "+1 1/2": the rest of a merged army and the position; a long name never cuts it
     var crown: HeroIcon
     var room: Label
     var troops: HFlowContainer
@@ -49,7 +50,13 @@ class ArmyBox extends Button:
         margin.add_child(column)
         title = CityUi.label("", 14, RavenTheme.CREAM, true)
         title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-        column.add_child(title)
+        title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        place = CityUi.label("", 14, RavenTheme.CREAM, true)
+        var head := HBoxContainer.new()
+        head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        column.add_child(head)
+        head.add_child(title)
+        head.add_child(place)
         room = CityUi.label("", 13)
         room.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
         room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -184,7 +191,7 @@ func _build_row(troop: String) -> Row:
     last.add_child(row.size_icon)
     row.size_label = CityUi.label(str(Movement.TROOPS[troop].leadership), 12, RavenTheme.CREAM, true)
     row.size_label.name = "Size_" + troop
-    row.size_label.accessibility_name = _size_words(troop)
+    row.size_label.accessibility_name = size_words(troop)
     last.add_child(row.size_label)
     row.supply = CityUi.label("", 12, CityUi.MUTED)
     last.add_child(row.supply)
@@ -214,7 +221,7 @@ func _build_row(troop: String) -> Row:
     line.add_child(row.visit)
     return row
 
-func _size_words(troop: String) -> String:
+func size_words(troop: String) -> String:
     return tr("Each takes %d leadership or garrison room") % Movement.TROOPS[troop].leadership
 
 ## A tap on minus or plus. A hold has already counted by the time the finger lifts.
@@ -268,10 +275,12 @@ func _next_army() -> void:
     refresh()
 
 func _army_name() -> String:
+    var others: int = state.factions[state.player].armies.get(army_id, {}).get("heroes", []).size() - 1
+    return _hero_name() + (" +%d" % others if others > 0 else "")
+
+func _hero_name() -> String:
     var heroes: Array = state.factions[state.player].armies.get(army_id, {}).get("heroes", [])
-    if heroes.is_empty():
-        return tr("Army")
-    return str(heroes.front().name) + (" +%d" % (heroes.size() - 1) if heroes.size() > 1 else "")
+    return tr("Army") if heroes.is_empty() else str(heroes.front().name)
 
 func _line(troop: String) -> Dictionary:
     for line: Dictionary in preview.get("lines", []):
@@ -391,7 +400,7 @@ func _show_row(row: Row, troop: String, site: Dictionary, occupied: bool, points
     row.title.text = SettlementSummary.troop_name(troop, site.civilization)
     row.minus.accessibility_name = tr("Fewer %s") % row.title.text
     row.plus.accessibility_name = tr("More %s") % row.title.text
-    row.plus.accessibility_description = _size_words(troop)
+    row.plus.accessibility_description = size_words(troop)
     row.most.accessibility_name = tr("Max %s") % row.title.text
     row.title.add_theme_font_size_override("font_size", int(15 * points))
     row.title.add_theme_color_override("font_color", RavenTheme.CREAM if built else CityUi.MUTED)
@@ -438,15 +447,22 @@ func _show_footer(site: Dictionary, here: Array[int], occupied: bool, points: fl
     footer.add_theme_stylebox_override("panel", CityUi.box(RavenTheme.NAVY_DEEP, RavenTheme.BRASS, 2, int(8 * points), 7 * points))
     footer_box.vertical = not CityUi.shallow(self)
     footer_box.add_theme_constant_override("separation", int((10 if not footer_box.vertical else (3 if CityUi.compact(self) else 5)) * points))
+    sides.size_flags_stretch_ratio = 1.0 if footer_box.vertical else 1.4
     footer_box.get_child(1).add_theme_constant_override("separation", int(2 * points))
     sides.add_theme_constant_override("separation", int(5 * points))
     var hero: Dictionary = preview.hero
     hero_side.visible = not hero.is_empty()
     if not hero.is_empty():
-        var place := " %d/%d" % [here.find(army_id) + 1, here.size()] if here.size() > 1 else ""
-        _show_side(hero_side, "1 · " + _army_name() + place, tr("Leadership"), hero, tr("Gets troops first"), tr("Over leadership"), points)
-        hero_side.accessibility_description = tr("Shows the next army in the city") if here.size() > 1 else ""
-    _show_side(garrison_side, tr("Garrison") if hero.is_empty() else "2 · " + tr("Garrison"), tr("Room"), preview.garrison,
+        var place := PackedStringArray()
+        var others: int = state.factions[state.player].armies[army_id].heroes.size() - 1
+        if others > 0:
+            place.append("+%d" % others)
+        if here.size() > 1:
+            place.append("%d/%d" % [here.find(army_id) + 1, here.size()])
+        _show_side(hero_side, "1 · " + _hero_name(), " ".join(place), tr("Leadership"), hero, tr("Gets troops first"), tr("Over leadership"), points)
+        if here.size() > 1:
+            hero_side.accessibility_name += ". " + tr("Shows the next army in the city")
+    _show_side(garrison_side, tr("Garrison") if hero.is_empty() else "2 · " + tr("Garrison"), "", tr("Room"), preview.garrison,
         tr("The crown: room one troop takes") if hero.is_empty() else tr("Gets the rest"), tr("Over capacity"), points)
     # Only a hero's box with another army behind it answers a tap.
     hero_side.disabled = here.size() < 2
@@ -469,7 +485,7 @@ func _show_footer(site: Dictionary, here: Array[int], occupied: bool, points: fl
     for button: Button in [recruit_button, select_button]:
         button.custom_minimum_size.y = 48 * points
 
-func _show_side(side: ArmyBox, title: String, room_name: String, part: Dictionary, idle: String, over: String, points: float) -> void:
+func _show_side(side: ArmyBox, title: String, place: String, room_name: String, part: Dictionary, idle: String, over: String, points: float) -> void:
     var skin := CityUi.box(Color("1c2740"), RavenTheme.BRASS_LIGHT if part.cost > 0 else RavenTheme.BRASS_DARK, int(2 * points), int(8 * points), 0)
     for style: String in ["normal", "hover", "pressed", "disabled"]:
         side.add_theme_stylebox_override(style, skin)
@@ -480,9 +496,15 @@ func _show_side(side: ArmyBox, title: String, room_name: String, part: Dictionar
         side.get_node("Margin").add_theme_constant_override("margin_" + edge, int(3 * points))
     side.get_node("Margin/Column").add_theme_constant_override("separation", 0)
     side.title.text = title
-    side.title.add_theme_font_size_override("font_size", int(14 * points))
+    side.place.text = place
+    side.place.visible = not place.is_empty()
+    side.place.get_parent().add_theme_constant_override("separation", int(4 * points))
+    for label: Label in [side.title, side.place]:
+        label.add_theme_font_size_override("font_size", int(14 * points))
     var full: bool = part.capacity_after >= part.capacity
-    side.room.text = "%s %d/%d" % [room_name, part.capacity_after, part.capacity]
+    var numbers := "%d/%d" % [part.capacity_after, part.capacity]
+    # Small boxes show the crown and the numbers, never a number cut in half.
+    side.room.text = numbers if CityUi.narrow(self) or CityUi.shallow(self) else room_name + " " + numbers
     side.room.add_theme_font_size_override("font_size", int(13 * points))
     side.crown.custom_minimum_size = Vector2(13, 13) * points
     side.crown.get_parent().add_theme_constant_override("separation", int(3 * points))
@@ -506,7 +528,7 @@ func _show_side(side: ArmyBox, title: String, room_name: String, part: Dictionar
         var words := over if part.capacity_after > part.capacity else (tr("Full") if full else idle)
         side.troops.add_child(CityUi.label(words, 12 * points, CityUi.MUTED))
         spoken.append(words)
-    side.accessibility_name = "%s. %s. %s" % [title, side.room.text, ", ".join(spoken)]
+    side.accessibility_name = "%s. %s %s. %s" % [(title + " " + place).strip_edges(), room_name, numbers, ", ".join(spoken)]
 
 ## One or two names; more would crowd out the rows, whose plus buttons show which troops are meant.
 func _names(troops: PackedStringArray) -> String:

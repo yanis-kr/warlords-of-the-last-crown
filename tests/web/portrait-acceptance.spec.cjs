@@ -233,7 +233,7 @@ for (const [choice, button, recovered] of [['Later leaves the relic', /^Later$/,
   });
 }
 
-test('@extended @settlement @mobile city Recruitment tab buys troops for the hero, and Select all shows the garrison its share', async ({ page, request }, testInfo) => {
+test('@extended @settlement @mobile city Recruitment tab buys troops for the hero, shows before payment who gets them, and says what one troop takes', async ({ page, request }, testInfo) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   const frame = await openGame(page, request);
@@ -250,7 +250,11 @@ test('@extended @settlement @mobile city Recruitment tab buys troops for the her
   await tap(page, /^Recruit 1 · 10 gold$/, 1200);
   const afterArmy = await page.screenshot({ clip: STOCK });
   expect(await changed(page, before, afterArmy)).toBeGreaterThan(200);
+  await expect(region).toContainText('Spearmen. Each takes 1 leadership or garrison room');
+  await expect(region).toContainText('Each takes 12 leadership or garrison room');
   await tap(page, /^Select all$/, 400);
+  await expect(region.locator('button[aria-label^="1 · "]')).toHaveAttribute('aria-label', /Leadership \d+\/\d+\. .*\d+ Spearmen/);
+  await expect(region.locator('button[aria-label^="2 · Garrison"]')).toHaveAttribute('aria-label', /Room \d+\/\d+\. /);
   await tap(page, /^Recruit \d+ · \d+ gold$/, 1200);
   expect(await changed(page, afterArmy, await page.screenshot({ clip: STOCK }))).toBeGreaterThan(200);
   await testInfo.attach('city-recruitment-bought.png', { body: await page.screenshot(), contentType: 'image/png' });
