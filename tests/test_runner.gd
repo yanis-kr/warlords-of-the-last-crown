@@ -8375,6 +8375,33 @@ func _test_crown_progress_dialog() -> void:
         "the Crown dialog shows all three relic illustrations")
     progress.hide()
     await process_frame
+    instance.state = GameState.new(1, 1, GameState.SMALL)
+    instance.board.state = instance.state
+    var hero: Dictionary = instance.state.selected_army(1).heroes[0]
+    hero.backpack = instance.state._scenario_relics.duplicate()
+    var last_relic: String = hero.backpack.pop_back()
+    instance._refresh()
+    await process_frame
+    check(not instance.has_node("CrownProgress"), "incomplete set stays quiet")
+    var companion := GameState.Heroes.create(99, "Ranger", "Lysa")
+    companion.backpack = [last_relic]
+    instance.state.selected_army(1).heroes.append(companion)
+    instance.reward_panel.show()
+    instance._refresh()
+    await process_frame
+    check(not instance.has_node("CrownProgress"), "wait for reward dismissal")
+    instance._close_reward()
+    await process_frame
+    await process_frame
+    var prompt = instance.get_node_or_null("CrownProgress")
+    check(prompt != null and prompt.visible and prompt.title == "Crown Victory", "relics split across heroes open Crown guidance")
+    if prompt != null:
+        prompt.hide()
+    await process_frame
+    instance._refresh()
+    await process_frame
+    check(not instance.has_node("CrownProgress") and instance.state.campaign_outcome == GameState.CampaignOutcome.ONGOING,
+        "dismissal neither wins nor repeats on refresh")
     instance.queue_free()
     await process_frame
 
