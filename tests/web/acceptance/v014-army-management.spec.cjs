@@ -150,7 +150,7 @@ test('@acceptance shared square, Merge, Split, capture and garrison transfer nev
     await touch(/^Hero and army details$/, 'hero portrait');
     await touch(/^Level Up$/, 'Level Up');
     for (const level of [2, 3]) {
-      const offered = (await H.touchRegions(s)).filter(c => !c.disabled && c.w > 0 && c.name !== 'Back');
+      const offered = (await H.touchRegions(s)).filter(c => !c.disabled && c.w > 0 && !['Back', 'Decide Later'].includes(c.name));
       expect(offered.length, `level ${level}: ${JSON.stringify(offered.map(c => c.name))}`).toBe(3);
       const choice = offered.find(c => /movement/i.test(c.name)) || offered[0];
       await H.strictTap(s, [choice.x + choice.w / 2, choice.y + choice.h / 2], `level ${level} choice "${choice.name}"`, { minChange: 150 });

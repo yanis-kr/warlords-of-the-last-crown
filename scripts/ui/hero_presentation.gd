@@ -7,6 +7,8 @@ const Artifacts = preload("res://scripts/core/artifacts.gd")
 
 const HERO_PORTRAITS = preload("res://assets/heroes/hero-portraits.png")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
+const IMPROVEMENT_NAMES := {"attack_bonus": "Troop attack", "defense_bonus": "Troop defense",
+    "leadership": "Leadership", "movement_bonus": "Movement bonus", "scouting": "Scouting range"}
 const HERO_CLASSES := ["Warlord", "Warden", "Ranger"]
 
 ## Class portrait: the Raven Crown bust (shared with the HUD), else the older sheet (Human top row, Orc below).
@@ -23,25 +25,77 @@ static func portrait(hero: Dictionary, civilization: String) -> Texture2D:
     art.region = Rect2(Vector2(column, 1 if civilization == "Orc" else 0) * cell, cell)
     return art
 
-static func details(hero: Dictionary) -> String:
-    var title: String = hero.class
+## The hero's rank: the class until a milestone gives a title such as "Captain".
+static func title(hero: Dictionary) -> String:
     var milestones := Heroes.unlocked_milestones(hero)
-    if not milestones.is_empty():
-        title = milestones.back().title
-    var capacity: int = hero.get("leadership", 0) + int(Artifacts.bonus(hero, "leadership"))
-    capacity = capacity * (100 + int(Heroes.milestone_bonus(hero, "leadership_percent"))) / 100
+    return hero.class if milestones.is_empty() else milestones.back().title
+
+## What this hero gives the army, for the hero sheet: bonuses, earned ranks, the next rank and a waiting choice.
+static func abilities(hero: Dictionary) -> PackedStringArray:
+    var lines := PackedStringArray()
+    for line: String in details(hero).split("\n"):
+        if line.begins_with("Abilities") and not line.ends_with("None"):
+            lines.append(line)
+    var ranks: Dictionary = Heroes.MILESTONES.get(hero.class, {})
+    for level: int in ranks:
+        if level <= hero.get("level", 1):
+            lines.append("%s · %s" % [tr_static(ranks[level].title), tr_static(ranks[level].description)])
+        else:
+            lines.append(tr_static("%s at level %d · %s") % [tr_static(ranks[level].title), level, tr_static(ranks[level].description)])
+            break
+    for line: String in details(hero).split("\n"):
+        if line.begins_with("Level-up"):
+            lines.append(line)
+    return lines
+
+## The rank this hero reaches with the next level, or {}.
+static func next_rank(hero: Dictionary) -> Dictionary:
+    return Heroes.MILESTONES.get(hero.get("class", ""), {}).get(int(hero.get("level", 1)) + 1, {})
+
+## Class, then the earned rank: "Warlord · Captain".
+static func class_and_rank(hero: Dictionary) -> String:
+    var rank := title(hero)
+    return tr_static(hero.class) if rank == hero.class else "%s · %s" % [tr_static(hero.class), tr_static(rank)]
+
+static func tr_static(text: String) -> String:
+    return TranslationServer.translate(text)
+
+## One level-up choice as "what, from, to" for this hero, from the same rules that apply it. The new level counts:
+## a rank earned with it is part of "to".
+static func improvement(hero: Dictionary, attribute: String) -> Dictionary:
+    var after := hero.duplicate(true)
+    after[attribute] = after.get(attribute, 0) + Heroes.IMPROVEMENTS[attribute].amount
+    after.level = int(after.get("level", 1)) + 1
+    var values: Array[String] = []
+    for candidate: Dictionary in [hero, after]:
+        match attribute:
+            "attack_bonus", "defense_bonus":
+                values.append("+" + _format_percent(commander_bonus([candidate], attribute)))
+            "leadership":
+                values.append(str(capacity(candidate)))
+            "movement_bonus":
+                values.append("+%d" % Heroes.highest([candidate], attribute))
+            _:
+                values.append(str(Heroes.highest([candidate], attribute)))
+    return {"name": IMPROVEMENT_NAMES[attribute], "before": values[0], "after": values[1]}
+
+static func capacity(hero: Dictionary) -> int:
+    var base: int = hero.get("leadership", 0) + int(Artifacts.bonus(hero, "leadership"))
+    return base * (100 + int(Heroes.milestone_bonus(hero, "leadership_percent"))) / 100
+
+static func details(hero: Dictionary) -> String:
     var lines := PackedStringArray([
-        "%s · %s · Level %d · %d XP" % [hero.name, title, hero.level, hero.get("experience", 0)],
+        "%s · %s · Level %d · %d XP" % [hero.name, title(hero), hero.level, hero.get("experience", 0)],
         "Personal attack %d · Defense %d · Health %d / %d" % [
             Battle.HERO_ATTACK + int(Artifacts.bonus(hero, "attack")),
             Battle.HERO_DEFENSE + int(Artifacts.bonus(hero, "defense")),
             hero.get("hp", Battle.HERO_HP), hero.get("max_hp", Battle.HERO_HP),
         ],
-        "Leadership %d · Scouting %d" % [capacity, Heroes.highest([hero], "scouting")],
+        "Leadership %d · Scouting %d" % [capacity(hero), Heroes.highest([hero], "scouting")],
     ])
     var abilities := PackedStringArray()
-    var attack_bonus := _highest_commander_bonus([hero], "attack_bonus")
-    var defense_bonus := _highest_commander_bonus([hero], "defense_bonus")
+    var attack_bonus := commander_bonus([hero], "attack_bonus")
+    var defense_bonus := commander_bonus([hero], "defense_bonus")
     if attack_bonus != 0.0:
         abilities.append("Troop attack %s" % _format_percent(attack_bonus))
     if defense_bonus != 0.0:
@@ -64,10 +118,12 @@ static func details(hero: Dictionary) -> String:
     return "\n".join(lines)
 
 
-static func _highest_commander_bonus(heroes: Array, attribute: String) -> float:
+## The bonus battles use: the best commander counts, class bonus included (Battle.COMMANDERS).
+static func commander_bonus(heroes: Array, attribute: String) -> float:
     var highest := 0.0
     for hero: Dictionary in heroes:
-        highest = maxf(highest, hero.get(attribute, 0.0) + Artifacts.bonus(hero, attribute)
+        highest = maxf(highest, Battle.COMMANDERS.get(hero.get("class", ""), {}).get(attribute, 0.0)
+            + hero.get(attribute, 0.0) + Artifacts.bonus(hero, attribute)
             + Heroes.milestone_bonus(hero, attribute))
     return highest
 

@@ -5,6 +5,7 @@ extends VBoxContainer
 signal stack_pressed(troop: String)
 
 const StackTile = preload("res://scripts/ui/stack_tile.gd")
+const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const SettlementTroopSlots = preload("res://scripts/ui/settlement_troop_slots.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const TroopRoster = preload("res://scripts/core/troop_roster.gd")
@@ -41,8 +42,7 @@ func show_garrison(garrison: Dictionary, origins: Dictionary, can_transfer: bool
     for label: Label in [caption, instruction]:
         label.add_theme_font_size_override("font_size", int(13 * points))
     add_theme_constant_override("separation", int(2 * points))
-    var keys := garrison.keys()
-    keys.sort()
+    var keys := ArtAssets.ranked(garrison.keys())
     var side := _tile_side()
     for troop: String in keys:
         var cohort: Dictionary = origins.get(troop, {})
