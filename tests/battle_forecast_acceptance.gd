@@ -193,7 +193,7 @@ static func _refreshes(check: Callable) -> void:
     game.add_scenario_army(1, Sites.create_warlord_army(3, Far + Vector2i.DOWN, {}))
     _guard(game, Far, {"spearmen": 1})
     check.call(_category(game, Far) == "unknown" and game.move_direction(1, Vector2i.RIGHT), "the hero walks closer")
-    check.call(_category(game, Far) == "unknown" or _same_as_fresh(game, Far), "each step uses the new distance")
+    check.call(_same_as_fresh(game, Far), "each step uses the new distance")
     game.selected_army(1).heroes[0].scouting = 5
     check.call(_category(game, Far) == "decisive_victory" and _same_as_fresh(game, Far), "movement into scouting range refreshes the forecast")
 
