@@ -118,8 +118,8 @@ static func _opponents(check: Callable, tree: SceneTree, instance: Node, game, a
     await tree.process_frame
     var question = instance.attack_confirmation
     var own: int = game.army_power(game.player, army_id).total
-    check.call(question.visible and question.visible_text().contains("Army Power %s" % text)
-        and question.visible_text().contains("Army Power %d" % own), "the attack question shows both powers")
+    check.call(question.visible and question.visible_text().contains("Power %s" % text)
+        and question.visible_text().contains("Power %d" % own), "the attack question shows both powers")
     question.show_power({"total": own}, {})
     question.open(army, "East Guard", instance.confirmed_attack_forecast)
-    check.call(question.visible_text().count("Army Power") == 1, "without enough scouting there is no number for the opponent")
+    check.call(question.visible_text().count("Power ") == 1, "without enough scouting there is no number for the opponent")

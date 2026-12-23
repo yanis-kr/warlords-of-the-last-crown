@@ -114,7 +114,7 @@ func show_power(own: Dictionary, enemy: Dictionary) -> void:
 
 func _add_power(column: VBoxContainer, text: String) -> void:
     if not text.is_empty():
-        column.add_child(_ink(tr("Army Power %s") % text, 21, true))
+        column.add_child(_ink(tr("Power %s") % text, 21, true))
 
 func open(attacker: Dictionary, target_name: String, prediction: Dictionary, known_rewards: Array = [],
         order_note := "", can_confirm := true, approaches := false) -> void:
