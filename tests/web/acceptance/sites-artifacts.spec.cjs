@@ -19,6 +19,8 @@ test('@acceptance artifacts and improvement sites on the showcase campaign', asy
   const s = { page, frame, size, testInfo, shots: [], region: frame.getByRole('region', { name: 'Adventure map' }) };
   const step = async (title, body) => { try { const out = await test.step(title, body); record(s, title, 'pass'); return out; } catch (e) { record(s, title, 'fail', String(e.message).split('\n')[0]); throw e; } };
   const hero = async (name = 'Aldric') => { const a = await H.authoritative(s); return { a, h: a.heroes.find(x => x.name === name) }; };
+  // Aldric and Mira share one army, so its card reads "Aldric and 1 more · 1" (#557), with "!" while a level-up waits.
+  const aldricCard = async () => (await H.visibleControls(s)).map(c => c.name).find(n => /^Aldric( and \d+ more)? · 1( |$)/.test(n || ''));
   await page.waitForTimeout(1500);
 
   const base = await step('baseline: Aldric carries Boots, backpack holds Iron Helm and Sword', async () => {
@@ -30,7 +32,7 @@ test('@acceptance artifacts and improvement sites on the showcase campaign', asy
   const boots = base.equipment.boots;
 
   await step('Artifacts screen: Unequip moves the boots to the backpack', async () => {
-    await H.press(s, 'Aldric · 1', { wait: 900 });
+    await H.press(s, await aldricCard(), { wait: 900 });
     await H.press(s, 'Hero and army details', { wait: 1200 });
     await H.press(s, 'Artifacts', { wait: 1200 });
     await H.shot(s, '60-artifacts-screen');
@@ -44,7 +46,7 @@ test('@acceptance artifacts and improvement sites on the showcase campaign', asy
   });
 
   await step('Artifacts screen: Equip puts the selected backpack artifact (Iron Helm) into its slot', async () => {
-    await H.press(s, 'Aldric · 1', { wait: 900 });
+    await H.press(s, await aldricCard(), { wait: 900 });
     await H.press(s, 'Hero and army details', { wait: 1200 });
     await H.press(s, 'Artifacts', { wait: 1200 });
     const names = (await H.visibleControls(s)).map(c => c.name);
@@ -60,7 +62,7 @@ test('@acceptance artifacts and improvement sites on the showcase campaign', asy
   });
 
   await step('Artifacts screen: Transfer gives the selected artifact (Iron Helm) to Mira', async () => {
-    await H.press(s, 'Aldric · 1', { wait: 900 });
+    await H.press(s, await aldricCard(), { wait: 900 });
     await H.press(s, 'Hero and army details', { wait: 1200 });
     await H.press(s, 'Artifacts', { wait: 1200 });
     await H.press(s, 'Transfer', { wait: 1200 });
@@ -77,7 +79,7 @@ test('@acceptance artifacts and improvement sites on the showcase campaign', asy
 
   // The roster card gains a "!" suffix once the hero has a level-up waiting (after the Library), so match by prefix.
   const go = async direction => {
-    const card = (await H.visibleControls(s)).map(c => c.name).find(n => n && n.startsWith('Aldric · 1'));
+    const card = await aldricCard();
     if (card && !(await H.visibleControls(s)).some(c => c.name === direction)) await H.press(s, card, { wait: 700 });
     await H.press(s, direction, { wait: 1200 });
   };
