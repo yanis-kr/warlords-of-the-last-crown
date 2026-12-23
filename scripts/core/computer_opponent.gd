@@ -434,6 +434,19 @@ static func _choose_target(game: GameState, army: Dictionary, visited: Dictionar
             return bag
         # Complete carriers instead use scouting value alone until the Forge comes into view.
         goals = _scouted_goals(game)
+        # Land on a free artifact before merely approaching a rival.
+        var opening_hamlet := game.day <= 3 and goals.any(func(goal: Dictionary) -> bool:
+            return game.tile_visibility(game.player, goal.tile) == Visibility.VISIBLE and game.hamlets.get(goal.tile, {}).get("owner", -1) == 0)
+        if game.ai_difficulty(game.player) == AiDifficulty.HARD and not opening_hamlet:
+            var pickup := NO_TARGET
+            for goal: Dictionary in goals:
+                var site: Vector2i = goal.tile
+                if not goal.get("pickup", false) or visited.has(site) or not area.safe.has(site):
+                    continue
+                if pickup == NO_TARGET or area.safe[site] < area.safe[pickup] or (area.safe[site] == area.safe[pickup] and site < pickup):
+                    pickup = site
+            if pickup != NO_TARGET:
+                return pickup
     var from: Vector2i = army.tile
     var scout_radius := GameState.Heroes.highest(army.heroes, "scouting")
     var best := NO_TARGET
@@ -550,7 +563,9 @@ static func _scouted_goals(game: GameState) -> Array[Dictionary]:
             goals.append({"tile": tile, "priority": 6})
         match marker.kind:
             GameState.Landmark.ARTIFACT:
-                goals.append({"tile": tile, "priority": 14 if marker.ultimate else 7})
+                goals.append({"tile": tile, "priority": 14 if marker.ultimate else 7,
+                    "pickup": game.tile_visibility(faction_id, tile) == Visibility.VISIBLE
+                        and not marker.hostile and not marker.guarded and not marker.has("known_guardians")})
             GameState.Landmark.FRAGMENT:
                 if not game.has_fragment(faction_id, tile):
                     goals.append({"tile": tile, "priority": 10})

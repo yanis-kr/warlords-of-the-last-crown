@@ -64,9 +64,12 @@ func _button(parent: Container, label: String, action: Callable) -> Button:
     parent.add_child(button)
     return button
 
+func selected_candidate_id(at_tile: Vector2i) -> int:
+    return option.get_selected_id() if option.selected >= 0 and shown_tile == at_tile else -1
+
 func _refresh_candidates() -> void:
     # A refresh (a resize, a purchase) keeps the hero the player chose, so Hire never changes hands under the finger.
-    var chosen: int = option.get_selected_id() if option.selected >= 0 and shown_tile == tile else -1
+    var chosen := selected_candidate_id(tile)
     shown_tile = tile
     option.clear()
     var status: Dictionary = state.tavern_status(state.player, tile)

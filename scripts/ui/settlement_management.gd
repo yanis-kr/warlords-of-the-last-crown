@@ -69,6 +69,7 @@ var hero_tabs: SettlementHeroTabs
 var quantity: QuantityPicker
 var message: Label
 var tab_details: Label
+var hire_offer := Button.new()
 var tavern_view: TavernPanel
 var confirm: Button
 var accepted: Dictionary = {}
@@ -145,6 +146,10 @@ func _ready() -> void:
     scene = CitySceneView.new()
     scene.name = "CityScene"
     scene.building_selected.connect(_building_tapped)
+    hire_offer.name = "CityHireOffer"
+    hire_offer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    hire_offer.pressed.connect(func() -> void: tabs.current_tab = TAB_TAVERN)
+    body.add_child(hire_offer)
     body.add_child(scene)
     summary = Label.new()
     summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -575,6 +580,7 @@ func _refresh() -> void:
         hero_tabs.hide()
         quantity.hide()
         scene.hide()
+        hire_offer.hide()
         banner.hide()
         tab_strip.hide()
         info_bar.hide()
@@ -695,6 +701,30 @@ func _dismiss_opportunities() -> void:
     state.actions.dismiss_city(state, state.player, city)
     _refresh()
 
+func _show_hire_offer(on_city: bool) -> void:
+    hire_offer.hide()
+    if not on_city:
+        return
+    var status: Dictionary = state.tavern_status(state.player, gate)
+    if status.get("candidates", []).is_empty():
+        return
+    var reason: String = state.hero_recruitment_restriction(state.player, gate)
+    var missing: int = status.price - state.factions[state.player].gold
+    var availability := tr("Can hire") if reason.is_empty() else tr(reason)
+    if reason == "Insufficient gold.":
+        availability = tr("Need %dg more") % missing
+    var scale_unit := CityUi.unit(self)
+    hire_offer.custom_minimum_size.y = 44 * scale_unit
+    hire_offer.add_theme_font_size_override("font_size", int(15 * scale_unit))
+    var candidate: Dictionary = status.candidates.front()
+    var chosen := tavern_view.selected_candidate_id(gate)
+    for available: Dictionary in status.candidates:
+        if available.id == chosen:
+            candidate = available
+            break
+    hire_offer.text = tr("Tavern · %s · %dg · %s") % [candidate.name, status.price, availability]
+    hire_offer.show()
+
 func _apply_tab() -> void:
     var city: Dictionary = state.settlement_at(gate)
     if city.is_empty() or city.get("owner", 0) != state.player:
@@ -707,6 +737,7 @@ func _apply_tab() -> void:
     opportunity_details.hide()
     if is_instance_valid(roster_carousel):
         roster_carousel.visible = false  # hero and city switching live on the map ribbons, not on the city screen
+    _show_hire_offer(tab == TAB_CITY)
     scene.visible = tab == TAB_CITY
     strip.visible = tab == TAB_CITY
     hero_tabs.visible = tab == TAB_CITY and visitor_id != 0

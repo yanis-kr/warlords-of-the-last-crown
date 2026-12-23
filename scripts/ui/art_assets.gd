@@ -127,6 +127,9 @@ static func hero_portrait(hero: Dictionary, civilization: String) -> Texture2D:
     if civilization.to_lower() == "orc":
         var orc_class := String(hero["class"]).to_lower()
         return texture("hero_portrait_%s_orc" % orc_class) if file_exists("hero_portrait_%s_orc" % orc_class)             else texture("hero_portrait_commander_orc")
+    # The XS founder keeps her identity across saves and resurrection.
+    if hero.get("id") == 2 and hero.get("name", "") in ["Isolde", "Isolde of Eastmere"]:
+        return texture("hero_portrait_ranger_human")
     return texture("hero_portrait_%s_human" % String(hero["class"]).to_lower())
 
 ## Troop names from the lowest rank to the highest; troops only old saves know come last.

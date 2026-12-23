@@ -239,7 +239,7 @@ func _update_portrait(faction_id: int) -> void:
     var column := PORTRAIT_CLASSES.find(hero.class)
     if column == -1:
         return
-    var painted := ArtAssets.hero_portrait({"class": PORTRAIT_CLASSES[column]}, state.factions[faction_id].civilization)
+    var painted := ArtAssets.hero_portrait(hero, state.factions[faction_id].civilization)
     if painted != null:
         selected_portrait.texture = painted
         selected_portrait.show()
