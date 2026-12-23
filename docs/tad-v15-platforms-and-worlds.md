@@ -241,7 +241,7 @@ On a phone it is nearly as wide as the screen and as tall as its content or the 
 
 **A command closes the menu.** Coming back from the screen it opened leads to the map, not to the menu.
 
-**The game ends where the visible page ends.** When the browser shows less of the page than it laid out, for example under its own controls, `web/bootstrap.js` makes the game that much shorter (`visualViewport`). Zooming the page in changes nothing.
+**The game ends where the visible page ends.** When the browser shows less of the page than it laid out, for example under its own controls, `web/bootstrap.js` makes the game that much shorter (`visualViewport`). While the page is zoomed in, the height stays as it is.
 
 ### 9.6 Place buttons at the movement dial (#682)
 
