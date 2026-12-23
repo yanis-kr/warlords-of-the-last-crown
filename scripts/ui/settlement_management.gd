@@ -326,8 +326,8 @@ func _build_transfer_sheet() -> void:
     sheet = PanelContainer.new()
     sheet.name = "TransferSheet"
     sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    var backdrop := StyleBoxFlat.new()
-    backdrop.bg_color = RavenTheme.WOOD_DARK
+    var backdrop: StyleBoxTexture = RavenTheme.panel_style("wood").duplicate()
+    backdrop.set_content_margin_all(8.0)
     sheet.add_theme_stylebox_override("panel", backdrop)
     sheet.hide()
     add_child(sheet)
@@ -348,8 +348,7 @@ func _build_transfer_sheet() -> void:
     title.text = tr("Move troops")
     title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    title.add_theme_font_size_override("font_size", 24)
-    title.add_theme_color_override("font_color", Color("e9c46a"))
+    RavenTheme.title_label(title, 34)
     header.add_child(title)
     var sheet_close := _header_button("close", tr("Close"))
     sheet_close.name = "TransferClose"
@@ -424,7 +423,7 @@ func _build_transfer_sheet() -> void:
     message.add_theme_color_override("font_color", Color("b7c4d6"))
     summary_panel.add_child(message)
     # On taller phones the spare height is shared between the sections instead of leaving one hole above the footer (#472 / #473).
-    for before: Control in [picker_card, summary_panel, null]:
+    for before: Control in [picker_card, null]:
         var gap := Control.new()
         gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
         sheet_side.add_child(gap)

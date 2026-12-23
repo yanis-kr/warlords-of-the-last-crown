@@ -50,7 +50,6 @@ var confirmation: ConfirmationDialog
 var pending_disband: Dictionary
 var merge_button: Button
 var split_button: Button
-var recruit_button: Button
 var build_button: Button
 var tavern_button: Button
 var artifacts_button: Button
@@ -211,7 +210,6 @@ func _ready() -> void:
     merge_button = _add_button(formation, "MergeArmies", "Merge", func() -> void: merge_requested.emit())
     split_button = _add_button(formation, "SplitArmy", "Split army", func() -> void: split_requested.emit())
     UiStyle.steel_button(split_button)
-    recruit_button = _add_button(formation, "RecruitTroops", "Recruit", func() -> void: recruitment_requested.emit())
     build_button = _add_button(formation, "BuildCapital", "Build", func() -> void: construction_requested.emit())
     tavern_button = _add_button(formation, "OpenTavern", "Tavern", func() -> void: tavern_requested.emit())
     # Bottom row as in the hero mockup: Split army (when a second hero can leave) and Done.
@@ -497,7 +495,6 @@ func _refresh() -> void:
     # Merge joins armies on one square; Split needs a second hero to stay behind (#599).
     merge_button.visible = not state.companion_army_ids(state.player).is_empty()
     split_button.visible = army.heroes.size() > 1
-    recruit_button.visible = at_capital and not capital.get("production", {}).is_empty()
     build_button.visible = at_capital
     tavern_button.visible = at_capital and capital.buildings.has("Tavern")
     var troops := troops_in_army.merged(garrison).keys()
@@ -848,6 +845,10 @@ func _limit_army_actions() -> void:
     var idle: bool = not from_army or state.selected_army(state.player).get("troops", {}).is_empty()
     disband_button.disabled = idle
     to_ally.disabled = idle
+    # A troop can only go to the side it is not on.
+    var chosen := not settlement_slots.selected_troop.is_empty()
+    to_army.disabled = not chosen or settlement_slots.selected_from_army
+    to_garrison.disabled = not chosen or not settlement_slots.selected_from_army
     presentation_changed.emit()
 
 ## Disband and the transfer buttons act on the stack that was tapped, in the field and in a settlement.
