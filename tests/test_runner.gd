@@ -187,6 +187,7 @@ func _run_tests() -> void:
     await _test_tutorial_menu()
     await _test_default_campaign_menu()
     await preload("res://tests/guided_ui_acceptance.gd").run(check, self)
+    await preload("res://tests/menu_acceptance.gd").run(check, self)
     await _test_legend_screen()
     await _test_startup_main_menu()
     await _test_tutorial_forge_scene()
@@ -6450,7 +6451,7 @@ func _test_command_panel_layout() -> void:
             await process_frame
         var flow: Control = instance.status_bar
         var scroller: ScrollContainer = instance.command_scroll
-        var panel: Control = instance.command_frame
+        var panel: Control = instance.command_frame.frame
         var inner := panel.get_global_rect().grow(-7.0)
         var visible_rect: Rect2 = instance.get_viewport_rect()
         var labels_fit := true

@@ -55,7 +55,7 @@ static func _screens(check: Callable, tree: SceneTree, css: Vector2) -> void:
     game._toggle_command_drawer()
     for step in 2:
         await tree.process_frame
-    check.call(screen.encloses(game.command_frame.get_global_rect()), "%s: the menu stays on screen %s" % [name, game.command_frame.get_global_rect()])
+    check.call(screen.encloses(game.command_frame.frame.get_global_rect()), "%s: the menu stays on screen %s" % [name, game.command_frame.frame.get_global_rect()])
     game._toggle_command_drawer()
     game._open_troops()
     for step in 4:

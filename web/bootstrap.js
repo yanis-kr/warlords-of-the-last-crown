@@ -6,9 +6,23 @@
     margin: 0;
     inset: var(--game-safe-top, env(safe-area-inset-top, 0px))
            var(--game-safe-right, env(safe-area-inset-right, 0px))
-           var(--game-safe-bottom, env(safe-area-inset-bottom, 0px))
+           calc(var(--game-safe-bottom, env(safe-area-inset-bottom, 0px)) + var(--game-covered, 0px))
            var(--game-safe-left, env(safe-area-inset-left, 0px));
   `;
+  // A browser may lay the page out taller than what it shows, for example under its own controls. The game then ends
+  // where the visible part ends. While the player has the page zoomed in, its height stays as it is.
+  const view = window.visualViewport;
+  const fit = () => {
+    if (view.scale !== 1) return;
+    document.body.style.setProperty('--game-covered', '0px');
+    const covered = document.body.getBoundingClientRect().bottom - view.offsetTop - view.height;
+    document.body.style.setProperty('--game-covered', Math.max(0, Math.round(covered)) + 'px');
+  };
+  if (view) {
+    view.addEventListener('resize', fit);
+    window.addEventListener('resize', fit);
+    fit();
+  }
   try {
     if ('serviceWorker' in navigator) {
       const registrations = await navigator.serviceWorker.getRegistrations();

@@ -229,13 +229,19 @@ A window is **blocking** when the player has to answer or close it before the ga
 6. **The way out.** Escape does what the harmless answer does. A tap outside closes a window that only shows or offers something, such as the menu. It does not answer a question that needs a decision.
 7. **What is hidden rests.** Nothing behind the window is updated without need.
 
-One shared piece of code provides this. New windows use it.
+One shared piece of code provides this: `scripts/ui/blocking_window.gd`. New windows use it.
+
+The card of the Guided Tutorial stays usable below a blocking window.
 
 ### 9.5 The menu (#688)
 
 The menu is a blocking window. It opens at the upper left, by its button, in the Raven Crown style, with a fixed header and Close. A tap outside closes it. Every command can be reached and pressed, the last one included, and a drag that begins on a command scrolls and presses nothing.
 
 On a phone it is nearly as wide as the screen and as tall as its content or the visible height allows. On iPad and desktop it is a panel of about 360 points under the button.
+
+**A command closes the menu.** Coming back from the screen it opened leads to the map, not to the menu.
+
+**The game ends where the visible page ends.** When the browser shows less of the page than it laid out, for example under its own controls, `web/bootstrap.js` makes the game that much shorter (`visualViewport`). While the page is zoomed in, the height stays as it is.
 
 ### 9.6 Place buttons at the movement dial (#682)
 
