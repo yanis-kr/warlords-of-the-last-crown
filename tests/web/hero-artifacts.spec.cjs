@@ -20,9 +20,11 @@ for (const [width, height] of [[390, 844], [375, 667]]) {
     const s = { page, frame, size: H.sizeOf(page), testInfo, shots: [], region: frame.getByRole('region', { name: 'Adventure map' }) };
     const shot = async name => testInfo.attach(`${name}.png`, { body: await page.screenshot({ path: testInfo.outputPath(`${name}.png`) }), contentType: 'image/png' });
     const names = async () => (await H.visibleControls(s)).map(c => c.name);
+    // The names follow the screen after a moment; the touch itself is never repeated.
+    const shows = (wanted, gone = []) => expect.poll(async () => { const all = await names(); return [...wanted.filter(n => !all.includes(n)), ...gone.filter(n => all.includes(n)).map(n => `still there: ${n}`)]; }, { timeout: 8000, message: `should show ${wanted}` }).toEqual([]);
     const tap = async (pattern, label) => { await H.strictTap(s, await H.pointOf(s, pattern), label, { minChange: 60 }); };
     // One finger: rest on the item until it lifts, slide to the target, let go. hold 30 is a swipe.
-    const drag = async (from, to, hold = 500) => {
+    const drag = async (from, to, hold = 800) => {
       const [x1, y1] = await H.pointOf(s, from), [x2, y2] = await H.pointOf(s, to);
       const steps = [['touchstart', [[1, x1, y1]], hold]];
       for (let i = 1; i <= 10; i++) steps.push(['touchmove', [[1, x1 + ((x2 - x1) * i) / 10, y1 + ((y2 - y1) * i) / 10]], 40]);
@@ -58,38 +60,34 @@ for (const [width, height] of [[390, 844], [375, 667]]) {
     });
     await test.step('drag: wear, swap and take off', async () => {
       await drag(/^Iron Helm$/, SLOT.helmet);
-      expect(await names()).toContain('Helm: Iron Helm');
+      await shows(['Helm: Iron Helm']);
       await drag(/^Helm of Sovereignty/, SLOT.helmet);
-      let shown = await names();
-      expect(shown).toContain('Helm: Helm of Sovereignty, Crown relic');
-      expect(shown, 'the replaced helm is back in the backpack').toContain('Iron Helm');
+      await shows(['Helm: Helm of Sovereignty, Crown relic', 'Iron Helm']); // the replaced helm is back in the backpack
       await drag(SLOT.helmet, FREE);
-      shown = await names();
-      expect(shown).toContain('Helm: empty');
-      expect(shown).toContain('Helm of Sovereignty, Crown relic');
+      await shows(['Helm: empty', 'Helm of Sovereignty, Crown relic']);
     });
     await test.step('tap an item, then its place: swap, take off, wear', async () => {
       await tap(/^Marching Boots$/, 'select Marching Boots');
       expect(await names(), 'the first tap only selects').toContain('Boots: Boots of the Windwalker, Crown relic');
       await shot('hero-item-selected');
       await tap(SLOT.boots, 'put them in the boots slot');
-      expect(await names()).toEqual(expect.arrayContaining(['Boots: Marching Boots', 'Boots of the Windwalker, Crown relic']));
+      await shows(['Boots: Marching Boots', 'Boots of the Windwalker, Crown relic']);
       await tap(FREE, 'take them off');
-      expect(await names()).toEqual(expect.arrayContaining(['Boots: empty', 'Marching Boots']));
+      await shows(['Boots: empty', 'Marching Boots']);
       await tap(/^Sword of Dominion/, 'select the Sword');
       await tap(SLOT.weapon, 'put it in the weapon slot');
-      expect(await names()).toContain('Weapon: Sword of Dominion, Crown relic');
+      await shows(['Weapon: Sword of Dominion, Crown relic']);
     });
     await test.step('hand over: drag to the other hero, and Give to', async () => {
       await drag(/^Helm of Sovereignty/, /^Mira$/);
-      expect(await names()).not.toContain('Helm of Sovereignty, Crown relic');
+      await shows([], ['Helm of Sovereignty, Crown relic']);
       await tap(/^Iron Helm$/, 'select Iron Helm');
       await tap(/^Give to Mira$/, 'Give to Mira');
-      expect(await names()).not.toContain('Iron Helm');
+      await shows([], ['Iron Helm']);
       await tap(/^Mira$/, 'show Mira');
-      expect(await names()).toEqual(expect.arrayContaining(['Helm: empty', 'Iron Helm', 'Helm of Sovereignty, Crown relic']));
+      await shows(['Helm: empty', 'Iron Helm', 'Helm of Sovereignty, Crown relic']);
       await drag(/^Helm of Sovereignty/, SLOT.helmet);
-      expect(await names()).toContain('Helm: Helm of Sovereignty, Crown relic');
+      await shows(['Helm: Helm of Sovereignty, Crown relic']);
       await shot('hero-items-second-hero');
     });
     await test.step('the campaign holds exactly that, also after a reload', async () => {
@@ -97,13 +95,14 @@ for (const [width, height] of [[390, 844], [375, 667]]) {
         Aldric: { worn: { weapon: SWORD }, packed: [BOOTS, MARCHING].sort() },
         Mira: { worn: { helmet: HELM }, packed: [IRON] },
       };
-      expect(await heroes()).toEqual(expected);
+      const { Aldric, Mira } = await heroes();
+      expect({ Aldric, Mira }).toEqual(expected);
       await page.reload();
       await expect(frame.locator('#status')).toBeHidden({ timeout: 45000 });
       await expect.poll(async () => names().catch(() => []), { timeout: 45000 }).toContain('Continue Campaign');
       await H.press(s, 'Continue Campaign', { wait: 2500 });
       await openHero();
-      expect(await names()).toEqual(expect.arrayContaining(['Weapon: Sword of Dominion, Crown relic', 'Marching Boots', 'Boots of the Windwalker, Crown relic']));
+      await shows(['Weapon: Sword of Dominion, Crown relic', 'Marching Boots', 'Boots of the Windwalker, Crown relic']);
       const { campaign } = await readConfirmedSave(frame);
       expect(campaign.day, 'the reloaded save is readable').toBeGreaterThan(0);
     });

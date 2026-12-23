@@ -30,7 +30,7 @@ var _touch := false
 var _finger := -1
 var _start := Vector2.ZERO
 var _at := Vector2.ZERO
-var _held := 0.0
+var _pressed_at := 0
 var _lifted := false
 var _moved := false
 ## An item lifted at the edge must not start the scrolling by itself: the finger has to leave the edge first.
@@ -101,7 +101,7 @@ func _press(position: Vector2, touch: bool) -> void:
             _touch = touch
             _start = position
             _at = position
-            _held = 0.0
+            _pressed_at = Time.get_ticks_msec()
             _moved = false
             _edge_ready = false
             set_process(true)
@@ -130,8 +130,7 @@ func _process(delta: float) -> void:
         cancel()
         return
     if not _lifted:
-        _held += delta
-        if _touch and _held >= HOLD:
+        if _touch and _rested():
             _lift()
         return
     if scroll != null:
@@ -144,6 +143,10 @@ func _process(delta: float) -> void:
         elif _edge_ready and _target().is_empty():  # a place under the finger must not slide away
             scroll.scroll_vertical += ceili(SCROLL_SPEED * delta) * (-1 if up else 1)
     _show_position()
+
+## By the clock: added frame times fall behind when the phone is slow.
+func _rested() -> bool:
+    return Time.get_ticks_msec() - _pressed_at >= HOLD * 1000.0
 
 func _lift() -> void:
     _lifted = true
