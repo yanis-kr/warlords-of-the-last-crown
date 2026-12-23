@@ -5,6 +5,7 @@ extends VBoxContainer
 ## (#659). Tapping a tile selects that troop: its values, Disband and the transfer controls.
 
 signal stack_selected(troop: String)
+signal power_pressed
 
 const StackTile = preload("res://scripts/ui/stack_tile.gd")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
@@ -12,6 +13,7 @@ const SlotRow = preload("res://scripts/ui/slot_row.gd")
 const SettlementTroopSlots = preload("res://scripts/ui/settlement_troop_slots.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const TroopRoster = preload("res://scripts/core/troop_roster.gd")
+const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
 ## Every troop kind has a place, Dragons included (#556).
 const SLOTS_PER_ROW := 6
@@ -19,6 +21,8 @@ const SLOTS_PER_ROW := 6
 var selected_troop := ""
 var tiles: SlotRow
 var heading: Label
+## The army's power, the one large number of the screen; it opens to what it consists of (#651).
+var power_button: Button
 
 func _init() -> void:
     name = "ArmyStacks"
@@ -27,20 +31,36 @@ func _init() -> void:
     heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     heading.get_theme_stylebox("normal").content_margin_bottom = 8.0
-    add_child(heading)
+    heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    heading.size_flags_vertical = Control.SIZE_FILL
+    var top := HBoxContainer.new()
+    top.add_theme_constant_override("separation", 6)
+    add_child(top)
+    top.add_child(heading)
+    power_button = Button.new()
+    power_button.name = "ArmyPower"
+    RavenTheme.apply_brass_button(power_button, 30)
+    power_button.custom_minimum_size.x = 210.0
+    power_button.pressed.connect(power_pressed.emit)
+    top.add_child(power_button)
     var panel := PanelContainer.new()
     # Six places need the width; the ornaments stay clear of the pictures.
     var frame: StyleBoxTexture = RavenTheme.page_style().duplicate()
     frame.content_margin_left = 16.0
     frame.content_margin_right = 16.0
-    frame.content_margin_top = 16.0
-    frame.content_margin_bottom = 12.0
+    frame.content_margin_top = 10.0
+    frame.content_margin_bottom = 6.0
     panel.add_theme_stylebox_override("panel", frame)
     add_child(panel)
     tiles = SlotRow.new()
-    tiles.tile_size = Vector2(92, 92)
+    tiles.tile_size = Vector2(88, 88)
     tiles.caption_height = 44.0
     panel.add_child(tiles)
+
+func show_power(total: int) -> void:
+    power_button.text = tr("Power %d") % total
+    power_button.accessibility_name = tr("Army Power %d, show what it consists of") % total
+    power_button.custom_minimum_size.y = UiStyle.touch_px(self)
 
 func show_army(troops: Dictionary, origins: Dictionary) -> void:
     for child: Node in tiles.get_children():

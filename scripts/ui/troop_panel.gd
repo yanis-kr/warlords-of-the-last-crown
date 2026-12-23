@@ -88,6 +88,7 @@ var hero_facts: VBoxContainer
 var disband_quantity: QuantityPicker
 var disband_text: Label
 var card_leadership: ProgressBar
+var power_sheet: ArmyPowerSheet
 var transfer_controls: VBoxContainer
 var action_grid: GridContainer
 ## A garrison stack's values stand below the garrison, where it was tapped; an army stack's in the hero sheet.
@@ -147,11 +148,12 @@ func _ready() -> void:
     hero_sheet.give_pressed.connect(_give_artifact)
     hero_sheet.presentation_changed.connect(presentation_changed.emit)
     hero_sheet.recipient_controls = _hero_tab_controls
-    hero_sheet.drag.blocked = func() -> bool: return confirmation.visible or forge_confirmation.visible
+    hero_sheet.drag.blocked = func() -> bool: return open_question() != null
     box.add_child(hero_sheet)
     hero_sheet.places_marked.connect(_mark_recipients)
     army_stacks = ArmyStacksPanel.new()
     army_stacks.stack_selected.connect(_army_stack_selected)
+    army_stacks.power_pressed.connect(_open_power)
     box.add_child(army_stacks)
     _build_unit_card()
     hero_extras = Label.new()
@@ -248,7 +250,9 @@ func _ready() -> void:
     forge_confirmation.exclusive = true
     forge_confirmation.confirmed.connect(_confirm_forge)
     add_child(forge_confirmation)
-    for dialog: ConfirmationDialog in [confirmation, forge_confirmation]:
+    power_sheet = ArmyPowerSheet.new()
+    add_child(power_sheet)
+    for dialog: AcceptDialog in [confirmation, forge_confirmation, power_sheet]:
         dialog.visibility_changed.connect(presentation_changed.emit)
     get_window().size_changed.connect(_reorder_management_sections)
     _reorder_management_sections()
@@ -428,6 +432,10 @@ func _refresh_hero_card(army: Dictionary, troops_in_army: Dictionary) -> void:
     card_leadership.max_value = maxf(limit, 1)
     card_leadership.value = used
     army_stacks.heading.text = tr("Army · %d of %d leadership") % [used, limit]
+    var power: Dictionary = state.army_power(state.player, state._selected_armies.get(state.player, 0))
+    army_stacks.power_button.visible = not power.is_empty()
+    if not power.is_empty():
+        army_stacks.show_power(power.total)
     var movement := MovementRing.describe(army)
     var allowance_units: int = maxi(int(movement.allowance_units), 1)
     card_movement.value = float(movement.remaining_numerator) / float(allowance_units * int(movement.denominator))
@@ -907,25 +915,50 @@ func _build_disband_question() -> void:
     disband_quantity.value_changed.connect(func(count: float) -> void:
         if not pending_disband.is_empty():
             pending_disband.quantity = int(count)
-            _describe_disband())
+            _describe_disband()
+            presentation_changed.emit())
 
-## The question that covers the screen, or null.
-func open_question() -> ConfirmationDialog:
-    return confirmation if confirmation.visible else forge_confirmation if forge_confirmation.visible else null
+## The dialog that covers the screen, or null.
+func open_question() -> AcceptDialog:
+    for dialog: AcceptDialog in [confirmation, forge_confirmation, power_sheet]:
+        if dialog != null and dialog.visible:
+            return dialog
+    return null
 
 func question_buttons() -> Array[Button]:
     var question := open_question()
-    var buttons: Array[Button] = [question.get_ok_button(), question.get_cancel_button()]
+    var buttons: Array[Button] = [question.get_ok_button()]
+    if question is ConfirmationDialog:
+        buttons.append(question.get_cancel_button())
     if question == confirmation and disband_quantity.visible:
         buttons.append_array([disband_quantity.minus, disband_quantity.plus])
     return buttons
+
+## What the open dialog says, for assistive technology.
+func question_text() -> PackedStringArray:
+    var question := open_question()
+    if question == power_sheet:
+        return power_sheet.visible_text()
+    return PackedStringArray([question.title, disband_text.text if question == confirmation else question.dialog_text])
 
 func _describe_disband() -> void:
     disband_text.text = tr("Disband %d of %d %s? They leave for good.") % [pending_disband.quantity,
         int(disband_quantity.max_value), SettlementSummary.troop_name(pending_disband.troop, "")]
 
 ## A question that must not be answered by accident: both answers are large, and the harmless one is ready.
-func _ask(dialog: ConfirmationDialog) -> void:
+func _open_power() -> void:
+    var power: Dictionary = state.army_power(state.player, state._selected_armies.get(state.player, 0))
+    if power.is_empty():
+        return
+    power_sheet.show_power(power, state.selected_army(state.player), state.factions[state.player].civilization)
+    power_sheet.fit(get_viewport_rect().size)
+    _ask(power_sheet)
+    await get_tree().process_frame
+    if power_sheet.visible:
+        power_sheet.fit(get_viewport_rect().size)
+        power_sheet.popup_centered()
+
+func _ask(dialog: AcceptDialog) -> void:
     dialog.add_theme_stylebox_override("panel", RavenTheme.page_style())
     dialog.add_theme_font_override("title_font", RavenTheme.display_font())
     dialog.add_theme_font_size_override("title_font_size", 25)
@@ -943,17 +976,19 @@ func _ask(dialog: ConfirmationDialog) -> void:
     dialog.get_label().add_theme_color_override("font_color", RavenTheme.INK)
     dialog.get_label().add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
     dialog.get_label().add_theme_font_size_override("font_size", 23)
-    for button: Button in [dialog.get_ok_button(), dialog.get_cancel_button()]:
+    var cancel: Button = dialog.get_cancel_button() if dialog is ConfirmationDialog else dialog.get_ok_button()
+    for button: Button in [dialog.get_ok_button(), cancel]:
         button.add_theme_font_size_override("font_size", 23)
     dialog.add_theme_constant_override("buttons_min_width", 170)
     dialog.add_theme_constant_override("buttons_min_height", int(UiStyle.touch_px(self)))
     dialog.reset_size()
     dialog.popup_centered()
-    dialog.get_cancel_button().grab_focus()
+    cancel.grab_focus()
 
 func _confirm_disband() -> void:
     if pending_disband.is_empty():
         return
+    var whole: bool = pending_disband.quantity == int(state.selected_army(state.player).troops.get(pending_disband.troop, 0))
     var success: bool = state.disband_troops(pending_disband.player, pending_disband.troop,
         pending_disband.quantity)
     pending_disband.clear()
@@ -965,6 +1000,7 @@ func _confirm_disband() -> void:
         # Only an army over water or mountains is refused: without a flyer it could not stay there.
         var over_ground: bool = Movement.is_ground_passable(state.terrain, state.selected_army(state.player).tile)
         unit_card_text.text = tr("They cannot be disbanded now.") if over_ground \
+            else tr("At least one must stay: only flying troops can hold this square.") if whole \
             else tr("They must stay: only flying troops can hold this square.")
 
 ## The chosen stack in the place of the chosen item, with Disband beside its values.

@@ -18,6 +18,8 @@ var confirm_button: Button
 var attack_button: Button
 var cancel_button: Button
 var scroll: ScrollContainer
+## What scouting discloses about the group's power (#651); set before opening.
+var known_power := {}
 
 func _ready() -> void:
     var shell := ResponsiveShell.new()
@@ -69,6 +71,8 @@ func open_preview(order: Dictionary, can_attack: bool) -> void:
     for troop: String in disclosure.troops:
         lines.append("%s · %s" % [RosterNames.troop_name(troop, ""), _range(disclosure.troops[troop])])
     lines.append(tr("Price: %s gold") % _range(disclosure.price) if disclosure.price is Array else tr("Price: unknown"))
+    if not known_power.is_empty():
+        lines.append(tr("Army Power %s") % ArmyPowerSheet.known_text(known_power))
     if not disclosure.known_guardians.is_empty() or not order.risks.is_empty():
         lines.append(tr("A known guardian blocks this approach and needs separate confirmation."))
     match order.status:
@@ -98,6 +102,8 @@ func open_quote(quote: Dictionary, can_attack: bool, changed := false) -> void:
     for troop: String in quote.joining:
         lines.append("%s · %d" % [RosterNames.troop_name(troop, ""), quote.joining[troop]])
     lines.append(tr("Price: %d gold") % quote.price)
+    if not known_power.is_empty():
+        lines.append(tr("Army Power %s") % ArmyPowerSheet.known_text(known_power))
     if not quote.restriction.is_empty():
         lines.append(str(quote.restriction))
     lines.append(tr("The offer and your army will be checked again before joining."))

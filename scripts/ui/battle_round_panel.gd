@@ -190,6 +190,15 @@ static func _force_text(troops: int, heroes: int) -> String:
 static func translated(text: String) -> String:
     return TranslationServer.translate(text)
 
+## What the leading hero's troop bonus consists of: "class +10%", "artifacts +5%".
+static func bonus_parts(commander: Dictionary) -> PackedStringArray:
+    var parts := PackedStringArray()
+    for source: Array in [["class_bonus", "class"], ["learned_bonus", "level-ups"], ["artifact_bonus", "artifacts"],
+            ["milestone_bonus", "rank"], ["siege_bonus", "siege rank"]]:
+        if roundi(float(commander.get(source[0], 0.0)) * 100.0) != 0:
+            parts.append("%s %s" % [translated(source[1]), percent(commander[source[0]])])
+    return parts
+
 ## Where the numbers of one side come from, one short line each. The opponent's heroes, levels and artifacts stay unknown
 ## (ReportProjection blanks them for the same reason), so for that side only its walls and losses are named.
 static func source_lines(report: Dictionary, number: int, side: int, own_side: bool) -> PackedStringArray:
@@ -211,13 +220,8 @@ static func source_lines(report: Dictionary, number: int, side: int, own_side: b
             if commander.is_empty():
                 lines.append(translated(entry[1] + ": no troop bonus"))
                 continue
-            var parts := PackedStringArray()
-            for source: Array in [["class_bonus", "class"], ["learned_bonus", "level-ups"], ["artifact_bonus", "artifacts"],
-                    ["milestone_bonus", "rank"], ["siege_bonus", "siege rank"]]:
-                if roundi(float(commander.get(source[0], 0.0)) * 100.0) != 0:
-                    parts.append("%s %s" % [translated(source[1]), percent(commander[source[0]])])
             var leader: String = hero_names.get(commander.get("hero_id"), "")
-            lines.append("%s: %s%s" % [translated(entry[1]), leader + ", " if not leader.is_empty() else "", ", ".join(parts)])
+            lines.append("%s: %s%s" % [translated(entry[1]), leader + ", " if not leader.is_empty() else "", ", ".join(bonus_parts(commander))])
         var walls := int(details.get(own + "_defense", {}).get("wall_defense", 0))
         if walls > 0:
             lines.append(translated("City Walls: +%d defense for everyone") % walls)
