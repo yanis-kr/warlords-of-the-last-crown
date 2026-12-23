@@ -334,7 +334,7 @@ func _render() -> void:
         columns[side].text = _describe_force(side)
     _show_round()
     stage.show_state(names, forces, report.initial, _last_hit)
-    if not _last_hit.is_empty():
+    if not _last_hit.is_empty() and round_index < report.rounds.size():  # the last round is heard as the verdict
         Sounds.play("hit")
     _last_hit = []
     _fit_scroll.call_deferred()

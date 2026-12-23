@@ -4288,7 +4288,6 @@ func _show_finished_campaign() -> void:
             if state.campaign_outcome == GameState.CampaignOutcome.CROWN \
             else tr("Your kingdom has fallen. The %s now rules the land.\n\nRaise a new banner and try again.")
         ending = {"heading": "Defeat", "narrative": loss % state.faction_label(state.winner)}
-    Sounds.play("defeat" if ending.heading == "Defeat" else "victory")
     _show_reward(tr(ending.heading), false)
     RavenTheme.title_label(reward_choices.get_child(0), _font(34))
     # The illuminated chronicle opens the ending where the screen has the height for it.
@@ -4351,6 +4350,8 @@ func _show_finished_campaign() -> void:
             _add_reward_choice("Hero Histories", _show_victor_history, actions).name = "HeroHistoriesAfterVictory"
     if _ending_seen != state.get_instance_id():
         _ending_seen = state.get_instance_id()
+        # Once per campaign, not each time the screen is built again; a draw is neither a triumph nor a loss.
+        Sounds.play({"Defeat": "defeat", "Campaign Draw": "day"}.get(ending.heading, "victory"))
         Motion.arrive(reward_choices)
     for button: Button in actions.get_children():
         button.custom_minimum_size = Vector2(0, PRESENTATION_ACTION_MIN_HEIGHT)
@@ -5154,6 +5155,7 @@ func _attack_army() -> void:
             return
         _clear_encounter_preview()
         if confirmed and not army.is_empty() and state.move_direction(state.player, destination - army.tile):
+            Sounds.play("step")
             _after_movement(_movement_result(), attacking_army_id)
         else:
             _refresh()
