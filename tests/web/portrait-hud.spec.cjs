@@ -47,7 +47,7 @@ test('@fast @mobile portrait HUD: toolbar, carousels, compass dial; cards select
   await expect(frame.getByRole('button', { name: 'Menu', exact: true })).toBeVisible();
   await expect(frame.getByRole('button', { name: 'End Turn', exact: true })).toBeVisible();
   for (const name of DIRECTIONS) await expect(region.getByRole('button', { name, exact: true })).toHaveCount(0);
-  const hero = region.getByRole('button', { name: /^Warlord 1 \W+ \d+$/ });
+  const hero = region.getByRole('button', { name: /^Aldric \W+ \d+$/ });
   const city = region.getByRole('button', { name: /^(?!Manage ).*Capital/ });
   await expect(hero).toHaveCount(1);
   await expect(city).toHaveCount(1);
@@ -89,7 +89,7 @@ test('@fast @mobile portrait HUD: toolbar, carousels, compass dial; cards select
 test('@fast @mobile the movement dial is optional: the compass reveals it over the map and hides it again', async ({ page, request }) => {
   const frame = await openGame(page, request);
   const region = await startSmallCampaign(page, frame);
-  await tapControl(page, region.getByRole('button', { name: /^Warlord 1 \W+ \d+$/ }));
+  await tapControl(page, region.getByRole('button', { name: /^Aldric \W+ \d+$/ }));
   const compass = frame.getByRole('button', { name: 'Show or hide the movement dial' });
   const before = await page.screenshot({ clip: { x: 0, y: 150, width: 390, height: 250 } });
   await tapControl(page, compass, 900);

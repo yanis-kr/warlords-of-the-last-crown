@@ -42,6 +42,7 @@ func _run_tests() -> void:
     await preload("res://tests/hero_items_acceptance.gd").run(check, self)
     await preload("res://tests/v014_motion_acceptance.gd").run(check, self)
     await preload("res://tests/v015_platform_acceptance.gd").run(check, self)
+    await preload("res://tests/v015_maps_acceptance.gd").run(check, self)
     preload("res://tests/v012_artifact_combat_acceptance.gd").run(check)
     preload("res://tests/v012_visit_audit_acceptance.gd").run(check)
     preload("res://tests/v012_milestone_b_acceptance.gd").run(check)
@@ -6210,11 +6211,11 @@ func _test_kingdom_world_actions() -> void:
     await process_frame
     await process_frame
     var cell: float = instance.board._cell_size()
-    check(target.tile == hamlet.tile and instance.board.focus_tile == target.tile and instance.full_map_button.visible
+    check(target.tile == hamlet.tile and instance.board.focus_tile == target.tile and instance.whole_map_button.visible
         and Rect2(Vector2.ZERO, instance.board.size).encloses(Rect2(instance.board._tile_center(target.tile, instance.board._origin(cell), cell) - Vector2.ONE * cell * 0.5, Vector2.ONE * cell)),
         "Show on Map brings the selected settlement fully into the viewport (the camera is clamped to the map)")
-    instance.full_map_button.pressed.emit()
-    check(not instance.board.is_centered(), "Full Map restores the fit-to-board view")
+    instance.whole_map_button.pressed.emit()
+    check(instance.board.is_far(), "Map shows the whole map again")
     instance.kingdom_button.pressed.emit()
     var marker_tile := Vector2i(4, 5)
     game.fallen_heroes[99] = {"hero": GameState.Heroes.create(99, "Warden", "Fallen Warden"),
@@ -7568,6 +7569,8 @@ func _test_map_settlement_focus() -> void:
     game.hamlets[site].owner = 2
     instance.full_map_button.pressed.emit()
     _click_tile(board, site)
+    check(board.focus_tile != site and not board.is_far(), "a tap on the whole map only goes to the place")
+    _click_tile(board, site)
     check(game.tile_visibility(1, site) == Visibility.EXPLORED and board.focus_tile == site
         and instance.move_hint.text == "Eastford · Neutral (last seen)",
         "a remembered site shows the last observed owner after an unseen capture")
@@ -7790,7 +7793,7 @@ func _test_default_campaign_menu() -> void:
     await process_frame
     check(menu.page == "setup" and menu.choices.kingdom == 1 and menu.choices.difficulty == GameState.AiDifficulty.NORMAL
         and menu.choices.first_turn == 0, "New Campaign opens on Blue, Normal, the player first")
-    check(_start_page_fits(instance, ["Back", "KingdomBlue", "KingdomOrange", "DifficultyEasy", "DifficultyNormal",
+    check(_start_page_fits(instance, ["Back", "MapExtra Small", "MapSmall", "MapStandard", "MapLarge", "KingdomBlue", "KingdomOrange", "DifficultyEasy", "DifficultyNormal",
         "DifficultyHard", "FirstTurnPlayer", "FirstTurnComputer", "FirstTurnRandom", "StartCampaign"]),
         "every campaign choice and Start fit one screen with Safari's bars showing")
     _press_start_menu(instance, "StartCampaign")
