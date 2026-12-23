@@ -3,7 +3,8 @@
 // TILE=x,y picks the map point for the two movement taps, SHOT=file keeps the screen after the first of them.
 // The probe reads the game's canvas inside the page, straight after the frame that drew it, and reports the time from
 // the browser's touchstart to the end of the first frame that looks different. Emulated iPhone 14 WebKit, never a
-// physical iPhone. --load=N starts N busy processes. Results are printed as JSON.
+// physical iPhone. The time includes reading back any frame before the changed one (readMs each), so it is an upper bound;
+// responseMs null or a skipped entry means no answer was seen. --load=N starts N busy processes. Results are printed as JSON.
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -161,6 +162,7 @@ async function session(browser, url) {
 }
 
 (async () => {
+  const { commit } = JSON.parse(fs.readFileSync(path.join(root, 'version.json')));
   const server = http.createServer((req, res) => {
     const name = decodeURIComponent(new URL(req.url, 'http://x').pathname.replace(/^\/game\/?/, '')) || 'index.html';
     const file = path.resolve(root, name);
@@ -178,7 +180,7 @@ async function session(browser, url) {
     browser = await webkit.launch();
     const results = [];
     for (let i = 0; i < runs; i++) results.push(await session(browser, `http://127.0.0.1:${server.address().port}/game/`));
-    console.log(JSON.stringify({ commit: JSON.parse(fs.readFileSync(path.join(root, 'version.json'))).commit, load, results }));
+    console.log(JSON.stringify({ commit, load, results }));
   } finally {
     busy.forEach(child => child.kill());
     if (browser) await browser.close();
