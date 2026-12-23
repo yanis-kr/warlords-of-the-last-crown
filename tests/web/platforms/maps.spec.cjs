@@ -49,6 +49,19 @@ test('@maps a Large campaign is playable on this screen', async ({ page, request
   expect(far.cell * 96, 'the whole map is on the screen').toBeLessThanOrEqual(Math.max(...Object.values(page.viewportSize())));
   expect(far.army, 'the selection stays').toEqual(near.army);
   await shot('whole-map');
+  // The land around the capital is drawn on the whole map; mist has no color channel above 0x59.
+  const picture = (await page.screenshot({ scale: 'css' })).toString('base64');
+  const spots = [[-3, -3], [-3, 3], [3, -3], [3, 3]].map(([x, y]) =>
+    [far.x + (far.army.x + x + 0.5) * far.cell, far.y + (far.army.y + y + 0.5) * far.cell]);
+  const brightest = await page.evaluate(async ([data, places]) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [image.width, image.height];
+    const context = canvas.getContext('2d');
+    context.drawImage(image, 0, 0);
+    return Math.max(...places.flatMap(([x, y]) => [...context.getImageData(Math.floor(x), Math.floor(y), 1, 1).data.slice(0, 3)]));
+  }, [picture, spots]);
+  expect(brightest, 'explored land is drawn on the whole map').toBeGreaterThan(100);
   await point({ x: 70, y: 70 });
   const there = await camera();
   expect(there.cell, 'a tap goes to that place').toBeCloseTo(near.cell, 1);

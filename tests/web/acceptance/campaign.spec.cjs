@@ -40,7 +40,7 @@ test('@acceptance campaign day 1: recruitment, transfer, construction, movement,
   const s1 = await step('recruitment: buy for the visiting army and for the garrison', async () => {
     await open(s, 'Recruitment');
     await H.shot(s, '02-recruitment');
-    for (const destination of [/^To Warlord 1 /, /^To garrison /]) {
+    for (const destination of [/^To Aldric /, /^To garrison /]) {
       await H.touch(s, destination);
       await H.touch(s, /^More Spearmen$/);
       await H.touch(s, /^Recruit Selected$/);
@@ -104,7 +104,7 @@ test('@acceptance campaign day 1: recruitment, transfer, construction, movement,
     await H.strictTap(s, relic, 'relic tile (confirm move)');
     await H.shot(s, '11-relic-prompt');
     await H.expectTouchSize(s, 'artifact pickup', /^Pick up with /);
-    await H.touch(s, /^Pick up with Warlord 1$/);
+    await H.touch(s, /^Pick up with Aldric$/);
     await page.waitForTimeout(1500);
     const a = await H.authoritative(s);
     expect(a.tile).toEqual({ x: 3, y: 3 });
@@ -116,7 +116,7 @@ test('@acceptance campaign day 1: recruitment, transfer, construction, movement,
   });
 
   await step('hero and army details show the equipped artifact and troops', async () => {
-    await H.press(s, 'Warlord 1 · 1', { wait: 900 }); // saving deselects the hero
+    await H.press(s, 'Aldric · 1', { wait: 900 }); // saving deselects the hero
     await H.press(s, 'Hero and army details', { wait: 1200 });
     await H.shot(s, '13-hero-details');
     const archers = s4.hero.army.troops.archers;

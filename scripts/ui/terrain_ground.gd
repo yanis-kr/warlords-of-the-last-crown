@@ -41,6 +41,7 @@ var overview: Sprite2D
 var picture: SubViewport
 var painters: Array[Array] = []  # pairs of blocks that are reused to paint the picture
 var blocks := {}  # block position -> [land Block, track Block]
+var painting := false  # a batch of blocks is on its way into the picture
 var painted := {}  # block position -> what the player knew when it was painted into the picture
 var _knowledge := []
 var _signatures := {}  # block position -> what the player knows of it, for the present _knowledge
@@ -181,6 +182,7 @@ func _paint_picture() -> void:
         picture.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
         picture.render_target_update_mode = SubViewport.UPDATE_ONCE
         add_child(picture)
+        painting = false
         var canvas := Node2D.new()
         canvas.scale = Vector2.ONE * PICTURE_CELL / SIDE
         picture.add_child(canvas)
@@ -189,6 +191,8 @@ func _paint_picture() -> void:
         for index in PICTURE_BATCH:
             painters[index].append(_make_block(canvas, true))
         overview.texture = picture.get_texture()
+    if painting:
+        return
     var unknown := PackedByteArray()  # a block without a known square stays mist
     unknown.resize((BLOCK + REACH * 2) * (BLOCK + REACH * 2))
     var waiting: Array[Vector2i] = []
@@ -207,9 +211,18 @@ func _paint_picture() -> void:
         if used:
             _show_block(painters[index], waiting[index], _signature(waiting[index]))
             painted[waiting[index]] = _signature(waiting[index])
+    # The blocks draw themselves after this; only the frame after that can take their picture. Until it has, they stay.
+    painting = true
+    var target := picture
+    await get_tree().process_frame
+    if target != picture:
+        return  # another campaign began
     picture.render_target_update_mode = SubViewport.UPDATE_ONCE
-    if waiting.size() > PICTURE_BATCH:
-        get_tree().process_frame.connect(board.queue_redraw, CONNECT_ONE_SHOT)
+    await get_tree().process_frame
+    await get_tree().process_frame
+    if target == picture:
+        painting = false
+        board.queue_redraw()
 
 # ---- drawing a block ---------------------------------------------------------------------------------------------
 # Everything of one kind is drawn together. The renderer joins neighbours that share a picture into one command, which
