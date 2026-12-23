@@ -281,6 +281,9 @@ jobs:
         env:
           GROUPS_SELECTED: ${{ needs.changes.outputs.tier == 'extended' && needs.changes.outputs.groups || 'all' }}
         run: npx playwright test --config=playwright.iphone.config.cjs --project=iphone-portrait --grep "$(node tools/ci-grep-groups.cjs "$GROUPS_SELECTED")"
+      # The one acceptance spec that also guards pull requests: the forecast decides whether a tap may start a battle (#562).
+      - name: Run the battle forecast acceptance on the iPhone 14 profile
+        run: npx playwright test --config=playwright.acceptance.config.cjs --project=iphone14-390x844 combat-preview
       - name: Upload browser diagnostics
         if: always()
         uses: actions/upload-artifact@v4
