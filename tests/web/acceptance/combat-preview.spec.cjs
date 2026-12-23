@@ -107,11 +107,16 @@ async function colorPixels(page, rect, [r, g, b], tolerance = 18) {
 
     await step('adjacent guarded square and interrupted route: swords on the square where combat occurs', async () => {
       const interrupted = await swordPixels(page, at(2, -1), size.layout.tile);
-      const beyond = await swordPixels(page, at(3, -2), size.layout.tile);
       await H.strictTap(s, at(3, -2), 'destination beyond the East Guard zone edge');
       await H.shot(s, '53-interrupted-route-preview');
       expect(await swordPixels(page, at(2, -1), size.layout.tile) - interrupted, 'swords where the route is interrupted').toBeGreaterThan(80);
-      expect(await swordPixels(page, at(3, -2), size.layout.tile) - beyond, 'no swords beyond the interruption').toBeLessThan(80);
+      // The forecast label of the enemy above may lie on this square, so look for the marker's own red ring instead of
+      // steel-colored pixels. The route line has the same red and arrives from below left, so only the upper right
+      // quarter is read; the interrupted square proves that a ring is found there.
+      const ring = ([x, y]) => colorPixels(page, { x, y: y - size.layout.tile / 2,
+        width: size.layout.tile / 2, height: size.layout.tile / 2 }, [255, 138, 128]);
+      expect(await ring(at(2, -1)), 'the battle marker has a red ring').toBeGreaterThan(60);
+      expect(await ring(at(3, -2)), 'no battle marker beyond the interruption').toBeLessThan(10);
       // V-5: a route that ends in combat is drawn in the same red as a direct attack, never the yellow of an ordinary move.
       const mapBox = { x: 20, y: size.height * 0.18, width: size.width - 40, height: size.height * 0.5 };
       expect(await colorPixels(page, mapBox, [255, 138, 128]), 'combat route is red').toBeGreaterThan(40);
@@ -138,4 +143,29 @@ async function colorPixels(page, rect, [r, g, b], tolerance = 18) {
       expect(a.c.battle_count).toBe(0);
     });
   });
+
+  // Only a browser answers the reduced-motion question, and a wrong answer type once ended that function silently: the
+  // preference was ignored and both sides of a battle read "Defender" (#564). Engine tests cannot see this.
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    test(`@acceptance combat preview: the battle names attacker and defender with reduced motion ${reducedMotion}`, async ({ page, request }, testInfo) => {
+      const fixture = path.resolve(__dirname, '../../../build/test-fixtures/combat-preview.save');
+      const { width: w, height: h } = page.viewportSize();
+      await page.emulateMedia({ reducedMotion });
+      await page.setViewportSize({ width: 390, height: 664 });
+      await seedAndResumeRouteConsent(page, { request, fixtureBytes: [...fs.readFileSync(fixture)], testInfo, finalViewport: { width: w, height: h } });
+      const size = H.sizeOf(page);
+      const s = { page, frame: page.frameLocator('iframe[title="Game"]'), size, testInfo, shots: [], errors: [] };
+      s.region = s.frame.getByRole('region', { name: 'Adventure map' });
+      const guard = [size.layout.cx + 3 * size.layout.tile, { 375: 315, 390: 349, 430: 349 }[w] - 3 * size.layout.tile];
+      await H.strictTap(s, guard, 'North Guard (first tap)');
+      await H.strictTap(s, guard, 'North Guard (second tap)');
+      const shown = s.region.getByRole('region', { name: 'Settlement details' });
+      await expect(shown).toContainText('Victory', { timeout: 20000 });
+      await H.shot(s, `57-battle-${reducedMotion}`);
+      const text = await shown.innerText();
+      expect(text).toMatch(/Attacker · 1 hero/);
+      await expect(s.region, 'the preference reaches the battle').toHaveAttribute('data-battle-motion', reducedMotion === 'reduce' ? 'reduced' : 'full');
+      expect(text.match(/Defender/g), 'one defender').toHaveLength(1);
+    });
+  }
 }
