@@ -43,6 +43,7 @@ The `Adventure map` mirror region is a 1 px accessibility node, so its box says 
 
 - **Two input layers on purpose.** Real touch (`page.touchscreen.tap`) for player-facing input, each followed by a strict check that the screen or state responded. Semantic activation through the game's accessibility mirror for flows whose point is the rules outcome, so a layout shift cannot mask an engine defect.
 - **Ignored taps fail.** `strictTap` taps once, requires a pixel change, and never retries. Playwright `retries` is 0.
+- **A slow machine is not a slow game.** The time `strictTap` returns includes its own screenshots, their comparison and at least 650 ms of fixed waits. The touch report lists the screenshot part of every tap (`shots`, `shotMs`). `node tools/measure-tap-response.cjs <web build folder> [runs] [--load=N]` measures the game's own answer, from touch to first changed frame, without screenshots (#594). The 2,500 ms limit applies to the first figure and stays.
 - **State before screenshots.** Screenshots are captured after the state assertion, at both sizes, into `test-results/acceptance/<size>/`.
 - **No gameplay changes.** The harness only drives and observes the game.
 
