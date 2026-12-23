@@ -68,7 +68,7 @@ func instruction(ui) -> String:
     if not ranger.troops.has("dragons") and state.fragment_count(1) < Map.FRAGMENT_COUNT:
         target = ranger.tile
         if ui.troop_panel.visible:
-            return tr("Choose Dragons, set the quantity to 2, then press To Army and Done.")
+            return tr("Press Garrison, tap the Dragons and then the green row. Then press Done twice.")
         return tr("Select the Ranger at the capital, press Done on the dial, and open Manage Capital to transfer the dragons.")
     if state.locations.has(Map.EXPERIENCE):
         target = Map.EXPERIENCE
