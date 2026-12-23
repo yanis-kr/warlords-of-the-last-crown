@@ -24,7 +24,6 @@ const HERO_ATTACK := 10
 const HERO_DEFENSE := 10
 const HERO_HP := Heroes.BASE_HP
 const PLAYBACK_VERSION := 1
-const DETAIL_ROUND_LIMIT := 128
 
 static func resolve(attacker: Dictionary, defender: Dictionary, battle_seed: int,
         wall_defense := 0, at_settlement := false, record_details := false) -> Dictionary:
@@ -39,7 +38,7 @@ static func resolve(attacker: Dictionary, defender: Dictionary, battle_seed: int
         var attacker_multiplier := rng.randf_range(0.8, 1.2)
         var defender_multiplier := rng.randf_range(0.8, 1.2)
         var detail: Dictionary = {}
-        if record_details and rounds.size() < DETAIL_ROUND_LIMIT:
+        if record_details:
             detail = {
                 "attacker_attack": {}, "defender_attack": {},
                 "attacker_defense": {}, "defender_defense": {},
@@ -57,6 +56,8 @@ static func resolve(attacker: Dictionary, defender: Dictionary, battle_seed: int
             "defender_loss": defender_loss,
         }
         if not detail.is_empty():
+            detail.attacker_left = _round_roster(attacking)
+            detail.defender_left = _round_roster(defending)
             round.details = detail
         rounds.append(round)
     var outcome := Outcome.MUTUAL_ELIMINATION
@@ -104,7 +105,7 @@ static func attacker_movement_units(report: Dictionary, viewer: int) -> Variant:
 static func finalize_report(result: Dictionary) -> Dictionary:
     var report := result.duplicate(true)
     report.playback_version = PLAYBACK_VERSION
-    report.detailed_rounds = mini(report.rounds.size(), DETAIL_ROUND_LIMIT)
+    report.detailed_rounds = report.rounds.filter(func(row: Dictionary) -> bool: return row.has("details")).size()
     _freeze(report)
     return report
 
@@ -209,7 +210,10 @@ static func _attack(units: Array[Dictionary], siege := false, detail: Variant = 
     if detail != null:
         detail.ordinary_base = ordinary
         detail.hero_attack = personal
-    return ordinary * (1.0 + bonus) + personal
+    var effective := ordinary * (1.0 + bonus) + personal
+    if detail != null:
+        detail.effective_attack = effective
+    return effective
 
 static func _bonus(units: Array[Dictionary], stat: String, siege_stat := "", detail: Variant = null) -> float:
     var highest := 0.0
@@ -295,3 +299,39 @@ static func save_casualties(original: Dictionary, survivors: Dictionary) -> Dict
             saved[troop] = count
             survivors.troops[troop] = remaining + count
     return saved
+
+static func _round_roster(units: Array[Dictionary]) -> Dictionary:
+    var troops := {}
+    var ids := []
+    for unit: Dictionary in units:
+        if unit.has("hero"):
+            ids.append(unit.hero.id)
+        else:
+            troops[unit.troop] = troops.get(unit.troop, 0) + 1
+    return {"troops": troops, "hero_ids": ids}
+
+# Neutral field strength. Keep the AI's historical _power heuristic separate.
+static func army_power(force: Dictionary) -> Dictionary:
+    var units := _combatants(force)
+    var offense := {}
+    var defense := {}
+    var attack := _attack(units, false, offense)
+    var bonus := _bonus(units, "defense_bonus", "", defense)
+    var durability := 0.0
+    var troops := {}
+    var heroes := []
+    for unit: Dictionary in units:
+        var health: float = unit.hp * _durability_factor(unit, bonus, 0)
+        durability += health
+        if unit.has("hero"):
+            heroes.append({"hero_id": unit.hero.id, "attack": unit.attack, "durability": health,
+                "defense": unit.defense, "hp": unit.hp})
+        else:
+            if not troops.has(unit.troop):
+                troops[unit.troop] = {"count": 0, "attack": 0.0, "durability": 0.0}
+            var row: Dictionary = troops[unit.troop]
+            row.count += 1
+            row.attack += unit.attack * (1.0 + offense.troop_bonus)
+            row.durability += health
+    return {"total": roundi(sqrt(attack * durability)), "attack": attack, "durability": durability,
+        "by_troop": troops, "heroes": heroes, "attack_detail": offense, "defense_detail": defense}
