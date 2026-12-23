@@ -1,8 +1,8 @@
 extends RefCounted
 
 ## Three short, optional movements (#564): a page fades in, a verdict settles, a changed number glows.
-## Each control has its final state and works from the first frame, nothing waits for a movement, and none repeats,
-## so the map is never redrawn for decoration. Reduced motion skips them all.
+## Each control has its final place and answers taps from the first frame, nothing waits for a movement, and none
+## repeats. Reduced motion skips them all.
 
 const ReducedMotion = preload("res://scripts/ui/reduced_motion.gd")
 
@@ -23,9 +23,9 @@ static func settle(caption: Control) -> void:
     var tween := _begin(caption)
     if tween != null:
         caption.pivot_offset = caption.size / 2.0
-        caption.scale = Vector2.ONE * 1.18
         tween.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-        tween.tween_property(caption, "scale", Vector2.ONE, VERDICT_SECONDS)
+        # Set anew in every step: a container that sorts its children puts their scale back to one.
+        tween.tween_property(caption, "scale", Vector2.ONE, VERDICT_SECONDS).from(Vector2.ONE * 1.18)
 
 static func glow(number: Control) -> void:
     var tween := _begin(number)

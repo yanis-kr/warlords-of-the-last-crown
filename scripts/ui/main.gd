@@ -120,6 +120,8 @@ var day_label: Label
 var gold_label: Label
 ## Whose treasury the top bar last showed, and how much: [state, player, gold].
 var _shown_treasury: Array = []
+## The campaign whose ending has already faded in; saving or reading histories builds the page again.
+var _ending_seen := 0
 var victory_progress_label: Button
 var loot_here: Button
 var site_action: Button
@@ -3712,6 +3714,7 @@ func _report_open_hero(hero_id: int) -> void:
 func _close_new_day_report() -> void:
     menu_backdrop.hide()
     board_and_controls.show()
+    _note_treasury()
     _defer_web_semantics_sync()
     _show_finished_campaign()
 
@@ -4155,7 +4158,9 @@ func _show_finished_campaign() -> void:
         _add_reward_choice(_save_label(), _save_finished_campaign, actions)
         if state.winner != 0:
             _add_reward_choice("Hero Histories", _show_victor_history, actions).name = "HeroHistoriesAfterVictory"
-    Motion.arrive(reward_choices)
+    if _ending_seen != state.get_instance_id():
+        _ending_seen = state.get_instance_id()
+        Motion.arrive(reward_choices)
     for button: Button in actions.get_children():
         button.custom_minimum_size = Vector2(0, PRESENTATION_ACTION_MIN_HEIGHT)
         UiStyle.keep_touch_height(button, PRESENTATION_ACTION_MIN_HEIGHT)
@@ -5049,6 +5054,15 @@ func _toggle_map_view() -> void:
         board.focus_region(TerrainBoard.NO_FOCUS, true)
     _refresh()
 
+## Glows once when the player sees a changed treasury: after a purchase in a city or the daily report, back on the map.
+func _note_treasury() -> void:
+    if not board_and_controls.visible or new_day_report.visible:
+        return
+    var treasury := [state.get_instance_id(), state.player, int(state.factions[state.player].gold)]
+    if _shown_treasury.slice(0, 2) == treasury.slice(0, 2) and _shown_treasury[2] != treasury[2]:
+        Motion.glow(gold_label)
+    _shown_treasury = treasury
+
 func _refresh(hint: String = "") -> void:
     var faction: Dictionary = state.factions[state.player]
     var army: Dictionary = state.selected_army(state.player)
@@ -5060,10 +5074,7 @@ func _refresh(hint: String = "") -> void:
     gold_label.visible = not tutorial and guided == null
     gold_label.text = str(faction.gold)  # the coin beside it names the currency, as in 01-map.png
     gold_label.accessibility_name = tr("%d gold") % faction.gold
-    var treasury := [state.get_instance_id(), state.player, int(faction.gold)]
-    if _shown_treasury.slice(0, 2) == treasury.slice(0, 2) and _shown_treasury[2] != treasury[2]:
-        Motion.glow(gold_label)
-    _shown_treasury = treasury
+    _note_treasury()
     _sync_adventure_status()
     var progress: Dictionary = state.victory_progress(state.player)
     var progress_format := tr("Crown Relics %d / %d · Rivals %d") if tutorial else tr("Relics %d/%d · Rivals %d")
