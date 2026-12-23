@@ -15,6 +15,7 @@ const CityUi = preload("res://scripts/ui/city_ui.gd")
 const QuantityPicker = preload("res://scripts/ui/quantity_picker.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
+const UnitStats = preload("res://scripts/core/unit_stats.gd")
 const MovementFormat = preload("res://scripts/core/movement_format.gd")
 
 ## Width of the screen when the two armies stand side by side.
@@ -99,7 +100,10 @@ func _ready() -> void:
     drag.targets = func(item: Dictionary) -> Array: return _targets(item, true)
     drag.blocked = func() -> bool: return division.visible
     drag.picked_up.connect(_show_choice)  # only shown: a slow tap lifts the picture too and must still count as a tap
-    drag.released.connect(func(_item: Dictionary) -> void: _choose({}))  # let go in the open, nothing stays chosen
+    drag.released.connect(func(item: Dictionary) -> void:
+        _choose({})  # let go in the open, nothing stays chosen
+        if item.kind == "artifact" and halves[1].is_garrison() and halves[1].get_global_rect().has_point(drag.at()):
+            _refuse_artifact())
     drag.dropped.connect(_move)
     add_child(drag)
     _build_division()
@@ -236,6 +240,10 @@ func _tapped(kind: String, key: Variant, item: Dictionary, index: int) -> void:
             if target.half == index and target.key == [kind, key]:
                 _move(chosen, target)
                 return
+    if halves[index].is_garrison() and item.is_empty() and chosen.get("kind", "") == "artifact":
+        _choose({})
+        _refuse_artifact()
+        return
     if kind == "hero":
         halves[index].show_side(state, halves[index].side, key)
         _choose({})
@@ -280,7 +288,8 @@ func _describe_troop(item: Dictionary) -> void:
     var limit := _limit(item)
     var text: String = "%d %s" % [limit.held, CityUi.counted(SettlementSummary.troop_name(item.troop, ""), limit.held)]
     if limit.max == limit.held:
-        message.text = text
+        var facts: Dictionary = UnitStats.describe({"troops": {item.troop: limit.held}, "heroes": [], "movement_spent": Vector2i(0, 1)}, item.troop)
+        message.text = text + " · " + tr("Attack %d · Defense %d · Health %d") % [facts.attack, facts.defense, facts.hp]
     elif limit.max == 0:
         message.text = "%s · %s" % [text, _why_stay(limit, item)]
     else:
@@ -363,6 +372,9 @@ func _move_artifact(item: Dictionary, target: Dictionary) -> void:
     refresh()
     _say((tr("%s now wears %s.") % [receiver, tr(Artifacts.ITEMS[item.id].name)]) if to_place != "backpack"
         else tr("%s is now in %s's backpack.") % [tr(Artifacts.ITEMS[item.id].name), receiver])
+
+func _refuse_artifact() -> void:
+    _say(tr("Only a hero can carry artifacts."))
 
 func _say(text: String) -> void:
     message.text = text

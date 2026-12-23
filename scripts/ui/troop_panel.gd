@@ -557,6 +557,7 @@ func _refresh() -> void:
     for button: Button in [garrison_button, recruit_button, build_button]:
         button.visible = at_capital
     recruit_button.visible = not capital.get("production", {}).is_empty()
+    recruit_button.text = tr("Recruit (%d)") % CityUi.reserve_total(capital) if at_capital else tr("Recruit")
     recruit_button.disabled = at_capital and Economy.is_occupied(capital)
     tavern_button.visible = at_capital and capital.buildings.has("Tavern")
     var troops := troops_in_army.merged(garrison).keys()

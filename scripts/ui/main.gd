@@ -2885,7 +2885,7 @@ func _open_garrison(gate: Vector2i, troop := "") -> void:
 func _meet_from_city() -> void:
     var visitor: int = state.visiting_army_id(settlement_management.gate)
     var partners := ExchangePanel.partner_ids(state, visitor)
-    if tutorial == null and guided == null and not partners.is_empty():
+    if not partners.is_empty():
         _show_exchange(visitor, partners.front(), settlement_management)
 
 func _meet_here() -> void:
@@ -3110,6 +3110,7 @@ func _show_settlement_management(tile: Vector2i, return_to_kingdom: bool, tab :=
     settlement_management.attach_roster_carousel(carousel_scroll)
     carousel_scroll.show()
     state.acknowledge_settlement_notices(tile)
+    settlement_management.can_meet = tutorial == null and guided == null
     settlement_management.open(state, tile, tab)
     settlement_management.name_way_back(return_to_kingdom)
     _sync_web_semantics()
@@ -5656,6 +5657,9 @@ func _activate_semantic_control(args: Array) -> void:
     if index >= 0 and index < semantic_controls.size():
         var control := semantic_controls[index]
         if is_instance_valid(control) and control.is_visible_in_tree() and not control.disabled:
+            if control is OptionButton:
+                control.show_popup()
+                return
             if control.toggle_mode:  # as a tap does: switch first, or a button of a group stays on
                 control.button_pressed = control.button_group != null or not control.button_pressed
             if is_instance_valid(control):

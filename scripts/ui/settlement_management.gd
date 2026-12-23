@@ -53,6 +53,8 @@ var tab_details: Label
 var hire_offer := Button.new()
 var tavern_view: TavernPanel
 var visitor_id := 0
+## Whether heroes may meet in this campaign; the tutorials do without.
+var can_meet := true
 var back_button: Button
 var info_bar: VBoxContainer
 var info_gold: Label
@@ -345,7 +347,7 @@ func _refresh() -> void:
     _update_info_bar(city)
     _update_summary()
     strip.show_garrison(garrison, state.garrison_origins(city), not visitor.is_empty())
-    hero_tabs.meet_button.visible = not visitor.is_empty() and not ExchangePanel.partner_ids(state, visitor_id).is_empty()
+    hero_tabs.meet_button.visible = can_meet and not visitor.is_empty() and not ExchangePanel.partner_ids(state, visitor_id).is_empty()
     var troop_names := PackedStringArray()
     var visitor_origins: Dictionary = state.army_origins(visitor) if not visitor.is_empty() else {}
     for troop: String in visitor_troops.keys():
