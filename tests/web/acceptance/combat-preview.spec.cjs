@@ -107,11 +107,16 @@ async function colorPixels(page, rect, [r, g, b], tolerance = 18) {
 
     await step('adjacent guarded square and interrupted route: swords on the square where combat occurs', async () => {
       const interrupted = await swordPixels(page, at(2, -1), size.layout.tile);
-      const beyond = await swordPixels(page, at(3, -2), size.layout.tile);
       await H.strictTap(s, at(3, -2), 'destination beyond the East Guard zone edge');
       await H.shot(s, '53-interrupted-route-preview');
       expect(await swordPixels(page, at(2, -1), size.layout.tile) - interrupted, 'swords where the route is interrupted').toBeGreaterThan(80);
-      expect(await swordPixels(page, at(3, -2), size.layout.tile) - beyond, 'no swords beyond the interruption').toBeLessThan(80);
+      // The forecast label of the enemy above may lie on this square, so look for the marker's own red ring instead of
+      // steel-colored pixels. The route line has the same red and arrives from below left, so only the upper right
+      // quarter is read; the interrupted square proves that a ring is found there.
+      const ring = ([x, y]) => colorPixels(page, { x, y: y - size.layout.tile / 2,
+        width: size.layout.tile / 2, height: size.layout.tile / 2 }, [255, 138, 128]);
+      expect(await ring(at(2, -1)), 'the battle marker has a red ring').toBeGreaterThan(60);
+      expect(await ring(at(3, -2)), 'no battle marker beyond the interruption').toBeLessThan(10);
       // V-5: a route that ends in combat is drawn in the same red as a direct attack, never the yellow of an ordinary move.
       const mapBox = { x: 20, y: size.height * 0.18, width: size.width - 40, height: size.height * 0.5 };
       expect(await colorPixels(page, mapBox, [255, 138, 128]), 'combat route is red').toBeGreaterThan(40);
