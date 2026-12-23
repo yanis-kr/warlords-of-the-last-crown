@@ -716,7 +716,13 @@ func _show_hire_offer(on_city: bool) -> void:
     var scale_unit := CityUi.unit(self)
     hire_offer.custom_minimum_size.y = 44 * scale_unit
     hire_offer.add_theme_font_size_override("font_size", int(15 * scale_unit))
-    hire_offer.text = tr("Tavern · %s · %dg · %s") % [status.candidates.front().name, status.price, availability]
+    var candidate: Dictionary = status.candidates.front()
+    var chosen := tavern_view.selected_candidate_id(gate)
+    for available: Dictionary in status.candidates:
+        if available.id == chosen:
+            candidate = available
+            break
+    hire_offer.text = tr("Tavern · %s · %dg · %s") % [candidate.name, status.price, availability]
     hire_offer.show()
 
 func _apply_tab() -> void:

@@ -3358,6 +3358,14 @@ func _test_settlement_tavern_notice() -> void:
     await process_frame
     check(managed.tavern_view.visible and not managed.tavern_view.recruit_button.disabled,
         "the settlement Tavern tab offers a hire")
+    var second: Dictionary = game.tavern_status(1, city.tile).candidates[1]
+    managed.tavern_view.option.select(1)
+    managed.tabs.current_tab = 0
+    await process_frame
+    check(managed.hire_offer.text.contains(second.name), "City displays the selected candidate")
+    managed.hire_offer.pressed.emit()
+    await process_frame
+    check(managed.tavern_view.option.get_selected_id() == second.id, "City offer opens the advertised hire")
     managed.tavern_view.recruit_button.pressed.emit()
     await process_frame
     check(managed.tavern_view.summary.text.contains("available immediately"),
