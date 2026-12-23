@@ -1,0 +1,275 @@
+extends RefCounted
+
+## The menu blocks the game behind it and fits the screen (#688, TAD v0.15 sections 9.4 and 9.5). Real touches, clicks
+## and keys are sent to the window; none may change the campaign, the camera, the selection or the route.
+
+const GameState = preload("res://scripts/core/game_state.gd")
+const UiStyle = preload("res://scripts/ui/ui_style.gd")
+
+## The visible heights that Safari leaves are among them.
+const SCREENS := [Vector2(375, 667), Vector2(390, 844), Vector2(430, 932), Vector2(390, 664), Vector2(390, 553),
+    Vector2(820, 1180), Vector2(1180, 820), Vector2(1280, 720)]
+
+static func run(check: Callable, tree: SceneTree) -> void:
+    var window := tree.root.size
+    var canvas := tree.root.content_scale_size
+    for css: Vector2 in SCREENS:
+        var main = await _game(tree, css, GameState.EXTRA_SMALL)
+        await _fits(main, check, tree, css)
+        main.free()
+    for size: String in [GameState.EXTRA_SMALL, GameState.SEEDED_SMALL, GameState.STANDARD, GameState.LARGE]:
+        var main = await _game(tree, Vector2(390, 664), size)
+        await _blocks(main, check, tree, size)
+        main.free()
+    var main = await _game(tree, Vector2(390, 553), GameState.EXTRA_SMALL)
+    await _scrolls(main, check, tree)
+    await _keyboard(main, check, tree)
+    await _held_touch(main, check, tree)
+    main.free()
+    main = await _game(tree, Vector2(390, 664), GameState.EXTRA_SMALL)
+    await _lesson(main, check, tree)
+    main.free()
+    tree.root.size = window
+    tree.root.content_scale_size = canvas
+
+static func _game(tree: SceneTree, css: Vector2, size: String) -> Node:
+    tree.root.size = Vector2i(css)
+    tree.root.content_scale_size = UiStyle.canvas_size(css)
+    var main = load("res://scenes/main.tscn").instantiate()
+    main.css_window_override = css
+    main.campaign_path = "user://menu-test.save"
+    main.show_campaign_introduction = false
+    tree.root.add_child(main)
+    await tree.process_frame
+    main.start_menu.hide()
+    main.board_and_controls.show()
+    main.state = GameState.new(1, 42, size)
+    main.board.state = main.state
+    main.board.focus_region(main.state.factions[1].capital.tile, true)
+    main._focus_hero_from_carousel(1, main.state.selected_army(1).heroes.front().id)
+    await _frames(tree)
+    return main
+
+static func _frames(tree: SceneTree, count := 5) -> void:
+    for frame in count:
+        await tree.process_frame
+
+static func _open(main, tree: SceneTree) -> void:
+    if not main.command_frame.visible:
+        main.actions_button.pressed.emit()
+    await _frames(tree)
+
+static func _touch(tree: SceneTree, at: Vector2, down: bool, finger := 0) -> void:
+    var event := InputEventScreenTouch.new()
+    event.index = finger
+    event.position = tree.root.get_final_transform() * at
+    event.pressed = down
+    Input.parse_input_event(event)
+    await _frames(tree, 2)
+
+static func _drag(tree: SceneTree, from: Vector2, to: Vector2, finger := 0) -> void:
+    var event := InputEventScreenDrag.new()
+    event.index = finger
+    event.position = tree.root.get_final_transform() * to
+    event.relative = tree.root.get_final_transform().basis_xform(to - from)
+    event.screen_relative = event.relative
+    Input.parse_input_event(event)
+    await _frames(tree, 2)
+
+static func _tap(tree: SceneTree, at: Vector2) -> void:
+    await _touch(tree, at, true)
+    await _touch(tree, at, false)
+
+static func _swipe(tree: SceneTree, from: Vector2, to: Vector2) -> void:
+    await _touch(tree, from, true)
+    for step in 6:
+        await _drag(tree, from.lerp(to, step / 6.0), from.lerp(to, (step + 1) / 6.0))
+    await _touch(tree, to, false)
+
+static func _mouse(tree: SceneTree, at: Vector2, button: MouseButton, down: bool) -> void:
+    var event := InputEventMouseButton.new()
+    event.button_index = button
+    event.position = tree.root.get_final_transform() * at
+    event.global_position = event.position
+    event.pressed = down
+    Input.parse_input_event(event)
+    await _frames(tree, 2)
+
+static func _key(tree: SceneTree, code: Key) -> void:
+    for down: bool in [true, false]:
+        var event := InputEventKey.new()
+        event.keycode = code
+        event.physical_keycode = code
+        event.pressed = down
+        Input.parse_input_event(event)
+        await _frames(tree, 2)
+
+## Everything the menu has to leave alone.
+static func _game_now(main) -> Array:
+    return [main.state.snapshot().hash(), main.board._view_center, main.board._cell_size(), main.board.selected,
+        main.state.selected_army(1).tile, main.preview_destination, main.hero_scroll.scroll_vertical,
+        main.city_scroll.scroll_vertical, main.dial.visible, main.carousel_selected_hero_id]
+
+static func _fits(main, check: Callable, tree: SceneTree, css: Vector2) -> void:
+    await _open(main, tree)
+    var panel: Control = main.command_frame.frame
+    var screen := Rect2(Vector2.ZERO, main.size)
+    var close: Button = main.command_frame.first_focus
+    check.call(screen.encloses(panel.get_global_rect()), "%s: the menu is on the screen %s" % [css, panel.get_global_rect()])
+    check.call(panel.get_global_rect().position.x < 20.0 and panel.get_global_rect().position.y < main.actions_button.get_global_rect().end.y + 20.0,
+        "%s: it opens at the upper left" % css)
+    check.call(main.command_box.size.x <= main.command_scroll.size.x + 1.0, "%s: nothing scrolls sideways" % css)
+    if css.x < 600.0:
+        check.call(panel.size.x >= main.size.x * 0.9, "%s: it uses the width of a phone" % css)
+    var place := close.get_global_rect()
+    main.command_scroll.scroll_vertical = 100000
+    await _frames(tree)
+    var last: Button = null
+    for button: Button in main.command_frame.find_children("*", "Button", true, false):
+        if button.is_visible_in_tree():
+            last = button
+            var points: Vector2 = button.size / main.ui_unit
+            check.call(points.x >= 43.5 and points.y >= 43.5, "%s: %s is large enough %s" % [css, button.text, points])
+    check.call(close.get_global_rect() == place and panel.get_global_rect().encloses(place), "%s: Close stays in place" % css)
+    check.call(panel.get_global_rect().encloses(last.get_global_rect()), "%s: the last command is reached" % css)
+    # The browser shows its controls while the menu is open.
+    tree.root.size = Vector2i(css - Vector2(0, 90))
+    tree.root.content_scale_size = UiStyle.canvas_size(css - Vector2(0, 90))
+    main.css_window_override = css - Vector2(0, 90)
+    await _frames(tree)
+    check.call(Rect2(Vector2.ZERO, main.size).encloses(panel.get_global_rect()), "%s: it still fits when the screen gets lower" % css)
+
+static func _blocks(main, check: Callable, tree: SceneTree, size: String) -> void:
+    var below: Vector2 = main.size - Vector2(40, 30)
+    await _open(main, tree)
+    # On a phone the menu may leave little room; what matters is outside it, so it is made small here.
+    main.command_box.minimum_size_changed.disconnect(main._fit_menu)
+    main.command_frame.frame.size = Vector2(main.command_frame.frame.size.x, 200)
+    var before := _game_now(main)
+    var spots := {"the map": main.board.get_global_rect().get_center(), "End Turn": main.end_turn_button.get_global_rect().get_center(),
+        "the dial button": main.dial_toggle.get_global_rect().get_center(), "the heroes": main.hero_scroll.get_global_rect().get_center(),
+        "a place button": main.site_action.get_global_rect().get_center()}
+    for spot: String in spots:
+        if main.command_frame.frame.get_global_rect().has_point(spots[spot]):
+            continue
+        for gesture: String in ["tap", "double tap", "drag", "click"]:
+            await _open(main, tree)
+            main.command_frame.frame.size.y = 200
+            match gesture:
+                "tap": await _tap(tree, spots[spot])
+                "double tap":
+                    await _touch(tree, spots[spot], true)
+                    check.call(main.command_frame.visible, "%s: the menu waits for the finger to leave" % size)
+                    await _touch(tree, spots[spot], false)
+                "drag": await _swipe(tree, spots[spot], spots[spot] - Vector2(60, 80))
+                "click":
+                    await _mouse(tree, spots[spot], MOUSE_BUTTON_LEFT, true)
+                    await _mouse(tree, spots[spot], MOUSE_BUTTON_LEFT, false)
+            check.call(not main.command_frame.visible, "%s: a %s on %s closes the menu" % [size, gesture, spot])
+            check.call(_game_now(main) == before, "%s: and does nothing else" % size)
+    await _open(main, tree)
+    main.command_frame.frame.size.y = 200
+    var middle: Vector2 = main.board.get_global_rect().get_center()
+    for wheel: MouseButton in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+        for turn in 3:
+            await _mouse(tree, middle, wheel, true)
+            await _mouse(tree, middle, wheel, false)
+    for code: Key in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_TAB, KEY_SPACE]:
+        if code != KEY_SPACE:
+            await _key(tree, code)
+    check.call(main.command_frame.visible and _game_now(main) == before, "%s: wheel and keys do not reach the map" % size)
+    # A pinch beside the menu: it closes only when both fingers are up.
+    await _touch(tree, middle, true, 0)
+    await _touch(tree, below, true, 1)
+    await _drag(tree, middle, middle - Vector2(0, 60), 0)
+    await _drag(tree, below, below + Vector2(0, 20), 1)
+    await _touch(tree, middle, false, 0)
+    check.call(main.command_frame.visible, "%s: one finger up, one still down" % size)
+    await _drag(tree, below, middle, 1)
+    await _touch(tree, middle, false, 1)
+    check.call(not main.command_frame.visible and _game_now(main) == before, "%s: a pinch leaves the map alone" % size)
+    # And afterwards the map works again.
+    await _swipe(tree, middle, middle - Vector2(70, 90))
+    check.call(main.board._view_center != before[1], "%s: the map moves again afterwards" % size)
+
+static func _scrolls(main, check: Callable, tree: SceneTree) -> void:
+    await _open(main, tree)
+    main.first_player_option.show()
+    # The whole menu fits today. A lower frame makes it scroll, as a longer menu or a lower screen would.
+    main.command_box.minimum_size_changed.disconnect(main._fit_menu)
+    main.command_frame.frame.size.y = 260.0 * main.ui_unit
+    await _frames(tree)
+    var list: ScrollContainer = main.command_scroll
+    var before := _game_now(main)
+    var pressed: Array[String] = []
+    for button: Button in main.command_box.find_children("*", "Button", true, false):
+        button.pressed.connect(func() -> void: pressed.append(button.text))
+        if not button.is_visible_in_tree():
+            continue
+        list.ensure_control_visible(button)
+        await _frames(tree)
+        var from := button.get_global_rect().get_center()
+        var up: float = -120.0 if list.scroll_vertical < 60 else 120.0
+        var was := list.scroll_vertical
+        await _swipe(tree, from, from + Vector2(0, up))
+        check.call(pressed.is_empty() and main.command_frame.visible and not button.disabled and not main.first_player_option.get_popup().visible,
+            "a drag that begins on %s presses nothing %s" % [button.text, pressed])
+        check.call(list.scroll_vertical != was, "and scrolls the menu (from %d)" % was)
+    check.call(_game_now(main) == before, "scrolling the menu leaves the game alone")
+    list.scroll_vertical = 0
+    await _frames(tree)
+    for turn in 40:
+        await _mouse(tree, list.get_global_rect().get_center(), MOUSE_BUTTON_WHEEL_DOWN, true)
+        await _mouse(tree, list.get_global_rect().get_center(), MOUSE_BUTTON_WHEEL_DOWN, false)
+    var journal: Button = main.report_history_button
+    check.call(list.scroll_vertical > 0 and list.get_global_rect().has_point(journal.get_global_rect().get_center()), "the wheel reaches the end")
+    await _tap(tree, journal.get_global_rect().get_center())
+    check.call(main.report_history.visible and not main.command_frame.visible, "the last commands work, and the menu is closed then")
+    main._close_report_history()
+    await _frames(tree)
+    check.call(main.board_and_controls.visible and not main.command_frame.visible, "back on the map without the menu")
+
+static func _keyboard(main, check: Callable, tree: SceneTree) -> void:
+    main.actions_button.grab_focus()
+    await _open(main, tree)
+    var focus := func() -> Control: return tree.root.gui_get_focus_owner()
+    check.call(focus.call() == main.command_frame.first_focus, "Close has the focus")
+    var inside := true
+    var seen := {}
+    for step in 30:
+        await _key(tree, KEY_TAB)
+        inside = inside and focus.call() != null and main.command_frame.is_ancestor_of(focus.call())
+        seen[focus.call()] = true
+    check.call(inside and seen.size() > 2, "Tab stays inside the menu (%d controls)" % seen.size())
+    await _key(tree, KEY_ESCAPE)
+    check.call(not main.command_frame.visible and focus.call() == main.actions_button, "Escape closes it and the menu button has the focus again")
+    check.call(main.screen_margin.focus_behavior_recursive == Control.FOCUS_BEHAVIOR_INHERITED, "the game can have the focus again")
+
+## A finger that is on the map when the menu opens.
+static func _held_touch(main, check: Callable, tree: SceneTree) -> void:
+    var middle: Vector2 = main.board.get_global_rect().get_center()
+    await _touch(tree, middle, true)
+    var before := _game_now(main)
+    await _open(main, tree)
+    await _drag(tree, middle, middle - Vector2(60, 60))
+    main.command_frame.hide()
+    await _drag(tree, middle - Vector2(60, 60), middle - Vector2(90, 90))
+    await _touch(tree, middle - Vector2(90, 90), false)
+    check.call(_game_now(main) == before, "a held finger does not go on moving the map")
+
+static func _lesson(main, check: Callable, tree: SceneTree) -> void:
+    main._start_guided_tutorial()
+    main._restart_guided_tutorial()
+    main.guided_coach.tap_seconds = 0.0
+    await _frames(tree, 10)
+    await _open(main, tree)
+    await _frames(tree, 20)
+    check.call(not main.command_frame.frame.get_global_rect().intersects(main.guided_bar.get_global_rect()), "the card of the lesson stays free")
+    check.call(main.guided_next.get("control") == main.command_frame.first_focus, "the lesson points at Close")
+    await _tap(tree, main.guided_bar.continue_button.get_global_rect().get_center())
+    await _frames(tree)
+    check.call(main.guided != null and not main.command_frame.visible, "Next closes the menu")
+    await _open(main, tree)
+    await _tap(tree, main.guided_bar.exit_button.get_global_rect().get_center())
+    await _frames(tree)
+    check.call(main.guided == null and not main.command_frame.visible, "Exit works while the menu is open")
