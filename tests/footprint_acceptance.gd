@@ -6,6 +6,7 @@ const Movement = Game.Movement
 
 static func run(check: Callable) -> void:
     _layouts(check)
+    _map_contract(check)
     _oriented_steps(check)
     _visit(check)
     _flight(check)
@@ -255,3 +256,28 @@ static func _write_legacy(path: String, data: Dictionary, indexed_cells := {}) -
     file.store_buffer(Save._digest(payload))
     file.store_buffer(payload)
     file.close()
+
+static func _map_contract(check: Callable) -> void:
+    for scenario: String in [Game.EXTRA_SMALL, Game.SMALL, Game.SEEDED_SMALL, Game.STANDARD, Game.LARGE]:
+        var game := Game.new(1, 42, scenario)
+        var data := game.snapshot()
+        var loaded := Game.new()
+        check.call(data.generator_version == 1 and loaded.restore_snapshot(data) and loaded.snapshot() == data,
+            "%s retains generator version and map" % scenario)
+        data.erase("generator_version")
+        data.match_seed = 17
+        check.call(loaded.restore_snapshot(data) and loaded.generator_version == 0 and loaded.terrain == game.terrain
+            and loaded.locations == game.locations and loaded.burial_tile == game.burial_tile,
+            "%s legacy terrain and objectives take precedence over the seed" % scenario)
+    var opening := Game.new()
+    var cells := opening.footprint_cells
+    var layout := opening.snapshot()
+    layout.terrain[layout.burial_tile] = Movement.Terrain.WATER
+    check.call(not Game._valid_opening(layout, cells, Game.EXTRA_SMALL), "reject a submerged dig site")
+    layout = opening.snapshot()
+    layout.locations[layout.burial_tile] = {"fragment": true}
+    check.call(not Game._valid_opening(layout, cells, Game.EXTRA_SMALL), "reject a site over the buried relic")
+    layout = opening.snapshot()
+    for site: Dictionary in layout.locations.values():
+        site.erase("artifact")
+    check.call(not Game._valid_opening(layout, cells, Game.EXTRA_SMALL), "reject missing surface relics")

@@ -6,6 +6,7 @@ const SmallScenario = preload("res://scripts/core/small_scenario.gd")
 const SeededSmallScenario = preload("res://scripts/core/seeded_small_scenario.gd")
 const StandardScenario = preload("res://scripts/core/standard_scenario.gd")
 const LargeScenario = preload("res://scripts/core/large_scenario.gd")
+const MAP_GENERATOR_VERSION := 1
 const EXTRA_SMALL := "extra_small"
 const SMALL := "small"
 const SEEDED_SMALL := "seeded_small"
@@ -102,6 +103,7 @@ var artifact_bags: Dictionary
 var fallen_heroes: Dictionary
 var excavation_result := ExcavationResult.NONE
 var match_seed: int
+var generator_version := MAP_GENERATOR_VERSION
 var actions := ActionQueue.new()
 var _first_player: int
 var _visible: Dictionary
@@ -122,6 +124,7 @@ func snapshot() -> Dictionary:
     var data := {}
     for field: String in SNAPSHOT_FIELDS:
         data[field] = get(field)
+    data.generator_version = generator_version
     data.action_navigation = actions.snapshot()
     data.targeted_attacks = _targeted_attacks
     data.neutral_approaches = _neutral_approaches
@@ -133,6 +136,9 @@ func snapshot() -> Dictionary:
 
 func restore_snapshot(data: Dictionary, migrate_army_numbers := true, migrate_footprints := false) -> bool:
     data = data.duplicate(true)
+    var version: Variant = data.get("generator_version", 0)
+    if not version is int or version < 0:
+        return false
     var history: Variant = data.get("report_history", {})
     var next_report_id: Variant = data.get("next_report_id", 1)
     if not history is Dictionary or not next_report_id is int or next_report_id < 1:
@@ -278,6 +284,7 @@ func restore_snapshot(data: Dictionary, migrate_army_numbers := true, migrate_fo
     var stats: Variant = data.get("campaign_stats", {})
     _campaign_stats = stats.duplicate(true) if stats is Dictionary else {}
     var restored := data.duplicate(true)
+    generator_version = version
     actions.restore(restored.get("action_navigation", {}))
     _targeted_attacks = restored.get("targeted_attacks", {})
     _neutral_approaches = restored.get("neutral_approaches", {})
@@ -610,6 +617,26 @@ func daily_income(acting_player: int) -> int:
             income += int(Artifacts.bonus(hero, "income"))
     return income
 
+# Only new maps must contain every objective. A saved campaign can have collected any of them.
+static func _valid_opening(layout: Dictionary, cells: Dictionary, scenario: String) -> bool:
+    if scenario == TUTORIAL:
+        return Footprints.connected(layout.terrain, cells)
+    var rules = SCENARIOS[scenario]
+    if layout.locations.has(layout.burial_tile) or layout.factions.size() != rules.FACTION_COUNT:
+        return false
+    var missing: Array = rules.crown_relics()
+    missing.erase(rules.BURIED_RELIC)
+    var fragments := 0
+    var lairs := 0
+    for site: Dictionary in layout.locations.values():
+        missing.erase(site.get("artifact", ""))
+        if site.get("fragment", false):
+            fragments += 1
+        if site.get("production", {}).has("dragons"):
+            lairs += 1
+    return missing.is_empty() and fragments >= rules.FRAGMENT_COUNT and lairs > 0 \
+        and Footprints.connected(layout.terrain, cells, layout.locations.keys() + [layout.burial_tile])
+
 func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
     var selected_scenario: String = next_scenario if SCENARIOS.has(next_scenario) else scenario_id
     var rules = SCENARIOS[selected_scenario]
@@ -627,11 +654,12 @@ func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
     if not cells.is_empty():
         Footprints.connect_roads(layout.terrain, cells, layout.locations)
     if cells.is_empty() or not Guardians.valid(layout, cells, true) \
-            or not Footprints.valid_positions(layout, cells) or not Footprints.connected(layout.terrain, cells):
+            or not Footprints.valid_positions(layout, cells) or not _valid_opening(layout, cells, selected_scenario):
         return false
     footprint_cells = cells
     _record_gate_orientation(layout.factions, layout.hamlets)
     actions.reset()
+    generator_version = MAP_GENERATOR_VERSION
     scenario_id = selected_scenario
     _scenario = rules
     map_size = _scenario.MAP_SIZE
@@ -1663,7 +1691,7 @@ func _resolve_battle(tile: Vector2i, defender: Dictionary, defender_faction := 0
     var held: bool = not intercept and not result.attacker.heroes.is_empty() and army_ids_at(defender_faction, tile).size() > 1
     # The victor cannot enter a square held by a second defender. Leave its
     # overflow with the victor, without moving casualty markers off the battle.
-    var loot_tile: Vector2i = attacker.tile if held and scenario_id == EXTRA_SMALL else drop
+    var loot_tile: Vector2i = attacker.tile if held else drop
     _recover_battle_artifacts(loot_tile, attacker.heroes, defender.heroes, result)
     _record_fallen(player, drop, attacker.heroes, result.attacker.heroes)
     _record_fallen(defender_faction, drop, defender.heroes, result.defender.heroes)
@@ -1823,15 +1851,14 @@ func _recover_battle_artifacts(tile: Vector2i, attackers: Array, defenders: Arra
     else:
         var faction_id: int = player if result.outcome == Battle.Outcome.ATTACKER_WINS else result.defender_faction
         var recipient := Artifacts.first_hero(winners)
-        if scenario_id == EXTRA_SMALL:
-            var room := maxi(0, AUTO_LOOT_LIMIT - recipient.backpack.size())
-            if fallen.size() > room:
-                var extra := fallen.slice(room)
-                artifact_bags.get_or_add(tile, []).append_array(extra)
-                result.artifact_drop = {"tile": tile, "items": extra, "overflow": true}
-                fallen = fallen.slice(0, room)
-                if fallen.is_empty():
-                    return
+        var room := maxi(0, AUTO_LOOT_LIMIT - recipient.backpack.size())
+        if fallen.size() > room:
+            var extra := fallen.slice(room)
+            artifact_bags.get_or_add(tile, []).append_array(extra)
+            result.artifact_drop = {"tile": tile, "items": extra, "overflow": true}
+            fallen = fallen.slice(0, room)
+            if fallen.is_empty():
+                return
         result.artifact_recovery = {"hero_id": recipient.id, "items": fallen}
         for artifact_id: String in fallen:
             var award := _recover_artifact(faction_id, recipient, artifact_id, winners, tile, true)
@@ -2793,6 +2820,112 @@ func max_garrison_transfer(actor: int, army_id: int, gate: Vector2i, to_army: bo
         else:
             high = mid - 1
     return {"max": best, "held": held, "limited": best < held}
+
+## Limits for the exchange screens (#658). A side is an army ID, or the gate of a city for its garrison. Every answer
+## comes from the preview the transfer itself uses, so it cannot disagree with what the transfer accepts.
+func _preview_exchange(actor: int, from: Variant, to: Variant, batches: Dictionary, viewer: int) -> Dictionary:
+    if from is Vector2i and to is int:
+        return preview_garrison_transfer(actor, to, from, true, batches, viewer)
+    if from is int and to is Vector2i:
+        return preview_garrison_transfer(actor, from, to, false, batches, viewer)
+    if from is int and to is int:
+        return preview_troops(actor, from, to, batches, viewer)
+    return {"available": false, "reason": "unavailable"}
+
+# The troops of one side with their room, or nothing for anybody but their owner.
+func _exchange_side(actor: int, side: Variant, viewer: int) -> Dictionary:
+    if actor != viewer or not factions.has(actor):
+        return {}
+    if side is Vector2i:
+        var city := settlement_at(side)
+        return {} if city.get("owner") != actor else {"troops": city.garrison, "origins": garrison_origins(city),
+            "capacity": city.garrison_capacity}
+    var army: Dictionary = factions[actor].armies.get(side, {})
+    return {} if army.is_empty() else {"troops": army.troops, "origins": army_origins(army),
+        "capacity": leadership(army), "movement": Movement.army_remaining(army)}
+
+## How many of one troop type can move, and what keeps the rest: "capacity", "terrain" or a reason nothing can move.
+## short_one and short_all are the leadership the receiver must free for one more troop and for all that can leave.
+func exchange_limit(actor: int, from: Variant, to: Variant, troop: String, viewer_id := 0) -> Dictionary:
+    var viewer: int = player if viewer_id == 0 else viewer_id
+    var source := _exchange_side(actor, from, viewer)
+    var target := _exchange_side(actor, to, viewer)
+    if source.is_empty() or target.is_empty():
+        return {"max": 0, "held": 0, "reason": "unavailable", "short_one": 0, "short_all": 0}
+    var held: int = source.troops.get(troop, 0)
+    var result := {"max": held, "held": held, "reason": "", "short_one": 0, "short_all": 0}
+    if held == 0:
+        return result
+    var whole := _preview_exchange(actor, from, to, {troop: source.origins[troop]}, viewer)
+    if whole.available:
+        return result
+    # Below the whole stack the terrain answer is the same for every number and only leadership grows with it.
+    var low := 1
+    var high := held - 1
+    result.max = 0
+    result.reason = whole.reason
+    while low <= high:
+        @warning_ignore("integer_division")
+        var mid := (low + high) / 2
+        var preview := _preview_exchange(actor, from, to, TroopRoster.select_counts(source.origins, {troop: mid}), viewer)
+        if preview.available:
+            result.max = mid
+            low = mid + 1
+        else:
+            result.reason = preview.reason
+            high = mid - 1
+    # Over water the last flyer cannot leave its army, however much leadership the receiver frees.
+    var can_leave := held
+    if from is int:
+        var rest: Dictionary = source.troops.duplicate()
+        rest.erase(troop)
+        if not _can_stop_at(factions[actor].armies[from].tile, rest):
+            can_leave = held - 1
+    if result.reason == "capacity" and result.max == can_leave:
+        result.reason = "terrain"
+    if result.reason == "capacity":
+        var each: int = Movement.TROOPS.get(troop, {}).get("leadership", 0)
+        var room: int = target.capacity - Movement.leadership_used(target.troops)
+        result.short_one = maxi(0, (result.max + 1) * each - room)
+        result.short_all = maxi(0, can_leave * each - room)
+    return result
+
+## One chosen number: whether it can move, the batches to hand to the transfer, and the receiving army's movement now
+## and afterwards. A garrison has no movement, so both are 0 when it receives.
+func exchange_quote(actor: int, from: Variant, to: Variant, troop: String, quantity: int, viewer_id := 0) -> Dictionary:
+    var viewer: int = player if viewer_id == 0 else viewer_id
+    var source := _exchange_side(actor, from, viewer)
+    var target := _exchange_side(actor, to, viewer)
+    var result := {"available": false, "reason": "unavailable", "batches": {}, "movement_now": 0, "movement_left": 0}
+    if source.is_empty() or target.is_empty():
+        return result
+    result.movement_now = target.get("movement", 0)
+    result.movement_left = result.movement_now
+    if quantity <= 0 or quantity > source.troops.get(troop, 0):
+        result.reason = "invalid_quantity"
+        return result
+    result.batches = TroopRoster.select_counts(source.origins, {troop: quantity})
+    var preview := _preview_exchange(actor, from, to, result.batches, viewer)
+    result.available = preview.available
+    result.reason = preview.reason
+    if preview.available and to is int:
+        result.movement_left = Movement.army_remaining({"heroes": factions[actor].armies[to].heroes,
+            "troops": preview.army_troops if from is Vector2i else preview.target_troops,
+            "movement_spent": preview.spent if from is Vector2i else preview.target_spent})
+    return result
+
+## Whether two armies can hand troops and artifacts over in both directions, so that everything can also go back.
+func can_exchange(actor: int, first_id: int, second_id: int, viewer_id := 0) -> bool:
+    var viewer: int = player if viewer_id == 0 else viewer_id
+    if actor != viewer or not factions.has(actor) or first_id == second_id:
+        return false
+    var armies: Dictionary = factions[actor].armies
+    if not armies.has(first_id) or not armies.has(second_id):
+        return false
+    var first: Dictionary = armies[first_id]
+    var second: Dictionary = armies[second_id]
+    return _meeting_contact(first.tile, second.tile, first, terrain, _wall_access) \
+        and _meeting_contact(second.tile, first.tile, second, terrain, _wall_access)
 
 func preview_garrison_transfer(actor: int, army_id: int, gate: Vector2i, to_army: bool,
         batches: Dictionary, viewer_id := 0) -> Dictionary:
@@ -3790,7 +3923,7 @@ func follow_route(acting_player: int, destination: Vector2i) -> Vector2i:
     return _walk_route(preview_route(acting_player, destination))
 
 func _paused_at_dig(route: Dictionary, end: Vector2i) -> bool:
-    return scenario_id == EXTRA_SMALL and not ai_difficulties.has(player) and end == revealed_burial_tile(player) \
+    return not ai_difficulties.has(player) and end == revealed_burial_tile(player) \
         and route.path.has(end) and campaign_outcome == CampaignOutcome.ONGOING
 
 func _walk_route(preview: Dictionary, confirm_encounter := Callable()) -> Vector2i:
@@ -3815,7 +3948,7 @@ func _walk_route(preview: Dictionary, confirm_encounter := Callable()) -> Vector
                 or locations.get(tile, {}).get("guarded", false):
             break
         var stop := _is_location_stop(player, tile)
-        if scenario_id == EXTRA_SMALL and not ai_difficulties.has(player) and tile == revealed_burial_tile(player):
+        if not ai_difficulties.has(player) and tile == revealed_burial_tile(player):
             stop = true
         _take_step(tile, cost)
         if not last_interceptions.is_empty() or stop or campaign_outcome != CampaignOutcome.ONGOING:
@@ -3999,7 +4132,7 @@ func collect_loot(actor: int) -> bool:
 func _take_loot(actor: int, army: Dictionary, recipient: Dictionary, manual: bool) -> void:
     var bag: Array = artifact_bags[army.tile]
     while not bag.is_empty():
-        if scenario_id == EXTRA_SMALL and not manual and recipient.backpack.size() >= AUTO_LOOT_LIMIT:
+        if not manual and recipient.backpack.size() >= AUTO_LOOT_LIMIT:
             break
         _recover_artifact(actor, recipient, bag.pop_front(), army.heroes, army.tile, true)
     if bag.is_empty():
@@ -4008,7 +4141,7 @@ func _take_loot(actor: int, army: Dictionary, recipient: Dictionary, manual: boo
 
 func _recover_artifact(faction_id: int, recipient: Dictionary, artifact_id: String, heroes: Array,
         tile: Vector2i, loot := false) -> Dictionary:
-    if loot and scenario_id == EXTRA_SMALL:
+    if loot:
         recipient.backpack.append(artifact_id)
     else:
         Artifacts.receive(recipient, artifact_id)

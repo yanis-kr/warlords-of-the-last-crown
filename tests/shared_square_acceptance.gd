@@ -85,6 +85,8 @@ static func _merging(check: Callable) -> void:
 	check.call(game.merge(1, 1, friend, preview).success and game.factions[1].armies.keys() == [friend]
 		and game.selected_army(1).heroes.size() == 2 and game.selected_army(1).troops == {"spearmen": 10}
 		and game.selected_army(1).tile == FIELD, "two armies on one square merge into one")
+	check.call(game.army_power(1, 1).is_empty() and game.army_power(1, friend).heroes.size() == 2,
+		"only the combined army has power after merging")
 	var tired := _open_field(FIELD)
 	tired.selected_army(1).movement_spent = Vector2i(1, 1)
 	check.call(tired.preview_merge(1, 1, _friend(tired)).available, "an army without movement can still merge where it stands")
@@ -108,6 +110,8 @@ static func _splitting(check: Callable) -> void:
 		and game.factions[1].armies[result.new_army_id].movement_spent == Vector2i(1, 1)
 		and game.selected_army(1).troops == {"spearmen": 6},
 		"the departing hero and troops form a second army on the same square, equally tired")
+	check.call(game.army_power(1, friend).by_troop.spearmen.count == 6
+		and game.army_power(1, result.new_army_id).by_troop.spearmen.count == 4, "split scores use separate rosters")
 	check.call(game.preview_split(1, friend, [3], {}, FIELD).reason == "hero_selection", "a lone hero cannot split")
 	var mixed := _open_field(FIELD)
 	mixed.merge(1, 1, _friend(mixed), mixed.preview_merge(1, 1, _friend(mixed)))
@@ -254,11 +258,29 @@ static func _computer(check: Callable) -> void:
 	check.call(game.preview_merge(1, 1, _friend(game)).available, "it still merges with an army beside it")
 
 static func _held_loot(check: Callable) -> void:
-	var game := _open_field()
-	var target := FIELD + Vector2i.RIGHT
+	for scenario: String in [Game.EXTRA_SMALL, Game.SMALL, Game.SEEDED_SMALL, Game.STANDARD, Game.LARGE]:
+		var game := Game.new(1, 42, scenario)
+		game.locations.clear()
+		var start := Vector2i(1, 1)
+		var target := start + Vector2i.RIGHT
+		var beyond := target + Vector2i.RIGHT
+		for tile in [start, target, beyond]:
+			game.terrain[tile] = Movement.Terrain.GRASSLAND
+		game.selected_army(1).tile = start
+		game.burial_tile = target
+		for index in game.fragment_total():
+			game.factions[1].fragments[Vector2i(index, 0)] = true
+		game._update_scouting(1)
+		var route := game.preview_route(1, beyond)
+		check.call(route.get("path", []).has(beyond) and game._walk_route(route) == target
+			and game._paused_at_dig(route, target), "%s pauses on the revealed dig site" % scenario)
+		game.selected_army(1).tile = start
+		_overflow(check, game, start, target)
+
+static func _overflow(check: Callable, game: Game, start: Vector2i, target: Vector2i) -> void:
 	game.selected_army(2).tile = target
 	game.selected_army(2).troops = {"spearmen": 1}
-	var strong := _add(game, 2, 4, target, {"spearmen": 6})
+	var strong := _add(game, 2, game._next_hero_id, target, {"spearmen": 6})
 	var holder: Dictionary = game.factions[2].armies[strong].heroes[0]
 	game.buried_relic_recovered = true
 	holder.backpack.append(Game.Artifacts.HELM)
@@ -270,8 +292,8 @@ static func _held_loot(check: Callable) -> void:
 	game._update_scouting(1)
 	var result := game.attack_army(1, target)
 	check.call(result.get("held", false) and game.victory_progress(2).relics == 0
-		and result.get("artifact_drop", {}).get("tile") == FIELD
-		and game.artifact_bags.get(FIELD) == [Game.Artifacts.HELM],
+		and result.get("artifact_drop", {}).get("tile") == start
+		and game.artifact_bags.get(start) == [Game.Artifacts.HELM],
 		"the second defender cannot reclaim the victorious army's overflow")
 	check.call(game.collect_loot(1) and game.victory_progress(1).relics == 1
 		and not game.collect_loot(1), "the winning army can collect once without attacking again")
