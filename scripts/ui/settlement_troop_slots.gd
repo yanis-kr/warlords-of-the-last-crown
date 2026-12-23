@@ -204,8 +204,7 @@ func show_reserves(stock: Dictionary, civilization: String, occupied: bool) -> v
     reserves_heading.text = tr("Unpurchased reserves · recruitment paused during occupation") if occupied else tr("Unpurchased reserves")
     open_recruitment.visible = not stock.is_empty() and not sheet_mode
     open_recruitment.disabled = occupied
-    var keys := stock.keys()
-    keys.sort()
+    var keys := ArtAssets.ranked(stock.keys())
     for troop: String in keys:
         if not Production.LINES.has(troop):
             continue

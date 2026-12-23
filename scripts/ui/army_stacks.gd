@@ -1,5 +1,5 @@
 class_name ArmyStacks
-extends PanelContainer
+extends VBoxContainer
 
 ## The hero's own army as a framed row of graphical stack tiles (#471/#473), shown when the army is not in a
 ## settlement (inside one, the settlement rosters use the same tiles). Tapping a tile selects that troop for
@@ -8,44 +8,31 @@ extends PanelContainer
 signal stack_selected(troop: String)
 
 const StackTile = preload("res://scripts/ui/stack_tile.gd")
+const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const SlotRow = preload("res://scripts/ui/slot_row.gd")
 const SettlementTroopSlots = preload("res://scripts/ui/settlement_troop_slots.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const TroopRoster = preload("res://scripts/core/troop_roster.gd")
-const SLOTS_PER_ROW := 4
+const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
+## Every troop kind has a place, Dragons included (#556).
+const SLOTS_PER_ROW := 6
 
 var selected_troop := ""
 var tiles: SlotRow
 var heading: Label
-var hint: Label
 
 func _init() -> void:
     name = "ArmyStacks"
-    var box := StyleBoxFlat.new()
-    box.bg_color = Color("0c1626")
-    box.border_color = Color("3f5876")
-    box.set_border_width_all(2)
-    box.set_corner_radius_all(10)
-    box.set_content_margin_all(10)
-    add_theme_stylebox_override("panel", box)
-    var column := VBoxContainer.new()
-    column.add_theme_constant_override("separation", 6)
-    add_child(column)
-    var header := HFlowContainer.new()
-    column.add_child(header)
-    heading = Label.new()
-    heading.text = "ARMY"
-    heading.add_theme_font_size_override("font_size", 12)
-    heading.add_theme_color_override("font_color", Color("9fb0c4"))
-    header.add_child(heading)
-    hint = Label.new()
-    hint.text = "  TAP A STACK TO SELECT"
-    hint.add_theme_font_size_override("font_size", 11)
-    hint.add_theme_color_override("font_color", Color("6c819c"))
-    header.add_child(hint)
+    add_theme_constant_override("separation", 6)
+    heading = RavenTheme.ribbon(tr("Army"))
+    add_child(heading)
+    var panel := PanelContainer.new()
+    panel.add_theme_stylebox_override("panel", RavenTheme.page_style())
+    add_child(panel)
     tiles = SlotRow.new()
-    tiles.caption_height = StackTile.CAPTION_HEIGHT
-    column.add_child(tiles)
+    tiles.tile_size = Vector2(92, 92)
+    tiles.caption_height = 44.0
+    panel.add_child(tiles)
 
 func show_army(troops: Dictionary, origins: Dictionary) -> void:
     for child: Node in tiles.get_children():
@@ -53,8 +40,7 @@ func show_army(troops: Dictionary, origins: Dictionary) -> void:
         child.queue_free()
     if not troops.has(selected_troop):
         selected_troop = ""
-    var keys := troops.keys()
-    keys.sort()
+    var keys := ArtAssets.ranked(troops.keys())
     for troop: String in keys:
         var cohort: Dictionary = origins.get(troop, {})
         var single_origin: String = cohort.keys().front() if cohort.size() == 1 else ""
@@ -66,6 +52,9 @@ func show_army(troops: Dictionary, origins: Dictionary) -> void:
         var tile := StackTile.new().setup(display_name.replace("Orc ", "").replace("Human ", ""), troops[troop],
             SettlementTroopSlots.portrait_for(troop, single_origin if not single_origin.is_empty() else SettlementTroopSlots.dominant_origin(cohort)),
             "%s · %d (%s)" % [display_name, troops[troop], ", ".join(parts)])
+        tile.caption_lines = 2
+        tile.caption_size = 17
+        tile.caption_color = RavenTheme.INK
         tile.set_meta("troop", troop)
         tile.selected = troop == selected_troop
         tile.pressed.connect(_choose.bind(troop))
