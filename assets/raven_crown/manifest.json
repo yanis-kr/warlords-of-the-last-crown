@@ -2371,6 +2371,336 @@
       "license": "Project-original generated art, no third-party asset license.",
       "usage": "neutral army map sprite, dragons",
       "anchor": "center"
+    },
+    {
+      "path": "buildings/barracks-human.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-f7e58436-af24-4f42-bb59-598dcfed6d49.png",
+      "source_sha256": "4ff33f53ee73a5eae08739f17711656185c1273c2a85b9a7e1498b3cf7f668b5",
+      "method": "Extract transparent sprite from sheet and resize with bicubic filtering.",
+      "transforms": "Extract transparent sprite from sheet and resize with bicubic filtering.",
+      "usage": "Barracks (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
+      "prompt_summary": "Medieval miniature building_barracks_human in cream limestone, oak and blue slate, three-quarter view.",
+      "reference": "Original Raven Crown city art for #598",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "buildings/archery-range-human.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-f7e58436-af24-4f42-bb59-598dcfed6d49.png",
+      "source_sha256": "4ff33f53ee73a5eae08739f17711656185c1273c2a85b9a7e1498b3cf7f668b5",
+      "method": "Extract transparent sprite from sheet and resize with bicubic filtering.",
+      "transforms": "Extract transparent sprite from sheet and resize with bicubic filtering.",
+      "usage": "Archery Range (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
+      "prompt_summary": "Medieval miniature building_archery_range_human in cream limestone, oak and blue slate, three-quarter view.",
+      "reference": "Original Raven Crown city art for #598",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "buildings/stables-human.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-f7e58436-af24-4f42-bb59-598dcfed6d49.png",
+      "source_sha256": "4ff33f53ee73a5eae08739f17711656185c1273c2a85b9a7e1498b3cf7f668b5",
+      "method": "Extract transparent sprite from sheet and resize with bicubic filtering.",
+      "transforms": "Extract transparent sprite from sheet and resize with bicubic filtering.",
+      "usage": "Stables (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
+      "prompt_summary": "Medieval miniature building_stables_human in cream limestone, oak and blue slate, three-quarter view.",
+      "reference": "Original Raven Crown city art for #598",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "buildings/aerie-human.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-f7e58436-af24-4f42-bb59-598dcfed6d49.png",
+      "source_sha256": "4ff33f53ee73a5eae08739f17711656185c1273c2a85b9a7e1498b3cf7f668b5",
+      "method": "Extract transparent sprite from sheet and resize with bicubic filtering.",
+      "transforms": "Extract transparent sprite from sheet and resize with bicubic filtering.",
+      "usage": "Aerie (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
+      "prompt_summary": "Medieval miniature building_aerie_human in cream limestone, oak and blue slate, three-quarter view.",
+      "reference": "Original Raven Crown city art for #598",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "buildings/siege-workshop-human.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-f7e58436-af24-4f42-bb59-598dcfed6d49.png",
+      "source_sha256": "4ff33f53ee73a5eae08739f17711656185c1273c2a85b9a7e1498b3cf7f668b5",
+      "method": "Extract transparent sprite from sheet and resize with bicubic filtering.",
+      "transforms": "Extract transparent sprite from sheet and resize with bicubic filtering.",
+      "usage": "Siege Workshop (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
+      "prompt_summary": "Medieval miniature building_siege_workshop_human in cream limestone, oak and blue slate, three-quarter view.",
+      "reference": "Original Raven Crown city art for #598",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "buildings/tavern-human.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-f7e58436-af24-4f42-bb59-598dcfed6d49.png",
+      "source_sha256": "4ff33f53ee73a5eae08739f17711656185c1273c2a85b9a7e1498b3cf7f668b5",
+      "method": "Extract transparent sprite from sheet and resize with bicubic filtering.",
+      "transforms": "Extract transparent sprite from sheet and resize with bicubic filtering.",
+      "usage": "Tavern (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
+      "prompt_summary": "Medieval miniature building_tavern_human in cream limestone, oak and blue slate, three-quarter view.",
+      "reference": "Original Raven Crown city art for #598",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "buildings/market-human.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-dd0968db-3d59-4da0-b53d-73d6e03617ee.png",
+      "source_sha256": "b371960fb7d3041382cca863ad6d6bf7746cdd5575855c47b8a5f9b2c1d4bc7c",
+      "method": "Extract transparent sprite from sheet and resize with bicubic filtering.",
+      "transforms": "Extract transparent sprite from sheet and resize with bicubic filtering.",
+      "usage": "Market (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
+      "prompt_summary": "Medieval miniature building_market_human in cream limestone, oak and blue slate, three-quarter view.",
+      "reference": "Original Raven Crown city art for #598",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "buildings/town-hall-human.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-dd0968db-3d59-4da0-b53d-73d6e03617ee.png",
+      "source_sha256": "b371960fb7d3041382cca863ad6d6bf7746cdd5575855c47b8a5f9b2c1d4bc7c",
+      "method": "Extract transparent sprite from sheet and resize with bicubic filtering.",
+      "transforms": "Extract transparent sprite from sheet and resize with bicubic filtering.",
+      "usage": "Town Hall (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
+      "prompt_summary": "Medieval miniature building_town_hall_human in cream limestone, oak and blue slate, three-quarter view.",
+      "reference": "Original Raven Crown city art for #598",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "buildings/city-hall-human.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-dd0968db-3d59-4da0-b53d-73d6e03617ee.png",
+      "source_sha256": "b371960fb7d3041382cca863ad6d6bf7746cdd5575855c47b8a5f9b2c1d4bc7c",
+      "method": "Extract transparent sprite from sheet and resize with bicubic filtering.",
+      "transforms": "Extract transparent sprite from sheet and resize with bicubic filtering.",
+      "usage": "City Hall (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
+      "prompt_summary": "Medieval miniature building_city_hall_human in cream limestone, oak and blue slate, three-quarter view.",
+      "reference": "Original Raven Crown city art for #598",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "buildings/city-walls-human.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen exec-dd0968db-3d59-4da0-b53d-73d6e03617ee.png",
+      "source_sha256": "b371960fb7d3041382cca863ad6d6bf7746cdd5575855c47b8a5f9b2c1d4bc7c",
+      "method": "Extract transparent sprite from sheet and resize with bicubic filtering.",
+      "transforms": "Extract transparent sprite from sheet and resize with bicubic filtering.",
+      "usage": "City Walls (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
+      "prompt_summary": "Medieval miniature building_city_walls_human in cream limestone, oak and blue slate, three-quarter view.",
+      "reference": "Original Raven Crown city art for #598",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "buildings/backdrop-human.png",
+      "size": [
+        780,
+        1160
+      ],
+      "transparent": false,
+      "source": "OpenAI ImageGen exec-dbec95cf-4a73-4bf5-a2e7-9a2eb9d318a3.png",
+      "source_sha256": "a9cc4904f693a725420af14dd3f6fa631fe72fd577715f0a27dc95ad0bd2877b",
+      "method": "Bicubic resize of opaque portrait.",
+      "transforms": "Bicubic resize of opaque portrait.",
+      "usage": "Tall backdrop of the illustrated city: the keep at the top centre, open ground below for the ten building plots.",
+      "prompt_summary": "Sunlit blue-roof keep above three empty grass terraces and a winding road.",
+      "reference": "Original Raven Crown city art for #598",
+      "license": "Project-original generated art, no third-party asset license.",
+      "anchor": "center"
+    },
+    {
+      "path": "buildings/barracks-orc.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "source": "Existing project plates, sprites and terrain listed in buildings/README.md",
+      "method": "Legacy composition by tools/build-city-art.cjs",
+      "usage": "Temporary legacy save artwork for building_barracks_orc",
+      "license": "Same as project source artwork listed in buildings/README.md",
+      "anchor": "center"
+    },
+    {
+      "path": "buildings/archery-range-orc.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "source": "Existing project plates, sprites and terrain listed in buildings/README.md",
+      "method": "Legacy composition by tools/build-city-art.cjs",
+      "usage": "Temporary legacy save artwork for building_archery_range_orc",
+      "license": "Same as project source artwork listed in buildings/README.md",
+      "anchor": "center"
+    },
+    {
+      "path": "buildings/stables-orc.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "source": "Existing project plates, sprites and terrain listed in buildings/README.md",
+      "method": "Legacy composition by tools/build-city-art.cjs",
+      "usage": "Temporary legacy save artwork for building_stables_orc",
+      "license": "Same as project source artwork listed in buildings/README.md",
+      "anchor": "center"
+    },
+    {
+      "path": "buildings/aerie-orc.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "source": "Existing project plates, sprites and terrain listed in buildings/README.md",
+      "method": "Legacy composition by tools/build-city-art.cjs",
+      "usage": "Temporary legacy save artwork for building_aerie_orc",
+      "license": "Same as project source artwork listed in buildings/README.md",
+      "anchor": "center"
+    },
+    {
+      "path": "buildings/siege-workshop-orc.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "source": "Existing project plates, sprites and terrain listed in buildings/README.md",
+      "method": "Legacy composition by tools/build-city-art.cjs",
+      "usage": "Temporary legacy save artwork for building_siege_workshop_orc",
+      "license": "Same as project source artwork listed in buildings/README.md",
+      "anchor": "center"
+    },
+    {
+      "path": "buildings/tavern-orc.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "source": "Existing project plates, sprites and terrain listed in buildings/README.md",
+      "method": "Legacy composition by tools/build-city-art.cjs",
+      "usage": "Temporary legacy save artwork for building_tavern_orc",
+      "license": "Same as project source artwork listed in buildings/README.md",
+      "anchor": "center"
+    },
+    {
+      "path": "buildings/market-orc.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "source": "Existing project plates, sprites and terrain listed in buildings/README.md",
+      "method": "Legacy composition by tools/build-city-art.cjs",
+      "usage": "Temporary legacy save artwork for building_market_orc",
+      "license": "Same as project source artwork listed in buildings/README.md",
+      "anchor": "center"
+    },
+    {
+      "path": "buildings/town-hall-orc.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "source": "Existing project plates, sprites and terrain listed in buildings/README.md",
+      "method": "Legacy composition by tools/build-city-art.cjs",
+      "usage": "Temporary legacy save artwork for building_town_hall_orc",
+      "license": "Same as project source artwork listed in buildings/README.md",
+      "anchor": "center"
+    },
+    {
+      "path": "buildings/city-hall-orc.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "source": "Existing project plates, sprites and terrain listed in buildings/README.md",
+      "method": "Legacy composition by tools/build-city-art.cjs",
+      "usage": "Temporary legacy save artwork for building_city_hall_orc",
+      "license": "Same as project source artwork listed in buildings/README.md",
+      "anchor": "center"
+    },
+    {
+      "path": "buildings/city-walls-orc.png",
+      "size": [
+        256,
+        192
+      ],
+      "transparent": true,
+      "source": "Existing project plates, sprites and terrain listed in buildings/README.md",
+      "method": "Legacy composition by tools/build-city-art.cjs",
+      "usage": "Temporary legacy save artwork for building_city_walls_orc",
+      "license": "Same as project source artwork listed in buildings/README.md",
+      "anchor": "center"
+    },
+    {
+      "path": "buildings/backdrop-orc.png",
+      "size": [
+        600,
+        892
+      ],
+      "transparent": false,
+      "source": "Existing project plates, sprites and terrain listed in buildings/README.md",
+      "method": "Legacy composition by tools/build-city-art.cjs",
+      "usage": "Temporary legacy save artwork for city_backdrop_orc",
+      "license": "Same as project source artwork listed in buildings/README.md",
+      "anchor": "center"
     }
   ]
 }

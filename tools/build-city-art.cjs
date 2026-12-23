@@ -1,6 +1,6 @@
 // Bakes the temporary city art of TAD v0.13 section 7.1 from artwork already in the repository: buildings are cut out of
 // the approved city plate and the map sprites, and the tall backdrop is composed from the plate and the terrain tiles.
-// Agent 1 replaces the files at the same paths (issue #598); nothing here is needed at run time.
+// Only legacy Orc assets are baked here. Human art is original (#598).
 // Run: node tools/build-city-art.cjs
 const fs = require('fs');
 const path = require('path');
@@ -90,7 +90,7 @@ const page = async (images, job) => {
     fs.writeFileSync(path.join(root, out), Buffer.from(url.split(',')[1], 'base64'));
     console.log(out);
   };
-  for (const culture of ['human', 'orc']) {
+  for (const culture of ['orc']) {
     for (const [id, spec] of Object.entries(BUILDINGS))
       await bake(`${art}buildings/${id.replace(/_/g, '-')}-${culture}.png`, { [spec.src]: spec.src }, { ...spec, kind: 'building', W, H, orc: culture === 'orc' });
     const terrain = art + 'terrain/';
