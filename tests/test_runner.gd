@@ -1647,6 +1647,7 @@ func _test_improvement_scene() -> void:
     check(instance.visit_button.visible, "the map offers a visit while standing at the Library")
     instance.visit_button.pressed.emit()
     check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text.contains("200 XP")
+        and instance.reward_picture.texture != null and instance.reward_picture.texture == ArtAssets.site("library")
         and instance.reward_choices.get_child(1).text == "Visit with Aldric",
         "the visit panel describes the benefit and names the eligible hero")
     instance.reward_choices.get_child(1).pressed.emit()
@@ -2153,6 +2154,8 @@ func _test_end_turn_warning_layout() -> void:
         for button: Button in [cancel, confirm]:
             var rendered: Vector2 = button.size * Vector2(viewport_size) / viewport.size
             fits = fits and rendered.x >= 43.5 and rendered.y >= 43.5
+        check(instance.reward_picture.texture != null and instance.reward_picture.visible == (viewport_size.y > viewport_size.x),
+            "End Turn illustrates the first destination on portrait screens at %s" % viewport_size)
         check(fits, "End Turn warning controls and scroll area fit with 44px targets at %s" % viewport_size)
         instance.free()
     root.size = previous_size
@@ -4200,6 +4203,7 @@ func _test_resurrection_scene() -> void:
     instance.visit_button.pressed.emit()
     check(instance.reward_panel.visible and instance.reward_choices.get_child(1).disabled
         and instance.reward_choices.get_child(1).text.contains("550 gold")
+        and instance.reward_picture.texture != null and instance.reward_picture.texture == ArtAssets.site("fallen_hero")
         and instance.reward_choices.get_child(1).text.contains("Not enough gold"),
         "the resurrection chooser shows price and an unaffordable restriction")
     instance._close_reward()

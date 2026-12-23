@@ -1140,6 +1140,7 @@ func _open_site() -> void:
     var has_marker: bool = not state.resurrection_options(state.player).is_empty()
     if has_marker and has_site:
         _show_reward("Choose an action on this tile")
+        _picture_reward(ArtAssets.site("fallen_hero"))
         _add_reward_choice("Resurrect Hero", _open_resurrection)
         if artifact_id.is_empty():
             _add_reward_choice("Visit %s" % visit.name, _open_improvement)
@@ -1158,6 +1159,7 @@ func _open_resurrection() -> void:
     if options.is_empty():
         return
     _show_reward("Resurrect a fallen hero")
+    _picture_reward(ArtAssets.site("fallen_hero"))
     for option in options:
         var label: String = "%s · %d gold" % [option.name, option.cost]
         var available: bool = option.restriction.is_empty()
@@ -1207,6 +1209,9 @@ func _open_improvement() -> void:
     if visit.is_empty() or visit.heroes.is_empty():
         return
     _show_reward("%s: %s" % [visit.name, visit.description])
+    var site: Dictionary = state.locations[state.selected_army(state.player).tile]
+    var attribute := str(site.improvement.get("attribute", ""))
+    _picture_reward(ArtAssets.site(TerrainBoard.IMPROVEMENT_SITE_KEYS.get(attribute, "")))
     for hero: Dictionary in visit.heroes:
         _add_reward_choice("Visit with %s" % hero.name, _visit_improvement.bind(hero.id, visit.description))
     _add_reward_choice("Back", _close_reward)
@@ -3040,6 +3045,7 @@ func _open_level_up(hero_id: int = 0) -> void:
     troop_panel.hide()
     if hero_id == 0 and heroes.size() > 1:
         _show_reward(tr("Choose a hero to level up"))
+        _picture_reward(HeroPresentation.portrait(heroes.front(), state.factions[state.player].civilization))
         for hero: Dictionary in heroes:
             _add_reward_choice(hero.name, _open_level_up.bind(hero.id))
     else:
@@ -3492,9 +3498,13 @@ func _show_end_turn_warning(result: Dictionary) -> void:
             var army: Dictionary = state.factions[state.player].armies.get(entry, {})
             var heroes: Array = army.get("heroes", [])
             who = str(heroes[0].get("name", tr("Army"))) if not heroes.is_empty() else tr("Army")
+            if first_entry == null and not heroes.is_empty():
+                _picture_reward(HeroPresentation.portrait(heroes[0], state.factions[state.player].civilization), 64)
             heading = tr("Hero: %s") % who
         elif entry is Vector2i:
             who = state.settlement_name(state.settlement_at(entry))
+            if first_entry == null:
+                _picture_reward(_city_thumbnail(entry), 64)
             heading = tr("City: %s") % who
         if first_entry == null:
             first_entry = entry
