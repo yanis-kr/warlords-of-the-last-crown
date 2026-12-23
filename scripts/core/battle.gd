@@ -295,3 +295,29 @@ static func save_casualties(original: Dictionary, survivors: Dictionary) -> Dict
             saved[troop] = count
             survivors.troops[troop] = remaining + count
     return saved
+
+# Neutral field strength. Keep the AI's historical _power heuristic separate.
+static func army_power(force: Dictionary) -> Dictionary:
+    var units := _combatants(force)
+    var offense := {}
+    var defense := {}
+    var attack := _attack(units, false, offense)
+    var bonus := _bonus(units, "defense_bonus", "", defense)
+    var durability := 0.0
+    var troops := {}
+    var heroes := []
+    for unit: Dictionary in units:
+        var health: float = unit.hp * _durability_factor(unit, bonus, 0)
+        durability += health
+        if unit.has("hero"):
+            heroes.append({"hero_id": unit.hero.id, "attack": unit.attack, "durability": health,
+                "defense": unit.defense, "hp": unit.hp})
+        else:
+            if not troops.has(unit.troop):
+                troops[unit.troop] = {"count": 0, "attack": 0.0, "durability": 0.0}
+            var row: Dictionary = troops[unit.troop]
+            row.count += 1
+            row.attack += unit.attack * (1.0 + offense.troop_bonus)
+            row.durability += health
+    return {"total": roundi(sqrt(attack * durability)), "attack": attack, "durability": durability,
+        "by_troop": troops, "heroes": heroes, "attack_detail": offense, "defense_detail": defense}

@@ -57,7 +57,12 @@ A screen sizes things in points (`ui_unit`, `CityUi.unit`) and chooses between a
 
 ## 4. Army Power
 
-The engine calculates one number for an army or garrison, together with its parts. No screen calculates power. The contract is open: #646, with a proposal from the presentation side in its comments. The colored battle forecast of v0.14 stays the answer to "can I win?". There are no relative strength bars.
+**Army Power (#646)** is the geometric mean of opening attack and effective health, rounded once to the nearest integer. Effective health sums each combatant's HP times its battle durability factor. This estimates how much damage a force deals while absorbing incoming hits. Doubling an identical troop force doubles its unrounded power. Each hero fights personally. For each troop bonus only the strongest commander applies, including class, learned bonuses, rank and equipped artifacts. Experience counts through its actual combat benefits only. Walls, siege bonuses, terrain and luck are excluded. The colored battle forecast answers "can I win?" because opponents, casualty order, fortifications and rolls matter. There are no relative strength bars.
+
+- `GameState.army_power(player, army_id)` and `garrison_power(player, gate)` read the active player's army or stationed troops alone. Missing or unauthorized queries return `{}`. Results have integer `total`, floating-point `attack` and `durability`, `by_troop` keyed by type (count, attack, durability), and `heroes` (hero_id, attack, defense, hp, durability). Sum attack and durability separately. The contributions already include bonuses. `attack_detail` and `defense_detail` explain troop_bonus and optional commander using the [battle fields](battle-events.md).
+- `known_army_power(player, tile)` returns `{low, high, exact, remembered: false}` for a visible hero-free opponent with known troop types. Endpoints use only the disclosed count bands. Otherwise return `{}`, including remembered sites and forces with heroes whose equipment scouting never reveals.
+- All three queries return fresh data without advancing randomness. No score is saved.
+- This replaces the previous field strength scale. `army_strength` returns the same total at scale 1 for management and transfer receipts. `settlement_defense_strength` remains a separate situational rating of the defending force with walls and siege bonuses on its historical scale.
 
 ## 5. Battle and hero presentation
 
