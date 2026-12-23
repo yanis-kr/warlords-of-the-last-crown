@@ -5534,6 +5534,11 @@ func _sync_web_semantics() -> void:
         settlement_text.append(battle_report.heading.text)
         for title: Label in battle_report.stage.side_titles:
             settlement_text.append(title.text)
+        if battle_report.round_panel.visible:
+            settlement_text.append_array(battle_report.round_panel.spoken)
+            if battle_report.round_panel.details_open:
+                for source: Label in battle_report.round_panel._sources.get_children():
+                    settlement_text.append(source.text)
         for column: Label in battle_report.columns:
             settlement_text.append(column.text)
         for shown: Label in [battle_report.drops, battle_report.outcome_label]:
