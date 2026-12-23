@@ -293,6 +293,44 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  platforms:
+    needs: [changes, web-export]
+    # One campaign opening on iPad and desktop (TAD v0.15 section 7) for pull requests that touch the interface; every
+    # profile, with the large desktop and Android Chrome, nightly and on manual dispatch. All of it is emulated.
+    if: needs.changes.outputs.tier != 'docs' && ((github.event_name == 'pull_request' && needs.changes.outputs.run_extended == 'true') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    name: Browser validation (iPad WebKit and desktop Chromium)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-platforms-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+      - name: Install headless WebKit and Chromium with their operating system dependencies
+        run: bash tests/tools/install_webkit.sh webkit chromium
+      - uses: actions/download-artifact@v4
+        with:
+          name: validated-web-build
+          path: build
+      - name: Verify artifact belongs to this commit
+        run: test "$(cat build/build_commit.txt)" = "$(git rev-parse HEAD)"
+      - name: Run the platform acceptance (emulated, headless)
+        run: npm run ${{ github.event_name == 'pull_request' && 'test:platforms:pr' || 'test:platforms' }}
+      - name: Upload browser diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-evidence-platforms
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 14
+
   browser-tests:
     needs: [changes, web-export]
     # Complete iPhone WebKit regression (emulated touch device) runs nightly and on manual dispatch.
@@ -333,7 +371,7 @@ jobs:
 
   validate:
     if: always()
-    needs: [changes, engine-validation, web-export, iphone-smoke, iphone-extended-pr, browser-tests]
+    needs: [changes, engine-validation, web-export, iphone-smoke, iphone-extended-pr, platforms, browser-tests]
     runs-on: ubuntu-24.04
     steps:
       - name: Enforce the aggregate validation gate
@@ -345,12 +383,14 @@ jobs:
           IPHONE_RESULT: ${{ needs.iphone-smoke.result }}
           BROWSER_RESULT: ${{ needs.browser-tests.result }}
           EXTENDED_PR_RESULT: ${{ needs.iphone-extended-pr.result }}
+          PLATFORMS_RESULT: ${{ needs.platforms.result }}
           EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
           test "$CHANGES_RESULT" = success
           # The pre-merge Extended job runs only for UI-touching pull requests: skipped is fine, failed is not.
           test "$EXTENDED_PR_RESULT" = success -o "$EXTENDED_PR_RESULT" = skipped
+          test "$PLATFORMS_RESULT" = success -o "$PLATFORMS_RESULT" = skipped
           case "$TIER" in
             docs) test "$ENGINE_RESULT" = skipped; test "$EXPORT_RESULT" = skipped; test "$IPHONE_RESULT" = skipped; test "$BROWSER_RESULT" = skipped ;;
             fast|extended|full)

@@ -6,11 +6,12 @@
   <title>Loading game</title>
   <style>
     html { background: #172438; color: #eef2f7; }
-    /* iPhone portrait only: Safari cannot lock orientation, so landscape shows a rotate message and blocks input. */
+    /* A phone held sideways has too little height to play, so it shows a rotate message and blocks input. Tablets and
+       desktops play in any shape (TAD v0.15). */
     #rotate-notice { display: none; position: fixed; inset: 0; z-index: 2147483647; background: #172438;
       color: #eef2f7; font: 600 20px/1.4 system-ui, sans-serif; text-align: center; align-items: center;
       justify-content: center; padding: 24px; }
-    @media (orientation: landscape) {
+    @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
       #rotate-notice { display: flex; }
       iframe { pointer-events: none; visibility: hidden; }
     }

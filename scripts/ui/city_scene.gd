@@ -15,6 +15,13 @@ const LAYOUT := {
     "City Walls": [0.50, 3, -0.03],
 }
 const ROWS := 4
+## The same for a scene much wider than high (landscape iPad, desktop): two rows of five keep the buildings large.
+const WIDE_LAYOUT := {
+    "Town Hall": [0.11, 0, 0.06], "Barracks": [0.30, 0, 0.0], "City Hall": [0.50, 0, 0.0], "Market": [0.70, 0, 0.0], "Aerie": [0.89, 0, 0.04],
+    "Stables": [0.11, 1, 0.0], "Archery Range": [0.30, 1, -0.02], "Tavern": [0.50, 1, 0.0], "Siege Workshop": [0.70, 1, -0.02], "City Walls": [0.89, 1, 0.0],
+}
+const WIDE_ROWS := 2
+const WIDE_SHAPE := 1.35  # width over height; no phone in portrait reaches it
 const HORIZON := 0.2  # where the ground starts in the backdrop
 
 class Plot extends Button:
@@ -175,12 +182,14 @@ func _layout() -> void:
     var wide := minf(size.x, size.y * 1.9)
     stage = Rect2((size.x - wide) * 0.5, 0, wide, size.y)
     var ground := _backdrop_rect().position.y + _backdrop_rect().size.y * HORIZON * 0.92
-    var row_height := (size.y - ground) / ROWS
+    var wide_shape := size.x > size.y * WIDE_SHAPE
+    var spots := WIDE_LAYOUT if wide_shape else LAYOUT
+    var row_height := (size.y - ground) / (WIDE_ROWS if wide_shape else ROWS)
     for building: String in plots:
-        var spot: Array = LAYOUT[building]
+        var spot: Array = spots[building]
         var plot: Plot = plots[building]
         plot.points = points
-        plot.size = Vector2(wide * 0.325, row_height - 3.0 * points)
+        plot.size = Vector2(wide * (0.2 if wide_shape else 0.325), row_height - 3.0 * points)
         plot.position = Vector2(stage.position.x + wide * spot[0] - plot.size.x * 0.5, ground + (spot[1] + spot[2] * 0.6) * row_height)
         plot.position.y = minf(plot.position.y, size.y - plot.size.y - 3.0 * points)
         plot.room = Vector2(3.0 * points, size.x - 3.0 * points) - Vector2.ONE * plot.position.x

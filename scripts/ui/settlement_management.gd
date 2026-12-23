@@ -99,7 +99,9 @@ const PRIMARY_ACTIONS := ["Hire"]
 
 ## Opaque to every edge of the screen, past the page margin, so no map shows around the city.
 func _draw() -> void:
-    draw_rect(Rect2(-global_position, get_viewport_rect().size), RavenTheme.WOOD_DARK)
+    # On a phone the city covers the screen's edges too; on a larger screen it is a panel over the landscape.
+    var beside := get_viewport_rect().size.x > UiStyle.PANEL_SIZE.x
+    draw_rect(Rect2(Vector2.ZERO, size) if beside else Rect2(-global_position, get_viewport_rect().size), RavenTheme.WOOD_DARK)
 
 func _ready() -> void:
     resized.connect(queue_redraw)
