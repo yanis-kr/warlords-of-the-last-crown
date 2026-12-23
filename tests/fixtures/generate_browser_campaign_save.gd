@@ -39,7 +39,8 @@ func _initialize() -> void:
 		printerr("Paired hidden-force fixture did not round-trip through CampaignSave.read")
 		quit(9)
 		return
-	if not _write_crown_battle(output_path.get_base_dir()) or not _write_gate_fixtures(output_path.get_base_dir()) or not _write_queue_fixture(output_path.get_base_dir()) \
+	if not _write_crown_battle(output_path.get_base_dir()) or not _write_dragon_visit(output_path.get_base_dir()) \
+			or not _write_gate_fixtures(output_path.get_base_dir()) or not _write_queue_fixture(output_path.get_base_dir()) \
 			or not _write_carousel_overflow_fixture(output_path.get_base_dir()) \
 			or not _write_settlement_heroes_fixture(output_path.get_base_dir()) \
 			or not _write_showcase_fixture(output_path.get_base_dir()) \
@@ -459,8 +460,30 @@ func _write_crown_battle(directory: String) -> bool:
 		game.locations.erase(tile)
 	game._update_scouting(1)
 	game._update_scouting(2)
-	var path := directory.path_join("xs-crown.save")
+	if not _write_verified(game, directory.path_join("xs-crown.save")):
+		return false
+	for i in Game.AUTO_LOOT_LIMIT:
+		army.heroes[0].backpack.append("guard_shield")
+	return _write_verified(game, directory.path_join("xs-full.save"))
+
+func _write_verified(game: Game, path: String) -> bool:
 	if CampaignSave.write(game, false, path) != OK:
 		return false
 	var restored := CampaignSave.read(path)
 	return restored.error == OK and restored.state.snapshot() == game.snapshot()
+
+func _write_dragon_visit(directory: String) -> bool:
+	var game := Game.new(1, 42)
+	var army := game.selected_army(1)
+	var lair := Vector2i(6, 17)
+	army.tile = lair + Vector2i.LEFT
+	game.terrain[army.tile] = Game.Movement.Terrain.GRASSLAND
+	game.locations[lair].guarded = false
+	game.locations[lair].guardians.clear()
+	game.factions[1].gold = 1200
+	army.troops = {"spearmen": 1}
+	army.troop_origins = Game.TroopRoster.from_counts(army.troops, "Human")
+	game._update_scouting(1)
+	if not _write_verified(game, directory.path_join("xs-dragon.save")):
+		return false
+	return game.move_direction(1, Vector2i.RIGHT) and game.recruitment_limit(1, lair, "dragons", true) == 1

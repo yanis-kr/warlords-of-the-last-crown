@@ -266,6 +266,7 @@ var confirmed_attack_army: Dictionary
 var targeted_attack_order: Dictionary
 var attacking_army_id := 0
 var pending_interceptions: Array = []
+var pending_recruitment_tile := TerrainBoard.NO_FOCUS
 var recruitment_panel: RecruitmentPanel
 var construction_panel: ConstructionPanel
 var tavern_panel: TavernPanel
@@ -964,6 +965,7 @@ func _ready() -> void:
     recruitment_panel = RecruitmentPanel.new()
     recruitment_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
     recruitment_panel.finished.connect(_close_recruitment)
+    recruitment_panel.purchase_completed.connect(_defer_web_semantics_sync)
     layout.add_child(recruitment_panel)
     recruitment_panel.hide()
     construction_panel = ConstructionPanel.new()
@@ -2988,6 +2990,7 @@ func _open_neutral_recruitment() -> void:
     recruiting_at_neutral = true
     board_and_controls.hide()
     recruitment_panel.open(state, state.selected_army(state.player).tile, site.name)
+    _defer_web_semantics_sync()
 
 func _close_recruitment() -> void:
     recruitment_panel.hide()
@@ -2995,6 +2998,7 @@ func _close_recruitment() -> void:
         recruiting_at_neutral = false
         _refresh()
         board_and_controls.show()
+        _defer_web_semantics_sync()
     elif settlement_management.visible:
         _refresh()
         settlement_management._refresh()
@@ -4120,6 +4124,15 @@ func _play_interception() -> bool:
     _refresh_tutorial()
     return true
 
+func _offer_pending_recruitment() -> bool:
+    var tile := pending_recruitment_tile
+    pending_recruitment_tile = TerrainBoard.NO_FOCUS
+    if tile == TerrainBoard.NO_FOCUS or state.campaign_outcome != GameState.CampaignOutcome.ONGOING \
+            or state.selected_army(state.player).get("tile") != tile or state.neutral_recruitment_site(state.player).is_empty():
+        return false
+    _open_neutral_recruitment()
+    return true
+
 func _close_battle_report() -> void:
     if _play_interception():
         return
@@ -4128,6 +4141,8 @@ func _close_battle_report() -> void:
     board_and_controls.show()
     _refresh_tutorial()
     _show_finished_campaign()
+    if _offer_pending_recruitment():
+        return
     if not state.last_interceptions.is_empty() and not state.is_wall(state.last_interceptions.back().trigger_tile) \
             and state.selected_army(state.player).get("tile") == state.last_interceptions.back().trigger_tile:
         _offer_site_reward()
@@ -5039,9 +5054,14 @@ func _present_attack_result(result: Dictionary) -> void:
                 _refresh("Defeat · %d rounds" % result.rounds.size())
             Outcome.MUTUAL_ELIMINATION:
                 _refresh("Both armies defeated.")
+    pending_recruitment_tile = TerrainBoard.NO_FOCUS
+    if state.scenario_id == GameState.EXTRA_SMALL and result.outcome == Outcome.ATTACKER_WINS \
+            and not result.get("held", false) and not state.neutral_recruitment_site(state.player).is_empty():
+        pending_recruitment_tile = state.selected_army(state.player).tile
     pending_interceptions = result.get("interceptions", []).duplicate()
     if result.rounds.is_empty():
-        _play_interception()
+        if not _play_interception():
+            _offer_pending_recruitment()
     else:
         board_and_controls.hide()
         battle_report.open(result, state.faction_label(state.player),
@@ -5422,7 +5442,7 @@ func _sync_web_semantics() -> void:
             if not action_id.is_empty():
                 entry.action_id = action_id
             entries.append(entry)
-    for panel: Control in [troop_panel, split_panel, kingdom_overview, settlement_management, artifact_panel, tavern_panel, report_history,
+    for panel: Control in [recruitment_panel, troop_panel, split_panel, kingdom_overview, settlement_management, artifact_panel, tavern_panel, report_history,
             battle_report, reward_panel, command_box, new_day_report, start_menu, campaign_introduction]:
         if not panel.is_visible_in_tree():
             continue
@@ -5458,6 +5478,10 @@ func _sync_web_semantics() -> void:
     # presentation. This makes the same values available to assistive technology
     # without exposing hidden game state or a parallel test-only data source.
     var settlement_text := PackedStringArray()
+    if recruitment_panel.is_visible_in_tree():
+        for shown: Label in [recruitment_panel.summary, recruitment_panel.capacity, recruitment_panel.restrictions, recruitment_panel.feedback]:
+            if shown.is_visible_in_tree():
+                settlement_text.append(shown.text)
     var crown := get_node_or_null("CrownProgress") as AcceptDialog
     if crown != null and crown.visible:
         for label: Label in crown.find_children("*", "Label", true, false):

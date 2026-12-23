@@ -109,7 +109,7 @@ Fallen heroes do not prevent faction elimination.
 
 **Extra Small exception (#615).** A kingdom wins immediately when its living heroes collectively hold the Helm of Sovereignty, Sword of Dominion and Ring of Abundance in equipment or backpacks. Guard Shield is ordinary. No forge, confirmation or elimination is required. Crown takes precedence over simultaneous Steel. This also applies on restoring an ongoing campaign.
 
-In XS, battle spoils go to the first surviving hero's backpack without changing equipment. Automatic pickup stops at 12 backpack items. The remaining ground bag persists until collected. Explicit Collect Loot uses unlimited backpack storage. Computer players may also collect explicitly.
+In XS, battle spoils go to the first surviving hero's backpack without changing equipment. Automatic pickup stops at 12 backpack items. The remaining ground bag persists until collected. If another defender holds the square, overflow stays on the winning attacker’s tile. Explicit Collect Loot uses unlimited backpack storage. Computer players may also collect explicitly.
 
 **Other scenarios.** One living hero must carry every Crown Relic required by the scenario. Relics in that hero's equipment and backpack count. Ultimate artifacts cannot be destroyed or sold.
 

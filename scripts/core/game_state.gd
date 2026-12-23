@@ -1660,7 +1660,11 @@ func _resolve_battle(tile: Vector2i, defender: Dictionary, defender_faction := 0
     _assign_surviving_origins(defender, result.defender)
     if not intercept:
         _award_battle_rewards(attacker, defender, defender_faction, result, tile)
-    _recover_battle_artifacts(drop, attacker.heroes, defender.heroes, result)
+    var held: bool = not intercept and not result.attacker.heroes.is_empty() and army_ids_at(defender_faction, tile).size() > 1
+    # The victor cannot enter a square held by a second defender. Leave its
+    # overflow with the victor, without moving casualty markers off the battle.
+    var loot_tile: Vector2i = attacker.tile if held and scenario_id == EXTRA_SMALL else drop
+    _recover_battle_artifacts(loot_tile, attacker.heroes, defender.heroes, result)
     _record_fallen(player, drop, attacker.heroes, result.attacker.heroes)
     _record_fallen(defender_faction, drop, defender.heroes, result.defender.heroes)
     _apply_survivors(player, _selected_armies[player], result.attacker)
@@ -1668,7 +1672,7 @@ func _resolve_battle(tile: Vector2i, defender: Dictionary, defender_faction := 0
         result.attacker_movement = {"faction": player, "units": Movement.army_remaining(attacker)}
     if not intercept and not result.attacker.heroes.is_empty():
         # The beaten defender is still listed here; any other army keeps the attacker off the square.
-        result.held = army_ids_at(defender_faction, tile).size() > 1
+        result.held = held
         if not result.held:
             _mark_meet_moved(player, _selected_armies[player])
             attacker.tile = tile
@@ -1824,7 +1828,7 @@ func _recover_battle_artifacts(tile: Vector2i, attackers: Array, defenders: Arra
             if fallen.size() > room:
                 var extra := fallen.slice(room)
                 artifact_bags.get_or_add(tile, []).append_array(extra)
-                result.artifact_drop = {"tile": tile, "items": extra}
+                result.artifact_drop = {"tile": tile, "items": extra, "overflow": true}
                 fallen = fallen.slice(0, room)
                 if fallen.is_empty():
                     return
@@ -1837,7 +1841,7 @@ func _recover_battle_artifacts(tile: Vector2i, attackers: Array, defenders: Arra
 
 # Artifacts left where another army still stands are picked up by that army.
 func _collect_left_artifacts(result: Dictionary) -> void:
-    if not result.has("artifact_drop"):
+    if not result.has("artifact_drop") or result.artifact_drop.get("overflow", false):
         return
     for faction_id: int in factions:
         var army_id := army_id_at(faction_id, result.artifact_drop.tile)
