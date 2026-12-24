@@ -129,7 +129,8 @@ static func _next_only(game, check: Callable, tree: SceneTree, css: Vector2) -> 
         var screen := Rect2(Vector2.ZERO, game.size)
         var card: Rect2 = game.guided_bar.get_global_rect()
         var target: Rect2 = game._guided_target_rect()
-        if not target.has_area() or not screen.grow(1.0).encloses(target) or target.intersects(card.grow(-1.0)) or not screen.grow(1.0).encloses(card):
+        if not target.has_area() or not screen.grow(1.0).encloses(target) or target.intersects(card.grow(-1.0)) or not screen.grow(1.0).encloses(card) \
+                or game.guided_target_covered():
             lost += "\n%s target %s card %s" % [game.guided_next.text, target, card]
         game.guided_bar.continue_button.pressed.emit()
         taps += 1
@@ -138,7 +139,7 @@ static func _next_only(game, check: Callable, tree: SceneTree, css: Vector2) -> 
     game._save_campaign(false, func(_message: String) -> void: pass)
     check.call(not game.reward_panel.visible and game.state.snapshot() == lesson and not FileAccess.file_exists(SAVE),
         "%s: no campaign menu and no saving in the lesson" % css)
-    check.call(lost.is_empty(), "%s: what to tap is on the screen and the card never covers it%s" % [css, lost])
+    check.call(lost.is_empty(), "%s: what to tap is on the screen, and neither the card nor a list covers it%s" % [css, lost])
     check.call(game.guided.finished and numbers.size() == Scenario.STEPS.size() and game.state.winner == 1,
         "%s: Next alone finishes every step (%d taps, step %s)" % [css, taps, game.guided.current().get("id", "end")])
     check.call(game.guided_bar.continue_button.text == "Finish" and not game.reward_panel.visible, "%s: the end says so" % css)

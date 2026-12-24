@@ -46,6 +46,7 @@ test('@extended @tutorial portrait Guided Tutorial: played with the real control
 });
 
 test('@extended @tutorial @combat @movement @reports portrait Guided Tutorial: Next alone leads to the end', async ({ page, request }, testInfo) => {
+  test.setTimeout(540000);  // 81 presses since #741, about 3.5 seconds each; it was 300 seconds for 44
   const { frame, errors } = await openLesson(page, request);
   await walkLesson(page, frame, { onStep: async number =>
     testInfo.attach(`guided-step-${number || 'end'}.png`, { body: await page.screenshot({ path: testInfo.outputPath(`step-${number || 'end'}.png`) }), contentType: 'image/png' }) });

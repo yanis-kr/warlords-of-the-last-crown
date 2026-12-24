@@ -4605,7 +4605,7 @@ func _guided_reveal(next: Dictionary) -> void:
             adventure_column.queue_sort()  # filled while hidden, it kept the height it had without the card
             return
         var seen: Vector2 = board.tile_screen_rect(next.tile).size
-        if minf(seen.x, seen.y) < board._cell_size() - 1.0:  # out of sight, or cut off at the edge
+        if minf(seen.x, seen.y) < board._cell_size() - 1.0 or guided_target_covered():  # out of sight, or cut off at the edge
             board.look_at_tile(next.tile)
     elif next.has("control"):
         var parent: Node = next.control.get_parent()
@@ -4613,6 +4613,12 @@ func _guided_reveal(next: Dictionary) -> void:
             if parent is ScrollContainer:
                 parent.ensure_control_visible(next.control)
             parent = parent.get_parent()
+
+## Whether the hero list or the city list lies over the square the lesson asks for.
+func guided_target_covered() -> bool:
+    var target: Rect2 = board.tile_screen_rect(guided_next.tile) if guided_next.has("tile") else Rect2()
+    return target.has_area() and [hero_column, city_column].any(func(list: Control) -> bool:
+        return list.is_visible_in_tree() and list.get_global_rect().intersects(target.grow(-1.0)))
 
 ## Where the coach points: the square or the button the lesson asks for next.
 func _guided_target_rect() -> Rect2:
