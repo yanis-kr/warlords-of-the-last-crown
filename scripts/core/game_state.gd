@@ -861,6 +861,7 @@ func _name_founders() -> void:
             if roster.any(func(other: Dictionary) -> bool: return other.name == candidate):
                 candidate += " of " + ("Westmere" if hero.id == 1 else "Eastmere")
             hero.name = candidate
+            hero.portrait_variant = Tavern.FOUNDERS[founders[hero.id]]
 
 func _apply_faction_setup(faction_id: int, settings: Dictionary) -> void:
     var faction: Dictionary = factions[faction_id]
@@ -968,6 +969,7 @@ func recruit_hero(acting_player: int, tile: Vector2i, candidate_id: int) -> bool
     var price: int = tavern_status(acting_player, tile).price
     var candidate: Dictionary = candidates.pop_at(index)
     var hero := Heroes.create(_next_hero_id, candidate.class, candidate.name)
+    hero.portrait_variant = Tavern.portrait_variant(candidate, faction.civilization)
     _next_hero_id += 1
     faction.tavern.last_recruit_day = day
     faction.tavern.previously_recruited = true

@@ -116,6 +116,7 @@ func _run_tests() -> void:
     _test_excavation(2)
     _test_shared_excavation()
     _test_interrupted_excavation()
+    _test_hero_identity()
     _test_xs_names()
     _test_artifact_recovery()
     _test_post_battle_position()
@@ -3875,6 +3876,8 @@ func _test_resurrection() -> void:
         "on-site resurrection pays once, uses remaining movement and adds no troops")
     check(army.combined_number == 1, "resurrection into a single-hero army assigns a combined number")
     var restored: Dictionary = army.heroes[1]
+    check(ArtAssets.hero_portrait(restored, "Human") == ArtAssets.hero_portrait(fallen, "Human"),
+        "resurrection preserves portrait identity")
     check(restored.id == 2 and restored.class == fallen.class and restored.level == 3
         and restored.experience == 600 and restored.level_options == pending and restored.hp == 60
         and restored.leadership == 65 and restored.scouting == 4
@@ -8119,10 +8122,58 @@ func _test_xs_context() -> void:
     instance.queue_free()
     await process_frame
 
+func _test_hero_identity() -> void:
+    const Presentation = preload("res://scripts/ui/hero_presentation.gd")
+    var catalog := GameState.Tavern.NAMES.Human.duplicate()
+    catalog.merge(GameState.Tavern.FOUNDERS)
+    var compatible := true
+    for hero_class: String in GameState.Heroes.CLASSES:
+        for hero_name: String in catalog:
+            var hero := {"class": hero_class, "name": hero_name}
+            var expected := "hero_portrait_%s_human" % hero_class.to_lower()
+            if (hero_class == "Ranger") != (catalog[hero_name] == "female"):
+                expected += "_" + catalog[hero_name]
+            var art := ArtAssets.hero_portrait(hero, "Human")
+            compatible = compatible and art != null and art == ArtAssets.texture(expected) \
+                and art == Presentation.portrait(hero, "Human")
+    check(compatible, "all authored identities resolve across all three classes and shared UI paths")
+    check(catalog.Rowan == "male" and catalog.Bryn == "female" and catalog.Maelis == "female"
+        and catalog.Morwen == "female" and catalog.Ysolda == "female" and catalog.Isolde == "female"
+        and catalog.Aldric == "male" and catalog.Berengar == "male" and catalog.Hadrian == "male",
+        "founders and ambiguous names have explicit presentations")
+    var seen := {}
+    var deterministic := true
+    for generation in range(100):
+        var offers := GameState.Tavern.candidates(42, 1, "Human", generation, "Warlord", true, [])
+        deterministic = deterministic and offers == GameState.Tavern.candidates(42, 1, "Human", generation, "Warlord", true, [])
+        for offer: Dictionary in offers:
+            deterministic = deterministic and offer.portrait_variant == catalog[offer.name]
+            seen[offer.class + offer.portrait_variant] = true
+    check(deterministic and seen.size() == 6, "seeded recruitment offers both presentations independently of class")
+    var game := GameState.new(1, 42)
+    var founder: Dictionary = game.selected_army(2).heroes[0]
+    founder.erase("portrait_variant")
+    founder.name = "Isolde of Eastmere"
+    game.factions[1].tavern.candidates[0].erase("portrait_variant")
+    var legacy := game.snapshot()
+    var copy := GameState.new()
+    check(copy.restore_snapshot(legacy) and copy.snapshot() == legacy
+        and Presentation.portrait(copy.selected_army(2).heroes[0], "Human") == ArtAssets.texture("hero_portrait_warlord_human_female"),
+        "legacy identities resolve without rewriting gameplay state")
+    var orc := ArtAssets.hero_portrait(founder, "Orc")
+    check(orc != null and orc == ArtAssets.texture("hero_portrait_commander_orc"),
+        "legacy Orc civilization retains its own commander")
+    var key := "hero_portrait_warlord_human_female"
+    var original := ArtAssets.texture(key)
+    ArtAssets._textures[key] = null
+    var missing := Presentation.portrait(founder, "Human") == null and ArtAssets.hero_portrait(founder, "Human") == null
+    ArtAssets._textures[key] = original
+    check(missing, "missing busts never substitute a different identity")
+
 func _test_xs_names() -> void:
     var game := GameState.new(1, 42)
     var copy := GameState.new()
-    check(ArtAssets.hero_portrait(game.selected_army(2).heroes[0], "Human") == ArtAssets.texture("hero_portrait_ranger_human"),
+    check(ArtAssets.hero_portrait(game.selected_army(2).heroes[0], "Human") == ArtAssets.texture("hero_portrait_warlord_human_female"),
         "Isolde has her own founder portrait")
     check(game.selected_army(1).heroes[0].name == "Aldric" and game.selected_army(2).heroes[0].name == "Isolde"
         and copy.restore_snapshot(game.snapshot()) and copy.factions == game.factions,

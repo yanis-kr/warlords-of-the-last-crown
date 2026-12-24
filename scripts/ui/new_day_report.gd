@@ -282,11 +282,11 @@ func _build_heroes() -> void:
         _section(tr("Heroes"))
     for marker: Dictionary in fallen:
         _card(tr("%s has fallen") % str(marker.hero.name), [], ArtAssets.hero_portrait(marker.hero,
-            str(marker.hero.get("civilization", ""))), "battle", marker.tile)
+            str(_context.get("civilization", marker.hero.get("civilization", "")))), "battle", marker.tile)
     for hero_id: Variant in levelups:
         var hero: Dictionary = _context.get("heroes", {}).get(hero_id, {})
         _card(tr("%s can level up") % str(_hero_names.get(hero_id, tr("A hero"))), [],
-            ArtAssets.hero_portrait(hero, str(hero.get("civilization", ""))), "levelup", int(hero_id))
+            ArtAssets.hero_portrait(hero, str(_context.get("civilization", hero.get("civilization", "")))), "levelup", int(hero_id))
 
 ## Battles and lost or captured cities since the previous report, as the engine recorded them.
 func _build_war() -> void:

@@ -2681,6 +2681,33 @@
       "group": "hero_portrait"
     },
     {
+      "id": "hero_portrait_warlord_human_female",
+      "category": "hero",
+      "path": "assets/raven_crown/portraits/hero-human-warlord-female.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Human warlord bust (female).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "See portraits/manifest.json for provenance (#764).",
+      "group": "hero_portrait"
+    },
+    {
       "id": "hero_portrait_warden_human",
       "category": "hero",
       "path": "assets/raven_crown/portraits/hero-human-warden.png",
@@ -2708,6 +2735,33 @@
       "group": "hero_portrait"
     },
     {
+      "id": "hero_portrait_warden_human_female",
+      "category": "hero",
+      "path": "assets/raven_crown/portraits/hero-human-warden-female.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Human warden bust (female).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "See portraits/manifest.json for provenance (#764).",
+      "group": "hero_portrait"
+    },
+    {
       "id": "hero_portrait_ranger_human",
       "category": "hero",
       "path": "assets/raven_crown/portraits/hero-human-ranger.png",
@@ -2732,6 +2786,33 @@
       },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
+      "group": "hero_portrait"
+    },
+    {
+      "id": "hero_portrait_ranger_human_male",
+      "category": "hero",
+      "path": "assets/raven_crown/portraits/hero-human-ranger-male.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": false,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "ui_square",
+      "purpose": "Human ranger bust (male).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "See portraits/manifest.json for provenance (#764).",
       "group": "hero_portrait"
     },
     {

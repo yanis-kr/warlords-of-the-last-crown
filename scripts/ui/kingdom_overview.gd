@@ -19,9 +19,7 @@ const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const Production = preload("res://scripts/core/production.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
 const Heroes = preload("res://scripts/core/heroes.gd")
-const PORTRAITS = preload("res://assets/heroes/hero-portraits.png")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
-const PORTRAIT_CLASSES := ["Warlord", "Warden", "Ranger"]
 const ResponsiveShell = preload("res://scripts/ui/responsive_shell.gd")
 const HeroPresentation = preload("res://scripts/ui/hero_presentation.gd")
 const ReportHistory = preload("res://scripts/ui/report_history.gd")
@@ -610,21 +608,8 @@ func _update_portrait(faction_id: int) -> void:
         hero = target.heroes.front()
     if hero.is_empty():
         return
-    var column := PORTRAIT_CLASSES.find(hero.class)
-    if column == -1:
-        return
-    var painted := ArtAssets.hero_portrait(hero, state.factions[faction_id].civilization)
-    if painted != null:
-        selected_portrait.texture = painted
-        selected_portrait.show()
-        return
-    var row := 1 if state.factions[faction_id].civilization == "Orc" else 0
-    var cell := Vector2(PORTRAITS.get_width() / 3.0, PORTRAITS.get_height() / 2.0)
-    var portrait := AtlasTexture.new()
-    portrait.atlas = PORTRAITS
-    portrait.region = Rect2(Vector2(column, row) * cell, cell)
-    selected_portrait.texture = portrait
-    selected_portrait.show()
+    selected_portrait.texture = ArtAssets.hero_portrait(hero, state.factions[faction_id].civilization)
+    selected_portrait.visible = selected_portrait.texture != null
 
 func _update_tavern_action() -> void:
     tavern.visible = tabs.current_tab == Tab.SETTLEMENTS and targets.selected >= 0
