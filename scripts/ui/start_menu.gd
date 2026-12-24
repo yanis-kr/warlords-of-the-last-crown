@@ -400,6 +400,7 @@ func _sheet(parent: Control, kind: String) -> VBoxContainer:
     if kind == "parchment":
         style.content_margin_top = _u(34)
         style.content_margin_bottom = _u(34)
+        style.set_texture_margin_all(RavenTheme.PARCHMENT_CORNER)  # a long page would stretch the ornaments
     panel.add_theme_stylebox_override("panel", style)
     parent.add_child(panel)
     var sheet := VBoxContainer.new()

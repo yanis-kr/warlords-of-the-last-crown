@@ -126,7 +126,9 @@ func _init() -> void:
     drag.name = "ItemDrag"
     drag.sources = _drag_sources
     drag.targets = _drag_targets
-    drag.picked_up.connect(func(item: Dictionary) -> void: _mark_places(item.id, item.place))
+    drag.picked_up.connect(func(item: Dictionary) -> void:
+        detail_area.custom_minimum_size.y = detail_area.size.y  # a shorter text must not move the places under the finger
+        _mark_places(item.id, item.place))
     drag.released.connect(func(item: Dictionary) -> void: _select(item.id, item.place))
     drag.dropped.connect(_dropped)
     add_child(drag)
@@ -370,6 +372,8 @@ func _reveal_detail() -> void:
         drag.scroll.ensure_control_visible(detail)
 
 func _refresh_items() -> void:
+    if not drag.is_carrying():
+        detail_area.custom_minimum_size.y = 0
     var equipment: Dictionary = _hero.get("equipment", {})
     for slot: Array in SLOTS:
         var tile: Dictionary = slot_tiles[slot[0]]

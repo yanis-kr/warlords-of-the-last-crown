@@ -97,6 +97,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
     await _own_items(check, tree, game, army, sheet)
     await _interrupted(check, tree, instance, army, panel)
     await _hand_over(check, tree, game, army, panel)
+    await _still_page(check, tree, army, panel)
     await _sizes(check, tree, army, panel)
     instance.free()
     tree.root.size = previous
@@ -149,6 +150,33 @@ static func _own_items(check: Callable, tree: SceneTree, game, army: Dictionary,
     await _tap(tree, _packed(sheet, Artifacts.BOOTS))
     await _tap(tree, _packed(sheet, Artifacts.BOOTS))
     check.call(sheet.chosen().is_empty() and hero.backpack.has(Artifacts.BOOTS), "a second tap on an item lets go of it")
+
+## Lifting an item closes the longer card of a chosen troop; the places must not slide away from the finger (#719).
+static func _still_page(check: Callable, tree: SceneTree, army: Dictionary, panel) -> void:
+    var sheet: HeroSheet = panel.hero_sheet
+    tree.root.size = Vector2i(375, 667)
+    await _settle(tree)
+    panel._army_stack_selected(army.troops.keys()[0])
+    await _settle(tree)
+    sheet.drag.scroll.scroll_vertical = 100000
+    await _settle(tree)
+    var item: Button
+    for tile: Button in sheet.backpack_row.get_children().filter(func(node: Node) -> bool: return node.has_meta("artifact")):
+        item = item if item != null else tile
+    var card_open: bool = panel.unit_card.visible
+    var place := _middle(sheet.slot_tiles.helmet.panel)
+    _touch(tree, _middle(item), true)
+    await _rest(tree, 0.4)
+    await _settle(tree)
+    check.call(card_open and sheet.drag.is_carrying() and _middle(sheet.slot_tiles.helmet.panel).is_equal_approx(place),
+        "the page stands still when an item is lifted while a troop is chosen: %s, %s" % [place, _middle(sheet.slot_tiles.helmet.panel)])
+    _touch(tree, _middle(item), false)
+    await _settle(tree)
+    check.call(not sheet.drag.is_carrying() and is_zero_approx(sheet.detail_area.custom_minimum_size.y),
+        "letting go keeps no spare height")
+    sheet.select_artifact("")
+    tree.root.size = Vector2i(390, 844)
+    await _settle(tree)
 
 ## Whatever ends a carry early, the item stays where it was and can be used again.
 static func _interrupted(check: Callable, tree: SceneTree, instance, army: Dictionary, panel) -> void:

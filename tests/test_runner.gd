@@ -48,6 +48,8 @@ func _run_tests() -> void:
     await preload("res://tests/city_world_map_acceptance.gd").run(check, self)
     await preload("res://tests/xs_crown_acceptance.gd").run(check, self)
     await preload("res://tests/blocking_windows_acceptance.gd").run(check, self)
+    await preload("res://tests/touch_scroll_acceptance.gd").run(check, self)
+    await preload("res://tests/road_layout_acceptance.gd").run(check, self)
     await preload("res://tests/old_saves_acceptance.gd").run(check, self)
     await preload("res://tests/v014_motion_acceptance.gd").run(check, self)
     await preload("res://tests/v015_platform_acceptance.gd").run(check, self)
@@ -2971,6 +2973,14 @@ func _test_adjacent_army_transfer() -> void:
         and source.troops.giant_eagles == 1 and target.troops.giant_eagles == 2,
         "airborne donors retain a flyer when giving troops to an adjacent friendly army")
 
+func _tap_hero_card(tabs: Control, moved: float) -> void:
+    for pressed: bool in [true, false]:
+        var event := InputEventMouseButton.new()
+        event.button_index = MOUSE_BUTTON_LEFT
+        event.pressed = pressed
+        event.global_position = tabs.transfer_button.get_global_rect().end + Vector2(4, 4 if pressed else 4 + moved)  # beside the button
+        tabs._card_input(event)
+
 func _touch_press() -> InputEventScreenTouch:
     var press := InputEventScreenTouch.new()
     press.pressed = true
@@ -3011,10 +3021,13 @@ func _test_settlement_visiting_hero_tabs_scene() -> void:
     check(tabs.details.text.contains("Rowan") and not tabs.details.text.contains("Boots of the Windwalker"),
         "hero tabs keep equipment specific to the selected hero")
     # A card tap opens and closes the full sheet even when a lone visitor leaves no tab row (review finding).
-    tabs._card_input(_touch_press())
+    _tap_hero_card(tabs, 0.0)
     check(tabs.details.visible, "tapping the visiting hero card opens the full hero sheet")
-    tabs._card_input(_touch_press())
+    _tap_hero_card(tabs, 0.0)
     check(not tabs.details.visible, "tapping the card again closes the sheet")
+    var card_open: bool = tabs.details_open
+    _tap_hero_card(tabs, 60.0)
+    check(tabs.details_open == card_open, "A drag that starts on the hero card scrolls and leaves the card as it is")
     # Opened from the tab strip, Build offers the building cards; arriving from a plot opens that building's details.
     panel.tabs.current_tab = 2
     check(panel.build_tab.is_visible_in_tree() and not panel.scene.visible and not panel.building_sheet.visible,
