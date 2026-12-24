@@ -20,7 +20,8 @@ LOUDNESS = 10 ** (-20 / 20)  # both files are equally loud; scripts/ui/music.gd 
 # After "to" the file goes on for a second with the music after "from". So both places are the same recording, and neither
 # the repeat nor a decoder's small offset can be heard. The battle repeats after 104 beats, so it changes over quickly. The
 # map piece ends by itself: its opening starts under the last fading notes, so that no silence is left.
-LOOPS = {"map": (4.0, 232.0, 4.0), "battle": (8.58, 68.01, 0.25)}
+LOOPS = {"map": (4.0, 232.0, 3.9), "battle": (8.58, 68.01, 0.25)}
+EARLY = 0.1  # the change is complete this long before "to", because decoders shift the sound by up to 0.05 s
 TRACKS = {
     "map": ("Exploration.wav", "99d939b476ebf84a989c1f13f5268d4e0ee0ea9558d9685b459d46c695547a5f", 0.9, 233.9, 0.05),
     "battle": ("battle_1.wav", "fd92173a70ef2412db138cb43829d91ed631ea433725e659b09548d39d165169", 0.0, 69.01, 0.01),
@@ -43,6 +44,8 @@ def main(folder: Path, target: Path) -> None:
         start, end, blend = (int(seconds * RATE) for seconds in LOOPS[name])
         mix = np.linspace(0, 1, blend)
         arrives = 1.0 if name == "map" else np.sqrt(mix)
+        early = int(EARLY * RATE)
+        start, end = start - early, end - early
         mono[end - blend:end] = mono[end - blend:end] * np.sqrt(1 - mix) + mono[start - blend:start] * arrives
         mono[end:] = mono[start:start + len(mono) - end]
         mono *= LOUDNESS / np.sqrt(np.mean(mono ** 2))

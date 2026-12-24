@@ -4,7 +4,7 @@ window.wotlcMusic = (() => {
   const RATE = 22050; // the files' own rate; decoding at the device's rate would double the memory
   const FADE = 0.4;   // time constant in seconds: most of a change is over in about one second
   const tracks = {};
-  let context = null, output = null, wanted = '';
+  let context = null, output = null, wanted = '', unlocked = false;
 
   function begin(track) {
     const source = context.createBufferSource(), gain = context.createGain();
@@ -43,18 +43,17 @@ window.wotlcMusic = (() => {
   // A browser allows sound only after a touch, and a phone call or another app can interrupt it later. The first touch
   // opens the audio even while music is off: the game asks for music after the touch, which would be too late.
   function wake() {
-    if (document.hidden || (context && !wanted)) return;
+    if (document.hidden || (unlocked && !wanted)) return;
     try {
-      const first = !context;
-      if (first) {
+      if (!context) {
         context = new AudioContext();
         output = context.createGain();
         output.connect(context.destination);
         update();
       }
       // Also when it seems to be running: a suspend from leaving the page may still be on its way.
-      context.resume().catch(() => {});
-      if (first && !wanted) rest();
+      // Not every event may open the audio, so with music off it goes on trying until one did.
+      context.resume().then(() => { unlocked = true; if (!wanted) rest(); }).catch(() => {});
     } catch (_) { /* No audio here: the game is played without music. */ }
   }
   for (const type of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(type, wake, {capture: true, passive: true});
