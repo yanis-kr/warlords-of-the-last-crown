@@ -42,7 +42,7 @@ The simplest way is TestFlight, Apple's app for test versions. You install it fr
 
 ### 2. Make the certificate, once a year
 
-Open **Windows Terminal**, choose a **Git Bash** tab, and go to a new folder outside the repository. The older Git Bash window can hang when a program asks for a password. Choose one new password and give it every time OpenSSL asks.
+Open **Windows Terminal** and type `& 'C:\Program Files\Git\bin\bash.exe' -l` to start Git Bash in it. The separate Git Bash window can hang when a program asks for a password. Go to a new folder outside the repository. Choose one new password and give it every time OpenSSL asks.
 
 ```sh
 MSYS_NO_PATHCONV=1 openssl req -new -newkey rsa:2048 -keyout ios.key -out ios.csr -subj "/CN=iOS Distribution"
@@ -70,15 +70,20 @@ base64 -w0 ios.p12 > 1.txt && gh secret set IOS_CERTIFICATE_P12_BASE64 -R $R --e
 base64 -w0 profile.mobileprovision > 2.txt && gh secret set IOS_PROVISIONING_PROFILE_BASE64 -R $R --env $E < 2.txt
 base64 -w0 AuthKey.p8 > 3.txt && gh secret set ASC_API_KEY_P8_BASE64 -R $R --env $E < 3.txt
 rm -f 1.txt 2.txt 3.txt
-gh secret set IOS_CERTIFICATE_PASSWORD -R $R --env $E
-gh secret set IOS_TEAM_ID -R $R --env $E
-gh secret set ASC_API_KEY_ID -R $R --env $E
-gh secret set ASC_API_ISSUER_ID -R $R --env $E
 gh variable set IOS_BUNDLE_ID -R $R --body com.yourname.lastcrown
 gh variable set IOS_SIGNING_ENABLED -R $R --body true
 ```
 
-The four `gh secret set` commands without a file ask for the value. `IOS_CERTIFICATE_PASSWORD` is the password you chose in step 2. The Team ID is the 10 characters under Membership details in your Apple account. Keep `ios.key`, `ios.p12` and the `.p8` file somewhere safe and private.
+Then these, **one at a time**, because each asks for its value:
+
+```sh
+gh secret set IOS_CERTIFICATE_PASSWORD -R $R --env $E
+gh secret set IOS_TEAM_ID -R $R --env $E
+gh secret set ASC_API_KEY_ID -R $R --env $E
+gh secret set ASC_API_ISSUER_ID -R $R --env $E
+```
+
+`IOS_CERTIFICATE_PASSWORD` is the password you chose in step 2. The Team ID is the 10 characters under Membership details in your Apple account. Keep `ios.key`, `ios.p12` and the `.p8` file somewhere safe and private.
 
 ### 4. Send a build
 
