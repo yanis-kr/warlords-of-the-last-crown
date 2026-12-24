@@ -33,7 +33,7 @@ func _run() -> void:
     var state = instance.state
     var army: Dictionary = state.selected_army(state.player)
     var hero: Dictionary = army.heroes[0]
-    instance._open_troops()
+    instance._open_hero()
     await save.call("1-city")
     instance._close_troops()
     for step: Vector2i in [Vector2i(0, 3), Vector2i(3, 0), Vector2i(-3, 0), Vector2i(0, -3)]:
@@ -45,7 +45,7 @@ func _run() -> void:
         state.Artifacts.receive(hero, artifact)
     army.troops = {"spearmen": 32, "archers": 16, "cavalry": 4, "dragons": 1}
     army.troop_origins = state.TroopRoster.from_counts(army.troops, "Human")
-    instance._open_troops()
+    instance._open_hero()
     await save.call("2-field")
     var panel = instance.troop_panel
     if panel.hero_sheet.has_method("select_artifact"):

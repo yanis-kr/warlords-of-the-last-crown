@@ -61,7 +61,7 @@ func instruction(ui) -> String:
             return tr("Press End Turn. The Ranger and your income arrive when your next turn begins.")
         target = Map.CAPITAL
         var city_shown: bool = ui.settlement_management.visible and ui.settlement_management.gate == Map.CAPITAL
-        if ui.tavern_panel.visible or city_shown and ui.settlement_management.tavern_view.is_visible_in_tree():
+        if city_shown and ui.settlement_management.tavern_view.is_visible_in_tree():
             return tr("Choose the Ranger candidate and place the hiring order.")
         # Other cities have no Tavern, so only the capital's screens name it.
         if ui.troop_panel.visible and state.selected_army(1).get("tile") == Map.CAPITAL:

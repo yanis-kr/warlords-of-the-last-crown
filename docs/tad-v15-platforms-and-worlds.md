@@ -184,15 +184,34 @@ City Management (v0.13 §7.1) is the only screen for an own city. Every way in o
 
 **The city comes before the hero.** A double tap on any known square of an own city opens City Management, also when a hero stands in the gate. It gives no order, moves nobody and leaves no route preview.
 
-**The gate is the one exception (owner decision, 2026-12-23).** With another hero selected that can walk there, a double tap on the gate sends that hero to it, as on any other square; with a hero in the gate, the exchange opens on arrival. A double tap anywhere else in the city opens City Management, whoever is selected.
+**The gate is the one exception (owner decision, 2026-12-23).** With another hero selected that can walk there and has movement left for the first step today, a double tap on the gate sends that hero to it, as on any other square; with a hero in the gate, the exchange opens on arrival. A double tap anywhere else in the city opens City Management, whoever is selected.
 
 Two taps within the double-tap time (450 ms) count together on any squares of the same city, also when the first one moves the view. The square of the second tap decides.
 
-**A single tap stays as it was.** With another hero selected that can walk there, it shows the way, also to a hero in the gate (§5, Exchange screen). Otherwise a tap on the gate selects the hero in it, and, with no hero selected, a tap on a wall or an empty gate selects the city. A second tap after the double-tap time confirms the move as before, and arriving at another hero opens the exchange.
+**A single tap stays as it was.** With another hero selected that can walk there, it shows the way, also to a hero in the gate (§5, Exchange screen). Otherwise a tap on the gate selects the hero in it, and, with no hero selected, a tap on a wall or an empty gate selects the city. A second tap after the double-tap time confirms the move as before, also when a third one follows quickly, and arriving at another hero opens the exchange.
 
 **The hero screen** opens from the hero's portrait in the ribbon and from the Heroes carousel, also for a hero in a city, and by a double tap on a selected hero outside a city. In a merged army the portrait still steps through the heroes (v0.13 §4.1); the name row beside it and the carousel open the screen.
 
 Back leads to where the player came from: the map, the hero screen or the Kingdom Report.
+
+**Comparison before the removal (2026-12-23).** Read from the code of both sides.
+
+| The old panels offered | Now |
+| --- | --- |
+| Building list with status, cost and days | Build tab: a card for each building |
+| Purpose, effects, prerequisites, production, reserve limit | Building sheet; a missing prerequisite also leads to its own sheet |
+| "Production paused" under occupation | Recruit tab: paused, and the day on which recruiting resumes |
+| "Completed on Day N" for a military building | Building sheet (added with this change) |
+| Work in progress and its last day | Build tab and building sheet |
+| Start Construction and why it is refused | Build button and the reason above it |
+| Treasury | Head of City Management |
+| Troop picture, price, reserve, next batch | A row for each troop on the Recruit tab |
+| Reserve limit as a number for each troop | Recruit tab says "Full" at the limit; the number is on the building sheet |
+| Quantity and Max | Fewer, More and Max for each troop |
+| Room and leadership, and what limits the purchase | The hero and garrison boxes and the note below the rows |
+| Recruit All for the garrison or the visiting army | Select all, then one order: the hero first, then the garrison (#694) |
+| Buy for Garrison while a hero is in the city | **Not offered.** The order fills the hero first (#694); Transfer troops moves them afterwards |
+| Tavern | Tavern page of City Management |
 
 ### 9.2 From city to city (#686)
 

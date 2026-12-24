@@ -214,7 +214,7 @@ static func _one_row(check: Callable, tree: SceneTree) -> void:
 		var army: Dictionary = instance.state.selected_army(1)
 		var troops := {"spearmen": 8, "archers": 8, "cavalry": 1, "giant_eagles": 1, "heavy_shooters": 1, "dragons": 1}
 		var origins: Dictionary = GameState.TroopRoster.from_counts(troops, "Human")
-		instance.troop_button.pressed.emit()
+		instance._open_hero()
 		var panel = instance.troop_panel
 		for full: bool in [false, true]:
 			if full:
@@ -254,7 +254,7 @@ static func _stable_layout(check: Callable, tree: SceneTree) -> void:
 	if instance.start_menu.visible or instance.reward_panel.visible:
 		instance._hide_start_menu()
 		instance._close_reward()
-	instance.troop_button.pressed.emit()
+	instance._open_hero()
 	var narrowest := INF
 	var widest := 0.0
 	for height in range(640, 961):

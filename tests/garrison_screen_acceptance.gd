@@ -94,7 +94,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
     instance._close_settlement_management()
     game.select_army(game.player, id)
     instance._refresh()
-    instance._open_troops()
+    instance._open_hero()
     await Exchange._settle(tree)
     var hero_screen = instance.troop_panel
     var ways: Array = hero_screen.formation_grid.get_children().filter(func(way: Control) -> bool: return way.is_visible_in_tree())
@@ -234,7 +234,7 @@ static func _tutorial(check: Callable, tree: SceneTree) -> void:
         if other != ranger and game.factions[1].armies[other].tile == map.CAPITAL:
             game.factions[1].armies[other].tile = map.CAPITAL + Vector2i(3, 0)
     game.select_army(1, ranger)
-    instance._open_troops()
+    instance._open_hero()
     instance._refresh()
     await Exchange._settle(tree)
     var city = instance.settlement_management
@@ -254,7 +254,7 @@ static func _tutorial(check: Callable, tree: SceneTree) -> void:
     instance.troop_panel.finished.emit()
     check.call(instance.board_and_controls.visible and not instance.tutorial_hint.text.contains("Dragons"), "the way back leads on: %s" % instance.tutorial_hint.text)
     # Leaving the tutorial from a city opened by the hero leaves no city behind.
-    instance._open_troops()
+    instance._open_hero()
     instance.troop_panel.city_button.pressed.emit()
     check.call(city.visible, "a city is open when the tutorial ends")
     instance._leave_tutorial()
@@ -271,7 +271,7 @@ static func _ranger_hire(check: Callable, tree: SceneTree, instance: Node, game,
     var start: Vector2i = warlord.tile
     game.factions[1].gold = 5000
     warlord.tile = map.HAMLET
-    instance._open_troops()
+    instance._open_hero()
     await Exchange._settle(tree)
     check.call(instance.troop_panel.visible and hint.text.begins_with("Open Kingdom"), "in Roadwatch the hero screen sends the player home: %s" % hint.text)
     instance.troop_panel.city_button.pressed.emit()
@@ -280,7 +280,7 @@ static func _ranger_hire(check: Callable, tree: SceneTree, instance: Node, game,
     city.back_button.pressed.emit()
     instance.troop_panel.finished.emit()
     warlord.tile = map.CAPITAL
-    instance._open_troops()
+    instance._open_hero()
     await Exchange._settle(tree)
     check.call(hint.text.begins_with("Press Open City"), "in the capital the hero screen names the way: %s" % hint.text)
     instance.troop_panel.city_button.pressed.emit()

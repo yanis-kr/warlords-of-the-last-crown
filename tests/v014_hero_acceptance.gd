@@ -186,7 +186,7 @@ static func _tapped_stack(check: Callable, tree: SceneTree) -> void:
     if instance.start_menu.visible or instance.reward_panel.visible:
         instance._hide_start_menu()
         instance._close_reward()
-    instance.troop_button.pressed.emit()
+    instance._open_hero()
     await tree.process_frame
     var panel = instance.troop_panel
     panel.army_stacks._choose("spearmen")
@@ -247,7 +247,7 @@ static func _in_view(check: Callable, tree: SceneTree) -> void:
         for screen: Vector2i in [Vector2i(375, 667), Vector2i(390, 844), Vector2i(430, 932), Vector2i(768, 1024), Vector2i(1024, 768), Vector2i(1280, 720)]:
             tree.root.size = screen
             tree.root.content_scale_size = UiStyle.canvas_size(Vector2(screen))
-            instance._open_troops()
+            instance._open_hero()
             for frame in 6:
                 await tree.process_frame
             var shown: Rect2 = panel.shell.content.get_global_rect()

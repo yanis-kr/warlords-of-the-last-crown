@@ -127,6 +127,17 @@ static func _one_size(main, check: Callable, tree: SceneTree, size: String) -> v
         game.locations[tile].guarded = false
         if game.locations[tile].has("guardians"):
             game.locations[tile].guardians.clear()
+    # Another hero stands before an unopened chest: that comes first, and the city stays closed.
+    var friend: Dictionary = army.duplicate(true)
+    friend.heroes[0].id = 78
+    friend.tile = chest
+    await _stand(main, tree, game.factions[1].capital.tile)
+    game.factions[1].armies[9] = friend
+    main.place_buttons.recruit_city.pressed.emit()
+    check.call(not main.settlement_management.visible and game.selected_army(1).tile == chest, "%s: Recruit waits for a pending decision" % size)
+    game.factions[1].armies.erase(9)
+    game.select_army(1, int(game.factions[1].armies.find_key(army)))
+
     await _stand(main, tree, chest)
     button = main.place_buttons.chest
     check.call(not main.chest_button.visible, "%s: the menu does not offer the chest a second time" % size)

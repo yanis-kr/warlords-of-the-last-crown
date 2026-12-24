@@ -54,6 +54,7 @@ const FOCUS_CELL := 80.0
 const CLOSE_CELL := 160.0
 const SMALLEST_MAP := 24  # Extra Small
 const FAR_MARKER := 11.0
+const DOUBLE_TAP_MSEC := 450
 const DRAG_THRESHOLD := 8.0
 const WHEEL_ZOOM := 1.2
 const NO_FOCUS := Vector2i(-1, -1)
@@ -93,6 +94,12 @@ var _mouse_down := false
 var _touches: Dictionary[int, Vector2] = {}
 var _press_position := Vector2.ZERO
 var _dragging := false
+# The last tap and the view it was made in, for a second tap that follows before the player can aim in a view that jumped.
+var _tapped := NO_FOCUS
+var _tapped_origin := Vector2.ZERO
+var _tapped_cell := 0.0
+var _tapped_msec := 0
+var _tap_drawn := true
 
 func _init() -> void:
     ground.setup(self)
@@ -189,6 +196,7 @@ func _clamp_to_map(center: Vector2, cell_size: float) -> Vector2:
     return clamped
 
 func _adjust_camera(previous_focal: Vector2, focal: Vector2, factor := 1.0) -> void:
+    _tapped = NO_FOCUS
     var previous_cell := _cell_size()
     var anchor := (previous_focal - _origin(previous_cell)) / previous_cell
     # In a very wide window the normal zoom is already close; there is always one step closer.
@@ -284,7 +292,16 @@ func _finish_pointer(position: Vector2) -> void:
     if _dragging or position.distance_to(_press_position) >= DRAG_THRESHOLD:
         return
     var cell_size := _cell_size()
-    var tile := Vector2i(((position - _origin(cell_size)) / cell_size).floor())
+    var origin := _origin(cell_size)
+    var tile := Vector2i(((position - origin) / cell_size).floor())
+    var first := _second_tap_tile(position)
+    if first != NO_FOCUS:
+        tile = first
+    _tapped = tile if first == NO_FOCUS else NO_FOCUS
+    _tapped_origin = origin
+    _tapped_cell = cell_size
+    _tapped_msec = Time.get_ticks_msec()
+    _tap_drawn = false
     if not state.terrain.has(tile):
         return
     if is_far():
@@ -292,7 +309,20 @@ func _finish_pointer(position: Vector2) -> void:
     else:
         tile_pressed.emit(tile)
 
+## The square meant by the second tap of a double tap when the first one moved the view: the finger is still where that
+## square, or another one of the same city, was. NO_FOCUS for every other tap, which counts in the view as it is now.
+func _second_tap_tile(position: Vector2) -> Vector2i:
+    if _tapped == NO_FOCUS or Time.get_ticks_msec() - _tapped_msec > DOUBLE_TAP_MSEC \
+            or is_equal_approx(_tapped_cell, _cell_size()) and _tapped_origin.is_equal_approx(_origin(_tapped_cell)):
+        return NO_FOCUS
+    var tile := Vector2i(((position - _tapped_origin) / _tapped_cell).floor())
+    var cells: Dictionary = state.footprint_cells
+    return tile if cells.get(tile, tile) == cells.get(_tapped, _tapped) else NO_FOCUS
+
 func _draw() -> void:
+    if not _tap_drawn:  # the time for a second tap starts when the answer to the first is on the screen
+        _tap_drawn = true
+        _tapped_msec = Time.get_ticks_msec()
     if state == null:
         return
     var cell_size := _cell_size()

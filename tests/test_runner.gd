@@ -43,6 +43,7 @@ func _run_tests() -> void:
     await preload("res://tests/hero_items_acceptance.gd").run(check, self)
     await preload("res://tests/exchange_screen_acceptance.gd").run(check, self)
     await preload("res://tests/garrison_screen_acceptance.gd").run(check, self)
+    await preload("res://tests/city_door_acceptance.gd").run(check, self)
     await preload("res://tests/v014_motion_acceptance.gd").run(check, self)
     await preload("res://tests/v015_platform_acceptance.gd").run(check, self)
     await preload("res://tests/v015_maps_acceptance.gd").run(check, self)
@@ -201,7 +202,6 @@ func _run_tests() -> void:
     await _test_recruitment_scene()
     await _test_responsive_troop_layout()
     await _test_responsive_recruitment_layout()
-    await _test_recruitment_capacity_warnings()
     await _test_local_settlement_details()
     await _test_settlement_tavern_notice()
     await _test_settlement_management_engine_scene()
@@ -1197,7 +1197,7 @@ func _test_artifact_equipment_scene() -> void:
     var companion := GameState.Heroes.create(3, "Ranger", "Lysa")
     army.heroes.append(companion)
     GameState.Artifacts.receive(army.heroes[0], GameState.Artifacts.HELM)
-    instance._open_troops()
+    instance._open_hero()
     var panel = instance.troop_panel
     var sheet: HeroSheet = panel.hero_sheet
     check(panel.find_child("OpenArtifacts", true, false) == null and sheet.slot_tiles.helmet.item.text == "Helm of Sovereignty",
@@ -1217,7 +1217,7 @@ func _test_artifact_equipment_scene() -> void:
     var current_companion: Dictionary = instance.state._owned_hero_location(1, 3).hero
     current_companion.leadership = 0
     current_army.troops = {"spearmen": 36}
-    instance._open_troops()
+    instance._open_hero()
     panel._hero_tab_pressed(3)
     panel._backpack_pressed(GameState.Artifacts.HELM)
     check(current_companion.equipment.get("helmet") == GameState.Artifacts.HELM, "the handed-over Helm is worn by the companion")
@@ -2323,7 +2323,7 @@ func _test_neutral_recruitment_scene() -> void:
     instance.place_buttons.recruit_site.pressed.emit()
     var panel = instance.recruitment_panel
     check(panel.visible and panel.summary.text.contains("Eagle Nest") and panel.summary.text.contains("200 gold each")
-        and not panel.to_garrison.visible, "the neutral panel offers the advertised price and only army recruitment")
+        and panel.shell.actions.find_child("BuyGarrisonTroops", true, false) == null, "the neutral panel offers the advertised price and only army recruitment")
     panel.maximum.button_pressed = true
     panel.to_army.pressed.emit()
     check(army.troops.giant_eagles == 2 and instance.state.factions[1].gold == 80
@@ -2700,7 +2700,7 @@ func _test_main_scene() -> void:
         "UI starts with the Human faction on Day 1")
     check(instance.gold_label.is_visible_in_tree() and instance.gold_label.text == "400",
         "the campaign map shows the active faction treasury")
-    instance.troop_button.pressed.emit()
+    instance._open_hero()
     check(instance.troop_panel.visible and not instance.board.is_visible_in_tree(),
         "capital controls open in place of the map")
     var capital_gate: Vector2i = instance.state.factions[1].capital.tile
@@ -3248,23 +3248,22 @@ func _test_settlement_reserve_slots_scene() -> void:
     var instance = _new_main_scene()
     _mount_campaign_fixture(instance)
     await process_frame
-    instance.troop_button.pressed.emit()
+    instance._open_hero()
     var panel = instance.troop_panel
     var city = instance.settlement_management
     panel.city_button.pressed.emit()
     city.tabs.current_tab = city.TAB_RECRUIT
     check(city.recruit_tab.is_visible_in_tree() and not city.recruit_tab.select_button.disabled, "a hero in a city can recruit")
+    city.recruit_tab.rows.spearmen.plus.pressed.emit()
+    city.recruit_tab.recruit_button.pressed.emit()
     city.back_button.pressed.emit()
-    panel.hide()
-    instance.recruitment_panel.open(instance.state, city.gate)
-    instance.recruitment_panel.to_garrison.pressed.emit()
-    instance.recruitment_panel.done.pressed.emit()
-    check(panel.visible and panel.summary.text.contains("Garrison 11 / 30") \
-        and instance.state.factions[1].capital.garrison.spearmen == 11, "returning from a purchase shows the new garrison")
+    check(panel.visible and panel.summary.text.contains("Spearmen · Army 9 · Garrison 10") \
+        and instance.state.selected_army(1).troops.spearmen == 9, "returning from a purchase shows the new troops")
     instance.state.factions[1].capital.occupation_turns = 1
     panel.city_button.pressed.emit()
     city.tabs.current_tab = city.TAB_RECRUIT
-    check(city.recruit_tab.select_button.disabled, "occupation pauses recruitment")
+    check(city.recruit_tab.select_button.disabled and city.recruit_tab.note.text.begins_with("City occupied. Recruiting resumes on Day "),
+        "occupation pauses recruitment and says until when: %s" % city.recruit_tab.note.text)
     instance.state.factions[1].capital.occupation_turns = 0
     instance.state.factions[1].capital.production.clear()
     city._refresh()
@@ -3299,7 +3298,7 @@ func _test_formation_scene() -> void:
     var board = instance.board
     Tap.press(instance, home)
     check(not instance.merge_here_button.visible, "the map offers no Merge while the other army stands beside the hero")
-    instance.troop_button.pressed.emit()
+    instance._open_hero()
     check(not instance.troop_panel.merge_button.visible and not instance.troop_panel.split_button.visible,
         "a lone hero beside another army has neither Merge nor Split on the hero screen")
     instance.troop_panel.finished.emit()
@@ -3334,7 +3333,7 @@ func _test_formation_scene() -> void:
     board._adjust_camera(midpoint, midpoint + Vector2(20, 10), 1.5)
     var center: Vector2 = board._view_center
     var zoom: float = board._zoom
-    instance.troop_button.pressed.emit()
+    instance._open_hero()
     check(instance.troop_panel.merge_button.is_visible_in_tree(), "the hero screen offers Merge on a shared square too")
     instance.troop_panel.merge_button.pressed.emit()
     check(game.selected_army(1).heroes.size() == 2 and game.factions[1].armies.keys() == [ally_id]
@@ -3343,7 +3342,7 @@ func _test_formation_scene() -> void:
     check(board.selected and board._view_center == center and board._zoom == zoom,
         "merging retains selection and the manually adjusted camera for the surviving heroes")
     check(game.actions.focus == ally_id, "the action queue follows the resulting army after a merge")
-    instance.troop_button.pressed.emit()
+    instance._open_hero()
     check(instance.troop_panel.split_button.visible, "Split is offered when a second hero can leave")
     instance.troop_panel.split_button.pressed.emit()
     check(instance.split_panel.visible and not instance.board.is_visible_in_tree(),
@@ -3404,7 +3403,7 @@ func _test_merge_never_locks_movement() -> void:
     instance.merge_here_button.pressed.emit()
     check(can_step.call() and game.factions[1].armies.size() == 2 and instance.move_hint.text.contains("three heroes"),
         "a refused merge says why and leaves the hero free to move")
-    instance.troop_button.pressed.emit()
+    instance._open_hero()
     if instance.troop_panel.visible:
         instance.troop_panel.merge_button.pressed.emit()
         check(instance.troop_panel.visible and instance.troop_panel.feedback.text.contains("three heroes"),
@@ -4017,7 +4016,7 @@ func _test_forge_scene() -> void:
         "selecting the army with the complete hoard directs the player to the button")
     instance._refresh("Route blocked.")
     check(hint.text == "Route blocked.", "location guidance does not hide explicit movement feedback")
-    instance._open_troops()
+    instance._open_hero()
     var panel = instance.troop_panel
     check(panel.forge_button.is_visible_in_tree(), "the hero screen of the hero with every relic offers to forge")
     panel.forge_button.pressed.emit()
@@ -5071,7 +5070,7 @@ func _test_level_up_scene() -> void:
     Tap.press(instance, army.tile)
     var hero: Dictionary = army.heroes[0]
     GameState.Heroes.add_experience(hero, 100, instance.state.match_seed)
-    instance._open_troops()
+    instance._open_hero()
     check(instance.troop_panel.level_up_button.visible, "army management exposes earned level choices")
     instance.troop_panel.level_up_button.pressed.emit()
     check(instance.reward_panel.visible and instance.reward_choices.get_child_count() == 5
@@ -5282,8 +5281,8 @@ func _test_capital_capture_scene() -> void:
     check(instance.troop_button.visible and instance.kingdom_button.visible,
         "settlement management and kingdom navigation remain available with a selected hero")
     instance.troop_button.pressed.emit()
-    check(instance.troop_panel.visible and instance.board.selected, "opening settlement management retains hero selection")
-    instance._close_troops()
+    check(instance.settlement_management.visible and instance.board.selected, "opening settlement management retains hero selection")
+    instance._close_settlement_management()
     instance.kingdom_button.pressed.emit()
     check(instance.kingdom_overview.visible and instance.board.selected, "opening kingdom overview retains hero selection")
     instance._close_kingdom()
@@ -5350,7 +5349,7 @@ func _test_responsive_troop_layout() -> void:
         var instance = _new_main_scene()
         _mount_campaign_fixture(instance)
         await process_frame
-        instance.troop_button.pressed.emit()
+        instance._open_hero()
         await process_frame
         await process_frame
         var panel = instance.troop_panel
@@ -5377,98 +5376,67 @@ func _test_responsive_recruitment_layout() -> void:
         var instance = _new_main_scene()
         _mount_campaign_fixture(instance)
         await process_frame
-        instance.board_and_controls.hide()
+        _at_lair(instance)
+        instance._open_neutral_recruitment()
         var panel = instance.recruitment_panel
-        panel.open(instance.state, instance.state.factions[1].capital.tile)
         await process_frame
         await process_frame
         var viewport: Rect2 = panel.get_viewport_rect()
         var scale := Vector2(root.size) / viewport.size
         var fits: bool = viewport.encloses(panel.scroll.get_global_rect()) and panel.scroll.size.y > 0
-        for button: Button in [panel.to_army, panel.to_garrison, panel.done]:
+        for button: Button in [panel.to_army, panel.done]:
             fits = fits and button.is_visible_in_tree() and viewport.encloses(button.get_global_rect()) \
                 and button.size.x * scale.x >= 43.5 and button.size.y * scale.y >= 43.5
         check(fits, "recruitment keeps purchase and Done actions visible and touch sized at %s" % window_size)
         instance.free()
     root.size = previous_size
 
+## Puts the selected hero on a Dragon Lair without guardians.
+func _at_lair(instance) -> Dictionary:
+    var game: GameState = instance.state
+    for tile: Vector2i in game.locations:
+        var site: Dictionary = game.locations[tile]
+        if site.get("production", {}).has("dragons"):
+            site.guarded = false
+            if site.has("guardians"):
+                site.guardians.clear()
+            site.production.dragons.reserve = 3
+            game.selected_army(1).tile = tile
+            game._update_scouting(1)
+            return site
+    return {}
+
 func _test_recruitment_scene() -> void:
     var instance = _new_main_scene()
     _mount_campaign_fixture(instance)
     await process_frame
-    instance.troop_button.pressed.emit()
-    instance.troop_panel.hide()
-    instance.recruitment_panel.open(instance.state, instance.state.factions[1].capital.tile)
-    var panel = instance.recruitment_panel
-    check(panel.visible and panel.summary.text.contains("Available · 12 / 32"),
-        "capital recruitment displays the available opening batch")
-    var spearman: Texture2D = panel.troop_portrait.texture
-    check(panel.troop_portrait.visible and spearman != null and spearman.resource_path.ends_with("troop-spearmen.png")
-        and panel.capacity.text == "Army room 36 · Garrison room 20",
-        "Human recruitment shows the source portrait and both receiving capacities before purchase")
-    panel.quantity.value = 12
-    check(panel.summary.text.contains("120 gold total"),
-        "recruitment shows the selected quantity's total price")
-    panel.to_army.pressed.emit()
-    check(panel.summary.text.contains("Treasury · 280 gold") and panel.to_army.disabled
-        and instance.state.selected_army(1).troops.spearmen == 20,
-        "purchase updates the treasury, army and available reserve together")
-    panel.find_child("RecruitmentDone", true, false).pressed.emit()
-    check(instance.troop_panel.visible and not panel.visible, "Done returns to capital management")
-    instance.free()
-
-func _test_recruitment_capacity_warnings() -> void:
-    var instance = _new_main_scene()
-    _mount_campaign_fixture(instance)
-    await process_frame
     var game: GameState = instance.state
-    var settlement: Dictionary = game.factions[1].capital
-    var army := game.selected_army(1)
-    army.troops = {"spearmen": 59}
-    settlement.garrison.spearmen = 28
-    instance.troop_button.pressed.emit()
-    instance.troop_panel.hide()
-    instance.recruitment_panel.open(instance.state, instance.state.factions[1].capital.tile)
+    var site := _at_lair(instance)
+    var army: Dictionary = game.selected_army(1)
+    var price: int = GameState.Production.NEUTRAL_LINES.dragons.price
+    var size: int = Movement.TROOPS.dragons.leadership
+    army.troops = {"archers": (game.leadership(army) - size) / Movement.TROOPS.archers.leadership}
+    game.factions[1].gold = price * 3
+    instance._open_neutral_recruitment()
     var panel = instance.recruitment_panel
-    panel.quantity.value = 3
-    check(panel.to_army.disabled and panel.to_garrison.disabled and panel.restrictions.visible
-        and panel.restrictions.text.contains("Army leadership allows 1 more.")
-        and panel.restrictions.text.contains("Garrison capacity allows 2 more."),
-        "recruitment explains army leadership and garrison capacity separately")
-    panel.to_army.pressed.emit()
-    check(game.factions[1].gold == 400 and settlement.production.spearmen.reserve == 12
-        and army.troops.spearmen == 59, "an over-capacity purchase leaves the treasury, reserve and army intact")
+    check(panel.visible and panel.summary.text.contains("Available · 3 / ") and panel.summary.text.contains(site.name)
+        and panel.troop_portrait.visible and panel.capacity.text.contains("Army room 1"),
+        "a neutral site shows its troops, their picture and the army's room")
     panel.quantity.value = 2
-    check(panel.to_army.disabled and not panel.to_garrison.disabled, "a legal garrison remains available")
-    panel.to_garrison.pressed.emit()
-    check(settlement.garrison.spearmen == 30 and game.factions[1].gold == 380
-        and settlement.production.spearmen.reserve == 10, "the alternative purchase uses the normal command")
-    army.tile += Vector2i.RIGHT
+    check(panel.summary.text.contains("%d gold total" % (price * 2)) and panel.to_army.disabled
+        and panel.restrictions.text == "Army leadership allows 1 more.", "it explains the army's leadership")
+    panel.to_army.pressed.emit()
+    check(game.factions[1].gold == price * 3 and not army.troops.has("dragons"), "a refused purchase changes nothing")
+    panel.quantity.value = 1
+    panel.to_army.pressed.emit()
+    check(army.troops.dragons == 1 and game.factions[1].gold == price * 2 and site.production.dragons.reserve == 2,
+        "a purchase updates army, treasury and reserve together")
+    army.troops = {"dragons": 1}
+    game.factions[1].gold = price - 1
     panel._refresh()
-    check(panel.restrictions.text.contains("Bring the selected army")
-        and panel.restrictions.text.contains("Garrison capacity allows 0"), "remote army and full garrison give distinct reasons")
-    settlement.occupied_this_turn = true
-    panel._refresh()
-    check(panel.restrictions.text == "Recruitment paused during occupation."
-        and panel.recruit_all_garrison.disabled and panel.recruit_all_visitor.disabled
-        and panel.summary.text.contains("Production paused · 16 per batch"),
-        "occupation reports paused production and the shared recruitment restriction")
-    panel.recruit_all_panel.open_authoritative(game, settlement.tile, 0, "Garrison")
-    check(panel.recruit_all_panel.confirm_button.disabled and not panel.recruit_all_panel.treasury_label.visible
-        and not panel.recruit_all_panel.capacity_label.visible
-        and panel.recruit_all_panel.feedback.text.contains("Recruitment is unavailable"),
-        "an unavailable bulk preview does not present invented gold or capacity")
-    settlement.occupied_this_turn = false
-    panel._refresh()
-    check(not panel.recruit_all_garrison.disabled, "Recruit All reopens after occupation ends")
-    panel.recruit_all_panel.open_authoritative(game, settlement.tile, 0, "Garrison")
-    check(panel.recruit_all_panel.treasury_label.visible and panel.recruit_all_panel.capacity_label.visible
-        and panel.recruit_all_panel.treasury_label.text.contains("380 gold"),
-        "a valid bulk preview restores authoritative treasury and capacity after an unavailable preview")
-    settlement.garrison.spearmen = 10
-    game.factions[1].gold = 5
-    panel._refresh()
-    check(panel.restrictions.text.contains("Treasury can afford 0"), "insufficient gold gives a price restriction")
+    check(panel.restrictions.text == "Treasury can afford 0.", "too little gold is said")
+    panel.find_child("RecruitmentDone", true, false).pressed.emit()
+    check(instance.board_and_controls.visible and not panel.visible, "Done returns to the map")
     instance.free()
 
 func _test_local_settlement_details() -> void:
@@ -5479,7 +5447,7 @@ func _test_local_settlement_details() -> void:
     var settlement: Dictionary = game.factions[1].capital
     check(game.start_construction(1, settlement.tile, "Archery Range"),
         "local settlement fixture starts an ordinary construction project")
-    instance.troop_button.pressed.emit()
+    instance._open_hero()
     var panel = instance.troop_panel
     var details: String = panel.summary.text
     var visitor: String = game.selected_army(1).heroes[0].name
@@ -5552,41 +5520,39 @@ func _test_construction_scene() -> void:
     var instance = _new_main_scene()
     _mount_campaign_fixture(instance)
     await process_frame
-    instance.troop_button.pressed.emit()
-    instance.troop_panel.hide()
-    instance.construction_panel.open(instance.state, instance.state.factions[1].capital)
-    var panel = instance.construction_panel
-    check(panel.cards.size() == GameState.Construction.BUILDINGS.size()
-        and panel.cards["Barracks"].button.text.contains("Built")
-        and panel.cards["Archery Range"].button.text.contains("Available")
-        and panel.cards["Stables"].button.text.contains("Locked"),
+    var game: GameState = instance.state
+    var capital: Dictionary = game.factions[1].capital
+    var city = instance.settlement_management
+    instance._show_settlement_management(capital.tile, false, city.TAB_BUILD)
+    var cards: Dictionary = city.build_tab.cards
+    check(cards.size() == GameState.Construction.BUILDINGS.size() and cards["Barracks"].line.text == "Built"
+        and cards["Archery Range"].line.text == "Available" and cards["Stables"].line.text == "Locked",
         "building cards distinguish built, available and prerequisite-locked structures")
-    panel.cards["Market"].button.pressed.emit()
-    check(panel.building_option.get_item_text(panel.building_option.selected) == "Market"
-        and panel.summary.text.contains("+50 gold per day"), "selecting a building card displays its rule-derived effect")
-    instance.state.factions[1].gold = 100
-    panel._refresh()
-    check(panel.cards["Archery Range"].button.text.contains("Need gold")
-        and not panel.cards["Archery Range"].button.text.contains("Locked")
-        and panel.cards["Archery Range"].button.tooltip_text.contains("Needs 200 gold"),
-        "unaffordable building cards explain their restriction")
-    instance.state.factions[1].gold = 400
-    panel.building_option.select(1)
-    panel.building_option.item_selected.emit(1)
-    check(panel.visible and panel.summary.text.contains("Cost · 200 gold")
-        and panel.summary.text.contains("Requires · Barracks")
-        and panel.summary.text.contains("Production · 8 Archers every 5 days"), "Build panel displays cost, prerequisite and authoritative production")
-    check(panel.illustration.building == "Archery Range" and panel.illustration.civilization == "Human"
-        and panel.illustration.PLANS.size() == GameState.Construction.BUILDINGS.size(),
-        "the construction panel displays the Human building and covers every shared building definition")
-    panel.start_button.pressed.emit()
-    check(panel.status_label.text.contains("Archery Range") and panel.status_label.text.contains("completes Day 2")
-        and panel.start_button.disabled and instance.state.factions[1].gold == 200
-        and panel.cards["Archery Range"].button.text.contains("Building"),
-        "Build panel starts a project and shows its scheduled completion")
-    panel.done_button.pressed.emit()
-    check(instance.troop_panel.visible and not panel.visible, "Done returns to the capital controls")
-    instance.troop_panel.find_child("TroopDone", true, false).pressed.emit()
+    var said := func(building: String) -> String:
+        city.building_sheet.open(game, capital, building)
+        var lines := PackedStringArray([city.building_sheet.reason.text, city.building_sheet.action.text])
+        for label: Label in city.building_sheet.body.find_children("*", "Label", true, false):
+            lines.append(label.text)
+        for link: Button in city.building_sheet.body.find_children("*", "Button", true, false):
+            lines.append(link.text)
+        return "\n".join(lines)
+    check(said.call("Market").contains("+50 gold per day"), "a building's sheet displays its rule-derived effect")
+    check(said.call("Barracks").contains("Completed on Day 1"), "a military building says since when it stands")
+    var plan: String = said.call("Archery Range")
+    check(plan.contains("200 gold · 1 day") and plan.contains("Requires Barracks · built") and plan.contains("8 Archers every 5 days")
+        and plan.contains("Holds up to") and plan.contains("Build · 200 gold"), "it shows cost, time, prerequisite and production: %s" % plan)
+    game.factions[1].gold = 100
+    city._refresh()
+    check(cards["Archery Range"].line.text == "100 gold short" and said.call("Archery Range").contains("You need 100 gold more.")
+        and city.building_sheet.action.disabled, "unaffordable buildings explain their restriction")
+    game.factions[1].gold = 400
+    said.call("Archery Range")
+    city.building_sheet.build_requested.emit("Archery Range")
+    check(capital.pending_construction.building == "Archery Range" and game.factions[1].gold == 200
+        and cards["Archery Range"].line.text == "1 day left" and said.call("Archery Range").contains("Work finishes on Day 2."),
+        "building starts a project and shows its scheduled completion")
+    city.building_sheet.hide()
+    city.back_button.pressed.emit()
     check(instance.gold_label.is_visible_in_tree() and instance.gold_label.text == "200",
         "returning to the map after a purchase shows the reduced treasury")
     instance.free()
@@ -6171,9 +6137,9 @@ func _test_capital_selection_after_tavern() -> void:
     instance.kingdom_overview.tabs.current_tab = 1
     instance.kingdom_overview.tavern.pressed.emit()
     var gold: int = game.factions[1].gold
-    instance.tavern_panel.recruit_button.pressed.emit()
+    instance.settlement_management.tavern_view.recruit_button.pressed.emit()
     check(game.factions[1].gold == gold - 500, "the Tavern hire command succeeds")
-    instance.tavern_panel.done.pressed.emit()
+    instance.settlement_management.back_button.pressed.emit()
     instance.kingdom_overview.done.pressed.emit()
     instance._step_direction(Vector2i.ZERO)
     Tap.press(instance, home)
@@ -6209,12 +6175,12 @@ func _test_capital_selection_after_immediate_tavern_at_empty_gate() -> void:
     instance.kingdom_overview.tabs.current_tab = 1
     instance.kingdom_overview.tavern.pressed.emit()
     var gold: int = game.factions[1].gold
-    instance.tavern_panel.recruit_button.pressed.emit()
+    instance.settlement_management.tavern_view.recruit_button.pressed.emit()
     var visitor_id: int = game.visiting_army_id(home)
     check(game.factions[1].gold == gold - 500 and visitor_id != 0
         and game.factions[1].armies[visitor_id].heroes.size() == 1,
         "an immediate Tavern hire creates a new hero army at the empty capital gate")
-    instance.tavern_panel.done.pressed.emit()
+    instance.settlement_management.back_button.pressed.emit()
     instance.kingdom_overview.done.pressed.emit()
     instance._focus_hero_from_carousel(visitor_id, game.factions[1].armies[visitor_id].heroes[0].id)
     check(instance.board.selected and game.army_id_at(1, home) == visitor_id
@@ -6248,14 +6214,14 @@ func _test_tavern_scene() -> void:
     instance.kingdom_button.pressed.emit()
     instance.kingdom_overview.tabs.current_tab = 1
     instance.kingdom_overview.tavern.pressed.emit()
-    var tavern = instance.tavern_panel
-    check(tavern.visible and tavern.option.item_count == 2 and tavern.summary.text.contains("500 gold to hire"),
+    var tavern = instance.settlement_management.tavern_view
+    check(tavern.is_visible_in_tree() and tavern.option.item_count == 2 and tavern.summary.text.contains("500 gold to hire"),
         "Kingdom Overview opens the operational Tavern and displays its candidates and price")
     tavern.recruit_button.pressed.emit()
     check(tavern.recruit_button.disabled and tavern.option.item_count == 1
         and tavern.summary.text.contains("joined the visiting army and is available immediately"),
         "the Tavern removes the hired candidate and blocks a second same-day hire")
-    tavern.done.pressed.emit()
+    instance.settlement_management.back_button.pressed.emit()
     instance.kingdom_overview.done.pressed.emit()
     check(game.selected_army(1).heroes.size() == 2 and game.selected_army(1).troops == {"spearmen": 8, "archers": 8},
         "a recruit joining a visiting army adds a hero without generating troops")
@@ -7930,7 +7896,7 @@ func _test_artifact_slot_tap() -> void:
     Tap.press(instance, army.tile)
     var hero: Dictionary = army.heroes[0]
     GameState.Artifacts.receive(hero, GameState.Artifacts.IRON_HELM)
-    instance._open_troops()
+    instance._open_hero()
     var panel = instance.troop_panel
     var sheet: HeroSheet = panel.hero_sheet
     check(sheet.slot_tiles.helmet.item.text == "Iron Helm", "a received helm is worn and shown in its slot")

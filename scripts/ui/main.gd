@@ -30,11 +30,9 @@ const NewDayReport = preload("res://scripts/ui/new_day_report.gd")
 const AttackConfirmation = preload("res://scripts/ui/attack_confirmation.gd")
 const NeutralOfferConfirmation = preload("res://scripts/ui/neutral_offer_confirmation.gd")
 const RecruitmentPanel = preload("res://scripts/ui/recruitment_panel.gd")
-const ConstructionPanel = preload("res://scripts/ui/construction_panel.gd")
 const KingdomOverview = preload("res://scripts/ui/kingdom_overview.gd")
 const ReportHistory = preload("res://scripts/ui/report_history.gd")
 const SettlementManagement = preload("res://scripts/ui/settlement_management.gd")
-const TavernPanel = preload("res://scripts/ui/tavern_panel.gd")
 const CampaignSetup = preload("res://scripts/ui/campaign_setup.gd")
 const CampaignIntroduction = preload("res://scripts/ui/campaign_introduction.gd")
 const StartMenu = preload("res://scripts/ui/start_menu.gd")
@@ -289,8 +287,6 @@ var attacking_army_id := 0
 var pending_interceptions: Array = []
 var pending_recruitment_tile := TerrainBoard.NO_FOCUS
 var recruitment_panel: RecruitmentPanel
-var construction_panel: ConstructionPanel
-var tavern_panel: TavernPanel
 var kingdom_overview: KingdomOverview
 var report_history: ReportHistory
 var report_history_button: Button
@@ -1039,11 +1035,6 @@ func _ready() -> void:
     recruitment_panel.purchase_completed.connect(_defer_web_semantics_sync)
     layout.add_child(recruitment_panel)
     recruitment_panel.hide()
-    construction_panel = ConstructionPanel.new()
-    construction_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    construction_panel.finished.connect(_close_construction)
-    layout.add_child(construction_panel)
-    construction_panel.hide()
     kingdom_overview = KingdomOverview.new()
     kingdom_overview.size_flags_vertical = Control.SIZE_EXPAND_FILL
     kingdom_overview.finished.connect(_close_kingdom)
@@ -1071,12 +1062,6 @@ func _ready() -> void:
     settlement_management.meet_requested.connect(_meet_from_city)
     layout.add_child(settlement_management)
     settlement_management.hide()
-    tavern_panel = TavernPanel.new()
-    tavern_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    tavern_panel.finished.connect(_close_tavern)
-    tavern_panel.presentation_changed.connect(_refresh_tutorial)
-    layout.add_child(tavern_panel)
-    tavern_panel.hide()
     resized.connect(_resize_board)
     board_and_controls.visibility_changed.connect(_sync_adventure_status)
     board_and_controls.visibility_changed.connect(_fit_panels)
@@ -1090,7 +1075,7 @@ func _ready() -> void:
     # The canvas reaches its real phone size after startup (and on rotation), so touch targets must follow it.
     get_window().size_changed.connect(_resize_board)
     _resize_board.call_deferred()
-    for panel: Control in [troop_panel, exchange_panel, tavern_panel, battle_report, kingdom_overview, settlement_management, reward_panel,
+    for panel: Control in [troop_panel, exchange_panel, battle_report, kingdom_overview, settlement_management, reward_panel,
             troop_panel.forge_button, report_history]:
         panel.visibility_changed.connect(_refresh_tutorial)
         panel.visibility_changed.connect(_defer_web_semantics_sync)
@@ -1662,13 +1647,22 @@ func _sync_adventure_message() -> void:
         move_hint.vertical_alignment = VERTICAL_ALIGNMENT_TOP
         move_hint.remove_theme_stylebox_override("normal")
 
+## The menu's Manage button: the city it names, or the hero screen of an army in the field.
 func _open_troops() -> void:
+    if handoff.visible:
+        return
+    var city: Vector2i = map_focus_tile if _inspected_friendly_settlement() \
+        else state.managed_settlement(state.player).get("tile", TerrainBoard.NO_FOCUS)
+    if city != TerrainBoard.NO_FOCUS:
+        _clear_encounter_preview()
+        _show_settlement_management(city, false)
+    else:
+        _open_hero()
+
+func _open_hero() -> void:
     if not handoff.visible:
         board_and_controls.hide()
-        if _inspected_friendly_settlement():
-            _show_settlement_management(map_focus_tile, false)
-        else:
-            troop_panel.open(state)
+        troop_panel.open(state)
 
 func _show_hero_carousel() -> void:
     carousel_scroll.scroll_horizontal = 0
@@ -1743,7 +1737,7 @@ func _open_selected_details() -> void:
         return
     if not state.selected_army(state.player).is_empty():
         troop_panel.selected_hero_id = carousel_selected_hero_id
-        _open_troops()
+        _open_hero()
 
 func _refresh_adventure_carousel() -> void:
     if carousel_items == null:
@@ -2230,7 +2224,7 @@ func _carousel_budget() -> float:
 
 # Keep the selected hero and city visible in their vertical carousels (TAD v0.10 section 3).
 # Single tap selects and centers; a second tap on the same entity within DOUBLE_TAP_MSEC opens its details.
-const DOUBLE_TAP_MSEC := 450
+const DOUBLE_TAP_MSEC := TerrainBoard.DOUBLE_TAP_MSEC
 var _last_tap_key := ""
 var _last_tap_msec := 0
 
@@ -3032,22 +3026,10 @@ func _open_neutral_recruitment() -> void:
 
 func _close_recruitment() -> void:
     recruitment_panel.hide()
-    if recruiting_at_neutral:
-        recruiting_at_neutral = false
-        _refresh()
-        board_and_controls.show()
-        _defer_web_semantics_sync()
-    elif settlement_management.visible:
-        _refresh()
-        settlement_management._refresh()
-        settlement_management.show()
-        _sync_web_semantics()
-    else:
-        _return_from_settlement()
-
-func _close_construction() -> void:
-    construction_panel.hide()
-    _return_from_settlement()
+    recruiting_at_neutral = false
+    _refresh()
+    board_and_controls.show()
+    _defer_web_semantics_sync()
 
 func _open_level_up(hero_id: int = 0) -> void:
     var heroes: Array[Dictionary] = state.level_up_heroes(state.player)
@@ -3121,16 +3103,6 @@ func _crown_forged() -> void:
     board_and_controls.show()
     _refresh()
 
-func _close_tavern() -> void:
-    tavern_panel.hide()
-    if settlement_management.visible:
-        _refresh()
-        settlement_management._refresh()
-        settlement_management.show()
-        _sync_web_semantics()
-    else:
-        _return_from_settlement()
-
 func _open_kingdom() -> void:
     board_and_controls.hide()
     kingdom_overview.open(state)
@@ -3167,6 +3139,7 @@ func _close_kingdom() -> void:
 func _show_settlement_management(tile: Vector2i, return_to_kingdom: bool, tab := 0) -> void:
     kingdom_detail = return_to_kingdom
     city_from_hero = false
+    _last_tap_key = ""  # a tap after leaving the city is never the second one of a tap before it
     kingdom_overview.hide()
     # The city takes the whole screen from every route, including notices that first bring the map back (TAD v0.13 7.1).
     board_and_controls.hide()
@@ -3226,16 +3199,7 @@ func _build_from_kingdom(capital: Dictionary) -> void:
     _show_settlement_management(capital.tile, true, SettlementManagement.TAB_BUILD)
 
 func _tavern_from_kingdom(tile: Vector2i) -> void:
-    kingdom_detail = true
-    kingdom_overview.hide()
-    tavern_panel.open(state, tile)
-
-func _return_from_settlement() -> void:
-    if kingdom_detail:
-        kingdom_detail = false
-        kingdom_overview.open(state)
-    else:
-        troop_panel.open(state)
+    _show_settlement_management(tile, true, SettlementManagement.TAB_TAVERN)
 
 func _select_from_kingdom(army_id: int) -> void:
     preview_destination = Vector2i(-1, -1)
@@ -4559,8 +4523,8 @@ func _choose_tutorial_route(route: String) -> void:
     _close_reward()
 
 func _hide_tutorial_panels() -> void:
-    for panel: Control in [troop_panel, split_panel, exchange_panel, battle_report, recruitment_panel, construction_panel,
-            kingdom_overview, tavern_panel, excavation_panel, handoff, neutral_confirmation, report_history]:
+    for panel: Control in [troop_panel, split_panel, exchange_panel, battle_report, recruitment_panel,
+            kingdom_overview, excavation_panel, handoff, neutral_confirmation, report_history]:
         panel.hide()
     recruiting_at_neutral = false
     kingdom_detail = false
@@ -4638,10 +4602,38 @@ func _can_join_friend(army: Dictionary, tile: Vector2i) -> bool:
             and board.reachable.has(tile)
     return not state.preview_route(state.player, tile).is_empty()
 
+## Another selected hero has a way to the gate and movement left to take a first step on it today.
+func _can_set_out(gate: Vector2i) -> bool:
+    var army: Dictionary = state.selected_army(state.player)
+    return _can_join_friend(army, gate) and state.preview_route(state.player, gate).stops.front().tile != army.tile
+
+## The gate of the player's own city on this square, or NO_FOCUS. Both squares must be known.
+func _own_city_at(tile: Vector2i) -> Vector2i:
+    var gate: Vector2i = state.footprint_cells.get(tile, tile)
+    return gate if state.settlement_at(gate).get("owner", -1) == state.player \
+        and state.tile_visibility(state.player, tile) != GameState.Visibility.UNEXPLORED \
+        and state.tile_visibility(state.player, gate) != GameState.Visibility.UNEXPLORED else TerrainBoard.NO_FOCUS
+
+## Opening a city gives no order: the way shown by the first tap goes away, and the selection stays.
+func _open_city_from_map(gate: Vector2i, tab := SettlementManagement.TAB_CITY) -> void:
+    var pending: Dictionary = state.actions.status(state, state.player, "")
+    if pending.blocked != "" and not is_same(pending.required, gate):
+        _focus_queue_requirement()
+        return
+    _clear_encounter_preview()
+    _show_settlement_management(gate, false, tab)
+
 func _on_tile_pressed(tile: Vector2i) -> void:
     if handoff.visible:
         return
     _close_unit_popup()  # the map answers a touch with a hint where the stack card lies
+    # The city comes before the hero in it (TAD v0.15 9.1). Only its gate, with another hero selected that can walk
+    # there, takes the second tap as the order to go.
+    var own_city := TerrainBoard.NO_FOCUS if tutorial else _own_city_at(tile)
+    if own_city != TerrainBoard.NO_FOCUS and _register_tap("place%d_%d" % [own_city.x, own_city.y]) \
+            and not (tile == own_city and _can_set_out(own_city)):
+        _open_city_from_map(own_city)
+        return
     if board.selected and not tutorial and state.tile_visibility(state.player, tile) != GameState.Visibility.UNEXPLORED:
         var gate: Vector2i = state.footprint_cells.get(tile, tile)
         if state.tile_visibility(state.player, gate) != GameState.Visibility.UNEXPLORED:
@@ -4651,15 +4643,11 @@ func _on_tile_pressed(tile: Vector2i) -> void:
     encounter_step = TerrainBoard.NO_FOCUS
     var army_id: int = state.army_id_at(state.player, tile)
     var settlement_gate: Vector2i = state.footprint_cells.get(tile, tile)
-    var friendly_settlement: bool = state.settlement_at(settlement_gate).get("owner", -1) == state.player
-    if army_id == 0 and not friendly_settlement:
-        _last_tap_key = ""  # a move/attack tap ends any pending double-tap
-    if not tutorial and (army_id != 0 or friendly_settlement) and _register_tap("tile%d_%d" % [tile.x, tile.y]):
-        if army_id != 0 and board.selected and army.get("tile") == tile:
+    if own_city == TerrainBoard.NO_FOCUS:
+        if army_id == 0:
+            _last_tap_key = ""  # a move/attack tap ends any pending double-tap
+        elif not tutorial and _register_tap("tile%d_%d" % [tile.x, tile.y]) and board.selected and army.get("tile") == tile:
             _open_selected_details()
-            return
-        if army_id == 0 and friendly_settlement and inspecting_settlement and map_focus_tile == settlement_gate:
-            _open_settlement_from_carousel(settlement_gate)
             return
     if army_id == 0 and state.settlement_at(settlement_gate).is_empty() and not board.selected and not tutorial \
             and not inspecting_settlement and not army.is_empty():
@@ -5642,7 +5630,7 @@ func _sync_web_semantics() -> void:
             if not action_id.is_empty():
                 entry.action_id = action_id
             entries.append(entry)
-    for panel: Control in [recruitment_panel, troop_panel, split_panel, exchange_panel, kingdom_overview, settlement_management, tavern_panel, report_history,
+    for panel: Control in [recruitment_panel, troop_panel, split_panel, exchange_panel, kingdom_overview, settlement_management, report_history,
             battle_report, reward_panel, command_frame, new_day_report, start_menu, campaign_introduction, guided_bar]:
         if not panel.is_visible_in_tree():
             continue
@@ -5862,7 +5850,7 @@ func _map_is_free() -> bool:
         return false
     for panel: Control in [handoff, battle_report, reward_panel, new_day_report, excavation_panel, troop_panel,
             kingdom_overview, campaign_introduction, start_menu, split_panel, exchange_panel, report_history,
-            attack_confirmation, neutral_confirmation, recruitment_panel, construction_panel, tavern_panel,
+            attack_confirmation, neutral_confirmation, recruitment_panel,
             settlement_management, campaign_setup, command_frame]:
         if panel.visible:
             return false
@@ -5926,7 +5914,7 @@ func _place_actions(army: Dictionary) -> Dictionary:
     var actor: int = state.player
     var city: Dictionary = state.settlement_at(army.tile)
     if city.get("owner", 0) == actor:
-        found.enter = [tr("Enter City"), ArtAssets.city_thumbnail(false), _open_settlement_from_carousel.bind(army.tile)]
+        found.enter = [tr("Enter City"), ArtAssets.city_thumbnail(false), _open_city_from_map.bind(army.tile)]
         if not Economy.is_occupied(city) and CityUi.reserve_total(city) > 0:
             found.recruit_city = [tr("Recruit"), null, _recruit_in_city.bind(army.tile)]
     var site: Dictionary = state.neutral_recruitment_site(actor)
@@ -5960,9 +5948,7 @@ func _use_place(action: String) -> void:
         _refresh()
 
 func _recruit_in_city(tile: Vector2i) -> void:
-    _focus_settlement_from_carousel(tile)
-    if map_focus_tile == tile:  # a pending decision comes first
-        _show_settlement_management(tile, false, SettlementManagement.TAB_RECRUIT)
+    _open_city_from_map(tile, SettlementManagement.TAB_RECRUIT)
 
 ## The hero of the selected army who can forge the Lost Crown here; 0 when nobody can.
 func _forging_hero(army: Dictionary) -> int:

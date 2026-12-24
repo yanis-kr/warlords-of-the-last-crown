@@ -86,7 +86,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
     var hero: Dictionary = army.heroes[0]
     hero.equipment = {"boots": Artifacts.BOOTS}
     hero.backpack.assign(["marching_boots", Artifacts.IRON_HELM, Artifacts.HELM])
-    instance._open_troops()
+    instance._open_hero()
     var panel = instance.troop_panel
     var sheet: HeroSheet = panel.hero_sheet
     await _settle(tree)
@@ -175,7 +175,7 @@ static func _interrupted(check: Callable, tree: SceneTree, instance, army: Dicti
             _touch(tree, target, false)
         await _settle(tree)
         if cause == "closing the screen":
-            instance._open_troops()
+            instance._open_hero()
             await _settle(tree)
         check.call(carried and not sheet.drag.is_carrying() and JSON.stringify(army.heroes) == before
             and not _packed(sheet, Artifacts.HELM).disabled, "%s puts the carried item back" % cause)

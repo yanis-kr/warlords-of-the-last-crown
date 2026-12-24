@@ -121,6 +121,9 @@ func refresh() -> void:
         var made: Dictionary = Production.LINES[troop]
         body.add_child(_fact("•", tr("%d %s every %d days, %d gold each") % [made.batch, SettlementSummary.troop_name(troop, city.civilization), Production.CYCLE_DAYS, made.price], points))
         body.add_child(_fact("•", tr("Holds up to %d in reserve") % made.cap, points))
+    var completed: int = state.military_completion_day(city, building)
+    if completed > 0:
+        body.add_child(_fact("•", tr("Completed on Day %d") % completed, points))
     if now.id not in ["built", "building"]:
         for needed: String in plan.requires:
             var link := Button.new()
