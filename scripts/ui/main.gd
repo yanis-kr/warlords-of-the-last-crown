@@ -4544,6 +4544,7 @@ func _show_finished_campaign() -> void:
         for event: Dictionary in state.eliminations(viewer, handoff.visible, true):
             var notice := CityUi.label(_proclamation(event), _font(16), RavenTheme.BRASS_LIGHT, true)
             notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+            notice.set_meta("public_fall", true)
             summary.add_child(notice)
             summary.move_child(notice, index)
             index += 1
@@ -5816,6 +5817,17 @@ func _visible_touch_rect(control: Control) -> Rect2:
         node = parent.get_parent()
     return box
 
+## Only copy labels of the currently displayed public list, never a hidden report.
+func _public_news_text() -> String:
+    var lines := PackedStringArray()
+    if not reward_panel.is_visible_in_tree() or handoff.visible:
+        return ""
+    var list := reward_choices.get_node_or_null("PublicNews")
+    for label: Label in reward_choices.find_children("*", "Label", true, false):
+        if label.is_visible_in_tree() and (label.has_meta("public_fall") or (list != null and list.is_ancestor_of(label))):
+            lines.append(label.text)
+    return "\n".join(lines)
+
 func _sync_web_semantics() -> void:
     if not OS.has_feature("web"):
         return
@@ -5849,6 +5861,8 @@ func _sync_web_semantics() -> void:
         route_status = neutral_confirmation.heading.text + " " + neutral_confirmation.details.text
     elif report_history.is_visible_in_tree():
         route_status = report_history.visible_text()
+    elif reward_panel.is_visible_in_tree() and not handoff.visible:
+        route_status = _public_news_text()
     # Only mirror text actually rendered by the currently open owned settlement
     # presentation. This makes the same values available to assistive technology
     # without exposing hidden game state or a parallel test-only data source.

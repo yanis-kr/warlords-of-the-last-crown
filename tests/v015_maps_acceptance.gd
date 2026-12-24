@@ -175,6 +175,7 @@ static func _kingdoms(check: Callable, tree: SceneTree, game, name: String) -> v
     var back: Button = game.reward_choices.get_child(-1)
     var bounds: Rect2 = game.get_viewport_rect()
     check.call(list.get_child(0).get_child_count() == 12 and back.accessibility_description.contains("(you)")
+        and game._public_news_text().split("\n").size() == 12
         and bounds.encloses(back.get_global_rect()) and bounds.encloses(list.get_global_rect()),
         "%s: six public kingdoms fit with Back outside the list" % name)
     back.pressed.emit()
@@ -184,7 +185,7 @@ static func _kingdoms(check: Callable, tree: SceneTree, game, name: String) -> v
     game._close_reward()
     game.handoff.show()
     game._open_kingdoms()
-    check.call(not game.reward_panel.visible, "%s: handoff hides public status" % name)
+    check.call(not game.reward_panel.visible and game._public_news_text().is_empty(), "%s: handoff hides public status" % name)
     game.handoff.hide()
     for seat in range(2, 7):
         game.state._falls[seat] = {"day": 1, "victor": 1 if seat == 2 else 0, "seen": []}
@@ -202,5 +203,5 @@ static func _kingdoms(check: Callable, tree: SceneTree, game, name: String) -> v
     for item: Label in summary.find_children("*", "Label", true, false):
         if item.text.contains("has fallen"):
             notices += 1
-    check.call(notices == 5 and bounds.encloses(game.reward_choices.get_child(-1).get_global_rect()),
+    check.call(notices == 5 and game._public_news_text().count("has fallen") == 5 and bounds.encloses(game.reward_choices.get_child(-1).get_global_rect()),
         "%s: five final proclamations scroll above reachable ending actions" % name)
