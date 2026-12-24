@@ -29,6 +29,8 @@ static func run(check: Callable, _tree: SceneTree = null) -> void:
         for map_seed in range(1, 2 if scenario == Game.SMALL else 41 if scenario == Game.SEEDED_SMALL else 7):
             var game := Game.new(1, map_seed, scenario)
             var found := places(game)
+            if game.locations.values().filter(func(site: Dictionary) -> bool: return site.has("improvement")).size() != 4 * game.factions.size():
+                wrong.append([map_seed, "not four for each kingdom"])
             var first: Dictionary = found.get(1, {})
             for faction: int in game.factions:
                 var names: Array = found.get(faction, {}).keys()
@@ -55,3 +57,18 @@ static func _rivals(check: Callable) -> void:
     Opponent._claim_here(game, army)
     check.call(not unseen and wanted and army.heroes[0].experience == 200 and not _goal(game, library),
         "a rival seeks a Library only once it has seen it, and only until it has been there")
+    game = Game.new(1, 3, Game.STANDARD)
+    game.ai_difficulties = {1: Game.AiDifficulty.NORMAL}
+    army = game.selected_army(1)
+    army.tile = library + Vector2i(3, 0)
+    game._update_scouting(1)
+    var seen := _goal(game, library)
+    Opponent.play_turn(game)
+    check.call(seen and game.factions[1].armies.values().any(func(own: Dictionary) -> bool:
+        return own.heroes.any(func(hero: Dictionary) -> bool: return hero.get("visited_improvements", {}).has(library))),
+        "a rival walks to a Library three squares away and uses it the same day")
+    game = Game.new(1, 3, Game.EXTRA_SMALL)
+    var place: Vector2i = game.locations.keys().filter(func(tile: Vector2i) -> bool: return game.locations[tile].has("improvement")).front()
+    game.selected_army(1).tile = place + Vector2i(0, 1)
+    game._update_scouting(1)
+    check.call(game.scouted_landmarks(1).has(place) and not _goal(game, place), "Extra Small's rivals keep their measured behaviour")
