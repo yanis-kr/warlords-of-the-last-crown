@@ -159,12 +159,14 @@ static func neutral_recruitment_site(display_name: String, guards: Dictionary, r
         site.civilization = civilization
     return site
 
-## The places that improve a hero, once each; every map size has all four (#720).
+## The places that improve a hero, once each; every map size has the first four (#720), and all but Extra Small the
+## Raven Shrine, a small boost near home (#729). "picture" names the site to draw where the attribute alone does not.
 const IMPROVEMENT_SITES := {
     "Library": {"attribute": "experience", "bonus": 200, "description": "+200 XP"},
     "Warrior's Academy": {"attribute": "leadership", "bonus": 5, "description": "+5 leadership"},
     "Ranger's Lodge": {"attribute": "scouting", "bonus": 1, "description": "+1 scouting"},
     "Fountain of Endurance": {"attribute": "defense_bonus", "bonus": 0.05, "description": "+5% troop defense"},
+    "Raven Shrine": {"attribute": "experience", "bonus": 50, "description": "+50 XP", "picture": "shrine"},
 }
 
 static func improvement_site(display_name: String) -> Dictionary:

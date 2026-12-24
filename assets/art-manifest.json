@@ -3206,6 +3206,33 @@
       "group": "site"
     },
     {
+      "id": "site_shrine",
+      "category": "site",
+      "path": "assets/raven_crown/objects/shrine.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Raven Shrine improvement site (a little experience).",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Raven statue from interface/raven.png on a drawn stone base (#729). Static art only.",
+      "group": "site"
+    },
+    {
       "id": "site_academy",
       "category": "site",
       "path": "assets/raven_crown/objects/academy.png",

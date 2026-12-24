@@ -2061,8 +2061,9 @@ Examples:
 - Ranger's Lodge.
 - Fountain of Endurance.
 - Library.
+- Raven Shrine (a small experience boost).
 
-Improvement locations help the hero's troops or give experience; none raises the hero's personal attack, defense or HP (owner, 2026-12-22). On Extra Small: Warrior's Academy +5 leadership, Ranger's Lodge +1 scouting, Library +200 XP, Fountain of Endurance +5 percentage points troop defense (it was +5 hero HP; heroes keep HP gained before the change). Small, Standard and Large have the same four places for every kingdom, two near home and two farther out; computer rivals make a detour for one they have scouted (#720).
+Improvement locations help the hero's troops or give experience; none raises the hero's personal attack, defense or HP (owner, 2026-12-22). On Extra Small: Warrior's Academy +5 leadership, Ranger's Lodge +1 scouting, Library +200 XP, Fountain of Endurance +5 percentage points troop defense (it was +5 hero HP; heroes keep HP gained before the change). Small, Standard and Large have the same four places for every kingdom, two near home and two farther out; computer rivals make a detour for one they have scouted (#720). They also have a Raven Shrine near home, +50 XP (#729); Extra Small does not.
 
 Each hero can benefit from a particular permanent improvement location only once.
 
@@ -2078,6 +2079,7 @@ Death and resurrection do not reset eligibility.
 | First recovery of a particular ultimate artifact by faction | 300 |
 | First capture of a particular settlement by faction | 200 |
 | Library visit | 200 |
+| Raven Shrine visit | 50 |
 
 One-time faction rewards cannot be repeated through city exchanges, artifact transfers or revisiting locations.
 

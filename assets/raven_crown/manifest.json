@@ -636,6 +636,22 @@
       "anchor": "center"
     },
     {
+      "path": "objects/shrine.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "interface/raven.png",
+      "source_sha256": "0468b84618a918f9ee6e5a691db66a048ca7fe377d33cfac5f75ffeae337f0c2",
+      "method": "Raven emblem mirrored and brightened with a dark rim, on a stepped stone base with candles drawn in code; Lanczos resize from 1024 px.",
+      "usage": "Bronze raven on a stone base between two candles (Raven Shrine, #729).",
+      "prompt_summary": "No prompt: composed from project art and drawn shapes.",
+      "reference": "objects/fountain.png for the angle and light",
+      "license": "Project-original artwork; the raven is recorded under interface/raven.png.",
+      "anchor": "center"
+    },
+    {
       "path": "objects/lodge.png",
       "size": [
         128,

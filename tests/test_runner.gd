@@ -61,6 +61,8 @@ func _run_tests() -> void:
     await preload("res://tests/v012_milestone_c_acceptance.gd").run(check, self)
     await preload("res://tests/battle_round_acceptance.gd").run(check, self)
     await preload("res://tests/gains_acceptance.gd").run(check, self)
+    await preload("res://tests/kingdom_screen_acceptance.gd").run(check, self)
+    await preload("res://tests/hero_rank_acceptance.gd").run(check, self)
     await preload("res://tests/sounds_acceptance.gd").run(check, self)
     preload("res://tests/obelisk_marker_acceptance.gd").run(check)
     preload("res://tests/recruit_all_acceptance.gd").run(check)
@@ -2684,6 +2686,13 @@ func _new_main_scene(introduction := false):
     instance.campaign_path = "user://test-main-%d.save" % Time.get_ticks_usec()
     instance.show_campaign_introduction = introduction
     return instance
+
+## Answers "Decide Later" when a fixture's hero already has a level-up waiting, as the game asks at once.
+func _decide_level_later(instance) -> void:
+    for frame in 3:
+        await process_frame
+    check(instance.reward_panel.visible and instance.level_from_map, "a waiting level-up is asked about at once")
+    instance._close_level_up()
 
 func _confirm_end_turn_warning(instance) -> void:
     var confirm: Button = instance.reward_choices.find_child("EndTurnConfirm", true, false)
@@ -5852,6 +5861,8 @@ func _test_kingdom_world_actions() -> void:
     hamlet.owner = 1
     hamlet.garrison.clear()
     check(game.settlement_notices(hamlet) == PackedStringArray(["Undefended"]), "an empty settlement has a defense warning")
+    instance._refresh()
+    await _decide_level_later(instance)
     instance.kingdom_button.pressed.emit()
     check(overview.details.text.contains("Archers replenished")
         and overview.details.text.contains("Undefended"), "settlement notices appear in the kingdom view")
@@ -8109,7 +8120,7 @@ func _test_xs_crown_battle() -> void:
         game._recover_artifact(1, army.heroes[0], Scenario.GUARDED_RELICS[tile], army.heroes, tile)
         game.locations.erase(tile)
     _mount_campaign_fixture(instance)
-    await process_frame
+    await _decide_level_later(instance)
     check(instance.victory_progress_label.text.contains("2/3"), "rival-held Helm leaves progress at two")
     Tap.press(instance, army.tile)
     Tap.press(instance, target)

@@ -18,6 +18,7 @@ const FRAGMENT_COUNT := 4
 const IMPROVEMENTS := {
     "Library": Vector2i(14, 3), "Warrior's Academy": Vector2i(9, 10),
     "Fountain of Endurance": Vector2i(22, 15), "Ranger's Lodge": Vector2i(30, 7),
+    "Raven Shrine": Vector2i(12, 13),
 }
 const GUARDED_RELICS := {Vector2i(10, 17): Artifacts.SWORD, Vector2i(29, 22): Artifacts.RING}
 const EARLY_HAMLET_GARRISONS := [

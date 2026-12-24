@@ -150,6 +150,9 @@ test('@acceptance shared square, Merge, Split, capture and garrison transfer nev
     await expect.poll(async () => (await names()).includes('Enter City'), { timeout: 30000 }).toBe(true);
     await H.shot(s, 'v015-captured-card');
     await touch(/^Continue$/, 'Continue');
+    // The level-up question follows at once (#726); here it is answered later, on the hero screen.
+    await expect.poll(async () => (await names()).includes('Decide Later'), { timeout: 30000 }).toBe(true);
+    await touch(/^Decide Later$/, 'Decide Later');
     await expect.poll(async () => (await names()).includes('End Turn'), { timeout: 30000 }).toBe(true);
     await H.shot(s, 'v014-09-captured');
   });

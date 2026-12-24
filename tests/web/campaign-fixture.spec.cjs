@@ -37,6 +37,9 @@ for (const full of [false, true]) test(full
   await page.screenshot({path: testInfo.outputPath(full ? 'helm-overflow.png' : 'helm-recovered.png')});
   await tap('Done');
   if (full) {
+    // The battle brought a level: that question opens by itself first (#726).
+    await expect(frame.getByRole('button', {name: 'Decide Later', exact: true})).toBeVisible({timeout: 30000});
+    await tap('Decide Later');
     await expect(frame.getByRole('button', {name: 'Collect Loot', exact: true})).toBeVisible();
     await page.screenshot({path: testInfo.outputPath('helm-battlefield.png')});
     await tap('Collect Loot');

@@ -23,6 +23,9 @@ const PORTRAITS = preload("res://assets/heroes/hero-portraits.png")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const PORTRAIT_CLASSES := ["Warlord", "Warden", "Ranger"]
 const ResponsiveShell = preload("res://scripts/ui/responsive_shell.gd")
+const HeroPresentation = preload("res://scripts/ui/hero_presentation.gd")
+const ReportHistory = preload("res://scripts/ui/report_history.gd")
+const UiStyle = preload("res://scripts/ui/ui_style.gd")
 
 enum Tab { RECRUITMENT, SETTLEMENTS, HEROES }
 enum Filter { ALL, STOCK, RESTOCKED, VISITORS, SPACE, TROOP }
@@ -50,6 +53,18 @@ var navigation_row: HBoxContainer
 var tavern: Button
 var done: Button
 var shell: ResponsiveShell
+## What the player sees: a header, the tabs and one card for each settlement or army. The dropdown, the text and the
+## buttons of the earlier screen stay as the hidden model behind the cards; only the victor's histories still show text.
+var title: Label
+var gold: Label
+var income: Label
+var coin: TextureRect
+var facts: HBoxContainer
+var burial_button: Button
+var cards: GridContainer
+var histories: PanelContainer
+var model: VBoxContainer
+var _histories_open := {}  # hero id -> true while the whole history is on the card
 
 func _ready() -> void:
     shell = ResponsiveShell.new()
@@ -58,16 +73,15 @@ func _ready() -> void:
     heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
     heading.add_theme_font_size_override("font_size", 16)
     heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    _build_header()
+    model = VBoxContainer.new()
+    model.hide()
+    add_child(model)
     tabs = TabBar.new()
-    # Preserve the theme while giving the shortest tab a usable touch width on
-    # small phone canvases. The shell handles the corresponding target height.
-    for style_name: String in ["tab_selected", "tab_unselected", "tab_hovered"]:
-        var style: StyleBox = tabs.get_theme_stylebox(style_name).duplicate()
-        style.set_content_margin(SIDE_LEFT, maxf(style.get_content_margin(SIDE_LEFT), 20.0))
-        style.set_content_margin(SIDE_RIGHT, maxf(style.get_content_margin(SIDE_RIGHT), 20.0))
-        tabs.add_theme_stylebox_override(style_name, style)
-    for title in ["Recruitment", "Settlements", "Armies"]:
-        tabs.add_tab(title)
+    tabs.tab_alignment = TabBar.ALIGNMENT_CENTER
+    tabs.clip_tabs = false
+    for label: String in ["Recruit", "Cities", "Heroes"]:
+        tabs.add_tab(tr(label))
     shell.add_header(tabs)
     shell.track_touch(tabs)
     recruitment_options = HBoxContainer.new()
@@ -85,9 +99,19 @@ func _ready() -> void:
         button.item_selected.connect(func(_index: int) -> void: _refresh())
         recruitment_options.add_child(button)
         shell.track_action(button)
+    var page := VBoxContainer.new()
+    page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    shell.content.add_child(page)
+    cards = GridContainer.new()
+    cards.name = "KingdomCards"
+    cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    page.add_child(cards)
+    histories = PanelContainer.new()
+    histories.add_theme_stylebox_override("panel", RavenTheme.page_style())
+    page.add_child(histories)
     var content := HBoxContainer.new()
     content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    shell.content.add_child(content)
+    histories.add_child(content)
     selected_portrait = TextureRect.new()
     selected_portrait.custom_minimum_size = Vector2(58, 58)
     selected_portrait.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -104,7 +128,7 @@ func _ready() -> void:
     shell.track_action(targets)
     navigation_row = HBoxContainer.new()
     navigation_row.add_theme_constant_override("separation", 4)
-    shell.add_footer(navigation_row)
+    model.add_child(navigation_row)
     previous_entity = Button.new()
     previous_entity.text = "Prev"
     previous_entity.custom_minimum_size = Vector2(68, 44)
@@ -119,20 +143,358 @@ func _ready() -> void:
     navigation_row.add_child(next_entity)
     shell.track_action(next_entity)
     var actions := HFlowContainer.new()
-    shell.add_footer(actions)
+    model.add_child(actions)
     shell.actions.hide()
     action = _button(actions, "Recruit", _perform_action)
     map_button = _button(actions, "Show on Map", _show_selected_location)
     next_army = _button(actions, "Next Available Army", _next_available)
     tavern = _button(actions, "Tavern", _open_tavern)
     next_city = _button(actions, "Next Actionable City", func() -> void: _navigate_current(1, true))
-    done = _button(actions, "Done", func() -> void: finished.emit())
     tabs.tab_changed.connect(func(_tab: int) -> void: _refresh())
     targets.item_selected.connect(func(_index: int) -> void: _update_selection_details())
+    CityUi.on_resize(self, func() -> void:
+        if visible:
+            _refresh())
+
+## Way back, kingdom name and treasury in one row, then the four counts of the campaign.
+func _build_header() -> void:
+    var row := HBoxContainer.new()
+    row.name = "KingdomHeader"
+    shell.column.add_child(row)
+    shell.column.move_child(row, 0)
+    row.add_theme_constant_override("separation", 8)
+    shell.column.resized.connect(func() -> void:
+        if visible and state != null:
+            _dress(CityUi.unit(self)))
+    done = Button.new()
+    done.name = "KingdomBack"
+    done.icon = UiStyle.glyph("back")
+    done.pressed.connect(func() -> void: finished.emit())
+    row.add_child(done)
+    shell.track_action(done)
+    title = Label.new()
+    title.name = "KingdomTitle"
+    title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    title.clip_text = true
+    row.add_child(title)
+    coin = CityUi.picture(CityUi.COIN, 20, 20)
+    row.add_child(coin)
+    var money := VBoxContainer.new()
+    money.alignment = BoxContainer.ALIGNMENT_CENTER
+    money.add_theme_constant_override("separation", 0)
+    row.add_child(money)
+    gold = CityUi.label("", 18, RavenTheme.BRASS_LIGHT, true)
+    income = CityUi.label("", 13)
+    money.add_child(gold)
+    money.add_child(income)
+    facts = HBoxContainer.new()
+    facts.name = "KingdomFacts"
+    shell.add_header(facts)
+    burial_button = Button.new()
+    burial_button.name = "ShowBurialSite"
+    burial_button.text = tr("Show the burial site on the map")
+    burial_button.pressed.connect(func() -> void: location_selected.emit(state.revealed_burial_tile(state.player)))
+    shell.add_header(burial_button)
+    shell.track_action(burial_button)
+
+func _dress(points: float) -> void:
+    var past := history_faction != 0
+    heading.visible = past
+    cards.visible = not past
+    histories.visible = past
+    facts.visible = not past
+    title.visible = not past
+    for control: Control in [gold, income, coin]:
+        control.visible = not past
+    RavenTheme.apply_wood_button(done, int(15 * points))
+    done.text = tr("Back") if past else tr("Map")
+    done.accessibility_name = tr("Back") if past else tr("Back to map")
+    done.custom_minimum_size.x = 84 * points
+    RavenTheme.title_label(title, int(25 * points))
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+    RavenTheme.title_label(heading, int(23 * points))
+    gold.add_theme_font_size_override("font_size", int(18 * points))
+    income.add_theme_font_size_override("font_size", int(13 * points))
+    coin.custom_minimum_size = Vector2.ONE * 20 * points
+    details.add_theme_color_override("font_color", RavenTheme.INK)
+    details.add_theme_font_size_override("font_size", int(15 * points))
+    var chosen := CityUi.box(RavenTheme.PARCHMENT, RavenTheme.BRASS, 3, 8, 4)
+    var other: StyleBox = RavenTheme.button_style("wood", "normal").duplicate()
+    tabs.add_theme_font_override("font", RavenTheme.body_font(true))
+    tabs.add_theme_font_size_override("font_size", int(16 * points))
+    # The three tabs together fill the row, like City, Build and Recruit.
+    var words := 0.0
+    for index in tabs.tab_count:
+        words += RavenTheme.body_font(true).get_string_size(tabs.get_tab_title(index), HORIZONTAL_ALIGNMENT_LEFT, -1, int(16 * points)).x
+    var room := minf(shell.column.size.x, get_viewport_rect().size.x - 44.0)
+    var margin := maxf((room - words) / (2.0 * tabs.tab_count) - 1.0, 8.0)
+    for box: StyleBox in [chosen, other]:
+        box.set_content_margin(SIDE_LEFT, margin)
+        box.set_content_margin(SIDE_RIGHT, margin)
+    for style: String in ["tab_unselected", "tab_hovered", "tab_disabled"]:
+        tabs.add_theme_stylebox_override(style, other)
+    tabs.add_theme_stylebox_override("tab_selected", chosen)
+    tabs.add_theme_color_override("font_selected_color", RavenTheme.INK)
+    tabs.add_theme_color_override("font_unselected_color", RavenTheme.CREAM)
+    tabs.add_theme_color_override("font_hovered_color", Color.WHITE)
+    for button: Button in [recruitment_filter, recruitment_sort, burial_button]:
+        RavenTheme.apply_wood_button(button, int(14 * points))
+        button.clip_text = true
+    cards.columns = 2 if get_viewport_rect().size.x / points >= 760.0 else 1
+    for direction: String in ["h_separation", "v_separation"]:
+        cards.add_theme_constant_override(direction, int(8 * points))
+
+func _show_facts(counts: Array, points: float) -> void:
+    CityUi.clear(facts)
+    facts.add_theme_constant_override("separation", int(5 * points))
+    for entry: Array in counts:
+        var cell := PanelContainer.new()
+        cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        cell.add_theme_stylebox_override("panel", CityUi.box(RavenTheme.NAVY, RavenTheme.BRASS_DARK, 2, 8, 3 * points))
+        var column := VBoxContainer.new()
+        column.add_theme_constant_override("separation", 0)
+        cell.add_child(column)
+        for part: Label in [CityUi.label(entry[1], 17 * points, RavenTheme.BRASS_LIGHT, true), CityUi.label(tr(entry[0]), 13 * points)]:
+            part.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+            column.add_child(part)
+        facts.add_child(cell)
+
+## One card per entry of the model, in its order.
+func _show_cards(points: float) -> void:
+    CityUi.clear(cards)
+    var note := ""
+    if targets.item_count == 0:
+        note = tr("No living heroes") if tabs.current_tab == Tab.HEROES else tr("No settlements match this filter") \
+            if not state.owned_settlements(state.player).is_empty() else tr("No controlled settlements")
+    elif tabs.current_tab == Tab.RECRUITMENT:
+        var last := details.text.get_slice("\n", details.text.get_slice_count("\n") - 1)
+        note = last if last.begins_with("Total available") else ""
+    if not note.is_empty():
+        var strip := CityUi.label(note, 15 * points, RavenTheme.INK, true)
+        strip.name = "KingdomNote"
+        strip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        strip.add_theme_stylebox_override("normal", CityUi.box(RavenTheme.PARCHMENT, RavenTheme.BRASS, 2, 8, 8 * points))
+        cards.add_child(strip)
+    for index in targets.item_count:
+        var entry: Dictionary = targets.get_item_metadata(index)
+        var body := VBoxContainer.new()
+        body.add_theme_constant_override("separation", int(5 * points))
+        var spoken := ""
+        if tabs.current_tab == Tab.HEROES:
+            spoken = _fallen_card(body, entry, points) if int(entry.army_id) == 0 else _army_card(body, entry, points)
+        else:
+            spoken = _city_card(body, entry, points)
+        _add_card(index, body, spoken, points)
+
+func _add_card(index: int, body: Control, spoken: String, points: float) -> void:
+    var card := MarginContainer.new()
+    card.name = "KingdomCard%d" % index
+    card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    var open_button := Button.new()
+    open_button.name = "Open"
+    open_button.accessibility_name = spoken
+    var fallen: bool = tabs.current_tab == Tab.HEROES and int(targets.get_item_metadata(index).army_id) == 0
+    for style: String in ["normal", "hover", "pressed", "disabled"]:
+        open_button.add_theme_stylebox_override(style, CityUi.box(RavenTheme.NAVY if style == "pressed" else RavenTheme.NAVY_DEEP,
+            RavenTheme.BRASS if not fallen else RavenTheme.BRASS_DARK, 2, 10, 0))
+    open_button.disabled = fallen
+    open_button.pressed.connect(func() -> void:
+        targets.select(index)
+        _perform_action())
+    card.add_child(open_button)
+    var inset := MarginContainer.new()
+    inset.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    for side: String in ["left", "top", "right", "bottom"]:
+        inset.add_theme_constant_override("margin_" + side, int(9 * points))
+    var row := HBoxContainer.new()
+    row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    row.add_theme_constant_override("separation", int(8 * points))
+    body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    row.add_child(body)
+    var place := Button.new()
+    place.name = "Place"
+    place.text = tr("Map")
+    place.accessibility_name = tr("Show %s on the map") % targets.get_item_text(index)
+    place.custom_minimum_size = Vector2(52, 44) * points
+    place.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+    RavenTheme.apply_wood_button(place, int(14 * points))
+    place.pressed.connect(func() -> void:
+        targets.select(index)
+        _show_selected_location())
+    row.add_child(place)
+    inset.add_child(row)
+    card.add_child(inset)
+    cards.add_child(card)
+
+func _row(parent: Container, points: float, flow := false) -> Container:
+    var row: Container = HFlowContainer.new() if flow else HBoxContainer.new()
+    row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    for direction: String in ["separation", "h_separation", "v_separation"]:
+        row.add_theme_constant_override(direction, int(8 * points))
+    parent.add_child(row)
+    return row
+
+func _words(parent: Container, name_text: String, line: String, points: float) -> void:
+    var column := VBoxContainer.new()
+    column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    column.alignment = BoxContainer.ALIGNMENT_CENTER
+    column.add_theme_constant_override("separation", 0)
+    parent.add_child(column)
+    for label: Label in [CityUi.label(name_text, 17 * points, RavenTheme.CREAM, true), CityUi.label(line, 14 * points, RavenTheme.PARCHMENT_DARK)]:
+        label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        column.add_child(label)
+
+## A sign with its words; the shape of the sign differs, so colour is never the only signal.
+func _sign(parent: Container, badge: String, words: String, points: float) -> void:
+    var pair := HBoxContainer.new()
+    pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    pair.add_theme_constant_override("separation", int(4 * points))
+    var picture := StatusBadge.make(badge, 18 * points)
+    picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    pair.add_child(picture)
+    pair.add_child(CityUi.label(words, 14 * points))
+    parent.add_child(pair)
+
+func _troops(parent: Container, troops: Dictionary, civilization: String, points: float) -> void:
+    for troop: String in troops:
+        if int(troops[troop]) <= 0:
+            continue
+        var pair := HBoxContainer.new()
+        pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        pair.add_theme_constant_override("separation", int(3 * points))
+        pair.add_child(CityUi.picture(ArtAssets.troop_portrait(troop, civilization), 32 * points, 32 * points))
+        pair.add_child(CityUi.label(str(int(troops[troop])), 15 * points, RavenTheme.CREAM, true))
+        parent.add_child(pair)
+
+func _city_card(body: VBoxContainer, city: Dictionary, points: float) -> String:
+    var recruiting := tabs.current_tab == Tab.RECRUITMENT
+    var row := _settlement_row(city)
+    var occupied := Economy.is_occupied(city)
+    var tier: String = Construction.classification(city.buildings) if state.hamlets.has(city.tile) else "Castle"
+    var top := _row(body, points)
+    top.add_child(CityUi.picture(ArtAssets.settlement_thumbnail(state, city.tile), 60 * points, 52 * points))
+    var line := tr("%s · Garrison %d/%d") % [tr(tier), city.garrison_capacity - row.space, city.garrison_capacity]
+    if not recruiting:
+        line = tr("%s · +%d per day") % [tr(tier), Economy.settlement_income(city)]
+    _words(top, row.name, line, points)
+    if recruiting:
+        if city.production.is_empty():
+            body.add_child(CityUi.label(tr("No recruitment buildings"), 14 * points, CityUi.MUTED))
+        for troop: String in city.production:
+            var stock: Dictionary = city.production[troop]
+            var each := _row(body, points)
+            each.add_child(CityUi.picture(ArtAssets.troop_portrait(troop, city.civilization), 36 * points, 36 * points))
+            _words(each, tr("%d %s ready") % [stock.reserve, SettlementSummary.troop_name(troop, city.civilization)],
+                tr("Paused by occupation") if occupied else tr("More in %s") % CityUi.days_text(stock.days_remaining), points)
+    else:
+        var garrison := _row(body, points, true)
+        garrison.add_child(CityUi.label(tr("Garrison %d/%d") % [city.garrison_capacity - row.space, city.garrison_capacity], 14 * points))
+        _troops(garrison, city.garrison, city.civilization, points)
+        var defense: Dictionary = state.settlement_defense_strength(state.player, city.tile, state.player)
+        if defense.get("available", false):
+            garrison.add_child(CityUi.label(tr("Defense %d") % defense.value, 14 * points))
+    var signs := _row(body, points, true)
+    if occupied:
+        _sign(signs, "occupied", tr("Occupied until Day %d") % Economy.resume_day(city, state.day), points)
+    if not recruiting:
+        if city.has("pending_construction"):
+            _sign(signs, "building", "%s · %s" % [tr(city.pending_construction.building), CityUi.days_text(CityUi.days_left(state, city))], points)
+        elif CityUi.startable(state, city) > 0:
+            _sign(signs, "plus", tr("%d to build") % CityUi.startable(state, city), points)
+        if row.stock > 0:
+            _sign(signs, "troops", tr("%d troops ready") % row.stock, points)
+        if CityUi.can_hire(state, city):
+            _sign(signs, "visitor", tr("Hero for hire"), points)
+        for job: Dictionary in city.get("pending_recruits", []):
+            _sign(signs, "visitor", tr("%s arrives on Day %d") % [job.hero.name, job.completes_day], points)
+    if not row.visitors.is_empty():
+        _sign(signs, "visitor", tr("Visiting: %s") % ", ".join(row.visitors), points)
+    for notice: String in state.settlement_notices(city):
+        _sign(signs, "battle" if notice == "Undefended" else "built", tr(notice), points)
+    signs.visible = signs.get_child_count() > 0
+    return tr("Recruit in %s") % row.name if recruiting else tr("Open %s") % row.name
+
+func _hero_line(body: Container, hero: Dictionary, line: String, points: float, faded := false) -> void:
+    var each := _row(body, points)
+    var portrait := CityUi.picture(HeroPresentation.portrait(hero, state.factions[state.player].civilization), 50 * points, 50 * points)
+    if faded:
+        portrait.material = CityUi.grey_material()
+    each.add_child(portrait)
+    _words(each, hero.name, line, points)
+
+func _rank(hero: Dictionary) -> String:
+    var milestones := Heroes.unlocked_milestones(hero)
+    return tr("%s · Level %d · %d XP") % [tr(hero.class if milestones.is_empty() else milestones.back().title), hero.level, hero.get("experience", 0)]
+
+func _army_card(body: VBoxContainer, entry: Dictionary, points: float) -> String:
+    var army: Dictionary = state.factions[state.player].armies[entry.army_id]
+    for hero: Dictionary in army.heroes:
+        _hero_line(body, hero, _rank(hero), points)
+        if not hero.get("level_options", []).is_empty():
+            _sign(body, "levelup", tr("%s can level up") % hero.name, points)
+    var movement := _army_movement(entry.army_id, state.player)
+    var line := tr("Movement %s · Leadership %d/%d") % [movement.remaining, Movement.leadership_used(army.troops), state.leadership(army)]
+    if movement.has("strength"):
+        line += "\n" + tr("Army Power %d") % movement.strength
+    var numbers := CityUi.label(line, 14 * points)
+    numbers.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    body.add_child(numbers)
+    var troops := _row(body, points, true)
+    _troops(troops, army.troops, state.factions[state.player].civilization, points)
+    if troops.get_child_count() == 0:
+        troops.add_child(CityUi.label(tr("No troops"), 14 * points, CityUi.SHORT))
+    for hero: Dictionary in army.heroes:
+        _deeds(body, hero, points)
+    return tr("Open %s") % ", ".join(army.heroes.map(func(hero: Dictionary) -> String: return hero.name))
+
+func _fallen_card(body: VBoxContainer, entry: Dictionary, points: float) -> String:
+    var hero: Dictionary = entry.hero
+    _hero_line(body, hero, tr("Fallen · %s") % _rank(hero), points, true)
+    _sign(body, "need_gold", tr("Resurrection %d gold") % Heroes.resurrection_price(hero), points)
+    _deeds(body, hero, points)
+    return tr("%s, fallen") % hero.name
+
+## The hero's two latest deeds; a button opens the whole history on the card.
+func _deeds(body: VBoxContainer, hero: Dictionary, points: float) -> void:
+    var lines := _hero_history_lines(hero)
+    var all: bool = _histories_open.has(hero.id)
+    for line: String in lines if all else lines.slice(maxi(0, lines.size() - 2)):
+        var label := CityUi.label(line.strip_edges(), 13 * points, RavenTheme.PARCHMENT_DARK)
+        label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        body.add_child(label)
+    if lines.size() <= 2:
+        return
+    var more := Button.new()
+    more.name = "History%d" % hero.id
+    more.text = tr("Latest deeds only") if all else tr("All %d deeds of %s") % [lines.size(), hero.name]
+    more.custom_minimum_size.y = 44 * points
+    more.clip_text = true
+    RavenTheme.apply_wood_button(more, int(14 * points))
+    more.pressed.connect(func() -> void:
+        if all:
+            _histories_open.erase(hero.id)
+        else:
+            _histories_open[hero.id] = true
+        _show_cards.call_deferred(CityUi.unit(self))
+        presentation_changed.emit.call_deferred())
+    body.add_child(more)
+
+## Brings the settlement the player comes back from into view.
+func _scroll_to_selected() -> void:
+    await get_tree().process_frame
+    await get_tree().process_frame
+    if is_inside_tree() and visible and targets.selected >= 0:
+        var card := cards.find_child("KingdomCard%d" % targets.selected, false, false) as Control
+        if card != null:
+            shell.content.ensure_control_visible(card)
 
 func open(game_state, finished_faction := 0) -> void:
     if state != game_state or viewed_faction != game_state.player:
         targets.clear()
+        _histories_open.clear()
         recruitment_filter.select(Filter.ALL)
         recruitment_sort.select(SortOrder.NAME)
     state = game_state
@@ -150,6 +512,7 @@ func open_settlement(game_state, tile: Vector2i) -> void:
         if targets.get_item_metadata(index).tile == tile:
             targets.select(index)
             _update_selection_details()
+            _scroll_to_selected()
             break
 
 func _button(parent: Container, label: String, callback: Callable) -> Button:
@@ -165,6 +528,9 @@ func _button(parent: Container, label: String, callback: Callable) -> Button:
 func _refresh() -> void:
     if state == null:
         return
+    var points := CityUi.unit(self)
+    _dress(points)
+    burial_button.hide()
     recruitment_options.visible = history_faction == 0 and tabs.current_tab == Tab.RECRUITMENT
     if history_faction != 0:
         var victor: Dictionary = state.factions[history_faction]
@@ -194,6 +560,13 @@ func _refresh() -> void:
     heading.text += " · Crown Relics %d / %d · Map fragments: %d / %d" % [
         progress.relics, progress.total_relics, state.fragment_count(state.player), state.fragment_total(),
     ]
+    title.text = state.faction_label(state.player)
+    gold.text = str(faction.gold)
+    income.text = tr("+%d per day") % state.daily_income(state.player)
+    _show_facts([["Cities", str(capitals.size())], ["Heroes", "%d/%d" % [army_count, state.faction_hero_limit()]],
+        ["Relics", "%d/%d" % [progress.relics, progress.total_relics]],
+        ["Fragments", "%d/%d" % [state.fragment_count(state.player), state.fragment_total()]]], points)
+    burial_button.visible = state.terrain.has(burial)
     if state.terrain.has(burial):
         heading.text += "  |  Burial site: %d, %d" % [burial.x + 1, burial.y + 1]
     var current_tile := Vector2i(-1, -1)
@@ -217,6 +590,7 @@ func _refresh() -> void:
     map_button.visible = targets.item_count > 0
     map_button.text = "Show on Map"
     _update_selection_details()
+    _show_cards(points)
     presentation_changed.emit()
 
 func _update_selection_details() -> void:

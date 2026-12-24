@@ -995,7 +995,9 @@ func _ready() -> void:
     troop_panel.split_requested.connect(_begin_split)
     troop_panel.city_requested.connect(_open_city_from_hero)
     troop_panel.crown_forged.connect(_crown_forged)
-    troop_panel.level_up_requested.connect(_open_level_up)
+    troop_panel.level_up_requested.connect(func() -> void:
+        level_from_map = false
+        _open_level_up())
     troop_panel.presentation_changed.connect(_defer_web_semantics_sync)
     layout.add_child(troop_panel)
     troop_panel.hide()
@@ -1287,7 +1289,7 @@ func _open_improvement() -> void:
         return
     _show_reward("%s: %s" % [visit.name, visit.description])
     var site: Dictionary = state.locations[state.selected_army(state.player).tile]
-    var attribute := str(site.improvement.get("attribute", ""))
+    var attribute := str(site.improvement.get("picture", site.improvement.get("attribute", "")))
     _picture_reward(ArtAssets.site(TerrainBoard.IMPROVEMENT_SITE_KEYS.get(attribute, "")))
     for hero: Dictionary in visit.heroes:
         _add_reward_choice("Visit with %s" % hero.name, _visit_improvement.bind(hero.id, visit.description))
@@ -3066,6 +3068,9 @@ func _offer_exchange(army_id: int, tile: Vector2i) -> void:
     var seat: int = state.player
     while is_inside_tree() and state.get_instance_id() == campaign and state.player == seat \
             and state.campaign_outcome == GameState.CampaignOutcome.ONGOING and board.selected:
+        if level_from_map:  # a level-up question may select another army until it is answered
+            await get_tree().process_frame
+            continue
         var army: Dictionary = state.selected_army(seat)
         if army.is_empty() or army.tile != tile or state.army_id_at(seat, tile) != army_id:
             return
@@ -3107,10 +3112,14 @@ func _open_level_up(hero_id: int = 0) -> void:
     if heroes.is_empty():
         return
     troop_panel.hide()
+    for hero: Dictionary in heroes:
+        level_asked[hero.id] = hero.level
     var wide := _reward_width(320)
     if hero_id == 0 and heroes.size() > 1:
         _show_reward(tr("Choose a hero to level up"))
         _picture_reward(HeroPresentation.portrait(heroes.front(), state.factions[state.player].civilization))
+        if not level_news.is_empty():
+            _add_level_line(level_news)
         for hero: Dictionary in heroes:
             _add_reward_choice(hero.name, _open_level_up.bind(hero.id))
     else:
@@ -3131,13 +3140,10 @@ func _open_level_up(hero_id: int = 0) -> void:
         _picture_reward(HeroPresentation.portrait(hero, state.factions[state.player].civilization), 150 if guided == null else 84)
         if guided != null and small:
             reward_picture.hide()  # the smallest phone also has to show the lesson card
+        if not level_news.is_empty():
+            _add_level_line(level_news)
         if not rank.is_empty():
-            var gift := Label.new()
-            gift.text = tr("%s: %s") % [tr(rank.title), tr(rank.description)]
-            gift.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-            gift.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-            gift.add_theme_font_size_override("font_size", _font(16))
-            reward_choices.add_child(gift)
+            _add_level_line(tr("%s: %s") % [tr(rank.title), tr(rank.description)])
         for option: String in hero.level_options:
             var change: Dictionary = HeroPresentation.improvement(hero, option)
             var effect := HeroPresentation.improvement_effect(hero, option, state.selected_army(state.player).heroes)
@@ -3155,6 +3161,71 @@ func _open_level_up(hero_id: int = 0) -> void:
     RavenTheme.apply_wood_button(back, _font(17))
     back.custom_minimum_size = Vector2(wide, _u(48))
 
+## A hero with enough experience is asked about at once: as soon as the report, reward or question that brought it has
+## closed. "Decide Later" is remembered for that level until the campaign is loaded again; Level Up stays on the hero screen.
+var level_asked := {}
+var level_campaign := 0
+var level_waiting := false
+var level_news := ""  # what the hero just gained, repeated in the question that takes the gain card's place
+var level_from_map := false
+var level_return_army := 0
+var level_return_selected := false
+
+func _check_level_up() -> void:
+    if level_campaign != state.get_instance_id():
+        level_campaign = state.get_instance_id()
+        level_asked.clear()
+        level_from_map = false
+    if tutorial or guided != null or state.is_computer_turn() or level_waiting or _unasked_level_army() == 0:
+        return
+    level_waiting = true
+    _offer_level_up.call_deferred()
+
+## The player's army with a hero nobody was asked about yet, the selected one first; 0 for none.
+func _unasked_level_army() -> int:
+    var armies: Dictionary = state.factions[state.player].armies
+    var ids: Array = armies.keys()
+    var chosen: Dictionary = state.selected_army(state.player)
+    if not chosen.is_empty():
+        var chosen_id: int = state.army_id_at(state.player, chosen.tile)
+        ids.erase(chosen_id)
+        ids.push_front(chosen_id)
+    for army_id: int in ids:
+        for hero: Dictionary in armies.get(army_id, {}).get("heroes", []):
+            if not hero.get("level_options", []).is_empty() and level_asked.get(hero.id, 0) != hero.level:
+                return army_id
+    return 0
+
+func _offer_level_up() -> void:
+    while is_inside_tree() and not tutorial and guided == null and not state.is_computer_turn() and state.campaign_outcome == GameState.CampaignOutcome.ONGOING \
+            and level_campaign == state.get_instance_id():
+        var army_id := _unasked_level_army()
+        if army_id == 0:
+            break
+        if _map_is_free() and not crown_question_waiting:  # a campaign that can be won now is asked about first
+            var chosen: Dictionary = state.selected_army(state.player)
+            level_return_army = state.army_id_at(state.player, chosen.tile) if not chosen.is_empty() else 0
+            level_return_selected = board.selected
+            if state.select_army(state.player, army_id):
+                level_from_map = true
+                var gained := GainNotice.current(map_shell)
+                level_news = gained.news() if gained != null and state.level_up_heroes(state.player).any(func(hero: Dictionary) -> bool:
+                    return gained.says(hero.name)) else ""
+                GainNotice.dismiss(map_shell)
+                _open_level_up()
+                level_news = ""
+            break
+        await get_tree().process_frame
+    level_waiting = false
+
+func _add_level_line(text: String) -> void:
+    var line := Label.new()
+    line.text = text
+    line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    line.add_theme_font_size_override("font_size", _font(16))
+    reward_choices.add_child(line)
+
 func _choose_level_up(hero_id: int, target_level: int, attribute: String) -> void:
     if state.level_up_hero(state.player, hero_id, target_level, attribute):
         if state.level_up_heroes(state.player).is_empty():
@@ -3163,6 +3234,13 @@ func _choose_level_up(hero_id: int, target_level: int, attribute: String) -> voi
             _open_level_up()
 
 func _close_level_up() -> void:
+    if level_from_map:
+        level_from_map = false
+        if level_return_army != 0 and state.factions[state.player].armies.has(level_return_army):
+            state.select_army(state.player, level_return_army)
+        board.selected = level_return_selected
+        _close_reward()
+        return
     reward_panel.hide()
     menu_backdrop.hide()
     _fit_panels()
@@ -5407,6 +5485,7 @@ func _refresh(hint: String = "") -> void:
     _sync_adventure_status()
     var progress: Dictionary = state.victory_progress(state.player)
     _check_crown_prompt(progress)
+    _check_level_up()
     var progress_format := tr("Crown Relics %d / %d · Rivals %d") if tutorial else tr("Relics %d/%d · Rivals %d")
     victory_progress_label.text = progress_format % [
         progress.relics, progress.total_relics, progress.rivals,
@@ -5921,6 +6000,7 @@ func _focus_semantic_control(args: Array) -> void:
 # Track each human seat independently. Reloading a campaign starts a new session.
 var crown_prompted := {}
 var crown_campaign_id := 0
+var crown_question_waiting := false
 
 func _check_crown_prompt(progress: Dictionary) -> void:
     if tutorial or guided != null or state.is_computer_turn():
@@ -5932,12 +6012,14 @@ func _check_crown_prompt(progress: Dictionary) -> void:
         crown_prompted.erase(state.player)
     elif not crown_prompted.has(state.player):
         crown_prompted[state.player] = true
+        crown_question_waiting = true
         _offer_crown_victory.call_deferred(crown_campaign_id, state.player)
 
 func _offer_crown_victory(campaign_id: int, seat: int) -> void:
     while is_inside_tree() and state.get_instance_id() == campaign_id and state.player == seat \
             and state.campaign_outcome == GameState.CampaignOutcome.ONGOING and crown_prompted.has(seat):
         if _map_is_free():
+            crown_question_waiting = false
             if state.can_forge_xs_crown(seat):
                 _ask_to_forge_xs()
             elif state.scenario_id != GameState.EXTRA_SMALL:
@@ -5946,6 +6028,7 @@ func _offer_crown_victory(campaign_id: int, seat: int) -> void:
                 break
             return
         await get_tree().process_frame
+    crown_question_waiting = false
     if campaign_id == crown_campaign_id:
         crown_prompted.erase(seat)
 

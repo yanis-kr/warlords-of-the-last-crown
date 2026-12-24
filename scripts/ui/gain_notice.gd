@@ -66,6 +66,14 @@ func _fill(picture: Texture2D, title: String, text: PackedStringArray) -> void:
     Motion.arrive(self)
     get_tree().create_timer(SECONDS).timeout.connect(_leave)
 
+## The card in one line, for the question that follows it.
+func news() -> String:
+    var first := lines.text.get_slice("\n", 0)
+    return heading.text if first.is_empty() or heading.text.begins_with("+") else "%s · %s" % [heading.text, first]
+
+func says(words: String) -> bool:
+    return (heading.text + "\n" + lines.text).contains(words)
+
 func _leave() -> void:
     queue_free()
 
