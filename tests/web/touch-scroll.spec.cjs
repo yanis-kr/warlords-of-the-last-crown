@@ -16,6 +16,8 @@ test('@fast a drag on the text scrolls the guide, and a drag on a button does no
   const drag = async (x, y, distance) => {
     const steps = [['touchstart', [[1, x, y]], 20]];
     for (let i = 1; i <= 10; i++) steps.push(['touchmove', [[1, x, y - (distance * i) / 10]], 20]);
+    // The finger rests before it lifts: no glide, whose length depends on how fast the computer is.
+    for (let i = 0; i < 4; i++) steps.push(['touchmove', [[1, x, y - distance]], 100]);
     steps.push(['touchend', [[1, x, y - distance]], 20]);
     await H.gesture(page, steps);
     await page.waitForTimeout(1500);
