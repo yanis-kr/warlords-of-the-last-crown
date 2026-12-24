@@ -52,7 +52,7 @@ static func _war_news(check: Callable, tree: SceneTree) -> void:
 static func _titles(report: Control) -> Array:
     return report.rows.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
 
-## Cities that need nothing share one card, so news is not lost among them; none of the income is dropped.
+## Only completions open a city. All credits belong to the treasury.
 static func _quiet_cities(check: Callable, tree: SceneTree) -> void:
     var report := NewDayReport.new()
     tree.root.add_child(report)
@@ -65,17 +65,25 @@ static func _quiet_cities(check: Callable, tree: SceneTree) -> void:
     report.open(receipt, "Blue Kingdom", names, {}, {"viewer": 1, "idle": [gates[2]],
         "construction": {gates[1]: {"building": "Town Hall", "completes_day": 11}}})
     var told := _titles(report)
-    check.call(told.find("Dale  +200 gold") > 0 and told.find("Dale  +200 gold") < told.find("Corby  +50 gold")
-        and told.find("Corby  +50 gold") < told.find("2 other cities  +200 gold") and told.has("Birch: Town Hall ready on Day 11"),
-        "cities with news come first, then those that can build, then the quiet ones together")
+    check.call(told.has("Dale  +200 gold") and told.has("Corby  +50 gold") and told.has("Market completed")
+        and not told.has("Birch: Town Hall ready on Day 11"), "income stays separate from completions")
     for button: Button in report.rows.find_children("*", "Button", true, false):
         button.pressed.emit()
-    check.call(chosen == [gates[3], gates[2]], "the cities that need the player still open with one tap")
-    report.open(receipt, "Blue Kingdom", names, {}, {"viewer": 1, "idle": [gates[1], gates[2]]})
-    check.call(_titles(report).has("Ashby  +75 gold"), "a single quiet city keeps its own card")
+    check.call(chosen == [gates[3]], "only the completed Market opens its city")
     receipt.settlements = {}
+    receipt.income_rows = [{"kind": "stipend", "amount": 50}, {"kind": "settlement", "name": "Old Dale", "amount": 200},
+        {"kind": "artifact", "name": "Seal", "bearer": "Mira", "amount": 10}, {"kind": "adjustment", "amount": -5}]
+    receipt.other_income = 55
+    receipt.gold_received = 255
+    receipt.previous_treasury = 100
+    receipt.treasury = 355
     report.open(receipt, "Blue Kingdom", names, {}, {"viewer": 1})
-    check.call(_titles(report).has("4 cities  +450 gold") and _titles(report).has("Ashby, Birch, Corby, Dale"), "when no city has news one card names them all")
+    told = _titles(report)
+    check.call(not told.has("Cities") and told.has("Old Dale  +200 gold") and told.has("Kingdom stipend  +50 gold")
+        and told.has("Seal · Mira  +10 gold") and told.has("Adjustment  -5 gold") and not told.has("Other income  +55 gold")
+        and not told.has("Dale  +200 gold"), "use the paid snapshot once without quiet city cards")
+    check.call(report.details.text.contains("Old Dale") and report.details.text.contains("Seal · Mira"),
+        "Journal shares the receipt snapshot")
     report.queue_free()
     await tree.process_frame
 

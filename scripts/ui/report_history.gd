@@ -122,6 +122,8 @@ func visible_text() -> String:
     return "\n".join(lines)
 
 static func describe(record: Dictionary, viewer: int, settlement_names := {}) -> String:
+    if record.get("kind") == "fall":
+        return record.text
     var payload: Dictionary = record.get("payload", {})
     if payload.get("unavailable", false):
         return "Report unavailable"

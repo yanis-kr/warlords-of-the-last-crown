@@ -48,6 +48,7 @@ const MARKER_REGIONS := [
 ]
 # Sand tones sampled from the gate aprons of the settlement art, so a road continues the ground in front of each gate.
 const FOCUS_SPAN := 8.0
+var focus_touch_size := 0.0
 const MAP_EDGE := Color("8d7a4a")
 const CLOSE_SPAN := 5.5
 ## Larger screens show more squares, not larger ones: a phone's square is just under this size.
@@ -167,7 +168,8 @@ func _default_cell_size() -> float:
 func _normal_cell_size() -> float:
     # A small map on a wide screen is drawn larger, so no empty band stands beside it.
     var filled := minf(size.x / state.map_size.x, CLOSE_CELL)
-    return maxf(maxf(_overview_cell_size(), filled), minf(floorf(minf(size.x, size.y) / FOCUS_SPAN), FOCUS_CELL))
+    var focus := maxf(focus_touch_size, minf(floorf(minf(size.x, size.y) / FOCUS_SPAN), FOCUS_CELL))
+    return maxf(maxf(_overview_cell_size(), filled), focus)
 
 func _cell_size() -> float:
     return _overview_cell_size() if _whole else _default_cell_size() * _zoom
