@@ -90,3 +90,26 @@ Instrumentation for reproduction only
          "day": mini(g.day, cap), "winner": g.winner, "outcome": Game.CampaignOutcome.keys()[g.campaign_outcome],
          "battles": g.battle_count, "rejected": g.rejected}
 ```
+
+## Final transition validation
+
+Ledger local full runner exited 0. Focused report tests also passed independently. PR #757 and main push CI passed. [Exact deployed verification](https://github.com/yanis-kr/warlords-of-the-last-crown/pull/757#issuecomment-8041553250) matched 217c70a5fe7743f4c6b46dc5ccf84348ba27d281, package HTTP 200, New Campaign reached with zero page errors in headless desktop Chromium. A1 notified. No physical device claim.
+
+Watchtower full runner on prototype 1cdc625 (unchanged code at 4eaa349) exited 1 after the focused successes. Do not merge. Fix these before balance tuning. The footprint_cells setter clears _wall_access. Rebuilding footprints at tests/test_runner.gd:4820 drops tower_approach metadata read by known_towers and _known_access. Rebuild the derived map consistently for reset, restore and fixture changes. Check XS (5,10) and (18,13) against tests/targeted_attack_acceptance.gd altered terrain and locations, plus standard Steel and contested bridge paths. Isolate placement vs STOP vs directional access before revising geometry. Keep existing tests. Run the affected fixtures first. Complete distinct failures below, with the script error repeated three times in the run.
+
+```text
+FAIL: a restored approach exposes an explicit continuation control
+FAIL: campaign round trip preserves a neutral approach
+FAIL: continuation moves the restored order without automatically recruiting
+FAIL: extra_small faction 1 earns Steel from the normal opening
+FAIL: extra_small faction 2 earns Steel from the normal opening
+FAIL: known guardians invalidate the approved route
+FAIL: known intervening guardian requires separate permission
+FAIL: save and resume preserves the approach stopping tile and movement
+FAIL: save file restores neutral approach and handoff together
+FAIL: saved intent can be reloaded
+FAIL: the contested-bridge rushes exercise combat for starter 1
+FAIL: the contested-bridge rushes exercise combat for starter 2
+FAIL: the pending UI order survives a save and reload
+SCRIPT ERROR: Invalid access to property or key 'tower_approach' on a base object of type 'Dictionary'.
+```
