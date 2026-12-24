@@ -71,7 +71,7 @@ static func valid_report_extras(payload: Dictionary) -> bool:
     return true
 
 static func valid_battle(payload: Dictionary, audience: int) -> bool:
-    var allowed := ["attacker_faction", "defender_faction", "outcome", "rounds", "initial",
+    var allowed := ["attacker_faction", "defender_faction", "attacker_power", "defender_power", "outcome", "rounds", "initial",
         "captured", "capture_target", "neutral_name", "saved_troops", "artifact_drop",
         "playback_version", "detailed_rounds", "attacker", "defender", "rewards",
         "reward_experience_by_hero", "reward_faction", "attacker_movement",
@@ -127,6 +127,10 @@ static func valid_battle(payload: Dictionary, audience: int) -> bool:
         if not initial is Dictionary or not initial.get("troops") is Dictionary \
                 or not _valid_counts(initial.troops) or not initial.get("heroes") is int or initial.heroes < 0 \
                 or not _valid_origins(initial.get("troop_origins", {})):
+            return false
+    for key in ["attacker_power", "defender_power"]:
+        if payload.has(key) and (not payload[key] is int or payload[key] < 0 \
+                or not _power_visible(payload, key, attacker, audience)):
             return false
     var remaining: Array = payload.initial.duplicate(true)
     for round: Variant in payload.rounds:
@@ -210,6 +214,20 @@ static func _valid_items(value: Variant) -> bool:
 
 # Keep a deliberate allowlist: combat builders contain private army state and
 # may acquire new internal fields independently of the history contract.
+# Use initial presence, even if the opposing hero died. An exact total
+# could otherwise reveal equipment hidden by every scouting tier.
+static func _power_visible(report: Dictionary, key: String, attacker: int, viewer: int) -> bool:
+    var attacking := key == "attacker_power"
+    var owner: int = attacker if attacking else report.defender_faction
+    return viewer == owner or report.initial[0 if attacking else 1].heroes == 0
+
+# Only call on a mutable audience copy or the live attacker's builder
+# after the two independent history projections have been made.
+static func filter_power(report: Dictionary, attacker: int, viewer: int) -> void:
+    for key in ["attacker_power", "defender_power"]:
+        if report.has(key) and not _power_visible(report, key, attacker, viewer):
+            report.erase(key)
+
 static func battle(result: Dictionary, attacker_faction: int, viewer: int) -> Dictionary:
     var defender_faction: int = result.get("defender_faction", 0)
     if viewer != attacker_faction and (viewer != defender_faction or viewer == 0):
@@ -217,7 +235,7 @@ static func battle(result: Dictionary, attacker_faction: int, viewer: int) -> Di
     var own_side := "attacker" if viewer == attacker_faction else "defender"
     var projected := {"attacker_faction": attacker_faction, "defender_faction": defender_faction}
     projected.own_participants = result.report_initial_heroes[0 if own_side == "attacker" else 1]
-    for key in ["outcome", "rounds", "initial", "captured", "capture_target", "neutral_name", "saved_troops", "artifact_drop", "playback_version", "detailed_rounds"]:
+    for key in ["attacker_power", "defender_power", "outcome", "rounds", "initial", "captured", "capture_target", "neutral_name", "saved_troops", "artifact_drop", "playback_version", "detailed_rounds"]:
         if result.has(key):
             projected[key] = result[key]
     for side in ["attacker", "defender"]:
@@ -246,4 +264,5 @@ static func battle(result: Dictionary, attacker_faction: int, viewer: int) -> Di
         if hero.get("id") == recovery.get("hero_id"):
             projected.artifact_recovery = recovery
             break
+    filter_power(projected, attacker_faction, viewer)
     return projected.duplicate(true)

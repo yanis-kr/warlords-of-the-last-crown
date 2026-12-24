@@ -1669,10 +1669,18 @@ func _settlement_defense(capital: Dictionary, defender_id: int) -> Dictionary:
 func _resolve_battle(tile: Vector2i, defender: Dictionary, defender_faction := 0,
         walls := 0, at_settlement := false, intercept := false) -> Dictionary:
     var attacker := selected_army(player)
+    if not Battle._supported(attacker) or not Battle._supported(defender):
+        return {}
+    # Snapshot the actual participants (including visiting defenders) before
+    # battle, movement, rewards, equipment recovery or casualties.
+    var attacker_power: int = Battle.army_power(attacker).total
+    var defender_power: int = Battle.army_power(defender).total
     var result := Battle.resolve_encounter(attacker, defender, match_seed + battle_count, walls, at_settlement,
         not is_wall(tile) and Movement.is_ground_passable(terrain, tile), true)
     if result.is_empty():
         return {}
+    result.attacker_power = attacker_power
+    result.defender_power = defender_power
     result.report_initial_heroes = [[], []]
     for index in 2:
         var participants: Array = attacker.heroes if index == 0 else defender.heroes
@@ -1710,6 +1718,7 @@ func _resolve_battle(tile: Vector2i, defender: Dictionary, defender_faction := 0
     return result
 
 func _after_combat(tile: Vector2i, result: Dictionary) -> void:
+    ReportProjection.filter_power(result, player, player)
     last_interceptions = []
     _collect_left_artifacts(result)
     _evaluate_victory()
