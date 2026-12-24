@@ -10,7 +10,8 @@ window.wotlcMusic = (() => {
     const source = context.createBufferSource(), gain = context.createGain();
     source.buffer = track.buffer;
     source.loop = true;
-    if (track.to > 0) { source.loopStart = track.from; source.loopEnd = track.to; }
+    source.loopStart = track.from;
+    source.loopEnd = track.to;
     gain.gain.value = 0;
     source.connect(gain).connect(output);
     source.start();
@@ -38,32 +39,38 @@ window.wotlcMusic = (() => {
       }
     }
   }
-  // A browser allows sound only after a touch, and a phone call or another app can interrupt it later.
+  const rest = () => context.suspend().catch(() => {});
+  // A browser allows sound only after a touch, and a phone call or another app can interrupt it later. The first touch
+  // opens the audio even while music is off: the game asks for music after the touch, which would be too late.
   function wake() {
-    if (!wanted || document.hidden) return;
+    if (document.hidden || (context && !wanted)) return;
     try {
-      if (!context) {
+      const first = !context;
+      if (first) {
         context = new AudioContext();
         output = context.createGain();
         output.connect(context.destination);
         update();
       }
-      if (context.state !== 'running') context.resume().catch(() => {});
+      // Also when it seems to be running: a suspend from leaving the page may still be on its way.
+      context.resume().catch(() => {});
+      if (first && !wanted) rest();
     } catch (_) { /* No audio here: the game is played without music. */ }
   }
   for (const type of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(type, wake, {capture: true, passive: true});
   document.addEventListener('visibilitychange', () => {
     if (!context) return;
-    if (document.hidden) context.suspend().catch(() => {}); else wake();
+    if (document.hidden) rest(); else wake();
   });
-  window.addEventListener('pagehide', () => context?.suspend().catch(() => {}));
+  window.addEventListener('pagehide', () => { if (context) rest(); });
   window.addEventListener('pageshow', () => { if (context) wake(); });
 
   return {
     load(name, data, level, from, to) {
       const track = tracks[name] = {level, from, to, buffer: null, voice: null};
       try {
-        const bytes = Uint8Array.from(atob(data), letter => letter.charCodeAt(0));
+        const text = atob(data), bytes = new Uint8Array(text.length);
+        for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
         new OfflineAudioContext(1, 1, RATE).decodeAudioData(bytes.buffer)
           .then(buffer => { track.buffer = buffer; update(); })
           .catch(error => console.warn('Music could not be decoded:', name, error));
@@ -73,7 +80,9 @@ window.wotlcMusic = (() => {
       if (name === wanted) return;
       wanted = name;
       update();
-      if (context) wake();
+      if (!context) return;
+      if (wanted) wake();
+      else setTimeout(() => { if (!wanted) rest(); }, FADE * 8000); // after the fade
     },
     // For tests.
     get context() { return context; },

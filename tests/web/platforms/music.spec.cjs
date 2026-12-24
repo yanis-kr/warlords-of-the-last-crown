@@ -24,6 +24,17 @@ test('@platform music starts after a touch, changes for a battle and obeys its s
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   const mouse = !hasTouch;
+  // Every piece that is started, with the part that repeats.
+  await page.addInitScript(() => {
+    window.startedMusic = [];
+    const start = window.AudioBufferSourceNode?.prototype.start;
+    if (start) AudioBufferSourceNode.prototype.start = function (...values) {
+      if (this.buffer?.duration > 60) window.startedMusic.push([this.loop, this.loopStart, this.loopEnd, this.loopEnd < this.buffer.duration]);
+      return start.apply(this, values);
+    };
+  });
+  const started = () => frame.locator('body').evaluate(() => window.startedMusic);
+  const MAP = [true, 4, 232, true], BATTLE = [true, 8.58, 68.01, true];
   const frame = await openGame(page, request);
   if (!await frame.locator('body').evaluate(() => 'AudioContext' in window && 'OfflineAudioContext' in window)) {
     await tapControl(page, frame, 'Settings', { mouse });
@@ -39,6 +50,7 @@ test('@platform music starts after a touch, changes for a battle and obeys its s
   await tapControl(page, frame, 'Settings', { mouse });
   await expect.poll(async () => (await state(frame)).context).toBe('running');
   expect((await state(frame)).voices).toEqual(['map']);
+  expect(await started()).toEqual([MAP]);
   await expect.poll(() => level(frame), { timeout: 20000 }).toBeGreaterThan(0.005);
 
   // The game's own tests check which screen asks for which piece; here the pieces themselves.
@@ -46,6 +58,7 @@ test('@platform music starts after a touch, changes for a battle and obeys its s
   expect((await state(frame)).voices).toEqual(['map', 'battle']);
   await expect.poll(() => level(frame)).toBeGreaterThan(0.02);
   await frame.locator('body').evaluate(() => window.wotlcMusic.play('map'));
+  expect(await started()).toEqual([MAP, BATTLE]);  // the map piece goes on, it does not start again
   expect((await state(frame)).voices).toEqual(['map']);
 
   await tapControl(page, frame, 'Music: Off', { mouse });
@@ -63,5 +76,24 @@ test('@platform music starts after a touch, changes for a battle and obeys its s
   await expect.poll(async () => (await state(frame)).context).toBe('suspended');
   await hide(false);
   await expect.poll(async () => (await state(frame)).context).toBe('running');
+  // Back at once, before the browser has finished stopping.
+  await frame.locator('body').evaluate(() => {
+    for (const value of [true, false]) {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => value });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
+  });
+  await page.waitForTimeout(1500);
+  expect((await state(frame)).context).toBe('running');
+
+  // Saved as Off, then On in a new visit: the same tap has to bring the music.
+  await tapControl(page, frame, 'Music: Off', { mouse });
+  await expect.poll(async () => (await state(frame)).context).toBe('suspended');
+  await page.waitForTimeout(1500);  // the setting reaches the browser's storage
+  await openGame(page, request);
+  await tapControl(page, frame, 'Settings', { mouse });
+  expect(await state(frame)).toMatchObject({ wanted: '', ready: [], voices: [] });
+  await tapControl(page, frame, 'Music: On', { mouse });
+  await expect.poll(() => level(frame), { timeout: 20000 }).toBeGreaterThan(0.005);
   expect(errors).toEqual([]);
 });

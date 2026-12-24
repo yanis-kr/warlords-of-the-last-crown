@@ -24,8 +24,19 @@ static func run(check: Callable, tree: SceneTree) -> void:
         var track: Dictionary = Music.TRACKS[piece]
         size += track.stream.data.size()
         check.call(track.stream.get_length() > 60.0, "music: %s is long enough not to tire" % piece)
-        check.call(track.to == 0.0 or (track.from < track.to and track.to < track.stream.get_length()),
+        check.call(track.from < track.to and track.to < track.stream.get_length(),
             "music: the repeated part of %s is inside the file" % piece)
+        # Godot's own player over the repeat, without a sound device.
+        var player := Music.make_player(piece)
+        var playback: AudioStreamPlayback = player.stream.instantiate_playback()
+        playback.start(track.to - 0.05)
+        var loudest := 0.0
+        for frame: Vector2 in playback.mix_audio(1.0, 4410):
+            loudest = maxf(loudest, absf(frame.x))
+        check.call(playback.get_loop_count() == 1 and absf(playback.get_playback_position() - track.from - 0.05) < 0.03,
+            "music: %s returns to its repeated part (at %.2f)" % [piece, playback.get_playback_position()])
+        check.call(loudest > 0.01, "music: %s goes on without silence" % piece)
+        player.free()
     check.call(size < 2_000_000, "music: both pieces stay under 2 MB (got %d)" % size)
 
     var instance = await Gains.campaign(tree)

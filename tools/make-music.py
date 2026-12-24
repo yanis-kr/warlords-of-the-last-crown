@@ -15,20 +15,21 @@ from scipy.signal import resample_poly
 
 RATE = 22050
 LOUDNESS = 10 ** (-20 / 20)  # both files are equally loud; scripts/ui/music.gd sets how loud they play
-# name: original, its SHA-256, first and last second used, fade-in, fade-out.
-# The battle track repeats every 59.43 s (104 beats), from 8.58 to 68.01 s as in music.gd. Just before the repeat it blends
-# into the music before 8.58 s, and after it the file goes on with the music after 8.58 s. So both places are the same
-# recording, and neither the repeat nor a decoder's small offset can be heard.
-LOOPS = {"battle": (8.58, 68.01, 0.25)}
+# name: original, its SHA-256, first and last second used, fade-in in seconds.
+# The part that repeats, as in music.gd: from, to, and the seconds before "to" in which the music from before "from" comes in.
+# After "to" the file goes on for a second with the music after "from". So both places are the same recording, and neither
+# the repeat nor a decoder's small offset can be heard. The battle repeats after 104 beats, so it changes over quickly. The
+# map piece ends by itself: its opening starts under the last fading notes, so that no silence is left.
+LOOPS = {"map": (4.0, 232.0, 4.0), "battle": (8.58, 68.01, 0.25)}
 TRACKS = {
-    "map": ("Exploration.wav", "99d939b476ebf84a989c1f13f5268d4e0ee0ea9558d9685b459d46c695547a5f", 0.9, 233.0, 0.05, 2.0),
-    "battle": ("battle_1.wav", "fd92173a70ef2412db138cb43829d91ed631ea433725e659b09548d39d165169", 0.0, 68.31, 0.01, 0.0),
+    "map": ("Exploration.wav", "99d939b476ebf84a989c1f13f5268d4e0ee0ea9558d9685b459d46c695547a5f", 0.9, 233.9, 0.05),
+    "battle": ("battle_1.wav", "fd92173a70ef2412db138cb43829d91ed631ea433725e659b09548d39d165169", 0.0, 69.01, 0.01),
 }
 
 
 def main(folder: Path, target: Path) -> None:
     target.mkdir(parents=True, exist_ok=True)
-    for name, (source, digest, first, last, fade_in, fade_out) in TRACKS.items():
+    for name, (source, digest, first, last, fade_in) in TRACKS.items():
         path = folder / source
         found = hashlib.sha256(path.read_bytes()).hexdigest()
         if found != digest:
@@ -37,16 +38,13 @@ def main(folder: Path, target: Path) -> None:
         mono = samples.mean(axis=1)[int(first * rate):int(last * rate)]
         shared = gcd(RATE, rate)
         mono = resample_poly(mono, RATE // shared, rate // shared)
-        if name in LOOPS:
-            start, end, blend = (int(seconds * RATE) for seconds in LOOPS[name])
-            mix = np.linspace(0, 1, blend)
-            mono[end - blend:end] = mono[end - blend:end] * np.sqrt(1 - mix) + mono[start - blend:start] * np.sqrt(mix)
-            tail = len(mono) - end
-            mono[end:] = mono[start:start + tail]
-        for seconds, ramp in ((fade_in, slice(None)), (fade_out, slice(None, None, -1))):
-            count = int(seconds * RATE)
-            if count:
-                mono[ramp][:count] *= np.linspace(0, 1, count)
+        count = int(fade_in * RATE)
+        mono[:count] *= np.linspace(0, 1, count)
+        start, end, blend = (int(seconds * RATE) for seconds in LOOPS[name])
+        mix = np.linspace(0, 1, blend)
+        arrives = 1.0 if name == "map" else np.sqrt(mix)
+        mono[end - blend:end] = mono[end - blend:end] * np.sqrt(1 - mix) + mono[start - blend:start] * arrives
+        mono[end:] = mono[start:start + len(mono) - end]
         mono *= LOUDNESS / np.sqrt(np.mean(mono ** 2))
         # Rare peaks above the limit are rounded off instead of cut.
         loud = np.abs(mono) > 0.7

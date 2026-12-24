@@ -7,10 +7,10 @@ extends Node
 const PREFERENCE_PATH := "user://preferences.cfg"
 const MAP := "map"
 const BATTLE := "battle"
-## Level: how loud it plays, below the sound effects. From and to: the part that repeats, in seconds; the battle piece
-## starts with a short opening that is heard once. The file goes on a little after "to" (tools/make-music.py).
+## Level: how loud it plays, below the sound effects. From and to: the part that repeats, in seconds, as made by
+## tools/make-music.py. The battle piece starts with a short opening that is heard once.
 const TRACKS := {
-    MAP: {"stream": preload("res://assets/music/map.mp3"), "level": 0.22, "from": 0.0, "to": 0.0},
+    MAP: {"stream": preload("res://assets/music/map.mp3"), "level": 0.22, "from": 4.0, "to": 232.0},
     BATTLE: {"stream": preload("res://assets/music/battle.mp3"), "level": 0.4, "from": 8.58, "to": 68.01},
 }
 const FADE_SECONDS := 1.2
@@ -41,16 +41,21 @@ func _ready() -> void:
         _browser = JavaScriptBridge.get_interface("wotlcMusic")
     elif AudioServer.get_driver_name() != "Dummy":
         for piece: String in TRACKS:
-            var player := AudioStreamPlayer.new()
-            player.stream = TRACKS[piece].stream
-            player.stream.loop = true
-            # This player repeats from the end of the file, so it returns to the same place in the music.
-            player.stream.loop_offset = TRACKS[piece].from + maxf(0.0, player.stream.get_length() - TRACKS[piece].to) \
-                if TRACKS[piece].to > 0.0 else 0.0
-            player.volume_linear = 0.0
-            add_child(player)
-            _players[piece] = player
+            _players[piece] = make_player(piece)
+            add_child(_players[piece])
     _apply()
+
+static func make_player(piece: String) -> AudioStreamPlayer:
+    var player := AudioStreamPlayer.new()
+    var stream: AudioStreamMP3 = TRACKS[piece].stream
+    stream.loop = true
+    stream.loop_offset = TRACKS[piece].from
+    # Godot ends the repeated part after a number of beats: here 100 "beats" that together last until "to".
+    stream.beat_count = 100
+    stream.bpm = 100 * 60.0 / TRACKS[piece].to
+    player.stream = stream
+    player.volume_linear = 0.0
+    return player
 
 func _notification(what: int) -> void:
     # The browser script watches its own page.
