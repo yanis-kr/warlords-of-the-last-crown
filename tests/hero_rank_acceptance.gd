@@ -58,6 +58,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
         var screen: Vector2 = panel.get_viewport_rect().size
         var close := Rect2(Vector2(sheet.position) + sheet.get_ok_button().global_position, sheet.get_ok_button().size)
         check.call(sheet.visible and Rect2(Vector2.ZERO, screen).encloses(close), "Close stays on the turned screen from %s: %s in %s" % [window, close, screen])
+        check.call(sheet.position.y >= sheet.get_theme_constant("title_height"), "and so does the title: %d" % sheet.position.y)
         sheet.get_ok_button().pressed.emit()
         sheet.hide()
         instance.queue_free()

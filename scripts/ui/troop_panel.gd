@@ -427,7 +427,7 @@ func _refresh_hero_card(army: Dictionary, troops_in_army: Dictionary) -> void:
     card_title.text = str(hero.name) if not hero.is_empty() else _display_army_name(army)
     card_class.text = HeroPresentation.class_and_rank(hero) if not hero.is_empty() else ""
     _rank_hero = hero
-    if not hero.get("level_options", []).is_empty() and not HeroPresentation.Heroes.unlocked_milestones(hero).is_empty():
+    if level_up_button.visible and not HeroPresentation.Heroes.unlocked_milestones(hero).is_empty():
         card_class.text = tr(HeroPresentation.title(hero))  # Level Up takes the room of the class
     rank_button.visible = not hero.is_empty()
     _fit_hero_card()

@@ -29,3 +29,36 @@ static func run(check: Callable, _tree: SceneTree) -> void:
         game.factions[1].capital.garrison = {}
         game.factions[1].gold = 0
         check.call(not goes_home.call(), "%s: an empty city is no reason to return" % scenario)
+        # Groups too small to leave the garrison would send the army home again and again.
+        var few := {"cavalry": 7, "giant_eagles": 4, "heavy_shooters": 2}
+        game.factions[1].capital.garrison = few
+        game.factions[1].capital.garrison_origins = Game.TroopRoster.from_counts(few, game.factions[1].civilization)
+        check.call(not goes_home.call(), "%s: nor are troops the army may not take" % scenario)
+    _trip(check)
+
+## A whole turn: the army arrives and is fuller, by what the goal promised or more.
+static func _trip(check: Callable) -> void:
+    var game := Game.new(1, 3, Game.STANDARD)
+    game.ai_difficulties[1] = Game.AiDifficulty.HARD
+    var army: Dictionary = game.selected_army(1)
+    var capital: Dictionary = game.factions[1].capital
+    capital.garrison = {"spearmen": 40}
+    capital.garrison_origins = Game.TroopRoster.from_counts(capital.garrison, game.factions[1].civilization)
+    army.troops = {"spearmen": 4}
+    army.troop_origins = Game.TroopRoster.from_counts(army.troops, game.factions[1].civilization)
+    for reach in [2, 3]:
+        for side: Vector2i in Game.Movement.DIRECTIONS:
+            if army.tile == capital.tile and not game._movement_plan(1).route(capital.tile + side * reach).is_empty():
+                army.tile = capital.tile + side * reach
+    game._update_scouting(1)
+    var id: int = game._selected_armies[1]
+    var away: bool = army.tile != capital.tile
+    var promised := AI._refill_gain(game, army, capital, AI._visible_rivals(game))
+    for day in 3:
+        if game.player == 1:
+            AI.play_turn(game)
+        while game.player != 1:
+            game.end_turn(game.player)
+    var now: int = Game.Movement.leadership_used(game.factions[1].armies[id].troops)
+    check.call(away and promised > 0 and now >= 4 * int(Game.Movement.TROOPS.spearmen.leadership) + promised,
+        "a depleted army comes home and leaves fuller: %d promised, %d now" % [promised, now])
