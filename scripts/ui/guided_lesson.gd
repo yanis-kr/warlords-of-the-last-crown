@@ -60,6 +60,8 @@ static func _open_screen(ui, lesson: Tutorial, id: String) -> Dictionary:
         return _tap(ui.neutral_confirmation.cancel_button, "This is not part of the lesson. Go back.")
     if ui.reward_panel.visible:
         return _question(ui)
+    if ui.world_window.visible:
+        return _tap(ui.world_window.first_focus, "This map shows where your cities lie. Close it to go on.")
     if ui.settlement_management.visible:
         return _city(ui.settlement_management, lesson, id)
     if ui.troop_panel.visible:

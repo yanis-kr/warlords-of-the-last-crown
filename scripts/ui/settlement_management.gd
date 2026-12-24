@@ -9,6 +9,8 @@ signal opportunities_changed
 signal garrison_requested(troop: String)
 ## The visiting army wants to trade with another own hero within reach.
 signal meet_requested
+## The large world map is wanted (TAD v0.15 9.3).
+signal world_requested
 
 const ResponsiveShell = preload("res://scripts/ui/responsive_shell.gd")
 const SettlementHeroTabs = preload("res://scripts/ui/settlement_hero_tabs.gd")
@@ -24,6 +26,7 @@ const TavernPanel = preload("res://scripts/ui/tavern_panel.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const CitySceneView = preload("res://scripts/ui/city_scene.gd")
+const WorldMap = preload("res://scripts/ui/city_world_map.gd")
 const GarrisonStrip = preload("res://scripts/ui/garrison_strip.gd")
 ## `tabs` keeps the order the rest of the game uses; the visible strip shows City, Build and Recruit.
 const TAB_CITY := 0
@@ -58,6 +61,9 @@ var can_meet := true
 var back_button: Button
 var previous_city: Button
 var next_city: Button
+var world: WorldMap
+var place_button: Button  # name and place: a tap shows the city on the large world map
+var head_row: HBoxContainer
 var _way_back := ""
 var info_bar: VBoxContainer
 var info_gold: Label
@@ -93,16 +99,27 @@ func _ready() -> void:
     previous_city.name = "PreviousCity"
     previous_city.pressed.connect(_change_city.bind(-1))
     navigation.add_child(previous_city)
+    place_button = Button.new()
+    place_button.name = "CityPlace"
+    place_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    for style: String in ["normal", "hover", "pressed", "disabled"]:
+        place_button.add_theme_stylebox_override(style, StyleBoxEmpty.new())
+    place_button.pressed.connect(func() -> void: world_requested.emit())
+    navigation.add_child(place_button)
     var names := VBoxContainer.new()
-    names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    names.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    names.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     names.alignment = BoxContainer.ALIGNMENT_CENTER
     names.add_theme_constant_override("separation", -2)
-    navigation.add_child(names)
+    place_button.add_child(names)
     shell.heading.reparent(names)
     shell.heading.clip_text = true
+    shell.heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
     shell.heading.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
     shell.heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
     info_tier = CityUi.label("", 13, RavenTheme.PARCHMENT_DARK)
+    info_tier.clip_text = true
+    info_tier.mouse_filter = Control.MOUSE_FILTER_IGNORE
     names.add_child(info_tier)
     next_city = _header_button("next", "")
     next_city.name = "NextCity"
@@ -110,10 +127,16 @@ func _ready() -> void:
     navigation.add_child(next_city)
     _build_info_bar()
     banner = StatusBanner.new()
-    shell.add_header(banner)
+    head_row = HBoxContainer.new()
+    shell.add_header(head_row)
+    var head_column := VBoxContainer.new()
+    head_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    head_column.alignment = BoxContainer.ALIGNMENT_CENTER
+    head_row.add_child(head_column)
+    head_column.add_child(banner)
     banner.choose_pressed.connect(func() -> void: tabs.current_tab = TAB_BUILD)
     tab_strip = TabStrip.new()
-    shell.add_header(tab_strip)
+    head_column.add_child(tab_strip)
     tab_strip.tab_chosen.connect(func(tab: int) -> void: tabs.current_tab = tab)
     tabs = TabBar.new()
     for title: String in ["City", "Recruit", "Build", "Tavern"]:
@@ -133,6 +156,11 @@ func _ready() -> void:
     hire_offer.pressed.connect(func() -> void: tabs.current_tab = TAB_TAVERN)
     body.add_child(hire_offer)
     body.add_child(scene)
+    world = WorldMap.new()
+    world.name = "CityWorldMap"
+    world.pressed.connect(func() -> void: world_requested.emit())
+    scene.add_child(world)
+    scene.resized.connect(func() -> void: _place_world.call_deferred())
     summary = Label.new()
     summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     summary.add_theme_font_size_override("font_size", 12)
@@ -354,6 +382,8 @@ func _refresh() -> void:
         shell.heading.text = tr("Settlement unavailable")
         shell.heading.tooltip_text = ""
         summary.text = tr("This settlement is no longer available.")
+        world.hide()
+        place_button.disabled = true
         strip.hide()
         hero_tabs.hide()
         scene.hide()
@@ -375,8 +405,11 @@ func _refresh() -> void:
         return
     for control: Control in [banner, tab_strip, info_bar, info_tier]:
         control.show()
+    place_button.disabled = false
     shell.heading.text = state.settlement_name(city)
     shell.heading.tooltip_text = shell.heading.text
+    place_button.tooltip_text = shell.heading.text
+    place_button.accessibility_name = tr("%s, show it on the world map") % shell.heading.text
     visitor_id = state.visiting_army_id(gate)
     var visitor: Dictionary = state.factions[state.player].armies.get(visitor_id, {})
     var visitor_troops: Dictionary = visitor.get("troops", {})
@@ -395,8 +428,36 @@ func _refresh() -> void:
     # A hero's portrait follows the hero's own kingdom, never the culture of the settlement visited (#529).
     hero_tabs.show_heroes(visitor.get("heroes", []), state.factions[state.player].civilization, " · ".join(troop_names))
     _apply_tab()
+    _place_world()
+    _place_world.call_deferred()  # the picture has its size only after the layout
     opportunities_changed.emit()
     presentation_changed.emit()
+
+## A large page keeps the small map beside the construction status and the tabs. A phone has room for it only in the
+## picture of the city, in an upper corner clear of every building; without such a corner a tap on the name opens the large one.
+func _place_world() -> void:
+    if state == null or not state.settlement_roster(state.player, state.player).has(gate):
+        return
+    var points := CityUi.unit(self)
+    var beside := minf(get_viewport_rect().size.x, UiStyle.PANEL_SIZE.x) / points >= 480.0 and not CityUi.shallow(self)
+    var home: Node = head_row if beside else scene
+    if world.get_parent() != home:
+        world.reparent(home, false)
+        if beside:
+            head_row.move_child(world, 0)
+    head_row.add_theme_constant_override("separation", int(8 * points))
+    tab_strip.get_parent().add_theme_constant_override("separation", int(6 * points))
+    if beside:
+        world.custom_minimum_size = Vector2.ONE * 110.0 * points
+        world.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+        world.show()
+    else:
+        world.custom_minimum_size = Vector2.ZERO
+        var corner := scene.free_corner(44.0, 72.0)
+        world.visible = corner.has_area()
+        world.position = corner.position
+        world.size = corner.size
+    world.show_world(state, gate)
 
 func _update_summary() -> void:
     var city: Dictionary = state.settlement_at(gate)
@@ -615,7 +676,11 @@ func _tab_changed(_index: int) -> void:
 ## Shows the next own city on the same tab. Nothing chosen for the city before it stays.
 func _change_city(direction: int) -> void:
     var next: Variant = state.navigate_settlement(state.player, gate, direction)
-    if not next is Vector2i or next == gate:
+    if next is Vector2i:
+        show_other(next)
+
+func show_other(next: Vector2i) -> void:
+    if next == gate or not state.settlement_roster(state.player, state.player).has(next):
         return
     var tab := tabs.current_tab
     if tab == TAB_TAVERN and not state.settlement_at(next).get("buildings", []).has("Tavern"):
