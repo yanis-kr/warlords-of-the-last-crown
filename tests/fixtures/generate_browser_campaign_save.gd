@@ -94,6 +94,7 @@ func _write_settlement_heroes_fixture(directory: String) -> bool:
 	var game := Game.new(1, 42)
 	var army: Dictionary = game.selected_army(1)
 	var second: Dictionary = Game.Heroes.create(game._next_hero_id, "Warden", "Mira")
+	second.portrait_variant = "female"
 	game._next_hero_id += 1
 	second.equipment = {"boots": "boots_of_the_windwalker"}
 	var third: Dictionary = Game.Heroes.create(game._next_hero_id, "Ranger", "Rowan")
@@ -118,6 +119,7 @@ func _write_showcase_fixture(directory: String) -> bool:
 	var army: Dictionary = game.selected_army(1)
 	var gate: Vector2i = army.tile
 	var second: Dictionary = Game.Heroes.create(game._next_hero_id, "Warden", "Mira")
+	second.portrait_variant = "female"
 	game._next_hero_id += 1
 	army.heroes.append(second)
 	army.combined_number = 1
