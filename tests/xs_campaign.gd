@@ -133,6 +133,8 @@ func _run(seed_value: int, strategy: String) -> Dictionary:
             replay = _reload(game)
             if replay == null:
                 break
+        if game.forge_xs_crown(actor):  # the scripted player says yes at once
+            break
         var ok: bool
         if game.is_computer_turn():
             var start := Time.get_ticks_usec()

@@ -46,6 +46,7 @@ func _run_tests() -> void:
     await preload("res://tests/city_door_acceptance.gd").run(check, self)
     await preload("res://tests/next_city_acceptance.gd").run(check, self)
     await preload("res://tests/city_world_map_acceptance.gd").run(check, self)
+    await preload("res://tests/xs_crown_acceptance.gd").run(check, self)
     await preload("res://tests/v014_motion_acceptance.gd").run(check, self)
     await preload("res://tests/v015_platform_acceptance.gd").run(check, self)
     await preload("res://tests/v015_maps_acceptance.gd").run(check, self)
@@ -1086,9 +1087,9 @@ func _test_artifact_recovery() -> void:
                 and campaign.collect_loot(1) and not campaign.collect_loot(1), "after making room, overflow can be taken once")
         victor = campaign.selected_army(1).heroes[0]
         check(victor.equipment.helmet == GameState.Artifacts.IRON_HELM and victor.backpack.count(relic) == 1
-            and campaign.victory_progress(1).relics == 3 and campaign.winner == 1
-            and campaign.campaign_outcome == GameState.CampaignOutcome.CROWN,
-            "battle recovery wins without replacing equipment or taking the rival city")
+            and campaign.victory_progress(1).relics == 3 and campaign.campaign_outcome == GameState.CampaignOutcome.ONGOING
+            and campaign.forge_xs_crown(1) and campaign.winner == 1 and campaign.campaign_outcome == GameState.CampaignOutcome.CROWN,
+            "battle recovery lets the player forge the Crown without replacing equipment or taking the rival city")
     var game := _field_battle_fixture(42, tile)
     game._recover_artifact(2, game.selected_army(2).heroes[0], relic, game.selected_army(2).heroes, game.selected_army(2).tile)
     var result := game.attack_army(1, tile)
@@ -3956,15 +3957,20 @@ func _test_campaign_victories() -> void:
     army.tile = Scenario.BURIAL_TILE
     army.movement_spent = Vector2i(0, 1)
     check(game.start_excavation(1, 1) and game.end_turn(1) and game.end_turn(2)
-        and game.campaign_outcome == outcomes.CROWN and game.winner == 1
+        and game.campaign_outcome == outcomes.ONGOING and game.winner == 0
         and game.victory_progress(1).relics == 3 and game.victory_progress(1).rivals == 1,
-        "XS excavation wins with distributed relics and a surviving rival")
+        "XS excavation of the last relic leaves the campaign in progress")
     var legacy := game.snapshot()
-    legacy.campaign_outcome = outcomes.ONGOING
-    legacy.winner = 0
+    check(not game.forge_xs_crown(2) and game.can_forge_xs_crown(1) and game.forge_xs_crown(1)
+        and game.campaign_outcome == outcomes.CROWN and game.winner == 1 and not game.forge_xs_crown(1),
+        "only the kingdom that holds the relics forges the XS Crown, once, with distributed relics and a surviving rival")
     var resumed := GameState.new()
+    check(resumed.restore_snapshot(legacy) and resumed.campaign_outcome == outcomes.ONGOING and resumed.can_forge_xs_crown(1),
+        "an XS save with all relics goes on and can still forge the Crown")
+    legacy.ai_difficulties = {1: GameState.AiDifficulty.NORMAL}
+    resumed = GameState.new()
     check(resumed.restore_snapshot(legacy) and resumed.campaign_outcome == outcomes.CROWN and resumed.winner == 1,
-        "legacy XS saves with all relics finish on restore")
+        "an XS save in which the computer holds all relics finishes on restore")
     game.reset(1)
     check(game.campaign_outcome == outcomes.ONGOING and game.winner == 0
         and game.victory_progress(1) == {"relics": 0, "total_relics": 3, "rivals": 1},
@@ -3984,8 +3990,11 @@ func _test_campaign_victories() -> void:
     relics.receive(game.selected_army(1).heroes[0], relics.SWORD)
     game.artifact_bags[tile] = [relics.RING]
     check(game.victory_progress(1).relics == 2 and game.move_direction(1, Vector2i.RIGHT)
-        and game.campaign_outcome == outcomes.CROWN,
-        "recovering the final relic from a loot bag wins Crown")
+        and game.campaign_outcome == outcomes.ONGOING and game.can_forge_xs_crown(1),
+        "recovering the final relic from a loot bag lets the player forge the Crown")
+    game.selected_army(1).heroes[0].backpack.erase(relics.RING)
+    check(not game.can_forge_xs_crown(1) and not game.forge_xs_crown(1) and game.campaign_outcome == outcomes.ONGOING,
+        "a lost relic takes the XS Crown away again")
 
 func _test_forge_scene() -> void:
     var previous_size := root.size
@@ -8096,8 +8105,15 @@ func _test_xs_crown_battle() -> void:
     check(report.visible and not instance.reward_panel.visible and recovered is Button and recovered.icon != null
         and recovered.text.contains("Helm of Sovereignty") and instance.victory_progress_label.text.contains("3/3"),
         "the final Crown relic is illustrated before the ending")
+    check(not instance.confirm_dialog.visible, "the question about the Crown waits for the battle report")
     report.done.pressed.emit()
+    for frame in 20:
+        await process_frame
+    check(instance.confirm_dialog.visible and game.campaign_outcome == GameState.CampaignOutcome.ONGOING,
+        "closing the recovery report asks whether to forge the Crown")
+    instance.confirm_dialog.confirm_button.pressed.emit()
+    await process_frame
     check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text == "Victory of the Crown",
-        "closing the recovery report reveals Crown victory")
+        "a yes reveals Crown victory")
     instance.queue_free()
     await process_frame

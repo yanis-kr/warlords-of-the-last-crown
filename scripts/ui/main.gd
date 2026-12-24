@@ -982,6 +982,7 @@ func _ready() -> void:
     add_child(start_menu)
     confirm_dialog = ConfirmDialog.new()
     confirm_dialog.name = "ConfirmDialog"
+    confirm_dialog.z_index = BlockingWindow.Z + 1  # over the movement dial and the place buttons
     confirm_dialog.css_unit = func() -> float: return ui_unit
     confirm_dialog.visibility_changed.connect(_defer_web_semantics_sync)
     _add_excavation(layout)
@@ -5896,7 +5897,7 @@ var crown_prompted := {}
 var crown_campaign_id := 0
 
 func _check_crown_prompt(progress: Dictionary) -> void:
-    if state.scenario_id == GameState.EXTRA_SMALL or tutorial or guided != null or state.is_computer_turn():
+    if tutorial or guided != null or state.is_computer_turn():
         return
     if crown_campaign_id != state.get_instance_id():
         crown_campaign_id = state.get_instance_id()
@@ -5911,11 +5912,33 @@ func _offer_crown_victory(campaign_id: int, seat: int) -> void:
     while is_inside_tree() and state.get_instance_id() == campaign_id and state.player == seat \
             and state.campaign_outcome == GameState.CampaignOutcome.ONGOING and crown_prompted.has(seat):
         if _map_is_free():
-            _show_crown_progress(true)
+            if state.can_forge_xs_crown(seat):
+                _ask_to_forge_xs()
+            elif state.scenario_id != GameState.EXTRA_SMALL:
+                _show_crown_progress(true)
+            else:  # a relic was lost while the question waited
+                break
             return
         await get_tree().process_frame
     if campaign_id == crown_campaign_id:
         crown_prompted.erase(seat)
+
+## Extra Small: the relics are together, and only the player's yes ends the campaign.
+func _ask_to_forge_xs() -> void:
+    var campaign_id: int = state.get_instance_id()
+    var seat: int = state.player
+    var names := PackedStringArray()
+    for relic: String in state.crown_holders(seat):
+        names.append(tr(GameState.Artifacts.ITEMS[relic].name))
+    confirm_dialog.ask(tr("Forge the Lost Crown?"), tr("Your heroes hold all three Crown Relics:") + "\n" + "\n".join(names) + "\n\n" + tr("Forging the Crown wins the campaign and ends it. You can also play on and forge it later. A rival who takes the relics can forge it instead."),
+        tr("Forge Crown"), tr("Not Now"), func() -> void:
+            if state.get_instance_id() == campaign_id and state.forge_xs_crown(seat):
+                _crown_forged()
+            else:
+                _refresh())
+    # Neither answer loses progress, so the one the player worked for stands out.
+    RavenTheme.apply_brass_button(confirm_dialog.confirm_button, _font(18))
+    RavenTheme.apply_wood_button(confirm_dialog.cancel_button, _font(18))
 
 ## Nothing covers the map and no question or battle is waiting for an answer.
 func _map_is_free() -> bool:
@@ -5924,7 +5947,7 @@ func _map_is_free() -> bool:
     for panel: Control in [handoff, battle_report, reward_panel, new_day_report, excavation_panel, troop_panel,
             kingdom_overview, campaign_introduction, start_menu, split_panel, exchange_panel, report_history,
             attack_confirmation, neutral_confirmation, recruitment_panel,
-            settlement_management, campaign_setup, command_frame]:
+            settlement_management, campaign_setup, command_frame, confirm_dialog]:
         if panel.visible:
             return false
     return not get_children().any(func(child): return child is Window and child.visible)
@@ -5966,7 +5989,7 @@ func _show_crown_progress(prompt := false) -> void:
     rule.add_theme_font_size_override("font_size", _font(15))
     rule.add_theme_color_override("font_color", RavenTheme.CREAM)
     if state.scenario_id == GameState.EXTRA_SMALL:
-        rule.text = tr("Hold all three across your heroes.\nRivals may remain.")
+        rule.text = tr("Hold all three across your heroes,\nthen select a hero and tap\nForge Crown on the map.\nRivals may remain.")
     else:
         if prompt:
             rule.text = tr("You have all the Crown Relics!\nYou can now pursue Crown victory.\n\n")
@@ -5999,7 +6022,9 @@ func _place_actions(army: Dictionary) -> Dictionary:
         found.chest = [tr("Open Chest"), HUD_GOLD_ICON, _open_chest]
     if army.tile == state.revealed_burial_tile(actor) and state.can_excavate(actor):
         found.excavate = [tr("Excavate"), HUD_CROWN_ICON, _open_excavation]
-    if _forging_hero(army) != 0:
+    if state.can_forge_xs_crown(actor):
+        found.forge = [tr("Forge Crown"), HUD_CROWN_ICON, _ask_to_forge_xs]
+    elif _forging_hero(army) != 0:
         found.forge = [tr("Forge Crown"), HUD_CROWN_ICON, _ask_to_forge]
     return found
 

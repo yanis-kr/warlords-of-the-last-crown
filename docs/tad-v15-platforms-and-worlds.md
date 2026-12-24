@@ -61,7 +61,7 @@ A screen sizes things in points (`ui_unit`, `CityUi.unit`) and chooses between a
 - Each campaign has the required surface relics, a separate burial tile, enough fragments and a neutral Dragon Lair. Each generated start has a hamlet within two movement points. Extra Small checks possession of the relics. Other sizes require forging.
 - New snapshots record `generator_version = 1`. Missing metadata means version 0. The saved terrain, locations, settlements and burial tile remain authoritative. Loading never regenerates geography from a seed. Increment the generator version when changing layout generation.
 
-**Loot and excavation (#664).** On every size, battle spoils enter the backpack without changing equipment. Automatic pickup stops at 12 backpack items. The player can collect the remainder explicitly. If a second defender holds the square, overflow stays on the winner’s square. A player-controlled hero pauses at a revealed dig site. The Extra Small Crown victory exception remains unchanged.
+**Loot and excavation (#664).** On every size, battle spoils enter the backpack without changing equipment. Automatic pickup stops at 12 backpack items. The player can collect the remainder explicitly. If a second defender holds the square, overflow stays on the winner’s square. A player-controlled hero pauses at a revealed dig site. On Extra Small a player who holds all relics is asked before the Crown is forged (#693, `docs/TAD.md` §2.2).
 
 ## 4. Army Power
 

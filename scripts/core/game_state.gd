@@ -357,13 +357,28 @@ func crown_holders(actor: int) -> Dictionary:
                 holders[relic] = hero.get("name", "Hero")
     return holders
 
+## Extra Small has no forge to walk to: whoever holds every relic can forge the Crown anywhere. A computer kingdom does so
+## at once; a player decides (#693).
 func _evaluate_xs_crown() -> void:
-    if scenario_id != EXTRA_SMALL or campaign_outcome != CampaignOutcome.ONGOING or _scenario_relics.is_empty():
+    if campaign_outcome != CampaignOutcome.ONGOING:
         return
     for actor: int in factions:
-        if victory_progress(actor).relics == _scenario_relics.size():
+        if ai_difficulties.has(actor) and holds_xs_crown(actor):
             _finish_victory(actor, CampaignOutcome.CROWN)
             return
+
+func holds_xs_crown(actor: int) -> bool:
+    return scenario_id == EXTRA_SMALL and not _scenario_relics.is_empty() \
+        and victory_progress(actor).relics == _scenario_relics.size()
+
+func can_forge_xs_crown(acting_player: int) -> bool:
+    return _can_act(acting_player) and holds_xs_crown(acting_player)
+
+func forge_xs_crown(acting_player: int) -> bool:
+    if not can_forge_xs_crown(acting_player):
+        return false
+    _finish_victory(acting_player, CampaignOutcome.CROWN)
+    return true
 
 func _evaluate_victory() -> void:
     _evaluate_xs_crown()
@@ -376,7 +391,8 @@ func _evaluate_victory() -> void:
     if living.is_empty():
         campaign_outcome = CampaignOutcome.DRAW
     elif living.size() == 1:
-        _finish_victory(living.front(), CampaignOutcome.STEEL)
+        # The campaign is over either way; with every relic in hand it is the Crown's victory.
+        _finish_victory(living.front(), CampaignOutcome.CROWN if holds_xs_crown(living.front()) else CampaignOutcome.STEEL)
 
 func _finish_victory(faction_id: int, outcome: CampaignOutcome) -> void:
     winner = faction_id
