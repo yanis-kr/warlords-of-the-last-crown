@@ -449,3 +449,15 @@ static func _verify_invasions(check: Callable) -> void:
         game._update_scouting(1)
         check.call(ComputerOpponent.play_turn(game) and rear.owner == 1,
             "level %d exploits a visible exposed capital while the rival hero survives" % level)
+
+    var siege := GameState.new(1, 42)
+    siege.ai_difficulties[1] = Difficulty.HARD
+    var gate: Vector2i = siege.factions[1].capital.tile
+    siege.selected_army(2).tile = gate + 2 * Vector2i.RIGHT
+    siege.add_scenario_army(1, GameState.Scenario.create_warlord_army(3, gate + Vector2i.RIGHT, {}))
+    siege._update_scouting(1)
+    siege.select_army(1, 1)
+    ComputerOpponent._form_column(siege, 1)
+    check.call(siege.factions[1].armies.size() == 1 and siege.selected_army(1).heroes.size() == 2
+        and siege.factions[1].capital.garrison.spearmen == 10,
+        "a fresh adjacent reserve joins the threatened gate without draining the guard")

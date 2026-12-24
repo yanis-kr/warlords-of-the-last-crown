@@ -5,6 +5,9 @@ const POLICIES := ["rush", "abandon", "exposed", "balanced", "build", "relic", "
 
 class MatchGame extends AuditGame:
     var human := 1
+    var paid := 0
+    var transfers := 0
+    var merges := 0
     var losses := {}
     var metrics := {"first_loss": 0, "threats": 0, "held": 0, "openings": 0, "retakes": 0,
         "rear": 0, "idle": 0, "spare": 0, "stalls": 0, "returns": 0, "samples": 0,
@@ -13,10 +16,26 @@ class MatchGame extends AuditGame:
     var threats := {}
     var trace := false
 
+    func transfer_at_capital(actor: int, troop: String, quantity: int, into_army: bool) -> bool:
+        var ok := super(actor, troop, quantity, into_army)
+        if actor != human:
+            transfers += 1
+            record("transfer", ok)
+        return ok
+
+    func merge(actor: int, source: int, destination: int, accepted: Dictionary) -> Dictionary:
+        var result := super(actor, source, destination, accepted)
+        if actor != human:
+            merges += 1
+            record("merge", result.success)
+        return result
+
     func recruit_troops(actor: int, tile: Vector2i, troop: String, quantity: int, into_army: bool) -> bool:
+        var gold: int = factions[actor].gold
         var ok := super(actor, tile, troop, quantity, into_army)
         if ok and actor != human:
             metrics.recruited += quantity
+            paid += gold - factions[actor].gold
         return ok
 
     func attack_settlement(actor: int, tile: Vector2i) -> Dictionary:
@@ -128,6 +147,7 @@ func _run(layout: String, policy: String, level: int, human: int, initial: int, 
         "day": mini(g.day, cap), "winner": g.winner, "outcome": Game.CampaignOutcome.keys()[g.campaign_outcome],
         "battles": g.battle_count, "rejected": g.rejected}
     row.merge(g.metrics)
+    row.merge({"paid": g.paid, "transfers": g.transfers, "merges": g.merges})
     print(JSON.stringify(row))
     return g.rejected.is_empty()
 
