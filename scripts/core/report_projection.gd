@@ -4,9 +4,9 @@ static func valid_daily(payload: Dictionary, audience: int, current_day: int) ->
     # Receipts written before v0.12 carry exactly the five base keys; later ones add optional Kingdom Report keys.
     for key: Variant in payload:
         if key not in ["turn", "gold_received", "treasury", "settlements", "movement_restored", "previous_treasury",
-                "income", "other_income", "expenses", "occupation", "levelups", "events"]:
+                "income", "other_income", "expenses", "occupation", "levelups", "events", "income_rows", "city_names"]:
             return false
-    if not valid_report_extras(payload):
+    if not valid_report_extras(payload) or not _valid_income(payload):
         return false
     if payload.size() < 5 or not payload.get("turn") is Vector2i \
             or payload.turn.x != audience or payload.turn.y < 1 or payload.turn.y > current_day \
@@ -266,3 +266,32 @@ static func battle(result: Dictionary, attacker_faction: int, viewer: int) -> Di
             break
     filter_power(projected, attacker_faction, viewer)
     return projected.duplicate(true)
+
+static func _valid_income(payload: Dictionary) -> bool:
+    if not payload.has("income_rows"):
+        return not payload.has("city_names")
+    if not payload.income_rows is Array or not payload.get("city_names") is Dictionary:
+        return false
+    for tile: Variant in payload.city_names:
+        if not tile is Vector2i or not payload.city_names[tile] is String:
+            return false
+    var total := 0
+    for row: Variant in payload.income_rows:
+        if not row is Dictionary or not row.get("amount") is int or row.amount == 0:
+            return false
+        match row.get("kind"):
+            "stipend", "adjustment":
+                if row.size() != 2:
+                    return false
+            "settlement":
+                if row.size() != 4 or not row.get("tile") is Vector2i or not row.get("name") is String \
+                        or payload.city_names.get(row.tile) != row.name:
+                    return false
+            "artifact":
+                if row.size() != 4 or not row.get("name") is String or not row.get("bearer") is String:
+                    return false
+            _:
+                return false
+        total += row.amount
+    return total == payload.get("gold_received") and payload.get("previous_treasury") is int \
+        and payload.previous_treasury + total == payload.get("treasury")
