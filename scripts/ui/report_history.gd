@@ -1,5 +1,6 @@
 extends MarginContainer
 
+const BattleReport = preload("res://scripts/ui/battle_report.gd")
 const RoundPanel = preload("res://scripts/ui/battle_round_panel.gd")
 const RosterNames = preload("res://scripts/ui/settlement_summary.gd")
 
@@ -145,6 +146,9 @@ static func describe(record: Dictionary, viewer: int, settlement_names := {}) ->
             if int(troops[troop]) > 0:
                 survivors.append("%s %d" % [RosterNames.troop_name(troop, ""), troops[troop]])
         lines.append("%s survivors · %s · Heroes %d" % [side.capitalize(), ", ".join(survivors) if not survivors.is_empty() else "none", force.get("heroes", []).size()])
+    var powers := BattleReport.starting_powers(payload)
+    for side: int in powers:
+        lines.append("%s starting power · %d" % ["Attacker" if side == 0 else "Defender", powers[side]])
     if payload.has("rewards"):
         lines.append("Rewards · %d gold · %d experience" % [payload.rewards.get("gold", 0), payload.rewards.get("experience", 0)])
     if payload.get("rounds_unavailable", false):

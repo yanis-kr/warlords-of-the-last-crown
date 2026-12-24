@@ -55,6 +55,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
         return RoundPanel.value(kind, RoundPanel.facts(old, 1, 0), {}).text == "not recorded")
         and RoundPanel.source_lines(old, 1, 0, true)[0] == "Bonus sources not recorded", "battle rounds: an old report's gaps are named, not filled")
 
+    await _powers(check, tree, report)
     var screen = BattleReport.new()
     tree.root.add_child(screen)
     await tree.process_frame
@@ -109,5 +110,32 @@ static func run(check: Callable, tree: SceneTree) -> void:
     screen._step(1)
     check.call(screen.round_index == 1 and screen.next_button.disabled and screen.previous_button.disabled and screen.replay_button.text == "Replay",
         "battle rounds: a battle of one round has nothing to step through")
+    screen.queue_free()
+    await tree.process_frame
+
+## Army Power comes from the report only; what is not recorded for the reader is not shown (#650, #675).
+static func _powers(check: Callable, tree: SceneTree, example_report: Dictionary) -> void:
+    var History = preload("res://scripts/ui/report_history.gd")
+    var screen = BattleReport.new()
+    tree.root.add_child(screen)
+    await tree.process_frame
+    screen.preference_path = "user://battle_round_test.cfg"
+    for known: Dictionary in [{}, {"attacker_power": 1240}, {"defender_power": 0}, {"attacker_power": 1240, "defender_power": 985}]:
+        var report := example_report.duplicate(true)
+        report.erase("attacker_power")
+        report.erase("defender_power")
+        report.merge(known)
+        screen.open(report, "Blue", "Orange")
+        screen._skip()
+        var written: String = History.describe({"kind": "battle", "payload": report.merged({"attacker_faction": 1})}, 1)
+        for side in 2:
+            var key: String = ["attacker_power", "defender_power"][side]
+            var title: String = screen.stage.side_titles[side].text
+            var journal: String = ["Attacker", "Defender"][side] + " starting power"
+            if known.has(key):
+                check.call(title.ends_with("Starting power %d" % known[key]) and written.contains("%s · %d" % [journal, known[key]]), "battle power: %s of %s is shown as recorded" % [key, known])
+            else:
+                check.call(not title.contains("power") and not written.contains(journal), "battle power: %s missing in %s stays unnamed" % [key, known])
+    screen.timer.stop()
     screen.queue_free()
     await tree.process_frame
