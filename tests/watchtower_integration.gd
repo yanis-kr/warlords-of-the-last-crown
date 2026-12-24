@@ -31,6 +31,13 @@ func run() -> void:
     scene._hide_start_menu()
     scene._close_reward()
     var game = scene.state
+    check(scene.board._watchtower_colors()[1] == scene.board.banner_color(game.faction_color(1))
+        and scene.board._watchtower_colors()[1] != Color.WHITE_SMOKE,
+        "tower banner uses default kingdom color when the save has no explicit color")
+    game.factions[1].color = "Orange"
+    check(scene.board._watchtower_colors()[1] == scene.board.banner_color(game.faction_color(1)),
+        "tower banner follows an explicitly configured kingdom color")
+    game.factions[1].erase("color")
     var mountain = load("res://scripts/core/game_state.gd").new(1, 42, "standard")
     var summit: Vector2i = mountain._towers.keys().front()
     var site: Dictionary = mountain._towers[summit]
