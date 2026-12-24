@@ -23,3 +23,11 @@ any separate interception or later command. Use `Movement.UNITS_PER_POINT` to
 display movement points. The accessor returns null for other audiences, a
 destroyed attacker or a legacy receipt. Keep the existing report audience when
 rendering or retaining a report.
+
+## Starting Army Power (#675)
+
+Read optional top-level integer fields `attacker_power` and `defender_power` from the committed report or the Journal entry's `payload`. Roles follow the attack, including when the computer initiated it. Each encounter snapshots both forces with `Battle.army_power(force).total` before resolution. A settlement includes the participating visiting army and garrison. Walls, terrain, siege effects and rolled luck do not change these totals.
+
+The live command result is for the acting attacker. For another participant use their own projected history. Each participant sees their own total and the opposing total only if the opposing force began without heroes. Hero equipment stays private even after a casualty. Interceptions each use their own starting roster. These fields survive omitted rounds and do not require replay events.
+
+Check field presence independently. Zero is a real value for an empty force. Hidden and historical values are absent. Never infer missing power from current state, survivors or round data.
