@@ -2313,6 +2313,186 @@
       "anchor": "center"
     },
     {
+      "path": "terrain/bush-1.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "tools/raven_crown/build_scenery.py",
+      "method": "Leaves, blades and wood drawn in code with Pillow at four times the size; Lanczos resize.",
+      "usage": "Bush on open land.",
+      "prompt_summary": "No prompt: drawn shapes only.",
+      "reference": "terrain/meadow-1.png and terrain/fir-1.png for colors and light",
+      "license": "Project-original artwork.",
+      "anchor": "center"
+    },
+    {
+      "path": "terrain/bush-2.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "tools/raven_crown/build_scenery.py",
+      "method": "Leaves, blades and wood drawn in code with Pillow at four times the size; Lanczos resize.",
+      "usage": "Darker bush on open land.",
+      "prompt_summary": "No prompt: drawn shapes only.",
+      "reference": "terrain/meadow-1.png and terrain/fir-1.png for colors and light",
+      "license": "Project-original artwork.",
+      "anchor": "center"
+    },
+    {
+      "path": "terrain/gorse-1.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "tools/raven_crown/build_scenery.py",
+      "method": "Leaves, blades and wood drawn in code with Pillow at four times the size; Lanczos resize.",
+      "usage": "Yellow bush on sunny land and hills.",
+      "prompt_summary": "No prompt: drawn shapes only.",
+      "reference": "terrain/meadow-1.png and terrain/fir-1.png for colors and light",
+      "license": "Project-original artwork.",
+      "anchor": "center"
+    },
+    {
+      "path": "terrain/tall-grass-1.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "tools/raven_crown/build_scenery.py",
+      "method": "Leaves, blades and wood drawn in code with Pillow at four times the size; Lanczos resize.",
+      "usage": "Dry tall grass on sunny land and hills.",
+      "prompt_summary": "No prompt: drawn shapes only.",
+      "reference": "terrain/meadow-1.png and terrain/fir-1.png for colors and light",
+      "license": "Project-original artwork.",
+      "anchor": "center"
+    },
+    {
+      "path": "terrain/lush-grass-1.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "tools/raven_crown/build_scenery.py",
+      "method": "Leaves, blades and wood drawn in code with Pillow at four times the size; Lanczos resize.",
+      "usage": "Fresh grass on green land.",
+      "prompt_summary": "No prompt: drawn shapes only.",
+      "reference": "terrain/meadow-1.png and terrain/fir-1.png for colors and light",
+      "license": "Project-original artwork.",
+      "anchor": "center"
+    },
+    {
+      "path": "terrain/fern-1.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "tools/raven_crown/build_scenery.py",
+      "method": "Leaves, blades and wood drawn in code with Pillow at four times the size; Lanczos resize.",
+      "usage": "Fern on green land and beside forests.",
+      "prompt_summary": "No prompt: drawn shapes only.",
+      "reference": "terrain/meadow-1.png and terrain/fir-1.png for colors and light",
+      "license": "Project-original artwork.",
+      "anchor": "center"
+    },
+    {
+      "path": "terrain/stump-1.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "tools/raven_crown/build_scenery.py",
+      "method": "Leaves, blades and wood drawn in code with Pillow at four times the size; Lanczos resize.",
+      "usage": "Tree stump beside forests.",
+      "prompt_summary": "No prompt: drawn shapes only.",
+      "reference": "terrain/meadow-1.png and terrain/fir-1.png for colors and light",
+      "license": "Project-original artwork.",
+      "anchor": "center"
+    },
+    {
+      "path": "terrain/log-1.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "tools/raven_crown/build_scenery.py",
+      "method": "Leaves, blades and wood drawn in code with Pillow at four times the size; Lanczos resize.",
+      "usage": "Fallen log beside forests.",
+      "prompt_summary": "No prompt: drawn shapes only.",
+      "reference": "terrain/meadow-1.png and terrain/fir-1.png for colors and light",
+      "license": "Project-original artwork.",
+      "anchor": "center"
+    },
+    {
+      "path": "terrain/reeds-1.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "tools/raven_crown/build_scenery.py",
+      "method": "Leaves, blades and wood drawn in code with Pillow at four times the size; Lanczos resize.",
+      "usage": "Reeds beside water.",
+      "prompt_summary": "No prompt: drawn shapes only.",
+      "reference": "terrain/meadow-1.png and terrain/fir-1.png for colors and light",
+      "license": "Project-original artwork.",
+      "anchor": "center"
+    },
+    {
+      "path": "terrain/leaf-1.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": true,
+      "source": "tools/raven_crown/build_scenery.py",
+      "method": "Leaves, blades and wood drawn in code with Pillow at four times the size; Lanczos resize.",
+      "usage": "Grove of leafy trees filling a forest square.",
+      "prompt_summary": "No prompt: drawn shapes only.",
+      "reference": "terrain/meadow-1.png and terrain/fir-1.png for colors and light",
+      "license": "Project-original artwork.",
+      "anchor": "center"
+    },
+    {
+      "path": "terrain/leaf-2.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": true,
+      "source": "tools/raven_crown/build_scenery.py",
+      "method": "Leaves, blades and wood drawn in code with Pillow at four times the size; Lanczos resize.",
+      "usage": "Grove of leafy trees filling a forest square.",
+      "prompt_summary": "No prompt: drawn shapes only.",
+      "reference": "terrain/meadow-1.png and terrain/fir-1.png for colors and light",
+      "license": "Project-original artwork.",
+      "anchor": "center"
+    },
+    {
+      "path": "terrain/leaf-3.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": true,
+      "source": "tools/raven_crown/build_scenery.py",
+      "method": "Leaves, blades and wood drawn in code with Pillow at four times the size; Lanczos resize.",
+      "usage": "Grove of leafy trees filling a forest square.",
+      "prompt_summary": "No prompt: drawn shapes only.",
+      "reference": "terrain/meadow-1.png and terrain/fir-1.png for colors and light",
+      "license": "Project-original artwork.",
+      "anchor": "center"
+    },
+    {
       "path": "interface/title-crest.png",
       "size": [
         816,

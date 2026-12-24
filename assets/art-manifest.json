@@ -2215,6 +2215,333 @@
       "group": "rocks"
     },
     {
+      "id": "bush_a",
+      "category": "terrain",
+      "group": "scenery",
+      "path": "assets/raven_crown/terrain/bush-1.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell_overscan",
+      "purpose": "Bush on open land.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Drawn in code by tools/raven_crown/build_scenery.py (#750). Decoration only: it says nothing about movement or sites."
+    },
+    {
+      "id": "bush_b",
+      "category": "terrain",
+      "group": "scenery",
+      "path": "assets/raven_crown/terrain/bush-2.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell_overscan",
+      "purpose": "Darker bush on open land.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Drawn in code by tools/raven_crown/build_scenery.py (#750). Decoration only: it says nothing about movement or sites."
+    },
+    {
+      "id": "gorse_a",
+      "category": "terrain",
+      "group": "scenery",
+      "path": "assets/raven_crown/terrain/gorse-1.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell_overscan",
+      "purpose": "Yellow bush on sunny land and hills.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Drawn in code by tools/raven_crown/build_scenery.py (#750). Decoration only: it says nothing about movement or sites."
+    },
+    {
+      "id": "tall_grass_a",
+      "category": "terrain",
+      "group": "scenery",
+      "path": "assets/raven_crown/terrain/tall-grass-1.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell_overscan",
+      "purpose": "Dry tall grass on sunny land and hills.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Drawn in code by tools/raven_crown/build_scenery.py (#750). Decoration only: it says nothing about movement or sites."
+    },
+    {
+      "id": "lush_grass_a",
+      "category": "terrain",
+      "group": "scenery",
+      "path": "assets/raven_crown/terrain/lush-grass-1.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell_overscan",
+      "purpose": "Fresh grass on green land.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Drawn in code by tools/raven_crown/build_scenery.py (#750). Decoration only: it says nothing about movement or sites."
+    },
+    {
+      "id": "fern_a",
+      "category": "terrain",
+      "group": "scenery",
+      "path": "assets/raven_crown/terrain/fern-1.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell_overscan",
+      "purpose": "Fern on green land and beside forests.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Drawn in code by tools/raven_crown/build_scenery.py (#750). Decoration only: it says nothing about movement or sites."
+    },
+    {
+      "id": "stump_a",
+      "category": "terrain",
+      "group": "scenery",
+      "path": "assets/raven_crown/terrain/stump-1.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell_overscan",
+      "purpose": "Tree stump beside forests.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Drawn in code by tools/raven_crown/build_scenery.py (#750). Decoration only: it says nothing about movement or sites."
+    },
+    {
+      "id": "log_a",
+      "category": "terrain",
+      "group": "scenery",
+      "path": "assets/raven_crown/terrain/log-1.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell_overscan",
+      "purpose": "Fallen log beside forests.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Drawn in code by tools/raven_crown/build_scenery.py (#750). Decoration only: it says nothing about movement or sites."
+    },
+    {
+      "id": "reeds_a",
+      "category": "terrain",
+      "group": "scenery",
+      "path": "assets/raven_crown/terrain/reeds-1.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell_overscan",
+      "purpose": "Reeds beside water.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Drawn in code by tools/raven_crown/build_scenery.py (#750). Decoration only: it says nothing about movement or sites."
+    },
+    {
+      "id": "forest_leaf_grove_a",
+      "category": "terrain",
+      "group": "forest_leaf_grove",
+      "path": "assets/raven_crown/terrain/leaf-1.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.9
+      ],
+      "scaling": "fit_cell_overscan",
+      "purpose": "Grove of leafy trees filling a forest square.",
+      "status": "final",
+      "fallback": {
+        "kind": "file",
+        "path": "res://assets/terrain/evergreens-v2.png"
+      },
+      "filter": "linear",
+      "notes": "Drawn in code by tools/raven_crown/build_scenery.py (#750). Decoration only: it says nothing about movement or sites."
+    },
+    {
+      "id": "forest_leaf_grove_b",
+      "category": "terrain",
+      "group": "forest_leaf_grove",
+      "path": "assets/raven_crown/terrain/leaf-2.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.9
+      ],
+      "scaling": "fit_cell_overscan",
+      "purpose": "Grove of leafy trees filling a forest square.",
+      "status": "final",
+      "fallback": {
+        "kind": "file",
+        "path": "res://assets/terrain/evergreens-v2.png"
+      },
+      "filter": "linear",
+      "notes": "Drawn in code by tools/raven_crown/build_scenery.py (#750). Decoration only: it says nothing about movement or sites."
+    },
+    {
+      "id": "forest_leaf_grove_c",
+      "category": "terrain",
+      "group": "forest_leaf_grove",
+      "path": "assets/raven_crown/terrain/leaf-3.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.9
+      ],
+      "scaling": "fit_cell_overscan",
+      "purpose": "Grove of leafy trees filling a forest square.",
+      "status": "final",
+      "fallback": {
+        "kind": "file",
+        "path": "res://assets/terrain/evergreens-v2.png"
+      },
+      "filter": "linear",
+      "notes": "Drawn in code by tools/raven_crown/build_scenery.py (#750). Decoration only: it says nothing about movement or sites."
+    },
+    {
       "id": "hero_mounted_warlord_human",
       "category": "hero",
       "path": "assets/raven_crown/mounted/warlord-east.png",
