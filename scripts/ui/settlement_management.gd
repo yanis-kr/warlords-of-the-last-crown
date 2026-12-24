@@ -222,7 +222,6 @@ func _ready() -> void:
     shell.actions.hide()  # navigation lives in the header
     building_sheet = BuildingDetails.new()
     add_child(building_sheet)
-    building_sheet.hide()
     building_sheet.closed.connect(close_building)
     building_sheet.building_chosen.connect(open_building)
     building_sheet.build_requested.connect(_start_building)

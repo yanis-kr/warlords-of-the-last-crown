@@ -1581,8 +1581,9 @@ func _resize_board() -> void:
     control_cluster.offset_bottom = -8.0
     control_cluster.offset_top = -8.0
     _fit_ribbons(_carousel_budget())
-    _fit_menu()
-    _fit_world_window()
+    for fit: Callable in [_fit_menu, _fit_world_window]:
+        fit.call()
+        fit.call_deferred()  # the lesson's card has its new place only after the layout
 
 ## At the upper left: over the menu button and nearly as wide as the screen on a phone, a panel under the button on
 ## larger screens. As tall as its content, or as the screen allows; in the lesson the card below stays free.
@@ -3492,7 +3493,7 @@ func _end_turn() -> void:
     if enemy_turn_running:
         return
     if not board_and_controls.visible or handoff.visible or battle_report.visible or reward_panel.visible or campaign_setup.visible or excavation_panel.visible \
-            or campaign_introduction.visible or start_menu.visible or confirm_dialog.visible:
+            or campaign_introduction.visible or start_menu.visible or confirm_dialog.visible or _open_dialog() != null or BlockingWindow.front() != null:
         return
     if tutorial:
         if not state.end_turn(state.player):
@@ -3650,7 +3651,7 @@ func _begin_handoff() -> void:
         handoff_save.hide()
         _run_computer_turn.call_deferred()
 
-var enemy_overlay: Control
+var enemy_overlay: BlockingWindow
 var enemy_banner: Label
 const ENEMY_CUE_LIMIT := 14
 var enemy_turn_running := false
@@ -3663,10 +3664,11 @@ func _human_faction() -> int:
 
 func _show_enemy_banner(text: String) -> void:
     if enemy_overlay == null:
-        enemy_overlay = Control.new()
+        enemy_overlay = BlockingWindow.new()  # no commands while the rival is acting
         enemy_overlay.name = "EnemyTurnOverlay"
-        enemy_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-        enemy_overlay.mouse_filter = Control.MOUSE_FILTER_STOP  # no commands while the rival is acting
+        enemy_overlay.closes_outside = false
+        enemy_overlay.can_leave = false
+        enemy_overlay.get_node("Shade").hide()  # the player watches the map
         var panel := PanelContainer.new()
         panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 12)
         panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3678,6 +3680,7 @@ func _show_enemy_banner(text: String) -> void:
         enemy_banner.add_theme_color_override("font_color", Color("f6e7c1"))
         enemy_banner.accessibility_live = AccessibilityServer.LIVE_POLITE
         panel.add_child(enemy_banner)
+        enemy_overlay.frame = panel
         enemy_overlay.add_child(panel)
         add_child(enemy_overlay)
     enemy_banner.text = text
@@ -5618,9 +5621,7 @@ func _sync_web_semantics() -> void:
         window.set("wotlcActivateVisibleControl", semantic_callback)
         semantic_focus_callback = JavaScriptBridge.create_callback(_focus_semantic_control)
         window.set("wotlcFocusVisibleControl", semantic_focus_callback)
-        semantic_escape_callback = JavaScriptBridge.create_callback(func(_args: Array) -> void:
-            if BlockingWindow.front() != null:
-                BlockingWindow.front().dismiss())
+        semantic_escape_callback = JavaScriptBridge.create_callback(_semantic_escape)
         window.set("wotlcEscape", semantic_escape_callback)
         # Acceptance tests ask for a fresh mirror once layout has settled, so published rectangles are final geometry.
         semantic_refresh_callback = JavaScriptBridge.create_callback(_refresh_semantic_rects)
@@ -5630,6 +5631,101 @@ func _sync_web_semantics() -> void:
             if start_menu.visible and not start_menu.over_campaign:  # never over a running campaign
                 _open_campaign_menu(true))
         window.set("wotlcOpenAdvancedSetup", semantic_advanced_callback)
+    var entries := _semantic_entries()
+    var route_status := ""
+    if follow_button.is_visible_in_tree() or (move_hint.is_visible_in_tree() and not board.forecasts.is_empty()):
+        route_status = move_hint.text
+    if attack_confirmation.is_visible_in_tree():
+        route_status = attack_confirmation.visible_text()
+    elif neutral_confirmation.is_visible_in_tree():
+        route_status = neutral_confirmation.heading.text + " " + neutral_confirmation.details.text
+    elif report_history.is_visible_in_tree():
+        route_status = report_history.visible_text()
+    # Only mirror text actually rendered by the currently open owned settlement
+    # presentation. This makes the same values available to assistive technology
+    # without exposing hidden game state or a parallel test-only data source.
+    var settlement_text := PackedStringArray()
+    if recruitment_panel.is_visible_in_tree():
+        for shown: Label in [recruitment_panel.summary, recruitment_panel.capacity, recruitment_panel.restrictions, recruitment_panel.feedback]:
+            if shown.is_visible_in_tree():
+                settlement_text.append(shown.text)
+    for screen: Control in [start_menu, campaign_introduction, confirm_dialog, guided_bar]:
+        if screen.is_visible_in_tree():
+            for label: Label in screen.find_children("*", "Label", true, false):
+                if label.is_visible_in_tree() and not label.text.is_empty():
+                    settlement_text.append(label.text)
+    if new_day_report.is_visible_in_tree():
+        # The Kingdom Report is mirrored row by row so tests assert what is actually drawn, not just that a dialog opened.
+        settlement_text.append(new_day_report.heading.text)
+        for label: Label in new_day_report.rows.find_children("*", "Label", true, false):
+            if label.is_visible_in_tree() and not label.text.strip_edges().is_empty():
+                settlement_text.append(label.text)
+    var gain := GainNotice.current(map_shell)
+    if gain != null and gain.is_visible_in_tree():
+        settlement_text.append_array([gain.heading.text, gain.lines.text])
+    if battle_report.is_visible_in_tree():
+        # The battle presenter is mirrored too: round heading, each side's roster and the result lines.
+        settlement_text.append(battle_report.heading.text)
+        for title: Label in battle_report.stage.side_titles:
+            settlement_text.append(title.text)
+        if battle_report.round_panel.visible:
+            settlement_text.append_array(battle_report.round_panel.spoken)
+            if battle_report.round_panel.details_open:
+                for source: Label in battle_report.round_panel._sources.get_children():
+                    settlement_text.append(source.text)
+        for column: Label in battle_report.columns:
+            settlement_text.append(column.text)
+        for shown: Label in [battle_report.drops, battle_report.outcome_label]:
+            # The verdict keeps its place on screen before the last round but says nothing yet.
+            if shown.is_visible_in_tree() and battle_report.outcome_banner.modulate.a > 0.0:
+                settlement_text.append(shown.text)
+    if settlement_management.is_visible_in_tree():
+        for label: Label in settlement_management.find_children("*", "Label", true, false):
+            if label.is_visible_in_tree() and not label.text.strip_edges().is_empty():
+                settlement_text.append(label.text)
+        var recruiting := settlement_management.recruit_tab
+        if recruiting.is_visible_in_tree():
+            for troop: String in recruiting.rows:
+                settlement_text.append("%s. %s" % [recruiting.rows[troop].title.text, recruiting.size_words(troop)])
+                if recruiting.rows[troop].controls.visible:
+                    settlement_text.append(tr("%s · Selected %d") % [recruiting.rows[troop].title.text, recruiting.quantities.get(troop, 0)])
+    if exchange_panel.is_visible_in_tree():
+        settlement_text.append_array(exchange_panel.visible_text())
+    for asking: Control in [troop_panel, exchange_panel]:
+        if asking.open_question() != null:
+            settlement_text.append_array(asking.question_text())
+    var front := BlockingWindow.front()
+    if front != null:
+        settlement_text.clear()
+        route_status = ""
+        for label: Label in front.find_children("*", "Label", true, false) + guided_bar.find_children("*", "Label", true, false):
+            if label.is_visible_in_tree() and not label.text.is_empty():
+                settlement_text.append(label.text)
+    var dialog := _open_dialog()
+    if dialog != null:
+        settlement_text = PackedStringArray([dialog.title])
+        route_status = ""
+        for label: Label in dialog.find_children("*", "Label", true, false):
+            if label.visible and not label.text.is_empty():
+                settlement_text.append(label.text)
+    # Publish each control's drawn rectangle (fractions of the window) so acceptance tests can assert the effective touch
+    # target after canvas scaling from authoritative geometry (#463 touch targets).
+    var window_size := Vector2(get_viewport_rect().size)
+    if window_size.x > 0.0 and window_size.y > 0.0:
+        for index in mini(entries.size(), semantic_controls.size()):
+            var full := semantic_controls[index].get_global_rect()
+            var box := _visible_touch_rect(semantic_controls[index])
+            if semantic_controls[index].get_window() != get_window():
+                box.position += Vector2(semantic_controls[index].get_window().position)  # inside a dialog
+            entries[index].rect = "%.5f,%.5f,%.5f,%.5f,%d" % [box.position.x / window_size.x, box.position.y / window_size.y,
+                box.size.x / window_size.x, box.size.y / window_size.y, 0 if box.size.is_equal_approx(full.size) else 1]
+            entries[index].focus = semantic_controls[index].has_focus()
+    var payload := JSON.stringify(entries)
+    var script := "(()=>{let r=document.getElementById('wotlc-visible-controls');if(!r){r=document.createElement('div');r.id='wotlc-visible-controls';r.setAttribute('role','region');r.setAttribute('aria-label','Adventure map');r.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%%);white-space:nowrap';document.body.appendChild(r);r.addEventListener('keydown',e=>{if(e.key==='Escape')window.wotlcEscape()})};const focused=document.activeElement,focusIndex=[...r.children].indexOf(focused),same=b=>b?.getAttribute('data-key')||b?.getAttribute('aria-label'),focusName=same(focused);r.replaceChildren();r.setAttribute('data-map-viewport',%s);r.setAttribute('data-battle-motion',%s);JSON.parse(%s).forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label;b.setAttribute('aria-label',x.name);if(x.action_id)b.setAttribute('data-game-action',x.action_id);if(x.key)b.setAttribute('data-key',x.key);b.disabled=x.disabled;if(x.rect)b.setAttribute('data-rect',x.rect);if(x.pressed_state)b.setAttribute('aria-pressed',String(x.selected));if(x.current)b.setAttribute('aria-current','location');b.addEventListener('focus',()=>window.wotlcFocusVisibleControl(i));b.addEventListener('click',()=>window.wotlcActivateVisibleControl(i));r.appendChild(b)});if(focusIndex>=0&&r.children[focusIndex]&&same(r.children[focusIndex])===focusName)r.children[focusIndex].focus();else if(focusIndex>=0||(r.hasAttribute('data-focus-kept')&&document.activeElement===document.body)){const all=JSON.parse(%s);let at=all.findIndex(x=>x.focus);if(at<0)at=all.findIndex(x=>!x.disabled);const free=focusIndex>=0||document.hasFocus();r.toggleAttribute('data-focus-kept',at<0||!free);if(at>=0&&free)r.children[at].focus()}else r.removeAttribute('data-focus-kept');const t=JSON.parse(%s);if(t.length){const s=document.createElement('div');s.setAttribute('role','region');s.setAttribute('aria-label','Settlement details');t.forEach(v=>{const p=document.createElement('p');p.textContent=v;s.appendChild(p)});r.appendChild(s)}if(%s){const s=document.createElement('div');s.setAttribute('role','status');s.setAttribute('aria-live','polite');s.textContent=%s;r.appendChild(s)}})()" % [JSON.stringify(_map_viewport_fraction()), JSON.stringify("reduced" if battle_report.stage.reduced_motion else "full"), JSON.stringify(payload), JSON.stringify(payload), JSON.stringify(JSON.stringify(settlement_text)), JSON.stringify(not route_status.is_empty()), JSON.stringify(route_status)]
+    JavaScriptBridge.eval(script)
+
+## What a keyboard or a screen reader can use now. Fills semantic_controls in the same order.
+func _semantic_entries() -> Array[Dictionary]:
     semantic_controls.clear()
     var entries: Array[Dictionary] = []
     for direction: Vector2i in DIRECTIONS:
@@ -5710,9 +5806,6 @@ func _sync_web_semantics() -> void:
         for control: Button in panel.find_children("*", "Button", true, false):
             if not control.is_visible_in_tree() or semantic_controls.has(control):
                 continue
-            # The open building sheet covers the rest of the city.
-            if panel == settlement_management and panel.building_sheet.visible and not panel.building_sheet.is_ancestor_of(control):
-                continue
             var label := control.accessibility_name if not control.accessibility_name.is_empty() else control.text
             if label.is_empty():
                 continue
@@ -5739,6 +5832,14 @@ func _sync_web_semantics() -> void:
             if not front.is_ancestor_of(semantic_controls[index]) and not guided_bar.is_ancestor_of(semantic_controls[index]):
                 semantic_controls.remove_at(index)
                 entries.remove_at(index)
+    var dialog := _open_dialog()
+    if dialog != null:
+        entries.clear()
+        semantic_controls.clear()
+        for control: Button in [dialog.get_ok_button(), dialog.get_cancel_button() if dialog is ConfirmationDialog else null]:
+            if control != null:
+                semantic_controls.append(control)
+                entries.append({"name": control.text, "label": control.text, "disabled": control.disabled, "pressed_state": false, "selected": false})
     if confirm_dialog.visible:
         # The question covers everything, so nothing else can be reached.
         entries.clear()
@@ -5746,94 +5847,7 @@ func _sync_web_semantics() -> void:
         for control: Button in [confirm_dialog.confirm_button, confirm_dialog.cancel_button]:
             semantic_controls.append(control)
             entries.append({"name": control.text, "label": control.text, "disabled": false, "pressed_state": false, "selected": false})
-    var route_status := ""
-    if follow_button.is_visible_in_tree() or (move_hint.is_visible_in_tree() and not board.forecasts.is_empty()):
-        route_status = move_hint.text
-    if attack_confirmation.is_visible_in_tree():
-        route_status = attack_confirmation.visible_text()
-    elif neutral_confirmation.is_visible_in_tree():
-        route_status = neutral_confirmation.heading.text + " " + neutral_confirmation.details.text
-    elif report_history.is_visible_in_tree():
-        route_status = report_history.visible_text()
-    # Only mirror text actually rendered by the currently open owned settlement
-    # presentation. This makes the same values available to assistive technology
-    # without exposing hidden game state or a parallel test-only data source.
-    var settlement_text := PackedStringArray()
-    if recruitment_panel.is_visible_in_tree():
-        for shown: Label in [recruitment_panel.summary, recruitment_panel.capacity, recruitment_panel.restrictions, recruitment_panel.feedback]:
-            if shown.is_visible_in_tree():
-                settlement_text.append(shown.text)
-    var crown := get_node_or_null("CrownProgress") as AcceptDialog
-    if crown != null and crown.visible:
-        for label: Label in crown.find_children("*", "Label", true, false):
-            if label.visible:
-                settlement_text.append(label.text)
-    for screen: Control in [start_menu, campaign_introduction, confirm_dialog, guided_bar]:
-        if screen.is_visible_in_tree():
-            for label: Label in screen.find_children("*", "Label", true, false):
-                if label.is_visible_in_tree() and not label.text.is_empty():
-                    settlement_text.append(label.text)
-    if new_day_report.is_visible_in_tree():
-        # The Kingdom Report is mirrored row by row so tests assert what is actually drawn, not just that a dialog opened.
-        settlement_text.append(new_day_report.heading.text)
-        for label: Label in new_day_report.rows.find_children("*", "Label", true, false):
-            if label.is_visible_in_tree() and not label.text.strip_edges().is_empty():
-                settlement_text.append(label.text)
-    var gain := GainNotice.current(map_shell)
-    if gain != null and gain.is_visible_in_tree():
-        settlement_text.append_array([gain.heading.text, gain.lines.text])
-    if battle_report.is_visible_in_tree():
-        # The battle presenter is mirrored too: round heading, each side's roster and the result lines.
-        settlement_text.append(battle_report.heading.text)
-        for title: Label in battle_report.stage.side_titles:
-            settlement_text.append(title.text)
-        if battle_report.round_panel.visible:
-            settlement_text.append_array(battle_report.round_panel.spoken)
-            if battle_report.round_panel.details_open:
-                for source: Label in battle_report.round_panel._sources.get_children():
-                    settlement_text.append(source.text)
-        for column: Label in battle_report.columns:
-            settlement_text.append(column.text)
-        for shown: Label in [battle_report.drops, battle_report.outcome_label]:
-            # The verdict keeps its place on screen before the last round but says nothing yet.
-            if shown.is_visible_in_tree() and battle_report.outcome_banner.modulate.a > 0.0:
-                settlement_text.append(shown.text)
-    if settlement_management.is_visible_in_tree():
-        for label: Label in settlement_management.find_children("*", "Label", true, false):
-            if label.is_visible_in_tree() and not label.text.strip_edges().is_empty():
-                settlement_text.append(label.text)
-        var recruiting := settlement_management.recruit_tab
-        if recruiting.is_visible_in_tree():
-            for troop: String in recruiting.rows:
-                settlement_text.append("%s. %s" % [recruiting.rows[troop].title.text, recruiting.size_words(troop)])
-                if recruiting.rows[troop].controls.visible:
-                    settlement_text.append(tr("%s · Selected %d") % [recruiting.rows[troop].title.text, recruiting.quantities.get(troop, 0)])
-    if exchange_panel.is_visible_in_tree():
-        settlement_text.append_array(exchange_panel.visible_text())
-    for asking: Control in [troop_panel, exchange_panel]:
-        if asking.open_question() != null:
-            settlement_text.append_array(asking.question_text())
-    if front != null:
-        settlement_text.clear()
-        route_status = ""
-        for label: Label in front.find_children("*", "Label", true, false) + guided_bar.find_children("*", "Label", true, false):
-            if label.is_visible_in_tree() and not label.text.is_empty():
-                settlement_text.append(label.text)
-    # Publish each control's drawn rectangle (fractions of the window) so acceptance tests can assert the effective touch
-    # target after canvas scaling from authoritative geometry (#463 touch targets).
-    var window_size := Vector2(get_viewport_rect().size)
-    if window_size.x > 0.0 and window_size.y > 0.0:
-        for index in mini(entries.size(), semantic_controls.size()):
-            var full := semantic_controls[index].get_global_rect()
-            var box := _visible_touch_rect(semantic_controls[index])
-            if semantic_controls[index].get_window() != get_window():
-                box.position += Vector2(semantic_controls[index].get_window().position)  # inside a dialog
-            entries[index].rect = "%.5f,%.5f,%.5f,%.5f,%d" % [box.position.x / window_size.x, box.position.y / window_size.y,
-                box.size.x / window_size.x, box.size.y / window_size.y, 0 if box.size.is_equal_approx(full.size) else 1]
-            entries[index].focus = semantic_controls[index].has_focus()
-    var payload := JSON.stringify(entries)
-    var script := "(()=>{let r=document.getElementById('wotlc-visible-controls');if(!r){r=document.createElement('div');r.id='wotlc-visible-controls';r.setAttribute('role','region');r.setAttribute('aria-label','Adventure map');r.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%%);white-space:nowrap';document.body.appendChild(r);r.addEventListener('keydown',e=>{if(e.key==='Escape')window.wotlcEscape()})};const focused=document.activeElement,focusIndex=[...r.children].indexOf(focused),same=b=>b?.getAttribute('data-key')||b?.getAttribute('aria-label'),focusName=same(focused);r.replaceChildren();r.setAttribute('data-map-viewport',%s);r.setAttribute('data-battle-motion',%s);JSON.parse(%s).forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label;b.setAttribute('aria-label',x.name);if(x.action_id)b.setAttribute('data-game-action',x.action_id);if(x.key)b.setAttribute('data-key',x.key);b.disabled=x.disabled;if(x.rect)b.setAttribute('data-rect',x.rect);if(x.pressed_state)b.setAttribute('aria-pressed',String(x.selected));if(x.current)b.setAttribute('aria-current','location');b.addEventListener('focus',()=>window.wotlcFocusVisibleControl(i));b.addEventListener('click',()=>window.wotlcActivateVisibleControl(i));r.appendChild(b)});if(focusIndex>=0&&r.children[focusIndex]&&same(r.children[focusIndex])===focusName)r.children[focusIndex].focus();else if(focusIndex>=0){const at=JSON.parse(%s).findIndex(x=>x.focus);if(at>=0)r.children[at].focus()};const t=JSON.parse(%s);if(t.length){const s=document.createElement('div');s.setAttribute('role','region');s.setAttribute('aria-label','Settlement details');t.forEach(v=>{const p=document.createElement('p');p.textContent=v;s.appendChild(p)});r.appendChild(s)}if(%s){const s=document.createElement('div');s.setAttribute('role','status');s.setAttribute('aria-live','polite');s.textContent=%s;r.appendChild(s)}})()" % [JSON.stringify(_map_viewport_fraction()), JSON.stringify("reduced" if battle_report.stage.reduced_motion else "full"), JSON.stringify(payload), JSON.stringify(payload), JSON.stringify(JSON.stringify(settlement_text)), JSON.stringify(not route_status.is_empty()), JSON.stringify(route_status)]
-    JavaScriptBridge.eval(script)
+    return entries
 
 func _refresh_semantic_rects(_args: Array) -> void:
     _sync_web_semantics()
@@ -5884,6 +5898,16 @@ func _activate_semantic_control(args: Array) -> void:
                 control.button_pressed = control.button_group != null or not control.button_pressed
             if is_instance_valid(control):
                 control.pressed.emit()
+
+## Escape in the web list does what it does in the game: the window in front closes, and nothing else.
+func _semantic_escape(_args: Array) -> void:
+    var dialog := _open_dialog()
+    if dialog != null:
+        dialog.hide()
+    elif confirm_dialog.visible:
+        confirm_dialog.cancel()
+    elif BlockingWindow.front() != null:
+        BlockingWindow.front().dismiss()
 
 func _focus_semantic_control(args: Array) -> void:
     var index := int(args[0]) if not args.is_empty() else -1
@@ -5939,6 +5963,13 @@ func _ask_to_forge_xs() -> void:
     # Neither answer loses progress, so the one the player worked for stands out.
     RavenTheme.apply_brass_button(confirm_dialog.confirm_button, _font(18))
     RavenTheme.apply_wood_button(confirm_dialog.cancel_button, _font(18))
+
+## A question of the map in a window of its own: the Crown Relics or the excavation site.
+func _open_dialog() -> AcceptDialog:
+    for child: Node in get_children():
+        if child is AcceptDialog and child.visible:
+            return child
+    return null
 
 ## Nothing covers the map and no question or battle is waiting for an answer.
 func _map_is_free() -> bool:
@@ -5998,7 +6029,8 @@ func _show_crown_progress(prompt := false) -> void:
     add_child(dialog)
     dialog.visibility_changed.connect(func() -> void:
         if not dialog.visible:
-            dialog.queue_free())
+            dialog.queue_free()
+            _defer_web_semantics_sync())
     dialog.popup_centered()
     _defer_web_semantics_sync()
 
@@ -6096,7 +6128,8 @@ func _offer_dig_stop(destination: Vector2i, resume := Callable(), stop := Callab
             _follow_preview(on_the_way))
     dialog.visibility_changed.connect(func() -> void:
         if not dialog.visible:
-            dialog.queue_free())
+            dialog.queue_free()
+            _defer_web_semantics_sync())
     add_child(dialog)
     dialog.popup_centered()
     _defer_web_semantics_sync()
