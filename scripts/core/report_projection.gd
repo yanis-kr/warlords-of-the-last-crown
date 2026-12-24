@@ -4,7 +4,12 @@ static func valid_daily(payload: Dictionary, audience: int, current_day: int) ->
     # Receipts written before v0.12 carry exactly the five base keys; later ones add optional Kingdom Report keys.
     for key: Variant in payload:
         if key not in ["turn", "gold_received", "treasury", "settlements", "movement_restored", "previous_treasury",
-                "income", "other_income", "expenses", "occupation", "levelups", "events", "income_rows", "city_names"]:
+                "income", "other_income", "expenses", "occupation", "levelups", "events", "income_rows", "city_names", "sightings"]:
+            return false
+    if not payload.get("sightings", []) is Array:
+        return false
+    for sighting: Variant in payload.get("sightings", []):
+        if not preload("res://scripts/core/scout_towers.gd").valid_sighting(sighting, current_day) or sighting.faction == audience:
             return false
     if not valid_report_extras(payload) or not _valid_income(payload):
         return false

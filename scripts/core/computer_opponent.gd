@@ -418,6 +418,9 @@ static func _play_army(game: GameState, army_id: int) -> void:
         if game.collect_loot(game.player) and game.campaign_outcome != GameState.CampaignOutcome.ONGOING:
             return
         _claim_here(game, army)
+        var watch := game.tower_options(game.player, army.tile)
+        if watch.get("action") == "post" and watch.troop == "spearmen" and army.troops.spearmen >= 3:
+            game.post_sentry(game.player, army.tile)
         # Digging requires a fresh turn. Hold the site after arrival.
         if army.tile == game.revealed_burial_tile(game.player):
             return
@@ -444,6 +447,8 @@ static func _play_army(game: GameState, army_id: int) -> void:
         if _engage_neighbor(game, army.tile):
             continue
         var start: Vector2i = army.tile
+        if game.ai_difficulty(game.player) == AiDifficulty.HARD and _clear_watch(game, army):
+            continue
         var next := _movement_destination(game, army, visited)
         if next == NO_TARGET or _walk(game, next) == start:
             return
@@ -789,6 +794,11 @@ static func _scouted_goals(game: GameState) -> Array[Dictionary]:
     var rival_priority: int = SETTLEMENT_TARGET_PRIORITY[game.ai_difficulty(faction_id)]
     var field_priority := rival_priority - 1
     var defensive := game.ai_difficulty(faction_id) == AiDifficulty.EASY
+    var watches := game.known_towers(faction_id)
+    for tower: Vector2i in watches:
+        var info: Dictionary = watches[tower]
+        if not info.surveyed and info.owner == 0:
+            goals.append({"tile": tower, "priority": 5})
     # Scout visible gates for undefended openings once relics are in play.
     # A visible incursion takes precedence, without relaxing attack rules.
     if defensive and game.victory_progress(faction_id).relics > 0:
@@ -968,4 +978,12 @@ static func _can_shop(game: GameState, tile: Vector2i) -> bool:
         if Movement.TROOPS[troop].leadership <= free \
                 and GameState.Production.NEUTRAL_LINES[troop].price <= game.factions[game.player].gold:
             return true
+    return false
+
+static func _clear_watch(game: GameState, army: Dictionary) -> bool:
+    for side: Vector2i in Movement.DIRECTIONS:
+        var tile: Vector2i = army.tile + side
+        if game.tower_options(game.player, tile).get("action") == "attack" \
+                and game.observed_estimate(game.player, tile) == "Favorable":
+            return _attacked(army.tile, tile, "tower", game.attack_tower(game.player, tile))
     return false
