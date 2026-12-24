@@ -87,10 +87,10 @@ func show_ranks(hero: Dictionary) -> void:
         child.queue_free()
     title = "%s · %s" % [hero.name, tr(HeroPresentation.title(hero))]
     var bonuses := together(hero)
-    rows.add_child(_ink(tr("Bonuses now"), 23, true))
-    rows.add_child(_ink("\n".join(bonuses) if not bonuses.is_empty() else tr("None yet. The first rank comes at level 5."), 21))
-    rows.add_child(HSeparator.new())
     var ranks: Dictionary = Heroes.MILESTONES.get(hero.class, {})
+    rows.add_child(_ink(tr("Bonuses now"), 23, true))
+    rows.add_child(_ink("\n".join(bonuses) if not bonuses.is_empty() else tr("None yet. The first rank comes at level %d.") % ranks.keys().min(), 21))
+    rows.add_child(HSeparator.new())
     var number := 0
     for level: int in ranks:
         number += 1
