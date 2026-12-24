@@ -1,3 +1,5 @@
+> Historical transition record only. The superseding implementation and measurements are in [Watchtower acceptance](acceptance.md) and [the current API](../../watchtowers.md).
+
 # A2 engine checkpoint · 24 December 2026
 
 Start with GitHub PR #757 and issues #752–756, #735 and #745. Read updated comments before touching gameplay. A1 owns #756, presentation and integration. Preserve A1 work and ownership. Run gh api user and inspect PRs before claiming more work. No UI changes here.

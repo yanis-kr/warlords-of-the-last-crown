@@ -2,7 +2,7 @@ extends RefCounted
 
 const Movement = preload("res://scripts/core/movement.gd")
 const WATCH := 3
-const DEFENSE := 2
+const DEFENSE := 1
 const Terrain = Movement.Terrain
 const Footprints = preload("res://scripts/core/footprints.gd")
 const CAPACITY := Movement.TROOPS.dragons.leadership
@@ -21,11 +21,11 @@ static func place(layout: Dictionary, cells: Dictionary, size: Vector2i) -> Dict
     if gates.size() == 2:
         var y := (size.y >> 1) - 1
         for x in range(3, size.x >> 1):
-            var junction := Vector2i(x,y)
+            var junction := Vector2i(x, y)
             if layout.terrain[junction] != Terrain.ROAD or layout.terrain[junction + Vector2i.DOWN] != Terrain.ROAD:
                 continue
             for side: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT]:
-                for length in [3,2]:
+                for length in [3, 2]:
                     var other := size - Vector2i.ONE - junction
                     var trial: Dictionary = layout.terrain.duplicate()
                     if _carve(layout, cells, trial, junction, side, length, true) \
@@ -44,20 +44,20 @@ static func place(layout: Dictionary, cells: Dictionary, size: Vector2i) -> Dict
                 continue
             var roads := []
             for tile: Vector2i in layout.terrain:
-                if layout.terrain[tile] == Terrain.ROAD and distance(tile,mid) <= distance(a,b) / 3:
+                if layout.terrain[tile] == Terrain.ROAD and distance(tile, mid) <= distance(a, b) / 3:
                     roads.append(tile)
-            roads.sort_custom(func(p: Vector2i,q: Vector2i) -> bool: return p.distance_squared_to(mid) < q.distance_squared_to(mid))
+            roads.sort_custom(func(p: Vector2i, q: Vector2i) -> bool: return p.distance_squared_to(mid) < q.distance_squared_to(mid))
             for road: Vector2i in roads:
                 var added := false
                 for side in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
                     var center: Vector2i = road + side * 2
-                    if towers.keys().any(func(t: Vector2i) -> bool: return distance(t,center) <= WATCH * 2) \
-                            or gates.any(func(t: Vector2i) -> bool: return distance(t,center) <= 7):
+                    if towers.keys().any(func(t: Vector2i) -> bool: return distance(t, center) <= WATCH * 2) \
+                            or gates.any(func(t: Vector2i) -> bool: return distance(t, center) <= 7):
                         continue
                     var trial: Dictionary = layout.terrain.duplicate()
-                    if _carve(layout,cells,trial,road,side,2,false) and _connected(layout,cells,trial,towers.keys()+[center]):
+                    if _carve(layout, cells, trial, road, side, 2, false) and _connected(layout, cells, trial, towers.keys()+[center]):
                         layout.terrain = trial
-                        towers[center] = _site(-side,2,"mountain")
+                        towers[center] = _site(-side, 2, "mountain")
                         added = true
                         break
                 if added:
@@ -69,16 +69,16 @@ static func _site(direction: Vector2i, length: int, variant: String) -> Dictiona
         "garrison": {}, "garrison_origins": {}, "garrison_fatigue": {}, "garrison_capacity": CAPACITY}
 
 static func _connected(layout: Dictionary, cells: Dictionary, trial: Dictionary, towers: Array) -> bool:
-    return Footprints.connected(trial,cells,layout.locations.keys()+[layout.burial_tile]+towers)
+    return Footprints.connected(trial, cells, layout.locations.keys()+[layout.burial_tile]+towers)
 
 static func _carve(layout: Dictionary, cells: Dictionary, trial: Dictionary, road: Vector2i,
         side: Vector2i, length: int, island: bool) -> bool:
     var center := road + side * length
     if cells.has(road) or layout.locations.has(road) or road == layout.burial_tile or trial.get(road) != Terrain.ROAD:
         return false
-    for y in range(-1,2):
-        for x in range(-1,2):
-            var t := center + Vector2i(x,y)
+    for y in range(-1, 2):
+        for x in range(-1, 2):
+            var t := center + Vector2i(x, y)
             if not trial.has(t) or trial[t] == Terrain.ROAD or cells.has(t) or layout.locations.has(t) or t == layout.burial_tile:
                 return false
             if not island and trial[t] == Terrain.WATER:
@@ -86,7 +86,7 @@ static func _carve(layout: Dictionary, cells: Dictionary, trial: Dictionary, roa
             if island and t == center and trial[t] != Terrain.WATER:
                 return false
             trial[t] = Terrain.WATER if island else Terrain.MOUNTAINS
-    for step in range(1,length + 1):
+    for step in range(1, length + 1):
         var t := road + side * step
         if not trial.has(t) or cells.has(t) or layout.locations.has(t) or t == layout.burial_tile or trial[t] == Terrain.ROAD:
             return false
@@ -127,13 +127,13 @@ static func valid(data: Dictionary) -> bool:
             if not viewer is int or not data.factions.has(viewer) or site.surveyed[viewer] != true:
                 return false
         if not site.get("approach") is Vector2i or site.approach.length_squared() != 1 \
-                or not site.get("length") is int or site.length not in [2,3] or site.get("variant") not in ["mountain","island"] \
+                or not site.get("length") is int or site.length not in [2, 3] or site.get("variant") not in ["mountain", "island"] \
                 or not site.get("garrison") is Dictionary or not site.get("garrison_origins") is Dictionary \
                 or not site.get("garrison_fatigue") is Dictionary or site.get("garrison_capacity") != CAPACITY \
                 or (site.owner == 0) != site.garrison.is_empty() or (site.owner and not data.factions.has(site.owner)):
             return false
         for unit: Variant in site.garrison:
-            if not unit is String or not Movement.TROOPS.get(unit,{}).has("leadership") \
+            if not unit is String or not Movement.TROOPS.get(unit, {}).has("leadership") \
                     or not site.garrison[unit] is int or site.garrison[unit] <= 0 or site.garrison[unit] > CAPACITY:
                 return false
             var origins: Variant = site.garrison_origins.get(unit)

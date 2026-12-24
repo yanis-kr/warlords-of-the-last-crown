@@ -644,11 +644,15 @@ static func _choose_target(game: GameState, army: Dictionary, visited: Dictionar
             if pickup != NO_TARGET:
                 return pickup
         if not opening_hamlet:
-            var tower := _nearby_watch(game,army,visited,area.safe)
+            var tower := _nearby_watch(game, army, visited, area.safe)
             if tower != NO_TARGET:
                 return tower
             var gold := _gold_in_passing(army.tile, goals, visited, area.safe)
             if gold != NO_TARGET:
+                # A nearby permanent upgrade costing fewer steps beats a loose pile.
+                for goal in goals:
+                    if goal.get("upgrade", false) and not visited.has(goal.tile) and area.safe.get(goal.tile, 9999) < area.safe[gold]:
+                        return goal.tile
                 return gold
     var from: Vector2i = army.tile
     var sector := NO_TARGET if seek_forge else _expedition(game, army)
@@ -846,7 +850,7 @@ static func _scouted_goals(game: GameState) -> Array[Dictionary]:
                 # Extra Small keeps the behaviour its balance was measured with (#720).
                 if game.scenario_id != GameState.EXTRA_SMALL and not marker.hostile and _improves(game, tile):
                     var near := _range(game.selected_army(faction_id).tile, tile) <= DETOUR
-                    goals.append({"tile": tile, "priority": 8 if near else 5})
+                    goals.append({"tile": tile, "priority": 8 if near else 5, "upgrade": near})
     return goals
 
 ## On Hard a rival keeps its armies full (#730). Extra Small keeps the behaviour its balance was measured with.
@@ -996,7 +1000,7 @@ static func _staff_watch(game: GameState, army: Dictionary) -> void:
     if watch.is_empty() or watch.used > 0:
         return
     for unit in ["spearmen", "archers"]:
-        var count: int = watch.available.get(unit,0)
+        var count: int = watch.available.get(unit, 0)
         if count >= 3:
             var posted := 2 if game.ai_difficulty(actor) == AiDifficulty.HARD and count >= 8 else 1
             game.transfer_at_tower(actor, army.tile, unit, posted, false)
@@ -1008,13 +1012,13 @@ static func _nearby_watch(game: GameState, army: Dictionary, visited: Dictionary
     var towers := game.known_towers(actor)
     for tile: Vector2i in towers:
         var watch: Dictionary = towers[tile]
-        if _range(army.tile,tile) > 3 or visited.has(tile):
+        if _range(army.tile, tile) > 3 or visited.has(tile):
             continue
         if watch.owner == 0 and not watch.surveyed and safe.has(tile):
             return tile
         if game.ai_difficulty(actor) != AiDifficulty.HARD or watch.owner <= 0 or watch.owner == actor:
             continue
         var entry: Vector2i = tile + watch.approach
-        if not visited.has(entry) and safe.has(entry) and game.observed_estimate(actor,tile) == "Favorable":
+        if not visited.has(entry) and safe.has(entry) and game.observed_estimate(actor, tile) == "Favorable":
             return entry
     return NO_TARGET
