@@ -88,12 +88,15 @@ func _unhandled_key_input(event: InputEvent) -> void:
         cancel()
 
 func cancel() -> void:
+    _close()
+
+func _close() -> void:
     hide()
     if is_instance_valid(_return_focus) and _return_focus.is_visible_in_tree():
         _return_focus.grab_focus(not _focus_shown)
 
 func _confirm() -> void:
-    cancel()
+    _close()
     var action := _action
     _action = Callable()
     if action.is_valid():
