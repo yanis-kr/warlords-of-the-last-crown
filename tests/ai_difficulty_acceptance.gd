@@ -507,3 +507,22 @@ static func _verify_strategy(check: Callable) -> void:
     ComputerOpponent._develop_kingdom(stranded)
     check.call(outpost.get("pending_construction", {}).get("building") == "Tavern",
         "a wealthy displaced kingdom restores hiring while its last hero is still alive")
+    var pending := GameState.new()
+    var home: Dictionary = pending.factions[1].capital
+    # Legacy day-one order already paid 400. Repricing cannot refund or rebill it.
+    pending.factions[1].gold = 0
+    home.pending_construction = {"building": "Market", "completes_day": 3}
+    var restored := GameState.new()
+    check.call(restored.restore_snapshot(pending.snapshot()) and restored.end_turn(1) and restored.end_turn(2)
+        and restored.end_turn(1) and restored.end_turn(2) and restored.factions[1].gold == 450
+        and restored.factions[1].capital.buildings.has("Market"), "legacy prepaid Market completes without repricing")
+    var blocked := GameState.new()
+    blocked.ai_difficulties[1] = Difficulty.EASY
+    var carrier := blocked.selected_army(1)
+    blocked.locations[carrier.tile] = {"name": "Chest", "chest": {"gold": 100, "experience": 10}}
+    var donor := GameState.Scenario.create_warlord_army(3, carrier.tile + Vector2i.RIGHT, {})
+    blocked.add_scenario_army(1, donor)
+    var before := blocked.snapshot()
+    check.call(not ComputerOpponent._bring_together(blocked, {"army_id": 1, "relics": []},
+        {"army_id": blocked.army_id_at(1, donor.tile), "hero_id": 3}) and blocked.snapshot() == before,
+        "an unresolved chest prevents even selecting a donor for a blocked merge")

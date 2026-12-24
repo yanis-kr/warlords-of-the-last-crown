@@ -254,7 +254,7 @@ func _script(g: MatchGame, policy: String) -> void:
             if g.trace:
                 print("human ", here, " ", army.troops)
             if policy in ACTIVE_OPENINGS:
-                if policy != "no_neutral":
+                if policy != "no_neutral" or not g.managed_settlement(p).is_empty():
                     AI._recruit_local(g)
                 if AI._engage_neighbor(g, here):
                     visited.clear()

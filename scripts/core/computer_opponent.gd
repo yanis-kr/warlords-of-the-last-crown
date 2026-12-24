@@ -155,6 +155,9 @@ static func _bring_together(game: GameState, carrier: Dictionary, donor: Diction
     var target: Dictionary = armies[carrier.army_id]
     var source: Dictionary = armies[donor.army_id]
     if _range(target.tile, source.tile) == 1:
+        # An unclaimed chest anywhere in the faction blocks transfers and merges.
+        if game.actions.status(game, game.player).blocked != "":
+            return false
         for hero: Dictionary in source.heroes:
             if hero.id != donor.hero_id:
                 continue

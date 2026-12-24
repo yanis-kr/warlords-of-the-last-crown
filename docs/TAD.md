@@ -246,7 +246,7 @@ Save the resolved factions, colors, controllers and AI difficulty with the campa
 
 | AI difficulty | Provisional behavior | Starting advantages and income |
 | --- | --- | --- |
-| Easy | Prioritizes exploration and neutral sites, leaves treasure chests untouched and avoids deliberate invasions. Attacks undefended rival settlements and takes favorable field fights within three tiles of an owned settlement. | Baseline resources and income |
+| Easy | Prioritizes exploration and neutral sites, leaves treasure chests untouched and sends no distant expeditions. Visible gates remain local scouting goals, especially after finding a relic. Attacks undefended rival settlements and takes favorable field fights within three tiles of an owned settlement. | Baseline resources and income |
 | Normal | Takes favorable fights, invests in safe towns and sends established armies scouting distant territory from day 9. | Baseline resources and income |
 | Hard | Prioritizes visible rivals, takes even as well as favorable fights and launches distant expeditions from day 3. Except on Extra Small, an army with at least a fifth of its leadership free returns to an own city where it would fill as much, from stock the kingdom can pay for and up to half of the garrison groups that keep its pace. | 600 extra starting gold, 12 extra Spearmen in the opening army, and bonus settlement-based income rounded down: 25% on Extra Small, 75% on every other map (#730) |
 
