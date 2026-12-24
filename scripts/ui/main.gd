@@ -1505,6 +1505,8 @@ func _update_ui_unit() -> bool:
     var unit := clampf(1.0 / canvas_scale, 0.5, 2.0)
     var changed := not is_equal_approx(unit, ui_unit)
     ui_unit = unit
+    if board != null:
+        board.focus_touch_size = _u(44)
     card_px = maxf(_u(CARD_CSS), clampf(ceilf(44.0 * unit), 44.0, 96.0))
     card_gap = _u(CARD_GAP_CSS)
     return changed
@@ -3294,7 +3296,14 @@ func _open_report_history() -> void:
             if not settlement.is_empty():
                 places[tile] = state.settlement_name(settlement)
     for event: Dictionary in state.eliminations(state.player, handoff.visible):
-        records.append({"kind": "fall", "text": _proclamation(event)})
+        var index := records.size()
+        while index > 0:
+            var prior: Dictionary = records[index - 1]
+            var payload: Dictionary = prior.payload
+            if payload.get("day", payload.get("turn", Vector2i.ZERO).y) <= event.day:
+                break
+            index -= 1
+        records.insert(index, {"kind": "fall", "text": _proclamation(event), "payload": {"day": event.day}})
     report_history.open(records, state.player, places)
     _sync_web_semantics()
 
@@ -4040,17 +4049,30 @@ func _mark_progress(in_save: bool) -> void:
     save_is_current = in_save
     saved_progress = _progress_mark()
 
+func _news_list() -> VBoxContainer:
+    var scroll := ScrollContainer.new()
+    scroll.name = "PublicNews"
+    scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    scroll.custom_minimum_size = Vector2(_reward_width(300), minf(_u(370), get_viewport_rect().size.y * 0.45))
+    reward_choices.add_child(scroll)
+    var list := VBoxContainer.new()
+    list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    list.add_theme_constant_override("separation", int(_u(6)))
+    scroll.add_child(list)
+    return list
+
 func _open_kingdoms() -> void:
     const Palette = preload("res://scripts/core/faction_setup.gd")
     var kingdoms: Array = state.kingdom_status(state.player, handoff.visible)
     if kingdoms.is_empty():
         return
     _show_reward(tr("Kingdoms"))
+    var list := _news_list()
     for row: Dictionary in kingdoms:
         var heading: String = tr("%s (you)") % row.name if row.faction == state.player else row.name
         var title := CityUi.label(heading, _font(17), Palette.COLORS.get(row.color, RavenTheme.CREAM), true)
         title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-        reward_choices.add_child(title)
+        list.add_child(title)
         var status: String
         if row.eliminated:
             status = tr("Fallen on Day %d") % row.fallen_day if row.fallen_day else tr("Fallen")
@@ -4059,8 +4081,10 @@ func _open_kingdoms() -> void:
                 tr_n("%d hero", "%d heroes", row.heroes) % row.heroes]
         var detail := CityUi.label(status, _font(16))
         detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-        reward_choices.add_child(detail)
-    _add_reward_choice(tr("Back"), _open_campaign_menu).grab_focus()
+        list.add_child(detail)
+    var back := _add_reward_choice(tr("Back"), _open_campaign_menu)
+    back.accessibility_description = "\n".join(list.get_children().map(func(item: Label): return item.text))
+    back.grab_focus()
 
 func _proclamation(event: Dictionary) -> String:
     var words := tr("Day %d · The %s has fallen.") % [event.day, state.faction_label(event.faction)]
@@ -4097,7 +4121,7 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
             _confirm_leaving(tr("Leave This Campaign?"), tr("Main Menu"), _open_main_menu)).name = "MainMenu"
         _add_reward_choice("Back", _close_reward).name = "BackToMap"
         for button: Button in reward_choices.find_children("*", "Button", true, false):
-            button.custom_minimum_size = Vector2(_u(320), _u(56))
+            button.custom_minimum_size = Vector2(_reward_width(320), _u(46 if CityUi.compact(self) else 56))
             RavenTheme.apply_wood_button(button, _font(19))
         if not feedback.is_empty():
             _add_save_feedback(feedback)
@@ -4424,7 +4448,12 @@ func _close_battle_report() -> void:
         return
     var falls: Array = state.eliminations(state.player, handoff.visible, true)
     if not falls.is_empty():
-        _show_reward("\n".join(falls.map(_proclamation)))
+        _show_reward(tr("Fallen kingdoms"))
+        var news := _news_list()
+        for event: Dictionary in falls:
+            var notice := CityUi.label(_proclamation(event), _font(17))
+            notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+            news.add_child(notice)
         _add_reward_choice(tr("Continue"), func() -> void:
             _acknowledge_falls()
             _close_reward()
@@ -4500,9 +4529,14 @@ func _show_finished_campaign() -> void:
                 if not state.ai_difficulties.has(faction_id):
                     viewer = faction_id
                     break
-        for event: Dictionary in state.eliminations(viewer, handoff.visible, true):
-            story.text += "\n" + _proclamation(event)
         summary.show_summary(state.campaign_stats(viewer), state.report_history(viewer, false), viewer)
+        var index := 0
+        for event: Dictionary in state.eliminations(viewer, handoff.visible, true):
+            var notice := CityUi.label(_proclamation(event), _font(16), RavenTheme.BRASS_LIGHT, true)
+            notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+            summary.add_child(notice)
+            summary.move_child(notice, index)
+            index += 1
     var actions := GridContainer.new()  # two by two: four names do not fit one row on a phone
     actions.columns = 1 if tutorial else 2
     reward_choices.add_child(actions)

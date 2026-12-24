@@ -356,7 +356,7 @@ static func place_words(tile: Vector2i, names: Dictionary) -> String:
 static func tr_static(text: String) -> String:
     return TranslationServer.translate(text)
 
-## Cities with news first, then those that could build. Two or more with neither share one card.
+## Completion links are independent of the payments listed above.
 func _build_cities() -> void:
     var settlements: Dictionary = _receipt.get("settlements", {})
     var names: Dictionary = _receipt.get("city_names", _names)

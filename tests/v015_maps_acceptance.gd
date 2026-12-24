@@ -15,6 +15,8 @@ static func run(check: Callable, tree: SceneTree) -> void:
     for css: Vector2 in [Vector2(390, 844), Vector2(1280, 720)]:
         for map in Choices.MAPS.size():
             await _view(check, tree, css, map)
+    for css: Vector2 in [Vector2(568, 320), Vector2(844, 390)]:
+        await _view(check, tree, css, 3)
     for css: Vector2 in [Vector2(820, 1180), Vector2(1920, 1080)]:  # all of Small fits here at a size that is almost playable
         await _view(check, tree, css, 1)
 
@@ -115,6 +117,8 @@ static func _view(check: Callable, tree: SceneTree, css: Vector2, map: int) -> v
         game._focus_settlement_from_carousel(home)
         await tree.process_frame
         check.call(on_screen.call(home) and not board.is_far(), "%s: choosing a city shows it" % name)
+    if map == 3:
+        await _kingdoms(check, tree, game, name)
     frame.queue_free()
     tree.root.size = window
     tree.root.content_scale_size = canvas
@@ -153,3 +157,46 @@ static func _click(board, tile: Vector2i) -> void:
         event.pressed = pressed
         event.position = board._origin(cell) + (Vector2(tile) + Vector2(0.5, 0.5)) * cell
         board._gui_input(event)
+
+
+static func _kingdoms(check: Callable, tree: SceneTree, game, name: String) -> void:
+    var snapshot: Dictionary = game.state.snapshot()
+    game._open_campaign_menu()
+    await tree.process_frame
+    await tree.process_frame
+    check.call(game.get_viewport_rect().encloses(game.reward_choices.get_global_rect()), "%s: Campaign fits" % name)
+    game.reward_choices.get_node("Kingdoms").pressed.emit()
+    for tick in 4:
+        await tree.process_frame
+    var list: ScrollContainer = game.reward_choices.get_node("PublicNews")
+    var back: Button = game.reward_choices.get_child(-1)
+    var bounds: Rect2 = game.get_viewport_rect()
+    check.call(list.get_child(0).get_child_count() == 12 and back.accessibility_description.contains("(you)")
+        and bounds.encloses(back.get_global_rect()) and bounds.encloses(list.get_global_rect()),
+        "%s: six public kingdoms fit with Back outside the list" % name)
+    back.pressed.emit()
+    check.call(game.reward_choices.has_node("BackToMap") and game.state.snapshot() == snapshot,
+        "%s: Kingdoms returns to Campaign without changing play" % name)
+    game._close_reward()
+    game.handoff.show()
+    game._open_kingdoms()
+    check.call(not game.reward_panel.visible, "%s: handoff hides public status" % name)
+    game.handoff.hide()
+    for seat in range(2, 7):
+        game.state._falls[seat] = {"day": 1, "victor": 1 if seat == 2 else 0, "seen": []}
+    game._open_report_history()
+    check.call(game.report_history.visible_text().count("has fallen") == 5
+        and game.state.eliminations(1, false, true).size() == 5, "%s: Journal reads all falls without delivery" % name)
+    game._close_report_history()
+    game.state.winner = 1
+    game.state.campaign_outcome = GameState.CampaignOutcome.STEEL
+    game._show_finished_campaign()
+    for tick in 4:
+        await tree.process_frame
+    var summary: ScrollContainer = game.reward_choices.get_node("CampaignSummaryScroll")
+    var notices := 0
+    for item: Label in summary.find_children("*", "Label", true, false):
+        if item.text.contains("has fallen"):
+            notices += 1
+    check.call(notices == 5 and bounds.encloses(game.reward_choices.get_child(-1).get_global_rect()),
+        "%s: five final proclamations scroll above reachable ending actions" % name)
