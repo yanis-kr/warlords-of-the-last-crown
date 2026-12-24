@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Map = preload("res://scripts/core/tutorial_scenario.gd")
+const Movement = preload("res://scripts/core/movement.gd")
 
 var target := Vector2i(-1, -1)
 var siege_reviewed := false
@@ -45,7 +46,7 @@ func instruction(ui) -> String:
             return tr("Advance to the cleared tile beside the Free Riders.")
         target = Map.RIDERS
         if ui.attack_tile == target:
-            return tr("Review the offer and confirm joining. Free Riders join your Cavalry and move at 16 MP.")
+            return tr("Review the offer and confirm joining. Free Riders join your Cavalry and move at %d MP.") % Movement.TROOPS.cavalry.points
         return tr("Select the Warlord and tap the Free Riders to see their offer.")
     if state.locations.has(Map.INFANTRY):
         target = Map.INFANTRY

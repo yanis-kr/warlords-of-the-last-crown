@@ -6,8 +6,10 @@ extends RefCounted
 const Battle = preload("res://scripts/core/battle.gd")
 const Construction = preload("res://scripts/core/construction.gd")
 const Economy = preload("res://scripts/core/economy.gd")
+const Game = preload("res://scripts/core/game_state.gd")
 const Heroes = preload("res://scripts/core/heroes.gd")
 const Movement = preload("res://scripts/core/movement.gd")
+const MovementFormat = preload("res://scripts/core/movement_format.gd")
 const Production = preload("res://scripts/core/production.gd")
 const RosterNames = preload("res://scripts/ui/settlement_summary.gd")
 
@@ -39,7 +41,7 @@ static func topics() -> Array[Dictionary]:
             ["Looking around", "Drag the map to move it. Pinch, or turn the mouse wheel, to zoom. Tap a hero or city in the Heroes and Cities lists to go there."],
             ["Large maps", "On maps larger than Extra Small, Map shows the whole land. Tap a place to go there. This moves no hero. Back returns to your hero."],
             ["Pace", "The slowest troop sets the pace of the whole army. A hero without troops has %d movement points a day.\n%s" % [Movement.INDEPENDENT_HERO_POINTS, _paces()]],
-            ["Terrain", "Grass costs 1 point and roads cost half. Forest and hills cost 2, snow 2 and swamp 3. Mountains and water stop everyone who cannot fly. An army flies only when all its troops do."],
+            ["Terrain", "Movement points for one step: %s. Mountains and water stop everyone who cannot fly. An army flies only when all its troops do." % _terrain()],
         ]},
         {"title": "Fighting", "art": "plate_battle_field", "sections": [
             ["Before you attack", "Tap an enemy to compare both sides. The forecast tells you whether the odds are in your favor. Tap again to attack, or to read the offer of an army that is willing to join."],
@@ -53,7 +55,8 @@ Luck changes each side's damage by up to a fifth in every round. The forecast al
         ]},
         {"title": "Building", "art": "building_town_hall_human", "sections": [
             ["One at a time", "Open a city and tap a building site. Each city builds one thing at a time, and work stops while the city is occupied."],
-            ["Income", "Your kingdom earns %d gold a day plus %d for each city. A Market adds 50. A Town Hall adds 75, and a City Hall raises that to 150." % [Economy.BASIC_FACTION_INCOME, Economy.BASE_SETTLEMENT_INCOME]],
+            ["Income", "Your kingdom earns %d gold a day plus %d for each city. A Market adds %d. A Town Hall adds %d, and a City Hall raises that to %d." % [
+                Economy.BASIC_FACTION_INCOME, _city_income([]), _added_income("Market"), _added_income("Town Hall"), _added_income("City Hall")]],
             ["Buildings", _buildings()],
         ]},
         {"title": "Recruiting", "art": "building_barracks_human", "sections": [
@@ -65,14 +68,14 @@ Luck changes each side's damage by up to a fifth in every round. The forecast al
         {"title": "Armies", "art": "troop_portrait_cavalry", "sections": [
             ["Leadership", "A hero can lead only so many troops. Stronger troops take more leadership, and the same amount of room in a garrison. The Recruit screen shows it beside a crown:\n%s" % _leadership()],
             ["Sharing a square", "Your armies can stop on the same square. They stay separate until you merge them. The strongest one defends the square."],
-            ["Merge", "Press Merge when two of your armies share a square. It costs no movement, and the new army is as tired as the more tired of the two. An army can have three heroes."],
-            ["Split", "An army with two or three heroes can split. Choose who goes. The troops are shared out, and you can move them between the two armies right away. Both armies stay on the square, and it costs no movement."],
+            ["Merge", "Press Merge when two of your armies share a square. It costs no movement, and the new army is as tired as the more tired of the two. An army can have up to %d heroes." % Game.ARMY_HERO_LIMIT],
+            ["Split", "An army with more than one hero can split. Choose who goes. The troops are shared out, and you can move them between the two armies right away. Both armies stay on the square, and it costs no movement."],
             ["Exchange", "Send a hero to another of your heroes, or press Meet Hero when they stand together or side by side. Drag troops and artifacts from one to the other. Divide moves only part of a stack. It costs no movement, but tired troops slow the army that takes them."],
         ]},
         {"title": "Heroes", "art": "hero_portrait_warlord_human", "sections": [
             ["Three classes", "A Warlord makes troops attack harder. A Warden makes them harder to hurt. A Ranger moves farther and sees farther."],
             ["Experience", "Heroes gain experience from battles, captured cities and discoveries. The highest level is %d." % Heroes.MAX_LEVEL],
-            ["Level up", "At each new level you choose one of three improvements. It works at once, even in the middle of a move. Levels 5, 10, 15 and 20 bring a new title with its own power."],
+            ["Level up", "At each new level you choose one of three improvements. It works at once, even in the middle of a move. Levels %s bring a new title with its own power." % _rank_levels()],
             ["Hiring heroes", "Hire more heroes at a Tavern. Your kingdom can only have a limited number at once."],
         ]},
         {"title": "Artifacts", "art": "artifact_sword_of_dominion", "sections": [
@@ -86,6 +89,23 @@ Luck changes each side's damage by up to a fifth in every round. The forecast al
 
 static func _name(troop: String) -> String:
     return RosterNames.troop_name(troop, "Human")
+
+## What a city with these buildings earns in a day, asked of the engine.
+static func _city_income(buildings: Array) -> int:
+    return Economy.settlement_income({"occupation_turns": 0, "occupied_this_turn": false, "buildings": buildings})
+
+static func _added_income(building: String) -> int:
+    return _city_income([building]) - _city_income([])
+
+static func _terrain() -> String:
+    var kinds := {"grass": Movement.Terrain.GRASSLAND, "road": Movement.Terrain.ROAD, "forest": Movement.Terrain.FOREST,
+        "hills": Movement.Terrain.HILLS, "snow": Movement.Terrain.SNOW, "swamp": Movement.Terrain.SWAMP}
+    return ", ".join(kinds.keys().map(func(kind: String) -> String:
+        return "%s %s" % [kind, MovementFormat.from_units(Movement.GROUND_COSTS[kinds[kind]])]))
+
+static func _rank_levels() -> String:
+    var levels: Array = Heroes.MILESTONES.values()[0].keys()
+    return "%s and %d" % [", ".join(levels.slice(0, -1).map(str)), levels.back()]
 
 static func _paces() -> String:
     return " · ".join(TROOP_ORDER.map(func(troop: String) -> String:

@@ -7,6 +7,7 @@ extends RefCounted
 
 const Scenario = preload("res://scripts/core/guided_scenario.gd")
 const Tutorial = preload("res://scripts/core/guided_tutorial.gd")
+const Construction = preload("res://scripts/core/construction.gd")
 const NONE := Vector2i(-1, -1)
 
 ## The way to the rival castle, until the castle itself is in sight.
@@ -106,15 +107,19 @@ static func _exchange(panel, lesson: Tutorial, id: String) -> Dictionary:
                 return _tap(source.control, "Heroes who meet exchange troops and artifacts. Tap your archers.")
     return _tap(panel.done_button, "Artifacts change hands in the same way. Go back to the map.")
 
+static func _range() -> Dictionary:
+    return Construction.BUILDINGS[Tutorial.RANGE]
+
 static func _city(city, lesson: Tutorial, id: String) -> Dictionary:
     if city.gate != lesson.game.factions[1].capital.tile:
         return _tap(city.back_button, "The lesson goes on in your capital. Go back.")
     var sheet = city.building_sheet
     if sheet.visible:
         if id == "build" and sheet.building == Tutorial.RANGE and not sheet.action.disabled:
-            return _tap(sheet.action, "It costs 200 gold and is ready tomorrow. Start the construction.")
+            return _tap(sheet.action, "It costs %d gold and is ready %s. Start the construction." % [
+                _range().cost, "tomorrow" if _range().days == 1 else "in %d days" % _range().days])
         return _tap(sheet.close, "Close this building.")
-    if id == "build" and lesson.game.factions[1].gold >= 200:
+    if id == "build" and lesson.game.factions[1].gold >= _range().cost:
         var card := _named(city.build_tab, "CardArcheryRange")
         return _tap(card, "Every building adds something. Choose the Archery Range, where archers train.") if card != null \
             else _tap(_named(city, "CityTabBuild"), "This is your city. Open Build.")
@@ -148,7 +153,7 @@ static func _on_map(ui, lesson: Tutorial, id: String, army: Dictionary) -> Dicti
         "build", "recruit":
             if army.tile != Scenario.HOME:
                 return _travel(ui, lesson, army, Scenario.HOME, "Your hero has to be in the city. Tap your city.", "Tap the city again to go there.")
-            if id == "build" and (kingdom.gold < 200 or kingdom.capital.has("pending_construction")):
+            if id == "build" and (kingdom.gold < _range().cost or kingdom.capital.has("pending_construction")):
                 return _tap(ui.end_turn_button, "That has to wait. End the turn: tomorrow brings new gold.")
             if not _is_selected(ui, lesson, army):
                 return _select(ui, lesson, army)

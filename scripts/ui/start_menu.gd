@@ -21,9 +21,9 @@ const FactionSetup = preload("res://scripts/core/faction_setup.gd")
 
 const CONTENT_WIDTH := 358.0  # CSS px; a phone's width less its margins
 const DIFFICULTY_NOTES: Array[String] = [
-    "The rival defends its lands and seldom attacks.",
-    "The rival attacks when the odds are in its favor.",
-    "The rival starts richer, earns more and takes even fights.",
+    "Rivals explore and seldom attack, but take undefended cities. They leave treasure chests alone.",
+    "Rivals attack when the odds are in their favor. On maps above Extra Small they come looking for you.",
+    "Rivals start richer, earn more and take even fights. On maps above Extra Small they set out within days.",
 ]
 const SOUND_LABELS: Array[String] = ["On", "Off"]
 const SOUND_NOTES: Array[String] = ["Short sounds for buttons, moves, battles and rewards.", "No sound effects."]
