@@ -8,6 +8,7 @@ const Difficulty = GameState.AiDifficulty
 static func run(check: Callable) -> void:
     _verify_resources(check)
     _verify_frontier_defense(check)
+    _verify_invasions(check)
     _verify_combat_decisions(check)
     _verify_rival_priority(check)
     _verify_rival_settlement_priority(check)
@@ -394,3 +395,57 @@ static func _verify_frontier_defense(check: Callable) -> void:
         ComputerOpponent._develop_kingdom(game)
         check.call(city.garrison.get("spearmen", 0) == (12 if visible else 0),
             "defend an exposed hamlet only against a visible rival, visible=%s" % visible)
+
+static func _verify_invasions(check: Callable) -> void:
+    for level in [Difficulty.NORMAL, Difficulty.HARD]:
+        var game := GameState.new(1, 8901)
+        game.ai_difficulties[1] = level
+        var army := game.selected_army(1)
+        var home: Dictionary = game.factions[1].capital
+        var enemy := game.selected_army(2)
+        army.tile = Vector2i(8, 4)
+        enemy.tile = Vector2i(10, 4)
+        enemy.troops = {}
+        enemy.troop_origins = {}
+        game.locations.clear()
+        game._update_scouting(1)
+        var gold: int = game.factions[1].gold
+        ComputerOpponent._reinforce(game)
+        check.call(home.garrison.spearmen == 22 and game.factions[1].gold == gold - 120,
+            "level %d pays for defenders before an approaching road army reaches radius three" % level)
+        var actions := []
+        check.call(ComputerOpponent.play_turn(game, func(kind, data):
+            if kind == "attack": actions.append(data.tile)) and actions.has(Vector2i(10, 4)),
+            "level %d moves into contact and intercepts a weaker invader" % level)
+
+        game = GameState.new(1, 42)
+        game.ai_difficulties[1] = level
+        home = game.factions[1].capital
+        game.locations.clear()
+        home.owner = 2
+        home.garrison.clear()
+        home.garrison_origins.clear()
+        game.factions[1].scouted_owners[home.tile] = 2
+        army = game.selected_army(1)
+        army.tile = Vector2i(10, 4)
+        game._update_scouting(1)
+        var known := game.tile_visibility(1, home.tile) == GameState.Visibility.EXPLORED
+        var order := ComputerOpponent._response(game, army, {})
+        home.garrison = {"dragons": 2}
+        check.call(known and order.has("move") and order == ComputerOpponent._response(game, army, {}),
+            "level %d remembers the lost gate without reading hidden reinforcements" % level)
+        home.garrison.clear()
+        check.call(ComputerOpponent.play_turn(game) and home.owner == 1 and army.tile == home.tile,
+            "level %d uses the legal gate approach and retakes the empty city" % level)
+
+        game = GameState.new(1, 42)
+        game.ai_difficulties[1] = level
+        game.locations.clear()
+        var rear: Dictionary = game.factions[2].capital
+        rear.garrison.clear()
+        rear.garrison_origins.clear()
+        game.selected_army(2).tile = Vector2i(8, 4)
+        game.selected_army(1).tile = Vector2i(16, 19)
+        game._update_scouting(1)
+        check.call(ComputerOpponent.play_turn(game) and rear.owner == 1,
+            "level %d exploits a visible exposed capital while the rival hero survives" % level)

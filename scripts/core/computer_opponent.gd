@@ -48,6 +48,7 @@ static func play_turn(game: GameState, watcher := Callable()) -> bool:
 
 static func _play_turn(game: GameState) -> bool:
     var faction_id := game.player
+    _reinforce(game)
     var committed := _pursue_crown(game)
     if game.campaign_outcome != GameState.CampaignOutcome.ONGOING:
         return true
@@ -246,10 +247,153 @@ static func _detach_hero(game: GameState, army: Dictionary, departing: Dictionar
             return true
     return false
 
+# A road march can cross the old three-tile warning radius in one day.
+# This is a warning envelope, not knowledge of an enemy's remaining movement.
+static func _warning_range(game: GameState) -> int:
+    return [3, 7, 10][game.ai_difficulty(game.player)]
+
+static func _visible_rivals(game: GameState) -> Array[Vector2i]:
+    var rivals: Array[Vector2i] = []
+    for rival: int in game.factions:
+        if rival != game.player:
+            for enemy: Dictionary in game.factions[rival].armies.values():
+                if game.tile_visibility(game.player, enemy.tile) == Visibility.VISIBLE:
+                    rivals.append(enemy.tile)
+    return rivals
+
+static func _muster(game: GameState, gate: Vector2i) -> void:
+    for troop: String in ARMY_RECRUITS:
+        var limit := game.recruitment_limit(game.player, gate, troop, false)
+        if limit > 0:
+            game.recruit_troops(game.player, gate, troop, limit, false)
+
+static func _reinforce(game: GameState) -> void:
+    var rivals := _visible_rivals(game)
+    for city in game.owned_settlements(game.player):
+        if not rivals.is_empty() and _distance_to_any(city.tile, rivals) <= _warning_range(game):
+            _muster(game, city.tile)
+
+# Compare interventions with the value of continuing normal play. A complete
+# Crown has its own planner. Never read a remembered city's current defenders.
+static func _response(game: GameState, army: Dictionary, visited: Dictionary) -> Dictionary:
+    var p := game.player
+    var difficulty := game.ai_difficulty(p)
+    var hard := difficulty == AiDifficulty.HARD
+    var home: Vector2i = game.factions[p].capital.tile
+    var cities := game.owned_settlements(p)
+    var candidates := []
+    # A newly recovered last city cannot recruit during occupation. Avoid
+    # repeatedly trading its empty gate for a pickup in the same turn.
+    if cities.size() == 1 and cities[0].tile == army.tile and cities[0].occupation_turns > 0 \
+            and cities[0].garrison.is_empty():
+        candidates.append({"tile": army.tile, "score": 31, "guard": true})
+    for enemy in _visible_rivals(game):
+        for city in cities:
+            var distance := _range(city.tile, enemy)
+            if distance > _warning_range(game):
+                continue
+            var critical: bool = city.tile == home or cities.size() == 1
+            var urgency := (30 if critical else 21) - distance
+            if _can_win(game, enemy) and game.settlement_at(enemy).is_empty():
+                candidates.append({"tile": enemy, "score": urgency + 10})
+            if critical or distance <= DEFENSE_RANGE:
+                candidates.append({"tile": city.tile, "score": urgency, "guard": true})
+    for city in game.settlements():
+        var owner := game.scouted_settlement_owner(p, city)
+        if owner <= 0 or owner == p:
+            continue
+        var gate: Vector2i = city.tile
+        var lost: bool = gate == home or game.factions[p].captured_settlements.has(gate)
+        var visible := game.tile_visibility(p, gate) == Visibility.VISIBLE
+        if not visible and not lost:
+            continue
+        var score := 22 if lost else 16
+        if visible:
+            var estimate := game.observed_estimate(p, gate)
+            if estimate == "Undefended":
+                score += 10 if hard else 6
+            elif difficulty == AiDifficulty.EASY or not _can_win(game, gate):
+                continue
+        if cities.is_empty():
+            score += 12
+        candidates.append({"tile": gate, "score": score})
+    if candidates.is_empty():
+        return {}
+    var progress := game.victory_progress(p)
+    var threshold := 17 if progress.relics + 1 == progress.total_relics else 12
+    var best := {}
+    var plan := game._movement_plan(p)
+    for candidate: Dictionary in candidates:
+        var target: Vector2i = candidate.tile
+        var guarding: bool = candidate.get("guard", false)
+        var distance := _range(army.tile, target) >> 1
+        var score: int = candidate.score - (mini(distance, 12) if cities.is_empty() else distance)
+        if score <= threshold:
+            continue
+        var order := _approach(plan, target, guarding, visited)
+        if not order.is_empty():
+            threshold = score
+            best = order
+    return best
+
+static func _can_win(game: GameState, target: Vector2i) -> bool:
+    var estimate := game.observed_estimate(game.player, target)
+    return estimate in ["Favorable", "Undefended"] or (estimate == "Even" and game.ai_difficulty(game.player) == AiDifficulty.HARD)
+
+# End on the gate when defending. For an attack, price the last step as
+# well as the approach so we don't walk around to the wrong side of a wall.
+static func _approach(plan: GameState.MovementPlan, target: Vector2i, guard: bool, visited: Dictionary) -> Dictionary:
+    var best := {}
+    var cost := 2147483647
+    for offset: Vector2i in ([Vector2i.ZERO] if guard else Movement.DIRECTIONS):
+        var tile := target + offset
+        var strike := 0 if guard else Movement.step_cost(plan.terrain, tile, target, plan.flies, plan.relief, plan.access)
+        if not guard and strike <= 0:
+            continue
+        if tile == plan.source:
+            return {"hold": guard or strike > plan.remaining, "attack": target}
+        if visited.has(tile):
+            continue
+        var route := plan.route(tile)
+        if route.is_empty() or route.today == 0 or not route.encounters.is_empty() or visited.has(route.stops.front().tile):
+            continue
+        if route.cost + strike < cost:
+            cost = route.cost + strike
+            best = {"move": tile, "guard": guard}
+    return best
+
+# A lone replacement can take a detachment instead of walking out unarmed.
+# Keep the gate guard intact under pressure; combine adjacent reserves there.
+static func _form_column(game: GameState, army_id: int) -> void:
+    var p := game.player
+    var army := game.selected_army(p)
+    var city := game.managed_settlement(p)
+    if city.is_empty():
+        return
+    var rivals := _visible_rivals(game)
+    if not rivals.is_empty() and _distance_to_any(city.tile, rivals) <= _warning_range(game):
+        for other in game.adjacent_transfer_armies(p):
+            var reserve: Dictionary = game.factions[p].armies[other]
+            var proposal := game.preview_merge(p, other, army_id)
+            if reserve.movement_spent.x == 0 and proposal.available and game.actions.status(game, p).blocked == "":
+                game.merge(p, other, army_id, proposal)
+        return
+    if not army.troops.is_empty() and game.ai_difficulty(p) != AiDifficulty.HARD:
+        return
+    for troop: String in city.garrison.keys():
+        if not army.troops.is_empty() and (city.garrison[troop] < 8 \
+                or Movement.TROOPS[troop].points * Movement.UNITS_PER_POINT < Movement.allowance(army.troops)):
+            continue
+        var spare := game.leadership(army) - Movement.leadership_used(army.troops)
+        var count := mini(city.garrison[troop] >> 1, floori(float(spare) / Movement.TROOPS[troop].leadership))
+        if count > 0:
+            game.transfer_at_capital(p, troop, count, true)
+
 static func _play_army(game: GameState, army_id: int) -> void:
     _level_up(game)
     if _mobilize(game):
         return
+    _form_column(game, army_id)
     var visited := {}
     for _action in range(24):
         var army := game.selected_army(game.player)
@@ -267,6 +411,23 @@ static func _play_army(game: GameState, army_id: int) -> void:
         if game.campaign_outcome != GameState.CampaignOutcome.ONGOING or game.movement_left(game.player) == 0:
             return
         visited[army.tile] = true
+        var order := _response(game, army, visited)
+        if order.get("hold", false):
+            return
+        if order.has("move"):
+            var before: Vector2i = army.tile
+            var arrived := _walk(game, order.move)
+            if arrived == before or (order.guard and arrived == order.move):
+                return
+            continue
+        if order.has("attack"):
+            var target: Vector2i = order.attack
+            var p := game.player
+            if game.can_attack_settlement(p, target) \
+                    and _attacked(army.tile, target, "settlement", game.attack_settlement(p, target)):
+                continue
+            if game.can_attack_army(p, target) and _attacked(army.tile, target, "army", game.attack_army(p, target)):
+                continue
         if _engage_neighbor(game, army.tile):
             continue
         var start: Vector2i = army.tile
@@ -278,7 +439,7 @@ static func _play_army(game: GameState, army_id: int) -> void:
 # gate. An immediate objective or an army too full to benefit goes first.
 static func _mobilize(game: GameState) -> bool:
     var p := game.player
-    if game.day != 1 or game.ai_difficulty(p) != AiDifficulty.NORMAL:
+    if game.day != 1 or game.ai_difficulty(p) != AiDifficulty.NORMAL or not _visible_rivals(game).is_empty():
         return false
     var army := game.selected_army(p)
     var home: Vector2i = game.factions[p].capital.tile
@@ -400,13 +561,27 @@ static func _movement_destination(game: GameState, army: Dictionary, visited: Di
     if plan == null:
         return NO_TARGET
     var area := plan.costs()
+    # Don't send a depleted replacement through a known losing ambush.
+    # Exclude the whole zone, not just one attempted destination.
+    if not seek_forge:
+        var unsafe := {}
+        for tile: Vector2i in area.zones:
+            for guardian: Vector2i in area.zones[tile]:
+                if not unsafe.has(guardian):
+                    unsafe[guardian] = game.observed_estimate(game.player, guardian) == "Risky"
+                if unsafe[guardian]:
+                    area.danger.erase(tile)
     # Range permits a shortcut through danger. Route execution can prefer a
     # safer detour whose first step costs more than today's remaining budget.
     # Only preview a chosen candidate, excluding each rejected tile once.
     var excluded := visited.duplicate()
     for _candidate in plan.terrain.size():
         var target := _choose_target(game, army, excluded, seek_forge, plan, area)
-        if target == NO_TARGET or area.safe.has(target) or plan.route(target).get("today", 0) > 0:
+        if target == NO_TARGET or area.safe.has(target):
+            return target
+        var route := plan.route(target)
+        if route.get("today", 0) > 0 and (seek_forge or not route.encounters.any(
+                func(tile: Vector2i) -> bool: return game.observed_estimate(game.player, tile) == "Risky")):
             return target
         excluded[target] = true
     return NO_TARGET
@@ -434,6 +609,10 @@ static func _choose_target(game: GameState, army: Dictionary, visited: Dictionar
             return bag
         # Complete carriers instead use scouting value alone until the Forge comes into view.
         goals = _scouted_goals(game)
+        # A visible losing fight is not a useful waypoint. Scouting may
+        # still reveal a better approach or a weaker target later.
+        goals = goals.filter(func(goal: Dictionary) -> bool:
+            return game.observed_estimate(game.player, goal.tile) != "Risky")
         # Land on a free artifact before merely approaching a rival.
         var opening_hamlet := game.day <= 3 and goals.any(func(goal: Dictionary) -> bool:
             return game.tile_visibility(game.player, goal.tile) == Visibility.VISIBLE and game.hamlets.get(goal.tile, {}).get("owner", -1) == 0)
@@ -596,7 +775,9 @@ static func _develop_kingdom(game: GameState) -> void:
         var tile: Vector2i = settlement.tile
         var standing_heroes := game.active_hero_count(faction_id)
         var treasury: int = game.factions[faction_id].gold
-        if standing_heroes == 0 or treasury >= 750:
+        # Fund the ranged line before adding an unarmed second hero.
+        var ready: bool = settlement.buildings.has("Archery Range") or game.ai_difficulty(faction_id) != AiDifficulty.HARD
+        if standing_heroes == 0 or (treasury >= 750 and ready):
             var tavern := game.tavern_status(faction_id, tile)
             if not tavern.is_empty() and not tavern.candidates.is_empty() \
                     and game.hero_recruitment_restriction(faction_id, tile).is_empty():
@@ -605,11 +786,10 @@ static func _develop_kingdom(game: GameState) -> void:
             if game.construction_restriction(faction_id, tile, "Tavern").is_empty():
                 game.start_construction(faction_id, tile, "Tavern")
             continue
-        if _settlement_threatened(game, tile):
-            for troop: String in ARMY_RECRUITS:
-                var limit := game.recruitment_limit(faction_id, tile, troop, false)
-                if limit > 0:
-                    game.recruit_troops(faction_id, tile, troop, limit, false)
+        if _settlement_threatened(game, tile) or (tile == game.factions[faction_id].capital.tile \
+                and game.day > 1 and game.ai_difficulty(faction_id) != AiDifficulty.EASY \
+                and game.army_id_at(faction_id, tile) == 0 and standing_heroes > 0):
+            _muster(game, tile)
         for building: String in BUILD_ORDER:
             if game.construction_restriction(faction_id, tile, building).is_empty():
                 game.start_construction(faction_id, tile, building)

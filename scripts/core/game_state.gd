@@ -1325,6 +1325,10 @@ func attack_estimate(acting_player: int, tile: Vector2i) -> String:
     tile = _known_settlement_gate(tile)
     if not _can_attack_tile(acting_player, tile):
         return ""
+    return observed_estimate(acting_player, tile)
+
+# The same scouting-limited estimate for planning beyond immediate strike range.
+func observed_estimate(acting_player: int, tile: Vector2i) -> String:
     var target := _observed_defense(acting_player, tile, true)
     if target.is_empty():
         return ""
