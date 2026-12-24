@@ -291,7 +291,7 @@ func _show_settlements(settlements: Array, selected_tile: Vector2i) -> void:
         lines.append("%s · %s · %s%s" % [
             row.name, settlement.civilization, Construction.classification(settlement.buildings), occupation,
         ])
-        lines.append("Garrison · %d / %d leadership · %d free" % [
+        lines.append("Garrison · Room %d / %d · %d free" % [
             settlement.garrison_capacity - row.space, settlement.garrison_capacity, row.space,
         ])
         if not row.visitors.is_empty():

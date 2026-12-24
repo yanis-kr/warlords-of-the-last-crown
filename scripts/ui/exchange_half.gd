@@ -69,7 +69,14 @@ func _init() -> void:
     words.add_child(heading)
     leadership = HeroSheet._label("", 18)
     leadership.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-    words.add_child(leadership)
+    leadership.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    var led := HBoxContainer.new()
+    led.add_theme_constant_override("separation", 4)
+    words.add_child(led)
+    var crown := HeroIcon.make("leadership", 20)
+    crown.modulate = Color(0.6, 0.42, 0.25)  # gold is hard to see on parchment
+    led.add_child(crown)
+    led.add_child(leadership)
     movement = HeroSheet._label("", 18)
     movement.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
     words.add_child(movement)
@@ -147,7 +154,7 @@ func _show_garrison(state) -> void:
     view.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     heroes_row.add_child(view)
     heading.text = tr("%s garrison") % state.settlement_name(city)
-    leadership.text = tr("Capacity %d / %d") % [Movement.leadership_used(_troops), city.garrison_capacity]
+    leadership.text = tr("Room %d / %d") % [Movement.leadership_used(_troops), city.garrison_capacity]
     _movement_text = ""
     _show_troops(state.garrison_origins(city))
 

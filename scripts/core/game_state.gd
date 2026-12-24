@@ -3089,7 +3089,7 @@ func preview_artifact(actor: int, from_id: int, from_place: String, to_id: int,
                     and army_id == target.army_id and to_place == slot and target.hero.equipment.has(slot) and target.hero.equipment[slot] != artifact_id:
                 removed_id = target.hero.equipment[slot]
             var name: String = Artifacts.ITEMS[removed_id].name
-            var message := "Cannot remove %s. Removing this artifact reduces leadership capacity to %d, but your army currently uses %d. Transfer troops out of the army to free at least %d leadership capacity first." % [name, new_capacity, used, used - new_capacity]
+            var message := "Cannot remove %s. Removing this artifact reduces leadership to %d, but your army currently uses %d. Transfer troops out of the army to free at least %d leadership first." % [name, new_capacity, used, used - new_capacity]
             return {"available": false, "reason": "capacity", "artifact": removed_id,
                 "capacity": new_capacity, "used": used, "shortfall": used - new_capacity,
                 "message": message}

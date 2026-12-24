@@ -3471,7 +3471,7 @@ func _formation_failure(merged: bool, reason: String) -> String:
     var action := "merge" if merged else "split"
     var explanations := {
         "hero_limit": "the result would exceed three heroes",
-        "capacity": "the resulting troops exceed leadership capacity",
+        "capacity": "the troops together need more leadership",
         "terrain": "the resulting army cannot occupy that tile",
         "hero_selection": "choose one or two heroes and leave at least one behind",
         "state_changed": "the army changed; review the action and try again",
@@ -5646,7 +5646,7 @@ func _sync_web_semantics() -> void:
     # without exposing hidden game state or a parallel test-only data source.
     var settlement_text := PackedStringArray()
     if recruitment_panel.is_visible_in_tree():
-        for shown: Label in [recruitment_panel.summary, recruitment_panel.capacity, recruitment_panel.restrictions, recruitment_panel.feedback]:
+        for shown: Label in [recruitment_panel.summary, recruitment_panel.troop_size, recruitment_panel.capacity, recruitment_panel.restrictions, recruitment_panel.feedback]:
             if shown.is_visible_in_tree():
                 settlement_text.append(shown.text)
     for screen: Control in [start_menu, campaign_introduction, confirm_dialog, guided_bar]:

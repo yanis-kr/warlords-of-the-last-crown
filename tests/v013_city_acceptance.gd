@@ -317,7 +317,7 @@ static func _refusals_and_names(check: Callable, tree: SceneTree, instance, pane
 	army.troops = {"spearmen": game.leadership(army)}
 	home.garrison = {"spearmen": int(home.garrison_capacity) + 5}
 	recruit.open(game, home.tile)
-	check.call(spear.plus.disabled and spear.most.disabled and recruit.select_button.disabled and recruit.garrison_side.accessibility_name.contains("Over capacity"),
+	check.call(spear.plus.disabled and spear.most.disabled and recruit.select_button.disabled and recruit.garrison_side.accessibility_name.contains("Over its room"),
 		"with a full hero, a garrison over its capacity takes no more troops and says so: %s" % recruit.garrison_side.accessibility_name)
 	army.troops = had_troops
 	home.garrison = {"spearmen": 10}

@@ -2,7 +2,7 @@ config_version=5
 [application]
 config/name="Turn-Based Strategy — POC"
 run/main_scene="res://scenes/main.tscn"
-config/version="0.14.0"
+config/version="0.15.0"
 run/low_processor_mode.web=true
 run/low_processor_mode_sleep_usec.web=1
 [display]

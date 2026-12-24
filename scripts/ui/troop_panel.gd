@@ -573,7 +573,7 @@ func _refresh() -> void:
         _format_percent(attack_bonus), _format_percent(defense_bonus),
     ])
     if at_capital:
-        lines.append("Garrison %d / %d leadership" % [Movement.leadership_used(garrison), capital.garrison_capacity])
+        lines.append("Garrison room %d / %d" % [Movement.leadership_used(garrison), capital.garrison_capacity])
         if garrison.is_empty():
             lines.append("No garrison will remain when this army leaves.")
     lines.append("")

@@ -41,11 +41,11 @@ static func run(check: Callable, tree: SceneTree) -> void:
         and panel.chosen.get("troop") == "spearmen" and panel.shell.heading.text == "Garrison" and game.snapshot() == before,
         "a tapped garrison stack opens the garrison beside the visiting army, chosen, and spends nothing")
     var other = panel.halves[1]
-    check.call(other.troops.get_child_count() == 6 and other.leadership.text == "Capacity 10 / 30"
+    check.call(other.troops.get_child_count() == 6 and other.leadership.text == "Room 10 / 30"
         and not other.slots.is_visible_in_tree() and not other.backpack.is_visible_in_tree() and not other.movement.is_visible_in_tree(),
         "the garrison shows six places and its capacity, and no equipment")
     var now: Dictionary = game.exchange_quote(game.player, gate, id, "spearmen", 10)
-    check.call(panel.message.text.begins_with("10 Spearmen · Attack "), "a chosen stack shows its values: %s" % panel.message.text)
+    check.call(panel.message.text.begins_with("10 Spearmen · each takes %d leadership · Attack " % Movement.TROOPS.spearmen.leadership), "a chosen stack shows its values: %s" % panel.message.text)
     check.call(now.movement_left < now.movement_now and panel.halves[0].movement.text.contains("then"),
         "slower troops show the movement the army would have left")
     await Items._tap(tree, panel.halves[0].troops.get_child(1))
@@ -61,7 +61,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
     panel.refresh()
     await Items._drag(tree, Exchange._source(panel.halves[0], "troop", "spearmen"), other, 0.0)
     check.call(city.garrison.spearmen == 30 and army.troops.spearmen == 10 and panel.message.text.contains("20 Spearmen went")
-        and panel.message.text.contains("10 stayed: The garrison needs 10 more capacity"), "a full garrison says why the rest stayed: %s" % panel.message.text)
+        and panel.message.text.contains("10 stayed: The garrison needs 10 more room"), "a full garrison says why the rest stayed: %s" % panel.message.text)
     # Divide asks how many here too.
     var listed: Array[Button] = [panel.divide_button]
     instance.semantic_controls = listed
