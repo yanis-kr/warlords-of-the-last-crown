@@ -3431,12 +3431,12 @@ func _test_merge_never_locks_movement() -> void:
                 return direction != Vector2i.ZERO and not instance.direction_buttons[direction].disabled)
     check(can_step.call() and instance.merge_here_button.visible, "a hero sharing a square can step")
     instance.merge_here_button.pressed.emit()
-    check(can_step.call() and game.factions[1].armies.size() == 2 and instance.move_hint.text.contains("three heroes"),
+    check(can_step.call() and game.factions[1].armies.size() == 2 and instance.move_hint.text.contains("at most %d heroes" % GameState.ARMY_HERO_LIMIT),
         "a refused merge says why and leaves the hero free to move")
     instance._open_hero()
     if instance.troop_panel.visible:
         instance.troop_panel.merge_button.pressed.emit()
-        check(instance.troop_panel.visible and instance.troop_panel.feedback.text.contains("three heroes"),
+        check(instance.troop_panel.visible and instance.troop_panel.feedback.text.contains("at most %d heroes" % GameState.ARMY_HERO_LIMIT),
             "the hero screen explains a refused merge as well")
         instance.troop_panel.finished.emit()
     ally.heroes.resize(1)
