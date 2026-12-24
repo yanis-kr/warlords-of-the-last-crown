@@ -178,6 +178,8 @@ var inspecting_settlement := false
 var move_hint: Label
 var board_and_controls: BoxContainer
 var map_shell: Control
+var world_window: BlockingWindow  # the large world map of City Management
+var world_map: SettlementManagement.WorldMap
 var command_frame: BlockingWindow  # the menu: it blocks the game until it is closed
 var command_scroll: ScrollContainer
 var command_box: VBoxContainer
@@ -396,8 +398,9 @@ func _drop_carousel_touch() -> void:
 
 func _gesture_scrolls() -> Array[ScrollContainer]:
     var scrolls: Array[ScrollContainer] = []
-    if command_frame != null and command_frame.visible:
-        scrolls.append(command_scroll)
+    if BlockingWindow.front() != null:
+        if BlockingWindow.front() == command_frame:
+            scrolls.append(command_scroll)
         return scrolls
     for scroll: ScrollContainer in [carousel_scroll, hero_scroll, city_scroll]:
         if scroll != null and scroll.is_visible_in_tree():
@@ -549,6 +552,7 @@ func _ready() -> void:
     UiStyle.keep_touch_height(full_map_button)
     full_map_button.pressed.connect(_show_full_map)
     board.add_child(full_map_button)
+    _build_world_window()
     command_frame = BlockingWindow.new()
     command_frame.name = "AdventureActionDrawer"
     command_frame.frame = CommandPanel.new()
@@ -1061,6 +1065,8 @@ func _ready() -> void:
     settlement_management.opportunities_changed.connect(_refresh_adventure_carousel)
     settlement_management.garrison_requested.connect(func(troop: String) -> void: _open_garrison(settlement_management.gate, troop))
     settlement_management.meet_requested.connect(_meet_from_city)
+    settlement_management.world_requested.connect(_open_world_map)
+    settlement_management.visibility_changed.connect(func() -> void: world_window.hide())
     layout.add_child(settlement_management)
     settlement_management.hide()
     resized.connect(_resize_board)
@@ -1072,6 +1078,7 @@ func _ready() -> void:
             command_frame.hide())
     command_frame.visibility_changed.connect(_menu_changed)
     guided_bar.resized.connect(_fit_menu)
+    guided_bar.resized.connect(_fit_world_window)
     _resize_board()
     # The canvas reaches its real phone size after startup (and on rotation), so touch targets must follow it.
     get_window().size_changed.connect(_resize_board)
@@ -1574,6 +1581,7 @@ func _resize_board() -> void:
     control_cluster.offset_top = -8.0
     _fit_ribbons(_carousel_budget())
     _fit_menu()
+    _fit_world_window()
 
 ## At the upper left: over the menu button and nearly as wide as the screen on a phone, a panel under the button on
 ## larger screens. As tall as its content, or as the screen allows; in the lesson the card below stays free.
@@ -1594,6 +1602,64 @@ func _fit_menu() -> void:
     var needed := panel.get_combined_minimum_size().y + command_box.get_combined_minimum_size().y
     panel.position = Vector2(edge, top)
     panel.size = Vector2(wide, minf(needed, free.y - top - edge))
+
+func _build_world_window() -> void:
+    world_window = BlockingWindow.new()
+    world_window.name = "CityWorldWindow"
+    world_window.spared = [guided_bar]
+    var frame := PanelContainer.new()
+    world_window.frame = frame
+    world_window.add_child(frame)
+    add_child(world_window)
+    var column := VBoxContainer.new()
+    frame.add_child(column)
+    var header := HBoxContainer.new()
+    column.add_child(header)
+    var title := Label.new()
+    title.name = "WorldTitle"
+    title.text = tr("Your cities")
+    title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    header.add_child(title)
+    var close := Button.new()
+    close.name = "CloseWorldMap"
+    close.text = tr("Close")
+    close.pressed.connect(world_window.hide)
+    header.add_child(close)
+    world_window.first_focus = close
+    world_map = SettlementManagement.WorldMap.new()
+    world_map.name = "LargeWorldMap"
+    world_map.large = true
+    world_map.city_chosen.connect(func(tile: Vector2i) -> void:
+        world_window.hide()
+        settlement_management.show_other(tile))
+    column.add_child(world_map)
+    world_window.visibility_changed.connect(_defer_web_semantics_sync)
+
+func _open_world_map() -> void:
+    world_window.show()
+    world_map.show_world(state, settlement_management.gate)
+    _fit_world_window()
+    _defer_web_semantics_sync()
+
+## In the middle of the screen, as large as it allows; in the lesson the card below stays free.
+func _fit_world_window() -> void:
+    if world_window == null or not world_window.visible:
+        return
+    var free := world_window.get_parent_area_size()
+    if guided != null and guided_bar.is_visible_in_tree():
+        free.y = guided_bar.get_global_rect().position.y - global_position.y
+    world_window.offset_bottom = free.y - world_window.get_parent_area_size().y
+    var frame: PanelContainer = world_window.frame
+    var close: Button = world_window.first_focus
+    frame.add_theme_stylebox_override("panel", CityUi.box(RavenTheme.WOOD_DARK, RavenTheme.BRASS, int(_u(3.0)), int(_u(10.0)), _u(10.0)))
+    RavenTheme.title_label(frame.find_child("WorldTitle", true, false), int(_u(22.0)))
+    RavenTheme.apply_wood_button(close, int(_u(15.0)))
+    close.custom_minimum_size = Vector2(_u(72.0), _u(44.0))
+    var around := Vector2(_u(20.0), _u(20.0 + 44.0 + 4.0))
+    var side := minf(minf(free.x - _u(16.0) - around.x, free.y - _u(16.0) - around.y), _u(620.0))
+    world_map.custom_minimum_size = Vector2.ONE * side
+    frame.reset_size()
+    frame.position = ((free - frame.size) * 0.5).max(Vector2.ZERO)
 
 func _menu_changed() -> void:
     if command_frame.visible:
@@ -4396,7 +4462,7 @@ func _guided_begin() -> void:
 
 func _close_guided_screens() -> void:
     _hide_tutorial_panels()
-    for panel: Control in [settlement_management, attack_confirmation, new_day_report, command_frame, confirm_dialog]:
+    for panel: Control in [settlement_management, attack_confirmation, new_day_report, command_frame, world_window, confirm_dialog]:
         panel.hide()
     _guided_free_questions(true)
 
@@ -5551,7 +5617,9 @@ func _sync_web_semantics() -> void:
         window.set("wotlcActivateVisibleControl", semantic_callback)
         semantic_focus_callback = JavaScriptBridge.create_callback(_focus_semantic_control)
         window.set("wotlcFocusVisibleControl", semantic_focus_callback)
-        semantic_escape_callback = JavaScriptBridge.create_callback(func(_args: Array) -> void: command_frame.hide())
+        semantic_escape_callback = JavaScriptBridge.create_callback(func(_args: Array) -> void:
+            if BlockingWindow.front() != null:
+                BlockingWindow.front().dismiss())
         window.set("wotlcEscape", semantic_escape_callback)
         # Acceptance tests ask for a fresh mirror once layout has settled, so published rectangles are final geometry.
         semantic_refresh_callback = JavaScriptBridge.create_callback(_refresh_semantic_rects)
@@ -5635,7 +5703,7 @@ func _sync_web_semantics() -> void:
                 entry.action_id = action_id
             entries.append(entry)
     for panel: Control in [recruitment_panel, troop_panel, split_panel, exchange_panel, kingdom_overview, settlement_management, report_history,
-            battle_report, reward_panel, command_frame, new_day_report, start_menu, campaign_introduction, guided_bar]:
+            battle_report, reward_panel, command_frame, world_window, new_day_report, start_menu, campaign_introduction, guided_bar]:
         if not panel.is_visible_in_tree():
             continue
         for control: Button in panel.find_children("*", "Button", true, false):
@@ -5664,9 +5732,10 @@ func _sync_web_semantics() -> void:
                 semantic_controls.append(control)
                 var card_label := control.accessibility_name if not control.accessibility_name.is_empty() else control.text
                 entries.append({"name": card_label, "label": card_label, "disabled": false, "pressed_state": false, "selected": false})
-    if command_frame.visible:  # the menu blocks everything but itself and the card of the lesson
+    var front := BlockingWindow.front()
+    if front != null:  # it blocks everything but itself and the card of the lesson
         for index in range(semantic_controls.size() - 1, -1, -1):
-            if not command_frame.is_ancestor_of(semantic_controls[index]) and not guided_bar.is_ancestor_of(semantic_controls[index]):
+            if not front.is_ancestor_of(semantic_controls[index]) and not guided_bar.is_ancestor_of(semantic_controls[index]):
                 semantic_controls.remove_at(index)
                 entries.remove_at(index)
     if confirm_dialog.visible:
@@ -5743,10 +5812,10 @@ func _sync_web_semantics() -> void:
     for asking: Control in [troop_panel, exchange_panel]:
         if asking.open_question() != null:
             settlement_text.append_array(asking.question_text())
-    if command_frame.visible:
+    if front != null:
         settlement_text.clear()
         route_status = ""
-        for label: Label in command_frame.find_children("*", "Label", true, false) + guided_bar.find_children("*", "Label", true, false):
+        for label: Label in front.find_children("*", "Label", true, false) + guided_bar.find_children("*", "Label", true, false):
             if label.is_visible_in_tree() and not label.text.is_empty():
                 settlement_text.append(label.text)
     # Publish each control's drawn rectangle (fractions of the window) so acceptance tests can assert the effective touch

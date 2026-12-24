@@ -183,6 +183,8 @@ func _layout() -> void:
     stage = Rect2((size.x - wide) * 0.5, 0, wide, size.y)
     var ground := _backdrop_rect().position.y + _backdrop_rect().size.y * HORIZON * 0.92
     var wide_shape := size.x > size.y * WIDE_SHAPE
+    if not wide_shape:  # the sky keeps room for the world map in a corner
+        ground = maxf(ground, 57.0 * points)
     var spots := WIDE_LAYOUT if wide_shape else LAYOUT
     var row_height := (size.y - ground) / (WIDE_ROWS if wide_shape else ROWS)
     for building: String in plots:
@@ -195,6 +197,28 @@ func _layout() -> void:
         plot.room = Vector2(3.0 * points, size.x - 3.0 * points) - Vector2.ONE * plot.position.x
         plot.arrange()
     queue_redraw()
+
+## The largest square between `least` and `most` points that lies in an upper corner clear of every building, its sign and
+## its name; empty if there is none.
+func free_corner(least: float, most: float) -> Rect2:
+    var points := CityUi.unit(self)
+    var taken: Array[Rect2] = []
+    for plot: Plot in plots.values():
+        var art := plot.picture.texture
+        var box := Rect2(plot.picture.position, plot.picture.size)
+        if art != null:
+            var drawn := art.get_size() * minf(box.size.x / art.get_width(), box.size.y / art.get_height())
+            box = Rect2(box.get_center() - drawn * 0.5, drawn)
+        for part: Rect2 in [box, plot.badge.get_rect() if plot.badge.visible else box, plot.note.get_rect() if plot.note.visible else box, plot.tag.get_rect()]:
+            taken.append(Rect2(plot.position + part.position, part.size).grow(2.0 * points))
+    var side := most
+    while side >= least:
+        for right: bool in [true, false]:
+            var corner := Rect2(Vector2(size.x - (side + 4.0) * points if right else 4.0 * points, 4.0 * points), Vector2.ONE * side * points)
+            if not taken.any(func(other: Rect2) -> bool: return other.intersects(corner)):
+                return corner
+        side -= 4.0
+    return Rect2()
 
 func _backdrop_rect() -> Rect2:
     var texture := ArtAssets.texture("city_backdrop_human")
