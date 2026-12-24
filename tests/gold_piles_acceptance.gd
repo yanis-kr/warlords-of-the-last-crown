@@ -193,11 +193,10 @@ static func _strength(check: Callable) -> void:
                 kept += int(mounted.attacker.troops.get("cavalry", 0) > 0)
         alone.append(roundi(won / 0.6))
         cavalry_kept.append(roundi(kept / 0.6))
-    var chance: float = cavalry_kept.reduce(func(sum: int, part: int) -> int: return sum + part, 0) / 4.0
     print("INFO: alone wins %s%%, one Cavalry survives %s%%" % [alone, cavalry_kept])
-    check.call(alone.min() <= 10 and alone.max() == 100, "some guards kill a new hero who comes alone, others do not: %s%%" % [alone])
-    check.call(cavalry_won >= 228 and chance >= 25.0 and chance <= 60.0,
-        "a hero with one Cavalry wins (%d of 240) and keeps it in %d%% of the fights" % [cavalry_won, roundi(chance)])
+    check.call(alone.slice(0, 3).min() >= 95 and alone[3] <= 10, "only the last group kills a new hero who comes alone: %s%%" % [alone])
+    check.call(cavalry_won >= 228 and cavalry_kept[0] >= 90 and cavalry_kept[1] >= 30 and cavalry_kept[1] <= 75 and cavalry_kept[2] <= 5 and cavalry_kept[3] <= 5,
+        "a hero with one Cavalry wins (%d of 240) and keeps it in %s%% of the fights" % [cavalry_won, cavalry_kept])
 
 ## Gold that no screen has told yet is not told on a later day.
 static func _told_in_time(check: Callable) -> void:
@@ -249,6 +248,17 @@ static func _screen(check: Callable, tree: SceneTree) -> void:
     check.call(said.contains("+120 gold") and said.contains("Treasury %d" % state.factions[1].gold) and not instance.reward_panel.visible,
         "the screen says what was found and asks nothing: %s" % said)
     check.call(preload("res://scripts/ui/art_assets.gd").site("gold_pile") != null, "gold has its own picture on the map")
+    # An attack order that has to be confirmed again covers the map: the news waits until the window is closed.
+    Gains.gain(instance).free()
+    state._gold_found = {"faction": 1, "gold": 70}
+    instance.board.selected = true
+    instance.attack_tile = tile
+    instance._handle_targeted_attack_result({"status": "reconfirm", "preview": {"target": {"tile": tile, "kind": "neutral"}, "status": "blocked",
+        "route": {}, "prediction": {}}})
+    var covered: bool = not instance.board_and_controls.visible and Gains.gain(instance) == null
+    instance._cancel_attack_confirmation()
+    var later: String = Gains.texts(Gains.gain(instance)) if Gains.gain(instance) != null else ""
+    check.call(covered and later.contains("+70 gold"), "gold found before a second confirmation is told after it: %s" % later)
     instance.queue_free()
     tree.root.size = previous
     await tree.process_frame

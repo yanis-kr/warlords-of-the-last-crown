@@ -1389,7 +1389,10 @@ func _after_movement(hint: String, original_army_id := 0) -> void:
         _offer_site_reward()
 
 ## A gold pile is taken in passing: the usual card says how much, and nothing has to be answered (#745).
+## While a window covers the map the news waits; closing the window brings it.
 func _show_gold_found() -> void:
+    if not board_and_controls.visible or reward_panel.visible:
+        return
     var gold: int = state.take_gold_found(state.player)
     if gold > 0:
         _show_gain(ArtAssets.site("gold_pile"), tr("+%d gold") % gold, [tr("Treasury %d") % state.factions[state.player].gold])
@@ -5294,6 +5297,7 @@ func _known_protected_reward_labels(guardian: Vector2i) -> Array[String]:
 func _cancel_attack_confirmation() -> void:
     board_and_controls.show()
     _refresh()
+    _show_gold_found()
 
 func _confirm_attack() -> void:
     board_and_controls.show()
