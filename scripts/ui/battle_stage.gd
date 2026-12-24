@@ -73,15 +73,20 @@ func _flow(side: int) -> HFlowContainer:
 
 ## Rebuild both rosters from counts. `hit_sides` lists the sides that lost troops this step; they flash
 ## unless reduced motion is on.
-func show_state(names: Array, forces: Array, initial: Array, hit_sides: Array) -> void:
+## `powers` holds the recorded Army Power of each side at the start of the battle; a side that is not in it is not known.
+func show_state(names: Array, forces: Array, initial: Array, hit_sides: Array, powers := {}) -> void:
     # Read for every battle picture: Settings may have changed since this stage was built.
     reduced_motion = ReducedMotion.enabled()
     var kinds := maxi(initial[0].troops.size(), initial[1].troops.size())
-    custom_minimum_size.y = 74.0 + ceilf(maxf(kinds, 1.0) / 3.0) * (StackTileScript.SIZE.y * TILE_SCALE + 4.0)
+    custom_minimum_size.y = (74.0 if powers.is_empty() else 106.0) + ceilf(maxf(kinds, 1.0) / 3.0) * (StackTileScript.SIZE.y * TILE_SCALE + 4.0)
     for side in 2:
         side_titles[side].text = "%s\n%s" % [names[side], tr("Attacker") if side == 0 else tr("Defender")]
         if int(initial[side].get("heroes", 0)) > 0:
             side_titles[side].text += " · " + _heroes_text(int(forces[side].heroes))
+        if powers.has(side):
+            side_titles[side].text += "\n" + tr("Starting power %d") % powers[side]
+        elif not powers.is_empty():
+            side_titles[side].text += "\n"  # both rows of troops stay level
         var flow := _flow(side)
         for child in flow.get_children():
             flow.remove_child(child)
