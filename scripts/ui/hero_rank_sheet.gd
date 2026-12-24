@@ -113,7 +113,7 @@ func show_ranks(hero: Dictionary) -> void:
 ## As wide as the screen allows and as tall as its text; a longer sheet scrolls. Call again once the text is laid out.
 func fit(screen: Vector2) -> void:
     scroll.custom_minimum_size = Vector2(minf(screen.x - 90.0, 620.0),
-        minf(rows.get_combined_minimum_size().y + 14.0, screen.y - 330.0))
+        minf(rows.get_combined_minimum_size().y + 14.0, screen.y - (330.0 if screen.y > screen.x else 200.0)))
     reset_size()
 
 func _ink(text: String, font_size: int, bold := false, color := RavenTheme.INK) -> Label:

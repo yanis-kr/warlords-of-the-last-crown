@@ -402,6 +402,9 @@ static func _play_army(game: GameState, army_id: int) -> void:
             return
         if not visited.has(army.tile):
             _recruit_local(game)
+            if not visited.is_empty() and _presses(game):
+                _form_column(game, army_id)
+                army = game.selected_army(game.player)
         if game.collect_loot(game.player) and game.campaign_outcome != GameState.CampaignOutcome.ONGOING:
             return
         _claim_here(game, army)
@@ -733,6 +736,8 @@ static func _scouted_goals(game: GameState) -> Array[Dictionary]:
             if game.tile_visibility(faction_id, enemy.tile) == Visibility.VISIBLE:
                 var defending := defensive and _threatens_settlement(game, enemy.tile)
                 goals.append({"tile": enemy.tile, "priority": 18 if defending else field_priority})
+    if _presses(game):
+        goals.append_array(_refill_goals(game))
     var landmarks := game.scouted_landmarks(faction_id)
     for tile: Vector2i in landmarks:
         var marker: Dictionary = landmarks[tile]
@@ -755,6 +760,38 @@ static func _scouted_goals(game: GameState) -> Array[Dictionary]:
                 if game.scenario_id != GameState.EXTRA_SMALL and not marker.hostile and _improves(game, tile):
                     var near := _range(game.selected_army(faction_id).tile, tile) <= DETOUR
                     goals.append({"tile": tile, "priority": 8 if near else 5})
+    return goals
+
+## On Hard a rival keeps its armies full (#730). Extra Small keeps the behaviour its balance was measured with.
+static func _presses(game: GameState) -> bool:
+    return game.ai_difficulty(game.player) == AiDifficulty.HARD and game.scenario_id != GameState.EXTRA_SMALL
+
+## Own cities where the selected army could fill at least a fifth of its leadership, from the stock it can pay for and
+## half the garrison.
+static func _refill_goals(game: GameState) -> Array[Dictionary]:
+    var goals: Array[Dictionary] = []
+    var army := game.selected_army(game.player)
+    if army.is_empty():
+        return goals
+    var capacity := game.leadership(army)
+    var free := capacity - Movement.leadership_used(army.troops)
+    if free * 5 < capacity:
+        return goals
+    for city: Dictionary in game.owned_settlements(game.player):
+        if city.tile == army.tile or GameState.Economy.is_occupied(city):
+            continue
+        var gold: int = game.factions[game.player].gold
+        var gain := 0
+        for troop: String in city.production:
+            var price: int = GameState.Production.LINES[troop].price
+            @warning_ignore("integer_division")
+            var count := mini(city.production[troop].reserve, gold / price)
+            gold -= count * price
+            gain += count * int(Movement.TROOPS[troop].leadership)
+        for troop: String in city.garrison:
+            gain += (int(city.garrison[troop]) >> 1) * int(Movement.TROOPS[troop].leadership)
+        if mini(gain, free) * 5 >= capacity:
+            goals.append({"tile": city.tile, "priority": 15 if _range(army.tile, city.tile) <= DETOUR else 9})
     return goals
 
 ## A place that improves the hero is worth a detour of this many squares, like a chest.

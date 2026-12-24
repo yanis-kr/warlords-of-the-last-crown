@@ -248,7 +248,7 @@ Save the resolved factions, colors, controllers and AI difficulty with the campa
 | --- | --- | --- |
 | Easy | Prioritizes exploration and neutral sites. Attacks undefended rival settlements and takes favorable field fights within three tiles of an owned settlement. | Baseline resources and income |
 | Normal | Takes favorable fights and pursues visible rivals with the baseline strategy. | Baseline resources and income |
-| Hard | Prioritizes visible rivals and takes even as well as favorable fights. | 600 extra starting gold, 12 extra Spearmen in the opening army, and 25% bonus settlement-based income rounded down |
+| Hard | Prioritizes visible rivals and takes even as well as favorable fights. Except on Extra Small, an army with at least a fifth of its leadership free returns to an own city that can fill as much, from stock the kingdom can pay for and half the garrison. | 600 extra starting gold, 12 extra Spearmen in the opening army, and bonus settlement-based income rounded down: 25% on Extra Small, 75% on every other map (#730) |
 
 Tune the provisional values toward a Hard campaign that is very difficult for a human player, using automated simulations for engineering acceptance. Optional human playtests can inform later calibration; they do not block engineering acceptance.
 
