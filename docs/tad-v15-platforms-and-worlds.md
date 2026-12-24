@@ -252,7 +252,7 @@ A window is **blocking** when the player has to answer or close it before the ga
 6. **The way out.** Escape does what the harmless answer does. A tap outside closes a window that only shows or offers something, such as the menu. It does not answer a question that needs a decision.
 7. **What is hidden rests.** Nothing behind the window is updated without need.
 
-One shared piece of code provides this: `scripts/ui/blocking_window.gd`. New windows use it.
+One shared piece of code provides this: `scripts/ui/blocking_window.gd`. New windows use it. The menu, the large world map, the building sheet and the rival's turn do; a rival's turn cannot be left early. The Crown Relics and Excavation Site questions are windows of the engine, which block by themselves; the accessibility list holds only their text and answers.
 
 The card of the Guided Tutorial stays usable below a blocking window.
 

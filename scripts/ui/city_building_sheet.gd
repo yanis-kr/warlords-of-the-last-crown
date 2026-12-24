@@ -1,4 +1,4 @@
-extends Control
+extends "res://scripts/ui/blocking_window.gd"
 
 ## Building details as a bottom sheet (TAD v0.13 7.1). Its Build button is the only control in the city that starts work.
 signal build_requested(building: String)
@@ -34,14 +34,9 @@ var city: Dictionary
 
 func _ready() -> void:
     name = "BuildingSheet"
-    var scrim := ColorRect.new()
-    scrim.color = Color(0.03, 0.02, 0.01, 0.66)
-    scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    scrim.gui_input.connect(func(event: InputEvent) -> void:
-        if event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT and Time.get_ticks_msec() - opened_at >= GUARD_MS:
-            closed.emit())
-    add_child(scrim)
     panel = PanelContainer.new()
+    frame = panel
+    dismissed.connect(func() -> void: closed.emit())
     panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
     panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
     add_child(panel)
@@ -69,6 +64,14 @@ func _ready() -> void:
     close.accessibility_name = tr("Close details")
     close.pressed.connect(func() -> void: closed.emit())
     panel.add_child(close)
+    first_focus = close
+
+## The second tap of the double tap that opened the sheet does not close it.
+func _gui_input(event: InputEvent) -> void:
+    if Time.get_ticks_msec() - opened_at < GUARD_MS:
+        accept_event()
+    else:
+        super(event)
 
 func open(game_state, site: Dictionary, chosen: String) -> void:
     state = game_state

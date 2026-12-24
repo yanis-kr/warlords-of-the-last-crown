@@ -48,7 +48,7 @@ func _ready() -> void:
     _column.add_child(confirm_button)
     cancel_button = Button.new()
     cancel_button.name = "CancelAction"
-    cancel_button.pressed.connect(_close)
+    cancel_button.pressed.connect(cancel)
     _column.add_child(cancel_button)
     # Tab stays between the two answers; everything behind the question is out of reach.
     for pair: Array in [[confirm_button, cancel_button], [cancel_button, confirm_button]]:
@@ -85,15 +85,15 @@ func ask(title: String, body: String, confirm_text: String, cancel_text: String,
 func _unhandled_key_input(event: InputEvent) -> void:
     if visible and event.is_action_pressed("ui_cancel"):
         get_viewport().set_input_as_handled()
-        _close()
+        cancel()
 
-func _close() -> void:
+func cancel() -> void:
     hide()
     if is_instance_valid(_return_focus) and _return_focus.is_visible_in_tree():
         _return_focus.grab_focus(not _focus_shown)
 
 func _confirm() -> void:
-    _close()
+    cancel()
     var action := _action
     _action = Callable()
     if action.is_valid():

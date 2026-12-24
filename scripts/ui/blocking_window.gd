@@ -13,6 +13,7 @@ var frame: Control
 var first_focus: Control
 var spared: Array[Control] = []
 var closes_outside := true  # false for a question that needs a decision
+var can_leave := true  # false while the game itself is busy, such as in a rival's turn
 var _down := {}  # every finger, and the mouse as -1, that went down since the window opened
 var _leaving := false
 static var _open: Array[Control] = []  # the windows on screen, the last one in front
@@ -53,6 +54,8 @@ func _visibility_changed() -> void:
         _rest()
         if first_focus != null:
             first_focus.grab_focus(not _focus_shown)
+        elif _return_focus != null:
+            _return_focus.release_focus()  # nothing behind the window answers a key
         return
     var holder := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
     _open.erase(self)
@@ -118,6 +121,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
     get_viewport().set_input_as_handled()
 
 func dismiss() -> void:
-    if is_visible_in_tree():
+    if can_leave and is_visible_in_tree():
         hide()
         dismissed.emit()

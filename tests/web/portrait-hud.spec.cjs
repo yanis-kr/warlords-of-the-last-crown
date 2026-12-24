@@ -120,3 +120,46 @@ test('@fast @mobile XS Crown progress opens by touch and lists the three require
     await page.screenshot({path: testInfo.outputPath('crown-' + width + '.png')});
   }
 });
+
+// Reads the list as the page has it: asking the game for a new one would hide a list that was not rebuilt (#689).
+test('@fast a keyboard keeps its place when a map window closes and after a rival turn', async ({page, request}, testInfo) => {
+  test.setTimeout(180000);
+  const {controlNames, startNewCampaign} = require('./helpers/menu.cjs');
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.setViewportSize({width: 390, height: 844});
+  const frame = await openGame(page, request);
+  await startNewCampaign(page, frame);
+  const list = frame.locator('#wotlc-visible-controls');
+  const inList = () => list.evaluate(region => region.contains(document.activeElement));
+  const menu = list.getByRole('button', {name: 'Menu', exact: true});
+  for (const key of ['Enter', 'Escape']) {
+    if (await menu.count()) {
+      await menu.focus();
+      await page.keyboard.press('Enter');
+    }
+    const relics = list.getByRole('button', {name: /^Relics \d/});
+    await relics.focus();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => controlNames(frame), {message: 'only the window can be used'}).toEqual(['OK']);
+    await list.getByRole('button', {name: 'OK', exact: true}).focus();
+    await page.keyboard.press(key);
+    await expect(relics.or(menu), `${key} gives the controls behind it back`).toHaveCount(1);
+  }
+  if (!await menu.count()) {
+    await list.getByRole('button', {name: /^Relics \d/}).focus();
+    await page.keyboard.press('Escape');  // the menu itself
+  }
+  await expect(menu).toHaveCount(1);
+  const end = list.getByRole('button', {name: /^End Turn/});
+  await end.focus();
+  await page.keyboard.press('Enter');
+  await expect(list.getByRole('button', {name: 'Continue playing', exact: true})).toHaveCount(1);  // the reminder
+  await end.focus();
+  await page.keyboard.press('Enter');
+  await expect(end, 'no command in the rival turn').toHaveCount(0, {timeout: 30000});
+  await expect.poll(async () => (await controlNames(frame)).length, {timeout: 60000}).toBeGreaterThan(0);
+  await expect.poll(inList, {message: 'the keyboard is still in the list after the rival turn'}).toBe(true);
+  await page.screenshot({path: testInfo.outputPath('after-rival-turn.png')});
+  expect(errors).toEqual([]);
+});
