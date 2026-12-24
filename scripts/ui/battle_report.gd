@@ -334,7 +334,7 @@ func _render() -> void:
     for side in range(2):
         columns[side].text = _describe_force(side)
     _show_round()
-    stage.show_state(names, forces, report.initial, _last_hit)
+    stage.show_state(names, forces, report.initial, _last_hit, starting_powers(report))
     if not _last_hit.is_empty() and round_index < report.rounds.size():  # the last round is heard as the verdict
         Sounds.play("hit")
     _last_hit = []
@@ -395,6 +395,16 @@ func _show_outcome() -> void:
     if just_finished:
         Motion.settle(outcome_banner)
         Sounds.play("victory" if winner == viewer_side else "defeat")
+
+## Side -> the Army Power the engine recorded before the first round (docs/battle-events.md). A value the reader may not
+## know, or that an old report does not have, is absent and stays so.
+static func starting_powers(recorded: Dictionary) -> Dictionary:
+    var powers := {}
+    for side in 2:
+        var value: Variant = recorded.get("attacker_power" if side == 0 else "defender_power")
+        if value is int:
+            powers[side] = value
+    return powers
 
 func _result_text() -> String:
     if report.get("captured", false):
