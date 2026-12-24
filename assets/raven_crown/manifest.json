@@ -1000,6 +1000,45 @@
       "usage": "Human Warlord with curled brown hair, beard, blue cloak and golden raven clasp."
     },
     {
+      "path": "portraits/hero-human-warden-female.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": false,
+      "anchor": "center",
+      "source": "OpenAI ImageGen exec-b4424dff-f5ec-4f17-8ffc-f3535b011d86.png, from assets/raven_crown/portraits/hero-human-warden.png",
+      "method": "Generated costume-matched variant, Lanczos resized to 192px.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "warden female portrait"
+    },
+    {
+      "path": "portraits/hero-human-warlord-female.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": false,
+      "anchor": "center",
+      "source": "OpenAI ImageGen exec-0f62142e-36a4-4a37-b77b-d3a1bed6c788.png, from assets/raven_crown/portraits/hero-human-warlord.png",
+      "method": "Generated costume-matched variant, Lanczos resized to 192px.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "warlord female portrait"
+    },
+    {
+      "path": "portraits/hero-human-ranger-male.png",
+      "size": [
+        192,
+        192
+      ],
+      "transparent": false,
+      "anchor": "center",
+      "source": "OpenAI ImageGen exec-5872cebf-2227-42b3-ab57-ccfa12652300.png, from assets/raven_crown/portraits/hero-human-ranger.png",
+      "method": "Generated costume-matched variant, Lanczos resized to 192px.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "ranger male portrait"
+    },
+    {
       "path": "portraits/hero-orc-commander.png",
       "size": [
         192,
