@@ -7,6 +7,7 @@ enum TileAccess { STOP, BLOCKED, GATE, WALL }
 
 # Metadata alongside tile access. An occupied gate retains its facing.
 const GATE_FACING := "gate_facing"
+const TOWER_APPROACH := "tower_approach"
 
 const UNITS_PER_POINT := 4
 const INDEPENDENT_HERO_POINTS := 12
@@ -116,6 +117,10 @@ static func step_cost(terrain: Dictionary, from: Vector2i, to: Vector2i, flies :
         return 0
     if access.get(from) == TileAccess.WALL or access.get(to) == TileAccess.WALL:
         return 0
+    if not flies and access.has(TOWER_APPROACH):
+        var approaches: Dictionary = access[TOWER_APPROACH]
+        if (approaches.has(from) and approaches[from] != offset) or (approaches.has(to) and approaches[to] != -offset):
+            return 0
     var gates: Dictionary = access.get(GATE_FACING, {})
     if (gates.has(from) and not is_gate_approach(offset, gates[from])) \
             or (gates.has(to) and not is_gate_approach(-offset, gates[to])):
