@@ -88,6 +88,9 @@ static func run(check: Callable) -> void:
     opponent.tile = Vector2i(5, 4)
     opponent.heroes.front().hp = 1
     opponent.troops = {}
+    var start_attack: int = Game.Battle.army_power(battle_game.selected_army(1)).total
+    var start_defense: int = Game.Battle.army_power(opponent).total
+    var reference := Game.Battle.resolve_encounter(battle_game.selected_army(1), opponent, 42, 0, false, true, true)
     var result := battle_game.attack_army(1, opponent.tile)
     var attacker_records: Array = battle_game.call("report_history", 1, false)
     check.call(not result.is_empty() and attacker_records.size() == 1
@@ -103,6 +106,23 @@ static func run(check: Callable) -> void:
         and not enemy_report.has("rewards") and not enemy_report.has("attacker_movement")
         and not enemy_report.has("reward_experience_by_hero"),
         "defender history excludes attacker rewards and movement")
+    check.call(result.get("attacker_power") == start_attack and not result.has("defender_power")
+        and attacker_records[0].payload.get("attacker_power") == start_attack
+        and not attacker_records[0].payload.has("defender_power")
+        and enemy_report.get("defender_power") == start_defense and not enemy_report.has("attacker_power"),
+        "each audience retains only its own pre-combat hero power even after a hero dies")
+    check.call(result.rounds == reference.rounds and result.outcome == reference.outcome
+        and battle_game.battle_count == 1, "power recording preserves seeded damage, luck, outcome and battle count")
+    var older := battle_game.snapshot()
+    older.report_history[1][0].payload.erase("attacker_power")
+    older.report_history[2][0].payload.erase("defender_power")
+    var old_game := Game.new()
+    check.call(old_game.restore_snapshot(older, false) and not old_game.report_history(2, false)[0].payload.has("defender_power"),
+        "legacy reports stay readable without inventing zero power")
+    for invalid in [{"attacker_power": start_attack}, {"defender_power": -1}, {"defender_power": "secret"}]:
+        var forged := battle_game.snapshot()
+        forged.report_history[2][0].payload.merge(invalid, true)
+        check.call(not Game.new().restore_snapshot(forged, false), "reject injected power in history %s" % invalid)
     var round_trip := Game.new()
     check.call(round_trip.restore_snapshot(battle_game.snapshot(), false)
         and round_trip.report_history(2, false) == defender_records,
@@ -172,8 +192,12 @@ static func run(check: Callable) -> void:
     var second := GuardianFixture.STEP + Vector2i.DOWN
     encounters.locations[first] = GuardianFixture._guard()
     encounters.locations[second] = GuardianFixture._guard()
+    var guard_power: int = Game.Battle.army_power(encounters._neutral_defense(first)).total
     var moved := encounters.move_direction(1, Vector2i.RIGHT)
     var battle_history := encounters.report_history(1, false)
+    check.call(moved and encounters.last_interceptions[0].get("defender_power") == guard_power
+        and battle_history[0].payload.get("defender_power") == guard_power,
+        "live interception and Journal show exact opening power for a hero-free opponent")
     check.call(moved and battle_history.size() == 2 and battle_history[0].id < battle_history[1].id
         and battle_history[0].payload.tile == first and battle_history[1].payload.tile == second,
         "multiple guardian battles retain their authoritative order and locations")
@@ -190,3 +214,29 @@ static func run(check: Callable) -> void:
         and chained_history[0].payload.tile == GuardianFixture.STEP
         and chained_history[1].payload.tile == first and chained_history[0].id < chained_history[1].id,
         "an attack is recorded before the guardian encounter caused by its arrival")
+    _siege_power(check)
+
+static func _siege_power(check: Callable) -> void:
+    for visiting in [false, true]:
+        var game := Game.new(2, 711)
+        game.ai_difficulties[2] = Game.AiDifficulty.HARD
+        var city: Dictionary = game.factions[1].capital
+        city.buildings.append("City Walls")
+        game.selected_army(2).tile = city.tile + Vector2i.RIGHT
+        if visiting:
+            game.selected_army(1).heroes[0].equipment.weapon = Game.Artifacts.SWORD
+        else:
+            game.selected_army(1).tile = Vector2i(8, 4)
+            city.garrison.clear()
+            city.garrison_origins.clear()
+        game._update_scouting(2)
+        var force := game._settlement_defense(city, game.defending_army_id(1, city.tile))
+        var expected: int = Game.Battle.army_power(force.force).total
+        var attack := game.attack_settlement(2, city.tile)
+        check.call(not attack.is_empty() and (not attack.has("defender_power") if visiting else attack.get("defender_power") == 0),
+            "a computer siege hides a visiting hero's power and distinguishes an empty gate, visitor=%s" % visiting)
+        game.end_turn(2)
+        var records := game.report_history(1, false)
+        check.call(not records.is_empty() and records[0].payload.get("defender_power") == expected
+            and not records[0].payload.has("attacker_power"),
+            "the defending Journal includes garrison and visitor before walls, visitor=%s" % visiting)
