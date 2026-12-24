@@ -77,8 +77,8 @@ if grep -Eq 'SCRIPT ERROR|Program crashed|handle_crash' "$out/all.log"; then
   grep -E -A3 'SCRIPT ERROR|Program crashed|handle_crash' "$out/all.log" | head -20
   fail 'the log has a script error or crash'
 fi
-echo "ok    Godot's log has no script error or crash; other engine errors: $(grep -cE '(^|[^A-Z])ERROR:' "$out/all.log" || true)"
-grep -E '(^|[^A-Z])ERROR:' "$out/all.log" | sort -u | head -5 || true
+echo "ok    Godot's log has no script error or crash; other engine errors: $(grep -c ':ERROR\] ' "$system_log" || true)"
+grep -Eo ':ERROR\] .*' "$system_log" | sort -u | head -5 || true
 grep -Eo 'Godot Engine v.*|OpenGL API.*' "$out/all.log" | sort -u | head -4 || true
 rm "$out/all.log"
 jq -n --arg device "$name" --arg ios "$runtime" --argjson seconds "$shown" --rawfile text "$out/screen-text.txt" \

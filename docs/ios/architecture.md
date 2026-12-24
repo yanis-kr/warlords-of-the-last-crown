@@ -29,7 +29,9 @@ repository ── prepare-project.cjs ──> staged copy ── Godot ──> X
 
 **Renderer.** Compatibility (OpenGL ES), as in the project. It is also the only renderer that Godot supports in the iOS simulator.
 
-**Two jobs, two processors.** The device job runs on Apple Silicon (`macos-26`). The simulator job runs on Intel (`macos-26-intel`), because the simulator library that Godot 4.7.2 ships contains Intel code only, although it is labeled arm64 ([godot#122379](https://github.com/godotengine/godot/issues/122379)), and the simulators of Apple Silicon Macs cannot run it. The device library is not affected. When Godot fixes this, the simulator job can move to `macos-26`: change the runner, `ARCHS` in `ios.yml` and the expected architecture in `verify-app.sh`. Until then the simulator check depends on GitHub offering Intel runners, and macOS 26 is the last version for Intel.
+**Intel runners.** The simulator library that Godot 4.7.2 ships contains Intel code only, although it is labeled arm64 ([godot#122379](https://github.com/godotengine/godot/issues/122379)), and the simulators of Apple Silicon Macs cannot run it. So the simulator job needs `macos-26-intel`. The device library is not affected: the device app is arm64 and has also been built on `macos-26`. The device job uses Intel only because GitHub had no free Apple Silicon runner in two of the first three runs.
+
+macOS 26 is the last version for Intel, so this must change before GitHub retires that runner. The device and signing jobs need only another `runs-on`. The simulator job also needs a Godot version with this fixed, `ARCHS=arm64` in `ios.yml` and the new architecture in `verify-app.sh`.
 
 **Two libraries.** The simulator app uses Godot's debug library, which reports script errors. The device app uses the release library. So the simulator check runs the same game, but not the machine code of the device app.
 

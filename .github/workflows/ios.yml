@@ -23,10 +23,11 @@ env:
   GODOT_VERSION: 4.7.2
   DISTRIBUTION: ${{ inputs.distribution || 'none' }}
 # Only standard runners, which are free for public repositories. Labels ending in -large or -xlarge are paid.
+# The simulator job needs Intel (see there). The others also work on macos-26, but GitHub often had none free.
 jobs:
   device:
     name: Device app (unsigned)
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - name: Check that signing is switched on
@@ -101,7 +102,7 @@ jobs:
     # Godot 4.7.2 ships its simulator library for Intel only, although it claims arm64 (godotengine/godot#122379), and the
     # simulators of Apple Silicon Macs cannot run Intel apps. So this job needs an Intel runner.
     runs-on: macos-26-intel
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ios-project
@@ -127,10 +128,10 @@ jobs:
           swiftc -O tools/ios/read-screen.swift -o "$RUNNER_TEMP/read-screen"
           echo "APP=$app" >> "$GITHUB_ENV"
       - name: Start the app on an iPhone simulator
-        timeout-minutes: 15
+        timeout-minutes: 20
         run: tools/ios/run-simulator.sh "$APP" iPhone build/ios/evidence/iphone "$RUNNER_TEMP/read-screen"
       - name: Start the app on an iPad simulator
-        timeout-minutes: 15
+        timeout-minutes: 20
         run: tools/ios/run-simulator.sh "$APP" iPad build/ios/evidence/ipad "$RUNNER_TEMP/read-screen"
       - name: Write the summary
         run: |
@@ -162,7 +163,7 @@ jobs:
     name: Signed build
     needs: [device, simulator]
     if: github.event_name == 'workflow_dispatch' && inputs.distribution != 'none' && github.ref == 'refs/heads/main'
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 45
     # Both environments hold the credentials and wait for the owner's approval.
     environment: ${{ inputs.distribution == 'testflight' && 'ios-testflight' || 'ios-signing' }}
