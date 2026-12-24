@@ -51,6 +51,8 @@ A screen sizes things in points (`ui_unit`, `CityUi.unit`) and chooses between a
 
 **Finding the way.** Maps larger than Extra Small have one more button, Map. It shows the whole map, where known cities are squares and visible heroes are discs in the color of their kingdom. A tap there goes to that place and gives no order; the button leads back to the hero. The selection stays. The lists of heroes and cities remain the main way to go somewhere. There is no permanent small map.
 
+**Places (#682).** What a hero can do where it stands has a button beside the movement dial on every size (§9.6). A hero who reaches the dig site too late in the day is asked whether to stop there. After winning a recruitment site the offer to recruit opens at once.
+
 **Speed.** Moving the map must stay fluent on the largest one. Drawing cost depends on what is on screen, not on the size of the map. Nothing is drawn while nothing changes, which saves battery.
 
 **Campaign maps (#647).** Use `GameState.new(first_player, match_seed, scenario_id)`. Extra Small (`extra_small`) and the authored Small (`small`) have fixed geography. Generated Small (`seeded_small`) mirrors its two starts. Standard (`standard`) and Large (`large`) use seeded terrain in four and six regions respectively. Browser fixtures use seat 1 and seed 42, with seed 17 for a second generated layout. Keep the scenario ID alongside the seed.
@@ -260,7 +262,7 @@ What a hero can do where it stands is offered by buttons beside the movement dia
 - **All that apply are shown**, in the order of the table, not only the first.
 - They are right at once after a move, a selection, a purchase, digging, a battle and a new turn. A button that no longer applies is gone, and pressing it in the last moment does nothing.
 - **They do not depend on the dial.** The dial is closed at first; the buttons are there whether it is open or closed.
-- They stand above the dial in the lower right corner, within reach of the thumb: one column, two when there are more than three. They cover neither a direction of the dial nor the selected hero's square; the group steps aside as the dial does today.
+- They stand above the dial in the lower right corner, within reach of the thumb: one column, two when there are more than three. They cover neither a direction of the dial nor the selected hero's square; the group steps aside as the dial does today. One exception: where Safari's controls leave only about 550 points, the dial is open and there are four or more buttons, no such place exists; the group then stays in the corner.
 - **The menu loses only true duplicates.** A command leaves it when a place button does the same in every case. Digging is possible on other squares than the known burial place, so Excavate stays in the menu for those. Visit, Collect and Resurrect stay in the menu unless they get a place button too.
 - The question at the dig site and the offer to recruit after a battle, both from #682, are part of this.
 
@@ -329,7 +331,9 @@ Owner decisions of 2026-12-23. **Troops join the hero in the city first, up to t
 2. Two boxes, the hero's and the garrison's, show at once which troops each gets and how much room is left.
 3. One button names the number and the price, for example "Recruit 31 · 1375 gold". Everything is bought, or nothing.
 
-**Who gets what.** The hero takes the strongest troops first, in the game's order: Ballista, Eagles, Cavalry, Archers, Spearmen. Only whole troops join, and smaller ones may fill what a larger one leaves. When gold is short, the hero is filled first. If the new troops make him slower, the screen says so before payment: "Aldric will move 6 a day, not 8."
+**How much one troop takes.** Every troop takes a fixed amount of a hero's leadership, and the same amount of a garrison's room: Spearmen 1, Archers 2, Cavalry 4, Giant Eagles 6, Ballista Squads 12. Each row shows it under the price, as the Leadership crown and the number. The same crown stands before "Leadership" and "Room" in the two boxes. While nothing is chosen and nothing else has to be said, the line under the boxes explains it; without a hero, the garrison's box does. The number is the size of one troop and does not change with the amount chosen; the boxes show what the whole order takes. Where the boxes are small, on a narrow phone and in landscape, they show the crown and the numbers without the word; a number is never cut off. A screen reader always hears the full words, and for every troop "Each takes 12 leadership or garrison room".
+
+**Who gets what.** The hero takes the strongest troops first, in the game's order: Ballista, Eagles, Cavalry, Archers, Spearmen. Only whole troops join, and smaller ones may fill what a larger one leaves. When gold is short, the hero is filled first. If the new troops make him slower, the screen says so before payment: "Aldric will move 6 a day, not 8." Anything else is then said briefly, to keep the list in view: "Gold is short.", "Both are full." or "Room is short." The plus buttons that are off show which troops are meant.
 
 - A side that is full, or over its capacity, gets nothing; the other still does.
 - Without a hero in the city everything joins the garrison, and the screen says so.

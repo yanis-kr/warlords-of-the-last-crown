@@ -37,20 +37,18 @@ test('@acceptance campaign day 1: recruitment, transfer, construction, movement,
     return a;
   });
 
-  const s1 = await step('recruitment: buy for the visiting army and for the garrison', async () => {
+  const s1 = await step('recruitment: the hero in the city gets the troops first', async () => {
     await open(s, 'Recruitment');
     await H.shot(s, '02-recruitment');
-    for (const destination of [/^To Aldric /, /^To garrison /]) {
-      await H.touch(s, destination);
-      await H.touch(s, /^More Spearmen$/);
-      await H.touch(s, /^Recruit Selected$/);
-    }
+    await H.touch(s, /^More Spearmen$/);
+    await H.touch(s, /^More Spearmen$/);
+    await H.touch(s, /^Recruit 2 · 20 gold$/);
     await H.shot(s, '03-recruited');
     await H.closeCity(s);
     const a = await H.authoritative(s);
     expect(a.gold).toBe(s0.gold - 20);
-    expect(a.hero.army.troops.spearmen).toBe(s0.hero.army.troops.spearmen + 1);
-    expect(a.capital.garrison.spearmen).toBe(s0.capital.garrison.spearmen + 1);
+    expect(a.hero.army.troops.spearmen).toBe(s0.hero.army.troops.spearmen + 2);
+    expect(a.capital.garrison.spearmen).toBe(s0.capital.garrison.spearmen);
     expect(a.capital.production.spearmen.reserve).toBe(s0.capital.production.spearmen.reserve - 2);
     return a;
   });

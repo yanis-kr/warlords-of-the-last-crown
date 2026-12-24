@@ -188,6 +188,7 @@ func _run_tests() -> void:
     await _test_default_campaign_menu()
     await preload("res://tests/guided_ui_acceptance.gd").run(check, self)
     await preload("res://tests/menu_acceptance.gd").run(check, self)
+    await preload("res://tests/site_actions_acceptance.gd").run(check, self)
     await _test_legend_screen()
     await _test_startup_main_menu()
     await _test_tutorial_forge_scene()
@@ -922,11 +923,11 @@ func _test_treasure_scene() -> void:
         and instance.reward_choices.get_child(2).text == "Give 100 XP to Aldric",
         "arriving at the chest opens the two reward choices")
     instance.reward_choices.get_child(3).pressed.emit()
-    check(instance.board_and_controls.visible and instance.chest_button.visible,
+    check(instance.board_and_controls.visible and instance.place_buttons.chest.visible,
         "deferring a chest returns to the map with a way to reopen it")
-    instance.chest_button.pressed.emit()
+    instance.place_buttons.chest.pressed.emit()
     instance.reward_choices.get_child(2).pressed.emit()
-    check(instance.board_and_controls.visible and not instance.chest_button.visible
+    check(instance.board_and_controls.visible and not instance.place_buttons.chest.visible
         and instance.state.selected_army(1).heroes[0].experience == 100,
         "choosing XP closes the panel and removes the claim action")
     instance.queue_free()
@@ -2316,10 +2317,10 @@ func _test_neutral_recruitment_scene() -> void:
     Tap.press(instance, army.tile)
     Tap.attack(instance, tile)
     instance.battle_report.finished.emit()
-    check(instance.neutral_recruit_button.visible, "the map offers recruitment after defeating the guardian")
+    check(instance.place_buttons.recruit_site.visible, "the map offers recruitment after defeating the guardian")
     check(instance.recruitment_panel.visible, "direct guardian victory offers recruitment after the report")
     instance._close_recruitment()
-    instance.neutral_recruit_button.pressed.emit()
+    instance.place_buttons.recruit_site.pressed.emit()
     var panel = instance.recruitment_panel
     check(panel.visible and panel.summary.text.contains("Eagle Nest") and panel.summary.text.contains("200 gold each")
         and not panel.to_garrison.visible, "the neutral panel offers the advertised price and only army recruitment")
@@ -2337,7 +2338,7 @@ func _test_neutral_recruitment_scene() -> void:
     instance.state.locations[forest].guarded = false
     instance.state.selected_army(1).tile = forest
     instance._refresh()
-    instance.neutral_recruit_button.pressed.emit()
+    instance.place_buttons.recruit_site.pressed.emit()
     check(panel.visible and panel.troop_option.get_item_text(0) == "Spearmen"
         and panel.troop_option.get_item_text(1) == "Archers" and panel.troop_option.get_item_text(2) == "Cavalry",
         "the Forest Encampment displays its Human troop names in the recruitment panel")
@@ -2352,7 +2353,7 @@ func _test_neutral_recruitment_scene() -> void:
     instance.state.locations[roost].guarded = false
     instance.state.selected_army(1).tile = roost
     instance._refresh()
-    instance.neutral_recruit_button.pressed.emit()
+    instance.place_buttons.recruit_site.pressed.emit()
     var eagle_art: Texture2D = panel.troop_portrait.texture
     check(panel.visible and panel.troop_option.get_item_text(0) == "Giant Eagles"
         and eagle_art == ArtAssets.troop_portrait("giant_eagles"),
@@ -3115,21 +3116,23 @@ func _test_settlement_management_engine_scene() -> void:
         "settlement Recruit tab shows its troop rows and purchase summary")
     var gold_before: int = game.factions[1].gold
     var garrison_before: int = city.garrison.spearmen
-    var offer: Dictionary = game.preview_recruit_all(1, city.tile, 0)
-    embedded_recruitment.recruit_everything.pressed.emit()
+    var offer: Dictionary = game.preview_recruit_split(1, city.tile, game.visiting_army_id(city.tile))
+    embedded_recruitment.select_button.pressed.emit()
     check(embedded_recruitment.quantities == offer.quantities and embedded_recruitment.preview.total_cost == offer.total_cost
         and offer.total_cost > 0 and managed.shell.visible and game.factions[1].gold == gold_before
         and city.garrison.spearmen == garrison_before,
-        "Recruit All fills in the engine's authoritative offer for review and spends nothing")
-    embedded_recruitment.garrison_button.pressed.emit()
-    check(managed.shell.visible and managed.tabs.current_tab == 1 and embedded_recruitment.recruit_selected.disabled
+        "Select all fills in the engine's authoritative offer for review and spends nothing")
+    embedded_recruitment.select_button.pressed.emit()
+    check(managed.shell.visible and managed.tabs.current_tab == 1 and embedded_recruitment.recruit_button.disabled
         and game.selected_army(1).tile == army.tile and game.factions[1].gold == gold_before,
-        "clearing the Recruit All selection preserves the settlement tab, selected army and treasury")
+        "clearing the selection preserves the settlement tab, selected army and treasury")
+    var led_before: int = game.selected_army(1).troops.get("spearmen", 0)
     embedded_recruitment.rows["spearmen"].plus.pressed.emit()
-    embedded_recruitment.recruit_selected.pressed.emit()
+    embedded_recruitment.recruit_button.pressed.emit()
     check(managed.shell.visible and managed.tabs.current_tab == 1
-        and game.factions[1].gold == gold_before - 10 and city.garrison.spearmen == garrison_before + 1,
-        "Recruit Selected commits an authoritative purchase and stays on the same city tab")
+        and game.factions[1].gold == gold_before - 10 and city.garrison.spearmen == garrison_before
+        and game.selected_army(1).troops.spearmen == led_before + 1,
+        "Recruit commits an authoritative purchase and stays on the same city tab")
     managed.finished.emit()
     check(instance.kingdom_overview.visible
         and instance.kingdom_overview.targets.get_selected_metadata().tile == city.tile,
@@ -3221,7 +3224,7 @@ func _test_settlement_management_engine_scene() -> void:
         await process_frame
         var recruitment_fits := view.encloses(responsive.recruit_tab.footer.get_global_rect())
         var recruit = responsive.recruit_tab
-        for action: Button in [recruit.recruit_everything, recruit.recruit_selected, recruit.garrison_button, recruit.army_button]:
+        for action: Button in [recruit.select_button, recruit.recruit_button, recruit.garrison_side, recruit.hero_side]:
             if action.is_visible_in_tree():
                 recruitment_fits = recruitment_fits and view.encloses(action.get_global_rect()) and action.size.y >= 44
         check(recruitment_fits, "embedded recruitment actions stay visible at %s" % viewport_size)
@@ -3250,7 +3253,7 @@ func _test_settlement_reserve_slots_scene() -> void:
     var city = instance.settlement_management
     panel.city_button.pressed.emit()
     city.tabs.current_tab = city.TAB_RECRUIT
-    check(city.recruit_tab.is_visible_in_tree() and not city.recruit_tab.recruit_everything.disabled, "a hero in a city can recruit")
+    check(city.recruit_tab.is_visible_in_tree() and not city.recruit_tab.select_button.disabled, "a hero in a city can recruit")
     city.back_button.pressed.emit()
     panel.hide()
     instance.recruitment_panel.open(instance.state, city.gate)
@@ -3261,11 +3264,11 @@ func _test_settlement_reserve_slots_scene() -> void:
     instance.state.factions[1].capital.occupation_turns = 1
     panel.city_button.pressed.emit()
     city.tabs.current_tab = city.TAB_RECRUIT
-    check(city.recruit_tab.recruit_everything.disabled, "occupation pauses recruitment")
+    check(city.recruit_tab.select_button.disabled, "occupation pauses recruitment")
     instance.state.factions[1].capital.occupation_turns = 0
     instance.state.factions[1].capital.production.clear()
     city._refresh()
-    check(city.recruit_tab.recruit_everything.disabled, "a settlement without production offers no recruitment")
+    check(city.recruit_tab.select_button.disabled, "a settlement without production offers no recruitment")
     instance.free()
 
 func _test_garrison_relay() -> void:
@@ -4010,8 +4013,8 @@ func _test_forge_scene() -> void:
     for relic: String in Scenario.crown_relics():
         GameState.Artifacts.receive(hero, relic)
     Tap.press(instance, forge)
-    check(hint.text == "Ancient Forge · Tap the hero's name",
-        "selecting the army with the complete hoard directs the player to the hero screen")
+    check(hint.text == "Ancient Forge · Tap Forge Crown",
+        "selecting the army with the complete hoard directs the player to the button")
     instance._refresh("Route blocked.")
     check(hint.text == "Route blocked.", "location guidance does not hide explicit movement feedback")
     instance._open_troops()
@@ -5680,15 +5683,15 @@ func _test_kingdom_overview() -> void:
     overview.targets.select(1)
     overview.action.pressed.emit()
     var recruitment = instance.settlement_management.recruit_tab
-    var garrison_room: String = recruitment.garrison_button.text
+    var garrison_room: String = recruitment.garrison_side.accessibility_name
     recruitment.rows["spearmen"].most.pressed.emit()
     var rival_spearman: Texture2D = recruitment.rows["spearmen"].portrait.texture
-    check(recruitment.is_visible_in_tree() and not recruitment.army_button.visible and not recruitment.recruit_selected.disabled
-        and recruitment.quantities == {"spearmen": 12} and recruitment.totals.text == "12 selected · 120 gold"
-        and garrison_room == "To garrison 10/30"
+    check(recruitment.is_visible_in_tree() and not recruitment.hero_side.visible and not recruitment.recruit_button.disabled
+        and recruitment.quantities == {"spearmen": 12} and recruitment.recruit_button.text == "Recruit 12 · 120 gold"
+        and garrison_room.contains("Room 10/30")
         and rival_spearman == ArtAssets.troop_portrait("spearmen"),
         "central recruitment offers a legal maximum and disables remote army recruitment")
-    recruitment.recruit_selected.pressed.emit()
+    recruitment.recruit_button.pressed.emit()
     check(annex.garrison.spearmen == 22 and annex.production.spearmen.reserve == 0
         and game.factions[1].gold == 280,
         "overview maximum purchase uses the same reserve and treasury command")

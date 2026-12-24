@@ -83,6 +83,16 @@ static func _hero_then_garrison(check: Callable) -> void:
     check.call(army.movement_spent == Vector2i(1, 4) and Game.Movement.army_allowance(army) == 6 * Game.Movement.UNITS_PER_POINT,
         "the hero keeps the share of the day he has used, and moves as slowly as the preview said")
 
+    game = _city()
+    army = game.selected_army(1)
+    army.heroes[0].movement_bonus = 2
+    var bonus := 2
+    quote = _quote(game)
+    game.recruit_split(1, _gate(game), _hero_id(game), quote)
+    check.call(quote.hero.movement_before == 8 + bonus and quote.hero.movement_after == 6 + bonus
+        and Game.Movement.army_allowance(army) == quote.hero.movement_after * Game.Movement.UNITS_PER_POINT,
+        "a movement bonus of %d is part of both numbers" % bonus)
+
 static func _sides_without_room(check: Callable) -> void:
     var game := _city()
     var army := game.selected_army(1)
@@ -220,7 +230,7 @@ static func _refusals(check: Callable) -> void:
 static func _matches_two_purchases(check: Callable) -> void:
     var random := RandomNumberGenerator.new()
     random.seed = 694
-    var wrong := {"split": 0, "limits": 0, "fewer": 0}
+    var wrong := {"split": 0, "limits": 0, "fewer": 0, "exact": 0}
     for round_number: int in 150:
         var reserves := {"heavy_shooters": random.randi_range(0, 3), "giant_eagles": random.randi_range(0, 4),
             "cavalry": random.randi_range(0, 6), "archers": random.randi_range(0, 9), "spearmen": random.randi_range(0, 16)}
@@ -256,6 +266,14 @@ static func _matches_two_purchases(check: Callable) -> void:
             if not smaller.available or _line(smaller, troop).maximum <= order[troop]:
                 wrong.fewer += 1
                 break
+            for line: Dictionary in smaller.lines:
+                var most := order.duplicate()
+                most[line.troop] = line.maximum
+                var fits: bool = _quote(game, most).available
+                most[line.troop] += 1
+                if not fits or _quote(game, most).available:
+                    wrong.exact += 1
     check.call(wrong.split == 0, "150 random cities: one purchase equals buying for the hero and then the garrison (%d differ)" % wrong.split)
     check.call(wrong.limits == 0, "150 random cities: after everything is chosen nothing more can be (%d wrong)" % wrong.limits)
     check.call(wrong.fewer == 0, "150 random cities: one troop fewer can always be bought, and added again (%d wrong)" % wrong.fewer)
+    check.call(wrong.exact == 0, "150 random cities: the maximum of a partly chosen order is exact (%d wrong)" % wrong.exact)

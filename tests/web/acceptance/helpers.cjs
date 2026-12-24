@@ -204,7 +204,7 @@ async function passTurn(s) {
 // building cards) and Recruit (TAD v0.13 section 7.1). A finished Barracks opens Recruit and a finished Tavern opens the
 // Tavern page. Buildings are touched where the game says it draws them, so every tap is a real, strict touch at any size.
 const BUILD_CARD = / · (Built|Locked|\d+ days? left|From Day \d+|\d+ gold short|Available)/;
-const TAB_MARKER = { Troops: /^Transfer troops$/, Recruitment: /^Recruit Selected$/, Construction: BUILD_CARD, Tavern: /^Hire .+ · \d+ gold$/ };
+const TAB_MARKER = { Troops: /^Transfer troops$/, Recruitment: /^(Choose troops|Recruit \d+ · \d+ gold)$/, Construction: BUILD_CARD, Tavern: /^Hire .+ · \d+ gold$/ };
 const PLOTS = { Recruitment: 'Barracks', Construction: 'Market', Tavern: 'Tavern' };
 
 // The centre of the one enabled control whose name matches, in CSS pixels.

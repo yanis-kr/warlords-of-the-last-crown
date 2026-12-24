@@ -118,13 +118,11 @@ static func _city(city, lesson: Tutorial, id: String) -> Dictionary:
         var troops = city.recruit_tab
         if not troops.is_visible_in_tree():
             return _tap(_named(city, "CityTabRecruit"), "Open Recruit. The number says how many soldiers are waiting.")
-        if troops.destination == 0:
-            return _tap(troops.army_button, "New soldiers guard the city or join the hero who is here. Choose the hero.")
         if troops.quantities.get("archers", 0) == 0:
             var most := _named(troops, "Maxarchers")
-            return _tap(most, "Take all the archers you can pay for and your hero can lead.") if most != null \
-                else _say("No archers can join your hero now. Next takes you back to the beginning of this step.")
-        return _tap(troops.recruit_selected, "Recruit them. They join your hero at once.")
+            return _tap(most, "New soldiers join the hero who is here, and then the garrison. Take all the archers.") if most != null \
+                else _say("No archers can be recruited now. Next takes you back to the beginning of this step.")
+        return _tap(troops.recruit_button, "The button shows the price. Recruit them.")
     return _tap(city.back_button, "Go back to the map.")
 
 static func _on_map(ui, lesson: Tutorial, id: String, army: Dictionary) -> Dictionary:
