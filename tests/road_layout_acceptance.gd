@@ -16,7 +16,7 @@ static func run(check: Callable, _tree: SceneTree) -> void:
 static func roadless(game: Game) -> Array[Vector2i]:
     var found: Array[Vector2i] = []
     for site: Vector2i in game.locations:
-        if game.terrain[site] != Movement.Terrain.ROAD:
+        if game.terrain[site] != Movement.Terrain.ROAD and not game.locations[site].has("gold"):  # gold lies off the roads (#745)
             found.append(site)
     return found
 

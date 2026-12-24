@@ -482,6 +482,8 @@ func _draw_locations(origin: Vector2, cell_size: float) -> void:
                     dimmed or state.has_fragment(state.player, tile))
             Landmark.CHEST:
                 _draw_chest_marker(center, cell_size * 0.80, dimmed)
+            Landmark.GOLD:
+                _draw_gold_marker(center, cell_size * 0.72, dimmed)
             Landmark.IMPROVEMENT:
                 # A site every hero of the selected army has already used reads as spent (#470).
                 _draw_improvement_site(str(marker.get("improves", "")), center, cell_size, dimmed, _improvement_spent(tile))
@@ -613,6 +615,11 @@ func _draw_chest_marker(center: Vector2, size_px: float, dimmed: bool) -> void:
     var extent := Vector2.ONE * size_px
     var tint := Color("828a92") if dimmed else Color.WHITE
     draw_texture_rect(_site_or(CHEST_REWARD, "treasure_chest"), Rect2(center - extent / 2.0, extent), false, tint)
+
+func _draw_gold_marker(center: Vector2, size_px: float, dimmed: bool) -> void:
+    var extent := Vector2.ONE * size_px
+    draw_texture_rect(_site_or(CHEST_REWARD, "gold_pile"), Rect2(center - extent / 2.0, extent), false,
+        Color("828a92") if dimmed else Color.WHITE)
 
 func _draw_obelisk_marker(center: Vector2, size_px: float, dimmed: bool) -> void:
     var extent := Vector2.ONE * size_px

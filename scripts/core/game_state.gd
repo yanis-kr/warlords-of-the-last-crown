@@ -6,7 +6,7 @@ const SmallScenario = preload("res://scripts/core/small_scenario.gd")
 const SeededSmallScenario = preload("res://scripts/core/seeded_small_scenario.gd")
 const StandardScenario = preload("res://scripts/core/standard_scenario.gd")
 const LargeScenario = preload("res://scripts/core/large_scenario.gd")
-const MAP_GENERATOR_VERSION := 4
+const MAP_GENERATOR_VERSION := 5
 const EXTRA_SMALL := "extra_small"
 const SMALL := "small"
 const SEEDED_SMALL := "seeded_small"
@@ -20,6 +20,7 @@ const SCENARIOS := {
 }
 const MovementFormat = preload("res://scripts/core/movement_format.gd")
 const Guardians = preload("res://scripts/core/guardians.gd")
+const GoldPiles = preload("res://scripts/core/gold_piles.gd")
 const MovementPlan = preload("res://scripts/core/movement_plan.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const ActionQueue = preload("res://scripts/core/action_queue.gd")
@@ -36,7 +37,7 @@ const FactionSetup = preload("res://scripts/core/faction_setup.gd")
 const TileAccess = Movement.TileAccess
 
 enum Visibility { UNEXPLORED, EXPLORED, VISIBLE }
-enum Landmark { OTHER, FRAGMENT, IMPROVEMENT, ARTIFACT, CHEST, RECRUITMENT }
+enum Landmark { OTHER, FRAGMENT, IMPROVEMENT, ARTIFACT, CHEST, RECRUITMENT, GOLD }  # saved as numbers: add at the end
 enum ChestReward { GOLD, EXPERIENCE }
 enum CampaignOutcome { ONGOING, STEEL, CROWN, STEEL_AND_CROWN, DRAW }
 const AiDifficulty = FactionSetup.AiDifficulty
@@ -116,6 +117,7 @@ var _meet_approaches: Dictionary = {}
 var _next_army_id: int
 var _predictions := {}  # derived from the state on demand; never saved
 var _next_hero_id: int
+var _gold_found := {}  # for the screen, right after the move; never saved
 
 func _init(first_player: int = 1, initial_seed: int = 1, initial_scenario := EXTRA_SMALL) -> void:
     match_seed = initial_seed
@@ -673,6 +675,8 @@ func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
         Footprints.clear_perimeter(layout.terrain, cells)
     if not cells.is_empty():
         Footprints.connect_roads(layout.terrain, cells, layout.locations)
+        if selected_scenario in [SEEDED_SMALL, STANDARD, LARGE]:
+            GoldPiles.place(layout, cells, rules, match_seed)
     if cells.is_empty() or not Guardians.valid(layout, cells, true) \
             or not Footprints.valid_positions(layout, cells) or not _valid_opening(layout, cells, selected_scenario):
         return false
@@ -4205,6 +4209,8 @@ func _observe_landmarks(memory: Dictionary, visible: Dictionary) -> void:
                 kind = Landmark.ARTIFACT
             elif site.has("chest"):
                 kind = Landmark.CHEST
+            elif site.has("gold"):
+                kind = Landmark.GOLD
             var observation := {
                 "kind": kind,
                 "guarded": site.get("guarded", false),
@@ -4314,6 +4320,7 @@ func has_fragment(faction_id: int, tile: Vector2i) -> bool:
 
 func _explore_arrival(faction_id: int, army: Dictionary) -> void:
     _discover_fragment(faction_id, army)
+    _collect_gold(faction_id, army.tile)
     if artifact_bags.has(army.tile) and _can_stop_at(army.tile, army.troops):
         var recipient := Artifacts.first_hero(army.heroes)
         _take_loot(faction_id, army, recipient, false)
@@ -4362,6 +4369,21 @@ func _discover_fragment(faction_id: int, army: Dictionary) -> void:
     _share_experience(army.heroes, FRAGMENT_XP)
     var discoverer := Artifacts.first_hero(army.heroes)
     _record_hero_event(discoverer, "Map fragment discovered", tile)
+
+## A gold pile goes to the treasury of whoever walks onto it (#745).
+func _collect_gold(faction_id: int, tile: Vector2i) -> void:
+    var site: Dictionary = locations.get(tile, {})
+    if not site.has("gold") or Guardians.locked(locations, site):
+        return
+    factions[faction_id].gold += site.gold
+    _gold_found = {"faction": faction_id, "gold": site.gold}
+    locations.erase(tile)
+
+## The gold the acting player's hero has just picked up, told once; 0 when there is none.
+func take_gold_found(acting_player: int) -> int:
+    var found := _gold_found
+    _gold_found = {}
+    return found.gold if acting_player == player and found.get("faction") == acting_player else 0
 
 func _is_location_stop(faction_id: int, tile: Vector2i) -> bool:
     if footprint_cells.has(tile) or (buried_relic_recovered and tile == burial_tile):

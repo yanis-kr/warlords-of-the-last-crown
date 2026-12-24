@@ -51,6 +51,7 @@ func _run_tests() -> void:
     await preload("res://tests/touch_scroll_acceptance.gd").run(check, self)
     await preload("res://tests/road_layout_acceptance.gd").run(check, self)
     preload("res://tests/hero_places_acceptance.gd").run(check)
+    await preload("res://tests/gold_piles_acceptance.gd").run(check, self)
     await preload("res://tests/old_saves_acceptance.gd").run(check, self)
     await preload("res://tests/v014_motion_acceptance.gd").run(check, self)
     await preload("res://tests/v015_platform_acceptance.gd").run(check, self)

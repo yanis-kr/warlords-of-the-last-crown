@@ -2128,6 +2128,22 @@ Reuse equivalent Human/Orc unit statistics. These example compositions are start
 
 Actual difficulty depends on the attacking army and must be computed and playtested. Do not assume the labels are accurate. Avoid introducing additional creature statistics until the existing units have been validated.
 
+## 24.6 Gold piles
+
+Small has 6, Standard 12 and Large 18 small piles of gold for every kingdom. They lie away from the roads, so that a hero with a small army finds something in the open country (owner, 2026-12-24, #745). Extra Small has none; its balance was measured without them.
+
+| Pile | Share | Gold, in steps of 10 | Guards |
+|---|---:|---:|---|
+| Open | two in three | 50 to 150 | none |
+| Guarded | one in three | 120 to 200 | 4 or 6 Spearmen, 4 Archers, or 4 Spearmen and 2 Archers |
+
+- A hero who enters the square takes the gold for the kingdom at once. There is no choice and no window; a short note shows the amount. The pile is then gone for everyone and does not come back.
+- Guards follow section 24.4. Defeating them does not pay the pile; entering its square does, which a victorious attack on the square includes.
+- Every kingdom has the same piles, amounts and guards at the same places of its region. The map number decides them with random numbers of their own, so terrain, roads and every other site are those of the same map without gold.
+- Each pile takes the emptiest of twelve squares drawn at random, at least 3 squares from any other site, gate or pile, never on a road. Guards stand at least 4 squares away from those, and never within reach of a road or of the buried relic; the squares around their reach are open ground, so nobody has to fight them to pass.
+- Computer rivals: Normal and Hard pick up an open pile they have seen within 3 squares on the way to anything else, and go farther only when nothing better is in sight. They fight guards only when the estimate is Favorable. Easy takes a pile only by chance.
+- Campaigns saved earlier keep their map without piles.
+
 ---
 
 # 25. Kingdom Overview interface

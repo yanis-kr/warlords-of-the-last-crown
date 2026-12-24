@@ -640,6 +640,10 @@ static func _choose_target(game: GameState, army: Dictionary, visited: Dictionar
                     pickup = site
             if pickup != NO_TARGET:
                 return pickup
+        if not opening_hamlet:
+            var gold := _gold_in_passing(army.tile, goals, visited, area.safe)
+            if gold != NO_TARGET:
+                return gold
     var from: Vector2i = army.tile
     var sector := NO_TARGET if seek_forge else _expedition(game, army)
     var scout_radius := GameState.Heroes.highest(army.heroes, "scouting")
@@ -664,6 +668,19 @@ static func _choose_target(game: GameState, army: Dictionary, visited: Dictionar
             best_score = score
             best = tile
     return best
+
+## A gold pile this near is picked up on the way to anything else (#745).
+const GOLD_DETOUR := 3
+
+static func _gold_in_passing(from: Vector2i, goals: Array[Dictionary], visited: Dictionary, safe: Dictionary) -> Vector2i:
+    var nearest := NO_TARGET
+    for goal: Dictionary in goals:
+        var tile: Vector2i = goal.tile
+        if not goal.get("gold", false) or visited.has(tile) or not safe.has(tile) or _range(from, tile) > GOLD_DETOUR:
+            continue
+        if nearest == NO_TARGET or safe[tile] < safe[nearest] or (safe[tile] == safe[nearest] and tile < nearest):
+            nearest = tile
+    return nearest
 
 # Re-observing explored ground can outscore genuine exploration indefinitely.
 # Apply the existing scouting score only to tiles that reveal new ground.
@@ -809,6 +826,11 @@ static func _scouted_goals(game: GameState) -> Array[Dictionary]:
             GameState.Landmark.CHEST:
                 if not defensive:
                     goals.append({"tile": tile, "priority": 8})
+            GameState.Landmark.GOLD:
+                # Small change (#745): worth a detour, never a campaign. Guards only when the fight is clearly won.
+                if not defensive and (not marker.hostile or game.observed_estimate(faction_id, tile) == "Favorable"):
+                    var close := _range(game.selected_army(faction_id).tile, tile) <= DETOUR
+                    goals.append({"tile": tile, "priority": 6 if close else 3, "gold": not marker.guarded})
             GameState.Landmark.IMPROVEMENT:
                 # Extra Small keeps the behaviour its balance was measured with (#720).
                 if game.scenario_id != GameState.EXTRA_SMALL and not marker.hostile and _improves(game, tile):

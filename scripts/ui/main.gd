@@ -1374,9 +1374,16 @@ func _after_movement(hint: String, original_army_id := 0) -> void:
     if not _play_interception():
         _offer_site_reward()
 
+## A gold pile is taken in passing: the usual card says how much, and nothing has to be answered (#745).
+func _show_gold_found() -> void:
+    var gold: int = state.take_gold_found(state.player)
+    if gold > 0:
+        _show_gain(ArtAssets.site("gold_pile"), tr("+%d gold") % gold, [tr("Treasury %d") % state.factions[state.player].gold])
+
 # Standing on a chest or a relic asks the player straight away; "Later" keeps the
 # site for the Visit action in the drawer.
 func _offer_site_reward() -> void:
+    _show_gold_found()
     _open_chest()
     if reward_panel.visible or tutorial != null \
             or state.campaign_outcome != GameState.CampaignOutcome.ONGOING:
@@ -4369,6 +4376,7 @@ func _close_battle_report() -> void:
         return
     if _offer_pending_recruitment():
         return
+    _show_gold_found()  # won together with its square
     if not state.last_interceptions.is_empty() and not state.is_wall(state.last_interceptions.back().trigger_tile) \
             and state.selected_army(state.player).get("tile") == state.last_interceptions.back().trigger_tile:
         _offer_site_reward()
@@ -5255,6 +5263,8 @@ func _known_protected_reward_labels(guardian: Vector2i) -> Array[String]:
                 kind = tr("Crown Relic") if reward.ultimate else tr("Artifact")
             GameState.Landmark.CHEST:
                 kind = tr("Treasure chest")
+            GameState.Landmark.GOLD:
+                kind = tr("Gold pile")
             GameState.Landmark.RECRUITMENT:
                 kind = tr("Recruitment site")
         var tile: Vector2i = reward.tile

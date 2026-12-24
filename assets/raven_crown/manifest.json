@@ -636,6 +636,21 @@
       "anchor": "center"
     },
     {
+      "path": "objects/gold_pile.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "tools/raven_crown/build_gold_pile.py",
+      "method": "Coins drawn in code at 1024 px with Pillow; Lanczos resize to a centered 118 px safe area.",
+      "usage": "Small heap of gold coins (gold pile on the map, #745).",
+      "prompt_summary": "No prompt: drawn shapes only.",
+      "reference": "objects/treasure_chest.png for the angle and light",
+      "license": "Project-original artwork.",
+      "anchor": "center"
+    },
+    {
       "path": "objects/shrine.png",
       "size": [
         128,

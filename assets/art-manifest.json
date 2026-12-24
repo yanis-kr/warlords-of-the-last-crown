@@ -3233,6 +3233,33 @@
       "group": "site"
     },
     {
+      "id": "site_gold_pile",
+      "category": "site",
+      "path": "assets/raven_crown/objects/gold_pile.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Gold pile that a hero collects by walking onto it.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Drawn in code by tools/raven_crown/build_gold_pile.py (#745). Static art only: the amount is not shown in it.",
+      "group": "site"
+    },
+    {
       "id": "site_academy",
       "category": "site",
       "path": "assets/raven_crown/objects/academy.png",

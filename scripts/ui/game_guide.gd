@@ -7,6 +7,7 @@ const Battle = preload("res://scripts/core/battle.gd")
 const Construction = preload("res://scripts/core/construction.gd")
 const Economy = preload("res://scripts/core/economy.gd")
 const Game = preload("res://scripts/core/game_state.gd")
+const GoldPiles = preload("res://scripts/core/gold_piles.gd")
 const Heroes = preload("res://scripts/core/heroes.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const MovementFormat = preload("res://scripts/core/movement_format.gd")
@@ -83,6 +84,7 @@ Luck changes each side's damage by up to a fifth in every round. The forecast al
             ["Moving them", "On the hero screen, hold an artifact and drag it to its slot, the backpack or another hero of the same army. Or tap it, then tap a green place or the other hero. An artifact stays if the troops need its leadership."],
             ["What they do", "Artifacts raise attack, defense, leadership, movement, sight or income. Tap one to read its effect."],
             ["Treasure chests", "A chest offers a choice: gold for the kingdom or experience for the hero."],
+            ["Gold piles", "On every map but Extra Small, piles of %d to %d gold lie away from the roads. Walk onto one to take it. Some have a few guards, and those hold more. They suit a second hero with a small army." % [GoldPiles.OPEN_GOLD.x, GoldPiles.GUARDED_GOLD.y]],
             ["Crown relics", "Relics are artifacts too. Equipped and backpack relics both count. Only equipped relics grant bonuses."],
         ]},
     ]

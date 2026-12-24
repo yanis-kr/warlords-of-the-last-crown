@@ -37,6 +37,9 @@ const IMPROVEMENTS := {
 const NEUTRAL_ARMY := Vector2i(11, 21)
 const DRAGON_LAIR := Vector2i(31, 25)
 const BURIAL_CANDIDATE := Vector2i(28, 29)
+## Gold piles for each kingdom (#745).
+const GOLD_PILES := {"open": 8, "guarded": 4}
+const GOLD_REGION := Vector2i(REGION_SPAN, REGION_SPAN)
 
 static func crown_relics() -> Array:
     return SURFACE_RELICS + [BURIED_RELIC]
@@ -63,6 +66,12 @@ static func create_map(seed: int) -> Dictionary:
     locations[DRAGON_LAIR] = camps.back()
     var burial := _region_tile(BURIAL_CANDIDATE, REGIONS[rng.randi_range(0, FACTION_COUNT - 1)])
     return {"terrain": terrain, "factions": factions, "hamlets": hamlets, "locations": locations, "burial_tile": burial}
+
+static func gold_copies(tile: Vector2i) -> Array[Vector2i]:
+    var copies: Array[Vector2i] = []
+    for region: Vector2i in REGIONS:
+        copies.append(_region_tile(tile, region))
+    return copies
 
 static func _region_tile(tile: Vector2i, region: Vector2i) -> Vector2i:
     return Vector2i(tile.x if region.x == 0 else MAP_SIZE.x - 1 - tile.x,

@@ -45,6 +45,7 @@ scouted information.
 | Improvement `scouting` (Ranger's Lodge) | `lodge.png` |
 | Improvement `experience` (Library) | `library.png` |
 | Improvement picture `shrine` (Raven Shrine, not on Extra Small) | `shrine.png` |
+| Gold pile (not on Extra Small), drawn in code by `tools/raven_crown/build_gold_pile.py` | `gold_pile.png` |
 | Improvement `leadership` (Warrior's Academy) | `academy.png` |
 | Recruitment, Eagle Nest | `eagle_nest.png` |
 | Recruitment, Dragon Lair | `dragon_lair.png` |
