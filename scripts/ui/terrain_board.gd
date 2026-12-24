@@ -68,6 +68,8 @@ const FORECAST_HEIGHT := 36.0
 
 var state
 var ground := TerrainGround.new()
+var known_tower_spurs: Dictionary = {}
+var known_tower_sites: Dictionary = {}
 var selected := false
 var tutorial_target := NO_FOCUS
 var focus_tile := NO_FOCUS
@@ -471,6 +473,9 @@ func _known_terrain(tile: Vector2i) -> int:
         return -1
     return state.terrain[tile]
 
+func _known_road_tile(tile: Vector2i) -> bool:
+    return _known_terrain(tile) == Terrain.ROAD or known_tower_spurs.has(tile)
+
 func _bridge_axis(tile: Vector2i) -> Vector2i:
     for axis: Vector2i in BRIDGE_AXES:
         var water := Vector2i(axis.y, axis.x)
@@ -483,7 +488,8 @@ func _known_road_connections(tile: Vector2i) -> Array[Vector2i]:
     for direction: Vector2i in CARDINAL_DIRECTIONS:
         var next := tile + direction
         # A road also runs into the gate cell of a settlement, so every track reaches its castle or hamlet door.
-        if _known_terrain(next) == Terrain.ROAD or (_known_terrain(next) != -1 and state.footprint_cells.get(next, NO_FOCUS) == next):
+        if _known_road_tile(next) or (known_tower_sites.has(next) and known_tower_spurs.has(tile)) \
+                or (_known_terrain(next) != -1 and state.footprint_cells.get(next, NO_FOCUS) == next):
             connections.append(direction)
     return connections
 

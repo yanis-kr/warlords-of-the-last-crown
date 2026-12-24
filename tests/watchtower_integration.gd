@@ -31,6 +31,26 @@ func run() -> void:
     scene._hide_start_menu()
     scene._close_reward()
     var game = scene.state
+    var mountain = load("res://scripts/core/game_state.gd").new(1, 42, "standard")
+    var summit: Vector2i = mountain._towers.keys().front()
+    var site: Dictionary = mountain._towers[summit]
+    var spur: Vector2i = summit + site.approach
+    var junction: Vector2i = summit + site.approach * site.length
+    mountain._visible[1] = {summit: true, spur: true}
+    mountain._explored[1] = {}
+    scene.board.state = mountain
+    scene.board.ground._read_knowledge()
+    check(scene.board._known_road_tile(spur) and not scene.board._known_road_tile(junction)
+        and scene.board._known_road_connections(spur).has(-site.approach)
+        and not scene.board._known_road_connections(spur).has(site.approach),
+        "visible mountain spur uses road rendering without connecting into unexplored junction")
+    mountain._explored[1][junction] = true
+    scene.board.ground._read_knowledge()
+    check(scene.board._known_road_connections(spur).has(site.approach)
+        and scene.board._known_road_connections(junction).has(-site.approach),
+        "explored mountain spur joins the known main road in both directions")
+    scene.board.state = game
+    scene.board.ground._read_knowledge()
     var tile := Vector2i(3, 11)
     var army: Dictionary = game.selected_army(1)
     army.tile = tile
