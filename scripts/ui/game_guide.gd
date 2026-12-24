@@ -26,7 +26,7 @@ static func topics() -> Array[Dictionary]:
     return [
         {"title": "How to win", "art": "plate_report_seal", "sections": [
             ["Victory of Steel", "Take every rival city and defeat every rival hero."],
-            ["Victory of the Crown", "In Extra Small, hold the Helm of Sovereignty, Sword of Dominion and Ring of Abundance across your heroes to win immediately. Elsewhere, one hero must forge the Crown at the Ancient Forge."],
+            ["Victory of the Crown", "In Extra Small, hold the Helm of Sovereignty, Sword of Dominion and Ring of Abundance across your heroes, then choose Forge Crown, wherever they stand. A computer rival who holds all three forges at once. Elsewhere, one hero must forge the Crown at the Ancient Forge."],
             ["Finding the relics", "Some relics are guarded in the open. One is buried: read the obelisks on the map to learn where, then dig there with a hero. The find also reveals the Forge."],
         ]},
         {"title": "Your turn", "art": "plate_journal_spread", "sections": [

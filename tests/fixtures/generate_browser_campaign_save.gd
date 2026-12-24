@@ -464,7 +464,15 @@ func _write_crown_battle(directory: String) -> bool:
 		return false
 	for i in Game.AUTO_LOOT_LIMIT:
 		army.heroes[0].backpack.append("guard_shield")
-	return _write_verified(game, directory.path_join("xs-full.save"))
+	return _write_verified(game, directory.path_join("xs-full.save")) and _write_two_cities(directory)
+
+## The player owns both capitals; the rival's hero is still in the field.
+func _write_two_cities(directory: String) -> bool:
+	var game := Game.new(1, 42)
+	game.selected_army(2).tile = game.selected_army(1).tile + Vector2i.RIGHT * 3  # out of the gate it no longer holds
+	game.factions[2].capital.owner = 1
+	game._update_scouting(1)
+	return _write_verified(game, directory.path_join("two-cities.save"))
 
 func _write_verified(game: Game, path: String) -> bool:
 	if CampaignSave.write(game, false, path) != OK:
