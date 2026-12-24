@@ -51,8 +51,8 @@ static func _at_size(check: Callable, tree: SceneTree, phone: Vector2i) -> void:
     check.call(report.rows.get_child_count() >= 5 and all_visible, "v0.12 report layout %s: every row is at least 44 tall and the first rows sit inside the panel (min %.0f)" % [label, min_height])
     var joined := "|".join(texts)
     check.call(joined.contains("Treasury 450  (was 325, +125)") and joined.contains("Human Capital  +125 gold")
-        and joined.contains("Market completed") and joined.contains("+8 Archers available") and joined.contains("Mira can level up"),
-        "v0.12 report layout %s: rows contain the expected treasury, income, construction, troops and level-up data" % label)
+        and joined.contains("Market completed") and not joined.contains("available") and joined.contains("Mira can level up"),
+        "v0.12 report layout %s: rows contain the expected treasury, income, construction and level-up data without routine stock" % label)
     check.call(bounds.encloses(report.done.get_global_rect()) and report.done.get_global_rect().size.y >= 44.0,
         "v0.12 report layout %s: Continue is on screen and at least 44 tall" % label)
     viewport.queue_free()
