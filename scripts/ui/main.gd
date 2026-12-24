@@ -5127,6 +5127,12 @@ func _confirm_neutral_offer() -> void:
     attacking_army_id = accepted.army
     _handle_neutral_approach_result(state.commit_neutral_approach(state.player, attack_tile, accepted))
 
+## The army that continues an order comes into view first, when another hero or a city was selected.
+func _show_ordered_army(army_id: int) -> void:
+    if not board.selected or camera_army_id != army_id:
+        _focus_queue_army(army_id)
+        _refresh()
+
 func _continue_neutral_approach() -> void:
     var intent: Dictionary = state.neutral_approach_intent(state.player)
     if handoff.visible or intent.is_empty():
@@ -5134,7 +5140,7 @@ func _continue_neutral_approach() -> void:
     if not state.actions.select(state, state.player, intent.army, ""):
         _focus_queue_requirement()
         return
-    board.selected = true
+    _show_ordered_army(intent.army)
     attacking_army_id = intent.army
     attack_tile = intent.target
     _handle_neutral_approach_result(state.continue_neutral_approach(state.player))
@@ -5304,7 +5310,7 @@ func _continue_attack_order() -> void:
     if not state.actions.select(state, state.player, intent.army, ""):
         _focus_queue_requirement()
         return
-    board.selected = true
+    _show_ordered_army(intent.army)
     attacking_army_id = intent.army
     attack_tile = intent.target.tile
     encounter_step = TerrainBoard.NO_FOCUS

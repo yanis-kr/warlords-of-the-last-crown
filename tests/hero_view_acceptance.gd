@@ -4,11 +4,15 @@ extends RefCounted
 
 const Choices = preload("res://scripts/ui/campaign_choices.gd")
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
+const Orders = preload("res://tests/targeted_attack_acceptance.gd")
 
 static func run(check: Callable, tree: SceneTree) -> void:
     # A large campaign starts with the view on the hero's first square; that must not hold the map.
     for case: Array in [[2, "untouched"], [2, "dragged"], [0, "dragged"], [1, "zoomed"]]:
         await _walk(check, tree, case[0], case[1])
+    for attack: bool in [true, false]:
+        for city: bool in [true, false]:
+            await _continued_order(check, tree, attack, city)
 
 static func _walk(check: Callable, tree: SceneTree, map: int, view: String) -> void:
     var css := Vector2(390, 844)
@@ -59,6 +63,56 @@ static func _walk(check: Callable, tree: SceneTree, map: int, view: String) -> v
     main.queue_free()
     tree.root.size = window
     tree.root.content_scale_size = canvas
+    await _frames(tree, 1)
+
+## An order that was stopped by the end of the day goes on while another hero or a city is selected.
+static func _continued_order(check: Callable, tree: SceneTree, attack: bool, city: bool) -> void:
+    var name := "%s continued from %s" % ["attack" if attack else "approach", "a city" if city else "another hero"]
+    var game := Orders._fixture()
+    var army: Dictionary = game.selected_army(1)
+    if not attack:
+        game.selected_army(2).tile = Vector2i(19, 8)
+        game.locations[Orders.Target] = {"name": "Travellers", "guarded": true,
+            "neutral_encounter": true, "join_offer": "paid", "guardians": {"archers": 3}}
+        game._update_scouting(1)
+    army.heroes[0].scouting = 9
+    var allowance := Orders.Game.Movement.army_allowance(army)
+    army.movement_spent = Vector2i(allowance - 4, allowance)
+    var stopped: Dictionary = game.commit_targeted_attack(1, Orders.Target, game.preview_targeted_attack(1, Orders.Target, 13)) if attack \
+        else game.commit_neutral_approach(1, Orders.Target, game.inspect_neutral_offer(1, Orders.Target))
+    check.call(stopped.status == "day_stop", "%s: the order waits for the next day" % name)
+    var walker: int = game.army_id_at(1, army.tile)
+    var home: Vector2i = game.factions[1].capital.tile
+    var beside: Array = game.terrain.keys().filter(func(tile: Vector2i) -> bool:
+        return game.add_scenario_army(1, Orders.Sites.create_warlord_army(9, tile, {"spearmen": 1})))  # a hero exists once
+    check.call(beside.size() == 1, "%s: a second hero" % name)
+    var other: int = game.army_id_at(1, beside.front())
+    game.end_turn(1)
+    game.end_turn(2)
+    var main = load("res://scenes/main.tscn").instantiate()
+    main.campaign_path = "user://hero-view-test.save"
+    main.show_campaign_introduction = false
+    tree.root.add_child(main)
+    main._hide_start_menu()
+    main.reward_panel.hide()
+    main.state = game
+    main.board.state = game
+    main._refresh()
+    if city:
+        main._focus_settlement_from_carousel(home)
+    else:
+        main._focus_hero_from_carousel(other, 9)
+    await _frames(tree, 2)
+    var from: Vector2i = game.factions[1].armies[walker].tile
+    if attack:
+        main._continue_attack_order()
+    else:
+        main._continue_neutral_approach()
+    main._refresh()
+    var tile: Vector2i = game.factions[1].armies.get(walker, {"tile": from}).tile
+    check.call(tile != from and main.board.focus_tile == tile and main.map_focus_tile == main.board.NO_FOCUS,
+        "%s: the hero walks from %s to %s and the map looks at %s" % [name, from, tile, main.board.focus_tile])
+    main.queue_free()
     await _frames(tree, 1)
 
 ## The farthest square that can be reached today, is wholly on the screen and was not tried yet.
