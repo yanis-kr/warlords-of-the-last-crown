@@ -1,0 +1,21 @@
+extends RefCounted
+
+## Roads branch from one network and never run side by side (#718).
+const Game = preload("res://scripts/core/game_state.gd")
+const Movement = preload("res://scripts/core/movement.gd")
+
+static func run(check: Callable, _tree: SceneTree) -> void:
+    for scenario: String in [Game.STANDARD, Game.LARGE]:
+        for map_seed in range(1, 13):
+            var game := Game.new(1, map_seed, scenario)
+            check.call(game.scenario_id == scenario and doubled(game).is_empty(),
+                "%s, seed %d: a valid map without double roads: %s" % [scenario, map_seed, doubled(game).slice(0, 3)])
+
+## The squares where the road is two squares wide.
+static func doubled(game: Game) -> Array[Vector2i]:
+    var found: Array[Vector2i] = []
+    for tile: Vector2i in game.terrain:
+        if [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.ONE].all(func(step: Vector2i) -> bool:
+                return game.terrain.get(tile + step, -1) == Movement.Terrain.ROAD and not game.footprint_cells.has(tile + step)):
+            found.append(tile)
+    return found

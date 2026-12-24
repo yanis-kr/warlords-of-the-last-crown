@@ -20,6 +20,7 @@ const TerrainBoard = preload("res://scripts/ui/terrain_board.gd")
 const TroopPanel = preload("res://scripts/ui/troop_panel.gd")
 const CommandPanel = preload("res://scripts/ui/command_panel.gd")
 const BlockingWindow = preload("res://scripts/ui/blocking_window.gd")
+const TouchScroll = preload("res://scripts/ui/touch_scroll.gd")
 const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
 const ArmySplitPanel = preload("res://scripts/ui/army_split_panel.gd")
 const BattleReport = preload("res://scripts/ui/battle_report.gd")
@@ -418,6 +419,7 @@ func _scroll_local_point(scroll: ScrollContainer, viewport_position: Vector2) ->
     return scroll.get_global_transform_with_canvas().affine_inverse() * viewport_position
 
 func _ready() -> void:
+    TouchScroll.watch(get_tree())  # first, so that it sees every control made after it
     add_child(Sounds.new())  # first, so that it sees every button made after it
     theme = RavenTheme.build()
     var background = ColorRect.new()

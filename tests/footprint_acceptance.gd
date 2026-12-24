@@ -262,7 +262,7 @@ static func _map_contract(check: Callable) -> void:
         var game := Game.new(1, 42, scenario)
         var data := game.snapshot()
         var loaded := Game.new()
-        check.call(data.generator_version == 1 and loaded.restore_snapshot(data) and loaded.snapshot() == data,
+        check.call(data.generator_version == Game.MAP_GENERATOR_VERSION and loaded.restore_snapshot(data) and loaded.snapshot() == data,
             "%s retains generator version and map" % scenario)
         data.erase("generator_version")
         data.match_seed = 17

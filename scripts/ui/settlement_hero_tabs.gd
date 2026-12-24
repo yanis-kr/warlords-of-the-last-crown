@@ -6,6 +6,7 @@ signal presentation_changed
 signal transfer_pressed
 signal meet_pressed
 const HeroPresentation = preload("res://scripts/ui/hero_presentation.gd")
+const TAP_SLACK := 12.0
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 
 var tabs: HFlowContainer
@@ -20,6 +21,7 @@ var selected_id := -1
 var civilization := "Human"
 var troop_line := ""
 var details_open := false
+var _press := Vector2.INF
 var transfer_button: Button
 ## Another own hero is within reach of the visitor.
 var meet_button: Button
@@ -44,7 +46,6 @@ func _ready() -> void:
     box.set_content_margin_all(8)
     card.add_theme_stylebox_override("panel", box)
     add_child(card)
-    card.mouse_filter = Control.MOUSE_FILTER_STOP
     card.gui_input.connect(_card_input)
     var row := HBoxContainer.new()
     row.add_theme_constant_override("separation", 10)
@@ -149,13 +150,19 @@ func _show_card(hero: Dictionary) -> void:
     card_troops.text = troop_line
 
 ## Tapping the card toggles the selected hero's full sheet, so a lone visitor's details stay reachable.
+## A tap opens or closes the details; a drag that starts here scrolls the page.
 func _card_input(event: InputEvent) -> void:
-    var pressed: bool = (event is InputEventScreenTouch and event.pressed)         or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)
-    if pressed and selected_id >= 0:
+    if not event is InputEventMouseButton or event.button_index != MOUSE_BUTTON_LEFT:
+        return
+    if event.pressed:
+        _press = event.global_position
+        return
+    var tapped := _press.distance_to(event.global_position) < TAP_SLACK
+    _press = Vector2.INF
+    if tapped and selected_id >= 0:
         details_open = not details_open
         details.visible = details_open
         presentation_changed.emit()
-        card.accept_event()
 
 func _select(hero_id: int) -> void:
     for index in heroes.size():
