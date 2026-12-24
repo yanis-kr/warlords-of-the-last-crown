@@ -41,9 +41,44 @@ for (const full of [false, true]) test(full
     await page.screenshot({path: testInfo.outputPath('helm-battlefield.png')});
     await tap('Collect Loot');
   }
+  // The relics are together: the player is asked, and only a yes ends the campaign (#693).
+  await expect(frame.getByRole('button', {name: 'Not Now', exact: true})).toBeVisible({timeout: 30000});
+  await page.screenshot({path: testInfo.outputPath('xs-crown-question.png')});
+  if (full) {
+    await tap('Not Now');
+    await expect(frame.getByRole('button', {name: 'Not Now', exact: true})).toHaveCount(0);
+    await tap('Forge Crown');
+    await expect(frame.getByRole('button', {name: 'Not Now', exact: true})).toBeVisible();
+  }
+  await tap('Forge Crown');
   await frame.locator('body').evaluate(() => window.wotlcRefreshTouchRects());
   await expect(frame.getByRole('button', {name: 'Hero Histories', exact: true})).toBeVisible();
   await page.screenshot({path: testInfo.outputPath('xs-crown-ending.png')});
+  expect(errors).toEqual([]);
+});
+
+test('@fast the city screen leads to the next city and to one on the world map', async ({page, request}, testInfo) => {
+  test.setTimeout(180000);
+  const {controlNames, tapControl} = require('./helpers/menu.cjs');
+  const fixtureBytes = [...fs.readFileSync(path.join(path.dirname(fixturePath), 'two-cities.save'))];
+  const {frame, errors} = await seedAndResumeRouteConsent(page, {
+    request, fixtureBytes, testInfo, finalViewport: {width: 390, height: 844}
+  });
+  const tap = name => tapControl(page, frame, name);
+  const shown = async name => expect.poll(() => controlNames(frame)).toContain(`${name}, show it on the world map`);
+  await tap('Aldric · 1');
+  await tap('Enter City');
+  await shown('Blue Capital');
+  await page.screenshot({path: testInfo.outputPath('city-small-map.png')});
+  await tap('Next city: Orange Capital');
+  await shown('Orange Capital');
+  await tap('Orange Capital, show it on the world map');
+  const inWindow = await controlNames(frame);
+  expect(inWindow, 'the large map blocks the city behind it').not.toContain('Next city: Blue Capital');
+  expect(inWindow).toEqual(expect.arrayContaining(['Close', 'Blue Capital', 'Orange Capital, shown']));
+  await page.screenshot({path: testInfo.outputPath('city-large-map.png')});
+  await tap('Blue Capital');
+  await shown('Blue Capital');
   expect(errors).toEqual([]);
 });
 

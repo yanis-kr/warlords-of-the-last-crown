@@ -171,7 +171,7 @@ static func _one_size(main, check: Callable, tree: SceneTree, size: String) -> v
     if question != null:
         question.hide()
 
-    # The forge exists on every size but Extra Small, where holding the relics wins.
+    # On Extra Small the Crown is forged anywhere (tests/xs_crown_acceptance.gd).
     game.buried_relic_recovered = true
     await _stand(main, tree, game.burial_tile)
     button = main.place_buttons.forge
@@ -182,6 +182,7 @@ static func _one_size(main, check: Callable, tree: SceneTree, size: String) -> v
     if crown != null:
         crown.hide()
     if size == GameState.EXTRA_SMALL:
+        main.confirm_dialog.hide()
         return
     check.call(button.is_visible_in_tree() and button.text == "Forge Crown", "%s: the forge has a button" % size)
     check.call(main.move_hint.text == "Ancient Forge · Tap Forge Crown", "%s: the hint names it: %s" % [size, main.move_hint.text])

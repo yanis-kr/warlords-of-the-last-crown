@@ -20,7 +20,7 @@ const DAY_CAP = Number(process.env.XS_DAY_CAP || 60);
 const TURN_DEADLINE_MS = 120000;
 // Benign WebGL driver chatter from emulated WebKit; anything else on the console is a defect.
 const DRIVER_NOISE = /WebGL|GL_|GPU|swiftshader|ANGLE|Automatic fallback|texImage|GroupMarkerNotSet/i;
-const DISMISS = ['Continue', 'Done', 'Close', 'OK', 'Back to Map', 'Back to map'];
+const DISMISS = ['Continue', 'Done', 'Close', 'OK', 'Back to Map', 'Back to map', 'Not Now'];
 // The finished-campaign screen: New Campaign beside a save action, and no title-menu or map controls. The title menu
 // (How to Play) never counts, and the ending is confirmed from the saved engine state before the test passes.
 const OUTCOME = names => names.includes('New Campaign') && names.some(n => n === 'Save Campaign' || n === 'Replace Save')

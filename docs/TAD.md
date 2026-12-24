@@ -107,7 +107,7 @@ Fallen heroes do not prevent faction elimination.
 
 ## 2.2 Victory of the Crown (ultimate artifact victory)
 
-**Extra Small exception (#615).** A kingdom wins immediately when its living heroes collectively hold the Helm of Sovereignty, Sword of Dominion and Ring of Abundance in equipment or backpacks. Guard Shield is ordinary. No forge, confirmation or elimination is required. Crown takes precedence over simultaneous Steel. This also applies on restoring an ongoing campaign.
+**Extra Small exception (#615).** A kingdom can forge the Crown when its living heroes collectively hold the Helm of Sovereignty, Sword of Dominion and Ring of Abundance in equipment or backpacks, wherever they stand. Guard Shield is ordinary. No walk to a forge and no elimination is required. A player is asked once the relics are together, and only a yes wins; after Not Now the campaign goes on and Forge Crown stays available while the relics are held (#693). A computer kingdom forges at once. Crown takes precedence over Steel: a kingdom that holds every relic when its last rival falls wins the Crown, also after an earlier Not Now. This also applies on restoring an ongoing campaign.
 
 In XS, battle spoils go to the first surviving hero's backpack without changing equipment. Automatic pickup stops at 12 backpack items. The remaining ground bag persists until collected. If another defender holds the square, overflow stays on the winning attacker’s tile. Explicit Collect Loot uses unlimited backpack storage. Computer players may also collect explicitly.
 
