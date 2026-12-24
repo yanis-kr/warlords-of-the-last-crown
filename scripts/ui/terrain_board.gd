@@ -395,7 +395,7 @@ func _draw() -> void:
 func _watchtower_colors() -> Dictionary:
     var colors := {}
     for faction: int in state.factions:
-        colors[faction] = state.faction_color(faction)
+        colors[faction] = banner_color(state.faction_color(faction))
     return colors
 
 func _draw_watchtowers(origin: Vector2, cell_size: float) -> void:
