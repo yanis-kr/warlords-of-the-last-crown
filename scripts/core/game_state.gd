@@ -4646,13 +4646,15 @@ func known_towers(viewer: int) -> Dictionary:
             continue
         var tower: Dictionary = _towers[tile]
         var bridge: Array[Vector2i] = []
-        if tower.variant == "island":
-            for step in range(1, tower.length):
-                var part: Vector2i = tile + tower.approach * step
-                if tile_visibility(viewer, part) != Visibility.UNEXPLORED:
-                    bridge.append(part)
+        var spur: Array[Vector2i] = []
+        var approach_tiles := bridge if tower.variant == "island" else spur
+        for step in range(1, tower.length):
+            var part: Vector2i = tile + tower.approach * step
+            if tile_visibility(viewer, part) != Visibility.UNEXPLORED:
+                approach_tiles.append(part)
         var owner: int = tower.owner if sight == Visibility.VISIBLE else -1
         known[tile] = {"owner": owner, "staffed": owner > 0, "variant": tower.variant, "bridge_tiles": bridge,
+            "spur_tiles": spur,
             "surveyed": tower.surveyed.has(viewer), "defense": Watch.DEFENSE, "approach": tower.approach}
     return known
 

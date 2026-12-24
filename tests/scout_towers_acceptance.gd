@@ -4,6 +4,7 @@ const Game = preload("res://scripts/core/game_state.gd")
 const AI = preload("res://scripts/core/computer_opponent.gd")
 
 static func run(check: Callable) -> void:
+    _approach_projection(check)
     for layout in [Game.EXTRA_SMALL, Game.SMALL, Game.SEEDED_SMALL, Game.STANDARD, Game.LARGE]:
         for seed_value in [42, 51829]:
             var world := Game.new(1, seed_value, layout)
@@ -122,3 +123,34 @@ static func _combat(check: Callable) -> void:
     var corrupt := g.snapshot()
     corrupt.towers[t].garrison.archers = 999
     check.call(not replay.restore_snapshot(corrupt), "oversize watch rejected on restore")
+
+static func _approach_projection(check: Callable) -> void:
+    var game := Game.new(1, 42, Game.STANDARD)
+    var tile: Vector2i = game._towers.keys().front()
+    var tower: Dictionary = game._towers[tile]
+    var near: Vector2i = tile + tower.approach
+    game._visible[1].clear()
+    game._explored[1].clear()
+    check.call(not game.known_towers(1).has(tile), "an unexplored tower has no marker or road")
+    game._explored[1][tile] = true
+    check.call(game.known_towers(1)[tile].spur_tiles.is_empty(), "knowing a tower does not reveal its spur")
+    game._explored[1][near] = true
+    game._explored[1][near + tower.approach] = true
+    var marker: Dictionary = game.known_towers(1)[tile]
+    check.call(marker.variant == "mountain" and marker.spur_tiles == [near] and marker.bridge_tiles.is_empty(),
+        "fully explored mountain spur excludes the tower and main road")
+    # Generated mountain spurs currently have one intermediate tile. Exercise
+    # the same projection with a longer approach and a hole in explored land.
+    tower.length = 3
+    var far: Vector2i = near + tower.approach
+    game._explored[1].erase(near)
+    check.call(game.known_towers(1)[tile].spur_tiles == [far], "partial exploration does not fill gaps")
+    game._visible[1][near] = true
+    check.call(game.known_towers(1)[tile].spur_tiles == [near, far], "visible and remembered tiles follow spur order")
+    var island := Game.new()
+    var quay := Vector2i(3, 11)
+    island._explored[1][quay] = true
+    island._explored[1][quay + Vector2i.RIGHT] = true
+    var known: Dictionary = island.known_towers(1)[quay]
+    check.call(known.spur_tiles.is_empty() and known.bridge_tiles == [quay + Vector2i.RIGHT],
+        "island bridge stays separate and hides unexplored squares")
