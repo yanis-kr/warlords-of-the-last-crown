@@ -1,6 +1,7 @@
 extends Control
 
 const TerrainGround = preload("res://scripts/ui/terrain_ground.gd")
+const WatchtowerMarker = preload("res://scripts/ui/watchtower_marker.gd")
 
 signal tile_pressed(tile: Vector2i)
 signal camera_adjusted
@@ -67,6 +68,8 @@ const FORECAST_HEIGHT := 36.0
 
 var state
 var ground := TerrainGround.new()
+var known_tower_spurs: Dictionary = {}
+var known_tower_sites: Dictionary = {}
 var selected := false
 var tutorial_target := NO_FOCUS
 var focus_tile := NO_FOCUS
@@ -339,6 +342,7 @@ func _draw() -> void:
     draw_rect(map_rect, MAP_EDGE, false, 2.0)
     _draw_movement_boundary(origin, cell_size)
     _draw_locations(origin, cell_size)
+    _draw_watchtowers(origin, cell_size)
     for tile: Vector2i in state.artifact_bags:
         if state.tile_visibility(state.player, tile) == Visibility.VISIBLE:
             var center := _tile_center(tile, origin, cell_size)
@@ -387,6 +391,22 @@ func _draw() -> void:
     if state.terrain.has(tutorial_target):
         var cell := Rect2(origin + Vector2(tutorial_target) * cell_size, Vector2.ONE * cell_size)
         draw_rect(cell, Color("fff5b5"), false, 2.0)
+
+func _draw_watchtowers(origin: Vector2, cell_size: float) -> void:
+    var colors := {}
+    for faction: int in state.factions:
+        colors[faction] = state.factions[faction].get("color", "")
+    var towers: Dictionary = state.known_towers(state.player)
+    for tile: Vector2i in towers:
+        var tower: Dictionary = towers[tile]
+        var axis: Vector2i = tower.get("approach", Vector2i.ZERO)
+        if axis != Vector2i.ZERO:
+            var bridge := ArtAssets.texture("bridge_ew" if axis.x != 0 else "bridge_ns")
+            for part: Vector2i in tower.get("bridge_tiles", []):
+                var bounds := Rect2(origin + Vector2(part) * cell_size, Vector2.ONE * cell_size)
+                draw_texture_rect(bridge, bounds, false)
+        WatchtowerMarker.paint(self, _tile_center(tile, origin, cell_size), cell_size * 0.88,
+            tower, colors, is_far())
 
 ## Known cities as squares and visible heroes as discs in the color of their kingdom, at one size however far the zoom.
 ## The player's own have a light rim, the selected hero a gold ring.
@@ -453,6 +473,9 @@ func _known_terrain(tile: Vector2i) -> int:
         return -1
     return state.terrain[tile]
 
+func _known_road_tile(tile: Vector2i) -> bool:
+    return _known_terrain(tile) == Terrain.ROAD or known_tower_spurs.has(tile)
+
 func _bridge_axis(tile: Vector2i) -> Vector2i:
     for axis: Vector2i in BRIDGE_AXES:
         var water := Vector2i(axis.y, axis.x)
@@ -465,7 +488,8 @@ func _known_road_connections(tile: Vector2i) -> Array[Vector2i]:
     for direction: Vector2i in CARDINAL_DIRECTIONS:
         var next := tile + direction
         # A road also runs into the gate cell of a settlement, so every track reaches its castle or hamlet door.
-        if _known_terrain(next) == Terrain.ROAD or (_known_terrain(next) != -1 and state.footprint_cells.get(next, NO_FOCUS) == next):
+        if _known_road_tile(next) or (known_tower_sites.has(next) and known_tower_spurs.has(tile)) \
+                or (_known_terrain(next) != -1 and state.footprint_cells.get(next, NO_FOCUS) == next):
             connections.append(direction)
     return connections
 

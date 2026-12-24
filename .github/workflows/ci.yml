@@ -119,6 +119,8 @@ jobs:
           GODOT_BIN="$GODOT" node --test tests/godot-validation.test.cjs
           node tools/run-godot-checked.cjs "$GODOT" --headless --editor --import 2>&1 | tee import.log
           node tools/run-godot-checked.cjs "$GODOT" --headless --script res://tests/test_runner.gd 2>&1 | tee tests.log
+          node tools/run-godot-checked.cjs "$GODOT" --headless --script res://tests/watchtower_presentation.gd 2>&1 | tee watchtower-presentation.log
+          node tools/run-godot-checked.cjs "$GODOT" --headless --script res://tests/watchtower_integration.gd 2>&1 | tee watchtower-integration.log
       - name: Upload engine logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -189,6 +191,7 @@ jobs:
           node tools/run-godot-checked.cjs Godot_v4.7.2-stable_linux.x86_64 --headless --script res://tests/fixtures/generate_browser_campaign_save.gd -- "$GITHUB_WORKSPACE/build/test-fixtures/route-consent.save"
           node tools/run-godot-checked.cjs Godot_v4.7.2-stable_linux.x86_64 --headless --script res://tests/fixtures/generate_browser_persistent_attack_save.gd -- "$GITHUB_WORKSPACE/build/test-fixtures/persistent-attack-day-stop.save"
           node tools/run-godot-checked.cjs Godot_v4.7.2-stable_linux.x86_64 --headless --script res://tests/fixtures/generate_browser_presentation_saves.gd -- "$GITHUB_WORKSPACE/build/test-fixtures"
+          node tools/run-godot-checked.cjs Godot_v4.7.2-stable_linux.x86_64 --headless --script res://tests/fixtures/generate_watchtower_saves.gd
       - name: Upload exact web export and fixtures
         uses: actions/upload-artifact@v4
         with:

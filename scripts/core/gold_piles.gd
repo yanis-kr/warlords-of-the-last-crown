@@ -21,11 +21,12 @@ const DRAWS := 12
 static func site(gold: int, guards := {}) -> Dictionary:
     return {"name": NAME, "gold": gold, "guarded": not guards.is_empty(), "guardians": guards.duplicate()}
 
-static func place(layout: Dictionary, cells: Dictionary, rules: GDScript, map_seed: int) -> void:
+static func place(layout: Dictionary, cells: Dictionary, rules: GDScript, map_seed: int, reserved := []) -> void:
     var rng := RandomNumberGenerator.new()
     rng.seed = hash("gold-piles:%d" % map_seed)
     var taken: Array[Vector2i] = []
     taken.assign(layout.locations.keys())
+    taken.append_array(reserved)
     for gate: Vector2i in cells.values():
         if gate not in taken:
             taken.append(gate)

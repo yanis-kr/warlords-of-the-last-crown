@@ -40,14 +40,14 @@ static func run(check: Callable, tree: SceneTree) -> void:
     var sources := "\n".join(RoundPanel.source_lines(report, 1, 0, true))
     check.call(sources.contains("Attack: Isolde, class +10%, level-ups +5%") and sources.contains("Defense: Rowan, class +10%"),
         "battle rounds: the sources name the hero who leads each bonus")
-    check.call("\n".join(RoundPanel.source_lines(report, 1, 1, false)).contains("City Walls: +5"), "battle rounds: the sources name the walls")
+    check.call("\n".join(RoundPanel.source_lines(report, 1, 1, false)).contains("Fortification: +5"), "battle rounds: the sources name the fortification bonus")
     var foreign := ""
     for number in range(1, total + 1):
         foreign += "\n".join(RoundPanel.source_lines(report, number, 0, false)) + "\n".join(RoundPanel.source_lines(report, number, 1, false))
     check.call(not ["Isolde", "Rowan", "Mira", "level-ups", "class", "own attack"].any(func(word: String) -> bool: return foreign.contains(word)),
         "battle rounds: an opponent's heroes, levels and artifacts stay unknown")
-    check.call(RoundPanel.value("defense", {"defense": 0.0, "walls": 5, "has_troops": false}, {}).text == "no troops · walls +5",
-        "battle rounds: walls are named even when only heroes are left")
+    check.call(RoundPanel.value("defense", {"defense": 0.0, "walls": 5, "has_troops": false}, {}).text == "no troops · fortification +5",
+        "battle rounds: fortification is named even when only heroes are left")
     check.call(RoundPanel.value("attack", {"attack": 0.15, "has_troops": false}, {}).text == "no troops",
         "battle rounds: a troop bonus without troops is not shown as working")
     var old := {"rounds": [{"attacker_loss": {}, "defender_loss": {}}]}

@@ -3355,3 +3355,13 @@ All seats may know every kingdom's identity, exact controlled city count (includ
 ## Daily receipts (#752)
 
 Treasury itemizes the actual credit, including the stipend only when settlement income is positive, equipped income sources by bearer and any rounding or difficulty adjustment. Journal names are frozen at payment. Cities lists completed buildings only.
+
+## Roadside Watchtowers (#755)
+
+New campaigns outside the tutorial place towers on spurs off frontier roads. Islands have short causeways, mountain pockets a single opening. Only flying armies can enter across the surrounding barrier. Both variants have the same rules. Older saves retain their original maps.
+
+A first visit per kingdom surveys terrain in a square of radius 4 on Extra Small or 7 elsewhere. This does not grant persistent vision or discover buried relics. A visiting hero may transfer multiple stacks up to the leadership cost of one Dragon, including a Dragon. Local transfers preserve origin, fatigue and leadership. The last withdrawal returns a tower to neutral. A staffed watch grants radius 3 sight until withdrawn, defeated or eliminated. No income, production, interception zone, survival or victory credit.
+
+Road transit generates a private dated report per observed hostile army between the owner's turns. Only the last observed square, direction when both steps were seen, kingdom and rough force description survive. Mixed troops have no single type. Reports survive losing the tower. A tower grants +1 flat defense to a defending field army or garrison, adding 0.05 to the durability factor without siege bonuses or permanent Army Power. Visiting armies defend first. A surviving garrison requires an explicit separate attack. Garrison fights award no gold or XP. A victor must leave troops to maintain the watch.
+
+Computer players may survey nearby towers and post spare infantry. Hard can assign a second soldier from a larger stack and assault a nearby favorable watch after higher-value emergency orders. Other difficulties can bypass an enemy watch. All decisions use ordinary commands and observed intelligence.

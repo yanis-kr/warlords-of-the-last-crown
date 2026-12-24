@@ -6,9 +6,11 @@ const RosterNames = preload("res://scripts/ui/settlement_summary.gd")
 
 signal finished
 signal presentation_changed
+signal sighting_selected(tile: Vector2i)
 
 const StatusBadge = preload("res://scripts/ui/status_badge.gd")
 const NewDayReport = preload("res://scripts/ui/new_day_report.gd")
+const WatchtowerSighting = preload("res://scripts/ui/watchtower_sighting.gd")
 
 var entries: VBoxContainer
 var done: Button
@@ -65,7 +67,7 @@ static func parchment(label: Label, points: float) -> void:
     label.add_theme_color_override("font_color", RavenTheme.INK)
     label.add_theme_font_size_override("font_size", int(15 * points))
 
-func open(records: Array, viewer: int, settlement_names := {}) -> void:
+func open(records: Array, viewer: int, settlement_names := {}, faction_names := {}) -> void:
     var points := CityUi.unit(self)
     RavenTheme.title_label(title, int(27 * points))
     RavenTheme.apply_brass_button(done, int(18 * points))
@@ -89,6 +91,12 @@ func open(records: Array, viewer: int, settlement_names := {}) -> void:
             parchment(label, points)
             entries.add_child(label)
             var payload: Dictionary = record.get("payload", {})
+            if record.get("kind") == "daily":
+                for sighting: Dictionary in payload.get("sightings", []):
+                    var warning := WatchtowerSighting.new()
+                    entries.add_child(warning)
+                    warning.location_requested.connect(sighting_selected.emit)
+                    warning.present(sighting, str(faction_names.get(sighting.faction, tr("Unknown kingdom"))))
             if record.get("kind") == "battle" and not payload.get("unavailable", false) \
                     and not payload.get("rounds_unavailable", false) and not payload.get("rounds", []).is_empty():
                 var details := Label.new()
@@ -116,8 +124,8 @@ func open(records: Array, viewer: int, settlement_names := {}) -> void:
 
 func visible_text() -> String:
     var lines := PackedStringArray()
-    for child: Node in entries.get_children():
-        if child is Label and child.is_visible_in_tree():
+    for child: Label in entries.find_children("*", "Label", true, false):
+        if child.is_visible_in_tree():
             lines.append(child.text)
     return "\n".join(lines)
 
@@ -190,7 +198,7 @@ static func describe_rounds(payload: Dictionary) -> String:
                 var defense: Dictionary = details.get(side + "_defense", {})
                 if attack.has("ordinary_base") and attack.has("troop_bonus") and attack.has("hero_attack") \
                         and defense.has("troop_bonus") and defense.has("wall_defense"):
-                    lines.append("%s modifiers · troop attack %s · troop defense %s · walls %s · hero attack %.1f" % [
+                    lines.append("%s modifiers · troop attack %s · troop defense %s · fortification %s · hero attack %.1f" % [
                         side.capitalize(), RoundPanel.percent(attack.troop_bonus), RoundPanel.percent(defense.troop_bonus), str(defense.wall_defense), attack.hero_attack])
                 else:
                     lines.append("%s modifiers unavailable" % side.capitalize())

@@ -34,6 +34,7 @@ const NeutralOfferConfirmation = preload("res://scripts/ui/neutral_offer_confirm
 const RecruitmentPanel = preload("res://scripts/ui/recruitment_panel.gd")
 const KingdomOverview = preload("res://scripts/ui/kingdom_overview.gd")
 const ReportHistory = preload("res://scripts/ui/report_history.gd")
+const WatchtowerPanel = preload("res://scripts/ui/watchtower_panel.gd")
 const SettlementManagement = preload("res://scripts/ui/settlement_management.gd")
 const CampaignSetup = preload("res://scripts/ui/campaign_setup.gd")
 const CampaignIntroduction = preload("res://scripts/ui/campaign_introduction.gd")
@@ -294,6 +295,8 @@ var pending_recruitment_tile := TerrainBoard.NO_FOCUS
 var recruitment_panel: RecruitmentPanel
 var kingdom_overview: KingdomOverview
 var report_history: ReportHistory
+var watchtower_panel: WatchtowerPanel
+var watchtower_shell: PanelContainer
 var report_history_button: Button
 var settlement_management: SettlementManagement
 var screen_margin: MarginContainer
@@ -310,7 +313,7 @@ var kingdom_detail := false
 var city_from_hero := false
 var merge_here_button: Button
 var meet_here_button: Button
-const PLACE_ACTIONS: Array[String] = ["enter", "recruit_city", "recruit_site", "chest", "excavate", "forge"]
+const PLACE_ACTIONS: Array[String] = ["enter", "watchtower", "recruit_city", "recruit_site", "chest", "excavate", "forge"]
 var encounter_ids: Array[Vector2i] = []
 var encounter_step := TerrainBoard.NO_FOCUS
 var encounter_on_the_way := false  # the zone was only a stop before another battle question
@@ -1019,6 +1022,18 @@ func _ready() -> void:
     exchange_panel.finished.connect(_close_exchange)
     exchange_panel.presentation_changed.connect(_defer_web_semantics_sync)
     layout.add_child(exchange_panel)
+    watchtower_shell = PanelContainer.new()
+    watchtower_shell.add_theme_stylebox_override("panel", RavenTheme.panel_style("wood"))
+    watchtower_shell.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    watchtower_panel = WatchtowerPanel.new()
+    watchtower_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    watchtower_shell.add_child(watchtower_panel)
+    watchtower_panel.closed.connect(_close_watchtower)
+    watchtower_panel.transfer_requested.connect(_transfer_watchtower)
+    watchtower_panel.presentation_changed.connect(_defer_web_semantics_sync)
+    watchtower_shell.visibility_changed.connect(_defer_web_semantics_sync)
+    layout.add_child(watchtower_shell)
+    watchtower_shell.hide()
     battle_report = BattleReport.new()
     battle_report.size_flags_vertical = Control.SIZE_EXPAND_FILL
     battle_report.finished.connect(_close_battle_report)
@@ -1030,6 +1045,7 @@ func _ready() -> void:
     new_day_report.finished.connect(_close_new_day_report)
     new_day_report.settlement_selected.connect(_report_open_settlement)
     new_day_report.hero_selected.connect(_report_open_hero)
+    new_day_report.sighting_selected.connect(_report_sighting_location)
     layout.add_child(new_day_report)
     new_day_report.hide()
     attack_confirmation = AttackConfirmation.new()
@@ -1065,6 +1081,7 @@ func _ready() -> void:
     kingdom_overview.hide()
     report_history = ReportHistory.new()
     report_history.finished.connect(_close_report_history)
+    report_history.sighting_selected.connect(_history_sighting_location)
     report_history.presentation_changed.connect(_defer_web_semantics_sync)
     layout.add_child(report_history)
     settlement_management = SettlementManagement.new()
@@ -1762,6 +1779,50 @@ func _open_hero() -> void:
     if not handoff.visible:
         board_and_controls.hide()
         troop_panel.open(state)
+
+func _open_watchtower() -> void:
+    if handoff.visible:
+        return
+    var army: Dictionary = state.selected_army(state.player)
+    if army.is_empty():
+        return
+    var projection: Dictionary = state.tower_garrison(state.player, army.tile)
+    if projection.is_empty():
+        return
+    var tower: Dictionary = state.known_towers(state.player).get(army.tile, {})
+    board_and_controls.hide()
+    _show_quiet_backdrop()
+    watchtower_shell.show()
+    watchtower_panel.present(projection, int(tower.get("defense", 0)))
+    _defer_web_semantics_sync()
+
+func _close_watchtower() -> void:
+    watchtower_shell.hide()
+    watchtower_panel.present({}, 0)
+    if handoff.visible:
+        return
+    menu_backdrop.hide()
+    board_and_controls.show()
+    _refresh()
+
+func _transfer_watchtower(troop: String, quantity: int, to_army: bool) -> void:
+    if handoff.visible:
+        watchtower_shell.hide()
+        watchtower_panel.present({}, 0)
+        return
+    var army: Dictionary = state.selected_army(state.player)
+    if army.is_empty():
+        _close_watchtower()
+        return
+    state.transfer_at_tower(state.player, army.tile, troop, quantity, to_army)
+    var projection: Dictionary = state.tower_garrison(state.player, army.tile)
+    if projection.is_empty():
+        _close_watchtower()
+        return
+    var tower: Dictionary = state.known_towers(state.player).get(army.tile, {})
+    watchtower_panel.present(projection, int(tower.get("defense", 0)))
+    board.queue_redraw()
+    _defer_web_semantics_sync()
 
 func _show_hero_carousel() -> void:
     carousel_scroll.scroll_horizontal = 0
@@ -3304,13 +3365,24 @@ func _open_report_history() -> void:
                 break
             index -= 1
         records.insert(index, {"kind": "fall", "text": _proclamation(event), "payload": {"day": event.day}})
-    report_history.open(records, state.player, places)
+    var factions := {}
+    for faction_id: int in state.factions:
+        factions[faction_id] = state.faction_label(faction_id)
+    report_history.open(records, state.player, places, factions)
     _sync_web_semantics()
 
 func _close_report_history() -> void:
     menu_backdrop.hide()
     board_and_controls.show()
     _sync_web_semantics()
+
+func _history_sighting_location(tile: Vector2i) -> void:
+    report_history.hide()
+    _close_report_history()
+    map_focus_tile = tile
+    inspecting_settlement = false
+    board.focus_region(tile, true)
+    _refresh()
 
 func _close_kingdom() -> void:
     kingdom_overview.hide()
@@ -3866,6 +3938,8 @@ func _run_computer_turn() -> void:
 
 func _show_handoff() -> void:
     report_history.hide()
+    watchtower_shell.hide()
+    watchtower_panel.present({}, 0)
     board_and_controls.hide()
     board.focus_region(TerrainBoard.NO_FOCUS, true)
     _clear_selection()
@@ -3894,7 +3968,7 @@ func _accept_handoff() -> void:
     var receipt: Dictionary = state.daily_report(state.player, false)
     var receipt_scope: Vector2i = receipt.get("turn", Vector2i(-1, -1))
     # When the rival opens the game, a lone player's first day has nothing to report yet.
-    var nothing_yet: bool = CampaignChoices.local_seat(state) != 0 and state.day == 1 and receipt.get("gold_received", 0) == 0 and receipt.get("events", []).is_empty()
+    var nothing_yet: bool = CampaignChoices.local_seat(state) != 0 and state.day == 1 and receipt.get("gold_received", 0) == 0 and receipt.get("events", []).is_empty() and receipt.get("sightings", []).is_empty()
     var falls: Array = state.eliminations(state.player, handoff.visible, true)
     if not receipt.is_empty() and (not nothing_yet or not falls.is_empty()) and receipt_scope != presented_daily_turn_scope:
         presented_daily_turn_scope = receipt_scope
@@ -3969,6 +4043,16 @@ func _close_new_day_report() -> void:
     board_and_controls.show()
     _defer_web_semantics_sync()
     _show_finished_campaign()
+
+func _report_sighting_location(tile: Vector2i) -> void:
+    _acknowledge_falls()
+    new_day_report.hide()
+    menu_backdrop.hide()
+    board_and_controls.show()
+    map_focus_tile = tile
+    inspecting_settlement = false
+    board.focus_region(tile, true)
+    _refresh()
 
 func _save_label() -> String:
     return "Replace Save" if FileAccess.file_exists(campaign_path) else "Save Campaign"
@@ -5283,7 +5367,7 @@ func _handle_neutral_approach_result(result: Dictionary) -> void:
 
 func _is_adjacent_hostile(tile: Vector2i) -> bool:
     return state.can_attack_army(state.player, tile) or state.can_attack_settlement(state.player, tile) \
-        or state.can_attack_neutral(state.player, tile)
+        or state.can_attack_neutral(state.player, tile) or state.can_attack_tower(state.player, tile)
 
 # Observation is separate from command legality: an enemy remains identifiable
 # when the attacker lacks movement or the final step is otherwise blocked.
@@ -5294,6 +5378,9 @@ func _visible_adjacent_hostile(tile: Vector2i) -> bool:
     var offset: Vector2i = (tile - army.tile).abs()
     if maxi(offset.x, offset.y) != 1:
         return false
+    var tower: Dictionary = state.known_towers(state.player).get(tile, {})
+    if tower.get("owner", 0) > 0 and tower.owner != state.player:
+        return true
     var settlement: Dictionary = state.settlement_at(tile)
     if not settlement.is_empty() and state.scouted_settlement_owner(state.player, settlement) != state.player:
         return true
@@ -5324,7 +5411,9 @@ func _open_attack_confirmation(order: Dictionary = {}, second_tap := false) -> v
     attacking_army_id = state.army_id_at(state.player, confirmed_attack_army.tile)
     confirmed_attack_forecast = order.prediction if order.has("prediction") else _attack_forecast()
     var target_name := tr("Army at %d, %d") % [attack_tile.x, attack_tile.y]
-    if not state.settlement_at(attack_tile).is_empty() and _visible_adjacent_hostile(attack_tile):
+    if state.can_attack_tower(state.player, attack_tile):
+        target_name = tr("Watchtower at %d, %d") % [attack_tile.x, attack_tile.y]
+    elif not state.settlement_at(attack_tile).is_empty() and _visible_adjacent_hostile(attack_tile):
         target_name = state.settlement_name(state.settlement_at(attack_tile))
     elif state.tile_visibility(state.player, attack_tile) == GameState.Visibility.VISIBLE \
             and state.locations.get(attack_tile, {}).get("guarded", false):
@@ -5352,6 +5441,10 @@ func _open_attack_confirmation(order: Dictionary = {}, second_tap := false) -> v
         can_confirm = false
         var reach: Dictionary = state.attack_movement(state.player, attack_tile)
         note = (tr("Not enough movement. ") + reach.reason if reach.required_units > 0 else reach.reason) if not reach.reason.is_empty() else tr("Not enough movement or terrain prevents this attack.")
+    var tower: Dictionary = state.known_towers(state.player).get(attack_tile, {})
+    if not tower.is_empty() and state.tile_visibility(state.player, attack_tile) == GameState.Visibility.VISIBLE:
+        var bonus := tr("Watchtower defense: +%d.") % int(tower.get("defense", 0))
+        note = bonus if note.is_empty() else note + "\n" + bonus
     var category: String = GameState.CombatPrediction.category(confirmed_attack_forecast)
     if second_tap and can_confirm and not tutorial and category in FAVORABLE_FORECASTS \
             and order.get("status", "ready") == "ready":
@@ -5484,6 +5577,8 @@ func _attack_army() -> void:
         result = state.attack_settlement(state.player, attack_tile)
     elif state.can_attack_neutral(state.player, attack_tile):
         result = state.attack_neutral(state.player, attack_tile)
+    elif state.can_attack_tower(state.player, attack_tile):
+        result = state.attack_tower(state.player, attack_tile)
     else:
         result = state.attack_army(state.player, attack_tile)
     _present_attack_result(result)
@@ -5871,6 +5966,10 @@ func _sync_web_semantics() -> void:
         for shown: Label in [recruitment_panel.summary, recruitment_panel.troop_size, recruitment_panel.capacity, recruitment_panel.restrictions, recruitment_panel.feedback]:
             if shown.is_visible_in_tree():
                 settlement_text.append(shown.text)
+    if watchtower_shell.is_visible_in_tree():
+        for label: Label in watchtower_panel.find_children("*", "Label", true, false):
+            if label.is_visible_in_tree() and not label.text.strip_edges().is_empty():
+                settlement_text.append(label.text)
     for screen: Control in [start_menu, campaign_introduction, confirm_dialog, guided_bar]:
         if screen.is_visible_in_tree():
             for label: Label in screen.find_children("*", "Label", true, false):
@@ -6021,7 +6120,7 @@ func _semantic_entries() -> Array[Dictionary]:
             if not action_id.is_empty():
                 entry.action_id = action_id
             entries.append(entry)
-    for panel: Control in [recruitment_panel, troop_panel, split_panel, exchange_panel, kingdom_overview, settlement_management, report_history,
+    for panel: Control in [recruitment_panel, troop_panel, split_panel, exchange_panel, watchtower_shell, kingdom_overview, settlement_management, report_history,
             battle_report, reward_panel, command_frame, world_window, new_day_report, start_menu, campaign_introduction, guided_bar]:
         if not panel.is_visible_in_tree():
             continue
@@ -6204,7 +6303,7 @@ func _map_is_free() -> bool:
     for panel: Control in [handoff, battle_report, reward_panel, new_day_report, excavation_panel, troop_panel,
             kingdom_overview, campaign_introduction, start_menu, split_panel, exchange_panel, report_history,
             attack_confirmation, neutral_confirmation, recruitment_panel,
-            settlement_management, campaign_setup, command_frame, confirm_dialog]:
+            settlement_management, campaign_setup, command_frame, confirm_dialog, watchtower_shell]:
         if panel.visible:
             return false
     return not get_children().any(func(child): return child is Window and child.visible)
@@ -6271,6 +6370,8 @@ func _place_actions(army: Dictionary) -> Dictionary:
         found.enter = [tr("Enter City"), ArtAssets.city_thumbnail(false), _open_city_from_map.bind(army.tile)]
         if not Economy.is_occupied(city) and CityUi.reserve_total(city) > 0:
             found.recruit_city = [tr("Recruit"), null, _recruit_in_city.bind(army.tile)]
+    if not state.tower_garrison(actor, army.tile).is_empty():
+        found.watchtower = [tr("Watchtower"), null, _open_watchtower]
     var site: Dictionary = state.neutral_recruitment_site(actor)
     if not site.is_empty() and not site.production.is_empty():
         var troop: String = site.production.keys()[0]

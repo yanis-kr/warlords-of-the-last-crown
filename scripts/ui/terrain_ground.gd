@@ -154,6 +154,16 @@ func _read_knowledge() -> void:
     if _knowledge.is_empty() or now.slice(0, 4) != _knowledge.slice(0, 4):
         _forget()
     _knowledge = now
+    board.known_tower_spurs.clear()
+    board.known_tower_sites.clear()
+    var towers: Dictionary = state.known_towers(state.player)
+    for tile: Vector2i in towers:
+        var tower: Dictionary = towers[tile]
+        if tower.get("variant", "") != "mountain":
+            continue
+        board.known_tower_sites[tile] = true
+        for part: Vector2i in tower.get("spur_tiles", []):
+            board.known_tower_spurs[part] = true
     _signatures.clear()
 
 ## Another campaign or another player's view: nothing drawn so far may be shown.
@@ -187,6 +197,8 @@ func _signature(at: Vector2i) -> PackedByteArray:
         for x in side:
             var tile := from + Vector2i(x, y)
             known[y * side + x] = 2 if seen.has(tile) else (1 if explored.has(tile) else 0)
+            known[y * side + x] += 4 if board.known_tower_spurs.has(tile) else 0
+            known[y * side + x] += 8 if board.known_tower_sites.has(tile) else 0
     for y in BLOCK:
         for x in BLOCK:
             var tile := at * BLOCK + Vector2i(x, y)
@@ -519,7 +531,7 @@ func draw_tracks(block: Block) -> void:
     var tiles := _tiles(block)
     for step in BLOCK:
         for beside: Vector2i in [Vector2i(step, -1), Vector2i(step, BLOCK), Vector2i(-1, step), Vector2i(BLOCK, step)]:
-            if board._known_terrain(home.position + beside) == Terrain.ROAD:
+            if board._known_road_tile(home.position + beside):
                 tiles.append(home.position + beside)
     for tile in tiles:
         if board._known_terrain(tile) == -1:
@@ -528,9 +540,9 @@ func draw_tracks(block: Block) -> void:
         var inside := home.has_point(tile)
         if inside:
             _add_mist_edges(tile, cell, edges)
-        if state.terrain[tile] != Terrain.ROAD:
+        if not board._known_road_tile(tile):
             continue
-        var axis: Vector2i = board._bridge_axis(tile)
+        var axis: Vector2i = board._bridge_axis(tile) if state.terrain[tile] == Terrain.ROAD else Vector2i.ZERO
         if axis != Vector2i.ZERO:
             if inside:
                 bridges.append({"tile": tile, "cell": cell, "axis": axis})
@@ -545,7 +557,7 @@ func draw_tracks(block: Block) -> void:
             var next: Vector2i = tile + direction
             if not inside and not home.has_point(next):
                 return false
-            var ends_here: bool = state.terrain.get(next, -1) != Terrain.ROAD or board._bridge_axis(next) != Vector2i.ZERO
+            var ends_here: bool = not board._known_road_tile(next) or (state.terrain.get(next, -1) == Terrain.ROAD and board._bridge_axis(next) != Vector2i.ZERO)
             return ends_here or state.tile_visibility(state.player, next) == visibility)
         if inside or road.connections.any(func(direction: Vector2i) -> bool: return home.has_point(tile + direction)):
             roads.append(road)
