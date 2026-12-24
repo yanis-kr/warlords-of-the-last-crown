@@ -3347,3 +3347,11 @@ Agent 1 owns presentation, mobile UX and browser acceptance; Agent 2 owns author
 ## 42. TAD v0.13 — The Raven Crown (approved, implementation follows v0.12)
 
 Approved by the owner with default decisions D1 to D10. See [docs/tad-v13-raven-crown.md](tad-v13-raven-crown.md) (epic #541): illustrated theme, exact movement frame, 3x3 settlement art, fixed selection ribbon with six troop slots and vertical Heroes and Cities carousels. It changes presentation only and starts after v0.12 ships.
+
+## Public kingdom intelligence (#753, #754)
+
+All seats may know every kingdom's identity, exact controlled city count (including occupied cities), living hero count (including each merged hero), and whether it has fallen. Neither total identifies a position or army. After casualty recovery, the first loss of both totals records the day and, when attributable, the opposing kingdom. Mutual destruction names no victor. Earlier saves without a known date show only fallen status. Public proclamations persist independently of private battle playback.
+
+## Daily receipts (#752)
+
+Treasury itemizes the actual credit, including the stipend only when settlement income is positive, equipped income sources by bearer and any rounding or difficulty adjustment. Journal names are frozen at payment. Cities lists completed buildings only.
