@@ -120,12 +120,13 @@ func focus_region(tile := NO_FOCUS, reset := false) -> void:
     focus_tile = tile
     queue_redraw()
 
-## Follow the same selected army without discarding the player's zoom or pan.
+## Puts this square in the middle and keeps the player's zoom: the view goes with the hero who moves (#746).
 func follow_region(tile: Vector2i) -> void:
     var cell_size := _cell_size() if state != null else 0.0
     focus_tile = tile
     if camera_is_adjusted and cell_size > 0.0:  # the normal size depends on whether a square is followed
         _zoom = cell_size / _default_cell_size()
+        _view_center = _clamp_to_map(Vector2(tile) + Vector2(0.5, 0.5), cell_size)
     queue_redraw()
 
 ## A map that does not fit the screen at a readable size: larger than Extra Small.

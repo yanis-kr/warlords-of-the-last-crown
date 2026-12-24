@@ -55,6 +55,7 @@ func _run_tests() -> void:
     await preload("res://tests/v014_motion_acceptance.gd").run(check, self)
     await preload("res://tests/v015_platform_acceptance.gd").run(check, self)
     await preload("res://tests/v015_maps_acceptance.gd").run(check, self)
+    await preload("res://tests/hero_view_acceptance.gd").run(check, self)
     preload("res://tests/v012_artifact_combat_acceptance.gd").run(check)
     preload("res://tests/v012_visit_audit_acceptance.gd").run(check)
     preload("res://tests/v012_milestone_b_acceptance.gd").run(check)
@@ -2079,8 +2080,11 @@ func _test_selected_hero_camera() -> void:
     instance._step_direction(Vector2i.RIGHT)
     var destination: Vector2i = game.selected_army(1).tile
     check(destination != start and board.selected and board.camera_is_adjusted
-        and board._view_center == center and board._zoom == zoom,
-        "ordinary movement keeps a manually panned and zoomed camera and the hero selected")
+        and board._view_center == board._clamp_to_map(Vector2(destination) + Vector2(0.5, 0.5), board._cell_size())
+        and board._zoom == zoom,
+        "ordinary movement centers a manually panned map on the hero, keeps the zoom and the hero selected")
+    board._adjust_camera(midpoint, midpoint + Vector2(30, 10))
+    center = board._view_center
     Tap.press(instance, destination)
     check(board.selected and board._view_center == center and board._zoom == zoom,
         "tapping the selected hero again retains selection, camera and zoom")

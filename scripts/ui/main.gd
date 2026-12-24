@@ -173,7 +173,8 @@ var movement_label: Label
 var movement_meter: ProgressBar
 var map_view_button: Button
 var focus_selected_army := true
-var camera_army_id := 0
+var camera_army_id := 0  # the selected army and its square when the map was last shown
+var camera_army_tile := TerrainBoard.NO_FOCUS
 var map_focus_tile := TerrainBoard.NO_FOCUS
 var inspecting_settlement := false
 var move_hint: Label
@@ -1362,13 +1363,21 @@ func _close_reward(hint := "") -> void:
     _refresh(hint)
     board_and_controls.show()
 
+## Whichever way the selected army came to stand on another square, the map is centered on it. The zoom stays. A square
+## that was in view before, such as the start of a large campaign, no longer holds the map.
+func _follow_moved_hero(army: Dictionary) -> void:
+    var tile: Vector2i = army.get("tile", TerrainBoard.NO_FOCUS)
+    var army_id: int = 0 if army.is_empty() else state.army_id_at(state.player, tile)
+    if board.selected and army_id != 0 and army_id == camera_army_id and tile != camera_army_tile:
+        map_focus_tile = TerrainBoard.NO_FOCUS
+        inspecting_settlement = false
+        board.follow_region(tile)
+    camera_army_id = army_id
+    camera_army_tile = tile
+
 func _after_movement(hint: String, original_army_id := 0) -> void:
     if original_army_id != 0 and not state.factions[state.player].armies.has(original_army_id):
         _clear_selection()
-    elif camera_army_id != 0:
-        var current_army: Dictionary = state.selected_army(state.player)
-        if not current_army.is_empty() and state.army_id_at(state.player, current_army.tile) == camera_army_id:
-            board.follow_region(current_army.tile)
     _refresh(hint)
     pending_interceptions = state.last_interceptions.duplicate()
     if not _play_interception():
@@ -1765,7 +1774,6 @@ func _focus_hero_from_carousel(army_id: int, hero_id: int) -> void:
     focus_selected_army = true
     map_focus_tile = TerrainBoard.NO_FOCUS
     inspecting_settlement = false
-    camera_army_id = army_id
     troop_panel.selected_hero_id = hero_id
     carousel_selected_hero_id = hero_id
     board.focus_region(army.tile, true)
@@ -1793,7 +1801,6 @@ func _focus_settlement_from_carousel(tile: Vector2i) -> void:
     board.selected = false
     map_focus_tile = tile
     inspecting_settlement = true
-    camera_army_id = 0
     board.focus_region(tile, true)
     _refresh()
 
@@ -3360,7 +3367,6 @@ func _select_from_kingdom(army_id: int) -> void:
         focus_selected_army = true
         map_focus_tile = TerrainBoard.NO_FOCUS
         board.focus_region(state.selected_army(state.player).tile, true)
-        camera_army_id = army_id
         _close_kingdom()
     elif not tutorial:
         _focus_queue_requirement()
@@ -3377,7 +3383,6 @@ func _manage_from_kingdom(army_id: int) -> void:
     focus_selected_army = true
     map_focus_tile = TerrainBoard.NO_FOCUS
     board.focus_region(state.selected_army(state.player).tile, true)
-    camera_army_id = army_id
     kingdom_detail = true
     kingdom_overview.hide()
     troop_panel.open(state)
@@ -3399,7 +3404,6 @@ func _focus_queue_army(army_id: int) -> void:
     inspecting_settlement = false
     board.selected = true
     focus_selected_army = true
-    camera_army_id = army_id
     board.focus_region(army.tile, true)
 
 func _inspected_friendly_settlement() -> bool:
@@ -3535,8 +3539,6 @@ func _finish_reorganizing(army_id: int, message: String) -> void:
     _clear_encounter_preview()
     kingdom_detail = false
     board.selected = true
-    if camera_army_id != 0:
-        camera_army_id = army_id  # the camera stays where the player put it
     _close_troops()
     _refresh(message)
 
@@ -4820,7 +4822,6 @@ func _on_tile_pressed(tile: Vector2i) -> void:
         var active_id: int = state.army_id_at(state.player, army.tile)
         if active_id != 0 and state.actions.select(state, state.player, active_id):
             board.selected = true
-            camera_army_id = active_id
             if not army.heroes.any(func(hero: Dictionary): return hero.id == carousel_selected_hero_id):
                 carousel_selected_hero_id = army.heroes.front().id if not army.heroes.is_empty() else 0
     if army_id != 0 and not _can_join_friend(army, tile):
@@ -4830,13 +4831,11 @@ func _on_tile_pressed(tile: Vector2i) -> void:
         var explicit_navigation: bool = map_focus_tile != TerrainBoard.NO_FOCUS or not board.selected \
             or army_id != state.army_id_at(state.player, army.get("tile", TerrainBoard.NO_FOCUS))
         if explicit_navigation:
-            camera_army_id = 0
             board.focus_region(tile, true)
         map_focus_tile = TerrainBoard.NO_FOCUS
         inspecting_settlement = false
         board.selected = true
         state.select_army(state.player, army_id)
-        camera_army_id = army_id
         if not army.heroes.any(func(hero: Dictionary): return hero.id == carousel_selected_hero_id):
             carousel_selected_hero_id = army.heroes.front().id if not army.heroes.is_empty() else 0
         preview_destination = Vector2i(-1, -1)
@@ -5128,6 +5127,12 @@ func _confirm_neutral_offer() -> void:
     attacking_army_id = accepted.army
     _handle_neutral_approach_result(state.commit_neutral_approach(state.player, attack_tile, accepted))
 
+## The army that continues an order comes into view first, when another hero or a city was selected.
+func _show_ordered_army(army_id: int) -> void:
+    if not board.selected or camera_army_id != army_id:
+        _focus_queue_army(army_id)
+        _refresh()
+
 func _continue_neutral_approach() -> void:
     var intent: Dictionary = state.neutral_approach_intent(state.player)
     if handoff.visible or intent.is_empty():
@@ -5135,7 +5140,7 @@ func _continue_neutral_approach() -> void:
     if not state.actions.select(state, state.player, intent.army, ""):
         _focus_queue_requirement()
         return
-    board.selected = true
+    _show_ordered_army(intent.army)
     attacking_army_id = intent.army
     attack_tile = intent.target
     _handle_neutral_approach_result(state.continue_neutral_approach(state.player))
@@ -5305,7 +5310,7 @@ func _continue_attack_order() -> void:
     if not state.actions.select(state, state.player, intent.army, ""):
         _focus_queue_requirement()
         return
-    board.selected = true
+    _show_ordered_army(intent.army)
     attacking_army_id = intent.army
     attack_tile = intent.target.tile
     encounter_step = TerrainBoard.NO_FOCUS
@@ -5413,7 +5418,6 @@ func _present_attack_result(result: Dictionary) -> void:
 
 func _clear_selection() -> void:
     _clear_encounter_preview()
-    camera_army_id = 0
     map_focus_tile = TerrainBoard.NO_FOCUS
     inspecting_settlement = false
     board.selected = false
@@ -5508,6 +5512,7 @@ func _refresh(hint: String = "") -> void:
         movement_meter.value = state.movement_left(state.player)
         movement_label.text = MovementFormat.remaining_of_max(int(movement_meter.value), int(movement_meter.max_value))
     var ordinary_move := board.selected
+    _follow_moved_hero(army)
     if map_focus_tile != TerrainBoard.NO_FOCUS and board.focus_tile != map_focus_tile:
         board.focus_region(map_focus_tile)
     if board.focus_tile == TerrainBoard.NO_FOCUS:
@@ -5515,7 +5520,6 @@ func _refresh(hint: String = "") -> void:
             board.focus_region(map_focus_tile)
         elif board.selected and focus_selected_army and not army.is_empty():
             board.focus_region(army.tile)
-            camera_army_id = state.army_id_at(state.player, army.tile)
         elif focus_selected_army and not army.is_empty() and tutorial == null:
             # Fogged campaign maps are unreadable when fitted whole on a phone: frame the current army.
             board.focus_region(army.tile)
