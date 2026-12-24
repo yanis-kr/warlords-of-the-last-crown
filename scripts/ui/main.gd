@@ -3192,7 +3192,7 @@ func _close_settlement_management() -> void:
         kingdom_overview.open_settlement(state, settlement_management.gate)
     else:
         board_and_controls.show()
-        if settlement_management.gate != _city_opened:
+        if settlement_management.gate != _city_opened and state.actions.status(state, state.player, "").blocked == "":
             _focus_settlement_from_carousel(settlement_management.gate)  # the city shown last is the selected one
     _sync_web_semantics()
 

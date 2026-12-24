@@ -83,9 +83,17 @@ static func _orders(check: Callable, instance, home: Dictionary, annex: Dictiona
     city.recruit_tab.recruit_button.pressed.emit()
     check.call(annex.garrison.get("spearmen", 0) == there + 1 and annex.production.spearmen.reserve == 4 and home == home_before
         and game.factions[1].gold < gold, "a purchase goes to the city on the screen only")
+    city.garrison_requested.emit("")
+    check.call(instance.exchange_panel.halves[1].side == annex.tile, "the garrison opened is that of the city on the screen")
+    instance.exchange_panel.done_button.pressed.emit()
+    city.recruit_tab.rows.spearmen.plus.button_down.emit()
+    city.previous_city.pressed.emit()
+    check.call(city.recruit_tab._repeat.is_stopped(), "a held + does not count on in the next city")
+    city.next_city.pressed.emit()
     city.tabs.current_tab = city.TAB_BUILD
     city.open_building("Market")
-    city._start_building("Market")
+    city.building_sheet.opened_at = -100000
+    city.building_sheet.action.pressed.emit()
     check.call(annex.get("pending_construction", {}).get("building", "") == "Market" and home == home_before, "so does a building")
     city.back_button.pressed.emit()
 
@@ -102,6 +110,20 @@ static func _leaving(check: Callable, tree: SceneTree, instance, home: Dictionar
     instance._open_city_from_map(home.tile)
     city.back_button.pressed.emit()
     check.call(instance.board.selected and instance.map_focus_tile != home.tile, "a look at one city keeps the hero selected")
+    # A hero before an unopened chest elsewhere: going back asks for nothing and moves the map to nobody.
+    var chest := Vector2i(-1, -1)
+    for tile: Vector2i in game.locations:
+        if not game.locations[tile].get("chest", {}).is_empty():
+            chest = tile
+    game.locations[chest].erase("guardians")
+    game.locations[chest].guarded = false
+    var waiting: int = Exchange._army(game, "Ranger", "Rowan", chest, {"archers": 1})
+    check.call(game.actions.status(game, 1, "").blocked != "", "a decision is waiting")
+    instance._show_settlement_management(home.tile, false)
+    city.next_city.pressed.emit()
+    city.back_button.pressed.emit()
+    check.call(instance.board_and_controls.visible and game.selected_army(1).tile == home.tile, "Back jumps to no other hero while a decision waits")
+    game.factions[1].armies.erase(waiting)
     instance._show_settlement_management(home.tile, true)
     city.next_city.pressed.emit()
     check.call(city.back_button.accessibility_name == "Back to Kingdom", "the way back stays")
@@ -122,17 +144,24 @@ static func _leaving(check: Callable, tree: SceneTree, instance, home: Dictionar
 static func _sizes(check: Callable, tree: SceneTree, instance, home: Dictionary) -> void:
     var city = instance.settlement_management
     home.name = "Riverford"
+    for occupied: bool in [false, true]:
+        home.occupation_turns = 3 if occupied else 0
+        await _header_fits(check, tree, instance, home, occupied)
+
+static func _header_fits(check: Callable, tree: SceneTree, instance, home: Dictionary, occupied: bool) -> void:
+    var city = instance.settlement_management
     for size: Vector2i in [Vector2i(375, 667), Vector2i(390, 844), Vector2i(390, 664), Vector2i(390, 553), Vector2i(430, 932), Vector2i(820, 1180), Vector2i(1180, 820), Vector2i(1280, 720), Vector2i(844, 390)]:
         Exchange._size(tree, size)
         await Exchange._settle(tree)
         instance._open_city_from_map(home.tile)
         await Exchange._settle(tree)
         var points: float = instance.ui_unit
-        var page: Rect2 = city.get_global_rect()
+        var page: Rect2 = city.get_global_rect().intersection(instance.get_viewport_rect())
+        check.call(city.info_income.accessibility_name.begins_with("No income until Day") == occupied, "%s: the income is said in full" % size)
         var row: Array = [city.back_button, city.previous_city, city.shell.heading, city.next_city, city.info_bar]
         for index in row.size():
             var at: Rect2 = row[index].get_global_rect()
-            check.call(page.grow(1).encloses(at), "%s: %s is on the page %s in %s" % [size, row[index].name, at, page])
+            check.call(page.grow(1).encloses(at), "%s, occupied %s: %s is on the page %s in %s" % [size, occupied, row[index].name, at, page])
             if index > 0:
                 check.call(at.position.x >= row[index - 1].get_global_rect().end.x - 0.5, "%s: %s stands clear of its neighbor" % [size, row[index].name])
         for button: Button in [city.back_button, city.previous_city, city.next_city]:
@@ -140,5 +169,5 @@ static func _sizes(check: Callable, tree: SceneTree, instance, home: Dictionary)
         var font: Font = city.shell.heading.get_theme_font("font")
         var wanted := font.get_string_size("Riverford", HORIZONTAL_ALIGNMENT_LEFT, -1, city.shell.heading.get_theme_font_size("font_size")).x
         check.call(city.shell.heading.size.x >= wanted, "%s: a name like Riverford is whole (%.0f of %.0f)" % [size, city.shell.heading.size.x, wanted])
-        check.call((city.back_button.text == "Map") == (page.size.x / points >= 480), "%s: the word beside Back needs a wide page (%.0f points)" % [size, page.size.x / points])
+        check.call((city.back_button.text == "Map") == (size.x > 480 and size.y > 500), "%s: the word beside Back needs a large page" % size)
         city.back_button.pressed.emit()

@@ -247,8 +247,9 @@ func _update_info_bar(city: Dictionary) -> void:
     RavenTheme.title_label(shell.heading, int(23 * points))
     RavenTheme.apply_wood_button(back_button, int(15 * points))
     # A phone held upright has no room for the word beside the arrows; the accessible name says it.
-    var narrow := minf(get_viewport_rect().size.x, UiStyle.PANEL_SIZE.x) / points < 480.0  # its own size is not settled yet when it opens
+    var narrow := minf(get_viewport_rect().size.x, UiStyle.PANEL_SIZE.x) / points < 480.0 or CityUi.shallow(self)  # its own size is not settled yet when it opens
     back_button.text = "" if narrow else _way_back
+    back_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if narrow else HORIZONTAL_ALIGNMENT_LEFT
     back_button.custom_minimum_size = Vector2(44 if narrow else 76, 44) * points
     navigation.add_theme_constant_override("separation", int((5 if narrow else 8) * points))
     info_tier.add_theme_font_size_override("font_size", int(13 * points))
@@ -264,8 +265,10 @@ func _update_info_bar(city: Dictionary) -> void:
     if cities.size() > 1:
         info_tier.text += " · %d/%d" % [cities.find(gate) + 1, cities.size()]
     info_income.text = tr("+%d per day") % Economy.settlement_income(city)
+    info_income.accessibility_name = info_income.text
     if Economy.is_occupied(city):
-        info_income.text = tr("No income until Day %d") % Economy.resume_day(city, state.day)
+        info_income.text = (tr("Income: Day %d") if narrow else tr("No income until Day %d")) % Economy.resume_day(city, state.day)
+        info_income.accessibility_name = tr("No income until Day %d") % Economy.resume_day(city, state.day)
 
 func _card_style() -> StyleBoxFlat:
     var box := StyleBoxFlat.new()
