@@ -64,6 +64,7 @@ var burial_button: Button
 var cards: GridContainer
 var histories: PanelContainer
 var model: VBoxContainer
+var _histories_open := {}  # hero id -> true while the whole history is on the card
 
 func _ready() -> void:
     shell = ResponsiveShell.new()
@@ -456,13 +457,30 @@ func _fallen_card(body: VBoxContainer, entry: Dictionary, points: float) -> Stri
     _deeds(body, hero, points)
     return tr("%s, fallen") % hero.name
 
-## The hero's latest deeds; the whole history is on the final screen of the campaign.
+## The hero's two latest deeds; a button opens the whole history on the card.
 func _deeds(body: VBoxContainer, hero: Dictionary, points: float) -> void:
     var lines := _hero_history_lines(hero)
-    for line: String in lines.slice(maxi(0, lines.size() - 2)):
+    var all: bool = _histories_open.has(hero.id)
+    for line: String in lines if all else lines.slice(maxi(0, lines.size() - 2)):
         var label := CityUi.label(line.strip_edges(), 13 * points, RavenTheme.PARCHMENT_DARK)
         label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         body.add_child(label)
+    if lines.size() <= 2:
+        return
+    var more := Button.new()
+    more.name = "History%d" % hero.id
+    more.text = tr("Latest deeds only") if all else tr("All %d deeds of %s") % [lines.size(), hero.name]
+    more.custom_minimum_size.y = 44 * points
+    more.clip_text = true
+    RavenTheme.apply_wood_button(more, int(14 * points))
+    more.pressed.connect(func() -> void:
+        if all:
+            _histories_open.erase(hero.id)
+        else:
+            _histories_open[hero.id] = true
+        _show_cards.call_deferred(CityUi.unit(self))
+        presentation_changed.emit.call_deferred())
+    body.add_child(more)
 
 ## Brings the settlement the player comes back from into view.
 func _scroll_to_selected() -> void:
@@ -476,6 +494,7 @@ func _scroll_to_selected() -> void:
 func open(game_state, finished_faction := 0) -> void:
     if state != game_state or viewed_faction != game_state.player:
         targets.clear()
+        _histories_open.clear()
         recruitment_filter.select(Filter.ALL)
         recruitment_sort.select(SortOrder.NAME)
     state = game_state

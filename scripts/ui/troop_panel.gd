@@ -64,6 +64,10 @@ var management_heading: HBoxContainer
 var hero_card: HBoxContainer
 var card_portrait: TextureRect
 var card_class: Label
+var rank_button: Button  # the rank; opens what the ranks give (#733)
+var rank_sign: HeroRankSheet.Insignia
+var rank_sheet: HeroRankSheet
+var _rank_hero := {}
 var card_level: Label
 var card_movement: ProgressBar
 var card_movement_value: Label
@@ -189,7 +193,9 @@ func _ready() -> void:
     add_child(forge_confirmation)
     power_sheet = ArmyPowerSheet.new()
     add_child(power_sheet)
-    for dialog: AcceptDialog in [confirmation, forge_confirmation, power_sheet]:
+    rank_sheet = HeroRankSheet.new()
+    add_child(rank_sheet)
+    for dialog: AcceptDialog in [confirmation, forge_confirmation, power_sheet, rank_sheet]:
         dialog.visibility_changed.connect(presentation_changed.emit)
     get_window().size_changed.connect(_reorder_management_sections)
     _reorder_management_sections()
@@ -262,7 +268,7 @@ func _build_hero_card(box: VBoxContainer) -> void:
     column.add_child(title_row)
     card_class = _ink_label(23, true)
     card_class.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS  # next to Level Up a long rank gives way, not the screen
-    column.add_child(card_class)
+    _build_rank_button(column)
     card_level = _ink_label(23)
     title_row.add_child(card_level)
     hero_xp.reparent(column)
@@ -311,6 +317,52 @@ func _build_hero_card(box: VBoxContainer) -> void:
     hero_extras.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
     hero_facts.visibility_changed.connect(func() -> void: facts_area.visible = hero_facts.visible)
     hero_facts.hide()
+
+## A short screen gives the height of the rank button back from the name and the two bars.
+func _fit_hero_card() -> void:
+    if card_movement_value == null:
+        return
+    var short := CityUi.compact(self)
+    card_title.add_theme_font_size_override("font_size", 25 if short else 32)
+    card_title.get_parent().get_parent().add_theme_constant_override("separation", 1 if short else 3)
+    for bar: ProgressBar in [hero_xp, card_movement]:
+        bar.custom_minimum_size.y = 20 if short else 28
+    for value: Label in [hero_xp_label, card_movement_value]:
+        value.add_theme_font_size_override("font_size", 17 if short else 20)
+
+func _build_rank_button(column: VBoxContainer) -> void:
+    rank_button = Button.new()
+    rank_button.name = "HeroRank"
+    for state_name: String in ["normal", "hover", "pressed"]:
+        rank_button.add_theme_stylebox_override(state_name, CityUi.box(Color(RavenTheme.PARCHMENT_DARK, 1.0 if state_name == "pressed" else 0.6),
+            RavenTheme.BRASS, 2, 8, 4))
+    rank_button.pressed.connect(_open_ranks)
+    UiStyle.keep_touch_height(rank_button)
+    column.add_child(rank_button)
+    var row := HBoxContainer.new()
+    row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
+    row.add_theme_constant_override("separation", 8)
+    rank_button.add_child(row)
+    rank_sign = HeroRankSheet.Insignia.new(0, 38.0)
+    row.add_child(rank_sign)
+    card_class.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    card_class.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    card_class.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    card_class.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    row.add_child(card_class)
+
+func _open_ranks() -> void:
+    if _rank_hero.is_empty():
+        return
+    rank_sheet.show_ranks(_rank_hero)
+    rank_sheet.fit(get_viewport_rect().size)
+    _ask(rank_sheet)
+    await get_tree().process_frame
+    if rank_sheet.visible:
+        rank_sheet.fit(get_viewport_rect().size)
+        rank_sheet.popup_centered()
+        presentation_changed.emit()  # Close may have moved
 
 ## The portrait opens what the hero is capable of; a band across its foot says so.
 func _build_portrait_button(portrait_frame: PanelContainer) -> void:
@@ -365,6 +417,12 @@ func _refresh_hero_card(army: Dictionary, troops_in_army: Dictionary) -> void:
     portrait_button.accessibility_name = tr("Abilities of %s") % hero.get("name", "")
     card_title.text = str(hero.name) if not hero.is_empty() else _display_army_name(army)
     card_class.text = HeroPresentation.class_and_rank(hero) if not hero.is_empty() else ""
+    _rank_hero = hero
+    rank_button.visible = not hero.is_empty()
+    _fit_hero_card()
+    if not hero.is_empty():
+        rank_sign.show_rank(HeroPresentation.Heroes.unlocked_milestones(hero).size())
+        rank_button.accessibility_name = tr("Rank of %s: %s") % [hero.name, card_class.text]
     card_level.text = tr("Level %d") % hero.level if not hero.is_empty() else ""
     var used := Movement.leadership_used(troops_in_army)
     var limit: int = state.leadership(army)
@@ -389,6 +447,7 @@ func _refresh_hero_card(army: Dictionary, troops_in_army: Dictionary) -> void:
 func _reorder_management_sections() -> void:
     if management_box == null or hero_card == null or management_heading == null or forge_button == null:
         return
+    _fit_hero_card()
     var wide := get_viewport_rect().size.x >= WIDE
     var home: Control = hero_card if wide else management_box
     if hero_tabs.get_parent() != home:
@@ -770,7 +829,7 @@ func _build_disband_question() -> void:
 
 ## The dialog that covers the screen, or null.
 func open_question() -> AcceptDialog:
-    for dialog: AcceptDialog in [confirmation, forge_confirmation, power_sheet]:
+    for dialog: AcceptDialog in [confirmation, forge_confirmation, power_sheet, rank_sheet]:
         if dialog != null and dialog.visible:
             return dialog
     return null
@@ -789,6 +848,8 @@ func question_text() -> PackedStringArray:
     var question := open_question()
     if question == power_sheet:
         return power_sheet.visible_text()
+    if question == rank_sheet:
+        return rank_sheet.visible_text()
     return PackedStringArray([question.title, disband_text.text if question == confirmation else question.dialog_text])
 
 func _describe_disband() -> void:

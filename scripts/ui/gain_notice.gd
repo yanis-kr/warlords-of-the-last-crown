@@ -71,6 +71,9 @@ func news() -> String:
     var first := lines.text.get_slice("\n", 0)
     return heading.text if first.is_empty() or heading.text.begins_with("+") else "%s · %s" % [heading.text, first]
 
+func says(words: String) -> bool:
+    return (heading.text + "\n" + lines.text).contains(words)
+
 func _leave() -> void:
     queue_free()
 

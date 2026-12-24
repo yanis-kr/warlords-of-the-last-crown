@@ -3068,6 +3068,9 @@ func _offer_exchange(army_id: int, tile: Vector2i) -> void:
     var seat: int = state.player
     while is_inside_tree() and state.get_instance_id() == campaign and state.player == seat \
             and state.campaign_outcome == GameState.CampaignOutcome.ONGOING and board.selected:
+        if level_from_map:  # a level-up question may select another army until it is answered
+            await get_tree().process_frame
+            continue
         var army: Dictionary = state.selected_army(seat)
         if army.is_empty() or army.tile != tile or state.army_id_at(seat, tile) != army_id:
             return
@@ -3115,6 +3118,8 @@ func _open_level_up(hero_id: int = 0) -> void:
     if hero_id == 0 and heroes.size() > 1:
         _show_reward(tr("Choose a hero to level up"))
         _picture_reward(HeroPresentation.portrait(heroes.front(), state.factions[state.player].civilization))
+        if not level_news.is_empty():
+            _add_level_line(level_news)
         for hero: Dictionary in heroes:
             _add_reward_choice(hero.name, _open_level_up.bind(hero.id))
     else:
@@ -3135,15 +3140,10 @@ func _open_level_up(hero_id: int = 0) -> void:
         _picture_reward(HeroPresentation.portrait(hero, state.factions[state.player].civilization), 150 if guided == null else 84)
         if guided != null and small:
             reward_picture.hide()  # the smallest phone also has to show the lesson card
-        if not rank.is_empty() or not level_news.is_empty():
-            var gift := Label.new()
-            gift.text = level_news
-            if not rank.is_empty():
-                gift.text = (level_news + "\n" + tr("%s: %s") % [tr(rank.title), tr(rank.description)]).strip_edges()
-            gift.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-            gift.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-            gift.add_theme_font_size_override("font_size", _font(16))
-            reward_choices.add_child(gift)
+        if not level_news.is_empty():
+            _add_level_line(level_news)
+        if not rank.is_empty():
+            _add_level_line(tr("%s: %s") % [tr(rank.title), tr(rank.description)])
         for option: String in hero.level_options:
             var change: Dictionary = HeroPresentation.improvement(hero, option)
             var effect := HeroPresentation.improvement_effect(hero, option, state.selected_army(state.player).heroes)
@@ -3162,7 +3162,7 @@ func _open_level_up(hero_id: int = 0) -> void:
     back.custom_minimum_size = Vector2(wide, _u(48))
 
 ## A hero with enough experience is asked about at once: as soon as the report, reward or question that brought it has
-## closed. "Decide Later" is remembered per level, so the question comes once and Level Up stays on the hero screen.
+## closed. "Decide Later" is remembered for that level until the campaign is loaded again; Level Up stays on the hero screen.
 var level_asked := {}
 var level_campaign := 0
 var level_waiting := false
@@ -3197,7 +3197,7 @@ func _unasked_level_army() -> int:
     return 0
 
 func _offer_level_up() -> void:
-    while is_inside_tree() and not state.is_computer_turn() and state.campaign_outcome == GameState.CampaignOutcome.ONGOING \
+    while is_inside_tree() and not tutorial and guided == null and not state.is_computer_turn() and state.campaign_outcome == GameState.CampaignOutcome.ONGOING \
             and level_campaign == state.get_instance_id():
         var army_id := _unasked_level_army()
         if army_id == 0:
@@ -3209,13 +3209,22 @@ func _offer_level_up() -> void:
             if state.select_army(state.player, army_id):
                 level_from_map = true
                 var gained := GainNotice.current(map_shell)
-                level_news = gained.news() if gained != null else ""
+                level_news = gained.news() if gained != null and state.level_up_heroes(state.player).any(func(hero: Dictionary) -> bool:
+                    return gained.says(hero.name)) else ""
                 GainNotice.dismiss(map_shell)
                 _open_level_up()
                 level_news = ""
             break
         await get_tree().process_frame
     level_waiting = false
+
+func _add_level_line(text: String) -> void:
+    var line := Label.new()
+    line.text = text
+    line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    line.add_theme_font_size_override("font_size", _font(16))
+    reward_choices.add_child(line)
 
 func _choose_level_up(hero_id: int, target_level: int, attribute: String) -> void:
     if state.level_up_hero(state.player, hero_id, target_level, attribute):

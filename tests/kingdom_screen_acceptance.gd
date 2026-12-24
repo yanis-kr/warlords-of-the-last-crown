@@ -11,6 +11,8 @@ static func _frames(tree: SceneTree, count := 4) -> void:
 static func run(check: Callable, tree: SceneTree) -> void:
     var before := tree.root.size
     await _level_up(check, tree)
+    await _level_up_waits(check, tree)
+    await _whole_screen(check, tree)
     await _tavern(check, tree)
     for window: Vector2i in [Vector2i(390, 844), Vector2i(320, 568), Vector2i(844, 390)]:
         await _cards(check, tree, window)
@@ -52,6 +54,88 @@ static func _level_up(check: Callable, tree: SceneTree) -> void:
     while instance.reward_panel.visible:
         instance.reward_choices.find_child("LevelOption0", true, false).pressed.emit()
     check.call(hero.level > 3 and hero.level_options.is_empty() and instance.board_and_controls.visible, "several levels follow one another, then the map is back")
+    instance.queue_free()
+    await _frames(tree)
+
+## The question waits for the Crown question and the right player, follows a loaded campaign, and never enters a lesson.
+static func _level_up_waits(check: Callable, tree: SceneTree) -> void:
+    var instance = await Gains.campaign(tree)
+    var game = instance.state
+    instance.crown_question_waiting = true
+    Game.Heroes.add_experience(game.selected_army(1).heroes[0], 100, game.match_seed)
+    instance._refresh()
+    await _frames(tree)
+    check.call(not instance.reward_panel.visible and instance.level_waiting, "the Crown question goes first")
+    var other := Game.new(1, 5, Game.SMALL)
+    instance.state = other
+    instance._refresh()
+    instance.crown_question_waiting = false
+    await _frames(tree)
+    check.call(not instance.reward_panel.visible and not instance.level_waiting, "a campaign loaded meanwhile is not asked about the old hero")
+    # Two people at one device.
+    other.ai_difficulties.clear()
+    Game.Heroes.add_experience(other.selected_army(2).heroes[0], 100, other.match_seed)
+    instance._refresh()
+    await _frames(tree)
+    check.call(not instance.reward_panel.visible, "another player's hero is not asked about")
+    other.end_turn(1)
+    instance._show_handoff()
+    instance._refresh()
+    await _frames(tree)
+    check.call(instance.handoff.visible and not instance.reward_panel.visible, "nor before the device was handed over")
+    instance.handoff.hide()
+    instance.board_and_controls.show()
+    await _frames(tree)
+    check.call(instance.reward_panel.visible and other.player == 2, "but on that player's own map")
+    instance._close_level_up()
+    # A gain of someone else is not repeated in the question.
+    other.selected_army(2).heroes[0].level_options.clear()
+    Game.Heroes.add_experience(other.selected_army(2).heroes[0], 1000, other.match_seed)
+    instance.level_asked.clear()
+    instance._show_gain(null, "+250 gold", ["Treasury 650"])
+    instance._refresh()
+    await _frames(tree)
+    check.call(instance.reward_panel.visible and not Gains.texts(instance.reward_choices).contains("+250 gold"), "gold found by another army is not part of the question")
+    instance.queue_free()
+    await _frames(tree)
+
+## The parts around the cards: histories, filters, the burial site, resizing and the victor's page.
+static func _whole_screen(check: Callable, tree: SceneTree) -> void:
+    tree.root.size = Vector2i(390, 844)
+    var instance = await Gains.campaign(tree)
+    var game = instance.state
+    var overview = instance.kingdom_overview
+    var hero: Dictionary = game.selected_army(1).heroes[0]
+    hero.history = [{"event": "Recruited"}, {"event": "First deed", "day": 2}, {"event": "Second deed", "day": 3}, {"event": "Third deed", "day": 4}]
+    instance._open_kingdom()
+    overview.tabs.current_tab = overview.Tab.HEROES
+    await _frames(tree)
+    var few := Gains.texts(overview.cards)
+    overview.cards.find_child("History%d" % hero.id, true, false).pressed.emit()
+    await _frames(tree)
+    var all := Gains.texts(overview.cards)
+    check.call(not few.contains("First deed") and few.contains("Third deed") and all.contains("Recruited") and all.contains("First deed"),
+        "a hero's whole history opens on the card")
+    overview.tabs.current_tab = overview.Tab.RECRUITMENT
+    overview.recruitment_filter.select(overview.Filter.RESTOCKED)
+    overview.recruitment_filter.item_selected.emit(overview.Filter.RESTOCKED)
+    await _frames(tree)
+    check.call(overview.recruitment_filter.is_visible_in_tree() and Gains.texts(overview.cards).contains("No settlements match this filter"), "the filters work on the cards")
+    overview.recruitment_filter.select(overview.Filter.ALL)
+    for window: Vector2i in [Vector2i(844, 390), Vector2i(1280, 720), Vector2i(320, 568), Vector2i(390, 844)]:
+        tree.root.size = window
+        await _frames(tree, 8)
+        var view: Rect2 = overview.get_viewport_rect()
+        var fits := true
+        for part: Control in [overview.done, overview.title, overview.facts, overview.tabs, overview.cards]:
+            var box := part.get_global_rect()
+            fits = fits and part.is_visible_in_tree() and box.position.x >= 0.0 and box.end.x <= view.size.x + 0.5
+        check.call(fits and overview.done.size.y + 0.5 >= UiStyle.touch_px(overview), "the open screen follows a new window size: %s" % window)
+    check.call(not overview.burial_button.visible, "no burial site before the map is known")
+    overview.open(game, 1)
+    await _frames(tree)
+    check.call(overview.details.is_visible_in_tree() and overview.details.text.contains("First deed") and not overview.cards.is_visible_in_tree()
+        and not overview.tabs.is_visible_in_tree(), "the victor's histories are a page of text")
     instance.queue_free()
     await _frames(tree)
 
