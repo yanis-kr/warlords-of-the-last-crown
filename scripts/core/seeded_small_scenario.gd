@@ -13,6 +13,9 @@ const STARTING_HERO_CLASS := Small.STARTING_HERO_CLASS
 const FACTION_HERO_LIMIT := Small.FACTION_HERO_LIMIT
 const FRAGMENT_COUNT := Small.FRAGMENT_COUNT
 const BURIED_RELIC := Small.BURIED_RELIC
+## Gold piles for each kingdom (#745). The river takes the last row of the half.
+const GOLD_PILES := {"open": 4, "guarded": 2}
+const GOLD_REGION := Vector2i(40, 19)
 
 static func create_map(seed: int) -> Dictionary:
     var rng := RandomNumberGenerator.new()
@@ -45,6 +48,9 @@ static func create_map(seed: int) -> Dictionary:
 
 static func crown_relics() -> Array:
     return Small.crown_relics()
+
+static func gold_copies(tile: Vector2i) -> Array[Vector2i]:
+    return [tile, _opposite(tile)]
 
 static func _opposite(tile: Vector2i) -> Vector2i:
     return MAP_SIZE - Vector2i.ONE - tile

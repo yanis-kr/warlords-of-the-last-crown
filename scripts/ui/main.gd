@@ -1388,9 +1388,19 @@ func _after_movement(hint: String, original_army_id := 0) -> void:
     if not _play_interception():
         _offer_site_reward()
 
+## A gold pile is taken in passing: the usual card says how much, and nothing has to be answered (#745).
+## While a window covers the map the news waits; closing the window brings it.
+func _show_gold_found() -> void:
+    if not board_and_controls.visible or reward_panel.visible:
+        return
+    var gold: int = state.take_gold_found(state.player)
+    if gold > 0:
+        _show_gain(ArtAssets.site("gold_pile"), tr("+%d gold") % gold, [tr("Treasury %d") % state.factions[state.player].gold])
+
 # Standing on a chest or a relic asks the player straight away; "Later" keeps the
 # site for the Visit action in the drawer.
 func _offer_site_reward() -> void:
+    _show_gold_found()
     _open_chest()
     if reward_panel.visible or tutorial != null \
             or state.campaign_outcome != GameState.CampaignOutcome.ONGOING:
@@ -4378,6 +4388,7 @@ func _close_battle_report() -> void:
         return
     if _offer_pending_recruitment():
         return
+    _show_gold_found()  # found on the way, or on the square that was attacked
     if not state.last_interceptions.is_empty() and not state.is_wall(state.last_interceptions.back().trigger_tile) \
             and state.selected_army(state.player).get("tile") == state.last_interceptions.back().trigger_tile:
         _offer_site_reward()
@@ -5104,6 +5115,7 @@ func _cancel_neutral_confirmation() -> void:
     neutral_quote.clear()
     board_and_controls.show()
     _refresh()
+    _show_gold_found()
 
 func _attack_neutral_offer() -> void:
     neutral_preview.clear()
@@ -5272,6 +5284,8 @@ func _known_protected_reward_labels(guardian: Vector2i) -> Array[String]:
                 kind = tr("Crown Relic") if reward.ultimate else tr("Artifact")
             GameState.Landmark.CHEST:
                 kind = tr("Treasure chest")
+            GameState.Landmark.GOLD:
+                kind = tr("Gold pile")
             GameState.Landmark.RECRUITMENT:
                 kind = tr("Recruitment site")
         var tile: Vector2i = reward.tile
@@ -5284,6 +5298,7 @@ func _known_protected_reward_labels(guardian: Vector2i) -> Array[String]:
 func _cancel_attack_confirmation() -> void:
     board_and_controls.show()
     _refresh()
+    _show_gold_found()
 
 func _confirm_attack() -> void:
     board_and_controls.show()
@@ -5339,6 +5354,7 @@ func _handle_targeted_attack_result(result: Dictionary) -> void:
                 _open_attack_confirmation(updated)
             else:
                 _refresh(tr("Target or route changed. Select an available target again."))
+            _show_gold_found()
         "pending":
             _refresh(tr("Resolve the pending %s decision first.") % result.get("reason", ""))
         _:

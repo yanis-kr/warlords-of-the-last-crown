@@ -14,6 +14,11 @@ static func _signals(g: Game) -> Array:
     if g.chest_status(g.player).present: found.append("chest")
     if g.site_feedback(g.player) != "": found.append("feedback")
     if not g.resurrection_options(g.player).is_empty(): found.append("resurrect")
+    if g.locations[g.selected_army(g.player).tile].has("gold"):  # taken on arrival, which this audit has to carry out (#745)
+        var before: int = g.factions[g.player].gold
+        g._explore_arrival(g.player, g.selected_army(g.player))
+        var told: int = g.take_gold_found(g.player)
+        if told > 0 and g.factions[g.player].gold == before + told: found.append("gold")
     return found
 
 static func run(check: Callable) -> void:

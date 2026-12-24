@@ -2128,6 +2128,23 @@ Reuse equivalent Human/Orc unit statistics. These example compositions are start
 
 Actual difficulty depends on the attacking army and must be computed and playtested. Do not assume the labels are accurate. Avoid introducing additional creature statistics until the existing units have been validated.
 
+## 24.6 Gold piles
+
+Small has 6, Standard 18 and Large 24 small piles of gold for every kingdom. They lie away from the roads, so that a hero with a small army finds something in the open country (owner, 2026-12-24, #745). Extra Small has none; its balance was measured without them.
+
+| Pile | Share | Gold, in steps of 10 | Guards |
+|---|---:|---:|---|
+| Open | two in three | 50 to 150 | none |
+| Guarded | one in three | 120 to 200 | 5 Spearmen, 3 Archers, 8 Spearmen, or 5 Spearmen and 2 Archers, equally often |
+
+- A hero who enters the square takes the gold for the kingdom at once. There is no choice and no window; a short note shows the amount. The pile is then gone for everyone and does not come back.
+- Guards follow section 24.4: they strike a hero who comes next to the pile. The fight therefore normally ends beside it, and the gold comes with the next step, onto the square itself.
+- The guards are measured for a new hero (level 1, 55 health, no equipment; owner, 2026-12-24). 6 Spearmen and 2 Archers beat every group. One Cavalry wins as well, survives 5 Spearmen, survives 3 Archers in a little more than half of the fights, and falls against the other two. A hero without troops beats the first three groups and nearly always dies against 5 Spearmen and 2 Archers.
+- Every kingdom has the same piles, amounts and guards at the same places of its region. The map number decides them with random numbers of their own, so terrain, roads and every other site are those of the same map without gold.
+- Each pile takes the emptiest of twelve squares drawn at random, at least 3 squares from any other site, gate or pile, never on a road. Guards stand at least 4 squares away from those, and never within reach of a road or of the buried relic; the squares around their reach are open ground, so nobody has to fight them to pass. On a very full map one or two of a kingdom's guarded piles may find no such place; their gold then lies open.
+- Computer rivals: Normal and Hard pick up an open pile they have seen within 3 squares on the way to anything else, and go farther only when nothing better is in sight. They set out for a guarded pile only when the estimate is Favorable, and do not walk into the reach of guards at a Risky one, except on the way to the Forge with all relics. Easy takes a pile only by chance.
+- Campaigns saved earlier keep their map without piles.
+
 ---
 
 # 25. Kingdom Overview interface
