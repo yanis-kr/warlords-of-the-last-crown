@@ -246,9 +246,11 @@ Save the resolved factions, colors, controllers and AI difficulty with the campa
 
 | AI difficulty | Provisional behavior | Starting advantages and income |
 | --- | --- | --- |
-| Easy | Prioritizes exploration and neutral sites. Attacks undefended rival settlements and takes favorable field fights within three tiles of an owned settlement. | Baseline resources and income |
-| Normal | Takes favorable fights and pursues visible rivals with the baseline strategy. | Baseline resources and income |
-| Hard | Prioritizes visible rivals and takes even as well as favorable fights. Except on Extra Small, an army with at least a fifth of its leadership free returns to an own city where it would fill as much, from stock the kingdom can pay for and up to half of the garrison groups that keep its pace. | 600 extra starting gold, 12 extra Spearmen in the opening army, and bonus settlement-based income rounded down: 25% on Extra Small, 75% on every other map (#730) |
+| Easy | Prioritizes exploration and neutral sites, leaves treasure chests untouched and avoids deliberate invasions. Attacks undefended rival settlements and takes favorable field fights within three tiles of an owned settlement. | Baseline resources and income |
+| Normal | Takes favorable fights, invests in safe towns and sends established armies scouting distant territory from day 9. | Baseline resources and income |
+| Hard | Prioritizes visible rivals, takes even as well as favorable fights and launches distant expeditions from day 3. Except on Extra Small, an army with at least a fifth of its leadership free returns to an own city where it would fill as much, from stock the kingdom can pay for and up to half of the garrison groups that keep its pace. | 600 extra starting gold, 12 extra Spearmen in the opening army, and bonus settlement-based income rounded down: 25% on Extra Small, 75% on every other map (#730) |
+
+On maps larger than Extra Small, expedition forces scout unexplored sectors opposite their own start. They require at least 16 leadership worth of troops on Normal or 20 on Hard. A threat at home or an immediate opportunity can divert them. Forces with at least 40 leadership in troops can revisit a previously sighted rival gate, reevaluating defenders on arrival. A displaced faction with 800 gold and spare hero capacity can rebuild a lost hiring point before losing its last hero. Extra Small retains local targeting. Normal and Hard can pay for legal neutral offers while keeping 200 gold, and can spend surplus on reserve defenders at the hero limit. Easy and Normal favor a Market when safe. These are computer decisions and do not change movement, scouting or battle rules.
 
 Tune the provisional values toward a Hard campaign that is very difficult for a human player, using automated simulations for engineering acceptance. Optional human playtests can inform later calibration; they do not block engineering acceptance.
 
@@ -1240,9 +1242,9 @@ A player should be able to conquer the nearest standard neutral hamlet using thi
 | Aerie | 650 | 4 | Stables | Flying creature production |
 | Siege Workshop | 900 | 4 | Stables, Town Hall | Heavy shooter production |
 | Tavern | 400 | 2 | None | Hero recruitment, +10 garrison |
-| Market | 400 | 2 | None | +50 income/day |
-| Town Hall | 600 | 3 | None | +75 income/day, +10 garrison |
-| City Hall | 800 | 3 | Town Hall | +75 additional income/day, +20 additional garrison |
+| Market | 250 | 2 | None | +50 income/day |
+| Town Hall | 450 | 3 | None | +75 income/day, +10 garrison |
+| City Hall | 600 | 3 | Town Hall | +75 additional income/day, +20 additional garrison |
 | City Walls | 450 | 2 | None | +20 garrison, +5 effective defense |
 
 The Archery Range requires an existing completed Barracks.
@@ -1822,11 +1824,11 @@ This provides a meaningful economic reward without immediately doubling the conq
 
 | Building | Cost | Additional income/day | Income payments to recover cost |
 |---|---:|---:|---:|
-| Market | 400 | 50 | 8 |
-| Town Hall | 600 | 75 | 8 |
-| City Hall upgrade | 800 | 75 | 11 |
+| Market | 250 | 50 | 5 |
+| Town Hall | 450 | 75 | 6 |
+| City Hall upgrade | 600 | 75 | 8 |
 
-Construction time extends the actual investment payback period.
+Completion pays on the same turn. For a continuously held operational settlement at baseline income, break-even comes 6, 8 and 10 days after ordering respectively. The upgrade replaces Town Hall. Building both halls consecutively costs 1,050 and breaks even 11 days after ordering Town Hall (three payments of 75 followed by six of 150). Occupation interrupts payments. A single construction slot means an early Market delays military construction by two days.
 
 Town Hall and City Hall additionally provide garrison capacity.
 

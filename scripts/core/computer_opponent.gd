@@ -305,6 +305,8 @@ static func _response(game: GameState, army: Dictionary, visited: Dictionary) ->
         var gate: Vector2i = city.tile
         var lost: bool = gate == home or game.factions[p].captured_settlements.has(gate)
         var visible := game.tile_visibility(p, gate) == Visibility.VISIBLE
+        if difficulty == AiDifficulty.EASY and not lost:
+            continue
         if not visible and not lost:
             continue
         var score := 22 if lost else 16
@@ -502,7 +504,7 @@ static func _claim_here(game: GameState, army: Dictionary) -> void:
     for option: Dictionary in game.resurrection_options(faction_id):
         if option.restriction.is_empty():
             game.resurrect_hero(faction_id, option.id)
-    if not game.chest_rewards(faction_id).is_empty():
+    if game.ai_difficulty(faction_id) != AiDifficulty.EASY and not game.chest_rewards(faction_id).is_empty():
         game.claim_chest(faction_id, GameState.ChestReward.GOLD)
     var hero: Dictionary = army.heroes.front()
     if not game.available_artifact(faction_id).is_empty():
@@ -538,7 +540,8 @@ static func _engage_neighbor(game: GameState, from: Vector2i) -> bool:
         if not game.can_attack_neutral(faction_id, tile):
             continue
         var offer := game.neutral_offer(faction_id, tile)
-        if not offer.is_empty() and offer.price == 0 and offer.restriction.is_empty():
+        if not offer.is_empty() and offer.restriction.is_empty() and (offer.price == 0 \
+                or (not defensive and game.is_computer_turn() and game.factions[faction_id].gold >= offer.price + 200)):
             return game.accept_neutral_offer(faction_id, tile)
         if estimate == "Favorable":
             return _attacked(from, tile, "neutral", game.attack_neutral(faction_id, tile))
@@ -635,6 +638,7 @@ static func _choose_target(game: GameState, army: Dictionary, visited: Dictionar
             if pickup != NO_TARGET:
                 return pickup
     var from: Vector2i = army.tile
+    var sector := NO_TARGET if seek_forge else _expedition(game, army)
     var scout_radius := GameState.Heroes.highest(army.heroes, "scouting")
     var best := NO_TARGET
     var best_score := 0
@@ -642,6 +646,12 @@ static func _choose_target(game: GameState, army: Dictionary, visited: Dictionar
         if tile == from or visited.has(tile):
             continue
         var score := _scouting_value(game, tile, scout_radius)
+        if sector != NO_TARGET:
+            var advance := _range(from, sector) - _range(tile, sector)
+            if advance > 0:
+                var offset := (tile - sector).abs()
+                var drift := mini(offset.x, offset.y)
+                score = maxi(score, 160 + advance * 3 - mini(8, drift))
         for goal: Dictionary in goals:
             var destination: Vector2i = goal.tile
             var delta := _range(from, destination) - _range(tile, destination)
@@ -718,6 +728,41 @@ static func _nearest_frontier(size: Vector2i, known: Dictionary, radius: int,
             cheapest = costs[tile]
     return best
 
+# Scout distant sectors from our own starting corner. Never query enemy
+# starts or unseen terrain. Once surveyed, resume ordinary scouting.
+static func _expedition(game: GameState, army: Dictionary) -> Vector2i:
+    var p := game.player
+    var difficulty := game.ai_difficulty(p)
+    if difficulty == AiDifficulty.EASY or game.scenario_id == GameState.EXTRA_SMALL:
+        return NO_TARGET
+    var hard := difficulty == AiDifficulty.HARD
+    if game.day < (3 if hard else 9) or Movement.leadership_used(army.troops) < (20 if hard else 16):
+        return NO_TARGET
+    var home: Vector2i = game.factions[p].capital.tile
+    # A reinforced column can revisit a previously sighted rival gate.
+    # Its current defenses are evaluated only when back in sight.
+    if Movement.leadership_used(army.troops) >= 40:
+        var nearest := NO_TARGET
+        var owners: Dictionary = game.factions[p].get("scouted_owners", {})
+        for gate: Vector2i in owners:
+            var last_seen: int = owners[gate]
+            if last_seen <= 0 or last_seen == p or game.tile_visibility(p, gate) != Visibility.EXPLORED:
+                continue
+            if nearest == NO_TARGET or _range(army.tile, gate) < _range(army.tile, nearest):
+                nearest = gate
+        if nearest != NO_TARGET:
+            return nearest
+    var far := game.map_size - Vector2i.ONE - home
+    var sectors := [Vector2i(far.x, home.y), Vector2i(home.x, far.y), far]
+    if game.factions.size() == 2:
+        sectors = [far, sectors[0], sectors[1]]
+    elif game.factions[p].armies.keys().find(game.army_id_at(p, army.tile)) % 2 == 1:
+        sectors = [sectors[1], sectors[0], far]
+    for sector: Vector2i in sectors:
+        if game.tile_visibility(p, sector) == Visibility.UNEXPLORED:
+            return sector
+    return NO_TARGET
+
 static func _scouted_goals(game: GameState) -> Array[Dictionary]:
     var goals: Array[Dictionary] = []
     var faction_id := game.player
@@ -759,7 +804,8 @@ static func _scouted_goals(game: GameState) -> Array[Dictionary]:
                 if not game.has_fragment(faction_id, tile):
                     goals.append({"tile": tile, "priority": 10})
             GameState.Landmark.CHEST:
-                goals.append({"tile": tile, "priority": 8})
+                if not defensive:
+                    goals.append({"tile": tile, "priority": 8})
             GameState.Landmark.IMPROVEMENT:
                 # Extra Small keeps the behaviour its balance was measured with (#720).
                 if game.scenario_id != GameState.EXTRA_SMALL and not marker.hostile and _improves(game, tile):
@@ -836,7 +882,10 @@ static func _range(a: Vector2i, b: Vector2i) -> int:
 
 static func _develop_kingdom(game: GameState) -> void:
     var faction_id := game.player
-    for settlement in game.owned_settlements(faction_id):
+    var cities := game.owned_settlements(faction_id)
+    var hiring := cities.any(func(city: Dictionary) -> bool:
+        return city.buildings.has("Tavern") or city.get("pending_construction", {}).get("building") == "Tavern")
+    for settlement in cities:
         var tile: Vector2i = settlement.tile
         var standing_heroes := game.active_hero_count(faction_id)
         var treasury: int = game.factions[faction_id].gold
@@ -855,10 +904,26 @@ static func _develop_kingdom(game: GameState) -> void:
                 and game.day > 1 and game.ai_difficulty(faction_id) != AiDifficulty.EASY \
                 and game.army_id_at(faction_id, tile) == 0 and standing_heroes > 0):
             _muster(game, tile)
+        # After losing the capital, rebuild a hiring point before the last
+        # hero dies. Keep enough for a range and its first batch.
+        if not hiring and standing_heroes < game.faction_hero_limit() and game.factions[faction_id].gold >= 800 \
+                and game.construction_restriction(faction_id, tile, "Tavern").is_empty():
+            hiring = game.start_construction(faction_id, tile, "Tavern")
+            continue
+        # A safe town can invest before unlocking another production line.
+        if standing_heroes > 0 and not _settlement_threatened(game, tile) \
+                and game.ai_difficulty(faction_id) != AiDifficulty.HARD \
+                and game.construction_restriction(faction_id, tile, "Market").is_empty():
+            game.start_construction(faction_id, tile, "Market")
+            continue
         for building: String in BUILD_ORDER:
             if game.construction_restriction(faction_id, tile, building).is_empty():
                 game.start_construction(faction_id, tile, building)
                 break
+        # Spend surplus on reserves before production hits its cap.
+        if standing_heroes >= game.faction_hero_limit() and game.ai_difficulty(faction_id) != AiDifficulty.EASY \
+                and game.factions[faction_id].gold >= 1000:
+            _muster(game, tile)
 
 static func _settlement_threatened(game: GameState, gate: Vector2i) -> bool:
     for rival: int in game.factions:

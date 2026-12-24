@@ -1,7 +1,11 @@
 extends "res://tests/v15_campaign_benchmark.gd"
 
 # Human scripts know map objectives (like a returning player), never hidden strength.
-const POLICIES := ["rush", "abandon", "exposed", "balanced", "build", "relic", "weak"]
+const POLICIES := ["rush", "abandon", "exposed", "balanced", "build", "relic", "weak",
+    "passive", "recruit", "construct", "home", "military", "economy", "expand",
+    "artifact", "expert", "no_chest", "no_neutral", "no_income"]
+
+const ACTIVE_OPENINGS := ["expert", "no_chest", "no_neutral", "no_income", "economy", "military", "artifact", "expand"]
 
 class MatchGame extends AuditGame:
     var human := 1
@@ -15,6 +19,30 @@ class MatchGame extends AuditGame:
     var stops := {}
     var threats := {}
     var trace := false
+    var strategy := ""
+
+    func neutral_offer(actor: int, tile: Vector2i) -> Dictionary:
+        if actor == human and strategy == "no_neutral":
+            return {}
+        return super(actor, tile)
+
+    func claim_chest(actor: int, reward: ChestReward, hero_id: int = 0) -> bool:
+        if actor == human and strategy == "no_chest":
+            return false
+        var ok := super(actor, reward, hero_id)
+        if ok:
+            var key := "player_chests" if actor == human else "ai_chests"
+            metrics[key] = metrics.get(key, 0) + 1
+        return ok
+
+    func start_construction(actor: int, tile: Vector2i, building: String) -> bool:
+        var ok := super(actor, tile, building)
+        if ok:
+            if actor == human:
+                metrics.get_or_add("opening", building)
+            var builds: Dictionary = metrics.get_or_add("player_build" if actor == human else "ai_build", {})
+            builds[building] = builds.get(building, 0) + 1
+        return ok
 
     func transfer_at_capital(actor: int, troop: String, quantity: int, into_army: bool) -> bool:
         var ok := super(actor, troop, quantity, into_army)
@@ -42,6 +70,12 @@ class MatchGame extends AuditGame:
         var old: int = settlement_at(tile).owner
         var empty: bool = settlement_at(tile).garrison.is_empty() and army_id_at(old, tile) == 0 if old else false
         var result := super(actor, tile)
+        if old == human and not result.is_empty():
+            metrics.get_or_add("invasion", day)
+        if result.get("captured", false):
+            metrics.get_or_add("first_capture", day)
+            if old == human and tile == factions[human].capital.tile:
+                metrics.get_or_add("capital", day)
         if result.get("captured", false) and old:
             if not metrics.first_loss:
                 metrics.first_loss = day
@@ -80,6 +114,23 @@ class MatchGame extends AuditGame:
                 history.append(army.tile)
             if selected:
                 select_army(actor, selected)
+            if day in [5, 10, 20, 30]:
+                var sample: Array = metrics.get_or_add(str(day), [])
+                var strength := 0
+                for id: int in factions[actor].armies:
+                    strength += army_power(actor, id).total
+                sample.append([actor, factions[actor].gold, strength, _explored[actor].size(), owned_settlements(actor).size()])
+            if day == 30:
+                var stock := 0
+                var room := 0
+                var free := 0
+                for city in owned_settlements(actor):
+                    room += city.garrison_capacity - Movement.leadership_used(city.garrison)
+                    for troop: String in city.production:
+                        stock += city.production[troop].reserve * Movement.TROOPS[troop].leadership
+                for army: Dictionary in factions[actor].armies.values():
+                    free += leadership(army) - Movement.leadership_used(army.troops)
+                metrics.get_or_add("reserves", []).append([actor, active_hero_count(actor), stock, room, free])
         return super(actor)
 
     func observe_turn() -> void:
@@ -102,7 +153,7 @@ func _initialize() -> void:
     var args := OS.get_cmdline_user_args()
     if args.size() < 4 or not Game.SCENARIOS.has(args[0]) or args[0] == Game.TUTORIAL \
             or (args[1] != "all" and args[1] not in POLICIES) or not args[2].is_valid_int() or int(args[3]) <= 0:
-        printerr("Expected layout policy seed day-cap [trace]")
+        printerr("Expected layout policy seed day-cap [difficulty human] [trace]")
         quit(1)
         return
     for policy: String in POLICIES:
@@ -112,6 +163,8 @@ func _initialize() -> void:
             continue
         for level in [1, 2, 0]:
             for human in [1, 2]:
+                if args.size() >= 6 and (level != int(args[4]) or human != int(args[5])):
+                    continue
                 if not _run(args[0], policy, level, human, int(args[2]), int(args[3]), args.has("trace")):
                     quit(1)
                     return
@@ -121,6 +174,7 @@ func _run(layout: String, policy: String, level: int, human: int, initial: int, 
     var g := MatchGame.new(1, initial, layout)
     g.human = human
     g.trace = trace
+    g.strategy = policy
     var seats := []
     for i in g.factions.size():
         var seat := {"color": COLORS[i], "civilization": "Human"}
@@ -153,6 +207,18 @@ func _run(layout: String, policy: String, level: int, human: int, initial: int, 
 
 func _script(g: MatchGame, policy: String) -> void:
     var p := g.player
+    if policy == "passive":
+        return
+    if policy in ["recruit", "construct", "home"]:
+        if policy != "recruit":
+            _script_economy(g)
+        if policy != "construct":
+            for owned in g.owned_settlements(p):
+                for unit: String in Game.Production.RECRUIT_ALL_ORDER:
+                    var available := g.recruitment_limit(p, owned.tile, unit, false)
+                    if available > 0:
+                        g.recruit_troops(p, owned.tile, unit, available, false)
+        return
     if policy == "relic":
         AI._pursue_crown(g)
     for id: int in g.factions[p].armies.keys():
@@ -166,7 +232,8 @@ func _script(g: MatchGame, policy: String) -> void:
                 var count := mini(city.garrison[troop], floori(float(spare) / Game.Movement.TROOPS[troop].leadership))
                 if count > 0 and not g.transfer_at_capital(p, troop, count, true):
                     g.rejected.transfer = true
-        AI._recruit_local(g)
+        if policy != "no_neutral" or not city.is_empty():
+            AI._recruit_local(g)
         if policy == "balanced" and not city.is_empty():
             var limit := g.recruitment_limit(p, city.tile, "spearmen", false)
             if limit:
@@ -186,6 +253,12 @@ func _script(g: MatchGame, policy: String) -> void:
             visited[here] = true
             if g.trace:
                 print("human ", here, " ", army.troops)
+            if policy in ACTIVE_OPENINGS:
+                if policy != "no_neutral":
+                    AI._recruit_local(g)
+                if AI._engage_neighbor(g, here):
+                    visited.clear()
+                    continue
             var goal := _goal(g, here, policy)
             if g.can_attack_settlement(p, goal):
                 g.attack_settlement(p, goal)
@@ -217,6 +290,13 @@ func _goal(g: MatchGame, here: Vector2i, policy: String) -> Vector2i:
     var p := g.player
     var target: Vector2i = g.factions[3 - p].capital.tile
     var best := INF
+    if policy in ACTIVE_OPENINGS and policy != "expand":
+        var markers := g.scouted_landmarks(p)
+        for tile: Vector2i in markers:
+            var marker: Dictionary = markers[tile]
+            if marker.kind == Game.Landmark.ARTIFACT or (marker.kind == Game.Landmark.CHEST and policy not in ["artifact", "no_chest"]):
+                if here != tile and not marker.hostile and here.distance_to(tile) <= (9 if policy == "artifact" else 5):
+                    return tile
     if policy == "relic" or (policy == "exposed" and g.day <= 6):
         for goal in AI._scouted_goals(g):
             if goal.priority in [10, 14, 16] and here != goal.tile:
@@ -224,7 +304,7 @@ func _goal(g: MatchGame, here: Vector2i, policy: String) -> Vector2i:
         return g.map_size / 2
     for city in g.settlements():
         var owner := g.scouted_settlement_owner(p, city)
-        if owner == p or (owner <= 0 and city.tile != g.factions[3 - p].capital.tile and policy != "balanced"):
+        if owner == p or (owner <= 0 and city.tile != g.factions[3 - p].capital.tile and policy not in ["balanced", "expand"]):
             continue
         var score := here.distance_to(city.tile)
         if policy == "weak":
@@ -254,7 +334,24 @@ func _script_economy(g: MatchGame) -> void:
             var tavern := g.tavern_status(p, gate)
             if not tavern.is_empty() and not tavern.candidates.is_empty() and g.hero_recruitment_restriction(p, gate).is_empty():
                 g.recruit_hero(p, gate, tavern.candidates.front().id)
-        for building in ["Tavern", "Archery Range", "Barracks", "Market", "Town Hall", "Stables"]:
+        var order := ["Tavern", "Archery Range", "Barracks", "Market", "Town Hall", "Stables"]
+        if g.strategy in ACTIVE_OPENINGS or g.strategy in ["home", "construct"]:
+            order = ["Barracks", "Archery Range", "Stables", "Aerie", "Siege Workshop", "Tavern"]
+            if g.strategy != "no_income":
+                var offset := 0 if g.strategy == "economy" else (3 if g.strategy == "military" else 2)
+                order.insert(offset, "Market")
+                order.insert(offset + 1, "Town Hall")
+                order.append("City Hall")
+        if g.strategy == "economy" and not city.buildings.has("Market"):
+            if g.construction_restriction(p, gate, "Market").is_empty():
+                g.start_construction(p, gate, "Market")
+            continue
+        if g.strategy in ACTIVE_OPENINGS:
+            for troop: String in Game.Production.RECRUIT_ALL_ORDER:
+                var limit := g.recruitment_limit(p, gate, troop, false)
+                if limit:
+                    g.recruit_troops(p, gate, troop, limit, false)
+        for building in order:
             if g.construction_restriction(p, gate, building).is_empty():
                 g.start_construction(p, gate, building)
                 break

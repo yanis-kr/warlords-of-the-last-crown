@@ -10,9 +10,9 @@ const BUILDINGS := {
     "Aerie": {"cost": 650, "days": 4, "requires": ["Stables"]},
     "Siege Workshop": {"cost": 900, "days": 4, "requires": ["Stables", "Town Hall"]},
     "Tavern": {"cost": 400, "days": 2, "requires": []},
-    "Market": {"cost": 400, "days": 2, "requires": []},
-    "Town Hall": {"cost": 600, "days": 3, "requires": []},
-    "City Hall": {"cost": 800, "days": 3, "requires": ["Town Hall"]},
+    "Market": {"cost": 250, "days": 2, "requires": []},
+    "Town Hall": {"cost": 450, "days": 3, "requires": []},
+    "City Hall": {"cost": 600, "days": 3, "requires": ["Town Hall"]},
     "City Walls": {"cost": 450, "days": 2, "requires": []},
 }
 
