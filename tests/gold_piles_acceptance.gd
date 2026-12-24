@@ -131,7 +131,30 @@ static func _guards(check: Callable) -> void:
     var before: int = game.factions[1].gold
     var fight := game.attack_neutral(1, tile)
     check.call(fight.outcome == Game.Battle.Outcome.ATTACKER_WINS and game.factions[1].gold == before + amount + fight.rewards.gold
-        and not game.locations.has(tile) and game.take_gold_found(1) == amount, "beating the guards wins their pile with the square")
+        and not game.locations.has(tile) and game.take_gold_found(1) == amount, "an attack that ends on the square itself takes its pile")
+    # What a player does: attack from outside the guards' reach. They strike beside the pile, and the next step takes it.
+    var early := 0
+    var paid := 0
+    var tried := 0
+    for map_seed in range(1, 9):
+        var walk := Game.new(1, map_seed, Game.STANDARD)
+        for goal: Vector2i in piles(walk, true).slice(0, 3):
+            if not _beside(walk, goal, 2):
+                continue
+            walk.selected_army(1).movement_spent = Vector2i(0, 1)
+            var worth: int = walk.locations[goal].gold
+            var result := walk.commit_targeted_attack(1, goal, walk.preview_targeted_attack(1, goal, 7))
+            if result.status != "attacked" or walk.selected_army(1).is_empty() or walk.selected_army(1).tile == goal:
+                continue
+            tried += 1
+            early += walk.take_gold_found(1)
+            var held: int = walk.factions[1].gold
+            walk.selected_army(1).movement_spent = Vector2i(0, 1)
+            walk.follow_route(1, goal)
+            paid += int(walk.factions[1].gold == held + worth and walk.take_gold_found(1) == worth and not walk.locations.has(goal))
+    check.call(tried >= 12 and early == 0 and paid == tried, "after a fight beside the pile the next step pays it exactly (%d of %d)" % [paid, tried])
+    _strength(check)
+    _told_in_time(check)
     # A second hero needs few troops: two days' stock of the first city is more than this.
     var weakest := 1.0
     for guards: Dictionary in Piles.GUARDS:
@@ -148,6 +171,43 @@ static func _guards(check: Callable) -> void:
         weakest = minf(weakest, won / 40.0)
         print("INFO: 6 spearmen and 2 archers beat %s in %d of 40" % [guards, won])
     check.call(weakest >= 0.9, "a new hero with 6 spearmen and 2 archers beats every kind of guard (at least %d%%)" % roundi(weakest * 100))
+
+## The owner's measure for the guards: how a new hero fares alone and with one Cavalry.
+static func _strength(check: Callable) -> void:
+    var hero: Dictionary = Game.new(1, 3, Game.STANDARD).selected_army(1).heroes[0]
+    var alone := []
+    var cavalry_won := 0
+    var cavalry_kept := []
+    for guards: Dictionary in Piles.GUARDS:
+        var won := 0
+        var kept := 0
+        for kind: String in ["Warlord", "Warden", "Ranger"]:
+            for battle_seed in 20:
+                var leader := hero.duplicate(true)
+                leader["class"] = kind
+                var enemy := {"heroes": [], "troops": guards}
+                var solo := Game.Battle.resolve_encounter({"heroes": [leader], "troops": {}}, enemy, battle_seed * 7919 + 13, 0, false, true)
+                var mounted := Game.Battle.resolve_encounter({"heroes": [leader], "troops": {"cavalry": 1}}, enemy, battle_seed * 7919 + 13, 0, false, true)
+                won += int(solo.outcome == Game.Battle.Outcome.ATTACKER_WINS)
+                cavalry_won += int(mounted.outcome == Game.Battle.Outcome.ATTACKER_WINS)
+                kept += int(mounted.attacker.troops.get("cavalry", 0) > 0)
+        alone.append(roundi(won / 0.6))
+        cavalry_kept.append(roundi(kept / 0.6))
+    var chance: float = cavalry_kept.reduce(func(sum: int, part: int) -> int: return sum + part, 0) / 4.0
+    print("INFO: alone wins %s%%, one Cavalry survives %s%%" % [alone, cavalry_kept])
+    check.call(alone.min() <= 10 and alone.max() == 100, "some guards kill a new hero who comes alone, others do not: %s%%" % [alone])
+    check.call(cavalry_won >= 228 and chance >= 25.0 and chance <= 60.0,
+        "a hero with one Cavalry wins (%d of 240) and keeps it in %d%% of the fights" % [cavalry_won, roundi(chance)])
+
+## Gold that no screen has told yet is not told on a later day.
+static func _told_in_time(check: Callable) -> void:
+    var game := Game.new(1, 3, Game.STANDARD)
+    var tile: Vector2i = piles(game, false).front()
+    _beside(game, tile)
+    game.follow_route(1, tile)
+    var waiting: bool = not game._gold_found.is_empty()
+    game.end_turn(1)
+    check.call(waiting and game._gold_found.is_empty(), "gold found today is not announced on a later turn")
 
 static func _rivals(check: Callable) -> void:
     var wanted := func(game: Game, tile: Vector2i) -> bool:
@@ -177,10 +237,14 @@ static func _screen(check: Callable, tree: SceneTree) -> void:
     tree.root.size = Vector2i(390, 844)
     var instance = await Gains.campaign(tree)
     var state = instance.state
-    var tile: Vector2i = state.selected_army(1).tile
+    var from: Vector2i = state.selected_army(1).tile
+    var near := Movement.DIRECTIONS.map(func(side: Vector2i) -> Vector2i: return from + side).filter(func(square: Vector2i) -> bool:
+        return Movement.is_ground_passable(state.terrain, square) and not state.locations.has(square) and not state.footprint_cells.has(square))
+    var tile: Vector2i = near.front()
     state.locations[tile] = Piles.site(120)
-    state._collect_gold(1, tile)
+    state.move_direction(1, tile - from)
     instance._after_movement("")
+    check.call(state.selected_army(1).tile == tile and not state.locations.has(tile), "the hero has walked onto the gold")
     var said: String = Gains.texts(Gains.gain(instance)) if Gains.gain(instance) != null else ""
     check.call(said.contains("+120 gold") and said.contains("Treasury %d" % state.factions[1].gold) and not instance.reward_panel.visible,
         "the screen says what was found and asks nothing: %s" % said)

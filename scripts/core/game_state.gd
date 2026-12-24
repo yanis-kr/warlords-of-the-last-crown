@@ -509,6 +509,7 @@ func end_turn(acting_player: int) -> bool:
 
     last_interceptions = []
     _daily_receipt = {}
+    _gold_found = {}
     actions.reset()
     var seats := factions.keys()
     seats.sort()

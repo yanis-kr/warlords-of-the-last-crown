@@ -4385,7 +4385,7 @@ func _close_battle_report() -> void:
         return
     if _offer_pending_recruitment():
         return
-    _show_gold_found()  # won together with its square
+    _show_gold_found()  # found on the way, or on the square that was attacked
     if not state.last_interceptions.is_empty() and not state.is_wall(state.last_interceptions.back().trigger_tile) \
             and state.selected_army(state.player).get("tile") == state.last_interceptions.back().trigger_tile:
         _offer_site_reward()
@@ -5349,6 +5349,7 @@ func _handle_targeted_attack_result(result: Dictionary) -> void:
                 _open_attack_confirmation(updated)
             else:
                 _refresh(tr("Target or route changed. Select an available target again."))
+            _show_gold_found()
         "pending":
             _refresh(tr("Resolve the pending %s decision first.") % result.get("reason", ""))
         _:

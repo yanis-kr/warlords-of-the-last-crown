@@ -10,7 +10,8 @@ const NAME := "Gold Pile"
 const STEP := 10
 const OPEN_GOLD := Vector2i(50, 150)
 const GUARDED_GOLD := Vector2i(120, 200)
-const GUARDS := [{"spearmen": 4}, {"archers": 4}, {"spearmen": 6}, {"spearmen": 4, "archers": 2}]
+## The owner's measure (#745): a few troops beat every group, one Cavalry often falls, and the last group beats a new hero who comes alone.
+const GUARDS := [{"spearmen": 5}, {"archers": 3}, {"spearmen": 8}, {"spearmen": 5, "archers": 2}]
 ## Squares between a pile and any other pile, site or gate. Guards keep farther away, so that nothing else is in their reach.
 const OPEN_ROOM := 3
 const GUARDED_ROOM := 4
