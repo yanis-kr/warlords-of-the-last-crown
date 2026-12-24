@@ -20,6 +20,12 @@ static func run(check: Callable) -> void:
     check.call(Guided.new().game.snapshot() == opening, "the lesson always begins with the same campaign")
 
     var game := lesson.game
+    check.call(game.preview_route(1, Scenario.CHEST).get("path", []).size() == 2, "the way from the gate to the first chest is direct (#741)")
+    var shown := Scenario.PLACES.values()
+    for place: String in Game.Scenario.IMPROVEMENT_SITES:
+        check.call(shown.has(place), "the lesson shows a %s" % place)
+    for tile: Vector2i in [Scenario.RIDERS, Scenario.CAMP, Scenario.LAIR] + Scenario.PLACES.keys():
+        check.call(game.locations.has(tile) and not game.is_wall(tile), "%s stands on open ground" % game.locations.get(tile, {}).get("name", tile))
     check.call(game.commit_route(1, Scenario.CHEST).status == "arrived" and lesson.advance().is_empty(), "reaching the chest is not enough")
     check.call(game.claim_chest(1, Game.ChestReward.GOLD) and lesson.advance() == Scenario.STEPS[0][3] and lesson.current().id == "patrol",
         "taking the treasure ends the step")
@@ -43,6 +49,11 @@ static func run(check: Callable) -> void:
     lesson.store()
     var other := Guided.new()
     check.call(other.resume() and other.index == 1 and other.game.snapshot() == step, "the lesson goes on where it was left")
+    var kept := ConfigFile.new()
+    kept.load(Guided.PROGRESS_PATH)
+    kept.erase_section_key("guided", "lesson")  # as v0.15.0 wrote it, with other steps on another map
+    kept.save(Guided.PROGRESS_PATH)
+    check.call(not Guided.new().resume(), "progress of the lesson before #741 is ignored")
     lesson.restart()
     check.call(lesson.index == 0 and lesson.game.snapshot() == opening, "it can start again")
     lesson.store()

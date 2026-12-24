@@ -13,6 +13,8 @@ The rules are in [TAD v0.15 §6](tad-v15-platforms-and-worlds.md). This page say
 
 **A new step** needs a row in `STEPS`, its result in `GuidedTutorial.reached()` and what to tap in `GuidedLesson`. A step ends when the campaign has reached the result, so `reached()` only looks at the campaign.
 
+**The way through the lesson (#741)** is a loop around the castle: the chest, the patrol, the Free Riders who join, the Mercenary Camp and the Dragon Lair, then the city, the second hero, the five places that improve a hero, the artifacts and the last castle. A new kind of place that improves a hero belongs in `PLACES` as well; a test fails when it is missing. The patrol stands two squares or more from the way to the chest, because guards stop everyone who passes next to them.
+
 **A new or changed screen** that the lesson passes through needs its button in `GuidedLesson`. A screen without a part in the lesson is closed by Next.
 
 **Tests**: `tests/guided_acceptance.gd` (steps), `tests/guided_ui_acceptance.gd` (Next only on four screen sizes, the first three steps by hand, leaving, troops given away, open questions, stray taps), `tests/web/guided-lesson.spec.cjs` (iPhone) and `tests/web/platforms/lesson.spec.cjs` (iPad, desktop, Android Chrome).

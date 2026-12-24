@@ -10,6 +10,14 @@ const Tutorial = preload("res://scripts/core/guided_tutorial.gd")
 const Construction = preload("res://scripts/core/construction.gd")
 const NONE := Vector2i(-1, -1)
 
+## What each place of power is good for.
+const PLACE_LESSONS := {
+    "Library": "A Library gives your hero experience. Tap it.",
+    "Raven Shrine": "A Raven Shrine gives a little experience too. Tap it.",
+    "Warrior's Academy": "At a Warrior's Academy your hero learns to lead more troops. Tap it.",
+    "Fountain of Endurance": "A Fountain of Endurance makes your troops harder to hurt. Tap it.",
+    "Ranger's Lodge": "At a Ranger's Lodge your hero learns to see farther. Tap it.",
+}
 ## The way to the rival castle, until the castle itself is in sight.
 const CASTLE_ROAD := [Vector2i(14, 14), Scenario.APPROACH]
 
@@ -58,11 +66,21 @@ static func _open_screen(ui, lesson: Tutorial, id: String) -> Dictionary:
             return _tap(ui.attack_confirmation.confirm_button, "Army Power sums up troops and heroes. Compare both sides, then attack.")
         return _tap(ui.attack_confirmation.cancel_button, "Not this battle yet. Go back to the map.")
     if ui.neutral_confirmation.visible:
+        if id == "join" and not ui.neutral_confirmation.confirm_button.disabled:
+            return _tap(ui.neutral_confirmation.confirm_button, "They come for free; some bands ask for gold. Let them join."
+                if ui.neutral_confirmation.confirm_button.text == ui.tr("Join") else "This band may join you. Your hero rides up to them first.")
         return _tap(ui.neutral_confirmation.cancel_button, "This is not part of the lesson. Go back.")
     if ui.reward_panel.visible:
         return _question(ui)
     if ui.world_window.visible:
         return _tap(ui.world_window.first_focus, "This map shows where your cities lie. Close it to go on.")
+    if ui.recruitment_panel.visible:
+        if lesson.army().tile == {"camp": Scenario.CAMP, "lair": Scenario.LAIR}.get(id, NONE):
+            if ui.recruitment_panel.to_army.disabled:
+                return _say("No one can be hired here now. Next takes you back to the beginning of this step.")
+            return _tap(ui.recruitment_panel.to_army, "One is enough for now. Buy for your army." if id == "camp"
+                else "Dragons cannot be trained in a city. They are strong, and expensive. Hire this one.")
+        return _tap(ui.recruitment_panel.done, "New troops come here again in some days. Go back to the map.")
     if ui.settlement_management.visible:
         return _city(ui.settlement_management, lesson, id)
     if ui.troop_panel.visible:
@@ -86,7 +104,8 @@ static func _question(ui) -> Dictionary:
     for entry: Array in [["EndTurnConfirm", "The game reminds you of what is left to do today. End the turn anyway."],
             ["TakeGold", "A chest gives gold or experience. Take the gold: it helps to pay for a building."],
             ["PickUp0", "A hero wears an artifact at once. The Sword makes the whole army stronger."],
-            ["LevelOption0", "Choose what your hero becomes better at, for good."]]:
+            ["LevelOption0", "Choose what your hero becomes better at, for good."],
+            ["VisitWith0", "Each hero can learn here once. Visit the place."]]:
         var button := _named(choices, entry[0])
         if button != null:
             return _tap(button, entry[1])
@@ -148,6 +167,17 @@ static func _on_map(ui, lesson: Tutorial, id: String, army: Dictionary) -> Dicti
             if figure == null or not _is_selected(ui, lesson, army):
                 return _select(ui, lesson, army)
             return _tap(figure, "The battle gave your hero enough experience for a new level. Tap the portrait.")
+        "join":
+            return _travel(ui, lesson, army, Scenario.RIDERS, "Not every band wants to fight. Tap the Free Riders.",
+                "Tap the riders again to hear their offer.")
+        "camp":
+            return _travel(ui, lesson, army, Scenario.CAMP, "Troops are for hire at a Mercenary Camp. Often guards must be beaten first; here they are gone. Tap it.",
+                "Tap it again to go there.")
+        "lair":
+            return _travel(ui, lesson, army, Scenario.LAIR, "A Dragon Lair works the same way. Tap it.", "Tap it again to go there.")
+        "places":
+            var place := lesson.next_place()
+            return _travel(ui, lesson, army, place, PLACE_LESSONS[Scenario.PLACES[place]], "Tap it again to go there.")
         "home":
             return _travel(ui, lesson, army, Scenario.HOME, "Go home. Tap your city.", "Tap the city again to enter through its gate.")
         "build", "recruit":
@@ -170,7 +200,7 @@ static func _on_map(ui, lesson: Tutorial, id: String, army: Dictionary) -> Dicti
             return _travel(ui, lesson, army, lesson.ally().tile, "Your second hero, Rowan, has no troops yet. Send your hero there: tap Rowan.",
                 "Tap Rowan again. When heroes meet, they can exchange.")
         "sword":
-            return _travel(ui, lesson, army, Scenario.SWORD, "The Sword of Dominion lies to the east, one of the three Crown Relics. Tap it.",
+            return _travel(ui, lesson, army, Scenario.SWORD, "The Sword of Dominion, one of the three Crown Relics, lies near your city. Tap it.",
                 "Tap it again to go there.")
         "obelisk":
             return _travel(ui, lesson, army, Scenario.OBELISKS[0], "Obelisks show where the last relic is buried. Tap this one.",
@@ -194,10 +224,23 @@ static func _select(ui, lesson: Tutorial, army: Dictionary) -> Dictionary:
         return _tap(card if card != null else ui.hero_chip, "Two of your heroes stand here. Choose the first one in the list.")
     return _square(army.tile, "This is your hero. Tap the hero to give orders.")
 
+## Whether the way to an enemy is known, but neither a step on it nor the attack is possible before tomorrow.
+static func _attack_waits(game, tile: Vector2i) -> bool:
+    var combat: Dictionary = game.preview_combat_route(1, tile)
+    if combat.get("kind", "") != "target" or not combat.reachable:
+        return false
+    var order: Dictionary = game.preview_targeted_attack(1, tile)
+    if order.has("target"):
+        return order.status == "insufficient"
+    var road: Array = combat.path.slice(0, -1)  # to the gate of a city
+    return not game.attack_movement(1, tile).enough if road.is_empty() else game.preview_route(1, road.back()).get("today", 0) == 0
+
 ## Two taps lead to a square: the first shows the way and the forecast, the second goes there.
 static func _travel(ui, lesson: Tutorial, army: Dictionary, tile: Vector2i, first: String, second: String) -> Dictionary:
     if not _is_selected(ui, lesson, army):
         return _select(ui, lesson, army)
+    if _attack_waits(lesson.game, tile):
+        return _tap(ui.end_turn_button, "Your hero cannot go further today. End the turn.")
     if ui.combat_preview_tile == tile:
         return _square(tile, second)
     if army.tile == tile and ui.site_action.is_visible_in_tree():

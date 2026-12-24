@@ -1295,7 +1295,7 @@ func _open_improvement() -> void:
     var attribute := str(site.improvement.get("picture", site.improvement.get("attribute", "")))
     _picture_reward(ArtAssets.site(TerrainBoard.IMPROVEMENT_SITE_KEYS.get(attribute, "")))
     for hero: Dictionary in visit.heroes:
-        _add_reward_choice("Visit with %s" % hero.name, _visit_improvement.bind(hero.id, visit.description))
+        _add_reward_choice("Visit with %s" % hero.name, _visit_improvement.bind(hero.id, visit.description)).name = "VisitWith%d" % visit.heroes.find(hero)
     _add_reward_choice("Back", _close_reward)
 
 func _visit_improvement(hero_id: int, description: String) -> void:
@@ -3636,6 +3636,8 @@ func _show_end_turn_warning(result: Dictionary) -> void:
     scroll.add_child(list)
     frame.add_child(scroll)
     var tallest := get_viewport_rect().size.y * 0.42
+    if guided_bar.visible:  # the lesson's card needs its place below the buttons
+        tallest = clampf(get_viewport_rect().size.y - maxf(guided_bar.size.y, _u(120)) - _u(316), _u(80), tallest)
     var fit := func() -> void: scroll.custom_minimum_size.y = minf(list.get_minimum_size().y, tallest)
     list.minimum_size_changed.connect(fit)
     list.resized.connect(fit)
@@ -4606,14 +4608,22 @@ func _guided_reveal(next: Dictionary) -> void:
             adventure_column.queue_sort()  # filled while hidden, it kept the height it had without the card
             return
         var seen: Vector2 = board.tile_screen_rect(next.tile).size
-        if minf(seen.x, seen.y) < board._cell_size() - 1.0:  # out of sight, or cut off at the edge
+        if minf(seen.x, seen.y) < board._cell_size() - 1.0 or guided_target_covered():  # out of sight, or cut off at the edge
             board.look_at_tile(next.tile)
+            if guided_target_covered():  # on a low map the card with the last gain reaches the middle
+                board.look_at_tile(next.tile + Vector2i.UP)
     elif next.has("control"):
         var parent: Node = next.control.get_parent()
         while parent != null and parent != self:
             if parent is ScrollContainer:
                 parent.ensure_control_visible(next.control)
             parent = parent.get_parent()
+
+## Whether the hero list, the city list or the card with the last gain lies over the square the lesson asks for.
+func guided_target_covered() -> bool:
+    var target: Rect2 = board.tile_screen_rect(guided_next.tile) if guided_next.has("tile") else Rect2()
+    return target.has_area() and [hero_column, city_column, GainNotice.current(map_shell)].any(func(cover: Control) -> bool:
+        return cover != null and cover.is_visible_in_tree() and cover.get_global_rect().intersects(target.grow(-1.0)))
 
 ## Where the coach points: the square or the button the lesson asks for next.
 func _guided_target_rect() -> Rect2:
