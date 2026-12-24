@@ -464,7 +464,7 @@ func _show_footer(site: Dictionary, here: Array[int], occupied: bool, points: fl
         if here.size() > 1:
             hero_side.accessibility_name += ". " + tr("Shows the next army in the city")
     _show_side(garrison_side, tr("Garrison") if hero.is_empty() else "2 · " + tr("Garrison"), "", tr("Room"), preview.garrison,
-        tr("The crown: room one troop takes") if hero.is_empty() else tr("Gets the rest"), tr("Over capacity"), points)
+        tr("The crown: room one troop takes") if hero.is_empty() else tr("Gets the rest"), tr("Over its room"), points)
     # Only a hero's box with another army behind it answers a tap.
     hero_side.disabled = here.size() < 2
     garrison_side.disabled = true

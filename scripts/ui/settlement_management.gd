@@ -465,7 +465,7 @@ func _update_summary() -> void:
         return
     var current_visitor: int = state.visiting_army_id(gate)
     var visitor: Dictionary = state.factions[state.player].armies.get(current_visitor, {})
-    var lines := PackedStringArray([tr("%s\nGarrison · %d / %d leadership  |  Visiting army · %s") % [
+    var lines := PackedStringArray([tr("%s\nGarrison · Room %d / %d  |  Visiting army · %s") % [
         state.settlement_name(city), Movement.leadership_used(city.get("garrison", {})), city.garrison_capacity,
         tr("none") if visitor.is_empty() else str(Movement.leadership_used(visitor.get("troops", {}))) + " / " + str(state.leadership(visitor)),
     ]])

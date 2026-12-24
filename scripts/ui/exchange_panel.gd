@@ -16,6 +16,7 @@ const QuantityPicker = preload("res://scripts/ui/quantity_picker.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
 const UnitStats = preload("res://scripts/core/unit_stats.gd")
+const Movement = preload("res://scripts/core/movement.gd")
 const MovementFormat = preload("res://scripts/core/movement_format.gd")
 
 ## Width of the screen when the two armies stand side by side.
@@ -286,7 +287,9 @@ func _limit(item: Dictionary) -> Dictionary:
 
 func _describe_troop(item: Dictionary) -> void:
     var limit := _limit(item)
-    var text: String = "%d %s" % [limit.held, CityUi.counted(SettlementSummary.troop_name(item.troop, ""), limit.held)]
+    var each: int = Movement.TROOPS[item.troop].leadership
+    var text: String = "%d %s · %s" % [limit.held, CityUi.counted(SettlementSummary.troop_name(item.troop, ""), limit.held),
+        (tr("each takes %d room") if halves[1 - _index_of(item.side)].is_garrison() else tr("each takes %d leadership")) % each]
     if limit.max == limit.held:
         var facts: Dictionary = UnitStats.describe({"troops": {item.troop: limit.held}, "heroes": [], "movement_spent": Vector2i(0, 1)}, item.troop)
         message.text = text + " · " + tr("Attack %d · Defense %d · Health %d") % [facts.attack, facts.defense, facts.hp]
@@ -306,7 +309,7 @@ func _why_stay(limit: Dictionary, item: Dictionary) -> String:
     match limit.reason:
         "capacity":
             if halves[1 - _index_of(item.side)].is_garrison():
-                return tr("The garrison needs %d more capacity for all of them.") % limit.short_all
+                return tr("The garrison needs %d more room for all of them.") % limit.short_all
             return tr("%s needs %d more leadership for all of them.") % [_owner(halves[1 - _index_of(item.side)]), limit.short_all]
         "terrain": return tr("Only flying troops can hold that square, so one must stay.")
         "not_adjacent": return tr("The way between the two heroes is blocked for them.")

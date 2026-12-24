@@ -248,5 +248,5 @@ static func effects(site: Dictionary, name_of: String) -> PackedStringArray:
     if income > 0:
         result.append("+%d gold per day" % income)
     if capacity > 0:
-        result.append("+%d garrison capacity" % capacity)
+        result.append("+%d garrison room" % capacity)
     return result

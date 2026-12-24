@@ -361,3 +361,5 @@ Owner decisions of 2026-12-23. **Troops join the hero in the city first, up to t
 - With several armies in the city, the selected one is served, or else the first. A tap on the hero's box shows the next. A merged army counts as one, with its common leadership.
 
 The engine gives every number, including the split; the screen calculates none. Prices, reserves, capacities and restrictions do not change, nor does how the computer opponent buys. Neutral sites keep their screen: there the hero is the only destination.
+
+**The same on the other screens (#698).** Neutral recruitment shows the crown and what one troop takes below the price. In the exchange and the garrison, the line about a tapped stack says it too. A hero has Leadership and a garrison has Room on every screen. The Recruit tab, neutral recruitment and the exchange show both with the crown.

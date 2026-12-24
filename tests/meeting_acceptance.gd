@@ -57,7 +57,7 @@ static func run(check: Callable) -> void:
     check.call(not artifact.available and artifact.reason == "capacity" and artifact.capacity == 30
         and artifact.used == 36 and artifact.shortfall == 6 and game.snapshot() == before,
         "Helm removal reports the exact leadership shortfall without mutation")
-    check.call(artifact.get("message", "") == "Cannot remove Helm of Sovereignty. Removing this artifact reduces leadership capacity to 30, but your army currently uses 36. Transfer troops out of the army to free at least 6 leadership capacity first.",
+    check.call(artifact.get("message", "") == "Cannot remove Helm of Sovereignty. Removing this artifact reduces leadership to 30, but your army currently uses 36. Transfer troops out of the army to free at least 6 leadership first.",
         "Helm capacity error carries the prescribed explanation")
     source.troops.spearmen = 30
     artifact = game.preview_artifact(1, 1, "helmet", 1, "backpack", Game.Artifacts.HELM)

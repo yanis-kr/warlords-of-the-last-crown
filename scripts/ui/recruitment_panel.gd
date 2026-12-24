@@ -24,6 +24,7 @@ var troop_portrait: TextureRect
 var quantity: QuantityPicker
 var maximum: CheckButton
 var summary: Label
+var troop_size: Label  # what one troop takes of the hero's leadership
 var capacity: Label
 var feedback: Label
 var restrictions: Label
@@ -57,7 +58,17 @@ func _ready() -> void:
     summary.custom_minimum_size.x = 225
     summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    details.add_child(summary)
+    var facts := VBoxContainer.new()
+    facts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    details.add_child(facts)
+    facts.add_child(summary)
+    var size_row := HBoxContainer.new()
+    size_row.add_theme_constant_override("separation", 6)
+    facts.add_child(size_row)
+    size_row.add_child(HeroIcon.make("leadership", 24))
+    troop_size = Label.new()
+    troop_size.name = "TroopSize"
+    size_row.add_child(troop_size)
     var amount_controls := HBoxContainer.new()
     box.add_child(amount_controls)
     quantity = QuantityPicker.new()
@@ -115,11 +126,14 @@ func _refresh() -> void:
         summary.text = "No troops available to recruit here."
         troop_portrait.hide()
         capacity.hide()
+        troop_size.get_parent().hide()
         restrictions.hide()
         to_army.disabled = true
         return
     var troop: String = troop_option.get_selected_metadata()
     _show_portrait(troop)
+    troop_size.text = tr("Each takes %d leadership") % Movement.TROOPS[troop].leadership
+    troop_size.get_parent().show()
     var stock: Dictionary = state.recruitment_stock(state.player, tile)[troop]
     var line: Dictionary = Production.NEUTRAL_LINES[troop]
     quantity.set_block_signals(true)
@@ -144,7 +158,7 @@ func _refresh() -> void:
     rooms.append(tr("In army %d") % army.troops.get(troop, 0))
     rooms.append(tr("Leadership %d/%d") % [Movement.leadership_used(army.troops), state.leadership(army)])
     if army_quote.has("capacity"):
-        rooms.append("Army room %d" % army_quote.capacity)
+        rooms.append(tr("%d more fit") % army_quote.capacity)
     capacity.text = " · ".join(rooms)
     capacity.show()
     restrictions.text = _purchase_warning(army_quote, requested)

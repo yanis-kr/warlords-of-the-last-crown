@@ -48,6 +48,7 @@ func _run_tests() -> void:
     await preload("res://tests/city_world_map_acceptance.gd").run(check, self)
     await preload("res://tests/xs_crown_acceptance.gd").run(check, self)
     await preload("res://tests/blocking_windows_acceptance.gd").run(check, self)
+    await preload("res://tests/old_saves_acceptance.gd").run(check, self)
     await preload("res://tests/v014_motion_acceptance.gd").run(check, self)
     await preload("res://tests/v015_platform_acceptance.gd").run(check, self)
     await preload("res://tests/v015_maps_acceptance.gd").run(check, self)
@@ -2713,7 +2714,7 @@ func _test_main_scene() -> void:
     instance.exchange_panel._move({"kind": "troop", "side": capital_gate, "troop": "spearmen"}, {})
     instance.exchange_panel.done_button.pressed.emit()
     instance.settlement_management.back_button.pressed.emit()
-    check(instance.troop_panel.summary.text.contains("Garrison 0 / 30")
+    check(instance.troop_panel.summary.text.contains("Garrison room 0 / 30")
         and instance.state.selected_army(1).troops.spearmen == 18,
         "capital controls can empty the garrison and display the updated leadership")
     instance.troop_panel.army_stacks._choose("spearmen")
@@ -5432,7 +5433,8 @@ func _test_recruitment_scene() -> void:
     instance._open_neutral_recruitment()
     var panel = instance.recruitment_panel
     check(panel.visible and panel.summary.text.contains("Available · 3 / ") and panel.summary.text.contains(site.name)
-        and panel.troop_portrait.visible and panel.capacity.text.contains("Army room 1"),
+        and panel.troop_portrait.visible and panel.capacity.text.contains("1 more fit")
+        and panel.troop_size.is_visible_in_tree() and panel.troop_size.text == "Each takes %d leadership" % size,
         "a neutral site shows its troops, their picture and the army's room")
     panel.quantity.value = 2
     check(panel.summary.text.contains("%d gold total" % (price * 2)) and panel.to_army.disabled
@@ -5470,7 +5472,7 @@ func _test_local_settlement_details() -> void:
         "local management identifies the settlement, income, visiting heroes and Tavern candidates")
     check(details.contains("Barracks") and details.contains("Archery Range · 1d left")
         and details.contains("Recruitment reserves") and details.contains("12 / 32 available · 5d")
-        and details.contains("Garrison 10 / 30") and details.contains("Spearmen · Army 8 · Garrison 10"),
+        and details.contains("Garrison room 10 / 30") and details.contains("Spearmen · Army 8 · Garrison 10"),
         "local management distinguishes progress, reserves, garrison and troops in the visiting army")
     settlement.occupied_this_turn = true
     panel.open(game)
