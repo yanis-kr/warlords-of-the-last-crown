@@ -10,3 +10,5 @@ Seven short original sounds (#655), calculated by `node tools/make-sounds.cjs` f
 | `reward.wav` | chest, artifact, visit, captured city |
 | `day.wav` | the Kingdom Report opens |
 | `victory.wav`, `defeat.wav` | the end of a battle or campaign, from the player's side |
+
+The music has its own record: [assets/music](../music/README.md).
