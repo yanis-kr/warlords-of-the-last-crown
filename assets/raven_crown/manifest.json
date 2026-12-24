@@ -651,6 +651,36 @@
       "anchor": "center"
     },
     {
+      "path": "objects/watchtower_mountain.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "tools/raven_crown/build_watchtower.py",
+      "method": "Seeded cylindrical stone courses drawn at 6x and downsampled with Lanczos.",
+      "usage": "Watchtower with rock footing (#755). Owner pennant and guard shield drawn at runtime.",
+      "prompt_summary": "No prompt: drawn shapes only.",
+      "reference": "Original design, no source image.",
+      "license": "Project-original artwork.",
+      "anchor": "center"
+    },
+    {
+      "path": "objects/watchtower_island.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "tools/raven_crown/build_watchtower.py",
+      "method": "Seeded cylindrical stone courses drawn at 6x and downsampled with Lanczos.",
+      "usage": "Watchtower with masonry quay (#755). Owner pennant and guard shield drawn at runtime.",
+      "prompt_summary": "No prompt: drawn shapes only.",
+      "reference": "Original design, no source image.",
+      "license": "Project-original artwork.",
+      "anchor": "center"
+    },
+    {
       "path": "objects/shrine.png",
       "size": [
         128,
