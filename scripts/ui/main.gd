@@ -26,6 +26,7 @@ const ArmySplitPanel = preload("res://scripts/ui/army_split_panel.gd")
 const BattleReport = preload("res://scripts/ui/battle_report.gd")
 const CaptureCard = preload("res://scripts/ui/capture_card.gd")
 const Sounds = preload("res://scripts/ui/sounds.gd")
+const Music = preload("res://scripts/ui/music.gd")
 const GainNotice = preload("res://scripts/ui/gain_notice.gd")
 const NewDayReport = preload("res://scripts/ui/new_day_report.gd")
 const AttackConfirmation = preload("res://scripts/ui/attack_confirmation.gd")
@@ -422,6 +423,7 @@ func _scroll_local_point(scroll: ScrollContainer, viewport_position: Vector2) ->
 func _ready() -> void:
     TouchScroll.watch(get_tree())  # first, so that it sees every control made after it
     add_child(Sounds.new())  # first, so that it sees every button made after it
+    add_child(Music.new())
     theme = RavenTheme.build()
     var background = ColorRect.new()
     background.color = RavenTheme.WOOD_DARK
@@ -524,6 +526,8 @@ func _ready() -> void:
     layout.add_child(board_and_controls)
     adventure_column = VBoxContainer.new()
     adventure_column.name = "AdventureColumn"
+    # A size that changes while the column is being laid out would otherwise be missed for some frames (#744).
+    adventure_column.resized.connect(adventure_column.queue_sort, CONNECT_DEFERRED)
     adventure_column.add_theme_constant_override("separation", 4)
     adventure_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     adventure_column.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1099,6 +1103,7 @@ func _ready() -> void:
             _show_quiet_backdrop()
         else:
             menu_backdrop.hide())
+    Music.follow(battle_report)
     neutral_confirmation.visibility_changed.connect(_defer_web_semantics_sync)
     board_and_controls.visibility_changed.connect(_note_treasury, CONNECT_DEFERRED)
     campaign_introduction.visibility_changed.connect(_defer_web_semantics_sync)
@@ -4611,9 +4616,6 @@ func _guided_sync() -> void:
 ## Brings what the lesson asks for into view.
 func _guided_reveal(next: Dictionary) -> void:
     if next.has("tile"):
-        if map_shell.size.y > adventure_column.size.y:
-            adventure_column.queue_sort()  # filled while hidden, it kept the height it had without the card
-            return
         var seen: Vector2 = board.tile_screen_rect(next.tile).size
         if minf(seen.x, seen.y) < board._cell_size() - 1.0 or guided_target_covered():  # out of sight, or cut off at the edge
             board.look_at_tile(next.tile)
