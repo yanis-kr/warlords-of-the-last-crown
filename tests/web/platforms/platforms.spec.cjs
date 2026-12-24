@@ -65,6 +65,16 @@ test('@platform a campaign opens, moves and manages on this screen', async ({ pa
   await fits('map');
   await shot('map');
 
+  await test.step('the place buttons of the hero in the capital', async () => {
+    await press('Aldric · 1');
+    expect(await controlNames(frame)).toEqual(expect.arrayContaining(['Enter City', 'Recruit']));
+    await fits('place buttons');
+    await shot('place-buttons');
+    await press('Recruit');
+    expect(await controlNames(frame), 'Recruit opens the Recruit tab').toContain('More Spearmen');
+    await press('Back to map');
+  });
+
   await test.step('select a hero and move', async () => {
     await press('Aldric · 1');
     const view = await camera();
