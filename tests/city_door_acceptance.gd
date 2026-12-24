@@ -95,10 +95,11 @@ static func _map(check: Callable, tree: SceneTree, map: int) -> void:
                 check.call(instance.board_and_controls.visible and not city.visible, "%s: Back leads to the map" % size)
     # The first tap moves the view; the finger stays, or goes to another square of the city, as the player still sees it.
     resident.tile = home
+    var inward := Vector2(-60 if home.x * 2 < game.map_size.x else 60, -90 if home.y * 2 < game.map_size.y else 90)  # the view stops at the map's edge
     for squares: Array in [[wall, wall], [wall, home], [home, wall]]:
         instance._clear_selection()
         board.focus_region(home, true)
-        board._adjust_camera(board.size / 2.0, board.size / 2.0 + Vector2(60, 90))
+        board._adjust_camera(board.size / 2.0, board.size / 2.0 + inward)
         _wait(instance)
         var first := _at(board, squares[0])
         var then := _at(board, squares[1])
@@ -137,7 +138,7 @@ static func _map(check: Callable, tree: SceneTree, map: int) -> void:
     # The hero has a way but no movement left today: nobody can be sent, so the city opens.
     resident.tile = home
     ranger.tile = second
-    ranger.movement_spent = Vector2i(1000, 1)
+    ranger.movement_spent = Vector2i(1, 1)
     instance._focus_hero_from_carousel(walker, ranger.heroes[0].id)
     _wait(instance)
     check.call(not game.preview_route(game.player, home).is_empty(), "%s: a tired hero still has a way" % size)

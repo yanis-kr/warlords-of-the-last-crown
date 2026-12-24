@@ -245,6 +245,7 @@ func open(game_state, tile: Vector2i, troop := "") -> void:
     army_id = state.visiting_army_id(gate)
     focus_troop = troop
     quantities.clear()
+    _repeat.stop()  # a finger still on + does not count on in another city
     _message = ""
     refresh()
 

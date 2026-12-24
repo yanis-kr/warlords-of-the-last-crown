@@ -361,10 +361,10 @@ static func _ways_back(check: Callable, tree: SceneTree, instance, panel, home: 
 		await _frames(tree)
 		var opened: bool = panel.is_visible_in_tree()
 		var report: bool = route.contains("Report")
-		var label: String = panel.back_button.text
+		var label: String = panel.back_button.accessibility_name
 		panel.back_button.pressed.emit()
 		await _frames(tree)
-		check.call(opened and not panel.is_visible_in_tree() and label == ("Kingdom" if report else "Map")
+		check.call(opened and not panel.is_visible_in_tree() and label == ("Back to Kingdom" if report else "Back to map")
 			and instance.kingdom_overview.visible == report and instance.board_and_controls.is_visible_in_tree() != report,
 			"after coming from %s the header button reads %s and returns there" % [route, label])
 		if report:

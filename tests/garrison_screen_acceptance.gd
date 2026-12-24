@@ -100,12 +100,12 @@ static func run(check: Callable, tree: SceneTree) -> void:
     var ways: Array = hero_screen.formation_grid.get_children().filter(func(way: Control) -> bool: return way.is_visible_in_tree())
     check.call(ways == [hero_screen.city_button] and hero_screen.city_button.text == "Open City", "the hero screen in a city has one way into it: %s" % [ways])
     hero_screen.city_button.pressed.emit()
-    check.call(management.visible and not hero_screen.visible and management.gate == gate and management.back_button.text == "Hero"
+    check.call(management.visible and not hero_screen.visible and management.gate == gate
         and management.back_button.accessibility_name == "Back to hero", "it opens that city, whose header names the way back")
     management.garrison_requested.emit("")
     check.call(panel.visible and not management.visible and panel.halves[1].is_garrison(), "the garrison is one tap further")
     panel.done_button.pressed.emit()
-    check.call(management.visible and not hero_screen.visible and management.back_button.text == "Hero", "Done leads back to the city")
+    check.call(management.visible and not hero_screen.visible and management.back_button.accessibility_name == "Back to hero", "Done leads back to the city")
     management.back_button.pressed.emit()
     check.call(hero_screen.visible and not management.visible and not instance.board_and_controls.visible, "and the city back to the hero")
     # Opened from the Kingdom Report, the hero's Done still leads there after a look at the city.
@@ -120,7 +120,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
     instance._close_kingdom()
     # A city opened from the map still leads back to the map.
     instance._open_settlement_from_carousel(gate)
-    check.call(management.visible and management.back_button.text == "Map", "from the map the header says Map")
+    check.call(management.visible and management.back_button.accessibility_name == "Back to map", "from the map the header says so")
     management.back_button.pressed.emit()
     check.call(instance.board_and_controls.visible and not hero_screen.visible, "and leads there")
     instance._close_troops()

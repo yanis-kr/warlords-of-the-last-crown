@@ -44,6 +44,7 @@ func _run_tests() -> void:
     await preload("res://tests/exchange_screen_acceptance.gd").run(check, self)
     await preload("res://tests/garrison_screen_acceptance.gd").run(check, self)
     await preload("res://tests/city_door_acceptance.gd").run(check, self)
+    await preload("res://tests/next_city_acceptance.gd").run(check, self)
     await preload("res://tests/v014_motion_acceptance.gd").run(check, self)
     await preload("res://tests/v015_platform_acceptance.gd").run(check, self)
     await preload("res://tests/v015_maps_acceptance.gd").run(check, self)
@@ -3143,9 +3144,9 @@ func _test_settlement_management_engine_scene() -> void:
     var before_army: int = army.troops.spearmen
     var before_city: int = city.garrison.spearmen
     panel.open(game, city.tile)
-    panel._navigate(1)
+    panel._change_city(1)
     check(panel.gate == annex.tile and panel.tabs.current_tab == 0, "the next city keeps the tab")
-    panel._navigate(-1)
+    panel._change_city(-1)
     check(panel.gate == city.tile and army.troops.spearmen == before_army and city.garrison.spearmen == before_city,
         "looking through the cities moves no troops")
     panel.tabs.current_tab = 1

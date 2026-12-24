@@ -73,6 +73,10 @@ static func glyph(kind: String) -> Texture2D:
     var segments: Array = []
     if kind == "back":
         segments = [[Vector2(6, 16), Vector2(26, 16)], [Vector2(6, 16), Vector2(15, 7)], [Vector2(6, 16), Vector2(15, 25)]]
+    elif kind == "previous":
+        segments = [[Vector2(20, 6), Vector2(11, 16)], [Vector2(11, 16), Vector2(20, 26)]]
+    elif kind == "next":
+        segments = [[Vector2(12, 6), Vector2(21, 16)], [Vector2(21, 16), Vector2(12, 26)]]
     elif kind == "close":
         segments = [[Vector2(8, 8), Vector2(24, 24)], [Vector2(24, 8), Vector2(8, 24)]]
     for y in size:
