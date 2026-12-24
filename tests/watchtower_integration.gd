@@ -7,6 +7,23 @@ func check(ok: bool, message: String) -> void:
     if not ok:
         failures += 1
 func run() -> void:
+    var island = load("res://scripts/core/game_state.gd").new()
+    var island_tile := Vector2i(3, 11)
+    var island_site: Dictionary = island._towers[island_tile]
+    var near: Vector2i = island_tile + island_site.approach
+    var far: Vector2i = island_tile + island_site.approach * 2
+    island._visible[1] = {island_tile: true, near: true}
+    island._explored[1] = {}
+    var partial: Dictionary = island.known_towers(1)[island_tile]
+    check(island_site.variant == "island" and partial.bridge_tiles == [near] and far not in partial.bridge_tiles,
+        "island approach exposes only individually explored bridge squares")
+    island._visible[1] = {}
+    island._explored[1] = {island_tile: true, near: true, far: true}
+    var remembered: Dictionary = island.known_towers(1)[island_tile]
+    check(remembered.bridge_tiles == [near, far] and remembered.owner == -1 and not remembered.staffed,
+        "remembered island bridge remains known without leaking tower ownership or staffing")
+    island._explored[1] = {near: true}
+    check(not island.known_towers(1).has(island_tile), "unexplored tower exposes no island approach")
     var scene = load("res://scenes/main.tscn").instantiate()
     scene.campaign_path = "user://tower-ui-test.save"
     root.add_child(scene)
