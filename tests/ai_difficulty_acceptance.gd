@@ -7,6 +7,7 @@ const Difficulty = GameState.AiDifficulty
 
 static func run(check: Callable) -> void:
     _verify_resources(check)
+    _verify_strategy(check)
     _verify_frontier_defense(check)
     _verify_invasions(check)
     _verify_combat_decisions(check)
@@ -461,3 +462,67 @@ static func _verify_invasions(check: Callable) -> void:
     check.call(siege.factions[1].armies.size() == 1 and siege.selected_army(1).heroes.size() == 2
         and siege.factions[1].capital.garrison.spearmen == 10,
         "a fresh adjacent reserve joins the threatened gate without draining the guard")
+
+static func _verify_strategy(check: Callable) -> void:
+    for difficulty in Difficulty.values():
+        var game := _configured_game(42, difficulty)
+        game.end_turn(1)
+        var army := game.selected_army(2)
+        var gate: Vector2i = army.tile
+        game.locations[gate] = {"name": "Small Treasure Chest", "chest": {"gold": 100, "experience": 10}}
+        game._update_scouting(2)
+        var gold: int = game.factions[2].gold
+        ComputerOpponent._claim_here(game, army)
+        var easy: bool = difficulty == Difficulty.EASY
+        check.call(game.chest_rewards(2).is_empty() != easy and game.factions[2].gold == gold + (0 if easy else 100),
+            "only Easy leaves a chest for the player")
+        army.troops = {"spearmen": 20}
+        game.day = 3
+        var destination := ComputerOpponent._expedition(game, army)
+        check.call((destination != ComputerOpponent.NO_TARGET) == (difficulty == Difficulty.HARD),
+            "only a ready Hard force starts a distant expedition in the first week")
+        game.day = 9
+        check.call((ComputerOpponent._expedition(game, army) != ComputerOpponent.NO_TARGET) != easy,
+            "Normal joins distant scouting in week two")
+        army.troops.clear()
+        check.call(ComputerOpponent._expedition(game, army) == ComputerOpponent.NO_TARGET,
+            "a depleted army does not launch a distant expedition")
+    var game := GameState.new()
+    var city: Dictionary = game.factions[1].capital
+    for plan in [["Market", 250, 50], ["Town Hall", 450, 75], ["City Hall", 600, 75]]:
+        game.factions[1].gold = plan[1]
+        var income := game.daily_income(1)
+        var started := game.start_construction(1, city.tile, plan[0])
+        check.call(started and game.factions[1].gold == 0 and game.daily_income(1) == income,
+            "%s charges the exact investment before any yield" % plan[0])
+        if started:
+            GameState.Construction.complete_due(city, city.pending_construction.completes_day)
+            check.call(game.daily_income(1) == income + plan[2], "%s pays its incremental yield" % plan[0])
+    var stranded := _configured_game(42, Difficulty.HARD)
+    stranded.end_turn(1)
+    stranded.factions[2].capital.owner = 1
+    stranded.factions[2].gold = 4000
+    var outpost: Dictionary = stranded.hamlets.values().front()
+    outpost.owner = 2
+    ComputerOpponent._develop_kingdom(stranded)
+    check.call(outpost.get("pending_construction", {}).get("building") == "Tavern",
+        "a wealthy displaced kingdom restores hiring while its last hero is still alive")
+    var pending := GameState.new()
+    var home: Dictionary = pending.factions[1].capital
+    # Legacy day-one order already paid 400. Repricing cannot refund or rebill it.
+    pending.factions[1].gold = 0
+    home.pending_construction = {"building": "Market", "completes_day": 3}
+    var restored := GameState.new()
+    check.call(restored.restore_snapshot(pending.snapshot()) and restored.end_turn(1) and restored.end_turn(2)
+        and restored.end_turn(1) and restored.end_turn(2) and restored.factions[1].gold == 450
+        and restored.factions[1].capital.buildings.has("Market"), "legacy prepaid Market completes without repricing")
+    var blocked := GameState.new()
+    blocked.ai_difficulties[1] = Difficulty.EASY
+    var carrier := blocked.selected_army(1)
+    blocked.locations[carrier.tile] = {"name": "Chest", "chest": {"gold": 100, "experience": 10}}
+    var donor := GameState.Scenario.create_warlord_army(3, carrier.tile + Vector2i.RIGHT, {})
+    blocked.add_scenario_army(1, donor)
+    var before := blocked.snapshot()
+    check.call(not ComputerOpponent._bring_together(blocked, {"army_id": 1, "relics": []},
+        {"army_id": blocked.army_id_at(1, donor.tile), "hero_id": 3}) and blocked.snapshot() == before,
+        "an unresolved chest prevents even selecting a donor for a blocked merge")

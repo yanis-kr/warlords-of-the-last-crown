@@ -33,7 +33,7 @@ static func _construction_status(check: Callable) -> void:
     check.call(Construction.status(idle, "Barracks", 1000).id == "built", "v0.12 status: owned building is Built")
     check.call(Construction.status(idle, "Market", 1000).id == "available", "v0.12 status: affordable unlocked building is Available")
     check.call(Construction.status(idle, "Market", 100).id == "need_gold"
-        and "400" in Construction.status(idle, "Market", 100).reason, "v0.12 status: unaffordable building is Need gold and says the price")
+        and "250" in Construction.status(idle, "Market", 100).reason, "v0.12 status: unaffordable building is Need gold and says the price")
     check.call(Construction.status(idle, "Stables", 1000).id == "locked"
         and Construction.status(idle, "Stables", 1000).reason == "Requires Archery Range.",
         "v0.12 status: missing prerequisite is Locked with the requirement stated once")
