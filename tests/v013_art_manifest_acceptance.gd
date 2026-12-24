@@ -10,6 +10,7 @@ const STATUSES := ["missing", "temporary", "final"]
 const FALLBACK_KINDS := ["file", "atlas", "procedural", "none"]
 const FILTERS := ["linear", "nearest"]
 # The owner asked for these families explicitly (castle, hamlet, mountain, forest, river, bridge, road, hero, troop, city, interface).
+const Ground = preload("res://scripts/ui/terrain_ground.gd")
 const REQUIRED_GROUPS := ["castle_human", "fort_orc", "hamlet", "mountain_clump", "forest_fir_cluster", "river", "bridge",
 	"road", "hero_mounted", "hero_portrait", "troop_portrait", "city_thumbnail", "ui"]
 
@@ -89,6 +90,13 @@ static func run(check: Callable) -> void:
 	var variants := ArtAssets.group("mountain_clump")
 	check.call(variants.size() >= 3 and ArtAssets.variant("mountain_clump", 7) == ArtAssets.variant("mountain_clump", 7),
 		"scenery groups offer stable variants chosen by a tile hash")
+	check.call(ArtAssets.group("forest_leaf_grove").size() == 3, "three broadleaf groves vary the forest")
+	for pool: Array in [Ground.LUSH_DETAILS, Ground.PLAIN_DETAILS, Ground.SUNNY_DETAILS, Ground.HILL_DETAILS, Ground.EDGE_DETAILS, Ground.REEDS]:
+		var weight := 0.0
+		for detail: Array in pool:
+			check.call(ArtAssets.file_exists(detail[0]), "scenery texture exists: %s" % detail[0])
+			weight += float(detail[1])
+		check.call(is_equal_approx(weight, 1.0), "each scenery roll resolves to a picture")
 	var textured := true
 	for hero_class: String in ArtAssets.HERO_CLASSES:
 		for civilization: String in ["Human", "Orc"]:
