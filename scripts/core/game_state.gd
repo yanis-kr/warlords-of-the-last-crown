@@ -90,6 +90,7 @@ var computer_faction: int:
             ai_difficulties[faction_id] = AiDifficulty.NORMAL
 var day: int
 var _daily_receipt := {}
+var _falls := {}
 var _report_history: Dictionary = {}
 var _next_report_id := 1
 ## Campaign Journal counters per faction (TAD v0.12 7). A save without them is "untracked" and shows no totals.
@@ -132,6 +133,7 @@ func snapshot() -> Dictionary:
     data.targeted_attacks = _targeted_attacks
     data.neutral_approaches = _neutral_approaches
     data.meet_approaches = _meet_approaches
+    data.falls = _falls
     data.report_history = _report_history
     data.next_report_id = _next_report_id
     data.campaign_stats = _campaign_stats
@@ -226,6 +228,8 @@ func restore_snapshot(data: Dictionary, migrate_army_numbers := true, migrate_fo
     if data.factions.size() != rules.FACTION_COUNT or not data.factions.has(data.player) \
             or not data.factions.has(data._first_player):
         return false
+    if not _valid_falls(data):
+        return false
     for audience: Variant in history:
         if not audience is int or not data.factions.has(audience) or not history[audience] is Array \
                 or history[audience].size() > REPORT_HISTORY_LIMIT \
@@ -295,6 +299,8 @@ func restore_snapshot(data: Dictionary, migrate_army_numbers := true, migrate_fo
     for field: String in SNAPSHOT_FIELDS:
         set(field, restored[field])
     _scenario = rules
+    _falls = restored.get("falls", {})
+    _record_falls(0, true)
     if scenario_id == EXTRA_SMALL:
         _name_founders()  # saves from before the founders had names
     _evaluate_xs_crown()
@@ -383,7 +389,64 @@ func forge_xs_crown(acting_player: int) -> bool:
     _finish_victory(acting_player, CampaignOutcome.CROWN)
     return true
 
-func _evaluate_victory() -> void:
+func kingdom_status(viewer: int, awaiting_handoff: bool) -> Array:
+    var rows := []
+    if awaiting_handoff or not factions.has(viewer):
+        return rows
+    for seat in range(1, factions.size() + 1):
+        var cities := 0
+        for city in settlements():
+            if city.owner == seat:
+                cities += 1
+        var heroes := active_hero_count(seat)
+        rows.append({"faction": seat, "name": faction_label(seat),
+            "color": factions[seat].get("color", FactionSetup.COLORS.keys()[seat - 1]),
+            "cities": cities, "heroes": heroes, "eliminated": cities + heroes == 0,
+            "fallen_day": _falls.get(seat, {}).get("day", 0)})
+    return rows
+
+func eliminations(viewer: int, awaiting_handoff: bool, pending_only := false) -> Array:
+    var events := []
+    if awaiting_handoff or not factions.has(viewer):
+        return events
+    for seat: int in _falls:
+        var event: Dictionary = _falls[seat]
+        if event.day > 0 and (not pending_only or viewer not in event.seen):
+            events.append({"faction": seat, "day": event.day, "victor": event.victor})
+    return events
+
+func acknowledge_elimination(viewer: int, faction: int) -> void:
+    if factions.has(viewer) and _falls.has(faction) and viewer not in _falls[faction].seen:
+        _falls[faction].seen.append(viewer)
+
+func _record_falls(defender: int, historical := false) -> void:
+    for seat: int in factions:
+        if _falls.has(seat) or _faction_survives(seat):
+            continue
+        var victor := defender if seat == player else player if seat == defender else 0
+        if victor and not _faction_survives(victor):
+            victor = 0
+        _falls[seat] = {"day": 0 if historical else day, "victor": victor, "seen": []}
+
+static func _valid_falls(data: Dictionary) -> bool:
+    if not data.get("falls", {}) is Dictionary:
+        return false
+    for seat: Variant in data.get("falls", {}):
+        var event: Variant = data.falls[seat]
+        if not seat is int or not data.factions.has(seat) or not event is Dictionary or event.size() != 3 \
+                or not event.get("day") is int or event.day < 0 or event.day > data.day \
+                or not event.get("victor") is int or event.victor == seat \
+                or (event.victor != 0 and not data.factions.has(event.victor)) or not event.get("seen") is Array:
+            return false
+        var unique := {}
+        for viewer: Variant in event.seen:
+            if not viewer is int or not data.factions.has(viewer) or unique.has(viewer):
+                return false
+            unique[viewer] = true
+    return true
+
+func _evaluate_victory(defender := 0) -> void:
+    _record_falls(defender)
     _evaluate_xs_crown()
     if campaign_outcome != CampaignOutcome.ONGOING:
         return
@@ -566,11 +629,16 @@ func end_turn(acting_player: int) -> bool:
 ## Extra authoritative facts for the start-of-turn Kingdom Report (TAD v0.12 3.4). Every value
 ## is read from state already computed this turn; nothing here changes the campaign.
 func _kingdom_report_extras(capitals: Array[Dictionary], starting_gold: int, occupied_before: Dictionary) -> Dictionary:
+    var rows := []
+    var names := {}
     var income := {}
     var occupation := {}
     var settlement_total := 0
     for capital in capitals:
         var yielded := Economy.settlement_income(capital) if day > 1 else 0
+        names[capital.tile] = settlement_name(capital)
+        if yielded:
+            rows.append({"kind": "settlement", "tile": capital.tile, "name": names[capital.tile], "amount": yielded})
         income[capital.tile] = yielded
         settlement_total += yielded
         if Economy.is_occupied(capital):
@@ -579,11 +647,24 @@ func _kingdom_report_extras(capitals: Array[Dictionary], starting_gold: int, occ
         elif occupied_before.get(capital.tile, false):
             occupation[capital.tile] = {"state": "resumed", "normal": Economy.normal_income(capital), "resumes": day}
     var received: int = factions[player].gold - starting_gold
+    var remaining := received - settlement_total
+    if settlement_total > 0:
+        rows.push_front({"kind": "stipend", "amount": Economy.BASIC_FACTION_INCOME})
+        remaining -= Economy.BASIC_FACTION_INCOME
     var levelups: Array = []
     for army: Dictionary in factions[player].armies.values():
         for hero: Dictionary in army.heroes:
             if not hero.get("level_options", []).is_empty():
                 levelups.append(hero.id)
+            if day > 1:
+                for item: String in hero.get("equipment", {}).values():
+                    var definition: Dictionary = Artifacts.ITEMS[item]
+                    var amount := int(definition.bonuses.get("income", 0))
+                    if amount:
+                        rows.append({"kind": "artifact", "name": definition.name, "bearer": hero.name, "amount": amount})
+                        remaining -= amount
+    if remaining:
+        rows.append({"kind": "adjustment", "amount": remaining})
     levelups.sort()
     # Battles since this faction's previous report: defensive fights and captures happen on other turns.
     var events: Array = []
@@ -597,7 +678,7 @@ func _kingdom_report_extras(capitals: Array[Dictionary], starting_gold: int, occ
             events.push_front({"id": entry.id, "tile": payload.tile, "outcome": int(payload.get("outcome", 0)),
                 "captured": bool(payload.get("captured", false)), "attacker": int(payload.get("attacker_faction", 0)),
                 "defender": int(payload.get("defender_faction", 0)), "day": int(payload.get("day", day))})
-    return {"previous_treasury": starting_gold, "income": income, "other_income": received - settlement_total,
+    return {"income_rows": rows, "city_names": names, "previous_treasury": starting_gold, "income": income, "other_income": received - settlement_total,
         "expenses": 0, "occupation": occupation, "levelups": levelups, "events": events}
 
 func _process_settlement_turns(settlements_for_turn: Array[Dictionary]) -> void:
@@ -698,6 +779,7 @@ func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
     player = _first_player
     day = 1
     _daily_receipt = {}
+    _falls = {}
     _report_history = {}
     _next_report_id = 1
     _campaign_stats = {}
@@ -1745,7 +1827,7 @@ func _after_combat(tile: Vector2i, result: Dictionary) -> void:
     ReportProjection.filter_power(result, player, player)
     last_interceptions = []
     _collect_left_artifacts(result)
-    _evaluate_victory()
+    _evaluate_victory(result.get("defender_faction", 0))
     if campaign_outcome != CampaignOutcome.ONGOING:
         return
     if not result.attacker.heroes.is_empty() and not result.get("held", false):

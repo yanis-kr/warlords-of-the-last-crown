@@ -215,6 +215,7 @@ static func run(check: Callable) -> void:
         and chained_history[1].payload.tile == first and chained_history[0].id < chained_history[1].id,
         "an attack is recorded before the guardian encounter caused by its arrival")
     _siege_power(check)
+    _ledger(check)
 
 static func _siege_power(check: Callable) -> void:
     for visiting in [false, true]:
@@ -240,3 +241,55 @@ static func _siege_power(check: Callable) -> void:
         check.call(not records.is_empty() and records[0].payload.get("defender_power") == expected
             and not records[0].payload.has("attacker_power"),
             "the defending Journal includes garrison and visitor before walls, visitor=%s" % visiting)
+
+static func _ledger(check: Callable) -> void:
+    var game := Game.new(1, 711)
+    game.end_turn(1)
+    check.call(game.daily_report(2, false).income_rows.is_empty(), "no day one credits")
+    var hero: Dictionary = game.factions[1].armies.values()[0].heroes[0]
+    hero.equipment.ring = Game.Artifacts.RING
+    var original: String = hero.name
+    game.ai_difficulties[1] = Game.AiDifficulty.HARD
+    game.end_turn(2)
+    var receipt := game.daily_report(1, false)
+    var total := 0
+    var kinds := []
+    for row: Dictionary in receipt.income_rows:
+        total += row.amount
+        kinds.append(row.kind)
+    check.call(total == receipt.gold_received and total + receipt.previous_treasury == receipt.treasury
+        and kinds == ["stipend", "settlement", "artifact", "adjustment"], "Hard day credit reconciles")
+    hero.name = "Later"
+    hero.equipment.clear()
+    var restored := Game.new()
+    check.call(restored.restore_snapshot(game.snapshot()) and restored.report_history(1, false).back().payload.income_rows[2].bearer == original,
+        "Journal preserves paid artifact bearer")
+    var siege := Game.new(2, 711)
+    var city: Dictionary = siege.factions[1].capital
+    siege.factions[1].armies.clear()
+    siege._evaluate_victory()
+    check.call(siege.eliminations(2, false).is_empty() and siege.kingdom_status(2, false)[0].cities == 1,
+        "a city sustains a kingdom without heroes")
+    city.garrison.clear()
+    city.garrison_origins.clear()
+    siege.selected_army(2).tile = city.tile + Vector2i.RIGHT
+    siege._update_scouting(2)
+    siege.attack_settlement(2, city.tile)
+    siege._evaluate_victory()
+    check.call(siege.eliminations(1, false) == [{"faction": 1, "day": 1, "victor": 2}]
+        and siege.kingdom_status(2, false)[0].eliminated and siege.kingdom_status(2, true).is_empty(),
+        "final siege yields one public fall")
+    siege.acknowledge_elimination(1, 1)
+    var saved := siege.snapshot()
+    check.call(restored.restore_snapshot(saved) and restored.eliminations(1, false, true).is_empty()
+        and restored.eliminations(2, false, true).size() == 1, "per-seat acknowledgment persists")
+    saved.erase("falls")
+    check.call(restored.restore_snapshot(saved) and restored.eliminations(2, false).is_empty()
+        and restored.kingdom_status(2, false)[0].fallen_day == 0, "no retroactive proclamation")
+    var draw := Game.new()
+    for faction: Dictionary in draw.factions.values():
+        faction.armies.clear()
+        faction.capital.owner = 0
+    draw._evaluate_victory(2)
+    var falls := draw.eliminations(1, false)
+    check.call(falls.size() == 2 and falls[0].victor == 0 and falls[1].victor == 0, "mutual loss has no victor")
