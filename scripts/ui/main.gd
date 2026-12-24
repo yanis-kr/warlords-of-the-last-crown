@@ -3550,10 +3550,10 @@ func _refuse_reorganizing(message: String) -> void:
 func _formation_failure(merged: bool, reason: String) -> String:
     var action := "merge" if merged else "split"
     var explanations := {
-        "hero_limit": "the result would exceed three heroes",
+        "hero_limit": "an army holds at most %d heroes" % GameState.ARMY_HERO_LIMIT,
         "capacity": "the troops together need more leadership",
         "terrain": "the resulting army cannot occupy that tile",
-        "hero_selection": "choose one or two heroes and leave at least one behind",
+        "hero_selection": "choose who goes and leave at least one hero behind",
         "state_changed": "the army changed; review the action and try again",
         "mandatory_decision": "resolve the pending decision before reorganizing",
     }

@@ -3,6 +3,7 @@ extends RefCounted
 ## Rule numbers in the Game Guide and in bonus descriptions are the engine's (#738). A balance change that a text does
 ## not follow fails here.
 const Game = preload("res://scripts/core/game_state.gd")
+const Opening = preload("res://scripts/core/extra_small_scenario.gd")
 const Guide = preload("res://scripts/ui/game_guide.gd")
 
 static func run(check: Callable, _tree: SceneTree) -> void:
@@ -18,7 +19,10 @@ static func run(check: Callable, _tree: SceneTree) -> void:
     var bare := Game.Economy.settlement_income(city)
     var incomes: Array[int] = [Game.Economy.faction_income([city]) - bare, bare]
     for building: String in ["Market", "Town Hall", "City Hall"]:
-        city.buildings = [building]
+        city.buildings = []
+        for step: String in ["Town Hall", building] if building == "City Hall" else [building]:
+            city.pending_construction = {"building": step, "completes_day": 1}
+            Game.Construction.complete_due(city, 1)
         incomes.append(Game.Economy.settlement_income(city) - bare)
     check.call(_numbers(text.Income) == incomes.map(str), "the guide's incomes are the engine's: %s" % text.Income)
     var costs := Game.Movement.GROUND_COSTS
@@ -39,8 +43,21 @@ static func run(check: Callable, _tree: SceneTree) -> void:
                     check.call(_numbers(ranks[level].description).has(str(amount)), "%s, level %d says %d: %s" % [hero_class, level, amount, ranks[level].description])
     for attribute: String in Game.Heroes.IMPROVEMENTS:
         var improvement: Dictionary = Game.Heroes.IMPROVEMENTS[attribute]
-        var amount := roundi(improvement.amount * (100 if improvement.amount < 1 else 1))
-        check.call(_numbers(improvement.description) == [str(amount)], "a level-up says what it gives: %s" % improvement.description)
+        check.call(_numbers(improvement.description) == [_shown(improvement.amount)], "a level-up says what it gives: %s" % improvement.description)
+
+    for item: Dictionary in Game.Artifacts.ITEMS.values():
+        check.call(_numbers(item.description) == item.bonuses.values().map(_shown), "%s says what it gives: %s" % [item.name, item.description])
+    var places := Opening.IMPROVEMENT_SITES.values()
+    for site: Dictionary in preload("res://scripts/core/tutorial_scenario.gd").create_map(0).locations.values():
+        if site.has("improvement"):
+            places.append(site.improvement)
+    check.call(places.size() > Opening.IMPROVEMENT_SITES.size(), "the tutorial's place is compared too")
+    for place: Dictionary in places:
+        check.call(_numbers(place.description) == [_shown(place.bonus)], "a place says what it gives: %s" % place.description)
+
+## A bonus as texts show it: fractions as percent.
+static func _shown(amount: float) -> String:
+    return str(roundi(amount * (100.0 if amount < 1.0 else 1.0)))
 
 static func _numbers(text: String) -> Array:
     return RegEx.create_from_string("\\d+").search_all(text).map(func(found: RegExMatch) -> String: return found.get_string())
