@@ -57,7 +57,7 @@ children+=("$launcher")
 launched=$SECONDS
 shown=
 running=
-for attempt in $(seq 1 40); do
+for _ in $(seq 1 40); do
   sleep 5
   xcrun simctl io "$udid" screenshot "$out/screen.png" > /dev/null 2>&1 || continue
   # The first pictures show the launch screen; keep one as evidence of it.
