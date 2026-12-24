@@ -224,8 +224,10 @@ static func _select(ui, lesson: Tutorial, army: Dictionary) -> Dictionary:
         return _tap(card if card != null else ui.hero_chip, "Two of your heroes stand here. Choose the first one in the list.")
     return _square(army.tile, "This is your hero. Tap the hero to give orders.")
 
-## Whether the way to an enemy is known, but neither a step on it nor the attack is possible before tomorrow.
+## Whether the way to an enemy or to a band that may join is known, but neither a step on it nor the attack or the offer is possible before tomorrow.
 static func _attack_waits(game, tile: Vector2i) -> bool:
+    if game.inspect_neutral_offer(1, tile).get("status", "") == "insufficient":  # a band that may join is not a battle
+        return true
     var combat: Dictionary = game.preview_combat_route(1, tile)
     if combat.get("kind", "") != "target" or not combat.reachable:
         return false

@@ -21,8 +21,8 @@ static func run(check: Callable, tree: SceneTree) -> void:
     await _with_game(tree, Vector2(390, 664), _given_away.bind(check, tree))
     await _with_game(tree, Vector2(390, 664), _question_open.bind(check, tree))
     await _with_game(tree, Vector2(390, 664), _question_after_the_end.bind(check, tree))
-    for left: int in [2, 4]:
-        await _with_game(tree, Vector2(390, 664), _tired_at_the_castle.bind(check, tree, left))
+    for case: Array in [["castle", 8], ["castle", 16], ["join", 2]]:
+        await _with_game(tree, Vector2(390, 664), _tired.bind(check, tree, case[0], case[1]))
     await _with_game(tree, Vector2(390, 664), _wandering.bind(check, tree, 101))  # once ended there with no movement left
     for luck in int(OS.get_environment("WANDER")) if OS.has_environment("WANDER") else 2:
         await _with_game(tree, Vector2(390, 664), _wandering.bind(check, tree, luck))
@@ -126,6 +126,12 @@ static func _next_only(game, check: Callable, tree: SceneTree, css: Vector2) -> 
     var numbers := {}
     var taps := 0
     var lost := ""
+    var hidden := {}
+    var drawn := func() -> void:  # as the frame before was drawn, also while a window closes
+        if game.guided_bar.is_visible_in_tree() and [game.hero_column, game.city_column].any(func(list: Control) -> bool:
+                return list.is_visible_in_tree() and list.get_global_rect().intersects(game.guided_bar.get_global_rect().grow(-1.0))):
+            hidden[game.guided_next.get("text", "")] = true
+    tree.process_frame.connect(drawn)
     while not game.guided.finished and taps < TAPS:
         await _settle(game, tree)
         numbers[game.guided.current().number] = true
@@ -137,6 +143,8 @@ static func _next_only(game, check: Callable, tree: SceneTree, css: Vector2) -> 
             lost += "\n%s target %s card %s" % [game.guided_next.text, target, card]
         game.guided_bar.continue_button.pressed.emit()
         taps += 1
+    tree.process_frame.disconnect(drawn)
+    check.call(hidden.is_empty(), "%s: no list lies over the card, not even for one frame %s" % [css, hidden.keys()])
     var lesson: Dictionary = game.state.snapshot()
     game._open_campaign_menu()
     game._save_campaign(false, func(_message: String) -> void: pass)
@@ -205,16 +213,20 @@ static func _leaving(game, check: Callable, tree: SceneTree) -> void:
     await _settle(game, tree)
     check.call(not game.guided.army().is_empty() and game.guided.current().number == 1, "Next brings the hero back")
 
-## The last step begins with almost no movement left: Next ends the turn instead of asking for the castle again and again.
-static func _tired_at_the_castle(game, check: Callable, tree: SceneTree, left: int) -> void:
-    await _next_until(game, tree, func() -> bool: return game.guided.current().get("id", "") == "castle")
+## A step begins with almost no movement left (in quarters of a point): Next ends the turn instead of asking for the
+## castle, or for the band that may join, again and again.
+static func _tired(game, check: Callable, tree: SceneTree, step: String, left: int) -> void:
+    await _next_until(game, tree, func() -> bool: return game.guided.current().get("id", "") == step)
     var army: Dictionary = game.guided.army()
     var budget: int = GameState.Movement.army_allowance(army)
-    army.movement_spent = Vector2i(budget - left * GameState.Movement.UNITS_PER_POINT, budget)
+    army.movement_spent = Vector2i(budget - left, budget)
     game.guided._starts[game.guided.index] = game.state.snapshot()
-    check.call(game.state.movement_left(1) == left * GameState.Movement.UNITS_PER_POINT, "the last step begins with %d movement points left" % left)
-    check.call(await _next_until(game, tree, func() -> bool: return game.guided.finished, 30), "Next still leads to the end (%s)" % game.guided_next.get("text", ""))
-    check.call(not game.guided_went_back, "without going back")
+    check.call(game.state.movement_left(1) == left, "the step %s begins with %d quarters of a movement point left" % [step, left])
+    var day: int = game.state.day
+    var number: int = game.guided.current().number
+    check.call(await _next_until(game, tree, func() -> bool:
+        return game.guided.finished or game.guided.current().number > number, 30), "Next still leads on from %s (%s)" % [step, game.guided_next.get("text", "")])
+    check.call(game.state.day > day and not game.guided_went_back, "%s: after a night, without going back" % step)
 
 ## Presses whatever is on the screen between the steps: Next still leads to the end.
 static func _wandering(game, check: Callable, tree: SceneTree, luck: int) -> void:
