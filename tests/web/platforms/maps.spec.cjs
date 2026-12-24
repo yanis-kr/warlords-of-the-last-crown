@@ -47,6 +47,15 @@ test('@maps a Large campaign is playable on this screen', async ({ page, request
   await shot('large-city');
   await press('Back to map');
 
+  // A double tap on the gate opens the city although the hero stands in it (TAD v0.15 9.1).
+  const home = await camera();
+  const gate = [home.x + (home.army.x + 0.5) * home.cell, home.y + (home.army.y + 0.5) * home.cell];
+  for (let tap = 0; tap < 2; tap++) await (mouse ? page.mouse.click(...gate) : page.touchscreen.tap(...gate));
+  await drawn(1200);
+  expect(await controlNames(frame), 'City Management, not the hero screen').toContain('Build tab');
+  await press('Back to map');
+  expect((await camera()).army, 'nobody moved').toEqual(home.army);
+
   await press('Show the whole map', 2500);
   const far = await camera();
   expect(far.cell * 96, 'the whole map is on the screen').toBeLessThanOrEqual(Math.max(...Object.values(page.viewportSize())));

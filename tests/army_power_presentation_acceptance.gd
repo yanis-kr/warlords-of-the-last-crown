@@ -39,7 +39,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
     tree.root.content_scale_size = canvas
 
 static func _hero_screen(check: Callable, tree: SceneTree, instance: Node, game, army_id: int, alone: int) -> void:
-    instance._open_troops()
+    instance._open_hero()
     for frame in 4:
         await tree.process_frame
     var panel = instance.troop_panel

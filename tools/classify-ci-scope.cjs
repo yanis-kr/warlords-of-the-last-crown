@@ -9,7 +9,7 @@ const documentationFiles = new Set([
 ]);
 
 const featureFiles = [
-  [/^scripts\/ui\/(?:settlement_(?:management|summary)|recruit(?:_all_preview|ment_panel)|construction_panel|tavern_panel)\./, 'settlement'],
+  [/^scripts\/ui\/(?:settlement_(?:management|summary)|recruitment_panel|tavern_panel)\./, 'settlement'],
   [/^scripts\/ui\/(?:battle_report|attack_confirmation)\./, 'combat'],
   [/^scripts\/ui\/(?:new_day_report)\./, 'reports'],
   [/^scripts\/ui\/movement_ring(?:_overlay)?\./, 'movement'],
