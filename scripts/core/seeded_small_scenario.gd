@@ -145,6 +145,7 @@ static func _locations(tiles: Array[Vector2i], home: Vector2i) -> Dictionary:
 const IMPROVEMENT_DISTANCE := {
     "Library": Vector2i(4, 8), "Warrior's Academy": Vector2i(6, 11),
     "Ranger's Lodge": Vector2i(12, 20), "Fountain of Endurance": Vector2i(16, 30),
+    "Raven Shrine": Vector2i(5, 10),
 }
 
 ## A free tile at that distance and nearer home than the rival, two squares clear of other sites where the map allows it.

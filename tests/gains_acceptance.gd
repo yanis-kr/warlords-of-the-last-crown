@@ -71,6 +71,14 @@ static func run(check: Callable, tree: SceneTree) -> void:
     instance._open_chest()
     instance._claim_chest(Game.ChestReward.EXPERIENCE, hero.id)
     check.call(texts(gain(instance)).contains("+%d XP for %s" % [offered.experience, hero.name]), "gains: a chest names the hero who learned")
+    for frame in 4:
+        await tree.process_frame
+    # Enough for a level: the question takes the card's place at once and repeats what was gained (#726).
+    check.call(gain(instance) == null and instance.reward_panel.visible and texts(instance.reward_choices).contains("reaches Level 2")
+        and texts(instance.reward_choices).contains("+%d XP for %s" % [offered.experience, hero.name]), "gains: the level-up question opens at once and says what was gained")
+    check.call(press(instance, "Decide Later") and instance.board_and_controls.visible, "gains: Decide Later leads back to the map")
+    instance._show_gain(null, "+250 gold", ["Treasury 650"])
+    instance._show_gain(null, "+%d XP for %s" % [offered.experience, hero.name], ["%s can level up" % hero.name])
     await tree.process_frame
     await tree.process_frame
     var shell: Rect2 = instance.map_shell.get_global_rect()

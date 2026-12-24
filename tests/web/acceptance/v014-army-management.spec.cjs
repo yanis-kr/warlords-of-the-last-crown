@@ -150,21 +150,19 @@ test('@acceptance shared square, Merge, Split, capture and garrison transfer nev
     await expect.poll(async () => (await names()).includes('Enter City'), { timeout: 30000 }).toBe(true);
     await H.shot(s, 'v015-captured-card');
     await touch(/^Continue$/, 'Continue');
-    await expect.poll(async () => (await names()).includes('End Turn'), { timeout: 30000 }).toBe(true);
+    // The level-up question follows at once (#726).
+    await expect.poll(async () => (await names()).includes('Decide Later'), { timeout: 30000 }).toBe(true);
     await H.shot(s, 'v014-09-captured');
   });
   await test.step('level-up choices leave the hero able to move', async () => {
     const before = await H.authoritative(s);
-    await select(WARLORD);
-    await touch(/^Hero and army details$/, 'hero portrait');
-    await touch(/^Level Up$/, 'Level Up');
     for (const level of [2, 3]) {
       const offered = (await H.touchRegions(s)).filter(c => !c.disabled && c.w > 0 && !['Back', 'Decide Later'].includes(c.name));
       expect(offered.length, `level ${level}: ${JSON.stringify(offered.map(c => c.name))}`).toBe(3);
       const choice = offered.find(c => /movement/i.test(c.name)) || offered[0];
       await H.strictTap(s, [choice.x + choice.w / 2, choice.y + choice.h / 2], `level ${level} choice "${choice.name}"`, { minChange: 150 });
     }
-    await touch(/^Done$/, 'Done');
+    await expect.poll(async () => (await names()).includes('End Turn'), { timeout: 30000 }).toBe(true);
     const a = await H.authoritative(s);
     expect(a.heroes.find(hero => hero.id === 1).level).toBe(3);
     expect(left(armyOf(a, 1)), 'levels never use up movement').toBeGreaterThanOrEqual(left(armyOf(before, 1)) - 1e-6);

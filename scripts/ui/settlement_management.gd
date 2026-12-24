@@ -545,7 +545,11 @@ func _show_hire_offer(on_city: bool) -> void:
         availability = tr("Need %dg more") % missing
     var scale_unit := CityUi.unit(self)
     hire_offer.custom_minimum_size.y = 44 * scale_unit
-    hire_offer.add_theme_font_size_override("font_size", int(15 * scale_unit))
+    # Brass, like every other main action, only while a hero can really be hired.
+    if reason.is_empty():
+        RavenTheme.apply_brass_button(hire_offer, int(16 * scale_unit))
+    else:
+        RavenTheme.apply_wood_button(hire_offer, int(15 * scale_unit))
     var candidate: Dictionary = status.candidates.front()
     var chosen := tavern_view.selected_candidate_id(gate)
     for available: Dictionary in status.candidates:

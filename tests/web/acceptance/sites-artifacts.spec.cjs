@@ -118,6 +118,10 @@ test('@acceptance artifacts and improvement sites on the showcase campaign', asy
   await step('Library adds +200 experience once', async () => {
     await go('Move East');
     await visit('Library');
+    // Enough experience for a level: the question opens by itself (#726).
+    await expect.poll(async () => (await H.visibleControls(s)).map(c => c.name), { timeout: 15000 }).toContain('Decide Later');
+    await H.shot(s, '65-level-up-at-once');
+    await H.press(s, 'Decide Later', { wait: 900 });
     const { h } = await hero();
     expect(stat(h).xp).toBeGreaterThanOrEqual((start.xp || 0) + 200);
     await H.shot(s, '65-site-library');

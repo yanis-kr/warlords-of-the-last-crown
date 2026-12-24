@@ -73,7 +73,7 @@ class Plot extends Button:
         note.reset_size()
         # Troops in reserve, or days left, hang just above the building's own name and never over it.
         note.position = Vector2((size.x - note.size.x) * 0.5, tag.position.y - note.size.y + 1.0 * points)
-        if note.visible and status != "available" and size.y < 95.0 * points:
+        if note.visible and (status == "built" or status != "available" and size.y < 95.0 * points):
             # A short window has no height to spare: the sign joins the words so the building behind stays visible.
             badge.size = Vector2.ONE * 18.0 * points
             note.position.x = clampf(note.position.x + 7.0 * points, room.x + 14.0 * points, maxf(room.x + 14.0 * points, room.y - note.size.x))
@@ -157,10 +157,16 @@ func show_city(game_state, site: Dictionary) -> void:
             var reserve := int(city.get("production", {}).get(troop, {}).get("reserve", 0))
             plot.note.text = tr("%d ready") % reserve
             spoken += ", %d %s in reserve" % [reserve, SettlementSummary.troop_name(troop, city.civilization)]
+        var hiring: bool = building == "Tavern" and now.id == "built" and CityUi.can_hire(state, city)
+        if hiring:
+            plot.badge.visible = true
+            plot.badge.status_id = "visitor"
+            plot.note.text = tr("Hire a hero")
+            spoken += ", " + tr("a hero can be hired")
         plot.note.visible = not plot.note.text.is_empty()
         var empty_reserve: bool = now.id == "built" and plot.note.text.begins_with("0 ")
-        plot.note.add_theme_color_override("font_color", CityUi.MUTED if empty_reserve else RavenTheme.CREAM)
-        var fill: Color = {"available": Color("5a3d0c"), "locked": Color("33353a"), "need_gold": Color("5b2a1a"), "queued": Color("3a3222")}.get(now.id, RavenTheme.NAVY)
+        plot.note.add_theme_color_override("font_color", RavenTheme.INK if hiring else CityUi.MUTED if empty_reserve else RavenTheme.CREAM)
+        var fill: Color = {"available": Color("5a3d0c"), "locked": Color("33353a"), "need_gold": Color("5b2a1a"), "queued": Color("3a3222")}.get(now.id, RavenTheme.BRASS_LIGHT if hiring else RavenTheme.NAVY)
         var pill := CityUi.box(fill, RavenTheme.BRASS_DARK if empty_reserve or now.id in ["locked", "queued"] else RavenTheme.BRASS, 2, 9, 1.0)
         pill.content_margin_left = 8.0
         pill.content_margin_right = 8.0

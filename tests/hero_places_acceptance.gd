@@ -1,11 +1,11 @@
 extends RefCounted
 
-## Every kingdom of Small, Standard and Large has the same places that improve a hero, some near home (#720).
+## Every kingdom of Small, Standard and Large has the same places that improve a hero, some near home (#720, #729).
 const Game = preload("res://scripts/core/game_state.gd")
 const Opponent = preload("res://scripts/core/computer_opponent.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 
-const PLACES := ["Fountain of Endurance", "Library", "Ranger's Lodge", "Warrior's Academy"]
+const PLACES := ["Fountain of Endurance", "Library", "Ranger's Lodge", "Raven Shrine", "Warrior's Academy"]
 const NEAR := 12
 
 static func _steps(from: Vector2i, to: Vector2i) -> int:
@@ -29,17 +29,33 @@ static func run(check: Callable, _tree: SceneTree = null) -> void:
         for map_seed in range(1, 2 if scenario == Game.SMALL else 41 if scenario == Game.SEEDED_SMALL else 7):
             var game := Game.new(1, map_seed, scenario)
             var found := places(game)
-            if game.locations.values().filter(func(site: Dictionary) -> bool: return site.has("improvement")).size() != 4 * game.factions.size():
-                wrong.append([map_seed, "not four for each kingdom"])
+            if game.locations.values().filter(func(site: Dictionary) -> bool: return site.has("improvement")).size() != PLACES.size() * game.factions.size():
+                wrong.append([map_seed, "not five for each kingdom"])
             var first: Dictionary = found.get(1, {})
             for faction: int in game.factions:
                 var names: Array = found.get(faction, {}).keys()
                 names.sort()
-                if names != PLACES or found[faction] != first or first.values().filter(func(far: int) -> bool: return far <= NEAR).size() < 2 \
+                if names != PLACES or found[faction] != first or first.values().filter(func(far: int) -> bool: return far <= NEAR).size() < 3 \
                         or first.values().max() <= NEAR:
                     wrong.append([map_seed, faction, found.get(faction, {})])
-        check.call(wrong.is_empty(), "%s: four places for every kingdom, as far for each, two near home: %s" % [scenario, wrong])
+        check.call(wrong.is_empty(), "%s: five places for every kingdom, as far for each, three near home: %s" % [scenario, wrong])
     _rivals(check)
+    _shrine(check)
+
+## The Raven Shrine is a small boost, drawn as itself, once for each hero, and absent from Extra Small (#729).
+static func _shrine(check: Callable) -> void:
+    var game := Game.new(1, 3, Game.STANDARD)
+    var army: Dictionary = game.selected_army(1)
+    army.tile = game.locations.keys().filter(func(tile: Vector2i) -> bool: return game.locations[tile].name == "Raven Shrine").front()
+    game._update_scouting(1)
+    var id: int = army.heroes[0].id
+    check.call(str(game.scouted_landmarks(1)[army.tile].improves) == "shrine"
+        and preload("res://scripts/ui/art_assets.gd").site(preload("res://scripts/ui/terrain_board.gd").IMPROVEMENT_SITE_KEYS.shrine) != null,
+        "the Raven Shrine has its own picture on the map")
+    check.call(game.visit_improvement(1, id) and army.heroes[0].experience == 50 and not game.visit_improvement(1, id), "it gives 50 XP, once for each hero")
+    var copy := Game.new()
+    check.call(copy.restore_snapshot(game.snapshot()) and copy.locations[army.tile] == game.locations[army.tile], "a saved campaign keeps it")
+    check.call(not Game.new(1, 3, Game.EXTRA_SMALL).locations.values().any(func(site: Dictionary) -> bool: return site.name == "Raven Shrine"), "Extra Small stays as measured")
 
 static func _goal(game: Game, tile: Vector2i) -> bool:
     return Opponent._scouted_goals(game).any(func(goal: Dictionary) -> bool: return goal.tile == tile)

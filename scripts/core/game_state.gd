@@ -6,7 +6,7 @@ const SmallScenario = preload("res://scripts/core/small_scenario.gd")
 const SeededSmallScenario = preload("res://scripts/core/seeded_small_scenario.gd")
 const StandardScenario = preload("res://scripts/core/standard_scenario.gd")
 const LargeScenario = preload("res://scripts/core/large_scenario.gd")
-const MAP_GENERATOR_VERSION := 3
+const MAP_GENERATOR_VERSION := 4
 const EXTRA_SMALL := "extra_small"
 const SMALL := "small"
 const SEEDED_SMALL := "seeded_small"
@@ -4209,7 +4209,7 @@ func _observe_landmarks(memory: Dictionary, visible: Dictionary) -> void:
                 "flying": Guardians.hostile(site) and Movement.can_fly(site.guardians),
                 "ultimate": kind == Landmark.ARTIFACT and Artifacts.ITEMS[site.artifact].ultimate,
                 # What the visible building improves, so the map can draw the right kind of site (#470).
-                "improves": str(site.improvement.get("attribute", "")) if kind == Landmark.IMPROVEMENT else "",
+                "improves": str(site.improvement.get("picture", site.improvement.get("attribute", ""))) if kind == Landmark.IMPROVEMENT else "",
                 "leader": Guardians.leader(site),
             }
             var reward_kind := Landmark.RECRUITMENT if site.has("production") else kind

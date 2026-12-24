@@ -163,6 +163,12 @@ static func _badge(check: Callable, tree: SceneTree) -> void:
 	instance._refresh_roster_ribbons()
 	for step in 3:
 		await tree.process_frame
+	check.call(instance.reward_panel.visible and instance.level_from_map, "a level-up in any of the player's armies is asked about at once")
+	instance._close_level_up()
+	check.call(game.selected_army(1).heroes[0].id != 40, "and the army selected before stays selected")
+	instance._refresh_roster_ribbons()
+	for step in 3:
+		await tree.process_frame
 	var badge: Control = instance.hero_items.find_child("LevelUpBadge40", true, false)
 	check.call(badge != null and badge.is_visible_in_tree() and game.selected_army(1).heroes[0].id != 40,
 		"a hero outside the selected army shows the level-up badge")

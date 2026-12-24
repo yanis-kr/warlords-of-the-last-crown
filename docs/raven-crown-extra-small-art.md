@@ -44,6 +44,7 @@ scouted information.
 | Improvement `defense_bonus` (Fountain of Endurance) | `fountain.png` |
 | Improvement `scouting` (Ranger's Lodge) | `lodge.png` |
 | Improvement `experience` (Library) | `library.png` |
+| Improvement picture `shrine` (Raven Shrine, not on Extra Small) | `shrine.png` |
 | Improvement `leadership` (Warrior's Academy) | `academy.png` |
 | Recruitment, Eagle Nest | `eagle_nest.png` |
 | Recruitment, Dragon Lair | `dragon_lair.png` |

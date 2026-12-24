@@ -106,6 +106,11 @@ static func reserve_total(city: Dictionary) -> int:
         total += int(city.production[troop].get("reserve", 0))
     return total
 
+## Whether the player can pay for and hire a hero in this city's Tavern right now.
+static func can_hire(state, city: Dictionary) -> bool:
+    return city.get("buildings", []).has("Tavern") and not state.tavern_status(state.player, city.tile).get("candidates", []).is_empty() \
+        and state.hero_recruitment_restriction(state.player, city.tile).is_empty()
+
 static func troop_of(building: String) -> String:
     for troop: String in Production.LINES:
         if Production.LINES[troop].building == building:

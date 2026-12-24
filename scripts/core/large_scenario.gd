@@ -33,10 +33,11 @@ const FRAGMENT_SITE := Vector2i(24, 32)
 const RECRUITMENT_SITE := Vector2i(20, 27)
 const CAMP_TYPES := [0, 2, 1, 0, 3, 1]
 const CHESTS := [Vector2i(5, 16), Vector2i(18, 31)]
-## Where a hero improves: two near home, two farther out (#720).
+## Where a hero improves: three near home, two farther out (#720, #729).
 const IMPROVEMENTS := {
     "Library": Vector2i(15, 6), "Ranger's Lodge": Vector2i(5, 24),
     "Warrior's Academy": Vector2i(21, 12), "Fountain of Endurance": Vector2i(25, 20),
+    "Raven Shrine": Vector2i(8, 17),
 }
 const NEUTRAL_ARMY := Vector2i(12, 29)
 const DRAGON_LAIR := Vector2i(18, 45)
