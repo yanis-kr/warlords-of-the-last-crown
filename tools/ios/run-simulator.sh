@@ -51,10 +51,12 @@ xcrun simctl spawn "$udid" log stream --style compact --predicate "process == \"
 children+=($!)
 sleep 3
 SIMCTL_CHILD_OS_ACTIVITY_DT_MODE=enable xcrun simctl launch --console-pty "$udid" "$bundle" > "$app_log" 2>&1 &
-children+=($!)
+launcher=$!
+children+=("$launcher")
 
 launched=$SECONDS
 shown=
+running=
 for attempt in $(seq 1 40); do
   sleep 5
   xcrun simctl io "$udid" screenshot "$out/screen.png" > /dev/null 2>&1 || continue
@@ -62,7 +64,10 @@ for attempt in $(seq 1 40); do
   [[ -e "$out/launch.png" ]] || cp "$out/screen.png" "$out/launch.png"
   "$reader" "$out/screen.png" > "$out/screen-text.txt"
   if grep -Eiq "$expected" "$out/screen-text.txt"; then shown=$((SECONDS - launched)); break; fi
-  if ((attempt > 2)) && ! alive; then fail 'the app stopped before the start screen appeared'; fi
+  # A simulator that has just booted can take a minute to start the app, so "not running yet" is not a failure.
+  if alive; then running=yes
+  elif [[ -n "$running" ]]; then fail 'the app stopped before the start screen appeared'
+  elif ! kill -0 "$launcher" 2> /dev/null; then fail 'the simulator could not start the app'; fi
 done
 [[ -n "$shown" ]] || fail "the start screen did not appear; the screen reads: $(tr '\n' '|' < "$out/screen-text.txt")"
 echo "ok    start screen seen $shown s after the launch command (slow software drawing on a shared Mac)"
