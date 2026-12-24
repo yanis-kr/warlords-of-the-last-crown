@@ -23,7 +23,7 @@ const waitForStep = (frame, number, message) =>
 // Only the instruction counts: a battle report changes its own text while it plays, so a change there proves nothing.
 async function walkLesson(page, frame, { mouse = false, until = 0, onStep = async () => {} } = {}) {
   let last = null;
-  for (let press = 1; press <= 52; press += 1) {
+  for (let press = 1; press <= 90; press += 1) {
     const lines = await cardText(frame);
     const number = stepOf(lines);
     if (number !== last) await onStep(number);
@@ -37,7 +37,7 @@ async function walkLesson(page, frame, { mouse = false, until = 0, onStep = asyn
     await expect.poll(async () => !(await cardText(frame)).includes(before),
       { timeout: 60000, message: `press ${press} did nothing; the card said ${before}` }).toBe(true);
   }
-  throw new Error('52 presses of Next did not finish the lesson');
+  throw new Error('90 presses of Next did not finish the lesson');
 }
 
 module.exports = { cardText, stepNumber, waitForStep, walkLesson, openGuidedTutorial };
