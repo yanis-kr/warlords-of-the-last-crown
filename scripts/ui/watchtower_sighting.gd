@@ -10,9 +10,9 @@ func present(sighting: Dictionary, kingdom: String) -> void:
     if sighting.is_empty():
         return
     var points := CityUi.unit(self)
-    var force := tr("Lone hero") if sighting.troop == "" else Names.troop_name(sighting.troop, "")
+    var force := tr("Large force") if sighting.size == "large" else tr("Small force")
     if sighting.troop != "":
-        force = (tr("Large force · %s") if sighting.size == "large" else tr("Small force · %s")) % force
+        force = tr("%s · %s") % [force, Names.troop_name(sighting.troop, "")]
     var heading := tr("Watchtower · Day %d") % sighting.day
     var line := tr("%s · %s") % [kingdom, force]
     var direction: Vector2i = sighting.direction

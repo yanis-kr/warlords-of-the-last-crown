@@ -53,6 +53,10 @@ func run() -> void:
     report.tile = Vector2i.ZERO
     warning.get_child(-1).pressed.emit()
     verify(seen == [Vector2i(6, 9)] and warning.get_child(1).text.contains("west"), "dated location")
+    report.troop = ""
+    report.direction = Vector2i.ZERO
+    warning.present(report, "Orange Kingdom")
+    verify(warning.get_child(1).text == "Orange Kingdom · Large force", "do not infer hero count or direction")
     warning.present({}, "")
     verify(not warning.visible and warning.get_child_count() == 0, "clear observation")
     print("Watchtower presentation failures: ", errors)
