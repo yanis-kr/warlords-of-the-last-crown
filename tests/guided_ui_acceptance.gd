@@ -9,7 +9,7 @@ const Lesson = preload("res://scripts/core/guided_tutorial.gd")
 const Scenario = Lesson.Scenario
 
 const SAVE := "user://guided-ui-test.save"
-const TAPS := 45  # Next alone needs 44; more means that a tap did nothing
+const TAPS := 82  # Next alone needs 81; more means that a tap did nothing
 
 static func run(check: Callable, tree: SceneTree) -> void:
     var window := tree.root.size
@@ -21,6 +21,9 @@ static func run(check: Callable, tree: SceneTree) -> void:
     await _with_game(tree, Vector2(390, 664), _given_away.bind(check, tree))
     await _with_game(tree, Vector2(390, 664), _question_open.bind(check, tree))
     await _with_game(tree, Vector2(390, 664), _question_after_the_end.bind(check, tree))
+    for left: int in [2, 4]:
+        await _with_game(tree, Vector2(390, 664), _tired_at_the_castle.bind(check, tree, left))
+    await _with_game(tree, Vector2(390, 664), _wandering.bind(check, tree, 101))  # once ended there with no movement left
     for luck in int(OS.get_environment("WANDER")) if OS.has_environment("WANDER") else 2:
         await _with_game(tree, Vector2(390, 664), _wandering.bind(check, tree, luck))
     tree.root.size = window
@@ -52,7 +55,7 @@ static func _settle(game, tree: SceneTree) -> void:
         await tree.create_timer(0.35).timeout
     game._guided_sync()
 
-static func _next_until(game, tree: SceneTree, done: Callable, most := 60) -> bool:
+static func _next_until(game, tree: SceneTree, done: Callable, most := 100) -> bool:
     for tap in most:
         await _settle(game, tree)
         if done.call():
@@ -62,8 +65,10 @@ static func _next_until(game, tree: SceneTree, done: Callable, most := 60) -> bo
 
 ## Every soldier goes to Rowan on the real exchange screen: the last castle cannot be taken then, yet Next finds a way on.
 static func _given_away(game, check: Callable, tree: SceneTree) -> void:
+    game.guided.ally().heroes[0].leadership = 200  # room for everyone
+    game.guided._starts[0] = game.state.snapshot()
     await _next_until(game, tree, func() -> bool: return game.exchange_panel.visible)
-    for troop: String in ["dragons", "archers"]:
+    for troop: String in ["dragons", "cavalry", "archers"]:
         var halves: Array = game.exchange_panel.halves
         var mine: int = 0 if game.state.factions[1].armies[halves[0].side] == game.guided.army() else 1
         for source: Dictionary in halves[mine].sources:
@@ -73,7 +78,7 @@ static func _given_away(game, check: Callable, tree: SceneTree) -> void:
         await tree.process_frame
         halves[1 - mine].troops.get_child(5).pressed.emit()
         await _settle(game, tree)
-    check.call(game.guided.army().troops.is_empty() and game.guided.current().id == "sword", "the hero has given every soldier away")
+    check.call(game.guided.army().troops.is_empty() and game.guided.current().id == "places", "the hero has given every soldier away")
     var restart := [false]
     var finished: bool = await _next_until(game, tree, func() -> bool:
         restart[0] = restart[0] or game.guided_bar.restart_button.visible
@@ -127,7 +132,8 @@ static func _next_only(game, check: Callable, tree: SceneTree, css: Vector2) -> 
         var screen := Rect2(Vector2.ZERO, game.size)
         var card: Rect2 = game.guided_bar.get_global_rect()
         var target: Rect2 = game._guided_target_rect()
-        if not target.has_area() or not screen.grow(1.0).encloses(target) or target.intersects(card.grow(-1.0)) or not screen.grow(1.0).encloses(card):
+        if not target.has_area() or not screen.grow(1.0).encloses(target) or target.intersects(card.grow(-1.0)) or not screen.grow(1.0).encloses(card) \
+                or game.guided_target_covered():
             lost += "\n%s target %s card %s" % [game.guided_next.text, target, card]
         game.guided_bar.continue_button.pressed.emit()
         taps += 1
@@ -136,7 +142,7 @@ static func _next_only(game, check: Callable, tree: SceneTree, css: Vector2) -> 
     game._save_campaign(false, func(_message: String) -> void: pass)
     check.call(not game.reward_panel.visible and game.state.snapshot() == lesson and not FileAccess.file_exists(SAVE),
         "%s: no campaign menu and no saving in the lesson" % css)
-    check.call(lost.is_empty(), "%s: what to tap is on the screen and the card never covers it%s" % [css, lost])
+    check.call(lost.is_empty(), "%s: what to tap is on the screen, and neither the card nor a list covers it%s" % [css, lost])
     check.call(game.guided.finished and numbers.size() == Scenario.STEPS.size() and game.state.winner == 1,
         "%s: Next alone finishes every step (%d taps, step %s)" % [css, taps, game.guided.current().get("id", "end")])
     check.call(game.guided_bar.continue_button.text == "Finish" and not game.reward_panel.visible, "%s: the end says so" % css)
@@ -199,6 +205,17 @@ static func _leaving(game, check: Callable, tree: SceneTree) -> void:
     await _settle(game, tree)
     check.call(not game.guided.army().is_empty() and game.guided.current().number == 1, "Next brings the hero back")
 
+## The last step begins with almost no movement left: Next ends the turn instead of asking for the castle again and again.
+static func _tired_at_the_castle(game, check: Callable, tree: SceneTree, left: int) -> void:
+    await _next_until(game, tree, func() -> bool: return game.guided.current().get("id", "") == "castle")
+    var army: Dictionary = game.guided.army()
+    var budget: int = GameState.Movement.army_allowance(army)
+    army.movement_spent = Vector2i(budget - left * GameState.Movement.UNITS_PER_POINT, budget)
+    game.guided._starts[game.guided.index] = game.state.snapshot()
+    check.call(game.state.movement_left(1) == left * GameState.Movement.UNITS_PER_POINT, "the last step begins with %d movement points left" % left)
+    check.call(await _next_until(game, tree, func() -> bool: return game.guided.finished, 30), "Next still leads to the end (%s)" % game.guided_next.get("text", ""))
+    check.call(not game.guided_went_back, "without going back")
+
 ## Presses whatever is on the screen between the steps: Next still leads to the end.
 static func _wandering(game, check: Callable, tree: SceneTree, luck: int) -> void:
     var dice := RandomNumberGenerator.new()
@@ -224,7 +241,7 @@ static func _stray_tap(game, dice: RandomNumberGenerator) -> String:
     var buttons: Array = game.find_children("*", "Button", true, false).filter(func(button: Button) -> bool:
         return button.is_visible_in_tree() and not button.disabled and not game.guided_bar.is_ancestor_of(button))
     if game.board.is_visible_in_tree() and (buttons.is_empty() or dice.randf() < 0.4):
-        var tile := Vector2i(dice.randi_range(5, 18), dice.randi_range(7, 15))
+        var tile := Vector2i(dice.randi_range(5, 18), dice.randi_range(7, 16))
         game.board.tile_pressed.emit(tile)
         return "square %s" % tile
     if buttons.is_empty():
