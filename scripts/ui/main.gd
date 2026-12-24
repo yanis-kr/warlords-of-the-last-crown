@@ -4607,6 +4607,8 @@ func _guided_reveal(next: Dictionary) -> void:
         var seen: Vector2 = board.tile_screen_rect(next.tile).size
         if minf(seen.x, seen.y) < board._cell_size() - 1.0 or guided_target_covered():  # out of sight, or cut off at the edge
             board.look_at_tile(next.tile)
+            if guided_target_covered():  # on a low map the card with the last gain reaches the middle
+                board.look_at_tile(next.tile + Vector2i.UP)
     elif next.has("control"):
         var parent: Node = next.control.get_parent()
         while parent != null and parent != self:
@@ -4614,11 +4616,11 @@ func _guided_reveal(next: Dictionary) -> void:
                 parent.ensure_control_visible(next.control)
             parent = parent.get_parent()
 
-## Whether the hero list or the city list lies over the square the lesson asks for.
+## Whether the hero list, the city list or the card with the last gain lies over the square the lesson asks for.
 func guided_target_covered() -> bool:
     var target: Rect2 = board.tile_screen_rect(guided_next.tile) if guided_next.has("tile") else Rect2()
-    return target.has_area() and [hero_column, city_column].any(func(list: Control) -> bool:
-        return list.is_visible_in_tree() and list.get_global_rect().intersects(target.grow(-1.0)))
+    return target.has_area() and [hero_column, city_column, GainNotice.current(map_shell)].any(func(cover: Control) -> bool:
+        return cover != null and cover.is_visible_in_tree() and cover.get_global_rect().intersects(target.grow(-1.0)))
 
 ## Where the coach points: the square or the button the lesson asks for next.
 func _guided_target_rect() -> Rect2:

@@ -67,7 +67,7 @@ static func _open_screen(ui, lesson: Tutorial, id: String) -> Dictionary:
         return _tap(ui.attack_confirmation.cancel_button, "Not this battle yet. Go back to the map.")
     if ui.neutral_confirmation.visible:
         if id == "join" and not ui.neutral_confirmation.confirm_button.disabled:
-            return _tap(ui.neutral_confirmation.confirm_button, "They come for free; other bands ask for gold. Let them join."
+            return _tap(ui.neutral_confirmation.confirm_button, "They come for free; some bands ask for gold. Let them join."
                 if ui.neutral_confirmation.confirm_button.text == ui.tr("Join") else "This band may join you. Your hero rides up to them first.")
         return _tap(ui.neutral_confirmation.cancel_button, "This is not part of the lesson. Go back.")
     if ui.reward_panel.visible:
@@ -224,10 +224,23 @@ static func _select(ui, lesson: Tutorial, army: Dictionary) -> Dictionary:
         return _tap(card if card != null else ui.hero_chip, "Two of your heroes stand here. Choose the first one in the list.")
     return _square(army.tile, "This is your hero. Tap the hero to give orders.")
 
+## Whether the way to an enemy is known, but neither a step on it nor the attack is possible before tomorrow.
+static func _attack_waits(game, tile: Vector2i) -> bool:
+    var combat: Dictionary = game.preview_combat_route(1, tile)
+    if combat.get("kind", "") != "target" or not combat.reachable:
+        return false
+    var order: Dictionary = game.preview_targeted_attack(1, tile)
+    if order.has("target"):
+        return order.status == "insufficient"
+    var road: Array = combat.path.slice(0, -1)  # to the gate of a city
+    return not game.attack_movement(1, tile).enough if road.is_empty() else game.preview_route(1, road.back()).get("today", 0) == 0
+
 ## Two taps lead to a square: the first shows the way and the forecast, the second goes there.
 static func _travel(ui, lesson: Tutorial, army: Dictionary, tile: Vector2i, first: String, second: String) -> Dictionary:
     if not _is_selected(ui, lesson, army):
         return _select(ui, lesson, army)
+    if _attack_waits(lesson.game, tile):
+        return _tap(ui.end_turn_button, "Your hero cannot go further today. End the turn.")
     if ui.combat_preview_tile == tile:
         return _square(tile, second)
     if army.tile == tile and ui.site_action.is_visible_in_tree():

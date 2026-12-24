@@ -21,6 +21,9 @@ static func run(check: Callable, tree: SceneTree) -> void:
     await _with_game(tree, Vector2(390, 664), _given_away.bind(check, tree))
     await _with_game(tree, Vector2(390, 664), _question_open.bind(check, tree))
     await _with_game(tree, Vector2(390, 664), _question_after_the_end.bind(check, tree))
+    for left: int in [2, 4]:
+        await _with_game(tree, Vector2(390, 664), _tired_at_the_castle.bind(check, tree, left))
+    await _with_game(tree, Vector2(390, 664), _wandering.bind(check, tree, 101))  # once ended there with no movement left
     for luck in int(OS.get_environment("WANDER")) if OS.has_environment("WANDER") else 2:
         await _with_game(tree, Vector2(390, 664), _wandering.bind(check, tree, luck))
     tree.root.size = window
@@ -201,6 +204,17 @@ static func _leaving(game, check: Callable, tree: SceneTree) -> void:
     game.guided_bar.continue_button.pressed.emit()
     await _settle(game, tree)
     check.call(not game.guided.army().is_empty() and game.guided.current().number == 1, "Next brings the hero back")
+
+## The last step begins with almost no movement left: Next ends the turn instead of asking for the castle again and again.
+static func _tired_at_the_castle(game, check: Callable, tree: SceneTree, left: int) -> void:
+    await _next_until(game, tree, func() -> bool: return game.guided.current().get("id", "") == "castle")
+    var army: Dictionary = game.guided.army()
+    var budget: int = GameState.Movement.army_allowance(army)
+    army.movement_spent = Vector2i(budget - left * GameState.Movement.UNITS_PER_POINT, budget)
+    game.guided._starts[game.guided.index] = game.state.snapshot()
+    check.call(game.state.movement_left(1) == left * GameState.Movement.UNITS_PER_POINT, "the last step begins with %d movement points left" % left)
+    check.call(await _next_until(game, tree, func() -> bool: return game.guided.finished, 30), "Next still leads to the end (%s)" % game.guided_next.get("text", ""))
+    check.call(not game.guided_went_back, "without going back")
 
 ## Presses whatever is on the screen between the steps: Next still leads to the end.
 static func _wandering(game, check: Callable, tree: SceneTree, luck: int) -> void:

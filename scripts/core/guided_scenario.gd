@@ -85,7 +85,7 @@ const STEPS := [
     [1, "Exploring", "chest", "You reached the chest and took its treasure."],
     [2, "Battle", "patrol", "The patrol is defeated."],
     [2, "Battle", "level", "Your hero is ready to go on."],
-    [3, "Allies", "join", "The Free Riders follow your hero now."],
+    [3, "Allies", "join", "The Free Riders no longer stand in your way."],
     [3, "Allies", "camp", "A mercenary joined your army."],
     [3, "Allies", "lair", "A dragon joined your army."],
     [4, "Your city", "home", "Your hero is back in the city."],
