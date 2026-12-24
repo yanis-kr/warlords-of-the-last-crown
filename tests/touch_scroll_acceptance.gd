@@ -3,6 +3,7 @@ extends RefCounted
 ## A finger that starts anywhere on a page scrolls it (#719). A control that keeps the touch for itself makes the page
 ## stand still, and only a real phone shows it: with a mouse the wheel still works.
 const Exchange = preload("res://tests/exchange_screen_acceptance.gd")
+const Items = preload("res://tests/hero_items_acceptance.gd")
 
 static func run(check: Callable, tree: SceneTree) -> void:
     var window: Vector2i = tree.root.size
@@ -32,9 +33,32 @@ static func run(check: Callable, tree: SceneTree) -> void:
         var found := blockers(main)
         check.call(found.is_empty(), "%s: a finger drag scrolls wherever it starts: %s" % [title, found])
         main.free()
+    await _hero_card(check, tree)
     tree.root.size = window
     tree.root.content_scale_size = canvas
     await tree.process_frame
+
+## The button on the hero card and the card itself each have their own tap.
+static func _hero_card(check: Callable, tree: SceneTree) -> void:
+    var main = await Exchange._campaign(tree)
+    main._open_city_from_map(main.state.selected_army(main.state.player).tile, 0)
+    await Exchange._settle(tree)
+    var tabs = main.settlement_management.hero_tabs
+    var scroll: Node = tabs
+    while not scroll is ScrollContainer:
+        scroll = scroll.get_parent()
+    var transfers := [0]
+    for connection: Dictionary in tabs.transfer_pressed.get_connections():
+        tabs.transfer_pressed.disconnect(connection.callable)  # stay on this screen
+    tabs.transfer_pressed.connect(func() -> void: transfers[0] += 1)
+    (scroll as ScrollContainer).ensure_control_visible(tabs.card)
+    await Exchange._settle(tree)
+    var before: bool = tabs.details_open
+    await Items._tap(tree, tabs.transfer_button)
+    check.call(transfers[0] == 1 and tabs.details_open == before, "Transfer troops leaves the hero's details as they are")
+    await Items._tap(tree, tabs.card_portrait)
+    check.call(tabs.details_open != before, "a tap on the hero card opens or closes the details once")
+    main.free()
 
 ## The controls on screen that keep a drag from the page they are on. A slider needs its own drag.
 static func blockers(root: Node) -> Array[String]:

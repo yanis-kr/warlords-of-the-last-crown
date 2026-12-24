@@ -41,17 +41,41 @@ static func _lay_roads(terrain: Dictionary, size: Vector2i, cells: Dictionary, h
         ends.append(site + facing.get(site, Vector2i.ZERO))
         if not facing.has(site):
             closed[site] = true
-    var roads := {home + facing[home]: true}
     var order := range(ends.size())
     order.sort_custom(func(a: int, b: int) -> bool:
         var near: int = _steps(ends[a], home)
         var far: int = _steps(ends[b], home)
         return near < far or (near == far and a < b))
-    for index: int in order:
-        for tile: Vector2i in _branch(terrain, size, cells, roads, closed, ends[index]):
-            roads[tile] = true
+    var roads := {}
+    # A site that finds no way, or only one beside another road, is served first in the next try.
+    for attempt in ORDER_TRIES:
+        roads = {home + facing[home]: true}
+        var crowded := -1
+        for index: int in order:
+            var way := _branch(terrain, size, cells, roads, closed, ends[index], attempt == ORDER_TRIES - 1)
+            var stuck: bool = way.is_empty() and not roads.has(ends[index])
+            for tile: Vector2i in way:
+                roads[tile] = true
+            if stuck or way.any(func(tile: Vector2i) -> bool: return _doubled(roads, tile)):
+                crowded = index
+                if attempt < ORDER_TRIES - 1:
+                    break
+        if crowded < 0:
+            break
+        order.erase(crowded)
+        order.push_front(crowded)
     for tile: Vector2i in roads.keys() + facing.keys():  # a gate stands on firm ground
         terrain[tile] = Terrain.ROAD
+
+const ORDER_TRIES := 8
+
+## Whether `tile` is part of a 2x2 block of road.
+static func _doubled(roads: Dictionary, tile: Vector2i) -> bool:
+    for corner: Vector2i in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.UP, -Vector2i.ONE]:
+        var from: Vector2i = tile + corner
+        if roads.has(from) and roads.has(from + Vector2i.RIGHT) and roads.has(from + Vector2i.DOWN) and roads.has(from + Vector2i.ONE):
+            return true
+    return false
 
 static func _steps(a: Vector2i, b: Vector2i) -> int:
     return absi(a.x - b.x) + absi(a.y - b.y)
@@ -61,11 +85,12 @@ const TURN_COST := 1
 const ROUGH_COST := 2
 const BARRIER_COST := 10  # a bridge or a pass
 const BESIDE_COST := 24  # beside another road
+const WIDER_COST := 200  # only when there is no other way
 const EDGE_COST := 40  # the neighbouring region is mirrored there, so a road along the edge would be doubled
 
 ## The cheapest way from `site` to a road that exists. A state is a tile and the direction it was entered in.
 static func _branch(terrain: Dictionary, size: Vector2i, cells: Dictionary, roads: Dictionary, closed: Dictionary,
-        site: Vector2i) -> Array[Vector2i]:
+        site: Vector2i, squeeze: bool) -> Array[Vector2i]:
     var way: Array[Vector2i] = []
     if roads.has(site):
         return way
@@ -91,7 +116,12 @@ static func _branch(terrain: Dictionary, size: Vector2i, cells: Dictionary, road
                 var next: Vector2i = tile + Footprints.SIDES[side]
                 if not terrain.has(next) or cells.has(next) or closed.has(next):
                     continue
+                var widens := _widens(roads, tile, next, Footprints.SIDES[side])
+                if widens and not squeeze:
+                    continue
                 var total: int = cost + (0 if state.z in [side, 4] else TURN_COST)
+                if widens:
+                    total += WIDER_COST
                 if not roads.has(next):
                     total += STEP_COST + _extra_cost(terrain, size, roads, next)
                 var next_state := Vector3i(next.x, next.y, side)
@@ -103,7 +133,16 @@ static func _branch(terrain: Dictionary, size: Vector2i, cells: Dictionary, road
                     buckets.append([])
                 buckets[total].append(next_state)
         cost += 1
+    if squeeze:
+        push_error("No road can reach the site at %s" % site)
     return way
+
+## Whether this step would run beside a road and make it two squares wide.
+static func _widens(roads: Dictionary, tile: Vector2i, next: Vector2i, step: Vector2i) -> bool:
+    if roads.has(tile) and roads.has(next):
+        return false
+    var across := Vector2i(step.y, step.x)
+    return (roads.has(tile + across) and roads.has(next + across)) or (roads.has(tile - across) and roads.has(next - across))
 
 static func _extra_cost(terrain: Dictionary, size: Vector2i, roads: Dictionary, tile: Vector2i) -> int:
     var extra := 0

@@ -10,6 +10,15 @@ static func run(check: Callable, _tree: SceneTree) -> void:
             var game := Game.new(1, map_seed, scenario)
             check.call(game.scenario_id == scenario and doubled(game).is_empty(),
                 "%s, seed %d: a valid map without double roads: %s" % [scenario, map_seed, doubled(game).slice(0, 3)])
+            check.call(roadless(game).is_empty(), "%s, seed %d: a road leads to every site: %s" % [scenario, map_seed, roadless(game)])
+
+## Sites the player can see that no road touches; the last ones built must not be forgotten.
+static func roadless(game: Game) -> Array[Vector2i]:
+    var found: Array[Vector2i] = []
+    for site: Vector2i in game.locations:
+        if game.terrain[site] != Movement.Terrain.ROAD:
+            found.append(site)
+    return found
 
 ## The squares where the road is two squares wide.
 static func doubled(game: Game) -> Array[Vector2i]:

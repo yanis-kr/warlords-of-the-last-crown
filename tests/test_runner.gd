@@ -2978,7 +2978,7 @@ func _tap_hero_card(tabs: Control, moved: float) -> void:
         var event := InputEventMouseButton.new()
         event.button_index = MOUSE_BUTTON_LEFT
         event.pressed = pressed
-        event.global_position = Vector2(100, 100 if pressed else 100 + moved)
+        event.global_position = tabs.transfer_button.get_global_rect().end + Vector2(4, 4 if pressed else 4 + moved)  # beside the button
         tabs._card_input(event)
 
 func _touch_press() -> InputEventScreenTouch:

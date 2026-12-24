@@ -6,7 +6,7 @@ signal presentation_changed
 signal transfer_pressed
 signal meet_pressed
 const HeroPresentation = preload("res://scripts/ui/hero_presentation.gd")
-const TAP_SLACK := 12.0
+const TAP_SLACK := 0.25  # of a touch target, as in item_drag.gd
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 
 var tabs: HFlowContainer
@@ -150,14 +150,16 @@ func _show_card(hero: Dictionary) -> void:
     card_troops.text = troop_line
 
 ## Tapping the card toggles the selected hero's full sheet, so a lone visitor's details stay reachable.
-## A tap opens or closes the details; a drag that starts here scrolls the page.
+## A tap opens or closes the details; a drag that starts here scrolls the page. The button on the card has its own tap,
+## which also arrives here because it lets a drag through.
 func _card_input(event: InputEvent) -> void:
     if not event is InputEventMouseButton or event.button_index != MOUSE_BUTTON_LEFT:
         return
     if event.pressed:
-        _press = event.global_position
+        var on_button := transfer_button.visible and transfer_button.get_global_rect().has_point(event.global_position)
+        _press = Vector2.INF if on_button else event.global_position
         return
-    var tapped := _press.distance_to(event.global_position) < TAP_SLACK
+    var tapped := _press.distance_to(event.global_position) < UiStyle.touch_px(card) * TAP_SLACK
     _press = Vector2.INF
     if tapped and selected_id >= 0:
         details_open = not details_open
