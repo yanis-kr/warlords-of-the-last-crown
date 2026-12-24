@@ -18,12 +18,12 @@ present() { if [[ -s "$1" ]]; then echo yes; else echo no; fi; }
 test -d "$app" || { echo "FAIL  no app at $app"; exit 1; }
 binary="$app/$(plist CFBundleExecutable)"
 case "$kind" in
-  device) platform=IOS; supported=iPhoneOS ;;
-  simulator) platform=IOSSIMULATOR; supported=iPhoneSimulator ;;
+  device) architecture=arm64; platform=IOS; supported=iPhoneOS ;;
+  simulator) architecture=x86_64; platform=IOSSIMULATOR; supported=iPhoneSimulator ;; # see the simulator job in ios.yml
   *) echo "Unknown kind $kind" >&2; exit 2 ;;
 esac
 
-check 'architecture' arm64 "$(lipo -archs "$binary")"
+check 'architecture' "$architecture" "$(lipo -archs "$binary")"
 check 'binary platform' "$platform" "$(vtool -show-build "$binary" | awk '$1 == "platform" { print $2; exit }')"
 check 'plist platform' "$supported" "$(list CFBundleSupportedPlatforms)"
 check 'bundle identifier' "$EXPECT_BUNDLE_ID" "$(plist CFBundleIdentifier)"

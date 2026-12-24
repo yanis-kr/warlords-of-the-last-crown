@@ -1,0 +1,107 @@
+# Used by ios.yml only. Installs Godot with its iOS template, exports the Xcode project to build/ios/xcode and records
+# the versions in build/ios/logs/build.json.
+name: Export the iOS Xcode project
+description: Installs the pinned Godot and exports the game as an Xcode project
+inputs:
+  godot-version:
+    description: Godot version, such as 4.7.2
+    required: true
+  kind:
+    description: debug or release Godot library
+    required: true
+  bundle-id:
+    description: Bundle identifier; empty for the example value
+    required: false
+  app-name:
+    description: Name under the icon; empty for the default
+    required: false
+runs:
+  using: composite
+  steps:
+    - name: Choose the app identity
+      shell: bash
+      env:
+        BUNDLE_ID: ${{ inputs.bundle-id }}
+        APP_NAME: ${{ inputs.app-name }}
+      run: |
+        set -euo pipefail
+        # The run number only grows, as App Store Connect requires of build numbers.
+        build="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
+        bundle=${BUNDLE_ID:-com.example.wotlc}
+        name=${APP_NAME:-Last Crown}
+        version=$(sed -nE 's/^config\/version="(.*)"/\1/p' project.godot | tr -d '\r')
+        {
+          echo "IOS_BUNDLE_ID=$bundle"
+          echo "IOS_APP_NAME=$name"
+          echo "IOS_BUILD_NUMBER=$build"
+          echo "IOS_COMMIT=$(git rev-parse HEAD)"
+          echo "EXPECT_BUNDLE_ID=$bundle"
+          echo "EXPECT_NAME=$name"
+          echo "EXPECT_VERSION=$version"
+          echo "EXPECT_BUILD=$build"
+        } >> "$GITHUB_ENV"
+        mkdir -p build/ios/logs build/ios/artifacts
+        touch build/.gdignore
+    - name: Test the iOS build scripts
+      shell: bash
+      run: node --test tests/ios-build.test.cjs
+    - uses: actions/cache@v4
+      id: godot-cache
+      with:
+        path: ~/godot-ios
+        key: godot-ios-${{ inputs.godot-version }}-${{ runner.os }}-v1
+    - name: Download Godot and its iOS template
+      if: steps.godot-cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        RELEASE: ${{ inputs.godot-version }}-stable
+      run: |
+        set -euo pipefail
+        mkdir -p "$RUNNER_TEMP/godot" ~/godot-ios
+        cd "$RUNNER_TEMP/godot"
+        gh release download "$RELEASE" --repo godotengine/godot --pattern "Godot_v${RELEASE}_macos.universal.zip" \
+          --pattern "Godot_v${RELEASE}_export_templates.tpz" --pattern SHA512-SUMS.txt
+        grep -E "Godot_v${RELEASE}_(macos\.universal\.zip|export_templates\.tpz)$" SHA512-SUMS.txt > wanted.txt
+        test "$(wc -l < wanted.txt)" -eq 2
+        shasum -a 512 -c wanted.txt
+        unzip -q "Godot_v${RELEASE}_macos.universal.zip" -d ~/godot-ios
+        # The complete template archive is large; only the iOS part is kept.
+        unzip -q -j "Godot_v${RELEASE}_export_templates.tpz" templates/ios.zip templates/version.txt -d ~/godot-ios
+        rm -rf "$RUNNER_TEMP/godot"
+    - name: Install Godot
+      shell: bash
+      env:
+        VERSION: ${{ inputs.godot-version }}
+      run: |
+        set -euo pipefail
+        test "$(cat ~/godot-ios/version.txt)" = "$VERSION.stable"
+        templates="$HOME/Library/Application Support/Godot/export_templates/$VERSION.stable"
+        mkdir -p "$templates"
+        cp ~/godot-ios/ios.zip ~/godot-ios/version.txt "$templates/"
+        godot="$HOME/godot-ios/Godot.app/Contents/MacOS/Godot"
+        [[ "$("$godot" --version)" == "$VERSION.stable.official"* ]]
+        echo "GODOT=$godot" >> "$GITHUB_ENV"
+        jq -n --arg commit "$IOS_COMMIT" --arg version "$EXPECT_VERSION" --arg build "$EXPECT_BUILD" --arg bundle "$EXPECT_BUNDLE_ID" \
+          --arg godot "$("$godot" --version)" --arg xcode "$(xcodebuild -version | paste -sd ' ' -)" \
+          --arg sdk "$(xcrun --sdk iphoneos --show-sdk-version)" --arg macos "$(sw_vers -productVersion) $(uname -m)" \
+          --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+          '{commit: $commit, app_version: $version, build_number: $build, bundle_identifier: $bundle, godot: $godot, xcode: $xcode, ios_sdk: $sdk, macos: $macos, run: $run}' \
+          | tee build/ios/logs/build.json
+    - name: Import the project
+      shell: bash
+      run: |
+        set -euo pipefail
+        node tools/ios/prepare-project.cjs build/ios/stage
+        node tools/run-godot-checked.cjs "$GODOT" --headless --path build/ios/stage --editor --import 2>&1 | tee build/ios/logs/import.log
+    - name: Export the Xcode project
+      shell: bash
+      env:
+        KIND: ${{ inputs.kind }}
+      run: |
+        set -euo pipefail
+        mkdir -p build/ios/xcode
+        node tools/run-godot-checked.cjs "$GODOT" --headless --path build/ios/stage "--export-$KIND" iOS ../xcode/LastCrown.ipa 2>&1 | tee build/ios/logs/export.log
+        test -s build/ios/xcode/LastCrown.xcodeproj/project.pbxproj
+        test -s build/ios/xcode/LastCrown.pck
+        node tools/ios/finish-xcode-project.cjs build/ios/xcode/LastCrown/LastCrown-Info.plist

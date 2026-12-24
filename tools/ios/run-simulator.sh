@@ -37,7 +37,7 @@ finish() {
 trap finish EXIT
 touch "$out/started"
 
-alive() { xcrun simctl spawn "$udid" launchctl list | grep -Fq "UIKitApplication:$bundle"; }
+alive() { [[ "$(xcrun simctl spawn "$udid" launchctl list)" == *"UIKitApplication:$bundle"* ]]; }
 fail() { echo "FAIL  $1"; echo '--- app log (end)'; tail -40 "$app_log" 2> /dev/null || true; exit 1; }
 
 xcrun simctl boot "$udid"

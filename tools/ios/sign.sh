@@ -87,8 +87,8 @@ if [[ "$mode" == testflight ]]; then
   mkdir -p "$work/private_keys"
   printf '%s' "$ASC_API_KEY_P8_BASE64" | base64 --decode > "$work/private_keys/AuthKey_$ASC_API_KEY_ID.p8"
   export API_PRIVATE_KEYS_DIR="$work/private_keys"
-  quiet 'App Store Connect check' xcrun altool --validate-app -f "$ipa" -t ios --apiKey "$ASC_API_KEY_ID" --apiIssuer "$ASC_API_ISSUER_ID"
-  quiet 'TestFlight upload' xcrun altool --upload-app -f "$ipa" -t ios --apiKey "$ASC_API_KEY_ID" --apiIssuer "$ASC_API_ISSUER_ID"
+  quiet 'App Store Connect check' xcrun altool --validate-app "$ipa" --api-key "$ASC_API_KEY_ID" --api-issuer "$ASC_API_ISSUER_ID"
+  quiet 'TestFlight upload' xcrun altool --upload-package "$ipa" --api-key "$ASC_API_KEY_ID" --api-issuer "$ASC_API_ISSUER_ID"
   echo 'Sent to App Store Connect. Apple processes the build before TestFlight offers it.'
 else
   # Anyone signed in to GitHub can download artifacts of a public repository, and the IPA names the team and the

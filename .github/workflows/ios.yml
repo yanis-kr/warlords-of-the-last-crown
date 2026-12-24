@@ -10,10 +10,6 @@ on:
         options: [none, development, ad-hoc, testflight]
         default: none
         required: true
-      ipad:
-        description: Also start the app on an iPad simulator
-        type: boolean
-        default: true
   # Temporary, only until this file is on main: GitHub cannot start a workflow by hand before that.
   push:
     branches: [v016-ios-build]
@@ -26,16 +22,13 @@ concurrency:
 env:
   GODOT_VERSION: 4.7.2
   DISTRIBUTION: ${{ inputs.distribution || 'none' }}
+# Only standard runners, which are free for public repositories. Labels ending in -large or -xlarge are paid.
 jobs:
-  build:
-    name: Unsigned device app and simulator check
-    # A standard runner: free for public repositories. Do not change it to a -large or -xlarge label, which are paid.
+  device:
+    name: Device app (unsigned)
     runs-on: macos-26
-    timeout-minutes: 60
-    outputs:
-      build_number: ${{ steps.identity.outputs.build_number }}
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
       - name: Check that signing is switched on
         if: env.DISTRIBUTION != 'none'
         env:
@@ -45,162 +38,55 @@ jobs:
             echo '::error::Signed builds are off. They need the repository variable IOS_SIGNING_ENABLED=true and the main branch. See docs/ios/owner-guide.md.'
             exit 1
           fi
-      - name: Choose the app identity
-        id: identity
-        env:
-          BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
-          APP_NAME: ${{ vars.IOS_APP_NAME }}
-        run: |
-          set -euo pipefail
-          # The run number only grows, as App Store Connect requires of build numbers.
-          build="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
-          version=$(sed -nE 's/^config\/version="(.*)"/\1/p' project.godot | tr -d '\r')
-          {
-            echo "IOS_BUNDLE_ID=${BUNDLE_ID:-com.example.wotlc}"
-            echo "IOS_APP_NAME=${APP_NAME:-Last Crown}"
-            echo "IOS_BUILD_NUMBER=$build"
-            echo "IOS_COMMIT=$(git rev-parse HEAD)"
-            echo "EXPECT_BUNDLE_ID=${BUNDLE_ID:-com.example.wotlc}"
-            echo "EXPECT_NAME=${APP_NAME:-Last Crown}"
-            echo "EXPECT_VERSION=$version"
-            echo "EXPECT_BUILD=$build"
-          } >> "$GITHUB_ENV"
-          echo "build_number=$build" >> "$GITHUB_OUTPUT"
-          mkdir -p build/ios/logs build/ios/evidence build/ios/artifacts
-          touch build/.gdignore
-          sw_vers | tee build/ios/logs/tools.txt
-          xcodebuild -version | tee -a build/ios/logs/tools.txt
-          xcrun --sdk iphoneos --show-sdk-version | tee -a build/ios/logs/tools.txt
-          xcodebuild -help > build/ios/logs/help-xcodebuild.txt 2>&1 || true
-          xcrun altool --help > build/ios/logs/help-altool.txt 2>&1 || true
-      - name: Test the iOS build scripts
-        run: node --test tests/ios-build.test.cjs
-      - uses: actions/cache@v4
-        id: godot-cache
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ios-project
         with:
-          path: ~/godot-ios
-          key: godot-ios-${{ env.GODOT_VERSION }}-${{ runner.os }}-v1
-      - name: Download Godot and its iOS template
-        if: steps.godot-cache.outputs.cache-hit != 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
+          godot-version: ${{ env.GODOT_VERSION }}
+          kind: release
+          bundle-id: ${{ vars.IOS_BUNDLE_ID }}
+          app-name: ${{ vars.IOS_APP_NAME }}
+      - name: Build
         run: |
           set -euo pipefail
-          release="$GODOT_VERSION-stable"
-          mkdir -p "$RUNNER_TEMP/godot" ~/godot-ios
-          cd "$RUNNER_TEMP/godot"
-          gh release download "$release" --repo godotengine/godot --pattern "Godot_v${release}_macos.universal.zip" \
-            --pattern "Godot_v${release}_export_templates.tpz" --pattern SHA512-SUMS.txt
-          grep -E "Godot_v${release}_(macos\.universal\.zip|export_templates\.tpz)$" SHA512-SUMS.txt > wanted.txt
-          test "$(wc -l < wanted.txt)" -eq 2
-          shasum -a 512 -c wanted.txt
-          unzip -q "Godot_v${release}_macos.universal.zip" -d ~/godot-ios
-          # The complete template archive is large; only the iOS part is kept.
-          unzip -q -j "Godot_v${release}_export_templates.tpz" templates/ios.zip templates/version.txt -d ~/godot-ios
-          rm -rf "$RUNNER_TEMP/godot"
-      - name: Install Godot
+          log=build/ios/logs/xcodebuild.log
+          xcodebuild build -project build/ios/xcode/LastCrown.xcodeproj -scheme LastCrown -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build/ios/derived \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= > "$log" 2>&1 \
+            || { grep -E 'error:|FAILED' "$log" | head -40; tail -20 "$log"; exit 1; }
+      - name: Check the app and pack it
         run: |
           set -euo pipefail
-          test "$(cat ~/godot-ios/version.txt)" = "$GODOT_VERSION.stable"
-          templates="$HOME/Library/Application Support/Godot/export_templates/$GODOT_VERSION.stable"
-          mkdir -p "$templates"
-          cp ~/godot-ios/ios.zip ~/godot-ios/version.txt "$templates/"
-          godot="$HOME/godot-ios/Godot.app/Contents/MacOS/Godot"
-          "$godot" --version | tee -a build/ios/logs/tools.txt
-          "$godot" --version | grep -q "^$GODOT_VERSION\.stable\.official"
-          echo "GODOT=$godot" >> "$GITHUB_ENV"
-      - name: Import the project
-        run: |
-          set -o pipefail
-          node tools/ios/prepare-project.cjs build/ios/stage
-          node tools/run-godot-checked.cjs "$GODOT" --headless --path build/ios/stage --editor --import 2>&1 | tee build/ios/logs/import.log
-      - name: Export the Xcode projects
-        run: |
-          set -euo pipefail
-          # The simulator uses Godot's debug library, which reports script errors; devices get the release library.
-          for kind in debug release; do
-            mkdir -p "build/ios/$kind"
-            node tools/run-godot-checked.cjs "$GODOT" --headless --path build/ios/stage "--export-$kind" iOS "../$kind/LastCrown.ipa" 2>&1 | tee "build/ios/logs/export-$kind.log"
-            test -s "build/ios/$kind/LastCrown.xcodeproj/project.pbxproj"
-            test -s "build/ios/$kind/LastCrown.pck"
-            node tools/ios/finish-xcode-project.cjs "build/ios/$kind/LastCrown/LastCrown-Info.plist"
-          done
-      - name: Build the unsigned device app
-        run: |
-          set -euo pipefail
-          xcodebuild build -project build/ios/release/LastCrown.xcodeproj -scheme LastCrown -configuration Release \
-            -destination 'generic/platform=iOS' -derivedDataPath build/ios/derived-device \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= > build/ios/logs/xcodebuild-device.log 2>&1 \
-            || { grep -E 'error:|FAILED' build/ios/logs/xcodebuild-device.log | head -40; tail -20 build/ios/logs/xcodebuild-device.log; exit 1; }
-          app=build/ios/derived-device/Build/Products/Release-iphoneos/LastCrown.app
-          tools/ios/verify-app.sh device "$app" | tee build/ios/logs/verify-device.txt
+          app=build/ios/derived/Build/Products/Release-iphoneos/LastCrown.app
+          tools/ios/verify-app.sh device "$app" | tee build/ios/logs/verify.txt
           # An IPA is a zip with the app in a Payload folder. This one is unsigned: an iPhone refuses it until it is signed.
           mkdir -p "$RUNNER_TEMP/ipa/Payload"
           ditto "$app" "$RUNNER_TEMP/ipa/Payload/LastCrown.app"
           ditto -c -k --keepParent "$RUNNER_TEMP/ipa/Payload" build/ios/artifacts/LastCrown-unsigned.ipa
           unzip -tq build/ios/artifacts/LastCrown-unsigned.ipa
-      - name: Build the simulator app
-        run: |
-          set -euo pipefail
-          xcodebuild build -project build/ios/debug/LastCrown.xcodeproj -scheme LastCrown -configuration Debug \
-            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios/derived-simulator \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= > build/ios/logs/xcodebuild-simulator.log 2>&1 \
-            || { grep -E 'error:|FAILED' build/ios/logs/xcodebuild-simulator.log | head -40; tail -20 build/ios/logs/xcodebuild-simulator.log; exit 1; }
-          app=build/ios/derived-simulator/Build/Products/Debug-iphonesimulator/LastCrown.app
-          tools/ios/verify-app.sh simulator "$app" | tee build/ios/logs/verify-simulator.txt
-          ditto -c -k --keepParent "$app" build/ios/artifacts/LastCrown-simulator.zip
-          swiftc -O tools/ios/read-screen.swift -o "$RUNNER_TEMP/read-screen"
-      - name: Start the app on an iPhone simulator
-        timeout-minutes: 12
-        run: tools/ios/run-simulator.sh build/ios/derived-simulator/Build/Products/Debug-iphonesimulator/LastCrown.app iPhone build/ios/evidence/iphone "$RUNNER_TEMP/read-screen"
-      - name: Start the app on an iPad simulator
-        if: github.event_name != 'workflow_dispatch' || inputs.ipad
-        timeout-minutes: 12
-        run: tools/ios/run-simulator.sh build/ios/derived-simulator/Build/Products/Debug-iphonesimulator/LastCrown.app iPad build/ios/evidence/ipad "$RUNNER_TEMP/read-screen"
-      - name: Write the build record
-        run: |
-          set -euo pipefail
-          results=$(find build/ios/evidence -name result.json | sort)
-          jq -s --arg commit "$IOS_COMMIT" --arg version "$EXPECT_VERSION" --arg build "$EXPECT_BUILD" --arg bundle "$EXPECT_BUNDLE_ID" \
-            --arg godot "$("$GODOT" --version)" --arg xcode "$(xcodebuild -version | paste -sd ' ' -)" \
-            --arg sdk "$(xcrun --sdk iphoneos --show-sdk-version)" --arg macos "$(sw_vers -productVersion)" \
-            --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
-            --arg ipa "$(shasum -a 256 build/ios/artifacts/LastCrown-unsigned.ipa | cut -d ' ' -f 1)" \
-            '{commit: $commit, app_version: $version, build_number: $build, bundle_identifier: $bundle, signed: false, godot: $godot, xcode: $xcode, ios_sdk: $sdk, macos: $macos, run: $run, unsigned_ipa_sha256: $ipa, simulators: .}' \
-            $results | tee build/ios/evidence/build.json
+          (cd build/ios/artifacts && shasum -a 256 LastCrown-unsigned.ipa) | tee build/ios/logs/sha256.txt
           {
-            echo '### iOS build'
-            jq -r '"| | |\n|---|---|\n| Commit | `\(.commit)` |\n| App | \(.app_version) (\(.build_number)), `\(.bundle_identifier)` |\n| Godot | \(.godot) |\n| Xcode | \(.xcode), iOS SDK \(.ios_sdk) |\n" + ([.simulators[] | "| \(.device), iOS \(.ios) (simulator) | start screen after about \(.seconds_to_start_screen) s |"] | join("\n"))' build/ios/evidence/build.json
+            echo '### Device app (unsigned)'
+            jq -r '"| | |\n|---|---|\n| Commit | `\(.commit)` |\n| App | \(.app_version) (\(.build_number)), `\(.bundle_identifier)` |\n| Godot | \(.godot) |\n| Xcode | \(.xcode), iOS SDK \(.ios_sdk) |"' build/ios/logs/build.json
             echo
-            echo 'Unsigned device app: built and checked. No physical device was used.'
+            echo 'Built and checked, not run: no physical device was used.'
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: Upload the unsigned device app
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: ios-unsigned-ipa
           path: build/ios/artifacts/LastCrown-unsigned.ipa
           if-no-files-found: error
           retention-days: 14
-      - name: Upload the simulator app
-        uses: actions/upload-artifact@v4
-        with:
-          name: ios-simulator-app
-          path: build/ios/artifacts/LastCrown-simulator.zip
-          if-no-files-found: error
-          retention-days: 7
-      - name: Upload screenshots and logs
+      - name: Upload the logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ios-evidence
-          path: |
-            build/ios/evidence
-            build/ios/logs
+          name: ios-device-logs
+          path: build/ios/logs
           if-no-files-found: warn
           retention-days: 30
       - name: Keep the Xcode project for signing
         if: env.DISTRIBUTION != 'none'
-        run: tar -czf "$RUNNER_TEMP/xcode-project.tar.gz" -C build/ios/release --exclude='libgodot_camera*' .
+        run: tar -czf "$RUNNER_TEMP/xcode-project.tar.gz" -C build/ios/xcode .
       - name: Upload the Xcode project for signing
         if: env.DISTRIBUTION != 'none'
         uses: actions/upload-artifact@v4
@@ -210,9 +96,71 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  simulator:
+    name: Simulator check (iPhone and iPad)
+    # Godot 4.7.2 ships its simulator library for Intel only, although it claims arm64 (godotengine/godot#122379), and the
+    # simulators of Apple Silicon Macs cannot run Intel apps. So this job needs an Intel runner.
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ios-project
+        with:
+          godot-version: ${{ env.GODOT_VERSION }}
+          kind: debug # reports script errors
+          bundle-id: ${{ vars.IOS_BUNDLE_ID }}
+          app-name: ${{ vars.IOS_APP_NAME }}
+      - name: Build
+        run: |
+          set -euo pipefail
+          log=build/ios/logs/xcodebuild.log
+          xcodebuild build -project build/ios/xcode/LastCrown.xcodeproj -scheme LastCrown -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios/derived ARCHS=x86_64 \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= > "$log" 2>&1 \
+            || { grep -E 'error:|FAILED' "$log" | head -40; tail -20 "$log"; exit 1; }
+      - name: Check the app and pack it
+        run: |
+          set -euo pipefail
+          app=build/ios/derived/Build/Products/Debug-iphonesimulator/LastCrown.app
+          tools/ios/verify-app.sh simulator "$app" | tee build/ios/logs/verify.txt
+          ditto -c -k --keepParent "$app" build/ios/artifacts/LastCrown-simulator.zip
+          swiftc -O tools/ios/read-screen.swift -o "$RUNNER_TEMP/read-screen"
+          echo "APP=$app" >> "$GITHUB_ENV"
+      - name: Start the app on an iPhone simulator
+        timeout-minutes: 15
+        run: tools/ios/run-simulator.sh "$APP" iPhone build/ios/evidence/iphone "$RUNNER_TEMP/read-screen"
+      - name: Start the app on an iPad simulator
+        timeout-minutes: 15
+        run: tools/ios/run-simulator.sh "$APP" iPad build/ios/evidence/ipad "$RUNNER_TEMP/read-screen"
+      - name: Write the summary
+        run: |
+          set -euo pipefail
+          {
+            echo '### Simulator check'
+            jq -rs '.[] | "- \(.device), iOS \(.ios): start screen after about \(.seconds_to_start_screen) s"' build/ios/evidence/*/result.json
+            echo
+            echo 'Screenshots: artifact `ios-evidence`.'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator-app
+          path: build/ios/artifacts/LastCrown-simulator.zip
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload the screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-evidence
+          path: |
+            build/ios/evidence
+            build/ios/logs
+          if-no-files-found: warn
+          retention-days: 30
+
   distribute:
     name: Signed build
-    needs: build
+    needs: [device, simulator]
     if: github.event_name == 'workflow_dispatch' && inputs.distribution != 'none' && github.ref == 'refs/heads/main'
     runs-on: macos-26
     timeout-minutes: 45
@@ -228,7 +176,7 @@ jobs:
           path: build/ios
       - name: Sign
         env:
-          IOS_BUILD_NUMBER: ${{ needs.build.outputs.build_number }}
+          IOS_BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
           IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
           IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
           IOS_CERTIFICATE_P12_BASE64: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
@@ -240,9 +188,9 @@ jobs:
           ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
         run: |
           set -euo pipefail
-          mkdir -p build/ios/release
-          tar -xzf build/ios/xcode-project.tar.gz -C build/ios/release
-          tools/ios/sign.sh "$DISTRIBUTION" build/ios/release build/ios/signed
+          mkdir -p build/ios/xcode
+          tar -xzf build/ios/xcode-project.tar.gz -C build/ios/xcode
+          tools/ios/sign.sh "$DISTRIBUTION" build/ios/xcode build/ios/signed
       - name: Upload the encrypted IPA
         if: inputs.distribution != 'testflight'
         uses: actions/upload-artifact@v4
