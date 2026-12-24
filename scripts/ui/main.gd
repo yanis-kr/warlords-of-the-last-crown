@@ -3293,6 +3293,8 @@ func _open_report_history() -> void:
             var settlement: Dictionary = state.settlement_at(tile)
             if not settlement.is_empty():
                 places[tile] = state.settlement_name(settlement)
+    for event: Dictionary in state.eliminations(state.player, handoff.visible):
+        records.append({"kind": "fall", "text": _proclamation(event)})
     report_history.open(records, state.player, places)
     _sync_web_semantics()
 
@@ -3884,7 +3886,8 @@ func _accept_handoff() -> void:
     var receipt_scope: Vector2i = receipt.get("turn", Vector2i(-1, -1))
     # When the rival opens the game, a lone player's first day has nothing to report yet.
     var nothing_yet: bool = CampaignChoices.local_seat(state) != 0 and state.day == 1 and receipt.get("gold_received", 0) == 0 and receipt.get("events", []).is_empty()
-    if not receipt.is_empty() and not nothing_yet and receipt_scope != presented_daily_turn_scope:
+    var falls: Array = state.eliminations(state.player, handoff.visible, true)
+    if not receipt.is_empty() and (not nothing_yet or not falls.is_empty()) and receipt_scope != presented_daily_turn_scope:
         presented_daily_turn_scope = receipt_scope
         var settlement_names := {}
         for settlement: Dictionary in state.owned_settlements(state.player):
@@ -3896,25 +3899,22 @@ func _accept_handoff() -> void:
                 hero_names[hero.id] = hero.name
         _show_quiet_backdrop()
         Sounds.play("day")
-        new_day_report.open(receipt, state.faction_label(state.player), settlement_names, hero_names, _report_context(receipt, settlement_names))
+        var context := _report_context(receipt, settlement_names)
+        context.proclamations = falls.map(_proclamation)
+        new_day_report.open(receipt, state.faction_label(state.player), settlement_names, hero_names, context)
         _defer_web_semantics_sync()
     else:
         board_and_controls.show()
 
 ## What the Kingdom Report shows beside the engine's receipt, read from the state as it is now.
 func _report_context(receipt: Dictionary, settlement_names: Dictionary) -> Dictionary:
-    var context := {"viewer": state.player, "factions": {}, "heroes": {}, "construction": {}, "idle": [], "castles": [], "fallen": []}
+    var context := {"viewer": state.player, "factions": {}, "heroes": {}, "castles": [], "fallen": []}
     for faction_id: int in state.factions:
         context.factions[faction_id] = state.faction_label(faction_id)
         context.castles.append(state.factions[faction_id].capital.tile)
     for army: Dictionary in state.factions[state.player].armies.values():
         for hero: Dictionary in army.heroes:
             context.heroes[hero.id] = hero
-    for settlement: Dictionary in state.owned_settlements(state.player):
-        if settlement.has("pending_construction"):
-            context.construction[settlement.tile] = settlement.pending_construction
-        elif CityUi.startable(state, settlement) > 0:
-            context.idle.append(settlement.tile)
     for marker: Dictionary in state.fallen_heroes.values():
         var history: Array = marker.hero.get("history", [])
         if marker.faction != state.player or history.is_empty() or history[-1].event != "Fallen":
@@ -3933,6 +3933,7 @@ func _report_context(receipt: Dictionary, settlement_names: Dictionary) -> Dicti
     return context
 
 func _report_open_settlement(tile: Vector2i) -> void:
+    _acknowledge_falls()
     new_day_report.hide()
     menu_backdrop.hide()
     board_and_controls.show()
@@ -3943,6 +3944,7 @@ func _report_open_settlement(tile: Vector2i) -> void:
         board.focus_region(tile, true)
 
 func _report_open_hero(hero_id: int) -> void:
+    _acknowledge_falls()
     new_day_report.hide()
     menu_backdrop.hide()
     board_and_controls.show()
@@ -3953,6 +3955,7 @@ func _report_open_hero(hero_id: int) -> void:
     _refresh()
 
 func _close_new_day_report() -> void:
+    _acknowledge_falls()
     menu_backdrop.hide()
     board_and_controls.show()
     _defer_web_semantics_sync()
@@ -4037,6 +4040,38 @@ func _mark_progress(in_save: bool) -> void:
     save_is_current = in_save
     saved_progress = _progress_mark()
 
+func _open_kingdoms() -> void:
+    const Palette = preload("res://scripts/core/faction_setup.gd")
+    var kingdoms: Array = state.kingdom_status(state.player, handoff.visible)
+    if kingdoms.is_empty():
+        return
+    _show_reward(tr("Kingdoms"))
+    for row: Dictionary in kingdoms:
+        var heading: String = tr("%s (you)") % row.name if row.faction == state.player else row.name
+        var title := CityUi.label(heading, _font(17), Palette.COLORS.get(row.color, RavenTheme.CREAM), true)
+        title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        reward_choices.add_child(title)
+        var status: String
+        if row.eliminated:
+            status = tr("Fallen on Day %d") % row.fallen_day if row.fallen_day else tr("Fallen")
+        else:
+            status = tr("%s · %s") % [tr_n("%d city", "%d cities", row.cities) % row.cities,
+                tr_n("%d hero", "%d heroes", row.heroes) % row.heroes]
+        var detail := CityUi.label(status, _font(16))
+        detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        reward_choices.add_child(detail)
+    _add_reward_choice(tr("Back"), _open_campaign_menu).grab_focus()
+
+func _proclamation(event: Dictionary) -> String:
+    var words := tr("Day %d · The %s has fallen.") % [event.day, state.faction_label(event.faction)]
+    if event.victor:
+        words += " " + tr("The %s struck the final blow.") % state.faction_label(event.victor)
+    return words
+
+func _acknowledge_falls() -> void:
+    for event: Dictionary in state.eliminations(state.player, handoff.visible, true):
+        state.acknowledge_elimination(state.player, event.faction)
+
 func _open_campaign_menu(startup := false, feedback := "") -> void:
     if guided != null:
         return
@@ -4051,6 +4086,7 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
     _show_reward(heading, false)
     RavenTheme.title_label(reward_choices.get_child(0), _font(28))
     if not startup:
+        _add_reward_choice(tr("Kingdoms"), _open_kingdoms).name = "Kingdoms"
         _add_reward_choice(_save_label(), _save_from_menu).name = "SaveCampaign"
         if FileAccess.file_exists(campaign_path):
             _add_reward_choice("Resume Saved Campaign", func() -> void:
@@ -4383,7 +4419,20 @@ func _close_battle_report() -> void:
         tutorial.siege_reviewed = true
     board_and_controls.show()
     _refresh_tutorial()
-    _show_finished_campaign()
+    if state.campaign_outcome != GameState.CampaignOutcome.ONGOING:
+        _show_finished_campaign()
+        return
+    var falls: Array = state.eliminations(state.player, handoff.visible, true)
+    if not falls.is_empty():
+        _show_reward("\n".join(falls.map(_proclamation)))
+        _add_reward_choice(tr("Continue"), func() -> void:
+            _acknowledge_falls()
+            _close_reward()
+            _after_battle_news()).grab_focus()
+        return
+    _after_battle_news()
+
+func _after_battle_news() -> void:
     if _show_capture():
         return
     if _offer_pending_recruitment():
@@ -4451,6 +4500,8 @@ func _show_finished_campaign() -> void:
                 if not state.ai_difficulties.has(faction_id):
                     viewer = faction_id
                     break
+        for event: Dictionary in state.eliminations(viewer, handoff.visible, true):
+            story.text += "\n" + _proclamation(event)
         summary.show_summary(state.campaign_stats(viewer), state.report_history(viewer, false), viewer)
     var actions := GridContainer.new()  # two by two: four names do not fit one row on a phone
     actions.columns = 1 if tutorial else 2

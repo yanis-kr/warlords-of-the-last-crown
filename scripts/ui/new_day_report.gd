@@ -24,7 +24,7 @@ var done: Button
 var seal: TextureRect
 var scroll: ScrollContainer
 ## Facts read from the state beside the receipt: "viewer", "factions" {id: label}, "heroes" {id: hero},
-## "construction" {tile: pending_construction}, "idle" [tiles that could start a building], "castles" [capital tiles], "fallen" [markers].
+## "castles" [capital tiles], "fallen" [markers].
 var _context := {}
 var _receipt := {}
 var _finished_once := false
@@ -126,6 +126,10 @@ static func receipt_lines(receipt: Dictionary, settlement_names := {}, with_move
     var lines := PackedStringArray()
     lines.append("Gold received · %+d" % int(receipt.get("gold_received", 0)))
     lines.append("Treasury · %d" % int(receipt.get("treasury", 0)))
+    if receipt.has("previous_treasury"):
+        lines.append(tr_static("Previous treasury · %d") % receipt.previous_treasury)
+    lines.append_array(_income_lines(receipt, settlement_names))
+    settlement_names = receipt.get("city_names", settlement_names)
     var settlements: Dictionary = receipt.get("settlements", {})
     var gates: Array = settlements.keys()
     gates.sort_custom(func(first: Vector2i, second: Vector2i) -> bool:
@@ -257,6 +261,8 @@ func _by_position(a: Vector2i, b: Vector2i) -> bool:
 ## What happened and what waits for the player come first; routine income is last.
 func _build_rows() -> void:
     CityUi.clear(rows)
+    for message: String in _context.get("proclamations", []):
+        _card(message, [], null, "battle")
     _build_war()
     _build_heroes()
     _build_treasury()
@@ -299,14 +305,34 @@ func _build_war() -> void:
             title = (tr("Victory %s") if won else tr("Defeat %s")) % where
         _card(title, [["visitor", line]], null, "built" if won else "battle", tile)
 
+static func _income_lines(receipt: Dictionary, names: Dictionary) -> PackedStringArray:
+    var lines := PackedStringArray()
+    if receipt.has("income_rows"):
+        for row: Dictionary in receipt.income_rows:
+            var source := tr_static("Adjustment")
+            match row.kind:
+                "stipend": source = tr_static("Kingdom stipend")
+                "settlement": source = row.name
+                "artifact": source = tr_static("%s · %s") % [row.name, row.bearer]
+            lines.append(tr_static("%s  %+d gold") % [source, row.amount])
+        return lines
+    # Older receipts can only identify city totals and a combined remainder.
+    var income: Dictionary = receipt.get("income", {})
+    for gate: Vector2i in income:
+        if income[gate]:
+            lines.append(tr_static("%s  %+d gold") % [names.get(gate, tr_static("Settlement")), income[gate]])
+    if receipt.get("other_income", 0):
+        lines.append(tr_static("Other income  %+d gold") % receipt.other_income)
+    if receipt.get("expenses", 0):
+        lines.append(tr_static("Expenses  -%d gold") % receipt.expenses)
+    return lines
+
 func _build_treasury() -> void:
     var treasury := int(_receipt.get("treasury", 0))
     var previous := int(_receipt.get("previous_treasury", treasury - int(_receipt.get("gold_received", 0))))
     var lines := []
-    if int(_receipt.get("other_income", 0)) != 0:
-        lines.append(["need_gold", tr("Kingdom income  %+d gold") % int(_receipt.other_income)])
-    if int(_receipt.get("expenses", 0)) > 0:
-        lines.append(["need_gold", tr("Expenses  -%d gold") % int(_receipt.expenses)])
+    for text: String in _income_lines(_receipt, _names):
+        lines.append(["need_gold", text])
     _section(tr("Gold"))
     _card(tr("Treasury %d  (was %d, %+d)") % [treasury, previous, treasury - previous], lines, null, "need_gold")
 
@@ -332,73 +358,28 @@ static func tr_static(text: String) -> String:
 
 ## Cities with news first, then those that could build. Two or more with neither share one card.
 func _build_cities() -> void:
-    var income: Dictionary = _receipt.get("income", {})
     var settlements: Dictionary = _receipt.get("settlements", {})
-    var occupation: Dictionary = _receipt.get("occupation", {})
-    var construction: Dictionary = _context.get("construction", {})
-    var idle: Array = _context.get("idle", [])
-    var gates := {}
-    for source: Dictionary in [income, settlements, occupation, construction]:
-        for gate: Vector2i in source:
-            gates[gate] = true
-    if gates.is_empty():
-        return
-    _section(tr("Cities"))
-    var ordered: Array = gates.keys()
+    var names: Dictionary = _receipt.get("city_names", _names)
+    var ordered: Array = settlements.keys()
     ordered.sort_custom(_by_position)
-    var news := []
-    var waiting := []
-    var quiet := []
+    var first := true
     for gate: Vector2i in ordered:
-        var lines := []
-        var update: Dictionary = settlements.get(gate, {})
-        if update.has("building"):
-            lines.append(["built", tr("%s completed") % _display_name(str(update.building))])
-        var produced: Dictionary = update.get("produced", {})
-        var types: Array = produced.keys()
-        types.sort()
-        for troop: Variant in types:
-            if int(produced[troop]) > 0:
-                lines.append(["troops", tr("+%d %s available") % [int(produced[troop]), _display_name(str(troop))]])
-        if update.has("recruit"):
-            lines.append(["visitor", tr("%s joined your kingdom") % str(update.recruit)])
-        if occupation.has(gate):
-            var entry: Dictionary = occupation[gate]
-            if entry.state == "occupied":
-                lines.append(["locked", tr("Under occupation · income +%d resumes on Day %d") % [int(entry.normal), int(entry.resumes)]])
-            else:
-                lines.append(["built", tr("Recovered · income +%d resumes today") % int(entry.normal)])
-        var has_news := not lines.is_empty()
-        if construction.has(gate):
-            lines.append(["building", tr("%s is being built · ready on Day %d") % [
-                _display_name(str(construction[gate].building)), int(construction[gate].completes_day)]])
-        elif gate in idle:
-            lines.append(["available", tr("Ready to build")])
-        var title := _settlement(gate)
-        if income.has(gate):
-            title = tr("%s  %+d gold") % [title, int(income[gate])]
-        (news if has_news else waiting if gate in idle and not construction.has(gate) else quiet).append([gate, title, lines])
-    for city: Array in news + waiting + (quiet if quiet.size() < 2 else []):
-        _card(city[1], city[2], ArtAssets.city_thumbnail(not city[0] in _context.get("castles", [])), "built", city[0])
-    if quiet.size() < 2:
-        return
-    var together := 0
-    var building := []
-    var idle_names := PackedStringArray()
-    var picture: Vector2i = quiet[0][0]
-    for city: Array in quiet:
-        if city[0] in _context.get("castles", []):
-            picture = city[0]
-        together += int(income.get(city[0], 0))
-        if construction.has(city[0]):
-            building.append(["building", tr("%s: %s ready on Day %d") % [_settlement(city[0]),
-                _display_name(str(construction[city[0]].building)), int(construction[city[0]].completes_day)]])
-        else:
-            idle_names.append(_settlement(city[0]))
-    if not idle_names.is_empty():
-        building.append(["need_gold", ", ".join(idle_names)])
-    var others := tr("%d cities  %+d gold") if quiet.size() == ordered.size() else tr("%d other cities  %+d gold")
-    _card(others % [quiet.size(), together], building, ArtAssets.city_thumbnail(not picture in _context.get("castles", [])), "built")
+        var update: Dictionary = settlements[gate]
+        if not update.has("building"):
+            continue
+        if first:
+            _section(tr("Cities"))
+            first = false
+        _card(names.get(gate, _settlement(gate)), [["built", tr("%s completed") % _display_name(str(update.building))]],
+            ArtAssets.city_thumbnail(not gate in _context.get("castles", [])), "built", gate)
+    var visitors := true
+    for gate: Vector2i in ordered:
+        if settlements[gate].has("recruit"):
+            if visitors:
+                _section(tr("New recruits"))
+                visitors = false
+            _card(names.get(gate, _settlement(gate)), [["visitor", tr("%s joined your kingdom") % settlements[gate].recruit]],
+                null, "visitor", gate)
 
 func _faction(id: int) -> String:
     return tr("neutral troops") if id == 0 else str(_context.get("factions", {}).get(id, tr("enemy")))
