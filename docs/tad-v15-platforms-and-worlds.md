@@ -236,7 +236,9 @@ A small picture of the whole world in its true proportions shows where the city 
 
 **It shows only what the player knows.** Unexplored land is hidden, remembered land looks remembered, and nothing unknown can be read from it: no city, hero, site or relic.
 
-A tap opens it large, as a blocking window (§9.4). There a tap on another own city shows that city and keeps the tab. It reuses the far view of the adventure map (§3) where practical and is drawn again only when something changes.
+A tap opens it large, as a blocking window (§9.4). There a tap on another own city shows that city and keeps the tab. It is drawn again only when something changes.
+
+As built: one pixel for each known square, not the painted far view of §3, because the painted picture belongs to the adventure map and is prepared over several frames. On a phone the small map lies in an upper corner of the city's picture, 48 to 72 points large, clear of the buildings; on every tab a tap on the city's name opens the large one. On larger pages it stands beside the construction status and the tabs, 110 points large.
 
 ### 9.4 Blocking windows: one rule (#688, #689)
 

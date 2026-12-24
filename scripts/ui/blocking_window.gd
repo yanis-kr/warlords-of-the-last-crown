@@ -20,6 +20,10 @@ static var _resting := {}  # control -> its own focus behavior
 var _return_focus: Control
 var _focus_shown := false
 
+## The window in front, which alone can be used now; null when the game is free.
+static func front() -> Control:
+    return null if _open.is_empty() else _open.back()
+
 func _init() -> void:
     set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     mouse_filter = Control.MOUSE_FILTER_STOP
@@ -97,7 +101,7 @@ func _input(event: InputEvent) -> void:
         return
     _down.erase(pointer)
     if _leaving and _down.is_empty():
-        _dismiss.call_deferred()
+        dismiss.call_deferred()
 
 func _gui_input(event: InputEvent) -> void:  # only what the frame did not get
     var pressed: bool = (event is InputEventScreenTouch or event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT) \
@@ -110,10 +114,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
     if not is_visible_in_tree():
         return
     if event.is_action_pressed("ui_cancel"):
-        _dismiss()
+        dismiss()
     get_viewport().set_input_as_handled()
 
-func _dismiss() -> void:
+func dismiss() -> void:
     if is_visible_in_tree():
         hide()
         dismissed.emit()
