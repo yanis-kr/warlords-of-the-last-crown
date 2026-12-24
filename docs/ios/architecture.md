@@ -46,7 +46,7 @@ It does not prove that the game plays well, that it performs well, or that it wo
 
 ## Independence from web CI
 
-The workflow starts by hand only. It is not among the required checks (`validate` is the only one), and `ci.yml` neither knows nor waits for it. It uses standard runners only. A newer unsigned run on a branch cancels the older one; signed runs are never cancelled.
+The workflow starts by hand only. It is not among the required checks (`validate` is the only one), and `ci.yml` neither knows nor waits for it. It uses standard runners only. A newer unsigned run on a branch cancels the older one; a signed run that has started is not cancelled.
 
 ## Signing
 

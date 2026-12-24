@@ -95,7 +95,7 @@ jobs:
           name: ios-xcode-project
           path: ${{ runner.temp }}/xcode-project.tar.gz
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 3 # the time in which the owner can approve
 
   simulator:
     name: Simulator check (iPhone and iPad)
@@ -138,7 +138,7 @@ jobs:
           set -euo pipefail
           {
             echo '### Simulator check'
-            jq -rs '.[] | "- \(.device), iOS \(.ios): start screen after about \(.seconds_to_start_screen) s"' build/ios/evidence/*/result.json
+            jq -rs '.[] | "- \(.device), iOS \(.ios): start screen reached, seen \(.start_screen_seen_after_seconds) s after the launch command (a simulator without a graphics card; says nothing about a real device)"' build/ios/evidence/*/result.json
             echo
             echo 'Screenshots: artifact `ios-evidence`.'
           } >> "$GITHUB_STEP_SUMMARY"
@@ -179,6 +179,7 @@ jobs:
         env:
           IOS_BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
           IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
+          APP_NAME: ${{ vars.IOS_APP_NAME }}
           IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
           IOS_CERTIFICATE_P12_BASE64: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
           IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
@@ -191,6 +192,8 @@ jobs:
           set -euo pipefail
           mkdir -p build/ios/xcode
           tar -xzf build/ios/xcode-project.tar.gz -C build/ios/xcode
+          EXPECT_VERSION=$(sed -nE 's/^config\/version="(.*)"/\1/p' project.godot | tr -d '\r')
+          export EXPECT_VERSION EXPECT_NAME="${APP_NAME:-Last Crown}"
           tools/ios/sign.sh "$DISTRIBUTION" build/ios/xcode build/ios/signed
       - name: Upload the encrypted IPA
         if: inputs.distribution != 'testflight'

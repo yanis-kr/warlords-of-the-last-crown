@@ -38,7 +38,8 @@ finish() {
 trap finish EXIT
 touch "$out/started"
 
-alive() { [[ "$(xcrun simctl spawn "$udid" launchctl list)" == *"UIKitApplication:$bundle"* ]]; }
+# The app is alive when launchd lists it with a process number, not only by name.
+alive() { [[ "$(xcrun simctl spawn "$udid" launchctl list | awk -v app="UIKitApplication:$bundle" 'index($3, app) == 1 && $1 ~ /^[0-9]+$/ { print "yes" }')" == yes* ]]; }
 fail() { echo "FAIL  $1"; echo '--- app log (end)'; tail -40 "$app_log" 2> /dev/null || true; exit 1; }
 
 xcrun simctl boot "$udid"
@@ -52,6 +53,7 @@ sleep 3
 SIMCTL_CHILD_OS_ACTIVITY_DT_MODE=enable xcrun simctl launch --console-pty "$udid" "$bundle" > "$app_log" 2>&1 &
 children+=($!)
 
+launched=$SECONDS
 shown=
 for attempt in $(seq 1 40); do
   sleep 5
@@ -59,11 +61,11 @@ for attempt in $(seq 1 40); do
   # The first pictures show the launch screen; keep one as evidence of it.
   [[ -e "$out/launch.png" ]] || cp "$out/screen.png" "$out/launch.png"
   "$reader" "$out/screen.png" > "$out/screen-text.txt"
-  if grep -Eiq "$expected" "$out/screen-text.txt"; then shown=$((attempt * 5)); break; fi
+  if grep -Eiq "$expected" "$out/screen-text.txt"; then shown=$((SECONDS - launched)); break; fi
   if ((attempt > 2)) && ! alive; then fail 'the app stopped before the start screen appeared'; fi
 done
 [[ -n "$shown" ]] || fail "the start screen did not appear; the screen reads: $(tr '\n' '|' < "$out/screen-text.txt")"
-echo "ok    start screen after about $shown s"
+echo "ok    start screen seen $shown s after the launch command (slow software drawing on a shared Mac)"
 
 sleep 15
 alive || fail 'the app stopped after the start screen appeared'
@@ -73,8 +75,8 @@ echo 'ok    still running 15 s later'
 # Without Godot's own first line the log is not Godot's, and finding no error in it would prove nothing.
 cat "$app_log" "$system_log" > "$out/all.log"
 grep -Eq 'Godot Engine v[0-9]' "$out/all.log" || fail 'the log does not contain the output of Godot'
-if grep -Eq 'SCRIPT ERROR|Program crashed|handle_crash' "$out/all.log"; then
-  grep -E -A3 'SCRIPT ERROR|Program crashed|handle_crash' "$out/all.log" | head -20
+if grep -Eq 'SCRIPT ERROR|SHADER ERROR|Program crashed|handle_crash' "$out/all.log"; then
+  grep -E -A3 'SCRIPT ERROR|SHADER ERROR|Program crashed|handle_crash' "$out/all.log" | head -20
   fail 'the log has a script error or crash'
 fi
 echo "ok    Godot's log has no script error or crash; other engine errors: $(grep -c ':ERROR\] ' "$system_log" || true)"
@@ -82,4 +84,4 @@ grep -Eo ':ERROR\] .*' "$system_log" | sort -u | head -5 || true
 grep -Eo 'Godot Engine v.*|OpenGL API.*' "$out/all.log" | sort -u | head -4 || true
 rm "$out/all.log"
 jq -n --arg device "$name" --arg ios "$runtime" --argjson seconds "$shown" --rawfile text "$out/screen-text.txt" \
-  '{device: $device, ios: $ios, simulator: true, seconds_to_start_screen: $seconds, screen_text: ($text | split("\n") | map(select(. != "")))}' > "$out/result.json"
+  '{device: $device, ios: $ios, simulator: true, start_screen_seen_after_seconds: $seconds, screen_text: ($text | split("\n") | map(select(. != "")))}' > "$out/result.json"

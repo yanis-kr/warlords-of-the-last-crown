@@ -10,13 +10,13 @@ How it works inside: [architecture](architecture.md).
 2. Leave the branch on `main` and the signed build on `none`.
 3. Press **Run workflow**. It takes about 30 minutes.
 
-Or in a terminal: `gh workflow run ios.yml`
+Or in a terminal: `gh workflow run ios.yml -R yanis-kr/warlords-of-the-last-crown`
 
 This never delays pull requests or the web deployment.
 
 ## Look at the result
 
-Open the finished run. The summary shows the commit, the versions and how long the app took to start. The files are at the bottom, under **Artifacts**:
+Open the finished run. The summary shows the commit, the versions and the simulators on which the start screen appeared. The files are at the bottom, under **Artifacts**:
 
 | Artifact | Content | Kept |
 | --- | --- | --- |
@@ -42,33 +42,34 @@ The simplest way is TestFlight, Apple's app for test versions. You install it fr
 
 ### 2. Make the certificate, once a year
 
-In Git Bash, in a folder outside the repository. OpenSSL asks you for a password; choose a new one.
+Open **Windows Terminal**, choose a **Git Bash** tab, and go to a new folder outside the repository. The older Git Bash window can hang when a program asks for a password. Choose one new password and give it every time OpenSSL asks.
 
 ```sh
-openssl req -new -newkey rsa:2048 -keyout ios.key -out ios.csr -subj "/CN=iOS Distribution"
+MSYS_NO_PATHCONV=1 openssl req -new -newkey rsa:2048 -keyout ios.key -out ios.csr -subj "/CN=iOS Distribution"
 ```
 
-Under Certificates, create an **Apple Distribution** certificate, upload `ios.csr` and download `distribution.cer`. Then:
+Under Certificates, create an **Apple Distribution** certificate, upload `ios.csr` and save the result in the folder as `distribution.cer`. Then:
 
 ```sh
 openssl x509 -inform DER -in distribution.cer -out ios.pem
 openssl pkcs12 -export -legacy -inkey ios.key -in ios.pem -out ios.p12
 ```
 
-Under Profiles, create an **App Store Connect** profile for your App ID and that certificate, and download it.
+Under Profiles, create an **App Store Connect** profile for your App ID and that certificate. Save it in the folder as `profile.mobileprovision`.
 
-In App Store Connect, under Users and Access, Integrations, create a **team API key** with the role App Manager. Download the `.p8` file; Apple offers it only once. Note the key ID and the issuer ID.
+In App Store Connect, under Users and Access, Integrations, create a **team API key** with the role App Manager. Save it in the folder as `AuthKey.p8`; Apple offers it only once. Note the key ID and the issuer ID.
 
 ### 3. Give them to GitHub
 
-Never put these files or values into the repository, an issue or a chat. In the folder with the files:
+Never put these files or values into the repository, an issue or a chat. In the same window (run `gh auth login` first if you have not used `gh` before):
 
 ```sh
 R=yanis-kr/warlords-of-the-last-crown
 E=ios-testflight
-base64 -w0 ios.p12                | gh secret set IOS_CERTIFICATE_P12_BASE64 -R $R --env $E
-base64 -w0 profile.mobileprovision | gh secret set IOS_PROVISIONING_PROFILE_BASE64 -R $R --env $E
-base64 -w0 AuthKey.p8             | gh secret set ASC_API_KEY_P8_BASE64 -R $R --env $E
+base64 -w0 ios.p12 > 1.txt && gh secret set IOS_CERTIFICATE_P12_BASE64 -R $R --env $E < 1.txt
+base64 -w0 profile.mobileprovision > 2.txt && gh secret set IOS_PROVISIONING_PROFILE_BASE64 -R $R --env $E < 2.txt
+base64 -w0 AuthKey.p8 > 3.txt && gh secret set ASC_API_KEY_P8_BASE64 -R $R --env $E < 3.txt
+rm -f 1.txt 2.txt 3.txt
 gh secret set IOS_CERTIFICATE_PASSWORD -R $R --env $E
 gh secret set IOS_TEAM_ID -R $R --env $E
 gh secret set ASC_API_KEY_ID -R $R --env $E
@@ -77,12 +78,12 @@ gh variable set IOS_BUNDLE_ID -R $R --body com.yourname.lastcrown
 gh variable set IOS_SIGNING_ENABLED -R $R --body true
 ```
 
-The four commands without a file ask for the value. The Team ID is the 10 characters under Membership details in your Apple account. Keep `ios.key`, `ios.p12` and the `.p8` file somewhere safe and private.
+The four `gh secret set` commands without a file ask for the value. `IOS_CERTIFICATE_PASSWORD` is the password you chose in step 2. The Team ID is the 10 characters under Membership details in your Apple account. Keep `ios.key`, `ios.p12` and the `.p8` file somewhere safe and private.
 
 ### 4. Send a build
 
 1. Start the workflow on `main` with the signed build on `testflight`.
-2. When the unsigned part is green, GitHub asks you to approve `ios-testflight`. Nothing goes to Apple before you do.
+2. When the unsigned part is green, GitHub asks you to approve `ios-testflight`. Do it within three days. Nothing goes to Apple before you do.
 3. After Apple has processed the build, add yourself as an internal tester in App Store Connect, under TestFlight. Internal testers need no review by Apple.
 4. Open the invitation on the iPhone and install.
 
@@ -115,4 +116,5 @@ The build that reaches TestFlight can also be submitted for the App Store, by ha
 - No build has been run on a physical iPhone or iPad yet.
 - The signing and TestFlight steps are written but have never run with real credentials. Expect a small correction the first time.
 - The simulator check opens the start screen. It does not play the game.
-- Apple requires the iOS 26 SDK for uploads today and the iOS 27 SDK from April 2027. The runner in `ios.yml` must be updated by then.
+- The approval protects against other people, not against a program that uses your own GitHub login, such as an agent on your computer. Agents must not approve signed builds.
+- Apple [requires](https://developer.apple.com/app-store/submitting/) the iOS 26 SDK for uploads today and the iOS 27 SDK from April 2027. The runner in `ios.yml` must be updated by then.
