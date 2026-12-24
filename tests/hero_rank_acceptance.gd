@@ -15,6 +15,14 @@ static func run(check: Callable, tree: SceneTree) -> void:
         for level: int in Game.Heroes.MILESTONES[hero_class]:
             var before := HeroRankSheet.together(known)
             known.level = level
+            var kinds: Dictionary = HeroRankSheet.SUMS
+            var expected := []
+            for key: String in kinds:
+                var sum: float = Game.Heroes.milestone_bonus(known, key) * kinds[key][1]
+                if sum > 0.0:
+                    expected.append(kinds[key][0] % roundi(sum))
+            check.call(expected.all(func(line: String) -> bool: return HeroRankSheet.together(known).has(line)),
+                "%s, level %d: the sums are the engine's" % [hero_class, level])
             check.call(HeroRankSheet.together(known) != before, "%s: the rank of level %d changes the bonuses" % [hero_class, level])
     var previous := tree.root.size
     for window: Vector2i in [Vector2i(390, 844), Vector2i(320, 568), Vector2i(844, 390)]:
@@ -44,6 +52,13 @@ static func run(check: Callable, tree: SceneTree) -> void:
                 colors.append([row.get_meta("earned"), words.get_theme_color("font_color") == RavenTheme.INK])
         check.call(colors == [[true, true], [true, true], [false, false], [false, false]], "only the coming ranks are greyed")
         check.call(sheet.size.x <= panel.get_viewport_rect().size.x and sheet.size.y <= panel.get_viewport_rect().size.y, "the window fits at %s" % window)
+        tree.root.size = Vector2i(window.y, window.x)  # the phone is turned with the list open
+        for frame in 8:
+            await tree.process_frame
+        var screen: Vector2 = panel.get_viewport_rect().size
+        var close := Rect2(Vector2(sheet.position) + sheet.get_ok_button().global_position, sheet.get_ok_button().size)
+        check.call(sheet.visible and Rect2(Vector2.ZERO, screen).encloses(close), "Close stays on the turned screen from %s: %s in %s" % [window, close, screen])
+        check.call(sheet.position.y >= sheet.get_theme_constant("title_height"), "and so does the title: %d" % sheet.position.y)
         sheet.get_ok_button().pressed.emit()
         sheet.hide()
         instance.queue_free()

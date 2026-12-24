@@ -63,6 +63,7 @@ func _run_tests() -> void:
     await preload("res://tests/gains_acceptance.gd").run(check, self)
     await preload("res://tests/kingdom_screen_acceptance.gd").run(check, self)
     await preload("res://tests/hero_rank_acceptance.gd").run(check, self)
+    await preload("res://tests/hard_rival_acceptance.gd").run(check, self)
     await preload("res://tests/sounds_acceptance.gd").run(check, self)
     preload("res://tests/obelisk_marker_acceptance.gd").run(check)
     preload("res://tests/recruit_all_acceptance.gd").run(check)

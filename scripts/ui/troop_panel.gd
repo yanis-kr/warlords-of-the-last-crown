@@ -198,6 +198,7 @@ func _ready() -> void:
     for dialog: AcceptDialog in [confirmation, forge_confirmation, power_sheet, rank_sheet]:
         dialog.visibility_changed.connect(presentation_changed.emit)
     get_window().size_changed.connect(_reorder_management_sections)
+    get_window().size_changed.connect(_refit_sheet)
     _reorder_management_sections()
 
 func _bar_style(fill: Color) -> Array[StyleBoxFlat]:
@@ -358,11 +359,19 @@ func _open_ranks() -> void:
     rank_sheet.show_ranks(_rank_hero)
     rank_sheet.fit(get_viewport_rect().size)
     _ask(rank_sheet)
+    _refit_sheet()
+
+## The text has its height a frame after its width; a turned phone needs both again.
+func _refit_sheet() -> void:
     await get_tree().process_frame
-    if rank_sheet.visible:
-        rank_sheet.fit(get_viewport_rect().size)
-        rank_sheet.popup_centered()
-        presentation_changed.emit()  # Close may have moved
+    for sheet: AcceptDialog in [power_sheet, rank_sheet]:
+        if sheet.visible:
+            sheet.fit(get_viewport_rect().size)
+            await get_tree().process_frame
+            if sheet.visible:
+                sheet.fit(get_viewport_rect().size)
+                sheet.popup_centered()
+                presentation_changed.emit()  # Close may have moved
 
 ## The portrait opens what the hero is capable of; a band across its foot says so.
 func _build_portrait_button(portrait_frame: PanelContainer) -> void:
@@ -418,6 +427,8 @@ func _refresh_hero_card(army: Dictionary, troops_in_army: Dictionary) -> void:
     card_title.text = str(hero.name) if not hero.is_empty() else _display_army_name(army)
     card_class.text = HeroPresentation.class_and_rank(hero) if not hero.is_empty() else ""
     _rank_hero = hero
+    if level_up_button.visible and not HeroPresentation.Heroes.unlocked_milestones(hero).is_empty():
+        card_class.text = tr(HeroPresentation.title(hero))  # Level Up takes the room of the class
     rank_button.visible = not hero.is_empty()
     _fit_hero_card()
     if not hero.is_empty():
@@ -863,11 +874,7 @@ func _open_power() -> void:
     power_sheet.show_power(power, state.selected_army(state.player), state.factions[state.player].civilization)
     power_sheet.fit(get_viewport_rect().size)
     _ask(power_sheet)
-    await get_tree().process_frame
-    if power_sheet.visible:
-        power_sheet.fit(get_viewport_rect().size)
-        power_sheet.popup_centered()
-        presentation_changed.emit()  # Close may have moved
+    _refit_sheet()
 
 ## A question that must not be answered by accident: both answers are large, and the harmless one is ready.
 func _ask(dialog: AcceptDialog) -> void:

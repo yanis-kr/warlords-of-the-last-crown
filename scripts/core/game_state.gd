@@ -51,6 +51,7 @@ const FIRST_CAPTURE_XP := 200
 const HARD_OPENING_GOLD_BONUS := 600
 const HARD_OPENING_SPEARMEN := 12
 const HARD_SETTLEMENT_INCOME_PERCENT := 25
+const HARD_WIDE_INCOME_PERCENT := 75  # every map but Extra Small, whose balance was measured with 25 (#730)
 const NO_TILE := Vector2i(-1, -1)
 const SNAPSHOT_FIELDS := [
     "scenario_id", "map_size", "terrain", "locations", "factions", "hamlets", "player", "ai_difficulties", "day", "battle_count",
@@ -627,7 +628,9 @@ func _process_settlement_turns(settlements_for_turn: Array[Dictionary]) -> void:
 func daily_income(acting_player: int) -> int:
     if acting_player != player:
         return 0
-    var bonus_percent := HARD_SETTLEMENT_INCOME_PERCENT if ai_difficulty(acting_player) == AiDifficulty.HARD else 0
+    var bonus_percent := 0
+    if ai_difficulty(acting_player) == AiDifficulty.HARD:
+        bonus_percent = HARD_SETTLEMENT_INCOME_PERCENT if scenario_id == EXTRA_SMALL else HARD_WIDE_INCOME_PERCENT
     var income := Economy.faction_income(owned_settlements(acting_player), bonus_percent)
     for army: Dictionary in factions[acting_player].armies.values():
         for hero: Dictionary in army.heroes:
