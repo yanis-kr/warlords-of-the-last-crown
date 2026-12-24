@@ -32,6 +32,19 @@ const GROUND_SHADES := {
     Terrain.HILLS: Color(0.45, 0.36, 0.18, 0.25),
 }
 
+## Open land changes its character over some twelve squares: green and damp, plain, or sunny (#750). The tint stays off the
+## brown of hills, and no detail looks like a site: it must never be read as a rule. Each entry: picture, share, size in squares.
+const LAND_SPAN := 9.0
+const GROUP_SPAN := 3.5
+const LUSH_TINT := Color(0.05, 0.27, 0.09, 0.34)
+const SUNNY_TINT := Color(0.86, 0.66, 0.08, 0.17)
+const LUSH_DETAILS := [["fern_a", 0.30, 0.92], ["lush_grass_a", 0.22, 0.85], ["bush_a", 0.26, 0.84], ["bush_b", 0.22, 0.74]]
+const PLAIN_DETAILS := [["flowers_a", 0.32, 0.95], ["bush_a", 0.26, 0.76], ["lush_grass_a", 0.22, 0.80], ["rock_a", 0.20, 0.72]]
+const SUNNY_DETAILS := [["tall_grass_a", 0.38, 0.92], ["gorse_a", 0.28, 0.78], ["flowers_a", 0.18, 0.95], ["rock_a", 0.16, 0.70]]
+const HILL_DETAILS := [["rock_a", 0.55, 0.86], ["tall_grass_a", 0.30, 0.84], ["gorse_a", 0.15, 0.70]]
+const EDGE_DETAILS := [["fern_a", 0.38, 0.86], ["stump_a", 0.24, 0.66], ["log_a", 0.20, 0.76], ["bush_b", 0.18, 0.74]]
+const REEDS := [["reeds_a", 1.0, 0.92]]
+
 var board  # the terrain board: the campaign, and what the player knows of each square
 var world: Node2D  # map coordinates, SIDE per square
 var mist: Node2D
@@ -258,7 +271,8 @@ func draw_land(block: Block) -> void:
     var remembered: Array[Rect2] = []
     var meadows := {}  # picture -> cells
     var shades: Array = []
-    var flowers := {}
+    var details := {}  # picture -> places
+    var tints := {"points": PackedVector2Array(), "colors": PackedColorArray(), "indices": PackedInt32Array()}
     var rivers: Array = []  # [picture, cell, part]
     var others: Array = []  # squares painted from the terrain atlas
     var scenery: Array = []
@@ -281,7 +295,8 @@ func draw_land(block: Block) -> void:
             if axis != Vector2i.ZERO:
                 meadow = _add_bridged_river(tile, cell, axis, rivers)
         elif kind == Terrain.FOREST:
-            scenery.append(["forest_fir_cluster", tile, cell, 0.12])
+            var leafy := _field(Vector2(tile), GROUP_SPAN, 63) > 0.56
+            scenery.append(["forest_leaf_grove" if leafy else "forest_fir_cluster", tile, cell, 0.12])
         elif kind == Terrain.MOUNTAINS:
             scenery.append(["mountain_clump", tile, cell, 0.22])
         elif kind != Terrain.GRASSLAND and kind != Terrain.HILLS:
@@ -291,7 +306,9 @@ func draw_land(block: Block) -> void:
             var ids := ArtAssets.group("meadow_ground")
             var id: String = ids[int(TerrainDecals.hash01(tile, 41) * float(ids.size())) % ids.size()]
             meadows.get_or_add(id, []).append(cell)
-            _add_flowers(tile, cell, flowers)
+            _add_tint(tints, tile, cell)
+            if kind == Terrain.GRASSLAND or kind == Terrain.HILLS:
+                _add_details(tile, cell, kind, details)
         if GROUND_SHADES.has(kind):
             shades.append([cell, GROUND_SHADES[kind]])
         if kind in board.SOFT_TERRAIN:
@@ -302,6 +319,8 @@ func draw_land(block: Block) -> void:
     for id: String in meadows:
         for cell: Rect2 in meadows[id]:
             block.draw_texture_rect(ArtAssets.texture(id), cell, false)
+    if not tints.indices.is_empty():
+        RenderingServer.canvas_item_add_triangle_array(block.get_canvas_item(), tints.indices, tints.points, tints.colors)
     for square: Array in others:
         block.draw_texture_rect_region(TERRAIN_ATLAS, square[0], Rect2(_atlas_origin(square[1]), Vector2.ONE * ATLAS_CELL))
     for shade: Array in shades:
@@ -309,8 +328,8 @@ func draw_land(block: Block) -> void:
     if not blends.indices.is_empty():
         RenderingServer.canvas_item_add_triangle_array(block.get_canvas_item(), blends.indices, blends.points, blends.colors, blends.uvs,
             PackedInt32Array(), PackedFloat32Array(), TERRAIN_ATLAS.get_rid())
-    for id: String in flowers:
-        for spot: Rect2 in flowers[id]:
+    for id: String in details:
+        for spot: Rect2 in details[id]:
             block.draw_texture_rect(ArtAssets.texture(id), spot, false)
     for river: Array in rivers:
         block.draw_texture_rect_region(river[0], river[1], river[2])
@@ -329,15 +348,62 @@ func _outline(lines: PackedVector2Array, cell: Rect2) -> void:
     var below := Vector2(cell.position.x, cell.end.y)
     lines.append_array([cell.position, right, right, cell.end, cell.end, below, below, cell.position])
 
-## Sparse deterministic flowers and boulders.
-func _add_flowers(tile: Vector2i, cell: Rect2, flowers: Dictionary) -> void:
-    var roll := TerrainDecals.hash01(tile, 42)
-    var id := "flowers_a" if roll < 0.10 else ("rock_a" if roll < 0.16 else "")
-    if id.is_empty() or not ArtAssets.file_exists(id):
-        return
-    var offset := Vector2(TerrainDecals.hash01(tile, 43) - 0.5, TerrainDecals.hash01(tile, 44) - 0.5) * SIDE * 0.5
-    var extent := Vector2.ONE * SIDE * (0.55 if id == "flowers_a" else 0.42)
-    flowers.get_or_add(id, []).append(Rect2(cell.get_center() + offset - extent * 0.5, extent))
+## A smooth value from 0 to 1 that changes over about `span` squares. The same place of the same map always gives the same value.
+func _field(at: Vector2, span: float, salt: int) -> float:
+    var place := at / span
+    var corner := Vector2i(place.floor())
+    var part := place - Vector2(corner)
+    part = part * part * (Vector2.ONE * 3.0 - part * 2.0)
+    var from := corner + Vector2i.ONE * (int(board.state.match_seed) % 9973)
+    var top := lerpf(TerrainDecals.hash01(from, salt), TerrainDecals.hash01(from + Vector2i.RIGHT, salt), part.x)
+    var low := lerpf(TerrainDecals.hash01(from + Vector2i.DOWN, salt), TerrainDecals.hash01(from + Vector2i.ONE, salt), part.x)
+    return lerpf(top, low, part.y)
+
+## The color of open land at a corner of a square. Neighbours share their corners, so no edge shows.
+func _land_tint(at: Vector2) -> Color:
+    var land := _field(at, LAND_SPAN, 61)
+    var tint := LUSH_TINT if land < 0.5 else SUNNY_TINT
+    return Color(tint, tint.a * smoothstep(0.06, 0.30, absf(land - 0.5)))
+
+func _add_tint(tints: Dictionary, tile: Vector2i, cell: Rect2) -> void:
+    var first: int = tints.points.size()
+    for corner: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]:
+        tints.points.append(cell.position + corner * SIDE)
+        tints.colors.append(_land_tint(Vector2(tile) + corner))
+    for index: int in [0, 1, 2, 0, 2, 3]:
+        tints.indices.append(first + index)
+
+## Small things on open land, in loose groups with empty ground between them. They keep to the sides of a square, clear of
+## whoever stands in its middle.
+func _add_details(tile: Vector2i, cell: Rect2, kind: int, details: Dictionary) -> void:
+    var many := smoothstep(0.42, 0.72, _field(Vector2(tile), GROUP_SPAN, 62))
+    var shore := _known_beside(tile, Terrain.WATER)
+    var wood := _known_beside(tile, Terrain.FOREST)
+    var likely := maxf(lerpf(0.16, 0.80, many), 0.45 if shore or wood or kind == Terrain.HILLS else 0.0)
+    for index in 2:
+        if TerrainDecals.hash01(tile, 42 + index * 10) >= (likely if index == 0 else 0.45 * many):
+            continue
+        var land := _field(Vector2(tile), LAND_SPAN, 61)
+        var choice := LUSH_DETAILS if land < 0.40 else (SUNNY_DETAILS if land > 0.60 else PLAIN_DETAILS)
+        if kind == Terrain.HILLS:
+            choice = HILL_DETAILS
+        elif index == 0 and shore:
+            choice = REEDS
+        elif index == 0 and wood:
+            choice = EDGE_DETAILS
+        var roll := TerrainDecals.hash01(tile, 45 + index * 10)
+        for entry: Array in choice:
+            roll -= entry[1]
+            if roll < 0.0:
+                if ArtAssets.file_exists(entry[0]):
+                    var side := (TerrainDecals.hash01(tile, 43) + index * 0.5) * TAU
+                    var spot := cell.get_center() + Vector2(cos(side), sin(side)) * SIDE * lerpf(0.22, 0.32, TerrainDecals.hash01(tile, 44 + index * 10))
+                    var extent := Vector2.ONE * SIDE * float(entry[2])
+                    details.get_or_add(entry[0], []).append(Rect2(spot - extent * 0.5, extent))
+                break
+
+func _known_beside(tile: Vector2i, kind: int) -> bool:
+    return CARDINAL_DIRECTIONS.any(func(direction: Vector2i) -> bool: return board._known_terrain(tile + direction) == kind)
 
 ## Adds the picture of a water square. True when meadow banks show through it.
 func _add_river(tile: Vector2i, cell: Rect2, rivers: Array) -> bool:
