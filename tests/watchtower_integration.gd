@@ -26,8 +26,13 @@ func run() -> void:
     await process_frame
     check(scene.watchtower_shell.visible and scene.watchtower_panel.capacity.text.contains(str(game.tower_garrison(1, tile).maximum)), "panel shows engine capacity")
     var n: int = army.troops.spearmen
+    var changes := []
+    scene.watchtower_panel.presentation_changed.connect(func() -> void: changes.append(true))
     var button: Button = scene.watchtower_panel.roster.find_children("*", "Button", true, false)[0]
     button.pressed.emit()
+    var semantic: Array = scene._semantic_entries()
+    check(not changes.is_empty() and semantic.any(func(entry): return entry.name == "Station" and not entry.disabled)
+        and semantic.any(func(entry): return entry.name == "Move all"), "selection publishes enabled transfer and quantity controls")
     scene.watchtower_panel.action.pressed.emit()
     check(army.troops.spearmen == n - 1 and game.tower_garrison(1, tile).stationed.spearmen == 1, "station uses engine transfer and refreshes")
     scene.watchtower_panel.back.pressed.emit()
@@ -37,6 +42,9 @@ func run() -> void:
     scene.board_and_controls.hide()
     var warning = scene.new_day_report.rows.find_children("*", "Button", true, false).filter(func(item): return item.text == "Show last sighting")
     check(warning.size() == 1, "daily report presents historical warning")
+    if warning.size() == 1:
+        check(warning[0].accessibility_name.contains("Orange Kingdom") and warning[0].accessibility_name.contains("7, 9"),
+            "sighting control identifies kingdom and observed location")
     if warning.size() == 1:
         warning[0].pressed.emit()
     check(scene.board_and_controls.visible and scene.board.focus_tile == event.tile, "daily warning centers observed tile")
@@ -49,7 +57,10 @@ func run() -> void:
     check(scene.board_and_controls.visible and scene.board.focus_tile == event.tile, "journal warning centers observed tile")
     scene._open_watchtower()
     scene._show_handoff()
-    check(not scene.watchtower_shell.visible and not scene.board_and_controls.visible, "handoff hides tower projection")
+    scene._transfer_watchtower("spearmen", 1, false)
+    scene._close_watchtower()
+    check(not scene.watchtower_shell.visible and not scene.board_and_controls.visible
+        and scene.watchtower_panel.capacity.text.is_empty(), "handoff clears tower projection and stale actions cannot reveal map")
     scene.free()
     var battle_scene = load("res://scenes/main.tscn").instantiate()
     battle_scene.campaign_path = "user://tower-ui-battle-test.save"

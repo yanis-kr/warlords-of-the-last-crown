@@ -29,6 +29,7 @@ func present(sighting: Dictionary, kingdom: String) -> void:
     var locate := Button.new()
     locate.text = tr("Show last sighting")
     locate.accessibility_description = heading + " · " + line
+    locate.accessibility_name = tr("Show last sighting · %s · %s · %d, %d") % [heading, line, sighting.tile.x + 1, sighting.tile.y + 1]
     locate.custom_minimum_size.y = 46 * points
     RavenTheme.apply_wood_button(locate, int(16 * points))
     locate.pressed.connect(location_requested.emit.bind(sighting.tile))

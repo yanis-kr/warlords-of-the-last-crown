@@ -1030,6 +1030,7 @@ func _ready() -> void:
     watchtower_shell.add_child(watchtower_panel)
     watchtower_panel.closed.connect(_close_watchtower)
     watchtower_panel.transfer_requested.connect(_transfer_watchtower)
+    watchtower_panel.presentation_changed.connect(_defer_web_semantics_sync)
     watchtower_shell.visibility_changed.connect(_defer_web_semantics_sync)
     layout.add_child(watchtower_shell)
     watchtower_shell.hide()
@@ -1797,14 +1798,20 @@ func _open_watchtower() -> void:
 
 func _close_watchtower() -> void:
     watchtower_shell.hide()
-    watchtower_panel.hide()
+    watchtower_panel.present({}, 0)
+    if handoff.visible:
+        return
     menu_backdrop.hide()
     board_and_controls.show()
     _refresh()
 
 func _transfer_watchtower(troop: String, quantity: int, to_army: bool) -> void:
+    if handoff.visible:
+        watchtower_shell.hide()
+        watchtower_panel.present({}, 0)
+        return
     var army: Dictionary = state.selected_army(state.player)
-    if handoff.visible or army.is_empty():
+    if army.is_empty():
         _close_watchtower()
         return
     state.transfer_at_tower(state.player, army.tile, troop, quantity, to_army)
@@ -3932,6 +3939,7 @@ func _run_computer_turn() -> void:
 func _show_handoff() -> void:
     report_history.hide()
     watchtower_shell.hide()
+    watchtower_panel.present({}, 0)
     board_and_controls.hide()
     board.focus_region(TerrainBoard.NO_FOCUS, true)
     _clear_selection()
@@ -5433,6 +5441,10 @@ func _open_attack_confirmation(order: Dictionary = {}, second_tap := false) -> v
         can_confirm = false
         var reach: Dictionary = state.attack_movement(state.player, attack_tile)
         note = (tr("Not enough movement. ") + reach.reason if reach.required_units > 0 else reach.reason) if not reach.reason.is_empty() else tr("Not enough movement or terrain prevents this attack.")
+    if state.can_attack_tower(state.player, attack_tile):
+        var tower: Dictionary = state.known_towers(state.player).get(attack_tile, {})
+        var bonus := tr("Watchtower defense: +%d.") % int(tower.get("defense", 0))
+        note = bonus if note.is_empty() else note + "\n" + bonus
     var category: String = GameState.CombatPrediction.category(confirmed_attack_forecast)
     if second_tap and can_confirm and not tutorial and category in FAVORABLE_FORECASTS \
             and order.get("status", "ready") == "ready":

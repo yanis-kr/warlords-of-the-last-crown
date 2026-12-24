@@ -396,8 +396,15 @@ func _draw_watchtowers(origin: Vector2, cell_size: float) -> void:
         colors[faction] = state.factions[faction].get("color", "")
     var towers: Dictionary = state.known_towers(state.player)
     for tile: Vector2i in towers:
+        var tower: Dictionary = towers[tile]
+        var axis: Vector2i = tower.get("approach", Vector2i.ZERO)
+        if axis != Vector2i.ZERO:
+            var bridge := ArtAssets.texture("bridge_ew" if axis.x != 0 else "bridge_ns")
+            for part: Vector2i in tower.get("bridge_tiles", []):
+                var bounds := Rect2(origin + Vector2(part) * cell_size, Vector2.ONE * cell_size)
+                draw_texture_rect(bridge, bounds, false)
         WatchtowerMarker.paint(self, _tile_center(tile, origin, cell_size), cell_size * 0.88,
-            towers[tile], colors, is_far())
+            tower, colors, is_far())
 
 ## Known cities as squares and visible heroes as discs in the color of their kingdom, at one size however far the zoom.
 ## The player's own have a light rim, the selected hero a gold ring.

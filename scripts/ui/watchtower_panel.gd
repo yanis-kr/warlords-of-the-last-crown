@@ -4,6 +4,7 @@ extends VBoxContainer
 ## No local inventory, capacity calculation, or optimistic troop movement.
 signal transfer_requested(troop: String, count: int, to_army: bool)
 signal closed
+signal presentation_changed
 
 const Picker = preload("res://scripts/ui/quantity_picker.gd")
 const Art = preload("res://scripts/ui/art_assets.gd")
@@ -30,6 +31,7 @@ func _ready() -> void:
     roster.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     scroll.add_child(roster)
     add_child(picker)
+    picker.value_changed.connect(func(_value: float) -> void: presentation_changed.emit())
     var buttons := HBoxContainer.new()
     add_child(buttons)
     for button: Button in [back, action]:
@@ -90,6 +92,7 @@ func _select(tile: Tile, troop: String, limit: int, to_army: bool) -> void:
     picker.value = 1
     picker.set_idle(false)
     picker.slider.accessibility_name = tr("%s · %s") % [action.text, Names.troop_name(choice, "")]
+    presentation_changed.emit()
 
 func _submit() -> void:
     if action.disabled or choice.is_empty():
