@@ -299,6 +299,7 @@ var next_city_button: Button
 var queue_completion: HBoxContainer
 var queue_done_button: Button
 var queue_wait_button: Button
+var _city_opened := TerrainBoard.NO_FOCUS
 var kingdom_detail := false
 ## The city was opened from the hero screen, and leads back to it.
 var city_from_hero := false
@@ -3147,8 +3148,9 @@ func _show_settlement_management(tile: Vector2i, return_to_kingdom: bool, tab :=
     carousel_scroll.show()
     state.acknowledge_settlement_notices(tile)
     settlement_management.can_meet = tutorial == null
-    settlement_management.open(state, tile, tab)
+    _city_opened = tile
     settlement_management.name_way_back(return_to_kingdom)
+    settlement_management.open(state, tile, tab)
     _sync_web_semantics()
 
 ## The city the selected hero stands in; its header button leads back to the hero, whose Done still leads where it did.
@@ -3190,6 +3192,8 @@ func _close_settlement_management() -> void:
         kingdom_overview.open_settlement(state, settlement_management.gate)
     else:
         board_and_controls.show()
+        if settlement_management.gate != _city_opened:
+            _focus_settlement_from_carousel(settlement_management.gate)  # the city shown last is the selected one
     _sync_web_semantics()
 
 func _recruit_from_kingdom(tile: Vector2i) -> void:

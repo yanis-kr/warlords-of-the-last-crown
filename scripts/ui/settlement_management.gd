@@ -56,6 +56,9 @@ var visitor_id := 0
 ## Whether heroes may meet in this campaign; the short tutorial does without.
 var can_meet := true
 var back_button: Button
+var previous_city: Button
+var next_city: Button
+var _way_back := ""
 var info_bar: VBoxContainer
 var info_gold: Label
 var info_coin: TextureRect
@@ -86,6 +89,10 @@ func _ready() -> void:
     back_button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
     back_button.pressed.connect(_back)
     navigation.add_child(back_button)
+    previous_city = _header_button("previous", "")
+    previous_city.name = "PreviousCity"
+    previous_city.pressed.connect(_change_city.bind(-1))
+    navigation.add_child(previous_city)
     var names := VBoxContainer.new()
     names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     names.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -97,6 +104,10 @@ func _ready() -> void:
     shell.heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
     info_tier = CityUi.label("", 13, RavenTheme.PARCHMENT_DARK)
     names.add_child(info_tier)
+    next_city = _header_button("next", "")
+    next_city.name = "NextCity"
+    next_city.pressed.connect(_change_city.bind(1))
+    navigation.add_child(next_city)
     _build_info_bar()
     banner = StatusBanner.new()
     shell.add_header(banner)
@@ -230,12 +241,16 @@ func _update_info_bar(city: Dictionary) -> void:
     var home: Container = navigation if CityUi.shallow(self) else tab_strip.get_parent()
     if banner.get_parent() != home:
         banner.reparent(home, false)
-        home.move_child(banner, 2 if home == navigation else tab_strip.get_index())
+        home.move_child(banner, next_city.get_index() + 1 if home == navigation else tab_strip.get_index())
     banner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     banner.size_flags_stretch_ratio = 1.6
     RavenTheme.title_label(shell.heading, int(23 * points))
     RavenTheme.apply_wood_button(back_button, int(15 * points))
-    back_button.custom_minimum_size = Vector2(76, 44) * points
+    # A phone held upright has no room for the word beside the arrows; the accessible name says it.
+    var narrow := minf(get_viewport_rect().size.x, UiStyle.PANEL_SIZE.x) / points < 480.0  # its own size is not settled yet when it opens
+    back_button.text = "" if narrow else _way_back
+    back_button.custom_minimum_size = Vector2(44 if narrow else 76, 44) * points
+    navigation.add_theme_constant_override("separation", int((5 if narrow else 8) * points))
     info_tier.add_theme_font_size_override("font_size", int(13 * points))
     info_gold.add_theme_font_size_override("font_size", int(18 * points))
     info_income.add_theme_font_size_override("font_size", int(13 * points))
@@ -245,6 +260,9 @@ func _update_info_bar(city: Dictionary) -> void:
     if state.hamlets.has(city.tile):
         tier = Construction.classification(city.get("buildings", []))
     info_tier.text = tr(tier)
+    var cities: Array = state.settlement_roster(state.player, state.player)
+    if cities.size() > 1:
+        info_tier.text += " · %d/%d" % [cities.find(gate) + 1, cities.size()]
     info_income.text = tr("+%d per day") % Economy.settlement_income(city)
     if Economy.is_occupied(city):
         info_income.text = tr("No income until Day %d") % Economy.resume_day(city, state.day)
@@ -260,7 +278,9 @@ func _card_style() -> StyleBoxFlat:
 
 ## The header button says where it leads.
 func name_way_back(to_report: bool, to_hero := false) -> void:
-    back_button.text = tr("Hero") if to_hero else tr("Kingdom") if to_report else tr("Map")
+    _way_back = tr("Hero") if to_hero else tr("Kingdom") if to_report else tr("Map")
+    if state != null and visible:
+        _refresh()
     back_button.accessibility_name = tr("Back to hero") if to_hero else tr("Back to Kingdom") if to_report else tr("Back to map")
     back_button.tooltip_text = back_button.accessibility_name
 
@@ -310,7 +330,22 @@ func detach_roster_carousel() -> void:
         body.remove_child(roster_carousel)
     roster_carousel = null
 
+## The arrows lead through the player's own cities in the order of the Cities carousel (TAD v0.15 9.2).
+func _show_arrows() -> void:
+    var points := CityUi.unit(self)
+    for entry: Array in [[previous_city, -1, tr("Previous city: %s")], [next_city, 1, tr("Next city: %s")]]:
+        var button: Button = entry[0]
+        var there: Variant = state.navigate_settlement(state.player, gate, entry[1])
+        button.visible = there is Vector2i and there != gate
+        if not button.visible:
+            continue
+        button.accessibility_name = entry[2] % state.settlement_name(state.settlement_at(there))
+        button.tooltip_text = button.accessibility_name
+        RavenTheme.apply_wood_button(button, int(15 * points))
+        button.custom_minimum_size = Vector2(44, 44) * points
+
 func _refresh() -> void:
+    _show_arrows()
     var city: Dictionary = state.settlement_at(gate)
     if city.is_empty() or city.get("owner", 0) != state.player:
         shell.heading.text = tr("Settlement unavailable")
@@ -574,14 +609,13 @@ func _tab_changed(_index: int) -> void:
         shell.content.scroll_vertical = 0
     presentation_changed.emit()
 
-func _navigate(direction: int) -> void:
-    _change_city(direction)
-
+## Shows the next own city on the same tab. Nothing chosen for the city before it stays.
 func _change_city(direction: int) -> void:
     var next: Variant = state.navigate_settlement(state.player, gate, direction)
-    if next is Vector2i:
-        gate = next
-        building_sheet.hide()
-        recruit_tab.open(state, gate)
-        _refresh()
-        shell.content.scroll_vertical = 0
+    if not next is Vector2i or next == gate:
+        return
+    var tab := tabs.current_tab
+    if tab == TAB_TAVERN and not state.settlement_at(next).get("buildings", []).has("Tavern"):
+        tab = TAB_CITY
+    state.acknowledge_settlement_notices(next)
+    open(state, next, tab)
