@@ -259,6 +259,17 @@ static func _screen(check: Callable, tree: SceneTree) -> void:
     instance._cancel_attack_confirmation()
     var later: String = Gains.texts(Gains.gain(instance)) if Gains.gain(instance) != null else ""
     check.call(covered and later.contains("+70 gold"), "gold found before a second confirmation is told after it: %s" % later)
+    Gains.gain(instance).free()
+    state.take_gold_found(1)
+    for amount: int in [60, 80]:
+        state.locations[tile] = Piles.site(amount)
+        state._collect_gold(1, tile)
+    instance.board_and_controls.hide()
+    instance._show_gold_found()
+    var waits: bool = Gains.gain(instance) == null
+    instance._cancel_neutral_confirmation()
+    later = Gains.texts(Gains.gain(instance)) if Gains.gain(instance) != null else ""
+    check.call(waits and later.contains("+140 gold"), "two piles found behind the offer of a band are told together after it: %s" % later)
     instance.queue_free()
     tree.root.size = previous
     await tree.process_frame

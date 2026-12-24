@@ -5115,6 +5115,7 @@ func _cancel_neutral_confirmation() -> void:
     neutral_quote.clear()
     board_and_controls.show()
     _refresh()
+    _show_gold_found()
 
 func _attack_neutral_offer() -> void:
     neutral_preview.clear()

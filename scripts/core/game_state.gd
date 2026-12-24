@@ -4377,7 +4377,8 @@ func _collect_gold(faction_id: int, tile: Vector2i) -> void:
     if not site.has("gold") or Guardians.locked(locations, site):
         return
     factions[faction_id].gold += site.gold
-    _gold_found = {"faction": faction_id, "gold": site.gold}
+    var untold: int = _gold_found.gold if _gold_found.get("faction") == faction_id else 0
+    _gold_found = {"faction": faction_id, "gold": untold + site.gold}
     locations.erase(tile)
 
 ## The gold the acting player's hero has just picked up, told once; 0 when there is none.
