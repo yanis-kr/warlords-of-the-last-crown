@@ -1,6 +1,7 @@
 extends MarginContainer
 
-## Recruiting at a neutral site: hamlet, lair or camp. Cities recruit in City Management (TAD v0.15 9.1).
+## Recruiting at a neutral site: hamlet, lair or camp. Cities recruit in City Management (TAD v0.15 9.1), and this
+## screen looks like theirs (#742).
 const ChoiceStrip = preload("res://scripts/ui/choice_strip.gd")
 const QuantityPicker = preload("res://scripts/ui/quantity_picker.gd")
 
@@ -24,6 +25,7 @@ var troop_portrait: TextureRect
 var quantity: QuantityPicker
 var maximum: CheckButton
 var summary: Label
+var size_icon: HeroIcon
 var troop_size: Label  # what one troop takes of the hero's leadership
 var capacity: Label
 var feedback: Label
@@ -31,8 +33,16 @@ var restrictions: Label
 var to_army: Button
 var done: Button
 var shell: ResponsiveShell
+var card: PanelContainer
+
+## Opaque like the city screen, so no map shows around it.
+func _draw() -> void:
+    var beside := get_viewport_rect().size.x > UiStyle.PANEL_SIZE.x
+    draw_rect(Rect2(Vector2.ZERO, size) if beside else Rect2(-global_position, get_viewport_rect().size), RavenTheme.WOOD_DARK)
 
 func _ready() -> void:
+    resized.connect(queue_redraw)
+    visibility_changed.connect(queue_redraw)
     shell = ResponsiveShell.new()
     add_child(shell)
     shell.heading.text = tr("Recruit Troops")
@@ -45,17 +55,17 @@ func _ready() -> void:
     troop_option.item_selected.connect(func(_index: int) -> void: _refresh())
     box.add_child(troop_option)
     shell.track_touch(troop_option)
+    card = PanelContainer.new()
+    box.add_child(card)
     var details := HBoxContainer.new()
-    details.add_theme_constant_override("separation", 10)
-    box.add_child(details)
+    details.add_theme_constant_override("separation", 14)
+    card.add_child(details)
     troop_portrait = TextureRect.new()
-    troop_portrait.custom_minimum_size = Vector2(82, 82)
     troop_portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     troop_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     troop_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     details.add_child(troop_portrait)
     summary = Label.new()
-    summary.custom_minimum_size.x = 225
     summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     var facts := VBoxContainer.new()
@@ -65,23 +75,24 @@ func _ready() -> void:
     var size_row := HBoxContainer.new()
     size_row.add_theme_constant_override("separation", 6)
     facts.add_child(size_row)
-    size_row.add_child(HeroIcon.make("leadership", 24))
+    size_icon = HeroIcon.make("leadership", 24)
+    size_row.add_child(size_icon)
     troop_size = Label.new()
     troop_size.name = "TroopSize"
     size_row.add_child(troop_size)
-    var amount_controls := HBoxContainer.new()
-    box.add_child(amount_controls)
     quantity = QuantityPicker.new()
+    quantity.sentence = "%d to hire (of %d)"
     quantity.min_value = 1
     quantity.prefix = "Quantity"
     quantity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     quantity.value_changed.connect(func(_value: float) -> void: _refresh())
-    amount_controls.add_child(quantity)
+    box.add_child(quantity)
     shell.track_touch(quantity)
     maximum = CheckButton.new()
-    maximum.text = "Max"
+    maximum.name = "RecruitMaximum"
+    maximum.text = tr("As many as possible")
     maximum.toggled.connect(func(_pressed: bool) -> void: _refresh())
-    amount_controls.add_child(maximum)
+    box.add_child(maximum)
     shell.track_action(maximum)
     to_army = _button(shell.actions, "BuyArmyTroops", "Buy for Army", _buy)
     capacity = Label.new()
@@ -89,10 +100,40 @@ func _ready() -> void:
     box.add_child(capacity)
     restrictions = Label.new()
     restrictions.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    box.add_child(restrictions)
+    shell.add_footer(restrictions)  # always in view, however short the screen
     feedback = Label.new()
-    box.add_child(feedback)
+    feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    shell.add_footer(feedback)
     done = _button(shell.actions, "RecruitmentDone", "Done", func() -> void: finished.emit())
+    CityUi.on_resize(self, _style)
+    _style()
+
+## Sizes in points, as on the city's Recruit tab.
+func _style() -> void:
+    var points := CityUi.unit(self)
+    RavenTheme.title_label(shell.heading, int(25 * points))
+    box.add_theme_constant_override("separation", int(8 * points))
+    card.add_theme_stylebox_override("panel", CityUi.box(RavenTheme.NAVY, RavenTheme.BRASS_DARK, 2, 8, 8 * points))
+    troop_portrait.custom_minimum_size = Vector2.ONE * (64 if CityUi.narrow(self) else 84) * points
+    size_icon.custom_minimum_size = Vector2.ONE * 16 * points
+    for label: Label in [summary, troop_size, capacity]:
+        label.add_theme_font_size_override("font_size", int(15 * points))
+        label.add_theme_color_override("font_color", RavenTheme.CREAM)
+    for note: Array in [[restrictions, CityUi.SHORT], [feedback, CityUi.GOOD], [quantity.heading, RavenTheme.BRASS_LIGHT]]:
+        note[0].add_theme_font_override("font", RavenTheme.body_font(true))
+        note[0].add_theme_font_size_override("font_size", int(15 * points))
+        note[0].add_theme_color_override("font_color", note[1])
+    for button: Button in [quantity.minus, quantity.plus, quantity.preset_one, quantity.preset_half, quantity.preset_all, done]:
+        RavenTheme.apply_wood_button(button, int(16 * points))
+    maximum.add_theme_font_size_override("font_size", int(15 * points))
+    RavenTheme.apply_brass_button(to_army, int(17 * points))
+    var chosen := CityUi.box(RavenTheme.PARCHMENT, RavenTheme.BRASS, 3, 8, 4)
+    for choice: Button in troop_option.get_children():
+        RavenTheme.apply_wood_button(choice, int(16 * points))
+        choice.add_theme_stylebox_override("pressed", chosen)
+        choice.add_theme_stylebox_override("hover_pressed", chosen)
+        for color_name: String in ["font_pressed_color", "font_hover_pressed_color"]:
+            choice.add_theme_color_override(color_name, RavenTheme.INK)
 
 func open(game_state, recruitment_tile: Vector2i, site_name: String) -> void:
     state = game_state
@@ -107,6 +148,7 @@ func open(game_state, recruitment_tile: Vector2i, site_name: String) -> void:
     quantity.set_value_no_signal(1)
     maximum.set_pressed_no_signal(false)
     feedback.hide()
+    _style()
     _refresh()
     show()
     scroll.scroll_vertical = 0
@@ -146,11 +188,13 @@ func _refresh() -> void:
     quantity.editable = not maximum.button_pressed
     var price_detail := "%d gold each · %d gold total" % [line.price, line.price * count]
     if maximum.button_pressed:
-        price_detail = "%d gold each\nMax army %d · %d gold" % [line.price, army_limit, line.price * army_limit]
+        price_detail = "%d gold each\nAt most %d now · %d gold" % [line.price, army_limit, line.price * army_limit]
     var batch_detail := "Replenishes %d in %d days" % [line.batch, stock.days_remaining]
     summary.text = "%s\nAvailable · %d / %d\n%s\n%s\nTreasury · %d gold" % [
         neutral_site_name, stock.reserve, line.cap, batch_detail, price_detail, gold,
     ]
+    # The heading names what the button buys, also while the picker rests.
+    quantity.heading.text = tr(quantity.sentence) % [army_limit if maximum.button_pressed else count, int(quantity.max_value)]
     var requested := 1 if maximum.button_pressed else count
     to_army.disabled = requested > army_limit
     var rooms := PackedStringArray()
@@ -187,8 +231,10 @@ func _buy() -> void:
     var count := int(quantity.value)
     if maximum.button_pressed:
         count = state.recruitment_limit(state.player, tile, troop, true)
-    if state.recruit_troops(state.player, tile, troop, count, true):
-        feedback.text = "%d troops recruited." % count
+    var hired: bool = state.recruit_troops(state.player, tile, troop, count, true)
+    feedback.add_theme_color_override("font_color", CityUi.GOOD if hired else CityUi.SHORT)
+    if hired:
+        feedback.text = tr("%d %s recruited.") % [count, CityUi.counted(SettlementSummary.troop_name(troop, civilization), count)]
         purchase_completed.emit()
     else:
         feedback.text = "Recruitment unavailable."
