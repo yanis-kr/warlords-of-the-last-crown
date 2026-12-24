@@ -119,11 +119,11 @@ func _add_power(column: VBoxContainer, text: String) -> void:
         column.add_child(_ink(tr("Power %s") % text, 21, true))
 
 func open(attacker: Dictionary, target_name: String, prediction: Dictionary, known_rewards: Array = [],
-        order_note := "", can_confirm := true, approaches := false) -> void:
+        order_note := "", can_confirm := true, approaches := false, civilization := "Human") -> void:
     title_label.text = tr("Attack %s?") % target_name
     var category := BattleForecast.category(prediction)
     _show_verdict(category)
-    _build_army_cards(attacker)
+    _build_army_cards(attacker, civilization)
     _build_enemy_cards(prediction)
     var lines := PackedStringArray()
     if not order_note.is_empty():
@@ -186,12 +186,12 @@ func _add_row(column: VBoxContainer, picture: Texture2D, title: String, amount: 
     row.add_child(words)
     column.add_child(row)
 
-func _build_army_cards(attacker: Dictionary) -> void:
+func _build_army_cards(attacker: Dictionary, civilization: String) -> void:
     _clear(army_cards)
     army_cards.add_child(_ink(tr("Your army"), 23, true))
     _add_power(army_cards, str(_own_power.total) if not _own_power.is_empty() else "")
     for hero: Dictionary in attacker.get("heroes", []):
-        var picture: Texture2D = HeroPresentation.portrait(hero, "Human") if hero.has("class") else null
+        var picture: Texture2D = HeroPresentation.portrait(hero, civilization) if hero.has("class") else null
         _add_row(army_cards, picture, str(hero.get("name", hero.get("class", tr("Hero")))), "")
     for troop: String in attacker.get("troops", {}):
         if int(attacker.troops[troop]) > 0:
@@ -205,8 +205,8 @@ func _build_enemy_cards(prediction: Dictionary) -> void:
     enemy_cards.add_child(_ink(tr("Defenders"), 23, true))
     _add_power(enemy_cards, ArmyPowerSheet.known_text(_enemy_power))
     for hero: Dictionary in known.get("heroes", []):
-        var picture: Texture2D = HeroPresentation.portrait(hero, "Human") if hero.has("class") else null
-        _add_row(enemy_cards, picture, str(hero.get("class", tr("Enemy hero"))), "")
+        # Scouting reveals class at most, never a personal identity.
+        _add_row(enemy_cards, null, str(hero.get("class", tr("Enemy hero"))), "")
     for troop: String in known.get("troops", {}):
         _add_row(enemy_cards, SettlementTroopSlots.portrait_for(troop, ""),
             RosterNames.troop_name(troop, "") if troop != "unknown" else tr("Unknown troops"), _range_text(known.troops[troop]))
