@@ -4120,9 +4120,19 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
         _add_reward_choice(tr("Main Menu"), func() -> void:
             _confirm_leaving(tr("Leave This Campaign?"), tr("Main Menu"), _open_main_menu)).name = "MainMenu"
         _add_reward_choice("Back", _close_reward).name = "BackToMap"
+        var compact := get_viewport_rect().size.y < _u(480)
+        var grid: GridContainer
+        if compact:
+            grid = GridContainer.new()
+            grid.columns = 2
+            grid.add_theme_constant_override("h_separation", int(_u(8)))
+            grid.add_theme_constant_override("v_separation", int(_u(6)))
+            reward_choices.add_child(grid)
         for button: Button in reward_choices.find_children("*", "Button", true, false):
-            button.custom_minimum_size = Vector2(_reward_width(320), _u(46 if CityUi.compact(self) else 56))
-            RavenTheme.apply_wood_button(button, _font(19))
+            if compact:
+                button.reparent(grid)
+            button.custom_minimum_size = Vector2(_u(232) if compact else _reward_width(320), _u(48 if compact else 56))
+            RavenTheme.apply_wood_button(button, _font(16 if compact else 19))
         if not feedback.is_empty():
             _add_save_feedback(feedback)
         _lock_save_choices()

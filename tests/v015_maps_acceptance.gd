@@ -161,11 +161,14 @@ static func _click(board, tile: Vector2i) -> void:
 
 static func _kingdoms(check: Callable, tree: SceneTree, game, name: String) -> void:
     var snapshot: Dictionary = game.state.snapshot()
-    game._open_campaign_menu()
+    const Save = preload("res://scripts/core/campaign_save.gd")
+    game.campaign_path = "user://test-kingdoms-%d.save" % Time.get_ticks_usec()
+    check.call(Save.write(game.state, false, game.campaign_path) == OK, "create a resume entry")
+    game._open_campaign_menu(false, "Campaign saved on this device.")
     await tree.process_frame
     await tree.process_frame
     check.call(game.get_viewport_rect().encloses(game.reward_choices.get_global_rect()), "%s: Campaign fits" % name)
-    game.reward_choices.get_node("Kingdoms").pressed.emit()
+    game.reward_choices.find_child("Kingdoms", true, false).pressed.emit()
     for tick in 4:
         await tree.process_frame
     var list: ScrollContainer = game.reward_choices.get_node("PublicNews")
@@ -175,8 +178,9 @@ static func _kingdoms(check: Callable, tree: SceneTree, game, name: String) -> v
         and bounds.encloses(back.get_global_rect()) and bounds.encloses(list.get_global_rect()),
         "%s: six public kingdoms fit with Back outside the list" % name)
     back.pressed.emit()
-    check.call(game.reward_choices.has_node("BackToMap") and game.state.snapshot() == snapshot,
+    check.call(game.reward_choices.find_child("BackToMap", true, false) != null and game.state.snapshot() == snapshot,
         "%s: Kingdoms returns to Campaign without changing play" % name)
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(game.campaign_path))
     game._close_reward()
     game.handoff.show()
     game._open_kingdoms()
