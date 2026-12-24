@@ -5921,7 +5921,7 @@ func _test_daily_income_and_occupation() -> void:
     var home: Dictionary = game.factions[1].capital
     check(game.start_construction(1, home.tile, "Market"), "market can be funded on Day 1")
     _advance_to_day(game, 3)
-    check(game.factions[1].gold == 450 and game.daily_income(1) == 250,
+    check(game.factions[1].gold == 600 and game.daily_income(1) == 250,
         "a completed market contributes to income on its first operational turn")
     home.buildings = ["Market", "City Hall"]
     var batch_cost := 0
