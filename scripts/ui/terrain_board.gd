@@ -392,10 +392,14 @@ func _draw() -> void:
         var cell := Rect2(origin + Vector2(tutorial_target) * cell_size, Vector2.ONE * cell_size)
         draw_rect(cell, Color("fff5b5"), false, 2.0)
 
-func _draw_watchtowers(origin: Vector2, cell_size: float) -> void:
+func _watchtower_colors() -> Dictionary:
     var colors := {}
     for faction: int in state.factions:
-        colors[faction] = state.factions[faction].get("color", "")
+        colors[faction] = state.faction_color(faction)
+    return colors
+
+func _draw_watchtowers(origin: Vector2, cell_size: float) -> void:
+    var colors := _watchtower_colors()
     var towers: Dictionary = state.known_towers(state.player)
     for tile: Vector2i in towers:
         var tower: Dictionary = towers[tile]
