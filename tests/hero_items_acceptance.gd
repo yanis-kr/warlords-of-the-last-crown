@@ -206,7 +206,7 @@ static func _interrupted(check: Callable, tree: SceneTree, instance, army: Dicti
             instance._open_hero()
             await _settle(tree)
         check.call(carried and not sheet.drag.is_carrying() and JSON.stringify(army.heroes) == before
-            and not _packed(sheet, Artifacts.HELM).disabled, "%s puts the carried item back" % cause)
+            and not _packed(sheet, Artifacts.HELM).disabled and is_zero_approx(sheet.detail_area.custom_minimum_size.y), "%s puts the carried item back" % cause)
     panel.confirmation.popup_centered()
     await _settle(tree)
     _touch(tree, _middle(_packed(sheet, Artifacts.HELM)), true)

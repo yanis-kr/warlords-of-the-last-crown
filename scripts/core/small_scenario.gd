@@ -15,6 +15,10 @@ const BURIAL_TILE := Vector2i(19, 14)
 const BURIED_RELIC := Artifacts.HELM
 const FRAGMENT_SITES := [Vector2i(14, 8), Vector2i(29, 15), Vector2i(25, 31), Vector2i(10, 24)]
 const FRAGMENT_COUNT := 4
+const IMPROVEMENTS := {
+    "Library": Vector2i(14, 3), "Warrior's Academy": Vector2i(9, 10),
+    "Fountain of Endurance": Vector2i(22, 15), "Ranger's Lodge": Vector2i(30, 7),
+}
 const GUARDED_RELICS := {Vector2i(10, 17): Artifacts.SWORD, Vector2i(29, 22): Artifacts.RING}
 const EARLY_HAMLET_GARRISONS := [
     {"spearmen": 20}, {"spearmen": 12, "cavalry": 2},
@@ -106,6 +110,9 @@ static func create_locations() -> Dictionary:
     for tile: Vector2i in [Vector2i(3, 7), Vector2i(11, 8), Vector2i(17, 12), Vector2i(26, 17)]:
         sites[tile] = Opening.chest_site("Medium")
         sites[_opposite(tile)] = Opening.chest_site("Medium")
+    for place: String in IMPROVEMENTS:
+        sites[IMPROVEMENTS[place]] = Opening.improvement_site(place)
+        sites[_opposite(IMPROVEMENTS[place])] = Opening.improvement_site(place)
     sites.merge(recruitment_sites(Vector2i(8, 14), Vector2i(27, 13), Vector2i(19, 24)))
     return sites
 
