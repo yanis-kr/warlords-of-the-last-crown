@@ -74,12 +74,20 @@ func run() -> void:
     battle_game._arrival(tile)
     battle_game._update_scouting(1)
     battle_game.transfer_at_tower(1, tile, "spearmen", 1, false)
-    defender.tile = battle_game.factions[1].capital.tile
     battle_game.end_turn(1)
     var attacker: Dictionary = battle_game.selected_army(2)
     attacker.tile = tile + Vector2i.RIGHT
     battle_game._update_scouting(2)
     battle_scene.board.selected = true
+    battle_scene._refresh()
+    battle_scene.attack_tile = tile
+    battle_scene._open_attack_confirmation()
+    var defense: int = battle_game.known_towers(2)[tile].defense
+    check(battle_scene.attack_confirmation.visible and battle_scene.attack_confirmation.details.text.contains("Watchtower defense: +%d" % defense),
+        "a visiting defender's confirmation shows the projected tower bonus")
+    battle_scene.attack_confirmation.cancel_button.pressed.emit()
+    defender.tile = battle_game.factions[1].capital.tile
+    battle_game._update_scouting(2)
     battle_scene._refresh()
     battle_scene._on_tile_pressed(tile)
     if not battle_scene.attack_confirmation.visible:

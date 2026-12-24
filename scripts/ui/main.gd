@@ -5441,8 +5441,8 @@ func _open_attack_confirmation(order: Dictionary = {}, second_tap := false) -> v
         can_confirm = false
         var reach: Dictionary = state.attack_movement(state.player, attack_tile)
         note = (tr("Not enough movement. ") + reach.reason if reach.required_units > 0 else reach.reason) if not reach.reason.is_empty() else tr("Not enough movement or terrain prevents this attack.")
-    if state.can_attack_tower(state.player, attack_tile):
-        var tower: Dictionary = state.known_towers(state.player).get(attack_tile, {})
+    var tower: Dictionary = state.known_towers(state.player).get(attack_tile, {})
+    if not tower.is_empty() and state.tile_visibility(state.player, attack_tile) == GameState.Visibility.VISIBLE:
         var bonus := tr("Watchtower defense: +%d.") % int(tower.get("defense", 0))
         note = bonus if note.is_empty() else note + "\n" + bonus
     var category: String = GameState.CombatPrediction.category(confirmed_attack_forecast)

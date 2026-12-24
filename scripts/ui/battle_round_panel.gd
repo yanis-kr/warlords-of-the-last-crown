@@ -141,7 +141,7 @@ static func value(kind: String, side: Dictionary, force: Dictionary) -> Dictiona
     if kind in ["attack", "defense"] and side.has(kind) and not side.get("has_troops", true):
         # The bonus works on troops only; walls protect the heroes too.
         if kind == "defense" and side.get("walls", 0) > 0:
-            return {"text": translated("no troops") + " · " + translated("walls +%d") % side.walls, "color": GOOD}
+            return {"text": translated("no troops") + " · " + translated("fortification +%d") % side.walls, "color": GOOD}
         return {"text": translated("no troops"), "color": EVEN}
     match kind:
         "attack":
@@ -151,7 +151,7 @@ static func value(kind: String, side: Dictionary, force: Dictionary) -> Dictiona
                 return missing
             var shown := _signed(side.defense)
             if side.walls > 0:
-                shown.text += " · " + translated("walls +%d") % side.walls
+                shown.text += " · " + translated("fortification +%d") % side.walls
                 shown.color = GOOD
             return shown
         "luck":
