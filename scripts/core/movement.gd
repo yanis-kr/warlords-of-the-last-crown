@@ -119,7 +119,7 @@ static func step_cost(terrain: Dictionary, from: Vector2i, to: Vector2i, flies :
         return 0
     if not flies and access.has(TOWER_APPROACH):
         var approaches: Dictionary = access[TOWER_APPROACH]
-        if (approaches.has(from) and approaches[from] != offset) or (approaches.has(to) and approaches[to] != -offset):
+        if (approaches.has(from) and approaches[from] != offset.abs()) or (approaches.has(to) and approaches[to] != offset.abs()):
             return 0
     var gates: Dictionary = access.get(GATE_FACING, {})
     if (gates.has(from) and not is_gate_approach(offset, gates[from])) \

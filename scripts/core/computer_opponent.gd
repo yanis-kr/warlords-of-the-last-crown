@@ -418,9 +418,7 @@ static func _play_army(game: GameState, army_id: int) -> void:
         if game.collect_loot(game.player) and game.campaign_outcome != GameState.CampaignOutcome.ONGOING:
             return
         _claim_here(game, army)
-        var watch := game.tower_options(game.player, army.tile)
-        if watch.get("action") == "post" and watch.troop == "spearmen" and army.troops.spearmen >= 3:
-            game.post_sentry(game.player, army.tile)
+        _staff_watch(game, army)
         # Digging requires a fresh turn. Hold the site after arrival.
         if army.tile == game.revealed_burial_tile(game.player):
             return
@@ -646,6 +644,9 @@ static func _choose_target(game: GameState, army: Dictionary, visited: Dictionar
             if pickup != NO_TARGET:
                 return pickup
         if not opening_hamlet:
+            var tower := _nearby_watch(game,army,visited,area.safe)
+            if tower != NO_TARGET:
+                return tower
             var gold := _gold_in_passing(army.tile, goals, visited, area.safe)
             if gold != NO_TARGET:
                 return gold
@@ -983,7 +984,37 @@ static func _can_shop(game: GameState, tile: Vector2i) -> bool:
 static func _clear_watch(game: GameState, army: Dictionary) -> bool:
     for side: Vector2i in Movement.DIRECTIONS:
         var tile: Vector2i = army.tile + side
-        if game.tower_options(game.player, tile).get("action") == "attack" \
+        if game.can_attack_tower(game.player, tile) \
                 and game.observed_estimate(game.player, tile) == "Favorable":
             return _attacked(army.tile, tile, "tower", game.attack_tower(game.player, tile))
     return false
+
+# Commit a small detachment from a surplus stack, never the last escort.
+static func _staff_watch(game: GameState, army: Dictionary) -> void:
+    var actor := game.player
+    var watch := game.tower_garrison(actor, army.tile)
+    if watch.is_empty() or watch.used > 0:
+        return
+    for unit in ["spearmen", "archers"]:
+        var count: int = watch.available.get(unit,0)
+        if count >= 3:
+            var posted := 2 if game.ai_difficulty(actor) == AiDifficulty.HARD and count >= 8 else 1
+            game.transfer_at_tower(actor, army.tile, unit, posted, false)
+            return
+
+# Local detours only after emergency orders, favorable field attacks and relics.
+static func _nearby_watch(game: GameState, army: Dictionary, visited: Dictionary, safe: Dictionary) -> Vector2i:
+    var actor := game.player
+    var towers := game.known_towers(actor)
+    for tile: Vector2i in towers:
+        var watch: Dictionary = towers[tile]
+        if _range(army.tile,tile) > 3 or visited.has(tile):
+            continue
+        if watch.owner == 0 and not watch.surveyed and safe.has(tile):
+            return tile
+        if game.ai_difficulty(actor) != AiDifficulty.HARD or watch.owner <= 0 or watch.owner == actor:
+            continue
+        var entry: Vector2i = tile + watch.approach
+        if not visited.has(entry) and safe.has(entry) and game.observed_estimate(actor,tile) == "Favorable":
+            return entry
+    return NO_TARGET

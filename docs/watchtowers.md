@@ -1,0 +1,8 @@
+# Watchtower interface for #759
+
+The #755 multi-stack amendment replaces the historical prototype notes in docs/evidence/watch/README.md. See the Watchtower section in TAD.md. A1 owns UI wiring. Pass current viewer only and clear controls on handoff.
+
+- GameState.known_towers(viewer) returns explored tiles keyed by Vector2i. Each has owner (-1 hidden, 0 neutral, otherwise seat), staffed (false when hidden), surveyed, variant (island/mountain), approach (unit vector toward road), bridge_tiles (explored causeway squares only), defense (+2). Never infer a neutral tower from hidden staffing.
+- tower_garrison(actor,tile) returns {} unless the acting selected hero stands on a friendly or empty tower. Pass the returned stationed, available, used, free, maximum, post_limits and retrieve_limits to the panel with marker defense. Stacks and limits are dictionaries by troop ID. No independent slot limit. Re-query after each transfer_at_tower(actor,tile,troop,quantity,to_army) returning bool. True direction retrieves. Positive integers only. Refresh movement and fog.
+- Use attack_army for visitors. For a staffed tower without visitors, can_attack_tower(actor,tile) checks visible adjacent eligibility. Use engagement_prediction and attack_movement for preview, then attack_tower(actor,tile) for an explicit standard battle result. Defender bonus uses wall_defense in round detail and applies without a siege flag. No automatic assault on entry.
+- Optional daily and Journal sightings contain day, faction, tile, direction (Vector2i.ZERO unknown), troop (empty for mixed or unidentified), size (small/large). Show only that historical tile. No rescan on replay. Pending observations are saved, consumed into the next private daily snapshot and never shared.
