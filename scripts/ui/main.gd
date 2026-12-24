@@ -3992,6 +3992,7 @@ func _accept_handoff() -> void:
 ## What the Kingdom Report shows beside the engine's receipt, read from the state as it is now.
 func _report_context(receipt: Dictionary, settlement_names: Dictionary) -> Dictionary:
     var context := {"viewer": state.player, "factions": {}, "heroes": {}, "castles": [], "fallen": []}
+    context.civilization = state.factions[state.player].civilization
     for faction_id: int in state.factions:
         context.factions[faction_id] = state.faction_label(faction_id)
         context.castles.append(state.factions[faction_id].capital.tile)
@@ -5454,7 +5455,7 @@ func _open_attack_confirmation(order: Dictionary = {}, second_tap := false) -> v
     attack_confirmation.show_power(state.army_power(state.player, state._selected_armies.get(state.player, 0)),
         state.known_army_power(state.player, attack_tile), not state.settlement_at(attack_tile).is_empty())
     attack_confirmation.open(confirmed_attack_army, target_name, confirmed_attack_forecast,
-        _known_protected_reward_labels(attack_tile), note, can_confirm, approaches)
+        _known_protected_reward_labels(attack_tile), note, can_confirm, approaches, state.factions[state.player].civilization)
     if category in ["likely_defeat", "crushing_defeat"]:
         attack_confirmation.confirm_button.text = tr("Attack Anyway")
     _refresh_tutorial()

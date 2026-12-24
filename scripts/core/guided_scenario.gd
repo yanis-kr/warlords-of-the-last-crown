@@ -69,6 +69,7 @@ static func create() -> Game:
         g._update_scouting(id)
     var ally := Sites.create_warlord_army(3, ALLY, {})
     ally.heroes[0].name = "Rowan"
+    ally.heroes[0].portrait_variant = Game.Tavern.NAMES.Human.Rowan
     if not g.add_scenario_army(1, ally):
         return null
     return g

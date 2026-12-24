@@ -9,6 +9,7 @@ extends RefCounted
 ## Static art never carries text, troop counts, movement indicators or faction-dependent state; those are drawn by the
 ## game on top of it.
 
+const Tavern = preload("res://scripts/core/tavern.gd")
 const MANIFEST_PATH := "res://assets/art-manifest.json"
 const HERO_CLASSES := ["Warlord", "Warden", "Ranger"]
 const TROOP_ORDER := ["spearmen", "archers", "cavalry", "giant_eagles", "heavy_shooters", "dragons"]
@@ -122,15 +123,17 @@ static func _fallback_texture(fallback: Dictionary) -> Texture2D:
 static func hero_portrait(hero: Dictionary, civilization: String) -> Texture2D:
     if not HERO_CLASSES.has(hero.get("class", "")):
         return null
-    # TAD v0.14: every fresh kingdom is Human. Restored legacy Orc heroes keep their class busts (the commander serves
-    # the Warlord).
-    if civilization.to_lower() == "orc":
-        var orc_class := String(hero["class"]).to_lower()
-        return texture("hero_portrait_%s_orc" % orc_class) if file_exists("hero_portrait_%s_orc" % orc_class)             else texture("hero_portrait_commander_orc")
-    # The XS founder keeps her identity across saves and resurrection.
-    if hero.get("id") == 2 and hero.get("name", "") in ["Isolde", "Isolde of Eastmere"]:
-        return texture("hero_portrait_ranger_human")
-    return texture("hero_portrait_%s_human" % String(hero["class"]).to_lower())
+    var key := str(hero["class"]).to_lower()
+    var identity := Tavern.portrait_variant(hero, civilization)
+    if identity == "orc":
+        var orc := texture("hero_portrait_%s_orc" % key)
+        return orc if orc != null else texture("hero_portrait_commander_orc")
+    var original := "female" if key == "ranger" else "male"
+    var id := "hero_portrait_%s_human" % key
+    if identity != original:
+        id += "_" + identity
+    # Never substitute an unrelated face from the old class-only atlas.
+    return texture(id)
 
 ## Troop names from the lowest rank to the highest; troops only old saves know come last.
 static func ranked(troops: Array) -> Array:

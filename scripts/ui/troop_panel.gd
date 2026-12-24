@@ -26,14 +26,12 @@ const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const ResponsiveShell = preload("res://scripts/ui/responsive_shell.gd")
 const ArmyStacksPanel = preload("res://scripts/ui/army_stacks.gd")
 const UnitStats = preload("res://scripts/core/unit_stats.gd")
-const HERO_PORTRAITS = preload("res://assets/heroes/hero-portraits.png")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const RavenDialog = preload("res://scripts/ui/raven_dialog.gd")
 const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
 ## From this canvas width the panel has room for the army's heroes inside the card; a tablet or desktop is short, so
 ## the row they would take is worth saving.
 const WIDE := 860.0
-const HERO_CLASSES := ["Warlord", "Warden", "Ranger"]
 
 var state
 var summary: Label
@@ -746,20 +744,7 @@ func _refresh_hero_management(army: Dictionary) -> void:
     hero_tabs.visible = army.heroes.size() > 1
 
 func _hero_portrait(hero: Dictionary) -> Texture2D:
-    var column: int = HERO_CLASSES.find(hero.class)
-    if column < 0:
-        return null
-    var faction: Dictionary = state.factions[state.player]
-    # Raven Crown busts (the same art as the HUD ribbon and carousel); the older atlas is the fallback.
-    var painted := ArtAssets.hero_portrait(hero, faction.civilization)
-    if painted != null:
-        return painted
-    var row := 1 if faction.civilization == "Orc" else 0
-    var cell := Vector2(HERO_PORTRAITS.get_width() / 3.0, HERO_PORTRAITS.get_height() / 2.0)
-    var portrait := AtlasTexture.new()
-    portrait.atlas = HERO_PORTRAITS
-    portrait.region = Rect2(Vector2(column, row) * cell, cell)
-    return portrait
+    return ArtAssets.hero_portrait(hero, state.factions[state.player].civilization)
 
 func _select_hero(hero_id: int) -> void:
     selected_hero_id = hero_id

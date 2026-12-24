@@ -5,28 +5,15 @@ const Heroes = preload("res://scripts/core/heroes.gd")
 const Battle = preload("res://scripts/core/battle.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
 
-const HERO_PORTRAITS = preload("res://assets/heroes/hero-portraits.png")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const IMPROVEMENT_NAMES := {"attack_bonus": "Troop attack", "defense_bonus": "Troop defense",
     "leadership": "Leadership", "movement_bonus": "Movement bonus", "scouting": "Scouting range"}
 ## What a level-up choice does, in the player's words.
 const IMPROVEMENT_EFFECTS := {"attack_bonus": "Your troops deal more damage", "defense_bonus": "Your troops take less damage",
     "leadership": "Room for more troops", "movement_bonus": "Travel farther each day", "scouting": "See farther on the map"}
-const HERO_CLASSES := ["Warlord", "Warden", "Ranger"]
 
-## Class portrait: the Raven Crown bust (shared with the HUD), else the older sheet (Human top row, Orc below).
 static func portrait(hero: Dictionary, civilization: String) -> Texture2D:
-    var column: int = HERO_CLASSES.find(hero.get("class", ""))
-    if column < 0:
-        return null
-    var painted := ArtAssets.hero_portrait(hero, civilization)
-    if painted != null:
-        return painted
-    var cell := Vector2(HERO_PORTRAITS.get_width() / 3.0, HERO_PORTRAITS.get_height() / 2.0)
-    var art := AtlasTexture.new()
-    art.atlas = HERO_PORTRAITS
-    art.region = Rect2(Vector2(column, 1 if civilization == "Orc" else 0) * cell, cell)
-    return art
+    return ArtAssets.hero_portrait(hero, civilization)
 
 ## The hero's rank: the class until a milestone gives a title such as "Captain".
 static func title(hero: Dictionary) -> String:
