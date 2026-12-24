@@ -105,6 +105,8 @@ static func _exchange(panel, lesson: Tutorial, id: String) -> Dictionary:
     return _tap(panel.done_button, "Artifacts change hands in the same way. Go back to the map.")
 
 static func _city(city, lesson: Tutorial, id: String) -> Dictionary:
+    if city.gate != lesson.game.factions[1].capital.tile:
+        return _tap(city.back_button, "The lesson goes on in your capital. Go back.")
     var sheet = city.building_sheet
     if sheet.visible:
         if id == "build" and sheet.building == Tutorial.RANGE and not sheet.action.disabled:
