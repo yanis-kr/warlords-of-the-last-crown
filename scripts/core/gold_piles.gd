@@ -33,7 +33,10 @@ static func place(layout: Dictionary, cells: Dictionary, rules: GDScript, map_se
         return copies.all(func(tile: Vector2i) -> bool: return _harmless(layout, cells, tile)))
     for index: int in rules.GOLD_PILES.guarded + rules.GOLD_PILES.open:
         var guarded: bool = index < rules.GOLD_PILES.guarded
-        var copies := _emptiest(wide if guarded else squares, taken, GUARDED_ROOM if guarded else OPEN_ROOM, rng)
+        var copies := _emptiest(wide, taken, GUARDED_ROOM, rng) if guarded else []
+        if copies.is_empty():  # an open pile, or a full map without room for more guards
+            guarded = false
+            copies = _emptiest(squares, taken, OPEN_ROOM, rng)
         var bounds := GUARDED_GOLD if guarded else OPEN_GOLD
         @warning_ignore("integer_division")
         var gold := rng.randi_range(bounds.x / STEP, bounds.y / STEP) * STEP
@@ -81,12 +84,16 @@ static func _harmless(layout: Dictionary, cells: Dictionary, tile: Vector2i) -> 
     return true
 
 static func _emptiest(squares: Array, taken: Array[Vector2i], room: int, rng: RandomNumberGenerator) -> Array:
+    var drawn := []
+    for draw in mini(DRAWS, squares.size()):
+        drawn.append(squares[rng.randi_range(0, squares.size() - 1)])
+    var best := _widest(drawn, taken, room)
+    return best if not best.is_empty() else _widest(squares, taken, room)  # a full map: look everywhere
+
+static func _widest(squares: Array, taken: Array[Vector2i], room: int) -> Array:
     var best := []
     var widest := room - 1
-    for draw in DRAWS * 4:
-        if squares.is_empty() or (draw >= DRAWS and not best.is_empty()):
-            break
-        var copies: Array = squares[rng.randi_range(0, squares.size() - 1)]
+    for copies: Array in squares:
         var space := _space(copies, taken)
         if space > widest:
             widest = space

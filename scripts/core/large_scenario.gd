@@ -43,7 +43,7 @@ const NEUTRAL_ARMY := Vector2i(12, 29)
 const DRAGON_LAIR := Vector2i(18, 45)
 const BURIAL_CANDIDATE := Vector2i(26, 42)
 ## Gold piles for each kingdom (#745).
-const GOLD_PILES := {"open": 12, "guarded": 6}
+const GOLD_PILES := {"open": 16, "guarded": 8}
 const GOLD_REGION := REGION_SIZE
 
 static func crown_relics() -> Array:

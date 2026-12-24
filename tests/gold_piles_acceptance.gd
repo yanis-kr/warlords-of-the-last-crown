@@ -18,7 +18,7 @@ static func _apart(a: Vector2i, b: Vector2i) -> int:
 static func run(check: Callable, tree: SceneTree) -> void:
     for scenario: String in [Game.SEEDED_SMALL, Game.STANDARD, Game.LARGE]:
         var wrong := []
-        for map_seed in range(1, 41 if scenario == Game.SEEDED_SMALL else 13):
+        for map_seed: int in range(1, 41) if scenario == Game.SEEDED_SMALL else range(1, 13) + ([48] if scenario == Game.STANDARD else []):  # 48 is a full map
             wrong.append_array(_faults(Game.new(1, map_seed, scenario)).map(func(fault: Variant) -> Array: return [map_seed, fault]))
         check.call(wrong.is_empty(), "%s: gold for every kingdom, off the roads, and guards block nothing: %s" % [scenario, wrong.slice(0, 5)])
     for scenario: String in [Game.EXTRA_SMALL, Game.SMALL]:
@@ -39,7 +39,9 @@ static func _faults(game: Game) -> Array:
     var kingdoms: int = game.factions.size()
     var open := piles(game, false)
     var held := piles(game, true)
-    if open.size() != rules.GOLD_PILES.open * kingdoms or held.size() != rules.GOLD_PILES.guarded * kingdoms:
+    # A full map may lack room for a guard or two; their gold then lies open.
+    if open.size() + held.size() != (rules.GOLD_PILES.open + rules.GOLD_PILES.guarded) * kingdoms \
+            or held.size() < (rules.GOLD_PILES.guarded - 2) * kingdoms:
         faults.append(["count", open.size(), held.size()])
     for tile: Vector2i in open + held:
         var site: Dictionary = game.locations[tile]
