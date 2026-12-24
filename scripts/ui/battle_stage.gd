@@ -85,6 +85,8 @@ func show_state(names: Array, forces: Array, initial: Array, hit_sides: Array, p
             side_titles[side].text += " · " + _heroes_text(int(forces[side].heroes))
         if powers.has(side):
             side_titles[side].text += "\n" + tr("Starting power %d") % powers[side]
+        elif not powers.is_empty():
+            side_titles[side].text += "\n"  # both rows of troops stay level
         var flow := _flow(side)
         for child in flow.get_children():
             flow.remove_child(child)

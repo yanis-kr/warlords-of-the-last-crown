@@ -127,6 +127,7 @@ static func _powers(check: Callable, tree: SceneTree, example_report: Dictionary
         report.merge(known)
         screen.open(report, "Blue", "Orange")
         screen._skip()
+        check.call(screen.stage.side_titles[0].text.count("\n") == screen.stage.side_titles[1].text.count("\n"), "battle power: both armies stand level with %s" % known)
         var written: String = History.describe({"kind": "battle", "payload": report.merged({"attacker_faction": 1})}, 1)
         for side in 2:
             var key: String = ["attacker_power", "defender_power"][side]
