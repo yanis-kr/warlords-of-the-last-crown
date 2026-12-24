@@ -15,6 +15,7 @@ const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const Sounds = preload("res://scripts/ui/sounds.gd")
+const Music = preload("res://scripts/ui/music.gd")
 const ReducedMotion = preload("res://scripts/ui/reduced_motion.gd")
 const FactionSetup = preload("res://scripts/core/faction_setup.gd")
 
@@ -25,7 +26,8 @@ const DIFFICULTY_NOTES: Array[String] = [
     "The rival starts richer, earns more and takes even fights.",
 ]
 const SOUND_LABELS: Array[String] = ["On", "Off"]
-const SOUND_NOTES: Array[String] = ["Short sounds for buttons, moves, battles and rewards.", "The game is silent."]
+const SOUND_NOTES: Array[String] = ["Short sounds for buttons, moves, battles and rewards.", "No sound effects."]
+const MUSIC_NOTES: Array[String] = ["Quiet music on the map, drums in battle.", "No music."]
 const MOTION_LABELS: Array[String] = ["System", "On", "Off"]
 const MOTION_MODES: Array[int] = [0, 2, 1]  # Animations System / On / Off as reduced-motion modes
 const MOTION_NOTES: Array[String] = [
@@ -271,6 +273,9 @@ func _build_settings() -> void:
     _section(sheet, tr("Sound"))
     _segments(sheet, "Sound", tr("Sound"), SOUND_LABELS, 0 if Sounds.saved(preference_path) else 1, SOUND_NOTES,
         func(index: int) -> void: Sounds.save(index == 0, preference_path))
+    _section(sheet, tr("Music"))
+    _segments(sheet, "Music", tr("Music"), SOUND_LABELS, 0 if Music.saved(preference_path) else 1, MUSIC_NOTES,
+        func(index: int) -> void: Music.save(index == 0, preference_path))
     var about := _sheet(body, "parchment")
     about.name = "About"
     _section(about, tr("About"), RavenTheme.INK)

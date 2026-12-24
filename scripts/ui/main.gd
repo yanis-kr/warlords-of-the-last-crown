@@ -26,6 +26,7 @@ const ArmySplitPanel = preload("res://scripts/ui/army_split_panel.gd")
 const BattleReport = preload("res://scripts/ui/battle_report.gd")
 const CaptureCard = preload("res://scripts/ui/capture_card.gd")
 const Sounds = preload("res://scripts/ui/sounds.gd")
+const Music = preload("res://scripts/ui/music.gd")
 const GainNotice = preload("res://scripts/ui/gain_notice.gd")
 const NewDayReport = preload("res://scripts/ui/new_day_report.gd")
 const AttackConfirmation = preload("res://scripts/ui/attack_confirmation.gd")
@@ -421,6 +422,7 @@ func _scroll_local_point(scroll: ScrollContainer, viewport_position: Vector2) ->
 func _ready() -> void:
     TouchScroll.watch(get_tree())  # first, so that it sees every control made after it
     add_child(Sounds.new())  # first, so that it sees every button made after it
+    add_child(Music.new())
     theme = RavenTheme.build()
     var background = ColorRect.new()
     background.color = RavenTheme.WOOD_DARK
@@ -1098,6 +1100,7 @@ func _ready() -> void:
             _show_quiet_backdrop()
         else:
             menu_backdrop.hide())
+    Music.follow(battle_report)
     neutral_confirmation.visibility_changed.connect(_defer_web_semantics_sync)
     board_and_controls.visibility_changed.connect(_note_treasury, CONNECT_DEFERRED)
     campaign_introduction.visibility_changed.connect(_defer_web_semantics_sync)
