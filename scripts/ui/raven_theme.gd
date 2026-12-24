@@ -123,6 +123,9 @@ static func panel_style(kind: String) -> StyleBoxTexture:
     _cache[key] = box
     return box
 
+## The painted corner ornament of parchment.png, in pixels of the picture.
+const PARCHMENT_CORNER := 54.0
+
 ## Parchment for blocks of text: wider margins keep the words clear of the painted corner ornaments.
 static func page_style() -> StyleBoxTexture:
     if not _cache.has("page"):

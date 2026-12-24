@@ -28,7 +28,11 @@ const RELIC_SITE := Vector2i(27, 24)
 const FRAGMENT_SITE := Vector2i(20, 21)
 const RECRUITMENT_SITE := Vector2i(14, 22)
 const CHESTS := [Vector2i(4, 12), Vector2i(18, 16)]
-const IMPROVEMENT := Vector2i(23, 10)
+## Where a hero improves: two near home, two farther out (#720).
+const IMPROVEMENTS := {
+    "Library": Vector2i(14, 4), "Ranger's Lodge": Vector2i(4, 16),
+    "Warrior's Academy": Vector2i(23, 10), "Fountain of Endurance": Vector2i(17, 27),
+}
 const NEUTRAL_ARMY := Vector2i(11, 21)
 const DRAGON_LAIR := Vector2i(31, 25)
 const BURIAL_CANDIDATE := Vector2i(28, 29)
@@ -64,9 +68,9 @@ static func _region_tile(tile: Vector2i, region: Vector2i) -> Vector2i:
         tile.y if region.y == 0 else MAP_SIZE.y - 1 - tile.y)
 
 static func _region_terrain(rng: RandomNumberGenerator) -> Dictionary:
-    var sites := HAMLETS + LESSER_SITES + CHESTS + [
+    var sites := HAMLETS + LESSER_SITES + CHESTS + IMPROVEMENTS.values() + [
         Vector2i(REGION_SPAN - 1, HOME.y), Vector2i(HOME.x, REGION_SPAN - 1),
-        RELIC_SITE, FRAGMENT_SITE, RECRUITMENT_SITE, IMPROVEMENT, NEUTRAL_ARMY, DRAGON_LAIR, BURIAL_CANDIDATE,
+        RELIC_SITE, FRAGMENT_SITE, RECRUITMENT_SITE, NEUTRAL_ARMY, DRAGON_LAIR, BURIAL_CANDIDATE,
     ]
     return RegionalTerrain.create(Vector2i(REGION_SPAN, REGION_SPAN), rng, HOME, sites, HAMLETS)
 
@@ -89,10 +93,8 @@ static func _place_locations(locations: Dictionary, region: Vector2i, region_ind
     locations[_region_tile(FRAGMENT_SITE, region)] = {"name": "Obelisk", "guarded": false, "fragment": true}
     for tile: Vector2i in CHESTS:
         locations[_region_tile(tile, region)] = Opening.chest_site("Medium")
-    locations[_region_tile(IMPROVEMENT, region)] = {
-        "name": "Library", "guarded": false,
-        "improvement": {"attribute": "experience", "bonus": 200, "description": "+200 XP"},
-    }
+    for place: String in IMPROVEMENTS:
+        locations[_region_tile(IMPROVEMENTS[place], region)] = Opening.improvement_site(place)
     locations[_region_tile(NEUTRAL_ARMY, region)] = {
         "name": "Neutral Army", "guarded": true, "neutral_encounter": true, "join_offer": "paid",
         "civilization": "Human",

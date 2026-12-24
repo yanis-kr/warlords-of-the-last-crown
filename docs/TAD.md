@@ -2062,7 +2062,7 @@ Examples:
 - Fountain of Endurance.
 - Library.
 
-Improvement locations help the hero's troops or give experience; none raises the hero's personal attack, defense or HP (owner, 2026-12-22). On Extra Small: Warrior's Academy +5 leadership, Ranger's Lodge +1 scouting, Library +200 XP, Fountain of Endurance +5 percentage points troop defense (it was +5 hero HP; heroes keep HP gained before the change).
+Improvement locations help the hero's troops or give experience; none raises the hero's personal attack, defense or HP (owner, 2026-12-22). On Extra Small: Warrior's Academy +5 leadership, Ranger's Lodge +1 scouting, Library +200 XP, Fountain of Endurance +5 percentage points troop defense (it was +5 hero HP; heroes keep HP gained before the change). Small, Standard and Large have the same four places for every kingdom, two near home and two farther out; computer rivals make a detour for one they have scouted (#720).
 
 Each hero can benefit from a particular permanent improvement location only once.
 
