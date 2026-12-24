@@ -7,6 +7,7 @@ const Game = Scenario.Game
 const Saves = preload("res://scripts/core/campaign_save.gd")
 const SAVE_PATH := "user://guided.save"
 const PROGRESS_PATH := "user://guided_progress.cfg"
+const LESSON := 2  # goes up when steps or map change: kept progress of another lesson fits neither
 
 var game: Game
 var index := 0
@@ -64,6 +65,14 @@ func reached(id: String) -> bool:
             return not game.locations.has(Scenario.BAND)
         "level":
             return hero().level_options.is_empty()
+        "join":
+            return not game.locations.has(Scenario.RIDERS)
+        "camp":
+            return _hired(Scenario.CAMP)
+        "lair":
+            return _hired(Scenario.LAIR)
+        "places":
+            return next_place() == Scenario.Game.NO_TILE
         "home":
             return mine.tile == Scenario.HOME
         "build":
@@ -83,6 +92,18 @@ func reached(id: String) -> bool:
     return false
 
 const RANGE := "Archery Range"
+
+func _hired(camp: Vector2i) -> bool:
+    var stock: Dictionary = game.locations[camp].production
+    return stock.keys().any(func(troop: String) -> bool: return stock[troop].reserve < Game.Production.NEUTRAL_LINES[troop].batch)
+
+## The first place of power that has not improved the hero yet, or NO_TILE.
+func next_place() -> Vector2i:
+    var visited: Dictionary = hero().get("visited_improvements", {})
+    for tile: Vector2i in Scenario.PLACES:
+        if not visited.has(tile):
+            return tile
+    return Game.NO_TILE
 
 ## Goes on to the first step whose result is still missing. Returns what was achieved, or "".
 func advance() -> String:
@@ -121,12 +142,13 @@ func store() -> void:
         return
     var kept := Game.new()
     if kept.restore_snapshot(_starts[index]) and Saves.write(kept, false, SAVE_PATH) == OK:
+        config.set_value("guided", "lesson", LESSON)
         config.set_value("guided", "lesson_step", index)
         config.save(PROGRESS_PATH)
 
 func resume() -> bool:
     var config := ConfigFile.new()
-    if config.load(PROGRESS_PATH) != OK:
+    if config.load(PROGRESS_PATH) != OK or config.get_value("guided", "lesson", 1) != LESSON:
         return false
     var step: Variant = config.get_value("guided", "lesson_step", 0)
     if not step is int or step <= 0 or step >= Scenario.STEPS.size():

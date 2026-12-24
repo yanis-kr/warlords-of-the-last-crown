@@ -1292,7 +1292,7 @@ func _open_improvement() -> void:
     var attribute := str(site.improvement.get("picture", site.improvement.get("attribute", "")))
     _picture_reward(ArtAssets.site(TerrainBoard.IMPROVEMENT_SITE_KEYS.get(attribute, "")))
     for hero: Dictionary in visit.heroes:
-        _add_reward_choice("Visit with %s" % hero.name, _visit_improvement.bind(hero.id, visit.description))
+        _add_reward_choice("Visit with %s" % hero.name, _visit_improvement.bind(hero.id, visit.description)).name = "VisitWith%d" % visit.heroes.find(hero)
     _add_reward_choice("Back", _close_reward)
 
 func _visit_improvement(hero_id: int, description: String) -> void:
@@ -3633,6 +3633,8 @@ func _show_end_turn_warning(result: Dictionary) -> void:
     scroll.add_child(list)
     frame.add_child(scroll)
     var tallest := get_viewport_rect().size.y * 0.42
+    if guided_bar.visible:  # the lesson's card needs its place below the buttons
+        tallest = clampf(get_viewport_rect().size.y - maxf(guided_bar.size.y, _u(120)) - _u(316), _u(80), tallest)
     var fit := func() -> void: scroll.custom_minimum_size.y = minf(list.get_minimum_size().y, tallest)
     list.minimum_size_changed.connect(fit)
     list.resized.connect(fit)

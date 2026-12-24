@@ -9,7 +9,7 @@ const Lesson = preload("res://scripts/core/guided_tutorial.gd")
 const Scenario = Lesson.Scenario
 
 const SAVE := "user://guided-ui-test.save"
-const TAPS := 45  # Next alone needs 44; more means that a tap did nothing
+const TAPS := 82  # Next alone needs 81; more means that a tap did nothing
 
 static func run(check: Callable, tree: SceneTree) -> void:
     var window := tree.root.size
@@ -52,7 +52,7 @@ static func _settle(game, tree: SceneTree) -> void:
         await tree.create_timer(0.35).timeout
     game._guided_sync()
 
-static func _next_until(game, tree: SceneTree, done: Callable, most := 60) -> bool:
+static func _next_until(game, tree: SceneTree, done: Callable, most := 100) -> bool:
     for tap in most:
         await _settle(game, tree)
         if done.call():
@@ -62,8 +62,10 @@ static func _next_until(game, tree: SceneTree, done: Callable, most := 60) -> bo
 
 ## Every soldier goes to Rowan on the real exchange screen: the last castle cannot be taken then, yet Next finds a way on.
 static func _given_away(game, check: Callable, tree: SceneTree) -> void:
+    game.guided.ally().heroes[0].leadership = 200  # room for everyone
+    game.guided._starts[0] = game.state.snapshot()
     await _next_until(game, tree, func() -> bool: return game.exchange_panel.visible)
-    for troop: String in ["dragons", "archers"]:
+    for troop: String in ["dragons", "cavalry", "archers"]:
         var halves: Array = game.exchange_panel.halves
         var mine: int = 0 if game.state.factions[1].armies[halves[0].side] == game.guided.army() else 1
         for source: Dictionary in halves[mine].sources:
@@ -73,7 +75,7 @@ static func _given_away(game, check: Callable, tree: SceneTree) -> void:
         await tree.process_frame
         halves[1 - mine].troops.get_child(5).pressed.emit()
         await _settle(game, tree)
-    check.call(game.guided.army().troops.is_empty() and game.guided.current().id == "sword", "the hero has given every soldier away")
+    check.call(game.guided.army().troops.is_empty() and game.guided.current().id == "places", "the hero has given every soldier away")
     var restart := [false]
     var finished: bool = await _next_until(game, tree, func() -> bool:
         restart[0] = restart[0] or game.guided_bar.restart_button.visible
@@ -224,7 +226,7 @@ static func _stray_tap(game, dice: RandomNumberGenerator) -> String:
     var buttons: Array = game.find_children("*", "Button", true, false).filter(func(button: Button) -> bool:
         return button.is_visible_in_tree() and not button.disabled and not game.guided_bar.is_ancestor_of(button))
     if game.board.is_visible_in_tree() and (buttons.is_empty() or dice.randf() < 0.4):
-        var tile := Vector2i(dice.randi_range(5, 18), dice.randi_range(7, 15))
+        var tile := Vector2i(dice.randi_range(5, 18), dice.randi_range(7, 16))
         game.board.tile_pressed.emit(tile)
         return "square %s" % tile
     if buttons.is_empty():
