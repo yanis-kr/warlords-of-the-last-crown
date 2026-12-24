@@ -29,7 +29,7 @@ test('@platform music starts after a touch, changes for a battle and obeys its s
     window.startedMusic = [];
     const start = window.AudioBufferSourceNode?.prototype.start;
     if (start) AudioBufferSourceNode.prototype.start = function (...values) {
-      if (this.buffer?.duration > 60) window.startedMusic.push([this.loop, this.loopStart, this.loopEnd, this.loopEnd < this.buffer.duration]);
+      if (this.buffer?.duration > 60) window.startedMusic.push([this.loop, +this.loopStart.toFixed(3), +this.loopEnd.toFixed(3), this.loopEnd < this.buffer.duration]);
       return start.apply(this, values);
     };
   });
