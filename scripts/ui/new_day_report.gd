@@ -1,10 +1,12 @@
 extends CenterContainer
 
 const RosterNames = preload("res://scripts/ui/settlement_summary.gd")
+const WatchtowerSighting = preload("res://scripts/ui/watchtower_sighting.gd")
 
 signal finished
 signal settlement_selected(tile: Vector2i)
 signal hero_selected(hero_id: int)
+signal sighting_selected(tile: Vector2i)
 
 const Movement = preload("res://scripts/core/movement.gd")
 const Battle = preload("res://scripts/core/battle.gd")
@@ -263,6 +265,11 @@ func _build_rows() -> void:
     CityUi.clear(rows)
     for message: String in _context.get("proclamations", []):
         _card(message, [], null, "battle")
+    for sighting: Dictionary in _receipt.get("sightings", []):
+        var warning := WatchtowerSighting.new()
+        rows.add_child(warning)
+        warning.location_requested.connect(sighting_selected.emit)
+        warning.present(sighting, str(_context.get("factions", {}).get(sighting.faction, tr("Unknown kingdom"))))
     _build_war()
     _build_heroes()
     _build_treasury()

@@ -1,6 +1,7 @@
 extends Control
 
 const TerrainGround = preload("res://scripts/ui/terrain_ground.gd")
+const WatchtowerMarker = preload("res://scripts/ui/watchtower_marker.gd")
 
 signal tile_pressed(tile: Vector2i)
 signal camera_adjusted
@@ -339,6 +340,7 @@ func _draw() -> void:
     draw_rect(map_rect, MAP_EDGE, false, 2.0)
     _draw_movement_boundary(origin, cell_size)
     _draw_locations(origin, cell_size)
+    _draw_watchtowers(origin, cell_size)
     for tile: Vector2i in state.artifact_bags:
         if state.tile_visibility(state.player, tile) == Visibility.VISIBLE:
             var center := _tile_center(tile, origin, cell_size)
@@ -387,6 +389,15 @@ func _draw() -> void:
     if state.terrain.has(tutorial_target):
         var cell := Rect2(origin + Vector2(tutorial_target) * cell_size, Vector2.ONE * cell_size)
         draw_rect(cell, Color("fff5b5"), false, 2.0)
+
+func _draw_watchtowers(origin: Vector2, cell_size: float) -> void:
+    var colors := {}
+    for faction: int in state.factions:
+        colors[faction] = state.factions[faction].get("color", "")
+    var towers: Dictionary = state.known_towers(state.player)
+    for tile: Vector2i in towers:
+        WatchtowerMarker.paint(self, _tile_center(tile, origin, cell_size), cell_size * 0.88,
+            towers[tile], colors, is_far())
 
 ## Known cities as squares and visible heroes as discs in the color of their kingdom, at one size however far the zoom.
 ## The player's own have a light rim, the selected hero a gold ring.

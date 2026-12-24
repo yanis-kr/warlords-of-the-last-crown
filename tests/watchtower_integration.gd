@@ -1,0 +1,83 @@
+extends SceneTree
+var failures := 0
+func _initialize() -> void:
+    run.call_deferred()
+func check(ok: bool, message: String) -> void:
+    print(("PASS: " if ok else "FAIL: ") + message)
+    if not ok:
+        failures += 1
+func run() -> void:
+    var scene = load("res://scenes/main.tscn").instantiate()
+    scene.campaign_path = "user://tower-ui-test.save"
+    root.add_child(scene)
+    await process_frame
+    scene._hide_start_menu()
+    scene._close_reward()
+    var game = scene.state
+    var tile := Vector2i(3, 11)
+    var army: Dictionary = game.selected_army(1)
+    army.tile = tile
+    game._arrival(tile)
+    game._update_scouting(1)
+    scene.board.selected = true
+    scene._refresh()
+    check(scene.place_buttons.watchtower.visible, "tower action appears for a visiting hero")
+    scene.place_buttons.watchtower.pressed.emit()
+    await process_frame
+    check(scene.watchtower_shell.visible and scene.watchtower_panel.capacity.text.contains(str(game.tower_garrison(1, tile).maximum)), "panel shows engine capacity")
+    var n: int = army.troops.spearmen
+    var button: Button = scene.watchtower_panel.roster.find_children("*", "Button", true, false)[0]
+    button.pressed.emit()
+    scene.watchtower_panel.action.pressed.emit()
+    check(army.troops.spearmen == n - 1 and game.tower_garrison(1, tile).stationed.spearmen == 1, "station uses engine transfer and refreshes")
+    scene.watchtower_panel.back.pressed.emit()
+    check(scene.board_and_controls.visible and not scene.watchtower_shell.visible, "back returns to map")
+    var event := {"day": 3, "faction": 2, "size": "small", "direction": Vector2i.LEFT, "tile": Vector2i(6, 8), "troop": ""}
+    scene.new_day_report.open({"turn":Vector2i(1, 4), "sightings":[event]}, "Blue Kingdom", {}, {}, {"factions":{2:"Orange Kingdom"}})
+    scene.board_and_controls.hide()
+    var warning = scene.new_day_report.rows.find_children("*", "Button", true, false).filter(func(item): return item.text == "Show last sighting")
+    check(warning.size() == 1, "daily report presents historical warning")
+    if warning.size() == 1:
+        warning[0].pressed.emit()
+    check(scene.board_and_controls.visible and scene.board.focus_tile == event.tile, "daily warning centers observed tile")
+    scene.report_history.open([{"kind":"daily", "payload":{"turn":Vector2i(1,4), "sightings":[event]}}], 1, {}, {2:"Orange Kingdom"})
+    scene.board_and_controls.hide()
+    warning = scene.report_history.entries.find_children("*", "Button", true, false).filter(func(item): return item.text == "Show last sighting")
+    check(warning.size() == 1 and scene.report_history.visible_text().contains("Orange Kingdom"), "journal retains public sighting")
+    if warning.size() == 1:
+        warning[0].pressed.emit()
+    check(scene.board_and_controls.visible and scene.board.focus_tile == event.tile, "journal warning centers observed tile")
+    scene._open_watchtower()
+    scene._show_handoff()
+    check(not scene.watchtower_shell.visible and not scene.board_and_controls.visible, "handoff hides tower projection")
+    scene.free()
+    var battle_scene = load("res://scenes/main.tscn").instantiate()
+    battle_scene.campaign_path = "user://tower-ui-battle-test.save"
+    root.add_child(battle_scene)
+    await process_frame
+    battle_scene._hide_start_menu()
+    battle_scene._close_reward()
+    var battle_game = battle_scene.state
+    var defender: Dictionary = battle_game.selected_army(1)
+    defender.tile = tile
+    battle_game._arrival(tile)
+    battle_game._update_scouting(1)
+    battle_game.transfer_at_tower(1, tile, "spearmen", 1, false)
+    defender.tile = battle_game.factions[1].capital.tile
+    battle_game.end_turn(1)
+    var attacker: Dictionary = battle_game.selected_army(2)
+    attacker.tile = tile + Vector2i.RIGHT
+    battle_game._update_scouting(2)
+    battle_scene.board.selected = true
+    battle_scene._refresh()
+    battle_scene._on_tile_pressed(tile)
+    if not battle_scene.attack_confirmation.visible:
+        battle_scene._on_tile_pressed(tile)
+    check(battle_scene.attack_confirmation.visible, "hostile tower asks for attack confirmation")
+    if battle_scene.attack_confirmation.visible:
+        battle_scene.attack_confirmation.confirm_button.pressed.emit()
+    check(battle_scene.battle_report.visible or battle_game.known_towers(2).get(tile, {}).get("owner") != 1,
+        "confirmed tower attack reaches the standard battle result")
+    battle_scene.free()
+    print("Watchtower integration failures: ", failures)
+    quit(failures)
