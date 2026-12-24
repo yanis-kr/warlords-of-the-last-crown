@@ -32,6 +32,7 @@ var max_value := 99.0:
             slider.max_value = max_value
             slider.editable = max_value > min_value
             _sync()
+var sentence := "%d to move (of %d)"  # the heading: the chosen number and the most
 var prefix := ""  # accepted for SpinBox compatibility; the heading carries the label
 var value := 1.0:
     set(new_value):
@@ -136,7 +137,7 @@ func _sync() -> void:
     if slider == null:
         return
     slider.set_value_no_signal(value)
-    heading.text = "Tap a troop stack first" if idle else "%d to move (of %d)" % [int(value), int(max_value)]
+    heading.text = "Tap a troop stack first" if idle else tr(sentence) % [int(value), int(max_value)]
     value_label.text = str(int(value))
     minus.disabled = not editable or value <= min_value
     plus.disabled = not editable or value >= max_value

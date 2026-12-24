@@ -5430,6 +5430,20 @@ func _test_responsive_recruitment_layout() -> void:
             fits = fits and button.is_visible_in_tree() and viewport.encloses(button.get_global_rect()) \
                 and button.size.x * scale.x >= 43.5 and button.size.y * scale.y >= 43.5
         check(fits, "recruitment keeps purchase and Done actions visible and touch sized at %s" % window_size)
+        instance.state.factions[1].gold = 5000
+        panel._refresh()
+        panel.to_army.pressed.emit()
+        panel.maximum.button_pressed = true
+        await process_frame
+        await process_frame
+        var small := PackedStringArray()
+        for text: Control in panel.find_children("*", "Control", true, false):
+            if (text is Label or text is Button) and text.is_visible_in_tree() and not text.text.is_empty() \
+                    and text.get_theme_font_size("font_size") * minf(scale.x, scale.y) < 13.9:
+                small.append(text.text)
+        check(small.is_empty(), "its text is at least 14 points high at %s %s" % [window_size, small])
+        check(panel.feedback.text == "1 Dragon recruited." and viewport.encloses(panel.feedback.get_global_rect())
+            and not panel.scroll.is_ancestor_of(panel.feedback), "what was hired is always in view at %s (%s)" % [window_size, panel.feedback.text])
         instance.free()
     root.size = previous_size
 
