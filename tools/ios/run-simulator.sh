@@ -26,11 +26,12 @@ read -r udid runtime name < <(xcrun simctl list devices available -j | jq -r --a
 echo "Simulator: $name, iOS $runtime"
 
 app_log="$out/app-console.log"
-launcher=
+system_log="$out/system.log"
+children=()
+limited() { perl -e 'alarm shift; exec @ARGV' "$@"; } # seconds, command...: macOS has no timeout command
 finish() {
-  xcrun simctl spawn "$udid" log show --last 10m --style compact --predicate "process == \"$process\"" > "$out/system.log" 2>&1 || true
-  xcrun simctl shutdown "$udid" > /dev/null 2>&1 || true
-  [[ -z "$launcher" ]] || kill "$launcher" 2> /dev/null || true
+  for child in ${children[@]+"${children[@]}"}; do kill "$child" 2> /dev/null || true; done
+  limited 60 xcrun simctl shutdown "$udid" > /dev/null 2>&1 || true
   # Crash reports of simulator apps are written on the host.
   find "$HOME/Library/Logs/DiagnosticReports" -name "$process*" -newer "$out/started" -exec cp {} "$out/" \; 2> /dev/null || true
 }
@@ -44,8 +45,12 @@ xcrun simctl boot "$udid"
 xcrun simctl bootstatus "$udid" -b > "$out/boot.log"
 xcrun simctl install "$udid" "$app"
 xcrun simctl get_app_container "$udid" "$bundle" app
-xcrun simctl launch --console-pty "$udid" "$bundle" > "$app_log" 2>&1 &
-launcher=$!
+# Godot writes to the system log on iOS. It is recorded from before the start, and also mirrored to the console.
+xcrun simctl spawn "$udid" log stream --style compact --predicate "process == \"$process\" AND (sender == \"$process\" OR sender == \"$process.debug.dylib\")" > "$system_log" 2>&1 &
+children+=($!)
+sleep 3
+SIMCTL_CHILD_OS_ACTIVITY_DT_MODE=enable xcrun simctl launch --console-pty "$udid" "$bundle" > "$app_log" 2>&1 &
+children+=($!)
 
 shown=
 for attempt in $(seq 1 40); do
@@ -65,8 +70,16 @@ alive || fail 'the app stopped after the start screen appeared'
 xcrun simctl io "$udid" screenshot "$out/screen.png" > /dev/null 2>&1
 echo 'ok    still running 15 s later'
 
-if grep -Eq 'SCRIPT ERROR|Program crashed|handle_crash' "$app_log"; then fail 'the log has a script error or crash'; fi
-echo "ok    no script error or crash; engine errors in the log: $(grep -cE '(^|[^A-Z])ERROR:' "$app_log" || true)"
-grep -E 'Godot Engine|OpenGL|Metal' "$app_log" | head -3 || true
+# Without Godot's own first line the log is not Godot's, and finding no error in it would prove nothing.
+cat "$app_log" "$system_log" > "$out/all.log"
+grep -Eq 'Godot Engine v[0-9]' "$out/all.log" || fail 'the log does not contain the output of Godot'
+if grep -Eq 'SCRIPT ERROR|Program crashed|handle_crash' "$out/all.log"; then
+  grep -E -A3 'SCRIPT ERROR|Program crashed|handle_crash' "$out/all.log" | head -20
+  fail 'the log has a script error or crash'
+fi
+echo "ok    Godot's log has no script error or crash; other engine errors: $(grep -cE '(^|[^A-Z])ERROR:' "$out/all.log" || true)"
+grep -E '(^|[^A-Z])ERROR:' "$out/all.log" | sort -u | head -5 || true
+grep -Eo 'Godot Engine v.*|OpenGL API.*' "$out/all.log" | sort -u | head -4 || true
+rm "$out/all.log"
 jq -n --arg device "$name" --arg ios "$runtime" --argjson seconds "$shown" --rawfile text "$out/screen-text.txt" \
   '{device: $device, ios: $ios, simulator: true, seconds_to_start_screen: $seconds, screen_text: ($text | split("\n") | map(select(. != "")))}' > "$out/result.json"

@@ -14,7 +14,7 @@ repository ── prepare-project.cjs ──> staged copy ── Godot ──> X
 
 | Part | File |
 | --- | --- |
-| Workflow | `.github/workflows/ios.yml` |
+| Workflow, and the setup both its jobs share | `.github/workflows/ios.yml`, `.github/actions/ios-project` |
 | Export preset, icon, launch picture | `platform/ios/` |
 | Staging, iPhone orientation, checks, simulator, signing | `tools/ios/` |
 | Tests of the scripts | `tests/ios-build.test.cjs`, run by the iOS workflow |
@@ -29,7 +29,9 @@ repository ── prepare-project.cjs ──> staged copy ── Godot ──> X
 
 **Renderer.** Compatibility (OpenGL ES), as in the project. It is also the only renderer that Godot supports in the iOS simulator.
 
-**Two exports.** The simulator app uses Godot's debug library, which reports script errors. The device app uses the release library. The simulator check therefore does not run the exact code of the device app.
+**Two jobs, two processors.** The device job runs on Apple Silicon (`macos-26`). The simulator job runs on Intel (`macos-26-intel`), because the simulator library that Godot 4.7.2 ships contains Intel code only, although it is labeled arm64 ([godot#122379](https://github.com/godotengine/godot/issues/122379)), and the simulators of Apple Silicon Macs cannot run it. The device library is not affected. When Godot fixes this, the simulator job can move to `macos-26`: change the runner, `ARCHS` in `ios.yml` and the expected architecture in `verify-app.sh`. Until then the simulator check depends on GitHub offering Intel runners, and macOS 26 is the last version for Intel.
+
+**Two libraries.** The simulator app uses Godot's debug library, which reports script errors. The device app uses the release library. So the simulator check runs the same game, but not the machine code of the device app.
 
 **Identity.** The bundle identifier, app name and Team ID are settings. The defaults, `com.example.wotlc` and `0000000000`, are examples that cannot be signed. Nothing is registered with Apple. The version is `config/version` in `project.godot`; the build number is the workflow's run number and attempt, which only grows. The minimum is iOS 15, Godot's own.
 
@@ -42,7 +44,7 @@ It does not prove that the game plays well, that it performs well, or that it wo
 
 ## Independence from web CI
 
-The workflow starts by hand only. It is not among the required checks (`validate` is the only one), and `ci.yml` neither knows nor waits for it. It uses a standard `macos-26` runner. A newer unsigned run on a branch cancels the older one; signed runs are never cancelled.
+The workflow starts by hand only. It is not among the required checks (`validate` is the only one), and `ci.yml` neither knows nor waits for it. It uses standard runners only. A newer unsigned run on a branch cancels the older one; signed runs are never cancelled.
 
 ## Signing
 

@@ -20,13 +20,14 @@ Open the finished run. The summary shows the commit, the versions and how long t
 
 | Artifact | Content | Kept |
 | --- | --- | --- |
-| `ios-evidence` | Screenshots, logs and `build.json` with commit, Godot, Xcode and app versions | 30 days |
+| `ios-evidence` | Screenshots and logs of the simulator check, and `build.json` with commit, Godot, Xcode and app versions | 30 days |
 | `ios-unsigned-ipa` | The iPhone and iPad app, unsigned. An iPhone does not accept it as it is | 14 days |
+| `ios-device-logs` | Logs, checks and `build.json` of that app | 30 days |
 | `ios-simulator-app` | The app for the simulator of a Mac | 7 days |
 
 **Screenshots** are in `ios-evidence`, in `evidence/iphone` and `evidence/ipad`. `screen.png` is the start screen and `launch.png` is what appeared first. They come from a simulator, not from a real device.
 
-**If a run is red**, open the step with the red cross. Its last lines say what failed.
+**If a run is red**, open the step with the red cross. Its last lines say what failed. If it says that the job "was not acquired by Runner", GitHub had no free Mac: press **Re-run jobs** later.
 
 ## Install on your iPhone
 
