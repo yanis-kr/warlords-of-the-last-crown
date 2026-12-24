@@ -33,7 +33,11 @@ const FRAGMENT_SITE := Vector2i(24, 32)
 const RECRUITMENT_SITE := Vector2i(20, 27)
 const CAMP_TYPES := [0, 2, 1, 0, 3, 1]
 const CHESTS := [Vector2i(5, 16), Vector2i(18, 31)]
-const IMPROVEMENT := Vector2i(21, 12)
+## Where a hero improves: two near home, two farther out (#720).
+const IMPROVEMENTS := {
+    "Library": Vector2i(15, 6), "Ranger's Lodge": Vector2i(5, 24),
+    "Warrior's Academy": Vector2i(21, 12), "Fountain of Endurance": Vector2i(25, 20),
+}
 const NEUTRAL_ARMY := Vector2i(12, 29)
 const DRAGON_LAIR := Vector2i(18, 45)
 const BURIAL_CANDIDATE := Vector2i(26, 42)
@@ -44,9 +48,9 @@ static func crown_relics() -> Array:
 static func create_map(seed: int) -> Dictionary:
     var rng := RandomNumberGenerator.new()
     rng.seed = hash("large-terrain:%d" % seed)
-    var sites := HAMLETS + LESSER_SITES + CHESTS + [
+    var sites := HAMLETS + LESSER_SITES + CHESTS + IMPROVEMENTS.values() + [
         Vector2i(0, HOME.y), Vector2i(REGION_SIZE.x - 1, HOME.y), Vector2i(HOME.x, REGION_SIZE.y - 1),
-        SHARED_ARTIFACT, RELIC_SITE, FRAGMENT_SITE, RECRUITMENT_SITE, IMPROVEMENT, NEUTRAL_ARMY,
+        SHARED_ARTIFACT, RELIC_SITE, FRAGMENT_SITE, RECRUITMENT_SITE, NEUTRAL_ARMY,
         DRAGON_LAIR, BURIAL_CANDIDATE,
     ]
     var region_terrain := RegionalTerrain.create(REGION_SIZE, rng, HOME, sites, HAMLETS)
@@ -92,10 +96,8 @@ static func _place_locations(locations: Dictionary, region: Vector2i, region_ind
         SURFACE_RELICS[region_index], {"spearmen": 10, "archers": 8})
     for tile: Vector2i in CHESTS:
         locations[region_tile(tile, region)] = Opening.chest_site("Medium")
-    locations[region_tile(IMPROVEMENT, region)] = {
-        "name": "Library", "guarded": false,
-        "improvement": {"attribute": "experience", "bonus": 200, "description": "+200 XP"},
-    }
+    for place: String in IMPROVEMENTS:
+        locations[region_tile(IMPROVEMENTS[place], region)] = Opening.improvement_site(place)
     locations[region_tile(NEUTRAL_ARMY, region)] = {
         "name": "Neutral Army", "guarded": true, "neutral_encounter": true, "join_offer": "paid",
         "civilization": "Human",

@@ -90,10 +90,10 @@ static func create_locations() -> Dictionary:
         Vector2i(11, 15): chest_site("Medium"),
         Vector2i(18, 10): chest_site("Medium"),
         Vector2i(5, 13): chest_site("Large"),
-        Vector2i(9, 9): _improvement("Warrior's Academy", "leadership", 5, "+5 leadership"),
-        Vector2i(14, 14): _improvement("Ranger's Lodge", "scouting", 1, "+1 scouting"),
-        Vector2i(10, 3): _improvement("Library", "experience", 200, "+200 XP"),
-        FOUNTAIN: _improvement("Fountain of Endurance", "defense_bonus", 0.05, "+5% troop defense"),
+        Vector2i(9, 9): improvement_site("Warrior's Academy"),
+        Vector2i(14, 14): improvement_site("Ranger's Lodge"),
+        Vector2i(10, 3): improvement_site("Library"),
+        FOUNTAIN: improvement_site("Fountain of Endurance"),
         Vector2i(17, 6): neutral_recruitment_site("Eagle Nest", {"giant_eagles": 2}, {"giant_eagles": 2}),
         Vector2i(6, 17): neutral_recruitment_site("Dragon Lair", {"dragons": 1}, {"dragons": 1},
             Production.DRAGON_CYCLE_DAYS),
@@ -159,9 +159,16 @@ static func neutral_recruitment_site(display_name: String, guards: Dictionary, r
         site.civilization = civilization
     return site
 
-static func _improvement(display_name: String, attribute: String, bonus: Variant, description: String) -> Dictionary:
-    return {"name": display_name, "guarded": false,
-        "improvement": {"attribute": attribute, "bonus": bonus, "description": description}}
+## The places that improve a hero, once each; every map size has all four (#720).
+const IMPROVEMENT_SITES := {
+    "Library": {"attribute": "experience", "bonus": 200, "description": "+200 XP"},
+    "Warrior's Academy": {"attribute": "leadership", "bonus": 5, "description": "+5 leadership"},
+    "Ranger's Lodge": {"attribute": "scouting", "bonus": 1, "description": "+1 scouting"},
+    "Fountain of Endurance": {"attribute": "defense_bonus", "bonus": 0.05, "description": "+5% troop defense"},
+}
+
+static func improvement_site(display_name: String) -> Dictionary:
+    return {"name": display_name, "guarded": false, "improvement": IMPROVEMENT_SITES[display_name].duplicate()}
 
 static func chest_site(quality: String) -> Dictionary:
     return {"name": "%s Treasure Chest" % quality, "guarded": false,

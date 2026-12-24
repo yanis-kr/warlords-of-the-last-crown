@@ -750,7 +750,19 @@ static func _scouted_goals(game: GameState) -> Array[Dictionary]:
                     goals.append({"tile": tile, "priority": 10})
             GameState.Landmark.CHEST:
                 goals.append({"tile": tile, "priority": 8})
+            GameState.Landmark.IMPROVEMENT:
+                # Extra Small keeps the behaviour its balance was measured with (#720).
+                if game.scenario_id != GameState.EXTRA_SMALL and not marker.hostile and _improves(game, tile):
+                    var near := _range(game.selected_army(faction_id).tile, tile) <= DETOUR
+                    goals.append({"tile": tile, "priority": 8 if near else 5})
     return goals
+
+## A place that improves the hero is worth a detour of this many squares, like a chest.
+const DETOUR := 8
+
+static func _improves(game: GameState, tile: Vector2i) -> bool:
+    var heroes: Array = game.selected_army(game.player).get("heroes", [])
+    return not heroes.is_empty() and not heroes.front().get("visited_improvements", {}).has(tile)
 
 static func _scouting_value(game: GameState, tile: Vector2i, radius: int, require_unknown := false) -> int:
     var gain := 0

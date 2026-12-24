@@ -32,7 +32,7 @@ static func create(size: Vector2i, rng: RandomNumberGenerator, home: Vector2i, s
     return terrain
 
 ## One road network for the region (#718): every site joins the nearest road, so roads branch and never run side by side.
-## Sites join from the nearest to the farthest, and the last ones may be places no player is told about.
+## Sites join from the nearest to the farthest, except that a site left without room joins first in the next try.
 static func _lay_roads(terrain: Dictionary, size: Vector2i, cells: Dictionary, home: Vector2i, sites: Array) -> void:
     var facing := Footprints.orientations(cells)
     var ends := []
