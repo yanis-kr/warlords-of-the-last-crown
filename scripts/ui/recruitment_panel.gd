@@ -42,6 +42,7 @@ func _draw() -> void:
 
 func _ready() -> void:
     resized.connect(queue_redraw)
+    visibility_changed.connect(queue_redraw)
     shell = ResponsiveShell.new()
     add_child(shell)
     shell.heading.text = tr("Recruit Troops")
@@ -192,6 +193,8 @@ func _refresh() -> void:
     summary.text = "%s\nAvailable · %d / %d\n%s\n%s\nTreasury · %d gold" % [
         neutral_site_name, stock.reserve, line.cap, batch_detail, price_detail, gold,
     ]
+    # The heading names what the button buys, also while the picker rests.
+    quantity.heading.text = tr(quantity.sentence) % [army_limit if maximum.button_pressed else count, int(quantity.max_value)]
     var requested := 1 if maximum.button_pressed else count
     to_army.disabled = requested > army_limit
     var rooms := PackedStringArray()
@@ -228,7 +231,9 @@ func _buy() -> void:
     var count := int(quantity.value)
     if maximum.button_pressed:
         count = state.recruitment_limit(state.player, tile, troop, true)
-    if state.recruit_troops(state.player, tile, troop, count, true):
+    var hired: bool = state.recruit_troops(state.player, tile, troop, count, true)
+    feedback.add_theme_color_override("font_color", CityUi.GOOD if hired else CityUi.SHORT)
+    if hired:
         feedback.text = tr("%d %s recruited.") % [count, CityUi.counted(SettlementSummary.troop_name(troop, civilization), count)]
         purchase_completed.emit()
     else:

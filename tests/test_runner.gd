@@ -5442,6 +5442,8 @@ func _test_responsive_recruitment_layout() -> void:
                     and text.get_theme_font_size("font_size") * minf(scale.x, scale.y) < 13.9:
                 small.append(text.text)
         check(small.is_empty(), "its text is at least 14 points high at %s %s" % [window_size, small])
+        check(panel.to_army.disabled and panel.quantity.heading.text.begins_with("0 to hire"),
+            "the heading says what As many as possible buys (%s)" % panel.quantity.heading.text)
         check(panel.feedback.text == "1 Dragon recruited." and viewport.encloses(panel.feedback.get_global_rect())
             and not panel.scroll.is_ancestor_of(panel.feedback), "what was hired is always in view at %s (%s)" % [window_size, panel.feedback.text])
         instance.free()
