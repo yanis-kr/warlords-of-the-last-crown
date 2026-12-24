@@ -32,6 +32,11 @@ test('@platform music starts after a touch, changes for a battle and obeys its s
       if (this.buffer?.duration > 60) window.startedMusic.push([this.loop, +this.loopStart.toFixed(3), +this.loopEnd.toFixed(3), this.loopEnd < this.buffer.duration]);
       return start.apply(this, values);
     };
+    // Some browsers answer late that the audio is open. Here all do: turning music off must still fade to silence.
+    const resume = window.AudioContext?.prototype.resume;
+    if (resume) AudioContext.prototype.resume = function () {
+      return resume.call(this).then(() => new Promise(done => setTimeout(done, 400)));
+    };
   });
   const started = () => frame.locator('body').evaluate(() => window.startedMusic);
   const MAP = [true, 4, 232, true], BATTLE = [true, 8.58, 68.01, true];

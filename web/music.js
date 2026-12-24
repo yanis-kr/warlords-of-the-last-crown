@@ -4,7 +4,7 @@ window.wotlcMusic = (() => {
   const RATE = 22050; // the files' own rate; decoding at the device's rate would double the memory
   const FADE = 0.4;   // time constant in seconds: most of a change is over in about one second
   const tracks = {};
-  let context = null, output = null, wanted = '', unlocked = false;
+  let context = null, output = null, wanted = '', unlocked = false, ending = 0;
 
   function begin(track) {
     const source = context.createBufferSource(), gain = context.createGain();
@@ -53,7 +53,9 @@ window.wotlcMusic = (() => {
       }
       // Also when it seems to be running: a suspend from leaving the page may still be on its way.
       // Not every event may open the audio, so with music off it goes on trying until one did.
-      context.resume().then(() => { unlocked = true; if (!wanted) rest(); }).catch(() => {});
+      // The answer can come after the same touch turned the music off; then the fade has to finish first.
+      const quiet = !wanted;
+      context.resume().then(() => { unlocked = true; if (quiet && !wanted) rest(); }).catch(() => {});
     } catch (_) { /* No audio here: the game is played without music. */ }
   }
   for (const type of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(type, wake, {capture: true, passive: true});
@@ -80,8 +82,9 @@ window.wotlcMusic = (() => {
       wanted = name;
       update();
       if (!context) return;
+      clearTimeout(ending);
       if (wanted) wake();
-      else setTimeout(() => { if (!wanted) rest(); }, FADE * 8000); // after the fade
+      else ending = setTimeout(rest, FADE * 8000); // after the fade
     },
     // For tests.
     get context() { return context; },
