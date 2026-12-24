@@ -33,7 +33,7 @@ finish() {
   for child in ${children[@]+"${children[@]}"}; do kill "$child" 2> /dev/null || true; done
   limited 60 xcrun simctl shutdown "$udid" > /dev/null 2>&1 || true
   # Crash reports of simulator apps are written on the host.
-  find "$HOME/Library/Logs/DiagnosticReports" -name "$process*" -newer "$out/started" -exec cp {} "$out/" \; 2> /dev/null || true
+  find "$HOME/Library/Logs/DiagnosticReports" /Library/Logs/DiagnosticReports -name "$process*" -newer "$out/started" -exec cp {} "$out/" \; 2> /dev/null || true
 }
 trap finish EXIT
 touch "$out/started"
@@ -50,32 +50,52 @@ xcrun simctl get_app_container "$udid" "$bundle" app
 xcrun simctl spawn "$udid" log stream --style compact --predicate "process == \"$process\" AND (sender == \"$process\" OR sender == \"$process.debug.dylib\")" > "$system_log" 2>&1 &
 children+=($!)
 sleep 3
-SIMCTL_CHILD_OS_ACTIVITY_DT_MODE=enable xcrun simctl launch --console-pty "$udid" "$bundle" > "$app_log" 2>&1 &
-launcher=$!
-children+=("$launcher")
 
-launched=$SECONDS
-shown=
-running=
-for _ in $(seq 1 40); do
-  sleep 5
-  xcrun simctl io "$udid" screenshot "$out/screen.png" > /dev/null 2>&1 || continue
-  # The first pictures show the launch screen; keep one as evidence of it.
-  [[ -e "$out/launch.png" ]] || cp "$out/screen.png" "$out/launch.png"
-  "$reader" "$out/screen.png" > "$out/screen-text.txt"
-  if grep -Eiq "$expected" "$out/screen-text.txt"; then shown=$((SECONDS - launched)); break; fi
-  # A simulator that has just booted can take a minute to start the app, so "not running yet" is not a failure.
-  if alive; then running=yes
-  elif [[ -n "$running" ]]; then fail 'the app stopped before the start screen appeared'
-  elif ! kill -0 "$launcher" 2> /dev/null; then fail 'the simulator could not start the app'; fi
-done
-[[ -n "$shown" ]] || fail "the start screen did not appear; the screen reads: $(tr '\n' '|' < "$out/screen-text.txt")"
-echo "ok    start screen seen $shown s after the launch command (slow software drawing on a shared Mac)"
+# Starts the app, with extra arguments for Godot if given, and waits for the start screen. Returns 1 with the reason in
+# "problem" if it does not appear or does not stay.
+start() {
+  local launcher launched=$SECONDS running=
+  problem=
+  shown=
+  SIMCTL_CHILD_OS_ACTIVITY_DT_MODE=enable xcrun simctl launch --console-pty "$udid" "$bundle" "$@" > "$app_log" 2>&1 &
+  launcher=$!
+  children+=("$launcher")
+  while ((SECONDS - launched < 420)); do
+    sleep 5
+    xcrun simctl io "$udid" screenshot "$out/screen.png" > /dev/null 2>&1 || continue
+    # The first pictures show the launch screen; keep one as evidence of it.
+    [[ -e "$out/launch.png" ]] || cp "$out/screen.png" "$out/launch.png"
+    "$reader" "$out/screen.png" > "$out/screen-text.txt"
+    if grep -Eiq "$expected" "$out/screen-text.txt"; then shown=$((SECONDS - launched)); break; fi
+    # A simulator that has just booted can take a minute to start the app, so "not running yet" is not a failure.
+    if alive; then running=yes
+    elif [[ -n "$running" ]]; then problem='the app stopped before the start screen appeared'; return 1
+    elif ! kill -0 "$launcher" 2> /dev/null; then problem='the app ended before the start screen appeared'; return 1; fi
+  done
+  if [[ -z "$shown" ]]; then
+    problem="the start screen did not appear; the screen reads: $(tr '\n' '|' < "$out/screen-text.txt")"
+    return 1
+  fi
+  echo "ok    start screen seen $shown s after the launch command (slow software drawing on a shared Mac)"
+  sleep 15
+  alive || { problem='the app stopped after the start screen appeared'; return 1; }
+  xcrun simctl io "$udid" screenshot "$out/screen.png" > /dev/null 2>&1
+  echo 'ok    still running 15 s later'
+}
 
-sleep 15
-alive || fail 'the app stopped after the start screen appeared'
-xcrun simctl io "$udid" screenshot "$out/screen.png" > /dev/null 2>&1
-echo 'ok    still running 15 s later'
+# The runners have no sound hardware, and sometimes the simulator's sound service does not answer; Apple's sound library
+# then ends the app with this message. Only in that case the app is started once more without sound, and the result says so.
+sound=on
+if ! start; then
+  if grep -q 'RPC timeout. Apparently deadlocked. Aborting now' "$app_log"; then
+    echo "note  $problem: the simulator's sound service did not answer. Starting once more without sound."
+    cp "$app_log" "$out/app-console-with-sound.log"
+    sound=off
+    start --audio-driver Dummy || fail "$problem"
+  else
+    fail "$problem"
+  fi
+fi
 
 # Without Godot's own first line the log is not Godot's, and finding no error in it would prove nothing.
 cat "$app_log" "$system_log" > "$out/all.log"
@@ -88,5 +108,5 @@ echo "ok    Godot's log has no script error or crash; other engine errors: $(gre
 grep -Eo ':ERROR\] .*' "$system_log" | sort -u | head -5 || true
 grep -Eo 'Godot Engine v.*|OpenGL API.*' "$out/all.log" | sort -u | head -4 || true
 rm "$out/all.log"
-jq -n --arg device "$name" --arg ios "$runtime" --argjson seconds "$shown" --rawfile text "$out/screen-text.txt" \
-  '{device: $device, ios: $ios, simulator: true, start_screen_seen_after_seconds: $seconds, screen_text: ($text | split("\n") | map(select(. != "")))}' > "$out/result.json"
+jq -n --arg device "$name" --arg ios "$runtime" --argjson seconds "$shown" --arg sound "$sound" --rawfile text "$out/screen-text.txt" \
+  '{device: $device, ios: $ios, simulator: true, sound: $sound, start_screen_seen_after_seconds: $seconds, screen_text: ($text | split("\n") | map(select(. != "")))}' > "$out/result.json"

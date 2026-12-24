@@ -99,7 +99,7 @@ jobs:
     # Godot 4.7.2 ships its simulator library for Intel only, although it claims arm64 (godotengine/godot#122379), and the
     # simulators of Apple Silicon Macs cannot run Intel apps. So this job needs an Intel runner.
     runs-on: macos-26-intel
-    timeout-minutes: 75
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ios-project
@@ -125,17 +125,17 @@ jobs:
           swiftc -O tools/ios/read-screen.swift -o "$RUNNER_TEMP/read-screen"
           echo "APP=$app" >> "$GITHUB_ENV"
       - name: Start the app on an iPhone simulator
-        timeout-minutes: 20
+        timeout-minutes: 30
         run: tools/ios/run-simulator.sh "$APP" iPhone build/ios/evidence/iphone "$RUNNER_TEMP/read-screen"
       - name: Start the app on an iPad simulator
-        timeout-minutes: 20
+        timeout-minutes: 30
         run: tools/ios/run-simulator.sh "$APP" iPad build/ios/evidence/ipad "$RUNNER_TEMP/read-screen"
       - name: Write the summary
         run: |
           set -euo pipefail
           {
             echo '### Simulator check'
-            jq -rs '.[] | "- \(.device), iOS \(.ios): start screen reached, seen \(.start_screen_seen_after_seconds) s after the launch command (a simulator without a graphics card; says nothing about a real device)"' build/ios/evidence/*/result.json
+            jq -rs '.[] | "- \(.device), iOS \(.ios): start screen reached, seen \(.start_screen_seen_after_seconds) s after the launch command (a simulator without a graphics card; says nothing about a real device), sound \(.sound)"' build/ios/evidence/*/result.json
             echo
             echo 'Screenshots: artifact `ios-evidence`.'
           } >> "$GITHUB_STEP_SUMMARY"
