@@ -8090,7 +8090,7 @@ func _test_crown_progress_dialog() -> void:
     await process_frame
     var progress = instance.get_node("CrownProgress")
     check(progress.visible and progress.find_children("*", "TextureRect", true, false).filter(func(art: TextureRect) -> bool:
-        return art.texture != null).size() == 3,
+        return art.texture.resource_path.contains("/artifacts/")).size() == 3,
         "the Crown dialog shows all three relic illustrations")
     progress.hide()
     await process_frame
