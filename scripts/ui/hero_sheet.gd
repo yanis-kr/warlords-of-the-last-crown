@@ -75,7 +75,7 @@ func _init() -> void:
     var panel := PanelContainer.new()
     panel.name = "HeroArtifactPanel"
     # Seven slots in a row need the full width to stay 44 points wide.
-    var frame: StyleBoxTexture = RavenTheme.page_style().duplicate()
+    var frame: StyleBox = RavenTheme.page_style().duplicate()
     frame.content_margin_left = 16.0
     frame.content_margin_right = 16.0
     frame.content_margin_top = 18.0

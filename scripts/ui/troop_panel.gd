@@ -220,7 +220,7 @@ func _style_bar(bar: ProgressBar, fill: Color) -> void:
 func _build_hero_card(box: VBoxContainer) -> void:
     hero_card_frame = PanelContainer.new()
     hero_card_frame.name = "HeroCardFrame"
-    var frame: StyleBoxTexture = RavenTheme.page_style().duplicate()
+    var frame: StyleBox = RavenTheme.page_style().duplicate()
     frame.content_margin_left = 22.0
     frame.content_margin_right = 22.0
     frame.content_margin_top = 18.0
