@@ -802,7 +802,7 @@ static func _scouted_goals(game: GameState) -> Array[Dictionary]:
     var watches := game.known_towers(faction_id)
     for tower: Vector2i in watches:
         var info: Dictionary = watches[tower]
-        if not info.surveyed and info.owner == 0:
+        if not info.surveyed and info.owner == 0 and not info.staffed:
             goals.append({"tile": tower, "priority": 5})
     # Scout visible gates for undefended openings once relics are in play.
     # A visible incursion takes precedence, without relaxing attack rules.
@@ -1014,9 +1014,9 @@ static func _nearby_watch(game: GameState, army: Dictionary, visited: Dictionary
         var watch: Dictionary = towers[tile]
         if _range(army.tile, tile) > 3 or visited.has(tile):
             continue
-        if watch.owner == 0 and not watch.surveyed and safe.has(tile):
+        if watch.owner == 0 and not watch.staffed and not watch.surveyed and safe.has(tile):
             return tile
-        if game.ai_difficulty(actor) != AiDifficulty.HARD or watch.owner <= 0 or watch.owner == actor:
+        if game.ai_difficulty(actor) != AiDifficulty.HARD or not watch.staffed or watch.owner == actor:
             continue
         var entry: Vector2i = tile + watch.approach
         if not visited.has(entry) and safe.has(entry) and game.observed_estimate(actor, tile) == "Favorable":

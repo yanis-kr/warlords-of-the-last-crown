@@ -34,7 +34,7 @@ static func paint(canvas: CanvasItem, center: Vector2, side: float, tower: Dicti
     canvas.draw_colored_polygon(shield, color if owner > 0 else INK)
     shield.append(shield[0])
     canvas.draw_polyline(shield, INK if owner > 0 else color, maxf(1, scale*.025), true)
-    if owner > 0 and not far:
+    if tower.get("staffed", false) and not far:
         for signum in [-1, 1]:
             var arm := Vector2(.073, .085*signum)*scale
-            canvas.draw_line(badge-arm, badge+arm, INK, maxf(1, scale*.033), true)
+            canvas.draw_line(badge-arm, badge+arm, INK if owner > 0 else color, maxf(1, scale*.033), true)
