@@ -18,8 +18,10 @@ const Sounds = preload("res://scripts/ui/sounds.gd")
 const Music = preload("res://scripts/ui/music.gd")
 const ReducedMotion = preload("res://scripts/ui/reduced_motion.gd")
 const FactionSetup = preload("res://scripts/core/faction_setup.gd")
+const MenuPlate = preload("res://scripts/ui/menu_plate.gd")
 
 const CONTENT_WIDTH := 358.0  # CSS px; a phone's width less its margins
+const MENU_ICONS := {"ResumeCampaign": "castle", "OpenNewGame": "swords", "OpenHowToPlay": "book", "OpenSettings": "gear"}
 const DIFFICULTY_NOTES: Array[String] = [
     "Rivals explore and seldom attack, but take undefended cities. They leave treasure chests alone.",
     "Rivals attack when the odds are in their favor. On maps above Extra Small they come looking for you.",
@@ -129,6 +131,19 @@ func _build() -> void:
 # ---- main menu ------------------------------------------------------------------------------------------------
 
 func _build_main() -> void:
+    # A phone on its side has the crest beside the buttons; a tablet has room for a larger crest than the buttons are wide.
+    var screen := UiStyle.room(self) / _unit
+    var sideways := screen.y < 480.0 and screen.x > 600.0
+    var side := int(maxf(_u(16), (screen.x - (760.0 if sideways else 520.0)) * 0.5 * _unit))
+    for edge: String in ["left", "right"]:
+        _margin.add_theme_constant_override("margin_" + edge, side)
+    var titles: BoxContainer = _column
+    var actions: BoxContainer = _column
+    if sideways:
+        titles = HBoxContainer.new()
+        titles.add_theme_constant_override("separation", int(_u(24)))
+        titles.size_flags_vertical = Control.SIZE_EXPAND_FILL
+        _column.add_child(titles)
     var crest := TextureRect.new()
     crest.name = "TitleCrest"
     crest.texture = ArtAssets.texture("ui_title_crest")
@@ -136,17 +151,23 @@ func _build_main() -> void:
     crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     crest.mouse_filter = Control.MOUSE_FILTER_IGNORE
     crest.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    crest.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     crest.custom_minimum_size.y = _u(120)
     crest.accessibility_name = tr("Warlords of the Last Crown")
-    _column.add_child(crest)
+    titles.add_child(crest)
+    if sideways:
+        actions = VBoxContainer.new()
+        actions.alignment = BoxContainer.ALIGNMENT_CENTER
+        actions.add_theme_constant_override("separation", int(_u(8)))
+        titles.add_child(actions)
     if not feedback.is_empty():
-        _column.add_child(_text(feedback, 15, true, true))
+        actions.add_child(_text(feedback, 15, true, true))
     var can_continue := not saved_summary.is_empty()
     if can_continue:
-        _menu_button("ResumeCampaign", tr("Continue Campaign"), continue_requested.emit, true, saved_summary)
-    _menu_button("OpenNewGame", tr("New Campaign"), open_setup_from_menu, not can_continue)
-    _menu_button("OpenHowToPlay", tr("How to Play"), _show.bind("how_to"))
-    _menu_button("OpenSettings", tr("Settings"), _show.bind("settings"))
+        _menu_button("ResumeCampaign", tr("Continue Campaign"), continue_requested.emit, true, saved_summary, actions)
+    _menu_button("OpenNewGame", tr("New Campaign"), open_setup_from_menu, not can_continue, "", actions)
+    _menu_button("OpenHowToPlay", tr("How to Play"), _show.bind("how_to"), false, "", actions)
+    _menu_button("OpenSettings", tr("Settings"), _show.bind("settings"), false, "", actions)
 
 func open_setup_from_menu() -> void:
     open_setup(saved_summary)
@@ -447,7 +468,21 @@ func _menu_button(id: String, text: String, action: Callable, primary := false, 
     button.name = id
     button.custom_minimum_size.y = _u(60 if detail.is_empty() else 74)
     button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    if primary:
+    var icon: String = MENU_ICONS.get(id, "")
+    var width := minf(CONTENT_WIDTH, UiStyle.room(self).x / _unit - 32.0)
+    var narrow := width < 340.0  # a small phone: the words need the room
+    var before := 54.0 if narrow else 66.0  # CSS px kept free for the pictogram
+    var after := 12.0 if narrow else 18.0
+    if not icon.is_empty():
+        button.custom_minimum_size.x = floorf(width * _unit)
+        button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+        RavenTheme.apply_wood_button(button, _font(22))
+        for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
+            var plate := MenuPlate.create(primary, state, _unit)
+            plate.content_margin_left = _u(before)
+            plate.content_margin_right = _u(after)
+            button.add_theme_stylebox_override(state, plate)
+    elif primary:
         RavenTheme.apply_brass_button(button, _font(22))
     else:
         RavenTheme.apply_wood_button(button, _font(22))
@@ -458,18 +493,30 @@ func _menu_button(id: String, text: String, action: Callable, primary := false, 
         button.accessibility_description = detail
         var lines := VBoxContainer.new()
         lines.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+        if not icon.is_empty():
+            lines.offset_left = _u(before)
+            lines.offset_right = -_u(after)
         lines.alignment = BoxContainer.ALIGNMENT_CENTER
         lines.add_theme_constant_override("separation", 0)
         lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
         button.add_child(lines)
         for line: Array in [[text, 22, true], [detail, 15, false]]:
             var label := _text(line[0], line[1], true)
-            label.add_theme_font_override("font", RavenTheme.body_font(line[2]))
-            label.add_theme_color_override("font_color", RavenTheme.INK if primary else RavenTheme.CREAM)
-            if primary:
+            var font := RavenTheme.body_font(line[2])
+            label.add_theme_font_override("font", font)
+            if not icon.is_empty():  # a long summary is set smaller rather than broken into a second line
+                var needed := font.get_string_size(line[0], HORIZONTAL_ALIGNMENT_LEFT, -1, _font(line[1])).x
+                var share := minf(1.0, (_u(width - before - after) - _u(2)) / maxf(needed, 1.0))
+                label.add_theme_font_size_override("font_size", maxi(int(_font(line[1]) * share), _font(11)))
+            label.add_theme_color_override("font_color", RavenTheme.INK if primary and icon.is_empty() else RavenTheme.CREAM)
+            if primary and icon.is_empty():
                 label.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
             lines.add_child(label)
-    button.draw.connect(_draw_ornament.bind(button, RavenTheme.BRASS_DARK if primary else RavenTheme.BRASS))
+    if not icon.is_empty():
+        button.draw.connect(func() -> void:
+            MenuPlate.draw_icon(button, icon, Vector2(_u(34 if narrow else 42), button.size.y * 0.5), _unit))
+    else:
+        button.draw.connect(_draw_ornament.bind(button, RavenTheme.BRASS_DARK if primary else RavenTheme.BRASS))
     button.pressed.connect(action)
     (_column if parent == null else parent).add_child(button)
     return button
