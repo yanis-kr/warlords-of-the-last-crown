@@ -49,7 +49,7 @@ func open(css_unit: float) -> void:
 
 ## css_unit: canvas px per CSS px. Called again when the window changes.
 func fit(css_unit: float) -> void:
-    var style: StyleBoxTexture = RavenTheme.panel_style("parchment").duplicate()
+    var style: StyleBox = RavenTheme.panel_style("parchment").duplicate()
     style.set_content_margin_all(30.0 * css_unit)
     _panel.add_theme_stylebox_override("panel", style)
     story.custom_minimum_size.x = 288.0 * css_unit

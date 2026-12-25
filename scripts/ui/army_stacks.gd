@@ -45,7 +45,7 @@ func _init() -> void:
     top.add_child(power_button)
     var panel := PanelContainer.new()
     # Six places need the width; the ornaments stay clear of the pictures.
-    var frame: StyleBoxTexture = RavenTheme.page_style().duplicate()
+    var frame: StyleBox = RavenTheme.page_style().duplicate()
     frame.content_margin_left = 16.0
     frame.content_margin_right = 16.0
     frame.content_margin_top = 10.0

@@ -65,7 +65,7 @@ func ask(title: String, body: String, confirm_text: String, cancel_text: String,
     confirm_button.text = confirm_text
     cancel_button.text = cancel_text
     var unit: float = css_unit.call() if css_unit.is_valid() else clampf(1.0 / UiStyle.canvas_scale(self), 0.5, 2.0)
-    var style: StyleBoxTexture = RavenTheme.panel_style("parchment").duplicate()
+    var style: StyleBox = RavenTheme.panel_style("parchment").duplicate()
     style.set_content_margin_all(24.0 * unit)
     _panel.add_theme_stylebox_override("panel", style)
     _panel.custom_minimum_size.x = minf(340.0 * unit, UiStyle.room(self).x - 24.0 * unit)

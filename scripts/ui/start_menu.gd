@@ -421,12 +421,11 @@ func _scroll_body() -> VBoxContainer:
 
 func _sheet(parent: Control, kind: String) -> VBoxContainer:
     var panel := PanelContainer.new()
-    var style: StyleBoxTexture = RavenTheme.panel_style(kind).duplicate()
+    var style: StyleBox = RavenTheme.panel_style(kind).duplicate()
     style.set_content_margin_all(_u(14 if kind == "wood" else 26))  # the parchment has ornamented corners
     if kind == "parchment":
         style.content_margin_top = _u(34)
         style.content_margin_bottom = _u(34)
-        style.set_texture_margin_all(RavenTheme.PARCHMENT_CORNER)  # a long page would stretch the ornaments
     panel.add_theme_stylebox_override("panel", style)
     parent.add_child(panel)
     var sheet := VBoxContainer.new()
