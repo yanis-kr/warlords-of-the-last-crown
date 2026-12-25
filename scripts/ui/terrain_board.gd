@@ -1190,5 +1190,5 @@ func _hero_marker_art(faction: Dictionary, army: Dictionary) -> Texture2D:
     if faction != state.factions[state.player]:
         return ArtAssets.hero_sprite(faction.civilization)
     match faction.civilization:
-        "Human", "Orc": return ArtAssets.hero_sprite(faction.civilization, String(army.heroes[0].get("class", "Warlord")))
+        "Human", "Orc": return ArtAssets.hero_sprite(faction.civilization, String(army.heroes[0].get("class", "Warlord")), army.heroes[0])
     return null

@@ -2981,6 +2981,38 @@
       "usage": "Temporary legacy save artwork for city_backdrop_orc",
       "license": "Same as project source artwork listed in buildings/README.md",
       "anchor": "center"
+    },
+    {
+      "path": "mounted/warlord-female-east.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen edit of project warlord-east.png; exec-d1f30ebd-8310-4d48-8ae3-4d8a4ce017d3.png",
+      "method": "Crop to alpha >= 8; proportional Lanczos fit inside 116x112; center at x=64; lower bound y=118",
+      "license": "Original AI-generated project artwork; no third-party artwork supplied",
+      "usage": "female warlord map rider facing east; draw ownership standard separately",
+      "anchor": [
+        64,
+        64
+      ]
+    },
+    {
+      "path": "mounted/ranger-male-east.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "OpenAI ImageGen edit of project ranger-east.png and hero-human-ranger-male.png; exec-da5fbb30-820c-4784-9d76-0489321be66d.png, then exec-ad24f172-2c1f-45a5-b664-d6dad0926460.png",
+      "method": "Crop to alpha >= 8; proportional Lanczos fit inside 116x112; center at x=64; lower bound y=118",
+      "license": "Original AI-generated project artwork; no third-party artwork supplied",
+      "usage": "male ranger map rider facing east; draw ownership standard separately",
+      "anchor": [
+        64,
+        64
+      ]
     }
   ]
 }

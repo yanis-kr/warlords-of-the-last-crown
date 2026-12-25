@@ -6302,12 +6302,41 @@ func _test_hero_marker_privacy() -> void:
     var enemy: Dictionary = game.factions[2]
     var army: Dictionary = game.selected_army(1)
     check(board._hero_marker_art(human, army) == ArtAssets.hero_sprite("human"), "own Human hero uses the illustrated marker")
+    var original_heroes: Array = army.heroes
+    for hero_class: String in ["Warlord", "Warden", "Ranger"]:
+        for identity: String in ["male", "female"]:
+            var hero := {"class": hero_class, "name": "Test", "portrait_variant": identity}
+            army.heroes = [hero]
+            var expected := "hero_mounted_%s_human" % hero_class.to_lower()
+            if (hero_class == "Warlord" and identity == "female") or (hero_class == "Ranger" and identity == "male"):
+                expected += "_" + identity
+            var actual: Texture2D = board._hero_marker_art(human, army)
+            check(actual != null and actual == ArtAssets.texture(expected), "own mounted marker follows %s %s identity" % [hero_class, identity])
+    army.heroes = [{"class": "Warlord", "name": "Isolde"}]
+    var legacy: Dictionary = army.heroes[0].duplicate(true)
+    var legacy_art: Texture2D = board._hero_marker_art(human, army)
+    check(legacy_art != null and legacy_art == ArtAssets.texture("hero_mounted_warlord_human_female") and army.heroes[0] == legacy,
+        "legacy named hero resolves its mounted identity without modifying the save")
+    army.heroes = original_heroes
+    var snapshot := game.snapshot().duplicate(true)
+    snapshot.factions[1].armies[snapshot._selected_armies[1]].heroes[0].portrait_variant = "orc"
+    var restored := GameState.new()
+    var restored_ok: bool = restored.restore_snapshot(snapshot)
+    if restored_ok:
+        board.state = restored
+        var orc_marker: Texture2D = board._hero_marker_art(restored.factions[1], restored.selected_army(1))
+        check(orc_marker != null and orc_marker == ArtAssets.hero_sprite("Orc") and restored.snapshot() == snapshot,
+            "restored Human faction hero with Orc identity matches its portrait without mutating state")
+    else:
+        check(false, "Human faction snapshot with Orc identity restores")
+    board.state = game
     # TAD v0.14: rivals ride the shared mounted art too, but one generic rider whatever their class, so the marker never
     # discloses the enemy's hero composition.
     var enemy_army: Dictionary = game.selected_army(2)
     var generic: Texture2D = board._hero_marker_art(enemy, enemy_army)
     var saved_class: String = enemy_army.heroes[0].class
     enemy_army.heroes[0].class = "Ranger" if saved_class != "Ranger" else "Warden"
+    enemy_army.heroes[0].portrait_variant = "female"
     check(generic != null and board._hero_marker_art(enemy, enemy_army) == generic,
         "enemy hero composition does not change the illustrated marker")
     enemy_army.heroes[0].class = saved_class
