@@ -20,6 +20,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
     for css: Vector2 in [Vector2(320, 568), Vector2(375, 667), Vector2(390, 844), Vector2(844, 390), Vector2(1280, 720)]:
         await _part_of_a_stack(check, tree, css)
     await _pass_the_device(check, tree)
+    await _conquered(check, tree)
     tree.root.size = window
     tree.root.content_scale_size = canvas
 
@@ -82,8 +83,8 @@ static func _dial_and_lists(check: Callable, tree: SceneTree, css: Vector2) -> v
         elif more == "loot":
             game.artifact_bags[gate] = ["iron_helm"]
         for open: bool in [false, true]:
-            if open and css.x < 375.0 and not more.is_empty():
-                continue  # there is no room for the dial, four buttons and the hero's square beside the lists
+            # The smallest phone has no room for the dial, four buttons and the hero's square beside the open lists.
+            main.lists_minimized = open and css.x < 375.0 and not more.is_empty()
             main._on_dial_toggled(open)
             game.selected_army(1).tile = gate
             main.board.focus_region(gate, true)
@@ -91,7 +92,7 @@ static func _dial_and_lists(check: Callable, tree: SceneTree, css: Vector2) -> v
             main._refresh()
             await Menu._frames(tree)
             for control: Control in main.place_box.get_children() + [main.dial, main.dial_toggle, main.whole_map_button]:
-                for list: Control in [main.hero_column, main.city_column]:
+                for list: Control in [main.hero_column, main.city_column, main.hero_chip, main.city_chip]:
                     if control.is_visible_in_tree() and list.is_visible_in_tree() and control.get_global_rect().intersects(list.get_global_rect().grow(-0.5)):
                         covered.append([more, open, control.name, list.name])
                 if control.is_visible_in_tree() and not main.map_shell.get_global_rect().encloses(control.get_global_rect()):
@@ -140,4 +141,26 @@ static func _pass_the_device(check: Callable, tree: SceneTree) -> void:
     await Menu._frames(tree)
     var names: Array = main._semantic_entries().map(func(entry: Dictionary) -> String: return entry.name)
     check.call(names == ["Ready", main.handoff_save.text], "the shared-device screen lists its two buttons and nothing of the player before: %s" % [names])
+    main.free()
+
+## A rival that takes the relics together with the player's last hero has conquered the player. Nothing was forged, so the
+## defeat must not say so: since #789 a forging is announced a day before.
+static func _conquered(check: Callable, tree: SceneTree) -> void:
+    var main = await Menu._game(tree, Vector2(390, 844), GameState.EXTRA_SMALL)
+    var game: GameState = main.state
+    game.ai_difficulties = {2: GameState.AiDifficulty.NORMAL}
+    game.end_turn(1)
+    game.selected_army(2).heroes[0].backpack = game._scenario_relics.duplicate()
+    game.factions[1].armies.clear()
+    for city: Dictionary in game.settlements():
+        if city.owner == 1:
+            city.owner = 2
+    game._evaluate_victory(1)
+    check.call(game.campaign_outcome == GameState.CampaignOutcome.CROWN and game.winner == 2, "the conqueror holds every relic and wins at once")
+    main.board_and_controls.hide()
+    main._show_finished_campaign()
+    await Menu._frames(tree)
+    var story: Label = main.reward_choices.get_node("VictoryNarrative")
+    check.call(main.reward_choices.get_child(0).text == "Defeat" and story.text.begins_with("Your kingdom has fallen."),
+        "a conquered player reads that the kingdom has fallen, not that a Crown was forged: %s" % story.text.get_slice("\n", 0))
     main.free()

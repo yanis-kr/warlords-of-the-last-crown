@@ -844,6 +844,7 @@ func _ready() -> void:
         here.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     dial_dock.add_child(dial)
     dial.name = "PermanentDirectionDial"
+    dial.size_flags_horizontal = Control.SIZE_SHRINK_END  # two columns of place buttons do not stretch it over the lists (#712)
     _sync_adventure_message()
     dial.add_theme_constant_override("h_separation", 3)
     dial.add_theme_constant_override("v_separation", 3)
@@ -4730,7 +4731,8 @@ func _show_finished_campaign() -> void:
     # than the victor's narrative (hot-seat keeps the winner's screen; both seats are local there).
     if state.winner != 0 and state.ai_difficulties.has(state.winner) and state.ai_difficulties.size() < state.factions.size():
         var loss := tr("Your kingdom has fallen. The %s now rules the land.\n\nRaise a new banner and try again.")
-        if state.campaign_outcome == GameState.CampaignOutcome.CROWN:
+        # A rival that conquers everybody with the relics in hand wins by the Crown too, but nothing was forged (#712).
+        if state.campaign_outcome == GameState.CampaignOutcome.CROWN and state.victory_progress(state.winner).rivals > 0:
             loss = tr("The %s has forged the Last Crown and now rules the land.\n\nRaise a new banner and try again.")
         ending = {"heading": "Defeat", "narrative": loss % state.faction_label(state.winner)}
     _show_reward(tr(ending.heading), false)
