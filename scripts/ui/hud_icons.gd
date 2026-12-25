@@ -30,6 +30,15 @@ static func chevron(up: bool) -> Texture2D:
     _cache[id] = texture
     return texture
 
+## The bar that stands for "make this smaller", as on a window.
+static func minimize() -> Texture2D:
+    if not _cache.has("minimize"):
+        var image := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+        image.fill_rect(Rect2i(5, 14, 22, 6), BRASS_DARK)
+        image.fill_rect(Rect2i(5, 14, 22, 4), BRASS)
+        _cache["minimize"] = ImageTexture.create_from_image(image)
+    return _cache["minimize"]
+
 static func compass() -> Texture2D:
     var painted: Texture2D = ArtAssets.texture("ui_compass")
     if painted != null:
