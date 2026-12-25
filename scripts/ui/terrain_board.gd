@@ -1118,6 +1118,12 @@ func _draw_army(faction: Dictionary, army: Dictionary, shift: float, active: Dic
     var is_gate_visitor: bool = state.footprint_cells.get(army.tile, Vector2i(-1, -1)) == army.tile
     if army.tile == faction.capital.tile and not is_gate_visitor:
         radius = cell_size * 0.26
+    # The frame goes under the rider, so its top edge does not cross the face.
+    if selected and army == active:
+        var half := cell_size * 0.46
+        var frame := Rect2(badge - Vector2.ONE * half, Vector2.ONE * half * 2.0)
+        draw_rect(frame.grow(1.5), Color(0.18, 0.12, 0.02, 0.55), false, 2.0)
+        draw_rect(frame, Color("f4cf62"), false, maxf(2.0, cell_size * 0.04))
     var hero_art := _hero_marker_art(faction, army)
     if hero_art:
         _draw_mounted_hero(hero_art, badge, radius, color, cell_size)
@@ -1125,11 +1131,6 @@ func _draw_army(faction: Dictionary, army: Dictionary, shift: float, active: Dic
         draw_circle(badge, radius, Color("25313b"), true, -1, true)
         _draw_marker(Marker.ARMY, badge, radius * 2.0)
         draw_arc(badge, radius, 0, TAU, 24, color, 1.5, true)
-    if selected and army == active:
-        var half := cell_size * 0.46
-        var frame := Rect2(badge - Vector2.ONE * half, Vector2.ONE * half * 2.0)
-        draw_rect(frame.grow(1.5), Color(0.18, 0.12, 0.02, 0.55), false, 2.0)
-        draw_rect(frame, Color("f4cf62"), false, maxf(2.0, cell_size * 0.04))
     if faction == state.factions[state.player] and army.heroes.any(func(hero: Dictionary) -> bool:
             return not hero.get("level_options", []).is_empty()):
         _draw_notice(marker + Vector2(0.35, -0.35) * cell_size, cell_size)
@@ -1148,6 +1149,9 @@ func _hero_pips(heroes: int, shift: float, cell_size: float) -> Array:
     return range(heroes).map(func(index: int) -> Vector2:
         return Vector2((index - (heroes - 1) / 2.0) * _hero_pip_radius(cell_size) * 2.5 + shift * 0.8 * cell_size, cell_size * 0.42))
 
+## Where the lance stands, as a share of the mounted art's width; every rider's head is further right.
+const MOUNTED_POLE := 0.27
+
 ## An unframed mounted hero: contact shadow, the painted rider, and a swallow-tailed banner on a lance in the faction
 ## colour. Sized from the tile so it works at every zoom (presentation only).
 func _draw_mounted_hero(art: Texture2D, center: Vector2, radius: float, color: Color, cell_size: float) -> void:
@@ -1162,11 +1166,14 @@ func _draw_mounted_hero(art: Texture2D, center: Vector2, radius: float, color: C
     draw_arc(Vector2.ZERO, span * 0.40, 0.0, TAU, 32, cloth, maxf(3.0, span * 0.085), true)
     draw_set_transform(Vector2.ZERO)
     var rect := Rect2(center - Vector2(span, span) * 0.5 + Vector2(0, -span * 0.04), Vector2(span, span))
+    if cell_size >= 14.0:
+        _draw_lance_banner(rect.position, span, cloth)
     draw_texture_rect(art, rect, false)
-    if cell_size < 14.0:
-        return
-    var pole_base := rect.position + Vector2(span * 0.50, span * 0.30)
-    var pole_top := pole_base + Vector2(0, -span * 0.46)
+
+## Behind the rider's back and drawn before the rider: the face tells the hero's portrait variants apart (#765).
+func _draw_lance_banner(corner: Vector2, span: float, cloth: Color) -> void:
+    var pole_base := corner + Vector2(span * MOUNTED_POLE, span * 0.46)
+    var pole_top := corner + Vector2(span * MOUNTED_POLE, -span * 0.16)
     draw_line(pole_base, pole_top, Color("4a3220"), maxf(1.2, span * 0.03), true)
     var flag := PackedVector2Array([pole_top + Vector2(0, span * 0.01), pole_top + Vector2(span * 0.50, span * 0.04),
         pole_top + Vector2(span * 0.38, span * 0.14), pole_top + Vector2(span * 0.50, span * 0.25),
@@ -1190,5 +1197,5 @@ func _hero_marker_art(faction: Dictionary, army: Dictionary) -> Texture2D:
     if faction != state.factions[state.player]:
         return ArtAssets.hero_sprite(faction.civilization)
     match faction.civilization:
-        "Human", "Orc": return ArtAssets.hero_sprite(faction.civilization, String(army.heroes[0].get("class", "Warlord")))
+        "Human", "Orc": return ArtAssets.hero_sprite(faction.civilization, String(army.heroes[0].get("class", "Warlord")), army.heroes[0])
     return null

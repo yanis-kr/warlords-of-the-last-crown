@@ -78,7 +78,7 @@ func _ready() -> void:
     stage.name = "BattleStage"
     box.add_child(stage)
     battle_scroll = ScrollContainer.new()
-    battle_scroll.custom_minimum_size = Vector2(_report_width(get_viewport_rect().size.x), clampf(get_viewport_rect().size.y * 0.32, 110.0, 440.0))
+    battle_scroll.custom_minimum_size = Vector2(_report_width(UiStyle.room(self).x), clampf(UiStyle.room(self).y * 0.32, 110.0, 440.0))
     battle_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     battle_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
     box.add_child(battle_scroll)
@@ -345,7 +345,7 @@ func _render() -> void:
 func _fit_scroll() -> void:
     if not is_inside_tree() or not visible:
         return
-    var room := get_viewport_rect().size.y - below
+    var room := UiStyle.room(self).y - below
     var others: float = battle_scroll.get_parent().get_combined_minimum_size().y - battle_scroll.custom_minimum_size.y
     battle_scroll.custom_minimum_size.y = clampf(room - others - SAFE_MARGIN, clampf(room * 0.32, 110.0, 440.0), 860.0)
 

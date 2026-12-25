@@ -274,7 +274,7 @@ func _update_info_bar(city: Dictionary) -> void:
     RavenTheme.title_label(shell.heading, int(23 * points))
     RavenTheme.apply_wood_button(back_button, int(15 * points))
     # A phone held upright has no room for the word beside the arrows; the accessible name says it.
-    var narrow := minf(get_viewport_rect().size.x, UiStyle.PANEL_SIZE.x) / points < 480.0 or CityUi.shallow(self)  # its own size is not settled yet when it opens
+    var narrow := minf(UiStyle.room(self).x, UiStyle.PANEL_SIZE.x) / points < 480.0 or CityUi.shallow(self)  # its own size is not settled yet when it opens
     back_button.text = "" if narrow else _way_back
     back_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if narrow else HORIZONTAL_ALIGNMENT_LEFT
     back_button.custom_minimum_size = Vector2(44 if narrow else 76, 44) * points
@@ -438,7 +438,7 @@ func _place_world() -> void:
     if state == null or not state.settlement_roster(state.player, state.player).has(gate):
         return
     var points := CityUi.unit(self)
-    var beside := minf(get_viewport_rect().size.x, UiStyle.PANEL_SIZE.x) / points >= 480.0 and not CityUi.shallow(self)
+    var beside := minf(UiStyle.room(self).x, UiStyle.PANEL_SIZE.x) / points >= 480.0 and not CityUi.shallow(self)
     var home: Node = head_row if beside else scene
     if world.get_parent() != home:
         world.reparent(home, false)

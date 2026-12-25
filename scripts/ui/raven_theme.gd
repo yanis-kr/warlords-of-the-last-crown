@@ -88,8 +88,8 @@ static func ribbon(text: String, size := 28) -> Label:
 # ---- skins -----------------------------------------------------------------------------------------------------
 
 const A1_TOOLBAR := "res://assets/raven_crown/interface/toolbar-style.tres"
-const A1_TEXTURES := {"wood": "res://assets/raven_crown/interface/carved-wood.png",
-    "parchment": "res://assets/raven_crown/interface/parchment.png"}
+const A1_TEXTURES := {"wood": "res://assets/raven_crown/interface/carved-wood.png"}
+const ParchmentPage = preload("res://scripts/ui/parchment_page.gd")
 
 ## The adventure toolbar: A1's painted oak-and-brass strip (PR #581) when present, else the procedural wood skin.
 static func toolbar_style() -> StyleBox:
@@ -104,14 +104,19 @@ static func toolbar_style() -> StyleBox:
     return box
 
 ## kind: "wood" (HUD and carousels), "parchment" (reading panels), "navy" (selection ribbon), "slot" (troop slot).
-static func panel_style(kind: String) -> StyleBoxTexture:
+static func panel_style(kind: String) -> StyleBox:
     var key := "panel_" + kind
     if _cache.has(key):
         return _cache[key]
+    if kind == "parchment":
+        var sheet := ParchmentPage.new()
+        sheet.set_content_margin_all(16.0)
+        _cache[key] = sheet
+        return sheet
     var box := StyleBoxTexture.new()
     var edge := 14.0 if kind != "slot" else 8.0
     if A1_TEXTURES.has(kind) and ResourceLoader.exists(A1_TEXTURES[kind]):
-        # A1's painted carved oak and parchment (interface pack, PR #581) replace the procedural fill and frame.
+        # A1's painted carved oak (interface pack, PR #581) replaces the procedural fill and frame.
         box.texture = load(A1_TEXTURES[kind])
         edge = 18.0
     else:
@@ -123,13 +128,10 @@ static func panel_style(kind: String) -> StyleBoxTexture:
     _cache[key] = box
     return box
 
-## The painted corner ornament of parchment.png, in pixels of the picture.
-const PARCHMENT_CORNER := 54.0
-
 ## Parchment for blocks of text: wider margins keep the words clear of the painted corner ornaments.
-static func page_style() -> StyleBoxTexture:
+static func page_style() -> StyleBox:
     if not _cache.has("page"):
-        var page: StyleBoxTexture = panel_style("parchment").duplicate()
+        var page: StyleBox = panel_style("parchment").duplicate()
         page.set_content_margin_all(26.0)
         page.content_margin_left = 30.0
         _cache["page"] = page
@@ -200,17 +202,6 @@ static func _wood_color(x: int, y: int, base: Color, grain: FastNoiseLite, speck
     var shade := 1.0 + line * 0.16 + (ring - 0.5) * 0.10 + fine * 0.05
     return Color(clampf(base.r * shade, 0.0, 1.0), clampf(base.g * shade, 0.0, 1.0), clampf(base.b * shade, 0.0, 1.0), 1.0)
 
-static func _parchment_color(x: int, y: int, w: int, h: int, blotch: FastNoiseLite, fiber: FastNoiseLite) -> Color:
-    var base := PARCHMENT
-    var cloud := blotch.get_noise_2d(float(x), float(y))
-    var strand := fiber.get_noise_2d(float(x) * 0.6, float(y) * 2.4)
-    var shade := 1.0 + cloud * 0.07 + strand * 0.03
-    # Gently darker toward the edges, like aged vellum.
-    var dx := minf(float(x), float(w - 1 - x)) / float(w) * 2.0
-    var dy := minf(float(y), float(h - 1 - y)) / float(h) * 2.0
-    shade -= (1.0 - clampf(minf(dx, dy) * 3.0, 0.0, 1.0)) * 0.10
-    return Color(clampf(base.r * shade, 0.0, 1.0), clampf(base.g * shade, 0.0, 1.0), clampf(base.b * shade, 0.0, 1.0), 1.0)
-
 static func _brass_at(depth: int, light: bool) -> Color:
     # depth 0 = outer edge ... 3 = inner. Lit from the top-left.
     match depth:
@@ -250,8 +241,6 @@ static func _panel_image(kind: String) -> Image:
     for y in size:
         for x in size:
             match kind:
-                "parchment":
-                    image.set_pixel(x, y, _parchment_color(x, y, size, size, blotch, grain))
                 "navy":
                     var glow := 1.0 + blotch.get_noise_2d(float(x), float(y)) * 0.18 + (1.0 - float(y) / float(size)) * 0.18
                     image.set_pixel(x, y, Color(NAVY.r * glow, NAVY.g * glow, NAVY.b * glow, 1.0))
@@ -260,9 +249,7 @@ static func _panel_image(kind: String) -> Image:
                     image.set_pixel(x, y, Color(NAVY_DEEP.r * inner, NAVY_DEEP.g * inner, NAVY_DEEP.b * inner, 1.0))
                 _:
                     image.set_pixel(x, y, _wood_color(x, y, WOOD, grain, speckle))
-    _frame(image, 3 if kind != "slot" else 2, kind != "slot" and kind != "parchment")
-    if kind == "parchment":
-        _frame(image, 2, false)
+    _frame(image, 3 if kind != "slot" else 2, kind != "slot")
     return image
 
 static func _button_image(kind: String, state: String) -> Image:

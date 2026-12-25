@@ -45,6 +45,7 @@ static func run(check: Callable) -> void:
             check.call(bypass, "%s %d towers preserve reachable ground when all are blocked" % [layout, seed_value])
     var g := Game.new()
     var t := Vector2i(3, 11)
+    g._clear_watch(t)  # the neutral guard has its own tests (watchtower_guards_acceptance.gd)
     var a := g.selected_army(1)
     a.tile = t
     a.movement_spent = Vector2i(1, 2)
@@ -58,6 +59,7 @@ static func run(check: Callable) -> void:
     g.transfer_at_tower(1, t, "spearmen", 1, false)
     a.tile = g.factions[1].capital.tile
     g.end_turn(1)
+    g._update_scouting(1)  # the tile was set directly; a real move refreshes sight
     check.call(g.tile_visibility(1, t + Vector2i(0, 3)) == Game.Visibility.VISIBLE \
         and g.tile_visibility(1, t + Vector2i(0, 4)) == Game.Visibility.EXPLORED, "survey fades to radius three")
     var b := g.selected_army(2)
@@ -88,6 +90,7 @@ static func run(check: Callable) -> void:
     old.erase("sightings")
     check.call(copy.restore_snapshot(old) and copy._towers.is_empty(), "old map stays unchanged")
     var fresh := Game.new()
+    fresh._clear_watch(t)
     var army := fresh.selected_army(1)
     army.tile = t
     fresh._arrival(t)
@@ -148,6 +151,7 @@ static func _edge_cases(check: Callable) -> void:
 static func _combat(check: Callable) -> void:
     var g := Game.new(1, 42)
     var t := Vector2i(3, 11)
+    g._clear_watch(t)
     var a := g.selected_army(1)
     a.tile = t
     g._arrival(t)

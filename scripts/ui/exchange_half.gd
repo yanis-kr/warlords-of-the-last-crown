@@ -44,7 +44,7 @@ var _packed := 0
 var _civilization := "Human"
 
 func _init() -> void:
-    var frame: StyleBoxTexture = RavenTheme.page_style().duplicate()
+    var frame: StyleBox = RavenTheme.page_style().duplicate()
     frame.content_margin_left = 16.0
     frame.content_margin_right = 16.0
     frame.content_margin_top = 14.0
@@ -121,7 +121,7 @@ func show_side(state, shown: Variant, hero_id := -1) -> void:
     side = shown
     _civilization = state.factions[state.player].civilization
     # As large as the width allows up to this; a phone held sideways has no height to spare.
-    var tile := Vector2.ONE * ceilf(UiStyle.touch_px(self) * (1.7 if get_viewport_rect().size.y > 600.0 else 1.0))
+    var tile := Vector2.ONE * ceilf(UiStyle.touch_px(self) * (1.7 if UiStyle.room(self).y > 600.0 else 1.0))
     for row: SlotRow in [troops, slots, backpack]:
         row.tile_size = tile
         for child: Node in row.get_children():

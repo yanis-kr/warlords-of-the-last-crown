@@ -24,6 +24,7 @@ func _ready() -> void:
     shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
     shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     add_child(shade)
+    resized.connect(func() -> void: UiStyle.cover_window(shade))
     var center := CenterContainer.new()
     center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     center.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -64,10 +65,10 @@ func ask(title: String, body: String, confirm_text: String, cancel_text: String,
     confirm_button.text = confirm_text
     cancel_button.text = cancel_text
     var unit: float = css_unit.call() if css_unit.is_valid() else clampf(1.0 / UiStyle.canvas_scale(self), 0.5, 2.0)
-    var style: StyleBoxTexture = RavenTheme.panel_style("parchment").duplicate()
+    var style: StyleBox = RavenTheme.panel_style("parchment").duplicate()
     style.set_content_margin_all(24.0 * unit)
     _panel.add_theme_stylebox_override("panel", style)
-    _panel.custom_minimum_size.x = minf(340.0 * unit, get_viewport_rect().size.x - 24.0 * unit)
+    _panel.custom_minimum_size.x = minf(340.0 * unit, UiStyle.room(self).x - 24.0 * unit)
     _column.add_theme_constant_override("separation", int(12 * unit))
     RavenTheme.title_label(heading, int(26 * unit))
     heading.add_theme_color_override("font_color", RavenTheme.INK)

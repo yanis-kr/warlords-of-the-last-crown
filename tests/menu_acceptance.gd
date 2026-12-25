@@ -31,8 +31,36 @@ static func run(check: Callable, tree: SceneTree) -> void:
     main = await _game(tree, Vector2(390, 664), GameState.EXTRA_SMALL)
     await _lesson(main, check, tree)
     main.free()
+    await _main_menu(check, tree)
     tree.root.size = window
     tree.root.content_scale_size = canvas
+
+## The main menu on small phones and in short windows, with a save and each message it can show (#776).
+static func _main_menu(check: Callable, tree: SceneTree) -> void:
+    for css: Vector2 in [Vector2(320, 568), Vector2(320, 454), Vector2(390, 844), Vector2(667, 331),
+            Vector2(667, 287), Vector2(844, 340)]:
+        var main = await _game(tree, css, GameState.EXTRA_SMALL)
+        var menu = main.start_menu
+        var pixels := UiStyle.canvas_scale(menu)
+        for message: String in ["", "This save uses an unsupported version.", "The saved campaign cannot be read by this version."]:
+            menu.open_main("Day 188 · Normal · Orange Kingdom", message)
+            await _frames(tree)
+            var screen: Rect2 = menu.get_viewport_rect().grow(0.5)
+            for id: String in ["ResumeCampaign", "OpenNewGame", "OpenHowToPlay", "OpenSettings"]:
+                var area: Rect2 = menu.find_child(id, true, false).get_global_rect()
+                check.call(screen.encloses(area) and area.size.y * pixels >= 43.9,
+                    "%s is on screen and can be touched at %s, message '%s' (got %s in %s)" % [id, css, message, area, screen])
+            var resume: Button = menu.find_child("ResumeCampaign", true, false)
+            var lines: Array = resume.find_children("*", "Label", true, false)
+            var held := func(label: Label) -> bool:
+                return label.get_line_count() == 1 and resume.get_global_rect().encloses(label.get_global_rect())
+            check.call(lines.size() == 2 and lines.all(held), "Continue holds its two lines at %s" % css)
+            var words: Label = lines[0]
+            var wide := words.get_theme_font("font").get_string_size(words.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+                words.get_theme_font_size("font_size")).x
+            var start := (words.get_global_rect().get_center().x - wide * 0.5 - resume.global_position.x) * pixels
+            check.call(start >= 34.0 + 19.0 + 6.0, "the castle stands clear of the words at %s (they start at %.1f)" % [css, start])
+        main.free()
 
 static func _game(tree: SceneTree, css: Vector2, size: String) -> Node:
     tree.root.size = Vector2i(css)

@@ -5392,6 +5392,62 @@
       },
       "notes": "600x892 stand-in composed by tools/build-city-art.cjs; A1 replaces it (#598).",
       "filter": "linear"
+    },
+    {
+      "id": "hero_mounted_warlord_human_female",
+      "category": "hero",
+      "path": "assets/raven_crown/mounted/warlord-female-east.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.9
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Mounted female Human warlord facing east; the game draws faction banner and selection.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Original ImageGen variant for #765; provenance in Raven Crown manifest.",
+      "group": "hero_mounted",
+      "facing": "right"
+    },
+    {
+      "id": "hero_mounted_ranger_human_male",
+      "category": "hero",
+      "path": "assets/raven_crown/mounted/ranger-male-east.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.9
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Mounted male Human ranger facing east; the game draws faction banner and selection.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Original ImageGen variant for #765; provenance in Raven Crown manifest.",
+      "group": "hero_mounted",
+      "facing": "right"
     }
   ]
 }

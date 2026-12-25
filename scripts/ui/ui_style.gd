@@ -112,26 +112,55 @@ static func panel_margin(screen: Vector2, smallest: float) -> Vector2:
         return Vector2.ONE * smallest
     return ((screen - PANEL_SIZE) * 0.5).floor().max(Vector2.ONE * smallest)
 
-## CSS pixels per logical pixel for the running canvas (the smaller axis ratio, because the canvas keeps its aspect).
+## The size of a window in points, the unit of every size in this interface: CSS pixels in a browser, Apple's points in the
+## iOS app. A window reports device pixels, up to three for each point (#722).
+static func window_points(window: Window) -> Vector2:
+    if OS.has_feature("web"):
+        # Asked once per frame and window size: a city refresh needs this dozens of times.
+        var key := [Engine.get_process_frames(), window.size]
+        if key != _window_key:
+            _window_key = key
+            _window_css = Vector2(float(JavaScriptBridge.eval("window.innerWidth")), float(JavaScriptBridge.eval("window.innerHeight")))
+        return _window_css
+    if OS.has_feature("ios"):
+        return to_points(window.size, DisplayServer.screen_get_scale(window.current_screen))
+    return Vector2(window.size)
+
+static func to_points(pixels: Vector2, pixels_per_point: float) -> Vector2:
+    return pixels / maxf(pixels_per_point, 1.0)
+
+## Points per logical pixel (the smaller axis ratio, because the canvas keeps its aspect).
+static func scale_of(points: Vector2, view: Vector2) -> float:
+    return maxf(minf(points.y / maxf(view.y, 1.0), points.x / maxf(view.x, 1.0)), 0.01)
+
+## The same for the running canvas.
 static func canvas_scale(node: Node) -> float:
     var window := node.get_window()
     while window != null and window.is_embedded() and window.get_parent() != null:
         window = window.get_parent().get_window()  # a dialog is drawn on the game's canvas; its own size says nothing
     if window == null:
         return 1.0
-    var view := window.get_visible_rect().size
-    var width := float(window.size.x)
-    var height := float(window.size.y)
-    if OS.has_feature("web"):
-        # The window size is in device pixels on retina phones; innerWidth/innerHeight are CSS pixels.
-        # Asked once per frame and window size: a city refresh needs this dozens of times.
-        var key := [Engine.get_process_frames(), view]
-        if key != _window_key:
-            _window_key = key
-            _window_css = Vector2(float(JavaScriptBridge.eval("window.innerWidth")), float(JavaScriptBridge.eval("window.innerHeight")))
-        width = _window_css.x
-        height = _window_css.y
-    return maxf(minf(height / maxf(view.y, 1.0), width / maxf(view.x, 1.0)), 0.01)
+    return scale_of(window_points(window), window.get_visible_rect().size)
+
+## Logical pixels at the left, top, right and bottom edge that belong to the device: the Dynamic Island, rounded corners
+## and the home indicator of the iOS app. Set by main.gd. Zero in a browser, whose page keeps clear of them itself.
+static var safe_insets := Vector4.ZERO
+
+static func insets_of(screen: Vector2, safe: Rect2, logical_per_pixel: float) -> Vector4:
+    if not safe.has_area():
+        return Vector4.ZERO  # not known yet
+    return (Vector4(safe.position.x, safe.position.y, screen.x - safe.end.x, screen.y - safe.end.y).max(Vector4.ZERO) * logical_per_pixel).ceil()
+
+## The logical size a screen can use.
+static func room(node: Node) -> Vector2:
+    return node.get_viewport().get_visible_rect().size - Vector2(safe_insets.x + safe_insets.z, safe_insets.y + safe_insets.w)
+
+## Stretches a background over the edges that the game itself keeps clear of.
+static func cover_window(control: Control, to_the_bottom := true) -> void:
+    control.offset_left = -safe_insets.x
+    control.offset_top = -safe_insets.y
+    control.offset_right = safe_insets.z
+    control.offset_bottom = safe_insets.w if to_the_bottom else 0.0
 
 ## Logical height of a 44 CSS px touch target on this phone.
 static func touch_px(node: Node) -> float:

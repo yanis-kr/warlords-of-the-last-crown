@@ -220,7 +220,7 @@ func _style_bar(bar: ProgressBar, fill: Color) -> void:
 func _build_hero_card(box: VBoxContainer) -> void:
     hero_card_frame = PanelContainer.new()
     hero_card_frame.name = "HeroCardFrame"
-    var frame: StyleBoxTexture = RavenTheme.page_style().duplicate()
+    var frame: StyleBox = RavenTheme.page_style().duplicate()
     frame.content_margin_left = 22.0
     frame.content_margin_right = 22.0
     frame.content_margin_top = 18.0
@@ -355,7 +355,7 @@ func _open_ranks() -> void:
     if _rank_hero.is_empty():
         return
     rank_sheet.show_ranks(_rank_hero)
-    rank_sheet.fit(get_viewport_rect().size)
+    rank_sheet.fit(UiStyle.room(self))
     _ask(rank_sheet)
     _refit_sheet()
 
@@ -364,10 +364,10 @@ func _refit_sheet() -> void:
     await get_tree().process_frame
     for sheet: AcceptDialog in [power_sheet, rank_sheet]:
         if sheet.visible:
-            sheet.fit(get_viewport_rect().size)
+            sheet.fit(UiStyle.room(self))
             await get_tree().process_frame
             if sheet.visible:
-                sheet.fit(get_viewport_rect().size)
+                sheet.fit(UiStyle.room(self))
                 sheet.popup_centered()
                 presentation_changed.emit()  # Close may have moved
 
@@ -457,7 +457,7 @@ func _reorder_management_sections() -> void:
     if management_box == null or hero_card == null or management_heading == null or forge_button == null:
         return
     _fit_hero_card()
-    var wide := get_viewport_rect().size.x >= WIDE
+    var wide := UiStyle.room(self).x >= WIDE
     var home: Control = hero_card if wide else management_box
     if hero_tabs.get_parent() != home:
         hero_tabs.reparent(home, false)
@@ -857,7 +857,7 @@ func _open_power() -> void:
     if power.is_empty():
         return
     power_sheet.show_power(power, state.selected_army(state.player), state.factions[state.player].civilization)
-    power_sheet.fit(get_viewport_rect().size)
+    power_sheet.fit(UiStyle.room(self))
     _ask(power_sheet)
     _refit_sheet()
 

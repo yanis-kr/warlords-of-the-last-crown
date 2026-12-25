@@ -55,6 +55,8 @@ func _run_tests() -> void:
     await preload("res://tests/old_saves_acceptance.gd").run(check, self)
     await preload("res://tests/v014_motion_acceptance.gd").run(check, self)
     await preload("res://tests/v015_platform_acceptance.gd").run(check, self)
+    await preload("res://tests/ios_points_acceptance.gd").run(check, self)
+    preload("res://tests/parchment_page_acceptance.gd").run(check)
     await preload("res://tests/v015_maps_acceptance.gd").run(check, self)
     await preload("res://tests/hero_view_acceptance.gd").run(check, self)
     preload("res://tests/v012_artifact_combat_acceptance.gd").run(check)
@@ -92,6 +94,7 @@ func _run_tests() -> void:
     preload("res://tests/report_history_ui_acceptance.gd").run_playback_preference(check)
     preload("res://tests/report_history_acceptance.gd").run(check)
     preload("res://tests/scout_towers_acceptance.gd").run(check)
+    preload("res://tests/watchtower_guards_acceptance.gd").run(check)
     preload("res://tests/targeted_attack_acceptance.gd").run(check)
     preload("res://tests/neutral_offer_acceptance.gd").run(check)
     preload("res://tests/tutorial_acceptance.gd").run(check)
@@ -6302,12 +6305,48 @@ func _test_hero_marker_privacy() -> void:
     var enemy: Dictionary = game.factions[2]
     var army: Dictionary = game.selected_army(1)
     check(board._hero_marker_art(human, army) == ArtAssets.hero_sprite("human"), "own Human hero uses the illustrated marker")
+    var original_heroes: Array = army.heroes
+    for hero_class: String in ["Warlord", "Warden", "Ranger"]:
+        for identity: String in ["male", "female"]:
+            var hero := {"class": hero_class, "name": "Test", "portrait_variant": identity}
+            army.heroes = [hero]
+            var expected := "hero_mounted_%s_human" % hero_class.to_lower()
+            if (hero_class == "Warlord" and identity == "female") or (hero_class == "Ranger" and identity == "male"):
+                expected += "_" + identity
+            var actual: Texture2D = board._hero_marker_art(human, army)
+            check(actual != null and actual == ArtAssets.texture(expected), "own mounted marker follows %s %s identity" % [hero_class, identity])
+    army.heroes = [{"class": "Warlord", "name": "Isolde"}]
+    var legacy: Dictionary = army.heroes[0].duplicate(true)
+    var legacy_art: Texture2D = board._hero_marker_art(human, army)
+    check(legacy_art != null and legacy_art == ArtAssets.texture("hero_mounted_warlord_human_female") and army.heroes[0] == legacy,
+        "legacy named hero resolves its mounted identity without modifying the save")
+    army.heroes = original_heroes
+    for rider: String in ["warlord_human", "warlord_human_female", "warden_human", "ranger_human", "ranger_human_male", "commander_orc"]:
+        var art: Image = ArtAssets.texture("hero_mounted_" + rider).get_image()
+        if art.is_compressed():
+            art.decompress()
+        var top: int = art.get_used_rect().position.y
+        var head: Rect2i = art.get_region(Rect2i(0, top, art.get_width(), int(art.get_height() * 0.16))).get_used_rect()
+        check(board.MOUNTED_POLE * art.get_width() < head.position.x, "the banner's lance stands clear of the head of %s" % rider)
+    var snapshot := game.snapshot().duplicate(true)
+    snapshot.factions[1].armies[snapshot._selected_armies[1]].heroes[0].portrait_variant = "orc"
+    var restored := GameState.new()
+    var restored_ok: bool = restored.restore_snapshot(snapshot)
+    if restored_ok:
+        board.state = restored
+        var orc_marker: Texture2D = board._hero_marker_art(restored.factions[1], restored.selected_army(1))
+        check(orc_marker != null and orc_marker == ArtAssets.hero_sprite("Orc") and restored.snapshot() == snapshot,
+            "restored Human faction hero with Orc identity matches its portrait without mutating state")
+    else:
+        check(false, "Human faction snapshot with Orc identity restores")
+    board.state = game
     # TAD v0.14: rivals ride the shared mounted art too, but one generic rider whatever their class, so the marker never
     # discloses the enemy's hero composition.
     var enemy_army: Dictionary = game.selected_army(2)
     var generic: Texture2D = board._hero_marker_art(enemy, enemy_army)
     var saved_class: String = enemy_army.heroes[0].class
     enemy_army.heroes[0].class = "Ranger" if saved_class != "Ranger" else "Warden"
+    enemy_army.heroes[0].portrait_variant = "female"
     check(generic != null and board._hero_marker_art(enemy, enemy_army) == generic,
         "enemy hero composition does not change the illustrated marker")
     enemy_army.heroes[0].class = saved_class
@@ -7449,6 +7488,11 @@ func _test_startup_main_menu() -> void:
         await process_frame
         check(_start_page_fits(instance, ["TitleCrest", "ResumeCampaign", "OpenNewGame", "OpenHowToPlay", "OpenSettings"]),
             "the menu with Continue fits %s" % window_size)
+    await _check_main_menu_plates(instance)
+    root.size = Vector2i(390, 844)
+    await process_frame
+    instance._open_main_menu()
+    await process_frame
     _press_start_menu(instance, "OpenSettings")
     await process_frame
     var version: Label = menu.find_child("VersionText", true, false)
@@ -7464,6 +7508,32 @@ func _test_startup_main_menu() -> void:
     instance.free()
     DirAccess.remove_absolute(path)
     root.size = previous_size
+
+## The gold-framed plates of issue #769, with the longest summary a save can have, on every kind of screen.
+func _check_main_menu_plates(instance) -> void:
+    var menu = instance.start_menu
+    var names := ["ResumeCampaign", "OpenNewGame", "OpenHowToPlay", "OpenSettings"]
+    for window_size: Vector2i in [Vector2i(320, 568), Vector2i(390, 844), Vector2i(844, 390), Vector2i(820, 1180), Vector2i(1280, 720)]:
+        root.size = window_size
+        await process_frame
+        await process_frame
+        menu.open_main("Day 188 · Normal · Orange Kingdom")
+        await process_frame
+        await process_frame
+        check(_start_page_fits(instance, ["TitleCrest"] + names), "the framed main menu fits %s" % window_size)
+        var resume: Button = menu.find_child("ResumeCampaign", true, false)
+        var lines := resume.find_children("*", "Label", true, false)
+        check(lines.size() == 2 and lines.all(func(label: Label) -> bool: return label.get_line_count() == 1),
+            "Continue and its summary take one line each at %s" % window_size)
+        for id: String in names.slice(1):
+            var button: Button = menu.find_child(id, true, false)
+            check(button.get_combined_minimum_size().x <= button.size.x + 0.5 and button.size.x <= resume.size.x + 0.5,
+                "%s has room for its words at %s" % [id, window_size])
+        check(names.map(func(id: String) -> bool: return menu.find_child(id, true, false).get_theme_stylebox("normal").blue)
+            == [true, false, false, false], "only Continue is blue when there is a save")
+    menu.open_main("")
+    check(menu.find_child("OpenNewGame", true, false).get_theme_stylebox("normal").blue,
+        "New Campaign is the blue button when there is no save")
 
 func _test_default_campaign_menu() -> void:
     var previous_size := root.size
