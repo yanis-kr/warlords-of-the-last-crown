@@ -59,6 +59,7 @@ func run() -> void:
     scene.board.state = game
     scene.board.ground._read_knowledge()
     var tile := Vector2i(3, 11)
+    game._clear_watch(tile)
     var army: Dictionary = game.selected_army(1)
     army.tile = tile
     game._arrival(tile)
@@ -113,6 +114,7 @@ func run() -> void:
     battle_scene._hide_start_menu()
     battle_scene._close_reward()
     var battle_game = battle_scene.state
+    battle_game._clear_watch(tile)
     var defender: Dictionary = battle_game.selected_army(1)
     defender.tile = tile
     battle_game._arrival(tile)
@@ -134,13 +136,57 @@ func run() -> void:
     battle_game._update_scouting(2)
     battle_scene._refresh()
     battle_scene._on_tile_pressed(tile)
-    if not battle_scene.attack_confirmation.visible:
-        battle_scene._on_tile_pressed(tile)
-    check(battle_scene.attack_confirmation.visible, "hostile tower asks for attack confirmation")
+    check(not battle_scene.board.forecasts.is_empty() and not battle_scene.battle_report.visible
+        and battle_game.known_towers(2)[tile].owner == 1, "the first tap on a hostile tower shows the forecast only")
+    battle_scene._on_tile_pressed(tile)
+    check(battle_scene.attack_confirmation.visible or battle_scene.battle_report.visible, "the second tap attacks as for any enemy")
     if battle_scene.attack_confirmation.visible:
         battle_scene.attack_confirmation.confirm_button.pressed.emit()
     check(battle_scene.battle_report.visible or battle_game.known_towers(2).get(tile, {}).get("owner") != 1,
         "confirmed tower attack reaches the standard battle result")
     battle_scene.free()
+    await _guarded_tower(tile)
     print("Watchtower integration failures: ", failures)
     quit(failures)
+
+## #775: from the first tap to the troops left behind, on a new campaign.
+func _guarded_tower(tile: Vector2i) -> void:
+    var scene = load("res://scenes/main.tscn").instantiate()
+    scene.campaign_path = "user://tower-ui-guard-test.save"
+    root.add_child(scene)
+    await process_frame
+    scene._hide_start_menu()
+    scene._close_reward()
+    var game = scene.state
+    var army: Dictionary = game.selected_army(1)
+    army.troops = {"spearmen": 2}
+    army.troop_origins = {"spearmen": {"Human": 2}}
+    army.tile = tile + game._towers[tile].approach * 2
+    game._update_scouting(1)
+    scene.board.selected = true
+    scene._refresh()
+    scene._on_tile_pressed(tile)
+    scene._on_tile_pressed(tile)
+    check(scene.attack_confirmation.visible and scene.attack_confirmation.find_children("*", "Label", true, false).any(
+        func(label): return label.text.contains("Watchtower")), "a risky attack on a guarded tower two squares away asks for confirmation by name")
+    scene.attack_confirmation.cancel_button.pressed.emit()
+    army.troops = {"spearmen": 60}
+    army.troop_origins = {"spearmen": {"Human": 60}}
+    scene._refresh()
+    scene._on_tile_pressed(tile)
+    check(not scene.battle_report.visible and not scene.board.forecasts.is_empty(), "the first tap shows the forecast")
+    scene._on_tile_pressed(tile)
+    check(scene.battle_report.visible and game.selected_army(1).get("tile") == tile, "the guard is fought and the victor enters")
+    scene._close_battle_report()
+    check(scene.watchtower_shell.visible and scene.watchtower_panel.capacity.text.contains("0 / 20"),
+        "winning the tower opens the troop transfer")
+    scene.watchtower_panel.back.pressed.emit()
+    scene._after_movement("")
+    check(not scene.watchtower_shell.visible, "the transfer is offered once per visit")
+    army = game.selected_army(1)
+    army.tile = tile + game._towers[tile].approach
+    scene._after_movement("")
+    check(game.move_direction(1, -game._towers[tile].approach), "the hero walks back in")
+    scene._after_movement("")
+    check(scene.watchtower_shell.visible, "walking onto an empty tower opens the troop transfer")
+    scene.free()

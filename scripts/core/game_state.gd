@@ -778,6 +778,7 @@ func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
         Footprints.connect_roads(layout.terrain, cells, layout.locations)
         if selected_scenario != TUTORIAL:
             watches = Watch.place(layout, cells, rules.MAP_SIZE)
+            Watch.guard(watches, match_seed)
         if selected_scenario in [SEEDED_SMALL, STANDARD, LARGE]:
             GoldPiles.place(layout, cells, rules, match_seed, Watch.approaches(watches).keys())
     if cells.is_empty() or not Guardians.valid(layout, cells, true) \
@@ -1159,7 +1160,7 @@ func _battle_forecast_at(acting_player: int, tile: Vector2i, battle_tile: Vector
     if forecast.is_empty():
         return {}
     var prediction: Dictionary
-    if battle_tile == NO_TILE and forecast.kind not in ["settlement", "tower"] and not forecast.offer:
+    if battle_tile == NO_TILE and forecast.kind != "settlement" and not forecast.offer:
         # The same order the attack itself uses, including where its approach would start the battle.
         prediction = preview_targeted_attack(acting_player, tile).get("prediction", {})
     else:
@@ -1300,6 +1301,8 @@ func _targeted_identity(acting_player: int, tile: Vector2i) -> Dictionary:
             return {}
         return {"kind": "neutral", "tile": tile, "name": site.get("name", "")}
     var rival := _army_faction_at(tile, acting_player)
+    if _hostile_watch(acting_player, tile) and _army_faction_at(tile) == 0:
+        return {"kind": "tower", "tile": tile, "faction": _towers[tile].owner}
     return {} if rival == 0 else {"kind": "field", "tile": tile, "faction": rival, "army": defending_army_id(rival, tile)}
 
 func _targeted_force(attacker: Dictionary) -> Dictionary:
@@ -1416,7 +1419,7 @@ func _valid_targeted_attacks(intents: Variant, seats: Dictionary) -> bool:
             return false
         var target: Variant = intent.get("target")
         if not target is Dictionary or not target.get("tile") is Vector2i \
-                or target.get("kind") not in ["field", "neutral"]:
+                or target.get("kind") not in ["field", "neutral", "tower"]:
             return false
     return true
 
@@ -1454,7 +1457,14 @@ func _execute_targeted_attack(acting_player: int, tile: Vector2i, current: Dicti
                 or contact.strike_cost != current.strike_cost \
                 or not contact.route.is_empty():
             return {"status": "reconfirm", "tile": end, "preview": contact}
-    var battle := attack_neutral(acting_player, tile) if current.target.kind == "neutral" else attack_army(acting_player, tile)
+    var battle: Dictionary
+    match current.target.kind:
+        "neutral":
+            battle = attack_neutral(acting_player, tile)
+        "tower":
+            battle = attack_tower(acting_player, tile)
+        _:
+            battle = attack_army(acting_player, tile)
     return {"status": "blocked"} if battle.is_empty() else {"status": "attacked", "battle": battle}
 
 func attack_estimate(acting_player: int, tile: Vector2i) -> String:
@@ -1833,7 +1843,8 @@ func _resolve_battle(tile: Vector2i, defender: Dictionary, defender_faction := 0
     result.initial[1].troop_origins = army_origins(defender)
     _assign_surviving_origins(attacker, result.attacker)
     _assign_surviving_origins(defender, result.defender)
-    if not intercept and not sentry:
+    # A tower's neutral guard never returns, so it pays like any neutral fight. Posted troops never do.
+    if not intercept and (not sentry or defender_faction == 0):
         _award_battle_rewards(attacker, defender, defender_faction, result, tile)
     var held: bool = not intercept and not result.attacker.heroes.is_empty() \
         and ((not sentry and _hostile_watch(player, tile)) or army_ids_at(defender_faction, tile).size() > 1)
@@ -4598,7 +4609,7 @@ func _update_scouting(faction_id: int) -> void:
             visible[settlement.tile] = true
     for army: Dictionary in faction.armies.values():
         var center: Vector2i = army.tile
-        var radius := Heroes.highest(army.heroes, "scouting")
+        var radius := Heroes.highest(army.heroes, "scouting") + (Watch.VIEW_BONUS if _towers.has(center) else 0)
         for y in range(center.y - radius, center.y + radius + 1):
             for x in range(center.x - radius, center.x + radius + 1):
                 var tile := Vector2i(x, y)
@@ -4655,13 +4666,13 @@ func known_towers(viewer: int) -> Dictionary:
             if tile_visibility(viewer, part) != Visibility.UNEXPLORED:
                 approach_tiles.append(part)
         var owner: int = tower.owner if sight == Visibility.VISIBLE else -1
-        known[tile] = {"owner": owner, "staffed": owner > 0, "variant": tower.variant, "bridge_tiles": bridge,
+        known[tile] = {"owner": owner, "staffed": owner >= 0 and not tower.garrison.is_empty(), "variant": tower.variant, "bridge_tiles": bridge,
             "spur_tiles": spur,
             "surveyed": tower.surveyed.has(viewer), "defense": Watch.DEFENSE, "approach": tower.approach}
     return known
 
 func _hostile_watch(actor: int, tile: Vector2i) -> bool:
-    return _towers.has(tile) and _towers[tile].owner not in [0, actor]
+    return _towers.has(tile) and _towers[tile].owner != actor and not _towers[tile].garrison.is_empty()
 
 func tower_garrison(actor: int, tile: Vector2i) -> Dictionary:
     if not _can_act(actor) or not _towers.has(tile) or _hostile_watch(actor, tile):
@@ -4703,7 +4714,8 @@ func _clear_watch(tile: Vector2i) -> void:
     tower.garrison = {}
     tower.garrison_origins = {}
     tower.garrison_fatigue = {}
-    _update_scouting(owner)
+    if owner != 0:
+        _update_scouting(owner)
 
 func can_attack_tower(actor: int, tile: Vector2i) -> bool:
     return _can_attack_tile(actor, tile) and _hostile_watch(actor, tile) and _army_faction_at(tile) == 0
@@ -4723,6 +4735,8 @@ func attack_tower(actor: int, tile: Vector2i) -> Dictionary:
             _take_garrison_batches(tower.garrison_fatigue, unit, tower.garrison[unit] - result.defender.troops.get(unit, 0), tower.garrison[unit])
         tower.garrison = result.defender.troops.duplicate()
         tower.garrison_origins = result.defender.troop_origins.duplicate(true)
+    if result.defender_faction == 0:
+        result.neutral_name = "Watchtower guard"
     _remember_battle(result, tile)
     _after_combat(tile, result)
     _update_scouting(player)
@@ -4737,6 +4751,8 @@ func _watch_arrival(army: Dictionary, previous: Vector2i) -> void:
         if not _hostile_watch(player, center) or Watch.distance(center, tile) > Watch.WATCH:
             continue
         var owner: int = _towers[center].owner
+        if owner == 0:
+            continue
         var reports: Dictionary = _sightings.get_or_add(owner, {})
         var key := Vector2i(player, _selected_armies[player])
         var direction := Vector2i.ZERO

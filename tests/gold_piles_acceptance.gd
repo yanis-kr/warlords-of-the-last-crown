@@ -88,6 +88,7 @@ static func _only_gold(check: Callable) -> void:
         Footprints.clear_perimeter(layout.terrain, cells)
         Footprints.connect_roads(layout.terrain, cells, layout.locations)
         var watches := Game.Watch.place(layout, cells, rules.MAP_SIZE)
+        Game.Watch.guard(watches, 5)
         same = same and watches == game._towers
         var others := game.locations.duplicate()
         for tile: Vector2i in piles(game, false) + piles(game, true):

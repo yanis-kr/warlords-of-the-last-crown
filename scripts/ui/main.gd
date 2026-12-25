@@ -297,6 +297,7 @@ var kingdom_overview: KingdomOverview
 var report_history: ReportHistory
 var watchtower_panel: WatchtowerPanel
 var watchtower_shell: PanelContainer
+var watchtower_visit := []  # player, army and tower of the visit already offered the transfer screen
 var report_history_button: Button
 var settlement_management: SettlementManagement
 var screen_margin: MarginContainer
@@ -1417,6 +1418,8 @@ func _show_gold_found() -> void:
 # Standing on a chest or a relic asks the player straight away; "Later" keeps the
 # site for the Visit action in the drawer.
 func _offer_site_reward() -> void:
+    if not watchtower_visit.is_empty() and state.selected_army(state.player).get("tile") != watchtower_visit[2]:
+        watchtower_visit = []
     _show_gold_found()
     _open_chest()
     if reward_panel.visible or tutorial != null \
@@ -1428,10 +1431,26 @@ func _offer_site_reward() -> void:
         _open_improvement()
     elif not state.neutral_recruitment_site(state.player).is_empty():
         _open_neutral_recruitment()
+    elif _offer_watchtower():
+        return
     else:
         var note: String = state.site_feedback(state.player)
         if not note.is_empty():
             _refresh(note)
+
+## A hero that comes to a tower is asked at once which troops stay there (#775). Once per visit:
+## afterwards the Watchtower button opens the same screen.
+func _offer_watchtower() -> bool:
+    var army: Dictionary = state.selected_army(state.player)
+    if army.is_empty() or not board_and_controls.visible or state.tower_garrison(state.player, army.tile).is_empty():
+        watchtower_visit = []
+        return false
+    var visit := [state.player, state.army_id_at(state.player, army.tile), army.tile]
+    if visit == watchtower_visit:
+        return false
+    watchtower_visit = visit
+    _open_watchtower()
+    return true
 
 func _add_handoff(layout: VBoxContainer) -> void:
     handoff = CenterContainer.new()
@@ -4565,6 +4584,8 @@ func _after_battle_news() -> void:
     if not state.last_interceptions.is_empty() and not state.is_wall(state.last_interceptions.back().trigger_tile) \
             and state.selected_army(state.player).get("tile") == state.last_interceptions.back().trigger_tile:
         _offer_site_reward()
+    else:
+        _offer_watchtower()
 
 func _show_finished_campaign() -> void:
     if guided != null or handoff.visible or battle_report.visible or state.campaign_outcome == GameState.CampaignOutcome.ONGOING:
@@ -5380,7 +5401,7 @@ func _visible_adjacent_hostile(tile: Vector2i) -> bool:
     if maxi(offset.x, offset.y) != 1:
         return false
     var tower: Dictionary = state.known_towers(state.player).get(tile, {})
-    if tower.get("owner", 0) > 0 and tower.owner != state.player:
+    if tower.get("staffed", false) and tower.owner != state.player:
         return true
     var settlement: Dictionary = state.settlement_at(tile)
     if not settlement.is_empty() and state.scouted_settlement_owner(state.player, settlement) != state.player:
@@ -5412,7 +5433,7 @@ func _open_attack_confirmation(order: Dictionary = {}, second_tap := false) -> v
     attacking_army_id = state.army_id_at(state.player, confirmed_attack_army.tile)
     confirmed_attack_forecast = order.prediction if order.has("prediction") else _attack_forecast()
     var target_name := tr("Army at %d, %d") % [attack_tile.x, attack_tile.y]
-    if state.can_attack_tower(state.player, attack_tile):
+    if order.get("target", {}).get("kind") == "tower" or state.can_attack_tower(state.player, attack_tile):
         target_name = tr("Watchtower at %d, %d") % [attack_tile.x, attack_tile.y]
     elif not state.settlement_at(attack_tile).is_empty() and _visible_adjacent_hostile(attack_tile):
         target_name = state.settlement_name(state.settlement_at(attack_tile))
