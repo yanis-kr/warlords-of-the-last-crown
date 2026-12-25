@@ -42,3 +42,29 @@ Prototype land towers covered a scripted route and conflicted with rebuilt terra
 The deterministic acceptance suite also checks empty-army surveying and repeated entry, posting and retrieving the last troop, and hostile capture followed by recapture and restaffing. For each of the five layouts and seeds 42 and 51829, it compares ground movement from every capital with all towers blocked against movement on the same generated terrain with towers open. All previously reachable non-tower tiles remain reachable within the 1200-unit budget. This checks that staffed towers do not become mandatory transit points in those samples; it does not compare the terrain before tower generation or establish that every objective was reachable in the first place.
 
 The paired simulations above remain the available per-size routing and warning evidence; they are not seat-controlled experiments. The geometry table shows symmetric closest-tower costs on the two-player layouts in these seeds and up to 3.75 MP spread on Large. It does not establish the effect on win rates or rule out a material starting-seat disadvantage. Explicit simultaneous overlapping-visibility checks, objective reachability against a suitable pre-placement control, broader orientations and procedural seeds, AI objective priority, and seat-controlled simulations remain outstanding under #755. Further force and subjective balance work remains in #763; physical-device checks are tracked separately in #227.
+
+## Remaining acceptance, 25 December 2026
+
+Measured on the rules after #775 (neutral guards, wider view from a tower). `tests/watch_edges_acceptance.gd` keeps the short checks in the suite.
+
+**Overlapping watches.** Two watches of one kingdom over the same road make one report for one army, with its last place and direction. Sight ends only when the last of them is gone, and the report survives both. Watches of two kingdoms each get their own report; the walker and the other kingdoms get none.
+
+**Objectives before and after placement.** The control is the same generated map as it was before the towers were built. On 42 maps (8 Extra Small, 8 Small, 12 generated Small, 8 Standard, 6 Large; seeds 1, 7 to 12, 42, 977, 41073, 51829 and 900001 as far as each size used them), every city, hamlet, relic, fragment, camp, lair and the burial place can be reached from every capital, both before the towers and with every tower hostile and impassable. Only two maps have a longer way: generated Small with seed 42 (1 movement point more, two pairs) and seed 12 (2 points more, two pairs). The first player changes neither the map nor the towers.
+
+**Distance to the nearest tower by seat.** Equal on 49 of 50 generated Small maps (seeds 1 to 50); seed 1 has a single tower that is 2 movement points nearer to one side. The spread is half a point on 12 Standard maps and 0.5 to 2.25 points on 6 Large maps.
+
+**What a Hard rival does first.** A relic in sight comes before an empty watch, and an open enemy capital falls before the watch is visited. A detour to a watch is never longer than 3 squares, and an empty watch is surveyed once.
+
+**Starting seat controlled.** [22 pairs of campaigns](seats.jsonl), Hard in every seat, with and without towers on the same map. Every seat of a map starts once: Extra Small, Small and generated Small on seeds 42 and 51829 to day 20, Standard on seed 42 to day 12, Large on seed 42 to day 10.
+
+| Map | Pairs | Road share without / with | Steps per day without / with | Assaults | Sightings | Days from the last sighting to an attack | Army Power of the first / other seats, without | with | Won by first / other seat, without | with |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Extra Small | 4 | 55% / 58% | 23 / 20 | 12 | 23 | 1, 6 | 129 / 175 | 164 / 121 | 1 / 2 | 2 / 2 |
+| Small | 4 | 46% / 44% | 29 / 25 | 8 | 3 | 1, 1 | 457 / 226 | 297 / 165 | 0 / 0 | 1 / 0 |
+| Generated Small | 4 | 69% / 57% | 28 / 28 | 5 | 13 | 0, 1, 1, 1, 2 | 338 / 320 | 415 / 318 | 0 / 1 | 0 / 0 |
+| Standard | 4 | 81% / 81% | 75 / 75 | 22 | 26 | 0, 1, 1, 1, 1, 1, 2, 3, 4, 4, 4 | 296 / 333 | 255 / 244 | 0 / 0 | 0 / 0 |
+| Large | 6 | 83% / 87% | 82 / 90 | 27 | 1 | none | 202 / 216 | 254 / 239 | 0 / 0 | 0 / 0 |
+
+No command was rejected. Towers do not make the first seat stronger in a consistent way: its lead gets smaller on Small and larger on Extra Small and generated Small. Of 20 attacks with an earlier sighting, 18 came at least one day after it. Rivals do not leave the roads for towers, except on generated Small.
+
+**Limits.** One or two maps per size and computer players only. This rules out a gross advantage, not a small one, and it says nothing about how people play. Large is too short to judge warnings. Force compositions and the owner's impression stay in #763.

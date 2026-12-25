@@ -68,11 +68,20 @@ func _initialize() -> void:
             if turns > cap*g.factions.size() or not AI.play_turn(g):
                 quit(1)
                 return
+        # Where each seat stands at the end: its settlements and the strength of its armies, in seat order.
+        var held := []
+        var strength := []
+        for seat: int in range(1, g.factions.size() + 1):
+            held.append(g.settlements().filter(func(city: Dictionary) -> bool: return city.owner == seat).size())
+            var total := 0
+            for id: int in g.factions[seat].armies:
+                total += Game.Battle.army_power(g.factions[seat].armies[id]).total
+            strength.append(total)
         print(JSON.stringify({"map": map, "starter": starter, "level": level, "seed": seed_value, "enabled": enabled,
             "towers": towers, "surveys": g.surveys, "revealed": g.new_ground, "posts": g.commands.get("transfer", 0),
             "assaults": g.commands.get("assault", 0), "warnings": g.warnings, "lead": g.lead, "road": g.roads, "steps": g.steps,
             "winner": g.winner, "outcome": Game.CampaignOutcome.keys()[g.campaign_outcome], "day": mini(cap, g.day),
-            "rejected": g.rejected}))
+            "held": held, "strength": strength, "rejected": g.rejected}))
         if not g.rejected.is_empty():
             quit(1)
             return
