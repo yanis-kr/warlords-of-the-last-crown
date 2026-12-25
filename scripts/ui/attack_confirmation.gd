@@ -24,6 +24,8 @@ var verdict_label: Label
 ## The two sides next to each other: the attacker on the left, the scouted defender on the right.
 var army_cards: VBoxContainer
 var enemy_cards: VBoxContainer
+## The color name of the defenders' kingdom as far as the player can see it, for the troops' cloth. Set before open().
+var enemy_kingdom := ""
 ## Both powers as the engine gives them: the own army's total, and what scouting discloses about the defender (#651).
 var _own_power := {}
 var _enemy_power := {}
@@ -208,7 +210,7 @@ func _build_enemy_cards(prediction: Dictionary) -> void:
         # Scouting reveals class at most, never a personal identity.
         _add_row(enemy_cards, null, str(hero.get("class", tr("Enemy hero"))), "")
     for troop: String in known.get("troops", {}):
-        _add_row(enemy_cards, SettlementTroopSlots.portrait_for(troop, ""),
+        _add_row(enemy_cards, SettlementTroopSlots.portrait_for(troop, "", enemy_kingdom),
             RosterNames.troop_name(troop, "") if troop != "unknown" else tr("Unknown troops"), _range_text(known.troops[troop]))
     if known.is_empty():
         enemy_cards.add_child(_ink(tr("Unknown"), 20))
