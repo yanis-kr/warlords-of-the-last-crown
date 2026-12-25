@@ -256,6 +256,8 @@ func _kingdom_card(seat: int, group: ButtonGroup) -> Button:
     art.draw.connect(_draw_kingdom.bind(art, FactionSetup.COLORS[color]))
     stack.add_child(art)
     var label := _text(tr("%s Kingdom") % color, 16, true)
+    label.name = "Name"
+    label.add_theme_font_size_override("font_size", _kingdom_font())
     stack.add_child(label)
     card.pressed.connect(func() -> void: card.button_pressed = true)
     var tint := func(chosen: bool) -> void:
@@ -267,6 +269,15 @@ func _kingdom_card(seat: int, group: ButtonGroup) -> Button:
             choices.kingdom = seat
         presentation_changed.emit())
     return card
+
+## One size for both names, small enough that neither takes a second line, which would shrink the banner above it.
+func _kingdom_font() -> int:
+    # Less the margins of the wooden sheet, the gap between the cards and the margins inside each.
+    var room := _u((minf(CONTENT_WIDTH, UiStyle.room(self).x / _unit - 32.0) - 28.0 - 10.0) * 0.5 - 12.0) - _u(3)
+    var widest := 0.0
+    for color: String in CampaignChoices.KINGDOMS:
+        widest = maxf(widest, RavenTheme.body_font(false).get_string_size(tr("%s Kingdom") % color, HORIZONTAL_ALIGNMENT_LEFT, -1, _font(16)).x)
+    return int(_font(16) * minf(1.0, room / maxf(widest, 1.0)))
 
 ## The kingdom's arms: its shield between two banners of its color.
 func _draw_kingdom(art: Control, color: Color) -> void:
