@@ -31,15 +31,15 @@ static func unit(node: Node) -> float:
 
 ## Narrower than an iPhone SE's 375 points: rows stack and pictures shrink.
 static func narrow(node: Node) -> bool:
-    return node.get_viewport().get_visible_rect().size.x / unit(node) < 360.0
+    return UiStyle.room(node).x / unit(node) < 360.0
 
 ## Landscape phones and small desktop windows: controls share rows so the content keeps its height.
 static func shallow(node: Node) -> bool:
-    return node.get_viewport().get_visible_rect().size.y / unit(node) < 500.0
+    return UiStyle.room(node).y / unit(node) < 500.0
 
 ## The area Safari's bars leave on an iPhone 14 (664 points) and anything shorter: rows close up so five troops fit.
 static func compact(node: Node) -> bool:
-    return node.get_viewport().get_visible_rect().size.y / unit(node) < 720.0
+    return UiStyle.room(node).y / unit(node) < 720.0
 
 ## Raises every smaller label and button under `root` to a readable size; larger text keeps its own.
 static func readable(root: Node, points: float, smallest := 14.0) -> void:

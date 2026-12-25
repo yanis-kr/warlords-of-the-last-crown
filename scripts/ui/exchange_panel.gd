@@ -135,7 +135,7 @@ func open(game_state, army_id: int, with: Variant) -> void:
     _choose({})
 
 func _arrange() -> void:
-    var view := get_viewport_rect().size
+    var view := UiStyle.room(self)
     _sides.vertical = view.x <= view.y
     # Two lines, so that a longer answer does not move the pictures. On a phone held sideways it stands between the buttons.
     var short := view.y <= 600.0
