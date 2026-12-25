@@ -166,6 +166,17 @@ static func _forging_day(check: Callable) -> void:
     check.call(game.campaign_outcome == ongoing and game.crown_forgers(1).size() == 1, "the player has a turn to answer")
     game.end_turn(1)
     check.call(game.campaign_outcome == crown and game.winner == 2, "then it wins")
+    _dug_up(check)
+    # A kingdom that falls while it forges wins nothing, and nobody is warned of it any more.
+    game = _with_relics(1)
+    game.forge_xs_crown(1)
+    game.end_turn(1)
+    _drop(game, 1)
+    game.factions[1].armies.clear()
+    game.factions[1].capital.owner = 2
+    game._evaluate_victory()
+    check.call(game.campaign_outcome == Game.CampaignOutcome.STEEL and game.winner == 2 and game.crown_forgers(2).is_empty(),
+        "a kingdom that falls while it forges wins nothing")
     game = _with_relics(1, {1: normal, 2: normal})
     game._evaluate_victory()
     var turns := 0
@@ -176,6 +187,22 @@ static func _forging_day(check: Callable) -> void:
     check.call(game.campaign_outcome != ongoing and turns >= 2, "two computer kingdoms play it to an end (%d turns, winner %d)" % [turns, game.winner])
 
 ## The day report puts the warning first, with the way to each bearer; Crown Relics repeats it. On every size of phone.
+## The place where the buried relic lay is no forge: a computer kingdom that digs up its last relic has to wait as well.
+static func _dug_up(check: Callable) -> void:
+    for level: int in [Game.AiDifficulty.EASY, Game.AiDifficulty.NORMAL, Game.AiDifficulty.HARD]:
+        var game := Game.new(1, 1)
+        game.ai_difficulties = {2: level}
+        var army: Dictionary = game.factions[2].armies.values()[0]
+        var buried: String = Game.SCENARIOS[Game.EXTRA_SMALL].BURIED_RELIC
+        army.heroes[0].backpack = game._scenario_relics.filter(func(relic: String) -> bool: return relic != buried)
+        army.tile = game.burial_tile
+        game._update_scouting(2)
+        game.end_turn(1)
+        check.call(game.start_excavation(2, army.heroes[0].id) and game.end_turn(2) and game.end_turn(1) and game.is_forging(2)
+            and not game.can_forge_crown(2, army.heroes[0].id, buried), "difficulty %d: with the last relic dug up, the forging begins" % level)
+        check.call(ComputerOpponent.play_turn(game) and game.player == 1 and game.campaign_outcome == Game.CampaignOutcome.ONGOING
+            and game.crown_forgers(1).size() == 1, "difficulty %d: the player is warned and has a turn to answer" % level)
+
 static func _warning(check: Callable, tree: SceneTree) -> void:
     for size: Vector2i in [Vector2i(320, 568), Vector2i(390, 844), Vector2i(844, 390)]:
         Exchange._size(tree, size)

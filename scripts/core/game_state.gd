@@ -3997,7 +3997,11 @@ func known_forge_tile(faction_id: int) -> Vector2i:
         return burial_tile
     return Vector2i(-1, -1)
 
+## The Ancient Forge of the larger maps. Extra Small has none: there the forging takes a day (#789), also where the buried
+## relic was dug up.
 func can_forge_crown(acting_player: int, hero_id: int, artifact_id: String) -> bool:
+    if scenario_id == EXTRA_SMALL:
+        return false
     if not buried_relic_recovered or not _scenario_relics.has(artifact_id):
         return false
     var hero := _selected_hero(acting_player, hero_id)

@@ -65,7 +65,7 @@ static func _pursue_crown(game: GameState) -> Array[int]:
     var searched := {}
     var progress := game.victory_progress(faction_id)
     var committed: Array[int] = []
-    if progress.relics != progress.total_relics:
+    if progress.relics != progress.total_relics or game.scenario_id == GameState.EXTRA_SMALL:  # no forge to walk to there
         return committed
     for _action in range(24):
         # An interception can kill the carrier or a donor during the previous action.
