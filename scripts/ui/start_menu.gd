@@ -168,6 +168,28 @@ func _build_main() -> void:
     _menu_button("OpenNewGame", tr("New Campaign"), open_setup_from_menu, not can_continue, "", actions)
     _menu_button("OpenHowToPlay", tr("How to Play"), _show.bind("how_to"), false, "", actions)
     _menu_button("OpenSettings", tr("Settings"), _show.bind("settings"), false, "", actions)
+    _squeeze(actions, screen.y - 28.0 - (0.0 if sideways else 130.0))  # less the margins, and the smallest crest above
+
+## On a short screen the buttons share the missing height; none gets lower than a touch target or its two lines.
+func _squeeze(actions: BoxContainer, room: float) -> void:
+    var gap := float(actions.get_theme_constant("separation"))
+    var missing := -gap - room * _unit
+    var buttons: Array[Button] = []
+    for child: Control in actions.get_children():
+        if child is Button:
+            buttons.append(child)
+            missing += child.custom_minimum_size.y + gap
+        elif child is Label:
+            var label: Label = child
+            missing += gap + label.get_theme_font("font").get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER,
+                actions.get_child(-1).custom_minimum_size.x, label.get_theme_font_size("font_size")).y
+    for index in buttons.size():
+        var button := buttons[index]
+        var lowest := _touch(44.0 if button.get_child_count() == 0 else 56.0)
+        var share := maxf(missing, 0.0) / (buttons.size() - index)
+        var height := maxf(minf(lowest, button.custom_minimum_size.y), floorf(button.custom_minimum_size.y - share))
+        missing -= button.custom_minimum_size.y - height
+        button.custom_minimum_size.y = height
 
 func open_setup_from_menu() -> void:
     open_setup(saved_summary)
@@ -470,7 +492,7 @@ func _menu_button(id: String, text: String, action: Callable, primary := false, 
     var icon: String = MENU_ICONS.get(id, "")
     var width := minf(CONTENT_WIDTH, UiStyle.room(self).x / _unit - 32.0)
     var narrow := width < 340.0  # a small phone: the words need the room
-    var before := 54.0 if narrow else 66.0  # CSS px kept free for the pictogram
+    var before := 60.0 if narrow else 66.0  # CSS px kept free for the pictogram
     var after := 12.0 if narrow else 18.0
     if not icon.is_empty():
         button.custom_minimum_size.x = floorf(width * _unit)
