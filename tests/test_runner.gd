@@ -6318,6 +6318,13 @@ func _test_hero_marker_privacy() -> void:
     check(legacy_art != null and legacy_art == ArtAssets.texture("hero_mounted_warlord_human_female") and army.heroes[0] == legacy,
         "legacy named hero resolves its mounted identity without modifying the save")
     army.heroes = original_heroes
+    for rider: String in ["warlord_human", "warlord_human_female", "warden_human", "ranger_human", "ranger_human_male", "commander_orc"]:
+        var art: Image = ArtAssets.texture("hero_mounted_" + rider).get_image()
+        if art.is_compressed():
+            art.decompress()
+        var top: int = art.get_used_rect().position.y
+        var head: Rect2i = art.get_region(Rect2i(0, top, art.get_width(), int(art.get_height() * 0.16))).get_used_rect()
+        check(board.MOUNTED_POLE * art.get_width() < head.position.x, "the banner's lance stands clear of the head of %s" % rider)
     var snapshot := game.snapshot().duplicate(true)
     snapshot.factions[1].armies[snapshot._selected_armies[1]].heroes[0].portrait_variant = "orc"
     var restored := GameState.new()
