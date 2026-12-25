@@ -4738,13 +4738,94 @@
         0.5
       ],
       "scaling": "fit",
-      "purpose": "Main menu title: crowned raven shield and the game name.",
+      "purpose": "Main menu title: crown, raven shield, crossed swords and the game name.",
       "status": "final",
       "fallback": {
         "kind": "procedural"
       },
       "filter": "linear",
-      "notes": "Drawn by tools/build-title-art.cjs. The one image with lettering: the game name, which the menu also exposes as text.",
+      "notes": "Built from the project's paintings by tools/raven_crown/build_menu_art.py. The one image with lettering: the game name, which the menu also exposes as text.",
+      "group": "ui"
+    },
+    {
+      "id": "ui_menu_plate_blue",
+      "category": "interface",
+      "path": "assets/raven_crown/interface/menu-plate-blue.png",
+      "size": [
+        1074,
+        204
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit",
+      "purpose": "Main menu button, blue enamel in a gold frame.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Built from the project's paintings by tools/raven_crown/build_menu_art.py.",
+      "group": "ui"
+    },
+    {
+      "id": "ui_menu_plate_dark",
+      "category": "interface",
+      "path": "assets/raven_crown/interface/menu-plate-dark.png",
+      "size": [
+        1074,
+        204
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit",
+      "purpose": "Main menu button, dark oak in a gold frame.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Built from the project's paintings by tools/raven_crown/build_menu_art.py.",
+      "group": "ui"
+    },
+    {
+      "id": "ui_menu_icons",
+      "category": "interface",
+      "path": "assets/raven_crown/interface/menu-icons.png",
+      "size": [
+        512,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit",
+      "purpose": "Main menu pictograms: crown, crossed swords, open book, gear.",
+      "status": "final",
+      "fallback": {
+        "kind": "procedural"
+      },
+      "filter": "linear",
+      "notes": "Built from the project's paintings by tools/raven_crown/build_menu_art.py.",
       "group": "ui"
     },
     {

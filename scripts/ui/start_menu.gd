@@ -21,7 +21,7 @@ const FactionSetup = preload("res://scripts/core/faction_setup.gd")
 const MenuPlate = preload("res://scripts/ui/menu_plate.gd")
 
 const CONTENT_WIDTH := 358.0  # CSS px; a phone's width less its margins
-const MENU_ICONS := {"ResumeCampaign": "castle", "OpenNewGame": "swords", "OpenHowToPlay": "book", "OpenSettings": "gear"}
+const MENU_ICONS := {"ResumeCampaign": "crown", "OpenNewGame": "swords", "OpenHowToPlay": "book", "OpenSettings": "gear"}
 const DIFFICULTY_NOTES: Array[String] = [
     "Rivals explore and seldom attack, but take undefended cities. They leave treasure chests alone.",
     "Rivals attack when the odds are in their favor. On maps above Extra Small they come looking for you.",
@@ -147,6 +147,7 @@ func _build_main() -> void:
     var crest := TextureRect.new()
     crest.name = "TitleCrest"
     crest.texture = ArtAssets.texture("ui_title_crest")
+    crest.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
     crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     crest.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -256,6 +257,8 @@ func _kingdom_card(seat: int, group: ButtonGroup) -> Button:
     art.draw.connect(_draw_kingdom.bind(art, FactionSetup.COLORS[color]))
     stack.add_child(art)
     var label := _text(tr("%s Kingdom") % color, 16, true)
+    label.name = "Name"
+    label.add_theme_font_size_override("font_size", _kingdom_font())
     stack.add_child(label)
     card.pressed.connect(func() -> void: card.button_pressed = true)
     var tint := func(chosen: bool) -> void:
@@ -267,6 +270,15 @@ func _kingdom_card(seat: int, group: ButtonGroup) -> Button:
             choices.kingdom = seat
         presentation_changed.emit())
     return card
+
+## One size for both names, small enough that neither takes a second line, which would shrink the banner above it.
+func _kingdom_font() -> int:
+    # Less the margins of the wooden sheet, the gap between the cards and the margins inside each.
+    var room := _u((minf(CONTENT_WIDTH, UiStyle.room(self).x / _unit - 32.0) - 28.0 - 10.0) * 0.5 - 12.0) - _u(3)
+    var widest := 0.0
+    for color: String in CampaignChoices.KINGDOMS:
+        widest = maxf(widest, RavenTheme.body_font(false).get_string_size(tr("%s Kingdom") % color, HORIZONTAL_ALIGNMENT_LEFT, -1, _font(16)).x)
+    return int(_font(16) * minf(1.0, room / maxf(widest, 1.0)))
 
 ## The kingdom's arms: its shield between two banners of its color.
 func _draw_kingdom(art: Control, color: Color) -> void:
@@ -487,16 +499,17 @@ func _ink(text: String, css: int) -> Label:
 func _menu_button(id: String, text: String, action: Callable, primary := false, detail := "", parent: Control = null) -> Button:
     var button := Button.new()
     button.name = id
-    button.custom_minimum_size.y = _u(60 if detail.is_empty() else 74)
-    button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     var icon: String = MENU_ICONS.get(id, "")
+    button.custom_minimum_size.y = _u(68 if not icon.is_empty() else (60 if detail.is_empty() else 74))
+    button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     var width := minf(CONTENT_WIDTH, UiStyle.room(self).x / _unit - 32.0)
     var narrow := width < 340.0  # a small phone: the words need the room
-    var before := 60.0 if narrow else 66.0  # CSS px kept free for the pictogram
-    var after := 12.0 if narrow else 18.0
+    var before := 60.0 if narrow else 62.0  # CSS px kept free for the pictogram
+    var after := 12.0 if narrow else before  # the words stand in the middle of the plate where they fit
     if not icon.is_empty():
         button.custom_minimum_size.x = floorf(width * _unit)
         button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+        button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
         RavenTheme.apply_wood_button(button, _font(22))
         for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
             var plate := MenuPlate.create(primary, state, _unit)
@@ -535,7 +548,7 @@ func _menu_button(id: String, text: String, action: Callable, primary := false, 
             lines.add_child(label)
     if not icon.is_empty():
         button.draw.connect(func() -> void:
-            MenuPlate.draw_icon(button, icon, Vector2(_u(34 if narrow else 42), button.size.y * 0.5), _unit))
+            MenuPlate.draw_icon(button, icon, Vector2(_u(34 if narrow else 40), button.size.y * 0.5), _unit, 38.0 if narrow else 44.0))
     else:
         button.draw.connect(_draw_ornament.bind(button, RavenTheme.BRASS_DARK if primary else RavenTheme.BRASS))
     button.pressed.connect(action)

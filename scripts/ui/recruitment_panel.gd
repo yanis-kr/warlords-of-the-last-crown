@@ -181,21 +181,23 @@ func _refresh() -> void:
     quantity.set_block_signals(true)
     quantity.max_value = maxi(1, stock.reserve)
     quantity.set_block_signals(false)
-    var count := int(quantity.value)
+    var count := mini(int(quantity.value), stock.reserve)  # the picker cannot rest on 0
     var gold: int = state.factions[state.player].gold
     var army_quote: Dictionary = state.recruitment_quote(state.player, tile, troop, true)
     var army_limit: int = army_quote.get("maximum", 0)
     quantity.editable = not maximum.button_pressed
     var price_detail := "%d gold each · %d gold total" % [line.price, line.price * count]
-    if maximum.button_pressed:
+    if stock.reserve == 0:
+        price_detail = "%d gold each" % line.price
+    elif maximum.button_pressed:
         price_detail = "%d gold each\nAt most %d now · %d gold" % [line.price, army_limit, line.price * army_limit]
     var batch_detail := "Replenishes %d in %d days" % [line.batch, stock.days_remaining]
     summary.text = "%s\nAvailable · %d / %d\n%s\n%s\nTreasury · %d gold" % [
         neutral_site_name, stock.reserve, line.cap, batch_detail, price_detail, gold,
     ]
     # The heading names what the button buys, also while the picker rests.
-    quantity.heading.text = tr(quantity.sentence) % [army_limit if maximum.button_pressed else count, int(quantity.max_value)]
-    var requested := 1 if maximum.button_pressed else count
+    quantity.heading.text = tr(quantity.sentence) % [army_limit if maximum.button_pressed else count, stock.reserve]
+    var requested := 1 if maximum.button_pressed else maxi(count, 1)
     to_army.disabled = requested > army_limit
     var rooms := PackedStringArray()
     var army: Dictionary = state.selected_army(state.player)

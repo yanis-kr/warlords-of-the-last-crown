@@ -17,7 +17,8 @@ stage. Current ownership comes from the live badge.
 | Parchment | interface/parchment-style.tres at least 120 × 88 so the corner slices fit. |
 | Scroll headers and footers | interface/scroll-header.png. The renderer places the title and can flip the ornament vertically for a footer. |
 | Nordic corner ornament | interface/knot-corner.tres samples the original oak panel. Mirror on other corners. |
-| Main menu title | interface/title-crest.png, 816 × 860, drawn by tools/build-title-art.cjs. The only image with lettering; the menu repeats the name for screen readers. |
+| Main menu title | interface/title-crest.png, 816 × 860, built from the original paintings by tools/raven_crown/build_menu_art.py. The only image with lettering; the menu repeats the name for screen readers. |
+| Main menu buttons and icons | interface/menu-plate-blue.png, menu-plate-dark.png and menu-icons.png, from the same script; drawn by scripts/ui/menu_plate.gd. |
 | Raven emblem | interface/raven.png, independent of the panel. |
 | Occupied and empty slots | interface/slot-frame-style.tres above the portrait, or interface/empty-slot-style.tres by itself. |
 | Gold, day and combat icons | Reuse assets/ui/hud-gold.svg, assets/ui/hud-day.svg and assets/map-markers/crossed-swords.png. |
