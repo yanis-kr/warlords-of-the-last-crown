@@ -2224,7 +2224,7 @@ func _sync_carousel_collapse() -> void:
         if present and ribbon_reopened.get(chip.name, "") != route_key:
             for tile: Vector2i in marks:
                 var cell: Rect2 = board.tile_screen_rect(tile)
-                if cell.has_area() and open_rect.intersects(cell.grow(-cell.size.x * 0.1)):
+                if cell.has_area() and open_rect.intersects(cell.grow(-minf(cell.size.x, cell.size.y) * 0.1)):
                     covered = true
                     cells.append(cell)
         changed = changed or chip.visible != covered
@@ -2280,24 +2280,45 @@ func _sync_dial_dock() -> void:
     # The first place that keeps the hero's square free: the corner, the corner with one column fewer or more, above the
     # square, beside it. On a very low screen with the dial open and four or more buttons there is none: then the corner.
     var columns: int = 2 if shown > 3 else 1
-    for attempt: Array in [[columns, 0], [3 - columns, 0], [columns, 1], [3 - columns, 1], [3 - columns, 2], [columns, 2], [columns, 0]]:
+    var places := [[columns, 0], [3 - columns, 0], [columns, 1], [3 - columns, 1], [3 - columns, 2], [columns, 2]]
+    # A place that also keeps the Heroes and Cities lists free comes first (#712).
+    var lists := _open_lists_rect()
+    for attempt: Array in places.map(func(place: Array) -> Array: return place + [true]) + places.map(func(place: Array) -> Array: return place + [false]) + [[columns, 0, false]]:
         place_box.columns = attempt[0]
         dock_size = dial_dock.get_combined_minimum_size()
         corner = Vector2(-8.0, -8.0)
         var map := map_shell.get_global_rect()
-        if not tile.has_area():
+        if not tile.has_area() and not attempt[2]:
             break
+        if attempt[1] != 0 and not tile.has_area():
+            continue
         if attempt[1] == 1:
             corner.y = tile.position.y - map.end.y - 8.0
         elif attempt[1] == 2:
             corner.x = tile.position.x - map.end.x - 8.0
         var place := Rect2(map.end + corner - dock_size, dock_size)
-        if map.encloses(place) and not place.intersects(tile):
+        if map.encloses(place) and not place.intersects(tile) and not (attempt[2] and place.intersects(lists)):
             break
     dial_dock.offset_left = corner.x - dock_size.x
     dial_dock.offset_top = corner.y - dock_size.y
     dial_dock.offset_right = corner.x
     dial_dock.offset_bottom = corner.y
+
+## The part of the screen the open Heroes and Cities lists take, from their sizes, so it is right before they are laid out.
+func _open_lists_rect() -> Rect2:
+    var map := map_shell.get_global_rect()
+    var left := map.position.x + control_cluster.offset_left
+    var bottom := map.end.y + control_cluster.offset_bottom
+    var taken := Rect2()
+    for entry: Array in [[hero_column, hero_chip], [city_column, city_chip]]:
+        if not entry[0].get_meta("has_cards", false):
+            continue
+        var needed: Vector2 = entry[0].get_combined_minimum_size()
+        var place := Rect2(Vector2(left, bottom - needed.y), needed)
+        if entry[0].visible:
+            taken = taken.merge(place) if taken.has_area() else place
+        left += needed.x + RIBBON_GAP
+    return taken
 
 ## The chip's place within its carousel's area: the lowest one clear of the route, or else the one that covers least of the
 ## route's last square, which the player taps again. `cells` holds the route's squares beneath the carousel, in route order.
@@ -3288,14 +3309,22 @@ func _open_level_up(hero_id: int = 0) -> void:
             _add_level_line(level_news)
         if not rank.is_empty():
             _add_level_line(tr("%s: %s") % [tr(rank.title), tr(rank.description)])
+        # Three choices under each other are higher than a phone held sideways, so there they stand side by side (#712).
+        var row: HBoxContainer = null
+        if lying:
+            wide = _reward_width(600)
+            row = HBoxContainer.new()
+            row.add_theme_constant_override("separation", 8)
+            reward_choices.add_child(row)
         for option: String in hero.level_options:
             var change: Dictionary = HeroPresentation.improvement(hero, option)
             var effect := HeroPresentation.improvement_effect(hero, option, state.selected_army(state.player).heroes)
             var choice := _add_reward_choice("%s\n%s" % [tr("%s: %s to %s") % [tr(change.name), change.before, change.after], effect],
-                _choose_level_up.bind(hero.id, hero.level + 1, option))
+                _choose_level_up.bind(hero.id, hero.level + 1, option), row)
             choice.name = "LevelOption%d" % hero.level_options.find(option)
             RavenTheme.apply_brass_button(choice, _font(17 if small else 19))
-            choice.custom_minimum_size = Vector2(wide, _u(50.0 if lying else 56.0 if small else 68.0))
+            var beside: int = hero.level_options.size() if lying else 1
+            choice.custom_minimum_size = Vector2(floorf((wide - 8.0 * (beside - 1)) / beside), _u(50.0 if lying else 56.0 if small else 68.0))
             choice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # the smallest phone needs a third line
     if hero_id == 0 and heroes.size() > 1:
         for button: Button in reward_choices.find_children("*", "Button", true, false):
@@ -4009,6 +4038,7 @@ func _show_handoff() -> void:
     handoff_save.show()
     ready_button.show()
     ready_button.grab_focus()
+    _defer_web_semantics_sync()
 
 func _accept_handoff() -> void:
     if state.is_computer_turn() or new_day_report.visible:
@@ -4487,6 +4517,7 @@ func _show_handoff_save_feedback(message: String) -> void:
     handoff_feedback.show()
     handoff_save.text = _save_label()
     handoff_save.disabled = saving_campaign
+    _defer_web_semantics_sync()
     ready_button.disabled = saving_campaign
 
 func _lock_save_choices() -> void:
@@ -6041,7 +6072,7 @@ func _sync_web_semantics() -> void:
         for label: Label in watchtower_panel.find_children("*", "Label", true, false):
             if label.is_visible_in_tree() and not label.text.strip_edges().is_empty():
                 settlement_text.append(label.text)
-    for screen: Control in [start_menu, campaign_introduction, confirm_dialog, guided_bar]:
+    for screen: Control in [start_menu, campaign_introduction, confirm_dialog, guided_bar, handoff]:
         if screen.is_visible_in_tree():
             for label: Label in screen.find_children("*", "Label", true, false):
                 if label.is_visible_in_tree() and not label.text.is_empty():
@@ -6113,7 +6144,7 @@ func _sync_web_semantics() -> void:
                 box.size.x / window_size.x, box.size.y / window_size.y, 0 if box.size.is_equal_approx(full.size) else 1]
             entries[index].focus = semantic_controls[index].has_focus()
     var payload := JSON.stringify(entries)
-    var script := "(()=>{let r=document.getElementById('wotlc-visible-controls');if(!r){r=document.createElement('div');r.id='wotlc-visible-controls';r.setAttribute('role','region');r.setAttribute('aria-label','Adventure map');r.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%%);white-space:nowrap';document.body.appendChild(r);r.addEventListener('keydown',e=>{if(e.key==='Escape')window.wotlcEscape()})};const focused=document.activeElement,focusIndex=[...r.children].indexOf(focused),same=b=>b?.getAttribute('data-key')||b?.getAttribute('aria-label'),focusName=same(focused);r.replaceChildren();r.setAttribute('data-map-viewport',%s);r.setAttribute('data-battle-motion',%s);JSON.parse(%s).forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label;b.setAttribute('aria-label',x.name);if(x.action_id)b.setAttribute('data-game-action',x.action_id);if(x.key)b.setAttribute('data-key',x.key);b.disabled=x.disabled;if(x.rect)b.setAttribute('data-rect',x.rect);if(x.pressed_state)b.setAttribute('aria-pressed',String(x.selected));if(x.current)b.setAttribute('aria-current','location');b.addEventListener('focus',()=>window.wotlcFocusVisibleControl(i));b.addEventListener('click',()=>window.wotlcActivateVisibleControl(i));r.appendChild(b)});if(focusIndex>=0&&r.children[focusIndex]&&same(r.children[focusIndex])===focusName)r.children[focusIndex].focus();else if(focusIndex>=0||(r.hasAttribute('data-focus-kept')&&document.activeElement===document.body)){const all=JSON.parse(%s);let at=all.findIndex(x=>x.focus);if(at<0)at=all.findIndex(x=>!x.disabled);const free=focusIndex>=0||document.hasFocus();r.toggleAttribute('data-focus-kept',at<0||!free);if(at>=0&&free)r.children[at].focus()}else r.removeAttribute('data-focus-kept');const t=JSON.parse(%s);if(t.length){const s=document.createElement('div');s.setAttribute('role','region');s.setAttribute('aria-label','Settlement details');t.forEach(v=>{const p=document.createElement('p');p.textContent=v;s.appendChild(p)});r.appendChild(s)}if(%s){const s=document.createElement('div');s.setAttribute('role','status');s.setAttribute('aria-live','polite');s.textContent=%s;r.appendChild(s)}})()" % [JSON.stringify(_map_viewport_fraction()), JSON.stringify("reduced" if battle_report.stage.reduced_motion else "full"), JSON.stringify(payload), JSON.stringify(payload), JSON.stringify(JSON.stringify(settlement_text)), JSON.stringify(not route_status.is_empty()), JSON.stringify(route_status)]
+    var script := "(()=>{let r=document.getElementById('wotlc-visible-controls');if(!r){r=document.createElement('div');r.id='wotlc-visible-controls';r.setAttribute('role','region');r.setAttribute('aria-label','Adventure map');r.style.cssText='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%%);white-space:nowrap';document.body.appendChild(r);r.addEventListener('keydown',e=>{if(e.key==='Escape')window.wotlcEscape()})};const focused=document.activeElement,focusIndex=[...r.children].indexOf(focused),same=b=>b?.getAttribute('data-key')||b?.getAttribute('aria-label'),focusName=same(focused);r.replaceChildren();r.setAttribute('data-map-viewport',%s);r.setAttribute('data-battle-motion',%s);JSON.parse(%s).forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.label;b.setAttribute('aria-label',x.name);if(x.action_id)b.setAttribute('data-game-action',x.action_id);if(x.key)b.setAttribute('data-key',x.key);b.disabled=x.disabled;if(x.rect)b.setAttribute('data-rect',x.rect);if(x.pressed_state)b.setAttribute('aria-pressed',String(x.selected));if(x.current)b.setAttribute('aria-current','location');b.addEventListener('focus',()=>window.wotlcFocusVisibleControl(i));b.addEventListener('click',()=>window.wotlcActivateVisibleControl(i));r.appendChild(b)});const kept=r.children[focusIndex],stays=!!kept&&same(kept)===focusName;if(stays&&!kept.disabled)kept.focus();else if(focusIndex>=0||(r.hasAttribute('data-focus-kept')&&document.activeElement===document.body)){const all=JSON.parse(%s);let at=stays?all.reduce((best,x,i)=>x.disabled||(best>=0&&Math.abs(best-focusIndex)<=Math.abs(i-focusIndex))?best:i,-1):all.findIndex(x=>x.focus&&!x.disabled);if(at<0)at=all.findIndex(x=>!x.disabled);const free=focusIndex>=0||document.hasFocus();r.toggleAttribute('data-focus-kept',at<0||!free);if(at>=0&&free)r.children[at].focus()}else r.removeAttribute('data-focus-kept');const t=JSON.parse(%s);if(t.length){const s=document.createElement('div');s.setAttribute('role','region');s.setAttribute('aria-label','Settlement details');t.forEach(v=>{const p=document.createElement('p');p.textContent=v;s.appendChild(p)});r.appendChild(s)}if(%s){const s=document.createElement('div');s.setAttribute('role','status');s.setAttribute('aria-live','polite');s.textContent=%s;r.appendChild(s)}})()" % [JSON.stringify(_map_viewport_fraction()), JSON.stringify("reduced" if battle_report.stage.reduced_motion else "full"), JSON.stringify(payload), JSON.stringify(payload), JSON.stringify(JSON.stringify(settlement_text)), JSON.stringify(not route_status.is_empty()), JSON.stringify(route_status)]
     JavaScriptBridge.eval(script)
 
 ## What a keyboard or a screen reader can use now. Fills semantic_controls in the same order.
@@ -6192,7 +6223,7 @@ func _semantic_entries() -> Array[Dictionary]:
                 entry.action_id = action_id
             entries.append(entry)
     for panel: Control in [recruitment_panel, troop_panel, split_panel, exchange_panel, watchtower_shell, kingdom_overview, settlement_management, report_history,
-            battle_report, reward_panel, command_frame, world_window, new_day_report, start_menu, campaign_introduction, guided_bar]:
+            battle_report, reward_panel, command_frame, world_window, new_day_report, start_menu, campaign_introduction, guided_bar, handoff]:
         if not panel.is_visible_in_tree():
             continue
         for control: Button in panel.find_children("*", "Button", true, false):
