@@ -14,6 +14,7 @@ static func run(check: Callable) -> void:
     _power(check)
     _power_orders(check)
     _calibrate_power(check)
+    _estimates(check)
     _targets(check)
     _fog(check)
     _threats(check)
@@ -317,6 +318,35 @@ static func _calibrate_power(check: Callable) -> void:
                     wins += 1
     print("Higher Army Power won %d/%d field battles" % [wins, fights])
     check.call(wins * 2 > fights, "higher field strength wins a majority across troop compositions")
+
+## The computer kingdoms' one word for a fight has to match how such fights end (#795): armies of a few strong units lose their
+## attack early, which total strength does not show.
+static func _estimates(check: Callable) -> void:
+    var warlord := Game.Heroes.create(1, "Warlord", "Aldric")
+    var armies := []
+    for troops: Dictionary in [{"spearmen": 10}, {"spearmen": 24}, {"archers": 10}, {"cavalry": 5}, {"giant_eagles": 4}, {"heavy_shooters": 2},
+            {"dragons": 1}, {"spearmen": 8, "archers": 6}, {"spearmen": 10, "cavalry": 5}, {"cavalry": 3, "archers": 6}]:
+        armies.append({"troops": troops, "heroes": []})
+        armies.append({"troops": troops, "heroes": [warlord]})
+    var least := {"Favorable": 100, "Even": 100, "Risky": 100}
+    var most := {"Favorable": 0, "Even": 0, "Risky": 0}
+    var seen := {"Favorable": 0, "Even": 0, "Risky": 0}
+    for left: Dictionary in armies:
+        for right: Dictionary in armies:
+            for walls: int in [0, 3]:
+                var word := Game.Battle.estimate(left, right, walls)
+                var wins := 0
+                for seed_index in 20:
+                    wins += int(Game.Battle.resolve(left, right, seed_index, walls).outcome == Game.Battle.Outcome.ATTACKER_WINS)
+                seen[word] += 1
+                least[word] = mini(least[word], wins * 5)
+                most[word] = maxi(most[word], wins * 5)
+    print("Estimates %s, fights won from %s to %s percent" % [seen, least, most])
+    check.call(seen.values().min() > 0 and least.Favorable >= 75, "a Favorable fight is won at least three times in four")
+    check.call(most.Risky <= 25, "a Risky fight is lost at least three times in four")
+    var guard := {"troops": {"spearmen": 8, "archers": 6}, "heroes": []}
+    check.call(Game.Battle.estimate({"troops": {"cavalry": 5}, "heroes": [warlord]}, guard, 1) != "Favorable"
+        and Game.Battle.estimate({"troops": {}, "heroes": [warlord]}, {"troops": {}, "heroes": []}) == "Undefended", "five Cavalry are no longer sure of a tower's guard")
 
 static func _power_orders(check: Callable) -> void:
     var game := Game.new(1, 42)
