@@ -206,6 +206,9 @@ var hero_chip: Button
 var city_chip: Button
 ## Session only: the route a carousel was reopened over, so tapping its chip keeps it open until the route changes.
 var ribbon_reopened := {}
+## Makes both lists small, so that the map beneath them can be used (#790). The choice is a preference of this device.
+var minimize_button: Button
+var lists_minimized := false
 var unit_popup: PanelContainer
 var unit_popup_art: TextureRect
 var unit_popup_text: Label
@@ -742,6 +745,17 @@ func _ready() -> void:
     city_chip = _make_carousel_chip("CityRibbonChip", "Show the city list", "cities")
     for part: Control in [hero_column, hero_chip.get_parent(), city_column, city_chip.get_parent()]:
         control_cluster.add_child(part)
+    minimize_button = Button.new()
+    minimize_button.name = "MinimizeLists"
+    minimize_button.icon = HudIcons.minimize()
+    minimize_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    minimize_button.accessibility_name = tr("Minimize the Heroes and Cities lists")
+    minimize_button.tooltip_text = minimize_button.accessibility_name
+    minimize_button.size_flags_vertical = Control.SIZE_SHRINK_END
+    RavenTheme.apply_wood_button(minimize_button)
+    minimize_button.pressed.connect(_set_lists_minimized.bind(true))
+    control_cluster.add_child(minimize_button)
+    lists_minimized = _saved_lists_minimized()
     board.camera_adjusted.connect(_sync_carousel_collapse)
     board.camera_adjusted.connect(_sync_dial_dock)
     board.resized.connect(_sync_dial_dock)
@@ -1680,6 +1694,7 @@ func _resize_board() -> void:
     var dial_extent := dial_button * 3.0 + 6.0
     dial.custom_minimum_size = Vector2(dial_extent, dial_extent)
     dial_toggle.custom_minimum_size = Vector2.ONE * maxf(touch_height, 48.0)
+    minimize_button.custom_minimum_size = Vector2.ONE * maxf(touch_height, _u(44.0))
     whole_map_button.custom_minimum_size = Vector2(_u(64.0), maxf(touch_height, 48.0))
     whole_map_button.add_theme_font_size_override("font_size", _font(16))
     control_cluster.offset_left = 8.0
@@ -2204,7 +2219,7 @@ func _sync_carousel_collapse() -> void:
     var marks: Array[Vector2i] = _route_marks()
     if marks.is_empty():
         ribbon_reopened.clear()  # the same route ordered again later collapses the carousel again
-        if not hero_chip.visible and not city_chip.visible and hero_column.visible == hero_column.get_meta("has_cards", false) \
+        if not lists_minimized and minimize_button.visible and not hero_chip.visible and not city_chip.visible and hero_column.visible == hero_column.get_meta("has_cards", false) \
                 and city_column.visible == city_column.get_meta("has_cards", false):
             return
     var route_key := str(marks)
@@ -2221,12 +2236,13 @@ func _sync_carousel_collapse() -> void:
             left += column_size.x + RIBBON_GAP
         var covered := false
         var cells: Array[Rect2] = []
-        if present and ribbon_reopened.get(chip.name, "") != route_key:
+        if present and (lists_minimized or ribbon_reopened.get(chip.name, "") != route_key):
             for tile: Vector2i in marks:
                 var cell: Rect2 = board.tile_screen_rect(tile)
                 if cell.has_area() and open_rect.intersects(cell.grow(-minf(cell.size.x, cell.size.y) * 0.1)):
                     covered = true
                     cells.append(cell)
+        covered = covered or (lists_minimized and present)
         changed = changed or chip.visible != covered
         column.visible = present and not covered
         chip.visible = covered
@@ -2238,8 +2254,35 @@ func _sync_carousel_collapse() -> void:
             chip.size = chip.custom_minimum_size
             chip.position = _chip_position(open_rect, chip.size, cells)
             _refresh_carousel_chip(chip, hero_items if chip == hero_chip else city_items)
+    # The button beside the lists makes way for a route as well.
+    var beside := Rect2(Vector2(left, bottom - minimize_button.custom_minimum_size.y), minimize_button.custom_minimum_size)
+    var offered := (hero_column.visible or city_column.visible) and not marks.any(func(tile: Vector2i) -> bool:
+        return board.tile_screen_rect(tile).intersects(beside))
+    changed = changed or minimize_button.visible != offered
+    minimize_button.visible = offered
     if changed:
         _defer_web_semantics_sync()
+
+## The player's own choice: it stays through moves, turns and loading until the player changes it.
+func _set_lists_minimized(small: bool) -> void:
+    var focused := minimize_button.has_focus() or hero_chip.has_focus() or city_chip.has_focus()
+    lists_minimized = small
+    var config := ConfigFile.new()
+    config.load(ReducedMotion.PREFERENCE_PATH)
+    config.set_value("map", "lists_minimized", small)
+    config.save(ReducedMotion.PREFERENCE_PATH)
+    _sync_carousel_collapse()
+    _sync_dial_dock()
+    if focused:
+        for button: Button in [hero_chip, city_chip, minimize_button]:
+            if button.is_visible_in_tree():
+                button.grab_focus()
+                break
+
+static func _saved_lists_minimized() -> bool:
+    var config := ConfigFile.new()
+    var saved: Variant = config.get_value("map", "lists_minimized", false) if config.load(ReducedMotion.PREFERENCE_PATH) == OK else false
+    return saved is bool and saved
 
 ## Maps larger than Extra Small get one button between the whole map and the place the player works at.
 func _sync_whole_map_button() -> void:
@@ -2304,7 +2347,8 @@ func _sync_dial_dock() -> void:
     dial_dock.offset_right = corner.x
     dial_dock.offset_bottom = corner.y
 
-## The part of the screen the open Heroes and Cities lists take, from their sizes, so it is right before they are laid out.
+## The part of the screen the Heroes and Cities lists take, from their sizes, so it is right before they are laid out:
+## open with the button beside them, or as the small buttons when the player minimized them.
 func _open_lists_rect() -> Rect2:
     var map := map_shell.get_global_rect()
     var left := map.position.x + control_cluster.offset_left
@@ -2315,9 +2359,14 @@ func _open_lists_rect() -> Rect2:
             continue
         var needed: Vector2 = entry[0].get_combined_minimum_size()
         var place := Rect2(Vector2(left, bottom - needed.y), needed)
-        if entry[0].visible:
+        if lists_minimized:
+            place = Rect2(place.position + entry[1].position, entry[1].size)
+        if entry[0].visible or lists_minimized:
             taken = taken.merge(place) if taken.has_area() else place
         left += needed.x + RIBBON_GAP
+    if minimize_button.visible:
+        var side := minimize_button.custom_minimum_size
+        taken = taken.merge(Rect2(Vector2(left, bottom - side.y), side))
     return taken
 
 ## The chip's place within its carousel's area: the lowest one clear of the route, or else the one that covers least of the
@@ -2397,8 +2446,13 @@ func _make_carousel_chip(node_name: String, label: String, what: String) -> Butt
     return chip
 
 func _reopen_carousel(chip: Button) -> void:
-    ribbon_reopened[chip.name] = str(_route_marks())
-    _sync_carousel_collapse()
+    if lists_minimized:
+        for each: Button in [hero_chip, city_chip]:
+            ribbon_reopened[each.name] = str(_route_marks())
+        _set_lists_minimized(false)
+    else:
+        ribbon_reopened[chip.name] = str(_route_marks())
+        _sync_carousel_collapse()
     _reveal_selected_ribbon_cards.call_deferred()
 
 ## The chip shows the selected card (or the first one) and how many the carousel holds.
@@ -6179,7 +6233,7 @@ func _semantic_entries() -> Array[Dictionary]:
             entries.append({"name": label, "label": label,
                 "disabled": control.disabled, "pressed_state": false, "selected": false,
                 "current": control.get_meta("current_location", false)})
-    var strip_controls: Array[Button] = [victory_progress_label, whole_map_button, dial_toggle, hero_chip, city_chip, unit_popup_close]
+    var strip_controls: Array[Button] = [victory_progress_label, whole_map_button, dial_toggle, hero_chip, city_chip, minimize_button, unit_popup_close]
     strip_controls.append_array(place_box.get_children())
     for scroll: ScrollContainer in [hero_scroll, city_scroll]:
         strip_controls.append(scroll.get_meta("up"))
