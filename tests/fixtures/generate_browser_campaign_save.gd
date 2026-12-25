@@ -474,7 +474,21 @@ func _write_two_cities(directory: String) -> bool:
 	game.selected_army(2).tile = game.selected_army(1).tile + Vector2i.RIGHT * 3  # out of the gate it no longer holds
 	game.factions[2].capital.owner = 1
 	game._update_scouting(1)
-	return _write_verified(game, directory.path_join("two-cities.save"))
+	return _write_verified(game, directory.path_join("two-cities.save")) and _write_won(directory)
+
+## A campaign won against a Normal computer on day 12, with one battle lost.
+func _write_won(directory: String) -> bool:
+	var game := Game.new(1, 42)
+	game.ai_difficulties = {2: 1}
+	game.campaign_id = 4242
+	game.day = 12
+	game._campaign_stats[1].battles_lost = 1
+	game.factions[2].armies.clear()
+	for settlement: Dictionary in game.settlements():
+		if settlement.owner == 2:
+			settlement.owner = 1
+	game._evaluate_victory()
+	return game.winner == 1 and _write_verified(game, directory.path_join("xs-won.save"))
 
 func _write_verified(game: Game, path: String) -> bool:
 	if CampaignSave.write(game, false, path) != OK:

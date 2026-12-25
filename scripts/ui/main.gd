@@ -4857,7 +4857,7 @@ func _show_finished_campaign() -> void:
         if not facts.is_empty():
             var place := tr("Not among the ten best on this map") if rank < 0 else tr("%s · No. %d on this map") % [hall.entries[rank].player, hall.place(rank)]
             summary.show_score(facts, place)
-        _grow_summary.call_deferred(summary_scroll, summary)
+        _next_frame(_grow_summary.bind(summary_scroll, summary))
     var actions := GridContainer.new()  # two by two: four names do not fit one row on a phone
     actions.columns = 1 if tutorial else 2 if portrait_layout or facts.is_empty() else 3
     var actions_inset := MarginContainer.new()
@@ -4908,17 +4908,22 @@ func _balance_lines(label: Label) -> void:
     label.custom_minimum_size.x = minf(width + 4.0, label.custom_minimum_size.x)
     label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 
-## The totals take the height that the rest of the ending leaves free.
-func _grow_summary(scroll: ScrollContainer, summary: Control) -> void:
-    await get_tree().process_frame
+## Unlike `await`, a connection ends quietly with this screen.
+func _next_frame(action: Callable) -> void:
+    get_tree().process_frame.connect(action, CONNECT_ONE_SHOT)
+
+## The totals take the height that the rest of the ending leaves free. Untyped: either may be gone by then.
+func _grow_summary(scroll: Variant, summary: Variant) -> void:
     if is_instance_valid(scroll) and scroll.is_inside_tree() and reward_panel.is_visible_in_tree():
         var spare := UiStyle.room(self).y - reward_frame.size.y - _u(16.0)
         scroll.custom_minimum_size.y = maxf(scroll.custom_minimum_size.y,
             minf(summary.get_combined_minimum_size().y, scroll.custom_minimum_size.y + spare))
-        await get_tree().process_frame
+        _next_frame(_align_ending.bind(scroll, summary))
+
+func _align_ending(scroll: Variant, summary: Variant) -> void:
     if is_instance_valid(scroll) and scroll.is_inside_tree():
         # The totals keep the width of the buttons under them, with or without a scroll bar.
-        var bar := scroll.get_v_scroll_bar()
+        var bar: VScrollBar = scroll.get_v_scroll_bar()
         var side := int(bar.size.x) if bar.visible else 0
         summary.get_parent().add_theme_constant_override("margin_left", side)
         for edge: String in ["margin_left", "margin_right"]:
@@ -6223,7 +6228,7 @@ func _public_news_text() -> String:
         return ""
     var list := reward_choices.get_node_or_null("PublicNews")
     for label: Label in reward_choices.find_children("*", "Label", true, false):
-        if label.is_visible_in_tree() and (label.has_meta("public_fall") or (list != null and list.is_ancestor_of(label))):
+        if label.is_visible_in_tree() and (label.has_meta("public_fall") or label.get_parent().has_meta("score") or (list != null and list.is_ancestor_of(label))):
             lines.append(label.text)
     return "\n".join(lines)
 

@@ -47,6 +47,7 @@ func show_score(facts: Dictionary, place: String) -> void:
 func _score_row(rows: VBoxContainer, words: String, value: String, font_size: float, total := false) -> void:
     var color := RavenTheme.BRASS_LIGHT if total else RavenTheme.CREAM
     var row := HBoxContainer.new()
+    row.set_meta("score", true)  # read out with the ending
     rows.add_child(row)
     var left := CityUi.label(words, font_size, color, total)
     left.size_flags_horizontal = Control.SIZE_EXPAND_FILL

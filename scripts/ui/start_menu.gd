@@ -184,11 +184,18 @@ func _build_main() -> void:
     if can_continue:
         _menu_button("ResumeCampaign", tr("Continue Campaign"), continue_requested.emit, true, saved_summary, actions)
     _menu_button("OpenNewGame", tr("New Campaign"), open_setup_from_menu, not can_continue, "", actions)
-    if not sideways or screen.y >= 330.0:  # the lowest windows have room for four; the list is also on the victory screen
+    if not _hall_in_settings():
         _menu_button("OpenHallOfFame", tr("Hall of Fame"), open_hall, false, "", actions)
     _menu_button("OpenHowToPlay", tr("How to Play"), _show.bind("how_to"), false, "", actions)
     _menu_button("OpenSettings", tr("Settings"), _show.bind("settings"), false, "", actions)
-    _squeeze(actions, screen.y - 28.0 - (0.0 if sideways else 112.0))  # less the margins, and the smallest title above
+    # Less the margins; upright, the painting keeps the top quarter and the title stands under it. A message may cover the painting.
+    var above := 14.0 if sideways or not feedback.is_empty() else screen.y * 0.26
+    _squeeze(actions, screen.y - 14.0 - above - (0.0 if sideways else 112.0 if not feedback.is_empty() else heading.custom_minimum_size.y / _unit))
+
+## The shortest screens have room for four large buttons under the title; there the list opens from Settings.
+func _hall_in_settings() -> bool:
+    var screen := UiStyle.room(self) / _unit
+    return screen.y < (330.0 if screen.x > 600.0 else 600.0)
 
 ## On a short screen the buttons share the missing height; none gets lower than a touch target or its two lines.
 func _squeeze(actions: BoxContainer, room: float) -> void:
@@ -350,6 +357,8 @@ func _build_settings() -> void:
     _section(sheet, tr("Music"))
     _segments(sheet, "Music", tr("Music"), SOUND_LABELS, 0 if Music.saved(preference_path) else 1, MUSIC_NOTES,
         func(index: int) -> void: Music.save(index == 0, preference_path))
+    if _hall_in_settings():
+        _menu_button("OpenHallOfFame", tr("Hall of Fame"), open_hall, false, "", body)
     var about := _sheet(body, "parchment")
     about.name = "About"
     _section(about, tr("About"), RavenTheme.INK)

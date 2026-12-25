@@ -7480,7 +7480,7 @@ func _test_startup_main_menu() -> void:
     check(menu.visible and menu.page == "main" and menu.find_child("ResumeCampaign", true, false) == null
         and instance.menu_backdrop.visible and not instance.board.is_visible_in_tree(),
         "startup shows the illustrated menu and hides Continue when no save exists")
-    check(_start_page_fits(instance, ["MainTitle", "OpenNewGame", "OpenHowToPlay", "OpenSettings"]),
+    check(_start_page_fits(instance, ["MainTitle", "OpenNewGame", "OpenHallOfFame", "OpenHowToPlay", "OpenSettings"]),
         "the title and actions fit with Safari's bars showing")
     var invalid := FileAccess.open(path, FileAccess.WRITE)
     invalid.store_32(0)
@@ -7497,7 +7497,7 @@ func _test_startup_main_menu() -> void:
         instance._open_main_menu()
         await process_frame
         await process_frame
-        check(_start_page_fits(instance, ["MainTitle", "ResumeCampaign", "OpenNewGame", "OpenHowToPlay", "OpenSettings"]),
+        check(_start_page_fits(instance, ["MainTitle", "ResumeCampaign", "OpenNewGame", "OpenHallOfFame", "OpenHowToPlay", "OpenSettings"]),
             "the menu with Continue fits %s" % window_size)
     await _check_main_menu_plates(instance)
     root.size = Vector2i(390, 844)
@@ -7531,7 +7531,8 @@ func _check_main_menu_plates(instance) -> void:
         menu.open_main("Day 188 · Normal · Orange Kingdom")
         await process_frame
         await process_frame
-        check(_start_page_fits(instance, ["MainTitle"] + names), "the main menu fits %s" % window_size)
+        var hall := ["OpenHallOfFame"] if window_size != Vector2i(320, 568) else []  # there it opens from Settings
+        check(_start_page_fits(instance, ["MainTitle"] + names + hall), "the main menu fits %s" % window_size)
         var title: Rect2 = menu.find_child("MainTitle", true, false).get_global_rect()
         var above: Rect2 = menu.find_child("ResumeCampaign", true, false).get_global_rect()
         check(title.size.y <= menu.size.y * (0.4 if window_size.y < 480 else 0.3) and (window_size.y < 480 or title.end.y <= above.position.y),
@@ -7563,8 +7564,8 @@ func _test_default_campaign_menu() -> void:
     var menu = instance.start_menu
     var labels: Array = menu.find_children("*", "Button", true, false).filter(
         func(button: Button) -> bool: return button.is_visible_in_tree()).map(func(button: Button) -> String: return button.name)
-    check(labels == ["OpenNewGame", "OpenHowToPlay", "OpenSettings"],
-        "without a save the main menu is New Campaign, How to Play, Settings (got %s)" % [labels])
+    check(labels == ["OpenNewGame", "OpenHallOfFame", "OpenHowToPlay", "OpenSettings"],
+        "without a save the main menu is New Campaign, Hall of Fame, How to Play, Settings (got %s)" % [labels])
     _press_start_menu(instance, "OpenNewGame")
     await process_frame
     await process_frame
