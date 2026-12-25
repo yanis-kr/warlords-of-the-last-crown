@@ -191,7 +191,6 @@ func _guarded_tower(tile: Vector2i) -> void:
     scene._after_movement("")
     check(scene.watchtower_shell.visible, "walking onto an empty tower opens the troop transfer")
     scene.watchtower_panel.back.pressed.emit()
-    _lost_elsewhere(scene, tile)
     scene._resume_campaign(false)
     game = scene.state
     check(game.selected_army(1).tile != tile and not game._towers[tile].garrison.is_empty(), "the save restores the guard")
@@ -202,6 +201,8 @@ func _guarded_tower(tile: Vector2i) -> void:
     check(scene.battle_report.visible and game.selected_army(1).get("tile") == tile, "the guard is beaten again after a reload")
     scene._close_battle_report()
     check(scene.watchtower_shell.visible, "winning the tower again after a reload opens the troop transfer")
+    scene.watchtower_panel.back.pressed.emit()
+    _lost_elsewhere(scene, tile)
     scene.free()
 
 ## A second hero falls elsewhere while the first stands on the tower.
