@@ -11,6 +11,7 @@ func _initialize() -> void:
                 if found.has(variant):
                     continue
                 var army: Dictionary = game.selected_army(1)
+                game._clear_watch(tile)
                 army.tile = tile
                 game._arrival(tile)
                 game._update_scouting(1)

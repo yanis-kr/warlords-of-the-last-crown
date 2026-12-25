@@ -3,8 +3,10 @@ extends RefCounted
 const Movement = preload("res://scripts/core/movement.gd")
 const WATCH := 3
 const DEFENSE := 1
+const VIEW_BONUS := 2  # squares an army on a tower sees beyond its own scouting range (#775)
 const Terrain = Movement.Terrain
 const Footprints = preload("res://scripts/core/footprints.gd")
+const Roster = preload("res://scripts/core/troop_roster.gd")
 const CAPACITY := Movement.TROOPS.dragons.leadership
 
 static func distance(a: Vector2i, b: Vector2i) -> int:
@@ -68,6 +70,19 @@ static func _site(direction: Vector2i, length: int, variant: String) -> Dictiona
     return {"owner": 0, "surveyed": {}, "approach": direction, "length": length, "variant": variant,
         "garrison": {}, "garrison_origins": {}, "garrison_fatigue": {}, "garrison_capacity": CAPACITY}
 
+# Neutral troops hold every new tower to its full capacity (#775): Spearmen, on
+# most maps with some Archers. One guard for the whole map, so no seat has an easier tower.
+static func guard(towers: Dictionary, match_seed: int) -> void:
+    var random := RandomNumberGenerator.new()
+    random.seed = hash([match_seed, "watchtower guard"])
+    var archers := random.randi_range(0, 3) * 2
+    var troops := {"spearmen": CAPACITY - archers * Movement.TROOPS.archers.leadership}
+    if archers > 0:
+        troops["archers"] = archers  # a String key: saves refuse the StringName a dot makes
+    for site: Dictionary in towers.values():
+        site.garrison = troops.duplicate()
+        site.garrison_origins = Roster.from_counts(troops, Roster.NEUTRAL)
+
 static func _connected(layout: Dictionary, cells: Dictionary, trial: Dictionary, towers: Array) -> bool:
     return Footprints.connected(trial, cells, layout.locations.keys()+[layout.burial_tile]+towers)
 
@@ -130,7 +145,7 @@ static func valid(data: Dictionary) -> bool:
                 or not site.get("length") is int or site.length not in [2, 3] or site.get("variant") not in ["mountain", "island"] \
                 or not site.get("garrison") is Dictionary or not site.get("garrison_origins") is Dictionary \
                 or not site.get("garrison_fatigue") is Dictionary or site.get("garrison_capacity") != CAPACITY \
-                or (site.owner == 0) != site.garrison.is_empty() or (site.owner and not data.factions.has(site.owner)):
+                or (site.owner != 0 and site.garrison.is_empty()) or (site.owner and not data.factions.has(site.owner)):
             return false
         for unit: Variant in site.garrison:
             if not unit is String or not Movement.TROOPS.get(unit, {}).has("leadership") \
@@ -141,7 +156,7 @@ static func valid(data: Dictionary) -> bool:
                 return false
             var count := 0
             for source: Variant in origins:
-                if source not in preload("res://scripts/core/troop_roster.gd").ORIGINS or not origins[source] is int \
+                if source not in Roster.ORIGINS or not origins[source] is int \
                         or origins[source] <= 0 or origins[source] > CAPACITY:
                     return false
                 count += origins[source]
