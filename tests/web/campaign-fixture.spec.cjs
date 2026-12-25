@@ -44,7 +44,7 @@ for (const full of [false, true]) test(full
     await page.screenshot({path: testInfo.outputPath('helm-battlefield.png')});
     await tap('Collect Loot');
   }
-  // The relics are together: the player is asked, and only a yes ends the campaign (#693).
+  // The relics are together: the player is asked, and only a yes begins the forging (#693).
   await expect(frame.getByRole('button', {name: 'Not Now', exact: true})).toBeVisible({timeout: 30000});
   await page.screenshot({path: testInfo.outputPath('xs-crown-question.png')});
   if (full) {
@@ -54,6 +54,27 @@ for (const full of [false, true]) test(full
     await expect(frame.getByRole('button', {name: 'Not Now', exact: true})).toBeVisible();
   }
   await tap('Forge Crown');
+  await expect(frame.getByRole('button', {name: 'Not Now', exact: true})).toHaveCount(0);
+  // Forging takes a day (#789): the other kingdom's day report opens with the warning, and its turn ends without an answer.
+  const button = name => frame.getByRole('button', name instanceof RegExp ? {name} : {name, exact: true});
+  const endTurn = async next => {
+    await tap('End Turn');
+    await expect(button('Continue playing').or(button(next))).toBeVisible({timeout: 30000});
+    if (await button('Continue playing').count()) await tap('End Turn');
+    await expect(button(next)).toBeVisible({timeout: 30000});
+  };
+  if (!full) {
+    // The battle brought a level; its question opens once the Crown is settled (#726).
+    await expect(button('Decide Later')).toBeVisible({timeout: 30000});
+    await tap('Decide Later');
+  }
+  await endTurn('Ready');
+  await tap('Ready');
+  await expect(report).toContainText('is forging the Crown!', {timeout: 30000});
+  await expect(button(/^Aldric holds /)).toHaveCount(1);
+  await page.screenshot({path: testInfo.outputPath('xs-crown-warning.png')});
+  await tap('Continue');
+  await endTurn('Hero Histories');
   await frame.locator('body').evaluate(() => window.wotlcRefreshTouchRects());
   await expect(frame.getByRole('button', {name: 'Hero Histories', exact: true})).toBeVisible();
   await page.screenshot({path: testInfo.outputPath('xs-crown-ending.png')});

@@ -95,6 +95,8 @@ var _daily_receipt := {}
 var _towers := {}
 var _sightings := {}
 var _falls := {}
+## Extra Small: the kingdoms forging the Crown -> the day they began (#789).
+var _forging := {}
 var _report_history: Dictionary = {}
 var _next_report_id := 1
 ## Campaign Journal counters per faction (TAD v0.12 7). A save without them is "untracked" and shows no totals.
@@ -140,6 +142,7 @@ func snapshot() -> Dictionary:
     data.towers = _towers
     data.sightings = _sightings
     data.falls = _falls
+    data.forging = _forging
     data.report_history = _report_history
     data.next_report_id = _next_report_id
     data.campaign_stats = _campaign_stats
@@ -234,7 +237,7 @@ func restore_snapshot(data: Dictionary, migrate_army_numbers := true, migrate_fo
     if data.factions.size() != rules.FACTION_COUNT or not data.factions.has(data.player) \
             or not data.factions.has(data._first_player):
         return false
-    if not _valid_falls(data) or not Watch.valid(data):
+    if not _valid_falls(data) or not _valid_forging(data) or not Watch.valid(data):
         return false
     for audience: Variant in history:
         if not audience is int or not data.factions.has(audience) or not history[audience] is Array \
@@ -309,6 +312,7 @@ func restore_snapshot(data: Dictionary, migrate_army_numbers := true, migrate_fo
     _wall_access[Movement.TOWER_APPROACH] = Watch.approaches(_towers)
     _sightings = restored.get("sightings", {})
     _falls = restored.get("falls", {})
+    _forging = restored.get("forging", {})
     _record_falls(0, true)
     if scenario_id == EXTRA_SMALL:
         _name_founders()  # saves from before the founders had names
@@ -381,27 +385,55 @@ func crown_holders(actor: int) -> Dictionary:
                 holders[relic] = hero.get("name", "Hero")
     return holders
 
-## Extra Small has no forge to walk to: whoever holds every relic can forge the Crown anywhere. A computer kingdom does so
-## at once; a player decides (#693).
+## Extra Small has no forge to walk to: whoever holds every relic can forge the Crown anywhere. It takes a day: begun on a
+## kingdom's own turn, it is done when its next turn begins, so every other kingdom has a full turn to take a relic, which
+## stops it (#789). A computer kingdom begins as soon as it can; a player decides (#693).
 func _evaluate_xs_crown() -> void:
     if campaign_outcome != CampaignOutcome.ONGOING:
         return
-    for actor: int in factions:
-        if ai_difficulties.has(actor) and holds_xs_crown(actor):
-            _finish_victory(actor, CampaignOutcome.CROWN)
-            return
+    for actor: int in _forging.keys():
+        if not holds_xs_crown(actor):
+            _forging.erase(actor)
+    if is_computer_turn() and can_forge_xs_crown(player):
+        _forging[player] = day
+
+func is_forging(actor: int) -> bool:
+    return _forging.has(actor)
+
+## What `viewer` is told about the other kingdoms that are forging the Crown: who, and which hero holds which relics where.
+func crown_forgers(viewer: int) -> Array:
+    var found := []
+    for actor: int in _forging:
+        if actor == viewer or campaign_outcome != CampaignOutcome.ONGOING:
+            continue
+        var bearers := []
+        for army: Dictionary in factions[actor].armies.values():
+            for hero: Dictionary in army.heroes:
+                var relics := carried_crown_relics(hero)
+                if not relics.is_empty():
+                    bearers.append({"name": hero.get("name", "Hero"), "tile": army.tile, "relics": relics})
+        found.append({"faction": actor, "bearers": bearers})
+    return found
+
+static func _valid_forging(data: Dictionary) -> bool:
+    var forging: Variant = data.get("forging", {})
+    if not forging is Dictionary or (data.scenario_id != EXTRA_SMALL and not forging.is_empty()):
+        return false
+    return forging.keys().all(func(actor: Variant) -> bool: return actor is int and data.factions.has(actor) \
+        and forging[actor] is int and forging[actor] >= 1 and forging[actor] <= data.day)
 
 func holds_xs_crown(actor: int) -> bool:
     return scenario_id == EXTRA_SMALL and not _scenario_relics.is_empty() \
         and victory_progress(actor).relics == _scenario_relics.size()
 
 func can_forge_xs_crown(acting_player: int) -> bool:
-    return _can_act(acting_player) and holds_xs_crown(acting_player)
+    return _can_act(acting_player) and not is_forging(acting_player) and holds_xs_crown(acting_player)
 
+## Begins the forging. The Crown is won when this kingdom's next turn begins.
 func forge_xs_crown(acting_player: int) -> bool:
     if not can_forge_xs_crown(acting_player):
         return false
-    _finish_victory(acting_player, CampaignOutcome.CROWN)
+    _forging[acting_player] = day
     return true
 
 func kingdom_status(viewer: int, awaiting_handoff: bool) -> Array:
@@ -606,6 +638,7 @@ func end_turn(acting_player: int) -> bool:
     if next_position == current_position + seats.size():
         _evaluate_victory()
         return true
+    var forged := is_forging(player)
     if next_position >= seats.size():
         day += 1
         Production.advance_neutral(locations)
@@ -647,6 +680,9 @@ func end_turn(acting_player: int) -> bool:
     if day >= factions[player].tavern.refresh_day:
         _refresh_candidates(player)
     _update_scouting(player)
+    if forged and holds_xs_crown(player):
+        _finish_victory(player, CampaignOutcome.CROWN)
+        return true
     _evaluate_victory()
     return true
 
@@ -811,6 +847,7 @@ func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
     _towers = watches
     _wall_access[Movement.TOWER_APPROACH] = Watch.approaches(_towers)
     _falls = {}
+    _forging = {}
     _report_history = {}
     _next_report_id = 1
     _campaign_stats = {}
@@ -3960,7 +3997,11 @@ func known_forge_tile(faction_id: int) -> Vector2i:
         return burial_tile
     return Vector2i(-1, -1)
 
+## The Ancient Forge of the larger maps. Extra Small has none: there the forging takes a day (#789), also where the buried
+## relic was dug up.
 func can_forge_crown(acting_player: int, hero_id: int, artifact_id: String) -> bool:
+    if scenario_id == EXTRA_SMALL:
+        return false
     if not buried_relic_recovered or not _scenario_relics.has(artifact_id):
         return false
     var hero := _selected_hero(acting_player, hero_id)
@@ -4621,6 +4662,10 @@ func _update_scouting(faction_id: int) -> void:
                 var tile := Vector2i(x, y)
                 if terrain.has(tile):
                     visible[tile] = true
+    # Forging the Crown cannot be hidden: every kingdom sees the heroes who hold the relics.
+    for forger: Dictionary in crown_forgers(faction_id):
+        for bearer: Dictionary in forger.bearers:
+            visible[bearer.tile] = true
     _visible[faction_id] = visible
     _explored[faction_id].merge(visible, true)
     _observe_landmarks(faction.get_or_add("scouted_landmarks", {}), visible)
