@@ -8,7 +8,7 @@ How it works inside: [architecture](architecture.md).
 
 1. On GitHub open **Actions**, then **iOS build**, then **Run workflow**.
 2. Leave the branch on `main` and the signed build on `none`.
-3. Press **Run workflow**. It takes about 30 minutes.
+3. Press **Run workflow**. It takes 25 to 45 minutes, and longer when GitHub's Macs are slow.
 
 Or in a terminal: `gh workflow run ios.yml -R yanis-kr/warlords-of-the-last-crown`
 
