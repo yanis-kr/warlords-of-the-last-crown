@@ -4193,7 +4193,13 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
     elif state.factions.size() > 2:
         heading = tr("%s Campaign · Map seed %d") % [state.scenario_id.capitalize(), state.match_seed]
     _show_reward(heading, false)
-    RavenTheme.title_label(reward_choices.get_child(0), _font(28))
+    var title: Label = reward_choices.get_child(0)
+    RavenTheme.title_label(title, _font(28))
+    var room := size.x - 100.0
+    if title.get_minimum_size().x > room:  # a long seed goes on its own line, so the menu never leaves the screen
+        title.text = heading.replace(" · ", "\n")
+    title.custom_minimum_size.x = minf(title.get_minimum_size().x, room)
+    title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     if not startup:
         _add_reward_choice(tr("Kingdoms"), _open_kingdoms).name = "Kingdoms"
         _add_reward_choice(_save_label(), _save_from_menu).name = "SaveCampaign"
