@@ -130,18 +130,68 @@ static func _strand_heroes(army: Dictionary) -> void:
 static func _force_counts(army: Dictionary) -> Dictionary:
     return {"troops": army.troops.duplicate(), "heroes": army.heroes.size()}
 
+## One word for a fight. The strength of both sides decides first; then the word is checked against how the fight runs with
+## average luck, because troops fall one after another and take their attack with them (#795): "Favorable" is also won with
+## bad luck, "Risky" is also lost with good luck. It never looks at the battle's own random numbers.
 static func estimate(attacker: Dictionary, defender: Dictionary, wall_defense := 0, at_settlement := false) -> String:
     if not _supported(attacker) or not _supported(defender):
         return ""
-    var attacking := _power(_combatants(attacker), 0, at_settlement, false)
-    var defending := _power(_combatants(defender), wall_defense, false, at_settlement)
+    var attackers := _combatants(attacker)
+    var defenders := _combatants(defender)
+    var attacking := _power(attackers, 0, at_settlement, false)
+    var defending := _power(defenders, wall_defense, false, at_settlement)
     if defending == 0.0:
         return "Undefended"
-    if attacking >= defending * 1.25:
+    var ours := _ranks(attackers, 0, at_settlement, false)
+    var theirs := _ranks(defenders, wall_defense, false, at_settlement)
+    if attacking >= defending * 1.25 and _wins(ours, theirs, -1.0):
         return "Favorable"
-    if defending >= attacking * 1.25:
-        return "Risky"
-    return "Even"
+    return "Even" if _wins(ours, theirs, 1.0) else "Risky"
+
+## An army as [count, attack of one, raw damage one takes] in the order in which it falls. Heroes fall last, so the bonus they
+## give holds for as long as there are troops.
+static func _ranks(units: Array[Dictionary], wall_defense: int, siege_attack: bool, siege_defense: bool) -> Array[Array]:
+    var attack := 1.0 + _bonus(units, "attack_bonus", "siege_attack" if siege_attack else "")
+    var defense := _bonus(units, "defense_bonus", "siege_defense" if siege_defense else "")
+    var ranks: Array[Array] = []
+    var last := ""
+    for unit: Dictionary in units:
+        var kind: String = unit.get("troop", "")
+        if kind != "" and kind == last:
+            ranks[-1][0] += 1
+            continue
+        last = kind
+        ranks.append([1, unit.attack * (1.0 if kind == "" else attack), unit.hp * _durability_factor(unit, defense, wall_defense)])
+    return ranks
+
+## Whether the attacker has anybody left after a fight in which its luck is `luck` standard deviations from the average, and
+## the defender's as far the other way. The luck of single rounds evens out, so over n rounds the sum moves by its root.
+const LUCK := 0.1155  # the standard deviation of a round's multiplier, which lies evenly between 0.8 and 1.2
+
+static func _wins(attacker: Array[Array], defender: Array[Array], luck: float) -> bool:
+    var sides := [attacker.duplicate(true), defender.duplicate(true)]
+    var hurt := [0.0, 0.0]  # what the first of each side has taken already
+    var first := [0, 0]
+    var rounds := 0
+    while first[0] < sides[0].size() and first[1] < sides[1].size():
+        rounds += 1
+        var shift := luck * LUCK * (sqrt(rounds) - sqrt(rounds - 1))
+        var blows := [0.0, 0.0]
+        for side in 2:
+            for index in range(first[side], sides[side].size()):
+                blows[side] += sides[side][index][0] * sides[side][index][1]
+        for side in 2:
+            var raw: float = blows[1 - side] * (1.0 + (-shift if side == 0 else shift)) + hurt[side]
+            while first[side] < sides[side].size():
+                var rank: Array = sides[side][first[side]]
+                var fallen := mini(rank[0], floori(raw / rank[2]))
+                rank[0] -= fallen
+                raw -= fallen * rank[2]
+                if rank[0] > 0:
+                    break
+                first[side] += 1
+            hurt[side] = raw
+    return first[0] < sides[0].size()
 
 static func _power(units: Array[Dictionary], wall_defense: int, siege_attack: bool, siege_defense: bool) -> float:
     var bonus := _bonus(units, "defense_bonus", "siege_defense" if siege_defense else "")
