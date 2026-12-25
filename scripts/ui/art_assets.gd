@@ -168,11 +168,18 @@ static func city_thumbnail(hamlet: bool) -> Texture2D:
     return city_thumbnail_kind("village" if hamlet else "castle")
 
 ## Mounted hero sprite (faces east). Humans have a rider per class; restored legacy Orc heroes use the commander.
-static func hero_sprite(civilization: String, hero_class := "Warlord") -> Texture2D:
+static func hero_sprite(civilization: String, hero_class := "Warlord", hero: Dictionary = {}) -> Texture2D:
     if civilization.to_lower() == "orc":
         return texture("hero_mounted_commander_orc")
     var key := hero_class.to_lower() if HERO_CLASSES.has(hero_class) else "warlord"
-    return texture("hero_mounted_%s_human" % key)
+    var id := "hero_mounted_%s_human" % key
+    if not hero.is_empty():
+        var identity := Tavern.portrait_variant(hero, civilization)
+        if identity == "orc":
+            return texture("hero_mounted_commander_orc")
+        if (key == "warlord" and identity == "female") or (key == "ranger" and identity == "male"):
+            id += "_" + identity
+    return texture(id)
 
 ## Hamlet/town/castle/fortress sprite for a gate facing ("north", "east", "south" or "west").
 static func settlement_sprite(kind: String, facing: String) -> Texture2D:
