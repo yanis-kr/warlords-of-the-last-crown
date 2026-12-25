@@ -428,7 +428,27 @@ func _scroll_local_point(scroll: ScrollContainer, viewport_position: Vector2) ->
     # ribbon's local coordinates.
     return scroll.get_global_transform_with_canvas().affine_inverse() * viewport_position
 
+func _own_kingdom() -> String:
+    return state.faction_color_name(state.player) if state != null else ""
+
+## The kingdom whose troops the player sees on `tile`, or "" when they are neutral or out of sight.
+func _kingdom_seen_at(tile: Vector2i) -> String:
+    if state.tile_visibility(state.player, tile) != GameState.Visibility.VISIBLE:
+        return ""
+    for faction_id: int in state.factions:
+        if faction_id != state.player and state.army_id_at(faction_id, tile) != 0:
+            return state.faction_color_name(faction_id)
+    var settlement: Dictionary = state.settlement_at(tile)
+    if not settlement.is_empty():
+        return state.faction_color_name(state.scouted_settlement_owner(state.player, settlement))
+    return state.faction_color_name(state.known_towers(state.player).get(tile, {}).get("owner", 0))
+
+func _open_battle_report(result: Dictionary, defender_name: String) -> void:
+    battle_report.kingdoms = [_own_kingdom(), state.faction_color_name(result.get("defender_faction", 0))]
+    battle_report.open(result, state.faction_label(state.player), defender_name)
+
 func _ready() -> void:
+    ArtAssets.own_kingdom = _own_kingdom
     TouchScroll.watch(get_tree())  # first, so that it sees every control made after it
     add_child(Sounds.new())  # first, so that it sees every button made after it
     add_child(Music.new())
@@ -4518,7 +4538,7 @@ func _play_interception() -> bool:
         return false
     var result: Dictionary = pending_interceptions.pop_front()
     board_and_controls.hide()
-    battle_report.open(result, state.faction_label(state.player), result.neutral_name)
+    _open_battle_report(result, result.neutral_name)
     _refresh_tutorial()
     return true
 
@@ -5504,6 +5524,7 @@ func _open_attack_confirmation(order: Dictionary = {}, second_tap := false) -> v
     board_and_controls.hide()
     attack_confirmation.show_power(state.army_power(state.player, state._selected_armies.get(state.player, 0)),
         state.known_army_power(state.player, attack_tile), not state.settlement_at(attack_tile).is_empty())
+    attack_confirmation.enemy_kingdom = _kingdom_seen_at(attack_tile)
     attack_confirmation.open(confirmed_attack_army, target_name, confirmed_attack_forecast,
         _known_protected_reward_labels(attack_tile), note, can_confirm, approaches, state.factions[state.player].civilization)
     if category in ["likely_defeat", "crushing_defeat"]:
@@ -5673,8 +5694,7 @@ func _present_attack_result(result: Dictionary) -> void:
             _offer_pending_recruitment()
     else:
         board_and_controls.hide()
-        battle_report.open(result, state.faction_label(state.player),
-            result.get("neutral_name", state.faction_label(result.defender_faction)))
+        _open_battle_report(result, result.get("neutral_name", state.faction_label(result.defender_faction)))
 
 func _clear_selection() -> void:
     _clear_encounter_preview()

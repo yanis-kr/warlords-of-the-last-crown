@@ -74,7 +74,7 @@ func _flow(side: int) -> HFlowContainer:
 ## Rebuild both rosters from counts. `hit_sides` lists the sides that lost troops this step; they flash
 ## unless reduced motion is on.
 ## `powers` holds the recorded Army Power of each side at the start of the battle; a side that is not in it is not known.
-func show_state(names: Array, forces: Array, initial: Array, hit_sides: Array, powers := {}) -> void:
+func show_state(names: Array, forces: Array, initial: Array, hit_sides: Array, powers := {}, kingdoms := ["", ""]) -> void:
     # Read for every battle picture: Settings may have changed since this stage was built.
     reduced_motion = ReducedMotion.enabled()
     var kinds := maxi(initial[0].troops.size(), initial[1].troops.size())
@@ -100,7 +100,7 @@ func show_state(names: Array, forces: Array, initial: Array, hit_sides: Array, p
             var origin := SettlementTroopSlots.dominant_origin(cohort)
             var left := int(forces[side].troops.get(troop, 0))
             var tile: Button = StackTileScript.new().setup(RosterNames.troop_name(troop, ""), left,
-                SettlementTroopSlots.portrait_for(troop, origin), "%s · %d left of %d" % [
+                SettlementTroopSlots.portrait_for(troop, origin, kingdoms[side]), "%s · %d left of %d" % [
                     RosterNames.troop_name(troop, ""), left, int(initial[side].troops[troop])])
             tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
             tile.focus_mode = Control.FOCUS_NONE
