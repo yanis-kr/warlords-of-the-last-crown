@@ -51,6 +51,15 @@ static func _main_menu(check: Callable, tree: SceneTree) -> void:
                 check.call(screen.encloses(area) and area.size.y * pixels >= 43.9,
                     "%s is on screen and can be touched at %s, message '%s' (got %s in %s)" % [id, css, message, area, screen])
             var resume: Button = menu.find_child("ResumeCampaign", true, false)
+            for id: String in ["OpenNewGame", "OpenHowToPlay", "OpenSettings"]:
+                var other: Button = menu.find_child(id, true, false)
+                var plate: StyleBox = other.get_theme_stylebox("normal")
+                var middle := (plate.content_margin_left + other.size.x - plate.content_margin_right) * 0.5
+                var words_at: Rect2 = resume.find_children("*", "Label", true, false)[0].get_global_rect()
+                check.call(is_equal_approx(other.size.x, resume.size.x) and absf(other.global_position.x - resume.global_position.x) < 0.5
+                    and absf(words_at.get_center().x - resume.global_position.x - middle) < 1.0,
+                    "%s is as wide as Continue and its words are in line at %s (#782)" % [id, css])
+                check.call(css.y < 560.0 or is_equal_approx(other.size.y, resume.size.y), "%s is as high as Continue at %s (#782)" % [id, css])
             var lines: Array = resume.find_children("*", "Label", true, false)
             var held := func(label: Label) -> bool:
                 return label.get_line_count() == 1 and resume.get_global_rect().encloses(label.get_global_rect())

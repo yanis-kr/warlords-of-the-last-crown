@@ -21,7 +21,7 @@ const FactionSetup = preload("res://scripts/core/faction_setup.gd")
 const MenuPlate = preload("res://scripts/ui/menu_plate.gd")
 
 const CONTENT_WIDTH := 358.0  # CSS px; a phone's width less its margins
-const MENU_ICONS := {"ResumeCampaign": "castle", "OpenNewGame": "swords", "OpenHowToPlay": "book", "OpenSettings": "gear"}
+const MENU_ICONS := {"ResumeCampaign": "crown", "OpenNewGame": "swords", "OpenHowToPlay": "book", "OpenSettings": "gear"}
 const DIFFICULTY_NOTES: Array[String] = [
     "Rivals explore and seldom attack, but take undefended cities. They leave treasure chests alone.",
     "Rivals attack when the odds are in their favor. On maps above Extra Small they come looking for you.",
@@ -147,6 +147,7 @@ func _build_main() -> void:
     var crest := TextureRect.new()
     crest.name = "TitleCrest"
     crest.texture = ArtAssets.texture("ui_title_crest")
+    crest.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
     crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     crest.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -498,16 +499,17 @@ func _ink(text: String, css: int) -> Label:
 func _menu_button(id: String, text: String, action: Callable, primary := false, detail := "", parent: Control = null) -> Button:
     var button := Button.new()
     button.name = id
-    button.custom_minimum_size.y = _u(60 if detail.is_empty() else 74)
-    button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     var icon: String = MENU_ICONS.get(id, "")
+    button.custom_minimum_size.y = _u(68 if not icon.is_empty() else (60 if detail.is_empty() else 74))
+    button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     var width := minf(CONTENT_WIDTH, UiStyle.room(self).x / _unit - 32.0)
     var narrow := width < 340.0  # a small phone: the words need the room
-    var before := 60.0 if narrow else 66.0  # CSS px kept free for the pictogram
-    var after := 12.0 if narrow else 18.0
+    var before := 60.0 if narrow else 62.0  # CSS px kept free for the pictogram
+    var after := 12.0 if narrow else before  # the words stand in the middle of the plate where they fit
     if not icon.is_empty():
         button.custom_minimum_size.x = floorf(width * _unit)
         button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+        button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
         RavenTheme.apply_wood_button(button, _font(22))
         for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
             var plate := MenuPlate.create(primary, state, _unit)
@@ -546,7 +548,7 @@ func _menu_button(id: String, text: String, action: Callable, primary := false, 
             lines.add_child(label)
     if not icon.is_empty():
         button.draw.connect(func() -> void:
-            MenuPlate.draw_icon(button, icon, Vector2(_u(34 if narrow else 42), button.size.y * 0.5), _unit))
+            MenuPlate.draw_icon(button, icon, Vector2(_u(34 if narrow else 40), button.size.y * 0.5), _unit, 38.0 if narrow else 44.0))
     else:
         button.draw.connect(_draw_ornament.bind(button, RavenTheme.BRASS_DARK if primary else RavenTheme.BRASS))
     button.pressed.connect(action)
