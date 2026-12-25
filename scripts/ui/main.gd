@@ -43,6 +43,7 @@ const ConfirmDialog = preload("res://scripts/ui/confirm_dialog.gd")
 const MenuBackdrop = preload("res://scripts/ui/menu_backdrop.gd")
 const CampaignChoices = preload("res://scripts/ui/campaign_choices.gd")
 const ReducedMotion = preload("res://scripts/ui/reduced_motion.gd")
+const RavenDialog = preload("res://scripts/ui/raven_dialog.gd")
 const Motion = preload("res://scripts/ui/motion.gd")
 const ATTACK_ICON = preload("res://assets/ui/attack-icon.svg")
 const HUD_GOLD_ICON = preload("res://assets/ui/hud-gold.svg")
@@ -206,6 +207,9 @@ var hero_chip: Button
 var city_chip: Button
 ## Session only: the route a carousel was reopened over, so tapping its chip keeps it open until the route changes.
 var ribbon_reopened := {}
+## Makes both lists small, so that the map beneath them can be used (#790). The choice is a preference of this device.
+var minimize_button: Button
+var lists_minimized := false
 var unit_popup: PanelContainer
 var unit_popup_art: TextureRect
 var unit_popup_text: Label
@@ -742,6 +746,17 @@ func _ready() -> void:
     city_chip = _make_carousel_chip("CityRibbonChip", "Show the city list", "cities")
     for part: Control in [hero_column, hero_chip.get_parent(), city_column, city_chip.get_parent()]:
         control_cluster.add_child(part)
+    minimize_button = Button.new()
+    minimize_button.name = "MinimizeLists"
+    minimize_button.icon = HudIcons.minimize()
+    minimize_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    minimize_button.accessibility_name = tr("Minimize the Heroes and Cities lists")
+    minimize_button.tooltip_text = minimize_button.accessibility_name
+    minimize_button.size_flags_vertical = Control.SIZE_SHRINK_END
+    RavenTheme.apply_wood_button(minimize_button)
+    minimize_button.pressed.connect(_set_lists_minimized.bind(true))
+    control_cluster.add_child(minimize_button)
+    lists_minimized = _saved_lists_minimized()
     board.camera_adjusted.connect(_sync_carousel_collapse)
     board.camera_adjusted.connect(_sync_dial_dock)
     board.resized.connect(_sync_dial_dock)
@@ -1680,6 +1695,7 @@ func _resize_board() -> void:
     var dial_extent := dial_button * 3.0 + 6.0
     dial.custom_minimum_size = Vector2(dial_extent, dial_extent)
     dial_toggle.custom_minimum_size = Vector2.ONE * maxf(touch_height, 48.0)
+    minimize_button.custom_minimum_size = Vector2.ONE * maxf(touch_height, _u(44.0))
     whole_map_button.custom_minimum_size = Vector2(_u(64.0), maxf(touch_height, 48.0))
     whole_map_button.add_theme_font_size_override("font_size", _font(16))
     control_cluster.offset_left = 8.0
@@ -2204,7 +2220,7 @@ func _sync_carousel_collapse() -> void:
     var marks: Array[Vector2i] = _route_marks()
     if marks.is_empty():
         ribbon_reopened.clear()  # the same route ordered again later collapses the carousel again
-        if not hero_chip.visible and not city_chip.visible and hero_column.visible == hero_column.get_meta("has_cards", false) \
+        if not lists_minimized and minimize_button.visible and not hero_chip.visible and not city_chip.visible and hero_column.visible == hero_column.get_meta("has_cards", false) \
                 and city_column.visible == city_column.get_meta("has_cards", false):
             return
     var route_key := str(marks)
@@ -2221,12 +2237,13 @@ func _sync_carousel_collapse() -> void:
             left += column_size.x + RIBBON_GAP
         var covered := false
         var cells: Array[Rect2] = []
-        if present and ribbon_reopened.get(chip.name, "") != route_key:
+        if present and (lists_minimized or ribbon_reopened.get(chip.name, "") != route_key):
             for tile: Vector2i in marks:
                 var cell: Rect2 = board.tile_screen_rect(tile)
                 if cell.has_area() and open_rect.intersects(cell.grow(-minf(cell.size.x, cell.size.y) * 0.1)):
                     covered = true
                     cells.append(cell)
+        covered = covered or (lists_minimized and present)
         changed = changed or chip.visible != covered
         column.visible = present and not covered
         chip.visible = covered
@@ -2238,8 +2255,35 @@ func _sync_carousel_collapse() -> void:
             chip.size = chip.custom_minimum_size
             chip.position = _chip_position(open_rect, chip.size, cells)
             _refresh_carousel_chip(chip, hero_items if chip == hero_chip else city_items)
+    # The button beside the lists makes way for a route as well.
+    var beside := Rect2(Vector2(left, bottom - minimize_button.custom_minimum_size.y), minimize_button.custom_minimum_size)
+    var offered := (hero_column.visible or city_column.visible) and not marks.any(func(tile: Vector2i) -> bool:
+        return board.tile_screen_rect(tile).intersects(beside))
+    changed = changed or minimize_button.visible != offered
+    minimize_button.visible = offered
     if changed:
         _defer_web_semantics_sync()
+
+## The player's own choice: it stays through moves, turns and loading until the player changes it.
+func _set_lists_minimized(small: bool) -> void:
+    var focused := minimize_button.has_focus() or hero_chip.has_focus() or city_chip.has_focus()
+    lists_minimized = small
+    var config := ConfigFile.new()
+    config.load(ReducedMotion.PREFERENCE_PATH)
+    config.set_value("map", "lists_minimized", small)
+    config.save(ReducedMotion.PREFERENCE_PATH)
+    _sync_carousel_collapse()
+    _sync_dial_dock()
+    if focused:
+        for button: Button in [hero_chip, city_chip, minimize_button]:
+            if button.is_visible_in_tree():
+                button.grab_focus()
+                break
+
+static func _saved_lists_minimized() -> bool:
+    var config := ConfigFile.new()
+    var saved: Variant = config.get_value("map", "lists_minimized", false) if config.load(ReducedMotion.PREFERENCE_PATH) == OK else false
+    return saved is bool and saved
 
 ## Maps larger than Extra Small get one button between the whole map and the place the player works at.
 func _sync_whole_map_button() -> void:
@@ -2304,7 +2348,8 @@ func _sync_dial_dock() -> void:
     dial_dock.offset_right = corner.x
     dial_dock.offset_bottom = corner.y
 
-## The part of the screen the open Heroes and Cities lists take, from their sizes, so it is right before they are laid out.
+## The part of the screen the Heroes and Cities lists take, from their sizes, so it is right before they are laid out:
+## open with the button beside them, or as the small buttons when the player minimized them.
 func _open_lists_rect() -> Rect2:
     var map := map_shell.get_global_rect()
     var left := map.position.x + control_cluster.offset_left
@@ -2315,9 +2360,14 @@ func _open_lists_rect() -> Rect2:
             continue
         var needed: Vector2 = entry[0].get_combined_minimum_size()
         var place := Rect2(Vector2(left, bottom - needed.y), needed)
-        if entry[0].visible:
+        if lists_minimized:
+            place = Rect2(place.position + entry[1].position, entry[1].size)
+        if entry[0].visible or lists_minimized:
             taken = taken.merge(place) if taken.has_area() else place
         left += needed.x + RIBBON_GAP
+    if minimize_button.visible:
+        var side := minimize_button.custom_minimum_size
+        taken = taken.merge(Rect2(Vector2(left, bottom - side.y), side))
     return taken
 
 ## The chip's place within its carousel's area: the lowest one clear of the route, or else the one that covers least of the
@@ -2397,8 +2447,13 @@ func _make_carousel_chip(node_name: String, label: String, what: String) -> Butt
     return chip
 
 func _reopen_carousel(chip: Button) -> void:
-    ribbon_reopened[chip.name] = str(_route_marks())
-    _sync_carousel_collapse()
+    if lists_minimized:
+        for each: Button in [hero_chip, city_chip]:
+            ribbon_reopened[each.name] = str(_route_marks())
+        _set_lists_minimized(false)
+    else:
+        ribbon_reopened[chip.name] = str(_route_marks())
+        _sync_carousel_collapse()
     _reveal_selected_ribbon_cards.call_deferred()
 
 ## The chip shows the selected card (or the first one) and how many the carousel holds.
@@ -4073,6 +4128,7 @@ func _accept_handoff() -> void:
         Sounds.play("day")
         var context := _report_context(receipt, settlement_names)
         context.proclamations = falls.map(_proclamation)
+        context.forging = state.crown_forgers(state.player)
         new_day_report.open(receipt, state.faction_label(state.player), settlement_names, hero_names, context)
         _defer_web_semantics_sync()
     else:
@@ -4675,10 +4731,7 @@ func _show_finished_campaign() -> void:
     if state.winner != 0 and state.ai_difficulties.has(state.winner) and state.ai_difficulties.size() < state.factions.size():
         var loss := tr("Your kingdom has fallen. The %s now rules the land.\n\nRaise a new banner and try again.")
         if state.campaign_outcome == GameState.CampaignOutcome.CROWN:
-            # Extra Small has no forge: holding all three relics wins there.
-            loss = tr("The %s holds all three crown relics and now rules the land.\n\nRaise a new banner and try again.") \
-                if state.scenario_id == GameState.EXTRA_SMALL \
-                else tr("The %s has forged the Last Crown and now rules the land.\n\nRaise a new banner and try again.")
+            loss = tr("The %s has forged the Last Crown and now rules the land.\n\nRaise a new banner and try again.")
         ending = {"heading": "Defeat", "narrative": loss % state.faction_label(state.winner)}
     _show_reward(tr(ending.heading), false)
     RavenTheme.title_label(reward_choices.get_child(0), _font(34))
@@ -6179,7 +6232,7 @@ func _semantic_entries() -> Array[Dictionary]:
             entries.append({"name": label, "label": label,
                 "disabled": control.disabled, "pressed_state": false, "selected": false,
                 "current": control.get_meta("current_location", false)})
-    var strip_controls: Array[Button] = [victory_progress_label, whole_map_button, dial_toggle, hero_chip, city_chip, unit_popup_close]
+    var strip_controls: Array[Button] = [victory_progress_label, whole_map_button, dial_toggle, hero_chip, city_chip, minimize_button, unit_popup_close]
     strip_controls.append_array(place_box.get_children())
     for scroll: ScrollContainer in [hero_scroll, city_scroll]:
         strip_controls.append(scroll.get_meta("up"))
@@ -6259,7 +6312,7 @@ func _semantic_entries() -> Array[Dictionary]:
     if dialog != null:
         entries.clear()
         semantic_controls.clear()
-        for control: Button in [dialog.get_ok_button(), dialog.get_cancel_button() if dialog is ConfirmationDialog else null]:
+        for control: Button in dialog.find_children("ShowBearer*", "Button", true, false) + [dialog.get_ok_button(), dialog.get_cancel_button() if dialog is ConfirmationDialog else null]:
             if control != null:
                 semantic_controls.append(control)
                 entries.append({"name": control.text, "label": control.text, "disabled": control.disabled, "pressed_state": false, "selected": false})
@@ -6350,7 +6403,7 @@ func _check_crown_prompt(progress: Dictionary) -> void:
     if crown_campaign_id != state.get_instance_id():
         crown_campaign_id = state.get_instance_id()
         crown_prompted.clear()
-    if progress.total_relics == 0 or progress.relics != progress.total_relics:
+    if progress.total_relics == 0 or progress.relics != progress.total_relics or state.is_forging(state.player):
         crown_prompted.erase(state.player)
     elif not crown_prompted.has(state.player):
         crown_prompted[state.player] = true
@@ -6374,17 +6427,17 @@ func _offer_crown_victory(campaign_id: int, seat: int) -> void:
     if campaign_id == crown_campaign_id:
         crown_prompted.erase(seat)
 
-## Extra Small: the relics are together, and only the player's yes ends the campaign.
+## Extra Small: the relics are together, and only the player's yes begins the forging.
 func _ask_to_forge_xs() -> void:
     var campaign_id: int = state.get_instance_id()
     var seat: int = state.player
     var names := PackedStringArray()
     for relic: String in state.crown_holders(seat):
         names.append(tr(GameState.Artifacts.ITEMS[relic].name))
-    confirm_dialog.ask(tr("Forge the Lost Crown?"), tr("Your heroes hold all three Crown Relics:") + "\n" + "\n".join(names) + "\n\n" + tr("Forging the Crown wins the campaign and ends it. You can also play on and forge it later. A rival who takes the relics can forge it instead."),
+    confirm_dialog.ask(tr("Forge the Lost Crown?"), tr("Your heroes hold all three Crown Relics:") + "\n" + "\n".join(names) + "\n\n" + tr("Forging takes a day. You win when your next turn begins, if you still hold all three.\n\nThe other kingdoms are warned and see the heroes who hold the relics. If one is lost, the forging stops."),
         tr("Forge Crown"), tr("Not Now"), func() -> void:
             if state.get_instance_id() == campaign_id and state.forge_xs_crown(seat):
-                _crown_forged()
+                _refresh(tr("The Crown is being forged. Guard the relics until your next turn."))
             else:
                 _refresh())
     # Neither answer loses progress, so the one the player worked for stands out.
@@ -6410,56 +6463,81 @@ func _map_is_free() -> bool:
             return false
     return not get_children().any(func(child): return child is Window and child.visible)
 
+## The Crown Relics, or on larger maps the news that they are together. Wide screens put the rule beside the relics.
 func _show_crown_progress(prompt := false) -> void:
+    var room := UiStyle.room(self)
+    var lying: bool = room.x > room.y
+    var small: bool = state.scenario_id == GameState.EXTRA_SMALL
     var dialog := AcceptDialog.new()
     dialog.name = "CrownProgress"
     dialog.title = tr("Crown Victory") if prompt else tr("Crown Relics")
-    RavenTheme.apply_brass_button(dialog.get_ok_button(), _font(16))
-    dialog.get_ok_button().custom_minimum_size = Vector2(_u(112), _u(44))
-    var list := VBoxContainer.new()
-    dialog.add_child(list)
-    list.add_theme_constant_override("separation", int(_u(8)))
-    var rows := list
-    if not prompt and state.scenario_id != GameState.EXTRA_SMALL:
-        var scroll := ScrollContainer.new()
-        scroll.custom_minimum_size.y = minf(_u(150), UiStyle.room(self).y * 0.3)
-        scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-        rows = VBoxContainer.new()
-        scroll.add_child(rows)
-        list.add_child(scroll)
-    var holders: Dictionary = {} if prompt else state.crown_holders(state.player)
-    for relic: String in holders:
-        var row := HBoxContainer.new()
-        rows.add_child(row)
-        var art := TextureRect.new()
-        art.texture = ArtAssets.artifact_icon(relic)
-        art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-        art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-        art.custom_minimum_size = Vector2.ONE * _u(52)
-        row.add_child(art)
-        var label := Label.new()
-        label.add_theme_font_size_override("font_size", _font(16))
-        label.text = tr(GameState.Artifacts.ITEMS[relic].name) + "\n" + (tr("Missing") if holders[relic] == "" else tr("Acquired · %s") % holders[relic])
-        if holders[relic] != "":
-            label.modulate = Color("ffda83")
-        row.add_child(label)
-    var rule := Label.new()
-    rule.add_theme_font_size_override("font_size", _font(15))
-    rule.add_theme_color_override("font_color", RavenTheme.CREAM)
-    if state.scenario_id == GameState.EXTRA_SMALL:
-        rule.text = tr("Hold all three across your heroes,\nthen select a hero and tap\nForge Crown on the map.\nRivals may remain.")
+    dialog.ok_button_text = tr("Close")
+    var scroll := ScrollContainer.new()
+    scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    dialog.add_child(scroll)
+    var parts := BoxContainer.new()
+    parts.vertical = not lying or prompt
+    parts.add_theme_constant_override("separation", int(_u(12)))
+    scroll.add_child(parts)
+    var width := minf(_u(600.0 if lying and not prompt else 330.0), room.x - _u(28.0)) - 32.0
+    var column_width := floorf((width - _u(12)) / 2.0) if lying and not prompt else width
+    var forgers: Array = [] if prompt else state.crown_forgers(state.player)
+    var texts := VBoxContainer.new()
+    texts.add_theme_constant_override("separation", int(_u(8)))
+    if not prompt:
+        var rows := VBoxContainer.new()
+        parts.add_child(rows)
+        var holders: Dictionary = state.crown_holders(state.player)
+        for relic: String in holders:
+            var row := HBoxContainer.new()
+            row.add_theme_constant_override("separation", int(_u(8)))
+            rows.add_child(row)
+            var art := CityUi.picture(ArtAssets.artifact_icon(relic), _u(48), _u(48))
+            row.add_child(art)
+            var held: bool = holders[relic] != ""
+            row.add_child(_crown_text(tr(GameState.Artifacts.ITEMS[relic].name) + "\n" + (tr("Held by %s") % holders[relic] if held else tr("Missing")),
+                16, column_width - _u(56), held))
+    parts.add_child(texts)
+    for forger: Dictionary in forgers:
+        texts.add_child(_crown_text(tr("The %s is forging the Crown! They win when their next turn begins. Take a relic from them first.") % state.faction_label(forger.faction), 16, column_width, true))
+        for bearer: Dictionary in forger.bearers:
+            var button := Button.new()
+            button.name = "ShowBearer%d" % texts.get_child_count()
+            button.text = tr("Show %s on the map") % bearer.name
+            button.custom_minimum_size.y = _u(44)
+            RavenTheme.apply_wood_button(button, _font(15))
+            button.pressed.connect(func() -> void:
+                dialog.hide()
+                board.focus_region(bearer.tile, true))
+            texts.add_child(button)
+    var rule: String
+    if small and state.is_forging(state.player):
+        rule = tr("Your Crown is being forged. You win when your next turn begins, if your heroes still hold all three relics.")
+    elif small:
+        rule = tr("Hold all three across your heroes, then select a hero and tap Forge Crown on the map. Forging takes a day, and the other kingdoms are warned. Rivals may remain.")
     else:
-        if prompt:
-            rule.text = tr("You have all the Crown Relics!\nYou can now pursue Crown victory.\n\n")
-        rule.text += tr("1. Give one hero all the relics.\n    Backpack items count.\n2. Move that hero to the Ancient\n    Forge at the excavation site.\n3. Tap Forge Crown there\n    and confirm to win.")
-    list.add_child(rule)
+        rule = tr("You have all the Crown Relics! You can now pursue Crown victory.") + "\n\n" if prompt else ""
+        rule += tr("1. Give one hero all the relics. Backpack items count.\n2. Move that hero to the Ancient Forge at the excavation site.\n3. Tap Forge Crown there and confirm to win.")
+    texts.add_child(_crown_text(rule, 15, column_width))
     add_child(dialog)
     dialog.visibility_changed.connect(func() -> void:
         if not dialog.visible:
             dialog.queue_free()
             _defer_web_semantics_sync())
-    dialog.popup_centered()
+    # The labels know their height once their width is set; the title bar and the answer need the rest.
+    scroll.custom_minimum_size = Vector2(width, minf(parts.get_combined_minimum_size().y, room.y - UiStyle.touch_px(self) - 130.0))
+    RavenDialog.ask(dialog, self)
+    # Centered without its title bar, so a tall window goes down by half of it, and stays on the screen.
+    dialog.position.y = maxi(mini(dialog.position.y + 24, int(room.y) - dialog.size.y - 6), 50)
     _defer_web_semantics_sync()
+
+func _crown_text(words: String, points: int, width: float, strong := false) -> Label:
+    var label := CityUi.label(words, _font(points), RavenTheme.INK, strong)
+    label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    label.custom_minimum_size.x = width
+    label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    label.size.x = width
+    return label
 
 ## Everything the selected hero can do where it stands: action -> [caption, picture, what it does].
 func _place_actions(army: Dictionary) -> Dictionary:

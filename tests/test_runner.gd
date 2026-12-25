@@ -59,6 +59,7 @@ func _run_tests() -> void:
     preload("res://tests/parchment_page_acceptance.gd").run(check)
     await preload("res://tests/troop_cloth_acceptance.gd").run(check, self)
     await preload("res://tests/small_leftovers_acceptance.gd").run(check, self)
+    await preload("res://tests/minimize_lists_acceptance.gd").run(check, self)
     await preload("res://tests/small_texts_acceptance.gd").run(check, self)
     await preload("res://tests/v015_maps_acceptance.gd").run(check, self)
     await preload("res://tests/hero_view_acceptance.gd").run(check, self)
@@ -1100,15 +1101,15 @@ func _test_artifact_recovery() -> void:
             var ai := GameState.new()
             check(ai.restore_snapshot(campaign.snapshot()), "a second copy loads for AI collection")
             ai.ai_difficulties[1] = GameState.AiDifficulty.NORMAL
-            check(ComputerOpponent.play_turn(ai) and ai.campaign_outcome == GameState.CampaignOutcome.CROWN
-                and ai.winner == 1 and ai.artifact_bags.is_empty() and ai.selected_army(1).heroes[0].backpack.count(relic) == 1,
+            check(ComputerOpponent.play_turn(ai) and ai.is_forging(1) and ai.end_turn(2)
+                and ai.campaign_outcome == GameState.CampaignOutcome.CROWN and ai.winner == 1 and ai.artifact_bags.is_empty() and ai.selected_army(1).heroes[0].backpack.count(relic) == 1,
                 "AI explicitly collects full-pack overflow once before moving or ending the turn")
             check(campaign.artifact_bags.get(tile) == [relic] and campaign.equip_artifact(1, 1, "guard_shield", true)
                 and campaign.collect_loot(1) and not campaign.collect_loot(1), "after making room, overflow can be taken once")
         victor = campaign.selected_army(1).heroes[0]
         check(victor.equipment.helmet == GameState.Artifacts.IRON_HELM and victor.backpack.count(relic) == 1
             and campaign.victory_progress(1).relics == 3 and campaign.campaign_outcome == GameState.CampaignOutcome.ONGOING
-            and campaign.forge_xs_crown(1) and campaign.winner == 1 and campaign.campaign_outcome == GameState.CampaignOutcome.CROWN,
+            and campaign.forge_xs_crown(1) and campaign.end_turn(1) and campaign.end_turn(2) and campaign.winner == 1 and campaign.campaign_outcome == GameState.CampaignOutcome.CROWN,
             "battle recovery lets the player forge the Crown without replacing equipment or taking the rival city")
     var game := _field_battle_fixture(42, tile)
     game._recover_artifact(2, game.selected_army(2).heroes[0], relic, game.selected_army(2).heroes, game.selected_army(2).tile)
@@ -4005,6 +4006,7 @@ func _test_campaign_victories() -> void:
         "XS excavation of the last relic leaves the campaign in progress")
     var legacy := game.snapshot()
     check(not game.forge_xs_crown(2) and game.can_forge_xs_crown(1) and game.forge_xs_crown(1)
+        and game.campaign_outcome == outcomes.ONGOING and game.end_turn(1) and game.end_turn(2)
         and game.campaign_outcome == outcomes.CROWN and game.winner == 1 and not game.forge_xs_crown(1),
         "only the kingdom that holds the relics forges the XS Crown, once, with distributed relics and a surviving rival")
     var resumed := GameState.new()
@@ -4012,8 +4014,9 @@ func _test_campaign_victories() -> void:
         "an XS save with all relics goes on and can still forge the Crown")
     legacy.ai_difficulties = {1: GameState.AiDifficulty.NORMAL}
     resumed = GameState.new()
-    check(resumed.restore_snapshot(legacy) and resumed.campaign_outcome == outcomes.CROWN and resumed.winner == 1,
-        "an XS save in which the computer holds all relics finishes on restore")
+    check(resumed.restore_snapshot(legacy) and resumed.campaign_outcome == outcomes.ONGOING and resumed.is_forging(1)
+        and resumed.end_turn(1) and resumed.end_turn(2) and resumed.campaign_outcome == outcomes.CROWN and resumed.winner == 1,
+        "an XS save in which the computer holds all relics goes on, and it forges for a day")
     game.reset(1)
     check(game.campaign_outcome == outcomes.ONGOING and game.winner == 0
         and game.victory_progress(1) == {"relics": 0, "total_relics": 3, "rivals": 1},
@@ -4156,7 +4159,7 @@ func _test_campaign_draw() -> void:
     check(restored.restore_snapshot(game.snapshot()) and restored.campaign_outcome == GameState.CampaignOutcome.DRAW
         and restored.winner == 0, "a saved draw resumes with no winner")
 
-## A turn change can end the campaign, for example when the rival's last dig succeeds. The lone player sees the ending at
+## A turn change can end the campaign, for example when the rival's day of forging is over (#789). The lone player sees the ending at
 ## once and never the pass-the-device screen (#628).
 func _test_campaign_ends_as_the_turn_changes() -> void:
     for winner: int in [1, 2]:
@@ -4172,13 +4175,9 @@ func _test_campaign_ends_as_the_turn_changes() -> void:
             game.factions[2].armies.clear()  # nothing of the rival is left when the turn passes
             game.factions[2].capital.owner = 1
         else:
-            var digger: int = game.factions[2].armies.keys()[0]
-            var army: Dictionary = game.factions[2].armies[digger]
-            army.tile = game.burial_tile
-            game.factions[2].excavations[digger] = {"tile": game.burial_tile, "hero": army.heroes[0].id}
-            for item: String in game._scenario_relics:
-                if item != game._scenario.BURIED_RELIC:
-                    game._recover_artifact(2, army.heroes[0], item, army.heroes, army.tile)
+            game.end_turn(1)
+            game.factions[2].armies.values()[0].heroes[0].backpack = game._scenario_relics.duplicate()
+            check(game.forge_xs_crown(2) and game.end_turn(2) and game.crown_forgers(1).size() == 1, "the rival has begun to forge, and the player knows")
         check(game.player == 1 and game.campaign_outcome == GameState.CampaignOutcome.ONGOING, "the campaign is still open")
         instance._end_turn()
         if instance.reward_choices.find_child("EndTurnConfirm", true, false) != null:
@@ -4220,8 +4219,9 @@ func _test_single_player_defeat_screen() -> void:
     instance._show_finished_campaign()
     await process_frame
     story = instance.reward_choices.get_node("VictoryNarrative")
-    check(story.text.contains(" holds all three crown relics") and not story.text.contains("forged"),
-        "a defeat on Extra Small names the three relics, because nothing is forged there")
+    check(instance.reward_choices.get_child(0).text == "Defeat" and not story.text.contains("has fallen")
+        and story.text.begins_with("The " + instance.state.faction_label(2) + " has forged the Last Crown"),
+        "a defeat on Extra Small names the forging of the Crown too")
     instance.state.scenario_id = scenario
     instance.state.campaign_outcome = GameState.CampaignOutcome.STEEL
     instance.state.winner = 1
@@ -4872,9 +4872,10 @@ func _test_computer_opponent() -> void:
     game.locations[army.tile].guarded = false
     GameState.Artifacts.receive(army.heroes[0], GameState.Artifacts.SWORD)
     GameState.Artifacts.receive(army.heroes[0], GameState.Artifacts.HELM)
-    check(ComputerOpponent.play_turn(game) and game.victory_progress(1).relics == 3
-        and game.campaign_outcome == GameState.CampaignOutcome.CROWN,
-        "an XS computer collecting the last relic wins immediately")
+    check(ComputerOpponent.play_turn(game) and game.victory_progress(1).relics == 3 and game.is_forging(1)
+        and game.campaign_outcome == GameState.CampaignOutcome.ONGOING and game.end_turn(2)
+        and game.campaign_outcome == GameState.CampaignOutcome.CROWN and game.winner == 1,
+        "an XS computer collecting the last relic forges the Crown and wins when its next turn begins")
 
 func _test_computer_crown_assembly() -> void:
     var standard := GameState.new(1, 42, GameState.STANDARD)
@@ -8087,7 +8088,8 @@ func _test_crown_progress_dialog() -> void:
     instance.victory_progress_label.pressed.emit()
     await process_frame
     var progress = instance.get_node("CrownProgress")
-    check(progress.visible and progress.find_children("*", "TextureRect", true, false).size() == 3,
+    check(progress.visible and progress.find_children("*", "TextureRect", true, false).filter(func(art: TextureRect) -> bool:
+        return art.texture.resource_path.contains("/artifacts/")).size() == 3,
         "the Crown dialog shows all three relic illustrations")
     progress.hide()
     await process_frame
@@ -8295,7 +8297,12 @@ func _test_xs_crown_battle() -> void:
         "closing the recovery report asks whether to forge the Crown")
     instance.confirm_dialog.confirm_button.pressed.emit()
     await process_frame
+    check(game.is_forging(1) and game.campaign_outcome == GameState.CampaignOutcome.ONGOING, "a yes begins the forging")
+    game.end_turn(1)
+    game.end_turn(2)
+    instance._begin_handoff()
+    await process_frame
     check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text == "Victory of the Crown",
-        "a yes reveals Crown victory")
+        "a day later it reveals Crown victory")
     instance.queue_free()
     await process_frame

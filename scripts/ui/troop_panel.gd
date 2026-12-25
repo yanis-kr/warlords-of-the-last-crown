@@ -67,6 +67,7 @@ var rank_sign: HeroRankSheet.Insignia
 var rank_sheet: HeroRankSheet
 var _rank_hero := {}
 var card_level: Label
+var level_inset: Control
 var card_movement: ProgressBar
 var card_movement_value: Label
 var hero_card_frame: PanelContainer
@@ -270,6 +271,10 @@ func _build_hero_card(box: VBoxContainer) -> void:
     _build_rank_button(column)
     card_level = _ink_label(23)
     title_row.add_child(card_level)
+    level_inset = Control.new()  # keeps the level clear of the ornament in the card's corner (#791)
+    level_inset.custom_minimum_size.x = 14.0
+    title_row.add_child(level_inset)
+    card_title.resized.connect(_fit_hero_name)
     hero_xp.reparent(column)
     hero_xp.custom_minimum_size = Vector2(0, 28)
     _style_bar(hero_xp, Color("d9a93c"))
@@ -317,12 +322,22 @@ func _build_hero_card(box: VBoxContainer) -> void:
     hero_facts.visibility_changed.connect(func() -> void: facts_area.visible = hero_facts.visible)
     hero_facts.hide()
 
+## A long name takes a smaller size before it is ever cut.
+func _fit_hero_name() -> void:
+    var points := 25 if CityUi.compact(self) else 32
+    var font := card_title.get_theme_font("font")
+    while points > 20 and font.get_string_size(card_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, points).x > card_title.size.x:
+        points -= 1
+    if card_title.get_theme_font_size("font_size") != points:
+        card_title.add_theme_font_size_override("font_size", points)
+
 ## A short screen gives the height of the rank button back from the name and the two bars.
 func _fit_hero_card() -> void:
     if card_movement_value == null:
         return
     var short := CityUi.compact(self)
-    card_title.add_theme_font_size_override("font_size", 25 if short else 32)
+    _fit_hero_name()
+    level_inset.visible = not level_up_button.visible  # with that button the level stands away from the corner
     card_title.get_parent().get_parent().add_theme_constant_override("separation", 1 if short else 3)
     for bar: ProgressBar in [hero_xp, card_movement]:
         bar.custom_minimum_size.y = 20 if short else 28

@@ -65,7 +65,7 @@ static func _pursue_crown(game: GameState) -> Array[int]:
     var searched := {}
     var progress := game.victory_progress(faction_id)
     var committed: Array[int] = []
-    if progress.relics != progress.total_relics:
+    if progress.relics != progress.total_relics or game.scenario_id == GameState.EXTRA_SMALL:  # no forge to walk to there
         return committed
     for _action in range(24):
         # An interception can kill the carrier or a donor during the previous action.
@@ -819,8 +819,9 @@ static func _scouted_goals(game: GameState) -> Array[Dictionary]:
             continue
         for enemy: Dictionary in game.factions[rival_id].armies.values():
             if game.tile_visibility(faction_id, enemy.tile) == Visibility.VISIBLE:
-                var defending := defensive and _threatens_settlement(game, enemy.tile)
-                goals.append({"tile": enemy.tile, "priority": 18 if defending else field_priority})
+                var urgent: bool = (defensive and _threatens_settlement(game, enemy.tile)) \
+                    or (game.is_forging(rival_id) and enemy.heroes.any(func(hero: Dictionary) -> bool: return not game.carried_crown_relics(hero).is_empty()))
+                goals.append({"tile": enemy.tile, "priority": 18 if urgent else field_priority})
     if _presses(game):
         goals.append_array(_refill_goals(game))
     var landmarks := game.scouted_landmarks(faction_id)
