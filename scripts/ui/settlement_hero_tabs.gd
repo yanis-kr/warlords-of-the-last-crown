@@ -182,9 +182,7 @@ func _select(hero_id: int) -> void:
         return
 
 func _resize_tabs() -> void:
-    var height := float(get_window().size.y)
-    if OS.has_feature("web"):
-        height = float(JavaScriptBridge.eval("window.innerHeight"))
+    var height := UiStyle.window_points(get_window()).y
     var target := maxf(44.0, ceilf(44.0 * get_viewport_rect().size.y / maxf(height, 1.0)))
     for button: Button in tabs.get_children():
         button.custom_minimum_size.y = maxf(56.0, target)

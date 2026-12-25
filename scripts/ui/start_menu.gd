@@ -97,7 +97,7 @@ func _font(css: int) -> int:
 
 func _build() -> void:
     _unit = css_unit.call() if css_unit.is_valid() else clampf(1.0 / UiStyle.canvas_scale(self), 0.5, 2.0)
-    var side := maxf(_u(16), (get_viewport_rect().size.x - _u(CONTENT_WIDTH)) * 0.5)
+    var side := maxf(_u(16), (UiStyle.room(self).x - _u(CONTENT_WIDTH)) * 0.5)
     for edge: String in ["left", "right"]:
         _margin.add_theme_constant_override("margin_" + edge, int(side))
     for edge: String in ["top", "bottom"]:
@@ -132,7 +132,7 @@ func _build() -> void:
 
 func _build_main() -> void:
     # A phone on its side has the crest beside the buttons; a tablet has room for a larger crest than the buttons are wide.
-    var screen := get_viewport_rect().size / _unit
+    var screen := UiStyle.room(self) / _unit
     var sideways := screen.y < 480.0 and screen.x > 600.0
     var side := int(maxf(_u(16), (screen.x - (760.0 if sideways else 520.0)) * 0.5 * _unit))
     for edge: String in ["left", "right"]:
@@ -220,7 +220,7 @@ func _kingdom_card(seat: int, group: ButtonGroup) -> Button:
     card.button_pressed = choices.kingdom == seat
     card.accessibility_name = tr("%s Kingdom") % color
     # The cards give up height first, so that every choice fits a small phone without scrolling.
-    var spare := get_viewport_rect().size.y / _unit - (664.0 if saved_summary.is_empty() else 692.0)
+    var spare := UiStyle.room(self).y / _unit - (664.0 if saved_summary.is_empty() else 692.0)
     card.custom_minimum_size.y = _u(clampf(80.0 + spare, 64.0, 118.0))
     card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _style_choice(card)
@@ -469,7 +469,7 @@ func _menu_button(id: String, text: String, action: Callable, primary := false, 
     button.custom_minimum_size.y = _u(60 if detail.is_empty() else 74)
     button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     var icon: String = MENU_ICONS.get(id, "")
-    var width := minf(CONTENT_WIDTH, get_viewport_rect().size.x / _unit - 32.0)
+    var width := minf(CONTENT_WIDTH, UiStyle.room(self).x / _unit - 32.0)
     var narrow := width < 340.0  # a small phone: the words need the room
     var before := 54.0 if narrow else 66.0  # CSS px kept free for the pictogram
     var after := 12.0 if narrow else 18.0

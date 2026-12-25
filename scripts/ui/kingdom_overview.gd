@@ -224,7 +224,7 @@ func _dress(points: float) -> void:
     var words := 0.0
     for index in tabs.tab_count:
         words += RavenTheme.body_font(true).get_string_size(tabs.get_tab_title(index), HORIZONTAL_ALIGNMENT_LEFT, -1, int(16 * points)).x
-    var room := minf(shell.column.size.x, get_viewport_rect().size.x - 44.0)
+    var room := minf(shell.column.size.x, UiStyle.room(self).x - 44.0)
     var margin := maxf((room - words) / (2.0 * tabs.tab_count) - 1.0, 8.0)
     for box: StyleBox in [chosen, other]:
         box.set_content_margin(SIDE_LEFT, margin)
@@ -238,7 +238,7 @@ func _dress(points: float) -> void:
     for button: Button in [recruitment_filter, recruitment_sort, burial_button]:
         RavenTheme.apply_wood_button(button, int(14 * points))
         button.clip_text = true
-    cards.columns = 2 if get_viewport_rect().size.x / points >= 760.0 else 1
+    cards.columns = 2 if UiStyle.room(self).x / points >= 760.0 else 1
     for direction: String in ["h_separation", "v_separation"]:
         cards.add_theme_constant_override(direction, int(8 * points))
 

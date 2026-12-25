@@ -194,6 +194,10 @@ var dial_dock: VBoxContainer
 var ui_unit := 1.64
 ## Developer snapshots only (tools/hud_snapshot.gd): treat the window as this many CSS px, like a retina browser.
 var css_window_override := Vector2.ZERO
+## Tests only: the device's own edges in logical px (left, top, right, bottom), as the iOS app reports them.
+var safe_insets_override := Vector4.ZERO
+var _fitted_insets := Vector4.ZERO
+var background: ColorRect
 var card_px := 79.0
 var card_gap := 7.0
 var hero_column: PanelContainer
@@ -429,7 +433,7 @@ func _ready() -> void:
     add_child(Sounds.new())  # first, so that it sees every button made after it
     add_child(Music.new())
     theme = RavenTheme.build()
-    var background = ColorRect.new()
+    background = ColorRect.new()
     background.color = RavenTheme.WOOD_DARK
     background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     add_child(background)
@@ -1110,6 +1114,13 @@ func _ready() -> void:
     _resize_board()
     # The canvas reaches its real phone size after startup (and on rotation), so touch targets must follow it.
     get_window().size_changed.connect(_resize_board)
+    if OS.has_feature("ios"):  # iOS tells the safe area after the start and after a turn, without a signal
+        var watch := Timer.new()
+        watch.timeout.connect(func() -> void:
+            if _device_insets() != UiStyle.safe_insets:
+                _resize_board())
+        add_child(watch)
+        watch.start(0.5)
     _resize_board.call_deferred()
     for panel: Control in [troop_panel, exchange_panel, battle_report, kingdom_overview, settlement_management, reward_panel,
             troop_panel.forge_button, report_history]:
@@ -1183,7 +1194,7 @@ const CHEST_ART := preload("res://assets/map-markers/treasure-chest.png")
 func _picture_reward(picture: Texture2D, side := 96) -> void:
     reward_picture.texture = picture
     reward_picture.custom_minimum_size = Vector2.ONE * _u(side)
-    reward_picture.visible = picture != null and get_viewport_rect().size.y > get_viewport_rect().size.x
+    reward_picture.visible = picture != null and UiStyle.room(self).y > UiStyle.room(self).x
 
 func _open_chest() -> void:
     var status: Dictionary = state.chest_status(state.player)
@@ -1533,16 +1544,7 @@ func _font(css: int) -> int:
 
 ## Logical px per CSS px of the stretched canvas (the inverse of the canvas scale). Returns true when it changed.
 func _update_ui_unit() -> bool:
-    var window_height := float(get_window().size.y)
-    var window_width := float(get_window().size.x)
-    if OS.has_feature("web"):
-        window_height = float(JavaScriptBridge.eval("window.innerHeight"))
-        window_width = float(JavaScriptBridge.eval("window.innerWidth"))
-    elif css_window_override != Vector2.ZERO:
-        window_width = css_window_override.x
-        window_height = css_window_override.y
-    var view := get_viewport_rect().size
-    var canvas_scale := maxf(minf(window_height / maxf(view.y, 1.0), window_width / maxf(view.x, 1.0)), 0.01)
+    var canvas_scale := _canvas_scale()
     var unit := clampf(1.0 / canvas_scale, 0.5, 2.0)
     var changed := not is_equal_approx(unit, ui_unit)
     ui_unit = unit
@@ -1552,14 +1554,40 @@ func _update_ui_unit() -> bool:
     card_gap = _u(CARD_GAP_CSS)
     return changed
 
+## Points per logical px.
+func _canvas_scale() -> float:
+    var points := UiStyle.window_points(get_window()) if css_window_override == Vector2.ZERO else css_window_override
+    return UiStyle.scale_of(points, get_viewport_rect().size)
+
 ## A larger screen gets a larger logical canvas instead of larger controls (TAD v0.15 §2).
 func _fit_canvas() -> void:
-    if not OS.has_feature("web"):
+    if not OS.has_feature("web") and not OS.has_feature("ios"):
         return
-    var wanted := UiStyle.canvas_size(Vector2(float(JavaScriptBridge.eval("window.innerWidth")),
-        float(JavaScriptBridge.eval("window.innerHeight"))))
+    var wanted := UiStyle.canvas_size(UiStyle.window_points(get_window()))
     if get_window().content_scale_size != wanted:
         get_window().content_scale_size = wanted
+
+func _device_insets() -> Vector4:
+    if not OS.has_feature("ios"):
+        return safe_insets_override
+    # Godot gives the safe area in the pixels of the screen, which is this window's view on iOS.
+    return UiStyle.insets_of(DisplayServer.screen_get_size(), DisplayServer.get_display_safe_area(),
+        get_viewport_rect().size.x / maxf(get_window().size.x, 1.0))
+
+## Everything the player reads or touches stays inside the safe area; the backgrounds reach the edges of the device.
+func _fit_safe_area() -> void:
+    var insets := _device_insets()
+    var moved := insets != _fitted_insets
+    UiStyle.safe_insets = insets
+    if not moved:
+        return
+    _fitted_insets = insets
+    for control: Control in [background, menu_backdrop, guided_coach]:
+        UiStyle.cover_window(control)
+    offset_left = insets.x
+    offset_top = insets.y
+    offset_right = -insets.z
+    offset_bottom = -insets.w
 
 ## The map uses the whole screen; every other screen is a column in the middle.
 func _fit_panels() -> void:
@@ -1577,29 +1605,16 @@ func _resize_board() -> void:
     if map_shell == null or not is_instance_valid(map_shell):
         return
     _fit_canvas()
+    _fit_safe_area()
     _fit_panels()
     if _update_ui_unit():
         _apply_hud_scale()
         campaign_introduction.fit(ui_unit)
     var portrait := size.x < size.y
     board_and_controls.vertical = portrait
-    # The canvas is stretched to the available (safe-area adjusted) window.
-    # Convert the CSS-pixel target to the logical coordinate system so that
-    # smaller windows and inset landscape viewports receive the same target.
-    var window_height := float(get_window().size.y)
-    var window_width := float(get_window().size.x)
-    if OS.has_feature("web"):
-        # CSS pixels; the window size is in device pixels on retina phones
-        window_height = float(JavaScriptBridge.eval("window.innerHeight"))
-        window_width = float(JavaScriptBridge.eval("window.innerWidth"))
-    elif css_window_override != Vector2.ZERO:
-        window_width = css_window_override.x
-        window_height = css_window_override.y
-    # The canvas scale is the smaller of the two axis ratios, so 44 CSS px is 44 / scale logical px.
-    var view := get_viewport_rect().size
-    var canvas_scale := maxf(minf(window_height / maxf(view.y, 1.0), window_width / maxf(view.x, 1.0)), 0.01)  # CSS px per logical px
+    # 44 points in logical px.
     # Cap the scale: an extreme canvas stretch must not let touch targets consume the map.
-    var touch_height := clampf(ceilf(44.0 / canvas_scale), 44.0, 96.0)
+    var touch_height := clampf(ceilf(44.0 / _canvas_scale()), 44.0, 96.0)
     victory_progress_label.custom_minimum_size.y = touch_height
     for here: Button in place_box.get_children():
         here.custom_minimum_size = Vector2(_u(100.0), maxf(touch_height, 48.0))
@@ -3240,7 +3255,7 @@ func _open_level_up(hero_id: int = 0) -> void:
         var rank: Dictionary = HeroPresentation.next_rank(hero)
         var small := size.y < _u(600)
         # On its side a phone has no height for three lines and tall buttons.
-        var lying := get_viewport_rect().size.x > get_viewport_rect().size.y and CityUi.shallow(self)
+        var lying := UiStyle.room(self).x > UiStyle.room(self).y and CityUi.shallow(self)
         var line_break := " " if lying else "\n"
         var news := tr("reaches Level %d") % (hero.level + 1)
         if not rank.is_empty():
@@ -3756,9 +3771,9 @@ func _show_end_turn_warning(result: Dictionary) -> void:
     scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
     scroll.add_child(list)
     frame.add_child(scroll)
-    var tallest := get_viewport_rect().size.y * 0.42
+    var tallest := UiStyle.room(self).y * 0.42
     if guided_bar.visible:  # the lesson's card needs its place below the buttons
-        tallest = clampf(get_viewport_rect().size.y - maxf(guided_bar.size.y, _u(120)) - _u(316), _u(80), tallest)
+        tallest = clampf(UiStyle.room(self).y - maxf(guided_bar.size.y, _u(120)) - _u(316), _u(80), tallest)
     var fit := func() -> void: scroll.custom_minimum_size.y = minf(list.get_minimum_size().y, tallest)
     list.minimum_size_changed.connect(fit)
     list.resized.connect(fit)
@@ -3784,7 +3799,7 @@ func _show_end_turn_warning(result: Dictionary) -> void:
             first_entry = entry
             first_name = who
         lines.append("%s\n%s" % [heading, "; ".join(PackedStringArray(reasons.get(entry, [])))])
-    var tall := get_viewport_rect().size.y > get_viewport_rect().size.x
+    var tall := UiStyle.room(self).y > UiStyle.room(self).x
     list.text = ("\n\n" if tall else "\n").join(lines)
     var actions: BoxContainer = null
     if not tall:  # a wide screen is short: the buttons stand side by side
@@ -4162,7 +4177,7 @@ func _news_list() -> VBoxContainer:
     var scroll := ScrollContainer.new()
     scroll.name = "PublicNews"
     scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-    scroll.custom_minimum_size = Vector2(_reward_width(300), minf(_u(370), get_viewport_rect().size.y * 0.45))
+    scroll.custom_minimum_size = Vector2(_reward_width(300), minf(_u(370), UiStyle.room(self).y * 0.45))
     reward_choices.add_child(scroll)
     var list := VBoxContainer.new()
     list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -4235,7 +4250,7 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
         _add_reward_choice(tr("Main Menu"), func() -> void:
             _confirm_leaving(tr("Leave This Campaign?"), tr("Main Menu"), _open_main_menu)).name = "MainMenu"
         _add_reward_choice("Back", _close_reward).name = "BackToMap"
-        var compact := get_viewport_rect().size.y < _u(480)
+        var compact := UiStyle.room(self).y < _u(480)
         var grid: GridContainer
         if compact:
             grid = GridContainer.new()
@@ -4617,7 +4632,7 @@ func _show_finished_campaign() -> void:
     _show_reward(tr(ending.heading), false)
     RavenTheme.title_label(reward_choices.get_child(0), _font(34))
     # The illuminated chronicle opens the ending where the screen has the height for it.
-    if get_viewport_rect().size.y > get_viewport_rect().size.x and not CityUi.compact(self):
+    if UiStyle.room(self).y > UiStyle.room(self).x and not CityUi.compact(self):
         var chronicle := CityUi.picture(ArtAssets.plate("journal_spread"), _u(250), _u(104))
         chronicle.name = "VictoryChronicle"
         chronicle.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -4631,8 +4646,8 @@ func _show_finished_campaign() -> void:
         reward_choices.add_child(victor)
     var story := Label.new()
     story.name = "VictoryNarrative"
-    var portrait_layout := get_viewport_rect().size.y > get_viewport_rect().size.x
-    story.custom_minimum_size.x = minf(590.0, get_viewport_rect().size.x - 24.0) if portrait_layout else 520.0
+    var portrait_layout := UiStyle.room(self).y > UiStyle.room(self).x
+    story.custom_minimum_size.x = minf(590.0, UiStyle.room(self).x - 24.0) if portrait_layout else 520.0
     if portrait_layout:
         story.add_theme_font_size_override("font_size", _font(15))
     story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -4646,7 +4661,7 @@ func _show_finished_campaign() -> void:
         var summary_scroll := ScrollContainer.new()
         summary_scroll.name = "CampaignSummaryScroll"
         summary_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-        var summary_height := clampf(get_viewport_rect().size.y * 0.37, 70.0, _u(300)) if portrait_layout else 44.0
+        var summary_height := clampf(UiStyle.room(self).y * 0.37, 70.0, _u(300)) if portrait_layout else 44.0
         summary_scroll.custom_minimum_size = Vector2(300, summary_height)
         summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         summary_scroll.add_child(summary)
@@ -6356,7 +6371,7 @@ func _show_crown_progress(prompt := false) -> void:
     var rows := list
     if not prompt and state.scenario_id != GameState.EXTRA_SMALL:
         var scroll := ScrollContainer.new()
-        scroll.custom_minimum_size.y = minf(_u(150), get_viewport_rect().size.y * 0.3)
+        scroll.custom_minimum_size.y = minf(_u(150), UiStyle.room(self).y * 0.3)
         scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
         rows = VBoxContainer.new()
         scroll.add_child(rows)

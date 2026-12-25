@@ -103,7 +103,7 @@ func open(receipt: Dictionary, incoming_faction_name: String, settlement_names :
     # The seal is decoration: a short screen gives its height to the news.
     seal.visible = seal.texture != null and not CityUi.compact(self)
     seal.custom_minimum_size.y = 78.0 * points
-    report_panel.custom_minimum_size.x = _panel_width(get_viewport_rect().size.x)
+    report_panel.custom_minimum_size.x = _panel_width(UiStyle.room(self).x)
     show()
     scroll.scroll_vertical = 0
     _fit()
@@ -114,7 +114,7 @@ func open(receipt: Dictionary, incoming_faction_name: String, settlement_names :
 func _fit() -> void:
     if not visible or scroll == null:
         return
-    var screen := get_viewport_rect().size.y
+    var screen := UiStyle.room(self).y
     var room := (minf(size.y, screen) if size.y > 0.0 else screen) - 12.0
     var frame := report_panel.get_combined_minimum_size().y - scroll.custom_minimum_size.y
     var wanted := minf(rows.get_combined_minimum_size().y, maxf(120.0, room - frame))

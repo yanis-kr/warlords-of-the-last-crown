@@ -35,6 +35,8 @@ func _init() -> void:
     shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
     shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     add_child(shade)
+    # In the lesson the window ends above the card, and so does its shade.
+    resized.connect(func() -> void: UiStyle.cover_window(shade, offset_bottom >= 0.0))
     hide()
     visibility_changed.connect(_visibility_changed)
     tree_exiting.connect(func() -> void:

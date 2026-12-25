@@ -53,7 +53,7 @@ func _ready() -> void:
 
 ## A wide screen is short, so the heroes stand side by side there.
 func _arrange_heroes() -> void:
-    var view := get_viewport_rect().size
+    var view := UiStyle.room(self)
     hero_rows.vertical = view.y >= view.x
 
 func open(army: Dictionary, civilization := "Human") -> void:
