@@ -78,4 +78,46 @@ Over all maps no effect of towers on the starting seat is established. On genera
 
 Of 20 attacks with an earlier sighting, 18 came at least one day after it. Rivals do not leave the roads for towers, except on generated Small.
 
-**Limits.** One or two maps per size and computer players only. This rules out a gross advantage, not a small one, and it says nothing about how people play. Large is too short to judge warnings. Force compositions and the owner's impression stay in #763.
+**Limits.** One or two maps per size and computer players only. This rules out a gross advantage, not a small one, and it says nothing about how people play. Large is too short to judge warnings. The owner's impression is asked for in #794.
+
+**Force compositions (#763).** `tests/watch_force_benchmark.gd`, 500 battles per row. "Estimate" is the word by which a computer kingdom decides.
+
+The neutral guard has 20 leadership in every new campaign. A new Warlord's starting army has 24, so it meets a comparable force:
+
+| Army | Guard | Estimate | Tower taken | Troops lost, median |
+|---|---|---|---|---|
+| 10 spearmen | 20 spearmen | Even | 43% | 10 of 10 |
+| 10 spearmen | 8 spearmen, 6 archers | Risky | 0% | 10 of 10 |
+| 15 spearmen | 20 spearmen | Favorable | 100% | 10 of 15 |
+| 15 spearmen | 8 spearmen, 6 archers | Even | 100% | 15 of 15 |
+| 20 spearmen | 20 spearmen | Favorable | 100% | 8 of 20 |
+| 20 spearmen | 8 spearmen, 6 archers | Favorable | 100% | 11 of 20 |
+| 30 spearmen | 20 spearmen | Favorable | 100% | 6 of 30 |
+| 30 spearmen | 8 spearmen, 6 archers | Favorable | 100% | 8 of 30 |
+| 12 spearmen, 4 archers | 20 spearmen | Favorable | 100% | 6 of 16 |
+| 12 spearmen, 4 archers | 8 spearmen, 6 archers | Favorable | 100% | 8 of 16 |
+| 16 spearmen, 8 archers | 20 spearmen | Favorable | 100% | 4 of 24 |
+| 16 spearmen, 8 archers | 8 spearmen, 6 archers | Favorable | 100% | 5 of 24 |
+| 5 cavalry | 20 spearmen | Favorable | 99% | 5 of 5 |
+| 5 cavalry | 8 spearmen, 6 archers | Even | 26% | 5 of 5 |
+| 10 spearmen, 5 cavalry | 20 spearmen | Favorable | 100% | 4 of 15 |
+| 10 spearmen, 5 cavalry | 8 spearmen, 6 archers | Favorable | 100% | 6 of 15 |
+| 4 giant eagles | 20 spearmen | Favorable | 100% | 3 of 4 |
+| 4 giant eagles | 8 spearmen, 6 archers | Even | 75% | 4 of 4 |
+
+An army a little larger than the guard always wins, and bringing a few Archers halves the losses. An army of half the size does not. A small group of Cavalry or Eagles pays with most of its troops. The guard is therefore a price in troops on the first days and no obstacle later.
+
+A posted watch adds 1 flat defense. With equal forces and no heroes, this is how often the tower holds:
+
+| Both sides | 0 | 1 | 2 | 3 |
+|---|---|---|---|---|
+| 5 spearmen | 44% | 78% | 95% | 99% |
+| 20 spearmen | 47% | 79% | 95% | 99% |
+| 10 archers | 44% | 61% | 74% | 87% |
+| 8 spearmen, 6 archers | 46% | 67% | 84% | 95% |
+| 5 cavalry | 39% | 58% | 75% | 90% |
+| 3 giant eagles | 37% | 49% | 65% | 81% |
+| 1 heavy shooters, 8 spearmen | 22% | 43% | 65% | 85% |
+| 1 dragons | 11% | 20% | 34% | 52% |
+
+One point is worth most to cheap infantry (44% to 78% with 5 Spearmen) and little to strong units (11% to 20% with a Dragon, 37% to 49% with Eagles). Two points would already make an equal infantry fight nearly certain for the tower. This supports keeping 1. No tuning value was changed.

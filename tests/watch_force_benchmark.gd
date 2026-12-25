@@ -9,7 +9,7 @@ const TRIALS := 500
 func _initialize() -> void:
     var hero := Heroes.create(1, "Warlord", "Aldric")
     print("Neutral guard, defense 1, against an army with a new Warlord")
-    print("| Army | Guard | Forecast | Tower taken | Troops lost, median |")
+    print("| Army | Guard | Estimate | Tower taken | Troops lost, median |")
     for army: Dictionary in [{"spearmen": 10}, {"spearmen": 15}, {"spearmen": 20}, {"spearmen": 30}, {"spearmen": 12, "archers": 4},
             {"spearmen": 16, "archers": 8}, {"cavalry": 5}, {"spearmen": 10, "cavalry": 5}, {"giant_eagles": 4}]:
         for archers: int in [0, 6]:
