@@ -19,6 +19,7 @@ const Music = preload("res://scripts/ui/music.gd")
 const ReducedMotion = preload("res://scripts/ui/reduced_motion.gd")
 const FactionSetup = preload("res://scripts/core/faction_setup.gd")
 const MenuPlate = preload("res://scripts/ui/menu_plate.gd")
+const MenuTitle = preload("res://scripts/ui/menu_title.gd")
 
 const CONTENT_WIDTH := 358.0  # CSS px; a phone's width less its margins
 const MENU_ICONS := {"ResumeCampaign": "crown", "OpenNewGame": "swords", "OpenHowToPlay": "book", "OpenSettings": "gear"}
@@ -131,7 +132,8 @@ func _build() -> void:
 # ---- main menu ------------------------------------------------------------------------------------------------
 
 func _build_main() -> void:
-    # A phone on its side has the crest beside the buttons; a tablet has room for a larger crest than the buttons are wide.
+    # The painting stays free at the top; the title stands on its dark middle, right above the buttons. A phone on its side has
+    # the title beside them.
     var screen := UiStyle.room(self) / _unit
     var sideways := screen.y < 480.0 and screen.x > 600.0
     var side := int(maxf(_u(16), (screen.x - (760.0 if sideways else 520.0)) * 0.5 * _unit))
@@ -144,18 +146,21 @@ func _build_main() -> void:
         titles.add_theme_constant_override("separation", int(_u(24)))
         titles.size_flags_vertical = Control.SIZE_EXPAND_FILL
         _column.add_child(titles)
-    var crest := TextureRect.new()
-    crest.name = "TitleCrest"
-    crest.texture = ArtAssets.texture("ui_title_crest")
-    crest.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-    crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-    crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-    crest.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    crest.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    crest.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    crest.custom_minimum_size.y = _u(120)
-    crest.accessibility_name = tr("Warlords of the Last Crown")
-    titles.add_child(crest)
+    var heading := MenuTitle.new()
+    heading.unit = _unit
+    heading.beside = sideways
+    heading.custom_minimum_size.y = _u(MenuTitle.HEIGHT if screen.y >= 640.0 or sideways else 92.0)
+    heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    heading.accessibility_name = tr("Warlords of the Last Crown")
+    if sideways:
+        heading.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    else:
+        var open_view := Control.new()
+        open_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+        open_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        titles.add_child(open_view)
+        heading.custom_minimum_size.x = _u(MenuTitle.WIDTH * 0.8)
+    titles.add_child(heading)
     if sideways:
         actions = VBoxContainer.new()
         actions.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -169,7 +174,7 @@ func _build_main() -> void:
     _menu_button("OpenNewGame", tr("New Campaign"), open_setup_from_menu, not can_continue, "", actions)
     _menu_button("OpenHowToPlay", tr("How to Play"), _show.bind("how_to"), false, "", actions)
     _menu_button("OpenSettings", tr("Settings"), _show.bind("settings"), false, "", actions)
-    _squeeze(actions, screen.y - 28.0 - (0.0 if sideways else 130.0))  # less the margins, and the smallest crest above
+    _squeeze(actions, screen.y - 28.0 - (0.0 if sideways else 112.0))  # less the margins, and the smallest title above
 
 ## On a short screen the buttons share the missing height; none gets lower than a touch target or its two lines.
 func _squeeze(actions: BoxContainer, room: float) -> void:
@@ -500,7 +505,7 @@ func _menu_button(id: String, text: String, action: Callable, primary := false, 
     var button := Button.new()
     button.name = id
     var icon: String = MENU_ICONS.get(id, "")
-    button.custom_minimum_size.y = _u(68 if not icon.is_empty() else (60 if detail.is_empty() else 74))
+    button.custom_minimum_size.y = _u(60 if not icon.is_empty() else (60 if detail.is_empty() else 74))
     button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     var width := minf(CONTENT_WIDTH, UiStyle.room(self).x / _unit - 32.0)
     var narrow := width < 340.0  # a small phone: the words need the room
@@ -509,7 +514,6 @@ func _menu_button(id: String, text: String, action: Callable, primary := false, 
     if not icon.is_empty():
         button.custom_minimum_size.x = floorf(width * _unit)
         button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-        button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
         RavenTheme.apply_wood_button(button, _font(22))
         for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
             var plate := MenuPlate.create(primary, state, _unit)
@@ -548,7 +552,7 @@ func _menu_button(id: String, text: String, action: Callable, primary := false, 
             lines.add_child(label)
     if not icon.is_empty():
         button.draw.connect(func() -> void:
-            MenuPlate.draw_icon(button, icon, Vector2(_u(34 if narrow else 40), button.size.y * 0.5), _unit, 38.0 if narrow else 44.0))
+            MenuPlate.draw_icon(button, icon, Vector2(_u(34 if narrow else 40), button.size.y * 0.5), _unit))
     else:
         button.draw.connect(_draw_ornament.bind(button, RavenTheme.BRASS_DARK if primary else RavenTheme.BRASS))
     button.pressed.connect(action)

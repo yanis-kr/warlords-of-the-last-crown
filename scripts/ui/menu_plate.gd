@@ -1,14 +1,12 @@
 extends StyleBox
 
-## The main menu's painted plates (issue #782): the project's gold frame around blue enamel or dark oak. The corners keep
-## their shape at every size. Also draws the painted pictograms that stand on them. Art: tools/raven_crown/build_menu_art.py.
+## The main menu's calm buttons (issue #787): the main one is blue with a gold edge, the others are dark glass with a thin
+## line, so the landscape shows through. Also draws the one-color icons on them. Everything is drawn; there are no pictures.
 
-const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const MenuPlate = preload("res://scripts/ui/menu_plate.gd")
-
-const DETAIL := 3.0  # pixels of the painting per CSS pixel
-const CORNER := 16.0  # CSS pixels
-const ICONS: Array[String] = ["crown", "swords", "book", "gear"]  # their order in the picture
+const CUT := 7.0  # CSS pixels taken off each corner
+const GOLD := Color("e8c26a")
+const ICONS: Array[String] = ["crown", "swords", "book", "gear"]
 
 var state := "normal"  # normal | hover | pressed | disabled | focus
 var blue := false
@@ -22,37 +20,69 @@ static func create(is_blue: bool, for_state: String, css_unit: float) -> StyleBo
     return plate
 
 func _draw(item: RID, rect: Rect2) -> void:
+    var edge := _outline(rect.grow(-unit))
     if state == "focus":
-        var cut := 9.0 * unit
-        var a := rect.position + Vector2.ONE * unit
-        var b := rect.end - Vector2.ONE * unit
-        RenderingServer.canvas_item_add_polyline(item, PackedVector2Array([Vector2(a.x + cut, a.y), Vector2(b.x - cut, a.y),
-            Vector2(b.x, a.y + cut), Vector2(b.x, b.y - cut), Vector2(b.x - cut, b.y), Vector2(a.x + cut, b.y),
-            Vector2(a.x, b.y - cut), Vector2(a.x, a.y + cut), Vector2(a.x + cut, a.y)]), PackedColorArray([Color.WHITE]), 2.5 * unit, true)
+        _line(item, edge, Color.WHITE, 2.5)
         return
-    var art := ArtAssets.texture("ui_menu_plate_blue" if blue else "ui_menu_plate_dark")
-    if art == null:
-        return
-    var tone := Color.WHITE
+    var upper := Color(0.13, 0.24, 0.50, 0.96) if blue else Color(0.05, 0.07, 0.12, 0.66)
+    var lower := Color(0.06, 0.12, 0.29, 0.96) if blue else Color(0.03, 0.04, 0.08, 0.76)
     match state:
-        "hover": tone = Color(1.22, 1.22, 1.22)
-        "pressed": tone = Color(0.72, 0.72, 0.72)
-        "disabled": tone = Color(0.55, 0.55, 0.55)
-    var corner := minf(CORNER * unit, minf(rect.size.x, rect.size.y) * 0.5)
-    var cut := Vector2.ONE * CORNER * DETAIL
-    var from := [Vector2.ZERO, cut, art.get_size() - cut, art.get_size()]
-    var to := [rect.position, rect.position + Vector2.ONE * corner, rect.end - Vector2.ONE * corner, rect.end]
-    for column in 3:
-        for row in 3:
-            var place := Rect2(Vector2(to[column].x, to[row].y), Vector2(to[column + 1].x - to[column].x, to[row + 1].y - to[row].y))
-            var part := Rect2(Vector2(from[column].x, from[row].y), Vector2(from[column + 1].x - from[column].x, from[row + 1].y - from[row].y))
-            RenderingServer.canvas_item_add_texture_rect_region(item, place, art.get_rid(), part, tone, false, false)
+        "hover":
+            upper = upper.lightened(0.12)
+            lower = lower.lightened(0.12)
+        "pressed":
+            upper = lower.darkened(0.25)
+            lower = upper
+    var colors := PackedColorArray()
+    for point: Vector2 in edge:
+        colors.append(upper.lerp(lower, clampf((point.y - rect.position.y) / maxf(rect.size.y, 1.0), 0.0, 1.0)))
+    RenderingServer.canvas_item_add_polygon(item, edge, colors)
+    var strength := 1.0 if blue else 0.5
+    _line(item, edge, Color(GOLD, strength * (0.5 if state == "disabled" else 1.0)), 1.6 if blue else 1.0)
 
-## Draws one of ICONS about `css_width` CSS pixels wide around `center`.
-static func draw_icon(canvas: CanvasItem, icon: String, center: Vector2, css_unit: float, css_width := 42.0) -> void:
-    var art := ArtAssets.texture("ui_menu_icons")
-    if art == null:
-        return
-    var side := art.get_height()
-    var size := Vector2.ONE * css_width * css_unit
-    canvas.draw_texture_rect_region(art, Rect2(center - size * 0.5, size), Rect2(ICONS.find(icon) * side, 0, side, side))
+func _line(item: RID, edge: PackedVector2Array, color: Color, css_width: float) -> void:
+    var closed := edge.duplicate()
+    closed.append(edge[0])
+    RenderingServer.canvas_item_add_polyline(item, closed, PackedColorArray([color]), css_width * unit, true)
+
+func _outline(rect: Rect2) -> PackedVector2Array:
+    var cut := minf(CUT * unit, minf(rect.size.x, rect.size.y) * 0.5)
+    var a := rect.position
+    var b := rect.end
+    return PackedVector2Array([Vector2(a.x + cut, a.y), Vector2(b.x - cut, a.y), Vector2(b.x, a.y + cut), Vector2(b.x, b.y - cut),
+        Vector2(b.x - cut, b.y), Vector2(a.x + cut, b.y), Vector2(a.x, b.y - cut), Vector2(a.x, a.y + cut)])
+
+## Draws one of ICONS about `css_width` CSS pixels wide around `center`, on a grid of 24 by 24.
+static func draw_icon(canvas: CanvasItem, icon: String, center: Vector2, css_unit: float, css_width := 26.0, color := GOLD) -> void:
+    var u := css_width * css_unit / 24.0
+    var line := func(points: Array, width := 1.7) -> void:
+        var path := PackedVector2Array()
+        for point: Vector2 in points:
+            path.append(center + (point - Vector2(12, 12)) * u)
+        canvas.draw_polyline(path, color, width * u, true)
+    var dot := func(at: Vector2, radius: float) -> void:
+        canvas.draw_circle(center + (at - Vector2(12, 12)) * u, radius * u, color, true, -1.0, true)
+    match icon:
+        "crown":
+            line.call([Vector2(4.6, 17), Vector2(2.6, 7.6), Vector2(7.6, 11.6), Vector2(12, 5), Vector2(16.4, 11.6), Vector2(21.4, 7.6), Vector2(19.4, 17), Vector2(4.6, 17), Vector2(4.2, 15.2)])
+            line.call([Vector2(5.2, 20), Vector2(18.8, 20)])
+            for at: Vector2 in [Vector2(2.6, 6.6), Vector2(12, 3.8), Vector2(21.4, 6.6)]:
+                dot.call(at, 1.5)
+        "swords":
+            for side: float in [1.0, -1.0]:
+                var x := func(value: float) -> float: return 12.0 + side * (value - 12.0)
+                line.call([Vector2(x.call(3.2), 3.2), Vector2(x.call(17.2), 17.2)], 2.0)
+                line.call([Vector2(x.call(13.6), 18.6), Vector2(x.call(18.6), 13.6)])
+                line.call([Vector2(x.call(17.2), 17.2), Vector2(x.call(20.4), 20.4)], 2.4)
+        "book":
+            line.call([Vector2(12, 6.4), Vector2(9, 4.8), Vector2(2.8, 4.8), Vector2(2.8, 18), Vector2(9, 18), Vector2(12, 19.6), Vector2(15, 18), Vector2(21.2, 18), Vector2(21.2, 4.8), Vector2(15, 4.8), Vector2(12, 6.4), Vector2(12, 19.6)])
+        "gear":
+            var teeth := []
+            for step in 33:
+                var angle := TAU * (step - 0.5) / 32.0
+                teeth.append(Vector2(12, 12) + Vector2.from_angle(angle) * (9.6 if step % 4 in [0, 1] else 7.2))
+            line.call(teeth)
+            var ring := []
+            for step in 25:
+                ring.append(Vector2(12, 12) + Vector2.from_angle(TAU * step / 24.0) * 3.2)
+            line.call(ring)
