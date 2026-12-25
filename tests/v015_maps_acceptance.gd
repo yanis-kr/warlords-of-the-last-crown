@@ -223,19 +223,21 @@ static func _kingdoms(check: Callable, tree: SceneTree, game, name: String) -> v
     await tree.process_frame
     await tree.process_frame
     check.call(game.get_viewport_rect().encloses(game.reward_choices.get_global_rect()), "%s: Campaign fits" % name)
-    game.reward_choices.find_child("Kingdoms", true, false).pressed.emit()
-    for tick in 4:
+    check.call(game.reward_choices.find_child("Kingdoms", true, false) == null, "%s: the kingdoms are under World, not Campaign (#801)" % name)
+    game._close_reward()
+    game.world_button.pressed.emit()
+    for tick in 5:
         await tree.process_frame
     var list: ScrollContainer = game.reward_choices.get_node("PublicNews")
     var back: Button = game.reward_choices.get_child(-1)
     var bounds: Rect2 = game.get_viewport_rect()
-    check.call(list.get_child(0).get_child_count() == 12 and back.accessibility_description.contains("(you)")
-        and game._public_news_text().split("\n").size() == 12
+    check.call(list.get_child(0).get_child_count() == 7 and back.accessibility_description.contains("(you)")
+        and game._public_news_text().split("\n").size() == 19
         and bounds.encloses(back.get_global_rect()) and bounds.encloses(list.get_global_rect()),
         "%s: six public kingdoms fit with Back outside the list" % name)
     back.pressed.emit()
-    check.call(game.reward_choices.find_child("BackToMap", true, false) != null and game.state.snapshot() == snapshot,
-        "%s: Kingdoms returns to Campaign without changing play" % name)
+    check.call(game.board_and_controls.visible and not game.reward_panel.visible and game.state.snapshot() == snapshot,
+        "%s: World returns to the map without changing play" % name)
     DirAccess.remove_absolute(ProjectSettings.globalize_path(game.campaign_path))
     game._close_reward()
     game.handoff.show()

@@ -35,7 +35,7 @@ static func topics() -> Array[Dictionary]:
         {"title": "Your turn", "art": "plate_journal_spread", "sections": [
             ["What to do each day", "Move your heroes, collect what you find, build in your cities and recruit troops. Then press End Turn."],
             ["Your rivals", "Every rival kingdom then takes its own turn. You see only what happens within sight of your heroes and cities."],
-            ["The Kingdom Report", "Each new day opens with a report of your treasury, finished buildings and battles. Open Campaign, then Kingdoms to see each realm’s cities and heroes. Tap an entry with an arrow to go there."],
+            ["The Kingdom Report", "Each new day opens with a report of your treasury, finished buildings and battles. Open the menu, then World to see each realm’s cities and heroes. Tap an entry with an arrow to go there."],
         ]},
         {"title": "Moving", "art": "hero_mounted_ranger_human", "sections": [
             ["Tap twice", "Select a hero, tap a destination to see the route, then tap again to go. A long route continues on later days when you press Move again."],

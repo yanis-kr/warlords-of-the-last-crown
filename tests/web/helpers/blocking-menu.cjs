@@ -35,7 +35,7 @@ async function checkMenu(page, request, { mouse, testInfo }) {
 
   await press('Menu');
   const names = await controlNames(frame);
-  expect(names, 'the menu is in the accessibility list').toEqual(expect.arrayContaining(['Close', 'Campaign', 'Journal', 'Wait']));
+  expect(names, 'the menu is in the accessibility list').toEqual(expect.arrayContaining(['Close', 'My Kingdom', 'World', 'Journal', 'Campaign', 'Skip for Now']));
   for (const hidden of ['End Turn', 'Menu', 'Aldric · 1', 'Enter City']) expect(names, `${hidden} is behind the menu`).not.toContain(hidden);
   await testInfo.attach('menu.png', { body: await page.screenshot({ path: testInfo.outputPath('menu.png'), scale: 'css' }), contentType: 'image/png' });
   let end = 0;

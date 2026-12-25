@@ -446,9 +446,14 @@ func kingdom_status(viewer: int, awaiting_handoff: bool) -> Array:
             if city.owner == seat:
                 cities += 1
         var heroes := active_hero_count(seat)
+        var artifacts := 0
+        for army: Dictionary in factions[seat].armies.values():
+            for hero: Dictionary in army.heroes:
+                artifacts += (hero.get("equipment", {}).values() + hero.get("backpack", [])).filter(func(item: String) -> bool: return not item.is_empty()).size()
         rows.append({"faction": seat, "name": faction_label(seat),
             "color": factions[seat].get("color", FactionSetup.COLORS.keys()[seat - 1]),
-            "cities": cities, "heroes": heroes, "eliminated": cities + heroes == 0,
+            "cities": cities, "heroes": heroes, "artifacts": artifacts,
+            "crown_relics": victory_progress(seat).relics, "obelisks": fragment_count(seat), "eliminated": cities + heroes == 0,
             "fallen_day": _falls.get(seat, {}).get("day", 0)})
     return rows
 

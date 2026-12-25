@@ -16,8 +16,54 @@ static func run(check: Callable, tree: SceneTree) -> void:
     await _tavern(check, tree)
     for window: Vector2i in [Vector2i(390, 844), Vector2i(320, 568), Vector2i(844, 390)]:
         await _cards(check, tree, window)
+        await _world(check, tree, window)
     tree.root.size = before
     await tree.process_frame
+
+## World: every kingdom with the engine's counts, reached from the menu and leading back to the map (#801).
+static func _world(check: Callable, tree: SceneTree, window: Vector2i) -> void:
+    tree.root.size = window
+    var instance = await Gains.campaign(tree)
+    var game = Game.new(1, 42, Game.STANDARD)
+    instance.state = game
+    instance.board.state = game
+    var relic: String = game._scenario_relics[0]
+    game.selected_army(2).heroes[0].backpack = [relic, "iron_helm"]
+    game.factions[2].fragments = {Vector2i(1, 1): true, Vector2i(2, 2): true}
+    game.factions[3].armies.clear()
+    for city: Dictionary in game.settlements():
+        if city.owner == 3:
+            city.owner = 1
+    game._falls[3] = {"day": 9, "victor": 1, "seen": []}
+    var before: Dictionary = game.snapshot()
+    var status: Dictionary = game.kingdom_status(1, false)[1]
+    check.call(status.artifacts == game.selected_army(2).heroes[0].equipment.values().filter(func(item: String) -> bool: return item != "").size() + 2
+        and status.crown_relics == 1 and status.obelisks == 2, "%s: the engine counts artifacts, Crown Relics and obelisks %s" % [window, status])
+    instance._refresh()
+    instance.actions_button.pressed.emit()
+    await _frames(tree)
+    var row: Array = instance.places_row.get_children()
+    check.call(row == [instance.kingdom_button, instance.world_button] and absf(row[0].size.x - row[1].size.x) < 1.5,
+        "%s: My Kingdom and World share the first row" % window)
+    check.call(not instance.command_box.find_children("*", "Button", true, false).any(func(button: Button) -> bool:
+        return button.is_visible_in_tree() and button.text.begins_with("Manage")), "%s: no button for a single city" % window)
+    instance.world_button.pressed.emit()
+    await _frames(tree, 6)
+    check.call(not instance.command_frame.visible and instance.reward_panel.visible, "%s: World opens in place of the menu" % window)
+    var words: String = instance._public_news_text()
+    var second := words.find("Orange Kingdom")
+    check.call(words.contains("Blue Kingdom (you)") and words.find("Blue Kingdom (you)") < second and second > 0
+        and words.contains("Crown Relics 1/%d · Obelisks 2/%d" % [game._scenario_relics.size(), game.fragment_total()]), "%s: World names each kingdom's progress: %s" % [window, words])
+    check.call(words.ends_with("Fallen on Day 9"), "%s: a fallen kingdom comes last" % window)
+    var screen: Rect2 = instance.get_viewport_rect().grow(0.5)
+    var list: ScrollContainer = instance.reward_choices.get_node("PublicNews")
+    var back: Button = instance.reward_choices.get_node("BackToMap")
+    check.call(screen.encloses(instance.reward_frame.get_global_rect()) and screen.encloses(back.get_global_rect())
+        and list.get_child(0).size.x <= list.size.x + 0.5, "%s: World fits the screen" % window)
+    back.pressed.emit()
+    check.call(instance.board_and_controls.visible and not instance.reward_panel.visible and game.snapshot() == before, "%s: Back leads to the map and changes nothing" % window)
+    instance.queue_free()
+    await _frames(tree)
 
 static func _level_up(check: Callable, tree: SceneTree) -> void:
     tree.root.size = Vector2i(390, 844)
