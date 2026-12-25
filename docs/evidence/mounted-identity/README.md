@@ -2,7 +2,7 @@
 
 Captured on 2026-12-24 from a local web build of `c8256c7e4d72629977c94e04ebbd02a2da868b61`. The commit that adds this folder changes no scripts or assets.
 
-**These are emulated profiles, not physical devices.** Nothing here is acceptance on a real iPhone, iPad or desktop browser of the owner, and nothing here is the deployed build.
+**These are emulated profiles, not physical devices.** Nothing here is acceptance on a real iPhone, iPad or desktop browser of the owner, and only live.jpg shows the deployed build.
 
 | Profile | Browser | Window | Pixel ratio |
 | --- | --- | --- | --- |
@@ -15,6 +15,12 @@ Captured on 2026-12-24 from a local web build of `c8256c7e4d72629977c94e04ebbd02
 - [portraits.jpg](portraits.jpg): the hero screens' portraits, from top to bottom iPhone, iPad, desktop.
 
 Every combination has its own kingdom color. Male and female Wardens share one helmeted rider on purpose (#765); their portraits differ.
+
+## Deployed build
+
+[live.jpg](live.jpg): captured on 2026-12-24 from the deployed game at `924134fc6b5aaa9212b366c37ab924e72cd0eb56` (the version the site reported before each run), closest zoom and hero screen. Rows from top to bottom: iPhone, iPad, desktop, and iPhone again with two older saves. Emulated profiles, as above. All four runs passed.
+
+In the last row the female Warlord and the male Ranger come from saves without a stored identity for that hero (`mounted-legacy-*.save`); the other four are the ordinary saves. To repeat, set `WARLORDS_WEB_URL` and `WARLORDS_EXPECTED_SHA` and run one `--project` at a time.
 
 ## Repeat
 
