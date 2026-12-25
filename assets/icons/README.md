@@ -1,3 +1,3 @@
 # Icon assets
 
-Planned, not yet created: `app-icon.png`, a square 1024 × 1024 PNG master showing an enchanted crown with a dark background and no text. Use an opaque master for broad platform compatibility; generate platform-specific sizes and transparency only when requirements are verified. Check legibility at small sizes. Record provenance and licensing as described in [branding](../branding/README.md).
+The app icon is `platform/ios/app-icon.png`, an opaque 1024 × 1024 PNG: the painted crown of the main menu's crest on the shield's blue enamel, without text. `tools/raven_crown/build_menu_art.py` builds it from the project's original paintings; their provenance is in `docs/evidence/raven-crown-ui/provenance.csv`.

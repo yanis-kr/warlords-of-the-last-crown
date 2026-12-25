@@ -1,4 +1,4 @@
-"""Build the main menu's title crest, button plates and icons from the project's original paintings (issue #782).
+"""Build the main menu's title crest, button plates and icons, and the iOS app icon, from the project's original paintings.
 
     python tools/raven_crown/build_menu_art.py <folder with the original paintings> [<folder> ...]
 
@@ -292,8 +292,23 @@ def icons(grain):
     sheet.save(OUT / "menu-icons.png", optimize=True)
 
 
+def app_icon():
+    """The painted crown on the shield's blue enamel. Apple rounds the corners and rejects transparency."""
+    n = 1024
+    enamel = painting(PLATE).crop((760, 250, 1220, 540)).resize((n, n), Image.LANCZOS)  # no worn edges
+    a = np.asarray(tuned(enamel, 1.5, 2, 1.05)).astype(float)
+    y, x = np.mgrid[0:n, 0:n]
+    glow = np.exp(-(((x - 512) / 430.0) ** 2 + ((y - 470) / 430.0) ** 2))
+    a[..., :3] = np.clip(a[..., :3] * (0.42 + 1.25 * glow)[..., None], 0, 255)
+    a[..., 3] = 255
+    canvas = Image.fromarray(a.astype("uint8"))
+    put(canvas, tuned(fit(trimmed(painting(CROWN)), 850), 1.06), (512, 512), blur=30, strength=1.1, drop=(0, 22), outline=4)
+    canvas.convert("RGB").save(ROOT / "platform/ios/app-icon.png", optimize=True)
+
+
 if __name__ == "__main__":
     brush = painted_grain((2200, 720))
     crest(brush)
     plates()
     icons(brush)
+    app_icon()
