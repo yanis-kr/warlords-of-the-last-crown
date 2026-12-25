@@ -7485,6 +7485,11 @@ func _test_startup_main_menu() -> void:
         await process_frame
         check(_start_page_fits(instance, ["TitleCrest", "ResumeCampaign", "OpenNewGame", "OpenHowToPlay", "OpenSettings"]),
             "the menu with Continue fits %s" % window_size)
+    await _check_main_menu_plates(instance)
+    root.size = Vector2i(390, 844)
+    await process_frame
+    instance._open_main_menu()
+    await process_frame
     _press_start_menu(instance, "OpenSettings")
     await process_frame
     var version: Label = menu.find_child("VersionText", true, false)
@@ -7500,6 +7505,32 @@ func _test_startup_main_menu() -> void:
     instance.free()
     DirAccess.remove_absolute(path)
     root.size = previous_size
+
+## The gold-framed plates of issue #769, with the longest summary a save can have, on every kind of screen.
+func _check_main_menu_plates(instance) -> void:
+    var menu = instance.start_menu
+    var names := ["ResumeCampaign", "OpenNewGame", "OpenHowToPlay", "OpenSettings"]
+    for window_size: Vector2i in [Vector2i(320, 568), Vector2i(390, 844), Vector2i(844, 390), Vector2i(820, 1180), Vector2i(1280, 720)]:
+        root.size = window_size
+        await process_frame
+        await process_frame
+        menu.open_main("Day 188 · Normal · Orange Kingdom")
+        await process_frame
+        await process_frame
+        check(_start_page_fits(instance, ["TitleCrest"] + names), "the framed main menu fits %s" % window_size)
+        var resume: Button = menu.find_child("ResumeCampaign", true, false)
+        var lines := resume.find_children("*", "Label", true, false)
+        check(lines.size() == 2 and lines.all(func(label: Label) -> bool: return label.get_line_count() == 1),
+            "Continue and its summary take one line each at %s" % window_size)
+        for id: String in names.slice(1):
+            var button: Button = menu.find_child(id, true, false)
+            check(button.get_combined_minimum_size().x <= button.size.x + 0.5 and button.size.x <= resume.size.x + 0.5,
+                "%s has room for its words at %s" % [id, window_size])
+        check(names.map(func(id: String) -> bool: return menu.find_child(id, true, false).get_theme_stylebox("normal").blue)
+            == [true, false, false, false], "only Continue is blue when there is a save")
+    menu.open_main("")
+    check(menu.find_child("OpenNewGame", true, false).get_theme_stylebox("normal").blue,
+        "New Campaign is the blue button when there is no save")
 
 func _test_default_campaign_menu() -> void:
     var previous_size := root.size
