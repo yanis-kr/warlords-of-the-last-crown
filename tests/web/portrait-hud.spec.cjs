@@ -141,8 +141,8 @@ test('@fast a keyboard keeps its place when a map window closes and after a riva
     const relics = list.getByRole('button', {name: /^Relics \d/});
     await relics.focus();
     await page.keyboard.press('Enter');
-    await expect.poll(() => controlNames(frame), {message: 'only the window can be used'}).toEqual(['OK']);
-    await list.getByRole('button', {name: 'OK', exact: true}).focus();
+    await expect.poll(() => controlNames(frame), {message: 'only the window can be used'}).toEqual(['Close']);
+    await list.getByRole('button', {name: 'Close', exact: true}).focus();
     await page.keyboard.press(key);
     await expect(relics.or(menu), `${key} gives the controls behind it back`).toHaveCount(1);
   }
