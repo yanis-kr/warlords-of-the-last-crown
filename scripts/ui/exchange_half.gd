@@ -45,8 +45,8 @@ var _civilization := "Human"
 
 func _init() -> void:
     var frame: StyleBox = RavenTheme.page_style().duplicate()
-    frame.content_margin_left = 16.0
-    frame.content_margin_right = 16.0
+    frame.content_margin_left = 12.0
+    frame.content_margin_right = 12.0
     frame.content_margin_top = 14.0
     frame.content_margin_bottom = 12.0
     add_theme_stylebox_override("panel", frame)
