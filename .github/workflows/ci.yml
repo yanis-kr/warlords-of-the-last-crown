@@ -178,13 +178,13 @@ jobs:
           rm -f build_commit.txt
           test -s build/web/index.html && test -s build/web/index.wasm
           node tools/package-web.cjs build/web "$(git rev-parse HEAD)"
-      - name: Check the v0.13 download budget
+      - name: Check the download budget
         run: |
-          # TAD v0.13 (#567): the game pack may grow by at most 10 MiB over v0.12. Build 713f55c was
-          # 21562180 bytes, of which 13219670 were docs images; those no longer ship, so 8342510 is the baseline.
+          # The game pack was 9.4 MB after #786 left out unused files and stored large pictures with light loss.
+          # New pictures larger than about 20 KB should use compress/mode=1. Raising the limit is the owner's decision.
           size=$(stat -c %s build/web/builds/*/index.pck)
-          echo "index.pck: $size bytes, $((size - 8342510)) over v0.12"
-          test "$size" -le $((8342510 + 10 * 1024 * 1024))
+          echo "index.pck: $size bytes of 10500000"
+          test "$size" -le 10500000
       - name: Generate deterministic browser campaign fixtures
         run: |
           mkdir -p build/test-fixtures
