@@ -65,6 +65,17 @@ Measured on the rules after #775 (neutral guards, wider view from a tower). `tes
 | Standard | 4 | 81% / 81% | 75 / 75 | 22 | 26 | 0, 1, 1, 1, 1, 1, 2, 3, 4, 4, 4 | 296 / 333 | 255 / 244 | 0 / 0 | 0 / 0 |
 | Large | 6 | 83% / 87% | 82 / 90 | 27 | 1 | none | 202 / 216 | 254 / 239 | 0 / 0 | 0 / 0 |
 
-No command was rejected. Towers do not make the first seat stronger in a consistent way: its lead gets smaller on Small and larger on Extra Small and generated Small. Of 20 attacks with an earlier sighting, 18 came at least one day after it. Rivals do not leave the roads for towers, except on generated Small.
+No command was rejected in either sample. In these 22 pairs the first seat's lead in Army Power was larger with towers in 13 and smaller in 9, so a further sample was played to look at that alone: [48 more pairs](seats-more.jsonl) on the two-player maps, seeds 101 to 108, Hard, day 20, each seat starting once. The first seat's share of both kingdoms' Army Power on the last day:
+
+| Map | Pairs | Without towers | With towers | Mean change per pair (standard error) |
+|---|---|---|---|---|
+| Extra Small | 16 | 0.45 | 0.48 | +0.03 (0.08) |
+| Small | 16 | 0.70 | 0.63 | -0.07 (0.06) |
+| Generated Small | 16 | 0.58 | 0.72 | +0.14 (0.08) |
+| All | 48 | 0.58 | 0.61 | +0.04 (0.04) |
+
+Over all maps no effect of towers on the starting seat is established. On generated Small a moderate shift toward the first seat is possible: it is nearly two standard errors, one of three maps looked at. The first seat's advantage on Small exists without towers as well.
+
+Of 20 attacks with an earlier sighting, 18 came at least one day after it. Rivals do not leave the roads for towers, except on generated Small.
 
 **Limits.** One or two maps per size and computer players only. This rules out a gross advantage, not a small one, and it says nothing about how people play. Large is too short to judge warnings. Force compositions and the owner's impression stay in #763.
