@@ -58,6 +58,7 @@ func _run_tests() -> void:
     await preload("res://tests/ios_points_acceptance.gd").run(check, self)
     preload("res://tests/parchment_page_acceptance.gd").run(check)
     await preload("res://tests/troop_cloth_acceptance.gd").run(check, self)
+    await preload("res://tests/small_texts_acceptance.gd").run(check, self)
     await preload("res://tests/v015_maps_acceptance.gd").run(check, self)
     await preload("res://tests/hero_view_acceptance.gd").run(check, self)
     preload("res://tests/v012_artifact_combat_acceptance.gd").run(check)
@@ -7532,6 +7533,8 @@ func _check_main_menu_plates(instance) -> void:
                 "%s has room for its words at %s" % [id, window_size])
         check(names.map(func(id: String) -> bool: return menu.find_child(id, true, false).get_theme_stylebox("normal").blue)
             == [true, false, false, false], "only Continue is blue when there is a save")
+    check(["ui_menu_plate_blue", "ui_menu_plate_dark", "ui_menu_icons", "ui_title_crest"].all(
+        func(id: String) -> bool: return ArtAssets.file_exists(id)), "the painted menu art is there")
     menu.open_main("")
     check(menu.find_child("OpenNewGame", true, false).get_theme_stylebox("normal").blue,
         "New Campaign is the blue button when there is no save")

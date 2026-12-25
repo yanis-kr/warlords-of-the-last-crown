@@ -2568,10 +2568,49 @@
         860
       ],
       "transparent": true,
-      "source": "tools/build-title-art.cjs",
-      "method": "Drawn as SVG by the repository script and rendered with Chromium; lettering in Pirata One.",
-      "license": "Original artwork for this repository.",
+      "source": "tools/raven_crown/build_menu_art.py",
+      "method": "Crown, sword, shield, raven and enamel cut from the original paintings; lettering in Pirata One lit as raised gold.",
+      "license": "Project-original generated art, no third-party asset license.",
       "usage": "main menu title crest",
+      "anchor": "center"
+    },
+    {
+      "path": "interface/menu-plate-blue.png",
+      "size": [
+        1074,
+        204
+      ],
+      "transparent": true,
+      "source": "tools/raven_crown/build_menu_art.py",
+      "method": "The original button painting, corners kept and middle stretched.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "main menu button, blue enamel in a gold frame",
+      "anchor": "center"
+    },
+    {
+      "path": "interface/menu-plate-dark.png",
+      "size": [
+        1074,
+        204
+      ],
+      "transparent": true,
+      "source": "tools/raven_crown/build_menu_art.py",
+      "method": "The same painting with its enamel replaced by the original oak panel.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "main menu button, dark oak in a gold frame",
+      "anchor": "center"
+    },
+    {
+      "path": "interface/menu-icons.png",
+      "size": [
+        512,
+        128
+      ],
+      "transparent": true,
+      "source": "tools/raven_crown/build_menu_art.py",
+      "method": "Crown and sword cut from the original paintings; book and gear drawn and lit as raised gold.",
+      "license": "Project-original generated art, no third-party asset license.",
+      "usage": "main menu pictograms: crown, crossed swords, open book, gear",
       "anchor": "center"
     },
     {

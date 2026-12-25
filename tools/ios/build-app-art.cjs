@@ -1,5 +1,5 @@
 // Draws the iOS app icon and launch picture into platform/ios. Both are committed; run this only to change them.
-// The icon is the crown of tools/build-title-art.cjs on the menu's navy; the launch picture is the existing title crest.
+// The icon is a drawn crown on the menu's navy; the launch picture is the existing title crest.
 // Run: node tools/ios/build-app-art.cjs   (needs npm ci and npx playwright install chromium)
 const fs = require('node:fs');
 const path = require('node:path');
