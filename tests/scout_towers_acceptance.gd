@@ -114,6 +114,7 @@ static func run(check: Callable) -> void:
 static func _edge_cases(check: Callable) -> void:
     var g := Game.new(1, 42)
     var t := Vector2i(3, 11)
+    g._clear_watch(t)  # the neutral guard has its own tests (watchtower_guards_acceptance.gd)
     var a := g.selected_army(1)
     a.tile = t
     a.troops = {}
