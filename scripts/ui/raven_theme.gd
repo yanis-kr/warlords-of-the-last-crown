@@ -131,7 +131,7 @@ static func panel_style(kind: String) -> StyleBox:
 ## Parchment for blocks of text: wider margins keep the words clear of the painted corner ornaments.
 static func page_style() -> StyleBox:
     if not _cache.has("page"):
-        var page: StyleBox =panel_style("parchment").duplicate()
+        var page: StyleBox = panel_style("parchment").duplicate()
         page.set_content_margin_all(26.0)
         page.content_margin_left = 30.0
         _cache["page"] = page
