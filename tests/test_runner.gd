@@ -7473,7 +7473,7 @@ func _test_startup_main_menu() -> void:
     check(menu.visible and menu.page == "main" and menu.find_child("ResumeCampaign", true, false) == null
         and instance.menu_backdrop.visible and not instance.board.is_visible_in_tree(),
         "startup shows the illustrated menu and hides Continue when no save exists")
-    check(_start_page_fits(instance, ["TitleCrest", "OpenNewGame", "OpenHowToPlay", "OpenSettings"]),
+    check(_start_page_fits(instance, ["MainTitle", "OpenNewGame", "OpenHowToPlay", "OpenSettings"]),
         "the title and actions fit with Safari's bars showing")
     var invalid := FileAccess.open(path, FileAccess.WRITE)
     invalid.store_32(0)
@@ -7490,7 +7490,7 @@ func _test_startup_main_menu() -> void:
         instance._open_main_menu()
         await process_frame
         await process_frame
-        check(_start_page_fits(instance, ["TitleCrest", "ResumeCampaign", "OpenNewGame", "OpenHowToPlay", "OpenSettings"]),
+        check(_start_page_fits(instance, ["MainTitle", "ResumeCampaign", "OpenNewGame", "OpenHowToPlay", "OpenSettings"]),
             "the menu with Continue fits %s" % window_size)
     await _check_main_menu_plates(instance)
     root.size = Vector2i(390, 844)
@@ -7513,7 +7513,7 @@ func _test_startup_main_menu() -> void:
     DirAccess.remove_absolute(path)
     root.size = previous_size
 
-## The gold-framed plates of issue #769, with the longest summary a save can have, on every kind of screen.
+## The calm menu of issue #787, with the longest summary a save can have, on every kind of screen.
 func _check_main_menu_plates(instance) -> void:
     var menu = instance.start_menu
     var names := ["ResumeCampaign", "OpenNewGame", "OpenHowToPlay", "OpenSettings"]
@@ -7524,7 +7524,12 @@ func _check_main_menu_plates(instance) -> void:
         menu.open_main("Day 188 · Normal · Orange Kingdom")
         await process_frame
         await process_frame
-        check(_start_page_fits(instance, ["TitleCrest"] + names), "the framed main menu fits %s" % window_size)
+        check(_start_page_fits(instance, ["MainTitle"] + names), "the main menu fits %s" % window_size)
+        var title: Rect2 = menu.find_child("MainTitle", true, false).get_global_rect()
+        var above: Rect2 = menu.find_child("ResumeCampaign", true, false).get_global_rect()
+        check(title.size.y <= menu.size.y * (0.4 if window_size.y < 480 else 0.3) and (window_size.y < 480 or title.end.y <= above.position.y),
+            "the title takes at most 30%% of the height, above the buttons, at %s" % window_size)
+        check(window_size.y < 480 or title.position.y >= menu.size.y * 0.25, "the painting is free above the title at %s" % window_size)
         var resume: Button = menu.find_child("ResumeCampaign", true, false)
         var lines := resume.find_children("*", "Label", true, false)
         check(lines.size() == 2 and lines.all(func(label: Label) -> bool: return label.get_line_count() == 1),
@@ -7535,8 +7540,6 @@ func _check_main_menu_plates(instance) -> void:
                 "%s has room for its words at %s" % [id, window_size])
         check(names.map(func(id: String) -> bool: return menu.find_child(id, true, false).get_theme_stylebox("normal").blue)
             == [true, false, false, false], "only Continue is blue when there is a save")
-    check(["ui_menu_plate_blue", "ui_menu_plate_dark", "ui_menu_icons", "ui_title_crest"].all(
-        func(id: String) -> bool: return ArtAssets.file_exists(id)), "the painted menu art is there")
     menu.open_main("")
     check(menu.find_child("OpenNewGame", true, false).get_theme_stylebox("normal").blue,
         "New Campaign is the blue button when there is no save")
