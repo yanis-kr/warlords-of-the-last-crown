@@ -1101,15 +1101,15 @@ func _test_artifact_recovery() -> void:
             var ai := GameState.new()
             check(ai.restore_snapshot(campaign.snapshot()), "a second copy loads for AI collection")
             ai.ai_difficulties[1] = GameState.AiDifficulty.NORMAL
-            check(ComputerOpponent.play_turn(ai) and ai.campaign_outcome == GameState.CampaignOutcome.CROWN
-                and ai.winner == 1 and ai.artifact_bags.is_empty() and ai.selected_army(1).heroes[0].backpack.count(relic) == 1,
+            check(ComputerOpponent.play_turn(ai) and ai.is_forging(1) and ai.end_turn(2)
+                and ai.campaign_outcome == GameState.CampaignOutcome.CROWN and ai.winner == 1 and ai.artifact_bags.is_empty() and ai.selected_army(1).heroes[0].backpack.count(relic) == 1,
                 "AI explicitly collects full-pack overflow once before moving or ending the turn")
             check(campaign.artifact_bags.get(tile) == [relic] and campaign.equip_artifact(1, 1, "guard_shield", true)
                 and campaign.collect_loot(1) and not campaign.collect_loot(1), "after making room, overflow can be taken once")
         victor = campaign.selected_army(1).heroes[0]
         check(victor.equipment.helmet == GameState.Artifacts.IRON_HELM and victor.backpack.count(relic) == 1
             and campaign.victory_progress(1).relics == 3 and campaign.campaign_outcome == GameState.CampaignOutcome.ONGOING
-            and campaign.forge_xs_crown(1) and campaign.winner == 1 and campaign.campaign_outcome == GameState.CampaignOutcome.CROWN,
+            and campaign.forge_xs_crown(1) and campaign.end_turn(1) and campaign.end_turn(2) and campaign.winner == 1 and campaign.campaign_outcome == GameState.CampaignOutcome.CROWN,
             "battle recovery lets the player forge the Crown without replacing equipment or taking the rival city")
     var game := _field_battle_fixture(42, tile)
     game._recover_artifact(2, game.selected_army(2).heroes[0], relic, game.selected_army(2).heroes, game.selected_army(2).tile)
@@ -4006,6 +4006,7 @@ func _test_campaign_victories() -> void:
         "XS excavation of the last relic leaves the campaign in progress")
     var legacy := game.snapshot()
     check(not game.forge_xs_crown(2) and game.can_forge_xs_crown(1) and game.forge_xs_crown(1)
+        and game.campaign_outcome == outcomes.ONGOING and game.end_turn(1) and game.end_turn(2)
         and game.campaign_outcome == outcomes.CROWN and game.winner == 1 and not game.forge_xs_crown(1),
         "only the kingdom that holds the relics forges the XS Crown, once, with distributed relics and a surviving rival")
     var resumed := GameState.new()
@@ -4013,8 +4014,9 @@ func _test_campaign_victories() -> void:
         "an XS save with all relics goes on and can still forge the Crown")
     legacy.ai_difficulties = {1: GameState.AiDifficulty.NORMAL}
     resumed = GameState.new()
-    check(resumed.restore_snapshot(legacy) and resumed.campaign_outcome == outcomes.CROWN and resumed.winner == 1,
-        "an XS save in which the computer holds all relics finishes on restore")
+    check(resumed.restore_snapshot(legacy) and resumed.campaign_outcome == outcomes.ONGOING and resumed.is_forging(1)
+        and resumed.end_turn(1) and resumed.end_turn(2) and resumed.campaign_outcome == outcomes.CROWN and resumed.winner == 1,
+        "an XS save in which the computer holds all relics goes on, and it forges for a day")
     game.reset(1)
     check(game.campaign_outcome == outcomes.ONGOING and game.winner == 0
         and game.victory_progress(1) == {"relics": 0, "total_relics": 3, "rivals": 1},
@@ -8293,7 +8295,12 @@ func _test_xs_crown_battle() -> void:
         "closing the recovery report asks whether to forge the Crown")
     instance.confirm_dialog.confirm_button.pressed.emit()
     await process_frame
+    check(game.is_forging(1) and game.campaign_outcome == GameState.CampaignOutcome.ONGOING, "a yes begins the forging")
+    game.end_turn(1)
+    game.end_turn(2)
+    instance._begin_handoff()
+    await process_frame
     check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text == "Victory of the Crown",
-        "a yes reveals Crown victory")
+        "a day later it reveals Crown victory")
     instance.queue_free()
     await process_frame

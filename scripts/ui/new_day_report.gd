@@ -10,6 +10,7 @@ signal sighting_selected(tile: Vector2i)
 
 const Movement = preload("res://scripts/core/movement.gd")
 const Battle = preload("res://scripts/core/battle.gd")
+const Artifacts = preload("res://scripts/core/artifacts.gd")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const Motion = preload("res://scripts/ui/motion.gd")
 ## Within this many squares a battle in the open is told by its direction from a city.
@@ -265,6 +266,7 @@ func _build_rows() -> void:
     CityUi.clear(rows)
     for message: String in _context.get("proclamations", []):
         _card(message, [], null, "battle")
+    _build_forging()
     for sighting: Dictionary in _receipt.get("sightings", []):
         var warning := WatchtowerSighting.new()
         rows.add_child(warning)
@@ -274,6 +276,19 @@ func _build_rows() -> void:
     _build_heroes()
     _build_treasury()
     _build_cities()
+
+## A rival is forging the Crown: this turn is the last chance to stop it, so it comes before everything else (#789).
+func _build_forging() -> void:
+    for forger: Dictionary in _context.get("forging", []):
+        _card(tr("The %s is forging the Crown!") % _faction(forger.faction),
+            [["battle", tr("They win when their next turn begins. Take a relic from them before you end this turn.")]],
+            ArtAssets.artifact_icon(Artifacts.HELM), "battle")
+        for bearer: Dictionary in forger.bearers:
+            var relics := PackedStringArray()
+            for relic: String in bearer.relics:
+                relics.append(tr(Artifacts.ITEMS[relic].name))
+            _card(tr("%s holds %s") % [bearer.name, ", ".join(relics)], [["visitor", tr("Show on the map")]],
+                ArtAssets.artifact_icon(bearer.relics[0]), "visitor", bearer.tile)
 
 func _build_heroes() -> void:
     var levelups: Array = _receipt.get("levelups", [])

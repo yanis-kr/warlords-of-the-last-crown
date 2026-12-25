@@ -819,8 +819,9 @@ static func _scouted_goals(game: GameState) -> Array[Dictionary]:
             continue
         for enemy: Dictionary in game.factions[rival_id].armies.values():
             if game.tile_visibility(faction_id, enemy.tile) == Visibility.VISIBLE:
-                var defending := defensive and _threatens_settlement(game, enemy.tile)
-                goals.append({"tile": enemy.tile, "priority": 18 if defending else field_priority})
+                var urgent: bool = (defensive and _threatens_settlement(game, enemy.tile)) \
+                    or (game.is_forging(rival_id) and enemy.heroes.any(func(hero: Dictionary) -> bool: return not game.carried_crown_relics(hero).is_empty()))
+                goals.append({"tile": enemy.tile, "priority": 18 if urgent else field_priority})
     if _presses(game):
         goals.append_array(_refill_goals(game))
     var landmarks := game.scouted_landmarks(faction_id)

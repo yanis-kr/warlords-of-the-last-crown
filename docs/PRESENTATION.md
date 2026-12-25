@@ -32,7 +32,7 @@ No animation, music or voice narration is required.
 
 ## Artifact victory
 
-At the Ancient Forge, selecting a Crown Relic on a hero carrying the full required set offers **Forge the Lost Crown**. Ask for confirmation before showing the ending. On Extra Small the question comes as soon as the player's heroes hold all relics, and Not Now leaves Forge Crown on the map.
+At the Ancient Forge, selecting a Crown Relic on a hero carrying the full required set offers **Forge the Lost Crown**. Ask for confirmation before showing the ending. On Extra Small the question comes as soon as the player's heroes hold all relics, and Not Now leaves Forge Crown on the map. A yes begins the forging, which takes a day: the map says so, Crown Relics repeats it, and the other kingdoms' day reports open with the warning and the way to each hero who holds a relic (#789).
 
 **Victory of the Crown**
 

@@ -43,6 +43,7 @@ const ConfirmDialog = preload("res://scripts/ui/confirm_dialog.gd")
 const MenuBackdrop = preload("res://scripts/ui/menu_backdrop.gd")
 const CampaignChoices = preload("res://scripts/ui/campaign_choices.gd")
 const ReducedMotion = preload("res://scripts/ui/reduced_motion.gd")
+const RavenDialog = preload("res://scripts/ui/raven_dialog.gd")
 const Motion = preload("res://scripts/ui/motion.gd")
 const ATTACK_ICON = preload("res://assets/ui/attack-icon.svg")
 const HUD_GOLD_ICON = preload("res://assets/ui/hud-gold.svg")
@@ -4127,6 +4128,7 @@ func _accept_handoff() -> void:
         Sounds.play("day")
         var context := _report_context(receipt, settlement_names)
         context.proclamations = falls.map(_proclamation)
+        context.forging = state.crown_forgers(state.player)
         new_day_report.open(receipt, state.faction_label(state.player), settlement_names, hero_names, context)
         _defer_web_semantics_sync()
     else:
@@ -4729,10 +4731,7 @@ func _show_finished_campaign() -> void:
     if state.winner != 0 and state.ai_difficulties.has(state.winner) and state.ai_difficulties.size() < state.factions.size():
         var loss := tr("Your kingdom has fallen. The %s now rules the land.\n\nRaise a new banner and try again.")
         if state.campaign_outcome == GameState.CampaignOutcome.CROWN:
-            # Extra Small has no forge: holding all three relics wins there.
-            loss = tr("The %s holds all three crown relics and now rules the land.\n\nRaise a new banner and try again.") \
-                if state.scenario_id == GameState.EXTRA_SMALL \
-                else tr("The %s has forged the Last Crown and now rules the land.\n\nRaise a new banner and try again.")
+            loss = tr("The %s has forged the Last Crown and now rules the land.\n\nRaise a new banner and try again.")
         ending = {"heading": "Defeat", "narrative": loss % state.faction_label(state.winner)}
     _show_reward(tr(ending.heading), false)
     RavenTheme.title_label(reward_choices.get_child(0), _font(34))
@@ -6313,7 +6312,7 @@ func _semantic_entries() -> Array[Dictionary]:
     if dialog != null:
         entries.clear()
         semantic_controls.clear()
-        for control: Button in [dialog.get_ok_button(), dialog.get_cancel_button() if dialog is ConfirmationDialog else null]:
+        for control: Button in dialog.find_children("ShowBearer*", "Button", true, false) + [dialog.get_ok_button(), dialog.get_cancel_button() if dialog is ConfirmationDialog else null]:
             if control != null:
                 semantic_controls.append(control)
                 entries.append({"name": control.text, "label": control.text, "disabled": control.disabled, "pressed_state": false, "selected": false})
@@ -6404,7 +6403,7 @@ func _check_crown_prompt(progress: Dictionary) -> void:
     if crown_campaign_id != state.get_instance_id():
         crown_campaign_id = state.get_instance_id()
         crown_prompted.clear()
-    if progress.total_relics == 0 or progress.relics != progress.total_relics:
+    if progress.total_relics == 0 or progress.relics != progress.total_relics or state.is_forging(state.player):
         crown_prompted.erase(state.player)
     elif not crown_prompted.has(state.player):
         crown_prompted[state.player] = true
@@ -6428,17 +6427,17 @@ func _offer_crown_victory(campaign_id: int, seat: int) -> void:
     if campaign_id == crown_campaign_id:
         crown_prompted.erase(seat)
 
-## Extra Small: the relics are together, and only the player's yes ends the campaign.
+## Extra Small: the relics are together, and only the player's yes begins the forging.
 func _ask_to_forge_xs() -> void:
     var campaign_id: int = state.get_instance_id()
     var seat: int = state.player
     var names := PackedStringArray()
     for relic: String in state.crown_holders(seat):
         names.append(tr(GameState.Artifacts.ITEMS[relic].name))
-    confirm_dialog.ask(tr("Forge the Lost Crown?"), tr("Your heroes hold all three Crown Relics:") + "\n" + "\n".join(names) + "\n\n" + tr("Forging the Crown wins the campaign and ends it. You can also play on and forge it later. A rival who takes the relics can forge it instead."),
+    confirm_dialog.ask(tr("Forge the Lost Crown?"), tr("Your heroes hold all three Crown Relics:") + "\n" + "\n".join(names) + "\n\n" + tr("Forging takes a day. You win when your next turn begins, if you still hold all three.\n\nThe other kingdoms are warned and see the heroes who hold the relics. If one is lost, the forging stops."),
         tr("Forge Crown"), tr("Not Now"), func() -> void:
             if state.get_instance_id() == campaign_id and state.forge_xs_crown(seat):
-                _crown_forged()
+                _refresh(tr("The Crown is being forged. Guard the relics until your next turn."))
             else:
                 _refresh())
     # Neither answer loses progress, so the one the player worked for stands out.
@@ -6464,56 +6463,81 @@ func _map_is_free() -> bool:
             return false
     return not get_children().any(func(child): return child is Window and child.visible)
 
+## The Crown Relics, or on larger maps the news that they are together. Wide screens put the rule beside the relics.
 func _show_crown_progress(prompt := false) -> void:
+    var room := UiStyle.room(self)
+    var lying: bool = room.x > room.y
+    var small: bool = state.scenario_id == GameState.EXTRA_SMALL
     var dialog := AcceptDialog.new()
     dialog.name = "CrownProgress"
     dialog.title = tr("Crown Victory") if prompt else tr("Crown Relics")
-    RavenTheme.apply_brass_button(dialog.get_ok_button(), _font(16))
-    dialog.get_ok_button().custom_minimum_size = Vector2(_u(112), _u(44))
-    var list := VBoxContainer.new()
-    dialog.add_child(list)
-    list.add_theme_constant_override("separation", int(_u(8)))
-    var rows := list
-    if not prompt and state.scenario_id != GameState.EXTRA_SMALL:
-        var scroll := ScrollContainer.new()
-        scroll.custom_minimum_size.y = minf(_u(150), UiStyle.room(self).y * 0.3)
-        scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-        rows = VBoxContainer.new()
-        scroll.add_child(rows)
-        list.add_child(scroll)
-    var holders: Dictionary = {} if prompt else state.crown_holders(state.player)
-    for relic: String in holders:
-        var row := HBoxContainer.new()
-        rows.add_child(row)
-        var art := TextureRect.new()
-        art.texture = ArtAssets.artifact_icon(relic)
-        art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-        art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-        art.custom_minimum_size = Vector2.ONE * _u(52)
-        row.add_child(art)
-        var label := Label.new()
-        label.add_theme_font_size_override("font_size", _font(16))
-        label.text = tr(GameState.Artifacts.ITEMS[relic].name) + "\n" + (tr("Missing") if holders[relic] == "" else tr("Acquired · %s") % holders[relic])
-        if holders[relic] != "":
-            label.modulate = Color("ffda83")
-        row.add_child(label)
-    var rule := Label.new()
-    rule.add_theme_font_size_override("font_size", _font(15))
-    rule.add_theme_color_override("font_color", RavenTheme.CREAM)
-    if state.scenario_id == GameState.EXTRA_SMALL:
-        rule.text = tr("Hold all three across your heroes,\nthen select a hero and tap\nForge Crown on the map.\nRivals may remain.")
+    dialog.ok_button_text = tr("Close")
+    var scroll := ScrollContainer.new()
+    scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    dialog.add_child(scroll)
+    var parts := BoxContainer.new()
+    parts.vertical = not lying or prompt
+    parts.add_theme_constant_override("separation", int(_u(12)))
+    scroll.add_child(parts)
+    var width := minf(_u(600.0 if lying and not prompt else 330.0), room.x - _u(28.0)) - 32.0
+    var column_width := floorf((width - _u(12)) / 2.0) if lying and not prompt else width
+    var forgers: Array = [] if prompt else state.crown_forgers(state.player)
+    var texts := VBoxContainer.new()
+    texts.add_theme_constant_override("separation", int(_u(8)))
+    if not prompt:
+        var rows := VBoxContainer.new()
+        parts.add_child(rows)
+        var holders: Dictionary = state.crown_holders(state.player)
+        for relic: String in holders:
+            var row := HBoxContainer.new()
+            row.add_theme_constant_override("separation", int(_u(8)))
+            rows.add_child(row)
+            var art := CityUi.picture(ArtAssets.artifact_icon(relic), _u(48), _u(48))
+            row.add_child(art)
+            var held: bool = holders[relic] != ""
+            row.add_child(_crown_text(tr(GameState.Artifacts.ITEMS[relic].name) + "\n" + (tr("Held by %s") % holders[relic] if held else tr("Missing")),
+                16, column_width - _u(56), held))
+    parts.add_child(texts)
+    for forger: Dictionary in forgers:
+        texts.add_child(_crown_text(tr("The %s is forging the Crown! They win when their next turn begins. Take a relic from them first.") % state.faction_label(forger.faction), 16, column_width, true))
+        for bearer: Dictionary in forger.bearers:
+            var button := Button.new()
+            button.name = "ShowBearer%d" % texts.get_child_count()
+            button.text = tr("Show %s on the map") % bearer.name
+            button.custom_minimum_size.y = _u(44)
+            RavenTheme.apply_wood_button(button, _font(15))
+            button.pressed.connect(func() -> void:
+                dialog.hide()
+                board.focus_region(bearer.tile, true))
+            texts.add_child(button)
+    var rule: String
+    if small and state.is_forging(state.player):
+        rule = tr("Your Crown is being forged. You win when your next turn begins, if your heroes still hold all three relics.")
+    elif small:
+        rule = tr("Hold all three across your heroes, then select a hero and tap Forge Crown on the map. Forging takes a day, and the other kingdoms are warned. Rivals may remain.")
     else:
-        if prompt:
-            rule.text = tr("You have all the Crown Relics!\nYou can now pursue Crown victory.\n\n")
-        rule.text += tr("1. Give one hero all the relics.\n    Backpack items count.\n2. Move that hero to the Ancient\n    Forge at the excavation site.\n3. Tap Forge Crown there\n    and confirm to win.")
-    list.add_child(rule)
+        rule = tr("You have all the Crown Relics! You can now pursue Crown victory.") + "\n\n" if prompt else ""
+        rule += tr("1. Give one hero all the relics. Backpack items count.\n2. Move that hero to the Ancient Forge at the excavation site.\n3. Tap Forge Crown there and confirm to win.")
+    texts.add_child(_crown_text(rule, 15, column_width))
     add_child(dialog)
     dialog.visibility_changed.connect(func() -> void:
         if not dialog.visible:
             dialog.queue_free()
             _defer_web_semantics_sync())
-    dialog.popup_centered()
+    # The labels know their height once their width is set; the title bar and the answer need the rest.
+    scroll.custom_minimum_size = Vector2(width, minf(parts.get_combined_minimum_size().y, room.y - UiStyle.touch_px(self) - 130.0))
+    RavenDialog.ask(dialog, self)
+    # Centered without its title bar, so a tall window goes down by half of it, and stays on the screen.
+    dialog.position.y = maxi(mini(dialog.position.y + 24, int(room.y) - dialog.size.y - 6), 50)
     _defer_web_semantics_sync()
+
+func _crown_text(words: String, points: int, width: float, strong := false) -> Label:
+    var label := CityUi.label(words, _font(points), RavenTheme.INK, strong)
+    label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    label.custom_minimum_size.x = width
+    label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    label.size.x = width
+    return label
 
 ## Everything the selected hero can do where it stands: action -> [caption, picture, what it does].
 func _place_actions(army: Dictionary) -> Dictionary:
