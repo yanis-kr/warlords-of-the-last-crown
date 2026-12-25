@@ -395,7 +395,7 @@ func _show_row(row: Row, troop: String, site: Dictionary, occupied: bool, points
     line_box.add_theme_constant_override("separation", int(3 * points))
     row.portrait.texture = ArtAssets.troop_portrait(troop, site.civilization)
     # The smallest iPhones give the picture less, so that "Ballista Squads" is whole.
-    var slim := get_viewport().get_visible_rect().size.x / points < 389.0
+    var slim := UiStyle.room(self).x / points < 389.0
     row.portrait.custom_minimum_size = Vector2(34 if slim else 50, 44) * points
     row.portrait.material = null if built else CityUi.grey_material()
     row.title.text = SettlementSummary.troop_name(troop, site.civilization)

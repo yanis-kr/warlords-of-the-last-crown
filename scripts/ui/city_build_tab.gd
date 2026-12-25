@@ -62,7 +62,7 @@ func _ready() -> void:
 
 func show_city(state, city: Dictionary) -> void:
     var points := CityUi.unit(self)
-    columns = clampi(int(minf(get_viewport_rect().size.x, UiStyle.PANEL_SIZE.x) / (165.0 * points)), 2, 5)
+    columns = clampi(int(minf(UiStyle.room(self).x, UiStyle.PANEL_SIZE.x) / (165.0 * points)), 2, 5)
     var tight := columns == 5 or CityUi.narrow(self)
     add_theme_constant_override("h_separation", int(6 * points))
     add_theme_constant_override("v_separation", int(6 * points))
