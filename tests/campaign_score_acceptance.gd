@@ -206,6 +206,20 @@ static func _screens(check: Callable, tree: SceneTree, css: Vector2) -> void:
     for part: String in ["Standard map", "+4,000", "Won on day 18", "+1,850", "Battles lost: 7", "+300", "Normal rivals (×1.5)", "+3,075", "9,225", "Duke", "Player · No. 1 on this map"]:
         check.call(words.contains(part), "%s: the score shows %s" % [css, part])
     var scroll: ScrollContainer = main.reward_choices.get_node("CampaignSummaryScroll")
+    var wide: Hall = Hall.open(main.hall_path)
+    wide.rename(wide.find(Score.facts(game)), "W".repeat(16))
+    main._show_finished_campaign()
+    for tick in 6:
+        await tree.process_frame
+    check.call(Hall.clean_name("a\u0085b\u2028c\u202ed") == "abcd", "a name keeps no line break or change of direction")
+    check.call(main.reward_choices.find_child("ScorePlace", true, false).text.contains("W".repeat(16)) and screen.encloses(main.reward_frame.get_global_rect()),
+        "%s: sixteen wide letters keep the ending on the screen (got %s in %s)" % [css, main.reward_frame.get_global_rect(), screen])
+    wide.rename(wide.find(Score.facts(game)), "Player")
+    main._show_finished_campaign()
+    for tick in 6:
+        await tree.process_frame
+    scroll = main.reward_choices.get_node("CampaignSummaryScroll")
+    score = main.reward_choices.find_child("VictoryScore", true, false)
     var tiles: Control = scroll.find_child("CampaignSummary", true, false)
     var actions: Control = main.reward_choices.get_node("EndingActions").get_child(0)
     check.call(absf(tiles.global_position.x - actions.global_position.x) < 1.5 and absf(tiles.size.x - actions.size.x) < 1.5, "%s: the buttons are as wide as the totals" % css)

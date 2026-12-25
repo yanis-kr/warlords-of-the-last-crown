@@ -36,7 +36,9 @@ static func open(path := PATH) -> RefCounted:
 static func clean_name(text: String) -> String:
     var name := ""
     for letter: String in text.strip_edges():
-        if letter.unicode_at(0) >= 32 and letter.unicode_at(0) != 127:
+        var code := letter.unicode_at(0)
+        # No control characters, line breaks or changes of the writing direction.
+        if code >= 32 and (code < 127 or code > 159) and (code < 0x2028 or code > 0x202e) and (code < 0x2066 or code > 0x2069):
             name += letter
     name = name.left(NAME_LENGTH).strip_edges()
     return name if not name.is_empty() else DEFAULT_NAME

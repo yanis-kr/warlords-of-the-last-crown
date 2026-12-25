@@ -38,11 +38,11 @@ static func run(check: Callable, tree: SceneTree) -> void:
 ## The main menu on small phones and in short windows, with a save and each message it can show (#776).
 static func _main_menu(check: Callable, tree: SceneTree) -> void:
     for css: Vector2 in [Vector2(320, 568), Vector2(320, 454), Vector2(390, 844), Vector2(667, 331),
-            Vector2(667, 287), Vector2(844, 340)]:
+            Vector2(667, 287), Vector2(844, 340), Vector2(568, 320)]:
         var main = await _game(tree, css, GameState.EXTRA_SMALL)
         var menu = main.start_menu
         var pixels := UiStyle.canvas_scale(menu)
-        var short: bool = css.y < (330.0 if css.x > 600.0 else 600.0)  # four buttons; the Hall of Fame is in Settings
+        var short: bool = css.y < (330.0 if css.x > 560.0 else 600.0)  # four buttons; the Hall of Fame is in Settings
         for message: String in ["", "This save uses an unsupported version.", "The saved campaign cannot be read by this version."]:
             menu.open_main("Day 188 · Normal · Orange Kingdom", message)
             await _frames(tree)

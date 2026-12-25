@@ -39,7 +39,11 @@ func show_score(facts: Dictionary, place: String) -> void:
     panel.add_child(rows)
     # The total first: a phone on its side shows only the top of the box without scrolling.
     _score_row(rows, tr("Score · %s") % tr(Score.title(parts.score)), ScoreText.number(parts.score), 21 * points, true)
-    rows.add_child(CityUi.label(place, 15 * points))
+    rows.set_meta("score", true)
+    var placed := CityUi.label(place, 15 * points)
+    placed.name = "ScorePlace"
+    placed.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # sixteen wide letters are wider than a phone
+    rows.add_child(placed)
     rows.add_child(HSeparator.new())
     for line: Array in ScoreText.lines(facts):
         _score_row(rows, line[0], "+" + ScoreText.number(line[1]), 15 * points)

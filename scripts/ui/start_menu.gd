@@ -147,7 +147,7 @@ func _build_main() -> void:
     # The painting stays free at the top; the title stands on its dark middle, right above the buttons. A phone on its side has
     # the title beside them.
     var screen := UiStyle.room(self) / _unit
-    var sideways := screen.y < 480.0 and screen.x > 600.0
+    var sideways := screen.y < 480.0 and screen.x > 560.0
     var side := int(maxf(_u(16), (screen.x - (760.0 if sideways else 520.0)) * 0.5 * _unit))
     for edge: String in ["left", "right"]:
         _margin.add_theme_constant_override("margin_" + edge, side)
@@ -195,7 +195,7 @@ func _build_main() -> void:
 ## The shortest screens have room for four large buttons under the title; there the list opens from Settings.
 func _hall_in_settings() -> bool:
     var screen := UiStyle.room(self) / _unit
-    return screen.y < (330.0 if screen.x > 600.0 else 600.0)
+    return screen.y < (330.0 if screen.x > 560.0 else 600.0)
 
 ## On a short screen the buttons share the missing height; none gets lower than a touch target or its two lines.
 func _squeeze(actions: BoxContainer, room: float) -> void:
@@ -416,7 +416,7 @@ func _hall_row(rank: int, entry: Dictionary) -> Control:
     words.add_theme_constant_override("separation", 0)
     words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     row.add_child(words)
-    var date := Time.get_date_dict_from_unix_time(entry.finished_at)
+    var date := Time.get_date_dict_from_unix_time(entry.finished_at + int(Time.get_time_zone_from_system().bias) * 60)  # the player's own day
     for line: Array in [[entry.player, 18, true],
             ["%s · %s" % [ScoreText.map_name(entry.scenario_id), tr(CampaignChoices.DIFFICULTIES[entry.difficulty])], 15, false],
             [tr("%s on day %d") % [ScoreText.ending(entry.outcome), entry.day], 15, false],

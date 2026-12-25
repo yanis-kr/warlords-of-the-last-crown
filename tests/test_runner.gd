@@ -5342,7 +5342,7 @@ func _test_capital_capture_scene() -> void:
         instance._leave_capture()
     check(not instance.troop_button.visible and instance.kingdom_button.visible and instance.world_button.visible,
         "the menu offers My Kingdom and World, not one city's management, with a selected hero (#801)")
-    instance.troop_button.pressed.emit()
+    instance.place_buttons.enter.pressed.emit()
     check(instance.settlement_management.visible and instance.board.selected, "opening settlement management retains hero selection")
     instance._close_settlement_management()
     instance.kingdom_button.pressed.emit()
