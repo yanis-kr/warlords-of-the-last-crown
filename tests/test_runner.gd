@@ -1829,6 +1829,11 @@ func _test_queue_merge_decisions() -> void:
     instance.queue_free()
     await process_frame
 
+## The row over the map that opens the city shown there; it does what the menu's button did before #801.
+func _names_city_management(instance) -> bool:
+    return instance.troop_strip_items.find_children("*", "Button", true, false).any(func(button: Button) -> bool:
+        return button.is_visible_in_tree() and button.accessibility_name.begins_with("Manage "))
+
 func _test_queue_completion_scene() -> void:
     var instance = _new_main_scene()
     _mount_campaign_fixture(instance)
@@ -5334,8 +5339,8 @@ func _test_capital_capture_scene() -> void:
         instance.battle_report.finished.emit()
     if instance.pending_capture.is_empty() and instance.reward_panel.visible:
         instance._leave_capture()
-    check(instance.troop_button.visible and instance.kingdom_button.visible,
-        "settlement management and kingdom navigation remain available with a selected hero")
+    check(not instance.troop_button.visible and instance.kingdom_button.visible and instance.world_button.visible,
+        "the menu offers My Kingdom and World, not one city's management, with a selected hero (#801)")
     instance.troop_button.pressed.emit()
     check(instance.settlement_management.visible and instance.board.selected, "opening settlement management retains hero selection")
     instance._close_settlement_management()
@@ -6179,7 +6184,7 @@ func _test_unoccupied_capital_selection() -> void:
     check(game.visiting_army_id(home) == 0, "the capital selection fixture moves its visitor away")
     instance._step_direction(Vector2i.ZERO)
     Tap.press(instance, home)
-    check(instance.map_focus_tile == home and instance.inspecting_settlement and instance.troop_button.visible,
+    check(instance.map_focus_tile == home and instance.inspecting_settlement and _names_city_management(instance),
         "an unoccupied friendly capital can be selected from the map")
     instance.troop_button.pressed.emit()
     check(instance.settlement_management.visible and instance.settlement_management.gate == home,
@@ -6189,7 +6194,7 @@ func _test_unoccupied_capital_selection() -> void:
     check(CampaignSave.write(game, false, path) == OK, "the unoccupied capital fixture saves")
     instance._resume_campaign(false)
     Tap.press(instance, home)
-    check(instance.map_focus_tile == home and instance.inspecting_settlement and instance.troop_button.visible,
+    check(instance.map_focus_tile == home and instance.inspecting_settlement and _names_city_management(instance),
         "the unoccupied capital remains selectable after reload")
     instance.troop_button.pressed.emit()
     check(instance.settlement_management.visible and instance.settlement_management.gate == home,

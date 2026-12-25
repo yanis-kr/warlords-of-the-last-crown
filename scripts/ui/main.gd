@@ -310,6 +310,9 @@ var report_history_button: Button
 var settlement_management: SettlementManagement
 var screen_margin: MarginContainer
 var kingdom_button: Button
+var world_button: Button
+var places_row: HBoxContainer
+var orders_label: Label
 var queue_navigation: HBoxContainer
 var next_hero_button: Button
 var next_city_button: Button
@@ -686,10 +689,19 @@ func _ready() -> void:
     troop_strip_items.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     troop_strip_items.add_theme_constant_override("separation", 8)
     troop_strip.add_child(troop_strip_items)
+    # Places to go come first, then the orders for the selected hero or city, then the campaign itself (#801).
+    places_row = _menu_row(box)
+    var orders := HBoxContainer.new()
+    box.add_child(orders)
+    orders_label = Label.new()
+    orders_label.text = tr("Orders")
+    orders_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    orders_label.add_theme_color_override("font_color", RavenTheme.BRASS_LIGHT)
+    orders.add_child(orders_label)
     var movement_status := HBoxContainer.new()
     movement_status.alignment = BoxContainer.ALIGNMENT_CENTER
     movement_status.add_theme_constant_override("separation", 12)
-    box.add_child(movement_status)
+    orders.add_child(movement_status)
     movement_label = Label.new()
     movement_label.add_theme_color_override("font_color", Color("f1d8a1"))
     movement_status.add_child(movement_label)
@@ -934,35 +946,29 @@ func _ready() -> void:
     first_player_option.custom_minimum_size.y = 56
     first_player_option.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE  # a drag that begins on it only scrolls
     box.add_child(first_player_option)
-    campaign_button = Button.new()
-    campaign_button.name = "Campaign"
-    campaign_button.text = "Campaign"
-    campaign_button.custom_minimum_size.y = 56
-    campaign_button.pressed.connect(_open_campaign_menu)
-    box.add_child(campaign_button)
     troop_button = Button.new()
     troop_button.name = "ManageTroops"
     troop_button.text = "Manage Capital"
     troop_button.custom_minimum_size.y = 44
     troop_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     troop_button.pressed.connect(_open_troops)
-    var administration := HBoxContainer.new()
-    box.add_child(administration)
-    administration.add_child(troop_button)
+    box.add_child(troop_button)
     kingdom_button = Button.new()
-    kingdom_button.text = "Kingdom"
-    kingdom_button.custom_minimum_size.y = 44
-    kingdom_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    kingdom_button.name = "MyKingdom"
+    kingdom_button.text = tr("My Kingdom")
+    kingdom_button.icon = ArtAssets.city_thumbnail(false)
     kingdom_button.pressed.connect(_open_kingdom)
-    administration.add_child(kingdom_button)
-    report_history_button = Button.new()
-    report_history_button.name = "MessageHistory"
-    report_history_button.text = "Journal"
-    report_history_button.custom_minimum_size.y = 44
-    report_history_button.pressed.connect(_open_report_history)
-    box.add_child(report_history_button)
-    queue_navigation = HBoxContainer.new()
-    box.add_child(queue_navigation)
+    places_row.add_child(kingdom_button)
+    world_button = Button.new()
+    world_button.name = "World"
+    world_button.text = tr("World")
+    world_button.icon = HUD_CROWN_ICON
+    world_button.pressed.connect(_open_kingdoms)
+    places_row.add_child(world_button)
+    for place: Button in [kingdom_button, world_button]:
+        place.expand_icon = true
+        place.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    queue_navigation = _menu_row(box)
     next_hero_button = Button.new()
     next_hero_button.name = "NextHero"
     next_hero_button.text = tr("Next Hero")
@@ -975,20 +981,34 @@ func _ready() -> void:
     next_city_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     next_city_button.pressed.connect(_navigate_queue.bind("next_city"))
     queue_navigation.add_child(next_city_button)
-    queue_completion = HBoxContainer.new()
-    box.add_child(queue_completion)
+    queue_completion = _menu_row(box)
     queue_done_button = Button.new()
     queue_done_button.name = "QueueDone"
-    queue_done_button.text = tr("Done")
+    queue_done_button.text = tr("Done Today")
+    queue_done_button.accessibility_description = tr("Nothing more to do today for the selected hero or city")
     queue_done_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     queue_done_button.pressed.connect(_finish_queue_action.bind("done"))
     queue_completion.add_child(queue_done_button)
     queue_wait_button = Button.new()
     queue_wait_button.name = "QueueWait"
-    queue_wait_button.text = tr("Wait")
+    queue_wait_button.text = tr("Skip for Now")
+    queue_wait_button.accessibility_description = tr("Go on to the next hero or city and come back to this one")
     queue_wait_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     queue_wait_button.pressed.connect(_finish_queue_action.bind("wait"))
     queue_completion.add_child(queue_wait_button)
+    var records := _menu_row(box)
+    report_history_button = Button.new()
+    report_history_button.name = "MessageHistory"
+    report_history_button.text = "Journal"
+    report_history_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    report_history_button.pressed.connect(_open_report_history)
+    records.add_child(report_history_button)
+    campaign_button = Button.new()
+    campaign_button.name = "Campaign"
+    campaign_button.text = "Campaign"
+    campaign_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    campaign_button.pressed.connect(_open_campaign_menu)
+    records.add_child(campaign_button)
     for command: Button in command_box.find_children("*", "Button", true, false):
         if command != first_player_option:
             command.pressed.connect(command_frame.hide)  # after its own work, so the map or the new screen is free
@@ -1661,6 +1681,10 @@ func _resize_board() -> void:
         button.custom_minimum_size.y = touch_height
     command_frame.first_focus.custom_minimum_size.x = touch_height * 1.6
     map_view_button.custom_minimum_size.y = touch_height
+    for place: Button in places_row.get_children():
+        place.custom_minimum_size.y = touch_height * 1.35
+        place.add_theme_constant_override("icon_max_width", int(_u(36.0)))
+    orders_label.add_theme_font_size_override("font_size", _font(16))
     movement_label.add_theme_font_size_override("font_size", _font(16))
     actions_button.custom_minimum_size.y = touch_height
     actions_button.custom_minimum_size.x = maxf(actions_button.custom_minimum_size.x, touch_height)
@@ -1727,6 +1751,11 @@ func _fit_menu() -> void:
     var needed := panel.get_combined_minimum_size().y + command_box.get_combined_minimum_size().y
     panel.position = Vector2(edge, top)
     panel.size = Vector2(wide, minf(needed, free.y - top - edge))
+
+func _menu_row(box: VBoxContainer) -> HBoxContainer:
+    var row := HBoxContainer.new()
+    box.add_child(row)
+    return row
 
 func _build_world_window() -> void:
     world_window = BlockingWindow.new()
@@ -2290,6 +2319,7 @@ static func _saved_lists_minimized() -> bool:
 func _sync_whole_map_button() -> void:
     var was := [whole_map_button.visible, whole_map_button.text]
     whole_map_button.visible = board.is_large_map() and tutorial == null and guided == null
+    map_view_button.visible = board.selected and not whole_map_button.visible  # the map has its own button there
     var far := whole_map_button.visible and board.is_far()
     whole_map_button.text = tr("Back") if far else tr("Map")
     whole_map_button.accessibility_name = tr("Back from the whole map") if far else tr("Show the whole map")
@@ -4292,30 +4322,53 @@ func _news_list() -> VBoxContainer:
     scroll.add_child(list)
     return list
 
+## World: every kingdom side by side, the player's own first and the fallen last. It gives counts, never places (#801).
 func _open_kingdoms() -> void:
     const Palette = preload("res://scripts/core/faction_setup.gd")
     var kingdoms: Array = state.kingdom_status(state.player, handoff.visible)
     if kingdoms.is_empty():
         return
-    _show_reward(tr("Kingdoms"))
+    var place := func(row: Dictionary) -> int: return 0 if row.faction == state.player else 200 + row.faction if row.eliminated else row.faction
+    kingdoms.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return place.call(a) < place.call(b))
+    _show_reward(tr("World · Day %d") % state.day)
     var list := _news_list()
+    list.add_child(_world_line(tr("The buried relic has been dug up.") if state.buried_relic_recovered \
+        else tr("The buried relic is still in the ground. All %d obelisks together show where.") % state.fragment_total()))
+    var relics: int = state.victory_progress(state.player).total_relics
     for row: Dictionary in kingdoms:
-        var heading: String = tr("%s (you)") % row.name if row.faction == state.player else row.name
-        var title := CityUi.label(heading, _font(17), Palette.COLORS.get(row.color, RavenTheme.CREAM), true)
-        title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-        list.add_child(title)
-        var status: String
+        var card := PanelContainer.new()
+        card.name = "Kingdom%d" % row.faction
+        var color: Color = Palette.COLORS.get(row.color, RavenTheme.CREAM)
+        var frame := CityUi.box(RavenTheme.NAVY_DEEP, color, 2, 8, _u(8))
+        frame.border_width_left = int(_u(7))
+        card.add_theme_stylebox_override("panel", frame)
+        list.add_child(card)
+        var body := VBoxContainer.new()
+        body.add_theme_constant_override("separation", int(_u(3)))
+        card.add_child(body)
+        body.add_child(CityUi.label(tr("%s (you)") % row.name if row.faction == state.player else row.name, _font(17), RavenTheme.BRASS_LIGHT, true))
         if row.eliminated:
-            status = tr("Fallen on Day %d") % row.fallen_day if row.fallen_day else tr("Fallen")
-        else:
-            status = tr("%s · %s") % [tr_n("%d city", "%d cities", row.cities) % row.cities,
-                tr_n("%d hero", "%d heroes", row.heroes) % row.heroes]
-        var detail := CityUi.label(status, _font(16))
-        detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-        list.add_child(detail)
-    var back := _add_reward_choice(tr("Back"), _open_campaign_menu)
-    back.accessibility_description = "\n".join(list.get_children().map(func(item: Label): return item.text))
+            body.add_child(CityUi.label(tr("Fallen on Day %d") % row.fallen_day if row.fallen_day else tr("Fallen"), _font(15)))
+            continue
+        body.add_child(CityUi.label("%s · %s · %s" % [tr_n("%d city", "%d cities", row.cities) % row.cities,
+            tr_n("%d hero", "%d heroes", row.heroes) % row.heroes,
+            tr_n("%d artifact", "%d artifacts", row.artifacts) % row.artifacts], _font(15)))
+        body.add_child(CityUi.label("%s · %s" % [tr("Crown Relics %d/%d") % [row.crown_relics, relics],
+            tr("Obelisks %d/%d") % [row.obelisks, state.fragment_total()]], _font(15)))
+    var back := _add_reward_choice(tr("Back"), _close_reward)
+    back.name = "BackToMap"
+    back.accessibility_description = _public_news_text()
     back.grab_focus()
+    # As tall as the kingdoms need, or as the screen allows; the first line knows its height only at its width.
+    await get_tree().process_frame
+    if is_instance_valid(list) and list.is_inside_tree():
+        list.get_parent().custom_minimum_size.y = minf(list.get_combined_minimum_size().y, UiStyle.room(self).y * 0.6)
+
+func _world_line(words: String) -> Label:
+    var line := CityUi.label(words, _font(15))
+    line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    line.custom_minimum_size.x = _reward_width(280)
+    return line
 
 func _proclamation(event: Dictionary) -> String:
     var words := tr("Day %d · The %s has fallen.") % [event.day, state.faction_label(event.faction)]
@@ -4347,7 +4400,6 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
     title.custom_minimum_size.x = minf(title.get_minimum_size().x, room)
     title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     if not startup:
-        _add_reward_choice(tr("Kingdoms"), _open_kingdoms).name = "Kingdoms"
         _add_reward_choice(_save_label(), _save_from_menu).name = "SaveCampaign"
         if FileAccess.file_exists(campaign_path):
             _add_reward_choice("Resume Saved Campaign", func() -> void:
@@ -5891,7 +5943,7 @@ func _refresh(hint: String = "") -> void:
             board.focus_region(army.tile)
         else:
             board.focus_region()
-    map_view_button.visible = ordinary_move
+    map_view_button.visible = ordinary_move and not whole_map_button.visible
     map_view_button.text = tr("Map Overview") if focus_selected_army else tr("Focus Hero")
     movement_meter.visible = ordinary_move
     board.reachable = state.reachable_tiles(state.player) if ordinary_move else {}
@@ -5927,8 +5979,11 @@ func _refresh(hint: String = "") -> void:
     neutral_recruit_button.visible = not state.neutral_recruitment_site(state.player).is_empty() and not place_buttons.recruit_site.visible
     first_player_option.visible = not tutorial and not board.selected and state.factions.size() <= 2
     campaign_button.visible = not tutorial and guided == null
-    troop_button.visible = not army.is_empty() or _inspected_friendly_settlement()
+    # The lesson asks for it by name. In a campaign the city's own row and Enter City do this (#801).
+    troop_button.visible = tutorial != null and (not army.is_empty() or _inspected_friendly_settlement())
+    world_button.visible = not tutorial and guided == null
     kingdom_button.visible = true
+    orders_label.visible = not tutorial
     queue_navigation.visible = not tutorial
     queue_completion.visible = not tutorial
     direction_buttons[Vector2i.ZERO].text = tr("Done") if tutorial else tr("Clear")

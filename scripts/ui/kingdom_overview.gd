@@ -563,7 +563,7 @@ func _refresh() -> void:
     income.text = tr("+%d per day") % state.daily_income(state.player)
     _show_facts([["Cities", str(capitals.size())], ["Heroes", "%d/%d" % [army_count, state.faction_hero_limit()]],
         ["Relics", "%d/%d" % [progress.relics, progress.total_relics]],
-        ["Fragments", "%d/%d" % [state.fragment_count(state.player), state.fragment_total()]]], points)
+        ["Obelisks", "%d/%d" % [state.fragment_count(state.player), state.fragment_total()]]], points)
     burial_button.visible = state.terrain.has(burial)
     if state.terrain.has(burial):
         heading.text += "  |  Burial site: %d, %d" % [burial.x + 1, burial.y + 1]
