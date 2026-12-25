@@ -46,6 +46,8 @@ var _last_hit: Array = []
 var report: Dictionary
 var forces: Array
 var names: Array[String]
+## The color names of the attacker and the defender, for the troops' cloth; "" for a neutral side. Set before open().
+var kingdoms: Array = ["", ""]
 var viewer_side := 0
 var round_index: int
 ## The one authoritative playback path: every mode (animated, 2x, skip, replay, instant) applies these events in order.
@@ -334,7 +336,7 @@ func _render() -> void:
     for side in range(2):
         columns[side].text = _describe_force(side)
     _show_round()
-    stage.show_state(names, forces, report.initial, _last_hit, starting_powers(report))
+    stage.show_state(names, forces, report.initial, _last_hit, starting_powers(report), kingdoms)
     if not _last_hit.is_empty() and round_index < report.rounds.size():  # the last round is heard as the verdict
         Sounds.play("hit")
     _last_hit = []

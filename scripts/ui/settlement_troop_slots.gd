@@ -20,10 +20,10 @@ static func dominant_origin(cohort: Dictionary) -> String:
     return best
 
 ## Never null (#530): neutral, unknown and mixed stacks fall back to the Human art of that troop, and an
-## unrecognised troop id shows the neutral-guard cell instead of an empty tile.
-static func portrait_for(troop: String, origin: String) -> Texture2D:
+## unrecognised troop id shows the neutral-guard cell instead of an empty tile. `kingdom` as in ArtAssets.troop_portrait.
+static func portrait_for(troop: String, origin: String, kingdom := ArtAssets.OWN_KINGDOM) -> Texture2D:
     if CELLS.has(troop):
-        var art := ArtAssets.troop_portrait(troop, origin)
+        var art := ArtAssets.troop_portrait(troop, origin, kingdom)
         if art != null:
             return art
     var index: int = NEUTRAL_CELL if not CELLS.has(troop) else CELLS[troop][1 if origin == "Orc" else 0]
