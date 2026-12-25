@@ -5,6 +5,7 @@ const AI = preload("res://scripts/core/computer_opponent.gd")
 
 static func run(check: Callable) -> void:
     _approach_projection(check)
+    _edge_cases(check)
     for layout in [Game.EXTRA_SMALL, Game.SMALL, Game.SEEDED_SMALL, Game.STANDARD, Game.LARGE]:
         for seed_value in [42, 51829]:
             var world := Game.new(1, seed_value, layout)
@@ -26,6 +27,22 @@ static func run(check: Callable) -> void:
                     var entry: Vector2i = tile + site.approach * n
                     valid = valid and Game.Movement.step_cost(world.terrain, entry, entry - site.approach, false, 0, world._wall_access) > 0
             check.call(valid, "%s %d has clear roadside watches" % [layout, seed_value])
+            # A hostile tower may not be entered without combat. Blocking every
+            # tower at once must leave all other previously reachable ground
+            # reachable, including roads and objectives, from every capital.
+            var access: Dictionary = world._wall_access.duplicate()
+            for tile: Vector2i in world._towers:
+                access[tile] = Game.Movement.TileAccess.BLOCKED
+            var bypass := true
+            for faction: Dictionary in world.factions.values():
+                var start: Vector2i = faction.capital.tile
+                var ordinary := Game.Movement.reachable(world.terrain, start, 1200, world._wall_access)
+                var blocked := Game.Movement.reachable(world.terrain, start, 1200, access)
+                for tile: Vector2i in ordinary:
+                    if not world._towers.has(tile) and not blocked.has(tile):
+                        bypass = false
+                        break
+            check.call(bypass, "%s %d towers preserve reachable ground when all are blocked" % [layout, seed_value])
     var g := Game.new()
     var t := Vector2i(3, 11)
     var a := g.selected_army(1)
@@ -90,6 +107,43 @@ static func run(check: Callable) -> void:
     fresh._evaluate_victory()
     check.call(fresh._towers[t].owner == 0 and fresh._towers[t].garrison.is_empty(), "fallen kingdom loses its watch")
     _combat(check)
+
+static func _edge_cases(check: Callable) -> void:
+    var g := Game.new(1, 42)
+    var t := Vector2i(3, 11)
+    var a := g.selected_army(1)
+    a.tile = t
+    a.troops = {}
+    g._explored[1].clear()
+    g._watch_arrival(a, t + Vector2i.RIGHT)
+    var surveyed: Dictionary = g._explored[1].duplicate()
+    check.call(g._towers[t].surveyed.has(1) and not surveyed.is_empty()
+        and not g.transfer_at_tower(1, t, "spearmen", 1, false) and g._towers[t].owner == 0,
+        "hero without eligible troops surveys without staffing")
+    g._explored[1].clear()
+    g._watch_arrival(a, t + Vector2i.RIGHT)
+    check.call(g._explored[1].is_empty() and not surveyed.is_empty(), "re-entry does not repeat the survey")
+    a.troops = {"spearmen": 1}
+    check.call(g.transfer_at_tower(1, t, "spearmen", 1, false) and a.troops.is_empty()
+        and g.transfer_at_tower(1, t, "spearmen", 1, true) and a.troops.get("spearmen", 0) == 1,
+        "last troop can be posted and retrieved by its hero")
+    g.transfer_at_tower(1, t, "spearmen", 1, false)
+    a.tile = g.factions[1].capital.tile
+    g.end_turn(1)
+    var b := g.selected_army(2)
+    b.tile = t + Vector2i.RIGHT
+    g._update_scouting(2)
+    var first := g.attack_tower(2, t)
+    var posted := g.transfer_at_tower(2, t, "spearmen", 1, false)
+    b.tile = g.factions[2].capital.tile
+    g.end_turn(2)
+    a.tile = t + Vector2i.RIGHT
+    a.troops = {"dragons": 1}
+    g._update_scouting(1)
+    var second := g.attack_tower(1, t)
+    check.call(not first.is_empty() and posted and not second.is_empty() and g._towers[t].owner == 0
+        and g.transfer_at_tower(1, t, "dragons", 1, false) and g._towers[t].owner == 1,
+        "conquest, hostile restaffing and recapture replace ownership")
 
 static func _combat(check: Callable) -> void:
     var g := Game.new(1, 42)
