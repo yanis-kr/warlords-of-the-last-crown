@@ -68,6 +68,12 @@ static func draw_icon(canvas: CanvasItem, icon: String, center: Vector2, css_uni
             line.call([Vector2(5.2, 20), Vector2(18.8, 20)])
             for at: Vector2 in [Vector2(2.6, 6.6), Vector2(12, 3.8), Vector2(21.4, 6.6)]:
                 dot.call(at, 1.5)
+        "cup":
+            line.call([Vector2(6.6, 3.6), Vector2(17.4, 3.6), Vector2(16.4, 11), Vector2(12, 14.4), Vector2(7.6, 11), Vector2(6.6, 3.6)])
+            for side: float in [1.0, -1.0]:
+                line.call([Vector2(12 + side * 5.2, 5.4), Vector2(12 + side * 9, 5.4), Vector2(12 + side * 8.2, 9.4), Vector2(12 + side * 4.6, 10.8)])
+            line.call([Vector2(12, 14.4), Vector2(12, 18.6)])
+            line.call([Vector2(7.4, 20), Vector2(16.6, 20)], 2.4)
         "swords":
             for side: float in [1.0, -1.0]:
                 var x := func(value: float) -> float: return 12.0 + side * (value - 12.0)

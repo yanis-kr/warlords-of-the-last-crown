@@ -57,6 +57,9 @@ const DIRECTIONS := [
 const DIRECTION_LABELS := ["NW", "N", "NE", "W", "Done", "E", "SW", "S", "SE"]
 const DIRECTION_NAMES := ["Northwest", "North", "Northeast", "West", "Done", "East", "Southwest", "South", "Southeast"]
 const CAROUSEL_TOUCH_DEADZONE := 8.0
+const HallOfFame = preload("res://scripts/core/hall_of_fame.gd")
+const CampaignScore = preload("res://scripts/core/campaign_score.gd")
+const ScoreText = preload("res://scripts/ui/score_text.gd")
 const CampaignSave = preload("res://scripts/core/campaign_save.gd")
 const HeroPresentation = preload("res://scripts/ui/hero_presentation.gd")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
@@ -126,6 +129,7 @@ var guided_presses := []  # what Next tapped in this step
 var pre_lesson_state: GameState
 var tutorial_hint: Label
 var campaign_path := CampaignSave.PATH
+var hall_path := HallOfFame.PATH
 var player_label: Label
 var day_label: Label
 var gold_label: Label
@@ -4341,6 +4345,7 @@ func _open_kingdoms() -> void:
         var color: Color = Palette.COLORS.get(row.color, RavenTheme.CREAM)
         var frame := CityUi.box(RavenTheme.NAVY_DEEP, color, 2, 8, _u(8))
         frame.border_width_left = int(_u(7))
+        frame.content_margin_left = _u(15)
         card.add_theme_stylebox_override("panel", frame)
         list.add_child(card)
         var body := VBoxContainer.new()
@@ -4801,7 +4806,11 @@ func _show_finished_campaign() -> void:
         var victor := Label.new()
         victor.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         victor.text = state.faction_label(state.winner)
+        victor.add_theme_font_size_override("font_size", _font(15))
         reward_choices.add_child(victor)
+    var facts: Dictionary = {} if tutorial else CampaignScore.facts(state)
+    var hall: HallOfFame = HallOfFame.open(hall_path) if not facts.is_empty() else null
+    var rank := hall.enter(facts, int(Time.get_unix_time_from_system())) if hall != null else -1
     var story := Label.new()
     story.name = "VictoryNarrative"
     var portrait_layout := UiStyle.room(self).y > UiStyle.room(self).x
@@ -4812,6 +4821,8 @@ func _show_finished_campaign() -> void:
     story.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     story.text = tr(ending.narrative)
     reward_choices.add_child(story)
+    if portrait_layout:
+        _balance_lines(story)
     if not tutorial:
         # The viewer's own totals and timeline; a hot-seat winner screen shows the seat that is on screen.
         var summary := CampaignSummary.new()
@@ -4820,9 +4831,12 @@ func _show_finished_campaign() -> void:
         summary_scroll.name = "CampaignSummaryScroll"
         summary_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
         var summary_height := clampf(UiStyle.room(self).y * 0.37, 70.0, _u(300)) if portrait_layout else 44.0
-        summary_scroll.custom_minimum_size = Vector2(300, summary_height)
+        summary_scroll.custom_minimum_size = Vector2(minf(590.0, UiStyle.room(self).x - 24.0) if portrait_layout else 300.0, summary_height)
         summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-        summary_scroll.add_child(summary)
+        var inset := MarginContainer.new()
+        inset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        inset.add_child(summary)
+        summary_scroll.add_child(inset)
         reward_choices.add_child(summary_scroll)
         # Against the computer the summary always belongs to the local kingdom, even if the game ended on its turn.
         var viewer: int = state.player
@@ -4840,9 +4854,16 @@ func _show_finished_campaign() -> void:
             summary.add_child(notice)
             summary.move_child(notice, index)
             index += 1
+        if not facts.is_empty():
+            var place := tr("Not among the ten best on this map") if rank < 0 else tr("%s · No. %d on this map") % [hall.entries[rank].player, hall.place(rank)]
+            summary.show_score(facts, place)
+        _grow_summary.call_deferred(summary_scroll, summary)
     var actions := GridContainer.new()  # two by two: four names do not fit one row on a phone
-    actions.columns = 1 if tutorial else 2
-    reward_choices.add_child(actions)
+    actions.columns = 1 if tutorial else 2 if portrait_layout or facts.is_empty() else 3
+    var actions_inset := MarginContainer.new()
+    actions_inset.name = "EndingActions"
+    actions_inset.add_child(actions)
+    reward_choices.add_child(actions_inset)
     if tutorial:
         _add_reward_choice(tr("Return to Main Menu"), _leave_tutorial, actions)
     else:
@@ -4855,6 +4876,14 @@ func _show_finished_campaign() -> void:
         _add_reward_choice(_save_label(), _save_finished_campaign, actions)
         if state.winner != 0:
             _add_reward_choice("Hero Histories", _show_victor_history, actions).name = "HeroHistoriesAfterVictory"
+        if not facts.is_empty():
+            _add_reward_choice(tr("Hall of Fame"), func() -> void:
+                _hide_for_start_menu()
+                start_menu.hall_path = hall_path
+                start_menu.open_hall(true, ScoreText.map_index(facts.scenario_id) + 1), actions).name = "HallOfFameAfterVictory"
+            var naming := _add_reward_choice(tr("Change Name"), _ask_player_name.bind(facts), actions)
+            naming.name = "NameAfterVictory"
+            naming.disabled = rank < 0
     if _ending_seen != state.get_instance_id():
         _ending_seen = state.get_instance_id()
         # Once per campaign, not each time the screen is built again; a draw is neither a triumph nor a loss.
@@ -4866,6 +4895,69 @@ func _show_finished_campaign() -> void:
         button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         if button.name != "NewCampaignAfterVictory":
             RavenTheme.apply_wood_button(button, _font(16))
+
+## The narrowest width that needs no more lines, so that no word stands alone on the last one.
+func _balance_lines(label: Label) -> void:
+    var font := label.get_theme_font("font")
+    var points := label.get_theme_font_size("font_size")
+    var high := func(width: float) -> float: return font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER, width, points).y
+    var width := label.custom_minimum_size.x
+    var wanted: float = high.call(width)
+    while width > 160.0 and high.call(width - 8.0) <= wanted:
+        width -= 8.0
+    label.custom_minimum_size.x = minf(width + 4.0, label.custom_minimum_size.x)
+    label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+
+## The totals take the height that the rest of the ending leaves free.
+func _grow_summary(scroll: ScrollContainer, summary: Control) -> void:
+    await get_tree().process_frame
+    if is_instance_valid(scroll) and scroll.is_inside_tree() and reward_panel.is_visible_in_tree():
+        var spare := UiStyle.room(self).y - reward_frame.size.y - _u(16.0)
+        scroll.custom_minimum_size.y = maxf(scroll.custom_minimum_size.y,
+            minf(summary.get_combined_minimum_size().y, scroll.custom_minimum_size.y + spare))
+        await get_tree().process_frame
+    if is_instance_valid(scroll) and scroll.is_inside_tree():
+        # The totals keep the width of the buttons under them, with or without a scroll bar.
+        var bar := scroll.get_v_scroll_bar()
+        var side := int(bar.size.x) if bar.visible else 0
+        summary.get_parent().add_theme_constant_override("margin_left", side)
+        for edge: String in ["margin_left", "margin_right"]:
+            reward_choices.get_node("EndingActions").add_theme_constant_override(edge, side)
+        _defer_web_semantics_sync()
+
+## Safari opens its keyboard only for its own fields, so the web version asks with the browser's question.
+func _ask_player_name(facts: Dictionary) -> void:
+    var hall: HallOfFame = HallOfFame.open(hall_path)
+    var index: int = hall.find(facts)
+    if index < 0:
+        return
+    var question := tr("Your name for the Hall of Fame")
+    if OS.has_feature("web"):
+        var answer: Variant = JavaScriptBridge.eval("window.prompt(%s,%s)" % [JSON.stringify(question), JSON.stringify(hall.entries[index].player)])
+        if answer is String:
+            hall.rename(index, answer)
+            _show_finished_campaign()
+        return
+    var dialog := ConfirmationDialog.new()
+    dialog.name = "PlayerName"
+    dialog.title = question
+    var field := LineEdit.new()
+    field.name = "Name"
+    field.max_length = HallOfFame.NAME_LENGTH
+    field.text = hall.entries[index].player
+    field.select_all_on_focus = true
+    field.custom_minimum_size = Vector2(minf(_u(280), size.x - 80.0), UiStyle.touch_px(self))
+    dialog.add_child(field)
+    dialog.register_text_enter(field)
+    add_child(dialog)
+    dialog.confirmed.connect(func() -> void:
+        hall.rename(index, field.text)
+        _show_finished_campaign())
+    dialog.visibility_changed.connect(func() -> void:
+        if not dialog.visible:
+            dialog.queue_free())
+    RavenDialog.ask(dialog, self)
+    field.grab_focus()
 
 func _show_victor_history() -> void:
     reward_panel.hide()

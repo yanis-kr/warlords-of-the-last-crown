@@ -70,6 +70,7 @@ func _run_tests() -> void:
     await preload("res://tests/battle_round_acceptance.gd").run(check, self)
     await preload("res://tests/gains_acceptance.gd").run(check, self)
     await preload("res://tests/kingdom_screen_acceptance.gd").run(check, self)
+    await preload("res://tests/campaign_score_acceptance.gd").run(check, self)
     await preload("res://tests/hero_rank_acceptance.gd").run(check, self)
     await preload("res://tests/hard_rival_acceptance.gd").run(check, self)
     preload("res://tests/rule_text_acceptance.gd").run(check, self)
@@ -2070,7 +2071,7 @@ func _test_queue_navigation_scene() -> void:
     instance.next_city_button.pressed.emit()
     check(instance.map_focus_tile == annex.tile and instance.troop_button.text.contains(annex.get("name", "Capital")),
         "Next City selects an unvisited owned settlement for management")
-    instance.troop_button.pressed.emit()
+    instance.troop_strip_items.find_child("RibbonDetails", true, false).pressed.emit()
     check(instance.settlement_management.visible and instance.settlement_management.gate == annex.tile,
         "Manage opens the navigated city rather than the previously selected army's city")
     instance._close_settlement_management()
@@ -6186,7 +6187,7 @@ func _test_unoccupied_capital_selection() -> void:
     Tap.press(instance, home)
     check(instance.map_focus_tile == home and instance.inspecting_settlement and _names_city_management(instance),
         "an unoccupied friendly capital can be selected from the map")
-    instance.troop_button.pressed.emit()
+    instance.troop_strip_items.find_child("RibbonDetails", true, false).pressed.emit()
     check(instance.settlement_management.visible and instance.settlement_management.gate == home,
         "managing the unoccupied capital opens that settlement")
     instance._close_settlement_management()
@@ -6196,7 +6197,7 @@ func _test_unoccupied_capital_selection() -> void:
     Tap.press(instance, home)
     check(instance.map_focus_tile == home and instance.inspecting_settlement and _names_city_management(instance),
         "the unoccupied capital remains selectable after reload")
-    instance.troop_button.pressed.emit()
+    instance.troop_strip_items.find_child("RibbonDetails", true, false).pressed.emit()
     check(instance.settlement_management.visible and instance.settlement_management.gate == home,
         "management still targets the unoccupied capital after reload")
     DirAccess.remove_absolute(path)

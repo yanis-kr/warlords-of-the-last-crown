@@ -69,7 +69,7 @@ func instruction(ui) -> String:
             return tr("Press Open City, then tap the Tavern to hire a Ranger.")
         if city_shown:
             return tr("Tap the Tavern to hire a Ranger.")
-        return tr("Open Kingdom and choose the home capital's Tavern. Keep the Warlord out of the capital so the Ranger forms a new army.")
+        return tr("Open My Kingdom and choose the home capital's Tavern. Keep the Warlord out of the capital so the Ranger forms a new army.")
     if not ranger.troops.has("dragons") and state.fragment_count(1) < Map.FRAGMENT_COUNT:
         target = ranger.tile
         # The Dragons wait in the capital, and only the Ranger there is to take them.
