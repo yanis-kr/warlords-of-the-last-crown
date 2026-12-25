@@ -9,6 +9,7 @@ class Rivals extends Game:
     var old_seat := 0
     var fights := {1: [0, 0], 2: [0, 0]}  # attacks made, attacks won
     var rejected := 0
+    var hired := {1: 0, 2: 0}  # leadership of troops hired at camps and lairs
 
     func observed_estimate(acting_player: int, tile: Vector2i) -> String:
         if player != old_seat:
@@ -28,6 +29,12 @@ class Rivals extends Game:
             fights[actor][0] += 1
             fights[actor][1] += int(result.outcome == Battle.Outcome.ATTACKER_WINS)
         return result
+
+    func recruit_troops(actor: int, tile: Vector2i, troop: String, quantity: int, into_army: bool) -> bool:
+        var done := super(actor, tile, troop, quantity, into_army)
+        if done and settlement_at(tile).is_empty():
+            hired[actor] += quantity * Movement.TROOPS[troop].leadership
+        return done
 
     func attack_army(actor: int, tile: Vector2i) -> Dictionary:
         return _tally(actor, super(actor, tile))
@@ -59,5 +66,5 @@ func _initialize() -> void:
         for army: Dictionary in game.factions[actor].armies.values():
             strength[actor] += Game.Battle.army_power(army).total
     print(JSON.stringify({"map": args[0], "difficulty": int(args[1]), "seed": int(args[2]), "old_seat": game.old_seat, "day": game.day, "winner": game.winner,
-        "fights": game.fights, "strength": strength, "rejected": game.rejected, "slowest_ms": slowest, "mean_ms": (Time.get_ticks_msec() - begun) / maxi(turns, 1)}))
+        "fights": game.fights, "strength": strength, "hired": game.hired, "rejected": game.rejected, "slowest_ms": slowest, "mean_ms": (Time.get_ticks_msec() - begun) / maxi(turns, 1)}))
     quit()

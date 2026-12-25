@@ -30,6 +30,8 @@ The number in brackets is how many pairs got that word.
 | Generated Small | Hard | 40 | 14 / 11 | 0.53 (0.04) | 242 of 255 | 236 of 263 |
 | All | | 240 | 76 / 66 | 0.53 (0.01) | 1,049 of 1,079 | 1,022 of 1,097 |
 
-Hard kingdoms waste fewer armies. The difference in strength is small, and in games won it is not established by this sample. No command was rejected. One estimate takes about 0.5 instead of 0.3 milliseconds; the mean turn in these games took 161 milliseconds with six games running at once.
+The standard errors are for pairs of games with the seats changed; for single games they are about twice as large. Hard kingdoms waste fewer armies. The difference in strength is small, and in games won it is not established by this sample. No command was rejected. One estimate takes about 0.5 instead of 0.3 milliseconds; the mean turn in these games took 161 milliseconds with six games running at once.
+
+**Dragon Lairs and camps:** a rival with weak scouting knows only "1 to 5 Dragons", expects 3 and now stays away with 20 Archers; the old rule called that Favorable. In 96 further games on Small and generated Small (Normal and Hard, 30 days) hiring at camps and lairs was rare under both rules: 4 kingdoms with each of them did it.
 
 **Limits:** two kingdoms only, no Easy, and no people as opponents.

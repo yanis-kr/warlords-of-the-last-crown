@@ -162,6 +162,9 @@ static func _lair(check: Callable) -> void:
     army.heroes[0].attack = 100
     game.factions[RIVAL].gold = 1000
     game._update_scouting(RIVAL)
+    check.call(game.observed_estimate(RIVAL, tile) == "Risky", "a rival that knows only of one to five Dragons does not count on finding one (#795)")
+    army.heroes[0].scouting = 5
+    check.call(game.observed_estimate(RIVAL, tile) == "Favorable", "one that sees the single Dragon does")
     var goals := ComputerOpponent._scouted_goals(game)
     check.call(goals.any(func(goal): return goal.tile == tile), "a scouted affordable Dragon Lair is a goal")
     ComputerOpponent._play_army(game, RIVAL)

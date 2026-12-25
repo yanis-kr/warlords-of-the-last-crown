@@ -76,9 +76,9 @@ No command was rejected in either sample. In these 22 pairs the first seat's lea
 
 Over all maps no effect of towers on the starting seat is established. On generated Small a moderate shift toward the first seat is possible: it is nearly two standard errors, one of three maps looked at. The first seat's advantage on Small exists without towers as well.
 
-Of 20 attacks with an earlier sighting, 18 came at least one day after it. Rivals do not leave the roads for towers, except on generated Small.
+In the first sample 18 of 20 attacks with an earlier sighting came at least one day after it, in the larger one 19 of 29 (generated Small: 9 of 16), together 37 of 49. Rivals do not leave the roads for towers: the lower road share on generated Small in the first sample is not repeated in the larger one (77% without, 76% with towers).
 
-**Limits.** One or two maps per size and computer players only. This rules out a gross advantage, not a small one, and it says nothing about how people play. Large is too short to judge warnings. The owner's impression is asked for in #794.
+**Limits.** One or two maps per size and computer players only. Over all maps together this rules out a gross advantage, not a small one. Generated Small stays open: its shift of 0.14 with a standard error of 0.08 is compatible with up to about 0.3, and its wins point the same way (first / other seat 3 / 1 without towers, 6 / 0 with them). None of it says how people play. Large is too short to judge warnings. The owner's impression is asked for in #794.
 
 **Force compositions (#763).** `tests/watch_force_benchmark.gd`, 500 battles per row. "Estimate" is the word by which a computer kingdom decides.
 
@@ -105,7 +105,7 @@ The neutral guard has 20 leadership in every new campaign. A new Warlord's start
 | 4 giant eagles | 20 spearmen | Favorable | 100% | 3 of 4 |
 | 4 giant eagles | 8 spearmen, 6 archers | Even | 75% | 4 of 4 |
 
-An army a little larger than the guard always wins, and bringing a few Archers halves the losses. An army of half the size does not. A small group of Cavalry or Eagles pays with most of its troops. The guard is therefore a price in troops on the first days and no obstacle later.
+An army a little larger than the guard always wins, and for about the same number of troops a few Archers halve the losses; for the same leadership they save about a quarter. An army of half the size does not. A small group of Cavalry or Eagles pays with most of its troops. The guard is therefore a price in troops on the first days and no obstacle later.
 
 A posted watch adds 1 flat defense. With equal forces and no heroes, this is how often the tower holds:
 
