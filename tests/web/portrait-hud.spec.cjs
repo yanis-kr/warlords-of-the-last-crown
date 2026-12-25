@@ -163,3 +163,21 @@ test('@fast a keyboard keeps its place when a map window closes and after a riva
   await page.screenshot({path: testInfo.outputPath('after-rival-turn.png')});
   expect(errors).toEqual([]);
 });
+
+// "Max" switches itself off: the browser drops the keyboard from a disabled button, so it must go to a usable one (#712).
+test('@fast a keyboard stays in the list when the pressed button becomes disabled', async ({page, request}) => {
+  const {startNewCampaign, tapControl: press} = require('./helpers/menu.cjs');
+  await page.setViewportSize({width: 390, height: 844});
+  const frame = await openGame(page, request);
+  await startNewCampaign(page, frame);
+  await press(page, frame, 'Aldric · 1');
+  await press(page, frame, 'Enter City', {wait: 1500});
+  await press(page, frame, 'Recruit tab', {wait: 1200});
+  const list = frame.locator('#wotlc-visible-controls');
+  const max = list.getByRole('button', {name: 'Max Spearmen', exact: true});
+  await max.focus();
+  await page.keyboard.press('Enter');
+  await expect(max).toBeDisabled();
+  await expect.poll(() => list.evaluate(region => region.contains(document.activeElement) && !document.activeElement.disabled),
+    {message: 'the keyboard is on a button that can be used'}).toBe(true);
+});

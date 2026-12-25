@@ -14,6 +14,15 @@ const MANIFEST_PATH := "res://assets/art-manifest.json"
 const HERO_CLASSES := ["Warlord", "Warden", "Ranger"]
 const TROOP_ORDER := ["spearmen", "archers", "cavalry", "giant_eagles", "heavy_shooters", "dragons"]
 
+const OWN_KINGDOM := "own"
+## The cloth of each kingdom's soldiers at medium light; Blue wears it as painted.
+const DYES := {"Orange": Color("b4490f"), "Green": Color("2f6b2c"), "Purple": Color("5f2f8c"), "Yellow": Color("b08a14"),
+    "Rose": Color("a82f5c")}
+## The soldiers whose painted clothes are blue, and where the cloth begins, as a share of the picture's height.
+const CLOTH_FROM := {"spearmen": 0.42, "cavalry": 0.32}
+
+## Returns the color name of the kingdom whose screen is shown, such as "Orange". Set by the game.
+static var own_kingdom := Callable()
 static var _manifest: Dictionary = {}
 static var _textures: Dictionary = {}
 # Lookup caches: the board asks for the same ids and groups for every tile on every redraw.
@@ -146,9 +155,46 @@ static func has_troop_portrait(troop: String) -> bool:
     return TROOP_ORDER.has(troop)
 
 ## Shared Human troop art for every kingdom (TAD v0.14); `civilization` is the cohort origin, so restored legacy Orc
-## cohorts keep their own illustrations (manifest ids `troop_portrait_<troop>_orc`).
-static func troop_portrait(troop: String, civilization := "") -> Texture2D:
-    return texture("troop_portrait_%s%s" % [troop, "_orc" if civilization.to_lower() == "orc" else ""])
+## cohorts keep their own illustrations (manifest ids `troop_portrait_<troop>_orc`). The cloth has the color of
+## `kingdom`, by default the one whose screen this is; "" leaves the picture as painted.
+static func troop_portrait(troop: String, civilization := "", kingdom := OWN_KINGDOM) -> Texture2D:
+    if civilization.to_lower() == "orc":
+        return texture("troop_portrait_%s_orc" % troop)
+    var id := "troop_portrait_" + troop
+    if kingdom == OWN_KINGDOM:
+        kingdom = own_kingdom.call() if own_kingdom.is_valid() else ""
+    if not CLOTH_FROM.has(troop) or not DYES.has(kingdom):
+        return texture(id)
+    var key := "%s/%s" % [id, kingdom]
+    if not _textures.has(key):
+        _textures[key] = _dyed(texture(id), DYES[kingdom], CLOTH_FROM[troop])
+    return _textures[key]
+
+## A copy of `art` whose deep blue cloth has the color `dye`; the folds keep their light and shade (#712).
+static func _dyed(art: Texture2D, dye: Color, from: float) -> Texture2D:
+    var image: Image = art.get_image() if art != null else null
+    if image == null or image.is_empty():
+        return art
+    image = image.duplicate()  # without a display the engine hands out the original
+    if image.is_compressed():
+        image.decompress()
+    image.clear_mipmaps()
+    image.convert(Image.FORMAT_RGBA8)
+    for y in range(int(image.get_height() * from), image.get_height()):
+        for x in image.get_width():
+            var pixel := image.get_pixel(x, y)
+            if pixel.b <= pixel.r or pixel.b <= pixel.g:
+                continue
+            var hue := smoothstep(0.54, 0.58, pixel.h) * (1.0 - smoothstep(0.74, 0.78, pixel.h))
+            # The sky behind the soldiers is blue too, but pale; dark folds are cloth even when they are nearly gray.
+            var least := lerpf(0.25, 0.42, smoothstep(0.40, 0.70, pixel.v))
+            var share := hue * smoothstep(least, least + 0.12, pixel.s)
+            if share > 0.0:
+                var light := pixel.v / 0.45
+                var cloth := Color(minf(dye.r * light, 1.0), minf(dye.g * light, 1.0), minf(dye.b * light, 1.0), pixel.a)
+                image.set_pixel(x, y, pixel.lerp(cloth, share))
+    image.generate_mipmaps()
+    return ImageTexture.create_from_image(image)
 
 ## Thumbnail for the Cities carousel: "castle" (human capital), "fortress" (orc capital), "town" (hamlet with buildings) or "village".
 static func city_thumbnail_kind(kind: String) -> Texture2D:

@@ -90,7 +90,7 @@ Style direction: original art, raven heraldry, carved oak, aged brass, parchment
 
 ### 3.1 Start screens (owner, 2026-12-22, #609; supersedes conflicting text in §0 and earlier TADs)
 
-- **Title.** Bright mountain landscape, crest and title in the upper part, then wide equal buttons: Continue Campaign, New Campaign, How to Play, Settings. Continue exists only with a valid save, shows its day, difficulty and kingdom, and is then the brass button; otherwise New Campaign is. A save that cannot be read is reported in words.
+- **Title.** The landscape with the castle stays free in the upper part; below it a small crown and the title, then wide equal buttons (#787): Continue Campaign, New Campaign, How to Play, Settings. Continue exists only with a valid save, shows its day, difficulty and kingdom, and is then the blue button; otherwise New Campaign is. A save that cannot be read is reported in words.
 - **New Campaign** is one screen: kingdom (Blue, Orange), difficulty (Easy, Normal, Hard) and first turn (Player, Computer, Random). Opponent (Computer) and map (Extra Small) are stated, not offered as choices. Defaults are Blue, Normal, Player. Start Campaign remembers the choices; Back discards them.
 - **Saves.** Starting a campaign never touches the save. Saving over a different campaign asks first and names what would be lost; saving the same campaign again does not ask. Leaving a campaign with unsaved progress asks first.
 - **Settings** holds application preferences only: Animations (System, On, Off; stored as before) and About with version and build.
