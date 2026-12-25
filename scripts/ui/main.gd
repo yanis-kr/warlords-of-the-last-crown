@@ -137,6 +137,7 @@ var gold_label: Label
 var _shown_treasury: Array = []
 ## The campaign whose ending has already faded in; saving or reading histories builds the page again.
 var _ending_seen := 0
+var _ending_scroll: ScrollContainer  # the totals of the ending built last
 var victory_progress_label: Button
 var loot_here: Button
 var place_box: GridContainer  # what can be done where the hero stands, beside the movement dial (#682)
@@ -4857,7 +4858,8 @@ func _show_finished_campaign() -> void:
         if not facts.is_empty():
             var place := tr("Not among the ten best on this map") if rank < 0 else tr("%s · No. %d on this map") % [hall.entries[rank].player, hall.place(rank)]
             summary.show_score(facts, place)
-        _next_frame(_grow_summary.bind(summary_scroll, summary))
+        _ending_scroll = summary_scroll
+        _next_frame(_grow_summary)
     var actions := GridContainer.new()  # two by two: four names do not fit one row on a phone
     actions.columns = 1 if tutorial else 2 if portrait_layout or facts.is_empty() else 3
     var actions_inset := MarginContainer.new()
@@ -4908,24 +4910,31 @@ func _balance_lines(label: Label) -> void:
     label.custom_minimum_size.x = minf(width + 4.0, label.custom_minimum_size.x)
     label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 
-## Unlike `await`, a connection ends quietly with this screen.
+## Unlike `await`, a connection ends quietly with this screen. A second build in the same frame shares the call.
 func _next_frame(action: Callable) -> void:
-    get_tree().process_frame.connect(action, CONNECT_ONE_SHOT)
+    if not get_tree().process_frame.is_connected(action):
+        get_tree().process_frame.connect(action, CONNECT_ONE_SHOT)
 
-## The totals take the height that the rest of the ending leaves free. Untyped: either may be gone by then.
-func _grow_summary(scroll: Variant, summary: Variant) -> void:
-    if is_instance_valid(scroll) and scroll.is_inside_tree() and reward_panel.is_visible_in_tree():
+## The totals take the height that the rest of the ending leaves free.
+func _grow_summary() -> void:
+    if not is_instance_valid(_ending_scroll):
+        return
+    var scroll := _ending_scroll
+    if scroll.is_inside_tree() and reward_panel.is_visible_in_tree():
         var spare := UiStyle.room(self).y - reward_frame.size.y - _u(16.0)
         scroll.custom_minimum_size.y = maxf(scroll.custom_minimum_size.y,
-            minf(summary.get_combined_minimum_size().y, scroll.custom_minimum_size.y + spare))
-        _next_frame(_align_ending.bind(scroll, summary))
+            minf(scroll.get_child(0).get_combined_minimum_size().y, scroll.custom_minimum_size.y + spare))
+        _next_frame(_align_ending)
 
-func _align_ending(scroll: Variant, summary: Variant) -> void:
-    if is_instance_valid(scroll) and scroll.is_inside_tree():
+func _align_ending() -> void:
+    if not is_instance_valid(_ending_scroll):
+        return
+    var scroll := _ending_scroll
+    if scroll.is_inside_tree():
         # The totals keep the width of the buttons under them, with or without a scroll bar.
         var bar: VScrollBar = scroll.get_v_scroll_bar()
         var side := int(bar.size.x) if bar.visible else 0
-        summary.get_parent().add_theme_constant_override("margin_left", side)
+        scroll.get_child(0).add_theme_constant_override("margin_left", side)
         for edge: String in ["margin_left", "margin_right"]:
             reward_choices.get_node("EndingActions").add_theme_constant_override(edge, side)
         _defer_web_semantics_sync()

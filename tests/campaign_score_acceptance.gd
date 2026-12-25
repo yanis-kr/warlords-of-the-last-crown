@@ -197,6 +197,7 @@ static func _screens(check: Callable, tree: SceneTree, css: Vector2) -> void:
     main.state = game
     main.board.state = game
     main._show_finished_campaign()
+    main._show_finished_campaign()  # a second build in the same frame
     for tick in 6:
         await tree.process_frame
     var screen: Rect2 = main.get_viewport_rect().grow(0.5)
