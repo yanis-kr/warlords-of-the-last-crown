@@ -322,6 +322,12 @@ func faction_color(faction_id: int) -> Color:
     var color: String = factions[faction_id].get("color", FactionSetup.COLORS.keys()[faction_id - 1])
     return FactionSetup.COLORS[color]
 
+## The kingdom's color name, such as "Orange"; "" for anyone who is not a kingdom.
+func faction_color_name(faction_id: int) -> String:
+    if not factions.has(faction_id):
+        return ""
+    return factions[faction_id].get("color", FactionSetup.COLORS.keys()[faction_id - 1])
+
 func faction_label(faction_id: int) -> String:
     if faction_id == 0:
         return ""

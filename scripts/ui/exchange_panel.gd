@@ -48,6 +48,8 @@ func _ready() -> void:
     add_child(shell)
     shell.heading.text = tr("Exchange")
     RavenTheme.title_label(shell.heading, 38)
+    # A bar that comes and goes changes the width and with it the rows' height, without end (SlotRow).
+    shell.content.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
     shell.use_mockup_header(finished.emit)
     partners = ScrollContainer.new()
     partners.name = "ExchangePartners"
@@ -287,16 +289,17 @@ func _limit(item: Dictionary) -> Dictionary:
 
 func _describe_troop(item: Dictionary) -> void:
     var limit := _limit(item)
-    var each: int = Movement.TROOPS[item.troop].leadership
-    var text: String = "%d %s · %s" % [limit.held, CityUi.counted(SettlementSummary.troop_name(item.troop, ""), limit.held),
-        (tr("each takes %d room") if halves[1 - _index_of(item.side)].is_garrison() else tr("each takes %d leadership")) % each]
+    var name_and_count := "%d %s" % [limit.held, CityUi.counted(SettlementSummary.troop_name(item.troop, ""), limit.held)]
+    var facts: Dictionary = UnitStats.describe({"troops": {item.troop: limit.held}, "heroes": [], "movement_spent": Vector2i(0, 1)}, item.troop)
+    var strength := tr("Attack %d · Defense %d · Health %d") % [facts.attack, facts.defense, facts.hp]
+    # The line has room for two rows: what each troop takes, or why some must stay.
     if limit.max == limit.held:
-        var facts: Dictionary = UnitStats.describe({"troops": {item.troop: limit.held}, "heroes": [], "movement_spent": Vector2i(0, 1)}, item.troop)
-        message.text = text + " · " + tr("Attack %d · Defense %d · Health %d") % [facts.attack, facts.defense, facts.hp]
+        var each := tr("each takes %d room") if halves[1 - _index_of(item.side)].is_garrison() else tr("each takes %d leadership")
+        message.text = "%s · %s · %s" % [name_and_count, each % Movement.TROOPS[item.troop].leadership, strength]
     elif limit.max == 0:
-        message.text = "%s · %s" % [text, _why_stay(limit, item)]
+        message.text = "%s · %s. %s" % [name_and_count, strength, _why_stay(limit, item)]
     else:
-        message.text = tr("%s · %d can go. %s") % [text, limit.max, _why_stay(limit, item)]
+        message.text = tr("%s · %s. %d can go. %s") % [name_and_count, strength, limit.max, _why_stay(limit, item)]
     _show_movement_after(item, limit.max)
 
 ## The receiving army's movement, when these troops would lower it.

@@ -57,10 +57,14 @@ func show_status(state, city: Dictionary, offer_choice: bool) -> void:
     _describe(state, city, offer_choice)
     _fit_title()
 
-## A long building name takes a slightly smaller size before it is ever cut.
+## A long building name takes a slightly smaller size; when even that is too wide, the picture makes room for it (#712).
 func _fit_title() -> void:
     var points := CityUi.unit(self)
     var font := title.get_theme_font("font")
+    if picture.texture != null:
+        var beside := title.size.x - (0.0 if picture.visible else picture.custom_minimum_size.x + row.get_theme_constant("separation"))
+        var needed := font.get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(12 * points)).x
+        picture.visible = bar.visible or needed <= beside
     var chosen := int(16 * points)
     while chosen > int(12 * points) and font.get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, chosen).x > title.size.x:
         chosen -= 1
