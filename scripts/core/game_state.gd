@@ -101,6 +101,8 @@ var _report_history: Dictionary = {}
 var _next_report_id := 1
 ## Campaign Journal counters per faction (TAD v0.12 7). A save without them is "untracked" and shows no totals.
 var _campaign_stats: Dictionary = {}
+## Tells two campaigns on the same map apart in the Hall of Fame (#803). No rule uses it; 0 in older saves.
+var campaign_id := 0
 var last_interceptions: Array[Dictionary] = []
 var battle_count: int
 var campaign_outcome := CampaignOutcome.ONGOING
@@ -146,6 +148,7 @@ func snapshot() -> Dictionary:
     data.report_history = _report_history
     data.next_report_id = _next_report_id
     data.campaign_stats = _campaign_stats
+    data.campaign_id = campaign_id
     return data.duplicate(true)
 
 func restore_snapshot(data: Dictionary, migrate_army_numbers := true, migrate_footprints := false) -> bool:
@@ -299,6 +302,8 @@ func restore_snapshot(data: Dictionary, migrate_army_numbers := true, migrate_fo
     _next_report_id = next_report_id
     var stats: Variant = data.get("campaign_stats", {})
     _campaign_stats = stats.duplicate(true) if stats is Dictionary else {}
+    var id: Variant = data.get("campaign_id", 0)
+    campaign_id = maxi(0, id) if id is int else 0
     var restored := data.duplicate(true)
     generator_version = version
     actions.restore(restored.get("action_navigation", {}))
@@ -855,6 +860,7 @@ func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
     _forging = {}
     _report_history = {}
     _next_report_id = 1
+    campaign_id = 0
     _campaign_stats = {}
     for seat: int in factions:
         _campaign_stats[seat] = _empty_stats()

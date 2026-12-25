@@ -131,3 +131,31 @@ test('@fast XS visit, dismiss and reopen Dragon Lair without moving', async ({pa
   await page.screenshot({path: testInfo.outputPath('lair-recruited.png')});
   expect(errors).toEqual([]);
 });
+
+test('@fast a victory shows its score, takes a name and stays in the Hall of Fame after a reload', async ({page, request}, testInfo) => {
+  test.setTimeout(180000);
+  const { tapControl } = require('./helpers/menu.cjs');
+  const fixtureBytes = [...fs.readFileSync(path.join(path.dirname(fixturePath), 'xs-won.save'))];
+  const { errors } = await seedAndResumeRouteConsent(page, {
+    request, fixtureBytes, testInfo, finalViewport: {width: 390, height: 844}, expectMap: false
+  });
+  const frame = page.frameLocator('iframe[title="Game"]');
+  const tap = name => tapControl(page, frame, name);
+  const shown = frame.locator('body');
+  // (1,000 for the map + 18 days x 20 + 200 for one lost battle) x 1.5
+  await expect(shown).toContainText('2,340', {timeout: 30000});
+  await expect(shown).toContainText('Won on day 12');
+  page.once('dialog', dialog => dialog.accept('Berta "the Bold"'));
+  await tap('Change Name');
+  await page.screenshot({path: testInfo.outputPath('victory-score.png')});
+  await tap('Hall of Fame');
+  await expect(shown).toContainText('Berta "the Bold"');
+  await page.waitForTimeout(1500);  // the browser stores the file
+  await page.reload();
+  await expect(frame.locator('#status')).toBeHidden({timeout: 45000});
+  await tap('Hall of Fame');
+  await expect(shown).toContainText('Berta "the Bold"');
+  await expect(shown).toContainText('2,340');
+  await page.screenshot({path: testInfo.outputPath('hall-of-fame.png')});
+  expect(errors).toEqual([]);
+});

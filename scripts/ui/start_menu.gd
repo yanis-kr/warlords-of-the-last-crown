@@ -20,9 +20,11 @@ const ReducedMotion = preload("res://scripts/ui/reduced_motion.gd")
 const FactionSetup = preload("res://scripts/core/faction_setup.gd")
 const MenuPlate = preload("res://scripts/ui/menu_plate.gd")
 const MenuTitle = preload("res://scripts/ui/menu_title.gd")
+const HallOfFame = preload("res://scripts/core/hall_of_fame.gd")
+const ScoreText = preload("res://scripts/ui/score_text.gd")
 
 const CONTENT_WIDTH := 358.0  # CSS px; a phone's width less its margins
-const MENU_ICONS := {"ResumeCampaign": "crown", "OpenNewGame": "swords", "OpenHowToPlay": "book", "OpenSettings": "gear"}
+const MENU_ICONS := {"ResumeCampaign": "crown", "OpenNewGame": "swords", "OpenHallOfFame": "cup", "OpenHowToPlay": "book", "OpenSettings": "gear"}
 const DIFFICULTY_NOTES: Array[String] = [
     "Rivals explore and seldom attack, but take undefended cities. They leave treasure chests alone.",
     "Rivals attack when the odds are in their favor. On maps above Extra Small they come looking for you.",
@@ -40,6 +42,9 @@ const MOTION_NOTES: Array[String] = [
 var page := ""
 var preference_path := CampaignChoices.PREFERENCE_PATH
 var choices: CampaignChoices
+var hall_path := HallOfFame.PATH
+var hall_map := 0  # 0 = all maps, else the index in CampaignChoices.MAPS + 1
+var hall_difficulty := 0  # 0 = all
 var over_campaign := false  # the setup screen was opened from a running campaign
 var saved_summary := ""  # "" when there is no save that can be continued
 var version_text := ""
@@ -71,6 +76,12 @@ func open_setup(summary: String, running := false) -> void:
     saved_summary = summary
     choices = CampaignChoices.load_saved(preference_path)
     _show("setup")
+
+func open_hall(running := false, map := 0) -> void:
+    over_campaign = running
+    hall_map = map
+    hall_difficulty = 0
+    _show("hall")
 
 func _show(next: String) -> void:
     page = next
@@ -117,6 +128,7 @@ func _build() -> void:
     match page:
         "main": _build_main()
         "setup": _build_setup()
+        "hall": _build_hall()
         "settings": _build_settings()
         "how_to": _build_how_to()
         "guide": _build_guide()
@@ -135,7 +147,7 @@ func _build_main() -> void:
     # The painting stays free at the top; the title stands on its dark middle, right above the buttons. A phone on its side has
     # the title beside them.
     var screen := UiStyle.room(self) / _unit
-    var sideways := screen.y < 480.0 and screen.x > 600.0
+    var sideways := screen.y < 480.0 and screen.x > 560.0
     var side := int(maxf(_u(16), (screen.x - (760.0 if sideways else 520.0)) * 0.5 * _unit))
     for edge: String in ["left", "right"]:
         _margin.add_theme_constant_override("margin_" + edge, side)
@@ -172,9 +184,18 @@ func _build_main() -> void:
     if can_continue:
         _menu_button("ResumeCampaign", tr("Continue Campaign"), continue_requested.emit, true, saved_summary, actions)
     _menu_button("OpenNewGame", tr("New Campaign"), open_setup_from_menu, not can_continue, "", actions)
+    if not _hall_in_settings():
+        _menu_button("OpenHallOfFame", tr("Hall of Fame"), open_hall, false, "", actions)
     _menu_button("OpenHowToPlay", tr("How to Play"), _show.bind("how_to"), false, "", actions)
     _menu_button("OpenSettings", tr("Settings"), _show.bind("settings"), false, "", actions)
-    _squeeze(actions, screen.y - 28.0 - (0.0 if sideways else 112.0))  # less the margins, and the smallest title above
+    # Less the margins; upright, the painting keeps the top quarter and the title stands under it. A message may cover the painting.
+    var above := 14.0 if sideways or not feedback.is_empty() else screen.y * 0.26
+    _squeeze(actions, screen.y - 14.0 - above - (0.0 if sideways else 112.0 if not feedback.is_empty() else heading.custom_minimum_size.y / _unit))
+
+## The shortest screens have room for four large buttons under the title; there the list opens from Settings.
+func _hall_in_settings() -> bool:
+    var screen := UiStyle.room(self) / _unit
+    return screen.y < (330.0 if screen.x > 560.0 else 600.0)
 
 ## On a short screen the buttons share the missing height; none gets lower than a touch target or its two lines.
 func _squeeze(actions: BoxContainer, room: float) -> void:
@@ -336,6 +357,8 @@ func _build_settings() -> void:
     _section(sheet, tr("Music"))
     _segments(sheet, "Music", tr("Music"), SOUND_LABELS, 0 if Music.saved(preference_path) else 1, MUSIC_NOTES,
         func(index: int) -> void: Music.save(index == 0, preference_path))
+    if _hall_in_settings():
+        _menu_button("OpenHallOfFame", tr("Hall of Fame"), open_hall, false, "", body)
     var about := _sheet(body, "parchment")
     about.name = "About"
     _section(about, tr("About"), RavenTheme.INK)
@@ -343,6 +366,72 @@ func _build_settings() -> void:
     var version := _ink(version_text, 15)
     version.name = "VersionText"
     about.add_child(version)
+
+# ---- hall of fame ---------------------------------------------------------------------------------------------
+
+func _build_hall() -> void:
+    _header(tr("Hall of Fame"), _leave_setup)
+    var body := _scroll_body()
+    body.add_theme_constant_override("separation", int(_u(8)))
+    var filters := _sheet(body, "wood")
+    var maps: Array[String] = ["All"]
+    maps.append_array(CampaignChoices.MAPS)
+    _segments(filters, "HallMap", tr("Map"), maps, hall_map, [], func(index: int) -> void:
+        hall_map = index
+        _build.call_deferred())
+    var levels: Array[String] = ["All"]
+    levels.append_array(CampaignChoices.DIFFICULTIES)
+    _segments(filters, "HallDifficulty", tr("Difficulty"), levels, hall_difficulty, [], func(index: int) -> void:
+        hall_difficulty = index
+        _build.call_deferred())
+    var scenarios: Array = [] if hall_map == 0 else ["small", "seeded_small"] if hall_map == 2 else [CampaignChoices.MAP_SCENARIOS[hall_map - 1]]
+    var hall: HallOfFame = HallOfFame.open(hall_path)
+    var best: Array[Dictionary] = hall.best(scenarios, hall_difficulty - 1)
+    if best.is_empty():
+        body.add_child(_text(tr("No victories here yet. Win a campaign to enter your name.") if hall.entries.is_empty()
+            else tr("No victories with this choice yet."), 17, true, true))
+    for index in best.size():
+        body.add_child(_hall_row(index + 1, best[index]))
+    var about := _sheet(body, "parchment")
+    about.name = "ScoreRules"
+    _section(about, tr("How the score works"), RavenTheme.INK)
+    for rule: String in ScoreText.rules():
+        about.add_child(_ink(rule, 15))
+    about.add_child(_ink(tr("The list is kept on this device: the ten best victories on each map."), 15))
+
+func _hall_row(rank: int, entry: Dictionary) -> Control:
+    var card := PanelContainer.new()
+    card.name = "HallEntry%d" % rank
+    var frame := CityUi.box(RavenTheme.NAVY_DEEP, FactionSetup.COLORS.get(entry.color, RavenTheme.BRASS), 2, 8, _u(8))
+    frame.border_width_left = int(_u(7))
+    frame.content_margin_left = _u(15)
+    card.add_theme_stylebox_override("panel", frame)
+    var row := HBoxContainer.new()
+    row.add_theme_constant_override("separation", int(_u(8)))
+    card.add_child(row)
+    var place := CityUi.label(str(rank), _font(22), RavenTheme.BRASS_LIGHT, true)
+    place.custom_minimum_size.x = _u(26)
+    row.add_child(place)
+    var words := VBoxContainer.new()
+    words.add_theme_constant_override("separation", 0)
+    words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    row.add_child(words)
+    var date := Time.get_date_dict_from_unix_time(entry.finished_at + int(Time.get_time_zone_from_system().bias) * 60)  # the player's own day
+    for line: Array in [[entry.player, 18, true],
+            ["%s · %s" % [ScoreText.map_name(entry.scenario_id), tr(CampaignChoices.DIFFICULTIES[entry.difficulty])], 15, false],
+            [tr("%s on day %d") % [ScoreText.ending(entry.outcome), entry.day], 15, false],
+            ["%04d-%02d-%02d" % [date.year, date.month, date.day], 14, false]]:
+        var label := CityUi.label(line[0], _font(line[1]), RavenTheme.CREAM, line[2])
+        label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        words.add_child(label)
+    var total := VBoxContainer.new()
+    total.add_theme_constant_override("separation", 0)
+    row.add_child(total)
+    for line: Array in [[ScoreText.number(entry.score), 20], [tr(ScoreText.Score.title(entry.score)), 14]]:
+        var label := CityUi.label(line[0], _font(line[1]), RavenTheme.BRASS_LIGHT, true)
+        label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+        total.add_child(label)
+    return card
 
 # ---- how to play ----------------------------------------------------------------------------------------------
 
@@ -579,9 +668,11 @@ func _style_choice(button: Button) -> void:
 
 ## One row of choices, with a line below that explains the chosen one where the names do not say enough.
 func _segments(parent: Control, id: String, title: String, labels: Array[String], selected: int, notes: Array[String], choose: Callable) -> void:
-    var row := HBoxContainer.new()
+    var row := GridContainer.new()
     row.name = id
-    row.add_theme_constant_override("separation", int(_u(6)))
+    row.columns = labels.size() if labels.size() < 5 else 3  # five names do not fit one row on a phone
+    for gap: String in ["h_separation", "v_separation"]:
+        row.add_theme_constant_override(gap, int(_u(6)))
     parent.add_child(row)
     var note: Label = null
     if not notes.is_empty():
@@ -602,7 +693,7 @@ func _segments(parent: Control, id: String, title: String, labels: Array[String]
         button.custom_minimum_size.y = _touch(48)
         button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         _style_choice(button)
-        if labels.size() > 3:  # four names share the row: longer ones take two lines
+        if labels.size() == 4:  # four names share the row: longer ones take two lines
             if " " in button.text:
                 button.autowrap_mode = TextServer.AUTOWRAP_WORD
             button.add_theme_font_size_override("font_size", _font(15))

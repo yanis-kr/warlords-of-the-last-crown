@@ -8,9 +8,11 @@ extends VBoxContainer
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const StatusBadge = preload("res://scripts/ui/status_badge.gd")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
+const Score = preload("res://scripts/core/campaign_score.gd")
+const ScoreText = preload("res://scripts/ui/score_text.gd")
 const TILES := [
     ["captured", "Cities captured", "city:castle"], ["lost_settlements", "Cities lost", "city:village"], ["battles_won", "Battles won", "built"],
-    ["battles_lost", "Battles lost", "battle"], ["heroes_defeated", "Heroes defeated", "troops"],
+    ["battles_lost", "Battles lost", "battle"], ["heroes_defeated", "Heroes beaten", "troops"],
     ["artifacts_found", "Artifacts found", "artifact:iron_helm"],
 ]
 
@@ -22,6 +24,39 @@ func _init() -> void:
     name = "CampaignSummary"
     add_theme_constant_override("separation", 8)
     size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+## The score, its parts and its title (#802); it stands above the totals.
+func show_score(facts: Dictionary, place: String) -> void:
+    var points := CityUi.unit(self) if is_inside_tree() else 1.0
+    var parts := Score.calculate(facts)
+    var panel := PanelContainer.new()
+    panel.name = "VictoryScore"
+    panel.add_theme_stylebox_override("panel", CityUi.box(RavenTheme.NAVY_DEEP, RavenTheme.BRASS, 2, 10, 9 * points))
+    add_child(panel)
+    move_child(panel, 0)
+    var rows := VBoxContainer.new()
+    rows.add_theme_constant_override("separation", int(2 * points))
+    panel.add_child(rows)
+    # The total first: a phone on its side shows only the top of the box without scrolling.
+    _score_row(rows, tr("Score · %s") % tr(Score.title(parts.score)), ScoreText.number(parts.score), 21 * points, true)
+    rows.set_meta("score", true)
+    var placed := CityUi.label(place, 15 * points)
+    placed.name = "ScorePlace"
+    placed.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # sixteen wide letters are wider than a phone
+    rows.add_child(placed)
+    rows.add_child(HSeparator.new())
+    for line: Array in ScoreText.lines(facts):
+        _score_row(rows, line[0], "+" + ScoreText.number(line[1]), 15 * points)
+
+func _score_row(rows: VBoxContainer, words: String, value: String, font_size: float, total := false) -> void:
+    var color := RavenTheme.BRASS_LIGHT if total else RavenTheme.CREAM
+    var row := HBoxContainer.new()
+    row.set_meta("score", true)  # read out with the ending
+    rows.add_child(row)
+    var left := CityUi.label(words, font_size, color, total)
+    left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    row.add_child(left)
+    row.add_child(CityUi.label(value, font_size, color, true))
 
 func show_summary(stats: Dictionary, records: Array, viewer: int) -> void:
     for child in get_children():

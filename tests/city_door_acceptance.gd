@@ -179,9 +179,8 @@ static func _routes(check: Callable, tree: SceneTree) -> void:
     army.tile = home
     var id: int = game.army_id_at(game.player, home)
     instance._focus_hero_from_carousel(id, army.heroes[0].id)
-    check.call(instance.troop_button.text == "Manage Capital" or instance.troop_button.text.begins_with("Manage "), "the menu names the city")
-    instance.troop_button.pressed.emit()
-    check.call(city.visible and city.tabs.current_tab == city.TAB_CITY and not instance.troop_panel.visible, "Manage with a city's name opens the city")
+    instance.place_buttons.enter.pressed.emit()
+    check.call(city.visible and city.tabs.current_tab == city.TAB_CITY and not instance.troop_panel.visible, "Enter City opens the city")
     _back(instance)
     _tap(instance.board, home)
     instance._show_settlement_management(home, false)

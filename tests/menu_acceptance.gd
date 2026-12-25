@@ -38,20 +38,25 @@ static func run(check: Callable, tree: SceneTree) -> void:
 ## The main menu on small phones and in short windows, with a save and each message it can show (#776).
 static func _main_menu(check: Callable, tree: SceneTree) -> void:
     for css: Vector2 in [Vector2(320, 568), Vector2(320, 454), Vector2(390, 844), Vector2(667, 331),
-            Vector2(667, 287), Vector2(844, 340)]:
+            Vector2(667, 287), Vector2(844, 340), Vector2(568, 320)]:
         var main = await _game(tree, css, GameState.EXTRA_SMALL)
         var menu = main.start_menu
         var pixels := UiStyle.canvas_scale(menu)
+        var short: bool = css.y < (330.0 if css.x > 560.0 else 600.0)  # four buttons; the Hall of Fame is in Settings
         for message: String in ["", "This save uses an unsupported version.", "The saved campaign cannot be read by this version."]:
             menu.open_main("Day 188 · Normal · Orange Kingdom", message)
             await _frames(tree)
             var screen: Rect2 = menu.get_viewport_rect().grow(0.5)
-            for id: String in ["ResumeCampaign", "OpenNewGame", "OpenHowToPlay", "OpenSettings"]:
+            var others: Array[String] = ["OpenNewGame", "OpenHowToPlay", "OpenSettings"]
+            check.call((menu.find_child("OpenHallOfFame", true, false) == null) == short, "Hall of Fame is on the main menu where it has room at %s" % css)
+            if not short:
+                others.append("OpenHallOfFame")
+            for id: String in ["ResumeCampaign"] + others:
                 var area: Rect2 = menu.find_child(id, true, false).get_global_rect()
                 check.call(screen.encloses(area) and area.size.y * pixels >= 43.9,
                     "%s is on screen and can be touched at %s, message '%s' (got %s in %s)" % [id, css, message, area, screen])
             var resume: Button = menu.find_child("ResumeCampaign", true, false)
-            for id: String in ["OpenNewGame", "OpenHowToPlay", "OpenSettings"]:
+            for id: String in others:
                 var other: Button = menu.find_child(id, true, false)
                 var plate: StyleBox = other.get_theme_stylebox("normal")
                 var middle := (plate.content_margin_left + other.size.x - plate.content_margin_right) * 0.5
@@ -69,6 +74,14 @@ static func _main_menu(check: Callable, tree: SceneTree) -> void:
                 words.get_theme_font_size("font_size")).x
             var start := (words.get_global_rect().get_center().x - wide * 0.5 - resume.global_position.x) * pixels
             check.call(start >= 34.0 + 19.0 + 6.0, "the castle stands clear of the words at %s (they start at %.1f)" % [css, start])
+        if short:
+            menu.find_child("OpenSettings", true, false).pressed.emit()
+            await _frames(tree)
+            var list: Button = menu.find_child("OpenHallOfFame", true, false)
+            check.call(list != null and list.size.y * pixels >= 43.9, "Settings opens the Hall of Fame at %s" % css)
+            list.pressed.emit()
+            await _frames(tree)
+            check.call(menu.page == "hall", "the Hall of Fame opens from Settings at %s" % css)
         main.free()
 
 static func _game(tree: SceneTree, css: Vector2, size: String) -> Node:

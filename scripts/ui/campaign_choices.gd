@@ -70,6 +70,12 @@ static func map_note(map_index: int) -> String:
 
 ## The campaign these choices describe, or null when none could be made.
 func create() -> GameState:
+    var game := _create()
+    if game != null:
+        game.campaign_id = randi_range(1, 2147483647)
+    return game
+
+func _create() -> GameState:
     var first := starting_seat()
     if map == 0:
         var fixed := GameState.new()

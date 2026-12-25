@@ -273,10 +273,10 @@ static func _ranger_hire(check: Callable, tree: SceneTree, instance: Node, game,
     warlord.tile = map.HAMLET
     instance._open_hero()
     await Exchange._settle(tree)
-    check.call(instance.troop_panel.visible and hint.text.begins_with("Open Kingdom"), "in Roadwatch the hero screen sends the player home: %s" % hint.text)
+    check.call(instance.troop_panel.visible and hint.text.begins_with("Open My Kingdom"), "in Roadwatch the hero screen sends the player home: %s" % hint.text)
     instance.troop_panel.city_button.pressed.emit()
     await Exchange._settle(tree)
-    check.call(city.visible and city.gate == map.HAMLET and hint.text.begins_with("Open Kingdom"), "and so does the city of Roadwatch: %s" % hint.text)
+    check.call(city.visible and city.gate == map.HAMLET and hint.text.begins_with("Open My Kingdom"), "and so does the city of Roadwatch: %s" % hint.text)
     city.back_button.pressed.emit()
     instance.troop_panel.finished.emit()
     warlord.tile = map.CAPITAL
