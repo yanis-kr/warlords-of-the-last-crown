@@ -42,7 +42,7 @@ macOS 26 is the last version for Intel, so this must change before GitHub retire
 - **Device app:** `verify-app.sh` reads the built app: arm64, built for iOS and not the simulator, identity, version, device families, orientations, icon, launch screen, privacy manifest and game data.
 - **Simulator app:** the same checks, then `run-simulator.sh` starts it on an iPhone and an iPad simulator. It passes when the words of the start screen can be read in a screenshot, the app still runs 15 seconds later, and the log has no script error or crash.
 
-The app starts with sound. Sometimes the sound service of a simulator on these machines does not seem to answer, and the app is ended with "RPC timeout. Apparently deadlocked". Only then the script starts it once more without sound, and `result.json` and the run's summary say `sound: off`. If that appears in every run, look for a fault in the app's sound.
+The app starts with sound. Sometimes the sound service of a simulator on these machines does not seem to answer, and the app is ended with "RPC timeout. Apparently deadlocked". Only then the script ends what is left of it and starts it once more without sound. A warning on the run's page says so, and `result.json` and the summary say `sound: off`. If that appears in every run, look for a fault in the app's sound.
 
 It does not prove that the game plays well, that it performs well, or that it works on a physical device. A3.3 owns runtime compatibility.
 

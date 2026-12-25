@@ -60,7 +60,8 @@ start() {
   SIMCTL_CHILD_OS_ACTIVITY_DT_MODE=enable xcrun simctl launch --console-pty "$udid" "$bundle" "$@" > "$app_log" 2>&1 &
   launcher=$!
   children+=("$launcher")
-  while ((SECONDS - launched < 420)); do
+  # Green runs took up to 344 s. Two starts of this length must fit into the time limit of the step in ios.yml.
+  while ((SECONDS - launched < 720)); do
     sleep 5
     xcrun simctl io "$udid" screenshot "$out/screen.png" > /dev/null 2>&1 || continue
     # The first pictures show the launch screen; keep one as evidence of it.
@@ -83,13 +84,26 @@ start() {
   echo 'ok    still running 15 s later'
 }
 
-# The runners have no sound hardware, and sometimes the simulator's sound service does not answer; Apple's sound library
-# then ends the app with this message. Only in that case the app is started once more without sound, and the result says so.
+# Ends the app and its launcher, so that nothing of the first start is seen as the second.
+stop() {
+  limited 60 xcrun simctl terminate "$udid" "$bundle" > /dev/null 2>&1 || true
+  kill "${children[${#children[@]}-1]}" 2> /dev/null || true
+  for _ in 1 2 3 4 5 6; do
+    alive || return 0
+    sleep 5
+  done
+  fail 'the app of the first start could not be ended'
+}
+
+# The runners have no sound hardware. Probably the simulator's sound service sometimes does not answer, and Apple's sound
+# library then ends the app with this message. Only in that case the app is started once more without sound, and the
+# result and a warning on the run's page say so.
 sound=on
 if ! start; then
   if grep -q 'RPC timeout. Apparently deadlocked. Aborting now' "$app_log"; then
-    echo "note  $problem: the simulator's sound service did not answer. Starting once more without sound."
+    echo "::warning title=$family simulator started without sound::$name: $problem. Probably the simulator's sound service did not answer. The app is started once more without sound. If this appears in every run, look for a fault in the app's sound."
     cp "$app_log" "$out/app-console-with-sound.log"
+    stop
     sound=off
     start --audio-driver Dummy || fail "$problem"
   else
