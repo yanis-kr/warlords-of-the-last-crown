@@ -63,6 +63,11 @@ for (const full of [false, true]) test(full
     if (await button('Continue playing').count()) await tap('End Turn');
     await expect(button(next)).toBeVisible({timeout: 30000});
   };
+  if (!full) {
+    // The battle brought a level; its question opens once the Crown is settled (#726).
+    await expect(button('Decide Later')).toBeVisible({timeout: 30000});
+    await tap('Decide Later');
+  }
   await endTurn('Ready');
   await tap('Ready');
   await expect(report).toContainText('is forging the Crown!', {timeout: 30000});

@@ -4223,8 +4223,9 @@ func _test_single_player_defeat_screen() -> void:
     instance._show_finished_campaign()
     await process_frame
     story = instance.reward_choices.get_node("VictoryNarrative")
-    check(story.text.contains(" holds all three crown relics") and not story.text.contains("forged"),
-        "a defeat on Extra Small names the three relics, because nothing is forged there")
+    check(instance.reward_choices.get_child(0).text == "Defeat" and not story.text.contains("has fallen")
+        and story.text.begins_with("The " + instance.state.faction_label(2) + " has forged the Last Crown"),
+        "a defeat on Extra Small names the forging of the Crown too")
     instance.state.scenario_id = scenario
     instance.state.campaign_outcome = GameState.CampaignOutcome.STEEL
     instance.state.winner = 1
@@ -4875,9 +4876,10 @@ func _test_computer_opponent() -> void:
     game.locations[army.tile].guarded = false
     GameState.Artifacts.receive(army.heroes[0], GameState.Artifacts.SWORD)
     GameState.Artifacts.receive(army.heroes[0], GameState.Artifacts.HELM)
-    check(ComputerOpponent.play_turn(game) and game.victory_progress(1).relics == 3
-        and game.campaign_outcome == GameState.CampaignOutcome.CROWN,
-        "an XS computer collecting the last relic wins immediately")
+    check(ComputerOpponent.play_turn(game) and game.victory_progress(1).relics == 3 and game.is_forging(1)
+        and game.campaign_outcome == GameState.CampaignOutcome.ONGOING and game.end_turn(2)
+        and game.campaign_outcome == GameState.CampaignOutcome.CROWN and game.winner == 1,
+        "an XS computer collecting the last relic forges the Crown and wins when its next turn begins")
 
 func _test_computer_crown_assembly() -> void:
     var standard := GameState.new(1, 42, GameState.STANDARD)
@@ -8087,7 +8089,8 @@ func _test_crown_progress_dialog() -> void:
     instance.victory_progress_label.pressed.emit()
     await process_frame
     var progress = instance.get_node("CrownProgress")
-    check(progress.visible and progress.find_children("*", "TextureRect", true, false).size() == 3,
+    check(progress.visible and progress.find_children("*", "TextureRect", true, false).filter(func(art: TextureRect) -> bool:
+        return art.texture != null).size() == 3,
         "the Crown dialog shows all three relic illustrations")
     progress.hide()
     await process_frame
