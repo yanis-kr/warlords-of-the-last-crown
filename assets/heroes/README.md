@@ -1,6 +1,6 @@
 # Hero portraits
 
-[hero-portraits.png](hero-portraits.png) is an original six-cell portrait sheet made for Warlords of the Last Crown. A project contributor generated it on December 11, 2026 using the built-in OpenAI ImageGen tool. The prompt used no reference images or third-party artwork. The project uses it in Kingdom Overview and stores no separate asset license. The source is unchanged. Godot imports a compressed 384-pixel copy for the game.
+[hero-portraits.png](hero-portraits.png) is an original six-cell portrait sheet made for Warlords of the Last Crown. A project contributor generated it on December 11, 2026 using the built-in OpenAI ImageGen tool. The prompt used no reference images or third-party artwork. Kingdom Overview used it in earlier versions; the game no longer does, and it is left out of the game pack. The project stores no separate asset license. The source is unchanged.
 
 Human portraits occupy the first row and Orc portraits occupy the second. In each row the classes appear as Warlord, Warden, and Ranger.
 
