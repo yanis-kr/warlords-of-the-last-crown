@@ -6,6 +6,7 @@ const GameState = preload("res://scripts/core/game_state.gd")
 const Choices = preload("res://scripts/ui/campaign_choices.gd")
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const Ground = preload("res://scripts/ui/terrain_ground.gd")
+const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
 
 static func run(check: Callable, tree: SceneTree) -> void:
     _choices(check)
@@ -19,6 +20,59 @@ static func run(check: Callable, tree: SceneTree) -> void:
         await _view(check, tree, css, 3)
     for css: Vector2 in [Vector2(820, 1180), Vector2(1920, 1080)]:  # all of Small fits here at a size that is almost playable
         await _view(check, tree, css, 1)
+    for css: Vector2 in [Vector2(390, 844), Vector2(320, 568), Vector2(568, 320)]:
+        for map in Choices.MAPS.size():
+            await _campaign_heading(check, tree, css, map)
+
+## The Campaign menu names the map seed; the widest one a campaign can have must fit like any other (#771).
+static func _campaign_heading(check: Callable, tree: SceneTree, css: Vector2, map: int) -> void:
+    var window := tree.root.size
+    var canvas := tree.root.content_scale_size
+    var base := Vector2(UiStyle.canvas_size(css))
+    tree.root.size = Vector2i(css)
+    tree.root.content_scale_size = Vector2i(base)
+    var frame := SubViewport.new()
+    frame.size = Vector2i((css / minf(css.x / base.x, css.y / base.y)).round())
+    tree.root.add_child(frame)
+    var game = load("res://scenes/main.tscn").instantiate()
+    game.css_window_override = css
+    game.campaign_path = "user://heading-test-%d.save" % Time.get_ticks_usec()
+    game.show_campaign_introduction = false
+    frame.add_child(game)
+    var choices := Choices.new()
+    choices.map = map
+    game._start_chosen_campaign(choices)
+    for step in 4:
+        await tree.process_frame
+    game.state.match_seed = _widest_seed()
+    game._open_campaign_menu(false, "Campaign saved on this device.")
+    for step in 2:
+        await tree.process_frame
+    var title: Label = game.reward_choices.get_child(0)
+    var name := "%s at %dx%d with seed %d" % [Choices.MAPS[map], css.x, css.y, game.state.match_seed]
+    var bounds: Rect2 = game.get_viewport_rect()
+    check.call(bounds.encloses(game.reward_choices.get_global_rect()) and bounds.encloses(title.get_global_rect()),
+        "%s: the Campaign menu fits, menu %s in %s" % [name, game.reward_choices.get_global_rect(), bounds])
+    check.call(title.get_line_count() == title.get_visible_line_count() and title.get_line_count() <= 2
+        and (map == 0 or title.text.contains(str(game.state.match_seed))),
+        "%s: the whole heading is shown, in %d lines" % [name, title.get_line_count()])
+    game.queue_free()
+    frame.queue_free()
+    tree.root.size = window
+    tree.root.content_scale_size = canvas
+    await tree.process_frame
+
+## The seed from 1 to 2,147,483,647 that is drawn widest in the heading's font.
+static func _widest_seed() -> int:
+    var font: Font = RavenTheme.display_font()
+    var widest := 2147483647
+    for first in ["1", "2"]:
+        for digit in 10:
+            var seed := int(first + str(digit).repeat(9))
+            if seed <= 2147483647 and font.get_string_size(str(seed), HORIZONTAL_ALIGNMENT_LEFT, -1, 56).x \
+                    > font.get_string_size(str(widest), HORIZONTAL_ALIGNMENT_LEFT, -1, 56).x:
+                widest = seed
+    return widest
 
 static func _choices(check: Callable) -> void:
     var path := "user://test-maps-%d.cfg" % Time.get_ticks_usec()
@@ -160,6 +214,7 @@ static func _click(board, tile: Vector2i) -> void:
 
 
 static func _kingdoms(check: Callable, tree: SceneTree, game, name: String) -> void:
+    game.state.match_seed = _widest_seed()
     var snapshot: Dictionary = game.state.snapshot()
     const Save = preload("res://scripts/core/campaign_save.gd")
     game.campaign_path = "user://test-kingdoms-%d.save" % Time.get_ticks_usec()
