@@ -4159,7 +4159,7 @@ func _test_campaign_draw() -> void:
     check(restored.restore_snapshot(game.snapshot()) and restored.campaign_outcome == GameState.CampaignOutcome.DRAW
         and restored.winner == 0, "a saved draw resumes with no winner")
 
-## A turn change can end the campaign, for example when the rival's last dig succeeds. The lone player sees the ending at
+## A turn change can end the campaign, for example when the rival's day of forging is over (#789). The lone player sees the ending at
 ## once and never the pass-the-device screen (#628).
 func _test_campaign_ends_as_the_turn_changes() -> void:
     for winner: int in [1, 2]:
@@ -4175,13 +4175,9 @@ func _test_campaign_ends_as_the_turn_changes() -> void:
             game.factions[2].armies.clear()  # nothing of the rival is left when the turn passes
             game.factions[2].capital.owner = 1
         else:
-            var digger: int = game.factions[2].armies.keys()[0]
-            var army: Dictionary = game.factions[2].armies[digger]
-            army.tile = game.burial_tile
-            game.factions[2].excavations[digger] = {"tile": game.burial_tile, "hero": army.heroes[0].id}
-            for item: String in game._scenario_relics:
-                if item != game._scenario.BURIED_RELIC:
-                    game._recover_artifact(2, army.heroes[0], item, army.heroes, army.tile)
+            game.end_turn(1)
+            game.factions[2].armies.values()[0].heroes[0].backpack = game._scenario_relics.duplicate()
+            check(game.forge_xs_crown(2) and game.end_turn(2) and game.crown_forgers(1).size() == 1, "the rival has begun to forge, and the player knows")
         check(game.player == 1 and game.campaign_outcome == GameState.CampaignOutcome.ONGOING, "the campaign is still open")
         instance._end_turn()
         if instance.reward_choices.find_child("EndTurnConfirm", true, false) != null:
