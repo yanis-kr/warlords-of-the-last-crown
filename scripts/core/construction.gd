@@ -79,7 +79,7 @@ static func complete_due(capital: Dictionary, day: int) -> String:
     if building == "City Hall":
         capital.buildings.erase("Town Hall")
     capital.buildings.append(building)
-    capital.garrison_capacity = _garrison_capacity(capital.buildings)
+    capital.garrison_capacity = _garrison_capacity(capital.buildings) + capital.get("capacity_bonus", 0)
     for troop: String in Production.LINES:
         if Production.LINES[troop].building == building:
             capital.production[troop] = {"reserve": Production.LINES[troop].batch, "days_remaining": Production.CYCLE_DAYS}

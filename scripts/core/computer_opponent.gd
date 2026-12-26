@@ -7,6 +7,8 @@ const AiDifficulty = GameState.AiDifficulty
 const BUILD_ORDER := ["Barracks", "Archery Range", "Market", "Town Hall", "Stables", "City Hall",
     "Aerie", "Siege Workshop"]
 const ARMY_RECRUITS := ["archers", "spearmen", "cavalry", "heavy_shooters", "giant_eagles", "dragons"]
+const CAPITAL_RESERVE := 24
+const FIELD_MINIMUM := 16
 const LEVEL_CHOICES := ["leadership", "attack_bonus", "movement_bonus", "defense_bonus", "scouting"]
 const NO_TARGET := Vector2i(-1, -1)
 const DEFENSE_RANGE := 3
@@ -385,10 +387,18 @@ static func _form_column(game: GameState, army_id: int) -> void:
         return
     if not army.troops.is_empty() and game.ai_difficulty(p) != AiDifficulty.HARD:
         return
+    var limit := mini(game.leadership(army), Movement.leadership_used(army.troops) + _deployable(game, city))
     for troop: String in city.garrison.keys():
-        var count := _garrison_share(army.troops, city.garrison, troop, game.leadership(army))
+        var count := _garrison_share(army.troops, city.garrison, troop, limit)
         if count > 0:
             game.transfer_at_capital(p, troop, count, true)
+
+# Preserve a core guard after the opening expedition, even before a rival is visible.
+static func _deployable(game: GameState, city: Dictionary) -> int:
+    var used := Movement.leadership_used(city.garrison)
+    if _presses(game) and game.day > 1 and city.tile == game.factions[game.player].capital.tile:
+        return maxi(0, used - CAPITAL_RESERVE)
+    return used
 
 ## How many of a garrison's troops join an army with these troops: at most half, and an army that has troops leaves
 ## small groups and slower troops where they are.
@@ -398,6 +408,13 @@ static func _garrison_share(troops: Dictionary, garrison: Dictionary, troop: Str
         return 0
     var spare := capacity - Movement.leadership_used(troops)
     return maxi(0, mini(garrison[troop] >> 1, floori(float(spare) / Movement.TROOPS[troop].leadership)))
+
+static func _regrouping(game: GameState, army: Dictionary) -> bool:
+    if game.scenario_id == GameState.EXTRA_SMALL or game.ai_difficulty(game.player) == AiDifficulty.EASY \
+            or Movement.leadership_used(army.troops) >= FIELD_MINIMUM or not _visible_rivals(game).is_empty():
+        return false
+    var city := game.managed_settlement(game.player)
+    return not city.is_empty() and city.production.has("spearmen") and not GameState.Economy.is_occupied(city)
 
 static func _play_army(game: GameState, army_id: int) -> void:
     _level_up(game)
@@ -415,6 +432,9 @@ static func _play_army(game: GameState, army_id: int) -> void:
             if not visited.is_empty() and _presses(game):
                 _form_column(game, army_id)
                 army = game.selected_army(game.player)
+            # A depleted army at a recruiting gate can wait for production.
+            if _regrouping(game, army):
+                return
         if game.collect_loot(game.player) and game.campaign_outcome != GameState.CampaignOutcome.ONGOING:
             return
         _claim_here(game, army)
@@ -455,7 +475,8 @@ static func _play_army(game: GameState, army_id: int) -> void:
 # gate. An immediate objective or an army too full to benefit goes first.
 static func _mobilize(game: GameState) -> bool:
     var p := game.player
-    if game.day != 1 or game.ai_difficulty(p) != AiDifficulty.NORMAL or not _visible_rivals(game).is_empty():
+    var hard := _presses(game)
+    if game.day != 1 or (not hard and game.ai_difficulty(p) != AiDifficulty.NORMAL) or not _visible_rivals(game).is_empty():
         return false
     var army := game.selected_army(p)
     var home: Vector2i = game.factions[p].capital.tile
@@ -467,17 +488,16 @@ static func _mobilize(game: GameState) -> bool:
     if army.tile != home or not game.construction_restriction(p, home, line.building).is_empty() \
             or spare < batch_space or budget < cost:
         return false
-    # Without known opposition on the frontier, spend the day exploring.
-    if not game.scouted_landmarks(p).values().any(func(marker: Dictionary) -> bool: return marker.hostile):
+    # Normal explores when there is no known opposition.
+    if not hard and not game.scouted_landmarks(p).values().any(func(marker: Dictionary) -> bool: return marker.hostile):
         return false
     for goal: Dictionary in _scouted_goals(game):
         if goal.priority > 7:
             return false
     if not game.start_construction(p, home, line.building):
         return false
-    # With the initiative, reinforce the expedition while retaining at least
-    # half the gate guard. Later movers keep the full guard against a raid.
-    if game.first_player() == p:
+    # Hard can spare half its guard even when moving second.
+    if hard or game.first_player() == p:
         var guard: int = game.factions[p].capital.garrison.get("spearmen", 0)
         var quantity := mini(guard >> 1, floori(float(spare - batch_space) / Movement.TROOPS.spearmen.leadership))
         if quantity > 0:
@@ -813,7 +833,10 @@ static func _scouted_goals(game: GameState) -> Array[Dictionary]:
         goals.append({"tile": burial, "priority": 16})
     for settlement in game.settlements():
         if settlement.owner != faction_id and game.tile_visibility(faction_id, settlement.tile) == Visibility.VISIBLE:
-            goals.append({"tile": settlement.tile, "priority": 9 if settlement.owner == 0 else rival_priority})
+            var neutral_priority := 9
+            if game.day <= 3 and game.ai_difficulty(faction_id) == AiDifficulty.NORMAL:
+                neutral_priority = 11
+            goals.append({"tile": settlement.tile, "priority": neutral_priority if settlement.owner == 0 else rival_priority})
     for rival_id: int in game.factions:
         if rival_id == faction_id:
             continue
@@ -891,6 +914,7 @@ static func _refill_gain(game: GameState, army: Dictionary, city: Dictionary, ri
             gold -= count * price
             troops[troop] = troops.get(troop, 0) + count
     if rivals.is_empty() or _distance_to_any(city.tile, rivals) > _warning_range(game):
+        capacity = mini(capacity, Movement.leadership_used(troops) + _deployable(game, city))
         for troop: String in city.garrison:
             var count := _garrison_share(troops, city.garrison, troop, capacity)
             if count > 0:
@@ -929,21 +953,34 @@ static func _develop_kingdom(game: GameState) -> void:
     for settlement in cities:
         var tile: Vector2i = settlement.tile
         var standing_heroes := game.active_hero_count(faction_id)
+        var home: bool = tile == game.factions[faction_id].capital.tile
+        var unattended := home and game.day > 1 and standing_heroes > 0 and game.army_id_at(faction_id, tile) == 0
+        if unattended and _presses(game):
+            _muster(game, tile)
+            if game.construction_restriction(faction_id, tile, "City Walls").is_empty():
+                game.start_construction(faction_id, tile, "City Walls")
         var treasury: int = game.factions[faction_id].gold
         # Fund the ranged line before adding an unarmed second hero.
         var ready: bool = settlement.buildings.has("Archery Range") or game.ai_difficulty(faction_id) != AiDifficulty.HARD
+        if unattended and _presses(game) and not _settlement_threatened(game, tile):
+            ready = ready and _deployable(game, settlement) >= FIELD_MINIMUM
         if standing_heroes == 0 or (treasury >= 750 and ready):
             var tavern := game.tavern_status(faction_id, tile)
             if not tavern.is_empty() and not tavern.candidates.is_empty() \
                     and game.hero_recruitment_restriction(faction_id, tile).is_empty():
-                game.recruit_hero(faction_id, tile, tavern.candidates.front().id)
+                var new_army := game.army_id_at(faction_id, tile) == 0
+                if game.recruit_hero(faction_id, tile, tavern.candidates.front().id) and new_army \
+                        and game.scenario_id != GameState.EXTRA_SMALL and game.ai_difficulty(faction_id) != AiDifficulty.EASY:
+                    var id := game.army_id_at(faction_id, tile)
+                    if game.select_army(faction_id, id):
+                        _form_column(game, id)
+                        _recruit_local(game)
         if standing_heroes == 0 and not settlement.buildings.has("Tavern"):
             if game.construction_restriction(faction_id, tile, "Tavern").is_empty():
                 game.start_construction(faction_id, tile, "Tavern")
             continue
-        if _settlement_threatened(game, tile) or (tile == game.factions[faction_id].capital.tile \
-                and game.day > 1 and game.ai_difficulty(faction_id) != AiDifficulty.EASY \
-                and game.army_id_at(faction_id, tile) == 0 and standing_heroes > 0):
+        if not (unattended and _presses(game)) and (_settlement_threatened(game, tile) \
+                or (unattended and game.ai_difficulty(faction_id) != AiDifficulty.EASY and game.army_id_at(faction_id, tile) == 0)):
             _muster(game, tile)
         # After losing the capital, rebuild a hiring point before the last
         # hero dies. Keep enough for a range and its first batch.

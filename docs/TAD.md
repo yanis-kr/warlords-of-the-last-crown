@@ -252,6 +252,10 @@ Save the resolved factions, colors, controllers and AI difficulty with the campa
 
 On maps larger than Extra Small, expedition forces scout unexplored sectors opposite their own start. They require at least 16 leadership worth of troops on Normal or 20 on Hard. A threat at home or an immediate opportunity can divert them. Forces with at least 40 leadership in troops can revisit a previously sighted rival gate, reevaluating defenders on arrival. A displaced faction with 800 gold and spare hero capacity can rebuild a lost hiring point before losing its last hero. Extra Small retains local targeting. Normal and Hard can pay for legal neutral offers while keeping 200 gold, and can spend surplus on reserve defenders at the hero limit. Easy and Normal favor a Market when safe. These are computer decisions and do not change movement, scouting or battle rules.
 
+On maps with neutral hamlets (#806), use the highest configured AI difficulty for all settlements at creation. Easy and human-only games retain the baseline. Normal adds 8 Spearmen and 4 Archers per neutral hamlet and 16 capacity to every settlement. Hard adds 20 Spearmen and 8 Archers and 36 capacity respectively. Apply capacity after the ordinary building calculation in §15.1, including after capture. Existing campaigns retain their original defenses and capacities.
+
+Normal gives nearby neutral settlements priority over fragments for three days. Outside Extra Small, Normal and Hard equip fresh armies immediately and may wait at a recruiting gate below 16 troop leadership when no rival is visible. Hard can spend the first day mobilizing Archers, builds walls at an unattended capital and protects 24 leadership there after day one. It defers discretionary hires at that gate until 16 more leadership is available or a threat appears.
+
 Tune the provisional values toward a Hard campaign that is very difficult for a human player, using automated simulations for engineering acceptance. Optional human playtests can inform later calibration; they do not block engineering acceptance.
 
 ## 4.5 Guardian placement and map validation
