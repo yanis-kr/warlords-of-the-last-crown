@@ -6,6 +6,8 @@ extends Node
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 
 const HOLD := 0.3
+## The most one frame adds to the rest: a single slow frame must not turn a swipe into a drag (#815).
+const LONGEST_FRAME := 0.15
 ## Movement that still counts as resting, and the zone at the top and bottom that scrolls, as shares of a 44 pt target.
 const SLACK := 0.25
 const EDGE := 1.0
@@ -32,7 +34,8 @@ var _touch := false
 var _finger := -1
 var _start := Vector2.ZERO
 var _at := Vector2.ZERO
-var _pressed_at := 0
+var _rested_for := 0  # ms
+var _seen_at := 0
 var _lifted := false
 var _moved := false
 ## An item lifted at the edge must not start the scrolling by itself: the finger has to leave the edge first.
@@ -107,7 +110,8 @@ func _press(position: Vector2, touch: bool) -> void:
             _touch = touch
             _start = position
             _at = position
-            _pressed_at = Time.get_ticks_msec()
+            _rested_for = 0
+            _seen_at = Time.get_ticks_msec()
             _moved = false
             _edge_ready = false
             set_process(true)
@@ -150,9 +154,12 @@ func _process(delta: float) -> void:
             scroll.scroll_vertical += ceili(SCROLL_SPEED * delta) * (-1 if up else 1)
     _show_position()
 
-## By the clock: added frame times fall behind when the phone is slow.
+## By the clock, because the engine's own frame times fall behind when the phone is slow. Called once a frame.
 func _rested() -> bool:
-    return Time.get_ticks_msec() - _pressed_at >= HOLD * 1000.0
+    var now := Time.get_ticks_msec()
+    _rested_for += mini(now - _seen_at, int(LONGEST_FRAME * 1000.0))
+    _seen_at = now
+    return _rested_for >= HOLD * 1000.0
 
 func _lift() -> void:
     _lifted = true
