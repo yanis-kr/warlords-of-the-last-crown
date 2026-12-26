@@ -983,8 +983,11 @@ static func _develop_kingdom(game: GameState) -> void:
         var unattended := home and game.day > 1 and standing_heroes > 0 and game.army_id_at(faction_id, tile) == 0
         if unattended and _presses(game):
             _muster(game, tile)
-            if game.construction_restriction(faction_id, tile, "City Walls").is_empty():
-                game.start_construction(faction_id, tile, "City Walls")
+            # A fresh cavalry batch can defend the gate before the next spear cycle.
+            for building in ["Stables", "City Walls"]:
+                if game.construction_restriction(faction_id, tile, building).is_empty():
+                    game.start_construction(faction_id, tile, building)
+                    break
         var treasury: int = game.factions[faction_id].gold
         # Fund the ranged line before adding an unarmed second hero.
         var ready: bool = settlement.buildings.has("Archery Range") or game.ai_difficulty(faction_id) != AiDifficulty.HARD
