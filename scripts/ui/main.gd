@@ -3990,7 +3990,6 @@ func _confirm_queue_end() -> void:
     board_and_controls.show()
     _request_queue_end(true)
 
-## One human against computer seats has nobody to hide the map from, so the pass-the-device screen is skipped.
 ## The people still in the campaign. When one of two players has fallen, the other plays on as a lone player.
 func _human_seats() -> Array:
     var humans: Array = state.factions.keys().filter(func(seat: int) -> bool: return not state.ai_difficulties.has(seat))
@@ -4000,6 +3999,30 @@ func _human_seats() -> Array:
 func _sole_human_seat() -> bool:
     return _human_seats().size() == 1
 
+func _hot_seat() -> bool:
+    return state.factions.size() - state.ai_difficulties.size() > 1
+
+var device_seat := 0  # the player who last had the map on this device; 0 when nobody has yet
+
+## One human against computer seats has nobody to hide the map from, so the pass-the-device screen is skipped. A player
+## who falls while holding the device still hands it over once.
+func _plays_alone() -> bool:
+    return _sole_human_seat() and device_seat in [0, _human_faction()]
+
+## Both players have fallen and computer rivals fight on: nobody here has a turn any more, so the campaign ends for them.
+func _show_all_fallen() -> void:
+    handoff.hide()
+    _hide_enemy_banner()
+    _show_reward(tr("Defeat"))
+    var story := CityUi.label(tr("Your kingdoms have fallen. Your rivals fight on without you."), _font(17))
+    story.name = "AllFallen"
+    story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    story.custom_minimum_size.x = _reward_width(280)
+    reward_choices.add_child(story)
+    var leave := _add_reward_choice(tr("Main Menu"), _open_main_menu)
+    leave.name = "MainMenuAfterFall"
+    leave.grab_focus()
+
 func _begin_handoff() -> void:
     _forget_gains()
     preview_destination = Vector2i(-1, -1)
@@ -4008,8 +4031,11 @@ func _begin_handoff() -> void:
         handoff.hide()
         _show_finished_campaign()
         return
+    if _hot_seat() and state.is_computer_turn() and not _human_seats().any(state._faction_survives):
+        _show_all_fallen()
+        return
     if not state.is_computer_turn() and state.campaign_outcome == GameState.CampaignOutcome.ONGOING \
-            and _sole_human_seat() and not state.ai_difficulties.is_empty():
+            and _plays_alone() and not state.ai_difficulties.is_empty():
         _clear_selection()
         _accept_handoff()
         if opening_rival_turn:
@@ -4017,7 +4043,7 @@ func _begin_handoff() -> void:
             opening_rival_turn = false
             _mark_progress(save_is_current)
         return
-    if state.is_computer_turn() and _sole_human_seat():
+    if state.is_computer_turn() and _plays_alone():
         _run_visible_computer_turn()
         return
     _show_handoff()
@@ -4026,6 +4052,9 @@ func _begin_handoff() -> void:
         ready_button.hide()
         handoff_save.hide()
         _run_computer_turn.call_deferred()
+    elif opening_rival_turn:
+        opening_rival_turn = false
+        _mark_progress(save_is_current)
 
 var enemy_overlay: BlockingWindow
 var enemy_banner: Label
@@ -4151,6 +4180,7 @@ Day %d" % [state.faction_label(state.player), state.day]
 func _accept_handoff() -> void:
     if state.is_computer_turn() or new_day_report.visible:
         return
+    device_seat = state.player
     handoff.hide()
     var hint := ""
     match state.excavation_result:
@@ -4681,6 +4711,7 @@ func _resume_campaign(startup: bool) -> void:
         return
     _hide_start_menu()
     state = saved.state
+    device_seat = 0
     opening_rival_turn = false
     _mark_progress(true)
     if save_unconfirmed:
@@ -4692,7 +4723,9 @@ func _resume_campaign(startup: bool) -> void:
     board.focus_region(TerrainBoard.NO_FOCUS, true)
     first_player_option.select(maxi(0, first_player_option.get_item_index(state.first_player())))
     reward_panel.hide()
-    if saved.awaiting_handoff or state.is_computer_turn():
+    # Anyone may have opened a shared save: name whose turn it is before the map shows.
+    var shared: bool = state.campaign_outcome == GameState.CampaignOutcome.ONGOING and not _sole_human_seat()
+    if saved.awaiting_handoff or state.is_computer_turn() or shared:
         _begin_handoff()
     else:
         _clear_selection()
@@ -4810,7 +4843,7 @@ func _show_finished_campaign() -> void:
     # than the victor's narrative (hot-seat keeps the winner's screen; both seats are local there).
     if state.winner != 0 and state.ai_difficulties.has(state.winner) and state.ai_difficulties.size() < state.factions.size():
         var loss := tr("Your kingdom has fallen. The %s now rules the land.\n\nRaise a new banner and try again.")
-        if state.factions.size() - state.ai_difficulties.size() > 1:
+        if _hot_seat():
             loss = tr("Your kingdoms have fallen. The %s now rules the land.\n\nRaise new banners and try again.")
         # A rival that conquers everybody with the relics in hand wins by the Crown too, but nothing was forged (#712).
         if state.campaign_outcome == GameState.CampaignOutcome.CROWN and state.victory_progress(state.winner).rivals > 0:
@@ -5274,11 +5307,13 @@ func _begin_first_turn() -> void:
     menu_backdrop.hide()
     var pass_first := opens_with_handoff
     opens_with_handoff = false
-    opening_rival_turn = state.is_computer_turn() and _sole_human_seat()
+    device_seat = 0
+    opening_rival_turn = state.is_computer_turn()
     if pass_first or state.is_computer_turn():
         _fit_panels()
         _begin_handoff()
     else:
+        device_seat = state.player
         board_and_controls.show()
 
 func _reset(next_scenario := "") -> void:

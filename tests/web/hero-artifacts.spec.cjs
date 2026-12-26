@@ -116,6 +116,7 @@ for (const [width, height] of [[390, 844], [375, 667]]) {
       await expect(frame.locator('#status')).toBeHidden({ timeout: 45000 });
       await expect.poll(async () => names().catch(() => []), { timeout: 45000 }).toContain('Continue Campaign');
       await H.press(s, 'Continue Campaign', { wait: 2500 });
+      if ((await names()).includes('Ready')) await H.press(s, 'Ready', { wait: 1500 });  // a campaign two people share
       await openHero();
       await shows(['Weapon: Sword of Dominion, Crown relic', 'Marching Boots', 'Boots of the Windwalker, Crown relic']);
       const { campaign } = await readConfirmedSave(frame);

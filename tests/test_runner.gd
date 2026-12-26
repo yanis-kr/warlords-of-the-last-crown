@@ -7507,6 +7507,7 @@ func _test_startup_main_menu() -> void:
         "Settings holds the animation choice and About names the version and build")
     _press_start_menu(instance, "Back")
     _press_start_menu(instance, "ResumeCampaign")
+    instance.ready_button.pressed.emit()  # two people share this campaign
     check(instance.state.snapshot() == game.snapshot() and instance.board.is_visible_in_tree() and not menu.visible
         and not instance.menu_backdrop.visible and not instance.campaign_introduction.visible,
         "Continue restores the saved turn without the menu artwork or introduction")

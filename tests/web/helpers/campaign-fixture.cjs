@@ -1,6 +1,6 @@
 const { expect } = require('@playwright/test');
 const { decodeCampaignSave } = require('./godot-variant.cjs');
-const { startRetainedCampaign, tapControl } = require('./menu.cjs');
+const { controlNames, startRetainedCampaign, tapControl } = require('./menu.cjs');
 
 const SAVE_PATH = '/userfs/godot/app_userdata/Turn-Based Strategy — POC/campaign.save';
 const REMOTE_URL = process.env.WARLORDS_WEB_URL
@@ -107,10 +107,14 @@ async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo
   await page.waitForTimeout(2500);
   await page.screenshot({ path: testInfo.outputPath('fixture-continue-menu.png') });
   await tapControl(page, frame, 'Continue Campaign', { wait: 1500 });
-  if (awaitingHandoff) {
-    // Saves created at a player boundary resume through the normal visible Ready screen.
+  // A campaign two people share resumes through the normal visible Ready screen (#807), wherever it was saved.
+  const shared = (await controlNames(frame)).includes('Ready');
+  if (awaitingHandoff) expect(shared, 'a save made between two players resumes on the pass screen').toBe(true);
+  if (shared) {
     await page.screenshot({ path: testInfo.outputPath('fixture-resumed-handoff.png') });
-    await page.touchscreen.tap(viewport.width / 2, viewport.height / 2);
+    await tapControl(page, frame, 'Ready', { wait: 1200 });
+  }
+  if (awaitingHandoff) {
     await page.screenshot({ path: testInfo.outputPath('fixture-resumed-daily-report.png') });
     await page.keyboard.press('Enter');
   }
