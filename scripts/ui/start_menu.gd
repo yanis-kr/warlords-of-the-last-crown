@@ -4,6 +4,7 @@ extends Control
 ## Game Guide and the Legend. It asks for things to happen through signals and never touches a campaign itself.
 
 signal continue_requested
+signal restore_requested(path: String)
 signal campaign_requested(choices: CampaignChoices)
 signal tutorial_requested
 signal closed  # Back on a screen that was opened over a running campaign
@@ -47,6 +48,7 @@ var hall_path := HallOfFame.PATH
 var hall_map := 0  # 0 = all maps, else the index in CampaignChoices.MAPS + 1
 var hall_difficulty := 0  # 0 = all
 var over_campaign := false  # the setup screen was opened from a running campaign
+var slots: Array[Dictionary] = []
 var saved_summary := ""  # "" when there is no save that can be continued
 var version_text := ""
 var feedback := ""
@@ -71,6 +73,11 @@ func open_main(summary: String, message := "") -> void:
     saved_summary = summary
     feedback = message
     _show("main")
+
+func open_slots(entries: Array[Dictionary], running: bool) -> void:
+    over_campaign = running
+    slots = entries
+    _show("slots")
 
 func open_setup(summary: String, running := false) -> void:
     over_campaign = running
@@ -129,6 +136,7 @@ func _build() -> void:
     match page:
         "main": _build_main()
         "setup": _build_setup()
+        "slots": _build_slots()
         "hall": _build_hall()
         "settings": _build_settings()
         "how_to": _build_how_to()
@@ -183,7 +191,7 @@ func _build_main() -> void:
         actions.add_child(_text(feedback, 15, true, true))
     var can_continue := not saved_summary.is_empty()
     if can_continue:
-        _menu_button("ResumeCampaign", tr("Continue Campaign"), continue_requested.emit, true, saved_summary, actions)
+        _menu_button("ResumeCampaign", tr("Continue Game"), continue_requested.emit, true, saved_summary, actions)
     _menu_button("OpenNewGame", tr("New Campaign"), open_setup_from_menu, not can_continue, "", actions)
     if not _hall_in_settings():
         _menu_button("OpenHallOfFame", tr("Hall of Fame"), open_hall, false, "", actions)
@@ -218,6 +226,24 @@ func _squeeze(actions: BoxContainer, room: float) -> void:
         var height := maxf(minf(lowest, button.custom_minimum_size.y), floorf(button.custom_minimum_size.y - share))
         missing -= button.custom_minimum_size.y - height
         button.custom_minimum_size.y = height
+
+func _build_slots() -> void:
+    _header(tr("Saved Games"), _leave_setup)
+    var body := _scroll_body()
+    for index in slots.size():
+        var entry: Dictionary = slots[index]
+        var kind := tr("Autosave") if entry.automatic else tr("Manual save")
+        var campaign := tr("Legacy campaign") if entry.id == 0 else tr("Campaign %d") % entry.id
+        var map := tr(str(entry.map).capitalize())
+        var date := Time.get_datetime_string_from_unix_time(floori(entry.stamp / 1000000.0), true)
+        var title := tr("%s · %s") % [kind, map]
+        if entry.recovered:
+            title += tr(" · Recovered")
+        var detail := tr("%s\nWeek %d · Day %d · %s\n%s UTC") % [
+            campaign, ceili(entry.day / 7.0), entry.day, entry.kingdom, date]
+        var button := _menu_button("Restore%d" % index, title, restore_requested.emit.bind(entry.path), false, detail, body)
+        button.custom_minimum_size.y = _touch(128)
+        button.accessibility_name = "%s · %s" % [title, detail.replace("\n", " · ")]
 
 func open_setup_from_menu() -> void:
     open_setup(saved_summary)

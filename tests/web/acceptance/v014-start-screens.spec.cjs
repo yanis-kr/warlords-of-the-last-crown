@@ -71,7 +71,7 @@ test('@acceptance v0.14 New Campaign: the choices reach the game, and replacing 
 
   await page.reload();
   await expect(s.frame.locator('#status')).toBeHidden({ timeout: 90000 });
-  await expect.poll(async () => (await controlNames(s.frame))[0], { timeout: 60000 }).toMatch(/^Continue Campaign/);
+  await expect.poll(async () => (await controlNames(s.frame))[0], { timeout: 60000 }).toMatch(/^Continue Game/);
   await H.shot(s, 'v014-menu-9-continue');
   const before = await H.readSave(s.frame);
 
@@ -81,7 +81,7 @@ test('@acceptance v0.14 New Campaign: the choices reach the game, and replacing 
   await tapControl(page, s.frame, 'Back');
   expect((await H.readSave(s.frame)).stamp).toBe(before.stamp);
 
-  // A different campaign over the same save: starting it keeps the save, and saving it asks first.
+  // A different campaign owns its own slots. Replacing its manual save needs confirmation.
   await tapControl(page, s.frame, 'New Campaign');
   await tapControl(page, s.frame, 'Blue Kingdom', { wait: 400 });
   await tapControl(page, s.frame, 'Start Campaign', { wait: 1500 });
@@ -90,15 +90,35 @@ test('@acceptance v0.14 New Campaign: the choices reach the game, and replacing 
   await H.press(s, 'Menu');
   await H.press(s, 'Campaign');
   await H.shot(s, 'v014-menu-11-campaign-menu');
+  await tapControl(page, s.frame, 'Save Campaign', { wait: 1500 });
+  await expect(s.frame.locator('html')).toHaveAttribute('data-campaign-save', 'confirmed');
+  const path = await s.frame.locator('body').evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const r = indexedDB.open('/userfs');
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+    });
+    try {
+      return await new Promise((resolve, reject) => {
+        const r = db.transaction('FILE_DATA').objectStore('FILE_DATA').getAllKeys();
+        r.onsuccess = () => resolve(r.result.find(p => p.endsWith('.manual')));
+        r.onerror = () => reject(r.error);
+      });
+    } finally { db.close(); }
+  });
+  expect(path).toMatch(/campaign\.save\.\d+\.manual$/);
+  const suffix = path.split('campaign.save')[1];
+  const second = await H.readSave(s.frame, suffix);
+  expect(second.state.campaign.player).toBe(1);
   await tapControl(page, s.frame, 'Replace Save');
   await expect.poll(() => controlNames(s.frame)).toContain('Keep It');
   await H.shot(s, 'v014-menu-12-replace-question');
   await tapControl(page, s.frame, 'Keep It');
-  expect((await H.readSave(s.frame)).stamp, 'Keep It keeps the save').toBe(before.stamp);
+  expect((await H.readSave(s.frame, suffix)).stamp, 'Keep It keeps the save').toBe(second.stamp);
   await tapControl(page, s.frame, 'Replace Save');
   await expect.poll(() => controlNames(s.frame)).toContain('Keep It');
   await tapControl(page, s.frame, 'Replace Save', { wait: 1500 });
-  await expect.poll(async () => (await H.readSave(s.frame)).stamp, { timeout: 15000 }).not.toBe(before.stamp);
-  expect((await H.readSave(s.frame)).state.campaign.player, 'the Blue campaign is saved').toBe(1);
+  await expect.poll(async () => (await H.readSave(s.frame, suffix)).stamp, { timeout: 15000 }).not.toBe(second.stamp);
+  expect((await H.readSave(s.frame)).state, 'the Orange manual save stays intact').toEqual(before.state);
   expect(s.errors).toEqual([]);
 });

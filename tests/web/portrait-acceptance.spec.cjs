@@ -1,3 +1,4 @@
+const { restoreSlot } = require('./helpers/menu.cjs');
 // iPhone portrait acceptance (TAD v0.10 #449). Canvas taps use CSS pixels on the iPhone 13 profile (390x664 viewport).
 const { test, expect } = require('./helpers/test.cjs');
 const { openGame, startSmallCampaign, tapAndExpectScreenChange } = require('./helpers/portrait.cjs');
@@ -95,13 +96,18 @@ test('@fast @turn End Turn warning can be canceled or confirmed, and a saved han
   const game = page.frames().find(f => f !== page.mainFrame());
   await expect.poll(async () => Boolean(await readSave(game)), { timeout: 15000, message: 'the browser must store the save' }).toBe(true);
 
+  const manual = await readSave(game);
+  const suffix = '.' + manual.state.campaign.campaign_id + '.auto';
+  await expect.poll(async () => (await readSave(game, suffix))?.state.campaign.player, { timeout: 15000 }).toBe(manual.state.campaign.player);
   await page.reload();
   const reloaded = page.frameLocator('iframe[title="Game"]');
   await expect(reloaded.locator('#status')).toBeHidden({ timeout: 60000 });
   await page.waitForTimeout(2000);
   await testInfo.attach('menu-after-reload.png', { body: await page.screenshot(), contentType: 'image/png' });
   await page.waitForTimeout(5000);  // after a reload the menu needs time to become interactive
-  await tapControl(page, reloaded, 'Continue Campaign', { wait: 2000 });
+  expect((await readSave(reloaded)).state).toEqual(manual.state);
+  expect((await readSave(reloaded, suffix)).state.awaiting_handoff).toBe(true);
+  await restoreSlot(page, reloaded, 'Autosave');
   await expect(mapVisible(reloaded.getByRole('region', { name: 'Adventure map' }))).toBeHidden();
   const [readyX, readyY] = await centreOf(page, READY);
   await tapAndExpectScreenChange(page, readyX, readyY, 'Ready (hot-seat handoff)', 1200);

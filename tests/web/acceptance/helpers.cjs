@@ -94,7 +94,7 @@ async function openCity(s, { wait = 1500 } = {}) {
 const settlementText = s => s.frame.locator('#wotlc-visible-controls [aria-label="Settlement details"] p').allTextContents();
 
 // ---- authoritative state --------------------------------------------------------------------------------------
-async function readSave(frame) {
+async function readSave(frame, suffix = "") {
   const record = await frame.locator('body').evaluate(async (_body, savePath) => {
     const db = await new Promise((resolve, reject) => {
       const request = indexedDB.open('/userfs');
@@ -109,7 +109,7 @@ async function readSave(frame) {
       });
       return value ? { stamp: new Date(value.timestamp).getTime(), bytes: Array.from(value.contents) } : null;
     } finally { db.close(); }
-  }, SAVE_PATH);
+  }, SAVE_PATH + suffix);
   return record && { stamp: record.stamp, state: decodeCampaignSave(Uint8Array.from(record.bytes)) };
 }
 
@@ -126,6 +126,7 @@ async function authoritative(s) {
   const saveName = (await visibleControls(s)).map(c => c.name).find(n => n === 'Save Campaign' || n === 'Replace Save');
   expect(saveName, 'campaign menu must offer a save control').toBeTruthy();
   await press(s, saveName, { wait: 800 });
+  if (saveName === "Replace Save") await press(s, saveName, { wait: 800 });
   await expect.poll(async () => { const now = await readSave(s.frame); return Boolean(now) && (!before || now.stamp !== before.stamp); },
     { timeout: 15000, message: 'Save Campaign did not produce a new confirmed save' }).toBe(true);
   const after = await readSave(s.frame);

@@ -256,6 +256,7 @@ func _run_tests() -> void:
     await _test_forge_scene()
     await _test_campaign_draw_scene()
     await _test_save_resume_scene()
+    await preload("res://tests/save_slots_acceptance.gd").run(check, self)
     await _test_small_start_scene()
     await _test_computer_starts_scene()
     await _test_standard_start_scene()
@@ -4514,6 +4515,14 @@ func _test_save_errors() -> void:
     check(not game.restore_snapshot(invalid) and game.snapshot() == unchanged,
         "malformed campaign state is rejected without partially changing the game")
 
+func _restore_manual(instance) -> void:
+    _press_start_menu(instance, "ResumeCampaign")
+    for index in instance.start_menu.slots.size():
+        if instance.start_menu.slots[index].path == instance.campaign_path:
+            _press_start_menu(instance, "Restore%d" % index)
+            return
+    check(false, "the manual save is available in Continue Game")
+
 func _test_save_resume_scene() -> void:
     var first = _new_main_scene()
     var path: String = first.campaign_path
@@ -4531,6 +4540,7 @@ func _test_save_resume_scene() -> void:
     first.find_child("EndTurn", true, false).pressed.emit()
     _confirm_end_turn_warning(first)
     first.handoff_save.pressed.emit()
+    first.confirm_dialog.confirm_button.pressed.emit()
     var handoff_save := CampaignSave.read(path)
     check(first.handoff.visible and first.handoff_feedback.text.contains("Campaign saved")
         and handoff_save.error == OK and handoff_save.awaiting_handoff and handoff_save.state.player == 2,
@@ -4543,7 +4553,7 @@ func _test_save_resume_scene() -> void:
     await process_frame
     check(resumed.start_menu.visible and not resumed.board.is_visible_in_tree() and not resumed.reward_panel.visible,
         "a reopened game offers resume before showing a board or overwriting the save")
-    _press_start_menu(resumed, "ResumeCampaign")
+    _restore_manual(resumed)
     check(resumed.state.player == 2 and resumed.handoff.visible and not resumed.board.is_visible_in_tree()
         and resumed.handoff_label.text.contains("Pass to the Orange Kingdom"),
         "resuming a saved handoff waits before revealing the correct player's board")
@@ -4557,12 +4567,13 @@ func _test_save_resume_scene() -> void:
     check(resumed.state.player == 1 and resumed.state.selected_army(1).tile == Vector2i(4, 4)
         and CampaignSave.read(path).awaiting_handoff, "starting a new campaign leaves the saved slot intact")
 
+    DirAccess.remove_absolute(path + ".previous")
     var broken := FileAccess.open(path, FileAccess.WRITE)
     broken.store_32(0)
     broken.close()
     var active: Dictionary = resumed.state.snapshot()
     resumed.campaign_button.pressed.emit()
-    resumed.reward_choices.find_child("ResumeCampaign", true, false).pressed.emit()
+    resumed._resume_campaign(false, path)
     check(resumed.reward_panel.visible and resumed.reward_choices.get_child(-1).text.contains("Could not read")
         and resumed.state.snapshot() == active, "an unusable save reports the problem and preserves the running game")
     resumed.free()
@@ -4639,7 +4650,7 @@ func _test_campaign_introduction() -> void:
     instance.campaign_path = save_path
     root.add_child(instance)
     await process_frame
-    _press_start_menu(instance, "ResumeCampaign")
+    _restore_manual(instance)
     check(not instance.campaign_introduction.visible and not instance.handoff.visible,
         "resuming a saved campaign skips the introduction")
     instance.ready_button.pressed.emit()
@@ -4769,7 +4780,7 @@ func _test_standard_start_scene() -> void:
     instance.campaign_path = save_path
     root.add_child(instance)
     await process_frame
-    _press_start_menu(instance, "ResumeCampaign")
+    _restore_manual(instance)
     check(instance.handoff.visible and not instance.board.is_visible_in_tree()
         and instance.handoff_label.text.contains("Blue Kingdom"), "Standard resumes with the next faction's map hidden")
     instance.ready_button.pressed.emit()
@@ -4843,7 +4854,7 @@ func _test_large_start_scene() -> void:
     instance.campaign_path = save_path
     root.add_child(instance)
     await process_frame
-    _press_start_menu(instance, "ResumeCampaign")
+    _restore_manual(instance)
     check(instance.handoff.visible and not instance.board.is_visible_in_tree(),
         "Large resumes on the concealed handoff")
     instance.ready_button.pressed.emit()
@@ -5080,6 +5091,9 @@ func _test_computer_handoff_scene() -> void:
     _confirm_end_turn_warning(instance)
     await _await_enemy_turn(instance)
     check(instance.state.player == 1 and instance.state.day == 2, "ending the human turn plays the computer turn and returns to the human")
+    var latest := CampaignSave.read(instance.CampaignSlots.auto_path(instance.campaign_path, instance.state.campaign_id))
+    check(latest.error == OK and latest.state.snapshot() == instance.state.snapshot() and not latest.state.is_computer_turn(),
+        "single-player autosave commits only the human turn after the computer has played")
     var waiting := GameState.new()
     waiting.computer_faction = 2
     var ended := waiting.end_turn(waiting.player)
@@ -5095,7 +5109,7 @@ func _test_computer_handoff_scene() -> void:
     instance.campaign_path = path
     _mount_campaign_fixture(instance)
     await process_frame
-    _press_start_menu(instance, "ResumeCampaign")
+    _restore_manual(instance)
     check(not instance.handoff.visible and instance.state.player == 1,
         "loading a pending computer turn plays it at once and returns to the human")
     await _await_enemy_turn(instance)
@@ -7550,7 +7564,7 @@ func _test_startup_main_menu() -> void:
         and _start_page_fits(instance, ["Back", "AnimationsSystem", "AnimationsOn", "AnimationsOff", "SoundOn", "SoundOff"]),
         "Settings holds the animation choice and About names the version and build")
     _press_start_menu(instance, "Back")
-    _press_start_menu(instance, "ResumeCampaign")
+    _restore_manual(instance)
     instance.ready_button.pressed.emit()  # two people share this campaign
     check(instance.state.snapshot() == game.snapshot() and instance.board.is_visible_in_tree() and not menu.visible
         and not instance.menu_backdrop.visible and not instance.campaign_introduction.visible,
@@ -7618,16 +7632,18 @@ func _test_default_campaign_menu() -> void:
     check(instance.state.scenario_id == GameState.EXTRA_SMALL and instance.state.computer_faction == 2
         and instance.state.player == 1 and not instance.state.is_computer_turn()
         and instance.state.ai_difficulty(2) == GameState.AiDifficulty.NORMAL and instance.board.is_visible_in_tree()
-        and not FileAccess.file_exists(path),
-        "the defaults start Extra Small against a Normal computer and write no save")
+        and not FileAccess.file_exists(path) and FileAccess.file_exists(instance.CampaignSlots.auto_path(path, instance.state.campaign_id)),
+        "the defaults start Extra Small with an autosave and no manual save")
 
     instance._save_campaign(false, func(_message: String) -> void: pass)
     var first_save := FileAccess.get_file_as_bytes(path)
     check(not instance.confirm_dialog.visible and not first_save.is_empty(), "the first save of a campaign asks nothing")
     check(instance.state.move_direction(1, Vector2i.RIGHT), "the running campaign makes progress")
     instance._save_campaign(false, func(_message: String) -> void: pass)
+    check(instance.confirm_dialog.visible and FileAccess.get_file_as_bytes(path) == first_save, "manual replacement needs confirmation")
+    instance.confirm_dialog.confirm_button.pressed.emit()
     first_save = FileAccess.get_file_as_bytes(path)
-    check(not instance.confirm_dialog.visible, "saving again over the same campaign asks nothing")
+    check(not instance.confirm_dialog.visible, "confirmed replacement closes the dialog")
     check(instance.state.move_direction(1, Vector2i.RIGHT), "the running campaign makes unsaved progress")
     var running: Dictionary = instance.state.snapshot()
 
@@ -7673,12 +7689,10 @@ func _test_default_campaign_menu() -> void:
     check(not instance._has_unsaved_progress(), "the rival's opening turn is not progress the player can lose")
 
     instance._save_campaign(false, func(_message: String) -> void: pass)
-    check(dialog.visible and FileAccess.get_file_as_bytes(path) == first_save, "replacing another campaign's save asks first")
-    dialog.find_child("CancelAction", true, false).pressed.emit()
-    check(FileAccess.get_file_as_bytes(path) == first_save, "Keep It leaves the older save")
-    instance._save_campaign(false, func(_message: String) -> void: pass)
-    dialog.find_child("ConfirmAction", true, false).pressed.emit()
-    var replaced := CampaignSave.read(path)
+    check(not dialog.visible and FileAccess.get_file_as_bytes(path) == first_save, "each campaign has an independent manual save")
+    var other_path: String = instance._manual_path()
+    check(other_path != path, "the two manual saves are separate files")
+    var replaced := CampaignSave.read(other_path)
     check(replaced.error == OK and replaced.state.snapshot() == instance.state.snapshot(), "Replace Save stores the running campaign")
     check(not instance._has_unsaved_progress(), "a stored campaign has nothing left to lose")
     instance.opening_rival_turn = true

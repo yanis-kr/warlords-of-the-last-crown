@@ -3376,3 +3376,9 @@ A first visit per kingdom surveys terrain in a square of radius 4 on Extra Small
 Road transit generates a private dated report per observed hostile army between the owner's turns. Only the last observed square, direction when both steps were seen, kingdom and rough force description survive. Mixed troops have no single type. Reports survive losing the tower. A tower grants +1 flat defense to a defending field army or garrison, adding 0.05 to the durability factor without siege bonuses or permanent Army Power. Visiting armies defend first. A surviving garrison requires an explicit separate attack. Fights against a kingdom's garrison award no gold or XP. A victor must leave troops to maintain the watch.
 
 Computer players may survey nearby empty towers and post spare infantry. Hard can assign a second soldier from a larger stack and assault a nearby favorable watch or neutral guard after higher-value emergency orders. Other difficulties can bypass an enemy watch. All decisions use ordinary commands and observed intelligence.
+
+## v0.16 campaign saves (#830)
+
+Each campaign on this device has an autosave and an independent manual save. Starting a new campaign creates its first autosave. End Turn stores the incoming human turn after the computer seats have played, or the final campaign outcome. In Hot Seat, commit before showing the next human's private handoff. A canceled or blocked End Turn never advances the autosave. Tutorials stay isolated.
+
+Continue Game and Resume Saved Campaign list each valid slot with its type, campaign identity, map, week, day, active kingdom and time. Shared games always resume behind the handoff curtain. Preserve the pending report until acknowledged. Ask before replacing a manual save or restoring over unsaved progress. Confirm web persistence against the browser's committed copy. A damaged slot may recover its previous verified generation. Keep earlier compatible campaigns available.

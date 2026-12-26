@@ -53,4 +53,11 @@ async function openGuidedTutorial(page, frame) {
   await tapControl(page, frame, 'Guided Tutorial', { wait: 1000 });
 }
 
-module.exports = { controlNames, controlBox, tapControl, startNewCampaign, startRetainedCampaign, openGuidedTutorial };
+async function restoreSlot(page, frame, type = 'Manual save') {
+  await tapControl(page, frame, 'Continue Game', { wait: 1500 });
+  const row = () => controlNames(frame).then(names => names.find(n => n.startsWith(type + ' · ')));
+  await expect.poll(row, { timeout: 15000 }).toBeTruthy();
+  await tapControl(page, frame, await row(), { wait: 2000 });
+}
+
+module.exports = { restoreSlot, controlNames, controlBox, tapControl, startNewCampaign, startRetainedCampaign, openGuidedTutorial };

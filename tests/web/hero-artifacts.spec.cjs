@@ -1,3 +1,4 @@
+const { restoreSlot } = require('./helpers/menu.cjs');
 // Hero screen artifacts with real touches (#556): drag, tap into place, swap, hand over, Crown relics, save and reload.
 // Runs before merge for every pull request that touches the interface (@extended), at the two sizes the TAD names.
 const fs = require('node:fs');
@@ -114,8 +115,8 @@ for (const [width, height] of [[390, 844], [375, 667]]) {
       expect({ Aldric, Mira }).toEqual(expected);
       await page.reload();
       await expect(frame.locator('#status')).toBeHidden({ timeout: 45000 });
-      await expect.poll(async () => names().catch(() => []), { timeout: 45000 }).toContain('Continue Campaign');
-      await H.press(s, 'Continue Campaign', { wait: 2500 });
+      await expect.poll(async () => names().catch(() => []), { timeout: 45000 }).toContain('Continue Game');
+      await restoreSlot(page, frame);
       if ((await names()).includes('Ready')) await H.press(s, 'Ready', { wait: 1500 });  // a campaign two people share
       await openHero();
       await shows(['Weapon: Sword of Dominion, Crown relic', 'Marching Boots', 'Boots of the Windwalker, Crown relic']);
