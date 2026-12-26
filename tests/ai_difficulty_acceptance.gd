@@ -7,6 +7,8 @@ const Difficulty = GameState.AiDifficulty
 
 static func run(check: Callable) -> void:
     _verify_resources(check)
+    _verify_frontier(check)
+    _verify_capital_reserve(check)
     _verify_strategy(check)
     _verify_frontier_defense(check)
     _verify_invasions(check)
@@ -163,6 +165,49 @@ static func _configured_game(seed_value: int, difficulty: int) -> GameState:
     ])
     return game
 
+static func _verify_capital_reserve(check: Callable) -> void:
+    var game := GameState.new(1, 8901)
+    check.call(game.reset(1, GameState.SEEDED_SMALL, [
+        {"color": "Blue", "civilization": "Human"},
+        {"color": "Orange", "civilization": "Human", "ai_difficulty": Difficulty.HARD},
+    ]), "set up the early invasion corridor")
+    var home: Dictionary = game.factions[2].capital
+    for day in range(1, 7):
+        check.call(game.end_turn(1) and ComputerOpponent.play_turn(game), "capital defense day %d" % day)
+        if day == 4:
+            check.call(home.garrison.get("cavalry", 0) == GameState.Production.LINES.cavalry.batch
+                and home.production.cavalry.reserve == 0 and home.production.spearmen.days_remaining > 0,
+                "Hard buys the first cavalry batch before the next spear cycle")
+    check.call(home.buildings.has("City Walls") and home.garrison.get("cavalry", 0) > 0,
+        "the cavalry guard has walls by day six")
+
+static func _verify_frontier(check: Callable) -> void:
+    var game := GameState.new(1, 42)
+    game.computer_faction = 2
+    check.call(game.reset(1, GameState.SEEDED_SMALL) and game.factions[1].capital.garrison_capacity == 46,
+        "the two-seat seeded setup applies Normal defenses")
+    var hard := _configured_game(42, Difficulty.HARD)
+    var home: Vector2i = hard.factions[1].capital.tile
+    check.call(hard.recruit_troops(1, home, "spearmen", 12, true)
+        and hard.transfer_at_capital(1, "spearmen", 10, true), "the full spear rush remains legal")
+    var rush := hard.selected_army(1).duplicate(true)
+    check.call(hard.transfer_at_capital(1, "spearmen", 2, false)
+        and hard.start_construction(1, home, "Archery Range"), "reserve room and invest in ranged recruits")
+    for p in [1, 2, 3, 4]:
+        check.call(hard.end_turn(p), "advance to ranged completion")
+    check.call(hard.recruit_troops(1, home, "archers", 8, true), "a mixed force is affordable on day two")
+    var wins := [0, 0]
+    for city: Dictionary in hard.hamlets.values():
+        var defender := {"troops": city.garrison, "heroes": []}
+        for roll in range(8):
+            for strategy in 2:
+                var force := rush if strategy == 0 else hard.selected_army(1)
+                var battle := GameState.Battle.resolve(force, defender, roll, 0, true)
+                wins[strategy] += int(battle.outcome == GameState.Battle.Outcome.ATTACKER_WINS)
+    var trials := hard.hamlets.size() * 8
+    check.call(wins[0] * 2 < trials and wins[1] * 10 >= trials * 9,
+        "Hard siege wins with rush and ranged development %s of %d" % [wins, trials])
+
 static func _verify_resources(check: Callable) -> void:
     var easy := _configured_game(42, Difficulty.EASY)
     var normal := _configured_game(42, Difficulty.NORMAL)
@@ -177,6 +222,19 @@ static func _verify_resources(check: Callable) -> void:
         and hard.factions[2].capital.garrison == normal.factions[2].capital.garrison,
         "Hard opening adds twelve legal reinforcements with the faction origin and intact garrison")
     for game: GameState in [easy, normal, hard]:
+        var capacity: int = [20, 36, 56][game.ai_difficulty(2)]
+        var city: Dictionary = game.hamlets.values().front()
+        check.call(city.garrison_capacity == capacity and GameState.Movement.leadership_used(city.garrison) == capacity
+            and game.factions[1].capital.garrison_capacity == capacity + 10
+            and game.factions[2].capital.garrison_capacity == capacity + 10,
+            "frontier and capital capacities match the shared difficulty %d" % capacity)
+        var copy := GameState.new()
+        check.call(copy.restore_snapshot(game.snapshot()) and copy.hamlets[city.tile].garrison == city.garrison,
+            "frontier defenders survive a save round trip")
+        var capital: Dictionary = copy.factions[1].capital
+        capital.pending_construction = {"building": "City Walls", "completes_day": 3}
+        GameState.Construction.complete_due(capital, 3)
+        check.call(capital.garrison_capacity == capacity + 30, "walls preserve the saved frontier allowance")
         game.end_turn(1)
     check.call(easy.daily_income(2) == 200 and normal.daily_income(2) == 200 and hard.daily_income(2) == 256,
         "Hard adds floor(75 × 75%) to the capital revenue and leaves the faction stipend unchanged")
@@ -309,12 +367,14 @@ static func _verify_opening_pressure(check: Callable) -> void:
             ComputerOpponent.play_turn(hard)
         var near := GameState.StandardScenario._region_tile(
             GameState.StandardScenario.EARLY_HAMLET, GameState.StandardScenario.REGIONS[1])
-        var normal_troops: Dictionary = normal.factions[2].armies.get(2, {}).get("troops", {})
-        var hard_troops: Dictionary = hard.factions[2].armies.get(2, {}).get("troops", {})
-        if hard.hamlets[near].owner == 2 and hard_troops.get("spearmen", 0) > normal_troops.get("spearmen", 0):
+        # Hard pays more infantry casualties against a larger mixed garrison.
+        # Compare the actual field forces, including the second ranged batch.
+        var normal_power: int = normal.army_strength(2, 2, 2).get("value", 0)
+        var hard_power: int = hard.army_strength(2, 2, 2).get("value", 0)
+        if hard.hamlets[near].owner == 2 and hard_power > normal_power:
             strong_openings += 1
     check.call(strong_openings == 12,
-        "by Day 3 Hard has the nearest hamlet and more opening infantry than Normal in %d/12 trials" % strong_openings)
+        "by Day 3 Hard has the nearest hamlet and a stronger field army than Normal in %d/12 trials" % strong_openings)
 
 static func _contested_road() -> GameState:
     var game := _configured_game(42, Difficulty.HARD)
