@@ -235,9 +235,9 @@ static func source_lines(report: Dictionary, number: int, side: int, own_side: b
                     continue
                 var row: Dictionary = stats[troop]
                 lines.append(Names.troop_name(troop, ""))
-                lines.append(translated("Attack %d → %.2f") % [row.base_attack, row.attack])
+                lines.append(translated("Attack %d to %.2f") % [row.base_attack, row.attack])
                 lines.append(translated("With luck %.2f") % row.with_luck)
-                lines.append(translated("Defense %d → %.2f") % [row.base_defense, row.defense])
+                lines.append(translated("Defense %d to %.2f") % [row.base_defense, row.defense])
         var strikes: Dictionary = details.get(own + "_attack", {}).get("hero_attacks", {}) if own_side else {}
         for id: Variant in strikes:
             var from_items := int(strikes[id].get("artifact_attack", 0))
