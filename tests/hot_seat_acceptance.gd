@@ -11,6 +11,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
     await _setup(check, tree)
     await _turns(check, tree)
     await _survivor(check, tree)
+    await _lone_fallen(check, tree)
     await _both_fallen(check, tree)
 
 static func _shared(map: int, first := Choices.PLAYER_FIRST) -> Choices:
@@ -138,6 +139,17 @@ static func _turns(check: Callable, tree: SceneTree) -> void:
     check.call(instance.state.day == 2 and instance.state.player == 1 and instance.handoff.visible, "a save from day 2 resumes on the pass screen too")
     instance.ready_button.pressed.emit()
     check.call(instance.new_day_report.visible and not instance.board.is_visible_in_tree(), "and still shows its report before the map")
+    instance.new_day_report.done.pressed.emit()
+    instance._write_campaign(false, func(_message: String) -> void: pass, null)
+    instance._resume_campaign(false)
+    instance._save_at_handoff()
+    instance._resume_campaign(false)
+    check.call(instance.handoff.visible and not instance.board.is_visible_in_tree(), "saved again on that pass screen, it resumes there")
+    instance.ready_button.pressed.emit()
+    check.call(not instance.new_day_report.visible and instance.board.is_visible_in_tree(), "and the report that was read does not return (#811)")
+    _end_turn(instance)
+    instance._save_at_handoff()
+    check.call(CampaignSave.read(instance.campaign_path).awaiting_handoff, "the next player's report is still to come")
     DirAccess.remove_absolute(instance.campaign_path)
     instance.free()
 
@@ -164,6 +176,44 @@ static func _survivor(check: Callable, tree: SceneTree) -> void:
     instance._begin_handoff()
     check.call(not instance.handoff.visible, "from then on the survivor plays without a pass screen")
     instance.free()
+
+## One Player (#811): the rivals fight on after the player's fall, and the player gets a way out instead of their map.
+static func _lone_fallen(check: Callable, tree: SceneTree) -> void:
+    for during_rival_turn: bool in [false, true]:
+        var instance = await _scene(tree)
+        var choices := _shared(3)
+        choices.players = 1
+        instance._start_chosen_campaign(choices)
+        for step in 6:
+            await tree.process_frame
+        var game: GameState = instance.state
+        var human: int = instance._human_faction()
+        var rivals: Array = game.ai_difficulties.keys()
+        _fall(game, human, rivals[0])
+        game.player = rivals[0]
+        var fell_on: int = game.day
+        if during_rival_turn:
+            instance._run_visible_computer_turn()
+        else:
+            instance._begin_handoff()
+        var rival_map: bool = instance.board.is_visible_in_tree() and game.is_computer_turn()
+        for step in 6:
+            await tree.process_frame
+        var leave: Button = instance.reward_choices.find_child("MainMenuAfterFall", true, false)
+        var story: Label = instance.reward_choices.find_child("AllFallen", true, false)
+        var moment := "during a rival's turn" if during_rival_turn else "before a rival's turn"
+        check.call(game.campaign_outcome == GameState.CampaignOutcome.ONGOING and not rival_map and not instance.board.is_visible_in_tree(),
+            "One Player, fallen %s: no rival's map is shown" % moment)
+        check.call(game.day == fell_on and game.player == (rivals[1] if during_rival_turn else rivals[0]),
+            "One Player, fallen %s: no further rival plays" % moment)
+        check.call(instance.reward_panel.visible and leave != null and story != null and story.text.begins_with("Your kingdom has fallen.")
+            and story.has_meta("public_fall"),
+            "One Player, fallen %s: the campaign ends for the player" % moment)
+        if leave != null:
+            leave.pressed.emit()
+            check.call(instance.start_menu.visible and not instance.reward_panel.visible, "and leads back to the main menu")
+        instance.free()
+        await tree.process_frame
 
 static func _both_fallen(check: Callable, tree: SceneTree) -> void:
     var instance = await _scene(tree)
