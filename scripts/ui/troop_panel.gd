@@ -480,7 +480,7 @@ func _reorder_management_sections() -> void:
         hero_tabs.custom_minimum_size.x = 250.0 if wide else 0.0
         hero_tabs.size_flags_horizontal = Control.SIZE_SHRINK_END if wide else Control.SIZE_EXPAND_FILL
         hero_tabs.size_flags_vertical = Control.SIZE_SHRINK_CENTER if wide else Control.SIZE_FILL
-    # Who commands and their four values, the army, what the hero carries; in a city then the way into it.
+    # Who commands and their five values, the army, what the hero carries; in a city then the way into it.
     var order: Array[Control] = [hero_card_frame, forge_button, hero_tabs, hero_details, army_stacks, hero_sheet,
         feedback, formation_grid, management_heading]
     var index := 0

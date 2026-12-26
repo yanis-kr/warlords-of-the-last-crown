@@ -267,12 +267,33 @@ static func _in_view(check: Callable, tree: SceneTree) -> void:
                     hidden.append("%s %s" % [part.name, part.get_global_rect()])
             check.call(hidden.is_empty() and panel.city_button.visible == in_city and panel.shell.content.scroll_vertical == 0,
                 "heroes, army, equipment and backpack are in view at once at %s, %s %s" % [screen, "city" if in_city else "field", hidden])
-            panel.hero_sheet.tiles.leadership.value.text = "188 / 1300"  # as long as it gets
-            for frame in 2:
+    # The five values (#813). Card and scroll area grow with a row that is too wide, so the window is the measure.
+    var leadership: Label = panel.hero_sheet.tiles.leadership.value
+    for screen: Vector2i in [Vector2i(320, 568), Vector2i(375, 667), Vector2i(390, 844), Vector2i(430, 932), Vector2i(844, 390), Vector2i(667, 375), Vector2i(768, 1024), Vector2i(1280, 720)]:
+        tree.root.size = screen
+        tree.root.content_scale_size = UiStyle.canvas_size(Vector2(screen))
+        instance._open_hero()
+        leadership.text = "188 / 1300"  # as long as it gets
+        for frame in 6:
+            await tree.process_frame
+        var card: Rect2 = panel.hero_card_frame.get_global_rect()
+        check.call(tree.root.get_visible_rect().encloses(card) and card.encloses(panel.hero_sheet.stats_row.get_global_rect()),
+            "all five values fit the window at %s, card %s" % [screen, card])
+        if screen.x == 375:
+            leadership.text = "188 / 1300".repeat(5)
+            for frame in 6:
                 await tree.process_frame
-            var card: Rect2 = panel.hero_card_frame.get_global_rect()
-            check.call(card.encloses(panel.hero_sheet.stats_row.get_global_rect()) and shown.encloses(card),
-                "all five values fit the hero's card at %s, %s" % [screen, "city" if in_city else "field"])
+            check.call(not tree.root.get_visible_rect().encloses(panel.hero_card_frame.get_global_rect()), "a row that is too wide is noticed")
+    # The best movement bonus in the army counts, whoever is shown.
+    var worn: Dictionary = army.heroes[1].equipment
+    var without: int = GameState.Movement.army_allowance(army)
+    army.heroes[1].equipment = {"boots": "marching_boots"}
+    instance._open_hero()
+    var added: int = (GameState.Movement.army_allowance(army) - without) / GameState.Movement.UNITS_PER_POINT
+    check.call(added > 0 and panel.card_stats.text.ends_with("movement +%d" % added) and panel.hero_sheet.tiles.movement.value.text == "+0",
+        "the whole-army line names the bonus the army marches with: %s" % panel.card_stats.text)
+    army.heroes[1].equipment = worn
+    instance._open_hero()
     panel.hero_sheet._select_backpack("iron_helm")
     panel.army_stacks._choose("spearmen")
     check.call(panel.hero_sheet.chosen().is_empty() and panel.unit_card.visible, "choosing a stack lets go of the item")

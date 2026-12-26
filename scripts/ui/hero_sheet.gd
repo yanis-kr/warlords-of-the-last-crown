@@ -48,7 +48,7 @@ var backpack_place: Button
 var drag: ItemDrag
 ## () -> {hero_id: Control}: where the army's other heroes can be dropped on.
 var recipient_controls: Callable
-## The four values; the panel shows them with the hero, above the army.
+## The five values; the panel shows them with the hero, above the army.
 var stats_row: HBoxContainer
 var _slots: SlotRow
 var _backpack_area: VBoxContainer
