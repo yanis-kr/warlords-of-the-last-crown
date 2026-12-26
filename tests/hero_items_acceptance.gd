@@ -29,12 +29,15 @@ static func _settle(tree: SceneTree) -> void:
     for frame in 4:
         await tree.process_frame
 
-## Rest for `seconds` by the clock the game uses. An engine timer also counts a slow frame from before the touch, so on a
-## busy computer it can end before the finger has rested long enough, and the move is then rightly taken for a swipe.
+## A resting finger, counted as the game counts it: no frame adds more than its limit, so a slow machine waits longer.
 static func _rest(tree: SceneTree, seconds: float) -> void:
-    var until := Time.get_ticks_msec() + ceili(seconds * 1000.0)
-    while Time.get_ticks_msec() < until:
+    var rested := 0
+    var seen := Time.get_ticks_msec()
+    while rested < seconds * 1000.0:
         await tree.process_frame
+        var now := Time.get_ticks_msec()
+        rested += mini(now - seen, int(HeroSheet.ItemDrag.LONGEST_FRAME * 1000.0))
+        seen = now
     await tree.process_frame
 
 static func _middle(control: Control) -> Vector2:
@@ -113,25 +116,24 @@ static func _slow_frames(check: Callable, tree: SceneTree, army: Dictionary, she
     await tree.process_frame
     OS.delay_msec(400)
     _slide(tree, from + (to - from).normalized() * UiStyle.touch_px(sheet) * 0.2)  # the first step, still within the slack
-    for frame in 2:
-        await tree.process_frame
+    await tree.process_frame  # the slow frame has been counted
     var lifted: bool = sheet.drag.is_carrying()
     _slide(tree, to)
     _touch(tree, to, false)
     await _settle(tree)
     check.call(not lifted and JSON.stringify(army.heroes) == before, "one slow frame does not turn a swipe into a drag")
     _touch(tree, from, true)
-    var started := Time.get_ticks_msec()
-    while not sheet.drag.is_carrying() and Time.get_ticks_msec() - started < 2000:
+    var frames := 0
+    while not sheet.drag.is_carrying() and frames < 10:
         OS.delay_msec(200)
         await tree.process_frame
-    var took := Time.get_ticks_msec() - started
+        frames += 1
     var carried: bool = sheet.drag.is_carrying()
     sheet.drag.cancel()
     _touch(tree, from, false)
     await _settle(tree)
-    check.call(carried and took < 800 and JSON.stringify(army.heroes) == before,
-        "at five frames a second resting still lifts the item, after %d ms" % took)
+    check.call(carried and frames <= 3 and JSON.stringify(army.heroes) == before,
+        "at five frames a second resting still lifts the item, after %d frames" % frames)
 
 static func _own_items(check: Callable, tree: SceneTree, game, army: Dictionary, sheet: HeroSheet) -> void:
     var hero: Dictionary = army.heroes[0]
