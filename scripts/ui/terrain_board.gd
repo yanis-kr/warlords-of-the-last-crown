@@ -98,6 +98,22 @@ func _ready() -> void:
     resized.connect(queue_redraw)
     visibility_changed.connect(_cancel_pointers)
 
+func camera_snapshot() -> Dictionary:
+    return {"tile": focus_tile, "adjusted": camera_is_adjusted, "center": _view_center,
+        "zoom": _zoom, "whole": _whole}
+
+func restore_camera(view: Dictionary) -> bool:
+    if view.is_empty() or (view.tile != NO_FOCUS and not state.terrain.has(view.tile)):
+        return false
+    if view.adjusted and not Rect2(Vector2.ZERO, Vector2(state.map_size)).has_point(view.center):
+        return false
+    focus_region(view.tile, true)
+    camera_is_adjusted = view.adjusted
+    _view_center = view.center
+    _zoom = view.zoom
+    _whole = view.whole
+    return true
+
 func focus_region(tile := NO_FOCUS, reset := false) -> void:
     if reset or tile != focus_tile:
         camera_is_adjusted = false

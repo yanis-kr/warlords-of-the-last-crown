@@ -26,6 +26,12 @@ static func run(check: Callable) -> void:
     var offense: Dictionary = first.details.attacker_attack
     var defense: Dictionary = first.details.defender_defense
     var target: Dictionary = defense.targets.spearmen
+    var panel = preload("res://scripts/ui/battle_round_panel.gd")
+    var lines := "\n".join(panel.source_lines(resolved, 1, 0, true))
+    var guarded := "\n".join(panel.source_lines(resolved, 1, 1, false))
+    check.call(lines.contains("Attack 4 → 5.20") and lines.contains("With luck %.2f" % (5.2 * first.attacker_multiplier))
+        and guarded.contains("Defense 8 → %.2f" % ((target.durability_factor - 1.0) * 20.0)),
+        "per-type display matches artifact attack, rolled luck and actual wall-protected durability")
     check.call(is_equal_approx(offense.troop_bonus, 0.3)
         and is_equal_approx(offense.commander.artifact_bonus, 0.2)
         and offense.commander.hero_id == 1

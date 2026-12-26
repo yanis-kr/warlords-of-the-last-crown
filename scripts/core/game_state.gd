@@ -50,6 +50,7 @@ const REPORT_HISTORY_BYTES := 128 * 1024
 const FRAGMENT_XP := 100
 const CROWN_RELIC_XP := 300
 const FIRST_CAPTURE_XP := 200
+const RECAPTURE_XP := 25
 # Mixed lobbies use the strongest configured rival for the shared frontier.
 const FRONTIER_REINFORCEMENTS := {
     AiDifficulty.NORMAL: {"spearmen": 8, "archers": 4},
@@ -1842,10 +1843,10 @@ func attack_settlement(acting_player: int, tile: Vector2i) -> Dictionary:
         for hero: Dictionary in selected_army(player).heroes:
             _record_hero_event(hero, "Settlement captured", tile, settlement_name(capital))
         var captured: Dictionary = factions[player].captured_settlements
-        if not captured.has(tile):
-            captured[tile] = true
-            result.capture_experience_by_hero = _share_experience(selected_army(player).heroes, FIRST_CAPTURE_XP)
-            result.capture_experience = FIRST_CAPTURE_XP
+        var award := RECAPTURE_XP if captured.has(tile) else FIRST_CAPTURE_XP
+        captured[tile] = true
+        result.capture_experience_by_hero = _share_experience(selected_army(player).heroes, award)
+        result.capture_experience = award
         capital.owner = player
         for kind in ["recruitment", "construction", "tavern", "visitor"]:
             actions.record_city_event(tile, kind)

@@ -45,8 +45,14 @@ static func resolve(attacker: Dictionary, defender: Dictionary, battle_seed: int
             }
         var attack_raw := _attack(attacking, at_settlement, detail.get("attacker_attack")) * attacker_multiplier
         var defense_raw := _attack(defending, false, detail.get("defender_attack")) * defender_multiplier
+        if record_details:
+            _record_troops(attacking, detail.attacker_attack, attacker_multiplier)
+            _record_troops(defending, detail.defender_attack, defender_multiplier)
         var attacker_loss := _damage(attacking, defense_raw, 0, false, detail.get("attacker_defense"))
         var defender_loss := _damage(defending, attack_raw, wall_defense, at_settlement, detail.get("defender_defense"))
+        if record_details:
+            _record_defense(detail.attacker_attack.troop_stats, detail.attacker_defense)
+            _record_defense(detail.defender_attack.troop_stats, detail.defender_defense)
         var round := {
             "attacker_raw": attack_raw,
             "defender_raw": defense_raw,
@@ -260,10 +266,23 @@ static func _attack(units: Array[Dictionary], siege := false, detail: Variant = 
     if detail != null:
         detail.ordinary_base = ordinary
         detail.hero_attack = personal
-    var effective := ordinary * (1.0 + bonus) + personal
+    var effective := _troop_attack(ordinary, bonus) + personal
     if detail != null:
         detail.effective_attack = effective
     return effective
+
+static func _troop_attack(base: int, bonus: float) -> float:
+    return base * (1.0 + bonus)
+
+# One entry per type present at round start, including troops lost in this exchange.
+static func _record_troops(units: Array[Dictionary], attack: Dictionary, luck: float) -> void:
+    attack.troop_stats = {}
+    for unit: Dictionary in units:
+        if unit.has("hero") or attack.troop_stats.has(unit.troop):
+            continue
+        var effective := _troop_attack(unit.attack, attack.troop_bonus)
+        attack.troop_stats[unit.troop] = {"base_attack": unit.attack, "attack": effective,
+            "with_luck": effective * luck, "base_defense": unit.defense}
 
 static func _bonus(units: Array[Dictionary], stat: String, siege_stat := "", detail: Variant = null) -> float:
     var highest := 0.0
@@ -319,9 +338,16 @@ static func _damage(units: Array[Dictionary], raw: float, wall_defense: int, in_
         units.pop_front()
     return loss
 
+static func _record_defense(stats: Dictionary, defense: Dictionary) -> void:
+    for row: Dictionary in stats.values():
+        row.defense = _effective_defense(row.base_defense, defense.troop_bonus, defense.wall_defense)
+
+static func _effective_defense(base: int, bonus: float, walls: int) -> float:
+    return base * (1.0 + bonus) + walls
+
 static func _durability_factor(unit: Dictionary, defense_bonus: float, wall_defense: int) -> float:
-    var ordinary_bonus := 1.0 if unit.has("hero") else 1.0 + defense_bonus
-    return 1.0 + (unit.defense * ordinary_bonus + wall_defense) / 20.0
+    var ordinary_bonus := 0.0 if unit.has("hero") else defense_bonus
+    return 1.0 + _effective_defense(unit.defense, ordinary_bonus, wall_defense) / 20.0
 
 static func _survivors(units: Array[Dictionary]) -> Dictionary:
     var result := {"troops": {}, "heroes": []}

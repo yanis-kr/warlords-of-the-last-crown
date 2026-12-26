@@ -178,6 +178,7 @@ var movement_label: Label
 var movement_meter: ProgressBar
 var map_view_button: Button
 var focus_selected_army := true
+var seat_views := {}
 var camera_army_id := 0  # the selected army and its square when the map was last shown
 var camera_army_tile := TerrainBoard.NO_FOCUS
 var map_focus_tile := TerrainBoard.NO_FOCUS
@@ -3868,8 +3869,12 @@ func _request_queue_end(confirmed: bool) -> void:
         scope = pending_end_turn_scope
         pending_end_turn_scope = Vector2i(-1, -1)
         pending_end_turn_state = null
+    var outgoing: int = state.player
+    var view := board.camera_snapshot() if not _plays_alone() else {}
     var result: Dictionary = state.actions.request_end_for_turn(state, scope, confirmed, "")
     if result.ended:
+        if not view.is_empty():
+            seat_views[outgoing] = view
         if guided != null:  # the lesson's rival does nothing on its turn
             state.end_turn(state.player)
             _clear_selection()
@@ -4188,7 +4193,7 @@ func _accept_handoff() -> void:
             hint = "An excavation was interrupted."
         GameState.ExcavationResult.RECOVERED:
             hint = "Crown Relic recovered. Ancient Forge uncovered."
-    _focus_large_campaign_region()
+    _focus_campaign_region()
     _refresh(hint)
     var receipt: Dictionary = state.daily_report(state.player, false)
     var receipt_scope: Vector2i = receipt.get("turn", Vector2i(-1, -1))
@@ -4560,6 +4565,7 @@ func _start_configured_campaign(starter: int, seats: Array[Dictionary]) -> void:
 func _adopt_new_campaign(candidate: GameState) -> void:
     _forget_gains()
     watchtower_visits.clear()
+    seat_views.clear()
     state = candidate
     presented_daily_turn_scope = Vector2i(-1, -1)
     pending_end_turn_scope = Vector2i(-1, -1)
@@ -4568,16 +4574,24 @@ func _adopt_new_campaign(candidate: GameState) -> void:
     board.focus_region(TerrainBoard.NO_FOCUS, true)
     _hide_start_menu()
     _clear_selection()
-    _focus_large_campaign_region()
+    _focus_campaign_region()
     _refresh()
     _present_new_campaign()
 
-func _focus_large_campaign_region() -> void:
-    if state.factions.size() <= 2:
+func _focus_campaign_region() -> void:
+    if guided != null or tutorial != null:
         return
+    camera_army_id = 0
+    map_focus_tile = TerrainBoard.NO_FOCUS
+    if board.restore_camera(seat_views.get(state.player, {})):
+        focus_selected_army = board.is_centered()
+        return
+    var faction: Dictionary = state.factions[state.player]
     var army: Dictionary = state.selected_army(state.player)
-    if not army.is_empty():
-        map_focus_tile = army.tile
+    if army.is_empty() and not faction.armies.is_empty():
+        army = faction.armies.values().front()
+    focus_selected_army = true
+    board.focus_region(army.get("tile", faction.capital.tile), true)
 
 func _open_seed_menu(startup: bool, starter: int, opponent: int) -> void:
     _show_reward("Generated Small Map")
@@ -4706,6 +4720,7 @@ func _resume_campaign(startup: bool) -> void:
             _open_campaign_menu(false, message)
         return
     _hide_start_menu()
+    seat_views.clear()
     state = saved.state
     device_seat = 0
     read_turn = Vector2i(-1, -1) if saved.awaiting_handoff else state.turn_scope()
@@ -4725,7 +4740,7 @@ func _resume_campaign(startup: bool) -> void:
         _begin_handoff()
     else:
         _clear_selection()
-        _focus_large_campaign_region()
+        _focus_campaign_region()
         board_and_controls.show()
         _refresh("Campaign resumed.")
 
@@ -5289,8 +5304,10 @@ func _restart_campaign(scenario_id: String, starter: int) -> void:
     _forget_gains()
     watchtower_visits.clear()
     state.reset(starter, scenario_id)
+    seat_views.clear()
     board.focus_region(TerrainBoard.NO_FOCUS, true)
     _clear_selection()
+    _focus_campaign_region()
     _refresh()
     _present_new_campaign()
 

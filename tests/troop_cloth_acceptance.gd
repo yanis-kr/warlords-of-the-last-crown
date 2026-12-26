@@ -27,11 +27,19 @@ static func _pictures(check: Callable) -> void:
         check.call(color == "Blue" or ArtAssets.DYES.has(color), "%s has a cloth color" % color)
         for troop: String in ArtAssets.TROOP_ORDER:
             var art := ArtAssets.troop_portrait(troop, "", color)
-            var changes: bool = color != "Blue" and ArtAssets.CLOTH_FROM.has(troop)
+            var changes: bool = troop == "archers" or (color != "Blue" and ArtAssets.CLOTH_FROM.has(troop))
             check.call(art == ArtAssets.troop_portrait(troop, "", color) and (art != _painted(troop)) == changes,
                 "%s's %s have their own cloth only where it is painted blue, and share one picture" % [color, troop])
     check.call(ArtAssets.troop_portrait("spearmen", "Orc", "Orange") == ArtAssets.texture("troop_portrait_spearmen_orc")
         and ArtAssets.troop_portrait("spearmen", "", "") == _painted("spearmen"), "old Orc troops and neutral ones are as painted")
+    var neutral := ArtAssets.troop_portrait("archers", "", "")
+    var variants := {}
+    for color: String in FactionSetup.COLORS:
+        var portrait := ArtAssets.troop_portrait("archers", "", color)
+        variants[hash(portrait.get_image().get_data())] = true
+        check.call(portrait.get_size() == neutral.get_size(), "Archer proportions for " + color)
+    check.call(variants.size() == FactionSetup.COLORS.size() and neutral == _painted("archers"),
+        "distinct Archer cloth for every kingdom and original neutral")
     for troop: String in ArtAssets.CLOTH_FROM:
         var before := _painted(troop).get_image()
         var after := ArtAssets.troop_portrait(troop, "", "Orange").get_image()

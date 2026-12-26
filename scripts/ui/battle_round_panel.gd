@@ -225,6 +225,19 @@ static func source_lines(report: Dictionary, number: int, side: int, own_side: b
         var walls := int(details.get(own + "_defense", {}).get("wall_defense", 0))
         if walls > 0:
             lines.append(translated("Fortification: +%d defense for everyone") % walls)
+        var stats: Variant = details.get(own + "_attack", {}).get("troop_stats")
+        if stats == null:
+            lines.append(translated("Unit stats not recorded"))
+        elif not stats.is_empty():
+            lines.append(translated("Per troop · luck ×%.4f") % round[own + "_multiplier"])
+            for troop: String in Battle.TROOPS:
+                if not stats.has(troop):
+                    continue
+                var row: Dictionary = stats[troop]
+                lines.append(Names.troop_name(troop, ""))
+                lines.append(translated("Attack %d → %.2f") % [row.base_attack, row.attack])
+                lines.append(translated("With luck %.2f") % row.with_luck)
+                lines.append(translated("Defense %d → %.2f") % [row.base_defense, row.defense])
         var strikes: Dictionary = details.get(own + "_attack", {}).get("hero_attacks", {}) if own_side else {}
         for id: Variant in strikes:
             var from_items := int(strikes[id].get("artifact_attack", 0))

@@ -268,6 +268,7 @@ func _run_tests() -> void:
     await _test_protected_reward_confirmation_scene()
     await _test_persistent_attack_controls()
     await _test_selection_after_defeat()
+    await _test_campaign_camera()
     await _test_selected_hero_camera()
     await _test_queue_navigation_scene()
     await _test_queue_completion_scene()
@@ -2081,6 +2082,41 @@ func _test_queue_navigation_scene() -> void:
         "an off-screen mandatory decision redirects navigation to the required hero")
     instance.queue_free()
     await process_frame
+
+func _test_campaign_camera() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var colors := preload("res://scripts/core/faction_setup.gd").COLORS.keys()
+    for scenario in [GameState.EXTRA_SMALL, GameState.SMALL, GameState.SEEDED_SMALL, GameState.STANDARD, GameState.LARGE]:
+        var count := 6 if scenario == GameState.LARGE else (4 if scenario == GameState.STANDARD else 2)
+        for index in colors.size():
+            var seats := []
+            for seat in count:
+                seats.append({"color": colors[posmod(index + seat - (index % count), colors.size())], "civilization": "Human"})
+            var game := GameState.new(1, 42)
+            var first := 1 + index % count
+            check(game.reset(first, scenario, seats), "camera scenario %s seat %d" % [scenario, first])
+            instance._adopt_new_campaign(game)
+            var tile: Vector2i = game.selected_army(first).tile
+            var board = instance.board
+            check(board.focus_tile == tile and board.tile_screen_rect(tile).has_area()
+                and board.state.player == first and game.tile_visibility(first, tile) == Visibility.VISIBLE
+                and game.tile_visibility(first % count + 1, tile) == Visibility.UNEXPLORED,
+                "opening camera and private fog %s %s" % [scenario, game.factions[first].color])
+    var current: GameState = instance.state
+    var hero: Vector2i = current.selected_army(current.player).tile
+    instance.board.look_at_tile(hero + Vector2i.ONE)
+    var before: Dictionary = instance.board.camera_snapshot()
+    instance.seat_views[current.player] = before
+    instance.board.focus_region(Vector2i.ZERO, true)
+    instance._focus_campaign_region()
+    check(instance.board.camera_snapshot() == before, "a returning seat restores its own pan and zoom")
+    instance.seat_views.clear()
+    current.factions[current.player].armies.clear()
+    instance._focus_campaign_region()
+    check(instance.board.focus_tile == current.factions[current.player].capital.tile, "no hero falls back to the capital")
+    instance.free()
 
 func _test_selected_hero_camera() -> void:
     var instance = _new_main_scene()
@@ -5116,9 +5152,9 @@ func _test_first_capture_experience() -> void:
     capital.owner = 2
     army.tile = Vector2i(4, 4)
     var repeat := game.attack_settlement(1, tile)
-    check(repeat.captured and not repeat.has("capture_experience")
-        and army.heroes[0].experience == 100 and army.heroes[1].experience == 100,
-        "recapturing the same settlement grants no additional first-capture XP")
+    check(repeat.captured and repeat.capture_experience == 25 and not repeat.has("rewards")
+        and army.heroes[0].experience == 113 and army.heroes[1].experience == 112,
+        "an empty recapture shares 25 XP without combat XP")
 
 func _test_level_up_scene() -> void:
     var instance = _new_main_scene()
@@ -5281,6 +5317,10 @@ func _test_hamlet_capture() -> void:
         and game.owned_settlements(1).size() == 1 and not game.move_direction(1, -outward)
         and game.can_attack_settlement(1, tile), "a neutral hamlet has only its defense garrison and blocks movement")
     var battle := game.attack_settlement(1, tile)
+    check(battle.rewards.experience == 200 and game.selected_army(1).heroes[0].experience == 400,
+        "20 Spearmen grant combat XP exactly once alongside the conquest award")
+    check(game.attack_settlement(1, tile).is_empty() and game.selected_army(1).heroes[0].experience == 400,
+        "a friendly gate grants no additional experience")
     check(battle.captured and battle.neutral_name == "Bridge Hamlet" and battle.capture_experience == 200
         and hamlet.owner == 1 and hamlet.civilization == "Orc" and hamlet.garrison.is_empty()
         and game.managed_settlement(1) == hamlet, "day-one conquest gains the hamlet and preserves its civilization")

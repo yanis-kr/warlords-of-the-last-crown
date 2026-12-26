@@ -2086,8 +2086,11 @@ Death and resurrection do not reset eligibility.
 | First discovery of a treasure map fragment by faction | 100 |
 | First recovery of a particular ultimate artifact by faction | 300 |
 | First capture of a particular settlement by faction | 200 |
+| Each later capture by the same faction, even undefended (#827) | 25 |
 | Library visit | 200 |
 | Raven Shrine visit | 50 |
+
+Conquest XP is shared by surviving capturing heroes separately from ordinary combat XP. Entering a friendly settlement grants neither reward.
 
 One-time faction rewards cannot be repeated through city exchanges, artifact transfers or revisiting locations.
 
