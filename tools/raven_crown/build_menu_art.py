@@ -1,8 +1,8 @@
-"""Build the main menu's title crest, button plates and icons from the project's original paintings (issue #782).
+"""Build the title crest of the iOS launch picture from the project's original paintings (issue #782).
 
     python tools/raven_crown/build_menu_art.py <folder with the original paintings> [<folder> ...]
 
-Only cuts, recolors and lights existing paintings; the lettering, the open book and the gear are lit as raised gold.
+Only cuts, recolors and lights existing paintings; the lettering is lit as raised gold.
 """
 import sys
 from pathlib import Path
@@ -16,11 +16,8 @@ SHIELD = "97983de1"
 SWORD = "35707561"
 CROWN = "7fbc417f"
 RAVEN = "33da6d9c"
-PLATE = "075d0516"
-OAK = "2006da2b"
 TRACED = 1254 / 930  # outlines below were traced on a 930-pixel copy
 CREST = (816, 860)
-OAK_BOARD = 443  # one board of the panel, without a seam
 GOLD = [(0.0, (38, 16, 4)), (0.2, (104, 56, 8)), (0.4, (176, 108, 16)), (0.6, (232, 168, 40)),
         (0.8, (255, 214, 96)), (1.0, (255, 250, 214))]
 
@@ -213,87 +210,5 @@ def crest(grain):
     canvas.save(OUT / "title-crest.png", optimize=True)
 
 
-def sliced(art, size, corner, scale):
-    """The painted frame at `size`, with its corners unstretched."""
-    out = Image.new("RGBA", size)
-    edge = round(corner * scale)
-    xs = [(0, corner, 0, edge), (corner, art.width - corner, edge, size[0] - edge), (art.width - corner, art.width, size[0] - edge, size[0])]
-    ys = [(0, corner, 0, edge), (corner, art.height - corner, edge, size[1] - edge), (art.height - corner, art.height, size[1] - edge, size[1])]
-    for x0, x1, u0, u1 in xs:
-        for y0, y1, v0, v1 in ys:
-            out.paste(art.resize((u1 - u0, v1 - v0), Image.LANCZOS, box=(x0, y0, x1, y1)), (u0, v0))
-    return out
-
-
-def plates():
-    art = trimmed(painting(PLATE))
-    size = (1074, 204)  # 358 by 68 points at three pixels each
-    blue = sliced(art, size, 130, 0.36)
-    a = np.asarray(blue).astype(float)
-    # The enamel is the part that is more blue than red.
-    enamel = Image.fromarray(np.clip((a[..., 2] - a[..., 0]) * 12, 0, 255).astype("uint8"))
-    inside = Image.new("L", size, 0)
-    ImageDraw.Draw(inside).polygon([(48, 21), (1025, 21), (1052, 48), (1052, 155), (1025, 182), (48, 182), (21, 155), (21, 48)], fill=255)
-    inside = inside.filter(ImageFilter.GaussianBlur(0.8))
-    y, x = np.mgrid[0:size[1], 0:size[0]]
-    lift = (1.55 - 0.65 * y / size[1])[..., None] * (1.0 - 0.30 * np.abs(x / size[0] - 0.5)[..., None])
-    b = a.copy()
-    b[..., :3] = np.clip(a[..., :3] * lift, 0, 255)
-    Image.composite(Image.fromarray(b.astype("uint8")), blue, inside).save(OUT / "menu-plate-blue.png", optimize=True)
-    # The same plate in dark oak: the relief of the enamel, the grain of the oak panel.
-    oak = painting(OAK).convert("RGB").rotate(90, expand=True).crop((120, OAK_BOARD, 1420, OAK_BOARD + 128)).resize(size, Image.LANCZOS)
-    light = a[..., :3].mean(2) / a[60:140, 100:900, :3].mean()
-    c = a.copy()
-    c[..., :3] = np.clip(np.asarray(oak).astype(float) * np.clip(light, 0.25, 2.6)[..., None] * lift * 1.12, 0, 255)
-    Image.composite(Image.fromarray(c.astype("uint8")), blue, inside).save(OUT / "menu-plate-dark.png", optimize=True)
-
-
-def icon_shapes():
-    """Book and gear as height maps on a 512-pixel square."""
-    n = 512
-    y, x = np.mgrid[0:n, 0:n].astype(float)
-    x, y = x - 256, y - 256
-    r, turn = np.hypot(x, y), np.arctan2(y, x)
-    wave = np.cos(turn * 8)
-    rim = 186 + 34 * np.clip(wave * 3 + 0.9, -1, 1)
-    gear = Image.fromarray(((r < rim) & (r > 70)).astype("uint8") * 255)
-    heights = np.minimum(depth(gear, 26), 26) + 12 * np.exp(-((r - 118) / 13) ** 2)
-    yield "gear", gear, heights
-    cover = Image.new("L", (n, n), 0)
-    pen = ImageDraw.Draw(cover)
-    left = [(256, 150), (214, 122), (150, 112), (84, 122), (40, 138), (40, 388), (104, 372), (166, 372), (220, 388), (256, 412)]
-    pen.polygon(left + [(512 - px, py) for px, py in reversed(left)], fill=255)
-    heights = np.minimum(depth(cover, 18), 18) + 16 * np.sin(np.clip(np.abs(x) / 216, 0, 1) * np.pi)
-    heights -= 26 * np.exp(-(x / 9) ** 2)
-    for row in range(5):
-        line = (y - (-76 + row * 42 - 12 * np.sin(np.clip((np.abs(x) - 30) / 160, 0, 1) * np.pi))) / 6
-        heights -= 9 * np.exp(-line * line) * ((np.abs(x) > 44) & (np.abs(x) < 184))
-    yield "book", cover, heights
-
-
-def icons(grain):
-    """Crown, crossed swords, open book and gear, side by side, 128 pixels each."""
-    sheet = Image.new("RGBA", (512, 128))
-
-    def place(index, picture, width):
-        cell = Image.new("RGBA", (128, 128))
-        put(cell, fit(picture, width), (64, 64), blur=3, strength=1.4, drop=(0, 3), outline=2)
-        sheet.paste(cell, (index * 128, 0))
-
-    place(0, trimmed(painting(CROWN)), 116)
-    blade = sword()
-    pair = Image.new("RGBA", blade.size)
-    put(pair, blade.transpose(Image.FLIP_LEFT_RIGHT), (blade.width / 2, blade.height / 2), outline=12)
-    put(pair, blade, (blade.width / 2, blade.height / 2), outline=12)
-    place(1, tuned(pair, 1.25, 8), 112)
-    shapes = {name: trimmed(gold(mask, 26, grain, 1.0, h)) for name, mask, h in icon_shapes()}
-    place(2, shapes["book"], 112)
-    place(3, shapes["gear"], 104)
-    sheet.save(OUT / "menu-icons.png", optimize=True)
-
-
 if __name__ == "__main__":
-    brush = painted_grain((2200, 720))
-    crest(brush)
-    plates()
-    icons(brush)
+    crest(painted_grain((2200, 720)))

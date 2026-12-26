@@ -1,19 +1,14 @@
 extends RefCounted
 
-## Small procedural HUD glyphs (scroll chevrons and the dial compass). The manifest names illustrated replacements
-## (`ui_chevron_up`, `ui_chevron_down`, `ui_compass`); these are used until those files are delivered.
+## Small HUD glyphs drawn in code: scroll chevrons, the minimize bar and the dial compass.
 
-const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const BRASS := Color("e8c26a")
 const BRASS_DARK := Color("6b4a16")
 
 static var _cache: Dictionary = {}
 
 static func chevron(up: bool) -> Texture2D:
-    var id := "ui_chevron_up" if up else "ui_chevron_down"
-    var painted: Texture2D = ArtAssets.texture(id)
-    if painted != null:
-        return painted
+    var id := "chevron_up" if up else "chevron_down"
     if _cache.has(id):
         return _cache[id]
     var image := Image.create(32, 18, false, Image.FORMAT_RGBA8)
@@ -40,9 +35,6 @@ static func minimize() -> Texture2D:
     return _cache["minimize"]
 
 static func compass() -> Texture2D:
-    var painted: Texture2D = ArtAssets.texture("ui_compass")
-    if painted != null:
-        return painted
     if _cache.has("compass"):
         return _cache["compass"]
     var size := 40

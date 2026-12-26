@@ -6,7 +6,6 @@ extends StyleBox
 const MenuPlate = preload("res://scripts/ui/menu_plate.gd")
 const CUT := 7.0  # CSS pixels taken off each corner
 const GOLD := Color("e8c26a")
-const ICONS: Array[String] = ["crown", "swords", "book", "gear"]
 
 var state := "normal"  # normal | hover | pressed | disabled | focus
 var blue := false
@@ -52,7 +51,7 @@ func _outline(rect: Rect2) -> PackedVector2Array:
     return PackedVector2Array([Vector2(a.x + cut, a.y), Vector2(b.x - cut, a.y), Vector2(b.x, a.y + cut), Vector2(b.x, b.y - cut),
         Vector2(b.x - cut, b.y), Vector2(a.x + cut, b.y), Vector2(a.x, b.y - cut), Vector2(a.x, a.y + cut)])
 
-## Draws one of ICONS about `css_width` CSS pixels wide around `center`, on a grid of 24 by 24.
+## Draws "crown", "swords", "book" or "gear" about `css_width` CSS pixels wide around `center`, on a grid of 24 by 24.
 static func draw_icon(canvas: CanvasItem, icon: String, center: Vector2, css_unit: float, css_width := 26.0, color := GOLD) -> void:
     var u := css_width * css_unit / 24.0
     var line := func(points: Array, width := 1.7) -> void:

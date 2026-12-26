@@ -250,7 +250,6 @@ static func _blocks(main, check: Callable, tree: SceneTree, size: String) -> voi
 
 static func _scrolls(main, check: Callable, tree: SceneTree) -> void:
     await _open(main, tree)
-    main.first_player_option.show()
     # The whole menu fits today. A lower frame makes it scroll, as a longer menu or a lower screen would.
     main.command_box.minimum_size_changed.disconnect(main._fit_menu)
     main.command_frame.frame.size.y = 260.0 * main.ui_unit
@@ -268,7 +267,7 @@ static func _scrolls(main, check: Callable, tree: SceneTree) -> void:
         var up: float = -120.0 if list.scroll_vertical < 60 else 120.0
         var was := list.scroll_vertical
         await _swipe(tree, from, from + Vector2(0, up))
-        check.call(pressed.is_empty() and main.command_frame.visible and not button.disabled and not main.first_player_option.get_popup().visible,
+        check.call(pressed.is_empty() and main.command_frame.visible and not button.disabled,
             "a drag that begins on %s presses nothing %s" % [button.text, pressed])
         check.call(list.scroll_vertical != was, "and scrolls the menu (from %d)" % was)
         list.ensure_control_visible(button)
@@ -276,7 +275,7 @@ static func _scrolls(main, check: Callable, tree: SceneTree) -> void:
         from = button.get_global_rect().get_center()
         for slant: Vector2 in [Vector2(0.3, 0), Vector2(-0.3, 0), Vector2(0.3, 0.2)]:
             await _swipe(tree, from, from + button.size * slant)
-            check.call(pressed.is_empty() and main.command_frame.visible and not button.disabled and not main.first_player_option.get_popup().visible,
+            check.call(pressed.is_empty() and main.command_frame.visible and not button.disabled,
                 "a sideways drag on %s presses nothing %s" % [button.text, pressed])
     check.call(_game_now(main) == before, "scrolling the menu leaves the game alone")
     list.scroll_vertical = 0

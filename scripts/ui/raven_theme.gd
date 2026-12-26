@@ -7,7 +7,6 @@ extends RefCounted
 ## unaffected. Callers use the `*_style()` helpers or take the whole `build()` Theme from the root control.
 
 const WOOD_DARK := Color("1d130c")
-const WOOD := Color("3a2616")
 const WOOD_LIGHT := Color("5a3b22")
 const BRASS := Color("c9973a")
 const BRASS_LIGHT := Color("f1d08a")
@@ -18,7 +17,6 @@ const INK := Color("2b1d12")
 const NAVY := Color("14244a")
 const NAVY_DEEP := Color("0c1630")
 const CREAM := Color("f6e7c1")
-const DANGER := Color("b3412f")
 
 const FONT_REGULAR := "res://assets/fonts/gelasio-regular.ttf"
 const FONT_BOLD := "res://assets/fonts/gelasio-bold.ttf"
@@ -87,21 +85,17 @@ static func ribbon(text: String, size := 28) -> Label:
 
 # ---- skins -----------------------------------------------------------------------------------------------------
 
-const A1_TOOLBAR := "res://assets/raven_crown/interface/toolbar-style.tres"
-const A1_TEXTURES := {"wood": "res://assets/raven_crown/interface/carved-wood.png"}
+const TOOLBAR := "res://assets/raven_crown/interface/toolbar-style.tres"
+const CARVED_WOOD := "res://assets/raven_crown/interface/carved-wood.png"
 const ParchmentPage = preload("res://scripts/ui/parchment_page.gd")
 
-## The adventure toolbar: A1's painted oak-and-brass strip (PR #581) when present, else the procedural wood skin.
+## The adventure toolbar: a painted oak-and-brass strip.
 static func toolbar_style() -> StyleBox:
-    if ResourceLoader.exists(A1_TOOLBAR):
-        var painted: StyleBoxTexture = (load(A1_TOOLBAR) as StyleBoxTexture).duplicate()
-        painted.set_content_margin_all(4.0)
-        painted.content_margin_left = 6.0
-        painted.content_margin_right = 6.0
-        return painted
-    var box: StyleBoxTexture = panel_style("wood").duplicate()
-    box.set_content_margin_all(4.0)
-    return box
+    var painted: StyleBoxTexture = load(TOOLBAR).duplicate()
+    painted.set_content_margin_all(4.0)
+    painted.content_margin_left = 6.0
+    painted.content_margin_right = 6.0
+    return painted
 
 ## kind: "wood" (HUD and carousels), "parchment" (reading panels), "navy" (selection ribbon), "slot" (troop slot).
 static func panel_style(kind: String) -> StyleBox:
@@ -115,9 +109,8 @@ static func panel_style(kind: String) -> StyleBox:
         return sheet
     var box := StyleBoxTexture.new()
     var edge := 14.0 if kind != "slot" else 8.0
-    if A1_TEXTURES.has(kind) and ResourceLoader.exists(A1_TEXTURES[kind]):
-        # A1's painted carved oak (interface pack, PR #581) replaces the procedural fill and frame.
-        box.texture = load(A1_TEXTURES[kind])
+    if kind == "wood":
+        box.texture = load(CARVED_WOOD)
         edge = 18.0
     else:
         box.texture = ImageTexture.create_from_image(_panel_image(kind))
@@ -235,7 +228,6 @@ static func _frame(image: Image, border: int, studs: bool) -> void:
 static func _panel_image(kind: String) -> Image:
     var size := 64 if kind != "slot" else 32
     var image := Image.create(size, size, false, Image.FORMAT_RGBA8)
-    var grain := _noise(11, 0.5)
     var speckle := _noise(23, 0.9)
     var blotch := _noise(5, 0.06)
     for y in size:
@@ -247,8 +239,6 @@ static func _panel_image(kind: String) -> Image:
                 "slot":
                     var inner := 1.0 + speckle.get_noise_2d(float(x), float(y)) * 0.12
                     image.set_pixel(x, y, Color(NAVY_DEEP.r * inner, NAVY_DEEP.g * inner, NAVY_DEEP.b * inner, 1.0))
-                _:
-                    image.set_pixel(x, y, _wood_color(x, y, WOOD, grain, speckle))
     _frame(image, 3 if kind != "slot" else 2, kind != "slot")
     return image
 

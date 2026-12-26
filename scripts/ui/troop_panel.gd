@@ -19,7 +19,6 @@ const HeroPresentation = preload("res://scripts/ui/hero_presentation.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const MovementFormat = preload("res://scripts/core/movement_format.gd")
 const Heroes = preload("res://scripts/core/heroes.gd")
-const Battle = preload("res://scripts/core/battle.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
 const MovementRing = preload("res://scripts/ui/movement_ring.gd")
 const TroopRoster = preload("res://scripts/core/troop_roster.gd")
@@ -616,7 +615,6 @@ func _slot_pressed(slot: String) -> void:
         return
 
 func _refresh() -> void:
-    var faction: Dictionary = state.factions[state.player]
     var army: Dictionary = state.selected_army(state.player)
     var troops_in_army: Dictionary = army.troops
     var capital: Dictionary = state.managed_settlement(state.player)
@@ -768,15 +766,6 @@ func _select_hero(hero_id: int) -> void:
 
 func _format_movement(display: Dictionary) -> String:
     return MovementFormat.fraction_points(int(display.remaining_numerator), int(display.denominator))
-
-func _gcd(a: int, b: int) -> int:
-    if a == 0:
-        return maxi(b, 1)
-    while b != 0:
-        var remainder: int = a % b
-        a = b
-        b = remainder
-    return a
 
 func _format_percent(value: float) -> String:
     return "%d%%" % roundi(value * 100.0)

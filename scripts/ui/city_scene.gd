@@ -5,7 +5,6 @@ extends Control
 ## with a padlock. Every plot is a button, so a tap acts on release and assistive technology can reach it.
 signal building_selected(building: String)
 
-const Construction = preload("res://scripts/core/construction.gd")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 ## Plot centres: x as a fraction of the stage, the row (0 at the keep, 3 at the gate) and a small nudge down in rows.
 const LAYOUT := {

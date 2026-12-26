@@ -375,7 +375,7 @@ static func _text_contrast(check: Callable) -> void:
 		"ink on parchment exceeds 10:1 (%.1f)" % ratio.call(RavenTheme.INK, RavenTheme.PARCHMENT))
 	var weak := PackedStringArray()
 	for pair: Array in [["ink on aged parchment", RavenTheme.INK, RavenTheme.PARCHMENT_DARK], ["cream on navy", RavenTheme.CREAM, RavenTheme.NAVY],
-			["brass on navy", RavenTheme.BRASS_LIGHT, RavenTheme.NAVY], ["cream on oak", RavenTheme.CREAM, RavenTheme.WOOD],
+			["brass on navy", RavenTheme.BRASS_LIGHT, RavenTheme.NAVY],
 			["cream on light oak", RavenTheme.CREAM, RavenTheme.WOOD_LIGHT], ["ink on brass", RavenTheme.INK, RavenTheme.BRASS]]:
 		if ratio.call(pair[1], pair[2]) < 4.5:
 			weak.append("%s %.1f" % [pair[0], ratio.call(pair[1], pair[2])])

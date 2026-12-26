@@ -1,13 +1,12 @@
 extends RefCounted
 
 ## TAD v0.13 art integration: `assets/art-manifest.json` is the contract for every illustrated asset. These checks keep it
-## complete and honest: each entry is fully specified, ids and paths are unique, existing files match the declared size
-## and transparency, a "final" entry always has a file, and every fallback resolves (or is declared procedural).
+## complete and honest: each entry is fully specified, ids and paths are unique, and every file exists and has the
+## declared size.
 
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
-const REQUIRED := ["id", "category", "path", "size", "transparent", "scaling", "filter", "purpose", "status", "fallback"]
-const STATUSES := ["missing", "temporary", "final"]
-const FALLBACK_KINDS := ["file", "atlas", "procedural", "none"]
+const REQUIRED := ["id", "category", "path", "size", "transparent", "scaling", "filter", "purpose", "status"]
+const STATUSES := ["temporary", "final"]
 const FILTERS := ["linear", "nearest"]
 # The owner asked for these families explicitly (castle, hamlet, mountain, forest, river, bridge, road, hero, troop, city, interface).
 const Ground = preload("res://scripts/ui/terrain_ground.gd")
@@ -21,10 +20,9 @@ static func run(check: Callable) -> void:
 	var paths := {}
 	var complete := true
 	var statuses_valid := true
-	var final_has_file := true
+	var files_exist := true
 	var sizes_match := true
 	var gates_valid := true
-	var fallbacks_resolve := true
 	var failures := PackedStringArray()
 	for entry: Dictionary in entries:
 		for key: String in REQUIRED:
@@ -37,26 +35,11 @@ static func run(check: Callable) -> void:
 		if not path.is_empty():
 			paths[path] = int(paths.get(path, 0)) + 1
 		statuses_valid = statuses_valid and STATUSES.has(entry.get("status", "")) and FILTERS.has(entry.get("filter", ""))
-		var fallback: Dictionary = entry.get("fallback", {})
-		fallbacks_resolve = fallbacks_resolve and FALLBACK_KINDS.has(fallback.get("kind", ""))
-		if fallback.get("kind", "") == "file":
-			var fallback_ok: bool = ResourceLoader.exists(String(fallback.get("path", "")))
-			fallbacks_resolve = fallbacks_resolve and fallback_ok
-			if not fallback_ok:
-				failures.append("%s fallback %s does not exist" % [id, fallback.get("path", "")])
-		elif fallback.get("kind", "") == "atlas":
-			var atlas_ok: bool = ResourceLoader.exists(String(fallback.get("atlas", ""))) and fallback.get("cell", []).size() == 2
-			fallbacks_resolve = fallbacks_resolve and atlas_ok
-			if not atlas_ok:
-				failures.append("%s atlas fallback is invalid" % id)
 		var on_disk := ArtAssets.file_exists(id)
-		if entry.get("status", "") == "final" and not on_disk:
-			final_has_file = false
-			failures.append("%s is final but has no file" % id)
-		if entry.get("status", "") == "missing" and on_disk:
-			statuses_valid = false
-			failures.append("%s is marked missing but a file exists" % id)
-		if on_disk:
+		if not on_disk:
+			files_exist = false
+			failures.append("%s has no file" % id)
+		else:
 			var texture: Texture2D = load(ArtAssets.resource_path(entry))
 			var declared: Array = entry.get("size", [])
 			if texture == null or declared.size() != 2 or texture.get_width() != int(declared[0]) or texture.get_height() != int(declared[1]):
@@ -70,12 +53,11 @@ static func run(check: Callable) -> void:
 				and gate.get("cell", []).size() == 2
 		if gate is Dictionary and entry.get("footprint", []).size() == 2:
 			gates_valid = gates_valid and int(entry.footprint[0]) == 3 and int(entry.footprint[1]) == 3
-	check.call(complete, "every manifest entry declares filename, size, transparency, scaling, filtering, purpose, status and fallback: %s" % ", ".join(failures))
+	check.call(complete, "every manifest entry declares filename, size, transparency, scaling, filtering, purpose and status: %s" % ", ".join(failures))
 	check.call(not ids.values().any(func(count: int) -> bool: return count > 1), "manifest ids are unique")
 	check.call(not paths.values().any(func(count: int) -> bool: return count > 1), "manifest paths are unique")
-	check.call(statuses_valid and final_has_file, "statuses are valid and no entry claims final art without a file")
+	check.call(statuses_valid and files_exist, "statuses are valid and every entry has its file: %s" % ", ".join(failures))
 	check.call(sizes_match, "delivered final art matches its declared dimensions")
-	check.call(fallbacks_resolve, "every declared fallback resolves to an existing file or atlas cell")
 	check.call(gates_valid, "castle and settlement art declares a 3x3 footprint and a valid gate orientation and cell")
 	var covered := true
 	for family: String in REQUIRED_GROUPS:
@@ -87,9 +69,7 @@ static func run(check: Callable) -> void:
 		if not found:
 			failures.append("no entry for %s" % family)
 	check.call(covered, "the manifest covers every requested artwork family: %s" % ", ".join(failures))
-	var variants := ArtAssets.group("mountain_clump")
-	check.call(variants.size() >= 3 and ArtAssets.variant("mountain_clump", 7) == ArtAssets.variant("mountain_clump", 7),
-		"scenery groups offer stable variants chosen by a tile hash")
+	check.call(ArtAssets.group("mountain_clump").size() >= 3, "three mountain clumps vary the peaks")
 	check.call(ArtAssets.group("forest_leaf_grove").size() == 3, "three broadleaf groves vary the forest")
 	for pool: Array in [Ground.LUSH_DETAILS, Ground.PLAIN_DETAILS, Ground.SUNNY_DETAILS, Ground.HILL_DETAILS, Ground.EDGE_DETAILS, Ground.REEDS]:
 		var weight := 0.0
@@ -105,7 +85,7 @@ static func run(check: Callable) -> void:
 		for civilization: String in ["Human", "Orc"]:
 			textured = textured and ArtAssets.troop_portrait(troop, civilization) != null
 	check.call(textured and ArtAssets.hero_sprite("Human") != null and ArtAssets.city_thumbnail(false) != null,
-		"temporary fallbacks supply every hero, troop and city portrait until final art is delivered")
+		"every hero, troop and city has its portrait")
 
 	# TAD v0.14: shared Human art for both kingdoms, the five tiers plus Dragons, the Dragon Lair and owner banners.
 	var tier_files := {"giant_eagles": "troop-fliers.png", "heavy_shooters": "troop-heavy-shooters.png", "dragons": "troop-dragons.png",

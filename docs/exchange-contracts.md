@@ -1,4 +1,4 @@
-# Meeting and exchange engine contracts (#331)
+# Exchange engine contracts (#331)
 
 All identifiers are persistent IDs; previews are read-only and confirmations
 recompute the preview before committing. A mismatch returns `state_changed` and
@@ -7,13 +7,6 @@ previews accept an optional viewer ID for owner inspection during an inactive
 turn; the default viewer is the current faction.
 The deterministic examples are in `tests/meeting_acceptance.gd`.
 
-* `preview_meet(actor, source_id, target_id)` gives stable cost-ordered known
-  approach cells, route data and merge restriction. `approach_meet` accepts the
-  chosen cell and the preview. Known guardian encounters require separate
-  consent; interception stops before opening a meeting. An incomplete approach
-  is saved and can be continued or cancelled with `continue_meet` and
-  `cancel_meet`; changed targets or routes require renewed confirmation.
-  Armies on one tile (#599) already meet: the only approach is that tile, at cost 0.
 * `preview_troops` / `transfer_troops` use a dictionary of troop type to origin
   to quantity. `preview_garrison_transfer` / `transfer_garrison` use the same
   batches and an explicit visiting army, gate and direction. Both preserve

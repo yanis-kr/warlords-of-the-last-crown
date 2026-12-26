@@ -88,12 +88,6 @@ func get_selected_metadata() -> Variant:
 func get_item_text(index: int) -> String:
     return _buttons[index].text
 
-func set_item_text(index: int, text: String) -> void:
-    _buttons[index].text = text
-
-func get_item_id(index: int) -> int:
-    return _ids[index]
-
 func get_item_index(id: int) -> int:
     return _ids.find(id)
 
@@ -102,17 +96,3 @@ func get_item_metadata(index: int) -> Variant:
 
 func set_item_metadata(index: int, metadata: Variant) -> void:
     _meta[index] = metadata
-
-func set_item_disabled(index: int, off: bool) -> void:
-    _locked[_buttons[index]] = off
-    _buttons[index].disabled = disabled or off
-
-func is_item_disabled(index: int) -> bool:
-    return _buttons[index].disabled
-
-func set_item_tooltip(index: int, text: String) -> void:
-    _buttons[index].tooltip_text = text
-
-func set_item_icon(index: int, icon: Texture2D) -> void:
-    _buttons[index].icon = icon
-    _buttons[index].expand_icon = icon != null

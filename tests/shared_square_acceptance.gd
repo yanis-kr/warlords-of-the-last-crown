@@ -142,10 +142,9 @@ static func _digging(check: Callable) -> void:
 static func _meeting(check: Callable) -> void:
 	var game := _open_field(FIELD)
 	var friend := _friend(game)
-	var meet := game.preview_meet(1, 1, friend)
-	check.call(meet.available and meet.approaches.size() == 1 and meet.approaches[0].cost == 0 and meet.merge_reason == "",
-		"armies on one square already meet")
-	check.call(game.adjacent_transfer_armies(1) == ([friend] as Array[int]) and game.transfer_to_army(1, friend, "spearmen", 3)
+	var batches := {"spearmen": {"Human": 3}}
+	check.call(game.adjacent_transfer_armies(1) == ([friend] as Array[int])
+		and game.transfer_troops(1, 1, friend, batches, game.preview_troops(1, 1, friend, batches)).success
 		and game.factions[1].armies[friend].troops == {"spearmen": 5}, "armies on one square can exchange troops")
 
 static func _saving(check: Callable) -> void:
@@ -228,7 +227,7 @@ static func _gate(check: Callable) -> void:
 	check.call(game.preview_garrison_transfer(1, second, home, false, Roster.select_counts(
 		game.army_origins(game.factions[1].armies[second]), {"spearmen": 1})).available,
 		"every army at the gate can exchange troops with the garrison")
-	check.call(game.preview_recruit_all(1, home, second).reason != "invalid_destination", "every army at the gate can recruit")
+	check.call(game.preview_recruit_split(1, home, second).reason != "invalid_destination", "every army at the gate can recruit")
 	for hero in [4, 5]:
 		game.selected_army(1).heroes.append(Heroes.create(hero, "Warlord", "Second %d" % hero))
 	check.call(game._can_host_recruit(home) and game._place_recruited_hero(Heroes.create(6, "Ranger", "Recruit"), home).heroes.size() == 2

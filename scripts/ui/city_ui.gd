@@ -6,9 +6,7 @@ extends RefCounted
 
 const Construction = preload("res://scripts/core/construction.gd")
 const Production = preload("res://scripts/core/production.gd")
-const Economy = preload("res://scripts/core/economy.gd")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
-const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 
 const GOOD := Color("8fd694")

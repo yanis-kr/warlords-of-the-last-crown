@@ -22,7 +22,6 @@ const Heroes = preload("res://scripts/core/heroes.gd")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const ResponsiveShell = preload("res://scripts/ui/responsive_shell.gd")
 const HeroPresentation = preload("res://scripts/ui/hero_presentation.gd")
-const ReportHistory = preload("res://scripts/ui/report_history.gd")
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 
 enum Tab { RECRUITMENT, SETTLEMENTS, HEROES }
@@ -797,15 +796,6 @@ func _army_movement(army_id: int, faction_id: int) -> Dictionary:
     if strength.get("available", false):
         result.strength = strength.value
     return result
-
-func _gcd(a: int, b: int) -> int:
-    if a == 0:
-        return maxi(b, 1)
-    while b != 0:
-        var remainder: int = a % b
-        a = b
-        b = remainder
-    return a
 
 func _hero_management_summary(hero: Dictionary) -> String:
     var title: String = hero.class

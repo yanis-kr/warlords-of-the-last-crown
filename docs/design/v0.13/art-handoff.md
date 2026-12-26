@@ -1,5 +1,7 @@
 # v0.13 Raven Crown: art handoff and ownership
 
+*Kept as a record. All art is delivered; the stand-ins and the `fallback` field were removed in #821.*
+
 Two agents work in parallel. This page is the contract between them. The owner approves the integrated result on a physical iPhone; neither agent claims that approval.
 
 ## Roles

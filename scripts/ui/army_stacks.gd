@@ -88,7 +88,7 @@ func show_army(troops: Dictionary, origins: Dictionary) -> void:
         tile.pressed.connect(_choose.bind(troop))
         tiles.add_child(tile)
     var shown := tiles.get_child_count()
-    for _i in range(maxi(SLOTS_PER_ROW - shown, 1 if shown < SettlementTroopSlots.CELLS.size() else 0)):
+    for _i in range(maxi(SLOTS_PER_ROW - shown, 1 if shown < ArtAssets.TROOP_ORDER.size() else 0)):
         tiles.add_child(StackTile.placeholder())
 
 func _choose(troop: String) -> void:

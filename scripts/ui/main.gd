@@ -2,7 +2,6 @@ extends Control
 
 const RosterNames = preload("res://scripts/ui/settlement_summary.gd")
 const SettlementTroopSlots = preload("res://scripts/ui/settlement_troop_slots.gd")
-const QuantityPicker = preload("res://scripts/ui/quantity_picker.gd")
 
 const Tutorial = preload("res://scripts/ui/tutorial.gd")
 const GuidedTutorial = preload("res://scripts/core/guided_tutorial.gd")
@@ -90,7 +89,6 @@ const CARD_CSS := 48.0
 const CARD_GAP_CSS := 4.0
 const MAX_HERO_CARDS := 5
 const MAX_CITY_CARDS := 4
-const RIBBON_PANEL := Color(0.07, 0.11, 0.18, 0.82)
 const VICTORY_PRESENTATION := {
     GameState.CampaignOutcome.STEEL: {
         "heading": "Victory of Steel",
@@ -148,7 +146,6 @@ var site_action: Button:  # the first one shown
             if button.visible:
                 return button
         return place_buttons.values().front()
-var first_player_option: OptionButton
 var board: TerrainBoard
 var status_bar: HFlowContainer
 var top_bar: PanelContainer
@@ -944,13 +941,6 @@ func _ready() -> void:
     neutral_recruit_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     neutral_recruit_button.pressed.connect(_open_neutral_recruitment)
     turn_actions.add_child(neutral_recruit_button)
-    first_player_option = OptionButton.new()
-    first_player_option.name = "FirstPlayer"
-    first_player_option.add_item("Start as Blue (Player 1)", 1)
-    first_player_option.add_item("Start as Orange (Player 2)", 2)
-    first_player_option.custom_minimum_size.y = 56
-    first_player_option.action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE  # a drag that begins on it only scrolls
-    box.add_child(first_player_option)
     troop_button = Button.new()
     troop_button.name = "ManageTroops"
     troop_button.text = "Manage Capital"
@@ -1015,8 +1005,7 @@ func _ready() -> void:
     campaign_button.pressed.connect(_open_campaign_menu)
     records.add_child(campaign_button)
     for command: Button in command_box.find_children("*", "Button", true, false):
-        if command != first_player_option:
-            command.pressed.connect(command_frame.hide)  # after its own work, so the map or the new screen is free
+        command.pressed.connect(command_frame.hide)  # after its own work, so the map or the new screen is free
     _add_handoff(layout)
     reward_panel = CenterContainer.new()
     reward_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1942,9 +1931,6 @@ func _transfer_watchtower(troop: String, quantity: int, to_army: bool) -> void:
     watchtower_panel.present(projection, int(tower.get("defense", 0)))
     board.queue_redraw()
     _defer_web_semantics_sync()
-
-func _show_hero_carousel() -> void:
-    carousel_scroll.scroll_horizontal = 0
 
 func _make_adventure_button(parent: Container, node_name: String, label: String, action: Callable, base := 44.0) -> Button:
     var button := Button.new()
@@ -4502,8 +4488,8 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
     starter.name = "CampaignFirst"
     starter.add_item("Blue starts", 1)
     starter.add_item("Orange starts", 2)
-    starter.select(starter.get_item_index(first_player_option.get_selected_id()))
     var opponent := OptionButton.new()
+    starter.select(maxi(0, starter.get_item_index(state.first_player())))
     opponent.name = "CampaignComputer"
     opponent.add_item("Two human players", 0)
     opponent.add_item("Computer as Blue", 1)
@@ -4580,7 +4566,6 @@ func _adopt_new_campaign(candidate: GameState) -> void:
     pending_end_turn_state = null
     board.state = state
     board.focus_region(TerrainBoard.NO_FOCUS, true)
-    first_player_option.select(maxi(0, first_player_option.get_item_index(state.first_player())))
     _hide_start_menu()
     _clear_selection()
     _focus_large_campaign_region()
@@ -4621,9 +4606,8 @@ func _start_seeded_campaign(seed_input: LineEdit, feedback: Label, starter: int,
     _start_configured_game(GameState.SEEDED_SMALL, starter, opponent)
 
 func _start_configured_game(scenario_id: String, starter: int, opponent: int) -> void:
-    first_player_option.select(first_player_option.get_item_index(starter))
     state.computer_faction = opponent
-    _restart_campaign(scenario_id)
+    _restart_campaign(scenario_id, starter)
 
 func _add_save_feedback(message: String) -> void:
     var label := Label.new()
@@ -4734,7 +4718,6 @@ func _resume_campaign(startup: bool) -> void:
     pending_end_turn_state = null
     board.state = state
     board.focus_region(TerrainBoard.NO_FOCUS, true)
-    first_player_option.select(maxi(0, first_player_option.get_item_index(state.first_player())))
     reward_panel.hide()
     # Anyone may have opened a shared save: name whose turn it is before the map shows.
     var shared: bool = state.campaign_outcome == GameState.CampaignOutcome.ONGOING and not _sole_human_seat()
@@ -5285,7 +5268,7 @@ func _leave_tutorial() -> void:
     guided_coach.stop()
     guided_bar.hide()
     tutorial_bar.hide()
-    state = pre_lesson_state if pre_lesson_state != null else GameState.new(first_player_option.get_selected_id())
+    state = pre_lesson_state if pre_lesson_state != null else GameState.new()
     pre_lesson_state = null
     board.state = state
     board.focus_region(TerrainBoard.NO_FOCUS, true)
@@ -5301,9 +5284,14 @@ func _refresh_tutorial() -> void:
         board.tutorial_target = TerrainBoard.NO_FOCUS
     board.queue_redraw()
 
-func _restart_campaign(next_scenario := "") -> void:
+func _restart_campaign(scenario_id: String, starter: int) -> void:
     reward_panel.hide()
-    _reset(next_scenario)
+    _forget_gains()
+    watchtower_visits.clear()
+    state.reset(starter, scenario_id)
+    board.focus_region(TerrainBoard.NO_FOCUS, true)
+    _clear_selection()
+    _refresh()
     _present_new_campaign()
 
 ## Opens a newly created campaign, after the optional introduction, on its first turn.
@@ -5329,16 +5317,6 @@ func _begin_first_turn() -> void:
     else:
         device_seat = state.player
         board_and_controls.show()
-
-func _reset(next_scenario := "") -> void:
-    if handoff.visible:
-        return
-    _forget_gains()
-    watchtower_visits.clear()
-    state.reset(first_player_option.get_selected_id(), next_scenario)
-    board.focus_region(TerrainBoard.NO_FOCUS, true)
-    _clear_selection()
-    _refresh()
 
 ## With an army selected, tapping a friend it can walk to plans that walk instead of switching to the friend (#599).
 func _can_join_friend(army: Dictionary, tile: Vector2i) -> bool:
@@ -6163,7 +6141,6 @@ func _refresh(hint: String = "") -> void:
     # The place buttons do the same; the menu has these only where there are none, as in the short tutorial.
     chest_button.visible = not state.chest_rewards(state.player).is_empty() and not place_buttons.chest.visible
     neutral_recruit_button.visible = not state.neutral_recruitment_site(state.player).is_empty() and not place_buttons.recruit_site.visible
-    first_player_option.visible = not tutorial and not board.selected and state.factions.size() <= 2
     campaign_button.visible = not tutorial and guided == null
     # The lesson asks for it by name. In a campaign the city's own row and Enter City do this (#801).
     troop_button.visible = tutorial != null and (not army.is_empty() or _inspected_friendly_settlement())

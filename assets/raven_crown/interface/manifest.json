@@ -1,21 +1,5 @@
 [
   {
-    "path": "interface/toolbar.png",
-    "size": [
-      887,
-      120
-    ],
-    "transparent": true,
-    "source": "exec-4d8e7458-4d08-46c8-8af5-d6b7d895a1f1.png",
-    "source_sha256": "34d25be91e7d043af15d2e4662c0bfb3baa73fc2ce6b333d91c46141e5b31c4c",
-    "method": "Built-in OpenAI ImageGen. Alpha trim at 24, Lanczos resize and transparent padding.",
-    "reference": "01-map and 04-theme",
-    "prompt_summary": "Navy and antique brass top toolbar master, empty center and no rendered text.",
-    "license": "Original AI-generated artwork recorded per TAD section 10.",
-    "anchor": "center",
-    "usage": "Navy and antique brass top toolbar master"
-  },
-  {
     "path": "interface/toolbar-phone.png",
     "size": [
       390,
@@ -62,69 +46,5 @@
     "license": "Original AI-generated artwork recorded per TAD section 10.",
     "anchor": "center",
     "usage": "Aged parchment reading panel"
-  },
-  {
-    "path": "interface/raven.png",
-    "size": [
-      96,
-      96
-    ],
-    "transparent": true,
-    "source": "exec-33da6d9c-bd10-483b-b1b5-9238b61107f0.png",
-    "source_sha256": "2d01c380383cd6aa675f21b1d8ac3cb77eca5dd6d5b353fb359b5f3644640ce4",
-    "method": "Built-in OpenAI ImageGen. Alpha trim at 24, Lanczos resize and transparent padding.",
-    "reference": "Project art direction (text prompt)",
-    "prompt_summary": "Separate heraldic raven emblem, empty center and no rendered text.",
-    "license": "Original AI-generated artwork recorded per TAD section 10.",
-    "anchor": "center",
-    "usage": "Separate heraldic raven emblem"
-  },
-  {
-    "path": "interface/scroll-header.png",
-    "size": [
-      384,
-      64
-    ],
-    "transparent": true,
-    "source": "exec-5a8f7767-7c6a-4286-a649-cec057885899.png",
-    "source_sha256": "e46eb442a0ef00e2a79866761a915c5e06288eae93f043aa611806037824b9ef",
-    "method": "Built-in OpenAI ImageGen. Alpha trim at 24, Lanczos resize and transparent padding.",
-    "reference": "03-city",
-    "prompt_summary": "Parchment scroll header or footer, empty center and no rendered text.",
-    "license": "Original AI-generated artwork recorded per TAD section 10.",
-    "anchor": "center",
-    "usage": "Parchment scroll header or footer"
-  },
-  {
-    "path": "interface/navy-button.png",
-    "size": [
-      144,
-      56
-    ],
-    "transparent": true,
-    "source": "exec-075d0516-79e8-4963-bff9-ff27695e08c3.png",
-    "source_sha256": "48ef538594c81317d9e5f8089d415fa62f7bbe376baf162a1a5e1cceaa2cb24f",
-    "method": "Built-in OpenAI ImageGen. Alpha trim at 24, Lanczos resize and transparent padding.",
-    "reference": "02-hero",
-    "prompt_summary": "Navy enamel button, empty center and no rendered text.",
-    "license": "Original AI-generated artwork recorded per TAD section 10.",
-    "anchor": "center",
-    "usage": "Navy enamel button"
-  },
-  {
-    "path": "interface/slot-rail.png",
-    "size": [
-      48,
-      20
-    ],
-    "transparent": true,
-    "source": "exec-075d0516-79e8-4963-bff9-ff27695e08c3.png",
-    "source_sha256": "48ef538594c81317d9e5f8089d415fa62f7bbe376baf162a1a5e1cceaa2cb24f",
-    "method": "Built-in OpenAI ImageGen. Alpha trim at 24, Lanczos resize and transparent padding.",
-    "reference": "02-hero",
-    "prompt_summary": "Thin brass rail and navy enamel for 44 px slots, empty center and no rendered text.",
-    "license": "Original AI-generated artwork recorded per TAD section 10.",
-    "anchor": "center",
-    "usage": "Thin brass rail and navy enamel for 44 px slots"
   }
 ]

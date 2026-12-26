@@ -146,14 +146,6 @@ static func run(check: Callable) -> void:
 	var suggested := game.suggest_split_distribution(1, source_id, [3, 4], target_tile)
 	check.call(suggested.available and suggested.departing_troops.get("spearmen", 0) == 8,
 		"auto-balance chooses the nearest capacity-proportional legal distribution")
-	var filled_left := game.fill_split_side(1, source_id, [3, 4], batches, target_tile, false)
-	check.call(filled_left.available and filled_left.departing_troops.is_empty()
-		and filled_left.retained_troops.spearmen == 12,
-		"Fill Left moves the maximum legal troop quantity while keeping both groups legal")
-	var filled_right := game.fill_split_side(1, source_id, [3, 4], batches, target_tile, true)
-	check.call(filled_right.available and filled_right.departing_troops.spearmen == 12
-		and filled_right.retained_troops.is_empty(),
-		"Fill Right moves the maximum legal troop quantity while keeping both groups legal")
 	var preview := game.preview_split(1, source_id, [3, 4], batches, target_tile)
 	check.call(game.preview_split(1, source_id, [3, 3], batches, target_tile).reason == "hero_selection"
 		and game.preview_split(1, source_id, [99], batches, target_tile).reason == "hero_selection"
