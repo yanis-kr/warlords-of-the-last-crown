@@ -127,7 +127,6 @@ var _explored: Dictionary
 var _selected_armies: Dictionary
 var _targeted_attacks: Dictionary = {}
 var _neutral_approaches: Dictionary = {}
-var _meet_approaches: Dictionary = {}
 var _next_army_id: int
 var _predictions := {}  # derived from the state on demand; never saved
 var _next_hero_id: int
@@ -145,7 +144,6 @@ func snapshot() -> Dictionary:
     data.action_navigation = actions.snapshot()
     data.targeted_attacks = _targeted_attacks
     data.neutral_approaches = _neutral_approaches
-    data.meet_approaches = _meet_approaches
     data.towers = _towers
     data.sightings = _sightings
     data.falls = _falls
@@ -291,8 +289,7 @@ func restore_snapshot(data: Dictionary, migrate_army_numbers := true, migrate_fo
     var intents: Variant = data.get("targeted_attacks", {})
     if not _valid_targeted_attacks(intents, data.factions):
         return false
-    if not _valid_neutral_approaches(data.get("neutral_approaches", {}), data.factions) \
-            or not _valid_meet_approaches(data.get("meet_approaches", {}), data.factions):
+    if not _valid_neutral_approaches(data.get("neutral_approaches", {}), data.factions):
         return false
     var cells := Footprints.build(data, data.scenario_id, data.map_size, false, migrate_footprints)
     if cells.is_empty() or not Guardians.valid(data, cells, false) \
@@ -314,7 +311,6 @@ func restore_snapshot(data: Dictionary, migrate_army_numbers := true, migrate_fo
     actions.restore(restored.get("action_navigation", {}))
     _targeted_attacks = restored.get("targeted_attacks", {})
     _neutral_approaches = restored.get("neutral_approaches", {})
-    _meet_approaches = restored.get("meet_approaches", {})
     for field: String in SNAPSHOT_FIELDS:
         set(field, restored[field])
     _scenario = rules
@@ -896,7 +892,6 @@ func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
     _selected_armies = {}
     _targeted_attacks = {}
     _neutral_approaches = {}
-    _meet_approaches = {}
     _next_army_id = 1
     _next_hero_id = 1
     if not settings.is_empty():
@@ -1934,7 +1929,6 @@ func _resolve_battle(tile: Vector2i, defender: Dictionary, defender_faction := 0
         # The beaten defender is still listed here; any other army keeps the attacker off the square.
         result.held = held
         if not result.held:
-            _mark_meet_moved(player, _selected_armies[player])
             attacker.tile = tile
     return result
 
@@ -2556,35 +2550,6 @@ func suggest_split_distribution(actor: int, source_id: int, departing_hero_ids: 
         best = candidate
     return best if not best.is_empty() else preview_split(actor, source_id, departing_hero_ids, {}, destination)
 
-func fill_split_side(actor: int, source_id: int, departing_hero_ids: Array, troop_origin_quantities: Dictionary,
-        destination: Vector2i, departing_side: bool) -> Dictionary:
-    var current := preview_split(actor, source_id, departing_hero_ids, troop_origin_quantities, destination)
-    if not current.available:
-        return current
-    var source: Dictionary = factions.get(actor, {}).get("armies", {}).get(source_id, {})
-    if source.is_empty():
-        return {"available": false, "reason": "unavailable"}
-    var origin_pool := army_origins(source)
-    var departing: Dictionary = current.departing_origins.duplicate(true)
-    var available := origin_pool.duplicate(true)
-    TroopRoster.remove(available, departing)
-    for troop: String in Movement.TROOPS:
-        for origin: String in TroopRoster.ORIGINS:
-            var stock: int = available.get(troop, {}).get(origin, 0)
-            for _unit in range(stock):
-                var candidate: Dictionary = departing.duplicate(true)
-                var one := {troop: {origin: 1}}
-                if departing_side:
-                    candidate = TroopRoster.combine(candidate, one)
-                else:
-                    TroopRoster.remove(candidate, one)
-                var candidate_preview := preview_split(actor, source_id, departing_hero_ids, candidate, destination)
-                if candidate_preview.available:
-                    departing = candidate
-                else:
-                    break
-    return preview_split(actor, source_id, departing_hero_ids, departing, destination)
-
 func merge_with_army(acting_player: int, target_id: int) -> bool:
     if not _can_act(acting_player) or target_id == _selected_armies[player]:
         return false
@@ -2632,9 +2597,6 @@ func army_display_name(faction_id: int, army_id: int, viewer_id: int) -> String:
     return "Army %d" % army.combined_number if army.heroes.size() > 1 else army.heroes[0].name
 
 func _invalidate_army_orders(faction_id: int, army_ids: Array) -> void:
-    var meeting: Dictionary = _meet_approaches.get(faction_id, {})
-    if meeting.get("source", 0) in army_ids or meeting.get("target", 0) in army_ids:
-        _meet_approaches.erase(faction_id)
     for army_id: int in army_ids:
         var army: Dictionary = factions[faction_id].armies.get(army_id, {})
         if not army.is_empty():
@@ -2770,161 +2732,12 @@ func _meeting_contact(from: Vector2i, to: Vector2i, army: Dictionary, known: Dic
         return false
     return Movement.army_step_cost(known, from, to, army, access) > 0
 
-# Explicit-ID meeting previews use the acting faction's observed map only.
-func preview_meet(actor: int, source_id: int, target_id: int, viewer_id := 0) -> Dictionary:
-    var unavailable := {"available": false, "reason": "unavailable"}
-    var viewer: int = player if viewer_id == 0 else viewer_id
-    if actor != viewer or not factions.has(actor) or source_id == target_id:
-        return unavailable
-    var armies: Dictionary = factions[actor].armies
-    if not armies.has(source_id) or not armies.has(target_id):
-        return unavailable
-    var source: Dictionary = armies[source_id]
-    var target: Dictionary = armies[target_id]
-    var known := _known_terrain(actor)
-    var access := _known_access(source, scouted_landmarks(actor), actor)
-    var plan := MovementPlan.new(known, access, scouted_landmarks(actor), source, day, source_id)
-    var options: Array[Dictionary] = []
-    var together: bool = source.tile == target.tile
-    if together:
-        options.append({"tile": source.tile, "cost": 0, "route": {}})
-    for direction: Vector2i in Movement.DIRECTIONS:
-        if together:
-            break
-        var contact: Vector2i = target.tile + direction
-        if not known.has(contact) or access.get(contact) in [TileAccess.BLOCKED, TileAccess.WALL]:
-            if contact != source.tile:
-                continue
-        if not _meeting_contact(contact, target.tile, source, known, access):
-            continue
-        if contact == source.tile:
-            options.append({"tile": contact, "cost": 0, "route": {}})
-            continue
-        var route := plan.route(contact)
-        if not route.is_empty():
-            options.append({"tile": contact, "cost": route.cost, "route": route})
-    options.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-        return a.cost < b.cost or (a.cost == b.cost and a.tile < b.tile))
-    var merge_reason := ""
-    var strike := Movement.army_step_cost(known, source.tile, target.tile, source, access)
-    var combined: Dictionary = target.troops.duplicate()
-    for troop: String in source.troops:
-        combined[troop] = combined.get(troop, 0) + source.troops[troop]
-    if source.heroes.size() + target.heroes.size() > ARMY_HERO_LIMIT:
-        merge_reason = "hero_limit"
-    elif options.is_empty():
-        merge_reason = "no_contact"
-    elif not _meeting_contact(source.tile, target.tile, source, known, access):
-        merge_reason = "requires_contact"
-    elif strike > Movement.army_remaining(source):
-        merge_reason = "insufficient_movement"
-    elif Movement.leadership_used(combined) > leadership(source) + leadership(target):
-        merge_reason = "capacity"
-    elif not _can_stop_at(target.tile, combined):
-        merge_reason = "terrain"
-    return {"available": not options.is_empty(), "reason": "" if not options.is_empty() else "no_contact",
-        "source": source_id, "target": target_id, "source_tile": source.tile,
-        "target_tile": target.tile, "approaches": options, "merge_reason": merge_reason,
-        "source_revision": source.get("composition_revision", 0),
-        "target_revision": target.get("composition_revision", 0)}
-
-func approach_meet(actor: int, source_id: int, target_id: int, contact: Vector2i,
-        accepted: Dictionary, confirm_encounter := false) -> Dictionary:
-    var current := preview_meet(actor, source_id, target_id)
-    if accepted != current:
-        return {"status": "state_changed", "preview": current}
-    if not current.available:
-        return {"status": current.reason}
-    var matches: Array = current.approaches.filter(func(option: Dictionary) -> bool: return option.tile == contact)
-    if matches.is_empty():
-        return {"status": "invalid_contact"}
-    var option: Dictionary = matches.front()
-    if actions.status(self, actor).blocked != "":
-        return {"success": false, "status": "mandatory_decision", "reason": "mandatory_decision"}
-    var previous_orders := _management_orders(actor)
-    if option.route.is_empty():
-        _meet_approaches.erase(actor)
-        var result := _management_success(actor, [source_id, target_id], previous_orders)
-        result.merge({"status": "meeting", "source": source_id, "target": target_id, "tile": contact})
-        return result
-    if not option.route.encounters.is_empty() and not confirm_encounter:
-        return {"status": "encounter", "preview": current}
-    var original: int = _selected_armies[actor]
-    _selected_armies[actor] = source_id
-    var end := _walk_route(option.route)
-    var intercepted := not last_interceptions.is_empty()
-    if factions[actor].armies.has(original):
-        _selected_armies[actor] = original
-    var report := {"status": "reconfirm", "tile": end, "reports": last_interceptions.duplicate(true)}
-    if intercepted:
-        report.status = "intercepted"
-    elif _paused_at_dig(option.route, end):
-        report.status = "dig_stop"
-        _meet_approaches.erase(actor)
-    elif end == contact and factions[actor].armies.has(source_id) and factions[actor].armies.has(target_id):
-        var updated := preview_meet(actor, source_id, target_id)
-        if updated.get("target_tile") == current.target_tile and updated.get("available", false) \
-                and updated.approaches.any(func(candidate: Dictionary) -> bool: return candidate.tile == contact and candidate.cost == 0):
-            report.status = "meeting"
-    elif end == option.route.stops.front().tile and end != contact:
-        report.status = "day_stop"
-        _meet_approaches[actor] = {"source": source_id, "target": target_id,
-            "target_tile": current.target_tile, "contact": contact,
-            "route": _targeted_route_signature({"route": option.route}, option.route.today),
-            "needs_confirmation": false}
-    if report.status == "meeting":
-        _meet_approaches.erase(actor)
-    elif report.status in ["intercepted", "reconfirm"] and _meet_approaches.has(actor):
-        _meet_approaches[actor].needs_confirmation = true
-    report.merge(_management_success(actor, [source_id, target_id], previous_orders))
-    return report
-
-func _mark_meet_moved(actor: int, army_id: int) -> void:
-    var order: Dictionary = _meet_approaches.get(actor, {})
-    if not order.is_empty() and (order.source == army_id or order.target == army_id):
-        order.needs_confirmation = true
-
-func _valid_meet_approaches(intents: Variant, seats: Dictionary) -> bool:
-    if not intents is Dictionary:
-        return false
-    for seat: Variant in intents:
-        var intent: Variant = intents[seat]
-        if not seat is int or not seats.has(seat) or not intent is Dictionary \
-                or not intent.get("source") is int or not intent.get("target") is int \
-                or not intent.get("target_tile") is Vector2i or not intent.get("contact") is Vector2i \
-                or not intent.get("route") is Dictionary or not intent.get("needs_confirmation") is bool:
-            return false
-        if not seats[seat].armies.has(intent.source) or not seats[seat].armies.has(intent.target):
-            return false
-    return true
-
-func cancel_meet(actor: int) -> bool:
-    return _can_act(actor) and _meet_approaches.erase(actor)
-
-func continue_meet(actor: int) -> Dictionary:
-    if not _can_act(actor):
-        return {"status": "inactive"}
-    var order: Dictionary = _meet_approaches.get(actor, {})
-    if order.is_empty():
-        return {"status": "no_intent"}
-    var current := preview_meet(actor, order.source, order.target)
-    if order.needs_confirmation or not current.available or current.get("target_tile") != order.target_tile:
-        order.needs_confirmation = true
-        return {"status": "reconfirm", "preview": current}
-    var matches: Array = current.approaches.filter(func(option: Dictionary) -> bool: return option.tile == order.contact)
-    if matches.is_empty() or _targeted_route_signature({"route": matches.front().route}) != order.route:
-        order.needs_confirmation = true
-        return {"status": "reconfirm", "preview": current}
-    return approach_meet(actor, order.source, order.target, order.contact, current)
-
 func _management_orders(actor: int) -> Array:
     var result := []
     if _targeted_attacks.has(actor):
         result.append("targeted_attack")
     if _neutral_approaches.has(actor):
         result.append("neutral_approach")
-    if _meet_approaches.has(actor):
-        result.append("meet")
     return result
 
 func _management_success(actor: int, affected: Array, previous_orders: Array) -> Dictionary:
@@ -3031,29 +2844,6 @@ func transfer_troops(actor: int, source_id: int, target_id: int, batches: Dictio
     actions.observe_cities(self, actor)
     _update_scouting(actor)
     return _management_success(actor, [source_id, target_id], previous_orders)
-
-## Largest legal move of one troop type between a visiting army and the garrison (TAD v0.12 4.2).
-## Capacity, leadership and terrain are checked by the same preview the confirmation uses, so the
-## displayed maximum can never disagree with what the transfer accepts.
-func max_garrison_transfer(actor: int, army_id: int, gate: Vector2i, to_army: bool, troop: String) -> Dictionary:
-    var city := settlement_at(gate)
-    var army: Dictionary = factions.get(actor, {}).get("armies", {}).get(army_id, {})
-    if city.is_empty() or army.is_empty():
-        return {"max": 0, "held": 0, "limited": false}
-    var held: int = (city.garrison if to_army else army.troops).get(troop, 0)
-    var source := garrison_origins(city) if to_army else army_origins(army)
-    var best := 0
-    var low := 1
-    var high := held
-    while low <= high:
-        var mid := (low + high) / 2
-        var preview := preview_garrison_transfer(actor, army_id, gate, to_army, TroopRoster.select_counts(source, {troop: mid}))
-        if preview.get("available", false):
-            best = mid
-            low = mid + 1
-        else:
-            high = mid - 1
-    return {"max": best, "held": held, "limited": best < held}
 
 ## Limits for the exchange screens (#658). A side is an army ID, or the gate of a city for its garrison. Every answer
 ## comes from the preview the transfer itself uses, so it cannot disagree with what the transfer accepts.
@@ -3473,105 +3263,6 @@ func _recruitment_capacity(troop: String, pool: Dictionary, capacity: int, reser
     return {"capacity": space, "affordable": affordable, "reserve": reserve,
         "maximum": mini(reserve, mini(space, affordable))}
 
-# destination_army_id 0 means garrison; otherwise the exact visiting army.
-# A null quantities value requests the deterministic highest-tier proposal.
-func preview_recruit_all(actor: int, tile: Vector2i, destination_army_id: int, quantities = null) -> Dictionary:
-    var result := {"available": false, "reason": "unavailable", "tile": tile,
-        "destination_army_id": destination_army_id, "quantities": {}, "lines": [], "total_cost": 0}
-    if not _can_act(actor) or not factions.has(actor):
-        return result
-    var settlement := settlement_at(tile)
-    if settlement.get("owner") != actor:
-        return result
-    var army: Dictionary = {}
-    if destination_army_id != 0:
-        army = factions[actor].armies.get(destination_army_id, {})
-        if army.is_empty() or army.tile != tile:
-            result.reason = "invalid_destination"
-            return result
-    if quantities != null and not quantities is Dictionary:
-        result.reason = "invalid_quantity"
-        return result
-    var pool: Dictionary = settlement.garrison if army.is_empty() else army.troops
-    var capacity: int = settlement.garrison_capacity if army.is_empty() else leadership(army)
-    var used := Movement.leadership_used(pool)
-    if used < 0:
-        result.reason = "capacity"
-        return result
-    var gold: int = factions[actor].gold
-    if Economy.is_occupied(settlement):
-        result.merge({"reason": "occupation", "gold": gold, "gold_remaining": gold,
-            "capacity": capacity, "capacity_used": used, "capacity_remaining": capacity - used}, true)
-        return result
-    if used > capacity:
-        result.reason = "capacity"
-        return result
-    var remaining_gold := gold
-    var remaining_capacity := capacity - used
-    if quantities != null:
-        for key: Variant in quantities:
-            if not Production.RECRUIT_ALL_ORDER.has(key) or not quantities[key] is int or quantities[key] < 0:
-                result.reason = "invalid_quantity"
-                return result
-    for troop: String in Production.RECRUIT_ALL_ORDER:
-        var line: Dictionary = Production.LINES[troop]
-        var stock: Dictionary = settlement.production.get(troop, {})
-        var reserve: int = stock.get("reserve", 0)
-        var eligible: bool = not stock.is_empty() and settlement.buildings.has(line.building)
-        var weight: int = Movement.TROOPS[troop].leadership
-        @warning_ignore("integer_division")
-        var maximum: int = mini(reserve, mini(remaining_gold / line.price, remaining_capacity / weight)) if eligible else 0
-        var count: int = maximum if quantities == null else quantities.get(troop, 0)
-        if count > maximum:
-            result.reason = "invalid_allocation"
-            return result
-        result.quantities[troop] = count
-        var exclusion := ""
-        var exclusions := []
-        if not eligible:
-            exclusions.append("production_unavailable")
-        elif reserve <= 0:
-            exclusions.append("no_reserve")
-        elif reserve > count:
-            if remaining_capacity - count * weight < weight:
-                exclusions.append("capacity")
-            if remaining_gold - count * line.price < line.price:
-                exclusions.append("gold")
-            if exclusions.is_empty():
-                exclusions.append("unselected")
-        if not exclusions.is_empty():
-            exclusion = exclusions.front()
-        result.lines.append({"troop": troop, "reserve": reserve, "selected": count, "price": line.price,
-            "excluded": maxi(0, reserve - count), "exclusion": exclusion, "exclusions": exclusions})
-        remaining_gold -= count * line.price
-        remaining_capacity -= count * weight
-    result.merge({"available": true, "reason": "", "total_cost": gold - remaining_gold,
-        "gold": gold, "gold_remaining": remaining_gold, "capacity": capacity,
-        "capacity_used": used, "capacity_remaining": remaining_capacity,
-        "state": {"settlement": settlement.duplicate(true), "army": army.duplicate(true)}}, true)
-    return result
-
-func recruit_all(actor: int, tile: Vector2i, destination_army_id: int, accepted: Dictionary) -> Dictionary:
-    var quantities: Variant = accepted.get("quantities")
-    if not quantities is Dictionary:
-        return {"success": false, "reason": "invalid_preview"}
-    var current := preview_recruit_all(actor, tile, destination_army_id, quantities)
-    if current != accepted:
-        return {"success": false, "reason": "state_changed", "preview": current}
-    if not current.available:
-        return {"success": false, "reason": current.reason}
-    if current.total_cost == 0:
-        return {"success": false, "reason": "empty_allocation"}
-    if actions.status(self, actor).blocked != "":
-        return {"success": false, "reason": "mandatory_decision"}
-    var army: Dictionary = factions[actor].armies.get(destination_army_id, {}) if destination_army_id != 0 else {}
-    _add_recruits(settlement_at(tile), army, quantities)
-    factions[actor].gold -= current.total_cost
-    if not army.is_empty():
-        _invalidate_army_orders(actor, [destination_army_id])
-    actions.observe_cities(self, actor)
-    return {"success": true, "reason": "", "total_cost": current.total_cost}
-
 # Moves bought troops from the reserve into the army, or into the garrison when it is empty.
 func _add_recruits(settlement: Dictionary, army: Dictionary, quantities: Dictionary) -> void:
     var pool: Dictionary = settlement.garrison if army.is_empty() else army.troops
@@ -3822,34 +3513,6 @@ func adjacent_transfer_armies(acting_player: int) -> Array[int]:
                 or Movement.army_step_cost(terrain, source.tile, target.tile, source, _wall_access) > 0):
             recipients.append(army_id)
     return recipients
-
-func transfer_to_army(acting_player: int, target_id: int, troop: String, quantity: int) -> bool:
-    if quantity <= 0 or not adjacent_transfer_armies(acting_player).has(target_id):
-        return false
-    var source := selected_army(player)
-    var target: Dictionary = factions[player].armies[target_id]
-    if quantity > source.troops.get(troop, 0):
-        return false
-    var remaining: Dictionary = source.troops.duplicate()
-    var received: Dictionary = target.troops.duplicate()
-    _remove_troops(remaining, troop, quantity)
-    received[troop] = received.get(troop, 0) + quantity
-    var used := Movement.leadership_used(received)
-    if used < 0 or used > leadership(target) or not _can_stop_at(target.tile, received) \
-            or not _can_stop_at(source.tile, remaining):
-        return false
-
-    var roster := army_origins(source)
-    var moved := TroopRoster.select_counts(roster, {troop: quantity})
-    TroopRoster.remove(roster, moved)
-    source.troop_origins = roster
-    target.troop_origins = TroopRoster.combine(army_origins(target), moved)
-    source.troops = remaining
-    target.troops = received
-    target.movement_spent = Movement.greater_spent(target.movement_spent, source.movement_spent)
-    _invalidate_army_orders(player, [_selected_armies[player], target_id])
-    actions.observe_cities(self, acting_player)
-    return true
 
 func transfer_at_capital(acting_player: int, troop: String, quantity: int,
         to_army: bool) -> bool:
@@ -4456,7 +4119,6 @@ func _observed_guardian_links(tile: Vector2i, site: Dictionary, remembered: Arra
 func _take_step(tile: Vector2i, cost: int) -> void:
     var army := selected_army(player)
     var previous: Vector2i = army.tile
-    _mark_meet_moved(player, _selected_armies[player])
     army.tile = tile
     army.movement_spent = Movement.spend(army, cost)
     _arrival(tile, previous)

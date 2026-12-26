@@ -6,7 +6,6 @@ extends StyleBox
 const MenuPlate = preload("res://scripts/ui/menu_plate.gd")
 const CUT := 7.0  # CSS pixels taken off each corner
 const GOLD := Color("e8c26a")
-const ICONS: Array[String] = ["crown", "swords", "book", "gear"]
 
 var state := "normal"  # normal | hover | pressed | disabled | focus
 var blue := false

@@ -6,8 +6,6 @@ extends Button
 ## the same pressed/disabled/drag behaviour; `description` carries the full text for tooltips, a11y and tests.
 
 const SIZE := Vector2(72, 96)
-## Room under the square picture for a caption of two lines.
-const CAPTION_HEIGHT := 42.0
 const GOLD := Color("ffcf4d")
 const EDGE := Color("c9973a")
 const EMPTY_EDGE := Color("8a6a35")

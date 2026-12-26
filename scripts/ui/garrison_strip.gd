@@ -8,7 +8,6 @@ const StackTile = preload("res://scripts/ui/stack_tile.gd")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const SettlementTroopSlots = preload("res://scripts/ui/settlement_troop_slots.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
-const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 
 var caption: Label
 var instruction: Label

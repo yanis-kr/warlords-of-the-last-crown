@@ -407,11 +407,10 @@ func _add_details(tile: Vector2i, cell: Rect2, kind: int, details: Dictionary) -
         for entry: Array in choice:
             roll -= entry[1]
             if roll < 0.0:
-                if ArtAssets.file_exists(entry[0]):
-                    var side := (TerrainDecals.hash01(tile, 43) + index * 0.5) * TAU
-                    var spot := cell.get_center() + Vector2(cos(side), sin(side)) * SIDE * lerpf(0.22, 0.32, TerrainDecals.hash01(tile, 44 + index * 10))
-                    var extent := Vector2.ONE * SIDE * float(entry[2])
-                    details.get_or_add(entry[0], []).append(Rect2(spot - extent * 0.5, extent))
+                var side := (TerrainDecals.hash01(tile, 43) + index * 0.5) * TAU
+                var spot := cell.get_center() + Vector2(cos(side), sin(side)) * SIDE * lerpf(0.22, 0.32, TerrainDecals.hash01(tile, 44 + index * 10))
+                var extent := Vector2.ONE * SIDE * float(entry[2])
+                details.get_or_add(entry[0], []).append(Rect2(spot - extent * 0.5, extent))
                 break
 
 func _known_beside(tile: Vector2i, kind: int) -> bool:
@@ -504,18 +503,15 @@ func _add_quad(mesh: Dictionary, corners: Array, outer: Color, inner: Color) -> 
     mesh.colors.append_array([outer, outer, inner, inner])
     mesh.indices.append_array([start, start + 1, start + 2, start, start + 2, start + 3])
 
-## Scenery from the art manifest. Delivered artwork may overscan its cell (trees and peaks overlap neighbours); the
-## temporary fallbacks fit the cell exactly. Variants are chosen from the tile so the map never flickers.
+## Scenery from the art manifest. It may overscan its cell (trees and peaks overlap neighbours). Variants are chosen
+## from the tile so the map never flickers.
 func _draw_scenery(block: Block, group_name: String, tile: Vector2i, cell: Rect2, overscan: float) -> void:
     var ids := ArtAssets.group(group_name)
     if ids.is_empty():
         return
     var id: String = ids[absi(tile.x * 7919 + tile.y * 104729) % ids.size()]
-    var texture := ArtAssets.texture(id)
-    if texture == null:
-        return
-    var grow := SIDE * overscan if ArtAssets.file_exists(id) else 0.0
-    block.draw_texture_rect(texture, Rect2(cell.position - Vector2(grow, grow * 1.6), cell.size + Vector2(grow * 2.0, grow * 2.6)), false)
+    var grow := SIDE * overscan
+    block.draw_texture_rect(ArtAssets.texture(id), Rect2(cell.position - Vector2(grow, grow * 1.6), cell.size + Vector2(grow * 2.0, grow * 2.6)), false)
 
 ## Roads, then bridges, then the edge of the mist. Roads are drawn one layer at a time across every square, so the track is
 ## continuous: no square's darker border is ever painted over its neighbour's surface. Within a layer all strokes come

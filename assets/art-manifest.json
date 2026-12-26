@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "Art manifest for TAD v0.13/v0.14. status: missing (no file yet, fallback used), temporary (a file exists but is a stand-in), final (approved artwork). Paths are relative to res://. Final art was delivered by A1 under assets/raven_crown/ (PR #580, #581, #583). Fresh campaigns use the shared Human art with live faction-colour banners; *_orc entries serve restored legacy saves only.",
+  "note": "Art manifest for TAD v0.13/v0.14. status: temporary (a stand-in), final (approved artwork). Paths are relative to res://. Fresh campaigns use the shared Human art with live faction-colour banners; *_orc entries serve restored legacy saves only.",
   "assets": [
     {
       "id": "castle_human_south",
@@ -34,9 +34,6 @@
       },
       "purpose": "Human 3x3 castle, gate on the south edge, torches either side of the gate. Cut into nine one-tile cells so a partly explored castle never reveals hidden cells.",
       "status": "final",
-      "fallback": {
-        "kind": "none"
-      },
       "notes": "Delivered by A1 (PR #580/#581); provenance in assets/raven_crown/*/manifest.json. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "filter": "linear"
     },
@@ -72,9 +69,6 @@
       },
       "purpose": "Human 3x3 castle, gate on the north edge, torches either side of the gate. Cut into nine one-tile cells so a partly explored castle never reveals hidden cells.",
       "status": "final",
-      "fallback": {
-        "kind": "none"
-      },
       "notes": "Delivered by A1 (PR #580/#581); provenance in assets/raven_crown/*/manifest.json. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "filter": "linear"
     },
@@ -110,9 +104,6 @@
       },
       "purpose": "Human 3x3 castle, gate on the east edge, torches either side of the gate. Cut into nine one-tile cells so a partly explored castle never reveals hidden cells.",
       "status": "final",
-      "fallback": {
-        "kind": "none"
-      },
       "notes": "Delivered by A1 (PR #580/#581); provenance in assets/raven_crown/*/manifest.json. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "filter": "linear"
     },
@@ -148,9 +139,6 @@
       },
       "purpose": "Human 3x3 castle, gate on the west edge, torches either side of the gate. Cut into nine one-tile cells so a partly explored castle never reveals hidden cells.",
       "status": "final",
-      "fallback": {
-        "kind": "none"
-      },
       "notes": "Delivered by A1 (PR #580/#581); provenance in assets/raven_crown/*/manifest.json. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "filter": "linear"
     },
@@ -186,10 +174,6 @@
       },
       "purpose": "Orc palisade fort, 3x3, gate on the south edge with torches. Corner watchtowers and a central longhouse; transparent corners.",
       "status": "final",
-      "fallback": {
-        "kind": "file",
-        "path": "res://assets/map-markers/castle-3x3-south.png"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581); provenance in assets/raven_crown/*/manifest.json. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
     },
@@ -225,10 +209,6 @@
       },
       "purpose": "Orc palisade fort, 3x3, gate on the north edge with torches. Corner watchtowers and a central longhouse; transparent corners.",
       "status": "final",
-      "fallback": {
-        "kind": "file",
-        "path": "res://assets/map-markers/castle-3x3-north.png"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581); provenance in assets/raven_crown/*/manifest.json. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
     },
@@ -264,10 +244,6 @@
       },
       "purpose": "Orc palisade fort, 3x3, gate on the east edge with torches. Corner watchtowers and a central longhouse; transparent corners.",
       "status": "final",
-      "fallback": {
-        "kind": "file",
-        "path": "res://assets/map-markers/castle-3x3-east.png"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581); provenance in assets/raven_crown/*/manifest.json. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
     },
@@ -303,10 +279,6 @@
       },
       "purpose": "Orc palisade fort, 3x3, gate on the west edge with torches. Corner watchtowers and a central longhouse; transparent corners.",
       "status": "final",
-      "fallback": {
-        "kind": "file",
-        "path": "res://assets/map-markers/castle-3x3-west.png"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581); provenance in assets/raven_crown/*/manifest.json. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
     },
@@ -330,9 +302,6 @@
       "scaling": "fit_cell",
       "purpose": "One-tile marker for a settlement seen only from afar (remembered or partly explored).",
       "status": "temporary",
-      "fallback": {
-        "kind": "none"
-      },
       "filter": "linear",
       "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
     },
@@ -357,10 +326,6 @@
       "scaling": "fit_cell_overscan",
       "purpose": "Hand-painted grey mountain clump with snow caps, drawn over a meadow tile; may overlap neighbouring cells by up to 25 percent.",
       "status": "final",
-      "fallback": {
-        "kind": "file",
-        "path": "res://assets/terrain/mountain-v1.png"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581); provenance in assets/raven_crown/*/manifest.json. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
     },
@@ -385,10 +350,6 @@
       "scaling": "fit_cell_overscan",
       "purpose": "Hand-painted grey mountain clump with snow caps, drawn over a meadow tile; may overlap neighbouring cells by up to 25 percent.",
       "status": "final",
-      "fallback": {
-        "kind": "file",
-        "path": "res://assets/terrain/mountain-v1.png"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581); provenance in assets/raven_crown/*/manifest.json. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
     },
@@ -413,10 +374,6 @@
       "scaling": "fit_cell_overscan",
       "purpose": "Hand-painted grey mountain clump with snow caps, drawn over a meadow tile; may overlap neighbouring cells by up to 25 percent.",
       "status": "final",
-      "fallback": {
-        "kind": "file",
-        "path": "res://assets/terrain/mountain-v1.png"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581); provenance in assets/raven_crown/*/manifest.json. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
     },
@@ -441,10 +398,6 @@
       "scaling": "fit_cell_overscan",
       "purpose": "Cluster of three to five painted fir trees on transparent ground.",
       "status": "final",
-      "fallback": {
-        "kind": "file",
-        "path": "res://assets/terrain/evergreens-v2.png"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581); provenance in assets/raven_crown/*/manifest.json. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
     },
@@ -469,10 +422,6 @@
       "scaling": "fit_cell_overscan",
       "purpose": "Cluster of three to five painted fir trees on transparent ground.",
       "status": "final",
-      "fallback": {
-        "kind": "file",
-        "path": "res://assets/terrain/evergreens-v2.png"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581); provenance in assets/raven_crown/*/manifest.json. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
     },
@@ -497,10 +446,6 @@
       "scaling": "fit_cell_overscan",
       "purpose": "Cluster of three to five painted fir trees on transparent ground.",
       "status": "final",
-      "fallback": {
-        "kind": "file",
-        "path": "res://assets/terrain/evergreens-v2.png"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581); provenance in assets/raven_crown/*/manifest.json. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
     },
@@ -525,10 +470,6 @@
       "scaling": "fit_cell_overscan",
       "purpose": "Cluster of three to five painted fir trees on transparent ground.",
       "status": "final",
-      "fallback": {
-        "kind": "file",
-        "path": "res://assets/terrain/evergreens-v2.png"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581); provenance in assets/raven_crown/*/manifest.json. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
     },
@@ -558,41 +499,6 @@
       ],
       "purpose": "Navy and brass top toolbar frame with knotwork corners; the centre is empty so labels, gold, day and End Turn sit on top.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
-      "filter": "linear",
-      "notes": "Delivered by A1 (PR #581 interface pack). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
-    },
-    {
-      "id": "ui_ribbon_frame",
-      "category": "interface",
-      "path": "assets/raven_crown/interface/navy-button.png",
-      "size": [
-        144,
-        56
-      ],
-      "transparent": true,
-      "footprint": [
-        1,
-        1
-      ],
-      "anchor": [
-        0.5,
-        0.5
-      ],
-      "scaling": "nine_slice",
-      "slice_margins": [
-        40,
-        40,
-        24,
-        24
-      ],
-      "purpose": "Navy selection ribbon background with brass trim under the toolbar; centre empty.",
-      "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #581 interface pack). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
     },
@@ -622,121 +528,8 @@
       ],
       "purpose": "Dark wood vertical carousel panel with brass edges and a header cartouche; centre empty.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #581 interface pack). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
-    },
-    {
-      "id": "ui_portrait_frame",
-      "category": "interface",
-      "path": "assets/ui/portrait-frame.png",
-      "size": [
-        96,
-        96
-      ],
-      "transparent": true,
-      "footprint": [
-        1,
-        1
-      ],
-      "anchor": [
-        0.5,
-        0.5
-      ],
-      "scaling": "nine_slice",
-      "slice_margins": [
-        14,
-        14,
-        14,
-        14
-      ],
-      "purpose": "Brass portrait frame for hero and city cards. The coloured movement frame is drawn by the game inside this border.",
-      "status": "missing",
-      "fallback": {
-        "kind": "procedural"
-      },
-      "filter": "linear",
-      "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
-    },
-    {
-      "id": "ui_chevron_up",
-      "category": "interface",
-      "path": "assets/ui/chevron-up.png",
-      "size": [
-        64,
-        64
-      ],
-      "transparent": true,
-      "footprint": [
-        1,
-        1
-      ],
-      "anchor": [
-        0.5,
-        0.5
-      ],
-      "scaling": "ui_square",
-      "purpose": "Brass scroll up chevron icon on a transparent background.",
-      "status": "missing",
-      "fallback": {
-        "kind": "procedural"
-      },
-      "filter": "linear",
-      "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
-    },
-    {
-      "id": "ui_chevron_down",
-      "category": "interface",
-      "path": "assets/ui/chevron-down.png",
-      "size": [
-        64,
-        64
-      ],
-      "transparent": true,
-      "footprint": [
-        1,
-        1
-      ],
-      "anchor": [
-        0.5,
-        0.5
-      ],
-      "scaling": "ui_square",
-      "purpose": "Brass scroll down chevron icon on a transparent background.",
-      "status": "missing",
-      "fallback": {
-        "kind": "procedural"
-      },
-      "filter": "linear",
-      "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
-    },
-    {
-      "id": "ui_compass",
-      "category": "interface",
-      "path": "assets/ui/compass.png",
-      "size": [
-        64,
-        64
-      ],
-      "transparent": true,
-      "footprint": [
-        1,
-        1
-      ],
-      "anchor": [
-        0.5,
-        0.5
-      ],
-      "scaling": "ui_square",
-      "purpose": "Brass movement dial compass toggle icon on a transparent background.",
-      "status": "missing",
-      "fallback": {
-        "kind": "procedural"
-      },
-      "filter": "linear",
-      "notes": "Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
     },
     {
       "id": "hamlet_3x3_north",
@@ -769,10 +562,6 @@
       },
       "purpose": "Palisaded thatched-cottage hamlet (01-map.png top right): three cottages, a smoking chimney, torches at the gate.",
       "status": "final",
-      "fallback": {
-        "kind": "file",
-        "path": "res://assets/map-markers/village-3x3.png"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "hamlet_3x3"
@@ -808,10 +597,6 @@
       },
       "purpose": "Palisaded thatched-cottage hamlet (01-map.png top right): three cottages, a smoking chimney, torches at the gate.",
       "status": "final",
-      "fallback": {
-        "kind": "file",
-        "path": "res://assets/map-markers/village-3x3.png"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "hamlet_3x3"
@@ -847,10 +632,6 @@
       },
       "purpose": "Palisaded thatched-cottage hamlet (01-map.png top right): three cottages, a smoking chimney, torches at the gate.",
       "status": "final",
-      "fallback": {
-        "kind": "file",
-        "path": "res://assets/map-markers/village-3x3.png"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "hamlet_3x3"
@@ -886,10 +667,6 @@
       },
       "purpose": "Palisaded thatched-cottage hamlet (01-map.png top right): three cottages, a smoking chimney, torches at the gate.",
       "status": "final",
-      "fallback": {
-        "kind": "file",
-        "path": "res://assets/map-markers/village-3x3.png"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "hamlet_3x3"
@@ -925,10 +702,6 @@
       },
       "purpose": "Walled town stage between hamlet and castle.",
       "status": "final",
-      "fallback": {
-        "kind": "file",
-        "path": "res://assets/map-markers/town-3x3.png"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "town_3x3"
@@ -964,10 +737,6 @@
       },
       "purpose": "Walled town stage between hamlet and castle.",
       "status": "final",
-      "fallback": {
-        "kind": "file",
-        "path": "res://assets/map-markers/town-3x3.png"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "town_3x3"
@@ -1003,10 +772,6 @@
       },
       "purpose": "Walled town stage between hamlet and castle.",
       "status": "final",
-      "fallback": {
-        "kind": "file",
-        "path": "res://assets/map-markers/town-3x3.png"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "town_3x3"
@@ -1042,10 +807,6 @@
       },
       "purpose": "Walled town stage between hamlet and castle.",
       "status": "final",
-      "fallback": {
-        "kind": "file",
-        "path": "res://assets/map-markers/town-3x3.png"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "town_3x3"
@@ -1070,9 +831,6 @@
       "scaling": "fit_cell",
       "purpose": "Packed-dirt road tile joining the listed cell edges at their midpoints; drawn over the meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "road",
@@ -1101,9 +859,6 @@
       "scaling": "fit_cell",
       "purpose": "River tile with banks, joining the listed cell edges; drawn over the meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "river",
@@ -1132,9 +887,6 @@
       "scaling": "fit_cell",
       "purpose": "Packed-dirt road tile joining the listed cell edges at their midpoints; drawn over the meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "road",
@@ -1163,9 +915,6 @@
       "scaling": "fit_cell",
       "purpose": "River tile with banks, joining the listed cell edges; drawn over the meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "river",
@@ -1194,9 +943,6 @@
       "scaling": "fit_cell",
       "purpose": "Packed-dirt road tile joining the listed cell edges at their midpoints; drawn over the meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "road",
@@ -1225,9 +971,6 @@
       "scaling": "fit_cell",
       "purpose": "River tile with banks, joining the listed cell edges; drawn over the meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "river",
@@ -1256,9 +999,6 @@
       "scaling": "fit_cell",
       "purpose": "Packed-dirt road tile joining the listed cell edges at their midpoints; drawn over the meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "road",
@@ -1287,9 +1027,6 @@
       "scaling": "fit_cell",
       "purpose": "River tile with banks, joining the listed cell edges; drawn over the meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "river",
@@ -1318,9 +1055,6 @@
       "scaling": "fit_cell",
       "purpose": "Packed-dirt road tile joining the listed cell edges at their midpoints; drawn over the meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "road",
@@ -1350,9 +1084,6 @@
       "scaling": "fit_cell",
       "purpose": "River tile with banks, joining the listed cell edges; drawn over the meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "river",
@@ -1382,9 +1113,6 @@
       "scaling": "fit_cell",
       "purpose": "Packed-dirt road tile joining the listed cell edges at their midpoints; drawn over the meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "road",
@@ -1414,9 +1142,6 @@
       "scaling": "fit_cell",
       "purpose": "River tile with banks, joining the listed cell edges; drawn over the meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "river",
@@ -1446,9 +1171,6 @@
       "scaling": "fit_cell",
       "purpose": "Packed-dirt road tile joining the listed cell edges at their midpoints; drawn over the meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "road",
@@ -1478,9 +1200,6 @@
       "scaling": "fit_cell",
       "purpose": "River tile with banks, joining the listed cell edges; drawn over the meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "river",
@@ -1510,9 +1229,6 @@
       "scaling": "fit_cell",
       "purpose": "Packed-dirt road tile joining the listed cell edges at their midpoints; drawn over the meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "road",
@@ -1542,9 +1258,6 @@
       "scaling": "fit_cell",
       "purpose": "River tile with banks, joining the listed cell edges; drawn over the meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "river",
@@ -1574,9 +1287,6 @@
       "scaling": "fit_cell",
       "purpose": "Packed-dirt road tile joining the listed cell edges at their midpoints; drawn over the meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "road",
@@ -1606,9 +1316,6 @@
       "scaling": "fit_cell",
       "purpose": "River tile with banks, joining the listed cell edges; drawn over the meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "river",
@@ -1638,9 +1345,6 @@
       "scaling": "fit_cell",
       "purpose": "Packed-dirt road tile joining the listed cell edges at their midpoints; drawn over the meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "road",
@@ -1670,9 +1374,6 @@
       "scaling": "fit_cell",
       "purpose": "River tile with banks, joining the listed cell edges; drawn over the meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "river",
@@ -1702,9 +1403,6 @@
       "scaling": "fit_cell",
       "purpose": "Packed-dirt road tile joining the listed cell edges at their midpoints; drawn over the meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "road",
@@ -1735,9 +1433,6 @@
       "scaling": "fit_cell",
       "purpose": "River tile with banks, joining the listed cell edges; drawn over the meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "river",
@@ -1768,9 +1463,6 @@
       "scaling": "fit_cell",
       "purpose": "Packed-dirt road tile joining the listed cell edges at their midpoints; drawn over the meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "road",
@@ -1801,9 +1493,6 @@
       "scaling": "fit_cell",
       "purpose": "River tile with banks, joining the listed cell edges; drawn over the meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "river",
@@ -1834,9 +1523,6 @@
       "scaling": "fit_cell",
       "purpose": "Packed-dirt road tile joining the listed cell edges at their midpoints; drawn over the meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "road",
@@ -1867,9 +1553,6 @@
       "scaling": "fit_cell",
       "purpose": "River tile with banks, joining the listed cell edges; drawn over the meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "river",
@@ -1900,9 +1583,6 @@
       "scaling": "fit_cell",
       "purpose": "Packed-dirt road tile joining the listed cell edges at their midpoints; drawn over the meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "road",
@@ -1933,9 +1613,6 @@
       "scaling": "fit_cell",
       "purpose": "River tile with banks, joining the listed cell edges; drawn over the meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "river",
@@ -1966,9 +1643,6 @@
       "scaling": "fit_cell",
       "purpose": "Packed-dirt road tile joining the listed cell edges at their midpoints; drawn over the meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "road",
@@ -2000,9 +1674,6 @@
       "scaling": "fit_cell",
       "purpose": "River tile with banks, joining the listed cell edges; drawn over the meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "river",
@@ -2034,9 +1705,6 @@
       "scaling": "fit_cell_width",
       "purpose": "Plank bridge crossing a river that runs north to south, overlapping both banks.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "bridge",
@@ -2065,9 +1733,6 @@
       "scaling": "fit_cell_height",
       "purpose": "Plank bridge crossing a river that runs west to east, overlapping both banks.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "bridge",
@@ -2096,9 +1761,6 @@
       "scaling": "fit_cell",
       "purpose": "Painted meadow ground tile, opaque, one per cell chosen by a tile hash.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "meadow_ground",
@@ -2124,9 +1786,6 @@
       "scaling": "fit_cell",
       "purpose": "Painted meadow ground tile, opaque, one per cell chosen by a tile hash.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "meadow_ground",
@@ -2152,9 +1811,6 @@
       "scaling": "fit_cell",
       "purpose": "Painted meadow ground tile, opaque, one per cell chosen by a tile hash.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "meadow_ground",
@@ -2180,9 +1836,6 @@
       "scaling": "fit_cell_overscan",
       "purpose": "Wildflower decoration over meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "flowers"
@@ -2207,9 +1860,6 @@
       "scaling": "fit_cell_overscan",
       "purpose": "Boulder decoration over meadow.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "rocks"
@@ -2235,9 +1885,6 @@
       "scaling": "fit_cell_overscan",
       "purpose": "Bush on open land.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Drawn in code by tools/raven_crown/build_scenery.py (#750). Decoration only: it says nothing about movement or sites."
     },
@@ -2262,9 +1909,6 @@
       "scaling": "fit_cell_overscan",
       "purpose": "Darker bush on open land.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Drawn in code by tools/raven_crown/build_scenery.py (#750). Decoration only: it says nothing about movement or sites."
     },
@@ -2289,9 +1933,6 @@
       "scaling": "fit_cell_overscan",
       "purpose": "Yellow bush on sunny land and hills.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Drawn in code by tools/raven_crown/build_scenery.py (#750). Decoration only: it says nothing about movement or sites."
     },
@@ -2316,9 +1957,6 @@
       "scaling": "fit_cell_overscan",
       "purpose": "Dry tall grass on sunny land and hills.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Drawn in code by tools/raven_crown/build_scenery.py (#750). Decoration only: it says nothing about movement or sites."
     },
@@ -2343,9 +1981,6 @@
       "scaling": "fit_cell_overscan",
       "purpose": "Fresh grass on green land.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Drawn in code by tools/raven_crown/build_scenery.py (#750). Decoration only: it says nothing about movement or sites."
     },
@@ -2370,9 +2005,6 @@
       "scaling": "fit_cell_overscan",
       "purpose": "Fern on green land and beside forests.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Drawn in code by tools/raven_crown/build_scenery.py (#750). Decoration only: it says nothing about movement or sites."
     },
@@ -2397,9 +2029,6 @@
       "scaling": "fit_cell_overscan",
       "purpose": "Tree stump beside forests.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Drawn in code by tools/raven_crown/build_scenery.py (#750). Decoration only: it says nothing about movement or sites."
     },
@@ -2424,9 +2053,6 @@
       "scaling": "fit_cell_overscan",
       "purpose": "Fallen log beside forests.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Drawn in code by tools/raven_crown/build_scenery.py (#750). Decoration only: it says nothing about movement or sites."
     },
@@ -2451,9 +2077,6 @@
       "scaling": "fit_cell_overscan",
       "purpose": "Reeds beside water.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Drawn in code by tools/raven_crown/build_scenery.py (#750). Decoration only: it says nothing about movement or sites."
     },
@@ -2478,10 +2101,6 @@
       "scaling": "fit_cell_overscan",
       "purpose": "Grove of leafy trees filling a forest square.",
       "status": "final",
-      "fallback": {
-        "kind": "file",
-        "path": "res://assets/terrain/evergreens-v2.png"
-      },
       "filter": "linear",
       "notes": "Drawn in code by tools/raven_crown/build_scenery.py (#750). Decoration only: it says nothing about movement or sites."
     },
@@ -2506,10 +2125,6 @@
       "scaling": "fit_cell_overscan",
       "purpose": "Grove of leafy trees filling a forest square.",
       "status": "final",
-      "fallback": {
-        "kind": "file",
-        "path": "res://assets/terrain/evergreens-v2.png"
-      },
       "filter": "linear",
       "notes": "Drawn in code by tools/raven_crown/build_scenery.py (#750). Decoration only: it says nothing about movement or sites."
     },
@@ -2534,10 +2149,6 @@
       "scaling": "fit_cell_overscan",
       "purpose": "Grove of leafy trees filling a forest square.",
       "status": "final",
-      "fallback": {
-        "kind": "file",
-        "path": "res://assets/terrain/evergreens-v2.png"
-      },
       "filter": "linear",
       "notes": "Drawn in code by tools/raven_crown/build_scenery.py (#750). Decoration only: it says nothing about movement or sites."
     },
@@ -2561,9 +2172,6 @@
       "scaling": "fit_cell",
       "purpose": "Mounted human warlord facing east; the game draws the faction banner and selection.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "hero_mounted",
@@ -2589,9 +2197,6 @@
       "scaling": "fit_cell",
       "purpose": "Mounted human warden facing east; the game draws the faction banner and selection.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "hero_mounted",
@@ -2617,9 +2222,6 @@
       "scaling": "fit_cell",
       "purpose": "Mounted human ranger facing east; the game draws the faction banner and selection.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "hero_mounted",
@@ -2645,9 +2247,6 @@
       "scaling": "fit_cell",
       "purpose": "Mounted orc commander facing east; the game draws the faction banner and selection.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "hero_mounted",
@@ -2673,9 +2272,6 @@
       "scaling": "ui_square",
       "purpose": "Human warlord bust for the ribbon, carousel and Hero Details.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "hero_portrait"
@@ -2700,9 +2296,6 @@
       "scaling": "ui_square",
       "purpose": "Human warlord bust (female).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "See portraits/manifest.json for provenance (#764).",
       "group": "hero_portrait"
@@ -2727,9 +2320,6 @@
       "scaling": "ui_square",
       "purpose": "Human warden bust for the ribbon, carousel and Hero Details.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "hero_portrait"
@@ -2754,9 +2344,6 @@
       "scaling": "ui_square",
       "purpose": "Human warden bust (female).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "See portraits/manifest.json for provenance (#764).",
       "group": "hero_portrait"
@@ -2781,9 +2368,6 @@
       "scaling": "ui_square",
       "purpose": "Human ranger bust for the ribbon, carousel and Hero Details.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "hero_portrait"
@@ -2808,9 +2392,6 @@
       "scaling": "ui_square",
       "purpose": "Human ranger bust (male).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "See portraits/manifest.json for provenance (#764).",
       "group": "hero_portrait"
@@ -2835,9 +2416,6 @@
       "scaling": "ui_square",
       "purpose": "Human captain bust for the ribbon, carousel and Hero Details.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "hero_portrait"
@@ -2862,9 +2440,6 @@
       "scaling": "ui_square",
       "purpose": "Orc commander bust, used for every orc hero class.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "hero_portrait"
@@ -2889,9 +2464,6 @@
       "scaling": "ui_square",
       "purpose": "Square spearmen portrait for troop slots and army screens (both civilizations).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "troop_portrait"
@@ -2916,9 +2488,6 @@
       "scaling": "ui_square",
       "purpose": "Square archers portrait for troop slots and army screens (both civilizations).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "troop_portrait"
@@ -2943,9 +2512,6 @@
       "scaling": "ui_square",
       "purpose": "Square cavalry portrait for troop slots and army screens (both civilizations).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "troop_portrait"
@@ -2970,9 +2536,6 @@
       "scaling": "ui_square",
       "purpose": "Square giant eagles portrait for troop slots and army screens (both civilizations).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "troop_portrait"
@@ -2997,9 +2560,6 @@
       "scaling": "ui_square",
       "purpose": "Square heavy shooters portrait for troop slots and army screens (both civilizations).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "troop_portrait"
@@ -3024,9 +2584,6 @@
       "scaling": "ui_square",
       "purpose": "Square dragons portrait for troop slots and army screens (both civilizations).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "troop_portrait"
@@ -3051,9 +2608,6 @@
       "scaling": "ui_square",
       "purpose": "Castle thumbnail for the Cities carousel and the ribbon.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "city_thumbnail"
@@ -3078,9 +2632,6 @@
       "scaling": "ui_square",
       "purpose": "Fortress thumbnail for the Cities carousel and the ribbon.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "city_thumbnail"
@@ -3105,9 +2656,6 @@
       "scaling": "ui_square",
       "purpose": "Town thumbnail for the Cities carousel and the ribbon.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "city_thumbnail"
@@ -3132,9 +2680,6 @@
       "scaling": "ui_square",
       "purpose": "Village thumbnail for the Cities carousel and the ribbon.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #580/#581). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "city_thumbnail"
@@ -3160,16 +2705,6 @@
       "scaling": "ui_square",
       "purpose": "Orc spearmen portrait. A1's pack has one set styled as human troops, so orc stacks keep the existing orc illustrations until A1 delivers these.",
       "status": "final",
-      "fallback": {
-        "kind": "atlas",
-        "atlas": "res://assets/troops/troop-portraits.png",
-        "columns": 4,
-        "rows": 3,
-        "cell": [
-          1,
-          1
-        ]
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Legacy saves only: restored Orc cohorts (TAD v0.14). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
     },
@@ -3194,16 +2729,6 @@
       "scaling": "ui_square",
       "purpose": "Orc archers portrait. A1's pack has one set styled as human troops, so orc stacks keep the existing orc illustrations until A1 delivers these.",
       "status": "final",
-      "fallback": {
-        "kind": "atlas",
-        "atlas": "res://assets/troops/troop-portraits.png",
-        "columns": 4,
-        "rows": 3,
-        "cell": [
-          2,
-          1
-        ]
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Legacy saves only: restored Orc cohorts (TAD v0.14). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
     },
@@ -3228,16 +2753,6 @@
       "scaling": "ui_square",
       "purpose": "Orc cavalry portrait. A1's pack has one set styled as human troops, so orc stacks keep the existing orc illustrations until A1 delivers these.",
       "status": "final",
-      "fallback": {
-        "kind": "atlas",
-        "atlas": "res://assets/troops/troop-portraits.png",
-        "columns": 4,
-        "rows": 3,
-        "cell": [
-          3,
-          1
-        ]
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Legacy saves only: restored Orc cohorts (TAD v0.14). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
     },
@@ -3262,16 +2777,6 @@
       "scaling": "ui_square",
       "purpose": "Orc giant eagles portrait. A1's pack has one set styled as human troops, so orc stacks keep the existing orc illustrations until A1 delivers these.",
       "status": "final",
-      "fallback": {
-        "kind": "atlas",
-        "atlas": "res://assets/troops/troop-portraits.png",
-        "columns": 4,
-        "rows": 3,
-        "cell": [
-          0,
-          2
-        ]
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Legacy saves only: restored Orc cohorts (TAD v0.14). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
     },
@@ -3296,16 +2801,6 @@
       "scaling": "ui_square",
       "purpose": "Orc heavy shooters portrait. A1's pack has one set styled as human troops, so orc stacks keep the existing orc illustrations until A1 delivers these.",
       "status": "final",
-      "fallback": {
-        "kind": "atlas",
-        "atlas": "res://assets/troops/troop-portraits.png",
-        "columns": 4,
-        "rows": 3,
-        "cell": [
-          1,
-          2
-        ]
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Legacy saves only: restored Orc cohorts (TAD v0.14). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
     },
@@ -3330,16 +2825,6 @@
       "scaling": "ui_square",
       "purpose": "Orc dragons portrait. A1's pack has one set styled as human troops, so orc stacks keep the existing orc illustrations until A1 delivers these.",
       "status": "final",
-      "fallback": {
-        "kind": "atlas",
-        "atlas": "res://assets/troops/troop-portraits.png",
-        "columns": 4,
-        "rows": 3,
-        "cell": [
-          2,
-          2
-        ]
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Legacy saves only: restored Orc cohorts (TAD v0.14). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
     },
@@ -3363,9 +2848,6 @@
       "scaling": "ui_square",
       "purpose": "Legacy Orc warden bust for restored v12 saves (TAD v0.14).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "hero_portrait"
@@ -3390,9 +2872,6 @@
       "scaling": "ui_square",
       "purpose": "Legacy Orc ranger bust for restored v12 saves (TAD v0.14).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "hero_portrait"
@@ -3417,9 +2896,6 @@
       "scaling": "fit_cell",
       "purpose": "Eagle Roost / Eagle Nest recruitment site.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "site"
@@ -3444,9 +2920,6 @@
       "scaling": "fit_cell",
       "purpose": "Neutral Dragon Lair (Dragons recruitment, TAD v0.14).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "site"
@@ -3471,9 +2944,6 @@
       "scaling": "fit_cell",
       "purpose": "Mercenary Camp recruitment site.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "site"
@@ -3498,9 +2968,6 @@
       "scaling": "fit_cell",
       "purpose": "Forest Encampment recruitment site.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "site"
@@ -3525,9 +2992,6 @@
       "scaling": "fit_cell",
       "purpose": "Legacy Wyvern Roost recruitment site (restored saves).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "site"
@@ -3552,9 +3016,6 @@
       "scaling": "fit_cell",
       "purpose": "Fountain of Endurance improvement site (defense_bonus).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "site"
@@ -3579,9 +3040,6 @@
       "scaling": "fit_cell",
       "purpose": "Ranger's Lodge improvement site (scouting).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "site"
@@ -3606,9 +3064,6 @@
       "scaling": "fit_cell",
       "purpose": "Library improvement site (experience).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "site"
@@ -3633,9 +3088,6 @@
       "scaling": "fit_cell",
       "purpose": "Raven Shrine improvement site (a little experience).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Raven statue from interface/raven.png on a drawn stone base (#729). Static art only.",
       "group": "site"
@@ -3660,9 +3112,6 @@
       "scaling": "fit_cell",
       "purpose": "Gold pile that a hero collects by walking onto it.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Drawn in code by tools/raven_crown/build_gold_pile.py (#745). Static art only: the amount is not shown in it.",
       "group": "site"
@@ -3687,9 +3136,6 @@
       "scaling": "fit_cell",
       "purpose": "Watchtower with rock footing (#755). Owner pennant and guard shield drawn at runtime.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Project-original, generated by tools/raven_crown/build_watchtower.py.",
       "group": "site"
@@ -3714,9 +3160,6 @@
       "scaling": "fit_cell",
       "purpose": "Watchtower with masonry quay (#755). Owner pennant and guard shield drawn at runtime.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Project-original, generated by tools/raven_crown/build_watchtower.py.",
       "group": "site"
@@ -3741,9 +3184,6 @@
       "scaling": "fit_cell",
       "purpose": "Warrior's Academy improvement site (leadership).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "site"
@@ -3768,9 +3208,6 @@
       "scaling": "fit_cell",
       "purpose": "Treasure chest, any reward tier.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "site"
@@ -3795,9 +3232,6 @@
       "scaling": "fit_cell",
       "purpose": "Visible dropped artifact bag.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "site"
@@ -3822,9 +3256,6 @@
       "scaling": "fit_cell",
       "purpose": "Standard artifact reward.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "site"
@@ -3849,9 +3280,6 @@
       "scaling": "fit_cell",
       "purpose": "Ultimate artifact reward.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "site"
@@ -3876,9 +3304,6 @@
       "scaling": "fit_cell",
       "purpose": "Map Fragment Site.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "site"
@@ -3903,9 +3328,6 @@
       "scaling": "fit_cell",
       "purpose": "Guard badge or hostile neutral patrol.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "site"
@@ -3930,9 +3352,6 @@
       "scaling": "fit_cell",
       "purpose": "Unhostile neutral encounter or offer.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "site"
@@ -3957,9 +3376,6 @@
       "scaling": "fit_cell",
       "purpose": "Map figure of a neutral army whose highest-ranking troop is Spearmen.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Cut from the project-original assets/troops/troop-portraits.png by tools/raven_crown/build_neutral_sprites.py (#613).",
       "group": "neutral_army"
@@ -3984,9 +3400,6 @@
       "scaling": "fit_cell",
       "purpose": "Map figure of a neutral army whose highest-ranking troop is Archers.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Cut from the project-original assets/troops/troop-portraits.png by tools/raven_crown/build_neutral_sprites.py (#613).",
       "group": "neutral_army"
@@ -4011,9 +3424,6 @@
       "scaling": "fit_cell",
       "purpose": "Map figure of a neutral army whose highest-ranking troop is Cavalry.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Cut from the project-original assets/troops/troop-portraits.png by tools/raven_crown/build_neutral_sprites.py (#613).",
       "group": "neutral_army"
@@ -4038,9 +3448,6 @@
       "scaling": "fit_cell",
       "purpose": "Map figure of a neutral army whose highest-ranking troop is Giant Eagles.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Cut from the project-original assets/troops/troop-portraits.png by tools/raven_crown/build_neutral_sprites.py (#613).",
       "group": "neutral_army"
@@ -4065,9 +3472,6 @@
       "scaling": "fit_cell",
       "purpose": "Map figure of a neutral army whose highest-ranking troop is Ballista Squad.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Cut from the project-original assets/troops/troop-portraits.png by tools/raven_crown/build_neutral_sprites.py (#613).",
       "group": "neutral_army"
@@ -4092,9 +3496,6 @@
       "scaling": "fit_cell",
       "purpose": "Map figure of a neutral army whose highest-ranking troop is Dragons.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Cut from the project-original assets/troops/troop-portraits.png by tools/raven_crown/build_neutral_sprites.py (#613).",
       "group": "neutral_army"
@@ -4119,9 +3520,6 @@
       "scaling": "fit_cell",
       "purpose": "Known Ancient Forge.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "site"
@@ -4146,9 +3544,6 @@
       "scaling": "fit_cell",
       "purpose": "Revealed burial location.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "site"
@@ -4173,9 +3568,6 @@
       "scaling": "fit_cell",
       "purpose": "Visible fallen hero memorial.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "site"
@@ -4200,9 +3592,6 @@
       "scaling": "ui_square",
       "purpose": "Amulet Of The Ancients inventory illustration (equipment and backpack).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "artifact_icon"
@@ -4227,9 +3616,6 @@
       "scaling": "ui_square",
       "purpose": "Armor Of The Immortal inventory illustration (equipment and backpack).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "artifact_icon"
@@ -4254,9 +3640,6 @@
       "scaling": "ui_square",
       "purpose": "Boots Of The Windwalker inventory illustration (equipment and backpack).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "artifact_icon"
@@ -4281,9 +3664,6 @@
       "scaling": "ui_square",
       "purpose": "Guard Shield inventory illustration (equipment and backpack).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "artifact_icon"
@@ -4308,9 +3688,6 @@
       "scaling": "ui_square",
       "purpose": "Helm Of Sovereignty inventory illustration (equipment and backpack).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "artifact_icon"
@@ -4335,9 +3712,6 @@
       "scaling": "ui_square",
       "purpose": "Iron Helm inventory illustration (equipment and backpack).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "artifact_icon"
@@ -4362,9 +3736,6 @@
       "scaling": "ui_square",
       "purpose": "Marching Boots inventory illustration (equipment and backpack).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "artifact_icon"
@@ -4389,9 +3760,6 @@
       "scaling": "ui_square",
       "purpose": "Merchant Ring inventory illustration (equipment and backpack).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "artifact_icon"
@@ -4416,9 +3784,6 @@
       "scaling": "ui_square",
       "purpose": "Ring Of Abundance inventory illustration (equipment and backpack).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "artifact_icon"
@@ -4443,9 +3808,6 @@
       "scaling": "ui_square",
       "purpose": "Scout Amulet inventory illustration (equipment and backpack).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "artifact_icon"
@@ -4470,9 +3832,6 @@
       "scaling": "ui_square",
       "purpose": "Shield Of Eternity inventory illustration (equipment and backpack).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "artifact_icon"
@@ -4497,9 +3856,6 @@
       "scaling": "ui_square",
       "purpose": "Steel Blade inventory illustration (equipment and backpack).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "artifact_icon"
@@ -4524,9 +3880,6 @@
       "scaling": "ui_square",
       "purpose": "Sword Of Dominion inventory illustration (equipment and backpack).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "artifact_icon"
@@ -4551,9 +3904,6 @@
       "scaling": "cover",
       "purpose": "Battle backdrop.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "plate"
@@ -4578,9 +3928,6 @@
       "scaling": "cover",
       "purpose": "City Details scene art (human).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "plate"
@@ -4605,9 +3952,6 @@
       "scaling": "cover",
       "purpose": "City Details scene art (legacy Orc saves).",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "plate"
@@ -4632,9 +3976,6 @@
       "scaling": "cover",
       "purpose": "Campaign journal header.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "plate"
@@ -4659,9 +4000,6 @@
       "scaling": "cover",
       "purpose": "Kingdom Report header.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "plate"
@@ -4686,198 +4024,6 @@
       "scaling": "nine_slice",
       "purpose": "A1 interface texture interface/parchment.png.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
-      "filter": "linear",
-      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
-      "group": "ui"
-    },
-    {
-      "id": "ui_scroll_header",
-      "category": "interface",
-      "path": "assets/raven_crown/interface/scroll-header.png",
-      "size": [
-        384,
-        64
-      ],
-      "transparent": true,
-      "footprint": [
-        1,
-        1
-      ],
-      "anchor": [
-        0.5,
-        0.5
-      ],
-      "scaling": "nine_slice",
-      "purpose": "A1 interface texture interface/scroll-header.png.",
-      "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
-      "filter": "linear",
-      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
-      "group": "ui"
-    },
-    {
-      "id": "ui_title_crest",
-      "category": "interface",
-      "path": "assets/raven_crown/interface/title-crest.png",
-      "size": [
-        816,
-        860
-      ],
-      "transparent": true,
-      "footprint": [
-        1,
-        1
-      ],
-      "anchor": [
-        0.5,
-        0.5
-      ],
-      "scaling": "fit",
-      "purpose": "Main menu title: crown, raven shield, crossed swords and the game name.",
-      "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
-      "filter": "linear",
-      "notes": "Built from the project's paintings by tools/raven_crown/build_menu_art.py. The one image with lettering: the game name, which the menu also exposes as text.",
-      "group": "ui"
-    },
-    {
-      "id": "ui_menu_plate_blue",
-      "category": "interface",
-      "path": "assets/raven_crown/interface/menu-plate-blue.png",
-      "size": [
-        1074,
-        204
-      ],
-      "transparent": true,
-      "footprint": [
-        1,
-        1
-      ],
-      "anchor": [
-        0.5,
-        0.5
-      ],
-      "scaling": "fit",
-      "purpose": "Main menu button, blue enamel in a gold frame.",
-      "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
-      "filter": "linear",
-      "notes": "Built from the project's paintings by tools/raven_crown/build_menu_art.py.",
-      "group": "ui"
-    },
-    {
-      "id": "ui_menu_plate_dark",
-      "category": "interface",
-      "path": "assets/raven_crown/interface/menu-plate-dark.png",
-      "size": [
-        1074,
-        204
-      ],
-      "transparent": true,
-      "footprint": [
-        1,
-        1
-      ],
-      "anchor": [
-        0.5,
-        0.5
-      ],
-      "scaling": "fit",
-      "purpose": "Main menu button, dark oak in a gold frame.",
-      "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
-      "filter": "linear",
-      "notes": "Built from the project's paintings by tools/raven_crown/build_menu_art.py.",
-      "group": "ui"
-    },
-    {
-      "id": "ui_menu_icons",
-      "category": "interface",
-      "path": "assets/raven_crown/interface/menu-icons.png",
-      "size": [
-        512,
-        128
-      ],
-      "transparent": true,
-      "footprint": [
-        1,
-        1
-      ],
-      "anchor": [
-        0.5,
-        0.5
-      ],
-      "scaling": "fit",
-      "purpose": "Main menu pictograms: crown, crossed swords, open book, gear.",
-      "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
-      "filter": "linear",
-      "notes": "Built from the project's paintings by tools/raven_crown/build_menu_art.py.",
-      "group": "ui"
-    },
-    {
-      "id": "ui_raven",
-      "category": "interface",
-      "path": "assets/raven_crown/interface/raven.png",
-      "size": [
-        96,
-        96
-      ],
-      "transparent": true,
-      "footprint": [
-        1,
-        1
-      ],
-      "anchor": [
-        0.5,
-        0.5
-      ],
-      "scaling": "nine_slice",
-      "purpose": "A1 interface texture interface/raven.png.",
-      "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
-      "filter": "linear",
-      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
-      "group": "ui"
-    },
-    {
-      "id": "ui_slot_rail",
-      "category": "interface",
-      "path": "assets/raven_crown/interface/slot-rail.png",
-      "size": [
-        48,
-        20
-      ],
-      "transparent": true,
-      "footprint": [
-        1,
-        1
-      ],
-      "anchor": [
-        0.5,
-        0.5
-      ],
-      "scaling": "nine_slice",
-      "purpose": "A1 interface texture interface/slot-rail.png.",
-      "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "ui"
@@ -4903,9 +4049,6 @@
       "scaling": "fit",
       "purpose": "Barracks (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "notes": "Original generated illustration. See buildings/README.md (#598).",
       "filter": "linear"
     },
@@ -4930,9 +4073,6 @@
       "scaling": "fit",
       "purpose": "Archery Range (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "notes": "Original generated illustration. See buildings/README.md (#598).",
       "filter": "linear"
     },
@@ -4957,9 +4097,6 @@
       "scaling": "fit",
       "purpose": "Stables (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "notes": "Original generated illustration. See buildings/README.md (#598).",
       "filter": "linear"
     },
@@ -4984,9 +4121,6 @@
       "scaling": "fit",
       "purpose": "Aerie (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "notes": "Original generated illustration. See buildings/README.md (#598).",
       "filter": "linear"
     },
@@ -5011,9 +4145,6 @@
       "scaling": "fit",
       "purpose": "Siege Workshop (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "notes": "Original generated illustration. See buildings/README.md (#598).",
       "filter": "linear"
     },
@@ -5038,9 +4169,6 @@
       "scaling": "fit",
       "purpose": "Tavern (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "notes": "Original generated illustration. See buildings/README.md (#598).",
       "filter": "linear"
     },
@@ -5065,9 +4193,6 @@
       "scaling": "fit",
       "purpose": "Market (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "notes": "Original generated illustration. See buildings/README.md (#598).",
       "filter": "linear"
     },
@@ -5092,9 +4217,6 @@
       "scaling": "fit",
       "purpose": "Town Hall (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "notes": "Original generated illustration. See buildings/README.md (#598).",
       "filter": "linear"
     },
@@ -5119,9 +4241,6 @@
       "scaling": "fit",
       "purpose": "City Hall (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "notes": "Original generated illustration. See buildings/README.md (#598).",
       "filter": "linear"
     },
@@ -5146,9 +4265,6 @@
       "scaling": "fit",
       "purpose": "City Walls (human) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "notes": "Original generated illustration. See buildings/README.md (#598).",
       "filter": "linear"
     },
@@ -5172,9 +4288,6 @@
       "scaling": "cover",
       "purpose": "Tall backdrop of the illustrated city: the keep at the top centre, open ground below for the ten building plots.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "notes": "Original generated illustration. See buildings/README.md (#598).",
       "filter": "linear"
     },
@@ -5199,9 +4312,6 @@
       "scaling": "fit",
       "purpose": "Barracks (orc) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
       "status": "temporary",
-      "fallback": {
-        "kind": "procedural"
-      },
       "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
       "filter": "linear"
     },
@@ -5226,9 +4336,6 @@
       "scaling": "fit",
       "purpose": "Archery Range (orc) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
       "status": "temporary",
-      "fallback": {
-        "kind": "procedural"
-      },
       "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
       "filter": "linear"
     },
@@ -5253,9 +4360,6 @@
       "scaling": "fit",
       "purpose": "Stables (orc) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
       "status": "temporary",
-      "fallback": {
-        "kind": "procedural"
-      },
       "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
       "filter": "linear"
     },
@@ -5280,9 +4384,6 @@
       "scaling": "fit",
       "purpose": "Aerie (orc) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
       "status": "temporary",
-      "fallback": {
-        "kind": "procedural"
-      },
       "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
       "filter": "linear"
     },
@@ -5307,9 +4408,6 @@
       "scaling": "fit",
       "purpose": "Siege Workshop (orc) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
       "status": "temporary",
-      "fallback": {
-        "kind": "procedural"
-      },
       "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
       "filter": "linear"
     },
@@ -5334,9 +4432,6 @@
       "scaling": "fit",
       "purpose": "Tavern (orc) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
       "status": "temporary",
-      "fallback": {
-        "kind": "procedural"
-      },
       "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
       "filter": "linear"
     },
@@ -5361,9 +4456,6 @@
       "scaling": "fit",
       "purpose": "Market (orc) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
       "status": "temporary",
-      "fallback": {
-        "kind": "procedural"
-      },
       "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
       "filter": "linear"
     },
@@ -5388,9 +4480,6 @@
       "scaling": "fit",
       "purpose": "Town Hall (orc) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
       "status": "temporary",
-      "fallback": {
-        "kind": "procedural"
-      },
       "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
       "filter": "linear"
     },
@@ -5415,9 +4504,6 @@
       "scaling": "fit",
       "purpose": "City Hall (orc) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
       "status": "temporary",
-      "fallback": {
-        "kind": "procedural"
-      },
       "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
       "filter": "linear"
     },
@@ -5442,9 +4528,6 @@
       "scaling": "fit",
       "purpose": "City Walls (orc) for the city scene, the Build cards, the construction status and the detail sheet (TAD v0.13 7.1). One building, three-quarter view, readable at 100 px wide, no text or badges.",
       "status": "temporary",
-      "fallback": {
-        "kind": "procedural"
-      },
       "notes": "Stand-in cut from approved artwork by tools/build-city-art.cjs; A1 replaces it (#598).",
       "filter": "linear"
     },
@@ -5468,9 +4551,6 @@
       "scaling": "cover",
       "purpose": "Tall backdrop of the illustrated city: the keep at the top centre, open ground below for the ten building plots.",
       "status": "temporary",
-      "fallback": {
-        "kind": "procedural"
-      },
       "notes": "600x892 stand-in composed by tools/build-city-art.cjs; A1 replaces it (#598).",
       "filter": "linear"
     },
@@ -5494,9 +4574,6 @@
       "scaling": "fit_cell",
       "purpose": "Mounted female Human warlord facing east; the game draws faction banner and selection.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Original ImageGen variant for #765; provenance in Raven Crown manifest.",
       "group": "hero_mounted",
@@ -5522,9 +4599,6 @@
       "scaling": "fit_cell",
       "purpose": "Mounted male Human ranger facing east; the game draws faction banner and selection.",
       "status": "final",
-      "fallback": {
-        "kind": "procedural"
-      },
       "filter": "linear",
       "notes": "Original ImageGen variant for #765; provenance in Raven Crown manifest.",
       "group": "hero_mounted",

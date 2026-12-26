@@ -7,7 +7,6 @@ signal tile_pressed(tile: Vector2i)
 signal camera_adjusted
 
 const Movement = preload("res://scripts/core/movement.gd")
-const MovementRing = preload("res://scripts/ui/movement_ring.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
 const Visibility = GameState.Visibility
 const Landmark = GameState.Landmark
@@ -16,37 +15,20 @@ const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const SOFT_TERRAIN := [Terrain.GRASSLAND, Terrain.FOREST, Terrain.HILLS, Terrain.SWAMP, Terrain.SNOW]
 const CARDINAL_DIRECTIONS := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const BRIDGE_AXES := [Vector2i.RIGHT, Vector2i.DOWN]
-enum Marker { ARMY, CAPITAL, CHEST, OBELISK }
-const SITE_ART := {
-    "defense_bonus": preload("res://assets/map-markers/site-fountain.png"),
-    "scouting": preload("res://assets/map-markers/site-lodge.png"),
-    "experience": preload("res://assets/map-markers/site-library.png"),
-    "leadership": preload("res://assets/map-markers/site-academy.png"),
-}
-enum RewardMarker { ARTIFACT, IMPROVEMENT, ENCOUNTER, GUARD }
 const IMPROVEMENT_SITE_KEYS := {"defense_bonus": "fountain", "scouting": "lodge", "experience": "library", "leadership": "academy",
     "shrine": "shrine"}
 const RECRUITMENT_SITE_KEYS := {"Eagle Nest": "eagle_nest", "Eagle Roost": "eagle_nest", "Dragon Lair": "dragon_lair",
     "Mercenary Camp": "mercenary_camp", "Forest Encampment": "forest_encampment", "Wyvern Roost": "wyvern_roost"}
 
-const REWARD_ATLAS = preload("res://assets/map-markers/landmark-rewards.png")
 const BattleForecast = preload("res://scripts/ui/battle_forecast.gd")
-const REWARD_CELLS := [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]
-const ARTIFACT_ATLAS = preload("res://assets/map-markers/artifact-rewards.png")
-const ARTIFACT_ATLAS_REGIONS := [Rect2(0, 0, 128, 128), Rect2(128, 0, 128, 128)]
-const CHEST_REWARD = preload("res://assets/map-markers/treasure-chest.png")
-const OBELISK_REWARD = preload("res://assets/map-markers/obelisk-reward.png")
 const CROSSED_SWORDS = preload("res://assets/map-markers/crossed-swords.png")
 const MARKER_ATLAS = preload("res://assets/map-markers/extra-small.webp")
+const ARMY_MARKER := Rect2(0, 0, 64, 64)
 # 3x3 castle art, one illustration per gate orientation, resolved through the art manifest (assets/art-manifest.json).
 const CASTLE_FACINGS := {
     Vector2i.UP: "north", Vector2i.RIGHT: "east", Vector2i.DOWN: "south", Vector2i.LEFT: "west",
 }
 const CASTLE_FOOTPRINT := 3
-const MARKER_REGIONS := [
-    Rect2(0, 0, 64, 64), Rect2(64, 0, 64, 64),
-    Rect2(0, 64, 64, 64), Rect2(64, 64, 64, 64),
-]
 # Sand tones sampled from the gate aprons of the settlement art, so a road continues the ground in front of each gate.
 const FOCUS_SPAN := 8.0
 var focus_touch_size := 0.0
@@ -387,7 +369,7 @@ func _draw() -> void:
             var badge := _tile_center(tile, origin, cell_size) + Vector2(-0.26, 0.24) * cell_size
             draw_circle(badge, cell_size * 0.23, Color("271d34"))
             draw_circle(badge, cell_size * 0.23, Color("f6d783"), false, 1.5, true)
-            _draw_chest_marker(badge, cell_size * 0.42, false)
+            _draw_site("treasure_chest", badge, cell_size * 0.42, false)
     if state.terrain.has(tutorial_target):
         var cell := Rect2(origin + Vector2(tutorial_target) * cell_size, Vector2.ONE * cell_size)
         draw_rect(cell, Color("fff5b5"), false, 2.0)
@@ -509,17 +491,17 @@ func _draw_locations(origin: Vector2, cell_size: float) -> void:
         var guarded: bool = marker.guarded
         match marker.kind:
             Landmark.FRAGMENT:
-                _draw_obelisk_marker(center, cell_size * 0.80,
+                _draw_site("fragment_obelisk", center, cell_size * 0.80,
                     dimmed or state.has_fragment(state.player, tile))
             Landmark.CHEST:
-                _draw_chest_marker(center, cell_size * 0.80, dimmed)
+                _draw_site("treasure_chest", center, cell_size * 0.80, dimmed)
             Landmark.GOLD:
-                _draw_gold_marker(center, cell_size * 0.72, dimmed)
+                _draw_site("gold_pile", center, cell_size * 0.72, dimmed)
             Landmark.IMPROVEMENT:
                 # A site every hero of the selected army has already used reads as spent (#470).
                 _draw_improvement_site(str(marker.get("improves", "")), center, cell_size, dimmed, _improvement_spent(tile))
             Landmark.ARTIFACT:
-                _draw_artifact_marker(marker.get("ultimate", false), center, cell_size, dimmed)
+                _draw_site("artifact_ultimate" if marker.get("ultimate", false) else "artifact_standard", center, cell_size, dimmed)
             _:
                 var recruitment_art := _recruitment_site_art(tile)
                 if recruitment_art != null:
@@ -531,8 +513,7 @@ func _draw_locations(origin: Vector2, cell_size: float) -> void:
                     continue
                 if _draw_neutral_army(marker, center, cell_size, dimmed):
                     continue
-                var icon := RewardMarker.GUARD if guarded else RewardMarker.ENCOUNTER
-                _draw_reward_marker(icon, center, cell_size, dimmed)
+                _draw_site("neutral_guard" if guarded else "neutral_encounter", center, cell_size, dimmed)
                 continue
         if guarded:
             _draw_site_guard(marker, center, cell_size, dimmed)
@@ -555,7 +536,7 @@ func _draw_neutral_army(marker: Dictionary, center: Vector2, cell_size: float, d
 func _draw_site_guard(marker: Dictionary, center: Vector2, cell_size: float, dimmed: bool) -> void:
     var art := _neutral_sprite(marker)
     if art == null:
-        _draw_reward_marker(RewardMarker.GUARD, center + Vector2(0.24, -0.24) * cell_size, cell_size * 0.52, dimmed)
+        _draw_site("neutral_guard", center + Vector2(0.24, -0.24) * cell_size, cell_size * 0.52, dimmed)
         return
     var extent := Vector2.ONE * cell_size * 0.66
     draw_texture_rect(art, Rect2(center + Vector2(0.21, 0.2) * cell_size - extent / 2.0, extent), false,
@@ -565,12 +546,7 @@ func _draw_site_guard(marker: Dictionary, center: Vector2, cell_size: float, dim
 ## library (experience), academy (leadership), shrine (a little experience). Full colour while available; once every hero of the selected
 ## army has used it, or while only remembered, it is greyed and a tick marks it spent.
 func _draw_improvement_site(improves: String, center: Vector2, cell_size: float, remembered: bool, spent: bool) -> void:
-    var art: Texture2D = ArtAssets.site(IMPROVEMENT_SITE_KEYS.get(improves, ""))
-    if art == null:
-        art = SITE_ART.get(improves)
-    if art == null:
-        _draw_reward_marker(RewardMarker.IMPROVEMENT, center, cell_size, remembered or spent)
-        return
+    var art := ArtAssets.site(IMPROVEMENT_SITE_KEYS.get(improves, "shrine"))
     var extent := Vector2.ONE * cell_size * 0.96
     var tint := Color.WHITE
     if remembered or spent:
@@ -613,56 +589,13 @@ func _draw_movement_boundary(origin: Vector2, cell_size: float) -> void:
             draw_line(edge - span, edge + span, Color("151e2699"), 3.0, true)
             draw_line(edge - span, edge + span, Color("f2dc9ad0"), 1.5, true)
 
-func _draw_marker(marker: Marker, center: Vector2, size_px: float, dimmed: bool = false) -> void:
-    var extent := Vector2.ONE * size_px
-    var tint := Color("828a92") if dimmed else Color.WHITE
-    draw_texture_rect_region(MARKER_ATLAS, Rect2(center - extent / 2.0, extent),
-        MARKER_REGIONS[marker], tint)
+func _draw_army_marker(center: Vector2, size_px: float) -> void:
+    draw_texture_rect_region(MARKER_ATLAS, Rect2(center - Vector2.ONE * size_px / 2.0, Vector2.ONE * size_px), ARMY_MARKER)
 
-func _draw_reward_marker(marker: RewardMarker, center: Vector2, size_px: float, dimmed: bool) -> void:
-    var painted: Texture2D = ArtAssets.site({RewardMarker.GUARD: "neutral_guard", RewardMarker.ENCOUNTER: "neutral_encounter",
-        RewardMarker.ARTIFACT: "artifact_standard"}.get(marker, ""))
-    if painted != null:
-        draw_texture_rect(painted, Rect2(center - Vector2.ONE * size_px / 2.0, Vector2.ONE * size_px), false,
-            Color("828a92") if dimmed else Color.WHITE)
-        return
-    var sprite_size := REWARD_ATLAS.get_size() / 2.0
-    var region := Rect2(REWARD_CELLS[marker] * sprite_size, sprite_size)
-    var extent := Vector2.ONE * size_px
-    var tint := Color("828a92") if dimmed else Color.WHITE
-    draw_texture_rect_region(REWARD_ATLAS, Rect2(center - extent / 2.0, extent), region, tint)
-
-func _draw_artifact_marker(ultimate: bool, center: Vector2, size_px: float, dimmed: bool) -> void:
-    var extent := Vector2.ONE * size_px
-    var tint := Color("828a92") if dimmed else Color.WHITE
-    var painted := ArtAssets.site("artifact_ultimate" if ultimate else "artifact_standard")
-    if painted != null:
-        draw_texture_rect(painted, Rect2(center - extent / 2.0, extent), false, tint)
-        return
-    draw_texture_rect_region(ARTIFACT_ATLAS, Rect2(center - extent / 2.0, extent),
-        _artifact_marker_region(ultimate), tint)
-
-func _draw_chest_marker(center: Vector2, size_px: float, dimmed: bool) -> void:
-    var extent := Vector2.ONE * size_px
-    var tint := Color("828a92") if dimmed else Color.WHITE
-    draw_texture_rect(_site_or(CHEST_REWARD, "treasure_chest"), Rect2(center - extent / 2.0, extent), false, tint)
-
-func _draw_gold_marker(center: Vector2, size_px: float, dimmed: bool) -> void:
-    var extent := Vector2.ONE * size_px
-    draw_texture_rect(_site_or(CHEST_REWARD, "gold_pile"), Rect2(center - extent / 2.0, extent), false,
+## The picture of a map site such as "treasure_chest"; gray while dimmed.
+func _draw_site(key: String, center: Vector2, size_px: float, dimmed: bool) -> void:
+    draw_texture_rect(ArtAssets.site(key), Rect2(center - Vector2.ONE * size_px / 2.0, Vector2.ONE * size_px), false,
         Color("828a92") if dimmed else Color.WHITE)
-
-func _draw_obelisk_marker(center: Vector2, size_px: float, dimmed: bool) -> void:
-    var extent := Vector2.ONE * size_px
-    var tint := Color("828a92") if dimmed else Color.WHITE
-    draw_texture_rect(_site_or(OBELISK_REWARD, "fragment_obelisk"), Rect2(center - extent / 2.0, extent), false, tint)
-
-func _site_or(fallback: Texture2D, key: String) -> Texture2D:
-    var painted := ArtAssets.site(key)
-    return painted if painted != null else fallback
-
-func _artifact_marker_region(ultimate: bool) -> Rect2:
-    return ARTIFACT_ATLAS_REGIONS[1 if ultimate else 0]
 
 func _draw_route(origin: Vector2, cell_size: float) -> void:
     # TAD v0.10 section 4. Shapes differ by turn so the preview never relies on color alone:
@@ -1032,9 +965,7 @@ func _castle_civilization(gate: Vector2i) -> String:
 
 func _castle_sprite_for_facing(facing: Vector2i, civilization := "Human") -> Texture2D:
     var direction: String = CASTLE_FACINGS.get(facing, "south")
-    if civilization == "Orc" and ArtAssets.file_exists("fort_orc_" + direction):
-        return ArtAssets.texture("fort_orc_" + direction)
-    return ArtAssets.texture("castle_human_" + direction)
+    return ArtAssets.texture(("fort_orc_" if civilization == "Orc" else "castle_human_") + direction)
 
 ## Marker taxonomy (TAD v0.12 3.5): green tick = completed construction, gold pennant = troops ready,
 ## red slashed shield = undefended. Colour is never the only signal; each has its own shape.
@@ -1129,7 +1060,7 @@ func _draw_army(faction: Dictionary, army: Dictionary, shift: float, active: Dic
         _draw_mounted_hero(hero_art, badge, radius, color, cell_size)
     else:
         draw_circle(badge, radius, Color("25313b"), true, -1, true)
-        _draw_marker(Marker.ARMY, badge, radius * 2.0)
+        _draw_army_marker(badge, radius * 2.0)
         draw_arc(badge, radius, 0, TAU, 24, color, 1.5, true)
     if faction == state.factions[state.player] and army.heroes.any(func(hero: Dictionary) -> bool:
             return not hero.get("level_options", []).is_empty()):

@@ -8,7 +8,6 @@ const RosterNames = preload("res://scripts/ui/settlement_summary.gd")
 ## is animated, fast, skipped or replayed, so the final picture is identical by construction and no combat or
 ## reward logic lives here. Reduced motion swaps the flash and lunge for an instant state change.
 
-const Battle = preload("res://scripts/core/battle.gd")
 const SettlementTroopSlots = preload("res://scripts/ui/settlement_troop_slots.gd")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const ReducedMotion = preload("res://scripts/ui/reduced_motion.gd")

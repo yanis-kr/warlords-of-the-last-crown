@@ -1,10 +1,9 @@
 extends RefCounted
 
 ## TAD v0.13 art integration. Every illustrated asset the Raven Crown look needs is declared in
-## `assets/art-manifest.json` (path, size, transparency, anchor, footprint, gate and connection points, filtering,
-## purpose and fallback). Rendering code asks this class for a texture by id: the final artwork is used when its file
-## exists, otherwise the declared fallback (an existing illustration, an atlas cell or nothing so the caller paints
-## procedurally). Dropping a file at the manifest path therefore replaces the temporary art with no code change.
+## `assets/art-manifest.json` (path, size, transparency, anchor, footprint, gate and connection points, filtering
+## and purpose). Rendering code asks this class for a texture by id. A new file at the manifest path replaces the art
+## with no code change.
 ##
 ## Static art never carries text, troop counts, movement indicators or faction-dependent state; those are drawn by the
 ## game on top of it.
@@ -72,60 +71,13 @@ static func file_exists(id: String) -> bool:
         _exists[id] = not found.is_empty() and ResourceLoader.exists(resource_path(found))
     return _exists[id]
 
-## "final" when approved artwork is in the repository, "temporary" when the file at the manifest path is a stand-in,
-## "fallback" while another existing illustration is used, "procedural" when the caller paints it in code.
-static func source_of(id: String) -> String:
-    if file_exists(id):
-        return "final" if entry(id).get("status", "") == "final" else "temporary"
-    var found := entry(id)
-    if found.is_empty():
-        return "unknown"
-    return "procedural" if found.get("fallback", {}).get("kind", "procedural") == "procedural" else "fallback"
-
-## The texture to draw for `id`, or null when the manifest says the caller should paint it procedurally.
+## The texture to draw for `id`, or null when there is none.
 static func texture(id: String) -> Texture2D:
     if _textures.has(id):
         return _textures[id]
-    var found := entry(id)
-    var result: Texture2D = null
-    if not found.is_empty():
-        if ResourceLoader.exists(resource_path(found)):
-            result = load(resource_path(found))
-        else:
-            result = _fallback_texture(found.get("fallback", {}))
+    var result: Texture2D = load(resource_path(entry(id))) if file_exists(id) else null
     _textures[id] = result
     return result
-
-## One of a group's textures chosen by a stable `seed_value` (for example a tile hash), so scenery varies but never flickers.
-static func variant(group_name: String, seed_value: int) -> Texture2D:
-    var ids := group(group_name)
-    if ids.is_empty():
-        return null
-    return texture(ids[absi(seed_value) % ids.size()])
-
-## CanvasItem.TextureFilter the manifest asks for: "linear" for painted art, "nearest" for pixel art.
-static func filter_for(id: String) -> int:
-    var found := entry(id)
-    return CanvasItem.TEXTURE_FILTER_NEAREST if found.get("filter", "linear") == "nearest" else CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-
-static func _fallback_texture(fallback: Dictionary) -> Texture2D:
-    match fallback.get("kind", "procedural"):
-        "file":
-            return load(String(fallback.path)) if ResourceLoader.exists(String(fallback.path)) else null
-        "atlas":
-            var atlas: Texture2D = load(String(fallback.atlas))
-            if atlas == null:
-                return null
-            var columns: int = fallback.columns
-            var rows: int = fallback.rows
-            var cell: Array = fallback.cell
-            var size := Vector2(atlas.get_width() / float(columns), atlas.get_height() / float(rows))
-            var region := AtlasTexture.new()
-            region.atlas = atlas
-            region.region = Rect2(Vector2(float(cell[0]), float(cell[1])) * size, size)
-            region.filter_clip = true
-            return region
-    return null
 
 # ---- typed lookups used by the HUD and the board -----------------------------------------------------------------------
 
@@ -233,16 +185,16 @@ static func settlement_sprite(kind: String, facing: String) -> Texture2D:
 
 ## Map object art for a site key such as "dragon_lair", "fountain" or "treasure_chest" (A1, PR #583), or null.
 static func site(key: String) -> Texture2D:
-    return texture("site_" + key) if file_exists("site_" + key) else null
+    return texture("site_" + key)
 
 ## Map figure of a neutral army led by this troop (#613), or null.
 static func neutral_army(troop: String) -> Texture2D:
-    return texture("neutral_army_" + troop) if file_exists("neutral_army_" + troop) else null
+    return texture("neutral_army_" + troop)
 
 ## Inventory illustration for an Artifacts.ITEMS id, or null when none was delivered.
 static func artifact_icon(artifact_id: String) -> Texture2D:
-    return texture("artifact_" + artifact_id) if file_exists("artifact_" + artifact_id) else null
+    return texture("artifact_" + artifact_id)
 
 ## Screen plate such as "battle_field", "city_human", "journal_spread" or "report_seal", or null.
 static func plate(key: String) -> Texture2D:
-    return texture("plate_" + key) if file_exists("plate_" + key) else null
+    return texture("plate_" + key)

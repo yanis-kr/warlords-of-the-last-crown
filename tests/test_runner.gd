@@ -34,7 +34,6 @@ func _initialize() -> void:
 
 func _run_tests() -> void:
     preload("res://tests/artifact_marker_acceptance.gd").run(check)
-    preload("res://tests/chest_marker_acceptance.gd").run(check)
     preload("res://tests/v012_milestone_a_acceptance.gd").run(check)
     await preload("res://tests/v012_report_layout_acceptance.gd").run(check, self)
     await preload("res://tests/v014_report_acceptance.gd").run(check, self)
@@ -77,8 +76,7 @@ func _run_tests() -> void:
     preload("res://tests/rule_text_acceptance.gd").run(check, self)
     await preload("res://tests/sounds_acceptance.gd").run(check, self)
     await preload("res://tests/music_acceptance.gd").run(check, self)
-    preload("res://tests/obelisk_marker_acceptance.gd").run(check)
-    preload("res://tests/recruit_all_acceptance.gd").run(check)
+    preload("res://tests/city_production_acceptance.gd").run(check)
     preload("res://tests/recruit_split_acceptance.gd").run(check)
     preload("res://tests/management_query_acceptance.gd").run(check)
     preload("res://tests/movement_ring_acceptance.gd").run(check)
@@ -2805,8 +2803,8 @@ func _test_main_scene() -> void:
     check(not instance.troop_panel.city_button.visible,
         "traveling army has no remote way into a city")
     instance.troop_panel.find_child("TroopDone", true, false).pressed.emit()
-    instance.first_player_option.select(1)
     instance._open_campaign_menu(true)
+    instance.reward_choices.find_child("CampaignFirst", true, false).select(1)
     instance.reward_choices.find_child("NewCampaign", true, false).pressed.emit()
     check(instance.player_label.text == "Player 2 · Orange Kingdom" and instance.day_label.text == "Day 1",
         "UI can start the Orange faction first on reset")
@@ -2831,7 +2829,7 @@ func _test_main_scene() -> void:
     end_button.pressed.emit()
     _confirm_end_turn_warning(instance)
     check(instance.handoff.visible and not board.is_visible_in_tree()
-        and not instance.first_player_option.is_visible_in_tree() and not instance.gold_label.is_visible_in_tree(),
+        and not instance.gold_label.is_visible_in_tree(),
         "handoff hides the board and faction controls before Ready")
     _click_tile(board, Vector2i(4, 4))
     check(not board.selected and board.reachable.is_empty() and board.preview.is_empty(),
@@ -2942,6 +2940,10 @@ func _test_multiple_armies() -> void:
     check(detached.movement_spent == Vector2i(0, 1) and merged.movement_spent == Vector2i(0, 1),
         "all of a faction's armies recover movement at the start of its turn")
 
+func _hand_over(game: GameState, actor: int, target_id: int, batches: Dictionary) -> bool:
+    var source_id: int = game._selected_armies[1]
+    return game.transfer_troops(actor, source_id, target_id, batches, game.preview_troops(actor, source_id, target_id, batches)).success
+
 func _test_adjacent_army_transfer() -> void:
     var game := GameState.new(1, 42, GameState.STANDARD)
     var source := game.selected_army(1)
@@ -2961,14 +2963,14 @@ func _test_adjacent_army_transfer() -> void:
     var source_id := game.army_id_at(1, source_tile)
     var before := game.snapshot()
     check(game.adjacent_transfer_armies(1) == [target_id]
-        and not game.transfer_to_army(2, target_id, "spearmen", 1)
-        and not game.transfer_to_army(1, source_id, "spearmen", 1)
-        and not game.transfer_to_army(1, target_id, "spearmen", 0)
-        and not game.transfer_to_army(1, target_id, "spearmen", 9)
+        and not _hand_over(game, 2, target_id, {"spearmen": {"Human": 1}})
+        and not _hand_over(game, 1, source_id, {"spearmen": {"Human": 1}})
+        and not _hand_over(game, 1, target_id, {"spearmen": {"Human": 0}})
+        and not _hand_over(game, 1, target_id, {"spearmen": {"Human": 5}})
         and not game.merge_with_army(1, target_id) and game.snapshot() == before,
         "invalid handoffs are atomic and the three-hero merger restriction still applies")
     target = game.factions[1].armies[target_id]
-    check(game.transfer_to_army(1, target_id, "spearmen", 4)
+    check(_hand_over(game, 1, target_id, {"spearmen": {"Human": 2, "Orc": 2}})
         and game.army_origins(source) == {"spearmen": {"Human": 2, "Orc": 2}}
         and game.army_origins(target) == {"spearmen": {"Human": 2, "Orc": 2}}
         and source.troops == {"spearmen": 4} and target.troops == {"spearmen": 4}
@@ -2986,11 +2988,11 @@ func _test_adjacent_army_transfer() -> void:
 
     target.troops = {"spearmen": game.leadership(target)}
     before = game.snapshot()
-    check(not game.transfer_to_army(1, target_id, "spearmen", 1) and game.snapshot() == before,
+    check(not _hand_over(game, 1, target_id, {"spearmen": {"Human": 1}}) and game.snapshot() == before,
         "the receiving leadership limit prevents an overcapacity handoff")
     target.tile += Vector2i.RIGHT
     check(not game.adjacent_transfer_armies(1).has(target_id)
-        and not game.transfer_to_army(1, target_id, "spearmen", 1), "remote troop handoffs are unavailable")
+        and not _hand_over(game, 1, target_id, {"spearmen": {"Human": 1}}), "remote troop handoffs are unavailable")
     source.tile = source_tile + Vector2i.RIGHT * 2
     target.tile = source.tile + Vector2i.ONE
     game.terrain[source.tile + Vector2i.RIGHT] = Terrain.WATER
@@ -3002,8 +3004,8 @@ func _test_adjacent_army_transfer() -> void:
     game.terrain[target_tile] = Terrain.GRASSLAND
     game.terrain[source_tile] = Terrain.WATER
     source.troops = {"giant_eagles": 2}
-    check(not game.transfer_to_army(1, target_id, "giant_eagles", 2)
-        and game.transfer_to_army(1, target_id, "giant_eagles", 1)
+    check(not _hand_over(game, 1, target_id, {"giant_eagles": {GameState.TroopRoster.UNKNOWN: 2}})
+        and _hand_over(game, 1, target_id, {"giant_eagles": {GameState.TroopRoster.UNKNOWN: 1}})
         and source.troops.giant_eagles == 1 and target.troops.giant_eagles == 2,
         "airborne donors retain a flyer when giving troops to an adjacent friendly army")
 
@@ -4630,8 +4632,8 @@ func _test_small_start_scene() -> void:
     var instance = _new_main_scene()
     _mount_campaign_fixture(instance)
     await process_frame
-    instance.first_player_option.select(1)
     instance._open_campaign_menu(true)
+    instance.reward_choices.find_child("CampaignFirst", true, false).select(1)
     instance.reward_choices.find_child("NewSmallCampaign", false, false).pressed.emit()
     check(instance.state.scenario_id == GameState.SMALL and instance.board.state.map_size == Vector2i(40, 40)
         and instance.state.player == 2 and instance.board_and_controls.visible,
@@ -8029,15 +8031,17 @@ func _test_improvement_site_art() -> void:
         if not site.has("improvement"):
             continue
         var attribute := str(site.improvement.attribute)
-        check(board.SITE_ART.has(attribute), "%s (%s) has its own site illustration" % [site.name, attribute])
-        kinds[attribute] = board.SITE_ART[attribute]
+        check(board.IMPROVEMENT_SITE_KEYS.has(attribute), "%s (%s) has its own site illustration" % [site.name, attribute])
+        kinds[attribute] = true
         game._visible[1][tile] = true
         check(str(game.scouted_landmarks(1)[tile].improves) == attribute, "%s is observed as improving %s" % [site.name, attribute])
     check(not kinds.is_empty(), "the default scenario contains at least one improvement site")
     var textures := {}
-    for texture: Texture2D in board.SITE_ART.values():
+    for key: String in board.IMPROVEMENT_SITE_KEYS.values():
+        var texture: Texture2D = board.ArtAssets.site(key)
+        check(texture != null, "the %s has a picture" % key)
         textures[texture] = true
-    check(textures.size() == board.SITE_ART.size(), "every improvement kind uses a different illustration")
+    check(textures.size() == board.IMPROVEMENT_SITE_KEYS.size(), "every improvement kind uses a different illustration")
     board.free()
 
 func _test_artifact_slot_tap() -> void:

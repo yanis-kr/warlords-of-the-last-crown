@@ -123,33 +123,7 @@ def main() -> None:
             sheet.paste(card, (x, y + label))
     args.sheet.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(args.sheet)
-    render_comparison(args.output, args.sheet.with_name("castle-before-after.png"))
     (args.output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-
-
-def render_comparison(output: Path, path: Path) -> None:
-    """Compare the same castle facings at 48 px per logical cell."""
-    comparison = Image.new("RGBA", (390, 844), "#222521")
-    draw = ImageDraw.Draw(comparison)
-    draw.text((20, 18), "Existing map art", fill="white")
-    draw.text((215, 18), "Raven Crown castle", fill="white")
-    side = 144
-    for row, facing in enumerate(GATES):
-        y = 58 + row * 193
-        draw.text((10, y - 16), facing.capitalize(), fill="white")
-        inputs = (
-            Path(f"assets/map-markers/castle-3x3-{facing}.png"),
-            output / f"human-castle-{facing}.png",
-        )
-        for column, image_path in enumerate(inputs):
-            if not image_path.exists():
-                continue
-            x = 24 + column * 195
-            with Image.open(image_path) as image:
-                artwork = image.convert("RGBA").resize((side, side), Image.Resampling.LANCZOS)
-            draw.rectangle((x, y, x + side - 1, y + side - 1), fill="#697745")
-            comparison.alpha_composite(artwork, (x, y))
-    comparison.save(path)
 
 
 if __name__ == "__main__":

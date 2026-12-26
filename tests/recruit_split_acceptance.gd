@@ -226,7 +226,7 @@ static func _refusals(check: Callable) -> void:
     check.call(not game.preview_recruit_split(2, gate, 0).available
         and game.recruit_split(1, gate, id, {}).reason == "invalid_preview", "another player and an empty order are refused")
 
-# Buying for the hero and then for the garrison with the older functions must give the same result.
+# Buying for the hero while the garrison is full, and then for the garrison, must give the same result.
 static func _matches_two_purchases(check: Callable) -> void:
     var random := RandomNumberGenerator.new()
     random.seed = 694
@@ -247,8 +247,9 @@ static func _matches_two_purchases(check: Callable) -> void:
         var gate := _gate(one)
         var quote := _quote(one)
         one.recruit_split(1, gate, id, quote)
-        for destination: int in [id, 0]:
-            two.recruit_all(1, gate, destination, two.preview_recruit_all(1, gate, destination))
+        for room: int in [Game.Movement.leadership_used(two.factions[1].capital.garrison), capacity]:
+            two.factions[1].capital.garrison_capacity = room
+            two.recruit_split(1, gate, id, two.preview_recruit_split(1, gate, id))
         if not quote.available or one.snapshot() != two.snapshot():
             wrong.split += 1
         # Afterwards nothing more can be chosen, and any smaller order can be bought.

@@ -5,7 +5,6 @@ extends PanelContainer
 
 const CityUi = preload("res://scripts/ui/city_ui.gd")
 const Motion = preload("res://scripts/ui/motion.gd")
-const Artifacts = preload("res://scripts/core/artifacts.gd")
 const SECONDS := 3.0
 
 var heading: Label

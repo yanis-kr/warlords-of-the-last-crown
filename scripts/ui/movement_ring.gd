@@ -12,7 +12,6 @@ const MP_PER_PERIMETER := 12.0
 const RED_LIMIT_MP := 3
 const YELLOW_LIMIT_MP := 6
 const GREEN_LIMIT_MP := 12
-const PURPLE_LIMIT_MP := 24
 const GREEN := Color("62c46a")
 const YELLOW := Color("efc84a")
 const RED := Color("e0553f")

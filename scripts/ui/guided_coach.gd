@@ -58,9 +58,6 @@ func stop() -> void:
     hide()
     set_process(false)
 
-func current_target() -> Rect2:
-    return _target
-
 func _process(delta: float) -> void:
     _time += delta
     _target = target_provider.call() if target_provider.is_valid() else Rect2()
