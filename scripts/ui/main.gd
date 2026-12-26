@@ -264,7 +264,7 @@ var confirm_dialog: ConfirmDialog
 var write_revision := 0  # browser confirmations can arrive after a new campaign starts
 var autosave_warning := ""
 var saved_progress := 0  # that campaign as last saved, resumed or started
-var save_unconfirmed := false  # the last write may not outlive the page, so resuming it does not make it safe
+var unconfirmed_slots := {}  # path to pending or failed browser write revision
 var opening_rival_turn := false  # the computer has the first turn and the player has not acted yet
 ## Shows the story before each new regular campaign. Tests unrelated to the introduction turn it off.
 var show_campaign_introduction := true
@@ -4007,7 +4007,7 @@ func _all_fallen() -> bool:
 ## One human against computer seats has nobody to hide the map from, so the pass-the-device screen is skipped. A player
 ## who falls while holding the device still hands it over once.
 func _plays_alone() -> bool:
-    return _sole_human_seat() and device_seat in [0, _human_faction()]
+    return _sole_human_seat() and (device_seat == _human_faction() or (device_seat == 0 and not _hot_seat()))
 
 ## Every human player has fallen and computer rivals fight on: nobody here has a turn any more, so the campaign ends.
 func _show_all_fallen() -> void:
@@ -4682,12 +4682,12 @@ func _write_campaign(awaiting_handoff: bool, show_feedback: Callable, browser: J
         show_feedback.call("Could not save the campaign.")
         return
     write_revision += 1
-    save_unconfirmed = browser != null
     var written := _progress_mark()
     if browser == null:
         saved_progress = written
         show_feedback.call("Campaign saved on this device.")
         return
+    unconfirmed_slots[path] = write_revision
     var digest := FileAccess.get_sha256(path)
     if digest.is_empty():
         show_feedback.call("Could not confirm the browser save.")
@@ -4701,7 +4701,7 @@ func _write_campaign(awaiting_handoff: bool, show_feedback: Callable, browser: J
         await get_tree().create_timer(0.05).timeout
     saving_campaign = false
     if save_status.saved:
-        save_unconfirmed = false
+        unconfirmed_slots.erase(path)
         saved_progress = written
     show_feedback.call("Campaign saved on this device." if save_status.saved else "Could not confirm the browser save.")
 
@@ -4724,6 +4724,7 @@ func _autosave() -> void:
         return
     var written := _progress_mark()
     if OS.has_feature("web"):
+        unconfirmed_slots[path] = revision
         var browser := JavaScriptBridge.get_interface("window")
         if not OS.is_userfs_persistent() or browser == null or not browser.isSecureContext or browser.confirmCampaignSave == null:
             autosave_warning = tr("Browser autosave unavailable.")
@@ -4731,11 +4732,13 @@ func _autosave() -> void:
         JavaScriptBridge.force_fs_sync()
         var status: JavaScriptObject = browser.confirmCampaignSave(
             ProjectSettings.globalize_path(path), FileAccess.get_sha256(path), true)
-        while not status.done and revision == write_revision:
+        while not status.done and unconfirmed_slots.get(path) == revision:
             await get_tree().create_timer(0.25).timeout
-            if not status.done and revision == write_revision:
+            if not status.done and unconfirmed_slots.get(path) == revision:
                 # Another pending IDBFS flush can delay a rapid second handoff.
                 JavaScriptBridge.force_fs_sync()
+        if status.saved and unconfirmed_slots.get(path) == revision:
+            unconfirmed_slots.erase(path)
         if revision != write_revision:
             return
         if not status.saved:
@@ -4772,7 +4775,9 @@ func _forget_gains() -> void:
     GainNotice.dismiss(map_shell)
 
 func _resume_campaign(startup: bool, path := "") -> void:
-    var saved := CampaignSlots.read(path if not path.is_empty() else _manual_path())
+    if path.is_empty():
+        path = _manual_path()
+    var saved := CampaignSlots.read(path)
     if saved.error != OK:
         var message := "Could not read the saved campaign."
         if saved.error == ERR_UNAVAILABLE:
@@ -4793,8 +4798,8 @@ func _resume_campaign(startup: bool, path := "") -> void:
     read_turn = Vector2i(-1, -1) if saved.awaiting_handoff else state.turn_scope()
     opening_rival_turn = false
     _mark_progress()
-    if save_unconfirmed:
-        saved_progress = 0
+    if unconfirmed_slots.has(path):
+        saved_progress = -1
     presented_daily_turn_scope = Vector2i(-1, -1)
     pending_end_turn_scope = Vector2i(-1, -1)
     pending_end_turn_state = null
@@ -4802,7 +4807,7 @@ func _resume_campaign(startup: bool, path := "") -> void:
     board.focus_region(TerrainBoard.NO_FOCUS, true)
     reward_panel.hide()
     # Anyone may have opened a shared save: name whose turn it is before the map shows.
-    var shared: bool = state.campaign_outcome == GameState.CampaignOutcome.ONGOING and not _sole_human_seat()
+    var shared: bool = state.campaign_outcome == GameState.CampaignOutcome.ONGOING and _hot_seat()
     if saved.awaiting_handoff or state.is_computer_turn() or shared:
         _begin_handoff()
     else:
@@ -5381,7 +5386,6 @@ func _restart_campaign(scenario_id: String, starter: int) -> void:
 ## Opens a newly created campaign, after the optional introduction, on its first turn.
 func _present_new_campaign() -> void:
     state.campaign_id = CampaignSlots.unused_id(campaign_path, state.campaign_id)
-    save_unconfirmed = false
     autosave_warning = ""
     _mark_progress()
     _autosave()

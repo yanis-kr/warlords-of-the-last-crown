@@ -102,4 +102,9 @@ static func _turns(check: Callable, tree: SceneTree, root: String) -> void:
     main.confirm_dialog.confirm_button.pressed.emit()
     check.call(main.state.snapshot() == Save.read(root).state.snapshot() and main.handoff.visible,
         "confirmed restore opens the selected manual slot behind its own curtain")
+    main.unconfirmed_slots[auto] = main.write_revision
+    main._resume_campaign(false, auto)
+    check.call(main._has_unsaved_progress(), "an unconfirmed browser autosave is not treated as safe on restore")
+    main._resume_campaign(false, root)
+    check.call(not main._has_unsaved_progress(), "a failed autosave does not taint an independent confirmed manual save")
     main.free()

@@ -174,6 +174,12 @@ static func _survivor(check: Callable, tree: SceneTree) -> void:
     instance._begin_handoff()
     check.call(instance.handoff.visible and not instance.board.is_visible_in_tree() and instance.handoff_label.text.contains("Orange"),
         "the fallen player still hands the device over once")
+    for waiting in [true, false]:
+        var path: String = instance.CampaignSlots.auto_path(instance.campaign_path, instance.state.campaign_id) if waiting else instance.campaign_path
+        check.call(CampaignSave.write(instance.state, waiting, path) == OK, "the survivor can save under the curtain or on the map")
+        instance._resume_campaign(false, path)
+        check.call(instance.handoff.visible and not instance.board.is_visible_in_tree() and instance.handoff_label.text.contains("Orange"),
+            "resuming either slot keeps the sole Hot Seat survivor private until Ready")
     instance.ready_button.pressed.emit()
     if instance.new_day_report.visible:
         instance.new_day_report.done.pressed.emit()

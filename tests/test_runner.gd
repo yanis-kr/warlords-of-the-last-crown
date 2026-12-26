@@ -7698,10 +7698,10 @@ func _test_default_campaign_menu() -> void:
     instance.opening_rival_turn = true
     instance._resume_campaign(false)
     check(not instance.opening_rival_turn and not instance._has_unsaved_progress(), "a resumed campaign has no opening rival turn")
-    instance.save_unconfirmed = true
+    instance.unconfirmed_slots[other_path] = instance.write_revision
     instance._resume_campaign(false)
     check(instance._has_unsaved_progress(), "resuming a save the browser never confirmed still asks before leaving")
-    instance.save_unconfirmed = false
+    instance.unconfirmed_slots.clear()
     instance._open_main_menu()
     _press_start_menu(instance, "OpenNewGame")
     check(menu.choices.kingdom == 2 and menu.choices.difficulty == GameState.AiDifficulty.HARD
