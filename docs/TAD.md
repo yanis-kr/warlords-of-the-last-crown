@@ -514,13 +514,15 @@ Additional neutral creature: Dragon.
 
 ## 8.1 Revised troop statistics
 
+The #819 balance revision supersedes the earlier numerical values retained in v0.14. A full army can trade three Spearmen for one Cavalry, two Archers for one Eagle or six Archers for a Ballista. The advanced troops should improve a well-protected force while basic troops retain their cost and supply advantages. New early hamlets use infantry and Archers so the mounted upgrade does not make one opening region harder than the others. Existing campaigns keep their troops and use the revised statistics and leadership costs for future actions.
+
 | Unit | Attack | Defense | HP | Move | Leadership | Gold |
 |---|---:|---:|---:|---:|---:|---:|
 | Spearman | 1 | 8 | 10 | 8 | 1 | 10 |
 | Archer | 4 | 1 | 8 | 8 | 2 | 25 |
-| Cavalry | 6 | 5 | 15 | 16 | 4 | 60 |
-| Eagle | 8 | 6 | 20 | 20 | 6 | 200 |
-| Ballista | 20 | 12 | 40 | 6 | 12 | 375 |
+| Cavalry | 9 | 5 | 15 | 16 | 3 | 60 |
+| Eagle | 12 | 6 | 20 | 20 | 4 | 200 |
+| Ballista | 26 | 12 | 60 | 6 | 12 | 375 |
 | Dragon | 30 | 25 | 100 | 20 | 20 | 1,000 |
 
 Equivalent Orc units use identical statistics.
@@ -1222,7 +1224,7 @@ Illustrative defender compositions:
 | 20 Spearmen | 20 |
 | 16 Spearmen + 2 Archers | 20 |
 | 12 Spearmen + 4 Archers | 20 |
-| 12 Spearmen + 2 Cavalry | 20 |
+| 18 Spearmen + 1 Archer | 20 |
 
 Equal leadership does not guarantee equal combat difficulty.
 
@@ -1860,10 +1862,10 @@ One complete production cycle of a fully developed city provides:
 |---|---:|---:|
 | Spearmen | 16 | 16 |
 | Archers | 8 | 16 |
-| Cavalry | 4 | 16 |
-| Eagles | 2 | 12 |
+| Cavalry | 4 | 12 |
+| Eagles | 2 | 8 |
 | Ballistas | 1 | 12 |
-| **Total** | **31** | **72** |
+| **Total** | **31** | **64** |
 
 Compare available army capacities:
 
@@ -2666,7 +2668,7 @@ Average surviving Spearmen:
 | 20 Spearmen | 3.44 | 16.30 |
 | 16 Spearmen + 2 Archers | 1.98 | 15.16 |
 | 12 Spearmen + 4 Archers | 1.37 | 14.56 |
-| 12 Spearmen + 2 Cavalry | 2.54 | 15.52 |
+| 12 Spearmen + 2 Cavalry (before #819) | 2.54 | 15.52 |
 
 A level-1 Ranger was included in all attacking armies.
 

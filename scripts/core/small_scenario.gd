@@ -22,7 +22,7 @@ const IMPROVEMENTS := {
 }
 const GUARDED_RELICS := {Vector2i(10, 17): Artifacts.SWORD, Vector2i(29, 22): Artifacts.RING}
 const EARLY_HAMLET_GARRISONS := [
-    {"spearmen": 20}, {"spearmen": 12, "cavalry": 2},
+    {"spearmen": 20}, {"spearmen": 18, "archers": 1},
     {"spearmen": 16, "archers": 2}, {"spearmen": 12, "archers": 4},
 ]
 

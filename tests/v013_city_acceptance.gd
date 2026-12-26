@@ -167,7 +167,7 @@ static func _recruitment(check: Callable, tree: SceneTree, instance, panel, home
 		var row = recruit.rows[troop]
 		if row.size_label.is_visible_in_tree() and row.size_icon.is_visible_in_tree() and row.plus.accessibility_description.contains(" %s " % row.size_label.text):
 			sizes[troop] = int(row.size_label.text)
-	check.call(sizes == {"spearmen": 1, "archers": 2, "cavalry": 4, "giant_eagles": 6, "heavy_shooters": 12}
+	check.call(sizes == {"spearmen": 1, "archers": 2, "cavalry": 3, "giant_eagles": 4, "heavy_shooters": 12}
 		and recruit.hero_side.crown.is_visible_in_tree() and recruit.garrison_side.crown.is_visible_in_tree(),
 		"every row, built or not, shows what one troop takes of leadership or room: %s" % sizes)
 	check.call(spear.controls.visible and archer.controls.visible and spear.supply.text == "+16 in 2 days"
@@ -239,8 +239,8 @@ static func _recruitment(check: Callable, tree: SceneTree, instance, panel, home
 	recruit.refresh()
 	check.call(recruit.quantities.is_empty() and recruit.hero_side.disabled, "when that army is gone the order is cleared")
 	# A larger troop that would push smaller ones out of the hero's army.
-	home.garrison = {"spearmen": 23}
-	army.troops = {"spearmen": game.leadership(army) - 8}
+	home.garrison = {"spearmen": 25}
+	army.troops = {"spearmen": game.leadership(army) - 6}
 	for troop: String in ["cavalry", "giant_eagles"]:
 		home.buildings.append(Production.LINES[troop].building)
 		home.production[troop] = {"reserve": 2, "days_remaining": 2}

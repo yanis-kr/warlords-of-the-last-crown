@@ -10,10 +10,10 @@ enum Outcome { ATTACKER_WINS, DEFENDER_WINS, MUTUAL_ELIMINATION }
 const TROOPS := {
     "spearmen": {"attack": 1, "defense": 8, "hp": 10},
     "archers": {"attack": 4, "defense": 1, "hp": 8},
-    "cavalry": {"attack": 6, "defense": 5, "hp": 15},
-    "giant_eagles": {"attack": 8, "defense": 6, "hp": 20},
+    "cavalry": {"attack": 9, "defense": 5, "hp": 15},
+    "giant_eagles": {"attack": 12, "defense": 6, "hp": 20},
     "dragons": {"attack": 30, "defense": 25, "hp": 100},
-    "heavy_shooters": {"attack": 20, "defense": 12, "hp": 40},
+    "heavy_shooters": {"attack": 26, "defense": 12, "hp": 60},
 }
 const COMMANDERS := {
     "Warlord": {"attack_bonus": 0.10, "defense_bonus": 0.0},

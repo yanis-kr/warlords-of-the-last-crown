@@ -16,9 +16,9 @@ const GROUND_COSTS := [4, 2, 8, 8, 12, 8, 0, 0]
 const TROOPS := {
     "spearmen": {"points": 8, "flies": false, "leadership": 1},
     "archers": {"points": 8, "flies": false, "leadership": 2},
-    "cavalry": {"points": 16, "flies": false, "leadership": 4},
+    "cavalry": {"points": 16, "flies": false, "leadership": 3},
     "heavy_shooters": {"points": 6, "flies": false, "leadership": 12},
-    "giant_eagles": {"points": 20, "flies": true, "leadership": 6},
+    "giant_eagles": {"points": 20, "flies": true, "leadership": 4},
     "wyverns": {"points": 20, "flies": true},
     "dragons": {"points": 20, "flies": true, "leadership": 20},
 }

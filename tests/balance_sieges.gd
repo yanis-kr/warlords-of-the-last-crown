@@ -2,7 +2,7 @@ extends SceneTree
 
 const Game = preload("res://scripts/core/game_state.gd")
 const ATTACKERS := [[30, 8], [18, 16], [28, 16], [20, 16, 2], [24, 18]]
-const DEFENDERS := [[20, 0], [30, 10], [34, 12], [36, 14], [40, 8], [32, 8, 2], [36, 10], [32, 12]]
+const DEFENDERS := [[20, 0], [30, 10], [34, 12], [36, 14], [40, 8], [38, 9], [36, 10], [32, 12]]
 
 func _troops(line: Array) -> Dictionary:
     var troops := {"spearmen": line[0]}
