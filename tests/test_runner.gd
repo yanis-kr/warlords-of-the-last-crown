@@ -3576,7 +3576,7 @@ func _test_field_battle() -> void:
     defender.tile = target
     attacker.troops = {"giant_eagles": 1}
     defender.troops = {"giant_eagles": 1}
-    attacker.heroes[0].attack = 50
+    attacker.heroes[0].attack = 40
     defender.heroes[0].attack = 100
     attacker.heroes[0].backpack.append(GameState.Artifacts.SWORD)
     defender.heroes[0].backpack.append(GameState.Artifacts.RING)
