@@ -1,14 +1,14 @@
 // iPhone portrait acceptance (TAD v0.10 #449). Canvas taps use CSS pixels on the iPhone 13 profile (390x664 viewport).
 const { test, expect } = require('./helpers/test.cjs');
 const { openGame, startSmallCampaign, tapAndExpectScreenChange } = require('./helpers/portrait.cjs');
-const { tapControl } = require('./helpers/menu.cjs');
+const { controlNames, tapControl } = require('./helpers/menu.cjs');
 const { readSave } = require('./acceptance/helpers.cjs');
 
 const END_TURN = [353, 23];
 const CONFIRM_END = /^End Turn$/;
 const CONTINUE_PLAYING = /^Continue playing$/;
-const READY = [145, 347];
-const SAVE_CAMPAIGN = [231, 347];
+const READY = /^Ready$/;
+const SAVE_CAMPAIGN = /^(Save Campaign|Replace Save)$/;
 // Roster carousel cards (v0.13): heroes at the lower left, cities beside them; the dial is hidden unless the compass is used.
 const CITY_CARD = [104, 577];
 const HERO_CARD_IDLE = [43, 577];
@@ -69,7 +69,9 @@ async function passTurn(page) {
   await tap(page, END_TURN);
   await tap(page, CONFIRM_END);
   await tap(page, READY, 1200);
-  await pressReportContinue(page);
+  // Day 1 has nothing to report and opens on the map (#807).
+  const report = page.frameLocator('iframe[title="Game"]').locator('#wotlc-visible-controls button[aria-label="Continue"]');
+  if (await report.count()) await pressReportContinue(page);
 }
 
 test('@fast @turn End Turn warning can be canceled or confirmed, and a saved handoff stays private after reload', async ({ page, request }, testInfo) => {
@@ -101,9 +103,37 @@ test('@fast @turn End Turn warning can be canceled or confirmed, and a saved han
   await page.waitForTimeout(5000);  // after a reload the menu needs time to become interactive
   await tapControl(page, reloaded, 'Continue Campaign', { wait: 2000 });
   await expect(mapVisible(reloaded.getByRole('region', { name: 'Adventure map' }))).toBeHidden();
-  await tapAndExpectScreenChange(page, READY[0], READY[1], 'Ready (hot-seat handoff)', 1200);
-  await pressReportContinue(page);
+  const [readyX, readyY] = await centreOf(page, READY);
+  await tapAndExpectScreenChange(page, readyX, readyY, 'Ready (hot-seat handoff)', 1200);
   await expect(mapVisible(reloaded.getByRole('region', { name: 'Adventure map' }))).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('@fast @turn Hot Seat: two players take turns on one phone and the map is hidden between them', async ({ page, request }, testInfo) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const frame = await openGame(page, request);
+  const names = () => controlNames(frame);
+  const map = mapVisible(frame.getByRole('region', { name: 'Adventure map' }));
+  await tapControl(page, frame, 'New Campaign');
+  await tapControl(page, frame, 'Players: Hot Seat', { wait: 600 });
+  expect(await names()).not.toContain('Blue Kingdom');
+  expect(await names()).not.toContain('Difficulty: Easy');
+  await tapControl(page, frame, 'First Turn: Orange', { wait: 400 });
+  await testInfo.attach('hot-seat-setup.png', { body: await page.screenshot(), contentType: 'image/png' });
+  await tapControl(page, frame, 'Start Campaign', { wait: 1500 });
+  await tapControl(page, frame, 'Skip Introduction', { wait: 1500 });
+  for (const player of ['Orange', 'Blue']) {
+    await expect.poll(names).toContain('Ready');
+    await expect(map).toBeHidden();
+    await testInfo.attach(`hot-seat-pass-${player}.png`, { body: await page.screenshot(), contentType: 'image/png' });
+    await tapControl(page, frame, 'Ready', { wait: 1500 });
+    await expect(map).toBeVisible();
+    await testInfo.attach(`hot-seat-map-${player}.png`, { body: await page.screenshot(), contentType: 'image/png' });
+    await tapControl(page, frame, 'End Turn', { wait: 1200 });
+    if ((await names()).includes('Continue playing')) await tapControl(page, frame, 'End Turn', { wait: 1500 });
+  }
+  await expect.poll(names).toContain('Ready');
   expect(errors).toEqual([]);
 });
 

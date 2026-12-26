@@ -1,7 +1,8 @@
 extends RefCounted
 
 ## The New Campaign choices (issue #609): what the player picked, how it is remembered and how it becomes engine seats.
-## One human kingdom against computer rivals, one to five of them depending on the map; all kingdoms are Human.
+## One player against one to five computer rivals, or two players sharing the device (Hot Seat, #807) with a computer in
+## every other seat of the map; all kingdoms are Human.
 
 const FactionSetup = preload("res://scripts/core/faction_setup.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
@@ -9,8 +10,9 @@ const PREFERENCE_PATH := "user://preferences.cfg"
 const SECTION := "campaign"
 const DIFFICULTIES: Array[String] = ["Easy", "Normal", "Hard"]  # index = FactionSetup.AiDifficulty
 const KINGDOMS: Array[String] = ["Blue", "Orange"]  # index + 1 = seat
+const PLAYERS: Array[String] = ["One Player", "Hot Seat"]  # index + 1 = people playing
 const PLAYER_FIRST := 0
-const COMPUTER_FIRST := 1
+const COMPUTER_FIRST := 1  # in Hot Seat the first two mean Blue and Orange
 const RANDOM_FIRST := 2
 
 ## The maps to choose from. All but Extra Small are generated: every campaign gets a new one.
@@ -19,6 +21,7 @@ const MAP_SCENARIOS: Array[String] = [GameState.EXTRA_SMALL, GameState.SEEDED_SM
 const SEED_ATTEMPTS := 20
 
 var map := 0
+var players := 1
 var difficulty: int = FactionSetup.AiDifficulty.NORMAL
 var kingdom := 1
 var first_turn := PLAYER_FIRST
@@ -28,6 +31,7 @@ static func load_saved(path := PREFERENCE_PATH) -> RefCounted:
     var config := ConfigFile.new()
     if config.load(path) == OK:
         choices.map = _choice(config, "map", choices.map, 0, MAPS.size() - 1)
+        choices.players = _choice(config, "players", choices.players, 1, PLAYERS.size())
         choices.difficulty = _choice(config, "difficulty", choices.difficulty, 0, 2)
         choices.kingdom = _choice(config, "kingdom", choices.kingdom, 1, 2)
         choices.first_turn = _choice(config, "first_turn", choices.first_turn, 0, 2)
@@ -41,6 +45,7 @@ func save(path := PREFERENCE_PATH) -> void:
     var config := ConfigFile.new()
     config.load(path)  # keeps the other preferences
     config.set_value(SECTION, "map", map)
+    config.set_value(SECTION, "players", players)
     config.set_value(SECTION, "difficulty", difficulty)
     config.set_value(SECTION, "kingdom", kingdom)
     config.set_value(SECTION, "first_turn", first_turn)
@@ -49,22 +54,31 @@ func save(path := PREFERENCE_PATH) -> void:
 func rival() -> int:
     return 3 - kingdom
 
+func hot_seat() -> bool:
+    return players > 1
+
+func computer_rivals() -> int:
+    return kingdoms_on(map) - players
+
 func seats() -> Array[Dictionary]:
     var result: Array[Dictionary] = []
     var colors: Array = FactionSetup.COLORS.keys().slice(0, kingdoms_on(map))  # Blue and Orange come first
     for color: String in colors:
         result.append({"color": color, "civilization": "Human", "ai_difficulty": difficulty})
-    result[kingdom - 1].erase("ai_difficulty")
+    for seat: int in ([1, 2] if hot_seat() else [kingdom]):
+        result[seat - 1].erase("ai_difficulty")
     return result
 
 static func kingdoms_on(map_index: int) -> int:
     return GameState.SCENARIOS[MAP_SCENARIOS[map_index]].FACTION_COUNT
 
 ## "40 × 40 squares, one rival. A new map every time."
-static func map_note(map_index: int) -> String:
+static func map_note(map_index: int, people := 1) -> String:
     var side: int = GameState.SCENARIOS[MAP_SCENARIOS[map_index]].MAP_SIZE.x
-    var rivals := kingdoms_on(map_index) - 1
-    var note := TranslationServer.translate("%d × %d squares, one rival.") % [side, side] if rivals == 1 \
+    var rivals := kingdoms_on(map_index) - people
+    var note := TranslationServer.translate("%d × %d squares, no computer rivals.") % [side, side] if rivals == 0 \
+        else TranslationServer.translate("%d × %d squares, one rival.") % [side, side] if rivals == 1 \
+        else TranslationServer.translate("%d × %d squares, %d computer rivals.") % [side, side, rivals] if people > 1 \
         else TranslationServer.translate("%d × %d squares, %d rivals.") % [side, side, rivals]
     return note if map_index == 0 else "%s %s" % [note, TranslationServer.translate("A new map every time.")]
 
@@ -89,9 +103,9 @@ func _create() -> GameState:
 ## The seat that opens. Random is settled here, once per campaign.
 func starting_seat() -> int:
     match first_turn:
-        COMPUTER_FIRST: return rival()
+        COMPUTER_FIRST: return 2 if hot_seat() else rival()
         RANDOM_FIRST: return randi_range(1, kingdoms_on(map))
-    return kingdom
+    return 1 if hot_seat() else kingdom
 
 ## The seat played on this device, or 0 when every seat is (or more than one is).
 static func local_seat(state) -> int:

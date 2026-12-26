@@ -192,6 +192,8 @@ func _guarded_tower(tile: Vector2i) -> void:
     check(scene.watchtower_shell.visible, "walking onto an empty tower opens the troop transfer")
     scene.watchtower_panel.back.pressed.emit()
     scene._resume_campaign(false)
+    if scene.handoff.visible:
+        scene._accept_handoff()
     game = scene.state
     check(game.selected_army(1).tile != tile and not game._towers[tile].garrison.is_empty(), "the save restores the guard")
     scene.board.selected = true
