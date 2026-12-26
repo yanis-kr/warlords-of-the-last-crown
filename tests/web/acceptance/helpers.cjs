@@ -193,11 +193,11 @@ async function passTurn(s) {
   await press(s, 'End Turn', { wait: 1200 });
   const warning = (await visibleControls(s)).map(c => c.name);
   if (warning.includes('Continue playing')) await press(s, 'End Turn', { wait: 1500 });
-  const { dx, dy } = s.size;
-  await strictTap(s, [145 + dx, 347 + dy], 'Ready (hot-seat handoff)', { minChange: 100 });
-  // The report panel grows with its rows, so Continue is pressed by name through the accessibility mirror.
+  await strictTap(s, await pointOf(s, /^Ready$/), 'Ready (hot-seat handoff)', { minChange: 100 });
+  // The report panel grows with its rows, so Continue is pressed by name through the accessibility mirror. Day 1 has
+  // nothing to report and opens on the map (#807).
   await s.page.waitForTimeout(1500);
-  await press(s, 'Continue', { wait: 1500 });
+  if ((await visibleControls(s)).some(c => c.name === 'Continue')) await press(s, 'Continue', { wait: 1500 });
   await expect(s.region.getByRole('button', { name: 'Menu', exact: true })).toBeVisible({ timeout: 15000 });
 }
 // The city fills the screen with three tabs: City (the illustrated town, the garrison and Transfer troops), Build (the
