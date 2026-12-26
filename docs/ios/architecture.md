@@ -64,7 +64,7 @@ Off by default. A signed run needs all of these: the repository variable `IOS_SI
 - Artifacts of a public repository can be downloaded by anyone signed in to GitHub, and an Ad Hoc IPA lists the registered devices. So the IPA is encrypted with a password the owner chose.
 - App Store release is not automated. A TestFlight build can be submitted by hand in App Store Connect.
 
-The signing path has not been run with real credentials. That needs an Apple Developer Program membership.
+The `testflight` path first ran with real credentials on 26 December 2026 ([run 51915273718](https://github.com/yanis-kr/warlords-of-the-last-crown/actions/runs/51915273718)). `ad-hoc` and `development` have not.
 
 ## Sources
 
