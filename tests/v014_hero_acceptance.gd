@@ -286,12 +286,15 @@ static func _in_view(check: Callable, tree: SceneTree) -> void:
             check.call(not tree.root.get_visible_rect().encloses(panel.hero_card_frame.get_global_rect()), "a row that is too wide is noticed")
     # The best movement bonus in the army counts, whoever is shown.
     var worn: Dictionary = army.heroes[1].equipment
+    var own: int = army.heroes[0].get("movement_bonus", 0)
     var without: int = GameState.Movement.army_allowance(army)
-    army.heroes[1].equipment = {"boots": "marching_boots"}
+    army.heroes[0].movement_bonus = 1  # both have one: the best counts, not the sum
+    army.heroes[1].equipment = {"boots": "boots_of_the_windwalker"}
     instance._open_hero()
     var added: int = (GameState.Movement.army_allowance(army) - without) / GameState.Movement.UNITS_PER_POINT
-    check.call(added > 0 and panel.card_stats.text.ends_with("movement +%d" % added) and panel.hero_sheet.tiles.movement.value.text == "+0",
+    check.call(added == 2 and panel.card_stats.text.ends_with("movement +%d" % added) and panel.hero_sheet.tiles.movement.value.text == "+1",
         "the whole-army line names the bonus the army marches with: %s" % panel.card_stats.text)
+    army.heroes[0].movement_bonus = own
     army.heroes[1].equipment = worn
     instance._open_hero()
     panel.hero_sheet._select_backpack("iron_helm")

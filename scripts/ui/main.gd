@@ -4003,18 +4003,24 @@ func _hot_seat() -> bool:
     return state.factions.size() - state.ai_difficulties.size() > 1
 
 var device_seat := 0  # the player who last had the map on this device; 0 when nobody has yet
+var read_turn := Vector2i(-1, -1)  # the turn that was resumed after its report had been read
+
+## There are people in this campaign and all their kingdoms have fallen.
+func _all_fallen() -> bool:
+    return state.ai_difficulties.size() < state.factions.size() and not _human_seats().any(state._faction_survives)
 
 ## One human against computer seats has nobody to hide the map from, so the pass-the-device screen is skipped. A player
 ## who falls while holding the device still hands it over once.
 func _plays_alone() -> bool:
     return _sole_human_seat() and device_seat in [0, _human_faction()]
 
-## Both players have fallen and computer rivals fight on: nobody here has a turn any more, so the campaign ends for them.
+## Every human player has fallen and computer rivals fight on: nobody here has a turn any more, so the campaign ends.
 func _show_all_fallen() -> void:
     handoff.hide()
     _hide_enemy_banner()
     _show_reward(tr("Defeat"))
-    var story := CityUi.label(tr("Your kingdoms have fallen. Your rivals fight on without you."), _font(17))
+    var story := CityUi.label(tr("Your kingdoms have fallen. Your rivals fight on without you.") if _hot_seat()
+        else tr("Your kingdom has fallen. Your rivals fight on without you."), _font(17))
     story.name = "AllFallen"
     story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     story.custom_minimum_size.x = _reward_width(280)
@@ -4031,7 +4037,7 @@ func _begin_handoff() -> void:
         handoff.hide()
         _show_finished_campaign()
         return
-    if _hot_seat() and state.is_computer_turn() and not _human_seats().any(state._faction_survives):
+    if state.is_computer_turn() and _all_fallen():
         _show_all_fallen()
         return
     if not state.is_computer_turn() and state.campaign_outcome == GameState.CampaignOutcome.ONGOING \
@@ -4116,13 +4122,18 @@ func _run_visible_computer_turn() -> void:
             return
         var origin: Vector2i = data.from if state.tile_visibility(human, data.from) == GameState.Visibility.VISIBLE else landing
         cues.append({"kind": kind, "from": origin, "to": landing, "color": state.faction_color(state.player), "name": state.faction_label(state.player)})
-    # One pass round the seats at most; anything left (the human was eliminated) continues on the deferred path.
+    # One pass round the seats at most, and no further than the fall of the last human player.
     for _seat in range(state.factions.size()):
         if not state.is_computer_turn():
             break
         ComputerOpponent.play_turn(state, watcher)
+        if _all_fallen():
+            break
     if state.campaign_outcome != GameState.CampaignOutcome.ONGOING:
         _show_finished_campaign()
+        return
+    if state.is_computer_turn() and _all_fallen():
+        _show_all_fallen()  # before the board is drawn: it would show the rival's view
         return
     enemy_turn_running = true
     menu_backdrop.hide()
@@ -4676,7 +4687,7 @@ func _show_menu_save_feedback(message: String) -> void:
     _open_campaign_menu(false, message)
 
 func _save_at_handoff() -> void:
-    _save_campaign(true, _show_handoff_save_feedback)
+    _save_campaign(read_turn != state.turn_scope(), _show_handoff_save_feedback)
 
 func _show_handoff_save_feedback(message: String) -> void:
     handoff_feedback.text = message
@@ -4712,6 +4723,7 @@ func _resume_campaign(startup: bool) -> void:
     _hide_start_menu()
     state = saved.state
     device_seat = 0
+    read_turn = Vector2i(-1, -1) if saved.awaiting_handoff else state.turn_scope()
     opening_rival_turn = false
     _mark_progress(true)
     if save_unconfirmed:
@@ -5308,6 +5320,7 @@ func _begin_first_turn() -> void:
     var pass_first := opens_with_handoff
     opens_with_handoff = false
     device_seat = 0
+    read_turn = Vector2i(-1, -1)
     opening_rival_turn = state.is_computer_turn()
     if pass_first or state.is_computer_turn():
         _fit_panels()
