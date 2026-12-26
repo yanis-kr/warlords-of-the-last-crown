@@ -464,9 +464,10 @@ func _refresh_hero_card(army: Dictionary, troops_in_army: Dictionary) -> void:
     card_movement_value.text = tr("%s / %s movement") % [_format_movement(movement), MovementFormat.from_units(Movement.army_allowance(army))]
     # Only the best commander counts, so with several heroes the army's bonus can differ from the shown hero's.
     card_stats.visible = army.heroes.size() > 1
-    card_stats.text = tr("Whole army: troop attack +%s, troop defense +%s") % [
+    card_stats.text = tr("Whole army, the best hero counts: troop attack +%s, troop defense +%s, movement +%d") % [
         _format_percent(HeroPresentation.commander_bonus(army.heroes, "attack_bonus")),
-        _format_percent(HeroPresentation.commander_bonus(army.heroes, "defense_bonus"))]
+        _format_percent(HeroPresentation.commander_bonus(army.heroes, "defense_bonus")),
+        Heroes.highest(army.heroes, "movement_bonus")]
 
 func _reorder_management_sections() -> void:
     if management_box == null or hero_card == null or management_heading == null or forge_button == null:
@@ -479,7 +480,7 @@ func _reorder_management_sections() -> void:
         hero_tabs.custom_minimum_size.x = 250.0 if wide else 0.0
         hero_tabs.size_flags_horizontal = Control.SIZE_SHRINK_END if wide else Control.SIZE_EXPAND_FILL
         hero_tabs.size_flags_vertical = Control.SIZE_SHRINK_CENTER if wide else Control.SIZE_FILL
-    # Who commands and their four values, the army, what the hero carries; in a city then the way into it.
+    # Who commands and their five values, the army, what the hero carries; in a city then the way into it.
     var order: Array[Control] = [hero_card_frame, forge_button, hero_tabs, hero_details, army_stacks, hero_sheet,
         feedback, formation_grid, management_heading]
     var index := 0
