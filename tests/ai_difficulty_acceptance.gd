@@ -8,6 +8,7 @@ const Difficulty = GameState.AiDifficulty
 static func run(check: Callable) -> void:
     _verify_resources(check)
     _verify_frontier(check)
+    _verify_capital_reserve(check)
     _verify_strategy(check)
     _verify_frontier_defense(check)
     _verify_invasions(check)
@@ -163,6 +164,22 @@ static func _configured_game(seed_value: int, difficulty: int) -> GameState:
         {"color": "Green", "civilization": "Human"},
     ])
     return game
+
+static func _verify_capital_reserve(check: Callable) -> void:
+    var game := GameState.new(1, 8901)
+    check.call(game.reset(1, GameState.SEEDED_SMALL, [
+        {"color": "Blue", "civilization": "Human"},
+        {"color": "Orange", "civilization": "Human", "ai_difficulty": Difficulty.HARD},
+    ]), "set up the early invasion corridor")
+    var home: Dictionary = game.factions[2].capital
+    for day in range(1, 7):
+        check.call(game.end_turn(1) and ComputerOpponent.play_turn(game), "capital defense day %d" % day)
+        if day == 4:
+            check.call(home.garrison.get("cavalry", 0) == GameState.Production.LINES.cavalry.batch
+                and home.production.cavalry.reserve == 0 and home.production.spearmen.days_remaining > 0,
+                "Hard buys the first cavalry batch before the next spear cycle")
+    check.call(home.buildings.has("City Walls") and home.garrison.get("cavalry", 0) > 0,
+        "the cavalry guard has walls by day six")
 
 static func _verify_frontier(check: Callable) -> void:
     var game := GameState.new(1, 42)
