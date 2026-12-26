@@ -4705,10 +4705,9 @@ func _test_computer_starts_scene() -> void:
         var game: GameState = preload("res://tests/campaign_choices_acceptance.gd").configured(
             human, 3 - human, GameState.AiDifficulty.NORMAL)
         instance.reward_panel.hide()
-        instance.state = game
-        instance.board.state = game
-        instance._refresh()
-        instance._present_new_campaign()
+        instance._adopt_new_campaign(game)
+        check(instance.board.focus_tile == game.selected_army(human).tile,
+            "an AI opener shows only the human home before the first rival cue")
         check(instance.enemy_turn_running and not instance.handoff.visible,
             "the computer's opening turn plays in view when seat %d is human" % human)
         var deadline := Time.get_ticks_msec() + 20000

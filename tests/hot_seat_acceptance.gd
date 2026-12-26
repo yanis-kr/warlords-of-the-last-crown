@@ -109,6 +109,7 @@ static func _turns(check: Callable, tree: SceneTree) -> void:
     instance.ready_button.pressed.emit()
     var blue: Vector2i = instance.state.selected_army(1).tile
     instance._show_full_map()  # Blue leaves the view somewhere else than at an army
+    var blue_camera: Dictionary = instance.board.camera_snapshot()
     _end_turn(instance)
     check.call(instance.state.player == 2 and instance.handoff.visible and not instance.board.is_visible_in_tree()
         and instance.handoff_label.text.contains("Orange Kingdom"), "ending the turn hides the map and names the next player")
@@ -123,6 +124,7 @@ static func _turns(check: Callable, tree: SceneTree) -> void:
     _end_turn(instance)
     instance.ready_button.pressed.emit()
     check.call(instance.state.day == 2 and instance.state.player == 1 and instance.new_day_report.visible, "day 2 opens with the report")
+    check.call(instance.board.camera_snapshot() == blue_camera, "Blue returns to its previous camera after Orange plays")
     instance.new_day_report.done.pressed.emit()
     instance._resume_campaign(false)
     check.call(instance.state.player == 2 and instance.handoff.visible and not instance.board.is_visible_in_tree(),

@@ -3870,10 +3870,10 @@ func _request_queue_end(confirmed: bool) -> void:
         pending_end_turn_scope = Vector2i(-1, -1)
         pending_end_turn_state = null
     var outgoing: int = state.player
-    var view := board.camera_snapshot() if not _plays_alone() else {}
+    var view := board.camera_snapshot()
     var result: Dictionary = state.actions.request_end_for_turn(state, scope, confirmed, "")
     if result.ended:
-        if not view.is_empty():
+        if guided == null:
             seat_views[outgoing] = view
         if guided != null:  # the lesson's rival does nothing on its turn
             state.end_turn(state.player)
@@ -4128,6 +4128,8 @@ func _run_visible_computer_turn() -> void:
         _show_all_fallen()  # before the board is drawn: it would show the rival's view
         return
     enemy_turn_running = true
+    if opening_rival_turn:
+        _focus_campaign_region()
     menu_backdrop.hide()
     board_and_controls.show()
     _refresh("")

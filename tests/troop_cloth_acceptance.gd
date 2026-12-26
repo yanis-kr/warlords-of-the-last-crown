@@ -62,6 +62,9 @@ static func _pictures(check: Callable) -> void:
 static func _screens(check: Callable, tree: SceneTree, main) -> void:
     var game: GameState = main.state
     game.factions[1].color = "Orange"
+    main.neutral_confirmation._show_pictures(["archers"])
+    check.call(main.neutral_confirmation.pictures.get_child(0).texture == _painted("archers"),
+        "neutral Archers keep their cloth before they join")
     game.factions[2].color = "Blue"
     var orange := ArtAssets.troop_portrait("spearmen", "", "Orange")
     check.call(orange != _painted("spearmen") and ArtAssets.troop_portrait("spearmen") == orange, "the Orange player sees orange soldiers")
