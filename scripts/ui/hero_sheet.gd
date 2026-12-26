@@ -68,7 +68,7 @@ func _init() -> void:
     stats_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     stats_row.add_theme_constant_override("separation", 6)
     add_child(stats_row)
-    for entry: Array in [["attack", "Attack"], ["defense", "Defense"], ["leadership", "Leadership"], ["scouting", "Scouting"]]:
+    for entry: Array in [["attack", "Attack"], ["defense", "Defense"], ["leadership", "Leadership"], ["scouting", "Scouting"], ["movement", "Movement"]]:
         if not tiles.is_empty():
             stats_row.add_child(_divider())
         tiles[entry[0]] = _stat_tile(entry[0], tr(entry[1]))
@@ -180,20 +180,22 @@ static func _tile_style(filled: bool, chosen: bool, crown := false, place := fal
     return box
 
 func _stat_tile(key: String, caption: String) -> Dictionary:
-    var tile := HBoxContainer.new()
+    var tile := VBoxContainer.new()  # the caption stands under the icon and the value, so that five fit a phone
+    tile.add_theme_constant_override("separation", -4)
     tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     tile.size_flags_stretch_ratio = 1.4 if key == "leadership" else 1.0  # "124 / 148" needs the most room
-    tile.alignment = BoxContainer.ALIGNMENT_CENTER
-    tile.add_theme_constant_override("separation", 4)
+    var figures := HBoxContainer.new()
+    figures.alignment = BoxContainer.ALIGNMENT_CENTER
+    figures.add_theme_constant_override("separation", 4)
+    tile.add_child(figures)
     var icon := HeroIcon.make(key, 32.0)
     icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-    tile.add_child(icon)
-    var words := VBoxContainer.new()
-    words.add_theme_constant_override("separation", -4)
-    tile.add_child(words)
+    figures.add_child(icon)
     var value := _label("", 25, true)
-    words.add_child(value)
-    words.add_child(_label(caption, 16))
+    figures.add_child(value)
+    var name_label := _label(caption, 16)
+    name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    tile.add_child(name_label)
     stats_row.add_child(tile)
     return {"panel": tile, "value": value, "icon": icon}
 
@@ -248,6 +250,7 @@ static func stats(hero: Dictionary, leadership_used: int) -> Dictionary:
         "defense": Battle.HERO_DEFENSE + int(Artifacts.bonus(hero, "defense")),
         "leadership": "%d / %d" % [leadership_used, capacity],
         "scouting": Heroes.highest([hero], "scouting"),
+        "movement": "+%d" % Heroes.highest([hero], "movement_bonus"),
     }
 
 ## `leadership_limit` is the whole army's limit when several heroes lead it; the hero's own otherwise. `others` are the

@@ -141,6 +141,16 @@ static func _items(check: Callable, tree: SceneTree) -> void:
     sheet.show_hero(hero, 54, 130)
     check.call(own_limit == "20 / %d" % HeroPresentation.capacity(hero) and sheet.tiles.leadership.value.text == "54 / 130",
         "leadership counts against the hero's limit alone, or the whole army's when heroes share it")
+    # The movement bonus is a value of its own (#813): class, choices and worn artifacts together.
+    var plain: String = sheet.tiles.movement.value.text
+    hero.equipment = {"boots": "marching_boots"}
+    sheet.show_hero(hero, 20)
+    var booted: String = sheet.tiles.movement.value.text
+    var gain := int(Artifacts.ITEMS.marching_boots.bonuses.movement_bonus)
+    sheet.show_hero(Heroes.create(8, "Ranger", "Orla"), 20)
+    check.call(plain == "+0" and booted == "+%d" % gain and sheet.tiles.movement.value.text == "+1",
+        "the movement bonus is shown, also when there is none, and follows the boots (%s, %s)" % [plain, booted])
+    sheet.show_hero(hero, 20)
     # Twenty artifacts still take one row; the arrow leads through all of them and back.
     hero.equipment = {}
     hero.backpack = []
@@ -257,6 +267,12 @@ static func _in_view(check: Callable, tree: SceneTree) -> void:
                     hidden.append("%s %s" % [part.name, part.get_global_rect()])
             check.call(hidden.is_empty() and panel.city_button.visible == in_city and panel.shell.content.scroll_vertical == 0,
                 "heroes, army, equipment and backpack are in view at once at %s, %s %s" % [screen, "city" if in_city else "field", hidden])
+            panel.hero_sheet.tiles.leadership.value.text = "188 / 1300"  # as long as it gets
+            for frame in 2:
+                await tree.process_frame
+            var card: Rect2 = panel.hero_card_frame.get_global_rect()
+            check.call(card.encloses(panel.hero_sheet.stats_row.get_global_rect()) and shown.encloses(card),
+                "all five values fit the hero's card at %s, %s" % [screen, "city" if in_city else "field"])
     panel.hero_sheet._select_backpack("iron_helm")
     panel.army_stacks._choose("spearmen")
     check.call(panel.hero_sheet.chosen().is_empty() and panel.unit_card.visible, "choosing a stack lets go of the item")

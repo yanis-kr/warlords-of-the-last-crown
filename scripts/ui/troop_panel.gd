@@ -464,9 +464,10 @@ func _refresh_hero_card(army: Dictionary, troops_in_army: Dictionary) -> void:
     card_movement_value.text = tr("%s / %s movement") % [_format_movement(movement), MovementFormat.from_units(Movement.army_allowance(army))]
     # Only the best commander counts, so with several heroes the army's bonus can differ from the shown hero's.
     card_stats.visible = army.heroes.size() > 1
-    card_stats.text = tr("Whole army: troop attack +%s, troop defense +%s") % [
+    card_stats.text = tr("Whole army, the best hero counts: troop attack +%s, troop defense +%s, movement +%d") % [
         _format_percent(HeroPresentation.commander_bonus(army.heroes, "attack_bonus")),
-        _format_percent(HeroPresentation.commander_bonus(army.heroes, "defense_bonus"))]
+        _format_percent(HeroPresentation.commander_bonus(army.heroes, "defense_bonus")),
+        Heroes.highest(army.heroes, "movement_bonus")]
 
 func _reorder_management_sections() -> void:
     if management_box == null or hero_card == null or management_heading == null or forge_button == null:
