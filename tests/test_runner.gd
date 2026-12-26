@@ -6188,6 +6188,7 @@ func _test_unoccupied_capital_selection() -> void:
     var path: String = instance.campaign_path
     check(CampaignSave.write(game, false, path) == OK, "the unoccupied capital fixture saves")
     instance._resume_campaign(false)
+    instance.ready_button.pressed.emit()  # two people share this campaign
     Tap.press(instance, home)
     check(instance.map_focus_tile == home and instance.inspecting_settlement and _names_city_management(instance),
         "the unoccupied capital remains selectable after reload")
@@ -6223,6 +6224,7 @@ func _test_capital_selection_after_tavern() -> void:
     var path: String = instance.campaign_path
     check(CampaignSave.write(game, false, path) == OK, "the Tavern selection fixture saves")
     instance._resume_campaign(false)
+    instance.ready_button.pressed.emit()  # two people share this campaign
     Tap.press(instance, home)
     check(instance.board.selected and instance.state.managed_settlement(1).tile == home,
         "the capital visitor is selectable after save and reload")
@@ -6265,6 +6267,7 @@ func _test_capital_selection_after_immediate_tavern_at_empty_gate() -> void:
     var path: String = instance.campaign_path
     check(CampaignSave.write(game, false, path) == OK, "the immediate Tavern visitor fixture saves")
     instance._resume_campaign(false)
+    instance.ready_button.pressed.emit()  # two people share this campaign
     Tap.press(instance, home)
     check(instance.board.selected and instance.state.army_id_at(1, home) == visitor_id
         and instance.state.managed_settlement(1).tile == home,
