@@ -411,10 +411,32 @@ static func _garrison_share(troops: Dictionary, garrison: Dictionary, troop: Str
 
 static func _regrouping(game: GameState, army: Dictionary) -> bool:
     if game.scenario_id == GameState.EXTRA_SMALL or game.ai_difficulty(game.player) == AiDifficulty.EASY \
-            or Movement.leadership_used(army.troops) >= FIELD_MINIMUM or not _visible_rivals(game).is_empty():
+            or Movement.leadership_used(army.troops) >= FIELD_MINIMUM:
         return false
     var city := game.managed_settlement(game.player)
-    return not city.is_empty() and city.production.has("spearmen") and not GameState.Economy.is_occupied(city)
+    if city.is_empty() or not city.production.has("spearmen") or GameState.Economy.is_occupied(city):
+        return false
+    # Under siege, the guard stays behind the walls. Keep its commander there too.
+    return army.troops.is_empty() or not _settlement_threatened(game, city.tile)
+
+# After immediate threats, route depleted forces back to a recruiting gate.
+# Use known routes only and leave Crown commitments to the dedicated planner.
+static func _return_for_troops(game: GameState, army: Dictionary, visited: Dictionary) -> Dictionary:
+    if game.scenario_id == GameState.EXTRA_SMALL or game.ai_difficulty(game.player) == AiDifficulty.EASY \
+            or Movement.leadership_used(army.troops) >= FIELD_MINIMUM:
+        return {}
+    var nearest := NO_TARGET
+    var distance := 2147483647
+    for city in game.owned_settlements(game.player):
+        if GameState.Economy.is_occupied(city) or not city.production.has("spearmen"):
+            continue
+        var steps := _range(army.tile, city.tile)
+        if steps < distance:
+            nearest = city.tile
+            distance = steps
+    if nearest == NO_TARGET or nearest == army.tile:
+        return {}
+    return _approach(game._movement_plan(game.player), nearest, true, visited)
 
 static func _play_army(game: GameState, army_id: int) -> void:
     _level_up(game)
@@ -446,6 +468,8 @@ static func _play_army(game: GameState, army_id: int) -> void:
             return
         visited[army.tile] = true
         var order := _response(game, army, visited)
+        if order.is_empty():
+            order = _return_for_troops(game, army, visited)
         if order.get("hold", false):
             return
         if order.has("move"):
@@ -653,7 +677,9 @@ static func _choose_target(game: GameState, army: Dictionary, visited: Dictionar
         # Land on a free artifact before merely approaching a rival.
         var opening_hamlet := game.day <= 3 and goals.any(func(goal: Dictionary) -> bool:
             return game.tile_visibility(game.player, goal.tile) == Visibility.VISIBLE and game.hamlets.get(goal.tile, {}).get("owner", -1) == 0)
-        if game.ai_difficulty(game.player) == AiDifficulty.HARD and not opening_hamlet:
+        var claim_artifact := game.ai_difficulty(game.player) == AiDifficulty.HARD or (game.day == 1 \
+                and game.scenario_id != GameState.EXTRA_SMALL and game.ai_difficulty(game.player) == AiDifficulty.NORMAL)
+        if claim_artifact and not opening_hamlet:
             var pickup := NO_TARGET
             for goal: Dictionary in goals:
                 var site: Vector2i = goal.tile

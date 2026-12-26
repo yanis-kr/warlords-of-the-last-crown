@@ -7,6 +7,7 @@ const Difficulty = GameState.AiDifficulty
 
 static func run(check: Callable) -> void:
     _verify_resources(check)
+    _verify_frontier(check)
     _verify_strategy(check)
     _verify_frontier_defense(check)
     _verify_invasions(check)
@@ -162,6 +163,33 @@ static func _configured_game(seed_value: int, difficulty: int) -> GameState:
         {"color": "Green", "civilization": "Human"},
     ])
     return game
+
+static func _verify_frontier(check: Callable) -> void:
+    var game := GameState.new(1, 42)
+    game.computer_faction = 2
+    check.call(game.reset(1, GameState.SEEDED_SMALL) and game.factions[1].capital.garrison_capacity == 46,
+        "the two-seat seeded setup applies Normal defenses")
+    var hard := _configured_game(42, Difficulty.HARD)
+    var home: Vector2i = hard.factions[1].capital.tile
+    check.call(hard.recruit_troops(1, home, "spearmen", 12, true)
+        and hard.transfer_at_capital(1, "spearmen", 10, true), "the full spear rush remains legal")
+    var rush := hard.selected_army(1).duplicate(true)
+    check.call(hard.transfer_at_capital(1, "spearmen", 2, false)
+        and hard.start_construction(1, home, "Archery Range"), "reserve room and invest in ranged recruits")
+    for p in [1, 2, 3, 4]:
+        check.call(hard.end_turn(p), "advance to ranged completion")
+    check.call(hard.recruit_troops(1, home, "archers", 8, true), "a mixed force is affordable on day two")
+    var wins := [0, 0]
+    for city: Dictionary in hard.hamlets.values():
+        var defender := {"troops": city.garrison, "heroes": []}
+        for roll in range(8):
+            for strategy in 2:
+                var force := rush if strategy == 0 else hard.selected_army(1)
+                var battle := GameState.Battle.resolve(force, defender, roll, 0, true)
+                wins[strategy] += int(battle.outcome == GameState.Battle.Outcome.ATTACKER_WINS)
+    var trials := hard.hamlets.size() * 8
+    check.call(wins[0] * 2 < trials and wins[1] * 10 >= trials * 9,
+        "Hard siege wins with rush and ranged development %s of %d" % [wins, trials])
 
 static func _verify_resources(check: Callable) -> void:
     var easy := _configured_game(42, Difficulty.EASY)

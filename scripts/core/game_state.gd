@@ -853,6 +853,8 @@ func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
     factions = layout.factions
     hamlets = layout.hamlets
     var difficulty := AiDifficulty.EASY
+    if settings.is_empty() and not ai_difficulties.is_empty():
+        difficulty = ai_difficulties.values().max()
     for seat in settings:
         difficulty = maxi(difficulty, seat.get("ai_difficulty", AiDifficulty.EASY))
     if not hamlets.is_empty() and FRONTIER_REINFORCEMENTS.has(difficulty):

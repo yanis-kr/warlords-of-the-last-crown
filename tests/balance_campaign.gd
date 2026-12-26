@@ -23,6 +23,9 @@ func _initialize() -> void:
         var weak := 0
         var strength := 0
         var advanced := 0
+        var field := 0
+        var field_empty := 0
+        var field_weak := 0
         var taken := 0
         while game.day <= DAY_CAP and game.campaign_outcome == Game.CampaignOutcome.ONGOING:
             var p := game.player
@@ -38,9 +41,14 @@ func _initialize() -> void:
                 strength += used
                 empty += int(used == 0)
                 weak += int(used < 12)
+                if game.settlement_at(army.tile).get("owner") != p:
+                    field += 1
+                    field_empty += int(used == 0)
+                    field_weak += int(used < 12)
                 advanced += int(army.troops.has("cavalry") or army.troops.has("giant_eagles") or army.troops.has("heavy_shooters"))
             if taken == 0 and game.factions[1].capital.owner != 1:
                 taken = game.day
         print(JSON.stringify([scenario, args[1], idle, match_seed, game.day, game.winner,
-            Game.CampaignOutcome.keys()[game.campaign_outcome], samples, empty, weak, strength, advanced, taken, game.battle_count]))
+            Game.CampaignOutcome.keys()[game.campaign_outcome], samples, empty, weak, strength, advanced, taken, game.battle_count,
+            field, field_empty, field_weak]))
     quit()
