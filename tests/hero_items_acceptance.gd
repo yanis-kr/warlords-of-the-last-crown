@@ -103,6 +103,36 @@ static func run(check: Callable, tree: SceneTree) -> void:
     tree.root.size = previous
     await tree.process_frame
 
+## Frames that take longer than the rest itself (#815): one of them must not turn a swipe into a drag, and a phone that
+## is slow all the time must still lift an item.
+static func _slow_frames(check: Callable, tree: SceneTree, army: Dictionary, sheet: HeroSheet) -> void:
+    var before := JSON.stringify(army.heroes)
+    var from := _middle(_packed(sheet, Artifacts.IRON_HELM))
+    var to := _middle(sheet.slot_tiles.helmet.panel)
+    _touch(tree, from, true)
+    await tree.process_frame
+    OS.delay_msec(400)
+    _slide(tree, from + (to - from).normalized() * UiStyle.touch_px(sheet) * 0.2)  # the first step, still within the slack
+    for frame in 2:
+        await tree.process_frame
+    var lifted: bool = sheet.drag.is_carrying()
+    _slide(tree, to)
+    _touch(tree, to, false)
+    await _settle(tree)
+    check.call(not lifted and JSON.stringify(army.heroes) == before, "one slow frame does not turn a swipe into a drag")
+    _touch(tree, from, true)
+    var started := Time.get_ticks_msec()
+    while not sheet.drag.is_carrying() and Time.get_ticks_msec() - started < 2000:
+        OS.delay_msec(200)
+        await tree.process_frame
+    var took := Time.get_ticks_msec() - started
+    var carried: bool = sheet.drag.is_carrying()
+    sheet.drag.cancel()
+    _touch(tree, from, false)
+    await _settle(tree)
+    check.call(carried and took < 800 and JSON.stringify(army.heroes) == before,
+        "at five frames a second resting still lifts the item, after %d ms" % took)
+
 static func _own_items(check: Callable, tree: SceneTree, game, army: Dictionary, sheet: HeroSheet) -> void:
     var hero: Dictionary = army.heroes[0]
     var defense: float = Artifacts.bonus(hero, "defense_bonus")
@@ -122,6 +152,7 @@ static func _own_items(check: Callable, tree: SceneTree, game, army: Dictionary,
         "an item dropped where it does not fit stays where it was")
     await _drag(tree, _packed(sheet, Artifacts.IRON_HELM), sheet.slot_tiles.helmet.panel, 0.0)
     check.call(JSON.stringify(army.heroes) == before, "a swipe that starts on an item never moves it")
+    await _slow_frames(check, tree, army, sheet)
     var at := _middle(sheet.slot_tiles.helmet.panel)
     _touch(tree, _middle(_packed(sheet, Artifacts.HELM)), true)
     await _rest(tree, 0.4)
