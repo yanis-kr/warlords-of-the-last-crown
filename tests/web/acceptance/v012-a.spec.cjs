@@ -32,8 +32,7 @@ test('@acceptance v0.12 A: construction status, unfinished actions, Kingdom Repo
     await H.passTurn(s);
     await H.press(s, 'End Turn', { wait: 1200 });
     if ((await names(s)).includes('Continue playing')) await H.press(s, 'End Turn', { wait: 1500 });
-    const { dx, dy } = s.size;
-    await H.strictTap(s, [145 + dx, 347 + dy], 'Ready (hot-seat handoff)', { minChange: 100 });
+    await H.strictTap(s, await H.pointOf(s, /^Ready$/), 'Ready (hot-seat handoff)', { minChange: 100 });
     await page.waitForTimeout(2500);
     await H.shot(s, 'v012a-03-kingdom-report');
     // Rows must actually be drawn with data, not merely a dialog that opened: the report is mirrored row by row.

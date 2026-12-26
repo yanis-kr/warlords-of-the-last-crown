@@ -1538,29 +1538,36 @@ func _add_handoff(layout: VBoxContainer) -> void:
     handoff.add_child(content)
     handoff_label = Label.new()
     handoff_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    handoff_label.add_theme_font_size_override("font_size", 24)
+    handoff_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     content.add_child(handoff_label)
     ready_button = Button.new()
     ready_button.name = "Ready"
     ready_button.text = "Ready"
-    ready_button.custom_minimum_size.y = 56
     ready_button.pressed.connect(_accept_handoff)
     var actions := HBoxContainer.new()
     actions.alignment = BoxContainer.ALIGNMENT_CENTER
     actions.add_theme_constant_override("separation", 8)
     content.add_child(actions)
-    ready_button.custom_minimum_size.x = 112
     actions.add_child(ready_button)
     handoff_save = Button.new()
     handoff_save.name = "SaveAtHandoff"
-    handoff_save.custom_minimum_size = Vector2(154, 56)
     handoff_save.pressed.connect(_save_at_handoff)
     actions.add_child(handoff_save)
     handoff_feedback = Label.new()
     handoff_feedback.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     handoff_feedback.hide()
     content.add_child(handoff_feedback)
+    _fit_handoff()
     handoff.hide()
+
+func _fit_handoff() -> void:
+    RavenTheme.title_label(handoff_label, _font(28))
+    handoff_label.custom_minimum_size.x = _u(300)
+    RavenTheme.apply_brass_button(ready_button, _font(20))
+    ready_button.custom_minimum_size = Vector2(_u(120), _u(56))
+    RavenTheme.apply_wood_button(handoff_save, _font(17))
+    handoff_save.custom_minimum_size = Vector2(_u(160), _u(56))
+    handoff_feedback.add_theme_font_size_override("font_size", _font(15))
 
 func _on_dial_toggled(shown: bool) -> void:
     dial_user_hidden = not shown
@@ -1670,8 +1677,10 @@ func _resize_board() -> void:
     _fit_panels()
     if _update_ui_unit():
         _apply_hud_scale()
+        _fit_handoff()
         campaign_introduction.fit(ui_unit)
     var portrait := size.x < size.y
+    _name_seat()
     board_and_controls.vertical = portrait
     # 44 points in logical px.
     # Cap the scale: an extreme canvas stretch must not let touch targets consume the map.
@@ -3982,8 +3991,14 @@ func _confirm_queue_end() -> void:
     _request_queue_end(true)
 
 ## One human against computer seats has nobody to hide the map from, so the pass-the-device screen is skipped.
+## The people still in the campaign. When one of two players has fallen, the other plays on as a lone player.
+func _human_seats() -> Array:
+    var humans: Array = state.factions.keys().filter(func(seat: int) -> bool: return not state.ai_difficulties.has(seat))
+    var standing := humans.filter(func(seat: int) -> bool: return state._faction_survives(seat))
+    return humans if standing.is_empty() else standing
+
 func _sole_human_seat() -> bool:
-    return state.factions.size() - state.ai_difficulties.size() == 1
+    return _human_seats().size() == 1
 
 func _begin_handoff() -> void:
     _forget_gains()
@@ -4018,10 +4033,8 @@ const ENEMY_CUE_LIMIT := 14
 var enemy_turn_running := false
 
 func _human_faction() -> int:
-    for faction_id: int in state.factions:
-        if not state.ai_difficulties.has(faction_id):
-            return faction_id
-    return 0
+    var humans := _human_seats()
+    return 0 if humans.is_empty() else humans.front()
 
 func _show_enemy_banner(text: String) -> void:
     if enemy_overlay == null:
@@ -4083,6 +4096,7 @@ func _run_visible_computer_turn() -> void:
         _show_finished_campaign()
         return
     enemy_turn_running = true
+    menu_backdrop.hide()
     board_and_controls.show()
     _refresh("")
     _show_enemy_banner("Your rivals · Day %d\nThey are deciding their moves…" % orc_day if several
@@ -4122,9 +4136,12 @@ func _show_handoff() -> void:
     board_and_controls.hide()
     board.focus_region(TerrainBoard.NO_FOCUS, true)
     _clear_selection()
+    focus_selected_army = true  # the next player starts at their own army
+    _show_quiet_backdrop()
     handoff_save.text = _save_label()
     handoff_feedback.hide()
-    handoff_label.text = "Pass to the %s · Day %d" % [state.faction_label(state.player), state.day]
+    handoff_label.text = "Pass to the %s
+Day %d" % [state.faction_label(state.player), state.day]
     handoff.show()
     handoff_save.show()
     ready_button.show()
@@ -4147,8 +4164,8 @@ func _accept_handoff() -> void:
     _refresh(hint)
     var receipt: Dictionary = state.daily_report(state.player, false)
     var receipt_scope: Vector2i = receipt.get("turn", Vector2i(-1, -1))
-    # When the rival opens the game, a lone player's first day has nothing to report yet.
-    var nothing_yet: bool = CampaignChoices.local_seat(state) != 0 and state.day == 1 and receipt.get("gold_received", 0) == 0 and receipt.get("events", []).is_empty() and receipt.get("sightings", []).is_empty()
+    # The first day may have nothing to report yet.
+    var nothing_yet: bool = state.day == 1 and receipt.get("gold_received", 0) == 0 and receipt.get("events", []).is_empty() and receipt.get("sightings", []).is_empty()
     var falls: Array = state.eliminations(state.player, handoff.visible, true)
     if not receipt.is_empty() and (not nothing_yet or not falls.is_empty()) and receipt_scope != presented_daily_turn_scope:
         presented_daily_turn_scope = receipt_scope
@@ -4168,6 +4185,7 @@ func _accept_handoff() -> void:
         new_day_report.open(receipt, state.faction_label(state.player), settlement_names, hero_names, context)
         _defer_web_semantics_sync()
     else:
+        menu_backdrop.hide()
         board_and_controls.show()
 
 ## What the Kingdom Report shows beside the engine's receipt, read from the state as it is now.
@@ -4291,11 +4309,14 @@ func _request_chosen_campaign(choices: CampaignChoices) -> void:
     else:
         _start_chosen_campaign(choices)
 
+var opens_with_handoff := false  # a Hot Seat campaign names the kingdom that starts before it shows a map (#807)
+
 func _start_chosen_campaign(choices: CampaignChoices) -> void:
     var candidate: GameState = choices.create()
     if candidate == null:
         push_error("The chosen campaign could not be created.")
         return
+    opens_with_handoff = choices.hot_seat()
     _adopt_new_campaign(candidate)
 
 ## Asks first only when the running campaign has progress that is not in the save.
@@ -4789,6 +4810,8 @@ func _show_finished_campaign() -> void:
     # than the victor's narrative (hot-seat keeps the winner's screen; both seats are local there).
     if state.winner != 0 and state.ai_difficulties.has(state.winner) and state.ai_difficulties.size() < state.factions.size():
         var loss := tr("Your kingdom has fallen. The %s now rules the land.\n\nRaise a new banner and try again.")
+        if state.factions.size() - state.ai_difficulties.size() > 1:
+            loss = tr("Your kingdoms have fallen. The %s now rules the land.\n\nRaise new banners and try again.")
         # A rival that conquers everybody with the relics in hand wins by the Crown too, but nothing was forged (#712).
         if state.campaign_outcome == GameState.CampaignOutcome.CROWN and state.victory_progress(state.winner).rivals > 0:
             loss = tr("The %s has forged the Last Crown and now rules the land.\n\nRaise a new banner and try again.")
@@ -5249,8 +5272,10 @@ func _present_new_campaign() -> void:
 
 func _begin_first_turn() -> void:
     menu_backdrop.hide()
-    opening_rival_turn = state.is_computer_turn()
-    if opening_rival_turn:
+    var pass_first := opens_with_handoff
+    opens_with_handoff = false
+    opening_rival_turn = state.is_computer_turn() and _sole_human_seat()
+    if pass_first or state.is_computer_turn():
         _fit_panels()
         _begin_handoff()
     else:
@@ -6008,10 +6033,16 @@ func _note_treasury() -> void:
         Motion.glow(gold_label)
     _shown_treasury = treasury
 
+## Whose turn it is, when several people share the device. An upright phone has room for the color only.
+func _name_seat() -> void:
+    var full := "Player %d · %s" % [state.player, state.faction_label(state.player)]
+    player_label.text = full if size.x >= size.y else tr(str(state.factions[state.player].get("color", full)))
+    player_label.accessibility_name = full
+
 func _refresh(hint: String = "") -> void:
     var faction: Dictionary = state.factions[state.player]
     var army: Dictionary = state.selected_army(state.player)
-    player_label.text = "Player %d · %s" % [state.player, state.faction_label(state.player)]
+    _name_seat()
     # A single human against the computer needs no seat label (01-map.png); hot-seat games keep it.
     player_label.visible = CampaignChoices.local_seat(state) == 0 and guided == null  # several people share the device
     top_spacer.visible = not player_label.visible

@@ -40,7 +40,7 @@ test('@acceptance v0.14 start screens: every page opens, fits and leads back', a
   await comfortable(s, 'main menu');
   await H.shot(s, 'v014-menu-1-title');
   await visit('New Campaign', 'v014-menu-2-setup', ['Start Campaign', 'Back']);
-  expect((await controlNames(s.frame)).join(' '), 'suspended choices stay out of sight').not.toMatch(/Orc|Small Campaign|Large|Standard|Generated|Two Players|Hot/i);
+  expect((await controlNames(s.frame)).join(' '), 'suspended choices stay out of sight').not.toMatch(/Orc|Small Campaign|Large|Standard|Generated/i);
   await tapControl(page, s.frame, 'Back');
   await visit('Settings', 'v014-menu-3-settings', ['Back']);
   await tapControl(page, s.frame, 'Back');

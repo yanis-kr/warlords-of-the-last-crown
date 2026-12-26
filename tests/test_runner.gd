@@ -62,6 +62,7 @@ func _run_tests() -> void:
     await preload("res://tests/minimize_lists_acceptance.gd").run(check, self)
     await preload("res://tests/small_texts_acceptance.gd").run(check, self)
     await preload("res://tests/v015_maps_acceptance.gd").run(check, self)
+    await preload("res://tests/hot_seat_acceptance.gd").run(check, self)
     await preload("res://tests/hero_view_acceptance.gd").run(check, self)
     preload("res://tests/v012_artifact_combat_acceptance.gd").run(check)
     preload("res://tests/v012_visit_audit_acceptance.gd").run(check)
@@ -2838,9 +2839,8 @@ func _test_main_scene() -> void:
     instance.ready_button.pressed.emit()
     check(instance.player_label.text == "Player 1 · Blue Kingdom" and instance.day_label.text == "Day 1",
         "Ready hands off to the Human faction")
-    check(instance.new_day_report.visible and not instance.board_and_controls.visible,
-        "Ready presents the mandatory incoming-faction daily report")
-    instance.new_day_report.done.pressed.emit()
+    check(not instance.new_day_report.visible and instance.board_and_controls.visible,
+        "Ready on day 1, with nothing to report, opens the map")
     check(instance.gold_label.is_visible_in_tree()
         and instance.gold_label.text == str(instance.state.factions[1].gold)
         and instance.state.factions[1].gold != instance.state.factions[2].gold,
@@ -4510,9 +4510,7 @@ func _test_save_resume_scene() -> void:
         and resumed.handoff_label.text.contains("Pass to the Orange Kingdom"),
         "resuming a saved handoff waits before revealing the correct player's board")
     resumed.ready_button.pressed.emit()
-    check(resumed.new_day_report.visible and not resumed.board.is_visible_in_tree(),
-        "restored handoff shows the mandatory daily report before revealing the map")
-    resumed.new_day_report.done.pressed.emit()
+    check(not resumed.new_day_report.visible, "a restored day 1 with nothing to report opens the map")
     check(resumed.board.is_visible_in_tree() and resumed.player_label.text.contains("Player 2")
         and resumed.state.selected_army(1).tile == Vector2i(5, 4)
         and not resumed.state.end_turn(1), "accepting the restored handoff preserves movement and turn ownership")
@@ -4738,9 +4736,7 @@ func _test_standard_start_scene() -> void:
     check(instance.handoff.visible and not instance.board.is_visible_in_tree()
         and instance.handoff_label.text.contains("Blue Kingdom"), "Standard resumes with the next faction's map hidden")
     instance.ready_button.pressed.emit()
-    check(instance.new_day_report.visible and not instance.board.is_visible_in_tree(),
-        "Standard restored handoff requires daily report acknowledgment")
-    instance.new_day_report.done.pressed.emit()
+    check(not instance.new_day_report.visible, "Standard restored on day 1 has no empty report")
     check(instance.board.is_visible_in_tree() and instance.board.is_centered() and instance.state.player == 1,
         "the resumed human sees their Standard region only after Ready")
     instance.state._finish_victory(1, GameState.CampaignOutcome.STEEL)
@@ -4814,9 +4810,7 @@ func _test_large_start_scene() -> void:
     check(instance.handoff.visible and not instance.board.is_visible_in_tree(),
         "Large resumes on the concealed handoff")
     instance.ready_button.pressed.emit()
-    check(instance.new_day_report.visible and not instance.board.is_visible_in_tree(),
-        "Large restored handoff requires daily report acknowledgment")
-    instance.new_day_report.done.pressed.emit()
+    check(not instance.new_day_report.visible, "Large restored on day 1 has no empty report")
     check(instance.board.is_visible_in_tree() and instance.board.is_centered() and instance.state.player == 1,
         "Ready reveals the incoming human's Large region")
     instance.free()
@@ -7569,9 +7563,9 @@ func _test_default_campaign_menu() -> void:
     _press_start_menu(instance, "OpenNewGame")
     await process_frame
     await process_frame
-    check(menu.page == "setup" and menu.choices.kingdom == 1 and menu.choices.difficulty == GameState.AiDifficulty.NORMAL
+    check(menu.page == "setup" and menu.choices.players == 1 and menu.choices.kingdom == 1 and menu.choices.difficulty == GameState.AiDifficulty.NORMAL
         and menu.choices.first_turn == 0, "New Campaign opens on Blue, Normal, the player first")
-    check(_start_page_fits(instance, ["Back", "MapExtra Small", "MapSmall", "MapStandard", "MapLarge", "KingdomBlue", "KingdomOrange", "DifficultyEasy", "DifficultyNormal",
+    check(_start_page_fits(instance, ["Back", "MapExtra Small", "MapSmall", "MapStandard", "MapLarge", "PlayersOne Player", "PlayersHot Seat", "KingdomBlue", "KingdomOrange", "DifficultyEasy", "DifficultyNormal",
         "DifficultyHard", "FirstTurnPlayer", "FirstTurnComputer", "FirstTurnRandom", "StartCampaign"]),
         "every campaign choice and Start fit one screen with Safari's bars showing")
     _press_start_menu(instance, "StartCampaign")

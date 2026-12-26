@@ -30,6 +30,7 @@ const DIFFICULTY_NOTES: Array[String] = [
     "Rivals attack when the odds are in their favor. On maps above Extra Small they come looking for you.",
     "Rivals start richer, earn more and take even fights. On maps above Extra Small they set out within days.",
 ]
+const HOT_SEAT_NOTE := "Two players share this device, one as Blue and one as Orange. The map is hidden between turns."
 const SOUND_LABELS: Array[String] = ["On", "Off"]
 const SOUND_NOTES: Array[String] = ["Short sounds for buttons, moves, battles and rewards.", "No sound effects."]
 const MUSIC_NOTES: Array[String] = ["Quiet music on the map, drums in battle.", "No music."]
@@ -227,28 +228,56 @@ func _build_setup() -> void:
     _header(tr("New Campaign"), _leave_setup)
     var body := _scroll_body()
     var sheet := _sheet(body, "wood")
+    # A phone with the browser's bars showing has no height to spare: every choice still fits without scrolling.
+    var tight := UiStyle.room(self).y / _unit < 740.0
+    if tight:
+        sheet.add_theme_constant_override("separation", int(_u(3)))
     _section(sheet, tr("Map"))
     var notes: Array[String] = []
     for index in CampaignChoices.MAPS.size():
-        notes.append(CampaignChoices.map_note(index))
-    _segments(sheet, "Map", tr("Map"), CampaignChoices.MAPS, choices.map, notes,
-        func(index: int) -> void: choices.map = index)
-    _section(sheet, tr("Your kingdom"))
+        notes.append(CampaignChoices.map_note(index, choices.players))
+    _segments(sheet, "Map", tr("Map"), CampaignChoices.MAPS, choices.map, notes, func(index: int) -> void:
+        var had_rivals := choices.computer_rivals() > 0
+        choices.map = index
+        if had_rivals != (choices.computer_rivals() > 0):  # Difficulty comes or goes
+            _build.call_deferred())
+    _section(sheet, tr("Players"))
+    _segments(sheet, "Players", tr("Players"), CampaignChoices.PLAYERS, choices.players - 1, [], func(index: int) -> void:
+        choices.players = index + 1
+        _build.call_deferred())
+    if choices.hot_seat():
+        var shared := _text(tr(HOT_SEAT_NOTE), 14, true)
+        shared.name = "HotSeatNote"
+        shared.add_theme_color_override("font_color", RavenTheme.PARCHMENT)
+        sheet.add_child(shared)
+    else:
+        _kingdom_cards(sheet)
+    if choices.computer_rivals() > 0:
+        _section(sheet, tr("Difficulty"))
+        _segments(sheet, "Difficulty", tr("Difficulty"), CampaignChoices.DIFFICULTIES, choices.difficulty, DIFFICULTY_NOTES,
+            func(index: int) -> void: choices.difficulty = index)
+    _section(sheet, tr("First turn"))
+    var openers: Array[String] = ["Player", "Computer", "Random"]
+    if choices.hot_seat():
+        openers = ["Blue", "Orange", "Random"]
+    _segments(sheet, "FirstTurn", tr("First Turn"), openers, choices.first_turn, [],
+        func(index: int) -> void: choices.first_turn = index)
+    if tight:
+        for id: String in ["Map", "Players", "Difficulty", "FirstTurn"]:
+            if sheet.has_node(id):
+                for button: Button in sheet.get_node(id).get_children():
+                    button.custom_minimum_size.y = _touch(44)
+    if not saved_summary.is_empty():
+        _column.add_child(_text(tr("Saved campaign kept: %s") % saved_summary, 14, true, true))
+    _menu_button("StartCampaign", tr("Start Campaign"), _start, true)
+
+func _kingdom_cards(sheet: Control) -> void:
     var kingdoms := HBoxContainer.new()
     kingdoms.add_theme_constant_override("separation", int(_u(10)))
     sheet.add_child(kingdoms)
     var group := ButtonGroup.new()
     for seat: int in [1, 2]:
         kingdoms.add_child(_kingdom_card(seat, group))
-    _section(sheet, tr("Difficulty"))
-    _segments(sheet, "Difficulty", tr("Difficulty"), CampaignChoices.DIFFICULTIES, choices.difficulty, DIFFICULTY_NOTES,
-        func(index: int) -> void: choices.difficulty = index)
-    _section(sheet, tr("First turn"))
-    _segments(sheet, "FirstTurn", tr("First Turn"), ["Player", "Computer", "Random"], choices.first_turn, [],
-        func(index: int) -> void: choices.first_turn = index)
-    if not saved_summary.is_empty():
-        _column.add_child(_text(tr("Saved campaign kept: %s") % saved_summary, 14, true, true))
-    _menu_button("StartCampaign", tr("Start Campaign"), _start, true)
 
 func _start() -> void:
     choices.save(preference_path)
