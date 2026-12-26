@@ -191,6 +191,7 @@ static func _lone_fallen(check: Callable, tree: SceneTree) -> void:
         var rivals: Array = game.ai_difficulties.keys()
         _fall(game, human, rivals[0])
         game.player = rivals[0]
+        var fell_on: int = game.day
         if during_rival_turn:
             instance._run_visible_computer_turn()
         else:
@@ -203,7 +204,10 @@ static func _lone_fallen(check: Callable, tree: SceneTree) -> void:
         var moment := "during a rival's turn" if during_rival_turn else "before a rival's turn"
         check.call(game.campaign_outcome == GameState.CampaignOutcome.ONGOING and not rival_map and not instance.board.is_visible_in_tree(),
             "One Player, fallen %s: no rival's map is shown" % moment)
-        check.call(instance.reward_panel.visible and leave != null and story != null and story.text.begins_with("Your kingdom has fallen."),
+        check.call(game.day == fell_on and game.player == (rivals[1] if during_rival_turn else rivals[0]),
+            "One Player, fallen %s: no further rival plays" % moment)
+        check.call(instance.reward_panel.visible and leave != null and story != null and story.text.begins_with("Your kingdom has fallen.")
+            and story.has_meta("public_fall"),
             "One Player, fallen %s: the campaign ends for the player" % moment)
         if leave != null:
             leave.pressed.emit()

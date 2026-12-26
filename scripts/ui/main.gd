@@ -4022,6 +4022,7 @@ func _show_all_fallen() -> void:
     var story := CityUi.label(tr("Your kingdoms have fallen. Your rivals fight on without you.") if _hot_seat()
         else tr("Your kingdom has fallen. Your rivals fight on without you."), _font(17))
     story.name = "AllFallen"
+    story.set_meta("public_fall", true)  # screen readers in the browser get it too
     story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     story.custom_minimum_size.x = _reward_width(280)
     reward_choices.add_child(story)
