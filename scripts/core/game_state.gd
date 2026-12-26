@@ -50,6 +50,11 @@ const REPORT_HISTORY_BYTES := 128 * 1024
 const FRAGMENT_XP := 100
 const CROWN_RELIC_XP := 300
 const FIRST_CAPTURE_XP := 200
+# Mixed lobbies use the strongest configured rival for the shared frontier.
+const FRONTIER_REINFORCEMENTS := {
+    AiDifficulty.NORMAL: {"spearmen": 8, "archers": 4},
+    AiDifficulty.HARD: {"spearmen": 20, "archers": 8},
+}
 const HARD_OPENING_GOLD_BONUS := 600
 const HARD_OPENING_SPEARMEN := 12
 const HARD_SETTLEMENT_INCOME_PERCENT := 25
@@ -847,6 +852,20 @@ func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
     locations = layout.locations
     factions = layout.factions
     hamlets = layout.hamlets
+    var difficulty := AiDifficulty.EASY
+    if settings.is_empty() and not ai_difficulties.is_empty():
+        difficulty = ai_difficulties.values().max()
+    for seat in settings:
+        difficulty = maxi(difficulty, seat.get("ai_difficulty", AiDifficulty.EASY))
+    if not hamlets.is_empty() and FRONTIER_REINFORCEMENTS.has(difficulty):
+        var extra: Dictionary = FRONTIER_REINFORCEMENTS[difficulty]
+        for city: Dictionary in hamlets.values():
+            for troop: String in extra:
+                city.garrison[troop] = city.garrison.get(troop, 0) + extra[troop]
+            city.garrison_origins = TroopRoster.from_counts(city.garrison, city.civilization)
+        for city: Dictionary in settlements():
+            city.capacity_bonus = Movement.leadership_used(extra)
+            city.garrison_capacity += city.capacity_bonus
     burial_tile = layout.burial_tile
     _scenario_relics = _scenario.crown_relics()
     _first_player = first_player if factions.has(first_player) else 1
