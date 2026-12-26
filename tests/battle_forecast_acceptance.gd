@@ -345,8 +345,17 @@ static func _estimates(check: Callable) -> void:
     check.call(seen.values().min() > 0 and least.Favorable >= 75, "a Favorable fight is won at least three times in four")
     check.call(most.Risky <= 25, "a Risky fight is lost at least three times in four")
     var guard := {"troops": {"spearmen": 8, "archers": 6}, "heroes": []}
-    check.call(Game.Battle.estimate({"troops": {"cavalry": 5}, "heroes": [warlord]}, guard, 1) != "Favorable"
-        and Game.Battle.estimate({"troops": {}, "heroes": [warlord]}, {"troops": {}, "heroes": []}) == "Undefended", "five Cavalry are no longer sure of a tower's guard")
+    # One full batch still risks defeat. An additional rider now changes the forecast.
+    for count in [4, 5]:
+        var riders := {"troops": {"cavalry": count}, "heroes": [warlord]}
+        var wins := 0
+        for roll in 128:
+            wins += int(Game.Battle.resolve(riders, guard, roll, 1).outcome == Game.Battle.Outcome.ATTACKER_WINS)
+        var favorable := Game.Battle.estimate(riders, guard, 1) == "Favorable"
+        check.call(favorable == (count == 5) and (wins >= 96 if favorable else wins < 96),
+            "%d Cavalry versus tower guards: favorable=%s, %d/128 wins" % [count, favorable, wins])
+    check.call(Game.Battle.estimate({"troops": {}, "heroes": [warlord]}, {"troops": {}, "heroes": []}) == "Undefended",
+        "an empty garrison is undefended")
 
 static func _power_orders(check: Callable) -> void:
     var game := Game.new(1, 42)

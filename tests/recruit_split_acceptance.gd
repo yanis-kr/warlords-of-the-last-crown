@@ -54,13 +54,13 @@ static func _hero_then_garrison(check: Callable) -> void:
     var game := _city()
     var before := game.snapshot()
     var quote := _quote(game)
-    check.call(quote.available and _some(quote.hero.quantities) == {"heavy_shooters": 1, "giant_eagles": 2, "cavalry": 3}
-        and _some(quote.garrison.quantities) == {"cavalry": 1, "archers": 8, "spearmen": 16},
+    check.call(quote.available and _some(quote.hero.quantities) == {"heavy_shooters": 1, "giant_eagles": 2, "cavalry": 4, "archers": 2}
+        and _some(quote.garrison.quantities) == {"archers": 6, "spearmen": 16},
         "everything: the hero takes the strongest up to his leadership, the garrison the rest")
-    check.call(quote.hero.cost == 955 and quote.garrison.cost == 420 and quote.total_cost == 1375
+    check.call(quote.hero.cost == 1065 and quote.garrison.cost == 310 and quote.total_cost == 1375
         and quote.gold_remaining == 625, "the split shows the cost of each side, of both, and the gold left")
     check.call([quote.hero.capacity_used, quote.hero.capacity_after, quote.hero.capacity] == [24, 60, 60]
-        and [quote.garrison.capacity_used, quote.garrison.capacity_after, quote.garrison.capacity] == [10, 46, 60],
+        and [quote.garrison.capacity_used, quote.garrison.capacity_after, quote.garrison.capacity] == [10, 38, 60],
         "the split shows the room on both sides before and after")
     check.call(quote.hero.movement_before == 8 and quote.hero.movement_after == 6,
         "the split shows that the Ballista slows the hero from 8 to 6")
@@ -73,13 +73,13 @@ static func _hero_then_garrison(check: Callable) -> void:
     quote = _quote(game)
     var result := game.recruit_split(1, _gate(game), _hero_id(game), quote)
     check.call(result.success and result.total_cost == 1375 and game.factions[1].gold == 625, "one purchase pays once for both sides")
-    check.call(_some(army.troops) == {"spearmen": 24, "heavy_shooters": 1, "giant_eagles": 2, "cavalry": 3}
-        and _some(city.garrison) == {"spearmen": 26, "cavalry": 1, "archers": 8}, "both sides hold what the preview said")
+    check.call(_some(army.troops) == {"spearmen": 24, "heavy_shooters": 1, "giant_eagles": 2, "cavalry": 4, "archers": 2}
+        and _some(city.garrison) == {"spearmen": 26, "archers": 6}, "both sides hold what the preview said")
     var empty := true
     for troop: String in ORDER:
         empty = empty and city.production[troop].reserve == 0
-    check.call(empty and city.garrison_origins.archers == {city.civilization: 8}
-        and army.troop_origins.cavalry == {city.civilization: 3}, "reserves and troop origins follow the purchase")
+    check.call(empty and city.garrison_origins.archers == {city.civilization: 6}
+        and army.troop_origins.cavalry == {city.civilization: 4}, "reserves and troop origins follow the purchase")
     check.call(army.movement_spent == Vector2i(1, 4) and Game.Movement.army_allowance(army) == 6 * Game.Movement.UNITS_PER_POINT,
         "the hero keeps the share of the day he has used, and moves as slowly as the preview said")
 
@@ -125,16 +125,16 @@ static func _sides_without_room(check: Callable) -> void:
     var poor := _quote(game)
     check.call(_some(poor.hero.quantities) == {"cavalry": 1, "archers": 1, "spearmen": 1} and poor.garrison.cost == 0
         and _line(poor, "heavy_shooters").exclusions == ["gold"], "with little gold the hero is filled first")
-    game = _city(1000)
+    game = _city(1110)
     var short := _quote(game)
-    check.call(short.hero.cost == 955 and _some(short.garrison.quantities) == {"archers": 1, "spearmen": 2},
+    check.call(short.hero.cost == 1065 and _some(short.garrison.quantities) == {"archers": 1, "spearmen": 2},
         "the garrison gets what the gold still pays for")
 
     game = _city()
-    game.selected_army(1).heroes[0].leadership = 27
+    game.selected_army(1).heroes[0].leadership = 26
     var partial := _quote(game, {"cavalry": 2, "archers": 2, "spearmen": 2})
-    check.call(_some(partial.hero.quantities) == {"archers": 1, "spearmen": 1}
-        and _some(partial.garrison.quantities) == {"cavalry": 2, "archers": 1, "spearmen": 1},
+    check.call(_some(partial.hero.quantities) == {"archers": 1}
+        and _some(partial.garrison.quantities) == {"cavalry": 2, "archers": 1, "spearmen": 2},
         "smaller troops fill the room that a larger one leaves with the hero")
 
 static func _armies_at_the_gate(check: Callable) -> void:
@@ -150,10 +150,10 @@ static func _armies_at_the_gate(check: Callable) -> void:
     var first := _hero_id(game)
     var second: Dictionary = game.selected_army(1).duplicate(true)
     second.heroes[0].id = 901
-    second.heroes[0].leadership = 30
+    second.heroes[0].leadership = 28
     game.factions[1].armies[901] = second
     var quote := game.preview_recruit_split(1, _gate(game), 901)
-    check.call(quote.available and quote.hero.capacity == 30 and _some(quote.hero.quantities) == {"giant_eagles": 1}
+    check.call(quote.available and quote.hero.capacity == 28 and _some(quote.hero.quantities) == {"giant_eagles": 1}
         and game.recruit_split(1, _gate(game), 901, quote).success and second.troops.giant_eagles == 1
         and game.factions[1].armies[first].troops == {"spearmen": 24}, "of two armies at the gate the named one is served")
 
@@ -174,7 +174,7 @@ static func _chosen_orders(check: Callable) -> void:
     var small := _quote(game, {"archers": 4})
     var mixed := _quote(game, {"archers": 4, "cavalry": 2})
     check.call(small.hero.quantities.archers == 4 and mixed.hero.quantities.cavalry == 2
-        and mixed.hero.quantities.archers == 0 and mixed.garrison.quantities.archers == 4,
+        and mixed.hero.quantities.archers == 1 and mixed.garrison.quantities.archers == 3,
         "adding a larger troop moves the smaller ones to the garrison")
     game.selected_army(1).troops = {"heavy_shooters": 1}
     var slow := _quote(game, {"heavy_shooters": 1})

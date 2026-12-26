@@ -13,6 +13,7 @@ static func run(check: Callable) -> void:
     _opening_balance(check)
     _recovery(check)
     _army_comparisons(check)
+    _field_upgrades(check)
 
 static func _opening_balance(check: Callable) -> void:
     var game := GameState.new()
@@ -138,10 +139,10 @@ static func _army_comparisons(check: Callable) -> void:
         _army({"dragons": 1}, ["Ranger"]), _army({"giant_eagles": 5}, ["Ranger"]))
     _duel("12-leadership ranged troops: Ballista vs six Archers",
         _army({"heavy_shooters": 1}, ["Ranger"]), _army({"archers": 6}, ["Ranger"]))
-    _duel("4-leadership frontline troops: Cavalry vs four Spearmen",
-        _army({"cavalry": 1}, ["Ranger"]), _army({"spearmen": 4}, ["Ranger"]))
-    _duel("6-leadership troops: Giant Eagle vs six Spearmen",
-        _army({"giant_eagles": 1}, ["Ranger"]), _army({"spearmen": 6}, ["Ranger"]))
+    _duel("3-leadership frontline troops: Cavalry vs three Spearmen",
+        _army({"cavalry": 1}, ["Ranger"]), _army({"spearmen": 3}, ["Ranger"]))
+    _duel("4-leadership troops: Giant Eagle vs four Spearmen",
+        _army({"giant_eagles": 1}, ["Ranger"]), _army({"spearmen": 4}, ["Ranger"]))
     for unit: String in ["spearmen", "archers", "cavalry", "heavy_shooters", "giant_eagles", "dragons"]:
         var model: Dictionary = Movement.TROOPS[unit]
         var supply: Dictionary = Production.LINES.get(unit, Production.NEUTRAL_LINES.get(unit, {}))
@@ -152,3 +153,26 @@ static func _army_comparisons(check: Callable) -> void:
         and not Movement.can_fly({"dragons": 1, "spearmen": 1})
         and Production.NEUTRAL_LINES.dragons.price == 1000,
         "cavalry and flying creatures retain their mobility advantages and dragon cost under ordinary rules")
+
+# #819: compare full armies in both directions. Count mutual elimination as a win for neither side.
+static func _field_upgrades(check: Callable) -> void:
+    var baseline := _army({"spearmen": 36, "archers": 12}, ["Warlord"])
+    for troops: Dictionary in [
+        {"cavalry": 20}, {"giant_eagles": 15}, {"heavy_shooters": 5},
+        {"spearmen": 33, "archers": 12, "cavalry": 1},
+        {"spearmen": 36, "archers": 10, "giant_eagles": 1},
+        {"spearmen": 36, "archers": 6, "heavy_shooters": 1},
+    ]:
+        var upgrade := _army(troops, ["Warlord"])
+        upgrade.heroes[0].id = 2
+        var wins := 0
+        var losses := 0
+        for roll in 128:
+            var forward := Battle.resolve(upgrade, baseline, roll)
+            var reverse := Battle.resolve(baseline, upgrade, roll)
+            wins += int(forward.outcome == Battle.Outcome.ATTACKER_WINS) + int(reverse.outcome == Battle.Outcome.DEFENDER_WINS)
+            losses += int(forward.outcome == Battle.Outcome.DEFENDER_WINS) + int(reverse.outcome == Battle.Outcome.ATTACKER_WINS)
+        var competitive := wins >= 96 and losses >= 24 if troops.size() == 1 else wins > losses
+        check.call(Movement.leadership_used(troops) == Movement.leadership_used(baseline.troops)
+            and Battle.army_power(upgrade).total > Battle.army_power(baseline).total and competitive,
+            "60 leadership: %s vs 36 Spears and 12 Archers, %d wins and %d losses in 256" % [troops, wins, losses])
