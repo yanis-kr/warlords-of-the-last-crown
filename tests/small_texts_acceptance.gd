@@ -44,6 +44,7 @@ static func _empty_reserve(check: Callable, tree: SceneTree, main) -> void:
             break
     check.call(not site.is_empty(), "the map has a Dragon Lair")
     game.factions[1].gold = 5000
+    game.selected_army(1).heroes[0].leadership = 120
     game._update_scouting(1)
     site.production.dragons.reserve = 3
     main._open_neutral_recruitment()

@@ -1125,8 +1125,8 @@ Disbanded troops never generate battle rewards.
 |---|---:|
 | Spearman | 10 |
 | Archer | 20 |
-| Cavalry | 40 |
-| Eagle | 60 |
+| Cavalry | 30 |
+| Eagle | 40 |
 | Ballista | 120 |
 | Dragon | 700 |
 | Enemy hero | 100 + 25 × hero level |
