@@ -60,7 +60,7 @@ start() {
   SIMCTL_CHILD_OS_ACTIVITY_DT_MODE=enable xcrun simctl launch --console-pty "$udid" "$bundle" "$@" > "$app_log" 2>&1 &
   launcher=$!
   children+=("$launcher")
-  # Green runs took up to 344 s. Two starts of this length must fit into the time limit of the step in ios.yml.
+  # Green runs took up to 344 s. Three starts of this length must fit into the time limit of the step in ios.yml.
   while ((SECONDS - launched < 720)); do
     sleep 5
     xcrun simctl io "$udid" screenshot "$out/screen.png" > /dev/null 2>&1 || continue
@@ -82,6 +82,19 @@ start() {
   alive || { problem='the app stopped after the start screen appeared'; return 1; }
   xcrun simctl io "$udid" screenshot "$out/screen.png" > /dev/null 2>&1
   echo 'ok    still running 15 s later'
+}
+
+# Waits for the game's own answer about the saves. The screen cannot tell when it is due: on a second launch iOS first
+# shows a picture of the previous one, seconds before the engine starts.
+saves_verified() { # write|read
+  for ((waited = 0; waited < 180; waited += 5)); do
+    if grep -q "WOTLC both slots verified $1" "$app_log" "$system_log"; then return 0; fi
+    if grep -q 'restart check failed' "$app_log" "$system_log"; then problem='the game reports a wrong save'; return 1; fi
+    alive || { problem='the app stopped'; return 1; }
+    sleep 5
+  done
+  problem='the game gave no answer within 180 s'
+  return 1
 }
 
 # Ends the app and its launcher, so that nothing of the first start is seen as the second.
@@ -114,13 +127,19 @@ fi
 
 # Terminate the native process before testing recovery. Each launch checks
 # both files against distinct full campaign snapshots, including the handoff.
-grep -q 'WOTLC both slots verified write' "$app_log" "$system_log" || fail 'the simulator did not commit both saves'
+saves_verified write || fail "the simulator did not commit both saves: $problem"
 stop
 mv "$app_log" "$out/first-launch.log"
 cp "$out/screen.png" "$out/first-launch.png"
 export SIMCTL_CHILD_WOTLC_SAVE_CHECK=read
 start --audio-driver Dummy || fail "$problem"
-grep -q 'WOTLC both slots verified read' "$app_log" "$system_log" || fail 'the saves did not survive app termination'
+saves_verified read || fail "the saves were not verified after app termination: $problem"
+# The start screen seen above may have been that picture, so look again now that the engine runs.
+sleep 15
+alive || fail 'the app stopped after the saves were verified'
+xcrun simctl io "$udid" screenshot "$out/screen.png" > /dev/null 2>&1
+"$reader" "$out/screen.png" > "$out/screen-text.txt"
+grep -Eiq "$expected" "$out/screen-text.txt" || fail 'the start screen is gone after the second launch'
 echo 'ok    both campaign slots restored after app termination'
 
 # Without Godot's own first line the log is not Godot's, and finding no error in it would prove nothing.
