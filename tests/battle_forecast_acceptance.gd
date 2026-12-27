@@ -287,7 +287,7 @@ static func _power(check: Callable) -> void:
     check.call(game.army_power(1, id).total < equipped.total, "losses immediately reduce power")
     var city: Dictionary = game.factions[1].capital
     city.garrison = {"dragons": 1}
-    check.call(game.garrison_power(1, city.tile).total == roundi(sqrt(30.0 * 225.0)), "dragon garrison without walls")
+    check.call(game.garrison_power(1, city.tile).total == roundi(sqrt(145.0 * 800.0)), "dragon garrison without walls")
     check.call(game.army_power(2, id).is_empty() and game.garrison_power(1, game.factions[2].capital.tile).is_empty(),
         "no rival breakdown")
     _guard(game, Near, {"archers": 8})

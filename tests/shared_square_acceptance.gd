@@ -119,7 +119,7 @@ static func _splitting(check: Callable) -> void:
 	army.troops = {"spearmen": 10, "archers": 4, "dragons": 2}
 	army.troop_origins = {}
 	for hero in army.heroes:
-		hero.leadership = 60
+		hero.leadership = 80
 	var share := mixed.proportional_split(1, mixed.army_id_at(1, FIELD), [1], FIELD)
 	check.call(share.available and share.departing_troops == {"spearmen": 5, "archers": 2, "dragons": 1},
 		"the suggested split shares every kind of troop")

@@ -2249,7 +2249,8 @@ func _test_small_camp_recruitment() -> void:
     check(game.recruitment_stock(1, camp).is_empty() and not game.recruit_troops(1, camp, "archers", 1, true),
         "camp guardians prevent purchases from all advertised troop reserves")
     army.tile = camp + Vector2i.LEFT
-    army.heroes[0].attack = 100
+    army.heroes[0].leadership = 100
+    army.troops = {"cavalry": 30}
     game._update_scouting(1)
     check(game.neutral_offer(1, camp).is_empty()
         and game.attack_neutral(1, camp).get("outcome", -1) == Battle.Outcome.ATTACKER_WINS
@@ -2282,7 +2283,7 @@ func _test_small_camp_recruitment() -> void:
         "one five-day cycle refills all lines using individual caps and each camp's own reserves")
     var roost := Vector2i(12, 26)
     army.tile = roost + Vector2i.LEFT
-    army.troops = {"archers": 20}
+    army.troops = {"cavalry": 30}
     game._update_scouting(1)
     check(game.neutral_offer(1, roost).is_empty()
         and game.attack_neutral(1, roost).get("outcome", -1) == Battle.Outcome.ATTACKER_WINS,
