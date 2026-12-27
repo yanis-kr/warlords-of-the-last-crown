@@ -230,6 +230,7 @@ static func _tutorial(check: Callable, tree: SceneTree) -> void:
     game.hamlets[map.HAMLET].owner = 1
     await _ranger_hire(check, tree, instance, game, map)
     var ranger: int = Exchange._army(game, "Ranger", "Rowan", map.CAPITAL, {"archers": 1})
+    game.factions[1].armies[ranger].heroes[0].leadership = 160
     for other: int in game.factions[1].armies:
         if other != ranger and game.factions[1].armies[other].tile == map.CAPITAL:
             game.factions[1].armies[other].tile = map.CAPITAL + Vector2i(3, 0)

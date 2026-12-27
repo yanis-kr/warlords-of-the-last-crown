@@ -52,7 +52,7 @@ static func create_map(_seed: int) -> Dictionary:
     home.buildings = Construction.BUILDINGS.keys()
     home.garrison = {"dragons": 2}
     home.garrison_origins = TroopRoster.from_counts(home.garrison, TroopRoster.NEUTRAL)
-    home.garrison_capacity = 100
+    home.garrison_capacity = 160
     for troop: String in Opening.Production.LINES:
         var line: Dictionary = Opening.Production.LINES[troop]
         home.production[troop] = {"reserve": line.batch, "days_remaining": Opening.Production.CYCLE_DAYS}

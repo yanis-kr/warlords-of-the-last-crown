@@ -105,6 +105,11 @@ static func run(check: Callable) -> void:
     check.call(fresh.transfer_at_tower(1, t, "dragons", 1, false) and fresh.tower_garrison(1, t).free == 0
         and not fresh.transfer_at_tower(1, t, "spearmen", 1, false) and not Game.Movement.can_fly(army.troops),
         "one Dragon fills the tower")
+    army.heroes[0].leadership = 70
+    check.call(copy.restore_snapshot(fresh.snapshot()) and copy.tower_garrison(1, t).free == 0
+        and not copy.transfer_at_tower(1, t, "dragons", 1, true), "a posted Dragon survives reload and needs more than 69 free leadership")
+    copy.selected_army(1).heroes[0].leadership = 71
+    check.call(copy.transfer_at_tower(1, t, "dragons", 1, true), "70 free leadership suffices to take the Dragon back")
     fresh.factions[1].armies.clear()
     fresh.factions[1].capital.owner = 2
     fresh._evaluate_victory()

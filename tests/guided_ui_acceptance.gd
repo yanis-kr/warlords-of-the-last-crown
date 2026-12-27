@@ -65,7 +65,7 @@ static func _next_until(game, tree: SceneTree, done: Callable, most := 100) -> b
 
 ## Every soldier goes to Rowan on the real exchange screen: the last castle cannot be taken then, yet Next finds a way on.
 static func _given_away(game, check: Callable, tree: SceneTree) -> void:
-    game.guided.ally().heroes[0].leadership = 200  # room for everyone
+    game.guided.ally().heroes[0].leadership = 300  # room for everyone
     game.guided._starts[0] = game.state.snapshot()
     await _next_until(game, tree, func() -> bool: return game.exchange_panel.visible)
     for troop: String in ["dragons", "cavalry", "archers"]:

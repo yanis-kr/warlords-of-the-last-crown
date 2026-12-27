@@ -41,6 +41,7 @@ static func create() -> Game:
     army.troops = {"dragons": 2}
     army.troop_origins = Game.TroopRoster.from_counts(army.troops, Game.TroopRoster.NEUTRAL)
     army.heroes[0].level = 14
+    army.heroes[0].leadership = 240
     army.heroes[0].experience = Game.Heroes.experience_for_level(15) - 40
     var rival: Dictionary = g.factions[2].capital
     rival.garrison = {"spearmen": 2}

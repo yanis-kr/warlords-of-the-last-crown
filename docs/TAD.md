@@ -523,7 +523,7 @@ The #819 balance revision supersedes the earlier numerical values retained in v0
 | Cavalry | 9 | 5 | 15 | 16 | 3 | 60 |
 | Eagle | 12 | 6 | 20 | 20 | 4 | 200 |
 | Ballista | 26 | 12 | 60 | 6 | 12 | 375 |
-| Dragon | 30 | 25 | 100 | 20 | 20 | 1,000 |
+| Dragon | 145 | 30 | 320 | 20 | 70 | 1,000 |
 
 Equivalent Orc units use identical statistics.
 
@@ -572,6 +572,8 @@ Flying creatures provide strategic mobility rather than superior attack per gold
 - Protected behind lower-tier troops.
 
 ### Dragons
+
+In new campaigns (#835), three Dragons guard a Lair, sixteen Giant Eagles guard each Nest or Roost, and 24 Spearmen, 12 Archers and 6 Cavalry defend each Mercenary Camp or Forest Encampment. These guards are separate from recruitment stock. Existing saves keep their defenders and troops. A field Dragon uses 70 leadership, so a lone starting hero must grow or find help. The tutorial provides the leadership needed for its scripted exercises.
 
 - Rare and expensive.
 - High individual durability.
@@ -1123,10 +1125,10 @@ Disbanded troops never generate battle rewards.
 |---|---:|
 | Spearman | 10 |
 | Archer | 20 |
-| Cavalry | 40 |
-| Eagle | 60 |
+| Cavalry | 30 |
+| Eagle | 40 |
 | Ballista | 120 |
-| Dragon | 200 |
+| Dragon | 700 |
 | Enemy hero | 100 + 25 × hero level |
 
 Ordinary troop XP equals ten times leadership cost.
@@ -3373,9 +3375,9 @@ Treasury itemizes the actual credit, including the stipend only when settlement 
 
 New campaigns outside the tutorial place towers on spurs off frontier roads. Islands have short causeways, mountain pockets a single opening. Only flying armies can enter across the surrounding barrier. Both variants have the same rules. Older saves retain their original maps and their empty towers.
 
-In a new campaign a neutral guard holds every tower (#775): Spearmen, or Spearmen with 2, 4 or 6 Archers, filling the leadership of one Dragon. The seed sets one guard for the whole map, so no seat has an easier tower. A guarded tower is entered only by winning an ordinary battle, which is rewarded like any neutral fight. Surviving guards stay with their losses and never recover; a beaten guard never returns. The guard watches for no kingdom and sends no reports.
+In a new campaign a neutral guard holds every tower (#775): Spearmen, or Spearmen with 2, 4 or 6 Archers, filling 20 leadership. The seed sets one guard for the whole map, so no seat has an easier tower. A guarded tower is entered only by winning an ordinary battle, which is rewarded like any neutral fight. Surviving guards stay with their losses and never recover; a beaten guard never returns. The guard watches for no kingdom and sends no reports.
 
-A first visit per kingdom surveys terrain in a square of radius 4 on Extra Small or 7 elsewhere. This does not grant persistent vision or discover buried relics. While an army stands on a tower it sees 2 squares farther than its own scouting range (#775). A visiting hero may transfer multiple stacks up to the leadership cost of one Dragon, including a Dragon. Local transfers preserve origin, fatigue and leadership. The transfer screen opens when a hero arrives, by walking or by winning the tower, once per visit. The last withdrawal returns a tower to neutral. A staffed watch grants radius 3 sight until withdrawn, defeated or eliminated. No income, production, interception zone, survival or victory credit.
+A first visit per kingdom surveys terrain in a square of radius 4 on Extra Small or 7 elsewhere. This does not grant persistent vision or discover buried relics. While an army stands on a tower it sees 2 squares farther than its own scouting range (#775). A visiting hero may transfer multiple stacks up to 20 leadership or post a single Dragon. Local transfers preserve origin, fatigue and leadership. The transfer screen opens when a hero arrives, by walking or by winning the tower, once per visit. The last withdrawal returns a tower to neutral. A staffed watch grants radius 3 sight until withdrawn, defeated or eliminated. No income, production, interception zone, survival or victory credit.
 
 Road transit generates a private dated report per observed hostile army between the owner's turns. Only the last observed square, direction when both steps were seen, kingdom and rough force description survive. Mixed troops have no single type. Reports survive losing the tower. A tower grants +1 flat defense to a defending field army or garrison, adding 0.05 to the durability factor without siege bonuses or permanent Army Power. Visiting armies defend first. A surviving garrison requires an explicit separate attack. Fights against a kingdom's garrison award no gold or XP. A victor must leave troops to maintain the watch.
 

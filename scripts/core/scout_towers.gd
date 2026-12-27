@@ -7,7 +7,11 @@ const VIEW_BONUS := 2  # squares an army on a tower sees beyond its own scouting
 const Terrain = Movement.Terrain
 const Footprints = preload("res://scripts/core/footprints.gd")
 const Roster = preload("res://scripts/core/troop_roster.gd")
-const CAPACITY := Movement.TROOPS.dragons.leadership
+const CAPACITY := 20
+
+# A tower has room for one Dragon or twenty ordinary leadership points.
+static func space_used(troops: Dictionary) -> int:
+    return CAPACITY if troops == {"dragons": 1} else Movement.leadership_used(troops)
 
 static func distance(a: Vector2i, b: Vector2i) -> int:
     var delta := (a - b).abs()
@@ -162,7 +166,7 @@ static func valid(data: Dictionary) -> bool:
                 count += origins[source]
             if count != site.garrison[unit]:
                 return false
-        if Movement.leadership_used(site.garrison) > CAPACITY:
+        if space_used(site.garrison) > CAPACITY:
             return false
         for unit: Variant in site.garrison_fatigue:
             if not site.garrison.has(unit) or not site.garrison_fatigue[unit] is Array:
