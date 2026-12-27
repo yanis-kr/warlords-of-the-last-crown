@@ -583,8 +583,8 @@ func _test_visibility_and_routes() -> void:
     check(game.tile_visibility(1, Vector2i(9, 4)) == Visibility.EXPLORED
         and game.preview_route(1, Vector2i(10, 4)).path.has(Vector2i(9, 4)),
         "preview does not expose an unseen enemy on explored terrain")
-    check(game.follow_route(1, Vector2i(10, 4)) == Vector2i(8, 4) and game.battle_count == 1
-        and game.last_interceptions[0].guardian_tile == Vector2i(9, 4), "travel stops in battle beside the unseen enemy (#832)")
+    check(game.follow_route(1, Vector2i(10, 4)) == Vector2i(7, 4) and game.battle_count == 0,
+        "travel stops before the zone of an enemy that comes into sight (#832)")
     check(game.tile_visibility(1, Vector2i(9, 4)) == Visibility.VISIBLE,
         "the enemy enters scouting range during travel")
     game.reset(2)

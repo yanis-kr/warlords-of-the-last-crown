@@ -4307,10 +4307,11 @@ func _request_restore(path: String) -> void:
         else:
             action.call()
         return
-    _protect_autosave(tr("Restore this save?"), tr("Restore"), tr("Restore Without Keeping It"), action)
+    _protect_autosave(tr("Restore this save?"), tr("Restore"), tr("Restore Without Keeping It"), action, path)
 
 ## Another campaign, or an older save, is about to take over the one autosave. Progress that is in no slot can be kept.
-func _protect_autosave(title: String, confirm_text: String, without_text: String, action: Callable) -> void:
+## The slot being restored is no place to keep it.
+func _protect_autosave(title: String, confirm_text: String, without_text: String, action: Callable, restoring := "") -> void:
     var risk := CampaignSlots.unkept_autosave(campaign_path)
     if risk.is_empty():
         if start_menu.over_campaign:
@@ -4321,7 +4322,7 @@ func _protect_autosave(title: String, confirm_text: String, without_text: String
     var body := tr("The autosave of day %d, %s, is in no slot. The next autosave replaces it.") % [risk.day, risk.kingdom]
     if start_menu.over_campaign and _has_unsaved_progress():
         body = tr("Your progress since the last save will be lost.") + "\n\n" + body
-    var answers := _slot_answers(func(path: String) -> void: _keep_autosave(path, confirm_text, action), tr("Keep in %s"))
+    var answers := _slot_answers(func(path: String) -> void: _keep_autosave(path, confirm_text, action), tr("Keep in %s"), restoring)
     answers.append({"name": "WithoutKeeping", "text": without_text, "action": action})
     confirm_dialog.choose(title, body, answers, tr("Back"))
 
@@ -4330,25 +4331,29 @@ func _keep_autosave(path: String, confirm_text: String, action: Callable) -> voi
     if kept and OS.has_feature("web"):
         var browser := JavaScriptBridge.get_interface("window")
         kept = OS.is_userfs_persistent() and browser != null and browser.isSecureContext and browser.confirmCampaignSave != null
+        write_revision += 1
+        unconfirmed_slots[path] = write_revision
         if kept:
+            confirm_dialog.wait(tr("Saving campaign…"))
             kept = await _browser_stored(path, browser)
+            confirm_dialog.done()
     if kept:
         action.call()
     else:
         confirm_dialog.ask(tr("Could not keep the autosave"), tr("Going on will lose it."), confirm_text, tr("Back"), action)
 
 ## The three slots as answers. A filled one asks before `pick` gets its path.
-func _slot_answers(pick: Callable, wording := "%s") -> Array[Dictionary]:
+func _slot_answers(pick: Callable, wording := "%s", except := "") -> Array[Dictionary]:
     var answers: Array[Dictionary] = []
     for entry in CampaignSlots.catalog(campaign_path):
-        if entry.automatic:
+        if entry.automatic or entry.path == except:
             continue
         var slot := tr("Slot %d") % entry.slot
         var content := tr("Day %d · %s") % [entry.day, entry.kingdom] if entry.status == "saved" \
             else tr("Cannot be read") if entry.status == "unreadable" else tr("Empty")
         answers.append({"name": "SaveSlot%d" % entry.slot, "text": "%s · %s" % [wording % slot, content],
             "action": pick.bind(entry.path) if entry.status == "empty" else func() -> void:
-                confirm_dialog.ask(tr("Replace %s?") % slot, tr("%s will be replaced. The autosave stays separate.") % content
+                confirm_dialog.ask(tr("Replace %s?") % slot, tr("%s will be replaced.") % content
                     if entry.status == "saved" else tr("It holds a save this version cannot read."),
                     tr("Replace Save"), tr("Keep It"), pick.bind(entry.path))})
     return answers
@@ -6665,7 +6670,7 @@ func _semantic_entries() -> Array[Dictionary]:
         # The question covers everything, so nothing else can be reached.
         entries.clear()
         semantic_controls.clear()
-        for control: Button in [confirm_dialog.confirm_button, confirm_dialog.cancel_button]:
+        for control: Button in confirm_dialog.buttons():
             semantic_controls.append(control)
             entries.append({"name": control.text, "label": control.text, "disabled": false, "pressed_state": false, "selected": false})
     return entries

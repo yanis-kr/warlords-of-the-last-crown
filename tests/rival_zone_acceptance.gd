@@ -18,6 +18,8 @@ static func run(check: Callable) -> void:
 	_flight(check)
 	_leaving(check)
 	_computer(check)
+	_only_steps(check)
+	_errands(check)
 
 static func _field(rival: Vector2i, troops := {"spearmen": 1}) -> Game:
 	var game := Fixture._field()
@@ -168,5 +170,46 @@ static func _computer(check: Callable) -> void:
 		var order := AI._approach(game, plan, rival, false, {})
 		check.call(order.is_empty() != strong and (not strong or (AI._walk(game, order.move) != NO_TILE and game.battle_count == 1)),
 			"and %s" % ("hunts it down" if strong else "does not walk up to it"))
+
+## Advancing, merging, splitting and recruiting leave a rival beside the square alone.
+static func _only_steps(check: Callable) -> void:
+	var strong := {"spearmen": 60}
+	var game := _field(STEP)
+	var beside := STEP + Vector2i.RIGHT
+	game.add_scenario_army(2, Game.Scenario.create_warlord_army(92, beside, {}))
+	var reserve: Dictionary = game.factions[2].armies[game.army_id_at(2, beside)]
+	reserve.troops = strong
+	reserve.erase("troop_origins")
+	game._update_scouting(1)
+	check.call(game.attack_army(1, STEP).outcome == Outcome.ATTACKER_WINS and game.battle_count == 1
+		and game.selected_army(1).tile == STEP, "a winner who advances beside another rival does not fight again")
+	var recruit := _field(beside, strong)
+	recruit.locations[STEP] = {"name": "Volunteers", "guarded": true, "guardians": {"spearmen": 1}, "neutral_encounter": true,
+		"join_offer": "free"}
+	recruit._update_scouting(1)
+	var offer := recruit.neutral_offer(1, STEP)
+	check.call(not offer.is_empty() and recruit.accept_neutral_offer(1, STEP) and recruit.battle_count == 0
+		and recruit.selected_army(1).tile == STEP, "recruiting beside a rival starts no battle (%s)" % [offer])
+	var split := _field(beside, strong)
+	split.selected_army(1).heroes.append(Game.Scenario.create_warlord_army(93, STEP, {}).heroes[0])
+	var detached: int = split.selected_army(1).heroes.back().id
+	check.call(split.split_army(1, detached, {}, STEP) and split.battle_count == 0 and split.army_id_at(1, STEP) != 0,
+		"splitting beside a rival starts no battle")
+	var merged := _field(beside, strong)
+	merged.add_scenario_army(1, Game.Scenario.create_warlord_army(94, STEP, {}))
+	var target := merged.army_id_at(1, STEP)
+	var source: int = merged._selected_armies[1]
+	var proposal := merged.preview_merge(1, source, target)
+	check.call(proposal.available and merged.merge(1, source, target, proposal).success and merged.battle_count == 0,
+		"merging beside a rival starts no battle (%s)" % [proposal.get("reason", "")])
+
+static func _errands(check: Callable) -> void:
+	var game := _field(STEP + Vector2i.RIGHT, {"spearmen": 60})
+	game.selected_army(1).troops = {"spearmen": 2}
+	game.ai_difficulties[1] = Game.AiDifficulty.HARD
+	game._update_scouting(1)
+	var goals: Array[Vector2i] = [STEP]
+	AI._advance_to(game, game._selected_armies[1], goals)
+	check.call(game.battle_count == 0 and not game.selected_army(1).is_empty(), "a relic errand does not walk up to a stronger rival")
 
 const NO_TILE := Vector2i(-1, -1)

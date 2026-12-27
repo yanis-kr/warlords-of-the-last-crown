@@ -16,6 +16,7 @@ var css_unit := Callable()  # canvas px per CSS px, from the scene that owns thi
 var _action := Callable()
 var _return_focus: Control
 var _focus_shown := false
+var _busy := false
 
 func _ready() -> void:
     set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -100,11 +101,31 @@ func _clear_choices() -> void:
         choices.remove_child(child)
         child.queue_free()
 
+## What can be pressed now, in reading order.
+func buttons() -> Array[Button]:
+    var shown: Array[Button] = []
+    shown.assign(choices.get_children() + [confirm_button, cancel_button])
+    return shown.filter(func(button: Button) -> bool: return button.visible)
+
+## Blocks the screen without an answer until done().
+func wait(title: String) -> void:
+    _clear_choices()
+    confirm_button.hide()
+    _action = Callable()
+    _open(title, "", "", [])
+    cancel_button.hide()
+    _busy = true
+
+func done() -> void:
+    _busy = false
+    _close()
+
 func _open(title: String, body: String, cancel_text: String, answers: Array[Button]) -> void:
     heading.text = title
     message.text = body
     message.visible = not body.is_empty()
     cancel_button.text = cancel_text
+    cancel_button.show()
     var unit: float = css_unit.call() if css_unit.is_valid() else clampf(1.0 / UiStyle.canvas_scale(self), 0.5, 2.0)
     var style: StyleBox = RavenTheme.panel_style("parchment").duplicate()
     style.set_content_margin_all(24.0 * unit)
@@ -137,7 +158,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
         cancel()
 
 func cancel() -> void:
-    _close()
+    if not _busy:
+        _close()
 
 func _close() -> void:
     hide()

@@ -211,7 +211,7 @@ static func _advance_to(game: GameState, army_id: int, destinations: Array[Vecto
     var best: Dictionary = {}
     for destination: Vector2i in destinations:
         var route := game.preview_route(game.player, destination)
-        if route.is_empty() or route.stops.front().tile == start:
+        if route.is_empty() or route.stops.front().tile == start or _meets_stronger_rival(game, route):
             continue
         if best.is_empty() or route.stops.size() < best.stops.size() \
                 or (route.stops.size() == best.stops.size() and route.path.size() < best.path.size()):
@@ -224,7 +224,8 @@ static func _advance_to(game: GameState, army_id: int, destinations: Array[Vecto
     for tile: Vector2i in game.reachable_tiles(game.player):
         var distance := _distance_to_any(tile, destinations)
         if distance < nearest or (waypoint != NO_TARGET and distance == nearest and tile < waypoint):
-            if game.preview_route(game.player, tile).get("today", 0) == 0:
+            var scouting := game.preview_route(game.player, tile)
+            if scouting.get("today", 0) == 0 or _meets_stronger_rival(game, scouting):
                 continue
             nearest = distance
             waypoint = tile
@@ -239,7 +240,10 @@ static func _distance_to_any(tile: Vector2i, destinations: Array[Vector2i]) -> i
 static func _clear_forge(game: GameState, army_id: int) -> bool:
     game.select_army(game.player, army_id)
     for direction: Vector2i in Movement.DIRECTIONS:
-        if game.direction_cost(game.player, direction) > 0 and game.move_direction(game.player, direction):
+        var aside: Vector2i = game.selected_army(game.player).tile + direction
+        if game.direction_cost(game.player, direction) > 0 \
+                and not _meets_stronger_rival(game, {"encounters": game.known_interceptors(game.player, aside)}) \
+                and game.move_direction(game.player, direction):
             return true
     return false
 
@@ -623,6 +627,9 @@ static func _threatens_settlement(game: GameState, tile: Vector2i) -> bool:
 
 static func _is_rival_army(game: GameState, tile: Vector2i) -> bool:
     return game.army_faction_seen(game.player, tile) != 0
+
+static func _meets_stronger_rival(game: GameState, route: Dictionary) -> bool:
+    return route.encounters.any(func(foe: Vector2i) -> bool: return _is_rival_army(game, foe) and not _can_win(game, foe))
 
 # Stepping beside a rival is an attack, so it takes the same odds as one.
 static func _declines(game: GameState, tile: Vector2i) -> bool:

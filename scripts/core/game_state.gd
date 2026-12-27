@@ -1988,14 +1988,16 @@ func known_guardians(acting_player: int, tile: Vector2i) -> Array[Vector2i]:
     ids.sort()
     return ids
 
-func _arrival(tile: Vector2i, previous := Vector2i(-100, -100)) -> bool:
+## Only a deliberate step wakes a rival army beside the square. Advancing after a battle, taking a gate, recruiting,
+## merging and splitting do not (#832).
+func _arrival(tile: Vector2i, previous := Vector2i(-100, -100), stepped := false) -> bool:
     last_interceptions = []
     var moving := selected_army(player)
     _watch_arrival(moving, previous)
     var ground := not is_wall(tile) and Movement.is_ground_passable(terrain, tile)
     var ids := Guardians.triggers(locations, tile, ground)
     for offset: Vector2i in Movement.DIRECTIONS:
-        if _rival_holds_zone(tile + offset, ground):
+        if stepped and _rival_holds_zone(tile + offset, ground):
             ids.append(tile + offset)
     ids.sort()
     var foes: Array[Array] = []
@@ -4180,7 +4182,7 @@ func _take_step(tile: Vector2i, cost: int) -> void:
     var previous: Vector2i = army.tile
     army.tile = tile
     army.movement_spent = Movement.spend(army, cost)
-    _arrival(tile, previous)
+    _arrival(tile, previous, true)
     actions.observe_cities(self, player)
     _update_scouting(player)
     _evaluate_victory()

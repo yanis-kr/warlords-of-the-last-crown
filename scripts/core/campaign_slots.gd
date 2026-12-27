@@ -87,7 +87,8 @@ static func unkept_autosave(root: String) -> Dictionary:
         var path := slot_path(root, number)
         if exists(path):
             var slot := read(path)
-            if slot.error == OK and slot.state.campaign_id == saved.state.campaign_id and slot.stamp >= saved.stamp:
+            if slot.error == OK and slot.state.campaign_id == saved.state.campaign_id and slot.stamp >= saved.stamp \
+                    and slot.state.day >= saved.state.day:
                 return {}
     return {"day": saved.state.day, "kingdom": saved.state.faction_label(saved.state.player)}
 

@@ -72,6 +72,9 @@ static func _keeping(check: Callable, root: String) -> void:
         and Slots.read(slot).stamp == Slots.read(auto).stamp, "keeping it copies the whole save, its time and its handoff")
     game.day = 6
     check.call(Slots.write(game, true, auto) == OK and Slots.unkept_autosave(root).day == 6, "later progress is at risk again")
+    game.day = 3
+    check.call(Slots.write(game, false, slot) == OK and Slots.unkept_autosave(root).get("day") == 6, "an earlier day saved later does not protect it")
+    game.day = 6
     game._finish_victory(1, Game.CampaignOutcome.STEEL)
     check.call(Slots.write(game, false, auto) == OK and Slots.unkept_autosave(root).is_empty(), "a finished campaign is not")
 
@@ -135,6 +138,10 @@ static func _turns(check: Callable, tree: SceneTree, root: String) -> void:
     main.confirm_dialog.cancel_button.pressed.emit()
     check.call(main.state.snapshot() == current, "cancel restore preserves the running campaign")
     Shared._press(main, "Restore1")
+    check.call(main.confirm_dialog.choices.get_node_or_null("SaveSlot1") == null, "the slot being restored is not offered")
+    var listed: Array = main._semantic_entries().map(func(entry: Dictionary) -> String: return entry.name)
+    check.call(listed == ["Keep in Slot 2 · Empty", "Keep in Slot 3 · Empty", "Restore Without Keeping It", "Back"],
+        "the web page lists every answer: %s" % [listed])
     main.confirm_dialog.choices.get_node("SaveSlot2").pressed.emit()
     check.call(Slots.read(Slots.slot_path(root, 2)).state.snapshot() == morning.state.snapshot(), "the autosave is kept in the chosen slot")
     check.call(main.state.snapshot() == Save.read(root).state.snapshot() and main.handoff.visible,
@@ -168,6 +175,11 @@ static func _new_campaign(check: Callable, tree: SceneTree, main, root: String) 
         and dialog.choices.get_node("SaveSlot1").text.begins_with("Keep in Slot 1 · Day ") and dialog.choices.get_node("SaveSlot3").text == "Keep in Slot 3 · Empty",
         "a new campaign offers to keep the old one")
     dialog.cancel_button.pressed.emit()
+    dialog.wait("Saving")
+    dialog.cancel()
+    check.call(dialog.visible and dialog.buttons().is_empty(), "waiting for the browser cannot be dismissed")
+    dialog.done()
+    check.call(not dialog.visible, "and ends by itself")
     var size := tree.root.size
     for window: Vector2i in [Vector2i(390, 664), Vector2i(320, 568), Vector2i(844, 390), Vector2i(1280, 720)]:
         tree.root.size = window
