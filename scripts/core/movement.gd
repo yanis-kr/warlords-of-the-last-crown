@@ -20,7 +20,7 @@ const TROOPS := {
     "heavy_shooters": {"points": 6, "flies": false, "leadership": 12},
     "giant_eagles": {"points": 20, "flies": true, "leadership": 4},
     "wyverns": {"points": 20, "flies": true},
-    "dragons": {"points": 20, "flies": true, "leadership": 20},
+    "dragons": {"points": 20, "flies": true, "leadership": 70},
 }
 const DIRECTIONS := [
     Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1),

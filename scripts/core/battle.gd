@@ -12,7 +12,7 @@ const TROOPS := {
     "archers": {"attack": 4, "defense": 1, "hp": 8},
     "cavalry": {"attack": 9, "defense": 5, "hp": 15},
     "giant_eagles": {"attack": 12, "defense": 6, "hp": 20},
-    "dragons": {"attack": 30, "defense": 25, "hp": 100},
+    "dragons": {"attack": 145, "defense": 30, "hp": 320},
     "heavy_shooters": {"attack": 26, "defense": 12, "hp": 60},
 }
 const COMMANDERS := {
