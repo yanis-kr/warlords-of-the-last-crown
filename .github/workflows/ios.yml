@@ -125,10 +125,10 @@ jobs:
           swiftc -O tools/ios/read-screen.swift -o "$RUNNER_TEMP/read-screen"
           echo "APP=$app" >> "$GITHUB_ENV"
       - name: Start the app on an iPhone simulator
-        timeout-minutes: 50 # three starts of 12 minutes, two waits for the saves, and booting
+        timeout-minutes: 55 # three starts of 12 minutes, the waits for the saves and the screen, and booting
         run: tools/ios/run-simulator.sh "$APP" iPhone build/ios/evidence/iphone "$RUNNER_TEMP/read-screen"
       - name: Start the app on an iPad simulator
-        timeout-minutes: 50 # three starts of 12 minutes, two waits for the saves, and booting
+        timeout-minutes: 55 # three starts of 12 minutes, the waits for the saves and the screen, and booting
         run: tools/ios/run-simulator.sh "$APP" iPad build/ios/evidence/ipad "$RUNNER_TEMP/read-screen"
       - name: Write the summary
         run: |

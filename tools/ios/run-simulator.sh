@@ -135,11 +135,16 @@ export SIMCTL_CHILD_WOTLC_SAVE_CHECK=read
 start --audio-driver Dummy || fail "$problem"
 saves_verified read || fail "the saves were not verified after app termination: $problem"
 # The start screen seen above may have been that picture, so look again now that the engine runs.
-sleep 15
-alive || fail 'the app stopped after the saves were verified'
-xcrun simctl io "$udid" screenshot "$out/screen.png" > /dev/null 2>&1
-"$reader" "$out/screen.png" > "$out/screen-text.txt"
-grep -Eiq "$expected" "$out/screen-text.txt" || fail 'the start screen is gone after the second launch'
+# It is drawn up to 110 s after the saves are verified.
+drawn=
+for ((waited = 0; waited < 240; waited += 5)); do
+  sleep 5
+  alive || fail 'the app stopped after the saves were verified'
+  xcrun simctl io "$udid" screenshot "$out/screen.png" > /dev/null 2>&1 || continue
+  "$reader" "$out/screen.png" > "$out/screen-text.txt" || continue
+  if grep -Eiq "$expected" "$out/screen-text.txt"; then drawn=yes; break; fi
+done
+[[ -n "$drawn" ]] || fail 'the start screen did not return after the second launch'
 echo 'ok    both campaign slots restored after app termination'
 
 # Without Godot's own first line the log is not Godot's, and finding no error in it would prove nothing.
