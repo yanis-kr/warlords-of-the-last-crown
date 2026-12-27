@@ -81,16 +81,27 @@ static func _turns(check: Callable, tree: SceneTree, root: String) -> void:
     tree.root.add_child(main)
     await tree.process_frame
     Shared._press(main, "ResumeCampaign")
+    var untouched: Dictionary = main.state.snapshot()
+    Shared._press(main, "Restore1")
+    check.call(main.confirm_dialog.visible and main.confirm_dialog.message.text.contains("newer autosave from day 2")
+        and main.state.snapshot() == untouched, "the start screen asks before an older manual save puts a newer autosave at risk")
+    main.confirm_dialog.cancel_button.pressed.emit()
     var row: Button = main.start_menu.find_child("Restore0", true, false)
     check.call(row.accessibility_name.begins_with("Autosave") and row.accessibility_name.contains("Week 1")
         and row.accessibility_name.contains("Day 2") and row.accessibility_name.contains("Blue Kingdom")
         and row.accessibility_name.contains("UTC") and row.accessibility_name.contains("Campaign "),
         "Continue Game lists type, campaign, week, day, active seat and timestamp")
     row.pressed.emit()
-    check.call(main.handoff.visible and not main.board.is_visible_in_tree() and main.state.snapshot() == morning.state.snapshot(),
+    check.call(not main.confirm_dialog.visible and main.handoff.visible and not main.board.is_visible_in_tree()
+        and main.state.snapshot() == morning.state.snapshot(),
         "reopened autosave keeps the board private and all state intact")
     main.ready_button.pressed.emit()
     main.new_day_report.done.pressed.emit()
+    main._open_slots(false)
+    Shared._press(main, "Restore1")
+    check.call(main.confirm_dialog.visible and not main.confirm_dialog.message.text.contains("since the last save"),
+        "a saved running campaign still warns about its newer autosave")
+    main.confirm_dialog.cancel_button.pressed.emit()
     main.state.move_direction(1, Vector2i.RIGHT)
     var current: Dictionary = main.state.snapshot()
     main._open_slots(false)
@@ -107,4 +118,9 @@ static func _turns(check: Callable, tree: SceneTree, root: String) -> void:
     check.call(main._has_unsaved_progress(), "an unconfirmed browser autosave is not treated as safe on restore")
     main._resume_campaign(false, root)
     check.call(not main._has_unsaved_progress(), "a failed autosave does not taint an independent confirmed manual save")
+    main._write_campaign(false, func(_message: String) -> void: pass, null)
+    main._open_slots(false)
+    var latest: int = main.start_menu.slots.find_custom(func(entry: Dictionary) -> bool: return entry.path == root)
+    Shared._press(main, "Restore%d" % latest)
+    check.call(latest == 0 and not main.confirm_dialog.visible, "a manual save newer than the autosave restores without a question")
     main.free()

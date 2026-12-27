@@ -4313,10 +4313,30 @@ func _open_slots(startup: bool) -> void:
     start_menu.open_slots(entries, not startup)
 
 func _request_restore(path: String) -> void:
-    if start_menu.over_campaign:
-        _confirm_leaving(tr("Restore this save?"), tr("Restore"), _resume_campaign.bind(false, path))
+    var action := _resume_campaign.bind(not start_menu.over_campaign, path)
+    var losses: Array[String] = []
+    if start_menu.over_campaign and _has_unsaved_progress():
+        losses.append(tr("Your progress since the last save will be lost."))
+    var newer := _newer_autosave_day(path)
+    if newer > 0:
+        losses.append(tr("This campaign has a newer autosave from day %d. The next End Turn will replace it.") % newer)
+    if losses.is_empty():
+        action.call()
     else:
-        _resume_campaign(true, path)
+        confirm_dialog.ask(tr("Restore this save?"), "
+
+".join(losses), tr("Restore"), tr("Cancel"), action)
+
+## The day of the same campaign's autosave when it is newer than the listed save at `path`, else 0. Playing on from
+## the older save writes over that autosave.
+func _newer_autosave_day(path: String) -> int:
+    for chosen: Dictionary in start_menu.slots:
+        if chosen.path != path or chosen.automatic:
+            continue
+        for entry: Dictionary in start_menu.slots:
+            if entry.automatic and entry.id == chosen.id and entry.stamp > chosen.stamp:
+                return entry.day
+    return 0
 
 func _open_main_menu(feedback := "") -> void:
     _hide_for_start_menu()
