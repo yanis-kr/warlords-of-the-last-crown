@@ -5515,6 +5515,7 @@ func _test_responsive_recruitment_layout() -> void:
         _mount_campaign_fixture(instance)
         await process_frame
         _at_lair(instance)
+        instance.state.selected_army(1).heroes[0].leadership = 100
         instance._open_neutral_recruitment()
         var panel = instance.recruitment_panel
         await process_frame
