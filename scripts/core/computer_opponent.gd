@@ -646,14 +646,16 @@ static func _movement_destination(game: GameState, army: Dictionary, visited: Di
     var area := plan.costs()
     # Don't send a depleted replacement through a known losing ambush.
     # Exclude the whole zone, not just one attempted destination.
-    if not seek_forge:
-        var unsafe := {}
-        for tile: Vector2i in area.zones:
-            for guardian: Vector2i in area.zones[tile]:
-                if not unsafe.has(guardian):
-                    unsafe[guardian] = _declines(game, guardian)
-                if unsafe[guardian]:
-                    area.danger.erase(tile)
+    # The search for the Forge braves neutral groups, but never carries the relics to a stronger rival.
+    var refuses := func(foe: Vector2i) -> bool:
+        return _declines(game, foe) if not seek_forge else _is_rival_army(game, foe) and not _can_win(game, foe)
+    var unsafe := {}
+    for tile: Vector2i in area.zones:
+        for guardian: Vector2i in area.zones[tile]:
+            if not unsafe.has(guardian):
+                unsafe[guardian] = refuses.call(guardian)
+            if unsafe[guardian]:
+                area.danger.erase(tile)
     # Range permits a shortcut through danger. Route execution can prefer a
     # safer detour whose first step costs more than today's remaining budget.
     # Only preview a chosen candidate, excluding each rejected tile once.
@@ -663,8 +665,7 @@ static func _movement_destination(game: GameState, army: Dictionary, visited: Di
         if target == NO_TARGET or area.safe.has(target):
             return target
         var route := plan.route(target)
-        if route.get("today", 0) > 0 and (seek_forge or not route.encounters.any(
-                func(tile: Vector2i) -> bool: return _declines(game, tile))):
+        if route.get("today", 0) > 0 and not route.encounters.any(refuses):
             return target
         excluded[target] = true
     return NO_TARGET

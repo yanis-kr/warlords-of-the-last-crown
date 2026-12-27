@@ -152,6 +152,11 @@ func _open(title: String, body: String, cancel_text: String, answers: Array[Butt
     show()
     cancel_button.grab_focus(not _focus_shown)
 
+## While waiting there is no answer to hold the focus, so no key may reach what is behind.
+func _input(_event: InputEvent) -> void:
+    if _busy:
+        get_viewport().set_input_as_handled()
+
 func _unhandled_key_input(event: InputEvent) -> void:
     if visible and event.is_action_pressed("ui_cancel"):
         get_viewport().set_input_as_handled()

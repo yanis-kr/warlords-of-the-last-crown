@@ -10,8 +10,10 @@ func _initialize() -> void:
 		for difficulty: int in [Game.AiDifficulty.NORMAL, Game.AiDifficulty.HARD]:
 			for seed_value in range(21, 25):
 				var game := Game.new(1, seed_value)
-				if not game.reset(1, scenario, [{"color": "Blue", "civilization": "Human"},
-						{"color": "Orange", "civilization": "Human", "ai_difficulty": difficulty}]):
+				var seats := [{"color": "Blue", "civilization": "Human"}]
+				for color: String in ["Orange", "Purple", "Green"].slice(0, 3 if scenario == Game.STANDARD else 1):
+					seats.append({"color": color, "civilization": "Human", "ai_difficulty": difficulty})
+				if not game.reset(1, scenario, seats):
 					printerr("setup failed")
 					quit(1)
 					return

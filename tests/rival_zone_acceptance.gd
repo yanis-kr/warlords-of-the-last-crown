@@ -20,6 +20,7 @@ static func run(check: Callable) -> void:
 	_computer(check)
 	_only_steps(check)
 	_errands(check)
+	_forge_search(check)
 
 static func _field(rival: Vector2i, troops := {"spearmen": 1}) -> Game:
 	var game := Fixture._field()
@@ -211,5 +212,24 @@ static func _errands(check: Callable) -> void:
 	var goals: Array[Vector2i] = [STEP]
 	AI._advance_to(game, game._selected_armies[1], goals)
 	check.call(game.battle_count == 0 and not game.selected_army(1).is_empty(), "a relic errand does not walk up to a stronger rival")
+
+## Every relic is in hand and the Forge is unknown: the only way on leads past a much stronger rival.
+static func _forge_search(check: Callable) -> void:
+	for strong: bool in [true, false]:
+		var rival := STEP + Vector2i(2, 1)
+		var game := _field(rival, {"spearmen": 60 if strong else 1})
+		game.selected_army(1).troops = {"spearmen": 2 if strong else 40}
+		game.ai_difficulties[1] = Game.AiDifficulty.HARD
+		for tile: Vector2i in game.terrain:
+			if tile.y != STEP.y and tile != rival:
+				game.terrain[tile] = Game.Movement.Terrain.WATER
+		game.selected_army(1).tile = STEP
+		game._update_scouting(1)
+		var behind := {}
+		for x in STEP.x + 1:
+			behind[Vector2i(x, STEP.y)] = true
+		var goal := AI._movement_destination(game, game.selected_army(1), behind, true)
+		check.call((goal == NO_TILE) == strong, "the search for the Forge %s (%s)"
+			% ["does not pass a stronger rival" if strong else "goes on past a weak one", goal])
 
 const NO_TILE := Vector2i(-1, -1)

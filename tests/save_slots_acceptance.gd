@@ -178,6 +178,12 @@ static func _new_campaign(check: Callable, tree: SceneTree, main, root: String) 
     dialog.wait("Saving")
     dialog.cancel()
     check.call(dialog.visible and dialog.buttons().is_empty(), "waiting for the browser cannot be dismissed")
+    for keycode: Key in [KEY_TAB, KEY_DOWN, KEY_TAB, KEY_ENTER]:
+        var press := InputEventKey.new()
+        press.keycode = keycode
+        press.pressed = true
+        tree.root.push_input(press)
+    check.call(tree.root.gui_get_focus_owner() == null and dialog.visible, "nor can the keyboard reach what is behind it")
     dialog.done()
     check.call(not dialog.visible, "and ends by itself")
     var size := tree.root.size
