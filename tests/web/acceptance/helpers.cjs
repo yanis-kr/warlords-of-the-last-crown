@@ -113,6 +113,15 @@ async function readSave(frame, suffix = "") {
   return record && { stamp: record.stamp, state: decodeCampaignSave(Uint8Array.from(record.bytes)) };
 }
 
+// Save Campaign, then Slot 1, and the question whether to replace what is there.
+async function saveToSlot(s, wait = 800) {
+  await press(s, 'Save Campaign', { wait: 800 });
+  const slot = (await visibleControls(s)).map(c => c.name).find(n => n.startsWith('Slot 1 · '));
+  expect(slot, 'saving must offer Slot 1').toBeTruthy();
+  await press(s, slot, { wait });
+  if (!slot.endsWith('Empty')) await press(s, 'Replace Save', { wait });
+}
+
 // Drives the ordinary Menu > Campaign > Save Campaign flow and returns the decoded, browser-confirmed snapshot.
 // The menu buttons are activated through the game's accessibility mirror so a layout shift cannot change which
 // button is hit; the save itself is the game's real browser save.
@@ -123,10 +132,7 @@ async function authoritative(s) {
   if (controls.some(c => c.name === 'Clear' && !c.disabled)) await press(s, 'Clear', { wait: 600 });
   await press(s, 'Menu', { wait: 900 });
   await press(s, 'Campaign', { wait: 1000 });
-  const saveName = (await visibleControls(s)).map(c => c.name).find(n => n === 'Save Campaign' || n === 'Replace Save');
-  expect(saveName, 'campaign menu must offer a save control').toBeTruthy();
-  await press(s, saveName, { wait: 800 });
-  if (saveName === "Replace Save") await press(s, saveName, { wait: 800 });
+  await saveToSlot(s);
   await expect.poll(async () => { const now = await readSave(s.frame); return Boolean(now) && (!before || now.stamp !== before.stamp); },
     { timeout: 15000, message: 'Save Campaign did not produce a new confirmed save' }).toBe(true);
   const after = await readSave(s.frame);
@@ -319,4 +325,4 @@ async function sweep(page, [x1, y1], [x2, y2], { sweeps = 9, sweepMs = 600 } = {
 }
 
 module.exports = { expectTouchSize, gesture, pinch, drag, sweep, openCity, touchRegions, PLOTS, BUILD_CARD, pointOf, touch, plotPoint, openCityTab, closeCity, passTurn, OUT, MAP, START_TILE, sizeOf, centeredTap, absoluteTap, tileXY, start, visibleControls, press, settlementText,
-  authoritative, readSave, shot, strictTap, screenDiff };
+  authoritative, saveToSlot, readSave, shot, strictTap, screenDiff };

@@ -4178,7 +4178,7 @@ func _show_handoff() -> void:
     _clear_selection()
     focus_selected_army = true  # the next player starts at their own army
     _show_quiet_backdrop()
-    handoff_save.text = _save_label()
+    handoff_save.text = tr("Save Campaign")
     handoff_feedback.hide()
     handoff_label.text = "Pass to the %s
 Day %d" % [state.faction_label(state.player), state.day]
@@ -4295,54 +4295,69 @@ func _report_sighting_location(tile: Vector2i) -> void:
     board.focus_region(tile, true)
     _refresh()
 
-func _manual_path() -> String:
-    return CampaignSlots.manual_path(campaign_path, state.campaign_id)
-
-func _save_label() -> String:
-    return tr("Replace Save") if CampaignSlots.exists(_manual_path()) else tr("Save Campaign")
-
 func _open_slots(startup: bool) -> void:
-    var entries := CampaignSlots.catalog(campaign_path)
-    if entries.is_empty():
-        if startup:
-            _open_main_menu(tr("Could not read the saved campaign."))
-        else:
-            _open_campaign_menu(false, tr("Could not read the saved campaign."))
-        return
     _hide_for_start_menu()
-    start_menu.open_slots(entries, not startup)
+    start_menu.open_slots(CampaignSlots.catalog(campaign_path), not startup)
 
 func _request_restore(path: String) -> void:
     var action := _resume_campaign.bind(not start_menu.over_campaign, path)
-    var losses: Array[String] = []
+    if path == CampaignSlots.auto_path(campaign_path):
+        if start_menu.over_campaign:
+            _confirm_leaving(tr("Restore this save?"), tr("Restore"), action)
+        else:
+            action.call()
+        return
+    _protect_autosave(tr("Restore this save?"), tr("Restore"), tr("Restore Without Keeping It"), action)
+
+## Another campaign, or an older save, is about to take over the one autosave. Progress that is in no slot can be kept.
+func _protect_autosave(title: String, confirm_text: String, without_text: String, action: Callable) -> void:
+    var risk := CampaignSlots.unkept_autosave(campaign_path)
+    if risk.is_empty():
+        if start_menu.over_campaign:
+            _confirm_leaving(title, confirm_text, action)
+        else:
+            action.call()
+        return
+    var body := tr("The autosave of day %d, %s, is in no slot. The next autosave replaces it.") % [risk.day, risk.kingdom]
     if start_menu.over_campaign and _has_unsaved_progress():
-        losses.append(tr("Your progress since the last save will be lost."))
-    var newer := _newer_autosave_day(path)
-    if newer > 0:
-        losses.append(tr("This campaign has a newer autosave from day %d. The next End Turn will replace it.") % newer)
-    if losses.is_empty():
+        body = tr("Your progress since the last save will be lost.") + "\n\n" + body
+    var answers := _slot_answers(func(path: String) -> void: _keep_autosave(path, confirm_text, action), tr("Keep in %s"))
+    answers.append({"name": "WithoutKeeping", "text": without_text, "action": action})
+    confirm_dialog.choose(title, body, answers, tr("Back"))
+
+func _keep_autosave(path: String, confirm_text: String, action: Callable) -> void:
+    var kept := CampaignSlots.keep_autosave(campaign_path, path) == OK
+    if kept and OS.has_feature("web"):
+        var browser := JavaScriptBridge.get_interface("window")
+        kept = OS.is_userfs_persistent() and browser != null and browser.isSecureContext and browser.confirmCampaignSave != null
+        if kept:
+            kept = await _browser_stored(path, browser)
+    if kept:
         action.call()
     else:
-        confirm_dialog.ask(tr("Restore this save?"), "
+        confirm_dialog.ask(tr("Could not keep the autosave"), tr("Going on will lose it."), confirm_text, tr("Back"), action)
 
-".join(losses), tr("Restore"), tr("Cancel"), action)
-
-## The day of the same campaign's autosave when it is newer than the listed save at `path`, else 0. Playing on from
-## the older save writes over that autosave.
-func _newer_autosave_day(path: String) -> int:
-    for chosen: Dictionary in start_menu.slots:
-        if chosen.path != path or chosen.automatic:
+## The three slots as answers. A filled one asks before `pick` gets its path.
+func _slot_answers(pick: Callable, wording := "%s") -> Array[Dictionary]:
+    var answers: Array[Dictionary] = []
+    for entry in CampaignSlots.catalog(campaign_path):
+        if entry.automatic:
             continue
-        for entry: Dictionary in start_menu.slots:
-            if entry.automatic and entry.id == chosen.id and entry.stamp > chosen.stamp:
-                return entry.day
-    return 0
+        var slot := tr("Slot %d") % entry.slot
+        var content := tr("Day %d · %s") % [entry.day, entry.kingdom] if entry.status == "saved" \
+            else tr("Cannot be read") if entry.status == "unreadable" else tr("Empty")
+        answers.append({"name": "SaveSlot%d" % entry.slot, "text": "%s · %s" % [wording % slot, content],
+            "action": pick.bind(entry.path) if entry.status == "empty" else func() -> void:
+                confirm_dialog.ask(tr("Replace %s?") % slot, tr("%s will be replaced. The autosave stays separate.") % content
+                    if entry.status == "saved" else tr("It holds a save this version cannot read."),
+                    tr("Replace Save"), tr("Keep It"), pick.bind(entry.path))})
+    return answers
 
 func _open_main_menu(feedback := "") -> void:
     _hide_for_start_menu()
     ReducedMotion.apply_saved()
     var summary := _saved_campaign_summary()
-    if feedback.is_empty() and summary.is_empty() and not CampaignSlots.paths(campaign_path).is_empty():
+    if feedback.is_empty() and summary.is_empty() and CampaignSlots.any_exists(campaign_path):
         feedback = tr("The saved campaign cannot be read by this version.")
     start_menu.open_main(summary, feedback)
 
@@ -4368,10 +4383,10 @@ func _start_menu_changed() -> void:
 
 ## "Day 8 · Normal · Blue Kingdom", or "" when there is no save that can be continued.
 func _saved_campaign_summary() -> String:
-    var entries := CampaignSlots.catalog(campaign_path)
-    if entries.is_empty():
+    var latest := CampaignSlots.newest(CampaignSlots.catalog(campaign_path))
+    if latest.is_empty():
         return ""
-    var saved := CampaignSlots.read(entries[0].path)
+    var saved := CampaignSlots.read(latest.path)
     return CampaignChoices.describe(saved.state) if saved.error == OK else ""
 
 func _open_new_campaign_setup() -> void:
@@ -4386,10 +4401,8 @@ func _return_from_setup() -> void:
         _open_campaign_menu()
 
 func _request_chosen_campaign(choices: CampaignChoices) -> void:
-    if start_menu.over_campaign:
-        _confirm_leaving(tr("Start a New Campaign?"), tr("Start Campaign"), _start_chosen_campaign.bind(choices))
-    else:
-        _start_chosen_campaign(choices)
+    _protect_autosave(tr("Start a New Campaign?"), tr("Start Campaign"), tr("Start Without Keeping It"),
+        _start_chosen_campaign.bind(choices))
 
 var opens_with_handoff := false  # a Hot Seat campaign names the kingdom that starts before it shows a map (#807)
 
@@ -4508,8 +4521,8 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
     title.custom_minimum_size.x = minf(title.get_minimum_size().x, room)
     title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     if not startup:
-        _add_reward_choice(_save_label(), _save_from_menu).name = "SaveCampaign"
-        if not CampaignSlots.paths(campaign_path).is_empty():
+        _add_reward_choice(tr("Save Campaign"), _save_from_menu).name = "SaveCampaign"
+        if CampaignSlots.any_exists(campaign_path):
             _add_reward_choice(tr("Resume Saved Campaign"), _open_slots.bind(false)).name = "ResumeCampaign"
         if feedback.is_empty():
             feedback = autosave_warning
@@ -4690,14 +4703,10 @@ func _save_campaign(awaiting_handoff: bool, show_feedback: Callable) -> void:
                 or browser.confirmCampaignSave == null:
             show_feedback.call("Browser storage is unavailable.")
             return
-    if CampaignSlots.exists(_manual_path()):
-        confirm_dialog.ask(tr("Replace the manual save?"), tr("Your previous manual save will be replaced. The autosave stays separate."), tr("Replace Save"), tr("Keep It"),
-            _write_campaign.bind(awaiting_handoff, show_feedback, browser))
-        return
-    _write_campaign(awaiting_handoff, show_feedback, browser)
+    confirm_dialog.choose(tr("Save Campaign"), "", _slot_answers(func(path: String) -> void:
+        _write_campaign(awaiting_handoff, show_feedback, browser, path)), tr("Back"))
 
-func _write_campaign(awaiting_handoff: bool, show_feedback: Callable, browser: JavaScriptObject) -> void:
-    var path := _manual_path()
+func _write_campaign(awaiting_handoff: bool, show_feedback: Callable, browser: JavaScriptObject, path: String) -> void:
     if CampaignSlots.write(state, awaiting_handoff, path) != OK:
         show_feedback.call("Could not save the campaign.")
         return
@@ -4708,22 +4717,26 @@ func _write_campaign(awaiting_handoff: bool, show_feedback: Callable, browser: J
         show_feedback.call("Campaign saved on this device.")
         return
     unconfirmed_slots[path] = write_revision
-    var digest := FileAccess.get_sha256(path)
-    if digest.is_empty():
-        show_feedback.call("Could not confirm the browser save.")
-        return
     saving_campaign = true
     show_feedback.call("Saving campaign…")
+    var stored: bool = await _browser_stored(path, browser)
+    saving_campaign = false
+    if stored:
+        saved_progress = written
+    show_feedback.call("Campaign saved on this device." if stored else "Could not confirm the browser save.")
+
+## Whether the browser itself has the file, not only the game's memory.
+func _browser_stored(path: String, browser: JavaScriptObject) -> bool:
+    var digest := FileAccess.get_sha256(path)
+    if digest.is_empty():
+        return false
     JavaScriptBridge.force_fs_sync()
-    var save_status: JavaScriptObject = browser.confirmCampaignSave(
-        ProjectSettings.globalize_path(path), digest)
+    var save_status: JavaScriptObject = browser.confirmCampaignSave(ProjectSettings.globalize_path(path), digest)
     while not save_status.done:
         await get_tree().create_timer(0.05).timeout
-    saving_campaign = false
     if save_status.saved:
         unconfirmed_slots.erase(path)
-        saved_progress = written
-    show_feedback.call("Campaign saved on this device." if save_status.saved else "Could not confirm the browser save.")
+    return save_status.saved
 
 ## End Turn has committed. Computer turns are synchronous until the next
 ## human seat, so do not serialize an opponent's private intermediate state.
@@ -4737,7 +4750,7 @@ func _autosave() -> void:
         return
     write_revision += 1
     var revision := write_revision
-    var path := CampaignSlots.auto_path(campaign_path, state.campaign_id)
+    var path := CampaignSlots.auto_path(campaign_path)
     var waiting: bool = state.campaign_outcome == GameState.CampaignOutcome.ONGOING
     if CampaignSlots.write(state, waiting, path) != OK:
         autosave_warning = tr("Autosave failed. Please save manually.")
@@ -4779,7 +4792,6 @@ func _save_at_handoff() -> void:
 func _show_handoff_save_feedback(message: String) -> void:
     handoff_feedback.text = message
     handoff_feedback.show()
-    handoff_save.text = _save_label()
     handoff_save.disabled = saving_campaign
     _defer_web_semantics_sync()
     ready_button.disabled = saving_campaign
@@ -4794,9 +4806,7 @@ func _forget_gains() -> void:
     pending_capture = {}
     GainNotice.dismiss(map_shell)
 
-func _resume_campaign(startup: bool, path := "") -> void:
-    if path.is_empty():
-        path = _manual_path()
+func _resume_campaign(startup: bool, path: String) -> void:
     var saved := CampaignSlots.read(path)
     if saved.error != OK:
         var message := "Could not read the saved campaign."
@@ -5034,7 +5044,7 @@ func _show_finished_campaign() -> void:
         _add_reward_choice(tr("Main Menu"), func() -> void:
             _confirm_leaving(tr("Leave This Campaign?"), tr("Main Menu"), _open_main_menu),
             actions).name = "MainMenuAfterVictory"
-        _add_reward_choice(_save_label(), _save_finished_campaign, actions)
+        _add_reward_choice(tr("Save Campaign"), _save_finished_campaign, actions)
         if state.winner != 0:
             _add_reward_choice("Hero Histories", _show_victor_history, actions).name = "HeroHistoriesAfterVictory"
         if not facts.is_empty():
@@ -5405,7 +5415,8 @@ func _restart_campaign(scenario_id: String, starter: int) -> void:
 
 ## Opens a newly created campaign, after the optional introduction, on its first turn.
 func _present_new_campaign() -> void:
-    state.campaign_id = CampaignSlots.unused_id(campaign_path, state.campaign_id)
+    if state.campaign_id <= 0:
+        state.campaign_id = randi_range(1, 2147483647)
     autosave_warning = ""
     _mark_progress()
     _autosave()

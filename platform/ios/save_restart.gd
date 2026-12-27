@@ -11,7 +11,7 @@ func _ready() -> void:
         return
     var game := Game.new(1, 42)
     game.campaign_id = 830
-    var automatic := Slots.auto_path(MANUAL, game.campaign_id)
+    var automatic := Slots.auto_path(MANUAL)
     if not _check_slot(mode, MANUAL, game, false):
         push_error("Manual save restart check failed")
         return

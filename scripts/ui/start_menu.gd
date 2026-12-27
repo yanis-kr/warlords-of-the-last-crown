@@ -232,7 +232,11 @@ func _build_slots() -> void:
     var body := _scroll_body()
     for index in slots.size():
         var entry: Dictionary = slots[index]
-        var kind := tr("Autosave") if entry.automatic else tr("Manual save")
+        var kind := tr("Autosave") if entry.automatic else tr("Slot %d") % entry.slot
+        if entry.status != "saved":
+            var state := tr("Empty") if entry.status == "empty" else tr("Cannot be read by this version")
+            _menu_button("Restore%d" % index, tr("%s · %s") % [kind, state], func() -> void: pass, false, "", body).disabled = true
+            continue
         var campaign := tr("Legacy campaign") if entry.id == 0 else tr("Campaign %d") % entry.id
         var map := tr(str(entry.map).capitalize())
         var date := Time.get_datetime_string_from_unix_time(floori(entry.stamp / 1000000.0), true)
@@ -294,7 +298,7 @@ func _build_setup() -> void:
                 for button: Button in sheet.get_node(id).get_children():
                     button.custom_minimum_size.y = _touch(44)
     if not saved_summary.is_empty():
-        _column.add_child(_text(tr("Saved campaign kept: %s") % saved_summary, 14, true, true))
+        _column.add_child(_text(tr("Latest save: %s") % saved_summary, 14, true, true))
     _menu_button("StartCampaign", tr("Start Campaign"), _start, true)
 
 func _kingdom_cards(sheet: Control) -> void:

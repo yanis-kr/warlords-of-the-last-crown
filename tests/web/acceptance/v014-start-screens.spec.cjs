@@ -81,44 +81,33 @@ test('@acceptance v0.14 New Campaign: the choices reach the game, and replacing 
   await tapControl(page, s.frame, 'Back');
   expect((await H.readSave(s.frame)).stamp).toBe(before.stamp);
 
-  // A different campaign owns its own slots. Replacing its manual save needs confirmation.
+  // Another campaign goes to its own slot. Replacing a filled one needs confirmation.
   await tapControl(page, s.frame, 'New Campaign');
   await tapControl(page, s.frame, 'Blue Kingdom', { wait: 400 });
   await tapControl(page, s.frame, 'Start Campaign', { wait: 1500 });
   await tapControl(page, s.frame, 'Skip Introduction', { wait: 1500 });
-  expect((await H.readSave(s.frame)).stamp, 'starting a campaign leaves the save alone').toBe(before.stamp);
+  expect((await H.readSave(s.frame)).stamp, 'starting a campaign leaves the slot alone').toBe(before.stamp);
   await H.press(s, 'Menu');
   await H.press(s, 'Campaign');
   await H.shot(s, 'v014-menu-11-campaign-menu');
-  await tapControl(page, s.frame, 'Save Campaign', { wait: 1500 });
+  const slots = async () => (await controlNames(s.frame)).filter(n => /^Slot \d · /.test(n));
+  await tapControl(page, s.frame, 'Save Campaign', { wait: 600 });
+  await expect.poll(slots).toEqual(['Slot 1 · Day 1 · Orange Kingdom', 'Slot 2 · Empty', 'Slot 3 · Empty']);
+  await H.shot(s, 'v016-save-slots');
+  await tapControl(page, s.frame, 'Slot 2 · Empty', { wait: 1500 });
   await expect(s.frame.locator('html')).toHaveAttribute('data-campaign-save', 'confirmed');
-  const path = await s.frame.locator('body').evaluate(async () => {
-    const db = await new Promise((resolve, reject) => {
-      const r = indexedDB.open('/userfs');
-      r.onsuccess = () => resolve(r.result);
-      r.onerror = () => reject(r.error);
-    });
-    try {
-      return await new Promise((resolve, reject) => {
-        const r = db.transaction('FILE_DATA').objectStore('FILE_DATA').getAllKeys();
-        r.onsuccess = () => resolve(r.result.find(p => p.endsWith('.manual')));
-        r.onerror = () => reject(r.error);
-      });
-    } finally { db.close(); }
-  });
-  expect(path).toMatch(/campaign\.save\.\d+\.manual$/);
-  const suffix = path.split('campaign.save')[1];
-  const second = await H.readSave(s.frame, suffix);
+  const second = await H.readSave(s.frame, '.2');
   expect(second.state.campaign.player).toBe(1);
-  await tapControl(page, s.frame, 'Replace Save');
+  await tapControl(page, s.frame, 'Save Campaign', { wait: 600 });
+  await tapControl(page, s.frame, 'Slot 2 · Day 1 · Blue Kingdom', { wait: 600 });
   await expect.poll(() => controlNames(s.frame)).toContain('Keep It');
   await H.shot(s, 'v014-menu-12-replace-question');
   await tapControl(page, s.frame, 'Keep It');
-  expect((await H.readSave(s.frame, suffix)).stamp, 'Keep It keeps the save').toBe(second.stamp);
-  await tapControl(page, s.frame, 'Replace Save');
-  await expect.poll(() => controlNames(s.frame)).toContain('Keep It');
+  expect((await H.readSave(s.frame, '.2')).stamp, 'Keep It keeps the save').toBe(second.stamp);
+  await tapControl(page, s.frame, 'Save Campaign', { wait: 600 });
+  await tapControl(page, s.frame, 'Slot 2 · Day 1 · Blue Kingdom', { wait: 600 });
   await tapControl(page, s.frame, 'Replace Save', { wait: 1500 });
-  await expect.poll(async () => (await H.readSave(s.frame, suffix)).stamp, { timeout: 15000 }).not.toBe(second.stamp);
-  expect((await H.readSave(s.frame)).state, 'the Orange manual save stays intact').toEqual(before.state);
+  await expect.poll(async () => (await H.readSave(s.frame, '.2')).stamp, { timeout: 15000 }).not.toBe(second.stamp);
+  expect((await H.readSave(s.frame)).state, 'the Orange save in Slot 1 stays intact').toEqual(before.state);
   expect(s.errors).toEqual([]);
 });

@@ -1,4 +1,4 @@
-const { restoreSlot } = require('./helpers/menu.cjs');
+const { chooseSaveSlot, restoreSlot } = require('./helpers/menu.cjs');
 // iPhone portrait acceptance (TAD v0.10 #449). Canvas taps use CSS pixels on the iPhone 13 profile (390x664 viewport).
 const { test, expect } = require('./helpers/test.cjs');
 const { openGame, startSmallCampaign, tapAndExpectScreenChange } = require('./helpers/portrait.cjs');
@@ -9,7 +9,7 @@ const END_TURN = [353, 23];
 const CONFIRM_END = /^End Turn$/;
 const CONTINUE_PLAYING = /^Continue playing$/;
 const READY = /^Ready$/;
-const SAVE_CAMPAIGN = /^(Save Campaign|Replace Save)$/;
+const SAVE_CAMPAIGN = /^Save Campaign$/;
 // Roster carousel cards (v0.13): heroes at the lower left, cities beside them; the dial is hidden unless the compass is used.
 const CITY_CARD = [104, 577];
 const HERO_CARD_IDLE = [43, 577];
@@ -91,13 +91,14 @@ test('@fast @turn End Turn warning can be canceled or confirmed, and a saved han
   await expect(mapVisible(region)).toBeHidden();
   const handoff = await page.screenshot();
   await testInfo.attach('private-handoff.png', { body: handoff, contentType: 'image/png' });
-  await tap(page, SAVE_CAMPAIGN, 1500);
+  await tap(page, SAVE_CAMPAIGN, 600);
+  await chooseSaveSlot(page, frame, 1, 1500);
   // The game shows "Saving campaign…" until the browser has stored the save; reload only after that.
   const game = page.frames().find(f => f !== page.mainFrame());
   await expect.poll(async () => Boolean(await readSave(game)), { timeout: 15000, message: 'the browser must store the save' }).toBe(true);
 
   const manual = await readSave(game);
-  const suffix = '.' + manual.state.campaign.campaign_id + '.auto';
+  const suffix = '.auto';
   await expect.poll(async () => (await readSave(game, suffix))?.state.campaign.player, { timeout: 15000 }).toBe(manual.state.campaign.player);
   await page.reload();
   const reloaded = page.frameLocator('iframe[title="Game"]');

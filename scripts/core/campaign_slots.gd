@@ -1,34 +1,28 @@
 extends RefCounted
 
-## A slot is a complete, self-contained CampaignSave. No separate index needs to
-## commit alongside it. Only one previous verified generation is kept per slot.
+## One autosave and three manual slots for this device (#830). Each is a complete, self-contained CampaignSave, so no
+## index needs to commit alongside it. Only one previous verified generation is kept per slot.
 const Save = preload("res://scripts/core/campaign_save.gd")
 const Game = preload("res://scripts/core/game_state.gd")
 const BACKUP := ".previous"
 
-## Even if two campaigns draw the same random ID, a new campaign must
-## never adopt an existing slot. Include files with unreadable contents.
-static func unused_id(root: String, requested: int) -> int:
-    var id := requested if requested > 0 else randi_range(1, 2147483647)
-    var legacy := read(root)
-    while exists(auto_path(root, id)) or exists("%s.%d.manual" % [root, id]) \
-            or (legacy.error == OK and legacy.state.campaign_id == id):
-        id = id % 2147483647 + 1
-    return id
+const MANUAL_SLOTS := 3
 
-static func auto_path(root: String, id: int) -> String:
-    return "%s.%d.auto" % [root, id]
+static func auto_path(root: String) -> String:
+    return root + ".auto"
 
-## Keep the existing manual file usable in place. The first manual save on a
-## fresh device also occupies that path. Other campaigns get their own file.
-static func manual_path(root: String, id: int) -> String:
-    var path := "%s.%d.manual" % [root, id]
-    if exists(path):
-        return path
-    if not exists(root):
-        return root
-    var first := read(root)
-    return root if first.error == OK and first.state.campaign_id == id else path
+## Slot 1 is the one save of released versions, in its old place.
+static func slot_path(root: String, number: int) -> String:
+    return root if number == 1 else "%s.%d" % [root, number]
+
+static func paths(root: String) -> Array[String]:
+    var result: Array[String] = [auto_path(root)]
+    for number in range(1, MANUAL_SLOTS + 1):
+        result.append(slot_path(root, number))
+    return result
+
+static func any_exists(root: String) -> bool:
+    return paths(root).any(exists)
 
 static func exists(path: String) -> bool:
     return FileAccess.file_exists(path) or FileAccess.file_exists(path + BACKUP)
@@ -42,7 +36,7 @@ static func read(path: String) -> Dictionary:
             return prior
     return current
 
-static func write(state: Game, handoff: bool, path: String) -> Error:
+static func write(state: Game, handoff: bool, path: String, stamp := 0) -> Error:
     # Do not rotate a damaged file over the last good generation.
     if FileAccess.file_exists(path) and Save.read(path).error == OK:
         var backup := path + BACKUP
@@ -53,35 +47,50 @@ static func write(state: Game, handoff: bool, path: String) -> Error:
         if error != OK:
             DirAccess.remove_absolute(staging)
             return error
-    return Save.write(state, handoff, path, int(Time.get_unix_time_from_system() * 1000000))
+    return Save.write(state, handoff, path, stamp if stamp > 0 else int(Time.get_unix_time_from_system() * 1000000))
 
-static func paths(root: String) -> Array[String]:
-    var folder := root.get_base_dir()
-    var prefix := root.get_file()
-    var result: Array[String] = []
-    for file in DirAccess.get_files_at(folder):
-        var name := file.trim_suffix(BACKUP)
-        if name != prefix:
-            if not name.begins_with(prefix + "."):
-                continue
-            var parts := name.trim_prefix(prefix + ".").split(".")
-            if parts.size() != 2 or not parts[0].is_valid_int() or parts[1] not in ["auto", "manual"]:
-                continue
-        var path := folder.path_join(name)
-        if path not in result:
-            result.append(path)
-    return result
-
+## Always the autosave and then every slot, also when one is empty or cannot be read.
 ## Retain only public summaries, never another seat's army, income or reports.
 static func catalog(root: String) -> Array[Dictionary]:
     var entries: Array[Dictionary] = []
     for path in paths(root):
+        var entry := {"path": path, "slot": entries.size(), "automatic": entries.is_empty(), "status": "empty"}
+        entries.append(entry)
+        if not exists(path):
+            continue
         var saved := read(path)
         if saved.error != OK:
+            entry.status = "unreadable"
             continue
         var game: Game = saved.state
-        entries.append({"path": path, "automatic": path.ends_with(".auto"), "stamp": saved.stamp,
-            "recovered": saved.get("recovered", false), "id": game.campaign_id, "map": game.scenario_id,
-            "day": game.day, "kingdom": game.faction_label(game.player)})
-    entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.stamp > b.stamp)
+        entry.merge({"status": "saved", "stamp": saved.stamp, "recovered": saved.get("recovered", false),
+            "id": game.campaign_id, "map": game.scenario_id, "day": game.day,
+            "kingdom": game.faction_label(game.player)}, true)
     return entries
+
+static func newest(entries: Array[Dictionary]) -> Dictionary:
+    var best := {}
+    for entry in entries:
+        if entry.status == "saved" and (best.is_empty() or entry.stamp > best.stamp):
+            best = entry
+    return best
+
+## The autosave when it holds progress that no slot has: an unfinished campaign past its first day, saved after every
+## slot of that campaign. The next autosave of another or an older game would destroy it.
+static func unkept_autosave(root: String) -> Dictionary:
+    if not exists(auto_path(root)):
+        return {}
+    var saved := read(auto_path(root))
+    if saved.error != OK or saved.state.day <= 1 or saved.state.campaign_outcome != Game.CampaignOutcome.ONGOING:
+        return {}
+    for number in range(1, MANUAL_SLOTS + 1):
+        var path := slot_path(root, number)
+        if exists(path):
+            var slot := read(path)
+            if slot.error == OK and slot.state.campaign_id == saved.state.campaign_id and slot.stamp >= saved.stamp:
+                return {}
+    return {"day": saved.state.day, "kingdom": saved.state.faction_label(saved.state.player)}
+
+static func keep_autosave(root: String, path: String) -> Error:
+    var saved := read(auto_path(root))
+    return saved.error if saved.error != OK else write(saved.state, saved.awaiting_handoff, path, saved.stamp)

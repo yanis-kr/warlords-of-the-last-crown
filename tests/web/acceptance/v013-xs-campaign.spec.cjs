@@ -24,7 +24,7 @@ const DRIVER_NOISE = /WebGL|GL_|GPU|swiftshader|ANGLE|Automatic fallback|texImag
 const DISMISS = ['Continue', 'Done', 'Close', 'OK', 'Back to Map', 'Back to map', 'Not Now', 'Decide Later'];
 // The finished-campaign screen: New Campaign beside a save action, and no title-menu or map controls. The title menu
 // (How to Play) never counts, and the ending is confirmed from the saved engine state before the test passes.
-const OUTCOME = names => names.includes('New Campaign') && names.some(n => n === 'Save Campaign' || n === 'Replace Save')
+const OUTCOME = names => names.includes('New Campaign') && names.includes('Save Campaign')
   && !names.includes('How to Play') && !names.includes('End Turn') && !names.includes('Continue Game');
 
 test.setTimeout(55 * 60 * 1000);
@@ -152,9 +152,7 @@ test('@acceptance @campaign Extra Small campaign from New Campaign to victory or
   if (outcome) {
     // Confirm the ending from the engine: save the finished campaign and decode the browser's save.
     const before = await H.readSave(frame);
-    const saveName = (await names()).find(n => n === 'Save Campaign' || n === 'Replace Save');
-    await H.press(s, saveName, { wait: 1500 });
-    if (saveName === "Replace Save") await H.press(s, saveName, { wait: 1500 });
+    await H.saveToSlot(s, 1500);
     await expect.poll(async () => { const now = await H.readSave(frame); return Boolean(now) && (!before || now.stamp !== before.stamp); },
       { timeout: 15000, message: 'the finished campaign was not saved' }).toBe(true);
     engineOutcome = (await H.readSave(frame)).state.campaign.campaign_outcome;

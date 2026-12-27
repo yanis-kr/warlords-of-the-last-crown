@@ -4527,8 +4527,14 @@ func _restore_manual(instance) -> void:
     for index in instance.start_menu.slots.size():
         if instance.start_menu.slots[index].path == instance.campaign_path:
             _press_start_menu(instance, "Restore%d" % index)
+            if instance.confirm_dialog.visible:
+                instance.confirm_dialog.choices.get_node("WithoutKeeping").pressed.emit()
             return
     check(false, "the manual save is available in Continue Game")
+
+## Answers the question which slot to save to.
+func _pick_slot(instance, number := 1) -> void:
+    instance.confirm_dialog.choices.get_node("SaveSlot%d" % number).pressed.emit()
 
 func _test_save_resume_scene() -> void:
     var first = _new_main_scene()
@@ -4538,6 +4544,7 @@ func _test_save_resume_scene() -> void:
     check(first.state.move_direction(1, Vector2i.RIGHT), "save fixture moves a hero before saving")
     first.campaign_button.pressed.emit()
     first.reward_choices.find_child("SaveCampaign", true, false).pressed.emit()
+    _pick_slot(first)
     var active_save := CampaignSave.read(path)
     check(active_save.error == OK and not active_save.awaiting_handoff
         and active_save.state.selected_army(1).tile == Vector2i(5, 4)
@@ -4547,6 +4554,7 @@ func _test_save_resume_scene() -> void:
     first.find_child("EndTurn", true, false).pressed.emit()
     _confirm_end_turn_warning(first)
     first.handoff_save.pressed.emit()
+    _pick_slot(first)
     first.confirm_dialog.confirm_button.pressed.emit()
     var handoff_save := CampaignSave.read(path)
     check(first.handoff.visible and first.handoff_feedback.text.contains("Campaign saved")
@@ -4650,6 +4658,7 @@ func _test_campaign_introduction() -> void:
     check(instance.state.player == 2 and not instance.handoff.visible,
         "the computer hands the first human turn over after the introduction without a pass-the-device screen")
     instance._save_at_handoff()
+    _pick_slot(instance)
     var save_path: String = instance.campaign_path
     instance.free()
 
@@ -4776,6 +4785,7 @@ func _test_standard_start_scene() -> void:
     check(instance.state.player == 1 and instance.handoff.visible and instance.ready_button.visible
         and not instance.board.is_visible_in_tree(), "Standard hands off from Hard AI to the next human faction")
     instance._save_at_handoff()
+    _pick_slot(instance)
     var save_path: String = instance.campaign_path
     var saved := CampaignSave.read(save_path)
     check(saved.error == OK and saved.awaiting_handoff and saved.state.first_player() == 3
@@ -4850,6 +4860,7 @@ func _test_large_start_scene() -> void:
     check(instance.state.player == 1 and instance.handoff.visible and instance.ready_button.visible
         and not instance.board.is_visible_in_tree(), "Large hands off privately to the next human")
     instance._save_at_handoff()
+    _pick_slot(instance)
     var save_path: String = instance.campaign_path
     var saved := CampaignSave.read(save_path)
     check(saved.error == OK and saved.awaiting_handoff and saved.state.first_player() == 5
@@ -5098,7 +5109,7 @@ func _test_computer_handoff_scene() -> void:
     _confirm_end_turn_warning(instance)
     await _await_enemy_turn(instance)
     check(instance.state.player == 1 and instance.state.day == 2, "ending the human turn plays the computer turn and returns to the human")
-    var latest := CampaignSave.read(instance.CampaignSlots.auto_path(instance.campaign_path, instance.state.campaign_id))
+    var latest := CampaignSave.read(instance.CampaignSlots.auto_path(instance.campaign_path))
     check(latest.error == OK and latest.state.snapshot() == instance.state.snapshot() and not latest.state.is_computer_turn(),
         "single-player autosave commits only the human turn after the computer has played")
     var waiting := GameState.new()
@@ -6249,7 +6260,7 @@ func _test_unoccupied_capital_selection() -> void:
     instance._close_settlement_management()
     var path: String = instance.campaign_path
     check(CampaignSave.write(game, false, path) == OK, "the unoccupied capital fixture saves")
-    instance._resume_campaign(false)
+    instance._resume_campaign(false, path)
     instance.ready_button.pressed.emit()  # two people share this campaign
     Tap.press(instance, home)
     check(instance.map_focus_tile == home and instance.inspecting_settlement and _names_city_management(instance),
@@ -6285,7 +6296,7 @@ func _test_capital_selection_after_tavern() -> void:
         "the capital visitor is selectable immediately after requesting a Tavern hire")
     var path: String = instance.campaign_path
     check(CampaignSave.write(game, false, path) == OK, "the Tavern selection fixture saves")
-    instance._resume_campaign(false)
+    instance._resume_campaign(false, path)
     instance.ready_button.pressed.emit()  # two people share this campaign
     Tap.press(instance, home)
     check(instance.board.selected and instance.state.managed_settlement(1).tile == home,
@@ -6328,7 +6339,7 @@ func _test_capital_selection_after_immediate_tavern_at_empty_gate() -> void:
 
     var path: String = instance.campaign_path
     check(CampaignSave.write(game, false, path) == OK, "the immediate Tavern visitor fixture saves")
-    instance._resume_campaign(false)
+    instance._resume_campaign(false, path)
     instance.ready_button.pressed.emit()  # two people share this campaign
     Tap.press(instance, home)
     check(instance.board.selected and instance.state.army_id_at(1, home) == visitor_id
@@ -7639,14 +7650,18 @@ func _test_default_campaign_menu() -> void:
     check(instance.state.scenario_id == GameState.EXTRA_SMALL and instance.state.computer_faction == 2
         and instance.state.player == 1 and not instance.state.is_computer_turn()
         and instance.state.ai_difficulty(2) == GameState.AiDifficulty.NORMAL and instance.board.is_visible_in_tree()
-        and not FileAccess.file_exists(path) and FileAccess.file_exists(instance.CampaignSlots.auto_path(path, instance.state.campaign_id)),
+        and not FileAccess.file_exists(path) and FileAccess.file_exists(instance.CampaignSlots.auto_path(path)),
         "the defaults start Extra Small with an autosave and no manual save")
 
     instance._save_campaign(false, func(_message: String) -> void: pass)
+    check(instance.confirm_dialog.choices.get_children().map(func(button: Button) -> String: return button.text)
+        == ["Slot 1 · Empty", "Slot 2 · Empty", "Slot 3 · Empty"] and not FileAccess.file_exists(path), "saving asks for one of three slots")
+    _pick_slot(instance)
     var first_save := FileAccess.get_file_as_bytes(path)
-    check(not instance.confirm_dialog.visible and not first_save.is_empty(), "the first save of a campaign asks nothing")
+    check(not instance.confirm_dialog.visible and not first_save.is_empty(), "an empty slot asks nothing more")
     check(instance.state.move_direction(1, Vector2i.RIGHT), "the running campaign makes progress")
     instance._save_campaign(false, func(_message: String) -> void: pass)
+    _pick_slot(instance)
     check(instance.confirm_dialog.visible and FileAccess.get_file_as_bytes(path) == first_save, "manual replacement needs confirmation")
     instance.confirm_dialog.confirm_button.pressed.emit()
     first_save = FileAccess.get_file_as_bytes(path)
@@ -7696,17 +7711,17 @@ func _test_default_campaign_menu() -> void:
     check(not instance._has_unsaved_progress(), "the rival's opening turn is not progress the player can lose")
 
     instance._save_campaign(false, func(_message: String) -> void: pass)
-    check(not dialog.visible and FileAccess.get_file_as_bytes(path) == first_save, "each campaign has an independent manual save")
-    var other_path: String = instance._manual_path()
-    check(other_path != path, "the two manual saves are separate files")
+    _pick_slot(instance, 2)
+    check(not dialog.visible and FileAccess.get_file_as_bytes(path) == first_save, "saving to Slot 2 leaves Slot 1 alone")
+    var other_path: String = instance.CampaignSlots.slot_path(path, 2)
     var replaced := CampaignSave.read(other_path)
-    check(replaced.error == OK and replaced.state.snapshot() == instance.state.snapshot(), "Replace Save stores the running campaign")
+    check(replaced.error == OK and replaced.state.snapshot() == instance.state.snapshot(), "Slot 2 stores the running campaign")
     check(not instance._has_unsaved_progress(), "a stored campaign has nothing left to lose")
     instance.opening_rival_turn = true
-    instance._resume_campaign(false)
+    instance._resume_campaign(false, other_path)
     check(not instance.opening_rival_turn and not instance._has_unsaved_progress(), "a resumed campaign has no opening rival turn")
     instance.unconfirmed_slots[other_path] = instance.write_revision
-    instance._resume_campaign(false)
+    instance._resume_campaign(false, other_path)
     check(instance._has_unsaved_progress(), "resuming a save the browser never confirmed still asks before leaving")
     instance.unconfirmed_slots.clear()
     instance._open_main_menu()

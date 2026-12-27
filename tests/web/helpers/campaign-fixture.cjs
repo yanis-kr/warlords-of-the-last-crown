@@ -1,4 +1,4 @@
-const { restoreSlot } = require('./menu.cjs');
+const { chooseSaveSlot, restoreSlot } = require('./menu.cjs');
 const { expect } = require('@playwright/test');
 const { decodeCampaignSave } = require('./godot-variant.cjs');
 const { controlNames, startRetainedCampaign, tapControl } = require('./menu.cjs');
@@ -69,7 +69,8 @@ async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo
 
   await tapControl(page, frame, 'Menu');
   await tapControl(page, frame, 'Campaign');
-  await tapControl(page, frame, 'Save Campaign', { wait: 1200 });
+  await tapControl(page, frame, 'Save Campaign', { wait: 600 });
+  await chooseSaveSlot(page, frame);
   await expect(frame.locator('html')).toHaveAttribute('data-campaign-save', 'confirmed');
 
   // Replace only the save bytes; keep the game's ordinary IDBFS metadata and path.
