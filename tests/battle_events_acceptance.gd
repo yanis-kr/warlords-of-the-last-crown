@@ -26,6 +26,20 @@ static func run(check: Callable) -> void:
     var offense: Dictionary = first.details.attacker_attack
     var defense: Dictionary = first.details.defender_defense
     var target: Dictionary = defense.targets.spearmen
+    var panel = preload("res://scripts/ui/battle_round_panel.gd")
+    var neutral := Battle.resolve(attacker, {"troops": {"archers": 2}, "heroes": []}, 42, 0, false, true)
+    var neutral_lines := "\n".join(panel.source_lines(neutral, 1, 1, false))
+    check.call(neutral_lines.contains("Attack 4 to 4.00") and neutral_lines.contains("Defense 1 to 1.00")
+        and neutral_lines.contains("With luck %.2f" % (neutral.rounds[0].defender_raw / 2.0)),
+        "neutral Archers show unbuffed stats and their actual rolled attack")
+    neutral.rounds[0].details.defender_attack.erase("troop_stats")
+    check.call(panel.source_lines(neutral, 1, 1, false).has("Unit stats not recorded"),
+        "older detailed rounds do not invent unit statistics")
+    var lines := "\n".join(panel.source_lines(resolved, 1, 0, true))
+    var guarded := "\n".join(panel.source_lines(resolved, 1, 1, false))
+    check.call(lines.contains("Attack 4 to 5.20") and lines.contains("With luck %.2f" % (5.2 * first.attacker_multiplier))
+        and guarded.contains("Defense 8 to %.2f" % ((target.durability_factor - 1.0) * 20.0)),
+        "per-type display matches artifact attack, rolled luck and actual wall-protected durability")
     check.call(is_equal_approx(offense.troop_bonus, 0.3)
         and is_equal_approx(offense.commander.artifact_bonus, 0.2)
         and offense.commander.hero_id == 1

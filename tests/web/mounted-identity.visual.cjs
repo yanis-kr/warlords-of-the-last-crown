@@ -1,3 +1,4 @@
+const { restoreSlot } = require('./helpers/menu.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
@@ -45,7 +46,7 @@ test('six mounted identities on the map and hero screen', async ({ page, request
         await new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error); }); db.close();
       }, { bytes: [...fixture(cls,variant)], savePath });
       await page.reload(); await expect(frame.locator('#status')).toBeHidden({ timeout: 45000 });
-      await tapControl(page, frame, 'Continue Campaign', { wait: 2500 });
+      await restoreSlot(page, frame);
       await expect(frame.getByRole('region', { name: 'Adventure map' }).getByRole('button', { name: /Capital/ }).first()).toBeVisible({ timeout: 40000 });
     }
     first = false;

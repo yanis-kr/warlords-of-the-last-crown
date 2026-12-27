@@ -2086,8 +2086,11 @@ Death and resurrection do not reset eligibility.
 | First discovery of a treasure map fragment by faction | 100 |
 | First recovery of a particular ultimate artifact by faction | 300 |
 | First capture of a particular settlement by faction | 200 |
+| Each later capture by the same faction, even undefended (#827) | 25 |
 | Library visit | 200 |
 | Raven Shrine visit | 50 |
+
+Conquest XP is shared by surviving capturing heroes separately from ordinary combat XP. Entering a friendly settlement grants neither reward.
 
 One-time faction rewards cannot be repeated through city exchanges, artifact transfers or revisiting locations.
 
@@ -2114,6 +2117,10 @@ A player selecting a known guardian or protected object receives the confirmatio
 Use existing battle gold and XP rules; protected rewards are separate interactions and are never granted twice. Persistent object eligibility rules (one-time faction or hero rewards, chest consumption, artifact ownership and shared recruitment reserves) remain unchanged. If the triggering tile is the object tile, resolve combat first and then offer the normal interaction to a surviving eligible hero. If the hero is elsewhere, require legal approach and interaction.
 
 Ground guardians cannot attack a flying army above terrain inaccessible to them. Fully flying guardians can engage such an army within their radius. Flying armies must still defeat required guardians before protected interaction. Apply existing stranded-hero and artifact recovery rules after combat. Castle and hamlet walls cannot be entered (§14.7).
+
+**Armies of other kingdoms (v0.16, #832).** An army of another kingdom has the same one-square zone. A step onto any of the eight squares around it starts a battle at once, with the moving army as the attacker, also when that army was out of sight. The same flight and terrain rule applies. Rival armies and neutral groups around one square fight one after another in the stable order above, one battle per occupied square; if several armies share that square, the strongest defends. Ordinary hero battle rewards, artifact recovery and reports for both kingdoms apply, and the winner stays on the square it stepped onto. Routes avoid the zone of a rival in sight when another way exists; otherwise the forecast and confirmation of a guardian zone apply.
+
+An army inside a settlement and troops posted in a watchtower without a hero have no zone. Only a step starts such a battle: recruiting, exchanging, merging, splitting, taking a gate and advancing onto a beaten defender's square never do. Armies already side by side fight only when one of them attacks or steps onto a square beside the other; stepping out of every zone is free. Computer players accept such a battle only at the odds at which they would attack.
 
 ## 24.5 Provisional neutral army configurations
 
@@ -3373,3 +3380,11 @@ A first visit per kingdom surveys terrain in a square of radius 4 on Extra Small
 Road transit generates a private dated report per observed hostile army between the owner's turns. Only the last observed square, direction when both steps were seen, kingdom and rough force description survive. Mixed troops have no single type. Reports survive losing the tower. A tower grants +1 flat defense to a defending field army or garrison, adding 0.05 to the durability factor without siege bonuses or permanent Army Power. Visiting armies defend first. A surviving garrison requires an explicit separate attack. Fights against a kingdom's garrison award no gold or XP. A victor must leave troops to maintain the watch.
 
 Computer players may survey nearby empty towers and post spare infantry. Hard can assign a second soldier from a larger stack and assault a nearby favorable watch or neutral guard after higher-value emergency orders. Other difficulties can bypass an enemy watch. All decisions use ordinary commands and observed intelligence.
+
+## v0.16 campaign saves (#830)
+
+This device has one autosave and three manual slots, shared by all campaigns. Starting a new campaign creates its first autosave. End Turn stores the incoming human turn after the computer seats have played, or the final campaign outcome. In Hot Seat, commit before showing the next human's private handoff. A canceled or blocked End Turn never advances the autosave, and an autosave never writes to a slot. Tutorials stay isolated. The single save of earlier versions is Slot 1.
+
+Saving asks for a slot, and a filled slot asks before it is replaced. Before a new campaign or an older save takes over the autosave, offer to keep the autosave in a slot, other than the one being restored, if it holds an unfinished campaign past day 1 that no slot has.
+
+Continue Game and Resume Saved Campaign always list the autosave and the three slots, with the campaign identity, map, week, day, active kingdom and time of each, or that it is empty or cannot be read. Shared games always resume behind the handoff curtain. Preserve the pending report until acknowledged. Ask before restoring over unsaved progress. Confirm web persistence against the browser's committed copy. A damaged slot may recover its previous verified generation. Keep earlier compatible campaigns available.

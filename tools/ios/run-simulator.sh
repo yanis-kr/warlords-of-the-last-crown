@@ -60,7 +60,7 @@ start() {
   SIMCTL_CHILD_OS_ACTIVITY_DT_MODE=enable xcrun simctl launch --console-pty "$udid" "$bundle" "$@" > "$app_log" 2>&1 &
   launcher=$!
   children+=("$launcher")
-  # Green runs took up to 344 s. Two starts of this length must fit into the time limit of the step in ios.yml.
+  # Green runs took up to 344 s. Three starts of this length must fit into the time limit of the step in ios.yml.
   while ((SECONDS - launched < 720)); do
     sleep 5
     xcrun simctl io "$udid" screenshot "$out/screen.png" > /dev/null 2>&1 || continue
@@ -84,6 +84,19 @@ start() {
   echo 'ok    still running 15 s later'
 }
 
+# Waits for the game's own answer about the saves. The screen cannot tell when it is due: on a second launch iOS first
+# shows a picture of the previous one, seconds before the engine starts.
+saves_verified() { # write|read
+  for ((waited = 0; waited < 180; waited += 5)); do
+    if grep -q "WOTLC both slots verified $1" "$app_log" "$system_log"; then return 0; fi
+    if grep -q 'restart check failed' "$app_log" "$system_log"; then problem='the game reports a wrong save'; return 1; fi
+    alive || { problem='the app stopped'; return 1; }
+    sleep 5
+  done
+  problem='the game gave no answer within 180 s'
+  return 1
+}
+
 # Ends the app and its launcher, so that nothing of the first start is seen as the second.
 stop() {
   limited 60 xcrun simctl terminate "$udid" "$bundle" > /dev/null 2>&1 || true
@@ -98,6 +111,7 @@ stop() {
 # The runners have no sound hardware. Probably the simulator's sound service sometimes does not answer, and Apple's sound
 # library then ends the app with this message. Only in that case the app is started once more without sound, and the
 # result and a warning on the run's page say so.
+export SIMCTL_CHILD_WOTLC_SAVE_CHECK=write
 sound=on
 if ! start; then
   if grep -q 'RPC timeout. Apparently deadlocked. Aborting now' "$app_log"; then
@@ -111,8 +125,30 @@ if ! start; then
   fi
 fi
 
+# Terminate the native process before testing recovery. Each launch checks
+# both files against distinct full campaign snapshots, including the handoff.
+saves_verified write || fail "the simulator did not commit both saves: $problem"
+stop
+mv "$app_log" "$out/first-launch.log"
+cp "$out/screen.png" "$out/first-launch.png"
+export SIMCTL_CHILD_WOTLC_SAVE_CHECK=read
+start --audio-driver Dummy || fail "$problem"
+saves_verified read || fail "the saves were not verified after app termination: $problem"
+# The start screen seen above may have been that picture, so look again now that the engine runs.
+# It is drawn up to 110 s after the saves are verified.
+drawn=
+for ((waited = 0; waited < 240; waited += 5)); do
+  sleep 5
+  alive || fail 'the app stopped after the saves were verified'
+  xcrun simctl io "$udid" screenshot "$out/screen.png" > /dev/null 2>&1 || continue
+  "$reader" "$out/screen.png" > "$out/screen-text.txt" || continue
+  if grep -Eiq "$expected" "$out/screen-text.txt"; then drawn=yes; break; fi
+done
+[[ -n "$drawn" ]] || fail 'the start screen did not return after the second launch'
+echo 'ok    both campaign slots restored after app termination'
+
 # Without Godot's own first line the log is not Godot's, and finding no error in it would prove nothing.
-cat "$app_log" "$system_log" > "$out/all.log"
+cat "$out/first-launch.log" "$app_log" "$system_log" > "$out/all.log"
 grep -Eq 'Godot Engine v[0-9]' "$out/all.log" || fail 'the log does not contain the output of Godot'
 if grep -Eq 'SCRIPT ERROR|SHADER ERROR|Program crashed|handle_crash' "$out/all.log"; then
   grep -E -A3 'SCRIPT ERROR|SHADER ERROR|Program crashed|handle_crash' "$out/all.log" | head -20

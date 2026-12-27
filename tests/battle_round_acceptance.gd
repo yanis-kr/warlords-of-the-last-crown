@@ -27,6 +27,18 @@ static func run(check: Callable, tree: SceneTree) -> void:
         for side in 2:
             var own: String = RoundPanel.SIDES[side]
             var shown := RoundPanel.facts(report, number, side)
+            var attack: Dictionary = round.details[own + "_attack"]
+            var count: Dictionary = report.initial[side].troops if number == 1 else report.rounds[number - 2].details[own + "_left"].troops
+            var raw: float = attack.hero_attack * round[own + "_multiplier"]
+            var sources_now := "\n".join(RoundPanel.source_lines(report, number, side, true))
+            for kind in count:
+                var row: Dictionary = attack.troop_stats[kind]
+                raw += row.with_luck * count[kind]
+                matches = matches and sources_now.contains("With luck %.2f" % row.with_luck)
+                var targets: Dictionary = round.details[own + "_defense"].targets
+                if targets.has(kind):
+                    matches = matches and is_equal_approx(targets[kind].durability_factor, 1.0 + row.defense / 20.0)
+            matches = matches and count.size() == attack.troop_stats.size() and is_equal_approx(raw, round[own + "_raw"])
             matches = matches and is_equal_approx(shown.luck, round[own + "_multiplier"] - 1.0) \
                 and shown.attack == round.details[own + "_attack"].troop_bonus \
                 and shown.defense == round.details[own + "_defense"].troop_bonus \

@@ -40,7 +40,7 @@ macOS 26 is the last version for Intel, so this must change before GitHub retire
 ## What a green run proves
 
 - **Device app:** `verify-app.sh` reads the built app: arm64, built for iOS and not the simulator, identity, version, device families, orientations, icon, launch screen, privacy manifest and game data.
-- **Simulator app:** the same checks, then `run-simulator.sh` starts it on an iPhone and an iPad simulator. It passes when the words of the start screen can be read in a screenshot, the app still runs 15 seconds later, and the log has no script error or crash.
+- **Simulator app:** the same checks, then `run-simulator.sh` starts it on an iPhone and an iPad simulator. It passes when the words of the start screen can be read in a screenshot, the app still runs 15 seconds later, and the log has no script error or crash. Between two starts it ends the app and checks that a manual save and an autosave written by the first start are read back unchanged by the second (#830). That check, `platform/ios/save_restart.gd`, is added only to the simulator copy, never to the device app or the web build.
 
 The app starts with sound. Sometimes the sound service of a simulator on these machines does not seem to answer, and the app is ended with "RPC timeout. Apparently deadlocked". Only then the script ends what is left of it and starts it once more without sound. A warning on the run's page says so, and `result.json` and the summary say `sound: off`. If that appears in every run, look for a fault in the app's sound.
 

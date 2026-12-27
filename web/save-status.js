@@ -26,17 +26,20 @@
     }
   }
 
-  window.confirmCampaignSave = (path, expectedDigest) => {
+  const latest = {};
+  window.confirmCampaignSave = (path, expectedDigest, automatic = false) => {
+    const key = automatic ? "campaignAutosave" : "campaignSave";
     const result = { done: false, saved: false };
+    latest[key] = result;
     const finish = saved => {
       if (result.done) return;
       clearTimeout(deadline);
       result.saved = saved;
       result.done = true;
-      document.documentElement.dataset.campaignSave = saved ? 'confirmed' : 'unconfirmed';
+      if (latest[key] === result) document.documentElement.dataset[key] = saved ? 'confirmed' : 'unconfirmed';
     };
     const deadline = setTimeout(() => finish(false), timeoutMs);
-    document.documentElement.dataset.campaignSave = 'pending';
+    document.documentElement.dataset[key] = 'pending';
     (async () => {
       while (!result.done) {
         if (await readDigest(path) === expectedDigest) {

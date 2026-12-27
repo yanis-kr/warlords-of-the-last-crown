@@ -87,6 +87,7 @@ func _run_tests() -> void:
     preload("res://tests/campaign_choices_acceptance.gd").run(check)
     preload("res://tests/movement_plan_acceptance.gd").run(check)
     preload("res://tests/guardian_acceptance.gd").run(check)
+    preload("res://tests/rival_zone_acceptance.gd").run(check)
     preload("res://tests/forge_frontier_acceptance.gd").run(check)
     preload("res://tests/action_queue_acceptance.gd").run(check)
     preload("res://tests/footprint_acceptance.gd").run(check)
@@ -256,6 +257,7 @@ func _run_tests() -> void:
     await _test_forge_scene()
     await _test_campaign_draw_scene()
     await _test_save_resume_scene()
+    await preload("res://tests/save_slots_acceptance.gd").run(check, self)
     await _test_small_start_scene()
     await _test_computer_starts_scene()
     await _test_standard_start_scene()
@@ -268,6 +270,7 @@ func _run_tests() -> void:
     await _test_protected_reward_confirmation_scene()
     await _test_persistent_attack_controls()
     await _test_selection_after_defeat()
+    await _test_campaign_camera()
     await _test_selected_hero_camera()
     await _test_queue_navigation_scene()
     await _test_queue_completion_scene()
@@ -580,8 +583,8 @@ func _test_visibility_and_routes() -> void:
     check(game.tile_visibility(1, Vector2i(9, 4)) == Visibility.EXPLORED
         and game.preview_route(1, Vector2i(10, 4)).path.has(Vector2i(9, 4)),
         "preview does not expose an unseen enemy on explored terrain")
-    check(game.follow_route(1, Vector2i(10, 4)) == Vector2i(8, 4) and game.movement_left(1) == 24,
-        "travel stops before the unseen enemy and spends movement on completed steps only")
+    check(game.follow_route(1, Vector2i(10, 4)) == Vector2i(7, 4) and game.battle_count == 0,
+        "travel stops before the zone of an enemy that comes into sight (#832)")
     check(game.tile_visibility(1, Vector2i(9, 4)) == Visibility.VISIBLE,
         "the enemy enters scouting range during travel")
     game.reset(2)
@@ -2081,6 +2084,41 @@ func _test_queue_navigation_scene() -> void:
         "an off-screen mandatory decision redirects navigation to the required hero")
     instance.queue_free()
     await process_frame
+
+func _test_campaign_camera() -> void:
+    var instance = _new_main_scene()
+    _mount_campaign_fixture(instance)
+    await process_frame
+    var colors := preload("res://scripts/core/faction_setup.gd").COLORS.keys()
+    for scenario in [GameState.EXTRA_SMALL, GameState.SMALL, GameState.SEEDED_SMALL, GameState.STANDARD, GameState.LARGE]:
+        var count := 6 if scenario == GameState.LARGE else (4 if scenario == GameState.STANDARD else 2)
+        for index in colors.size():
+            var seats := []
+            for seat in count:
+                seats.append({"color": colors[posmod(index + seat - (index % count), colors.size())], "civilization": "Human"})
+            var game := GameState.new(1, 42)
+            var first := 1 + index % count
+            check(game.reset(first, scenario, seats), "camera scenario %s seat %d" % [scenario, first])
+            instance._adopt_new_campaign(game)
+            var tile: Vector2i = game.selected_army(first).tile
+            var board = instance.board
+            check(board.focus_tile == tile and board.tile_screen_rect(tile).has_area()
+                and board.state.player == first and game.tile_visibility(first, tile) == Visibility.VISIBLE
+                and game.tile_visibility(first % count + 1, tile) == Visibility.UNEXPLORED,
+                "opening camera and private fog %s %s" % [scenario, game.factions[first].color])
+    var current: GameState = instance.state
+    var hero: Vector2i = current.selected_army(current.player).tile
+    instance.board.look_at_tile(hero + Vector2i.ONE)
+    var before: Dictionary = instance.board.camera_snapshot()
+    instance.seat_views[current.player] = before
+    instance.board.focus_region(Vector2i.ZERO, true)
+    instance._focus_campaign_region()
+    check(instance.board.camera_snapshot() == before, "a returning seat restores its own pan and zoom")
+    instance.seat_views.clear()
+    current.factions[current.player].armies.clear()
+    instance._focus_campaign_region()
+    check(instance.board.focus_tile == current.factions[current.player].capital.tile, "no hero falls back to the capital")
+    instance.free()
 
 func _test_selected_hero_camera() -> void:
     var instance = _new_main_scene()
@@ -3610,7 +3648,6 @@ func _test_multi_faction_battles() -> void:
     first_defender.troops = {}
     first_defender.heroes[0].hp = 1
     var second_defender := game.selected_army(4)
-    second_defender.tile = second_target
     second_defender.troops = {"dragons": 6}
     game.terrain[first_target] = Terrain.GRASSLAND
     game.terrain[second_target] = Terrain.GRASSLAND
@@ -3630,6 +3667,8 @@ func _test_multi_faction_battles() -> void:
         and game.selected_army(1).tile == first_target and game.factions[1].gold > 400,
         "victory removes the actual defending army and rewards the attacker")
 
+    second_defender.tile = second_target
+    game._update_scouting(1)
     var attacker := game.selected_army(1)
     attacker.troops = {}
     attacker.heroes[0].hp = 1
@@ -3907,11 +3946,12 @@ func _test_resurrection() -> void:
 func _test_repeat_resurrection_rewards() -> void:
     var game := _field_battle_fixture(42, Vector2i(5, 4))
     var tile := Vector2i(5, 4)
-    var reserve := Scenario.create_warlord_army(3, Vector2i(6, 4), {})
+    var reserve := Scenario.create_warlord_army(3, Vector2i(7, 4), {})
     check(game.add_scenario_army(2, reserve), "a reserve hero can resurrect a repeatedly defeated hero")
     game.factions[2].gold = 550
     var first := game.attack_army(1, tile)
-    game.selected_army(1).tile = Vector2i(4, 4)
+    game.selected_army(1).tile = Vector2i(3, 4)
+    game.selected_army(2).tile = Vector2i(6, 4)
     game.end_turn(1)
     check(game.move_direction(2, Vector2i.LEFT) and game.resurrect_hero(2, 2)
         and game.factions[2].gold == 0, "the first defeated hero returns at the full cost")
@@ -3919,6 +3959,8 @@ func _test_repeat_resurrection_rewards() -> void:
     army.heroes[0].hp = 1
     army.heroes[1].hp = 1
     game.end_turn(2)
+    game.selected_army(1).tile = Vector2i(4, 4)
+    game._update_scouting(1)
     var repeated := game.attack_army(1, tile)
     check(first.rewards == {"gold": 50, "experience": 125}
         and repeated.rewards == {"gold": 100, "experience": 250} and game.fallen_heroes[2].hero.history.size() == 3,
@@ -3959,7 +4001,7 @@ func _test_campaign_victories() -> void:
     capital.tile = tile
     capital.garrison.clear()
     var enemy := game.selected_army(2)
-    enemy.tile = Vector2i(6, 4)
+    enemy.tile = Vector2i(7, 4)
     check(game.attack_settlement(1, tile).captured and game.campaign_outcome == outcomes.ONGOING
         and game.victory_progress(1).rivals == 1,
         "taking the last settlement does not eliminate an opponent with a living hero")
@@ -3967,6 +4009,8 @@ func _test_campaign_victories() -> void:
         {"event": "Settlement captured", "day": 1, "tile": tile, "detail": "Orange Capital"},
     ],
         "an undefended capture records the settlement without a battle win")
+    enemy.tile = Vector2i(6, 4)
+    game._update_scouting(1)
     check(game.attack_army(1, Vector2i(6, 4)).outcome == Battle.Outcome.ATTACKER_WINS
         and game.campaign_outcome == outcomes.STEEL and game.winner == 1 and game.fallen_heroes.has(2),
         "losing the last living hero without a settlement awards Steel immediately")
@@ -4478,6 +4522,20 @@ func _test_save_errors() -> void:
     check(not game.restore_snapshot(invalid) and game.snapshot() == unchanged,
         "malformed campaign state is rejected without partially changing the game")
 
+func _restore_manual(instance) -> void:
+    _press_start_menu(instance, "ResumeCampaign")
+    for index in instance.start_menu.slots.size():
+        if instance.start_menu.slots[index].path == instance.campaign_path:
+            _press_start_menu(instance, "Restore%d" % index)
+            if instance.confirm_dialog.visible:
+                instance.confirm_dialog.choices.get_node("WithoutKeeping").pressed.emit()
+            return
+    check(false, "the manual save is available in Continue Game")
+
+## Answers the question which slot to save to.
+func _pick_slot(instance, number := 1) -> void:
+    instance.confirm_dialog.choices.get_node("SaveSlot%d" % number).pressed.emit()
+
 func _test_save_resume_scene() -> void:
     var first = _new_main_scene()
     var path: String = first.campaign_path
@@ -4486,6 +4544,7 @@ func _test_save_resume_scene() -> void:
     check(first.state.move_direction(1, Vector2i.RIGHT), "save fixture moves a hero before saving")
     first.campaign_button.pressed.emit()
     first.reward_choices.find_child("SaveCampaign", true, false).pressed.emit()
+    _pick_slot(first)
     var active_save := CampaignSave.read(path)
     check(active_save.error == OK and not active_save.awaiting_handoff
         and active_save.state.selected_army(1).tile == Vector2i(5, 4)
@@ -4495,6 +4554,8 @@ func _test_save_resume_scene() -> void:
     first.find_child("EndTurn", true, false).pressed.emit()
     _confirm_end_turn_warning(first)
     first.handoff_save.pressed.emit()
+    _pick_slot(first)
+    first.confirm_dialog.confirm_button.pressed.emit()
     var handoff_save := CampaignSave.read(path)
     check(first.handoff.visible and first.handoff_feedback.text.contains("Campaign saved")
         and handoff_save.error == OK and handoff_save.awaiting_handoff and handoff_save.state.player == 2,
@@ -4507,7 +4568,7 @@ func _test_save_resume_scene() -> void:
     await process_frame
     check(resumed.start_menu.visible and not resumed.board.is_visible_in_tree() and not resumed.reward_panel.visible,
         "a reopened game offers resume before showing a board or overwriting the save")
-    _press_start_menu(resumed, "ResumeCampaign")
+    _restore_manual(resumed)
     check(resumed.state.player == 2 and resumed.handoff.visible and not resumed.board.is_visible_in_tree()
         and resumed.handoff_label.text.contains("Pass to the Orange Kingdom"),
         "resuming a saved handoff waits before revealing the correct player's board")
@@ -4521,12 +4582,13 @@ func _test_save_resume_scene() -> void:
     check(resumed.state.player == 1 and resumed.state.selected_army(1).tile == Vector2i(4, 4)
         and CampaignSave.read(path).awaiting_handoff, "starting a new campaign leaves the saved slot intact")
 
+    DirAccess.remove_absolute(path + ".previous")
     var broken := FileAccess.open(path, FileAccess.WRITE)
     broken.store_32(0)
     broken.close()
     var active: Dictionary = resumed.state.snapshot()
     resumed.campaign_button.pressed.emit()
-    resumed.reward_choices.find_child("ResumeCampaign", true, false).pressed.emit()
+    resumed._resume_campaign(false, path)
     check(resumed.reward_panel.visible and resumed.reward_choices.get_child(-1).text.contains("Could not read")
         and resumed.state.snapshot() == active, "an unusable save reports the problem and preserves the running game")
     resumed.free()
@@ -4596,6 +4658,7 @@ func _test_campaign_introduction() -> void:
     check(instance.state.player == 2 and not instance.handoff.visible,
         "the computer hands the first human turn over after the introduction without a pass-the-device screen")
     instance._save_at_handoff()
+    _pick_slot(instance)
     var save_path: String = instance.campaign_path
     instance.free()
 
@@ -4603,7 +4666,7 @@ func _test_campaign_introduction() -> void:
     instance.campaign_path = save_path
     root.add_child(instance)
     await process_frame
-    _press_start_menu(instance, "ResumeCampaign")
+    _restore_manual(instance)
     check(not instance.campaign_introduction.visible and not instance.handoff.visible,
         "resuming a saved campaign skips the introduction")
     instance.ready_button.pressed.emit()
@@ -4669,10 +4732,9 @@ func _test_computer_starts_scene() -> void:
         var game: GameState = preload("res://tests/campaign_choices_acceptance.gd").configured(
             human, 3 - human, GameState.AiDifficulty.NORMAL)
         instance.reward_panel.hide()
-        instance.state = game
-        instance.board.state = game
-        instance._refresh()
-        instance._present_new_campaign()
+        instance._adopt_new_campaign(game)
+        check(instance.board.focus_tile == game.selected_army(human).tile,
+            "an AI opener shows only the human home before the first rival cue")
         check(instance.enemy_turn_running and not instance.handoff.visible,
             "the computer's opening turn plays in view when seat %d is human" % human)
         var deadline := Time.get_ticks_msec() + 20000
@@ -4723,6 +4785,7 @@ func _test_standard_start_scene() -> void:
     check(instance.state.player == 1 and instance.handoff.visible and instance.ready_button.visible
         and not instance.board.is_visible_in_tree(), "Standard hands off from Hard AI to the next human faction")
     instance._save_at_handoff()
+    _pick_slot(instance)
     var save_path: String = instance.campaign_path
     var saved := CampaignSave.read(save_path)
     check(saved.error == OK and saved.awaiting_handoff and saved.state.first_player() == 3
@@ -4734,7 +4797,7 @@ func _test_standard_start_scene() -> void:
     instance.campaign_path = save_path
     root.add_child(instance)
     await process_frame
-    _press_start_menu(instance, "ResumeCampaign")
+    _restore_manual(instance)
     check(instance.handoff.visible and not instance.board.is_visible_in_tree()
         and instance.handoff_label.text.contains("Blue Kingdom"), "Standard resumes with the next faction's map hidden")
     instance.ready_button.pressed.emit()
@@ -4797,6 +4860,7 @@ func _test_large_start_scene() -> void:
     check(instance.state.player == 1 and instance.handoff.visible and instance.ready_button.visible
         and not instance.board.is_visible_in_tree(), "Large hands off privately to the next human")
     instance._save_at_handoff()
+    _pick_slot(instance)
     var save_path: String = instance.campaign_path
     var saved := CampaignSave.read(save_path)
     check(saved.error == OK and saved.awaiting_handoff and saved.state.first_player() == 5
@@ -4808,7 +4872,7 @@ func _test_large_start_scene() -> void:
     instance.campaign_path = save_path
     root.add_child(instance)
     await process_frame
-    _press_start_menu(instance, "ResumeCampaign")
+    _restore_manual(instance)
     check(instance.handoff.visible and not instance.board.is_visible_in_tree(),
         "Large resumes on the concealed handoff")
     instance.ready_button.pressed.emit()
@@ -5045,6 +5109,9 @@ func _test_computer_handoff_scene() -> void:
     _confirm_end_turn_warning(instance)
     await _await_enemy_turn(instance)
     check(instance.state.player == 1 and instance.state.day == 2, "ending the human turn plays the computer turn and returns to the human")
+    var latest := CampaignSave.read(instance.CampaignSlots.auto_path(instance.campaign_path))
+    check(latest.error == OK and latest.state.snapshot() == instance.state.snapshot() and not latest.state.is_computer_turn(),
+        "single-player autosave commits only the human turn after the computer has played")
     var waiting := GameState.new()
     waiting.computer_faction = 2
     var ended := waiting.end_turn(waiting.player)
@@ -5060,7 +5127,7 @@ func _test_computer_handoff_scene() -> void:
     instance.campaign_path = path
     _mount_campaign_fixture(instance)
     await process_frame
-    _press_start_menu(instance, "ResumeCampaign")
+    _restore_manual(instance)
     check(not instance.handoff.visible and instance.state.player == 1,
         "loading a pending computer turn plays it at once and returns to the human")
     await _await_enemy_turn(instance)
@@ -5116,9 +5183,9 @@ func _test_first_capture_experience() -> void:
     capital.owner = 2
     army.tile = Vector2i(4, 4)
     var repeat := game.attack_settlement(1, tile)
-    check(repeat.captured and not repeat.has("capture_experience")
-        and army.heroes[0].experience == 100 and army.heroes[1].experience == 100,
-        "recapturing the same settlement grants no additional first-capture XP")
+    check(repeat.captured and repeat.capture_experience == 25 and not repeat.has("rewards")
+        and army.heroes[0].experience == 113 and army.heroes[1].experience == 112,
+        "an empty recapture shares 25 XP without combat XP")
 
 func _test_level_up_scene() -> void:
     var instance = _new_main_scene()
@@ -5281,6 +5348,10 @@ func _test_hamlet_capture() -> void:
         and game.owned_settlements(1).size() == 1 and not game.move_direction(1, -outward)
         and game.can_attack_settlement(1, tile), "a neutral hamlet has only its defense garrison and blocks movement")
     var battle := game.attack_settlement(1, tile)
+    check(battle.rewards.experience == 200 and game.selected_army(1).heroes[0].experience == 400,
+        "20 Spearmen grant combat XP exactly once alongside the conquest award")
+    check(game.attack_settlement(1, tile).is_empty() and game.selected_army(1).heroes[0].experience == 400,
+        "a friendly gate grants no additional experience")
     check(battle.captured and battle.neutral_name == "Bridge Hamlet" and battle.capture_experience == 200
         and hamlet.owner == 1 and hamlet.civilization == "Orc" and hamlet.garrison.is_empty()
         and game.managed_settlement(1) == hamlet, "day-one conquest gains the hamlet and preserves its civilization")
@@ -6189,7 +6260,7 @@ func _test_unoccupied_capital_selection() -> void:
     instance._close_settlement_management()
     var path: String = instance.campaign_path
     check(CampaignSave.write(game, false, path) == OK, "the unoccupied capital fixture saves")
-    instance._resume_campaign(false)
+    instance._resume_campaign(false, path)
     instance.ready_button.pressed.emit()  # two people share this campaign
     Tap.press(instance, home)
     check(instance.map_focus_tile == home and instance.inspecting_settlement and _names_city_management(instance),
@@ -6225,7 +6296,7 @@ func _test_capital_selection_after_tavern() -> void:
         "the capital visitor is selectable immediately after requesting a Tavern hire")
     var path: String = instance.campaign_path
     check(CampaignSave.write(game, false, path) == OK, "the Tavern selection fixture saves")
-    instance._resume_campaign(false)
+    instance._resume_campaign(false, path)
     instance.ready_button.pressed.emit()  # two people share this campaign
     Tap.press(instance, home)
     check(instance.board.selected and instance.state.managed_settlement(1).tile == home,
@@ -6268,7 +6339,7 @@ func _test_capital_selection_after_immediate_tavern_at_empty_gate() -> void:
 
     var path: String = instance.campaign_path
     check(CampaignSave.write(game, false, path) == OK, "the immediate Tavern visitor fixture saves")
-    instance._resume_campaign(false)
+    instance._resume_campaign(false, path)
     instance.ready_button.pressed.emit()  # two people share this campaign
     Tap.press(instance, home)
     check(instance.board.selected and instance.state.army_id_at(1, home) == visitor_id
@@ -7511,7 +7582,7 @@ func _test_startup_main_menu() -> void:
         and _start_page_fits(instance, ["Back", "AnimationsSystem", "AnimationsOn", "AnimationsOff", "SoundOn", "SoundOff"]),
         "Settings holds the animation choice and About names the version and build")
     _press_start_menu(instance, "Back")
-    _press_start_menu(instance, "ResumeCampaign")
+    _restore_manual(instance)
     instance.ready_button.pressed.emit()  # two people share this campaign
     check(instance.state.snapshot() == game.snapshot() and instance.board.is_visible_in_tree() and not menu.visible
         and not instance.menu_backdrop.visible and not instance.campaign_introduction.visible,
@@ -7579,16 +7650,22 @@ func _test_default_campaign_menu() -> void:
     check(instance.state.scenario_id == GameState.EXTRA_SMALL and instance.state.computer_faction == 2
         and instance.state.player == 1 and not instance.state.is_computer_turn()
         and instance.state.ai_difficulty(2) == GameState.AiDifficulty.NORMAL and instance.board.is_visible_in_tree()
-        and not FileAccess.file_exists(path),
-        "the defaults start Extra Small against a Normal computer and write no save")
+        and not FileAccess.file_exists(path) and FileAccess.file_exists(instance.CampaignSlots.auto_path(path)),
+        "the defaults start Extra Small with an autosave and no manual save")
 
     instance._save_campaign(false, func(_message: String) -> void: pass)
+    check(instance.confirm_dialog.choices.get_children().map(func(button: Button) -> String: return button.text)
+        == ["Slot 1 · Empty", "Slot 2 · Empty", "Slot 3 · Empty"] and not FileAccess.file_exists(path), "saving asks for one of three slots")
+    _pick_slot(instance)
     var first_save := FileAccess.get_file_as_bytes(path)
-    check(not instance.confirm_dialog.visible and not first_save.is_empty(), "the first save of a campaign asks nothing")
+    check(not instance.confirm_dialog.visible and not first_save.is_empty(), "an empty slot asks nothing more")
     check(instance.state.move_direction(1, Vector2i.RIGHT), "the running campaign makes progress")
     instance._save_campaign(false, func(_message: String) -> void: pass)
+    _pick_slot(instance)
+    check(instance.confirm_dialog.visible and FileAccess.get_file_as_bytes(path) == first_save, "manual replacement needs confirmation")
+    instance.confirm_dialog.confirm_button.pressed.emit()
     first_save = FileAccess.get_file_as_bytes(path)
-    check(not instance.confirm_dialog.visible, "saving again over the same campaign asks nothing")
+    check(not instance.confirm_dialog.visible, "confirmed replacement closes the dialog")
     check(instance.state.move_direction(1, Vector2i.RIGHT), "the running campaign makes unsaved progress")
     var running: Dictionary = instance.state.snapshot()
 
@@ -7634,21 +7711,19 @@ func _test_default_campaign_menu() -> void:
     check(not instance._has_unsaved_progress(), "the rival's opening turn is not progress the player can lose")
 
     instance._save_campaign(false, func(_message: String) -> void: pass)
-    check(dialog.visible and FileAccess.get_file_as_bytes(path) == first_save, "replacing another campaign's save asks first")
-    dialog.find_child("CancelAction", true, false).pressed.emit()
-    check(FileAccess.get_file_as_bytes(path) == first_save, "Keep It leaves the older save")
-    instance._save_campaign(false, func(_message: String) -> void: pass)
-    dialog.find_child("ConfirmAction", true, false).pressed.emit()
-    var replaced := CampaignSave.read(path)
-    check(replaced.error == OK and replaced.state.snapshot() == instance.state.snapshot(), "Replace Save stores the running campaign")
+    _pick_slot(instance, 2)
+    check(not dialog.visible and FileAccess.get_file_as_bytes(path) == first_save, "saving to Slot 2 leaves Slot 1 alone")
+    var other_path: String = instance.CampaignSlots.slot_path(path, 2)
+    var replaced := CampaignSave.read(other_path)
+    check(replaced.error == OK and replaced.state.snapshot() == instance.state.snapshot(), "Slot 2 stores the running campaign")
     check(not instance._has_unsaved_progress(), "a stored campaign has nothing left to lose")
     instance.opening_rival_turn = true
-    instance._resume_campaign(false)
+    instance._resume_campaign(false, other_path)
     check(not instance.opening_rival_turn and not instance._has_unsaved_progress(), "a resumed campaign has no opening rival turn")
-    instance.save_unconfirmed = true
-    instance._resume_campaign(false)
+    instance.unconfirmed_slots[other_path] = instance.write_revision
+    instance._resume_campaign(false, other_path)
     check(instance._has_unsaved_progress(), "resuming a save the browser never confirmed still asks before leaving")
-    instance.save_unconfirmed = false
+    instance.unconfirmed_slots.clear()
     instance._open_main_menu()
     _press_start_menu(instance, "OpenNewGame")
     check(menu.choices.kingdom == 2 and menu.choices.difficulty == GameState.AiDifficulty.HARD

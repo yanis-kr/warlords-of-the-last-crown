@@ -191,7 +191,7 @@ func _guarded_tower(tile: Vector2i) -> void:
     scene._after_movement("")
     check(scene.watchtower_shell.visible, "walking onto an empty tower opens the troop transfer")
     scene.watchtower_panel.back.pressed.emit()
-    scene._resume_campaign(false)
+    scene._resume_campaign(false, scene.campaign_path)
     if scene.handoff.visible:
         scene._accept_handoff()
     game = scene.state

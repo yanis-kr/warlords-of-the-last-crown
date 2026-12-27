@@ -115,15 +115,16 @@ static func troop_portrait(troop: String, civilization := "", kingdom := OWN_KIN
     var id := "troop_portrait_" + troop
     if kingdom == OWN_KINGDOM:
         kingdom = own_kingdom.call() if own_kingdom.is_valid() else ""
-    if not CLOTH_FROM.has(troop) or not DYES.has(kingdom):
+    var archer := troop == "archers"
+    if not (archer or CLOTH_FROM.has(troop)) or not (DYES.has(kingdom) or (archer and kingdom == "Blue")):
         return texture(id)
     var key := "%s/%s" % [id, kingdom]
     if not _textures.has(key):
-        _textures[key] = _dyed(texture(id), DYES[kingdom], CLOTH_FROM[troop])
+        _textures[key] = _dyed(texture(id), DYES.get(kingdom, Color("214b91")), CLOTH_FROM.get(troop, 0.0), archer)
     return _textures[key]
 
 ## A copy of `art` whose deep blue cloth has the color `dye`; the folds keep their light and shade (#712).
-static func _dyed(art: Texture2D, dye: Color, from: float) -> Texture2D:
+static func _dyed(art: Texture2D, dye: Color, from: float, archer := false) -> Texture2D:
     var image: Image = art.get_image() if art != null else null
     if image == null or image.is_empty():
         return art
@@ -135,6 +136,14 @@ static func _dyed(art: Texture2D, dye: Color, from: float) -> Texture2D:
     for y in range(int(image.get_height() * from), image.get_height()):
         for x in image.get_width():
             var pixel := image.get_pixel(x, y)
+            # The Archer wears olive cloth. Exclude the warm leather, bow, face and sky.
+            if archer:
+                var mask := smoothstep(0.115, 0.155, pixel.h) * (1.0 - smoothstep(0.23, 0.3, pixel.h))
+                mask *= smoothstep(0.12, 0.32, pixel.s)
+                if mask > 0.0:
+                    var shade := pixel.get_luminance() / 0.46
+                    image.set_pixel(x, y, pixel.lerp(Color(minf(dye.r * shade, 1.0), minf(dye.g * shade, 1.0), minf(dye.b * shade, 1.0), pixel.a), mask))
+                continue
             if pixel.b <= pixel.r or pixel.b <= pixel.g:
                 continue
             var hue := smoothstep(0.54, 0.58, pixel.h) * (1.0 - smoothstep(0.74, 0.78, pixel.h))

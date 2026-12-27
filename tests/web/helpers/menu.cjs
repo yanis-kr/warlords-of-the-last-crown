@@ -53,4 +53,21 @@ async function openGuidedTutorial(page, frame) {
   await tapControl(page, frame, 'Guided Tutorial', { wait: 1000 });
 }
 
-module.exports = { controlNames, controlBox, tapControl, startNewCampaign, startRetainedCampaign, openGuidedTutorial };
+// Save Campaign asks for a slot, and a filled slot asks once more.
+async function chooseSaveSlot(page, frame, slot = 1, wait = 1200) {
+  const row = () => controlNames(frame).then(names => names.find(n => n.startsWith(`Slot ${slot} · `)));
+  await expect.poll(row, { timeout: 15000 }).toBeTruthy();
+  const name = await row();
+  await tapControl(page, frame, name, { wait: name.endsWith('Empty') ? wait : 600 });
+  if (!name.endsWith('Empty')) await tapControl(page, frame, 'Replace Save', { wait });
+}
+
+async function restoreSlot(page, frame, type = 'Slot 1') {
+  await tapControl(page, frame, 'Continue Game', { wait: 1500 });
+  const row = () => controlNames(frame).then(names => names.find(n => n.startsWith(type + ' · ')));
+  await expect.poll(row, { timeout: 15000 }).toBeTruthy();
+  await tapControl(page, frame, await row(), { wait: 2000 });
+  if ((await controlNames(frame)).includes('Restore Without Keeping It')) await tapControl(page, frame, 'Restore Without Keeping It', { wait: 2000 });
+}
+
+module.exports = { chooseSaveSlot, restoreSlot, controlNames, controlBox, tapControl, startNewCampaign, startRetainedCampaign, openGuidedTutorial };

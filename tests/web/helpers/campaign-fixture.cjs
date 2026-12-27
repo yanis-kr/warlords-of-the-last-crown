@@ -1,3 +1,4 @@
+const { chooseSaveSlot, restoreSlot } = require('./menu.cjs');
 const { expect } = require('@playwright/test');
 const { decodeCampaignSave } = require('./godot-variant.cjs');
 const { controlNames, startRetainedCampaign, tapControl } = require('./menu.cjs');
@@ -68,7 +69,8 @@ async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo
 
   await tapControl(page, frame, 'Menu');
   await tapControl(page, frame, 'Campaign');
-  await tapControl(page, frame, 'Save Campaign', { wait: 1200 });
+  await tapControl(page, frame, 'Save Campaign', { wait: 600 });
+  await chooseSaveSlot(page, frame);
   await expect(frame.locator('html')).toHaveAttribute('data-campaign-save', 'confirmed');
 
   // Replace only the save bytes; keep the game's ordinary IDBFS metadata and path.
@@ -106,7 +108,7 @@ async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo
   await expect(frame.locator('#status')).toBeHidden({ timeout: 45000 });
   await page.waitForTimeout(2500);
   await page.screenshot({ path: testInfo.outputPath('fixture-continue-menu.png') });
-  await tapControl(page, frame, 'Continue Campaign', { wait: 1500 });
+  await restoreSlot(page, frame);
   // A campaign two people share resumes through the normal visible Ready screen (#807), wherever it was saved.
   const shared = (await controlNames(frame)).includes('Ready');
   if (awaitingHandoff) expect(shared, 'a save made between two players resumes on the pass screen').toBe(true);

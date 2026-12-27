@@ -283,6 +283,15 @@ static func _required_reward(check: Callable) -> void:
     var chest := Target + Vector2i.LEFT
     game.locations[chest] = {"name": "Treasure", "guarded": false, "chest": {"gold": 25, "experience": 10}}
     game._update_scouting(1)
+    var fight := Game.new()
+    fight.restore_snapshot(game.snapshot())
+    check.call(fight.commit_targeted_attack(1, Target, fight.preview_targeted_attack(1, Target)).status == "attacked"
+        and fight.battle_count == 1 and fight.selected_army(1).tile == chest and not fight.chest_rewards(1).is_empty(),
+        "a chest beside a rival army waits until its battle is over")
+    # Troops posted in a tower have no zone, so there the chest comes first.
+    game.selected_army(2).tile += Vector2i.RIGHT * 4
+    game._towers[Target] = preload("res://tests/watch_edges_acceptance.gd")._tower(2, Vector2i.DOWN)
+    game._update_scouting(1)
     var order := game.preview_targeted_attack(1, Target)
     var reached := game.commit_targeted_attack(1, Target, order)
     var before := game.snapshot()
