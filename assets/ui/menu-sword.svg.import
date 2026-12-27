@@ -2,22 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cdkfin2emokcy"
-path="res://.godot/imported/menu-landscape-v1.png-f357a695870bf0263954e5972704cad4.ctex"
+uid="uid://5jufgj75jthc"
+path="res://.godot/imported/menu-sword.svg-b1a73729ff16928f96394120d1a96033.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/backgrounds/menu-landscape-v1.png"
-dest_files=["res://.godot/imported/menu-landscape-v1.png-f357a695870bf0263954e5972704cad4.ctex"]
+source_file="res://assets/ui/menu-sword.svg"
+dest_files=["res://.godot/imported/menu-sword.svg-b1a73729ff16928f96394120d1a96033.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
-compress/lossy_quality=0.85
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
@@ -38,3 +38,6 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
+svg/scale=1.0
+editor/scale_with_editor_scale=false
+editor/convert_colors_with_editor_theme=false

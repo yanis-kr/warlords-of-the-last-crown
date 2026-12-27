@@ -19,13 +19,12 @@ const Sounds = preload("res://scripts/ui/sounds.gd")
 const Music = preload("res://scripts/ui/music.gd")
 const ReducedMotion = preload("res://scripts/ui/reduced_motion.gd")
 const FactionSetup = preload("res://scripts/core/faction_setup.gd")
-const MenuPlate = preload("res://scripts/ui/menu_plate.gd")
+const SWORD = preload("res://assets/ui/menu-sword.svg")
 const MenuTitle = preload("res://scripts/ui/menu_title.gd")
 const HallOfFame = preload("res://scripts/core/hall_of_fame.gd")
 const ScoreText = preload("res://scripts/ui/score_text.gd")
 
 const CONTENT_WIDTH := 358.0  # CSS px; a phone's width less its margins
-const MENU_ICONS := {"ResumeCampaign": "crown", "OpenNewGame": "swords", "OpenHallOfFame": "cup", "OpenHowToPlay": "book", "OpenSettings": "gear"}
 const DIFFICULTY_NOTES: Array[String] = [
     "Rivals explore and seldom attack, but take undefended cities. They leave treasure chests alone.",
     "Rivals attack when the odds are in their favor. On maps above Extra Small they come looking for you.",
@@ -153,8 +152,6 @@ func _build() -> void:
 # ---- main menu ------------------------------------------------------------------------------------------------
 
 func _build_main() -> void:
-    # The painting stays free at the top; the title stands on its dark middle, right above the buttons. A phone on its side has
-    # the title beside them.
     var screen := UiStyle.room(self) / _unit
     var sideways := screen.y < 480.0 and screen.x > 560.0
     var side := int(maxf(_u(16), (screen.x - (760.0 if sideways else 520.0)) * 0.5 * _unit))
@@ -167,25 +164,30 @@ func _build_main() -> void:
         titles.add_theme_constant_override("separation", int(_u(24)))
         titles.size_flags_vertical = Control.SIZE_EXPAND_FILL
         _column.add_child(titles)
+    var compact := screen.y < 740.0
+    _column.add_theme_constant_override("separation", 0)
     var heading := MenuTitle.new()
-    heading.unit = _unit
     heading.beside = sideways
-    heading.custom_minimum_size.y = _u(MenuTitle.HEIGHT if screen.y >= 640.0 or sideways else 92.0)
+    heading.custom_minimum_size.y = _u(92.0 if compact else MenuTitle.HEIGHT)
     heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     heading.accessibility_name = tr("Warlords of the Last Crown")
     if sideways:
         heading.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     else:
+        _margin.add_theme_constant_override("margin_top", int(_u(24 if compact else 50)))
+        _margin.add_theme_constant_override("margin_bottom", int(_u(9 if compact else 26)))
+        heading.custom_minimum_size.x = _u(MenuTitle.WIDTH * 0.8)
+    titles.add_child(heading)
+    if not sideways:
         var open_view := Control.new()
         open_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
         open_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
         titles.add_child(open_view)
-        heading.custom_minimum_size.x = _u(MenuTitle.WIDTH * 0.8)
-    titles.add_child(heading)
     if sideways:
         actions = VBoxContainer.new()
+        actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         actions.alignment = BoxContainer.ALIGNMENT_CENTER
-        actions.add_theme_constant_override("separation", int(_u(8)))
+        actions.add_theme_constant_override("separation", 0)
         titles.add_child(actions)
     if not feedback.is_empty():
         actions.add_child(_text(feedback, 15, true, true))
@@ -197,9 +199,8 @@ func _build_main() -> void:
         _menu_button("OpenHallOfFame", tr("Hall of Fame"), open_hall, false, "", actions)
     _menu_button("OpenHowToPlay", tr("How to Play"), _show.bind("how_to"), false, "", actions)
     _menu_button("OpenSettings", tr("Settings"), _show.bind("settings"), false, "", actions)
-    # Less the margins; upright, the painting keeps the top quarter and the title stands under it. A message may cover the painting.
-    var above := 14.0 if sideways or not feedback.is_empty() else screen.y * 0.26
-    _squeeze(actions, screen.y - 14.0 - above - (0.0 if sideways else 112.0 if not feedback.is_empty() else heading.custom_minimum_size.y / _unit))
+    var reserved := 28.0 if sideways else (33.0 if compact else 76.0) + heading.custom_minimum_size.y / _unit
+    _squeeze(actions, screen.y - reserved)
 
 ## The shortest screens have room for four large buttons under the title; there the list opens from Settings.
 func _hall_in_settings() -> bool:
@@ -649,29 +650,77 @@ func _ink(text: String, css: int) -> Label:
     return label
 
 ## A wide menu button; `detail` is a second, quieter line.
+func _style_main_action(button: Button, text: String, detail: String, primary: bool) -> void:
+    var compact := UiStyle.room(self).y / _unit < 740.0
+    button.custom_minimum_size.y = _touch(45 if compact else 51)
+    button.add_theme_font_override("font", RavenTheme.body_font(primary))
+    button.add_theme_font_size_override("font_size", _font(18 if compact else 20))
+    button.add_theme_color_override("font_color", Color("fff1d8"))
+    button.add_theme_color_override("font_hover_color", Color("ffdc89"))
+    button.add_theme_color_override("font_pressed_color", Color.WHITE)
+    for state: String in ["normal", "hover", "pressed", "disabled"]:
+        button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+    var focus := StyleBoxFlat.new()
+    focus.draw_center = false
+    focus.border_color = Color("ffdc89")
+    focus.set_border_width_all(int(_u(2)))
+    button.add_theme_stylebox_override("focus", focus)
+    if not primary:
+        button.text = text
+        return
+    button.accessibility_name = text
+    button.accessibility_description = detail
+    button.custom_minimum_size.y = _touch((56 if compact else 76) + (0 if detail.is_empty() else 19))
+    var lines := VBoxContainer.new()
+    lines.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    lines.alignment = BoxContainer.ALIGNMENT_CENTER
+    lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    lines.add_theme_constant_override("separation", 0)
+    button.add_child(lines)
+    var title := _text(text, 23 if compact else 27, true)
+    title.autowrap_mode = TextServer.AUTOWRAP_OFF
+    title.add_theme_font_override("font", RavenTheme.body_font(true))
+    title.add_theme_color_override("font_color", Color("ffdb88"))
+    lines.add_child(title)
+    if not detail.is_empty():
+        var summary := _text(detail, 13 if compact else 14, true)
+        summary.add_theme_font_override("font", RavenTheme.body_font(false))
+        summary.add_theme_color_override("font_color", Color("f3dbb2"))
+        summary.autowrap_mode = TextServer.AUTOWRAP_OFF
+        summary.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+        lines.add_child(summary)
+    var sword := TextureRect.new()
+    sword.name = "Sword"
+    sword.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    sword.texture = SWORD
+    sword.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    sword.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    sword.custom_minimum_size.y = _u(20 if compact else 24)
+    lines.add_child(sword)
+    button.mouse_entered.connect(func() -> void: lines.modulate = Color(1.2, 1.2, 1.2))
+    button.mouse_exited.connect(func() -> void: lines.modulate = Color.WHITE)
+    button.button_down.connect(func() -> void: lines.modulate = Color(0.8, 0.8, 0.8))
+    button.button_up.connect(func() -> void: lines.modulate = Color.WHITE)
+
 func _menu_button(id: String, text: String, action: Callable, primary := false, detail := "", parent: Control = null) -> Button:
     var button := Button.new()
     button.name = id
-    var icon: String = MENU_ICONS.get(id, "")
-    button.custom_minimum_size.y = _u(60 if not icon.is_empty() else (60 if detail.is_empty() else 74))
+    button.custom_minimum_size.y = _u(60 if detail.is_empty() else 74)
     button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    var width := minf(CONTENT_WIDTH, UiStyle.room(self).x / _unit - 32.0)
-    var narrow := width < 340.0  # a small phone: the words need the room
-    var before := 60.0 if narrow else 62.0  # CSS px kept free for the pictogram
-    var after := 12.0 if narrow else before  # the words stand in the middle of the plate where they fit
-    if not icon.is_empty():
-        button.custom_minimum_size.x = floorf(width * _unit)
-        button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-        RavenTheme.apply_wood_button(button, _font(22))
-        for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
-            var plate := MenuPlate.create(primary, state, _unit)
-            plate.content_margin_left = _u(before)
-            plate.content_margin_right = _u(after)
-            button.add_theme_stylebox_override(state, plate)
+    if page == "main":
+        _style_main_action(button, text, detail, primary)
     elif primary:
         RavenTheme.apply_brass_button(button, _font(22))
     else:
         RavenTheme.apply_wood_button(button, _font(22))
+    if page != "main":
+        _add_button_content(button, text, detail, primary)
+        button.draw.connect(_draw_ornament.bind(button, RavenTheme.BRASS_DARK if primary else RavenTheme.BRASS))
+    button.pressed.connect(action)
+    (_column if parent == null else parent).add_child(button)
+    return button
+
+func _add_button_content(button: Button, text: String, detail: String, primary: bool) -> void:
     if detail.is_empty():
         button.text = text
     else:
@@ -679,9 +728,6 @@ func _menu_button(id: String, text: String, action: Callable, primary := false, 
         button.accessibility_description = detail
         var lines := VBoxContainer.new()
         lines.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-        if not icon.is_empty():
-            lines.offset_left = _u(before)
-            lines.offset_right = -_u(after)
         lines.alignment = BoxContainer.ALIGNMENT_CENTER
         lines.add_theme_constant_override("separation", 0)
         lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -690,22 +736,10 @@ func _menu_button(id: String, text: String, action: Callable, primary := false, 
             var label := _text(line[0], line[1], true)
             var font := RavenTheme.body_font(line[2])
             label.add_theme_font_override("font", font)
-            if not icon.is_empty():  # a long summary is set smaller rather than broken into a second line
-                var needed := font.get_string_size(line[0], HORIZONTAL_ALIGNMENT_LEFT, -1, _font(line[1])).x
-                var share := minf(1.0, (_u(width - before - after) - _u(2)) / maxf(needed, 1.0))
-                label.add_theme_font_size_override("font_size", maxi(int(_font(line[1]) * share), _font(11)))
-            label.add_theme_color_override("font_color", RavenTheme.INK if primary and icon.is_empty() else RavenTheme.CREAM)
-            if primary and icon.is_empty():
+            label.add_theme_color_override("font_color", RavenTheme.INK if primary else RavenTheme.CREAM)
+            if primary:
                 label.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
             lines.add_child(label)
-    if not icon.is_empty():
-        button.draw.connect(func() -> void:
-            MenuPlate.draw_icon(button, icon, Vector2(_u(34 if narrow else 40), button.size.y * 0.5), _unit))
-    else:
-        button.draw.connect(_draw_ornament.bind(button, RavenTheme.BRASS_DARK if primary else RavenTheme.BRASS))
-    button.pressed.connect(action)
-    (_column if parent == null else parent).add_child(button)
-    return button
 
 ## A small brass lozenge and rule at each end of a menu button.
 func _draw_ornament(button: Button, color: Color) -> void:
