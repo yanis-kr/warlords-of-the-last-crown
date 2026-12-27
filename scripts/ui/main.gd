@@ -4841,7 +4841,7 @@ func _play_interception() -> bool:
         return false
     var result: Dictionary = pending_interceptions.pop_front()
     board_and_controls.hide()
-    _open_battle_report(result, result.neutral_name)
+    _open_battle_report(result, result.get("neutral_name", state.faction_label(result.get("defender_faction", 0))))
     _refresh_tutorial()
     return true
 
@@ -5914,6 +5914,8 @@ func _open_attack_confirmation(order: Dictionary = {}, second_tap := false) -> v
             note = tr("Not enough movement to begin the approach this turn.")
         elif order.get("reason") == "guardian":
             note = tr("A known guardian blocks the approach and needs separate confirmation.")
+        elif order.get("reason") == "several":
+            note = tr("Several enemies guard the way there. Tap a square beside them to face them all.")
         else:
             note = tr("No legal approach is currently available.")
     elif encounter_step == TerrainBoard.NO_FOCUS and not _is_adjacent_hostile(attack_tile):
@@ -5982,7 +5984,7 @@ func _confirm_attack() -> void:
         _refresh(tr("Attack changed. Review it again."))
         return
     if encounter_step == TerrainBoard.NO_FOCUS:
-        var other_guardians: Array = state.known_interceptors(state.player, attack_tile)
+        var other_guardians: Array = state.known_guardians(state.player, attack_tile)
         other_guardians.erase(attack_tile)
         if not other_guardians.is_empty():
             _refresh(tr("Another known guardian can intercept. Choose another approach."))

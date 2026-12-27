@@ -32,6 +32,9 @@ static func _walk(game: GameState, destination: Vector2i) -> Vector2i:
     var arrived := game.follow_route(game.player, destination)
     if arrived != from and arrived != NO_TARGET:
         _emit("move", {"army_id": army_id, "from": from, "to": arrived})
+    for battle: Dictionary in game.last_interceptions:
+        if battle.get("defender_faction", 0) != 0:
+            _emit("attack", {"from": battle.trigger_tile, "tile": battle.guardian_tile, "target": "army"})
     return arrived
 
 static func _attacked(from: Vector2i, tile: Vector2i, target: String, result: Dictionary) -> bool:
@@ -337,7 +340,7 @@ static func _response(game: GameState, army: Dictionary, visited: Dictionary) ->
         var score: int = candidate.score - (mini(distance, 12) if cities.is_empty() else distance)
         if score <= threshold:
             continue
-        var order := _approach(plan, target, guarding, visited)
+        var order := _approach(game, plan, target, guarding, visited)
         if not order.is_empty():
             threshold = score
             best = order
@@ -349,7 +352,7 @@ static func _can_win(game: GameState, target: Vector2i) -> bool:
 
 # End on the gate when defending. For an attack, price the last step as
 # well as the approach so we don't walk around to the wrong side of a wall.
-static func _approach(plan: GameState.MovementPlan, target: Vector2i, guard: bool, visited: Dictionary) -> Dictionary:
+static func _approach(game: GameState, plan: GameState.MovementPlan, target: Vector2i, guard: bool, visited: Dictionary) -> Dictionary:
     var best := {}
     var cost := 2147483647
     for offset: Vector2i in ([Vector2i.ZERO] if guard else Movement.DIRECTIONS):
@@ -362,7 +365,9 @@ static func _approach(plan: GameState.MovementPlan, target: Vector2i, guard: boo
         if visited.has(tile):
             continue
         var route := plan.route(tile)
-        if route.is_empty() or route.today == 0 or not route.encounters.is_empty() or visited.has(route.stops.front().tile):
+        # A rival on the way is worth the walk only when beating it is; a neutral group never is.
+        if route.is_empty() or route.today == 0 or visited.has(route.stops.front().tile) \
+                or route.encounters.any(func(foe: Vector2i) -> bool: return not _is_rival_army(game, foe) or not _can_win(game, foe)):
             continue
         if route.cost + strike < cost:
             cost = route.cost + strike
@@ -436,7 +441,7 @@ static func _return_for_troops(game: GameState, army: Dictionary, visited: Dicti
             distance = steps
     if nearest == NO_TARGET or nearest == army.tile:
         return {}
-    return _approach(game._movement_plan(game.player), nearest, true, visited)
+    return _approach(game, game._movement_plan(game.player), nearest, true, visited)
 
 static func _play_army(game: GameState, army_id: int) -> void:
     _level_up(game)
@@ -616,6 +621,16 @@ static func _threatens_settlement(game: GameState, tile: Vector2i) -> bool:
             return true
     return false
 
+static func _is_rival_army(game: GameState, tile: Vector2i) -> bool:
+    return game.army_faction_seen(game.player, tile) != 0
+
+# Stepping beside a rival is an attack, so it takes the same odds as one.
+static func _declines(game: GameState, tile: Vector2i) -> bool:
+    if not _is_rival_army(game, tile):
+        return game.observed_estimate(game.player, tile) == "Risky"
+    return not _can_win(game, tile) \
+        or (game.ai_difficulty(game.player) == AiDifficulty.EASY and not _threatens_settlement(game, tile))
+
 static func _movement_destination(game: GameState, army: Dictionary, visited: Dictionary,
         seek_forge := false) -> Vector2i:
     var plan := game._movement_plan(game.player)
@@ -629,7 +644,7 @@ static func _movement_destination(game: GameState, army: Dictionary, visited: Di
         for tile: Vector2i in area.zones:
             for guardian: Vector2i in area.zones[tile]:
                 if not unsafe.has(guardian):
-                    unsafe[guardian] = game.observed_estimate(game.player, guardian) == "Risky"
+                    unsafe[guardian] = _declines(game, guardian)
                 if unsafe[guardian]:
                     area.danger.erase(tile)
     # Range permits a shortcut through danger. Route execution can prefer a
@@ -642,7 +657,7 @@ static func _movement_destination(game: GameState, army: Dictionary, visited: Di
             return target
         var route := plan.route(target)
         if route.get("today", 0) > 0 and (seek_forge or not route.encounters.any(
-                func(tile: Vector2i) -> bool: return game.observed_estimate(game.player, tile) == "Risky")):
+                func(tile: Vector2i) -> bool: return _declines(game, tile))):
             return target
         excluded[target] = true
     return NO_TARGET

@@ -87,6 +87,7 @@ func _run_tests() -> void:
     preload("res://tests/campaign_choices_acceptance.gd").run(check)
     preload("res://tests/movement_plan_acceptance.gd").run(check)
     preload("res://tests/guardian_acceptance.gd").run(check)
+    preload("res://tests/rival_zone_acceptance.gd").run(check)
     preload("res://tests/forge_frontier_acceptance.gd").run(check)
     preload("res://tests/action_queue_acceptance.gd").run(check)
     preload("res://tests/footprint_acceptance.gd").run(check)
@@ -582,8 +583,8 @@ func _test_visibility_and_routes() -> void:
     check(game.tile_visibility(1, Vector2i(9, 4)) == Visibility.EXPLORED
         and game.preview_route(1, Vector2i(10, 4)).path.has(Vector2i(9, 4)),
         "preview does not expose an unseen enemy on explored terrain")
-    check(game.follow_route(1, Vector2i(10, 4)) == Vector2i(8, 4) and game.movement_left(1) == 24,
-        "travel stops before the unseen enemy and spends movement on completed steps only")
+    check(game.follow_route(1, Vector2i(10, 4)) == Vector2i(8, 4) and game.battle_count == 1
+        and game.last_interceptions[0].guardian_tile == Vector2i(9, 4), "travel stops in battle beside the unseen enemy (#832)")
     check(game.tile_visibility(1, Vector2i(9, 4)) == Visibility.VISIBLE,
         "the enemy enters scouting range during travel")
     game.reset(2)
@@ -3647,7 +3648,6 @@ func _test_multi_faction_battles() -> void:
     first_defender.troops = {}
     first_defender.heroes[0].hp = 1
     var second_defender := game.selected_army(4)
-    second_defender.tile = second_target
     second_defender.troops = {"dragons": 6}
     game.terrain[first_target] = Terrain.GRASSLAND
     game.terrain[second_target] = Terrain.GRASSLAND
@@ -3667,6 +3667,8 @@ func _test_multi_faction_battles() -> void:
         and game.selected_army(1).tile == first_target and game.factions[1].gold > 400,
         "victory removes the actual defending army and rewards the attacker")
 
+    second_defender.tile = second_target
+    game._update_scouting(1)
     var attacker := game.selected_army(1)
     attacker.troops = {}
     attacker.heroes[0].hp = 1
@@ -3944,11 +3946,12 @@ func _test_resurrection() -> void:
 func _test_repeat_resurrection_rewards() -> void:
     var game := _field_battle_fixture(42, Vector2i(5, 4))
     var tile := Vector2i(5, 4)
-    var reserve := Scenario.create_warlord_army(3, Vector2i(6, 4), {})
+    var reserve := Scenario.create_warlord_army(3, Vector2i(7, 4), {})
     check(game.add_scenario_army(2, reserve), "a reserve hero can resurrect a repeatedly defeated hero")
     game.factions[2].gold = 550
     var first := game.attack_army(1, tile)
-    game.selected_army(1).tile = Vector2i(4, 4)
+    game.selected_army(1).tile = Vector2i(3, 4)
+    game.selected_army(2).tile = Vector2i(6, 4)
     game.end_turn(1)
     check(game.move_direction(2, Vector2i.LEFT) and game.resurrect_hero(2, 2)
         and game.factions[2].gold == 0, "the first defeated hero returns at the full cost")
@@ -3956,6 +3959,8 @@ func _test_repeat_resurrection_rewards() -> void:
     army.heroes[0].hp = 1
     army.heroes[1].hp = 1
     game.end_turn(2)
+    game.selected_army(1).tile = Vector2i(4, 4)
+    game._update_scouting(1)
     var repeated := game.attack_army(1, tile)
     check(first.rewards == {"gold": 50, "experience": 125}
         and repeated.rewards == {"gold": 100, "experience": 250} and game.fallen_heroes[2].hero.history.size() == 3,
@@ -3996,7 +4001,7 @@ func _test_campaign_victories() -> void:
     capital.tile = tile
     capital.garrison.clear()
     var enemy := game.selected_army(2)
-    enemy.tile = Vector2i(6, 4)
+    enemy.tile = Vector2i(7, 4)
     check(game.attack_settlement(1, tile).captured and game.campaign_outcome == outcomes.ONGOING
         and game.victory_progress(1).rivals == 1,
         "taking the last settlement does not eliminate an opponent with a living hero")
@@ -4004,6 +4009,8 @@ func _test_campaign_victories() -> void:
         {"event": "Settlement captured", "day": 1, "tile": tile, "detail": "Orange Capital"},
     ],
         "an undefended capture records the settlement without a battle win")
+    enemy.tile = Vector2i(6, 4)
+    game._update_scouting(1)
     check(game.attack_army(1, Vector2i(6, 4)).outcome == Battle.Outcome.ATTACKER_WINS
         and game.campaign_outcome == outcomes.STEEL and game.winner == 1 and game.fallen_heroes.has(2),
         "losing the last living hero without a settlement awards Steel immediately")

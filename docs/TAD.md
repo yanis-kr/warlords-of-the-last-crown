@@ -2118,6 +2118,10 @@ Use existing battle gold and XP rules; protected rewards are separate interactio
 
 Ground guardians cannot attack a flying army above terrain inaccessible to them. Fully flying guardians can engage such an army within their radius. Flying armies must still defeat required guardians before protected interaction. Apply existing stranded-hero and artifact recovery rules after combat. Castle and hamlet walls cannot be entered (§14.7).
 
+**Armies of other kingdoms (v0.16, #832).** An army of another kingdom has the same one-square zone. A step onto any of the eight squares around it starts a battle at once, with the moving army as the attacker, also when that army was out of sight. The same flight and terrain rule applies. Rival armies and neutral groups around one square fight one after another in the stable order above, one battle per occupied square; if several armies share that square, the strongest defends. Ordinary hero battle rewards, artifact recovery and reports for both kingdoms apply, and the winner stays on the square it stepped onto. Routes avoid the zone of a rival in sight when another way exists; otherwise the forecast and confirmation of a guardian zone apply.
+
+An army inside a settlement and troops posted in a watchtower without a hero have no zone. Recruiting, exchanging, merging and splitting never start a battle. Armies already side by side fight only when one of them attacks or steps onto a square beside the other; stepping out of every zone is free. An attacker who moves onto a beaten defender's square or a captured gate has stepped there. Computer players accept such a battle only at the odds at which they would attack.
+
 ## 24.5 Provisional neutral army configurations
 
 Reuse equivalent Human/Orc unit statistics. These example compositions are starting points for simulation, not approved difficulty ratings.

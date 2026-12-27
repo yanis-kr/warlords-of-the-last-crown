@@ -226,7 +226,7 @@ static func _zones(instance, check: Callable, home: Vector2i) -> void:
         and instance.attack_confirmation.confirm_button.text == "Attack Anyway",
         "the direction pad asks before walking into a defeat")
     instance.attack_confirmation.cancel_button.pressed.emit()
-    # A stronger enemy that would not fight there is not named as the battle.
+    # A rival army beside the square fights there too (#832).
     _guard(game, guard, {"spearmen": 1})
     var bystander := home + Vector2i(1, 1)
     check.call(game.add_scenario_army(2, Game.Scenario.create_warlord_army(91, bystander, {"spearmen": 1})),
@@ -237,8 +237,8 @@ static func _zones(instance, check: Callable, home: Vector2i) -> void:
     _ready_hero(instance, home)
     instance._on_tile_pressed(beside)
     check.call(instance.board.forecasts.size() == 2 and instance._worst_forecast() == "crushing_defeat"
-        and instance.move_hint.text.contains("Battle there: Decisive Victory"),
-        "the hint names the fight that will happen, not a stronger neighbor")
+        and instance.move_hint.text.contains("2 battles there"),
+        "the hint counts the rival army beside the square")
     for id: int in game.factions[2].armies.keys():
         if game.factions[2].armies[id].tile == bystander:
             game.factions[2].armies.erase(id)
