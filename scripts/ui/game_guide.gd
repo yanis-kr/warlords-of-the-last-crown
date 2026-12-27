@@ -47,6 +47,7 @@ static func topics() -> Array[Dictionary]:
         ]},
         {"title": "Fighting", "art": "plate_battle_field", "sections": [
             ["Before you attack", "Tap an enemy to compare both sides. The forecast tells you whether the odds are in your favor. Tap again to attack, or to read the offer of an army that is willing to join."],
+            ["Passing an enemy", "Hostile armies, neutral or of another kingdom, attack anyone who steps onto a square beside them. An army inside a city waits there. Routes go around the enemies you see, if there is a way."],
             ["What decides a battle", "Heroes fight beside their troops with their own attack and defense, and artifacts add to both.
 Bonuses for troops do not add up between heroes: only the hero with the best bonus counts.
 City walls make every defender harder to hurt.
