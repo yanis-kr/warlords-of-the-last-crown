@@ -40,7 +40,7 @@ static func run(check: Callable) -> void:
     check.call(is_equal_approx(board.selection_pointer().tip.x, hero.x - board._cell_size() * 0.15),
         "selected hero: the arrow finds the right rider on a shared square")
 
-    for what: String in ["army", "rival", "site", "loot", "route", "battle", "forecast"]:
+    for what: String in ["army", "rival", "site", "loot", "fallen", "route", "battle", "forecast"]:
         for tiles: Array in [[ABOVE], [ABOVE, BELOW]]:
             _beside(check, what, tiles)
 
@@ -60,8 +60,37 @@ static func run(check: Callable) -> void:
     game.selected_army(1).tile = FIELD
     board.show_whole_map()
     arrow = board.selection_pointer()
-    check.call(arrow.length >= 22.0 and Rect2(Vector2.ZERO, board.size).has_point(arrow.tip),
-        "selected hero: the arrow keeps its size on the whole map")
+    var cell: float = board._cell_size()
+    check.call(arrow.length >= 16.0 and Rect2(Vector2.ZERO, board.size).has_point(arrow.tip),
+        "selected hero: the arrow stays visible when zoomed out")
+    check.call(_center(board, FIELD).y - (arrow.tip.y - arrow.length) <= cell * 1.5 or cell < 22.0,
+        "selected hero: and stays within the next square")
+    board.free()
+    _whole_map(check)
+
+## The whole map of a large campaign shows discs and squares of one size, far larger than its squares.
+static func _whole_map(check: Callable) -> void:
+    var game := Game.new(1, 42)
+    var seats := ["Blue", "Orange", "Green", "Purple", "Yellow", "Rose"].map(
+        func(color: String) -> Dictionary: return {"color": color, "civilization": "Human"})
+    check.call(game.reset(1, Game.LARGE, seats), "selected hero: a large campaign starts")
+    var army: Dictionary = game.selected_army(1)
+    army.tile = Vector2i(game.map_size.x / 2, game.map_size.y / 2)
+    for tile: Vector2i in game.terrain:
+        game._explored[1].erase(tile)
+        game._visible[1].erase(tile)
+    var board := _board(game)
+    board.show_whole_map()
+    check.call(board.is_far() and board.selection_pointer().down, "selected hero: the arrow stands above on an empty whole map")
+    # A rival whose disc lies where the arrow would be, first unseen and then in sight.
+    var rival: Dictionary = game.selected_army(2)
+    var squares := roundi(36.0 / board._cell_size())
+    rival.tile = army.tile - Vector2i(0, squares)
+    check.call(board.selection_pointer().down, "selected hero: an unseen rival does not move it there")
+    game._visible[1][rival.tile] = true
+    check.call(not board.selection_pointer().down, "selected hero: a rival in sight does")
+    board.preview = {"steps": [{"tile": army.tile + Vector2i(0, squares)}]}
+    check.call(board.selection_pointer().down, "selected hero: between two marks it is still shown")
     board.free()
 
 ## What the square above shows moves the arrow below the hero, and off the map when both squares are taken.
@@ -74,6 +103,7 @@ static func _beside(check: Callable, what: String, tiles: Array) -> void:
             "rival": Shared._add(game, 2, 60 + tile.y, tile, {"spearmen": 1})
             "site": game.locations[tile] = {"name": "Guard", "guardians": {"spearmen": 1}}
             "loot": game.artifact_bags[tile] = ["iron_helm"]
+            "fallen": game.fallen_heroes[80 + tile.y] = {"tile": tile, "faction": 2}
             "forecast": board.forecasts.append({"tile": tile, "category": "victory"})
     match what:
         "route": board.preview = {"steps": tiles.map(func(tile: Vector2i) -> Dictionary: return {"tile": tile})}

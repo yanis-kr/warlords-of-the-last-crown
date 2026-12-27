@@ -1037,8 +1037,11 @@ func _draw_faction(faction: Dictionary, color: Color, origin: Vector2, cell_size
         # Armies on one square ride side by side, the selected one in front, with their number beside them.
         var group: Array = squares[tile]
         for index in range(group.size() - 1, -1, -1):
-            _draw_army(faction, group[index], _ride_shift(index, group.size()), active, color, origin, cell_size,
-                _pips_fit(group.size(), cell_size))
+            _draw_army(faction, group[index], _ride_shift(index, group.size()), active, color, origin, cell_size)
+        # After every rider, so that the ring of the selected hero covers no pip of another army.
+        if faction == state.factions[state.player] and _pips_fit(group.size(), cell_size):
+            for index in group.size():
+                _draw_hero_pips(faction, group[index], _ride_shift(index, group.size()), origin, cell_size)
         if group.size() > 1 and cell_size >= 14.0:
             _draw_army_count(_tile_center(tile, origin, cell_size) + Vector2(0.36, _army_count_y(cell_size)) * cell_size, group.size(), cell_size)
 
@@ -1066,7 +1069,7 @@ func _draw_army_count(center: Vector2, count: int, cell_size: float) -> void:
         HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, font_size, Color.WHITE)
 
 func _draw_army(faction: Dictionary, army: Dictionary, shift: float, active: Dictionary, color: Color,
-        origin: Vector2, cell_size: float, pips: bool) -> void:
+        origin: Vector2, cell_size: float) -> void:
     var marker := _tile_center(army.tile, origin, cell_size)
     var badge := _army_badge_center(faction, army, origin, cell_size) + Vector2(shift * cell_size, 0)
     var radius := cell_size * 0.37
@@ -1085,12 +1088,16 @@ func _draw_army(faction: Dictionary, army: Dictionary, shift: float, active: Dic
     if faction == state.factions[state.player] and army.heroes.any(func(hero: Dictionary) -> bool:
             return not hero.get("level_options", []).is_empty()):
         _draw_notice(marker + Vector2(0.35, -0.35) * cell_size, cell_size)
-    if faction == state.factions[state.player] and army.heroes.size() > 1 and pips:
-        # A merged army is one rider with a pip per hero; armies that only share a square are separate riders.
-        var pip := _hero_pip_radius(cell_size)
-        for spot: Vector2 in _hero_pips(army.heroes.size(), shift, cell_size):
-            draw_circle(badge + spot, pip + 1.5, Color("25313b"), true, -1, true)
-            draw_circle(badge + spot, pip, Color("f4cf62"), true, -1, true)
+
+## A merged army is one rider with a pip per hero; armies that only share a square are separate riders.
+func _draw_hero_pips(faction: Dictionary, army: Dictionary, shift: float, origin: Vector2, cell_size: float) -> void:
+    if army.heroes.size() < 2:
+        return
+    var badge := _army_badge_center(faction, army, origin, cell_size) + Vector2(shift * cell_size, 0)
+    var pip := _hero_pip_radius(cell_size)
+    for spot: Vector2 in _hero_pips(army.heroes.size(), shift, cell_size):
+        draw_circle(badge + spot, pip + 1.5, Color("25313b"), true, -1, true)
+        draw_circle(badge + spot, pip, Color("f4cf62"), true, -1, true)
 
 static func _rider_span(radius: float, cell_size: float) -> float:
     return maxf(radius * 2.5, cell_size * 0.7)
@@ -1106,7 +1113,8 @@ func _draw_selection_ring(center: Vector2, span: float, cell_size: float) -> voi
 
 ## The arrow at the selected hero: its tip, and whether it points down from above the banner or up from below. It reaches
 ## into the next square, so it goes below when the view ends above or that square shows something, and is left out ({})
-## when both do, or when no hero is selected. Drawn over every army, and under the battle forecasts.
+## when both do, or when no hero is selected. On the whole map of a large campaign it spans several squares and takes the
+## side without markers, or above when neither is free. Drawn over every army, and under the battle forecasts.
 func selection_pointer() -> Dictionary:
     var army: Dictionary = state.selected_army(state.player) if state != null and selected else {}
     if army.is_empty():
@@ -1119,22 +1127,43 @@ func selection_pointer() -> Dictionary:
         var faction: Dictionary = state.factions[state.player]
         var sharing: int = faction.armies.values().filter(func(other: Dictionary) -> bool: return other.tile == army.tile).size()
         center = _army_badge_center(faction, army, origin, cell_size) + Vector2(_ride_shift(0, sharing) * cell_size, 0)
-    var length := 24.0 if far else clampf(cell_size * 0.4, 22.0, 44.0)
+    var length := 24.0 if far else clampf(cell_size * 0.4, 16.0, 44.0)
     var above := FAR_MARKER + 13.0 if far else cell_size * 0.74
     var below := FAR_MARKER + 13.0 if far else cell_size * 0.62
-    var down: bool = center.y - above - length >= 0.0 and (far or not _shows_something(army.tile + Vector2i.UP))
-    if not down and not far and _shows_something(army.tile + Vector2i.DOWN):
-        return {}
+    var down := center.y - above - length >= 0.0
+    if far:
+        var reach := Rect2(center.x - length * 0.6, center.y - above - length, length * 1.2, length)
+        down = down and (not _covers_far_marker(reach, army, origin, cell_size)
+            or _covers_far_marker(Rect2(Vector2(reach.position.x, center.y + below), reach.size), army, origin, cell_size))
+    else:
+        down = down and not _shows_something(army.tile + Vector2i.UP)
+        if not down and _shows_something(army.tile + Vector2i.DOWN):
+            return {}
     return {"tip": center - Vector2(0, above) if down else center + Vector2(0, below), "down": down, "length": length}
 
-## Whether a square in sight holds an army, a site, loot, or a part of the shown route or battle.
+## Whether this part of the whole map holds a city, another army in sight, or the planned route.
+func _covers_far_marker(area: Rect2, selected_army: Dictionary, origin: Vector2, cell_size: float) -> bool:
+    var tiles: Array = preview.get("steps", []).map(func(step: Dictionary) -> Vector2i: return step.tile) + combat_preview.get("path", [])
+    for settlement: Dictionary in state.settlements():
+        if state.tile_visibility(state.player, settlement.tile) != Visibility.UNEXPLORED:
+            tiles.append(settlement.tile)
+    for faction: Dictionary in state.factions.values():
+        for army: Dictionary in faction.armies.values():
+            if army != selected_army and army.tile != selected_army.tile and state.tile_visibility(state.player, army.tile) == Visibility.VISIBLE:
+                tiles.append(army.tile)
+    var near := area.grow(FAR_MARKER * 0.8)
+    return tiles.any(func(tile: Vector2i) -> bool: return near.has_point(_tile_center(tile, origin, cell_size)))
+
+## Whether a square shows an army, a site, a gate, loot, another mark, or a part of the planned route or battle.
 func _shows_something(tile: Vector2i) -> bool:
-    if tile == unreachable_tile or tile in combat_preview.get("path", []) or not _forecast_at(tile).is_empty() \
+    if tile in [unreachable_tile, state.revealed_burial_tile(state.player), state.known_forge_tile(state.player)] or tile in combat_preview.get("path", []) or not _forecast_at(tile).is_empty() \
             or preview.get("steps", []).any(func(step: Dictionary) -> bool: return step.tile == tile):
         return true
     if state.tile_visibility(state.player, tile) != Visibility.VISIBLE:
         return false
-    return state.locations.has(tile) or state.artifact_bags.has(tile) or state.known_towers(state.player).has(tile) \
+    return state.locations.has(tile) or state.artifact_bags.has(tile) or not state.settlement_at(tile).is_empty() \
+        or state.fallen_heroes.values().any(func(fallen: Dictionary) -> bool: return fallen.tile == tile) \
+        or state.known_towers(state.player).has(tile) \
         or state.factions.keys().any(func(faction: int) -> bool: return state.army_id_at(faction, tile) != 0)
 
 func _draw_selection_pointer() -> void:
@@ -1144,7 +1173,7 @@ func _draw_selection_pointer() -> void:
     var back := Vector2(0, -pointer.length if pointer.down else pointer.length)
     var side := Vector2(pointer.length * 0.6, 0)
     var arrow := PackedVector2Array([pointer.tip, pointer.tip + back - side, pointer.tip + back + side])
-    draw_polyline(arrow + PackedVector2Array([arrow[0], arrow[1]]), SELECTION_INK, 6.0, true)
+    draw_polyline(arrow + PackedVector2Array([arrow[0], arrow[1]]), SELECTION_INK, maxf(4.0, pointer.length * 0.22), true)
     draw_colored_polygon(arrow, SELECTION)
 
 func _hero_pip_radius(cell_size: float) -> float:
