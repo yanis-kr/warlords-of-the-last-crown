@@ -66,7 +66,14 @@ func show_city(state, city: Dictionary) -> void:
     var tight := columns == 5 or CityUi.narrow(self)
     add_theme_constant_override("h_separation", int(6 * points))
     add_theme_constant_override("v_separation", int(6 * points))
-    for building: String in cards:
+    var groups := {"building": 0, "available": 1, "need_gold": 2, "queued": 2, "locked": 3, "built": 4}
+    var ordered := cards.keys()
+    ordered.sort_custom(func(a: String, b: String) -> bool:
+        return groups.get(CityUi.building_state(state, city, a).id, 3) < groups.get(CityUi.building_state(state, city, b).id, 3))
+    var index := 0
+    for building: String in ordered:
+        move_child(cards[building], index)
+        index += 1
         var card: Card = cards[building]
         var plan: Dictionary = Construction.BUILDINGS[building]
         var now := CityUi.building_state(state, city, building)
@@ -94,6 +101,9 @@ func show_city(state, city: Dictionary) -> void:
         card.title.add_theme_font_size_override("font_size", int((14 if tight else 15) * points))
         card.title.add_theme_color_override("font_color", CityUi.MUTED if now.id == "locked" else RavenTheme.CREAM)
         card.line.text = now.text
+        var troop := CityUi.troop_of(building)
+        if now.id == "built" and city.production.has(troop):
+            card.line.text = tr("Built · %d ready") % city.production[troop].reserve
         var small := (12.0 if tight else 13.0) * points
         card.line.add_theme_font_size_override("font_size", int(small))
         card.line.add_theme_color_override("font_color", CityUi.COLORS[now.id])
