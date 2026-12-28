@@ -58,6 +58,8 @@ static func _crowded(check: Callable, tree: SceneTree, window: Vector2i) -> void
         check.call(place.map(func(button: Button) -> String: return button.text) == ALL_FIVE, "all five place buttons are shown at %s" % window)
         if window.x > window.y:
             _apart(check, main, place, "%s, dial %s" % [window, "open" if open else "closed"])
+    if window.x > window.y:
+        await _long_words(check, main, tree, window)
     var touch: float = UiStyle.touch_px(main) - 0.5
     var details: Button = main.troop_strip_items.find_child("HeroDetails", true, false)
     if details == null:
@@ -70,6 +72,29 @@ static func _crowded(check: Callable, tree: SceneTree, window: Vector2i) -> void
     await tree.process_frame
     check.call(not main.board.is_visible_in_tree() or main.troop_panel.is_visible_in_tree(), "it opens the details at %s" % window)
     main.free()
+
+## A long text makes its column of place buttons wider than the others, as Recruit Dragons does at a Dragon Lair; Map and
+## the compass still find room in the empty place of the last row.
+static func _long_words(check: Callable, main: Node, tree: SceneTree, window: Vector2i) -> void:
+    var buttons: Array = main.place_box.get_children()
+    var shown: Array = buttons.map(func(button: Button) -> bool: return button.visible)
+    var words: Array = buttons.map(func(button: Button) -> String: return button.text)
+    for count: int in range(1, 6):
+        for long: int in count:
+            var index := 0
+            for button: Button in buttons:
+                button.visible = index < count
+                button.text = "Recruit Dragons" if index == long else "Merge"
+                index += 1
+            main._sync_dial_dock()
+            await Exchange._settle(tree, 2)
+            var place: Array = buttons.filter(func(button: Button) -> bool: return button.visible)
+            _apart(check, main, place, "%s, %d buttons, the long one is number %d" % [window, count, long + 1])
+    for index in buttons.size():
+        buttons[index].visible = shown[index]
+        buttons[index].text = words[index]
+    main._sync_dial_dock()
+    await Exchange._settle(tree, 2)
 
 static func _apart(check: Callable, main: Node, place: Array, where: String) -> void:
     var controls: Array = place + [main.dial, main.dial_toggle, main.whole_map_button, main.end_turn_button, main.actions_button,

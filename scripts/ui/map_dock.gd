@@ -54,8 +54,7 @@ func _next_to_each_other(shown: Array) -> Dictionary:
         # Map and the compass take the empty place in the last row, or a row of their own.
         free_cell = count > place_box.columns and count % place_box.columns != 0
         if free_cell:
-            var gaps := GAP * (place_box.columns - 1)
-            side.x = maxf(side.x, view.x * place_box.columns + gaps)
+            side.x = _width_with_free_cell(view.x)
         elif view.y > 0.0:
             side = Vector2(maxf(side.x, view.x), side.y + GAP + view.y)
     var pad := dial.get_combined_minimum_size() if shown.has(dial) else Vector2.ZERO
@@ -69,3 +68,17 @@ func _next_to_each_other(shown: Array) -> Dictionary:
     if shown.has(dial):
         places[dial] = Rect2(Vector2(side.x + (GAP if side.x > 0.0 else 0.0), high - pad.y), pad)
     return places
+
+## How wide the place buttons must stand so that every column, the one with the empty place too, is at least `needed` wide.
+## The grid gives a column with a long text, such as Recruit Dragons, what it needs and shares the rest among the others.
+func _width_with_free_cell(needed: float) -> float:
+    var widths: Array[float] = []
+    widths.resize(place_box.columns)
+    widths.fill(needed)
+    var index := 0
+    for button: Control in place_box.get_children():
+        if button.visible:
+            var column := index % place_box.columns
+            widths[column] = maxf(widths[column], button.get_combined_minimum_size().x)
+            index += 1
+    return widths.reduce(func(sum: float, width: float) -> float: return sum + width, 0.0) + GAP * (place_box.columns - 1)

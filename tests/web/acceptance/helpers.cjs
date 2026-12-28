@@ -16,10 +16,10 @@ const OUT = path.resolve(__dirname, '../../../test-results/acceptance');
 // Layout of the adventure map after a fresh small campaign (hero tile 5,5; the camera stays inside the map, so it is not screen-centred), measured per size and verified by
 // the acceptance tests themselves (a wrong value makes the movement assertion fail).
 const MAP = {
-  375: { tile: 44.45, cx: 187.5, cy: 359, menu: [19, 23], drawerCampaign: [255, 557], campaignBack: [187.5, 434.5], heroCard: [37, 632], cityCard: [86, 632] },
+  375: { tile: 44.45, cx: 187.5, cy: 412, menu: [19, 23], drawerCampaign: [255, 557], campaignBack: [187.5, 434.5], heroCard: [37, 582], cityCard: [97, 582] },
   // iPhone 14 reference profile (v0.13): layout is re-measured by the Extra Small acceptance suite as the map is rebuilt.
-  390: { tile: 46.3, cx: 195, cy: 395, menu: [19, 23], drawerCampaign: [273, 640], campaignBack: [195, 500], heroCard: [43, 757], cityCard: [104, 757] },
-  430: { tile: 51.25, cx: 215, cy: 399, menu: [19, 23], drawerCampaign: [293, 789], campaignBack: [215, 589], heroCard: [42, 888], cityCard: [98, 888] },
+  390: { tile: 46.3, cx: 195, cy: 423, menu: [19, 23], drawerCampaign: [273, 640], campaignBack: [195, 500], heroCard: [43, 757], cityCard: [104, 757] },
+  430: { tile: 51.25, cx: 215, cy: 452, menu: [19, 23], drawerCampaign: [293, 789], campaignBack: [215, 589], heroCard: [34, 845], cityCard: [96, 845] },
 };
 const START_TILE = { x: 5, y: 5 };
 

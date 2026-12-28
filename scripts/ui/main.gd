@@ -1759,7 +1759,8 @@ func _resize_board() -> void:
     dial.custom_minimum_size = Vector2(dial_extent, dial_extent)
     dial_toggle.custom_minimum_size = Vector2.ONE * maxf(touch_height, 48.0)
     minimize_button.custom_minimum_size = Vector2.ONE * maxf(touch_height, _u(44.0))
-    whole_map_button.custom_minimum_size = Vector2(_u(64.0), maxf(touch_height, 48.0))
+    # Narrower on a low screen, where it takes the empty place beside a long text such as Recruit Dragons (#862).
+    whole_map_button.custom_minimum_size = Vector2(_u(52.0 if size.y < _u(LOW_SCREEN_CSS) else 64.0), maxf(touch_height, 48.0))
     whole_map_button.add_theme_font_size_override("font_size", _font(16))
     control_cluster.offset_left = 8.0
     control_cluster.offset_right = 8.0
