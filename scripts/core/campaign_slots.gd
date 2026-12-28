@@ -29,6 +29,9 @@ static func exists(path: String) -> bool:
 
 static func read(path: String) -> Dictionary:
     var current := Save.read(path)
+    # Unsupported campaign content is intentional. Do not silently load a different generation.
+    if current.get("incompatible_campaign", false):
+        return current
     if current.error != OK and FileAccess.file_exists(path + BACKUP):
         var prior := Save.read(path + BACKUP)
         if prior.error == OK:

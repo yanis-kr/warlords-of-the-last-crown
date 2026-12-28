@@ -118,7 +118,7 @@ static func _chest(check: Callable) -> void:
     var g := Game.new()
     var tile: Vector2i = g.selected_army(1).tile
     var guard := Vector2i(0, 0)
-    g.locations[guard] = {"name": "Orc Camp", "guardians": {"spearmen": 5}}
+    g.locations[guard] = {"name": "Rival Camp", "guardians": {"spearmen": 5}}
     g.locations[tile] = {"name": "Small Treasure Chest", "chest": {"gold": 100, "experience": 10}, "protected_by": [guard]}
     var locked := g.chest_status(1)
     check.call(locked.present and not locked.available and locked.reason.begins_with("Guarded by")

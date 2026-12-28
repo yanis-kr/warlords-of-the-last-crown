@@ -159,7 +159,7 @@ static func _drag(check: Callable, tree: SceneTree, instance: Node, game, army: 
     await _settle(tree)
     check.call(army.troops.spearmen == 5 and not panel.division.visible and not panel.divide_button.button_pressed and panel.chosen.is_empty(),
         "closing the question with its cross does the same")
-    var origins: Dictionary = {"spearmen": {"Human": 2, "Orc": 3}}
+    var origins: Dictionary = {"spearmen": {"Human": 2, "Neutral": 3}}
     army.troop_origins = origins.duplicate(true)
     army.troops = {"spearmen": 5}
     other.troops = {"archers": 1}

@@ -52,10 +52,10 @@ static func run(check: Callable, tree: SceneTree) -> void:
     check.call(army.troops == {"cavalry": 2, "spearmen": 10} and city.garrison.is_empty() and panel.message.text.contains("went to"),
         "a green place takes the whole stack")
     # Back by drag, with their origins; the city takes no more than its capacity.
-    army.troop_origins.spearmen = {"Human": 4, "Orc": 6}
+    army.troop_origins.spearmen = {"Human": 4, "Neutral": 6}
     panel.refresh()
     await Items._drag(tree, Exchange._source(panel.halves[0], "troop", "spearmen"), other, 0.0)
-    check.call(city.garrison == {"spearmen": 10} and game.garrison_origins(city).spearmen == {"Human": 4, "Orc": 6}
+    check.call(city.garrison == {"spearmen": 10} and game.garrison_origins(city).spearmen == {"Human": 4, "Neutral": 6}
         and panel.message.text == "10 Spearmen went to the garrison.", "dragged back, the troops keep their origin: %s" % panel.message.text)
     Exchange._fill(army, {"spearmen": 30})
     panel.refresh()

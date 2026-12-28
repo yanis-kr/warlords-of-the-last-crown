@@ -86,9 +86,6 @@ static func hero_portrait(hero: Dictionary, civilization: String) -> Texture2D:
         return null
     var key := str(hero["class"]).to_lower()
     var identity := Tavern.portrait_variant(hero, civilization)
-    if identity == "orc":
-        var orc := texture("hero_portrait_%s_orc" % key)
-        return orc if orc != null else texture("hero_portrait_commander_orc")
     var original := "female" if key == "ranger" else "male"
     var id := "hero_portrait_%s_human" % key
     if identity != original:
@@ -106,12 +103,9 @@ static func ranked(troops: Array) -> Array:
 static func has_troop_portrait(troop: String) -> bool:
     return TROOP_ORDER.has(troop)
 
-## Shared Human troop art for every kingdom (TAD v0.14); `civilization` is the cohort origin, so restored legacy Orc
-## cohorts keep their own illustrations (manifest ids `troop_portrait_<troop>_orc`). The cloth has the color of
+## Shared troop art for every kingdom (TAD v0.14). The cloth takes the color of
 ## `kingdom`, by default the one whose screen this is; "" leaves the picture as painted.
-static func troop_portrait(troop: String, civilization := "", kingdom := OWN_KINGDOM) -> Texture2D:
-    if civilization.to_lower() == "orc":
-        return texture("troop_portrait_%s_orc" % troop)
+static func troop_portrait(troop: String, _civilization := "", kingdom := OWN_KINGDOM) -> Texture2D:
     var id := "troop_portrait_" + troop
     if kingdom == OWN_KINGDOM:
         kingdom = own_kingdom.call() if own_kingdom.is_valid() else ""
@@ -157,16 +151,16 @@ static func _dyed(art: Texture2D, dye: Color, from: float, archer := false) -> T
     image.generate_mipmaps()
     return ImageTexture.create_from_image(image)
 
-## Thumbnail for the Cities carousel: "castle" (human capital), "fortress" (orc capital), "town" (hamlet with buildings) or "village".
+## Thumbnail for the Cities carousel: "castle" (human capital), "town" (hamlet with buildings) or "village".
 static func city_thumbnail_kind(kind: String) -> Texture2D:
     return texture("city_thumbnail_%s" % kind)
 
-## The thumbnail for the settlement at `tile`: a capital is its civilization's castle or fortress, a hamlet is a village
+## The thumbnail for the settlement at `tile`: a capital is a castle, a hamlet is a village
 ## until it has a building and then a town. Uses only what the player may know (an owned hamlet's buildings).
 static func settlement_thumbnail(state, tile: Vector2i) -> Texture2D:
     for faction: Dictionary in state.factions.values():
         if faction.capital.tile == tile:
-            return city_thumbnail_kind("fortress" if faction.civilization == "Orc" else "castle")
+            return city_thumbnail_kind("castle")
     var hamlet: Dictionary = state.hamlets.get(tile, {})
     var built: bool = not hamlet.get("buildings", []).is_empty() and hamlet.get("owner", -1) == state.player
     return city_thumbnail_kind("town" if built else "village")
@@ -174,21 +168,17 @@ static func settlement_thumbnail(state, tile: Vector2i) -> Texture2D:
 static func city_thumbnail(hamlet: bool) -> Texture2D:
     return city_thumbnail_kind("village" if hamlet else "castle")
 
-## Mounted hero sprite (faces east). Humans have a rider per class; restored legacy Orc heroes use the commander.
+## Mounted hero sprite (faces east). Humans have a rider per class.
 static func hero_sprite(civilization: String, hero_class := "Warlord", hero: Dictionary = {}) -> Texture2D:
-    if civilization.to_lower() == "orc":
-        return texture("hero_mounted_commander_orc")
     var key := hero_class.to_lower() if HERO_CLASSES.has(hero_class) else "warlord"
     var id := "hero_mounted_%s_human" % key
     if not hero.is_empty():
         var identity := Tavern.portrait_variant(hero, civilization)
-        if identity == "orc":
-            return texture("hero_mounted_commander_orc")
         if (key == "warlord" and identity == "female") or (key == "ranger" and identity == "male"):
             id += "_" + identity
     return texture(id)
 
-## Hamlet/town/castle/fortress sprite for a gate facing ("north", "east", "south" or "west").
+## Hamlet/town/castle sprite for a gate facing ("north", "east", "south" or "west").
 static func settlement_sprite(kind: String, facing: String) -> Texture2D:
     return texture("%s_%s" % [kind, facing])
 

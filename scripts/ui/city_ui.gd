@@ -46,8 +46,8 @@ static func readable(root: Node, points: float, smallest := 14.0) -> void:
         if (node is Label or node is Button) and node.get_theme_font_size("font_size") < size:
             node.add_theme_font_size_override("font_size", size)
 
-static func building_art(building: String, civilization: String) -> Texture2D:
-    return ArtAssets.texture("building_%s_%s" % [building.to_lower().replace(" ", "_"), "orc" if civilization == "Orc" else "human"])
+static func building_art(building: String, _civilization: String) -> Texture2D:
+    return ArtAssets.texture("building_%s_human" % building.to_lower().replace(" ", "_"))
 
 static func grey_material() -> ShaderMaterial:
     if _grey == null:

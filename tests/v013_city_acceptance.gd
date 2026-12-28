@@ -336,16 +336,16 @@ static func _refusals_and_names(check: Callable, tree: SceneTree, instance, pane
 		and recruit.note.text.contains("Day %d" % Economy.resume_day(home, game.day)) and CityUi.startable(game, home) == 0,
 		"an occupied city recruits and builds nothing and names the day it resumes: %s" % recruit.note.text)
 	home.occupied_this_turn = false
-	home.civilization = "Orc"
-	home.name = "The Ancient Fortress of Northern Ravenholm"
+	home.civilization = "Human"
+	home.name = "The Ancient Citadel of Northern Ravenholm"
 	panel._refresh()
 	await _frames(tree)
 	var named := true
 	for troop: String in recruit.rows:
-		named = named and recruit.rows[troop].title.text == SettlementSummary.troop_name(troop, "Orc") and recruit.rows[troop].portrait.texture != null
+		named = named and recruit.rows[troop].title.text == SettlementSummary.troop_name(troop, "Human") and recruit.rows[troop].portrait.texture != null
 	for building: String in Construction.BUILDINGS:
-		named = named and CityUi.building_art(building, "Orc") != null
-	check.call(named, "a captured Orc city shows its own troops and buildings")
+		named = named and CityUi.building_art(building, "Human") != null
+	check.call(named, "a captured city shows its own troops and buildings")
 	check.call(panel.shell.heading.text == home.name and not panel.shell.heading.get_global_rect().intersects(panel.info_gold.get_global_rect())
 		and panel.get_viewport_rect().grow(1.0).encloses(panel.info_gold.get_global_rect()), "a long city name never pushes the treasury off or covers it")
 	home.clear()
@@ -512,37 +512,33 @@ static func _fits(check: Callable, tree: SceneTree, instance, panel, home: Dicti
 			outside.append(troop)
 	var view: Rect2 = panel.get_viewport_rect().grow_individual(-8.0, 0.0, -8.0, 0.0)
 	var squeezed := PackedStringArray()
-	for civilization: String in ["Human", "Orc"]:
-		home.civilization = civilization
-		panel._refresh()
-		await _frames(tree)
-		for troop: String in panel.recruit_tab.rows:
-			var row = panel.recruit_tab.rows[troop]
-			var title: Label = row.title
-			var needed: float = title.get_theme_font("font").get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, title.get_theme_font_size("font_size")).x
-			if needed > title.size.x + 1.0 or row.get_global_rect().end.x > view.end.x - 12.0:
-				squeezed.append("%s %d of %d, row ends %d" % [title.text, needed, title.size.x, row.get_global_rect().end.x])
-	check.call(squeezed.is_empty(), "troop names of both peoples are whole and rows stay inside the frame: %s" % ", ".join(squeezed))
+	panel._refresh()
+	await _frames(tree)
+	for troop: String in panel.recruit_tab.rows:
+		var row = panel.recruit_tab.rows[troop]
+		var title: Label = row.title
+		var needed: float = title.get_theme_font("font").get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, title.get_theme_font_size("font_size")).x
+		if needed > title.size.x + 1.0 or row.get_global_rect().end.x > view.end.x - 12.0:
+			squeezed.append("%s %d of %d, row ends %d" % [title.text, needed, title.size.x, row.get_global_rect().end.x])
+	check.call(squeezed.is_empty(), "troop names are whole and rows stay inside the frame: %s" % ", ".join(squeezed))
 	home.civilization = "Human"
 	panel._refresh()
 	check.call(outside.is_empty() and panel.recruit_tab.preview.total_cost == 60 and panel.recruit_tab.note.text.contains("Not enough gold")
 		and panel.get_viewport_rect().encloses(panel.recruit_tab.recruit_button.get_global_rect()),
 		"five troops, the order and its explanation fit between Safari's bars: outside %s, note %s" % [outside, panel.recruit_tab.note.text])
 	# The longest explanation: an army with little room, and gold for only part of the order.
-	for people: String in ["Human", "Orc"]:
-		for purse: int in [400, 60]:
-			home.civilization = people
-			home.garrison_capacity = 10
-			game.factions[1].gold = purse
-			panel.recruit_tab.open(game, home.tile)
-			panel.recruit_tab.select_button.pressed.emit()
-			await _frames(tree)
-			outside.clear()
-			for troop: String in panel.recruit_tab.rows:
-				if not list.encloses(panel.recruit_tab.rows[troop].get_global_rect()):
-					outside.append(troop)
-			check.call(outside.is_empty() and panel.get_viewport_rect().encloses(panel.recruit_tab.recruit_button.get_global_rect()),
-				"a long Select all explanation leaves all rows and buttons in view (%s, %d gold): outside %s, note %s" % [people, purse, outside, panel.recruit_tab.note.text])
+	for purse: int in [400, 60]:
+		home.garrison_capacity = 10
+		game.factions[1].gold = purse
+		panel.recruit_tab.open(game, home.tile)
+		panel.recruit_tab.select_button.pressed.emit()
+		await _frames(tree)
+		outside.clear()
+		for troop: String in panel.recruit_tab.rows:
+			if not list.encloses(panel.recruit_tab.rows[troop].get_global_rect()):
+				outside.append(troop)
+		check.call(outside.is_empty() and panel.get_viewport_rect().encloses(panel.recruit_tab.recruit_button.get_global_rect()),
+			"a long Select all explanation leaves all rows and buttons in view (%s, %d gold): outside %s, note %s" % [home.civilization, purse, outside, panel.recruit_tab.note.text])
 	# The smallest usual iPhone, with a hero who gets slower and too little gold for the rest.
 	home.civilization = "Human"
 	home.garrison_capacity = 60

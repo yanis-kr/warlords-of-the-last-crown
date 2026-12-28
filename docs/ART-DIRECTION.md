@@ -6,11 +6,11 @@ Avoid cartoonish mobile-game aesthetics, excessive effects, overly decorated int
 
 ## Main background
 
-A vast medieval fantasy landscape with human castles and distant orc fortresses, mountains, forests, rivers, ancient ruins, a distant dragon, competing armies or banners, and a mysterious magical golden crown floating above the landscape in warm sunlight. It should evoke adventure, discovery and ancient power. Compose for landscape iPhone, iPad and desktop displays, with uncluttered space for the separately rendered title and menu. No text, logos or buttons are embedded in the image.
+A vast medieval fantasy landscape with castles of rival human kingdoms distinguished by banner color, mountains, forests, rivers, ancient ruins, a distant dragon, competing armies or banners, and a mysterious magical golden crown floating above the landscape in warm sunlight. It should evoke adventure, discovery and ancient power. Compose for landscape iPhone, iPad and desktop displays, with uncluttered space for the separately rendered title and menu. No text, logos or buttons are embedded in the image.
 
 ### Prompt for future original artwork
 
-> Epic panoramic fantasy strategy game key art, a vast medieval fantasy kingdom with human castles and distant orc fortresses, sweeping mountain ranges, forests, winding rivers, ancient magical ruins, distant armies carrying medieval banners, a dragon flying above the mountains, a magnificent mysterious golden magical crown floating above the landscape, glowing golden sunrise, painterly fantasy illustration, rich natural colors, adventurous and majestic atmosphere, classic 1990s fantasy strategy game spirit with modern artistic quality, balanced composition, cinematic landscape, no text, no letters, no logos, no interface elements, widescreen 16:9.
+> Epic panoramic fantasy strategy game key art, a vast medieval fantasy kingdom with castles of rival human kingdoms distinguished by banner color, sweeping mountain ranges, forests, winding rivers, ancient magical ruins, distant armies carrying medieval banners, a dragon flying above the mountains, a magnificent mysterious golden magical crown floating above the landscape, glowing golden sunrise, painterly fantasy illustration, rich natural colors, adventurous and majestic atmosphere, classic 1990s fantasy strategy game spirit with modern artistic quality, balanced composition, cinematic landscape, no text, no letters, no logos, no interface elements, widescreen 16:9.
 
 ## Icon and victory art
 

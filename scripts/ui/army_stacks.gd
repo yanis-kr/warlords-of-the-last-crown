@@ -74,7 +74,7 @@ func show_army(troops: Dictionary, origins: Dictionary) -> void:
         for origin: String in TroopRoster.ORIGINS:
             if cohort.get(origin, 0) > 0:
                 parts.append("%s %d" % [origin, cohort[origin]])
-        var tile := StackTile.new().setup(display_name.replace("Orc ", "").replace("Human ", ""), troops[troop],
+        var tile := StackTile.new().setup(display_name.replace("Human ", ""), troops[troop],
             SettlementTroopSlots.portrait_for(troop, single_origin if not single_origin.is_empty() else SettlementTroopSlots.dominant_origin(cohort)),
             "%s · %d (%s)" % [display_name, troops[troop], ", ".join(parts)])
         long_names = long_names or " " in tile.caption

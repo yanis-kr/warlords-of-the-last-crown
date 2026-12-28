@@ -2,7 +2,7 @@ extends RefCounted
 
 const UNKNOWN := "Unknown"
 const NEUTRAL := "Neutral"
-const ORIGINS := ["Human", "Orc", NEUTRAL, UNKNOWN]
+const ORIGINS := ["Human", NEUTRAL, UNKNOWN]
 
 static func from_counts(counts: Dictionary, origin: String) -> Dictionary:
     var roster := {}

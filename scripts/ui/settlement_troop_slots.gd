@@ -5,15 +5,9 @@ const PORTRAITS = preload("res://assets/troops/troop-portraits.png")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const GUARD_CELL := Vector2(3, 2)
 
-## The origin that decides the art of a mixed stack: the largest cohort, ties broken Human then Orc.
+## Neutral and unknown cohorts use the same art as human troops.
 static func dominant_origin(cohort: Dictionary) -> String:
-    var best := ""
-    var best_count := 0
-    for origin: String in ["Human", "Orc"]:
-        if int(cohort.get(origin, 0)) > best_count:
-            best = origin
-            best_count = int(cohort[origin])
-    return best
+    return "Human" if int(cohort.get("Human", 0)) > 0 else ""
 
 ## Never null (#530): neutral, unknown and mixed stacks show the Human art of that troop, and an unrecognised troop id
 ## shows the neutral guard instead of an empty tile. `kingdom` as in ArtAssets.troop_portrait.
