@@ -83,13 +83,13 @@ gh secret set ASC_API_KEY_ID -R $R --env $E
 gh secret set ASC_API_ISSUER_ID -R $R --env $E
 ```
 
-`IOS_CERTIFICATE_PASSWORD` is the password you chose in step 2. The Team ID is the 10 characters under Membership details in your Apple account. Keep `ios.key`, `ios.p12` and the `.p8` file somewhere safe and private.
+`IOS_CERTIFICATE_PASSWORD` is the password you chose in step 2. The Team ID is the 10 characters under Membership details in your Apple account. The key ID has 10 characters, the issuer ID 36; count the stars that `gh` shows, because the two are easily swapped. Keep `ios.key`, `ios.p12` and the `.p8` file somewhere safe and private.
 
 ### 4. Send a build
 
 1. Start the workflow on `main` with the signed build on `testflight`.
 2. When the unsigned part is green, GitHub asks you to approve `ios-testflight`. Do it within three days. Nothing goes to Apple before you do.
-3. After Apple has processed the build, add yourself as an internal tester in App Store Connect, under TestFlight. Internal testers need no review by Apple.
+3. After Apple has processed the build, it says **Ready to Submit**. That is enough for internal testers, who need no review by Apple. In App Store Connect, under TestFlight, create a group next to **Internal Testing** and add yourself to it.
 4. Open the invitation on the iPhone and install.
 
 A TestFlight build works for 90 days.
@@ -118,8 +118,8 @@ The build that reaches TestFlight can also be submitted for the App Store, by ha
 
 ## Limits
 
-- No build has been run on a physical iPhone or iPad yet.
-- The signing and TestFlight steps are written but have never run with real credentials. Expect a small correction the first time.
+- On 26 December 2026 the owner installed version 0.15.0 (16.1) from TestFlight on an iPhone and it worked. A detailed test on a device has not been recorded, and no physical iPad has been tried.
+- The `ad-hoc` and `development` ways have never run with real credentials.
 - The simulator check opens the start screen. It does not play the game.
 - The approval protects against other people, not against a program that uses your own GitHub login, such as an agent on your computer. Agents must not approve signed builds.
-- Apple [requires](https://developer.apple.com/app-store/submitting/) the iOS 26 SDK for uploads today and the iOS 27 SDK from April 2027. The runner in `ios.yml` must be updated by then.
+- Apple [requires](https://developer.apple.com/app-store/submitting/) the iOS 26 SDK for uploads today and the iOS 27 SDK from April 2027. The runner in `ios.yml` must be updated by then ([#823](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/823)). Until then Apple sends the warning ITMS-90725 after an upload; the build still works.

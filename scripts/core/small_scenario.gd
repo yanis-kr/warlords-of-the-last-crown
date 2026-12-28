@@ -127,15 +127,15 @@ static func recruitment_sites(mercenaries: Vector2i, eagles: Vector2i, dragons: 
 
 static func recruitment_site_types() -> Array[Dictionary]:
     var reserves := {"spearmen": 16, "archers": 8, "cavalry": 4}
-    var guards := {"spearmen": 8, "archers": 4, "cavalry": 1}
+    var guards := {"spearmen": 24, "archers": 12, "cavalry": 6}
     return [
         Opening.neutral_recruitment_site("Mercenary Camp", guards, reserves,
             Production.CYCLE_DAYS, "Human"),
         Opening.neutral_recruitment_site("Forest Encampment", guards.duplicate(),
             reserves, Production.CYCLE_DAYS, "Human"),
-        Opening.neutral_recruitment_site("Eagle Nest", {"giant_eagles": 2}, {"giant_eagles": 2}),
-        Opening.neutral_recruitment_site("Eagle Roost", {"giant_eagles": 2},
+        Opening.neutral_recruitment_site("Eagle Nest", {"giant_eagles": 16}, {"giant_eagles": 2}),
+        Opening.neutral_recruitment_site("Eagle Roost", {"giant_eagles": 16},
             {"giant_eagles": 2}, Production.CYCLE_DAYS, "Human"),
-        Opening.neutral_recruitment_site("Dragon Lair", {"dragons": 1}, {"dragons": 1},
+        Opening.neutral_recruitment_site("Dragon Lair", {"dragons": 3}, {"dragons": 1},
             Production.DRAGON_CYCLE_DAYS),
     ]

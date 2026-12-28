@@ -1039,6 +1039,8 @@ func recruit_hero(acting_player: int, tile: Vector2i, candidate_id: int) -> bool
     var price: int = tavern_status(acting_player, tile).price
     var candidate: Dictionary = candidates.pop_at(index)
     var hero := Heroes.create(_next_hero_id, candidate.class, candidate.name)
+    if scenario_id == TUTORIAL and candidate.class == "Ranger":
+        hero.leadership = 2 * Movement.TROOPS.dragons.leadership
     hero.portrait_variant = Tavern.portrait_variant(candidate, faction.civilization)
     _next_hero_id += 1
     faction.tavern.last_recruit_day = day
@@ -3573,7 +3575,7 @@ func transfer_at_capital(acting_player: int, troop: String, quantity: int,
         to_army: bool) -> bool:
     return _transfer_garrison(acting_player, managed_settlement(acting_player), troop, quantity, to_army)
 
-func _transfer_garrison(acting_player: int, capital: Dictionary, troop: String, quantity: int, to_army: bool) -> bool:
+func _transfer_garrison(acting_player: int, capital: Dictionary, troop: String, quantity: int, to_army: bool, tower := false) -> bool:
     if capital.is_empty() or quantity <= 0:
         return false
     var army := selected_army(player)
@@ -3587,6 +3589,8 @@ func _transfer_garrison(acting_player: int, capital: Dictionary, troop: String, 
     var capacity: int = leadership(army) if to_army else capital.garrison_capacity
     var used := Movement.leadership_used(destination)
     var cost: int = Movement.TROOPS.get(troop, {}).get("leadership", 0)
+    if tower and not to_army:
+        cost = mini(cost, Watch.CAPACITY)
     if stock < quantity or used < 0 or cost <= 0 or used + quantity * cost > capacity:
         return false
     var fatigue: Dictionary = capital.garrison_fatigue
@@ -4485,7 +4489,7 @@ func tower_garrison(actor: int, tile: Vector2i) -> Dictionary:
     if army.is_empty() or army.tile != tile:
         return {}
     var tower: Dictionary = _towers[tile]
-    var used := Movement.leadership_used(tower.garrison)
+    var used := Watch.space_used(tower.garrison)
     var spare := leadership(army) - Movement.leadership_used(army.troops)
     var post := {}
     var retrieve := {}
@@ -4493,7 +4497,7 @@ func tower_garrison(actor: int, tile: Vector2i) -> Dictionary:
         var cost: int = Movement.TROOPS[troop].get("leadership", 0)
         if cost > 0:
             @warning_ignore("integer_division")
-            post[troop] = mini(army.troops.get(troop, 0), (Watch.CAPACITY - used) / cost)
+            post[troop] = mini(army.troops.get(troop, 0), (Watch.CAPACITY - used) / mini(cost, Watch.CAPACITY))
             @warning_ignore("integer_division")
             retrieve[troop] = mini(tower.garrison.get(troop, 0), maxi(0, spare) / cost)
     return {"stationed": tower.garrison.duplicate(), "available": army.troops.duplicate(),
@@ -4505,7 +4509,7 @@ func transfer_at_tower(actor: int, tile: Vector2i, troop: String, quantity: int,
     if quantity < 1 or quantity > view.get("retrieve_limits" if to_army else "post_limits", {}).get(troop, 0):
         return false
     var site: Dictionary = _towers[tile]
-    if not _transfer_garrison(actor, site, troop, quantity, to_army):
+    if not _transfer_garrison(actor, site, troop, quantity, to_army, true):
         return false
     site.owner = 0 if site.garrison.is_empty() else actor
     _update_scouting(actor)

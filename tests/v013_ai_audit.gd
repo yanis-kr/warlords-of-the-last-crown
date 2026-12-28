@@ -157,14 +157,20 @@ static func _lair(check: Callable) -> void:
     var tile := Vector2i(6, 17)
     var army := game.selected_army(RIVAL)
     army.tile = tile + Vector2i.LEFT
-    army.troops = {"archers": 20}
+    army.troops = {"cavalry": 50}
     army.troop_origins = GameState.TroopRoster.from_counts(army.troops, "Human")
-    army.heroes[0].attack = 100
+    army.heroes[0].leadership = 400
     game.factions[RIVAL].gold = 1000
     game._update_scouting(RIVAL)
+    var brood: Dictionary = game.locations[tile].guardians
+    game.locations[tile].guardians = {"dragons": 1}  # A previous attacker killed two. The midpoint is still three.
     check.call(game.observed_estimate(RIVAL, tile) == "Risky", "a rival that knows only of one to five Dragons does not count on finding one (#795)")
     army.heroes[0].scouting = 5
     check.call(game.observed_estimate(RIVAL, tile) == "Favorable", "one that sees the single Dragon does")
+    game.locations[tile].guardians = brood
+    army.troops = {"cavalry": 110}
+    army.troop_origins = GameState.TroopRoster.from_counts(army.troops, "Human")
+    game._update_scouting(RIVAL)
     var goals := ComputerOpponent._scouted_goals(game)
     check.call(goals.any(func(goal): return goal.tile == tile), "a scouted affordable Dragon Lair is a goal")
     ComputerOpponent._play_army(game, RIVAL)

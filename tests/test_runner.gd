@@ -2190,6 +2190,8 @@ func _test_neutral_recruitment(first: int) -> void:
         "the guarded Nest rejects recruitment even from its tile")
     army.tile = eagle_tile + Vector2i.UP
     game._update_scouting(first)
+    army.heroes[0].leadership = 100
+    army.troops = {"cavalry": 30}
     var battle := game.attack_neutral(first, eagle_tile)
     check(not battle.is_empty() and battle.outcome == Battle.Outcome.ATTACKER_WINS
         and game.neutral_recruitment_site(first).name == "Eagle Nest", "defeating the eagles unlocks their shared reserve")
@@ -2197,7 +2199,7 @@ func _test_neutral_recruitment(first: int) -> void:
     check(not game.recruit_troops(first, eagle_tile, "giant_eagles", 1, false)
         and game.recruit_troops(first, eagle_tile, "giant_eagles", 2, true)
         and army.troops.giant_eagles == 2 and army.movement_spent == spent
-        and game.factions[first].gold == 80 and eagle_stock.reserve == 0,
+        and game.factions[first].gold == 640 and eagle_stock.reserve == 0,
         "neutral recruitment charges the army owner and preserves spent movement without a garrison option")
     army.tile = game.factions[first].capital.tile
     game.selected_army(other).tile = eagle_tile
@@ -2212,20 +2214,22 @@ func _test_neutral_recruitment(first: int) -> void:
     check(eagle_stock.reserve == 2 and eagle_stock.days_remaining == 5 and dragon_stock.days_remaining == 5,
         "the Eagle Nest replenishes on Day 6 while the Dragon Lair continues counting down")
     army.tile = dragon_tile + Vector2i.LEFT
-    army.troops = {"archers": 20}
-    army.heroes[0].attack = 100
+    army.troops = {"cavalry": 110}
+    army.heroes[0].leadership = 340
     game._update_scouting(first)
     battle = game.attack_neutral(first, dragon_tile)
     check(not battle.is_empty() and battle.outcome == Battle.Outcome.ATTACKER_WINS
         and game.neutral_recruitment_site(first).name == "Dragon Lair"
-        and battle.rewards == {"gold": 200, "experience": 200},
+        and battle.rewards == {"gold": 600, "experience": 2100},
         "the Dragon Lair only unlocks after a battle with its guardian")
+    army.troops.clear()
+    army.heroes[0].leadership = 80
     game.factions[first].gold = 999
     check(not game.recruit_troops(first, dragon_tile, "dragons", 1, true), "a Dragon costs 1000 gold")
     game.factions[first].gold = 1500
-    army.troops = {"spearmen": 41}
-    check(not game.recruit_troops(first, dragon_tile, "dragons", 1, true), "a Dragon requires 20 free leadership")
-    army.troops = {"spearmen": 40}
+    army.troops = {"spearmen": 11}
+    check(not game.recruit_troops(first, dragon_tile, "dragons", 1, true), "a Dragon requires 70 free leadership")
+    army.troops = {"spearmen": 10}
     check(game.recruit_troops(first, dragon_tile, "dragons", 1, true)
         and game.factions[first].gold == 500 and dragon_stock.reserve == 0,
         "a visiting hero can buy the only Dragon when capacity and gold allow")
@@ -2246,7 +2250,8 @@ func _test_small_camp_recruitment() -> void:
     check(game.recruitment_stock(1, camp).is_empty() and not game.recruit_troops(1, camp, "archers", 1, true),
         "camp guardians prevent purchases from all advertised troop reserves")
     army.tile = camp + Vector2i.LEFT
-    army.heroes[0].attack = 100
+    army.heroes[0].leadership = 100
+    army.troops = {"cavalry": 30}
     game._update_scouting(1)
     check(game.neutral_offer(1, camp).is_empty()
         and game.attack_neutral(1, camp).get("outcome", -1) == Battle.Outcome.ATTACKER_WINS
@@ -2279,7 +2284,7 @@ func _test_small_camp_recruitment() -> void:
         "one five-day cycle refills all lines using individual caps and each camp's own reserves")
     var roost := Vector2i(12, 26)
     army.tile = roost + Vector2i.LEFT
-    army.troops = {"archers": 20}
+    army.troops = {"cavalry": 30}
     game._update_scouting(1)
     check(game.neutral_offer(1, roost).is_empty()
         and game.attack_neutral(1, roost).get("outcome", -1) == Battle.Outcome.ATTACKER_WINS,
@@ -2384,6 +2389,10 @@ func _test_neutral_recruitment_scene() -> void:
     await process_frame
     var tile := Vector2i(17, 6)
     var army: Dictionary = instance.state.selected_army(1)
+    army.heroes[0].level = 10
+    army.heroes[0].experience = GameState.Heroes.experience_for_level(10)
+    army.heroes[0].leadership = 100
+    army.troops = {"cavalry": 30}
     army.tile = tile + Vector2i.UP
     instance.state._update_scouting(1)
     Tap.press(instance, army.tile)
@@ -2398,7 +2407,7 @@ func _test_neutral_recruitment_scene() -> void:
         and panel.shell.actions.find_child("BuyGarrisonTroops", true, false) == null, "the neutral panel offers the advertised price and only army recruitment")
     panel.maximum.button_pressed = true
     panel.to_army.pressed.emit()
-    check(army.troops.giant_eagles == 2 and instance.state.factions[1].gold == 80
+    check(army.troops.giant_eagles == 2 and instance.state.factions[1].gold == 640
         and panel.capacity.text.contains("In army 2") and panel.capacity.text.contains("Leadership")
         and panel.to_army.disabled, "Max buys the shared stock and disables further recruitment")
     panel.finished.emit()
@@ -3723,7 +3732,7 @@ func _test_hero_achievements() -> void:
     var game := _field_battle_fixture(42, tile)
     var attacker := game.selected_army(1)
     var defender := game.selected_army(2)
-    attacker.heroes[0].attack = 500
+    attacker.heroes[0].attack = 2000
     defender.troops = {"dragons": 1}
     var enemy_name: String = defender.heroes[0].name
     var relic := GameState.Artifacts.SWORD
@@ -5507,6 +5516,7 @@ func _test_responsive_recruitment_layout() -> void:
         _mount_campaign_fixture(instance)
         await process_frame
         _at_lair(instance)
+        instance.state.selected_army(1).heroes[0].leadership = 100
         instance._open_neutral_recruitment()
         var panel = instance.recruitment_panel
         await process_frame
@@ -5561,6 +5571,7 @@ func _test_recruitment_scene() -> void:
     var army: Dictionary = game.selected_army(1)
     var price: int = GameState.Production.NEUTRAL_LINES.dragons.price
     var size: int = Movement.TROOPS.dragons.leadership
+    army.heroes[0].leadership = 160
     army.troops = {"archers": (game.leadership(army) - size) / Movement.TROOPS.archers.leadership}
     game.factions[1].gold = price * 3
     instance._open_neutral_recruitment()
