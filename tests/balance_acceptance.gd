@@ -10,6 +10,16 @@ const TRIALS := 512
 const OPENING_SIEGES := 64
 
 static func run(check: Callable) -> void:
+    var sites := GameState.SmallScenario.recruitment_site_types()
+    check.call(sites[0].guardians == {"spearmen": 24, "archers": 12, "cavalry": 6}
+        and sites[0].guardians == sites[1].guardians and sites[2].guardians == {"giant_eagles": 16}
+        and sites[2].guardians == sites[3].guardians and sites[4].guardians == {"dragons": 3},
+        "paired camps and nests have equal guards and a brood holds the lair")
+    var game := GameState.new()
+    for role: String in ["Warlord", "Warden", "Ranger"]:
+        var hero := Heroes.create(1, role, "Leader")
+        check.call(game.leadership({"heroes": [hero]}) < Movement.leadership_used({"dragons": 1}),
+            "a starting %s cannot lead a Dragon alone" % role)
     _opening_balance(check)
     _recovery(check)
     _army_comparisons(check)

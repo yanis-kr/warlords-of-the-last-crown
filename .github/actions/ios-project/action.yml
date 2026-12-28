@@ -93,6 +93,10 @@ runs:
       run: |
         set -euo pipefail
         node tools/ios/prepare-project.cjs build/ios/stage
+        if [[ "${{ inputs.kind }}" == debug ]]; then
+          cp platform/ios/save_restart.gd build/ios/stage/
+          printf '\n[autoload]\nSaveRestart="*res://save_restart.gd"\n' >> build/ios/stage/project.godot
+        fi
         node tools/run-godot-checked.cjs "$GODOT" --headless --path build/ios/stage --editor --import 2>&1 | tee build/ios/logs/import.log
     - name: Export the Xcode project
       shell: bash

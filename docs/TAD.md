@@ -523,7 +523,7 @@ The #819 balance revision supersedes the earlier numerical values retained in v0
 | Cavalry | 9 | 5 | 15 | 16 | 3 | 60 |
 | Eagle | 12 | 6 | 20 | 20 | 4 | 200 |
 | Ballista | 26 | 12 | 60 | 6 | 12 | 375 |
-| Dragon | 30 | 25 | 100 | 20 | 20 | 1,000 |
+| Dragon | 145 | 30 | 320 | 20 | 70 | 1,000 |
 
 Equivalent Orc units use identical statistics.
 
@@ -572,6 +572,8 @@ Flying creatures provide strategic mobility rather than superior attack per gold
 - Protected behind lower-tier troops.
 
 ### Dragons
+
+In new campaigns (#835), three Dragons guard a Lair, sixteen Giant Eagles guard each Nest or Roost, and 24 Spearmen, 12 Archers and 6 Cavalry defend each Mercenary Camp or Forest Encampment. These guards are separate from recruitment stock. Existing saves keep their defenders and troops. A field Dragon uses 70 leadership, so a lone starting hero must grow or find help. The tutorial provides the leadership needed for its scripted exercises.
 
 - Rare and expensive.
 - High individual durability.
@@ -1123,10 +1125,10 @@ Disbanded troops never generate battle rewards.
 |---|---:|
 | Spearman | 10 |
 | Archer | 20 |
-| Cavalry | 40 |
-| Eagle | 60 |
+| Cavalry | 30 |
+| Eagle | 40 |
 | Ballista | 120 |
-| Dragon | 200 |
+| Dragon | 700 |
 | Enemy hero | 100 + 25 × hero level |
 
 Ordinary troop XP equals ten times leadership cost.
@@ -2086,8 +2088,11 @@ Death and resurrection do not reset eligibility.
 | First discovery of a treasure map fragment by faction | 100 |
 | First recovery of a particular ultimate artifact by faction | 300 |
 | First capture of a particular settlement by faction | 200 |
+| Each later capture by the same faction, even undefended (#827) | 25 |
 | Library visit | 200 |
 | Raven Shrine visit | 50 |
+
+Conquest XP is shared by surviving capturing heroes separately from ordinary combat XP. Entering a friendly settlement grants neither reward.
 
 One-time faction rewards cannot be repeated through city exchanges, artifact transfers or revisiting locations.
 
@@ -2114,6 +2119,10 @@ A player selecting a known guardian or protected object receives the confirmatio
 Use existing battle gold and XP rules; protected rewards are separate interactions and are never granted twice. Persistent object eligibility rules (one-time faction or hero rewards, chest consumption, artifact ownership and shared recruitment reserves) remain unchanged. If the triggering tile is the object tile, resolve combat first and then offer the normal interaction to a surviving eligible hero. If the hero is elsewhere, require legal approach and interaction.
 
 Ground guardians cannot attack a flying army above terrain inaccessible to them. Fully flying guardians can engage such an army within their radius. Flying armies must still defeat required guardians before protected interaction. Apply existing stranded-hero and artifact recovery rules after combat. Castle and hamlet walls cannot be entered (§14.7).
+
+**Armies of other kingdoms (v0.16, #832).** An army of another kingdom has the same one-square zone. A step onto any of the eight squares around it starts a battle at once, with the moving army as the attacker, also when that army was out of sight. The same flight and terrain rule applies. Rival armies and neutral groups around one square fight one after another in the stable order above, one battle per occupied square; if several armies share that square, the strongest defends. Ordinary hero battle rewards, artifact recovery and reports for both kingdoms apply, and the winner stays on the square it stepped onto. Routes avoid the zone of a rival in sight when another way exists; otherwise the forecast and confirmation of a guardian zone apply.
+
+An army inside a settlement and troops posted in a watchtower without a hero have no zone. Only a step starts such a battle: recruiting, exchanging, merging, splitting, taking a gate and advancing onto a beaten defender's square never do. Armies already side by side fight only when one of them attacks or steps onto a square beside the other; stepping out of every zone is free. Computer players accept such a battle only at the odds at which they would attack.
 
 ## 24.5 Provisional neutral army configurations
 
@@ -3366,10 +3375,18 @@ Treasury itemizes the actual credit, including the stipend only when settlement 
 
 New campaigns outside the tutorial place towers on spurs off frontier roads. Islands have short causeways, mountain pockets a single opening. Only flying armies can enter across the surrounding barrier. Both variants have the same rules. Older saves retain their original maps and their empty towers.
 
-In a new campaign a neutral guard holds every tower (#775): Spearmen, or Spearmen with 2, 4 or 6 Archers, filling the leadership of one Dragon. The seed sets one guard for the whole map, so no seat has an easier tower. A guarded tower is entered only by winning an ordinary battle, which is rewarded like any neutral fight. Surviving guards stay with their losses and never recover; a beaten guard never returns. The guard watches for no kingdom and sends no reports.
+In a new campaign a neutral guard holds every tower (#775): Spearmen, or Spearmen with 2, 4 or 6 Archers, filling 20 leadership. The seed sets one guard for the whole map, so no seat has an easier tower. A guarded tower is entered only by winning an ordinary battle, which is rewarded like any neutral fight. Surviving guards stay with their losses and never recover; a beaten guard never returns. The guard watches for no kingdom and sends no reports.
 
-A first visit per kingdom surveys terrain in a square of radius 4 on Extra Small or 7 elsewhere. This does not grant persistent vision or discover buried relics. While an army stands on a tower it sees 2 squares farther than its own scouting range (#775). A visiting hero may transfer multiple stacks up to the leadership cost of one Dragon, including a Dragon. Local transfers preserve origin, fatigue and leadership. The transfer screen opens when a hero arrives, by walking or by winning the tower, once per visit. The last withdrawal returns a tower to neutral. A staffed watch grants radius 3 sight until withdrawn, defeated or eliminated. No income, production, interception zone, survival or victory credit.
+A first visit per kingdom surveys terrain in a square of radius 4 on Extra Small or 7 elsewhere. This does not grant persistent vision or discover buried relics. While an army stands on a tower it sees 2 squares farther than its own scouting range (#775). A visiting hero may transfer multiple stacks up to 20 leadership or post a single Dragon. Local transfers preserve origin, fatigue and leadership. The transfer screen opens when a hero arrives, by walking or by winning the tower, once per visit. The last withdrawal returns a tower to neutral. A staffed watch grants radius 3 sight until withdrawn, defeated or eliminated. No income, production, interception zone, survival or victory credit.
 
 Road transit generates a private dated report per observed hostile army between the owner's turns. Only the last observed square, direction when both steps were seen, kingdom and rough force description survive. Mixed troops have no single type. Reports survive losing the tower. A tower grants +1 flat defense to a defending field army or garrison, adding 0.05 to the durability factor without siege bonuses or permanent Army Power. Visiting armies defend first. A surviving garrison requires an explicit separate attack. Fights against a kingdom's garrison award no gold or XP. A victor must leave troops to maintain the watch.
 
 Computer players may survey nearby empty towers and post spare infantry. Hard can assign a second soldier from a larger stack and assault a nearby favorable watch or neutral guard after higher-value emergency orders. Other difficulties can bypass an enemy watch. All decisions use ordinary commands and observed intelligence.
+
+## v0.16 campaign saves (#830)
+
+This device has one autosave and three manual slots, shared by all campaigns. Starting a new campaign creates its first autosave. End Turn stores the incoming human turn after the computer seats have played, or the final campaign outcome. In Hot Seat, commit before showing the next human's private handoff. A canceled or blocked End Turn never advances the autosave, and an autosave never writes to a slot. Tutorials stay isolated. The single save of earlier versions is Slot 1.
+
+Saving asks for a slot, and a filled slot asks before it is replaced. Before a new campaign or an older save takes over the autosave, offer to keep the autosave in a slot, other than the one being restored, if it holds an unfinished campaign past day 1 that no slot has.
+
+Continue Game and Resume Saved Campaign always list the autosave and the three slots, with the campaign identity, map, week, day, active kingdom and time of each, or that it is empty or cannot be read. Shared games always resume behind the handoff curtain. Preserve the pending report until acknowledged. Ask before restoring over unsaved progress. Confirm web persistence against the browser's committed copy. A damaged slot may recover its previous verified generation. Keep earlier compatible campaigns available.

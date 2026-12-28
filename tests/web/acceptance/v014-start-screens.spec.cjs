@@ -71,7 +71,7 @@ test('@acceptance v0.14 New Campaign: the choices reach the game, and replacing 
 
   await page.reload();
   await expect(s.frame.locator('#status')).toBeHidden({ timeout: 90000 });
-  await expect.poll(async () => (await controlNames(s.frame))[0], { timeout: 60000 }).toMatch(/^Continue Campaign/);
+  await expect.poll(async () => (await controlNames(s.frame))[0], { timeout: 60000 }).toMatch(/^Continue Game/);
   await H.shot(s, 'v014-menu-9-continue');
   const before = await H.readSave(s.frame);
 
@@ -81,24 +81,33 @@ test('@acceptance v0.14 New Campaign: the choices reach the game, and replacing 
   await tapControl(page, s.frame, 'Back');
   expect((await H.readSave(s.frame)).stamp).toBe(before.stamp);
 
-  // A different campaign over the same save: starting it keeps the save, and saving it asks first.
+  // Another campaign goes to its own slot. Replacing a filled one needs confirmation.
   await tapControl(page, s.frame, 'New Campaign');
   await tapControl(page, s.frame, 'Blue Kingdom', { wait: 400 });
   await tapControl(page, s.frame, 'Start Campaign', { wait: 1500 });
   await tapControl(page, s.frame, 'Skip Introduction', { wait: 1500 });
-  expect((await H.readSave(s.frame)).stamp, 'starting a campaign leaves the save alone').toBe(before.stamp);
+  expect((await H.readSave(s.frame)).stamp, 'starting a campaign leaves the slot alone').toBe(before.stamp);
   await H.press(s, 'Menu');
   await H.press(s, 'Campaign');
   await H.shot(s, 'v014-menu-11-campaign-menu');
-  await tapControl(page, s.frame, 'Replace Save');
+  const slots = async () => (await controlNames(s.frame)).filter(n => /^Slot \d · /.test(n));
+  await tapControl(page, s.frame, 'Save Campaign', { wait: 600 });
+  await expect.poll(slots).toEqual(['Slot 1 · Day 1 · Orange Kingdom', 'Slot 2 · Empty', 'Slot 3 · Empty']);
+  await H.shot(s, 'v016-save-slots');
+  await tapControl(page, s.frame, 'Slot 2 · Empty', { wait: 1500 });
+  await expect(s.frame.locator('html')).toHaveAttribute('data-campaign-save', 'confirmed');
+  const second = await H.readSave(s.frame, '.2');
+  expect(second.state.campaign.player).toBe(1);
+  await tapControl(page, s.frame, 'Save Campaign', { wait: 600 });
+  await tapControl(page, s.frame, 'Slot 2 · Day 1 · Blue Kingdom', { wait: 600 });
   await expect.poll(() => controlNames(s.frame)).toContain('Keep It');
   await H.shot(s, 'v014-menu-12-replace-question');
   await tapControl(page, s.frame, 'Keep It');
-  expect((await H.readSave(s.frame)).stamp, 'Keep It keeps the save').toBe(before.stamp);
-  await tapControl(page, s.frame, 'Replace Save');
-  await expect.poll(() => controlNames(s.frame)).toContain('Keep It');
+  expect((await H.readSave(s.frame, '.2')).stamp, 'Keep It keeps the save').toBe(second.stamp);
+  await tapControl(page, s.frame, 'Save Campaign', { wait: 600 });
+  await tapControl(page, s.frame, 'Slot 2 · Day 1 · Blue Kingdom', { wait: 600 });
   await tapControl(page, s.frame, 'Replace Save', { wait: 1500 });
-  await expect.poll(async () => (await H.readSave(s.frame)).stamp, { timeout: 15000 }).not.toBe(before.stamp);
-  expect((await H.readSave(s.frame)).state.campaign.player, 'the Blue campaign is saved').toBe(1);
+  await expect.poll(async () => (await H.readSave(s.frame, '.2')).stamp, { timeout: 15000 }).not.toBe(second.stamp);
+  expect((await H.readSave(s.frame)).state, 'the Orange save in Slot 1 stays intact').toEqual(before.state);
   expect(s.errors).toEqual([]);
 });

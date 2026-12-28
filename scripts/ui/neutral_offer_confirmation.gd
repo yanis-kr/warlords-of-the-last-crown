@@ -121,7 +121,7 @@ func _show_pictures(troops: Array) -> void:
         if not ArtAssets.has_troop_portrait(troop):
             continue
         var picture := TextureRect.new()
-        picture.texture = ArtAssets.troop_portrait(troop, "Human")
+        picture.texture = ArtAssets.troop_portrait(troop, "Human", "")
         picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
         picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
         picture.custom_minimum_size = Vector2.ONE * PICTURE

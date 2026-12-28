@@ -160,7 +160,9 @@ static func describe(record: Dictionary, viewer: int, settlement_names := {}) ->
     for side: int in powers:
         lines.append("%s starting power · %d" % ["Attacker" if side == 0 else "Defender", powers[side]])
     if payload.has("rewards"):
-        lines.append("Rewards · %d gold · %d experience" % [payload.rewards.get("gold", 0), payload.rewards.get("experience", 0)])
+        lines.append("Combat · %d gold · %d XP" % [payload.rewards.get("gold", 0), payload.rewards.get("experience", 0)])
+    if payload.has("capture_experience"):
+        lines.append("Conquest · %d XP" % payload.capture_experience)
     if payload.get("rounds_unavailable", false):
         lines.append("Detailed rounds unavailable")
     else:

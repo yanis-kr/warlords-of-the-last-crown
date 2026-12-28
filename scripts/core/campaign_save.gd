@@ -20,7 +20,7 @@ const HASH_BYTES := 32
 const HEADER_BYTES := 8 + HASH_BYTES
 const MAX_BYTES := 2 * 1024 * 1024
 
-static func write(state: GameState, awaiting_handoff: bool, path := PATH) -> Error:
+static func write(state: GameState, awaiting_handoff: bool, path := PATH, stamp := 0) -> Error:
     var campaign := state.snapshot()
     var validated := GameState.new()
     if not validated.restore_snapshot(campaign, false):
@@ -30,7 +30,7 @@ static func write(state: GameState, awaiting_handoff: bool, path := PATH) -> Err
             or not GameState.Footprints.connected(campaign.terrain, cells):
         return ERR_INVALID_DATA
     var payload := var_to_bytes({"campaign": campaign, "awaiting_handoff": awaiting_handoff,
-        "footprint_cells": cells})
+        "footprint_cells": cells, "stamp": stamp})
     if payload.size() > MAX_BYTES - HEADER_BYTES:
         return ERR_OUT_OF_MEMORY
     var temporary := path + ".tmp"
@@ -119,7 +119,10 @@ static func read(path := PATH) -> Dictionary:
         return {"error": ERR_FILE_CORRUPT}
     if data.awaiting_handoff:
         restored.restore_handoff_report()
-    return {"error": OK, "state": restored, "awaiting_handoff": data.awaiting_handoff}
+    var stamp: Variant = data.get("stamp", 0)
+    if not stamp is int or stamp <= 0 or stamp > 253402300799999999:
+        stamp = FileAccess.get_modified_time(path) * 1000000
+    return {"error": OK, "state": restored, "awaiting_handoff": data.awaiting_handoff, "stamp": stamp}
 
 static func _digest(payload: PackedByteArray) -> PackedByteArray:
     var context := HashingContext.new()

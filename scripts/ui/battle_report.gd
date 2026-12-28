@@ -458,7 +458,7 @@ func _describe_force(side: int) -> String:
         if report.rewards.gold > 0:
             lines.append("Battle reward · %d gold" % report.rewards.gold)
         if report.rewards.experience > 0:
-            lines.append("Hero XP shared · %d" % report.rewards.experience)
+            lines.append("Combat XP shared · %d" % report.rewards.experience)
         lines.append_array(_xp_recipient_lines(report, "reward_experience_by_hero"))
     if side == winning_side and round_index == report.rounds.size() and report.has("saved_troops"):
         var saved := 0
@@ -466,7 +466,7 @@ func _describe_force(side: int) -> String:
             saved += quantity
         lines.append("Grand Guardian · %d troops saved" % saved)
     if side == viewer_side and round_index == report.rounds.size() and report.has("capture_experience"):
-        lines.append("First capture · %d XP" % report.capture_experience)
+        lines.append("Conquest · %d XP" % report.capture_experience)
         lines.append_array(_xp_recipient_lines(report, "capture_experience_by_hero"))
     if side == viewer_side and round_index == report.rounds.size():
         lines.append_array(_level_up_lines(report, side))

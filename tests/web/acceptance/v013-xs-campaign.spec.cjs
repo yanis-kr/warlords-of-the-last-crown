@@ -1,7 +1,8 @@
+const { restoreSlot } = require('../helpers/menu.cjs');
 // #575 (browser half): the complete Extra Small single-player campaign at the primary profile (iPhone 14, 390x844,
 // emulated WebKit; physical-device acceptance stays separate under #463). New Campaign -> the human plays its opening
 // (hero selection by real touch, dial movement, End Turn) -> the automatic Orange kingdom plays every one of its turns
-// in the browser -> save, reload and Continue Campaign mid-way -> play on until the campaign ends in victory or defeat.
+// in the browser -> save, reload and Continue Game mid-way -> play on until the campaign ends in victory or defeat.
 //
 // Watchdogs (never retried, never hidden):
 //  - stalled turn: ending the turn, and then reaching the next playable turn, may each take at most
@@ -23,8 +24,8 @@ const DRIVER_NOISE = /WebGL|GL_|GPU|swiftshader|ANGLE|Automatic fallback|texImag
 const DISMISS = ['Continue', 'Done', 'Close', 'OK', 'Back to Map', 'Back to map', 'Not Now', 'Decide Later'];
 // The finished-campaign screen: New Campaign beside a save action, and no title-menu or map controls. The title menu
 // (How to Play) never counts, and the ending is confirmed from the saved engine state before the test passes.
-const OUTCOME = names => names.includes('New Campaign') && names.some(n => n === 'Save Campaign' || n === 'Replace Save')
-  && !names.includes('How to Play') && !names.includes('End Turn') && !names.includes('Continue Campaign');
+const OUTCOME = names => names.includes('New Campaign') && names.includes('Save Campaign')
+  && !names.includes('How to Play') && !names.includes('End Turn') && !names.includes('Continue Game');
 
 test.setTimeout(55 * 60 * 1000);
 
@@ -133,11 +134,11 @@ test('@acceptance @campaign Extra Small campaign from New Campaign to victory or
       await expect(frame.locator('#status')).toBeHidden({ timeout: 90000 });
       await page.waitForTimeout(3000);
       s = { ...s, frame, region: frame };
-      await expect.poll(async () => (await names()).includes('Continue Campaign'), { timeout: 90000 }).toBe(true);
-      await H.press(s, 'Continue Campaign', { wait: 3000 });
+      await expect.poll(async () => (await names()).includes('Continue Game'), { timeout: 90000 }).toBe(true);
+      await restoreSlot(page, frame);
       await expect(frame.getByRole('button', { name: 'End Turn', exact: true })).toBeVisible({ timeout: 60000 });
       const after = await H.authoritative({ ...s, region: frame });
-      expect(after.day, 'Continue Campaign resumes the saved day').toBe(before);
+      expect(after.day, 'Continue Game resumes the saved day').toBe(before);
       resumed = true;
       log.push({ day, event: 'saved, reloaded and resumed', savedDay: before });
     }
@@ -151,8 +152,7 @@ test('@acceptance @campaign Extra Small campaign from New Campaign to victory or
   if (outcome) {
     // Confirm the ending from the engine: save the finished campaign and decode the browser's save.
     const before = await H.readSave(frame);
-    const saveName = (await names()).find(n => n === 'Save Campaign' || n === 'Replace Save');
-    await H.press(s, saveName, { wait: 1500 });
+    await H.saveToSlot(s, 1500);
     await expect.poll(async () => { const now = await H.readSave(frame); return Boolean(now) && (!before || now.stamp !== before.stamp); },
       { timeout: 15000, message: 'the finished campaign was not saved' }).toBe(true);
     engineOutcome = (await H.readSave(frame)).state.campaign.campaign_outcome;

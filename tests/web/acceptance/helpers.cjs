@@ -94,7 +94,7 @@ async function openCity(s, { wait = 1500 } = {}) {
 const settlementText = s => s.frame.locator('#wotlc-visible-controls [aria-label="Settlement details"] p').allTextContents();
 
 // ---- authoritative state --------------------------------------------------------------------------------------
-async function readSave(frame) {
+async function readSave(frame, suffix = "") {
   const record = await frame.locator('body').evaluate(async (_body, savePath) => {
     const db = await new Promise((resolve, reject) => {
       const request = indexedDB.open('/userfs');
@@ -109,8 +109,17 @@ async function readSave(frame) {
       });
       return value ? { stamp: new Date(value.timestamp).getTime(), bytes: Array.from(value.contents) } : null;
     } finally { db.close(); }
-  }, SAVE_PATH);
+  }, SAVE_PATH + suffix);
   return record && { stamp: record.stamp, state: decodeCampaignSave(Uint8Array.from(record.bytes)) };
+}
+
+// Save Campaign, then Slot 1, and the question whether to replace what is there.
+async function saveToSlot(s, wait = 800) {
+  await press(s, 'Save Campaign', { wait: 800 });
+  const slot = (await visibleControls(s)).map(c => c.name).find(n => n.startsWith('Slot 1 · '));
+  expect(slot, 'saving must offer Slot 1').toBeTruthy();
+  await press(s, slot, { wait });
+  if (!slot.endsWith('Empty')) await press(s, 'Replace Save', { wait });
 }
 
 // Drives the ordinary Menu > Campaign > Save Campaign flow and returns the decoded, browser-confirmed snapshot.
@@ -123,9 +132,7 @@ async function authoritative(s) {
   if (controls.some(c => c.name === 'Clear' && !c.disabled)) await press(s, 'Clear', { wait: 600 });
   await press(s, 'Menu', { wait: 900 });
   await press(s, 'Campaign', { wait: 1000 });
-  const saveName = (await visibleControls(s)).map(c => c.name).find(n => n === 'Save Campaign' || n === 'Replace Save');
-  expect(saveName, 'campaign menu must offer a save control').toBeTruthy();
-  await press(s, saveName, { wait: 800 });
+  await saveToSlot(s);
   await expect.poll(async () => { const now = await readSave(s.frame); return Boolean(now) && (!before || now.stamp !== before.stamp); },
     { timeout: 15000, message: 'Save Campaign did not produce a new confirmed save' }).toBe(true);
   const after = await readSave(s.frame);
@@ -318,4 +325,4 @@ async function sweep(page, [x1, y1], [x2, y2], { sweeps = 9, sweepMs = 600 } = {
 }
 
 module.exports = { expectTouchSize, gesture, pinch, drag, sweep, openCity, touchRegions, PLOTS, BUILD_CARD, pointOf, touch, plotPoint, openCityTab, closeCity, passTurn, OUT, MAP, START_TILE, sizeOf, centeredTap, absoluteTap, tileXY, start, visibleControls, press, settlementText,
-  authoritative, readSave, shot, strictTap, screenDiff };
+  authoritative, saveToSlot, readSave, shot, strictTap, screenDiff };
