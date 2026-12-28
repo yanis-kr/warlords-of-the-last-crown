@@ -4,7 +4,7 @@ extends RefCounted
 ## Kingdom, City, Recruit, Kingdom, Hero, City, Hero, Kingdom, map. `shot` can save a picture of every screen.
 const Gains = preload("res://tests/gains_acceptance.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
-const SIZES: Array[Vector2i] = [Vector2i(375, 667), Vector2i(390, 844), Vector2i(844, 390), Vector2i(768, 1024), Vector2i(1280, 800)]
+const SIZES: Array[Vector2i] = [Vector2i(320, 568), Vector2i(375, 667), Vector2i(390, 844), Vector2i(844, 390), Vector2i(768, 1024), Vector2i(1280, 800)]
 
 static func run(check: Callable, tree: SceneTree, shot := Callable()) -> void:
     var size := tree.root.size
@@ -71,7 +71,7 @@ static func _walk(check: Callable, tree: SceneTree, window: Vector2i, shot: Call
             if button.visible and (not hero.get_viewport_rect().encloses(button.get_global_rect()) or button.size.y < UiStyle.touch_px(hero) - 1.0
                     or button.size.x < button.get_theme_font("font").get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, button.get_theme_font_size("font_size")).x):
                 narrow.append([button.name, button.get_global_rect()])
-        check.call(hero.city_button.is_visible_in_tree() and narrow.is_empty() and hero.shell.content.scroll_vertical == 0,
+        check.call(hero.city_button.is_visible_in_tree() and hero.city_button.get_parent() == hero.shell.actions and narrow.is_empty() and hero.shell.content.scroll_vertical == 0,
             "Open City is in view without scrolling at %s: %s" % [window, narrow])
     if shot.is_valid():
         await shot.call("hero-actions-%dx%d" % [window.x, window.y])
