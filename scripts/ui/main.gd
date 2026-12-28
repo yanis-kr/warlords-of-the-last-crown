@@ -252,7 +252,7 @@ const LOCAL_BUILD := "local build"
 var menu_backdrop: MenuBackdrop
 var reward_panel: CenterContainer
 var reward_choices: VBoxContainer
-## The wooden card around the choices; the campaign menu and the ending fill the screen without it.
+## The card around the choices; the campaign menu and the ending fill the screen without it.
 var reward_frame: PanelContainer
 ## A picture of what the choice is about, above the heading.
 var reward_picture: TextureRect

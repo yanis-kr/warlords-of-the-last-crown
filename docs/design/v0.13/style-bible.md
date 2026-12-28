@@ -14,7 +14,7 @@ One page for anyone adding art to v0.13 or later (TAD section 10, #567). Read it
 
 ![Meadow, human castle, spearman, sword, oak panel, dragon lair](anchor-board.png)
 
-These five shipped files are the reference (the oak panel on the board was removed in 0.17.7, #854) for later generations. Supply the nearest one as the reference image and compare the result with it side by side.
+These five shipped files are the reference for new pictures. The oak panel on the board was removed in 0.17.7 (#854). Supply the nearest one as the reference image and compare the result with it side by side.
 
 | Slot | File under `assets/raven_crown/` | Sets the standard for |
 | --- | --- | --- |

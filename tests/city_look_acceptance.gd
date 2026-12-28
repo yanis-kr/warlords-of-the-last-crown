@@ -34,13 +34,13 @@ static func _walk(check: Callable, tree: SceneTree, window: Vector2i, shot: Call
             capital.buildings.append(building)
     main._refresh()
     var city = main.settlement_management
-    var see := func(name: String, part: Node) -> void:
-        await Windows._see(check, tree, main, name, part, window, shot, 3)  # the open tab, Choose, and Hire or Recruit
+    var see := func(name: String, part: Node, golds := 1) -> void:
+        await Windows._see(check, tree, main, name, part, window, shot, golds)
     for entry: Array in [["city", city.TAB_CITY], ["city-build", city.TAB_BUILD], ["city-recruit", city.TAB_RECRUIT], ["city-tavern", city.TAB_TAVERN]]:
         main._show_settlement_management(gate, false)
         city.open(game, gate, entry[1])
         await Exchange._settle(tree, 8)
-        await see.call(entry[0], city)
+        await see.call(entry[0], city, 3)  # the open tab, Choose, and Hire or Recruit
     city.open(game, gate, city.TAB_BUILD)
     for building: String in ["Tavern", "Stables", "City Hall"]:
         city.open_building(building)

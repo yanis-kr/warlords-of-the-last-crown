@@ -161,7 +161,7 @@ static func _item_button() -> Button:
 ## Crown relics shine in gold, so they are never taken for ordinary finds; `place` marks where the chosen item can go.
 static func _tile_style(filled: bool, chosen: bool, crown := false, place := false) -> StyleBox:
     var box := StyleBoxFlat.new()
-    box.bg_color = Color("4a3410") if crown else RealmUi.PLATE_DOWN if filled else RealmUi.PLATE_DOWN
+    box.bg_color = Color("4a3410") if crown else RealmUi.PLATE if filled else RealmUi.PLATE_DOWN
     box.border_color = Color("ffcf4d") if chosen else Color("ffda73") if crown else (RealmUi.EDGE if filled else Color(RealmUi.EDGE, 0.55))
     box.set_border_width_all(5 if chosen or place else 3)
     box.set_corner_radius_all(4)

@@ -315,7 +315,7 @@ func _add_card(index: int, body: Control, spoken: String, points: float) -> void
     var fallen: bool = tabs.current_tab == Tab.HEROES and int(targets.get_item_metadata(index).army_id) == 0
     for style: String in ["normal", "hover", "pressed", "disabled"]:
         open_button.add_theme_stylebox_override(style, CityUi.box(RealmUi.PLATE if style == "pressed" else RealmUi.PLATE_DOWN,
-            RealmUi.EDGE if not fallen else RealmUi.EDGE, 2, 10, 0))
+            RealmUi.EDGE if not fallen else Color(RealmUi.EDGE, 0.45), 2, 10, 0))
     open_button.disabled = fallen
     open_button.pressed.connect(func() -> void:
         targets.select(index)
