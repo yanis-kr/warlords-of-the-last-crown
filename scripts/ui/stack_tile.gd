@@ -15,8 +15,10 @@ var portrait: Texture2D
 var caption := ""
 var count := 0
 var description := ""
+## Movement under the picture; `pace_limit` marks a troop that holds the army back, in amber and in words.
 var pace_label := ""
 var pace_limit := false
+const PACE_HEIGHT := 24.0
 var selected := false:
     set(value):
         selected = value
@@ -86,13 +88,14 @@ func _draw() -> void:
         draw_texture_rect(portrait, frame.grow(-4), false, Color.WHITE if not disabled else Color(1, 1, 1, 0.5))
     var font := get_theme_default_font()
     if not pace_label.is_empty():
-        var strip := Rect2(frame.position + Vector2(4, 4), Vector2(frame.size.x - 8, 19))
-        draw_rect(strip, Color("ffc360") if pace_limit else Color("101a28df"))
-        var label_size := 15
-        while label_size > 10 and font.get_string_size(pace_label, HORIZONTAL_ALIGNMENT_LEFT, -1, label_size).x > strip.size.x:
+        var strip := Rect2(Vector2(0, frame.end.y + 2), Vector2(size.x, PACE_HEIGHT - 2))
+        if pace_limit:
+            draw_rect(strip, RealmUi.WARN)
+        var label_size := 18
+        while label_size > 14 and font.get_string_size(pace_label, HORIZONTAL_ALIGNMENT_LEFT, -1, label_size).x > strip.size.x - 2:
             label_size -= 1
-        draw_string(font, strip.position + Vector2(0, 15), pace_label, HORIZONTAL_ALIGNMENT_CENTER,
-            strip.size.x, label_size, Color("231806") if pace_limit else Color.WHITE)
+        draw_string(font, strip.position + Vector2(0, 17), pace_label, HORIZONTAL_ALIGNMENT_CENTER,
+            strip.size.x, label_size, RealmUi.ON_GOLD if pace_limit else RealmUi.QUIET)
     var badge_text := str(count)
     var badge_width := maxf(28.0, 11.0 * badge_text.length() + 12.0)
     var badge := Rect2(Vector2(frame.end.x - badge_width - 3, frame.end.y - 29), Vector2(badge_width, 26))
@@ -103,7 +106,8 @@ func _draw() -> void:
     draw_string(font, badge.position + Vector2(0, 20), badge_text, HORIZONTAL_ALIGNMENT_CENTER, badge_width, 20, Color.WHITE)
     if show_caption:
         if caption_lines > 1:
-            draw_multiline_string(font, Vector2(0, frame.end.y + caption_size + 2), caption, HORIZONTAL_ALIGNMENT_CENTER,
+            var below := frame.end.y + (0.0 if pace_label.is_empty() else PACE_HEIGHT)
+            draw_multiline_string(font, Vector2(0, below + caption_size + 2), caption, HORIZONTAL_ALIGNMENT_CENTER,
                 size.x, caption_size, caption_lines, GOLD if selected and caption_color.get_luminance() > 0.5 else caption_color)
         else:
             draw_string(font, Vector2(0, size.y - 6), caption, HORIZONTAL_ALIGNMENT_CENTER, size.x, caption_size,

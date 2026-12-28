@@ -161,9 +161,9 @@ static func _level(check: Callable, tree: SceneTree, css: Vector2) -> void:
 		main._open_hero()
 		await Menu._frames(tree)
 		var panel = main.troop_panel
-		var card: Rect2 = panel.hero_card_frame.get_global_rect()
 		var level: Rect2 = panel.card_level.get_global_rect()
-		check.call(level.has_area() and card.end.x - level.end.x >= 44.0, "%s: %s is clear of the corner (%s)" % [css, panel.card_level.text, card.end.x - level.end.x])
+		check.call(level.has_area() and not level.intersects(panel.shell.close_button.get_global_rect()) and not level.intersects(panel.card_title.get_global_rect())
+			and panel.shell.page.get_global_rect().encloses(level), "%s: %s stands clear of the name, Close and the corner" % [css, panel.card_level.text])
 		var title: Label = panel.card_title
 		var needed: float = title.get_theme_font("font").get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, title.get_theme_font_size("font_size")).x
 		check.call(needed <= title.size.x, "%s: %s is shown in full (%s of %s)" % [css, title.text, needed, title.size.x])

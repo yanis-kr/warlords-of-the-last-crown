@@ -31,7 +31,7 @@ const CAPTION := 17
 
 static var _page: StyleBoxTexture
 
-## The page behind a whole screen.
+## The page behind a whole screen. It is shared: duplicate it before changing a margin.
 static func page_style() -> StyleBox:
     if _page == null:
         var fade := Gradient.new()
@@ -79,7 +79,8 @@ static func rule() -> ColorRect:
     return line
 
 ## A blue button; `primary` is the filled gold one for the main action or the open tab. The caller keeps the touch size,
-## with UiStyle.keep_touch_height or ResponsiveShell.track_action.
+## with UiStyle.keep_touch_height or ResponsiveShell.track_action. Set toggle_mode before the call:
+## a toggle button then turns gold by itself while it is pressed. White header glyphs belong on blue buttons only.
 static func style_button(button: Button, primary := false, size := 20) -> void:
     var fill := GOLD_FILL if primary else PLATE
     var edge := GOLD if primary else EDGE
@@ -87,13 +88,18 @@ static func style_button(button: Button, primary := false, size := 20) -> void:
     button.begin_bulk_theme_override()
     button.add_theme_stylebox_override("normal", box(fill, edge))
     button.add_theme_stylebox_override("hover", box(fill.lightened(0.08), GOLD))
-    button.add_theme_stylebox_override("pressed", box(fill.darkened(0.2) if primary else PLATE_DOWN, GOLD))
+    var chosen := button.toggle_mode and not primary
+    button.add_theme_stylebox_override("pressed", box(GOLD_FILL if chosen else fill.darkened(0.2) if primary else PLATE_DOWN, GOLD))
+    button.add_theme_stylebox_override("hover_pressed", button.get_theme_stylebox("pressed"))
     button.add_theme_stylebox_override("disabled", box(Color(PLATE_DOWN, 0.7), Color(EDGE, 0.5)))
-    var focus := box(Color.TRANSPARENT, Color.WHITE, 3)
+    var focus := box(Color.TRANSPARENT, Color.WHITE, 3)  # outside the button, where it stands on the dark page
     focus.draw_center = false
+    focus.set_expand_margin_all(4)
     button.add_theme_stylebox_override("focus", focus)
-    for color_name: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+    for color_name: String in ["font_color", "font_hover_color", "font_focus_color"]:
         button.add_theme_color_override(color_name, words)
+    for color_name: String in ["font_pressed_color", "font_hover_pressed_color"]:
+        button.add_theme_color_override(color_name, ON_GOLD if chosen else words)
     button.add_theme_color_override("font_disabled_color", QUIET)
     button.add_theme_font_override("font", RavenTheme.body_font(true))
     button.add_theme_font_size_override("font_size", size)
@@ -109,7 +115,7 @@ static func style_meter(bar: ProgressBar, fill := GOLD_FILL) -> void:
         made.set_corner_radius_all(4)
         bar.add_theme_stylebox_override(part[0], made)
 
-## One line of facts: the name on the left, the value on the right. A long value wraps under itself.
+## One line of facts: the name on the left, the value on the right. Both wrap when they are long.
 class Fact extends HBoxContainer:
     var title: Label
     var value: Label
@@ -119,9 +125,12 @@ class Fact extends HBoxContainer:
         add_theme_constant_override("separation", 12)
         title = RealmUi.label(text, size)
         title.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+        title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         add_child(title)
         value = RealmUi.label("", size, RealmUi.GOLD, true)
         value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        value.size_flags_stretch_ratio = 1.3
         value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
         value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         add_child(value)

@@ -42,6 +42,17 @@ static func abilities(hero: Dictionary) -> PackedStringArray:
 static func next_rank(hero: Dictionary) -> Dictionary:
     return Heroes.MILESTONES.get(hero.get("class", ""), {}).get(int(hero.get("level", 1)) + 1, {})
 
+## "140 XP to Captain · +15% leadership": the next rank and what is missing for it; "" after the last one.
+static func next_milestone(hero: Dictionary) -> String:
+    var ranks: Dictionary = Heroes.MILESTONES.get(hero.get("class", ""), {})
+    for level: int in ranks:
+        if level > int(hero.get("level", 1)):
+            var missing := Heroes.experience_for_level(level) - int(hero.get("experience", 0))
+            var rank := tr_static(ranks[level].title)
+            return "%s · %s" % [tr_static("%d XP to %s") % [missing, rank] if missing > 0 else tr_static("%s at level %d") % [rank, level],
+                tr_static(ranks[level].description)]
+    return ""
+
 ## Class, then the earned rank: "Warlord · Captain".
 static func class_and_rank(hero: Dictionary) -> String:
     var rank := title(hero)

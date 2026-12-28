@@ -39,8 +39,8 @@ func _run_tests() -> void:
     await preload("res://tests/v014_report_acceptance.gd").run(check, self)
     await preload("res://tests/v014_hero_acceptance.gd").run(check, self)
     await preload("res://tests/army_power_presentation_acceptance.gd").run(check, self)
-    _test_hero_pace()
     await preload("res://tests/realm_ui_acceptance.gd").run(check, self)
+    await preload("res://tests/hero_army_acceptance.gd").run(check, self)
     await preload("res://tests/hero_items_acceptance.gd").run(check, self)
     await preload("res://tests/exchange_screen_acceptance.gd").run(check, self)
     await preload("res://tests/garrison_screen_acceptance.gd").run(check, self)
@@ -8405,30 +8405,3 @@ func _test_xs_crown_battle() -> void:
         "a day later it reveals Crown victory")
     instance.queue_free()
     await process_frame
-
-func _test_hero_pace() -> void:
-    const PanelScript = preload("res://scripts/ui/troop_panel.gd")
-    var hero := preload("res://scripts/core/heroes.gd").create(1, "Warlord", "Aldric")
-    hero.movement_bonus = 1
-    var army := {"troops": {}, "heroes": [hero]}
-    check(PanelScript.movement_summary(hero, army) == "Solo 12 + 1 = 13", "solo pace without a limiting stack")
-    army.troops = {"cavalry": 6, "archers": 4, "spearmen": 6}
-    var stacks = preload("res://scripts/ui/army_stacks.gd").new()
-    stacks.show_army(army.troops, {})
-    stacks.select("archers")
-    var summary := PanelScript.movement_summary(hero, army)
-    check("Army 8 + 1 = 9" in summary and "Archers" in summary and "Spearmen" in summary, "mixed pace names both slowest troops")
-    for tile in stacks.tiles.get_children():
-        if tile.empty_slot:
-            check(tile.pace_label.is_empty(), "empty slots have no movement badge")
-        else:
-            check(tile.pace_limit == (tile.get_meta("troop") != "cavalry") and tile.pace_label in tile.accessibility_name, "pace badge survives selection: " + tile.caption)
-    army.troops = {"cavalry": 6}
-    stacks.show_army(army.troops, {})
-    check("Army 16 + 1 = 17" in PanelScript.movement_summary(hero, army) and stacks.tiles.get_child(0).pace_limit, "cavalry pace after transfer")
-    var other := hero.duplicate(true)
-    other.movement_bonus = 3
-    army.heroes.append(other)
-    summary = PanelScript.movement_summary(hero, army)
-    check("Solo 12 + 1 = 13" in summary and "Army 16 + 3 = 19" in summary, "best commander and personal bonus differ")
-    stacks.free()

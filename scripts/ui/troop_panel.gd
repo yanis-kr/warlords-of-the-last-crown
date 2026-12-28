@@ -28,6 +28,7 @@ const UnitStats = preload("res://scripts/core/unit_stats.gd")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const RavenDialog = preload("res://scripts/ui/raven_dialog.gd")
 const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
+const ArmyPace = preload("res://scripts/ui/army_pace.gd")
 ## From this canvas width the panel has room for the army's heroes inside the card; a tablet or desktop is short, so
 ## the row they would take is worth saving.
 const WIDE := 860.0
@@ -66,14 +67,21 @@ var rank_sign: HeroRankSheet.Insignia
 var rank_sheet: HeroRankSheet
 var _rank_hero := {}
 var card_level: Label
-var level_inset: Control
 var card_movement: ProgressBar
 var card_movement_value: Label
 var hero_card_frame: PanelContainer
 var card_title: Label
-var pace_rows: VBoxContainer
+var card_health: ProgressBar
+var card_health_value: Label
+var next_rank: Label
+## Where the movement comes from (#839): the hero alone, the slowest troops, the army with its best bonus, what is left.
+var pace_box: VBoxContainer
+var pace_heading: Label
+var pace_solo: RealmUi.Fact
+var pace_slowest: RealmUi.Fact
+var pace_army: RealmUi.Fact
+var pace_left: RealmUi.Fact
 var shared_command := false
-var pace_summary: Label
 var card_stats: Label
 ## Abilities and whole-army bonuses, opened from the portrait.
 var portrait_button: Button
@@ -90,7 +98,7 @@ func _ready() -> void:
     add_child(shell)
     shell.heading.text = tr("Hero and Army")
     shell.use_mockup_header(func() -> void: finished.emit())
-    RavenTheme.title_label(shell.heading, 38)
+    shell.use_realm_style()
     management_box = VBoxContainer.new()
     var box := management_box
     box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -124,12 +132,6 @@ func _ready() -> void:
     hero_xp.custom_minimum_size = Vector2(0, 18)
     hero_xp.accessibility_name = tr("Hero experience toward the next level")
     hero_xp.show_percentage = false
-    hero_xp_label = Label.new()
-    hero_xp_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    hero_xp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    hero_xp_label.add_theme_font_size_override("font_size", 12)
-    hero_xp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    hero_xp.add_child(hero_xp_label)
     box.add_child(hero_xp)
     hero_sheet = HeroSheet.new()
     hero_sheet.slot_pressed.connect(_slot_pressed)
@@ -161,16 +163,16 @@ func _ready() -> void:
     box.add_child(formation)
     merge_button = _add_button(formation, "MergeArmies", "Merge", func() -> void: merge_requested.emit())
     split_button = _add_button(formation, "SplitArmy", "Split army", func() -> void: split_requested.emit())
-    UiStyle.steel_button(split_button)
+    RealmUi.style_button(split_button)
     # One way into the city; its garrison, recruits, buildings and Tavern are there (#652).
     city_button = _add_button(formation, "OpenCity", tr("Open City"), city_requested.emit)
-    city_button.add_theme_font_size_override("font_size", 25)
+    RealmUi.style_button(city_button, false, 25)
     # Bottom row as in the hero mockup: Split army (when a second hero can leave) and Done.
     split_button.reparent(shell.actions)
     merge_button.reparent(shell.actions)
     shell.actions.move_child(merge_button, 0)
-    UiStyle.steel_button(merge_button)
-    UiStyle.gold_button(_add_button(shell.actions, "TroopDone", "Done", func() -> void: finished.emit()))
+    RealmUi.style_button(merge_button)
+    RealmUi.style_button(_add_button(shell.actions, "TroopDone", "Done", func() -> void: finished.emit()), true)
     management_heading.hide()  # the tiles carry the stats; the text summary stays for assistive tools and tests
     confirmation = ConfirmationDialog.new()
     confirmation.title = tr("Disband troops")
@@ -182,8 +184,7 @@ func _ready() -> void:
     confirmation.canceled.connect(func() -> void: pending_disband.clear())
     add_child(confirmation)
     forge_button = _add_button(box, "ForgeCrown", tr("Forge the Lost Crown"), func() -> void: _ask(forge_confirmation))
-    UiStyle.gold_button(forge_button)
-    forge_button.add_theme_font_size_override("font_size", 25)
+    RealmUi.style_button(forge_button, true, 25)
     forge_confirmation = ConfirmationDialog.new()
     forge_confirmation.title = tr("Ancient Forge")
     forge_confirmation.dialog_text = tr("Forge the Lost Crown and win the campaign?")
@@ -202,33 +203,10 @@ func _ready() -> void:
     get_window().size_changed.connect(_refit_sheet)
     _reorder_management_sections()
 
-func _bar_style(fill: Color) -> Array[StyleBoxFlat]:
-    var background := StyleBoxFlat.new()
-    background.bg_color = Color("2a2420")
-    background.border_color = RavenTheme.BRASS_DARK
-    background.set_border_width_all(2)
-    background.set_corner_radius_all(4)
-    var bar := StyleBoxFlat.new()
-    bar.bg_color = fill
-    bar.border_color = RavenTheme.BRASS_DARK
-    bar.set_border_width_all(2)
-    bar.set_corner_radius_all(4)
-    return [background, bar]
-
-func _style_bar(bar: ProgressBar, fill: Color) -> void:
-    var styles := _bar_style(fill)
-    bar.add_theme_stylebox_override("background", styles[0])
-    bar.add_theme_stylebox_override("fill", styles[1])
-
 func _build_hero_card(box: VBoxContainer) -> void:
     hero_card_frame = PanelContainer.new()
     hero_card_frame.name = "HeroCardFrame"
-    var frame: StyleBox = RavenTheme.page_style().duplicate()
-    frame.content_margin_left = 22.0
-    frame.content_margin_right = 22.0
-    frame.content_margin_top = 18.0
-    frame.content_margin_bottom = 22.0
-    hero_card_frame.add_theme_stylebox_override("panel", frame)
+    hero_card_frame.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
     box.add_child(hero_card_frame)
     var rows := VBoxContainer.new()
     rows.add_theme_constant_override("separation", 6)
@@ -240,12 +218,10 @@ func _build_hero_card(box: VBoxContainer) -> void:
     var portrait_frame := PanelContainer.new()
     var portrait_style := StyleBoxFlat.new()
     portrait_style.bg_color = RavenTheme.NAVY_DEEP
-    portrait_style.border_color = RavenTheme.BRASS
-    portrait_style.set_border_width_all(4)
+    portrait_style.border_color = RealmUi.EDGE
+    portrait_style.set_border_width_all(2)
     portrait_style.set_corner_radius_all(4)
-    portrait_style.shadow_color = Color(RavenTheme.INK, 0.6)
-    portrait_style.shadow_size = 3
-    portrait_style.set_content_margin_all(4)
+    portrait_style.set_content_margin_all(2)
     portrait_frame.add_theme_stylebox_override("panel", portrait_style)
     portrait_frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
     hero_card.add_child(portrait_frame)
@@ -260,39 +236,36 @@ func _build_hero_card(box: VBoxContainer) -> void:
     column.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     column.add_theme_constant_override("separation", 3)
     hero_card.add_child(column)
-    card_title = _ink_label(32)
-    card_title.clip_text = true
-    card_title.add_theme_font_override("font", RavenTheme.display_font())
-    card_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    var title_row := HBoxContainer.new()
-    title_row.add_theme_constant_override("separation", 12)
-    title_row.add_child(card_title)
-    column.add_child(title_row)
-    card_class = _ink_label(23, true)
-    card_class.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS  # next to Level Up a long rank gives way, not the screen
-    _build_rank_button(column)
-    card_level = _ink_label(23)
+    # The name and the level stand in the title row, as on every management screen.
+    card_title = shell.heading
+    card_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+    card_level = RealmUi.label("", 23, RealmUi.GOLD, true)
+    card_level.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    var title_row := card_title.get_parent()
     title_row.add_child(card_level)
-    level_inset = Control.new()  # keeps the level clear of the ornament in the card's corner (#791)
-    level_inset.custom_minimum_size.x = 14.0
-    title_row.add_child(level_inset)
+    title_row.move_child(card_level, card_title.get_index() + 1)
+    title_row.add_theme_constant_override("separation", 14)
     card_title.resized.connect(_fit_hero_name)
+    var rank_row := HBoxContainer.new()
+    rank_row.add_theme_constant_override("separation", 10)
+    column.add_child(rank_row)
+    card_class = RealmUi.label("", 23, RealmUi.TEXT, true)
+    card_class.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS  # next to Level Up a long rank gives way, not the screen
+    _build_rank_button(rank_row)
+    card_health_value = RealmUi.label("", 20, RealmUi.GOOD)
+    rank_row.add_child(card_health_value)
+    card_health = ProgressBar.new()
+    card_health.name = "HeroHealthBar"
+    card_health.accessibility_name = tr("Hero health")
+    RealmUi.style_meter(card_health)
+    column.add_child(card_health)
+    var experience := RealmUi.Fact.new(tr("Experience"), 20)
+    experience.title.autowrap_mode = TextServer.AUTOWRAP_OFF
+    experience.title.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+    hero_xp_label = experience.value
+    column.add_child(experience)
     hero_xp.reparent(column)
-    hero_xp.custom_minimum_size = Vector2(0, 28)
-    _style_bar(hero_xp, Color("d9a93c"))
-    _bar_text(hero_xp_label)
-    card_movement = ProgressBar.new()
-    card_movement.name = "HeroMovementBar"
-    card_movement.show_percentage = false
-    card_movement.min_value = 0.0
-    card_movement.max_value = 1.0
-    card_movement.step = 0.001
-    card_movement.custom_minimum_size = Vector2(0, 28)
-    card_movement.accessibility_name = tr("Movement points remaining")
-    column.add_child(card_movement)
-    card_movement_value = Label.new()
-    card_movement.add_child(card_movement_value)
-    _bar_text(card_movement_value)
+    RealmUi.style_meter(hero_xp)
     card_leadership = ProgressBar.new()
     card_leadership.visible = false  # leadership has its own tile; the bar stays as engine-facing state
     card_leadership.show_percentage = false
@@ -301,71 +274,83 @@ func _build_hero_card(box: VBoxContainer) -> void:
     level_up_button.custom_minimum_size.x = 118
     level_up_button.size_flags_horizontal = Control.SIZE_SHRINK_END
     level_up_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-    UiStyle.gold_button(level_up_button)
-    level_up_button.add_theme_font_size_override("font_size", 22)
-    var values := MarginContainer.new()  # clear of the ornaments in the lower corners
-    for side: String in ["margin_left", "margin_right"]:
-        values.add_theme_constant_override(side, 12)
-    rows.add_child(values)
-    hero_sheet.stats_row.reparent(values)
-    pace_summary = _ink_label(18)
-    pace_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    pace_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    pace_rows = rows
-    rows.add_child(pace_summary)
+    RealmUi.style_button(level_up_button, true, 22)
+    next_rank = RealmUi.label("", 20, RealmUi.QUIET)
+    next_rank.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    rows.add_child(next_rank)
+    hero_sheet.stats_row.reparent(rows)
+    _build_pace(rows)
     hero_facts = VBoxContainer.new()
     hero_facts.name = "HeroFacts"
-    var facts_area := MarginContainer.new()
-    facts_area.add_theme_constant_override("margin_left", 20)
-    facts_area.add_child(hero_facts)
-    rows.add_child(facts_area)
-    card_stats = _ink_label(20)
+    rows.add_child(hero_facts)
+    card_stats = RealmUi.label("", 20)
     card_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     hero_facts.add_child(card_stats)
     hero_extras.reparent(hero_facts)
     hero_extras.add_theme_font_size_override("font_size", 20)
-    hero_extras.add_theme_color_override("font_color", RavenTheme.INK)
-    hero_extras.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
-    hero_facts.visibility_changed.connect(func() -> void: facts_area.visible = hero_facts.visible)
+    hero_extras.add_theme_color_override("font_color", RealmUi.TEXT)
     hero_facts.hide()
+
+func _build_pace(rows: VBoxContainer) -> void:
+    pace_box = VBoxContainer.new()
+    pace_box.name = "HeroMovement"
+    pace_box.add_theme_constant_override("separation", 0)
+    rows.add_child(pace_box)
+    pace_heading = RealmUi.section(tr("Movement"))
+    pace_solo = RealmUi.Fact.new(tr("Hero alone"))
+    pace_slowest = RealmUi.Fact.new(tr("Slowest troops"))
+    pace_army = RealmUi.Fact.new(tr("Army with hero bonus"))
+    pace_left = RealmUi.Fact.new(tr("Remaining this turn"))
+    pace_left.title.add_theme_color_override("font_color", RealmUi.GOOD)
+    pace_army.title.size_flags_stretch_ratio = 3.0  # names the heroes who give the bonus
+    card_movement_value = pace_left.value
+    card_movement = ProgressBar.new()
+    card_movement.name = "HeroMovementBar"
+    card_movement.min_value = 0.0
+    card_movement.max_value = 1.0
+    card_movement.step = 0.001
+    card_movement.accessibility_name = tr("Movement points remaining")
+    for part: Control in [pace_heading, pace_solo, pace_slowest, pace_army, pace_left, card_movement]:
+        pace_box.add_child(part)
 
 ## A long name takes a smaller size before it is ever cut.
 func _fit_hero_name() -> void:
-    var points := 25 if CityUi.compact(self) else 32
+    var points := 40
     var font := card_title.get_theme_font("font")
     while points > 20 and font.get_string_size(card_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, points).x > card_title.size.x:
         points -= 1
     if card_title.get_theme_font_size("font_size") != points:
         card_title.add_theme_font_size_override("font_size", points)
 
-## A short screen gives the height of the rank button back from the name and the two bars.
+## The other heroes take a row of their own. On a short screen the next rank and the hero's solo pace then move behind the
+## portrait, so that the army, the equipment and the backpack stay in view together.
 func _fit_hero_card() -> void:
-    if card_movement_value == null:
+    if pace_left == null:
         return
     var short := CityUi.compact(self)
-    # A second commander adds a row of hero tabs. Keep the equipment and selected item
-    # in view by grouping the breakdown with commander bonuses on compact screens.
-    var pace_home: Node = hero_facts if shared_command and short else pace_rows
-    if pace_summary.get_parent() != pace_home:
-        pace_summary.reparent(pace_home, false)
-        pace_home.move_child(pace_summary, 0 if pace_home == hero_facts else hero_facts.get_parent().get_index())
     _fit_hero_name()
-    level_inset.visible = not level_up_button.visible  # with that button the level stands away from the corner
-    card_title.get_parent().get_parent().add_theme_constant_override("separation", 1 if short else 3)
-    for bar: ProgressBar in [hero_xp, card_movement]:
-        bar.custom_minimum_size.y = 20 if short else 28
-    for value: Label in [hero_xp_label, card_movement_value]:
-        value.add_theme_font_size_override("font_size", 17 if short else 20)
+    var tucked := short and shared_command
+    _move_to(next_rank, hero_facts if tucked else hero_card.get_parent(), 0 if tucked else 1)
+    _move_to(pace_solo, hero_facts if tucked else pace_box, 1)
+    var low := UiStyle.room(self).y / CityUi.unit(self) < 800.0  # a tablet held sideways, and every small phone
+    hero_sheet.equipment_label.visible = not low  # every slot and every row has its name
+    pace_heading.visible = not low
+    management_box.add_theme_constant_override("separation", 2 if low else 6)
+    hero_card.get_parent().add_theme_constant_override("separation", 3 if low else 6)
 
-func _build_rank_button(column: VBoxContainer) -> void:
+func _move_to(part: Control, home: Node, index: int) -> void:
+    if part.get_parent() != home:
+        part.reparent(home, false)
+        home.move_child(part, index)
+
+func _build_rank_button(home: Container) -> void:
     rank_button = Button.new()
     rank_button.name = "HeroRank"
-    for state_name: String in ["normal", "hover", "pressed"]:
-        rank_button.add_theme_stylebox_override(state_name, CityUi.box(Color(RavenTheme.PARCHMENT_DARK, 1.0 if state_name == "pressed" else 0.6),
-            RavenTheme.BRASS, 2, 8, 4))
+    RealmUi.style_button(rank_button)
+    rank_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     rank_button.pressed.connect(_open_ranks)
     UiStyle.keep_touch_height(rank_button)
-    column.add_child(rank_button)
+    home.add_child(rank_button)
     var row := HBoxContainer.new()
     row.mouse_filter = Control.MOUSE_FILTER_IGNORE
     row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
@@ -426,38 +411,6 @@ func _toggle_facts() -> void:
     hero_facts.visible = not hero_facts.visible
     presentation_changed.emit()
 
-func _ink_label(font_size: int, bold := false) -> Label:
-    return HeroSheet._label("", font_size, bold)
-
-## The value of a bar, written on the bar.
-func _bar_text(label: Label) -> void:
-    label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-    label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    label.add_theme_font_override("font", RavenTheme.body_font(true))
-    label.add_theme_font_size_override("font_size", 20)
-    label.add_theme_color_override("font_color", Color.WHITE)
-    label.add_theme_color_override("font_outline_color", RavenTheme.INK)
-    label.add_theme_constant_override("outline_size", 6)
-
-static func movement_summary(hero: Dictionary, army: Dictionary) -> String:
-    var solo := Movement.INDEPENDENT_HERO_POINTS
-    var personal := Heroes.highest([hero], "movement_bonus")
-    var base := Movement.allowance(army.troops)
-    var total := Movement.army_allowance(army)
-    var names := PackedStringArray()
-    for troop in army.troops:
-        if army.troops[troop] > 0 and Movement.TROOPS[troop].points * Movement.UNITS_PER_POINT == base:
-            names.append(SettlementSummary.troop_name(troop, ""))
-    var summary := TranslationServer.translate("Solo %d + %d = %d") % [solo, personal, solo + personal]
-    if not names.is_empty() or army.heroes.size() > 1:
-        summary += "   ·   " + TranslationServer.translate("Army %s + %s = %s") % [
-            MovementFormat.from_units(base), MovementFormat.from_units(total - base), MovementFormat.from_units(total)]
-    if not names.is_empty():
-        summary += "\n" + TranslationServer.translate("Slowest: %s") % ", ".join(names)
-    return summary
-
 func _refresh_hero_card(army: Dictionary, troops_in_army: Dictionary) -> void:
     var hero: Dictionary = {}
     for candidate: Dictionary in army.heroes:
@@ -468,6 +421,13 @@ func _refresh_hero_card(army: Dictionary, troops_in_army: Dictionary) -> void:
     card_portrait.texture = _hero_portrait(hero) if not hero.is_empty() else null
     portrait_button.accessibility_name = tr("Abilities of %s") % hero.get("name", "")
     card_title.text = str(hero.name) if not hero.is_empty() else _display_army_name(army)
+    next_rank.text = HeroPresentation.next_milestone(hero)
+    next_rank.visible = not next_rank.text.is_empty()
+    var health := int(hero.get("hp", Heroes.BASE_HP))
+    var most := int(hero.get("max_hp", Heroes.BASE_HP))
+    card_health.max_value = maxi(most, 1)
+    card_health.value = health
+    card_health_value.text = tr("%d / %d HP") % [health, most]
     card_class.text = HeroPresentation.class_and_rank(hero) if not hero.is_empty() else ""
     _rank_hero = hero
     if level_up_button.visible and not HeroPresentation.Heroes.unlocked_milestones(hero).is_empty():
@@ -483,25 +443,31 @@ func _refresh_hero_card(army: Dictionary, troops_in_army: Dictionary) -> void:
     var limit: int = state.leadership(army)
     card_leadership.max_value = maxf(limit, 1)
     card_leadership.value = used
-    army_stacks.heading.text = tr("Army · %d of %d leadership") % [used, limit]
     var power: Dictionary = state.army_power(state.player, state._selected_armies.get(state.player, 0))
     army_stacks.power_button.visible = not power.is_empty()
     if not power.is_empty():
         army_stacks.show_power(power.total)
-    pace_summary.visible = not hero.is_empty()
-    if pace_summary.visible:
-        pace_summary.text = movement_summary(hero, army)
-    var movement := MovementRing.describe(army)
-    var allowance_units: int = maxi(int(movement.allowance_units), 1)
-    card_movement.value = float(movement.remaining_numerator) / float(allowance_units * int(movement.denominator))
-    _style_bar(card_movement, movement.color)
-    card_movement_value.text = tr("%s / %s movement") % [_format_movement(movement), MovementFormat.from_units(Movement.army_allowance(army))]
+    _show_pace(ArmyPace.describe(army, hero))
     # Only the best commander counts, so with several heroes the army's bonus can differ from the shown hero's.
     card_stats.visible = army.heroes.size() > 1
     card_stats.text = tr("Whole army, the best hero counts: troop attack +%s, troop defense +%s, movement +%d") % [
         _format_percent(HeroPresentation.commander_bonus(army.heroes, "attack_bonus")),
         _format_percent(HeroPresentation.commander_bonus(army.heroes, "defense_bonus")),
         Heroes.highest(army.heroes, "movement_bonus")]
+
+func _show_pace(pace: Dictionary) -> void:
+    var several: bool = pace.has_troops or shared_command  # otherwise the hero's own pace says it all
+    pace_solo.show_value(ArmyPace.solo_text(pace))
+    pace_slowest.visible = pace.has_troops
+    pace_slowest.title.text = tr("Slowest troops") if pace.slowest.size() > 1 else tr("Slowest troop")
+    pace_slowest.show_value(ArmyPace.slowest_text(pace), RealmUi.WARN)
+    pace_army.visible = several
+    pace_army.show_value(ArmyPace.army_text(pace))
+    pace_army.title.text = tr("Army, %s") % ArmyPace.bonus_text(pace) if shared_command and not pace.bonus_heroes.is_empty() \
+        else tr("Army with hero bonus")
+    pace_left.show_value(ArmyPace.remaining_text(pace))
+    card_movement.value = float(pace.ring.remaining_numerator) / float(maxi(pace.ring.allowance_units, 1) * int(pace.ring.denominator))
+    RealmUi.style_meter(card_movement, pace.ring.color)
 
 func _reorder_management_sections() -> void:
     if management_box == null or hero_card == null or management_heading == null or forge_button == null:
@@ -589,17 +555,16 @@ func _mark_recipients(item: Dictionary) -> void:
     for tab: Button in hero_tabs.get_children():
         var takes: bool = not item.is_empty() and tab.get_meta("hero_id") != selected_hero_id
         tab.text = tr("%s\nGive it here") % tab.accessibility_name if takes else tab.get_meta("label")
+        _style_tab(tab, takes)
+
+func _style_tab(tab: Button, takes := false) -> void:
+    RealmUi.style_button(tab, tab.button_pressed and not takes, 19)
+    tab.add_theme_stylebox_override("hover_pressed", tab.get_theme_stylebox("hover"))
+    if tab.button_pressed:  # a toggled button draws its pressed look
+        tab.add_theme_stylebox_override("pressed", tab.get_theme_stylebox("normal"))
+    if takes:
         for state_name: String in ["normal", "hover"]:
-            if takes:
-                var box := StyleBoxFlat.new()
-                box.bg_color = Color("1f4a2c")
-                box.border_color = Color("6fd08c")
-                box.set_border_width_all(4)
-                box.set_corner_radius_all(4)
-                box.set_content_margin_all(8)
-                tab.add_theme_stylebox_override(state_name, box)
-            else:
-                tab.remove_theme_stylebox_override(state_name)
+            tab.add_theme_stylebox_override(state_name, RealmUi.box(Color("1f4a2c"), RealmUi.GOOD, 4))
 
 ## With an item chosen, a tap on another hero hands it over; otherwise it shows that hero.
 func _hero_tab_pressed(hero_id: int) -> void:
@@ -771,6 +736,8 @@ func _refresh_hero_management(army: Dictionary) -> void:
         selected_hero_id = selected.id
         for button: Button in hero_tabs.get_children():
             button.button_pressed = button.name == "HeroTab%d" % selected_hero_id
+    for button: Button in hero_tabs.get_children():
+        _style_tab(button)
     hero_details.text = HeroPresentation.details(selected)
     var level: int = selected.level
     var floor_xp := Heroes.experience_for_level(level)
@@ -781,7 +748,7 @@ func _refresh_hero_management(army: Dictionary) -> void:
     hero_xp.tooltip_text = "%d XP to level %d" % [maxi(next_xp - selected.get("experience", 0), 0), level + 1]
     var experience: int = selected.get("experience", 0)
     if not selected.get("level_options", []).is_empty():
-        hero_xp_label.text = tr("Ready for level %d") % (level + 1)
+        hero_xp_label.text = tr("Level %d ready") % (level + 1)
     elif level >= Heroes.MAX_LEVEL:
         hero_xp_label.text = tr("%d XP · Highest level") % experience
     else:
@@ -933,9 +900,9 @@ func _build_unit_card() -> void:
     column.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     column.add_theme_constant_override("separation", 0)
     unit_card.add_child(column)
-    unit_card_title = _ink_label(21, true)
+    unit_card_title = RealmUi.label("", 21, RealmUi.GOLD, true)
     column.add_child(unit_card_title)
-    unit_card_text = _ink_label(19)
+    unit_card_text = RealmUi.label("", 19)
     unit_card_text.name = "UnitStatsText"
     unit_card_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     column.add_child(unit_card_text)
@@ -943,7 +910,7 @@ func _build_unit_card() -> void:
     disband_button.custom_minimum_size.x = 124
     disband_button.size_flags_horizontal = Control.SIZE_SHRINK_END
     disband_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-    RavenTheme.apply_wood_button(disband_button, 20)
+    RealmUi.style_button(disband_button)
     unit_card.hide()
     unit_card.visibility_changed.connect(_swap_detail)
     hero_sheet.detail_area.add_child(unit_card)
@@ -962,11 +929,18 @@ func _show_unit_card(troop: String) -> void:
     unit_card_title.text = tr("%s · %d · %d leadership") % [SettlementSummary.troop_name(troop, ""), facts.quantity, facts.leadership_total]
     unit_card_text.text = "\n".join(PackedStringArray([
         tr("Attack %d · Defense %d · Health %d") % [facts.attack, facts.defense, facts.hp],
-        (tr("Flies %s") if facts.flies else tr("Walks %s")) % facts.base_text + " · " + facts.explanation,
+        (tr("Flies %s") if facts.flies else tr("Walks %s")) % facts.base_text + " · " + _pace_note(facts, army),
     ]))
     hero_sheet.select_artifact("")
     unit_card.show()
     _swap_detail()
+
+## The numbers stand in the movement rows above; this says what the stack means for them.
+func _pace_note(facts: Dictionary, army: Dictionary) -> String:
+    if facts.base_units > Movement.allowance(army.troops):
+        return tr("waits for slower troops")
+    var kinds: int = army.troops.values().filter(func(count: int) -> bool: return count > 0).size()
+    return tr("holds the army back") if facts.limiting.size() < kinds else tr("sets the pace")
 
 func _army_stack_selected(troop: String) -> void:
     _show_unit_card(troop)
