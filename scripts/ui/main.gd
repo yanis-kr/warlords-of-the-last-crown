@@ -17,7 +17,6 @@ const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const Outcome = GameState.Battle.Outcome
 const TerrainBoard = preload("res://scripts/ui/terrain_board.gd")
 const TroopPanel = preload("res://scripts/ui/troop_panel.gd")
-const CommandPanel = preload("res://scripts/ui/command_panel.gd")
 const BlockingWindow = preload("res://scripts/ui/blocking_window.gd")
 const TouchScroll = preload("res://scripts/ui/touch_scroll.gd")
 const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
@@ -603,7 +602,11 @@ func _ready() -> void:
     _build_world_window()
     command_frame = BlockingWindow.new()
     command_frame.name = "AdventureActionDrawer"
-    command_frame.frame = CommandPanel.new()
+    command_frame.frame = PanelContainer.new()
+    var menu_plate := RealmUi.box(RealmUi.PAGE, RealmUi.EDGE, 2, 14.0)
+    menu_plate.content_margin_left = 18.0
+    menu_plate.content_margin_right = 18.0
+    command_frame.frame.add_theme_stylebox_override("panel", menu_plate)
     command_frame.add_child(command_frame.frame)
     add_child(command_frame)
     var close_actions_button := Button.new()
@@ -615,7 +618,7 @@ func _ready() -> void:
     command_frame.spared = [guided_bar]
     var box := VBoxContainer.new()
     box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    box.add_theme_constant_override("separation", 3)
+    box.add_theme_constant_override("separation", 8)
     command_frame.frame.add_child(box)
     # The title and Close stay; everything under them scrolls.
     var menu_header := HBoxContainer.new()
@@ -632,7 +635,7 @@ func _ready() -> void:
     box.add_child(command_scroll)
     command_box = VBoxContainer.new()
     command_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    command_box.add_theme_constant_override("separation", 3)
+    command_box.add_theme_constant_override("separation", 5)
     command_scroll.add_child(command_box)
     command_box.minimum_size_changed.connect(_fit_menu)
     box = command_box
@@ -702,26 +705,21 @@ func _ready() -> void:
     orders_label = Label.new()
     orders_label.text = tr("Orders")
     orders_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    orders_label.add_theme_color_override("font_color", RavenTheme.BRASS_LIGHT)
+    orders_label.add_theme_color_override("font_color", RealmUi.GOLD)
     orders.add_child(orders_label)
     var movement_status := HBoxContainer.new()
     movement_status.alignment = BoxContainer.ALIGNMENT_CENTER
     movement_status.add_theme_constant_override("separation", 12)
     orders.add_child(movement_status)
     movement_label = Label.new()
-    movement_label.add_theme_color_override("font_color", Color("f1d8a1"))
+    movement_label.add_theme_color_override("font_color", RealmUi.TEXT)
     movement_status.add_child(movement_label)
     map_view_button = Button.new()
     map_view_button.custom_minimum_size.y = 30
     map_view_button.pressed.connect(_toggle_map_view)
     movement_status.add_child(map_view_button)
     movement_meter = ProgressBar.new()
-    movement_meter.show_percentage = false
-    movement_meter.custom_minimum_size.y = 4
-    for style_name: String in ["background", "fill"]:
-        var meter_style := StyleBoxFlat.new()
-        meter_style.bg_color = Color("dab978") if style_name == "fill" else Color("293a4b")
-        movement_meter.add_theme_stylebox_override(style_name, meter_style)
+    RealmUi.style_meter(movement_meter)
     box.add_child(movement_meter)
     dial = GridContainer.new()
     dial.columns = 3
@@ -1008,7 +1006,10 @@ func _ready() -> void:
     campaign_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     campaign_button.pressed.connect(_open_campaign_menu)
     records.add_child(campaign_button)
+    for command: Button in command_frame.find_children("*", "Button", true, false):
+        RealmUi.style_button(command)
     for command: Button in command_box.find_children("*", "Button", true, false):
+        RealmUi.focus_inside(command)
         command.pressed.connect(command_frame.hide)  # after its own work, so the map or the new screen is free
     _add_handoff(layout)
     reward_panel = CenterContainer.new()
@@ -1765,6 +1766,7 @@ func _fit_menu() -> void:
 
 func _menu_row(box: VBoxContainer) -> HBoxContainer:
     var row := HBoxContainer.new()
+    row.add_theme_constant_override("separation", 5)
     box.add_child(row)
     return row
 

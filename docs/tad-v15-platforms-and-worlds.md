@@ -270,6 +270,8 @@ On a phone it is nearly as wide as the screen and as tall as its content or the 
 
 **The game ends where the visible page ends.** When the browser shows less of the page than it laid out, for example under its own controls, `web/bootstrap.js` makes the game that much shorter (`visualViewport`). While the page is zoomed in, the height stays as it is.
 
+**Look (0.17.1, #837).** The menu and the screens around a campaign (New Campaign, Saved Games, Settings, Hall of Fame, How to Play, the Game Guide and the Legend) use the night-blue and gold pieces of `RealmUi`, as the management screens do. One filled gold button is the main action; a chosen option turns gold. The main menu keeps its plates over the painting, also for its Hall of Fame button where that stands in Settings. `tests/menu_look_acceptance.gd` checks that no wood, parchment or brass plate is left on them, that nothing leaves the screen and that every button can be touched, at six sizes. The map's own bar, lists and place buttons and the small windows over the map keep wood and parchment for now.
+
 ### 9.6 Place buttons at the movement dial (#682)
 
 What a hero can do where it stands is offered by buttons beside the movement dial, on every map size. The engine decides what is possible; costs, restrictions and confirmations stay.
