@@ -10,6 +10,15 @@ static func _frames(tree: SceneTree, count := 4) -> void:
 
 static func run(check: Callable, tree: SceneTree) -> void:
     var before := tree.root.size
+    var armory = preload("res://scripts/ui/world_armory.gd")
+    check.call(armory.count({}, "cities") == "?" and armory.count({"cities": null}, "cities") == "?"
+        and armory.count({"cities": 0}, "cities") == "0", "unknown World values differ from zero")
+    var marks := []
+    for color: String in armory.Palette.COLORS:
+        var shield = armory.Shield.new(color, 1.0)
+        check.call(shield.mark not in marks, color + " has a distinct shield")
+        marks.append(shield.mark)
+        shield.free()
     await _level_up(check, tree)
     await _level_up_waits(check, tree)
     await _whole_screen(check, tree)
@@ -62,6 +71,28 @@ static func _world(check: Callable, tree: SceneTree, window: Vector2i) -> void:
         and list.get_child(0).size.x <= list.size.x + 0.5, "%s: World fits the screen" % window)
     back.pressed.emit()
     check.call(instance.board_and_controls.visible and not instance.reward_panel.visible and game.snapshot() == before, "%s: Back leads to the map and changes nothing" % window)
+    instance._open_kingdoms()
+    await _frames(tree)
+    game.player = 2
+    game.selected_army(2).heroes[0].backpack = []
+    instance._show_handoff()
+    check.call(instance._public_news_text().is_empty() and not instance.reward_panel.visible, "handoff clears World")
+    instance._open_kingdoms()
+    check.call(not instance.reward_panel.visible, "no World during handoff")
+    instance.handoff.hide()
+    instance._open_kingdoms()
+    await _frames(tree)
+    words = instance._public_news_text()
+    check.call(words.contains("Orange Kingdom (you)") and not words.contains("Blue Kingdom (you)") and not words.contains("Crown Relics 1/"),
+        "World refreshes the viewer and relics")
+    instance._close_reward()
+    instance._open_campaign_menu()
+    await _frames(tree)
+    for key in ["BackToMap", "SaveCampaign", "NewCampaign", "MainMenu"]:
+        var action := instance.reward_choices.find_child(key, true, false) as Button
+        check.call(action != null and action.is_visible_in_tree() and screen.encloses(action.get_global_rect()), "%s: %s fits" % [window, key])
+    instance.reward_choices.find_child("BackToMap", true, false).pressed.emit()
+    check.call(instance.board_and_controls.visible, "Campaign returns to map")
     instance.queue_free()
     await _frames(tree)
 
