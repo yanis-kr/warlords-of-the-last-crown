@@ -7,6 +7,7 @@ signal purchased(message: String)
 signal building_requested(building: String)
 signal changed
 
+var _details_text := preload("res://scripts/ui/recruitment_details.gd").new()
 const Production = preload("res://scripts/core/production.gd")
 const Economy = preload("res://scripts/core/economy.gd")
 const Movement = preload("res://scripts/core/movement.gd")
@@ -16,6 +17,8 @@ const HOLD_SECONDS := 0.4
 const REPEAT_SECONDS := 0.09
 
 class Row extends PanelContainer:
+    var info: Button
+    var details: Label
     var portrait: TextureRect
     var title: Label
     var supply: Label
@@ -171,6 +174,26 @@ func _build_row(troop: String) -> Row:
     row.portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
     row.portrait.clip_contents = true
     head.add_child(row.portrait)
+    row.info = Button.new()
+    row.info.toggle_mode = true
+    row.info.flat = true
+    row.info.mouse_filter = Control.MOUSE_FILTER_PASS
+    row.info.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    row.portrait.add_child(row.info)
+    var badge := CityUi.label(tr("Info"), 12, RavenTheme.BRASS_LIGHT, true)
+    badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    badge.add_theme_stylebox_override("normal", CityUi.box(RavenTheme.NAVY_DEEP, RavenTheme.BRASS, 1, 3, 1))
+    row.info.add_child(badge)
+    badge.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE, Control.PRESET_MODE_MINSIZE)
+    row.details = CityUi.label("", 14, RavenTheme.PARCHMENT_DARK)
+    row.details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    row.details.add_theme_stylebox_override("normal", CityUi.box(RavenTheme.NAVY_DEEP, RavenTheme.BRASS_DARK, 1, 6, 6))
+    row.details.hide()
+    add_child(row.details)
+    row.info.toggled.connect(func(expanded: bool) -> void:
+        row.details.visible = expanded
+        badge.text = tr("Hide") if expanded else tr("Info"))
     var column := VBoxContainer.new()
     column.mouse_filter = Control.MOUSE_FILTER_PASS
     column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -240,6 +263,8 @@ func _control(parent: Container, text: String, node_name: String, action: Callab
     return button
 
 func open(game_state, tile: Vector2i, troop := "") -> void:
+    for row: Row in rows.values():
+        row.info.button_pressed = false
     state = game_state
     gate = tile
     army_id = state.visiting_army_id(gate)
@@ -396,9 +421,13 @@ func _show_row(row: Row, troop: String, site: Dictionary, occupied: bool, points
     row.portrait.texture = ArtAssets.troop_portrait(troop, site.civilization)
     # The smallest iPhones give the picture less, so that "Ballista Squads" is whole.
     var slim := UiStyle.room(self).x / points < 389.0
-    row.portrait.custom_minimum_size = Vector2(34 if slim else 50, 44) * points
+    row.portrait.custom_minimum_size = Vector2(44 if slim else 50, 44) * points
     row.portrait.material = null if built else CityUi.grey_material()
     row.title.text = SettlementSummary.troop_name(troop, site.civilization)
+    row.info.get_child(0).add_theme_font_size_override("font_size", int(12 * points))
+    row.info.accessibility_name = tr("Details for %s") % row.title.text
+    row.details.add_theme_font_size_override("font_size", int(14 * points))
+    row.details.text = _details(troop)
     row.minus.accessibility_name = tr("Fewer %s") % row.title.text
     row.plus.accessibility_name = tr("More %s") % row.title.text
     row.plus.accessibility_description = size_words(troop)
@@ -443,6 +472,31 @@ func _show_row(row: Row, troop: String, site: Dictionary, occupied: bool, points
     row.visit.accessibility_name = tr("View %s") % made.building
     RavenTheme.apply_wood_button(row.visit, int(14 * points))
     row.visit.custom_minimum_size = Vector2(64, 44) * points
+
+func _details(troop: String) -> String:
+    var lines := PackedStringArray([_details_text.describe(troop)])
+    var line := _line(troop)
+    if line.is_empty() or not preview.available or line.exclusion == "production_unavailable":
+        return "\n".join(lines)
+    lines.append(tr("Ready %d · Max %d in this order") % [line.reserve, line.maximum])
+    var limits := PackedStringArray()
+    if "stock" in line.limits:
+        limits.append(tr("stock"))
+    if "gold" in line.limits:
+        limits.append(tr("gold"))
+    if "room" in line.limits:
+        limits.append(tr("room"))
+    lines.append(tr("Limited by %s") % ", ".join(limits))
+    if line.selected > 0:
+        lines.append(_details_text.stack(line))
+        lines.append(tr("To hero %d · To garrison %d") % [line.hero, line.garrison])
+    if preview.total_cost > 0:
+        lines.append(tr("Whole order · Gold %d to %d") % [preview.gold, preview.gold_remaining])
+        if preview.hero.get("cost", 0) > 0:
+            lines.append(_details_text.changes(preview.hero))
+        if preview.garrison.cost > 0:
+            lines.append(_details_text.changes(preview.garrison))
+    return "\n".join(lines)
 
 func _show_footer(site: Dictionary, here: Array[int], occupied: bool, points: float) -> void:
     footer.add_theme_stylebox_override("panel", CityUi.box(RavenTheme.NAVY_DEEP, RavenTheme.BRASS, 2, int(8 * points), 7 * points))

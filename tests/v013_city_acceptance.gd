@@ -222,6 +222,12 @@ static func _recruitment(check: Callable, tree: SceneTree, instance, panel, home
 	spear.plus.pressed.emit()
 	check.call(recruit.note.text.begins_with("%s will move %d a day, not %d." % [recruit._army_name(), recruit.preview.hero.movement_after, recruit.preview.hero.movement_before])
 		and recruit.preview.hero.movement_after < recruit.preview.hero.movement_before, "troops that slow the hero are announced before payment: %s" % recruit.note.text)
+	var untouched: Dictionary = game.snapshot()
+	spear.info.button_pressed = true
+	var projection: Dictionary = recruit.preview.hero
+	check.call(spear.details.visible and spear.details.text.contains("Daily move %d to %d" % [projection.movement_before, projection.movement_after])
+		and spear.details.text.contains("Army Power %d to %d" % [projection.power_before, projection.power_after])
+		and game.snapshot() == untouched, "opening troop details shows engine projections without changing the campaign")
 	# Several armies in the city: the box shows the next one, and the map keeps its selection.
 	var selected: int = game.selected_army_id(1) if game.has_method("selected_army_id") else game._selected_armies[1]
 	var other: Dictionary = army.duplicate(true)
@@ -235,6 +241,9 @@ static func _recruitment(check: Callable, tree: SceneTree, instance, panel, home
 	check.call(not recruit.hero_side.disabled and first_name.contains(" 1/2. ") and first_name.ends_with("Shows the next army in the city") and recruit.hero_side.title.text == "1 · Rowan" and recruit.hero_side.place.text == "2/2"
 		and recruit.quantities == {"spearmen": 1} and game._selected_armies[1] == selected and recruit.recruit_button.disabled == recruit.quantities.is_empty(),
 		"a tap on the hero's box serves the next army and keeps the order: %s, %s" % [first_name, recruit.hero_side.accessibility_name])
+	check.call(spear.details.text.contains("Garrison power") and not spear.details.text.contains("Daily move"),
+		"switching to a full visitor removes the movement forecast for a garrison-only purchase")
+	spear.info.button_pressed = false
 	game.factions[1].armies.erase(9901)
 	recruit.refresh()
 	check.call(recruit.quantities.is_empty() and recruit.hero_side.disabled, "when that army is gone the order is cleared")
