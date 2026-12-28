@@ -382,7 +382,7 @@ func _fit_scroll() -> void:
     if stage.compact != sideways and not report.is_empty():
         _show_stage()  # the phone was turned
     battle_scroll.custom_minimum_size.x = _wide() if sideways else _report_width(UiStyle.room(self).x)
-    stage.visible = not sideways or below <= 0.0  # the lesson card needs the room; the pages tell the same
+    stage.visible = not sideways or below <= 0.0  # the lesson card needs the room; the pages list the same troops
     var others: float = _title_row.get_parent().get_combined_minimum_size().y - battle_scroll.custom_minimum_size.y
     battle_scroll.custom_minimum_size.y = clampf(room - others - (32.0 if sideways else SAFE_MARGIN), 110.0 if sideways else clampf(room * 0.32, 110.0, 440.0), 860.0)
 

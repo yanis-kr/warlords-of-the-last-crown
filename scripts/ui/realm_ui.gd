@@ -4,9 +4,10 @@ extends RefCounted
 ## The look of the in-game management screens (#837): night-blue pages, gold headings, quiet blue buttons and one filled
 ## gold choice. Kingdom, City, Hero, Recruitment, World and Campaign share these pieces. A screen opts in with
 ## `ResponsiveShell.use_realm_style()`; the Menu and the screens around a campaign use the pieces directly. The small
-## windows over the map (#850) use `window_style()`; the map's own controls keep wood and parchment. Presentation only, no rules.
+## windows over the map (#850) use `window_style()`, and so do the map's own controls (#853) with `box()` and `style_button()`. Presentation only, no rules.
 
 const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
+const UiStyle = preload("res://scripts/ui/ui_style.gd")
 
 const PAGE_TOP := Color("17304d")
 const PAGE := Color("081427")
@@ -119,15 +120,21 @@ static func style_button(button: Button, primary := false, size := 20) -> void:
     button.add_theme_font_size_override("font_size", size)
     button.end_bulk_theme_override()
     if button is OptionButton:
-        _style_menu(button.get_popup())
+        _style_menu(button)
 
 ## The open list of an OptionButton.
-static func _style_menu(menu: PopupMenu) -> void:
+static func _style_menu(button: OptionButton) -> void:
+    var menu := button.get_popup()
     menu.add_theme_stylebox_override("panel", box(PLATE_DOWN, EDGE))
     menu.add_theme_stylebox_override("hover", box(PLATE.lightened(0.08), GOLD, 1, 2.0))
     menu.add_theme_color_override("font_color", TEXT)
     menu.add_theme_color_override("font_hover_color", GOLD)
     menu.add_theme_color_override("font_disabled_color", QUIET)
+    if not menu.has_meta("touch"):
+        menu.set_meta("touch", true)
+        menu.about_to_popup.connect(func() -> void:  # the size of a finger is known once the list opens
+            var size := menu.get_theme_font_size("font_size")
+            menu.add_theme_constant_override("v_separation", ceili(UiStyle.touch_px(button) - menu.get_theme_font("font").get_height(size))))
 
 ## For a blue button at the edge of a scrolling list, which would cut off a focus frame around it.
 static func focus_inside(button: Button) -> void:

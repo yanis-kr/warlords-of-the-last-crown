@@ -136,14 +136,14 @@ func _draw() -> void:
         return
     var points := CityUi.unit(self)
     var land := land_rect()
-    draw_rect(land.grow(2.0 * points), RavenTheme.BRASS)
+    draw_rect(land.grow(2.0 * points), RealmUi.EDGE)
     draw_texture_rect(_texture, land, false)
     var scale_of := 1.7 if large else 1.0
     for city: Vector2i in cities:
         if city != gate:
             var box := Rect2(spot(city), Vector2.ZERO).grow(2.6 * scale_of * points)
             draw_rect(box.grow(1.2 * points), Color("20150c"))
-            draw_rect(box, RavenTheme.CREAM)
+            draw_rect(box, RealmUi.TEXT)
     if cities.has(gate):  # larger and a diamond, so it is not told by its color alone
         for part: Array in [[6.6, Color("20150c")], [4.8, Color("ffcf3f")]]:
             var reach: float = part[0] * scale_of * points
@@ -173,4 +173,4 @@ func _draw_names(points: float, land: Rect2) -> void:
         taken.append(box)
         draw_rect(box, Color(0.08, 0.05, 0.03, 0.82))
         draw_string(font, box.position + Vector2(4 * points, points + font.get_ascent(high)), text, HORIZONTAL_ALIGNMENT_LEFT, -1, high,
-            Color("ffd75e") if city == gate else RavenTheme.CREAM)
+            Color("ffd75e") if city == gate else RealmUi.TEXT)
