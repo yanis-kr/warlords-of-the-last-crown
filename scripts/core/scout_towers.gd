@@ -6,6 +6,7 @@ const DEFENSE := 1
 const VIEW_BONUS := 2  # squares an army on a tower sees beyond its own scouting range (#775)
 const Terrain = Movement.Terrain
 const Footprints = preload("res://scripts/core/footprints.gd")
+const Guardians = preload("res://scripts/core/guardians.gd")
 const Roster = preload("res://scripts/core/troop_roster.gd")
 const CAPACITY := 20
 
@@ -109,6 +110,8 @@ static func _carve(layout: Dictionary, cells: Dictionary, trial: Dictionary, roa
         var t := road + side * step
         if not trial.has(t) or cells.has(t) or layout.locations.has(t) or t == layout.burial_tile or trial[t] == Terrain.ROAD:
             return false
+        if not Guardians.triggers(layout.locations, t, true).is_empty():
+            return false  # the road to the tower keeps out of the guards' reach (#864)
         trial[t] = Terrain.GRASSLAND
     return true
 

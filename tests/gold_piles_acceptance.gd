@@ -87,6 +87,7 @@ static func _only_gold(check: Callable) -> void:
         var cells := Footprints.build(layout, scenario, rules.MAP_SIZE)
         Footprints.clear_perimeter(layout.terrain, cells)
         Footprints.connect_roads(layout.terrain, cells, layout.locations)
+        Game.LairMountains.raise(layout, cells)
         var watches := Game.Watch.place(layout, cells, rules.MAP_SIZE)
         Game.Watch.guard(watches, 5)
         same = same and watches == game._towers
@@ -224,9 +225,10 @@ static func _rivals(check: Callable) -> void:
     var easy: bool = wanted.call(game, tile)
     check.call(not unseen and seen and not easy, "a rival seeks gold only once it has seen it; an Easy rival does not go out of its way")
     game.ai_difficulties[1] = Game.AiDifficulty.NORMAL
-    var amount: int = game.locations[tile].gold
+    var here: Vector2i = game.selected_army(1).tile
+    var near := piles(game, false).filter(func(pile: Vector2i) -> bool: return maxi(absi(pile.x - here.x), absi(pile.y - here.y)) == 2)
     Opponent.play_turn(game)
-    check.call(not game.locations.has(tile) and amount > 0, "and collects a pile two squares away the same day")
+    check.call(near.any(func(pile: Vector2i) -> bool: return not game.locations.has(pile)), "and collects a pile two squares away the same day")
     game = Game.new(1, 3, Game.STANDARD)
     tile = piles(game, true).front()
     _beside(game, tile, 2)

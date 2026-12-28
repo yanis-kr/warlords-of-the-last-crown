@@ -94,8 +94,8 @@ static func create_locations() -> Dictionary:
         Vector2i(14, 14): improvement_site("Ranger's Lodge"),
         Vector2i(10, 3): improvement_site("Library"),
         FOUNTAIN: improvement_site("Fountain of Endurance"),
-        Vector2i(17, 6): neutral_recruitment_site("Eagle Nest", {"giant_eagles": 16}, {"giant_eagles": 2}),
-        Vector2i(6, 17): neutral_recruitment_site("Dragon Lair", {"dragons": 3}, {"dragons": 1},
+        Vector2i(14, 8): neutral_recruitment_site("Eagle Nest", {"giant_eagles": 16}, {"giant_eagles": 2}),
+        Vector2i(9, 15): neutral_recruitment_site("Dragon Lair", {"dragons": 3}, {"dragons": 1},
             Production.DRAGON_CYCLE_DAYS),
     }
     for tile: Vector2i in GUARDED_RELICS:
@@ -104,9 +104,9 @@ static func create_locations() -> Dictionary:
         sites[tile] = {"name": "Map Fragment Site", "guarded": false, "fragment": true}
     var neutral_forces := {
         Vector2i(11, 3): {"spearmen": 8},
-        Vector2i(7, 9): {"spearmen": 6, "archers": 3},
+        Vector2i(8, 9): {"spearmen": 6, "archers": 3},
         Vector2i(1, 6): {"archers": 7},
-        Vector2i(14, 5): {"spearmen": 6, "cavalry": 2},
+        Vector2i(14, 6): {"spearmen": 6, "cavalry": 2},
         Vector2i(20, 5): {"spearmen": 4, "archers": 5},
     }
     for tile: Vector2i in neutral_forces:
