@@ -25,6 +25,8 @@ static func _before_towers(layout: String, seed_value: int) -> Dictionary:
     if layout in [Game.SEEDED_SMALL, Game.STANDARD, Game.LARGE]:
         Game.Footprints.clear_perimeter(map.terrain, cells)
     Game.Footprints.connect_roads(map.terrain, cells, map.locations)
+    if layout in [Game.SEEDED_SMALL, Game.STANDARD, Game.LARGE]:
+        Game.LairMountains.raise(map, cells)
     return map
 
 static func _objectives(check: Callable, layout: String, seed_value: int) -> void:

@@ -3,7 +3,7 @@ extends RefCounted
 const Footprints = preload("res://scripts/core/footprints.gd")
 const Terrain = preload("res://scripts/core/movement.gd").Terrain
 
-static func create(size: Vector2i, rng: RandomNumberGenerator, home: Vector2i, sites: Array, hamlets: Array) -> Dictionary:
+static func create(size: Vector2i, rng: RandomNumberGenerator, home: Vector2i, sites: Array, hamlets: Array, guarded := []) -> Dictionary:
     var terrain := {}
     for y in range(size.y):
         for x in range(size.x):
@@ -27,13 +27,13 @@ static func create(size: Vector2i, rng: RandomNumberGenerator, home: Vector2i, s
         var side: Vector2i = Footprints.SIDES.filter(func(free: Vector2i) -> bool: return free not in offsets).front()
         for offset: Vector2i in Footprints.centered(side):
             plots[gate + offset] = gate
-    _lay_roads(terrain, size, plots, home, sites)
+    _lay_roads(terrain, size, plots, home, sites, guarded)
     Footprints.clear_perimeter(terrain, cells)
     return terrain
 
 ## One road network for the region (#718): every site joins the nearest road, so roads branch and never run side by side.
 ## Sites join from the nearest to the farthest, except that a site left without room joins first in the next try.
-static func _lay_roads(terrain: Dictionary, size: Vector2i, cells: Dictionary, home: Vector2i, sites: Array) -> void:
+static func _lay_roads(terrain: Dictionary, size: Vector2i, cells: Dictionary, home: Vector2i, sites: Array, guarded: Array) -> void:
     var facing := Footprints.orientations(cells)
     var ends := []
     var closed := {}  # a road ends at a site and never runs on through it, because guards would block it
@@ -41,6 +41,11 @@ static func _lay_roads(terrain: Dictionary, size: Vector2i, cells: Dictionary, h
         ends.append(site + facing.get(site, Vector2i.ZERO))
         if not facing.has(site):
             closed[site] = true
+    var reach := {}  # guards attack here, so only the road to their own site may enter (#864)
+    for site: Vector2i in guarded:
+        for y in range(-1, 2):
+            for x in range(-1, 2):
+                reach[site + Vector2i(x, y)] = site
     var order := range(ends.size())
     order.sort_custom(func(a: int, b: int) -> bool:
         var near: int = _steps(ends[a], home)
@@ -52,7 +57,7 @@ static func _lay_roads(terrain: Dictionary, size: Vector2i, cells: Dictionary, h
         roads = {home + facing[home]: true}
         var crowded := -1
         for index: int in order:
-            var way := _branch(terrain, size, cells, roads, closed, ends[index], attempt == ORDER_TRIES - 1)
+            var way := _branch(terrain, size, cells, roads, closed, reach, ends[index], attempt == ORDER_TRIES - 1)
             var stuck: bool = way.is_empty() and not roads.has(ends[index])
             for tile: Vector2i in way:
                 roads[tile] = true
@@ -89,7 +94,7 @@ const WIDER_COST := 200  # only when there is no other way
 const EDGE_COST := 40  # the neighbouring region is mirrored there, so a road along the edge would be doubled
 
 ## The cheapest way from `site` to a road that exists. A state is a tile and the direction it was entered in.
-static func _branch(terrain: Dictionary, size: Vector2i, cells: Dictionary, roads: Dictionary, closed: Dictionary,
+static func _branch(terrain: Dictionary, size: Vector2i, cells: Dictionary, roads: Dictionary, closed: Dictionary, reach: Dictionary,
         site: Vector2i, squeeze: bool) -> Array[Vector2i]:
     var way: Array[Vector2i] = []
     if roads.has(site):
@@ -114,7 +119,7 @@ static func _branch(terrain: Dictionary, size: Vector2i, cells: Dictionary, road
                 return way
             for side in Footprints.SIDES.size():
                 var next: Vector2i = tile + Footprints.SIDES[side]
-                if not terrain.has(next) or cells.has(next) or closed.has(next):
+                if not terrain.has(next) or cells.has(next) or closed.has(next) or reach.get(next, site) != site:
                     continue
                 var widens := _widens(roads, tile, next, Footprints.SIDES[side])
                 if widens and not squeeze:

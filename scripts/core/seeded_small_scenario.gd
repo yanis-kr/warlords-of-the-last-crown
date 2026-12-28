@@ -38,7 +38,7 @@ static func create_map(seed: int) -> Dictionary:
     sites.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y if a.y != b.y else a.x < b.x)
     _shuffle(sites, rng)
     var burial: Vector2i = sites.pop_back()
-    var locations := _locations(sites, home)
+    var locations := _locations(sites, home, terrain, cells, burial)
     return {
         "terrain": terrain, "locations": locations, "burial_tile": burial,
         "factions": {1: Opening.create_faction("Human", home, 1),
@@ -119,13 +119,20 @@ static func _shuffle(tiles: Array[Vector2i], rng: RandomNumberGenerator) -> void
         tiles[index] = tiles[other]
         tiles[other] = tile
 
-static func _locations(tiles: Array[Vector2i], home: Vector2i) -> Dictionary:
+static func _locations(tiles: Array[Vector2i], home: Vector2i, terrain: Dictionary, cells: Dictionary,
+        burial: Vector2i) -> Dictionary:
     var sites := {}
+    # Guards first: they need room, and every other site keeps out of their reach.
+    var quiet: Array[Vector2i] = tiles.filter(func(tile: Vector2i) -> bool: 
+        return _quiet(tile, terrain, cells) and mini(_apart(tile, burial), _apart(_opposite(tile), burial)) > 1)
+    var dragons := _take_guarded(tiles, quiet, _foothills(quiet, home, terrain))
+    var sword := _take_guarded(tiles, quiet, quiet)
+    var eagles := _take_guarded(tiles, quiet, quiet)
+    var mercenaries := _take_guarded(tiles, quiet, quiet)
     for relic: String in [Artifacts.IRON_HELM, "steel_blade", "guard_shield", "marching_boots", "scout_amulet", "merchant_ring"]:
         var tile: Vector2i = tiles.pop_back()
         sites[tile] = Opening.artifact_site(relic)
         sites[_opposite(tile)] = Opening.artifact_site(relic)
-    var sword: Vector2i = tiles.pop_back()
     sites[sword] = Opening.artifact_site(Artifacts.SWORD, {"spearmen": 10, "archers": 8})
     sites[_opposite(sword)] = Opening.artifact_site(Artifacts.RING, {"spearmen": 10, "archers": 8})
     for _pair in range(2):
@@ -137,15 +144,55 @@ static func _locations(tiles: Array[Vector2i], home: Vector2i) -> Dictionary:
         var tile: Vector2i = tiles.pop_back()
         sites[tile] = Opening.chest_site("Medium")
         sites[_opposite(tile)] = Opening.chest_site("Medium")
-    var eagles: Vector2i = tiles.pop_back()
-    var mercenaries: Vector2i = tiles.pop_back()
-    var dragons: Vector2i = tiles.pop_back()
     sites.merge(Small.recruitment_sites(mercenaries, eagles, _opposite(dragons)))
     for place: String in IMPROVEMENT_DISTANCE:
         var tile := _place_at(tiles, sites, home, IMPROVEMENT_DISTANCE[place])
         sites[tile] = Opening.improvement_site(place)
         sites[_opposite(tile)] = Opening.improvement_site(place)
     return sites
+
+const LAIR_DISTANCE := 9  # from both capitals
+
+## Guards attack on the eight squares around them: no road, gate or castle there, so nobody has to step aside (#864).
+static func _quiet(tile: Vector2i, terrain: Dictionary, cells: Dictionary) -> bool:
+    for offset: Vector2i in Movement.DIRECTIONS:
+        if terrain.get(tile + offset, -1) in [-1, Terrain.ROAD]:
+            return false
+    for y in range(-2, 3):
+        for x in range(-2, 3):  # one more square, for the road that leaves the gate
+            if cells.has(tile + Vector2i(x, y)):
+                return false
+    return true
+
+## Squares for the Dragon Lair: far from both capitals, and beside mountains where there are any.
+static func _foothills(quiet: Array[Vector2i], home: Vector2i, terrain: Dictionary) -> Array[Vector2i]:
+    var best: Array[Vector2i] = []
+    var most := 0
+    for tile in quiet:
+        if mini(_apart(tile, home), _apart(tile, _opposite(home))) < LAIR_DISTANCE:
+            continue
+        var mountains := 0
+        for offset: Vector2i in Movement.DIRECTIONS:
+            mountains += int(terrain[tile + offset] == Terrain.MOUNTAINS)
+        mountains = mini(mountains, 3)
+        if mountains > most:
+            best.clear()
+            most = mountains
+        if mountains == most:
+            best.append(tile)
+    return best
+
+## Takes the last of these squares, and out of the lists everything in the guards' reach there or on the mirrored square.
+static func _take_guarded(tiles: Array[Vector2i], quiet: Array[Vector2i], choices: Array[Vector2i]) -> Vector2i:
+    var chosen: Vector2i = choices.back() if not choices.is_empty() else quiet.back() if not quiet.is_empty() else tiles.back()
+    for list: Array[Vector2i] in [tiles, quiet]:
+        for index in range(list.size() - 1, -1, -1):
+            if mini(_apart(list[index], chosen), _apart(list[index], _opposite(chosen))) <= 1:
+                list.remove_at(index)
+    return chosen
+
+static func _apart(from: Vector2i, to: Vector2i) -> int:
+    return maxi(absi(from.x - to.x), absi(from.y - to.y))
 
 ## How far from home a hero finds each place, in squares (#720).
 const IMPROVEMENT_DISTANCE := {

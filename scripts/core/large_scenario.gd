@@ -57,7 +57,8 @@ static func create_map(seed: int) -> Dictionary:
         SHARED_ARTIFACT, RELIC_SITE, FRAGMENT_SITE, RECRUITMENT_SITE, NEUTRAL_ARMY,
         DRAGON_LAIR, BURIAL_CANDIDATE,
     ]
-    var region_terrain := RegionalTerrain.create(REGION_SIZE, rng, HOME, sites, HAMLETS)
+    var region_terrain := RegionalTerrain.create(REGION_SIZE, rng, HOME, sites, HAMLETS,
+        [RELIC_SITE, RECRUITMENT_SITE, DRAGON_LAIR])
     var terrain := {}
     var factions := {}
     var hamlets := {}

@@ -82,7 +82,8 @@ static func _region_terrain(rng: RandomNumberGenerator) -> Dictionary:
         Vector2i(REGION_SPAN - 1, HOME.y), Vector2i(HOME.x, REGION_SPAN - 1),
         RELIC_SITE, FRAGMENT_SITE, RECRUITMENT_SITE, NEUTRAL_ARMY, DRAGON_LAIR, BURIAL_CANDIDATE,
     ]
-    return RegionalTerrain.create(Vector2i(REGION_SPAN, REGION_SPAN), rng, HOME, sites, HAMLETS)
+    return RegionalTerrain.create(Vector2i(REGION_SPAN, REGION_SPAN), rng, HOME, sites, HAMLETS,
+        [RELIC_SITE, RECRUITMENT_SITE, DRAGON_LAIR])
 
 static func _place_hamlets(hamlets: Dictionary, region: Vector2i, region_index: int) -> void:
     var names := ["Ford", "Market", "Watch"]

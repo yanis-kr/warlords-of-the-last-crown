@@ -212,6 +212,11 @@ static func connect_roads(terrain: Dictionary, cells: Dictionary, landmarks := {
     for tile: Vector2i in landmarks:
         avoid[tile] = true
         avoid[last_tile - tile] = true
+        if not landmarks[tile].get("guardians", {}).is_empty() and terrain.get(tile, -1) != Road:
+            for offset: Vector2i in Movement.DIRECTIONS:  # a new road keeps out of the guards' reach (#864)
+                if terrain.get(tile + offset, Road) != Road:
+                    avoid[tile + offset] = true
+                    avoid[last_tile - tile - offset] = true
         if terrain.get(tile, -1) == Road and not cells.has(tile) and not access.has(tile):
             places.append(tile)
     var gates: Array = access.keys()

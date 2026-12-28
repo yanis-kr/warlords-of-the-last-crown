@@ -60,6 +60,7 @@ func _run_tests() -> void:
     await preload("res://tests/road_layout_acceptance.gd").run(check, self)
     preload("res://tests/hero_places_acceptance.gd").run(check)
     await preload("res://tests/gold_piles_acceptance.gd").run(check, self)
+    preload("res://tests/open_roads_acceptance.gd").run(check)
     await preload("res://tests/old_saves_acceptance.gd").run(check, self)
     await preload("res://tests/v014_motion_acceptance.gd").run(check, self)
     await preload("res://tests/v015_platform_acceptance.gd").run(check, self)
@@ -387,7 +388,7 @@ func _test_turn_order_after_elimination(seat_count: int) -> void:
         game.factions[seat].tavern = {"generation": 0, "last_recruit_day": 0, "previously_recruited": false}
         game._explored[seat] = {}
         game._refresh_candidates(seat)
-    var neutral_stock: Dictionary = game.locations[Vector2i(17, 6)].production.giant_eagles
+    var neutral_stock: Dictionary = game.locations[Vector2i(14, 8)].production.giant_eagles
     var neutral_days: int = neutral_stock.days_remaining
     var visited := [game.player]
     for turn in range(1, seat_count):
@@ -545,8 +546,6 @@ func _test_movement_turns(first: int) -> void:
 
 func _test_visibility_and_routes() -> void:
     var game = GameState.new()
-    # Keep the road budget fixture independent from the new guardian at its endpoint.
-    game.locations.erase(Vector2i(14, 5))
     var hero: Dictionary = game.selected_army(1)
     var road := Vector2i.RIGHT
     check(game.tile_visibility(1, Vector2i(1, 1)) == Visibility.VISIBLE
@@ -1283,8 +1282,6 @@ func _test_artifact_sites() -> void:
         "Extra Small contains six lesser artifacts and three relics, one buried on an unmarked tile")
     var sword_tile: Vector2i = placements[artifacts.SWORD]
     var army := game.selected_army(1)
-    # Isolate the Crown XP check from the neighbouring hostile band.
-    game.locations.erase(Vector2i(7, 9))
     army.tile = sword_tile + Vector2i.LEFT
     army.troops = {"archers": 25}
     army.heroes.append(GameState.Heroes.create(3, "Warden", "Iona"))
@@ -2177,8 +2174,8 @@ func _test_selected_hero_camera() -> void:
 func _test_neutral_recruitment(first: int) -> void:
     var game := GameState.new(first, 42)
     var other := 3 - first
-    var eagle_tile := Vector2i(17, 6)
-    var dragon_tile := Vector2i(6, 17)
+    var eagle_tile := Vector2i(14, 8)
+    var dragon_tile := Vector2i(9, 15)
     var eagle_stock: Dictionary = game.locations[eagle_tile].production.giant_eagles
     var dragon_stock: Dictionary = game.locations[dragon_tile].production.dragons
     check(eagle_stock == {"reserve": 2, "days_remaining": 5} and dragon_stock == {"reserve": 1, "days_remaining": 10},
@@ -2191,7 +2188,7 @@ func _test_neutral_recruitment(first: int) -> void:
     check(game.recruitment_stock(first, eagle_tile).is_empty()
         and not game.recruit_troops(first, eagle_tile, "giant_eagles", 1, true),
         "the guarded Nest rejects recruitment even from its tile")
-    army.tile = eagle_tile + Vector2i.UP
+    army.tile = eagle_tile + Vector2i.DOWN
     game._update_scouting(first)
     army.heroes[0].leadership = 100
     army.troops = {"cavalry": 30}
@@ -2216,7 +2213,7 @@ func _test_neutral_recruitment(first: int) -> void:
     _advance_to_day(game, 6)
     check(eagle_stock.reserve == 2 and eagle_stock.days_remaining == 5 and dragon_stock.days_remaining == 5,
         "the Eagle Nest replenishes on Day 6 while the Dragon Lair continues counting down")
-    army.tile = dragon_tile + Vector2i.LEFT
+    army.tile = dragon_tile + Vector2i.RIGHT
     army.troops = {"cavalry": 110}
     army.heroes[0].leadership = 340
     game._update_scouting(first)
@@ -2390,7 +2387,7 @@ func _test_neutral_recruitment_scene() -> void:
     var instance = _new_main_scene()
     _mount_campaign_fixture(instance)
     await process_frame
-    var tile := Vector2i(17, 6)
+    var tile := Vector2i(14, 8)
     var army: Dictionary = instance.state.selected_army(1)
     army.heroes[0].level = 10
     army.heroes[0].experience = GameState.Heroes.experience_for_level(10)
@@ -2479,8 +2476,8 @@ func _test_neutral_offers() -> void:
     check(game.neutral_offer(2, paid).price == 165 and game.accept_neutral_offer(2, paid)
         and game.factions[2].gold == 235 and rival.troops == {"spearmen": 12, "archers": 13},
         "leaving the offer available lets the rival faction accept it at the same price")
-    var nest := Vector2i(17, 6)
-    rival.tile = nest + Vector2i.UP
+    var nest := Vector2i(14, 8)
+    rival.tile = nest + Vector2i.DOWN
     game._update_scouting(2)
     check(game.can_attack_neutral(2, nest) and game.neutral_offer(2, nest).is_empty(),
         "rare creature guardians never offer to join")
@@ -4049,7 +4046,7 @@ func _test_campaign_victories() -> void:
     army.tile = sword_tile + Vector2i.LEFT
     game._update_scouting(1)
     var sword_approach := game.preview_route(1, Vector2i(8, 9))
-    check(sword_approach.get("encounters", []) == [Vector2i(7, 9), sword_tile]
+    check(sword_approach.get("encounters", []) == [sword_tile]
         and game.commit_route(1, Vector2i(8, 9), sword_approach).status == "intercepted"
         and game.move_hero(1, sword_tile) and game.collect_artifact(1, 1) and game.equip_artifact(1, 1, relics.SWORD, false),
         "the first surface relic can be held in a backpack after defeating its guards")
@@ -4057,7 +4054,7 @@ func _test_campaign_victories() -> void:
     army.movement_spent = Vector2i(0, 1)
     game._update_scouting(1)
     var ring_approach := game.preview_route(1, Vector2i(15, 14))
-    check(ring_approach.get("encounters", []) == [ring_tile, Vector2i(16, 14)]
+    check(ring_approach.get("encounters", []) == [ring_tile]
         and game.commit_route(1, Vector2i(15, 14), ring_approach).status == "intercepted"
         and game.move_hero(1, ring_tile) and game.collect_artifact(1, 3) and game.victory_progress(1).relics == 2
         and game.victory_progress(2).relics == 0 and game.campaign_outcome == outcomes.ONGOING,
@@ -4956,7 +4953,7 @@ func _test_computer_opponent() -> void:
         game = GameState.new(faction_id, 42, GameState.SEEDED_SMALL)
         game.computer_faction = faction_id
         var initial_vision: int = game.snapshot()._explored[faction_id].size()
-        for _turn in range(6):
+        for _turn in range(8):
             if not ComputerOpponent.play_turn(game) or game.campaign_outcome != GameState.CampaignOutcome.ONGOING:
                 break
             game.end_turn(3 - faction_id)
@@ -8315,7 +8312,7 @@ func _test_xs_context() -> void:
     instance.site_action.pressed.emit()
     check(instance.excavation_panel.visible, "the contextual action opens excavation")
     instance._close_excavation()
-    army.tile = Vector2i(6, 17)
+    army.tile = Vector2i(9, 15)
     game.locations[army.tile].guarded = false
     game.locations[army.tile].guardians.clear()
     instance._refresh()

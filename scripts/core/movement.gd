@@ -117,15 +117,17 @@ static func step_cost(terrain: Dictionary, from: Vector2i, to: Vector2i, flies :
         return 0
     if access.get(from) == TileAccess.WALL or access.get(to) == TileAccess.WALL:
         return 0
+    var kind: int = terrain[to]
     if not flies and access.has(TOWER_APPROACH):
         var approaches: Dictionary = access[TOWER_APPROACH]
         if (approaches.has(from) and approaches[from] != offset.abs()) or (approaches.has(to) and approaches[to] != offset.abs()):
             return 0
+        if approaches.has(to):
+            kind = Terrain.ROAD  # drawn as a road, so it costs the same (#865)
     var gates: Dictionary = access.get(GATE_FACING, {})
     if (gates.has(from) and not is_gate_approach(offset, gates[from])) \
             or (gates.has(to) and not is_gate_approach(-offset, gates[to])):
         return 0
-    var kind: int = terrain[to]
     var cost: int = GROUND_COSTS[kind]
     if flies or (cost > UNITS_PER_POINT and relief & (1 << kind)):
         cost = UNITS_PER_POINT
